@@ -111,3 +111,10 @@ def test_empty_horizon_and_empty_campaign():
     assert result.complete
     assert result.campaign_duration_hours == 0
     assert result.waiting_on_weather_fraction == 0
+
+
+def test_one_shot_tasks_still_need_weather_windows():
+    lift = InterventionTask("lift", "tree", "lift", 1, 1)
+    result = plan_intervention(iter([lift]), [4], 3, step_hours=1)
+    assert not result.complete
+    assert result.unscheduled == (("lift", "no_weather_window"),)

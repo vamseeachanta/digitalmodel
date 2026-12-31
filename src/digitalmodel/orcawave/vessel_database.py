@@ -211,7 +211,7 @@ def get_vessel(name: str) -> VesselParameters:
     if name not in _VESSEL_DB:
         available = ", ".join(_VESSEL_DB.keys())
         raise KeyError(f"Vessel '{name}' not found. Available: {available}")
-    return _VESSEL_DB[name]
+    return _VESSEL_DB[name].model_copy(deep=True)
 
 
 def get_vessels_by_type(vessel_type: str) -> List[VesselParameters]:
@@ -223,7 +223,7 @@ def get_vessels_by_type(vessel_type: str) -> List[VesselParameters]:
     Returns:
         List of matching VesselParameters.
     """
-    return [v for v in _VESSEL_DB.values() if v.vessel_type == vessel_type]
+    return [v.model_copy(deep=True) for v in _VESSEL_DB.values() if v.vessel_type == vessel_type]
 
 
 # ---------------------------------------------------------------------------
@@ -366,7 +366,7 @@ def generate_parametric_hull(
     The waterline shape is determined by vessel type:
     - Ship-type (FPSO, Drillship, LNGC): pointed bow, rounded stern
     - Barge: blunt bow and stern
-    - SemiSubmersible: twin pontoons (rectangular)
+    - SemiSubmersible: twin pontoons require separate boundaries (unsupported)
 
     Args:
         vessel_type: Vessel type string.
@@ -410,11 +410,7 @@ def generate_parametric_hull(
         )
         bow_shape = "blunt"
     elif vessel_type == "SemiSubmersible":
-        # Twin pontoons: each pontoon width ~ beam/4
-        pontoon_width = beam_m / 4.0
-        y = np.ones_like(x) * pontoon_width / 2.0
-        # Simple rectangular pontoon
-        bow_shape = "blunt"
+        raise ValueError("A single half-breadth cannot represent twin pontoons")
     else:
         y = np.ones_like(x) * half_beam
         bow_shape = "pointed"

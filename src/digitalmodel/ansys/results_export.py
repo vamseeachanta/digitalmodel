@@ -28,6 +28,15 @@ The ANSYS PyMAPDL 0.74.1 command reference lists NODE RF under postprocessing
 and NODE F and ANG under preprocessing. Retrieval of F and ANG in /POST1 and
 zero RF on unconstrained nodes are not established by a licensed run. Applied forces
 cover ``F`` commands only; pressure and inertia totals are not in that table.
+The caller passes them to :func:`equilibrium_gate` as ``distributed_loads``:
+a mapping of name to a global (fx, fy, fz) resultant in N, added to the
+applied sum. :func:`inertia_load_n` gives the inertia resultant of an
+``ACEL`` command as ``-mass * ACEL``: the PyMAPDL 0.74.1 ``acel`` notes state
+that the structure accelerates opposite in sign to ``ACEL``, so gravity is
+simulated by an ``ACEL`` opposite to it. The block does not export these
+totals; a pressure resultant (``SFE``/``SFA``) is computed by the caller from
+the loaded area, and its direction is the caller's, because the pressure sign
+convention is not established from the held command reference.
 
 Element stress (optional, ``tables=STATIC_TABLES + ("element_stress",)``):
 ``ETABLE,DMXSEQV,S,EQV`` stores one value per selected element (ETABLE
@@ -37,12 +46,14 @@ and ``get`` docstring, "*GET Postprocessing Items, Entity = ELEM").
 The block does not issue SHELL or LAYER, so for shell elements the deck's own
 setting selects the layer. Whether an element type with no stress output
 stores 0 in the element table is not established by a licensed run; the deck
-should select stress-bearing elements only before the block. The block saves
-that element selection as component ``DMXESEL`` (``CM,DMXESEL,ELEM``) before
-``ALLSEL,ALL`` and restores it (``CMSEL,S,DMXESEL``) before ``ETABLE``; both
-commands are valid in any processor (PyMAPDL 0.74.1 ``cm`` and ``cmsel``
-docstrings). The behaviour of ``CM`` with no element selected is not
-established by a licensed run.
+should select stress-bearing elements only before the block. The generated
+APDL places the stress read and write inside the ``ESEL(DMXI) = 1`` guard
+and closes the file before ``ALLSEL,ALL``. It defines no temporary component.
+The deck's element selection is assumed to survive entry into /POST1,
+``SET,LAST`` and ``NSEL,ALL``. A licensed MAPDL run has not confirmed the
+exported rows or the retained membership of an existing ``DMXESEL`` component.
+The last element selection command selects all elements unless panel export
+selects a component.
 
 Buckling factors: :func:`buckling_export_block` is a separate block for an
 eigenvalue buckling run. It loops every data set on the result file
@@ -91,8 +102,11 @@ fails the parse. The linearised writer has not been run on a licensed host.
 
 Panel stresses (optional, ``tables=STATIC_TABLES + ("panel_stress",)`` with
 ``panels=[(component, kcn), ...]``): for each named element component the
-block selects it (``CMSEL,S,<component>``), issues ``SHELL,MID`` and
-``RSYS,<kcn>``, fills the element table with the element volume
+block resets the layer selection (``LAYER,0``) before ``SHELL,MID``, clears
+the element selection before each ``CMSEL,S,<component>``, and omits the row
+if no elements were selected. The parser rejects missing panels. For each
+nonempty selection the block issues ``RSYS,<kcn>``, fills the element table
+with the element volume
 (``ETABLE,DMXPV,VOLU``) and the centroid-averaged component stresses
 ``S,X``, ``S,Y`` and ``S,XY``, forms the volume-weighted products with
 ``SMULT``, sums them over the selected elements with ``SSUM`` and reads each
@@ -115,7 +129,7 @@ values): the PyMAPDL 0.74.1 ``sabs``, ``smult`` and ``ssum`` docstrings state
 that ``SABS,1`` makes ``SMULT`` and ``SSUM`` use absolute values, which would
 export a compressed panel as positive and stop stresses of opposite sign
 from cancelling. The block saves the active RSYS and restores it after the
-panels; it leaves ``SHELL,MID`` and ``SABS,0`` active (the deck's earlier
+panels; it leaves ``LAYER,0``, ``SHELL,MID`` and ``SABS,0`` active (the deck's earlier
 ``SABS`` key is not restored: a ``*GET`` item for it is not established) and
 the last panel component selected, and it runs last, before ``FINISH``. Whether ``VOLU`` of a shell
 element includes its thickness, and what a non-shell element in the
@@ -250,18 +264,19 @@ def _panels(panels, wanted: bool) -> tuple:
 def _panel_lines(panels) -> list[str]:
     # SABS,0: with SABS,1 left active by the deck, SMULT and SSUM use absolute values
     # (PyMAPDL 0.74.1 sabs, smult and ssum docstrings) and the signed sums are lost.
-    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv",
-             "*VWRITE", f"('{','.join(TABLES['panel_stress'])}')"]
+    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "LAYER,0", "SHELL,MID", "SABS,0",
+             "*CFOPEN,panel_stress,csv", "*VWRITE", f"('{','.join(TABLES['panel_stress'])}')"]
     for k, (name, kcn) in enumerate(panels, start=1):
         lines += [f"! panel {k}: component {name}, results system {kcn}",
-                  f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
+                  "ESEL,NONE", f"CMSEL,S,{name}", "*GET,DMXPN,ELEM,0,COUNT",
+                  "*IF,DMXPN,GT,0,THEN", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
         lines += [f"ETABLE,{lab},S,{comp}" for lab, comp, _ in _PANEL_ITEMS]
         lines += [f"SMULT,{prod},{lab},DMXPV" for lab, _, prod in _PANEL_ITEMS]
         lines.append("SSUM")
         for par, lab in (("DMXPV0", "DMXPV"), ("DMXPX", "DMXPVX"), ("DMXPY", "DMXPVY"),
                          ("DMXPXY", "DMXPVXY")):
             lines += [f"{par}={SENTINEL:.15E}", f"*GET,{par},SSUM,0,ITEM,{lab}"]
-        lines += [f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY", _ROW5_FMT]
+        lines += [f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY", _ROW5_FMT, "*ENDIF"]
     return lines + ["*CFCLOS", "RSYS,DMXPRSYS"]
 
 
@@ -325,7 +340,12 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
     lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
              "FINISH", "/POST1", "SET,LAST"]
     if "element_stress" in tables:
-        lines.append("CM,DMXESEL,ELEM")  # save the deck's element selection before ALLSEL
+        lines += ["NSEL,ALL", "ETABLE,DMXSEQV,S,EQV", "*GET,DMXEMAX,ELEM,0,NUM,MAX",
+                  "*CFOPEN,element_stress,csv", "*VWRITE",
+                  f"('{','.join(TABLES['element_stress'])}')",
+                  "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
+                  f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
+                  "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     lines.append("ALLSEL,ALL")
     lines += _meta_lines(load_case, mesh_level, deck_hash, extra) + ["*GET,DMXNMAX,NODE,0,NUM,MAX"]
     for table, item, comps in _BLOCK_TABLES:
@@ -334,15 +354,8 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
         for p, c in zip(("DMXFX", "DMXFY", "DMXFZ"), comps):
             lines += [f"{p}={SENTINEL:.15E}", f"*GET,{p},NODE,DMXI,{item},{c}"]
         lines += ["*VWRITE,DMXI,DMXFX,DMXFY,DMXFZ", _ROW_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
-    if paths:  # while every element is still selected, before element_stress restores DMXESEL
+    if paths:
         lines += _linearised_lines(paths, measure)
-    if "element_stress" in tables:
-        lines += ["CMSEL,S,DMXESEL", "ETABLE,DMXSEQV,S,EQV", "*GET,DMXEMAX,ELEM,0,NUM,MAX",
-                  "*CFOPEN,element_stress,csv", "*VWRITE",
-                  f"('{','.join(TABLES['element_stress'])}')",
-                  "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
-                  f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
-                  "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     if panels:  # last: it changes SHELL and the element selection
         lines += _panel_lines(panels)
     return "\n".join(lines + ["FINISH", ""])
@@ -528,15 +541,12 @@ def panel_mean_stress(export: ResultsExport) -> tuple:
     """
     if not isinstance(export, ResultsExport):
         raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
-    rows = export.tables.get("panel_stress") if isinstance(export.tables, dict) else None
-    if not rows:
-        raise ResultsExportError("panel_mean_stress needs a non-empty 'panel_stress' table")
-    by_id = {int(row[0]): row for row in rows}
+    by_id = _validated_rows(export, "panel_stress")
     if sorted(by_id) != [k for k, _, _ in export.panels]:
         raise ResultsExportError("panel_stress rows do not match the export's panels")
     out = []
     for k, name, kcn in export.panels:
-        _, volume, vsx, vsy, vsxy = (_real(v, f"panel {k}") for v in by_id[k])
+        volume, vsx, vsy, vsxy = by_id[k]
         if not volume > 0:
             raise ResultsExportError(f"panel {k}: volume must be positive")
         out.append({"panel": k, "component": name, "rsys": kcn, "volume_mm3": volume,
@@ -572,39 +582,89 @@ def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.
     return out
 
 
-def _gate_rows(export, name: str) -> dict:
-    """Validated rows of one gate table, keyed by node id; missing or empty raises."""
+def _vector(value, label: str) -> tuple:
+    """Three finite real components; bools, strings and other lengths raise."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if (not isinstance(value, Sequence) or isinstance(value, (str, bytes, bytearray))
+            or len(value) != 3):
+        raise ResultsExportError(f"{label}: expected three components (x, y, z)")
+    return tuple(_real(v, f"{label} {c}") for c, v in zip("xyz", value))
+
+
+def inertia_load_n(mass_t, acel_mm_s2) -> tuple:
+    """Global inertia resultant (N) of an ``ACEL`` command: ``-mass * ACEL``.
+
+    ``mass_t`` in tonnes and ``acel_mm_s2`` in mm/s², the mm, N, t unit set.
+    Sign from the PyMAPDL 0.74.1 ``acel`` notes (the structure accelerates
+    opposite in sign to ``ACEL``; gravity is an ``ACEL`` opposite to it).
+    """
+    mass = _real(mass_t, "mass_t")
+    if not mass > 0:
+        raise ResultsExportError("mass_t must be > 0")
+    return tuple(-mass * a + 0.0 for a in _vector(acel_mm_s2, "acel_mm_s2"))
+
+
+def _distributed(loads) -> tuple:
+    """Validated name -> resultant mapping and its component sums (N)."""
+    if not isinstance(loads, dict) or not loads:
+        raise ResultsExportError("distributed_loads must be a non-empty dict of name -> (fx, fy, fz)")
+    out = {}
+    for name, value in loads.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ResultsExportError(f"distributed load name must be a non-empty string, got {name!r}")
+        out[name] = _vector(value, f"distributed load {name!r}")
+    try:
+        sums = tuple(math.fsum(v[k] for v in out.values()) for k in range(3))
+    except OverflowError:
+        raise ResultsExportError("distributed load sums must be finite") from None
+    return out, sums
+
+
+def _validated_rows(export, name: str) -> dict:
+    """Validate directly constructed tables before indexing by node or panel id."""
+    width = len(TABLES[name])
+    entity = TABLES[name][0]
     rows = export.tables.get(name) if isinstance(export.tables, dict) else None
     if not isinstance(rows, (tuple, list)) or not rows:
-        raise ResultsExportError(f"equilibrium gate needs a non-empty '{name}' table")
+        raise ResultsExportError(f"expected a non-empty '{name}' table")
     out = {}
     for i, row in enumerate(rows):
-        if not isinstance(row, (tuple, list)) or len(row) != 4:
-            raise ResultsExportError(f"{name} row {i}: expected 4 cells, got {row!r}")
+        if not isinstance(row, (tuple, list)) or len(row) != width:
+            raise ResultsExportError(f"{name} row {i}: expected {width} cells, got {row!r}")
         values = tuple(_real(v, f"{name} row {i}") for v in row)
         if any(abs(v) >= 0.5 * SENTINEL for v in values):
             raise ResultsExportError(f"{name} row {i}: unretrieved value")
-        node = int(values[0])
-        if row[0] != node or node < 1:
-            raise ResultsExportError(f"{name} row {i}: node {row[0]!r} is not a positive integer")
-        if node in out:
-            raise ResultsExportError(f"{name} row {i}: duplicate node {node}")
-        out[node] = values[1:]
+        key = int(values[0])
+        if row[0] != key or key < 1:
+            raise ResultsExportError(f"{name} row {i}: {entity} {row[0]!r} is not a positive integer")
+        if key in out:
+            raise ResultsExportError(f"{name} row {i}: duplicate {entity} {key}")
+        out[key] = values[1:]
     return out
 
 
-def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
+def equilibrium_gate(export: ResultsExport, distributed_loads=None, **tolerances) -> dict:
     """Check the reactions, applied_loads and node_rotations tables, then gate the force sums.
 
     Forces are summed as global components, so a rotated node carrying a
     non-zero reaction or applied force raises ResultsExportError.
+    ``distributed_loads`` (optional) maps a name to a global (fx, fy, fz)
+    resultant in N, such as :func:`inertia_load_n` or a pressure total; the
+    resultants are added to the applied sum and echoed under
+    ``"distributed_loads"`` in the result.
+
+    Omitting distributed loads can cause a force imbalance. If the omitted
+    loads cancel, the gate can pass without verifying either pressure on
+    opposing mudmat faces. Check the individual loads separately.
     """
+    extra = None if distributed_loads is None else _distributed(distributed_loads)
     if not isinstance(export, ResultsExport):
         raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
     if not isinstance(export.units, str) or export.units != UNITS:
         raise ResultsExportError(f"export units must be {UNITS}")
     _validate_metadata(export.load_case, export.mesh_level, export.deck_hash)
-    reactions, applied, rotations = (_gate_rows(export, t) for t in _GATE_TABLES)
+    reactions, applied, rotations = (_validated_rows(export, t) for t in _GATE_TABLES)
     for name, rows in (("reactions", reactions), ("applied_loads", applied)):
         for node, force in rows.items():
             if not any(force):
@@ -618,4 +678,12 @@ def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
                     f"in nodal axes rotated {angles} deg")
     sums = [tuple(math.fsum(f[k] for f in rows.values()) for k in range(3))
             for rows in (reactions, applied)]
-    return check_equilibrium(*sums, **tolerances)
+    if extra is None:
+        return check_equilibrium(*sums, **tolerances)
+    try:
+        sums[1] = tuple(math.fsum((a, d)) for a, d in zip(sums[1], extra[1]))
+    except OverflowError:
+        raise ResultsExportError("applied sum must be finite") from None
+    out = check_equilibrium(*sums, **tolerances)
+    out["distributed_loads"] = extra[0]
+    return out

@@ -20,7 +20,7 @@ CHANGES = [{
         "Initial module report for field_development/rig_capability.py: public API review, "
         "the stage 1 required capability, the hard-gate screen and the weighted fit score of "
         "the four bundled rig classes for two synthetic well programmes, all worked by hand. "
-        "Code change: walk speed, well-design values and scoring weights are now checked "
+        "Code change: walk speed, well-design values and scoring weights in assess are checked "
         "(F1 to F3); before, a NaN walk speed scored full pad mobility, a negative mud "
         "pressure made a gate every rig passed and a NaN weight gave a NaN fit score. No "
         "published value changes for finite, in-range inputs; four open findings are recorded."
@@ -34,6 +34,16 @@ CHANGES = [{
         "candidate without source is still built from its overrides. Results for the "
         "bundled classes are unchanged; three findings remain open."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": (
+        "Fixes F5 and F7. The fit is now the weighted mean of the unrounded dimension "
+        "scores, rounded once; from scores rounded first, pad mobility 0.00014 and HT "
+        "readiness 0.00004 at weights 1 and 3 gave 0.0 instead of 0.000065, which rounds "
+        "to 0.0001. The rank of a qualified rig is now its own field, rank (None for a "
+        "disqualified rig), and is no longer put into dimension_scores as _rank. The "
+        "fit scores of the bundled classes in this report are unchanged; F6 stays open."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/common/limits.py",
@@ -41,17 +51,18 @@ SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "scripts/reports/build_field_development_rig_capability_module_report.py",
     "tests/reporting/test_field_development_rig_capability_module_report.py",
     "tests/field_development/test_rig_capability_inputs_7104.py",
+    "tests/field_development/test_rig_capability_scoring_7104.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
     "RequiredCapability": ("-", "Minimum hookload [lbf], drawworks [HP] and mud system [psi], and the equipment gates."),
-    "RigAssessment": ("-", "Rig id, model, contractor, qualified flag, fail reasons, fit score [0-1] and dimension scores."),
+    "RigAssessment": ("-", "Rig id, model, contractor, qualified flag, fail reasons, fit score [0-1], dimension scores and rank among qualified rigs (None if disqualified)."),
     "derive_required_capability": ("Programme dict: well design (heaviest string [lbf], mud pressure [psi]) or explicit gates.",
                                    "RequiredCapability; hookload gate max(1.25 x heaviest string, 750,000 lbf)."),
     "resolve_rig": ("Candidate dict: id, class key, overrides.", "Rig dict: class defaults merged with the overrides."),
     "screen_rig": ("Rig dict; RequiredCapability.", "List of unmet gates; empty when the rig qualifies."),
-    "score_rig": ("Rig dict; RequiredCapability; weights.", "Fit score [0-1] and five dimension scores [0-1]."),
+    "score_rig": ("Rig dict, RequiredCapability, finite nonnegative weights.", "Fit score [0-1] and five dimension scores [0-1]."),
     "assess": ("Programme dict with candidate rigs and optional weights.", "JSON-able summary, qualified rigs ranked by fit."),
     "router": ("Engine config dict.", "Config with the summary; writes the summary JSON file."),
 }
@@ -148,7 +159,7 @@ def render(data):
         rows = []
         for r in data["cases"][name]["ranked_rigs"]:
             d = r["dimension_scores"]
-            rank = d.get("_rank", "-")
+            rank = "-" if r["rank"] is None else r["rank"]
             dims = ", ".join(f"{d[k]:.4f}" for k in ("capability_margin", "pad_mobility", "automation_digital",
                                                        "power_emissions", "ht_readiness")) if r["qualified"] else "-"
             reasons = "; ".join(r["fail_reasons"]) or "-"
@@ -173,8 +184,8 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic well with a 500,000 lbf heaviest string, the hookload gate is the 750,000 lbf floor, because 1.25 × 500,000 = 625,000 lbf is below it [H, S]. Three of the four bundled rig classes pass every gate. The skidding class fails the walking-pad gate. The ranked fit scores 0.6500, 0.6456 and 0.6267 agree with a hand calculation from the class values and the default weights [H, T]. With an 800,000 lbf string the gate is 1,000,000 lbf, and only the class rated at exactly 1,000,000 lbf passes. Equality passes through <code>within_limit</code> [H, S].</p>
-<p>The review found three input defects and fixed them, each with a test that failed on the unfixed code. A NaN walk speed scored full pad mobility (F1). A negative mud pressure made a gate that every rig passed (F2). A NaN weight gave a NaN fit score (F3). Revision B fixes a fourth: an unknown rig class key gave a rig with no values (F4). Three findings remain open in section 8. The rig-class values are marketing-grade contractor figures that this report does not check against their sources. The report checks the screen and the arithmetic only.</p>
+<p>For a synthetic well with a 500,000 lbf heaviest string, the hookload gate is the 750,000 lbf floor, because 1.25 × 500,000 = 625,000 lbf is below it [H, S]. Three of the four bundled rig classes pass every gate. The assumed skidding configuration fails the walking-pad gate. The ranked fit scores 0.6500, 0.6456 and 0.6267 agree with a hand calculation from the class values and the default weights [H, T]. With an 800,000 lbf string the gate is 1,000,000 lbf, and only the class rated at exactly 1,000,000 lbf passes. Equality passes through <code>within_limit</code> [H, S].</p>
+<p>The review found three input defects and fixed them, each with a test that failed on the unfixed code. A NaN walk speed scored full pad mobility (F1). A negative mud pressure made a gate that every rig passed (F2). A NaN weight gave a NaN fit score (F3). Revision B fixes a fourth: an unknown rig class key gave a rig with no values (F4). Revision C fixes F5 and F7; F6 remains open in section 8. The ranking depends on assumed HT readiness scores and synthetic equipment configurations. Actual rig capability is not established without individual specifications.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -182,7 +193,8 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s3">3. Input basis</h2>
 <p>All programmes are synthetic [H]: heaviest string 500,000 lbf and 800,000 lbf, no mud pressure given (so the 7,500 psi floor applies), default gates (top drive, AC drive, walking pad, automation, data interoperability) and default weights 0.25, 0.20, 0.20, 0.15 and 0.20. A third case repeats the light string with <code>pad_capability="any"</code>. The candidates are the four bundled class keys with no overrides.</p>
 <table><thead><tr><th>Class key</th><th>Hookload [lbf]</th><th>Drawworks [HP]</th><th>Mud system [psi]</th><th>Pad</th><th>Walk speed [ft/hr]</th><th>HT prior [0-1]</th></tr></thead><tbody>{class_rows}</tbody></table>
-<p class="caption">Table 2. Bundled rig-class values read from RIG_CLASS_DEFAULTS. They are marketing-grade, are attributed in the module to contractor pages and filings, and were not read here [S]. Every class has a top drive, AC drive, automation, data interoperability and bi-fuel or grid power.</p>
+<p class="caption">Table 2. Bundled rig-class values read from RIG_CLASS_DEFAULTS. The HT priors are modelling assumptions [S]. With all four set to 0.2, <code>pten_apex</code> ranks first at 0.6456 for the light string [T].</p>
+<p>Each case assumes a top drive, AC drive, automation, data interoperability and bi-fuel or grid power. The ST-1500 case assumes the <a href="https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf">optional 7,500 psi system</a> is installed. The PACE-X case assumes skidding and zero walking speed to exercise the pad gate. The <a href="https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf">PACE-X brochure</a> describes omnidirectional walking.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Stage 1 sets the hookload gate to the explicit value or max(1.25 × heaviest string, 750,000 lbf). The mud gate is the explicit value, else the well's maximum circulating pressure, else 7,500 psi, and the drawworks gate defaults to 1,500 HP [S]. Stage 3 fails a rig on each unmet gate, with a numeric gate met when <code>within_limit(gate, value)</code>, so equality within a relative 1e-9 passes [S]. Stage 4 scores five dimensions, each from 0 to 1. Capability margin is the mean over the three numeric gates of min(1, max(0, (value − gate) / gate / 0.5)). Pad mobility is min(1, walk speed / 100 ft/hr). Automation and digital is 0.5 × automation + 0.5 × data interoperability. Power and emissions is 0.6 × AC + 0.4 × bi-fuel or grid power. HT readiness is the prior clipped to 0 to 1. Each dimension is rounded to 4 decimals. The fit is the weighted mean of the rounded dimensions, rounded to 4 decimals [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
@@ -190,7 +202,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s5">5. Worked example</h2>
 <p>Light string, gates 750,000 lbf, 1,500 HP and 7,500 psi. <code>hp_flexrig</code> sits on all three gates, so its margin is 0. Its walk speed of 100 ft/hr gives pad mobility 1, and automation and power are both 1. With the HT prior at 0.5, fit = 0.25 × 0 + 0.20 × 1 + 0.20 × 1 + 0.15 × 1 + 0.20 × 0.5 = 0.6500 [H].</p>
 <p><code>pten_apex</code>: hookload headroom (1,000,000 − 750,000) / 750,000 = 0.3333 gives 0.6667 after the 0.5 saturation. The margin is 0.6667 / 3 = 0.2222. Fit = 0.25 × 0.2222 + 0.55 + 0.20 × 0.2 = 0.64555, shown as {data["cases"]["light_string"]["ranked_rigs"][1]["fit_score"]:.4f} [H].</p>
-<p><code>precision_st1500</code>: headroom 75,000 / 750,000 = 0.1 gives 0.2, so the margin is 0.0667. Fit = 0.25 × 0.0667 + 0.55 + 0.20 × 0.3 = 0.626675, shown as {data["cases"]["light_string"]["ranked_rigs"][2]["fit_score"]:.4f} [H]. <code>nabors_pace_x800</code> skids instead of walking, so it fails the pad gate. With <code>pad_capability="any"</code> it qualifies, and its walk speed of 0 gives fit = 0 + 0 + 0.20 + 0.15 + 0.20 × 0.2 = 0.3900 [H].</p>
+<p><code>precision_st1500</code>: headroom 75,000 / 750,000 = 0.1 gives 0.2, so the margin is 0.0667. Fit = 0.25 × 0.0667 + 0.55 + 0.20 × 0.3 = 0.626675, shown as {data["cases"]["light_string"]["ranked_rigs"][2]["fit_score"]:.4f} [H]. The skidding assumption for <code>nabors_pace_x800</code> fails the pad gate. With <code>pad_capability="any"</code> it qualifies, and its walk speed of 0 gives fit = 0 + 0 + 0.20 + 0.15 + 0.20 × 0.2 = 0.3900 [H].</p>
 <p>Heavy string: 1.25 × 800,000 = {gate("heavy_string"):,.0f} lbf. Only <code>pten_apex</code> (1,000,000 lbf) meets it, with zero hookload margin, so its fit is 0.55 + 0.04 = 0.5900 [H].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_field_development_rig_capability_module_report.py</code> writes the class values, gates and weights out independently of the module. It checks every gate, qualified flag, unmet-gate list, dimension score and fit score against the API replay and the committed <a href="results.json">results.json</a>. A perturbed fit score must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_rig_capability_inputs_7104.py</code> holds the F1 to F4 tests. The comparator is a hand calculation on the same class values; no published rig assessment is compared.</p>
@@ -206,12 +218,12 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>score_rig</code> read the walk speed with <code>float</code> alone. A NaN walk speed gave min(1, NaN) = 1, which is full pad mobility, and a negative walk speed gave a negative score. The walk speed must now be finite and at least zero [S, T].</li>
 <li><b>F2, fixed.</b> <code>derive_required_capability</code> took the heaviest string and the mud pressure unchecked. A mud pressure of −5 psi became the gate, and every rig passed it. A NaN string load gave a NaN hookload gate. The string load must now be finite and at least zero, and a given mud pressure must be finite and positive [S, T].</li>
-<li><b>F3, fixed.</b> Scoring weights were unchecked. A NaN weight gave a NaN fit score, and a negative weight could push the fit outside 0 to 1. Each weight must now be finite and at least zero [S, T].</li>
+<li><b>F3, fixed.</b> Scoring weights were unchecked. A NaN weight gave a NaN fit score, and a negative weight could push the fit outside 0 to 1. Revision A checked weights in <code>assess</code>. Direct calls to <code>score_rig</code> now apply the same finite, nonnegative weight check [S, T].</li>
 <li><b>F4, fixed in revision B.</b> An unknown class key in <code>source</code> gave a rig with no capability values and no warning. The rig failed every numeric gate at 0, so the cause showed only as "hookload 0 &lt; required". <code>resolve_rig</code> now raises ValueError naming the key and the known keys; a candidate without <code>source</code> is still built from its overrides [S, T].</li>
-<li><b>F5, open.</b> The fit is computed from dimension scores already rounded to 4 decimals, so it carries a rounding error of up to 5e-5 [S].</li>
+<li><b>F5, fixed in revision C.</b> The fit was computed from dimension scores already rounded to 4 decimals, so it carried a rounding error of up to 5e-5. Pad mobility 0.00014 and HT readiness 0.00004 at weights 1 and 3 gave 0.0001 / 4 = 0.000025, reported as 0.0, against (0.00014 + 3 &times; 0.00004) / 4 = 0.000065, reported as 0.0001. The fit now uses the unrounded scores and is rounded once; the reported dimension scores are still rounded to 4 decimals [S, T].</li>
 <li><b>F6, open.</b> <code>mud_pump_total_hp</code> is bundled for every class but is not used by any gate or score [S].</li>
-<li><b>F7, open.</b> <code>assess</code> adds the integer <code>_rank</code> to <code>dimension_scores</code>, next to the 0 to 1 scores [S].</li>
-<li>NOT_EVALUATED: the rig-class values and the 750,000 lbf, 1,500 HP and 7,500 psi super-spec floors, which the module attributes to contractor pages and a 10-K filing that were not read here; the 1.25 hookload design factor, the 0.5 margin saturation, the 100 ft/hr walk saturation and the weights, which are unsourced judgement; <code>router</code>, which only writes a file.</li>
+<li><b>F7, fixed in revision C.</b> <code>assess</code> added the integer <code>_rank</code> to <code>dimension_scores</code>, next to the 0 to 1 scores. Each ranked rig now carries <code>rank</code> (1 = best fit among qualified rigs, None if disqualified), and <code>dimension_scores</code> holds only the five scores [S, T].</li>
+<li>NOT_EVALUATED: individual rig configurations and the 750,000 lbf, 1,500 HP and 7,500 psi super-spec floors attributed to a 10-K filing; the 1.25 hookload design factor, the 0.5 margin saturation, the 100 ft/hr walk saturation and the weights, which are unsourced judgement; <code>router</code>, which only writes a file.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>The super-spec floors and the class values should be checked against the cited filings and spec sheets before the screen is used outside education. The remaining #7104 groups include <code>hp_modu_supply.py</code>, <code>cost_estimation.py</code> and the concept-selection modules.</p>
@@ -237,8 +249,9 @@ capability from a well programme, the hard-gate screen of candidate rigs and
 the weighted fit score of the rigs that pass. It works two synthetic well
 programmes with the four bundled rig classes by hand and through the public
 API. Three input defects are fixed (F1 to F3); revision B fixes F4 (an
-unknown rig class key is refused); three findings are open. The
-rig-class values are marketing-grade and are not checked here.
+unknown rig class key is refused); revision C fixes F5 (the fit is taken
+from unrounded scores) and F7 (the rank is its own field); F6 is open. The
+equipment configurations and HT readiness scores are assumed.
 
 Rebuild from the repository root:
 

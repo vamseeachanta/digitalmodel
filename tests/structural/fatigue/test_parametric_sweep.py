@@ -353,7 +353,7 @@ class TestGenerateSweepReport:
         histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
         results = run_sweep(histogram, [1.0, 1.5], [("API", "X")], [25.0, 32.0],
                             [1.0, 2.0], reference_thickness_mm=32.0)
-        html = generate_sweep_report(histogram, results)
+        html = generate_sweep_report(histogram, results, reference_thickness_mm=32.0)
         chart, _ = json.JSONDecoder().raw_decode(html.split("Plotly.newPlot('tornado', ", 1)[1])
         trace = chart["data"][0]
         damage = results.loc[(results.scf == 1.5) & (results.dff == 2.0), "dff_adjusted_damage"]
@@ -507,3 +507,182 @@ class TestIntegration:
         dff_row = df_sens[df_sens["parameter"] == "DFF"].iloc[0]
         expected_sensitivity = base_damage * (dff_values[-1] - dff_values[0])
         assert dff_row["sensitivity"] == pytest.approx(expected_sensitivity, rel=1e-6)
+
+
+# Audit 035
+D = ("DNV", "D")
+HIST = pd.DataFrame({"range": [100.], "count": [3e6]})
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+def test_integer_stress_does_not_wrap(calculate):
+    # DNV-RP-C203 (2011), Table 2-1, in-air D upper branch, 25 mm.
+    histogram = HIST.assign(range=np.array([128], dtype=np.uint8))
+    result = calculate(histogram, [2], [D], [25], [1])
+    expected = 3e6 * 256**3 / 10**12.164
+    if calculate is run_sweep:
+        assert result.damage.iloc[0] == pytest.approx(expected)
+        assert not result.passes_dff.iloc[0]
+    else:
+        np.testing.assert_allclose(result.max_damage, expected)
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+@pytest.mark.parametrize("histogram", [None, HIST.iloc[:0], HIST.assign(range=False)])
+def test_absent_or_boolean_histogram(calculate, histogram):
+    with pytest.raises(ValueError, match="histogram|range"):
+        calculate(histogram, [1], [D], [25], [1])
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+@pytest.mark.parametrize("axis,bad", [
+    ("scf_values", [0]), ("scf_values", [True]), ("scf_values", [None]),
+    ("dff_values", [-1]), ("dff_values", [0]), ("dff_values", [True]),
+    ("dff_values", [np.nan]), ("dff_values", [np.inf]), ("dff_values", ["2"]),
+    ("thickness_values", [True]), ("thickness_values", ["2"]),
+    ("reference_thickness_mm", True), ("curves", [None]),
+    ("curves", []), ("scf_values", []), ("thickness_values", []), ("dff_values", []),
+    ("curves", None), ("scf_values", None), ("thickness_values", None), ("dff_values", None),
+])
+def test_invalid_sweep_axes(calculate, axis, bad):
+    args = dict(scf_values=[1], curves=[("API", "X")], thickness_values=[25], dff_values=[1])
+    args[axis] = bad
+    with pytest.raises(ValueError, match=axis):
+        calculate(HIST, **args)
+
+
+def test_unknown_curve_does_not_shift_sensitivity_labels():
+    result = compute_sensitivity(HIST, [1], [("DNV", "BAD"), D, ("DNV", "F")], [25], [1])
+    row = result.set_index("parameter").loc["S-N Curve"]
+    # DNV-RP-C203 (2011), Table 2-1, in-air D and F upper branches.
+    assert row.min_damage == pytest.approx(3e6 * 100**3 / 10**12.164)
+    assert row.max_damage == pytest.approx(3e6 * 100**3 / 10**11.855)
+    assert (row.min_label, row.max_label) == ("DNV-D", "DNV-F")
+
+
+@pytest.mark.parametrize("flag", [True, np.nan, "False"])
+def test_report_uses_adjusted_damage_for_verdict(flag):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(passes_dff=flag)
+    html = generate_sweep_report(HIST, rows)
+    assert "✓ PASS" not in html and "✗ FAIL" in html
+    assert "Fail:</b> 1" in html
+
+
+@pytest.mark.parametrize("bad", [-1, False, np.inf, "0.2"])
+def test_report_rejects_invalid_adjusted_damage(bad):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(dff_adjusted_damage=bad, passes_dff=True)
+    with pytest.raises(ValueError, match="dff_adjusted_damage"):
+        generate_sweep_report(HIST, rows)
+
+
+def test_report_missing_damage_is_unevaluated():
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(dff_adjusted_damage=None, passes_dff=None)
+    html = generate_sweep_report(HIST, rows)
+    assert "Not evaluated:</b> 1" in html and "✓ PASS" not in html
+
+
+@pytest.mark.parametrize("changes", [
+    {"dff_adjusted_damage": 0.1}, {"dff": 0, "dff_adjusted_damage": 0.},
+    {"damage": False, "dff_adjusted_damage": 0.},
+])
+def test_report_cannot_pass_inconsistent_rows(changes):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(passes_dff=True, **changes)
+    with pytest.raises(ValueError, match="damage|dff"):
+        generate_sweep_report(HIST, rows)
+
+
+# Review round 2: saved damage is recalculated from the histogram.
+OVERFLOW = HIST.assign(range=np.array([128], dtype=np.uint8))
+
+
+@pytest.mark.parametrize("flag", [np.nan, False, True])
+def test_report_refuses_saved_overflow_damage(flag):
+    # Main wrapped uint8 128 x 2 to 0 MPa and saved damage 0. The histogram
+    # gives 3e6 x 256**3 / 10**12.164 = 34.50175212 (DNV-D, 25 mm).
+    saved = run_sweep(OVERFLOW, [2], [D], [25], [1]).assign(
+        damage=0.0, life_factor=np.inf, dff_adjusted_damage=0.0, passes_dff=flag)
+    with pytest.raises(ValueError, match="does not match 34.50175"):
+        generate_sweep_report(OVERFLOW, saved)
+
+
+def test_report_accepts_recalculated_overflow_row_as_fail():
+    rows = run_sweep(OVERFLOW, [2], [D], [25], [1]).assign(passes_dff=np.nan)
+    assert rows.damage.iloc[0] == pytest.approx(3e6 * 256**3 / 10**12.164)
+    html = generate_sweep_report(OVERFLOW, rows)
+    assert "✓ PASS" not in html and "Fail:</b> 1" in html
+
+
+def test_report_refuses_rows_from_another_reference_thickness():
+    histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
+    rows = run_sweep(histogram, [1.0], [("API", "X")], [32.0], [1.0],
+                     reference_thickness_mm=16.0)
+    with pytest.raises(ValueError, match="does not match"):
+        generate_sweep_report(histogram, rows)
+    assert "<html" in generate_sweep_report(histogram, rows, reference_thickness_mm=16.0)
+
+
+@pytest.mark.parametrize("copy_on_write", [False, True])
+@pytest.mark.parametrize("include_known", [False, True])
+def test_report_unknown_saved_curve_is_unevaluated(copy_on_write, include_known):
+    known = run_sweep(HIST, [1], [D], [25], [1])
+    unknown = known.assign(curve_class="BAD", curve_label="DNV-BAD", passes_dff=True)
+    # Independently saved sweeps can both start at row label 0.
+    saved = pd.concat([known, unknown]) if include_known else unknown
+    original = saved.copy()
+    with pd.option_context("mode.copy_on_write", copy_on_write):
+        html = generate_sweep_report(HIST, saved, max_table_rows=np.int32(2))
+    # DNV-D gives 3e6 * 100**3 / 10**12.164 > 1. BAD has no verdict.
+    assert "Not evaluated:</b> 1" in html
+    assert f"Fail:</b> {int(include_known)}" in html
+    assert "Pass:</b> 0" in html and "✓ PASS" not in html
+    scatter, _ = json.JSONDecoder().raw_decode(html.split("Plotly.newPlot('scatter', ", 1)[1])
+    assert all("DNV-BAD" not in trace["name"] for trace in scatter["data"])
+    pd.testing.assert_frame_equal(saved, original)
+
+
+def test_report_checks_counts_even_for_unknown_curves():
+    saved = run_sweep(HIST, [1], [D], [25], [1]).assign(curve_class="BAD", curve_label="DNV-BAD")
+    with pytest.raises(ValueError, match="count"):
+        generate_sweep_report(HIST.assign(count=np.nan), saved)
+
+
+def test_report_requires_results_frame():
+    with pytest.raises(ValueError, match="results"):
+        generate_sweep_report(HIST, None)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("reference_thickness_mm", np.timedelta64(1, "s")),
+    ("max_table_rows", True), ("max_table_rows", np.bool_(True)),
+    ("max_table_rows", np.ma.masked), ("max_table_rows", np.nan),
+    ("max_table_rows", None), ("max_table_rows", np.timedelta64(2, "D")),
+    ("max_table_rows", np.datetime64("2026-01-01")), ("max_table_rows", 1j),
+    ("max_table_rows", "two"), ("max_table_rows", -1), ("max_table_rows", 1.5),
+    ("title", None), ("output_path", False),
+])
+def test_report_checks_options_before_empty_result(field, bad):
+    with pytest.raises(ValueError, match=field):
+        generate_sweep_report(HIST, pd.DataFrame(columns=RESULT_COLS), **{field: bad})
+
+
+@pytest.mark.parametrize("changes", [
+    {"scf": np.nan}, {"scf": 0}, {"scf": True}, {"thickness_mm": None},
+    {"thickness_mm": np.timedelta64(1, "s")}, {"standard": None}, {"curve_class": 3},
+])
+def test_report_refuses_unverifiable_case_inputs(changes):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(**changes)
+    with pytest.raises(ValueError, match="scf|thickness|standard"):
+        generate_sweep_report(HIST, rows)
+
+
+@pytest.mark.parametrize("reference", [True, np.nan, 0, None, np.int32(0)])
+def test_report_refuses_invalid_reference_thickness(reference):
+    rows = run_sweep(HIST, [1], [D], [25], [1])
+    with pytest.raises(ValueError, match="reference_thickness_mm"):
+        generate_sweep_report(HIST, rows, reference_thickness_mm=reference)
+
+
+def test_report_accepts_int32_case_inputs():
+    rows = run_sweep(HIST, [np.int32(1)], [D], [np.int32(25)], [np.int32(1)])
+    rows = rows.astype({"scf": np.int32, "thickness_mm": np.int32, "dff": np.int32})
+    assert "✗ FAIL" in generate_sweep_report(HIST, rows)

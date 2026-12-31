@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 SCREENING_NOTICE = (
@@ -74,11 +75,11 @@ def _corrected_range(s: float, sm: float, correction: str, sut: float | None) ->
 def _damage_of(history: list[float], m: float, a: float, correction: str,
                sut: float | None) -> float:
     """Palmgren-Miner damage of one counting of ``history``."""
-    total = 0.0
-    for c in count_cycles(history):
-        s_eq = _corrected_range(float(c.range_value), float(c.mean_value), correction, sut)
-        total += c.count * (s_eq / a) ** m
-    return total
+    return math.fsum(
+        c.count * (_corrected_range(float(c.range_value), float(c.mean_value),
+                                    correction, sut) / a) ** m
+        for c in count_cycles(history)
+    )
 
 
 def _finite(name: str, value, *, positive: bool = False, nonneg: bool = False) -> float:
@@ -137,7 +138,10 @@ def fatigue_margin_screen(
         Nominal alternating and mean stress [MPa]. Both are multiplied by
         Kf = 1 + q (Kt - 1).
     ultimate_strength_mpa:
-        Ultimate tensile strength Sut [MPa].
+        Ultimate tensile strength Sut [MPa]. The nominal tensile peak
+        (mean + amplitude) and the Kf-amplified mean must be below Sut, or the
+        screen is refused. The Kt elastic peak is not compared with Sut; it is
+        compared with Sy and only warns of local yielding.
     endurance_limit_mpa:
         Uncorrected rotating-beam endurance limit Se' [MPa]. The corrected
         limit is Se = (product of Marin factors) x Se'.
@@ -195,8 +199,16 @@ def fatigue_margin_screen(
     if sa == 0.0:
         raise ValueError("stress_amplitude_mpa must be > 0 for a fatigue screen")
 
+    # Ultimate-strength checks use nominal or Kf stresses, never the Kt elastic
+    # peak: the nominal tensile peak sigma_m,nom + sigma_a,nom and the
+    # Kf-amplified mean Kf sigma_m,nom must each stay below Sut. The elastic
+    # peak Kt (sigma_a,nom + |sigma_m,nom|) is compared only with Sy, below, and
+    # gives a local-yield warning; it may exceed Sut without refusing the case
+    # (25 MPa, 120 MPa, Kt 3: 435 MPa against Sut 430 MPa).
+    if sm_nom + sa_nom >= sut:
+        raise ValueError("nominal tensile peak reaches Sut: fatigue life is not established")
     if sm >= sut:
-        raise ValueError("mean stress (with Kf) reaches Sut: static failure, not a fatigue case")
+        raise ValueError("mean stress (with Kf) reaches Sut: fatigue life is not established")
 
     if sm <= 0.0:
         # Shigley Ch. 6: for a compressive mean the fatigue factor is Se/sigma_a.
@@ -247,7 +259,7 @@ def fatigue_margin_screen(
     a = (f * sut) ** 2 / se
     b = -math.log10(f * sut / se) / 3.0
     s_rev = sa / (1.0 - sm / sut) if sm > 0.0 else sa
-    infinite = s_rev <= se
+    infinite = within_limit(s_rev, se)
     if infinite:
         life = None
     else:
@@ -338,32 +350,37 @@ def rainflow_miner_damage(
         S_eq = S / (1 - (Sm / Sut)^2); ``"none"``. No benefit is taken for a
         compressive mean. Both corrections need ``ultimate_strength_mpa``.
     ultimate_strength_mpa:
-        Sut [MPa] for the mean-stress correction.
+        Sut [MPa]. When supplied, the tensile peak must be below Sut even
+        without a mean-stress correction.
 
     Returns the cycles (range, mean, count 0.5 or 1.0), the cycle matrix
     (counts aggregated by range and mean), the damage of one pass of the
-    history and the number of passes to failure (D = 1).
+    history and equivalent blocks to unit damage (D = 1). Only whole-pass
+    endpoints are evaluated. Fractional equivalent blocks do not locate
+    failure within the last pass, so repeats_to_failure is then None.
     """
     m = _finite("sn_slope_m", sn_slope_m, positive=True)
     a = _finite("sn_intercept", sn_intercept, positive=True)
     if mean_stress_correction not in _CORRECTIONS:
         raise ValueError(f"mean_stress_correction must be one of {', '.join(_CORRECTIONS)}")
     sut = None
-    if mean_stress_correction != "none":
-        if ultimate_strength_mpa is None:
-            raise ValueError(
-                f"mean_stress_correction={mean_stress_correction!r} needs ultimate_strength_mpa"
-            )
-        sut = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
-
-    history = list(stress_history)
+    if mean_stress_correction != "none" and ultimate_strength_mpa is None:
+        raise ValueError(
+            f"mean_stress_correction={mean_stress_correction!r} needs ultimate_strength_mpa"
+        )
+    history = [_finite("stress_history", value) for value in stress_history]
     if not history:
         raise ValueError("stress_history must not be empty")
+    if ultimate_strength_mpa is not None:
+        strength = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
+        if max(history) >= strength:
+            raise ValueError("tensile peak reaches Sut: fatigue damage is not established")
+        if mean_stress_correction != "none":
+            sut = strength
     raw = count_cycles(history)
 
     warnings: list[str] = []
     cycles = []
-    damage = 0.0
     matrix: dict[tuple[float, float], float] = {}
     compressive = False
     for c in raw:
@@ -372,7 +389,6 @@ def rainflow_miner_damage(
         if sut is not None and sm < 0.0:
             compressive = True
         d = c.count * (s_eq / a) ** m
-        damage += d
         cycles.append({
             "range": s,
             "mean": sm,
@@ -383,6 +399,7 @@ def rainflow_miner_damage(
         key = (s, sm)
         matrix[key] = matrix.get(key, 0.0) + float(c.count)
 
+    damage = math.fsum(c["damage"] for c in cycles)
     if compressive:
         warnings.append("compressive-mean cycles: no mean-stress benefit taken")
     if not cycles:
@@ -424,31 +441,33 @@ def rainflow_miner_damage(
             )
 
     not_established: list[str] = []
-    if per_block is not None and per_block > 0.0:
-        if damage >= 1.0:
-            # The affine relation D(n) = per_block n + c holds at whole passes; it
-            # cannot be read backwards to a fraction of the first pass, and doing so
-            # returned a negative repeat count.
-            repeats = None
-            warnings.append(
-                f"unit damage is reached within the first pass (D = {damage:g}): the "
-                "repeated-block relation holds at whole passes only, so no repeat "
-                "count is reported"
-            )
-            not_established.append(
-                "repeats to failure: failure falls inside the first pass; count the "
-                "history itself to place it"
-            )
+    repeats = equivalent = None
+    if damage >= 1.0 or math.isclose(damage, 1.0, rel_tol=1e-15):
+        warnings.append(
+            f"unit damage is reached within the first pass (D = {damage:g}): the "
+            "repeated-block relation holds at whole passes only, so no repeat "
+            "count is reported"
+        )
+        not_established.append(
+            "repeats to failure: failure falls inside the first pass; count the "
+            "history itself to place it"
+        )
+    elif per_block is not None:
+        # D(n) = D(1) + (n - 1) per_block at whole-pass endpoints.
+        equivalent = 1.0 + (1.0 - damage) / per_block
+        whole = round(equivalent, 0)
+        if math.isclose(equivalent, whole, rel_tol=1e-15):
+            repeats = whole
         else:
-            # D(n) = per_block n + c, with c from the first pass; failure at D = 1.
-            repeats = (1.0 - (damage - per_block)) / per_block
-    else:
-        repeats = None
-        if cycles:
             not_established.append(
-                "repeats to failure: the steady-state damage per repeated block is "
-                "not established"
+                "repeats to failure: the failure point within the final pass "
+                "requires counting partial histories"
             )
+    elif cycles:
+        not_established.append(
+            "repeats to failure: the steady-state damage per repeated block is "
+            "not established"
+        )
 
     return {
         "inputs": {
@@ -468,8 +487,11 @@ def rainflow_miner_damage(
         "block_closed": block_closed,
         "residual_half_cycles": residual_half_cycles,
         "steady_state_damage_per_block": per_block,
+        "equivalent_blocks_to_failure": equivalent,
         "repeats_to_failure": repeats,
         "repeats_to_failure_basis": (
+            "Whole-pass endpoints only. Equivalent blocks interpolate between "
+            "endpoints without locating failure within a pass. "
             "D(n) = (damage per repeated block) n + c, with c set by the first pass; "
             "failure at D = 1. For a block that closes on itself the damage per block "
             "is the one-pass damage; otherwise it is the marginal damage of a further "

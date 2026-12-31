@@ -1,5 +1,5 @@
 {
-  "revision": "11",
+  "revision": "13",
   "history": [
     {
       "revision": "0",
@@ -60,8 +60,18 @@
       "revision": "11",
       "date": "2026-12-23",
       "change": "Wall thickness cells, the supplied wall and the minimum passing wall, are shown to three decimals by the engineering register rule 7 (#5438). Comparison values unchanged."
+    },
+    {
+      "revision": "12",
+      "date": "2026-12-27",
+      "change": "API STD 2RD module: burst and collapse pressure capacities use the wall less the corrosion allowance, t_min = t_nom - t_corr, as in the public Orcina description of its API STD 2RD code check; yield tension and moment capacity stay on the nominal wall (#8922). This comparison assumes zero corrosion allowance; comparison values unchanged."
+    },
+    {
+      "revision": "13",
+      "date": "2026-12-30",
+      "change": "API STD 2RD rechecks updated section properties, loads and Method 1 factors. Signed integer loads retain their full magnitude. Comparison values unchanged."
     }
   ],
-  "criteria_sha256": "6baa5214ec98a0493cd6b58276cd879b7c95c00fe33f0e2f1fb80b49a511e023",
+  "criteria_sha256": "075893aa2bb554dcf7c1d177ae31c6581f912c3f24ed135c7800706a93f43cea",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

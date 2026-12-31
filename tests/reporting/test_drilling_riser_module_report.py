@@ -56,7 +56,8 @@ def assert_oracle(data):
     assert w["f1_negative_n_fail"].startswith("ValueError") and "n_fail" in w["f1_negative_n_fail"]
     assert w["f1_negative_demand"].startswith("ValueError")
     assert w["f2_fractional_n_fail"].startswith("ValueError")
-    close(w["f3_depth_share_1_5_kn"], -200.0)
+    assert w["f3_depth_share_1_5"].startswith("ValueError: depth_factor")
+    assert w["f4_fractional_count"].startswith(("ValueError", "TypeError")) and "count" in w["f4_fractional_count"]
     for p in data["mud_sweep"]:
         t_sr, t_min, capacity, util = chain(p["mud_density_kn_m3"])
         close(p["t_srmin_kn"], t_sr)
@@ -128,7 +129,12 @@ def assert_tool_oracle(data):
     close(t["spacing_zero_margin_m"], 1.2 + 9.0)
     for p in t["sweep"]:
         close(p["clearance_mm"], (480.0 - p["tool_od_mm"]) / 2)
-    assert t["sweep"][-1]["clearance_mm"] < 0  # F11, open
+    assert t["sweep"][-1]["clearance_mm"] < 0  # sign kept; F11 fixed by the check below
+    # Revision V (F11): 15.0 - 12.7 = 2.3 mm passes; (480 - 490) / 2 - 0 = -5.0 mm fails.
+    close(t["check_pass"]["margin_mm"], (480.0 - 450.0) / 2 - 12.7)
+    assert t["check_pass"]["passes"] is True
+    close(t["check_oversize"]["margin_mm"], (480.0 - 490.0) / 2)
+    assert t["check_oversize"]["passes"] is False
     for key in ("f10_minimum_id", "f10_spacing"):
         assert t[key].startswith("ValueError") and "float range" in t[key], key
 
@@ -755,6 +761,18 @@ def test_report_records_revision_r_and_f44_f45_fixed():
     assert "F44, open" not in text and "F45, open" not in text
 
 
+def test_atlas_configuration_sources_and_stackup_lookup():
+    from digitalmodel.drilling_riser.operability_screening import atlas_configuration
+
+    config = atlas_configuration("rsu_a__drilling")
+    assert (config["smys_pa"], config["youngs_modulus_pa"]) == (448e6, 207e9)
+    assert atlas_configuration("rsu_a__bogus") == config
+    assert atlas_configuration("unknown__drilling") == {}
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    row = html.split("operability_screening.atlas_configuration", 1)[1].split("</tr>", 1)[0]
+    assert "RiserSection defaults" in row and "unknown stack-up" in row
+
+
 def _item(text, anchor):
     start = text.index(anchor)
     return text[start:text.index("</li>", start)]
@@ -864,3 +882,9 @@ def test_report_f36_and_f42_state_boolean_outcomes_by_input():
     assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     assert "True and 1,500 m, a 1,501 m string" in changes
+
+
+def test_closed_end_buoyancy_sign():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    displacement = -math.pi / 4 * 1.75 ** 2 * 1000 * 64
+    assert f"&minus;2,405.3 ft&sup3; &times; 64 &asymp; {displacement:,.0f} lb" in page

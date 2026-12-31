@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver or S-N table is used.
 """
+import json
 import math
 from pathlib import Path
 import sys
@@ -14,12 +15,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/structural/fatigue"
+REVIEWED_REVISION = "13233f892e8880f3adc4f145e8d87bb240929c11"
 SPEC = kit.ReportSpec(
     slug="fatigue",
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
+    reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -64,11 +66,72 @@ SPEC = kit.ReportSpec(
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
               "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
-              "It holds the source files for revision G. All calculated results are unchanged."}],
+              "It holds the source files for revision G. All calculated results are unchanged."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Reviewed source revision moved to c7f2f45 for audit 034. "
+              "Damage calculations now separate repeated histogram labels, apply "
+              "rate changes within blocks and check model inputs. "
+              "The worked example results are unchanged."},
+             {"revision": "J", "date": "2026-12-27", "change":
+              "PowerLawSNCurve and BilinearSNCurve now reject non-finite, negative "
+              "and non-numeric stress ranges (#6564 item 5). A NaN previously gave "
+              "infinite life on two-slope power laws and zero cycles on single-slope "
+              "and bilinear curves."},
+             {"revision": "K", "date": "2026-12-27", "change":
+              "Both curves reject byte buffers and nested masked ranges. Extreme "
+              "stresses retain representable lives or raise ValueError. Bilinear "
+              "curves return arrays for numeric sequences."},
+             {"revision": "L", "date": "2026-12-27", "change":
+              "The source review combined the response PSD changes from revision H "
+              "with the stress range checks from revision K. The worked results "
+              "were unchanged."},
+             {"revision": "M", "date": "2026-12-27", "change":
+              "S-N coefficients and slopes are converted to float before evaluation "
+              "so that integer coefficients above int64 no longer produce object "
+              "arrays (#6564). Reviewed source revision 9f02ab2d6b includes these "
+              "changes and the damage corrections from audit 034. The worked "
+              "results are unchanged."},
+             {"revision": "N", "date": "2026-12-28", "change":
+              "Reviewed source revision e4b68435e6 combines the stress range checks "
+              "from revision M with audit 037. S-N curves preserve unsigned slopes, "
+              "validate inputs and handle the Gerber and Walker limits. "
+              "The worked results are unchanged."},
+             {"revision": "O", "date": "2026-12-28", "change":
+              "Reviewed source revision 6a3b62e635 retains revision N and adds "
+              "the spectral checks from audit 035. Static spectra give zero "
+              "cyclic range. Each mode needs a damping ratio and any supplied "
+              "participation factors must be finite and real. "
+              "The worked results are unchanged."},
+             {"revision": "P", "date": "2026-12-28", "change":
+              "Record main commit 108c064c81 for revision O after the squash merge of #8738. "
+              "The bound package and worked results are unchanged."},
+             {"revision": "Q", "date": "2026-12-29", "change":
+              "Branch commit 00f7863b5f includes audit 036. It was merged at "
+              f"https://github.com/vamseeachanta/digitalmodel/commit/{REVIEWED_REVISION}. Rainflow "
+              "rejects masked samples and warns when omitting floating NaN or "
+              "infinity, including in object histories. Histograms retain single "
+              "ranges and clear prior counts. Mean stress extraction applies the "
+              "gate. Batch totals preserve distinct ranges. The worked results "
+              "are unchanged."},
+             {"revision": "R", "date": "2026-12-30", "change":
+              "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
+              "The bound sources and worked results are unchanged."},
+             {"revision": "S", "date": "2026-12-30", "change":
+              "Audit 594 updates damage_accumulation.py and sn_curves.py from baseline 13233f892e. "
+              "Repeated stress levels now share a count in two nonlinear damage models, "
+              "including a histogram indexed by stress range or held in a narrow "
+              "integer column. DNV curves retain their class and environment for reports. "
+              "Stress histories use floating-point arithmetic. The worked example is unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
-                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`."),
+                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`.\n\n"
+                  "The ninth revision updated damage accumulation. Revisions J through M cover\n"
+                  "S-N stress range checks, numeric sequences and large integer coefficients.\n"
+                  "Revision N covers slope and mean stress checks. Revision O checks spectral\n"
+                  "bins and modal inputs and gives zero cyclic range for static spectra.\n"
+                  "Revision Q covers rainflow gaps, masks, gates and range counts.\n"
+                  "The worked example gives the same results."),
 )
 # Synthetic inputs, chosen so every hand value is a short closed form.
 INPUTS = {
@@ -143,7 +206,7 @@ def sections(data):
     ])
     return [
         f"<p>The public functions of <code>structural/fatigue</code> reproduce independent hand values for every number in this report: a synthetic power-law S-N curve [H1], ASTM E1049 rainflow counting of a seven-point history [H2], Palmgren-Miner damage {data['miner_damage']:.6e} [H3], the Goodman mean-stress correction [H4] and the closed-form narrow-band (Rayleigh) damage rate {nb['damage_rate_per_s']:.6e} 1/s [H5]. Finding F1 (section 8), fixed for issue #6738: the single-slope inverse now honours the default cycle cap. Standard S-N tables, thickness rules and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p>{inventory}",
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. Audit 594 changes damage_accumulation.py and sn_curves.py. The manifest records both the baseline and the source used for this build. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form. No standard curve, no measured history and no licensed table is used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("S-N curve N = A S^−m", "A = 10¹² MPa³, m = 3, no fatigue limit, cap removed (cutoff_cycles = ∞)", "Synthetic"),
@@ -175,9 +238,25 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from an external scratch directory into the given output directory."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the reviewed main baseline separate from the current source digests.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/damage_accumulation.py"] = (
+        "5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5"
+    )
+    reviewed[f"{PACKAGE}/sn_curves.py"] = (
+        "56398df94cebcbe9d1611db48226eb6e12c46481d49fc683306b1557b20fdc37"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

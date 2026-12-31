@@ -40,6 +40,9 @@ The existing JONSWAP generator still normalizes the retained spectrum to
 
 The 4097-point grid over `.01 <= x <= 8` is a numerical integration choice,
 checked by the independent low-pass test, not a standard requirement.
+Response integration adds the in-band RAO knots. Segments shorter than 128
+wave-grid steps are divided into 128 intervals to resolve narrow peaks.
+Linear interpolation of spectral density preserves the original wave variance.
 For gamma=1, gain one below x=1 and zero above, the significant response is
 `0.5 sqrt(F(1)/F(8))` at Hs=1 m. B2 gives `10.0870 m` analytically for transit,
 with relative acceptance tolerance 1%. This test distinguishes a frequency-
@@ -81,7 +84,8 @@ qualified RAOs remain necessary for design acceptance.
 **B5 — headings and dimensional contracts.**
 `distance = abs((available - requested + 180) mod 360 - 180)`.
 Substitution is limited to half the smallest observed heading step, including
-the wrap step; a single heading supports exact requests only. Symmetry is not
+the wrap step. Equally near columns are ambiguous and the request is rejected.
+A single heading supports exact requests only. Symmetry is not
 inferred. Frequencies shall be finite, distinct, positive rad/s; headings shall
 be finite degrees and unique modulo 360. RAOs shall be finite non-negative
 arrays of shape `(n_frequency, n_heading)`, with translation m/m and rotation
@@ -110,18 +114,44 @@ does not authenticate a project-specific alpha or standards citation.
 
 Issue #2769 acceptance and audit #2747, section 12 require alpha selection
 to account for planned operation period, design significant wave height and
-forecast level. This is an evidence requirement; no standard designation,
-edition, clause, table or selection relationship has been verified here.
-The API does not yet accept those selection inputs or qualified citations.
+forecast level. `alpha_factor.wave_alpha_factor` now selects the wave alpha
+from DNV-OS-H101, October 2011, Sec.4 B702, B705, B707 and B708, Tables 4-1
+to 4-3, checked against the public PDF on rules.dnv.com (values and clause
+numbers only). T_POP in (0, 72] h selects a row; there is no interpolation
+between rows. A selection period above 72 h is outside the tables, but a longer
+operation that can be halted as B506 requires may stay weather restricted,
+with T_POP from B703: forecast interval plus the time to reach the halted
+condition defined there. Design Hs of at least 1 m interpolates linearly between the 1,
+2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
+more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
+meteorologist at site) Table 4-3. The monitoring Tables 4-4 and 4-5 are not
+implemented. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
+values was not checked, so that match is assumed.
 
-Every computed result therefore retains `unverified_screening` and carries
-`citation_sidecar.qualification.status = "NOT_EVALUATED"`. This status concerns
-standards qualification, independently of the numerical point's `evaluated`
-flag. The qualification record explicitly leaves standard designation, edition,
-motion-limit clause, alpha clause/table and evidence reference null.
+`operation_envelope` and `envelope_for_operations` call this selector when
+`planned_operation_period_h` and `design_hs_m` are both given (#6760);
+`forecast_level` defaults to C, Table 4-1, the lowest values. The selected
+alpha replaces the catalogue alpha of table B6 in every point.
+`alpha_source.status` is then `tabulated`, with the table, the three
+dependencies, the catalogue value it replaced and the DNV-ST-N001 status.
+`citation_sidecar.qualification` carries the designation, edition, alpha
+clause, alpha table and evidence reference of the selector. One selection
+input without the other, or `forecast_level` alone, raises `ValueError`;
+the selector's own refusals (T_POP above 72 h, Hs below 1 m, booleans and
+non-finite values) propagate unchanged.
 
-`alpha_source.dependencies` leaves `planned_operation_period_h`, `design_hs_m`
-and `forecast_level` null. Wave peak period `Tp` is not the planned operation
+The motion limits of table B6 still have no standard clause. Every computed
+result therefore carries `citation_sidecar.qualification.status =
+"NOT_EVALUATED"`, with or without a selected alpha, and `limits_status`
+stays `unverified_screening`. This status concerns standards qualification,
+independently of the numerical point's `evaluated` flag;
+`motion_limit_clause` stays null.
+
+Without selection inputs the result keeps the unverified catalogue alpha:
+`alpha_source.status` is `unverified_screening`, its dependencies
+`planned_operation_period_h`, `design_hs_m` and `forecast_level` are null, and
+the qualification record leaves designation, edition, alpha clause/table and
+evidence reference null. Wave peak period `Tp` is not the planned operation
 period; spectral normalization height `hs_ref` is not the design wave height.
 Neither a computed forecast limit nor descriptive `Operation.basis` supplies
 these missing dependencies or authenticates a citation.
@@ -133,8 +163,7 @@ is referenced only when the operation matches its catalogue entry; custom
 operations, including changed operations reusing a catalogue key, carry a null
 `catalogue_table`. Separate results receive independent metadata records.
 
-Later work must confirm the applicable designation, edition and governing
-clauses from authorized references, document alpha selection over the required
-dependencies, and validate citations against the actual inputs before permitting
-qualified status. No licensed standard content or new engineering limit is
+Later work must find a clause or project basis for the motion limits and
+validate citations against the actual inputs before permitting qualified
+status. No licensed standard content or new engineering limit is
 introduced by these gap records.
