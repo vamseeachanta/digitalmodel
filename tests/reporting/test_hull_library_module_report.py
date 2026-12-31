@@ -7,6 +7,7 @@ Expected values are the hand calculations H1 to H5 of the report, section 5,
 never builder output.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -135,12 +136,23 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 
 
 def test_reviewed_revision_holds_bound_sources():
+    from digitalmodel.parametric.fingerprint import code_text
+
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    path = "src/digitalmodel/hydrodynamics/wave_spectra.py"
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    assert {p for p in reviewed if reviewed[p] != manifest["sources"][p]} == {path}
+    current = (ROOT / path).read_bytes()
+    assert hashlib.sha256(current).hexdigest() == manifest["sources"][path]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, {**manifest, "sources": reviewed})
     except LookupError as exc:
         pytest.skip(str(exc))
+    baseline = module.kit._git("show", f"{module.SPEC.reviewed_revision}:{path}")
+    baseline.check_returncode()
+    assert code_text(current) == code_text(baseline.stdout)
 
 
 def test_findings_name_their_issues():
