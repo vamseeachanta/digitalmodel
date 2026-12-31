@@ -6,6 +6,8 @@ DNV RP F105 free-spanning pipeline VIV assessment.
 Public API
 ----------
 FreespanVIVFatigue   Top-level facade — runs the complete F105 assessment
+                     (``assess_long_term``: annual damage over current and
+                     wave-scatter states, see ``span_long_term``)
 PipeSpanInput        Input dataclass
 SpanVIVResult        Output dataclass
 BoundaryConditionF105
@@ -295,6 +297,40 @@ class FreespanVIVFatigue:
         if velocity is None:
             velocity = 0.0
         return replace(inp, wave_velocity_ms=velocity), alpha, KC
+
+    # ------------------------------------------------------------------
+    # Long-term current and wave-scatter damage (#3839 item 4)
+    # ------------------------------------------------------------------
+
+    def assess_long_term(
+        self,
+        states=None,
+        *,
+        current_bins=None,
+        sea_states=None,
+    ):
+        """Annual VIV damage summed over (Uc, Hs, Tp) states, with the governing state.
+
+        Give either ``states`` (a joint table of ``{current_ms, hs_m, tp_s,
+        probability}``) or both ``current_bins`` ((speed, probability) pairs) and
+        ``sea_states`` (``{hs_m, tp_s, probability}``, for example
+        ``span_cases.scatter_sea_states(...)["sea_states"]``), which are combined as
+        independent. Each state replaces the input's current, Hs and Tp and resolves
+        its own Uw, alpha and KC; ``water_depth_m`` must be set and the alpha and KC
+        overrides must be omitted. Returns
+        :class:`span_long_term.LongTermDamageResult`; see that module for the method
+        (DNV-RP-F105 (2006) Sec. 2.6.2) and what is not included.
+        """
+        from .span_long_term import independent_states, joint_states, long_term_damage
+
+        if states is not None:
+            if current_bins is not None or sea_states is not None:
+                raise ValueError("give states, or current_bins with sea_states, not both")
+            return long_term_damage(self, joint_states(states), "joint")
+        if current_bins is None or sea_states is None:
+            raise ValueError("give states, or both current_bins and sea_states")
+        return long_term_damage(
+            self, independent_states(current_bins, sea_states), "independent")
 
     # ------------------------------------------------------------------
     # Multi-current probability-weighted assessment

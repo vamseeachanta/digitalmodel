@@ -716,8 +716,8 @@ class AQWARunner:
         ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
         distinct sources sharing a basename get deterministic ``_2``, ``_3``
         suffixes, and repeat references to the same source reuse its name.
-        A source that already sits in *output_dir* keeps its own name, so
-        no other body's mesh can be copied over it.
+        Reserve entries in the existing output directory, including links.
+        Claim in-directory sources first, even when another body has identical bytes.
 
         The AQWA deck carries the panel geometry inline (``AQWABackend``
         reads each mesh from its source path), so the copied files are
@@ -732,7 +732,7 @@ class AQWARunner:
             )
             sources.append((body.vessel.name, mesh_source))
 
-        names = _DestinationNames()
+        names = _DestinationNames(output_dir)
         # Reserve the names of sources already in the output directory first.
         for _, source in sources:
             source_resolved = source.resolve()
@@ -774,12 +774,17 @@ class AQWARunner:
         ):
             if not mesh_source.exists():
                 continue
+            # Reuse the planner's byte-identical matches without writing.
+            # Exclusive creation also protects entries added after planning;
+            # an entry found there is reused only if every byte matches,
+            # because size and mtime can survive a coordinate change.
             if not dest.exists() or not dest.samefile(mesh_source):
                 try:
                     with mesh_source.open("rb") as source, dest.open("xb") as target:
                         shutil.copyfileobj(source, target)
                 except FileExistsError:
-                    # Size and mtime can survive a coordinate change.
+                    if dest.is_symlink() or not dest.is_file():
+                        raise
                     with mesh_source.open("rb") as source, dest.open("rb") as existing:
                         while chunk := source.read(shutil.COPY_BUFSIZE):
                             if existing.read(len(chunk)) != chunk:
@@ -789,7 +794,7 @@ class AQWARunner:
             if dest.name != mesh_source.name:
                 logger.info(
                     "Mesh '%s' for body '%s' packaged as '%s' "
-                    "(basename shared with another body's mesh)",
+                    "(destination name already taken)",
                     mesh_source,
                     body_name,
                     dest.name,
