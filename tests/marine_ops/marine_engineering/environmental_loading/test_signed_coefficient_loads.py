@@ -74,15 +74,22 @@ def test_regular_grid_at_a_tabulated_point_needs_no_interpolation(monkeypatch):
         pytest.fail("an exact grid lookup invoked the interpolator")
 
     monkeypatch.setattr(RegularGridInterpolator, "__call__", unexpected_interpolation)
-    actual = database.get_coefficients(270, 30000)
+    actual = database.get_coefficients(90, 30000)
     assert (actual.heading, actual.displacement) == (90, 30000)
     assert tuple(getattr(actual, name) for name in COEFFICIENTS) == (-2, -1, 0, 1, 2, 3)
+    # A port heading reads the same knot and reverses CY and CM (#5974).
+    port = database.get_coefficients(270, 30000)
+    assert (port.heading, port.table_heading) == (270, 90)
+    assert tuple(getattr(port, name) for name in COEFFICIENTS) == (-2, 1, 0, 1, -2, -3)
 
 
 @pytest.mark.parametrize("axis", ["heading", "displacement"])
-@pytest.mark.parametrize("low, high", [(-np.inf, 90.0), (-1e308, 1e308)])
-def test_unusable_axis_span_keeps_single_and_batch_lookups_consistent(axis, low, high):
-    """A direct read must not hide an undefined interpolation weight."""
+def test_unusable_axis_span_keeps_single_and_batch_lookups_consistent(axis):
+    """A direct read must not hide an undefined interpolation weight.
+
+    Both endpoints are finite, but their span overflows to infinity.
+    """
+    low, high = -1e308, 1e308
     headings = (low, high) if axis == "heading" else (0, 90)
     displacements = (low, high) if axis == "displacement" else (10000, 30000)
     database = coefficient_database([

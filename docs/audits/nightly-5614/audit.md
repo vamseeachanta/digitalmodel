@@ -61,14 +61,16 @@ The control shifts every result by +1 ULP, including at zero, and the
 output changes. These four uniform shifts leave other rounding patterns
 untested. Pinning OpenBLAS leaves NumPy's dispatch independent.
 
-The merged lookup and main returned identical coefficients by `repr` for
-1,776 queries (10,656 values). The sample generator produced 13 × 3 knots
-for one vessel type and 37 × 15 for each of two larger runs. Requests for
-five and ten vessel types both use the five available types. Each run checked
-all knots, 200 random points and nine edge cases, including folded headings,
-out-of-range values and adjacent floats. The random draws used NumPy
-`default_rng(5614)`, headings from −360° to 720° and displacements from 1 to
-450,000 t. Main's public lookup now rejects NaN before interpolation (#8474).
+After merging main's port-heading signs (#5974), the lookup was compared
+with its own interpolation path (the exact read switched off). Both returned
+identical coefficients and table headings by `repr` for 10,089 queries
+(60,534 values). The sample generator produced 13 × 3 knots for three vessel
+types and 37 × 15 for five and ten requested types. Each run checked every
+knot, each knot ±1 ulp on either axis, the port fold 360 − h, h + 360, NumPy
+`int32` knots, and 500 random points from NumPy `default_rng(5614)`, with
+headings from −360° to 720° and displacements from 1 to 450,000 t. Main's
+public lookup rejects a NaN request (#8474), and its table load rejects
+non-finite headings and displacements (#5974).
 
 A single exact knot on a regular grid with finite coefficients and finite
 axis spans uses the stored mean. Other queries retain the interpolation path.
@@ -77,16 +79,19 @@ which is a knot. The benchmark does not establish off-grid timing.
 
 The FPSO mooring atlas includes the lookup source in its fingerprint, so
 merging main and this lookup change needs a rebuild. Main's published atlas
-`b767e4ef0c3b` uses the corrected surge current area, length × draft (#5973).
-Rebuilding the merged sources with pandas 2.2.3, the version in the published
-Parquet metadata, gave atlas `ac1359e36e86`. At the shipped query (Hs 3.5 m,
-Tp 11 s, depth 1,500 m) it returns 11,352,222.69 N, the mean of the Hs 3 m and
-4 m grid values 11,242,281.67 N and 11,462,163.70 N. The 36 grid tensions
-differ from main's by at most 5.2 × 10⁻¹³ relative. The largest validation
-error, 0.0510832 against the 0.10 limit, differs by 4.8 × 10⁻¹² relative.
-The original rebuild reported identical bytes for main and this branch in
-the same environment. The attribution of the small drift to the build
-environment remains an assumption.
+`d9479ae3795e` uses the corrected surge current area, length × draft (#5973),
+and the port-heading signs (#5974). Rebuilding the merged sources with
+`python -m digitalmodel.parametric.refresh --apply` (pandas 2.3.3, as main's
+Parquet metadata records) gave atlas `e7c4c58eab16`. At the shipped query
+(Hs 3.5 m, Tp 11 s, depth 1,500 m) it returns 11,352,222.69 N, the mean of the
+Hs 3 m and 4 m grid values 11,242,281.67 N and 11,462,163.70 N. The 36 grid
+tensions differ from main's by at most 5.1 × 10⁻¹³ relative. The largest
+validation error, 0.0510832 against the 0.10 limit, and each predicted and
+actual holdout value differ by at most 5.4 × 10⁻¹³ relative. The rebuilt
+Parquet has the same SHA-256 (`aa51d5ca6431`) as main's earlier build
+`4e125f8cd722`, so the drift is not from this lookup. Its cause remains an
+assumption. This branch's earlier rebuild `ac1359e36e86` is superseded and
+removed.
 `test_exact_ocimf_lookup_preserves_the_published_atlas` compares the
 axes, counters, pass flag and sample points exactly, and the tensions, the
 predicted and actual holdout values and the largest validation error to

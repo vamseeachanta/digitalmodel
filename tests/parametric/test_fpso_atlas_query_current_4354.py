@@ -38,12 +38,12 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
 
 
 # Main's published atlas before the #5614 lookup change. It uses the corrected
-# surge current area L x T (#5973), so the rebuild is compared with it, not
-# with an older build.
-PUBLISHED_ID = "b767e4ef0c3b"
+# surge current area L x T (#5973) and the port-heading signs (#5974), so the
+# rebuild is compared with it, not with an older build.
+PUBLISHED_ID = "d9479ae3795e"
 # The rebuild and main differ only in the last digits: the grid tensions by
-# at most 5.2e-13 relative, and the predicted, actual and largest validation
-# errors by at most 4.8e-12 relative. 1e-9 is far above this drift and far
+# at most 5.1e-13 relative, and the predicted, actual and largest validation
+# errors by at most 5.4e-13 relative. 1e-9 is far above this drift and far
 # below any physics change, so those figures are compared at 1e-9 relative.
 # A sample's own rel_error is not: it is |predicted - actual| / |actual|, and
 # at Hs 3.5 m that small difference magnifies drift in either value about
