@@ -5,6 +5,8 @@ from typing import Any, Dict
 
 # Third party imports
 import pandas as pd
+
+from digitalmodel.solvers.orcaflex.opp_config_expansion import grouped_csv_outputs
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -124,17 +126,14 @@ class OPPLinkedStatistics:
             ]
 
         linked_statistics_array = []
-        for key in linked_statistics.keys():
-            file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_" + key + ".csv"
-            file_name_with_path = os.path.join(
-                cfg["Analysis"]["result_folder"], file_name
-            )
-            df = linked_statistics[key]
-
-            df = ou.add_basic_statistics_to_df(df)
-            df.round(csv_decimal).to_csv(file_name_with_path, index=False)
-
-            linked_statistics_array.append({"data": file_name_with_path})
+        folder = cfg["Analysis"]["result_folder"]
+        with grouped_csv_outputs(folder) as stage:
+            for key, frame in linked_statistics.items():
+                file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_" + key + ".csv"
+                path = os.path.join(folder, file_name)
+                df = ou.add_basic_statistics_to_df(frame)
+                df.round(csv_decimal).to_csv(stage(path), index=False)
+                linked_statistics_array.append({"data": path})
 
         # #4951: added to the block, which also holds the other records.
         # #4966: the block is named by meta.basename, as for the summary; a

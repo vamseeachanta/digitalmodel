@@ -197,8 +197,10 @@ def stiffened_caisson_installation(
     - one stiffener: zero shear from the mudline to ``plug_stand_depth_m`` (the
       depth where the plug deforms back to the wall), alpha*su_DSS below it;
     - more stiffeners: above the first, zero when water is trapped (plug stand
-      depth larger than the spacing of the first two) or ``su_remoulded_upper_kpa``
-      when clay is trapped; with clay trapped only the first stiffener bears.
+      depth larger than every stiffener spacing) or ``su_remoulded_upper_kpa``
+      when clay is trapped (plug stand depth at most every spacing); spacings
+      that give both conditions are refused. With clay trapped only the first
+      stiffener bears.
     Stiffener bearing: nc_stiffener * su_av(depth) * ring area. Eq. (A-1) gives
     the plain skirt terms; Eq. (A-2) the required underpressure on the inside
     plan area; Eq. (A-3) the allowable underpressure with the inside shear above.
@@ -230,6 +232,8 @@ def stiffened_caisson_installation(
                      for i, h in enumerate(stiffener_heights_m))
     if any(math.isclose(h1, h0, rel_tol=1e-9) for h0, h1 in zip(heights, heights[1:])):
         raise ValueError("stiffener_heights_m must not repeat a height")
+    if any(_snap(h1 - h0, hs) < hs for h0, h1 in zip(heights, heights[1:])):
+        raise ValueError("stiffener_heights_m give overlapping stiffeners")
     inner = d - 2.0 * t
     if inner <= 0.0 or math.isclose(inner, 0.0, abs_tol=1e-9 * d):
         raise ValueError("wall_thickness_m must be less than half of diameter_m")
@@ -260,8 +264,14 @@ def stiffened_caisson_installation(
             inside = below + _wall_shear(p_in, a, sd0, sdk, min(stand, first_depth),
                                          first_depth)
         else:
-            spacing = embedded[1] - embedded[0]
-            if stand > spacing:
+            # A2.2: water is trapped where the plug stands deeper than the
+            # distance between stiffeners. One inside-wall model holds only
+            # when every compartment has the same condition.
+            water = {stand > h1 - h0 for h0, h1 in zip(embedded, embedded[1:])}
+            if len(water) > 1:
+                raise ValueError("stiffener spacings give water in one compartment and clay in "
+                                 "another; mixed compartment conditions are not modelled")
+            if water.pop():
                 condition = "water trapped between stiffeners"
                 inside = below
             else:

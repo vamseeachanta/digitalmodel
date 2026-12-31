@@ -59,8 +59,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `scale_to_target_spectrum` | Record and target ordinates in one unit, optional weights, to one amplitude factor | [src/digitalmodel/seismic/scaling.py:L66-L105] |
 | `SuiteSelection` | Kept record indices, scale factors, misfits, scaled spectra and geometric-mean spectrum | [src/digitalmodel/seismic/scaling.py:L109-L122] |
 | `select_suite` | Record spectra, target, count and optional factor limits to the best-fitting scaled suite | [src/digitalmodel/seismic/scaling.py:L130-L197] |
-| `SpectralMatch` | Matched record, its PSA (m/s²) at the target periods and the match state | [src/digitalmodel/seismic/matching.py:L37-L44] |
-| `match_to_target_spectrum` | Record, periods (s), target PSA (m/s²) and tolerance to a wavelet-adjusted record; check `converged` | [src/digitalmodel/seismic/matching.py:L64-L133] |
+| `SpectralMatch` | Matched record, its PSA (m/s²) at the target periods and the match state | [src/digitalmodel/seismic/matching.py:L55-L63] |
+| `match_to_target_spectrum` | Record, periods (s), target PSA (m/s²) and tolerance to a wavelet-adjusted record; check `converged` | [src/digitalmodel/seismic/matching.py:L105-L182] |
 | `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L128-L134] |
 | `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L137-L171] |
 | `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L47-L63] |

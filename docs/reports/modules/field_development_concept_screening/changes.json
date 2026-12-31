@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/concept_screening.py: public API review of ProspectSpec, screen_concepts and the four axis estimators, with the six-host screen for an invented 1500 m, 8-well, 300 MMbbl, 120 000 bopd, 80 km oil prospect worked by hand (TLP composite 73.81, governing axis capex). No code change and no published value change; six open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]

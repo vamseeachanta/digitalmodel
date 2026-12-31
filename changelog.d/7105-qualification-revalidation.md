@@ -1,0 +1,1 @@
+- Floating wind (#7105, follow-up to #7780) now checks edited thresholds and criterion weights before scoring. The report gives the full cost confidence description in both the JSON results and the embedded calculation.

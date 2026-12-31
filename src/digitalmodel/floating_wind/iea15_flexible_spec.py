@@ -8,6 +8,7 @@ Split from ``iea15_orcaflex_spec``, which still provides every name here.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 
 from digitalmodel.floating_wind.iea15_orcaflex_spec import _v, build_spec
 
@@ -50,6 +51,9 @@ def tower_sections(data: dict, taper_subsections: int = 4) -> list[dict]:
     end stations. Poisson's ratio follows from the same moduli as
     E / (2 G) - 1.
     """
+    if (isinstance(taper_subsections, bool) or not isinstance(taper_subsections, Integral)
+            or taper_subsections < 1):
+        raise ValueError("taper_subsections must be a positive integer")
     rows = _v(data["floating_tower"])
     moduli = tower_moduli(data)
     sections: list[dict] = []
@@ -121,9 +125,16 @@ def build_flexible_spec(basis: dict, data: dict, **kwargs) -> dict:
     top. Hydrostatics, radiation, damping and mooring are those of the rigid
     spec.
     """
+    system = basis["system"]
+    rows = _v(data["floating_tower"])
+    # Workbook rows 2–21, columns B:K. The design basis also records B:G.
+    if (not isinstance(rows, list) or len(rows) != 20
+            or any(not isinstance(row, list) or len(row) != 10 for row in rows)
+            or [row[:6] for row in rows] != _v(system["tower_table"])
+            or rows[-1][0] != _v(system["tower_top"])):
+        raise ValueError("floating_tower must match all 20 stations and the design tower top")
     kwargs.setdefault("name", "iea15_volturnus_s_flexible_lc0_statics")
     spec = build_spec(basis, data, **kwargs)
-    system = basis["system"]
     fowt = spec["fowt"]
     fowt["representation"] = "flexible"
     hull = fowt["hull"]
@@ -131,7 +142,7 @@ def build_flexible_spec(basis: dict, data: dict, **kwargs) -> dict:
     hull["centre_of_mass"] = list(_v(system["platform_center_of_gravity"]))
     hull["inertia_about_centre_of_mass"] = [[x / 1000.0 for x in row]
                                             for row in _v(system["platform_inertia_cg"])]
-    fowt["tower"] = {"base_elevation": _v(data["floating_tower"])[0][0],
+    fowt["tower"] = {"base_elevation": rows[0][0],
                      "target_segment_length": 5.0, "sections": tower_sections(data)}
     fowt["rna"] = rna_about_own_centre(basis)
     fowt["source_note"] += (

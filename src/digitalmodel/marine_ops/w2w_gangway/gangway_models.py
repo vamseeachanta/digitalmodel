@@ -1,5 +1,6 @@
 """Operating limits for a nominally horizontal, motion-compensated gangway."""
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.citations import Citation
@@ -15,10 +16,19 @@ DNV_ST_0358 = Citation(
 )
 
 
+def _is_boolean(value):
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value.item()
+    return isinstance(value, (bool, np.bool_))
+
+
 def _refuse_booleans(value):
     """Refuse True and False, which pydantic would take as 1 and 0."""
-    items = value if isinstance(value, (tuple, list)) else (value,)
-    if any(isinstance(item, bool) for item in items):
+    if isinstance(value, np.ndarray):
+        items = value.flat
+    else:
+        items = value if isinstance(value, (tuple, list)) else (value,)
+    if any(_is_boolean(item) for item in items):
         raise ValueError("boolean given where a number is required")
     return value
 

@@ -13,10 +13,11 @@ Method
 * Water properties: NIST Chemistry WebBook, SRD 69, "Thermophysical Properties
   of Fluid Systems", water (C7732185), isobar 0.101325 MPa, 15 to 60 degC in
   1 degC steps (IAPWS-95 density and cp, IAPWS 2008 viscosity), retrieved
-  26 Dec 2026; linear between rows. Propylene glycol mixtures (25 % and 50 %)
-  are not tabulated here: their properties are not established in this module,
-  and a glycol loop is screened only with the caller's stated density, cp and
-  viscosity and their source.
+  26 Dec 2026; linear between rows.
+* Aqueous propylene glycol at 25 % and 50 % by mass: CoolProp v7.2.0
+  MPG.json, density, specific_heat and viscosity (Melinder 2010 fit).
+  The assumed screening range for both supply and return is 15 to 60 degC.
+  Use stated properties for other formulations, including inhibitor packages.
 * Segment pressure drop dp = (f L / D + K) rho V^2 / 2 (Darcy-Weisbach). The
   Darcy friction factor is Colebrook-White (Colebrook 1939, J. Inst. Civ. Eng.
   11, 133-156) from the segment roughness, by
@@ -29,26 +30,44 @@ Method
 * Parallel branches between one supply and one return header share one
   pressure drop: each branch flow solves dp_i(Q_i) = dp, and dp is found so
   that the branch flows sum to the total (nested bisection; dp_i is monotone in
-  Q_i). Header and CDU losses are not modelled: the loop pressure drop is the
-  branch pressure drop. dp_i jumps up at Re = 2300 (64/Re to Colebrook), so a
+  Q_i). dp_i jumps up at Re = 2300 (64/Re to Colebrook), so a
   branch can sit on the jump with no flow giving the shared drop. The branch
   drops of the final split are checked against dp: when one differs by more
   than SPLIT_REL_TOL of dp, the split is not established, the loop pressure
   drop is returned as None and the residual is reported.
+* Series losses, when the caller states them: ``series_segments`` (supply and
+  return headers, CDU piping) carry the total flow by the same Darcy-Weisbach
+  and Colebrook form, with ``series_k_factors`` as for one branch; each of
+  ``rated_losses`` (CDU, quick disconnects) is the caller's pressure drop at a
+  rated flow, scaled with the square of the flow, dp = dp_rated (Q / Q_rated)^2
+  (a fixed hydraulic resistance; stated in ``assumptions``). The loop pressure
+  drop is the branch drop plus both. Without them, header, CDU and
+  quick-disconnect losses are not established and the loop drop is the branch
+  drop alone. No series or rated value is built in. Series segments are
+  reported row by row and flagged in transitional flow as branch segments are.
 * Pump operating point: the tabulated pump curve (L/min, kPa; linear between
   points, pressure not rising with flow) intersected with the system curve of
-  the same branches, a closed loop without static head.
-* Junction temperature T_j = T_return + R P: the cold-plate resistance R
-  (junction to local coolant) at the highest coolant temperature in the loop,
-  so a chip at the branch outlet is covered. Spreading and flow dependence of R
-  are inside the caller's R.
+  the same branches, a closed loop without static head. The pressure residual
+  is checked against SPLIT_REL_TOL of the pump pressure at both ends of the
+  final bisection bracket, and the end that meets it is the pump point (an
+  exact crossing on the Re 2300 jump lies at one end): when a segment sits on
+  the jump the system curve can jump across a flat pump curve without meeting
+  it, and the pump point is then not established (pump None, flagged). The
+  parallel split at the pump flow is checked as at the design flow; when it
+  has no equal-drop solution, the system pressure there is not established
+  and neither is the pump point (pump None, flagged).
+* For a single branch, T_j = T_return + R P uses the outlet coolant temperature
+  and the caller's cold-plate resistance, including spreading and flow effects.
+  For parallel branches the mixed return does not establish the hottest outlet.
+  Junction temperature and headroom require individual branch heat loads.
 * ASHRAE TC9.9 liquid-cooling classes W17, W27, W32, W40, W45 and W+ (above
   45 degC), cited by class name: the class number is the upper facility water
   supply temperature in degC. The class is taken for ``facility_supply_temp_c``
-  when given, else for the loop supply temperature with that stated. Lower
-  limits and dew point are not checked.
+  when given, else for the loop supply temperature with that stated. The 2 degC minimum
+  applies to all classes. Dew point is not checked.
 
-Not established by this module: glycol properties, header and CDU losses, pump
+Not established by this module: additive effects, header, CDU and
+quick-disconnect losses not stated by the caller, pump
 efficiency and power (see ``liquid_cooling.pump_power``), and any heat picked
 up from or lost to the room.
 """
@@ -132,11 +151,34 @@ WATER_SOURCE = ("NIST Chemistry WebBook SRD 69, Thermophysical Properties of Flu
 ASHRAE_W_CLASSES: tuple[tuple[str, float], ...] = (
     ("W17", 17.0), ("W27", 27.0), ("W32", 32.0), ("W40", 40.0), ("W45", 45.0),
 )
-ASHRAE_SOURCE = ("ASHRAE TC9.9 liquid-cooling classes W17 to W45 and W+, cited by class name "
+ASHRAE_SOURCE = ("ASHRAE TC9.9 Thermal Guidelines for Data Processing Environments, "
+                 "5th ed. (2021), liquid-cooling classes W17 to W45 and W+, "
+                 "upper limits assumed by class name, clause number not established "
                  "(class number = upper facility water supply temperature, degC)")
 NOTICE = ("Screening estimate for a direct-to-chip loop before CFD; not a design. "
           "Check header, CDU and quick-disconnect losses and the vendor cold-plate data.")
-GLYCOL_NAMES = ("pg25", "pg50", "propylene_glycol", "glycol", "eg25", "eg50")
+PG_SOURCE = (
+    "CoolProp v7.2.0, MPG.json (Melinder 2010), density, specific_heat and viscosity, "
+    "mass fraction. https://github.com/CoolProp/CoolProp/blob/v7.2.0/dev/"
+    "incompressible_liquids/json/MPG.json"
+)
+
+# Reduce the published coefficient matrices at x = 0.25 and 0.50 by mass.
+# Each row i gives sum_j a[i,j] * (x - 0.307031)**j, rounded to 14 significant
+# digits. IncompressibleFluid.cpp (v7.2.0), rho, c and visc use ascending powers
+# of T[K] - 305.8583. The three cubics give kg/m3, J/(kg K) and ln(mu / Pa s).
+_PG_CUBICS = {
+    "pg25": (
+        (1013.6095284285, -0.4863757827474, -0.0029937465275425, 1.4345731910283e-5),
+        (3951.16111317, 2.4064449214782, -0.00095369673824987, -2.0584102726007e-5),
+        (-6.4113954204614, -0.028199759937419, 0.00022757079404635, -1.2943745968601e-6),
+    ),
+    "pg50": (
+        (1030.5352554939, -0.6956532932658, -0.0017979338101139, 1.2135548630283e-5),
+        (3579.0127269146, 3.8368180466497, -0.00035017676087112, 9.15445773993e-7),
+        (-5.5822369545064, -0.037350497060193, 0.00031874440321908, -1.7745486761101e-6),
+    ),
+}
 
 
 def _real(name: str, value: Any) -> float:
@@ -179,13 +221,17 @@ def water_properties(temperature_c: float) -> dict[str, float]:
 def ashrae_liquid_class(supply_temp_c: float) -> str:
     """Lowest ASHRAE W class whose upper supply temperature is at or above ``supply_temp_c``."""
     t = _real("supply_temp_c", supply_temp_c)
+    # ASHRAE Thermal Guidelines, 5th ed., reference card Table 3.1.
+    if t < 2.0:
+        return "not established"
     for name, upper in ASHRAE_W_CLASSES:
         if t <= upper:
             return name
     return "W+"
 
 
-def _coolant(coolant: Any, mean_temp_c: float) -> dict[str, Any]:
+def _coolant(coolant: Any, supply_c: float, rise_k: float) -> dict[str, Any]:
+    mean_temp_c = supply_c + rise_k / 2.0
     if isinstance(coolant, str):
         key = coolant.strip().lower()
         if key == "water":
@@ -194,13 +240,21 @@ def _coolant(coolant: Any, mean_temp_c: float) -> dict[str, Any]:
                     "cp_j_kgk": props["cp_j_kgk"],
                     "dynamic_viscosity_pa_s": props["dynamic_viscosity_pa_s"],
                     "evaluated_at_c": mean_temp_c, "source": WATER_SOURCE}
-        if key in GLYCOL_NAMES or "glycol" in key:
-            raise ValueError(
-                f"coolant {coolant!r}: glycol mixture properties are not established in this "
-                "module; give density_kg_m3, cp_j_kgk, dynamic_viscosity_pa_s and source")
-        raise ValueError(f"coolant must be 'water' or a mapping of properties, got {coolant!r}")
+        if key in _PG_CUBICS:
+            if not 15.0 <= supply_c < supply_c + rise_k <= 60.0:
+                raise ValueError(
+                    f"coolant {key} needs 15 <= supply_temp_c < supply_temp_c + target_dt_c <= 60 degC"
+                )
+            t = mean_temp_c - 32.7083
+            rho, cp, log_mu = (a + t * (b + t * (c + t * d)) for a, b, c, d in _PG_CUBICS[key])
+            return {"name": key, "propylene_glycol_mass_fraction": 0.25 if key == "pg25" else 0.50,
+                    "density_kg_m3": rho, "cp_j_kgk": cp, "dynamic_viscosity_pa_s": math.exp(log_mu),
+                    "evaluated_at_c": mean_temp_c, "source": PG_SOURCE}
     if not isinstance(coolant, Mapping):
-        raise ValueError(f"coolant must be 'water' or a mapping of properties, got {coolant!r}")
+        raise ValueError(
+            "coolant properties not established. Use 'water', 'pg25', 'pg50' or a mapping "
+            "with density_kg_m3, cp_j_kgk, dynamic_viscosity_pa_s and source"
+        )
     source = coolant.get("source")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("a stated coolant needs a non-empty 'source' for its properties")
@@ -248,10 +302,21 @@ def _branches(branch_segments: Any, k_factors: Any) -> list[list[tuple[float, fl
 
 def _segment_state(q: float, seg: tuple[float, float, float, float], rho: float, mu: float):
     length, d, rough, k = seg
-    v = q / (math.pi * d * d / 4.0)
+    area = math.pi * d * d / 4.0
+    if area == 0 or not math.isfinite(area):
+        raise ValueError("diameter_m gives an unrepresentable pipe area")
+    v = q / area
     re = rho * v * d / mu
     f = colebrook_white_friction_factor(re, rough / d)
-    return v, re, f, (f * length / d + k) * rho * v * v / 2.0
+    drop = (f * length / d + k) * rho * v * v / 2.0
+    if not math.isfinite(drop) or drop <= 0:
+        raise ValueError("segment pressure drop is out of range")
+    return v, re, f, drop
+
+
+def _regime(re: float) -> str:
+    return ("laminar" if re < LAMINAR_LIMIT_RE else
+            "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
 
 
 def _branch_dp(q: float, branch, rho: float, mu: float) -> float:
@@ -290,7 +355,57 @@ def _split(total_q: float, branches, rho: float, mu: float) -> tuple[list[float]
     dp = _bisect(lambda p: math.fsum(flow_at(p)), total_q, 0.0, dp_hi)
     flows = flow_at(dp)
     scale = total_q / math.fsum(flows)  # close the last rounding so the flows sum to the total
-    return [q * scale for q in flows], dp
+    flows = [q * scale for q in flows]
+    # At Re 2300 the final flows can all land on the other side of the jump.
+    drops = [_branch_dp(q, b, rho, mu) for q, b in zip(flows, branches)]
+    if min(drops) == max(drops):
+        dp = drops[0]
+    return flows, dp
+
+
+def _split_residual(flows: list[float], dp: float, branches, rho: float, mu: float) -> tuple[float, bool]:
+    """Largest branch drop residual (Pa) of a split and whether it is within SPLIT_REL_TOL of dp."""
+    if len(branches) == 1:
+        return 0.0, True
+    residual = max(abs(_branch_dp(qi, b, rho, mu) - dp) for qi, b in zip(flows, branches))
+    limit = SPLIT_REL_TOL * dp
+    return residual, residual <= limit or math.isclose(residual, limit, rel_tol=1e-9)
+
+
+def _pressure_matches(residual_kpa: float, reference_kpa: float) -> bool:
+    limit = SPLIT_REL_TOL * reference_kpa
+    return residual_kpa <= limit or math.isclose(residual_kpa, limit, rel_tol=1e-9)
+
+
+def _rated_losses(losses: Any) -> list[dict[str, Any]]:
+    """Validate rated losses into dicts of name, pressure drop (kPa), rated flow (L/min), source."""
+    if isinstance(losses, (str, bytes, Mapping)) or not isinstance(losses, Sequence):
+        raise ValueError("rated_losses must be a sequence of mappings")
+    out = []
+    for i, x in enumerate(losses):
+        if not isinstance(x, Mapping):
+            raise ValueError(f"rated_losses[{i}] must be a mapping")
+        name, source = x.get("name"), x.get("source")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"rated_losses[{i}] needs a non-empty name")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError(f"rated_losses[{i}] needs a non-empty source")
+        out.append({"name": name, "source": source,
+                    "rated_pressure_drop_kpa": _nonnegative(f"rated_losses[{i}] pressure_drop_kpa",
+                                                            x.get("pressure_drop_kpa")),
+                    "rated_flow_lpm": _positive(f"rated_losses[{i}] rated_flow_lpm",
+                                                x.get("rated_flow_lpm"))})
+    return out
+
+
+def _series_dp(q: float, series, rated, rho: float, mu: float) -> float:
+    """Pressure drop (Pa) of the series segments and rated losses at total flow q (m3/s)."""
+    if q <= 0:
+        return 0.0
+    q_lpm = q * 60000.0
+    pipe = _branch_dp(q, series, rho, mu) if series else 0.0
+    return math.fsum([pipe] + [x["rated_pressure_drop_kpa"] * 1000.0 * (q_lpm / x["rated_flow_lpm"]) ** 2
+                               for x in rated])
 
 
 def _pump_curve(curve: Any) -> list[tuple[float, float]]:
@@ -330,12 +445,17 @@ def liquid_cooling_loop_screen(
     chip_power_w: float | None = None,
     junction_limit_c: float | None = None,
     facility_supply_temp_c: float | None = None,
+    series_segments: Sequence[Mapping[str, float]] | None = None,
+    series_k_factors: float | Sequence[float] = 0.0,
+    rated_losses: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Screen a direct-to-chip technology cooling loop (see the module docstring).
 
     Args:
         it_load_kw: Heat carried by the loop, kW.
-        coolant: ``"water"`` (NIST rows) or a mapping with ``density_kg_m3``,
+        coolant: ``"water"`` (NIST), ``"pg25"`` or ``"pg50"`` (propylene glycol
+            in water, 25 % or 50 % by mass, supply and return 15 to 60 degC),
+            or a mapping with ``density_kg_m3``,
             ``cp_j_kgk``, ``dynamic_viscosity_pa_s`` and ``source``.
         supply_temp_c: Loop (TCS) supply temperature, degC.
         target_dt_c: Loop temperature rise, K.
@@ -348,12 +468,24 @@ def liquid_cooling_loop_screen(
         chip_power_w: Power of the hottest chip on one cold plate, W.
         junction_limit_c: Allowed junction temperature, degC.
         facility_supply_temp_c: Facility water supply to the CDU, degC.
+        series_segments: Segments in series with the branches that carry the
+            total flow (supply and return headers, CDU piping), each with
+            ``length_m``, ``diameter_m`` and ``roughness_m``.
+        series_k_factors: Minor-loss K of the series segments, as one entry of
+            ``k_factors``; only with ``series_segments``.
+        rated_losses: Component losses in series (CDU, quick disconnects), each
+            a mapping with ``name``, ``pressure_drop_kpa`` at ``rated_flow_lpm``
+            and ``source``; scaled with the square of the flow.
     """
     load_w = _positive("it_load_kw", it_load_kw) * 1000.0
     t_sup = _real("supply_temp_c", supply_temp_c)
     dt = _positive("target_dt_c", target_dt_c)
     t_ret = t_sup + dt
-    props = _coolant(coolant, t_sup + dt / 2.0)
+    if isinstance(coolant, str) and coolant.strip().lower() == "water":
+        # Both endpoints must lie within the NIST liquid-water table.
+        water_properties(t_sup)
+        water_properties(t_ret)
+    props = _coolant(coolant, t_sup, dt)
     rho, cp, mu = props["density_kg_m3"], props["cp_j_kgk"], props["dynamic_viscosity_pa_s"]
     branches = _branches(branch_segments, k_factors)
     pts = None if pump_curve is None else _pump_curve(pump_curve)
@@ -362,21 +494,51 @@ def liquid_cooling_loop_screen(
     p_chip = None if chip_power_w is None else _positive("chip_power_w", chip_power_w)
     t_lim = None if junction_limit_c is None else _real("junction_limit_c", junction_limit_c)
     t_fac = None if facility_supply_temp_c is None else _real("facility_supply_temp_c", facility_supply_temp_c)
+    if series_segments is None:
+        if not (isinstance(series_k_factors, (int, float)) and not isinstance(series_k_factors, bool)
+                and series_k_factors == 0):
+            raise ValueError("series_k_factors needs series_segments")
+        series = []
+    else:
+        series = _branches([series_segments], [series_k_factors])[0]
+    rated = [] if rated_losses is None else _rated_losses(rated_losses)
+    has_series = series_segments is not None or rated_losses is not None
 
     flow = coolant_flow(load_w, t_sup, t_ret, cp, rho)
     q = flow.volume_flow_m3_s
+    if q <= 0:
+        raise ValueError("it_load_kw gives an unrepresentable volume flow")
     flows, dp = _split(q, branches, rho, mu)
+    dp_series = _series_dp(q, series, rated, rho, mu)
     flags: list[str] = []
-    not_established: list[str] = [
-        "header, CDU and quick-disconnect pressure losses (not modelled)",
-    ]
+    assumptions: list[str] = []
+    if "propylene_glycol_mass_fraction" in props:
+        assumptions.append(
+            "Aqueous propylene glycol by mass assumed, with no additive correction. "
+            "Screening range assumed 15 to 60 degC. Properties held at the mean loop temperature."
+        )
+        if t_fac is None:
+            assumptions.append("Loop supply assumed as a proxy for facility water temperature "
+                               "for the W class. Glycol compatibility is not established.")
+    if not has_series:
+        not_established: list[str] = [
+            "header, CDU and quick-disconnect pressure losses (not modelled)",
+        ]
+    else:
+        not_established = []
+        if series_segments is None:
+            not_established.append("header and CDU piping losses (no series_segments given)")
+        if rated_losses is None or not rated:
+            not_established.append("CDU and quick-disconnect losses (no rated_losses given)")
+        if rated:
+            assumptions.append("rated losses scale with the square of the flow, "
+                               "dp = dp_rated (Q / Q_rated)^2 (fixed hydraulic resistance)")
     branch_rows = []
     for i, (qi, b) in enumerate(zip(flows, branches)):
         segs = []
         for j, s in enumerate(b):
             v, re, f, dps = _segment_state(qi, s, rho, mu)
-            regime = ("laminar" if re < LAMINAR_LIMIT_RE else
-                      "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
+            regime = _regime(re)
             if regime == "transitional":
                 flags.append(f"branch {i} segment {j}: transitional flow (Re = {re:.0f}); "
                              "Colebrook value used, friction not established")
@@ -386,6 +548,15 @@ def liquid_cooling_loop_screen(
                             "flow_fraction": qi / q,
                             "pressure_drop_kpa": _branch_dp(qi, b, rho, mu) / 1000.0,
                             "segments": segs})
+    series_rows = []
+    for j, s in enumerate(series):
+        v, re, f, dps = _segment_state(q, s, rho, mu)
+        regime = _regime(re)
+        if regime == "transitional":
+            flags.append(f"series segment {j}: transitional flow (Re = {re:.0f}); "
+                         "Colebrook value used, friction not established")
+        series_rows.append({"velocity_m_s": v, "reynolds": re, "friction_factor": f,
+                            "regime": regime, "pressure_drop_kpa": dps / 1000.0})
     if len(branches) > 1:
         fr = [r["flow_fraction"] for r in branch_rows]
         imbalance = max(fr) / min(fr)
@@ -393,8 +564,7 @@ def liquid_cooling_loop_screen(
     else:
         imbalance = 1.0
         residual_kpa = 0.0
-    limit_kpa = SPLIT_REL_TOL * dp / 1000.0
-    split_ok = residual_kpa <= limit_kpa or math.isclose(residual_kpa, limit_kpa, rel_tol=1e-9)
+    split_ok = _pressure_matches(residual_kpa, dp / 1000.0)
     if not split_ok:
         drops = ", ".join(f"{r['pressure_drop_kpa']:.6f}" for r in branch_rows)
         flags.append(f"parallel split has no equal-drop solution: branch drops {drops} kPa "
@@ -405,11 +575,22 @@ def liquid_cooling_loop_screen(
     pump = None
     if pts is None:
         not_established.append("pump operating point (no pump_curve given)")
+    elif not split_ok:
+        not_established.append("pump duty comparison (parallel split not established at required flow)")
     else:
-        def gap(q_lpm: float) -> float:
+        def system_kpa(q_lpm: float) -> float:
             qq = q_lpm / 60000.0
-            sys_kpa = 0.0 if qq <= 0 else _split(qq, branches, rho, mu)[1] / 1000.0
-            return _interp(pts, q_lpm) - sys_kpa
+            return (0.0 if qq <= 0 else
+                    (_split(qq, branches, rho, mu)[1] + _series_dp(qq, series, rated, rho, mu)) / 1000.0)
+
+        def gap(q_lpm: float) -> float:
+            return _interp(pts, q_lpm) - system_kpa(q_lpm)
+
+        def pump_residual(q_lpm: float) -> tuple[float, bool]:
+            p = _interp(pts, q_lpm)
+            res = abs(p - system_kpa(q_lpm))
+            lim = SPLIT_REL_TOL * p
+            return res, res <= lim or math.isclose(res, lim, rel_tol=1e-9)
 
         lo, hi = pts[0][0], pts[-1][0]
         if gap(lo) < 0 or gap(hi) > 0:
@@ -424,18 +605,43 @@ def liquid_cooling_loop_screen(
                     lo = mid
                 else:
                     hi = mid
-            q_op = 0.5 * (lo + hi)
+            # Both final bracket ends are candidates: an exact crossing on the Re 2300
+            # jump lies at one end, and the bisection midpoint can round to the other.
+            ends = sorted({lo, hi}, key=lambda x: pump_residual(x)[0])
+            q_op = next((x for x in ends if pump_residual(x)[1]), 0.5 * (lo + hi))
             need = flow.volume_flow_lpm
-            pump = {"flow_lpm": q_op, "flow_gpm": q_op / 60000.0 / US_GALLON_M3 * 60.0,
-                    "pressure_kpa": _interp(pts, q_op),
-                    "required_flow_lpm": need,
-                    "flow_margin_pct": (q_op - need) / need * 100.0,
-                    "meets_required_flow": q_op >= need}
-            if q_op < need:
-                flags.append(f"pump delivers {q_op:.1f} L/min against {need:.1f} L/min required")
+            p_op = _interp(pts, q_op)
+            residual_kpa_op, pressure_ok = pump_residual(q_op)
+            qq_op = q_op / 60000.0
+            split_res_op, split_ok_op = (_split_residual(*_split(qq_op, branches, rho, mu), branches, rho, mu)
+                                         if qq_op > 0 else (0.0, True))
+            if pressure_ok and not split_ok_op:
+                flags.append(f"parallel split has no equal-drop solution at the pump flow {q_op:.3f} L/min: "
+                             f"branch drop residual {split_res_op / 1000.0:.6f} kPa (a branch sits on "
+                             "the Re 2300 friction jump); pump point not established")
+                not_established.append("pump operating point (the parallel split at the pump flow has no "
+                                       "equal-drop solution at the Re 2300 laminar/turbulent friction jump)")
+            elif pressure_ok:
+                pump = {"flow_lpm": q_op, "flow_gpm": q_op / 60000.0 / US_GALLON_M3 * 60.0,
+                        "pressure_kpa": p_op, "residual_kpa": residual_kpa_op,
+                        "required_flow_lpm": need,
+                        "flow_margin_pct": (q_op - need) / need * 100.0,
+                        "meets_required_flow": q_op >= need}
+                if q_op < need:
+                    flags.append(f"pump delivers {q_op:.1f} L/min against {need:.1f} L/min required")
+            else:
+                flags.append(f"pump curve and system curve do not meet: at {q_op:.3f} L/min the pump "
+                             f"gives {p_op:.6f} kPa and the system needs {system_kpa(lo):.6f} to "
+                             f"{system_kpa(hi):.6f} kPa either side (a segment sits on the Re 2300 "
+                             "friction jump)")
+                not_established.append("pump operating point (the system curve jumps across the pump "
+                                       "curve at the Re 2300 laminar/turbulent friction jump)")
 
     t_j = headroom = None
-    if r_cp is not None and p_chip is not None:
+    if len(branches) > 1 and r_cp is not None and p_chip is not None:
+        flags.append("mixed return temperature cannot establish parallel branch junction headroom")
+        not_established.append("junction temperature and headroom (missing branch heat loads)")
+    elif r_cp is not None and p_chip is not None:
         t_j = t_ret + r_cp * p_chip
         if t_lim is not None:
             headroom = t_lim - t_j
@@ -455,15 +661,25 @@ def liquid_cooling_loop_screen(
             flags.append("loop supply is not above the facility supply: no CDU approach")
     class_t, basis = (t_fac, "facility_supply_temp_c") if t_fac is not None else (t_sup, "supply_temp_c")
 
-    return {
+    hydraulics = {"loop_pressure_drop_kpa": (dp + dp_series) / 1000.0 if split_ok else None,
+                  "branches": branch_rows, "flow_imbalance_ratio": imbalance,
+                  "split_established": split_ok, "split_max_residual_kpa": residual_kpa}
+    if has_series:
+        q_lpm = flow.volume_flow_lpm
+        hydraulics["branch_pressure_drop_kpa"] = dp / 1000.0 if split_ok else None
+        hydraulics["series_pressure_drop_kpa"] = (_branch_dp(q, series, rho, mu) / 1000.0
+                                                  if series else 0.0)
+        hydraulics["series_segments"] = series_rows
+        hydraulics["rated_losses"] = [
+            {**x, "pressure_drop_kpa": x["rated_pressure_drop_kpa"] * (q_lpm / x["rated_flow_lpm"]) ** 2}
+            for x in rated]
+    result = {
         "inputs": {"it_load_kw": load_w / 1000.0, "supply_temp_c": t_sup, "target_dt_c": dt,
                    "branches": len(branches)},
         "coolant": props,
         "flow": {"mass_flow_kg_s": flow.mass_flow_kg_s, "total_lpm": flow.volume_flow_lpm,
                  "total_gpm": q / US_GALLON_M3 * 60.0},
-        "hydraulics": {"loop_pressure_drop_kpa": dp / 1000.0 if split_ok else None,
-                       "branches": branch_rows, "flow_imbalance_ratio": imbalance,
-                       "split_established": split_ok, "split_max_residual_kpa": residual_kpa},
+        "hydraulics": hydraulics,
         "pump": pump,
         "temperatures": {"supply_temp_c": t_sup, "return_temp_c": t_ret,
                          "approach_temp_k": approach, "junction_temp_c": t_j,
@@ -474,8 +690,13 @@ def liquid_cooling_loop_screen(
         "not_established": not_established,
         "review": [],
         "notice": NOTICE,
-        "references": [WATER_SOURCE if props["name"] == "water" else props["source"],
+        "references": [props["source"],
                        "Colebrook (1939), J. Inst. Civ. Eng. 11, 133-156: Colebrook-White friction",
                        "Darcy-Weisbach with minor losses; K values are caller supplied",
                        ASHRAE_SOURCE],
     }
+    if assumptions or has_series:
+        result["assumptions"] = assumptions
+    if has_series:
+        result["references"] += [f"{x['name']}: {x['source']}" for x in rated]
+    return result

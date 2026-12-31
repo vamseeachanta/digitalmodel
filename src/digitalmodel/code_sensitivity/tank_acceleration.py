@@ -7,7 +7,8 @@ the most onerous load case of one wave-direction group:
 
 Matched groups:
 - ``head``: ABS LC1 to LC4 (mu = 0) against CSR HSM-1/2 and HSA-1/2.
-- ``oblique``: ABS LC7 and LC8 (mu = 60 deg) against CSR OST and OSA, both weather sides.
+- ``oblique``: ABS LC7 and LC8 (mu = 60 deg) against CSR OST and OSA, both weather sides
+  (ABS waves from port as the mirror image of Table 1A, which is written for waves from starboard).
 """
 from __future__ import annotations
 
@@ -40,11 +41,21 @@ def check_inputs(inputs):
     for name in ("length_m", "beam_m", "scantling_draft_m", "draft_m"):
         if inputs[name] <= 0:
             raise ValueError(f"{name} must be positive")
+    if not 0 <= inputs["x_m"] <= inputs["length_m"]:
+        raise ValueError("x_m must lie within the ship length")
+    if abs(inputs["offset_starboard_m"]) > inputs["beam_m"] / 2:
+        raise ValueError("offset_starboard_m cannot exceed half the beam in magnitude")
 
 
 def _envelope(rows):
     """(governing case, its total, the lowest total) over a dict of case -> total."""
     governing = max(rows, key=lambda name: (rows[name], name))
+    return governing, rows[governing], min(rows.values())
+
+
+def _envelope_preferring_starboard(rows):
+    """As _envelope, but a tie goes to the case as written (waves from starboard)."""
+    governing = max(rows, key=lambda name: (rows[name], " " not in name, name))
     return governing, rows[governing], min(rows.values())
 
 
@@ -60,12 +71,18 @@ def run_abs(inputs):
     except ValueError as exc:
         raise NotAvailable(str(exc)) from exc
     # a_v = C_v k_v a_0 g (5C-1-3/5.7.1(c)) does not use the height; it enters only a_l and a_t.
-    point = dict(x_m=inputs["x_m"], height_above_waterline_m=0.0, offset_starboard_m=inputs["offset_starboard_m"])
-    results = {c: m.vertical_acceleration(ship, case=c, **point) for c in ABS_CASES[inputs["sea"]]}
-    governing, total, lowest = _envelope({c: r.total for c, r in results.items()})
+    # Table 1A is written with the waves from starboard. Waves from port are taken as the mirror
+    # image (hull symmetric about the centreline): the case at the mirrored point. The CSR row has
+    # both weather sides (its P and S cases), so the envelope here covers both as well.
+    offset = inputs["offset_starboard_m"]
+    sides = {"": offset, " with waves from port": -offset}
+    points = {c + side: dict(x_m=inputs["x_m"], height_above_waterline_m=0.0, offset_starboard_m=z)
+              for side, z in sides.items() for c in ABS_CASES[inputs["sea"]]}
+    results = {name: m.vertical_acceleration(ship, case=name.split()[0], **point) for name, point in points.items()}
+    governing, total, lowest = _envelope_preferring_starboard({c: r.total for c, r in results.items()})
     r = results[governing]
-    case = m.TABLE_1A[governing]
-    acc = m.point_accelerations(ship, heading_deg=case.heading_deg, **point)
+    case = m.TABLE_1A[governing.split()[0]]
+    acc = m.point_accelerations(ship, heading_deg=case.heading_deg, **points[governing])
     steps = {
         "g": Step(m.G_M_S2, DEFAULT_VALUE, "m/s2"),
         "a0 constant": Step(1.3, RESISTANCE),
@@ -83,9 +100,10 @@ def run_abs(inputs):
     return CodeRun(total, None, steps,
                    "ABS Steel Vessel Rules (July 2014) 5C-1-3/5.7.1(a)-(c), pp. 29-31; 5.7.2(a), pp. 31-32; "
                    "Table 1A, p. 39",
-                   (f"governing case {governing} (of {', '.join(ABS_CASES[inputs['sea']])})",
+                   (f"governing case {governing} (of {', '.join(ABS_CASES[inputs['sea']])}, "
+                    "waves from either side)",
                     "strength formulation, C_dp = 1.0 (rectangular tank, 5C-1-3/5.7.2(d)); "
-                    "Table 1A is written with the waves from starboard"))
+                    "Table 1A is written with the waves from starboard; waves from port are its mirror image"))
 
 
 def run_csr(inputs):

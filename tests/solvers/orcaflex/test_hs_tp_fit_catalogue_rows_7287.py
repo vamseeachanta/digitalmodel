@@ -42,7 +42,6 @@ def test_ndbc_fit_uses_every_valid_hour_of_its_row(row_id, pairs):
     assert diag["hours_in_file"] == row["record"]["record_hours"] == 43824
     assert diag["row_id"] == row_id
     assert diag["citation_id"] == row["citation_id"]
-    # NDBC DPD is the dominant period, not a spectral peak period.
     assert diag["period_basis"] == "dominant_wave_period_dpd"
 
 
@@ -79,12 +78,27 @@ def test_ndbc_conditional_tp_matches_binned_record(row_id):
         assert model == pytest.approx(math.exp(b["ln_tp_mean"]), rel=0.03), b["hs_mean_m"]
 
 
+def test_ndbc_dpd_at_spectral_peak():
+    # NDBC Measurement Descriptions and Units (DPD). A peak at 0.14 Hz
+    # gives the period held for 44008 on 2019-05-11 at 05:00 UTC.
+    rows = wave_scatter.read_hourly(wave_scatter.NDBC_44008_2019_2023)
+    dpd = next(r["tp_s"] for r in rows if r["time_utc"].isoformat() == "2019-05-11T05:00:00+00:00")
+    assert dpd == round(1 / 0.14, 2) == 7.14
+
+
 def test_ndbc_44008_lowest_bin_residual_is_reported():
-    # The 0-0.5 m bin of 44008 (310 h) holds long-period swell at low Hs:
-    # record mean Tp 8.58 s against a fitted 7.1 s, ln residual -0.188.
+    rows = wave_scatter.read_hourly(wave_scatter.NDBC_44008_2019_2023)
+    periods = [r["tp_s"] for r in rows if r["hs_m"] is not None and r["hs_m"] < 0.5
+               and r["tp_s"] is not None]
+    arithmetic_mean = math.fsum(periods) / len(periods)
+    assert arithmetic_mean == pytest.approx(8.9205, abs=0.00005)
     bins = fit_wave_scatter_row("ndbc-44008-2019-2023", hs_path=HS, tp_path=TP)["diagnostics"]["bins"]
     low = bins[0]
     assert (low["hs_low_m"], low["count"]) == (0.0, 310)
+    geometric_mean = math.exp(low["ln_tp_mean"])
+    fitted_median = math.exp(low["ln_tp_mean"] + low["ln_tp_mean_residual"])
+    assert geometric_mean == pytest.approx(8.58, abs=0.005)
+    assert fitted_median == pytest.approx(7.11, abs=0.005)
     assert low["ln_tp_mean_residual"] == pytest.approx(-0.188, abs=0.002)
 
 

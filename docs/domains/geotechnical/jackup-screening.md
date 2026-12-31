@@ -157,6 +157,14 @@ clay branch, including a sand-plug contribution. Conical-base calculations requi
 sand thickness divided by equivalent diameter between 0.16 and 1.0, and a base
 angle greater than 7.0 degrees. Inputs outside these bounds are rejected.
 
+For the two-layer method, `spudcan_cases.evaluate_case` requires sand
+from the mudline to the clay top. The clay layer must include `bottom_m: null`
+to state the half-space assumption. A missing field or a finite bottom cannot
+establish that assumption. The cone angle must agree in the geometry and
+method assumptions. Water depth is non-negative. Both the preload and its
+factor must be positive. The separate successive-pair method uses finite
+layer extents.
+
 Clay strength is evaluated as interface strength plus gradient times depth below
 the interface, following equation 1's definition in Hossain. The collection warns
 that depth origins must be reconciled rather than inferred from column labels.
@@ -429,7 +437,7 @@ illustrative numerical results, not site limits.
 | Frozen checkout | Git Windows-style text filters preserve all four frozen files; deliberate CRLF tampering still raises a digest error | Linux filter probe covers checkout conversion; native Windows execution remains untested. |
 | Environmental inputs | Frozen-source digests, annual NOAA replay, independent Gumbel moments/quantiles and injected existing client transports | Checks reproducibility and propagation into loads; qualified ERA5, depth and joint extremes remain open. |
 | Gulf Site 3 | Research peak 46.6 MN; calculated 46.5 MN, a 0.3% difference. Published preload 35.6 MN does not reach the calculated peak. | Numerical comparison agrees within the 1.0% test tolerance; no installation acceptance is inferred. |
-| Gulf Site 2 | Published punch-through and final depth 15.8–18.5 m at 53.4 MN preload; calculated peak 60.0 MN and static peak-recovery depth 11.1 m | **Disagreement:** the earlier formulation does not trigger at the published preload and underestimates recovery depth. This is a documented false negative, not validation success. |
+| Gulf Site 2 | Published punch-through and final depth 15.8–18.5 m at 53.4 MN preload; calculated peak 60.0 MN and static peak-recovery depth 11.1 m | **Disagreement:** with the illustrative critical-state friction and crushing strength, this screen does not trigger at the published preload and underestimates recovery depth. The miss is this screen's, not validation success: the source's own Hu et al. (2015) evaluation does estimate the Site 2 punch-through (Hossain et al. 2019, section 4.1(c)). |
 | Equilibrium | Independent vertical force and biaxial moment sums | Checks sign conventions, unequal reactions and the centroid load case. |
 | Boundaries | Invalid numbers, geometry, layer ratios, preload, missing input, digest mismatch and grid re-entry | Rejects incomplete or out-of-domain evaluation. |
 | Existing operation envelope | Existing motion-envelope regression suite | Retains the existing floating-vessel calculation while adding a separate static entry point. |
@@ -439,7 +447,61 @@ an observation. Hossain's later paper evaluates subsequent formulations and also
 records method limitations. Agreement at one case and arithmetic tests cannot
 qualify a penetration model across layered Gulf soils.
 
-## Remaining work
+## Four-layer Site 1 at 35.5 MN
+
+**Review both capacity losses.** The assumed curve reaches the preload at
+14.746 m, 0.254 m short of the shallowest reported final penetration
+(15–21 m). The field classification of punch-through is **not established**.
+The reported leg run and settlement do not establish that classification.
+Screening result. Verify with a qualified engineer before use.
+
+The [public catalogue](../../../data/spudcan_penetration/sources.yml) records
+Hossain et al. (2019), accepted manuscript, Tables 1–2 (pp. 29–30) and
+§4.1(a) (p. 15). The comparator uses those transcribed values. A published
+Site 1 peak in kN is not established. The local reactions use
+[Hu et al. (2015), Eqs 4–14](https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-11.pdf).
+The multi-layer extension is **assumed**. No standard compliance is inferred.
+
+Each sand layer starts a local two-layer calculation with D = 12.1 m,
+A = 114.7 m² and the same preload. The assumed critical-state angle is 31°,
+log crushing strength is 10 (kPa basis) and cone angle is 13°. The implicit
+solve uses relative density. The tabulated friction and dilation angles are
+retained for context. Prior surcharge, plug carry-over and interaction between
+pairs are excluded. The curve joins each preceding clay base (initially the
+mudline) to the next local sand peak and then to the clay interface with
+assumed straight segments. Depth is measured at the bearing plane below mudline.
+
+| Depth (m) | Reaction (MN) | Calculation |
+| ---: | ---: | --- |
+| 0.324 | 15.753 | Upper sand, 0.12 × 2.7 m. Zero gradient assumed for this peak because the Hu solver excludes negative gradients. |
+| 2.700 | 16.615 | Upper clay interface, 10.30 kPa strength |
+| 6.100 | 15.453 | Upper clay base, 10.30 − 0.23 × 3.4 = 9.518 kPa |
+| 6.652 | 28.481 | Lower sand, 6.1 + 0.12 × 4.6 m |
+| 10.700 | 27.393 | Lower clay interface, 14.49 kPa strength |
+| 27.100 | 60.258 | Lower clay base, 14.49 + 1.19 × 16.4 = 34.006 kPa |
+
+Table. Site 1 curve anchors at the published preload.
+
+By hand, the lower clay reaction at its top is
+114.7 × [(10.5 + 11 × 4.6 / 12.1) × 14.49 + 0.9 × 4.6 × 6.3] =
+27,392.83 kN. The static support depth is
+10.7 + (35,500 − 27,392.83) / [114.7 × (10.5 + 11 × 4.6 / 12.1) × 1.19].
+An independent solve in relative dilatancy gives 0.15259809 and 0.09441920,
+or 137.34217 and 248.30937 kPa for the two sand peaks. The test compares
+reactions within 3 × 10⁻⁸ relative tolerance.
+
+The 35.5 MN load exceeds the two loss thresholds by 18.885 and 7.019 MN.
+At an assumed 60% preload (21.3 MN) only the first loss is reached.
+Equality at a descending peak counts as reached. Static support requires
+a rising crossing with resistance above the load within the investigation.
+At twice preload (71 MN) support is not established. No extrapolation or
+dynamic arrest prediction is made.
+
+Run `python -m pytest tests/geotechnical/test_spudcan_layered_cases_7321.py`
+to reproduce the cases and the separate local check against the published
+Site 3 peak of 46.6 MN (Hossain et al. 2019, §4.1(c), p. 16, 1% tolerance).
+
+## Continual improvement
 
 Supply qualified ERA5 snapshots and numerical GEBCO depth under suitable reuse
 terms, qualify the illustrative extreme-value fit and supply a joint-loading analysis. Audit observation

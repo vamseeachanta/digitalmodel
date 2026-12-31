@@ -34,7 +34,9 @@ Document layout (schema ``digitalmodel.collapse_result/1``)::
 Every section is optional, but at least one must be present. An absent
 section, and a pile section without capacities, is listed in
 ``not_evaluated`` with a note; it is never read as a pass. Unknown keys are
-refused so that a misspelt section is not silently dropped. JSON ``NaN`` and
+refused so that a misspelt section is not silently dropped. A key repeated
+within one JSON object (a section, a curve field or an id) is refused, so that
+an earlier value is not silently replaced by a later one. JSON ``NaN`` and
 ``Infinity`` constants are refused. Value checks are those of each summary.
 
 CSV form: ``collapse_document_from_csv`` turns one long-form CSV with the
@@ -111,6 +113,22 @@ def _refuse_constant(name: str) -> float:
     raise ValueError(f"JSON constant {name} is not a finite number")
 
 
+def _refuse_repeated_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """``object_pairs_hook`` for ``json.loads``: build the object, refusing a repeated key.
+
+    Domain: the (key, value) pairs of one JSON object as the JSON parser gives
+    them; keys are always ``str``. Values are not checked here; each summary
+    checks its own (``digitalmodel.common.validate`` or ``_screening``).
+    """
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"JSON key {key!r} is repeated in one object; "
+                             "each section, field and id may appear once")
+        obj[key] = value
+    return obj
+
+
 CSV_HEADER = ("section", "id", "value")
 CSV_SCALARS = ("reference_base_shear_n", "design_base_shear_n", "uc_limit")
 CSV_ID_SECTIONS = ("member_uc", "joint_uc", "pile_axial_compression_kn", "pile_axial_tension_kn")
@@ -133,7 +151,10 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
     and is checked further by ``read_collapse_result``.
     """
     with Path(source).open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.reader(handle))
+        try:
+            rows = list(csv.reader(handle, strict=True))
+        except csv.Error as exc:
+            raise ValueError(f"malformed CSV: {exc}") from exc
     if not rows or tuple(c.strip() for c in rows[0]) != CSV_HEADER:
         raise ValueError(f"the CSV header must be {','.join(CSV_HEADER)}")
     doc: dict[str, object] = {}
@@ -143,11 +164,13 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
     sections: dict[str, dict[str, float]] = {}
     count = 0
     for line, row in enumerate(rows[1:], start=2):
-        if not any(c.strip() for c in row):
+        if not row:
             continue
         if len(row) != 3:
             raise ValueError(f"line {line}: expected 3 fields, got {len(row)}")
-        section, key, text = (c.strip() for c in row)
+        section, key, text = row[0].strip(), row[1], row[2].strip()
+        if section not in CSV_ID_SECTIONS:
+            key = key.strip()
         where = f"line {line} ({section})"
         count += 1
         if section == "schema":
@@ -173,7 +196,7 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
             curve_steps.append(step)
             curve_factors.append(_csv_number(text, where))
         elif section in CSV_ID_SECTIONS:
-            if not key:
+            if not key.strip():
                 raise ValueError(f"{where}: a {section} row needs an id")
             entries = sections.setdefault(section, {})
             if key in entries:
@@ -204,7 +227,8 @@ def _load(source: Mapping[str, object] | str | PathLike[str]) -> Mapping[str, ob
     if Path(source).suffix.lower() == ".csv":
         return collapse_document_from_csv(source)
     text = Path(source).read_text(encoding="utf-8")
-    doc = json.loads(text, parse_constant=_refuse_constant)
+    doc = json.loads(text, parse_constant=_refuse_constant,
+                     object_pairs_hook=_refuse_repeated_keys)
     if not isinstance(doc, Mapping):
         raise ValueError("a collapse-result document must be a JSON object")
     return doc

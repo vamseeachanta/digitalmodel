@@ -69,6 +69,12 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     # Atlas 16554ca09c6b: studless chain mass 0.0199 d^2 kg/m (Orcina / Ramnas,
     # #4363) replaces the uncited 0.0277 d^2, and the tension changes from
     # 8430303.276736258 N (atlas aba5d84c1721), -8.60 %.
-    assert result["value"] == pytest.approx(7705192.481998112, rel=1e-6)
+    # Atlas 1d73d677660f uses a surge current area of L x T (#5973). The
+    # tension changes from 7705192.481998112 N, +47.33 %.
+    # Merge ce582fe5f retains both 1d73d677660f and main's 74268f87f0d3.
+    # Rebuilding with the lookup checks (#7849) gives c5bd59835f43, with
+    # all 36 tensions unchanged from 1d73d677660f, including this midpoint's
+    # two adjacent grid values.
+    assert result["value"] == pytest.approx(11352222.68839392, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

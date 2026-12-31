@@ -221,7 +221,7 @@ def test_submerged_symmetry_boundary_requires_declared_plane_and_closed_rest(axi
         mesh.isy = 0
     for panel in mesh.panels:
         panel.vertices = [
-            [x, y + (1e-9 if defect == "off_plane" else 0), z - 0.01]
+            [x, y + (5.01e-7 if defect == "off_plane" else 0), z - 0.01]
             for x, y, z in panel.vertices
         ]
     if axis == "x":

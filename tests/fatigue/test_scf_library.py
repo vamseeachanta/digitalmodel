@@ -528,7 +528,7 @@ class TestEfthymiouTYIpbValidity6778:
             ("D", 0.0, "D"),
             ("L", -1.0, "L"),
             ("d", 1200.0, "beta"),   # d > D
-            ("d", True, "beta"),     # the model stores 1.0: beta = 0.001
+            ("d", 1.0, "beta"),     # beta = 0.001
             ("t", 6.0, "tau"),
             ("T", 15.0, "gamma"),    # gamma = 33.3 > 32 (test_ipb_angle_exponents uses 20)
             ("L", 1500.0, "alpha"),

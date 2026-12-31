@@ -1,0 +1,1 @@
+- regional metocean catalogue: North Sea region `north_sea_ekofisk_014033` with hourly wind statistics of the Ekofisk oil platform from NOAA ISD 014033-99999 (FM-13 reports only; 2018 to 2021, 2023 and 2024; 47,260 hours, mean 7.851 m/s, Weibull k 2.2021 and scale 8.858 m/s on non-calm hours); anemometer height, averaging, waves, currents and extremes are not established (#7309).

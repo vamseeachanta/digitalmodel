@@ -162,3 +162,54 @@ def test_reader_takes_shaft_friction_of_a_pile_capacity_result_in_tension():
     # Qf = pi x 1.0 x 20 x 0.70711 x 50 = 2221.44 kN; the 353.43 kN tip is not used.
     assert r.tension_piles.governing_fos == pytest.approx(2.22144, abs=1e-5)
     assert r.tension_piles.rows[0].not_established
+
+
+# After-merge read of #7685: a repeated JSON key must be refused, not resolved to the last value.
+_HEAD = '{"schema": "%s", ' % SCHEMA
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Member M1 at UC 1.31 exceeds 1.0; keeping only the last value (0.50) reads as a pass.
+        '"member_uc": {"M1": 1.31, "M1": 0.50}}',
+        '"joint_uc": {"J1": 1.2, "J1": 0.9}}',
+        # The whole section given twice.
+        '"member_uc": {"M1": 1.31}, "member_uc": {"M1": 0.5}}',
+        # uc_limit given twice: 1.31 is over 1.0 but within 2.0.
+        '"uc_limit": 1.0, "uc_limit": 2.0, "member_uc": {"M1": 1.31}}',
+        # load_factors twice: the first list gives RSR 2.6 x 1e7 / 8e6 = 3.25 at collapse.
+        '"load_factor_curve": {"load_factors": [0.0, 1.2, 2.4, 2.6, 2.1], '
+        '"load_factors": [0.0, 1.2], "reference_base_shear_n": 1.0e7, '
+        '"design_base_shear_n": 8.0e6}}',
+        '"schema": "%s", "member_uc": {"M1": 0.5}}' % SCHEMA,
+    ],
+    ids=["member_id", "joint_id", "section", "uc_limit", "curve_key", "schema"],
+)
+def test_repeated_json_key_is_refused(tmp_path, body):
+    path = tmp_path / "repeated.json"
+    path.write_text(_HEAD + body, encoding="utf-8")
+    with pytest.raises(ValueError, match="repeated"):
+        read_collapse_result(path)
+
+
+def test_repeated_pile_id_is_refused(tmp_path):
+    # A1 at 1500 kN: FOS 2574.87 / 1500 = 1.717 < 2.0. Keeping only 100 kN gives 25.75, a pass.
+    path = tmp_path / "repeated_pile.json"
+    path.write_text(_HEAD + '"pile_axial_compression_kn": {"A1": 1500, "A1": 100}}',
+                    encoding="utf-8")
+    cap = _cap()
+    with pytest.raises(ValueError, match="'A1' is repeated"):
+        read_collapse_result(path, pile_capacities={"A1": cap}, required_fos=2.0,
+                             required_fos_source=SOURCE)
+
+
+def test_same_id_in_different_sections_is_accepted(tmp_path):
+    # A repeat is per object: the same id in two sections, or in a nested object, is not a repeat.
+    path = tmp_path / "same_id.json"
+    path.write_text(_HEAD + '"member_uc": {"X1": 1.31}, "joint_uc": {"X1": 0.5}}',
+                    encoding="utf-8")
+    r = read_collapse_result(path)
+    assert r.members.status == "exceeds_limit"
+    assert r.members.governing_uc == pytest.approx(1.31)
+    assert r.joints.status == "within_limit"

@@ -16,10 +16,28 @@ Wavelet (improved tapered cosine), with tau = t - t_j + dt_j:
 
 Basis (assumed, not checked against the source; the paper could not be
 opened): Al Atik and Abrahamson (2010), "An improved method for
-nonstationary spectral matching", Earthquake Spectra 26(3), 601-617. A
-wavelet that runs past either end of the record is cut there, which can
-leave a small velocity or displacement drift; baseline correction
+nonstationary spectral matching", Earthquake Spectra 26(3), 601-617.
+
+Every wavelet leaves the record with a nonzero end velocity, of
+g_j sqrt(pi) exp(-(w'_j g_j)² / 4) per unit amplitude when it lies inside
+the record (small at short periods, larger at long ones), and a wavelet
+that runs past either end of the record is cut there. The matched record
+can therefore drift in velocity and displacement; baseline correction
 (:mod:`digitalmodel.seismic.baseline`) is left to the caller.
+
+Oscillator response (#7446 read). The match is judged on the response to
+the record taken as linear between samples, integrated exactly: with the
+state z = (u, u', ag, ag'), z' = M z is linear with constant coefficients
+over each step h, so z(t + h) = expm(M h) z(t). That gives
+(u, u')[k+1] = A (u, u')[k] + B0 ag[k] + B1 ag[k+1], from rest at the first
+sample. The Newmark average-acceleration step of
+:func:`digitalmodel.seismic.sdof.integrate_sdof` shifts the period by about
+3 % at h = T/10, more than the half-bandwidth of a lightly damped
+oscillator, so matching its PSA would leave the record's true PSA off by
+far more than tolerance_ln. The peak is taken at the samples, as in
+:func:`digitalmodel.seismic.spectrum.elastic_response_spectrum`; between
+samples the response can peak higher (about 5 % at h = T/10 for a
+harmonic response; not a bound).
 """
 
 from __future__ import annotations
@@ -28,6 +46,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.linalg import expm
 
 from digitalmodel.common.validate import finite_values, in_range, positive
 from digitalmodel.seismic.sdof import integrate_sdof
@@ -44,12 +63,34 @@ class SpectralMatch:
     converged: bool
 
 
+def _displacement(time, acc, period, zeta):
+    """Relative displacement at the samples, exact for a piecewise-linear record."""
+    h = float(time[1] - time[0])
+    w = 2.0 * math.pi / period
+    system = np.array([[0.0, 1.0, 0.0, 0.0], [-w * w, -2.0 * zeta * w, -1.0, 0.0],
+                       [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0]])
+    step = expm(system * h)
+    a11, a12, a21, a22 = step[0, 0], step[0, 1], step[1, 0], step[1, 1]
+    c0, c1 = step[0, 3] / h, step[1, 3] / h  # weights of ag[k+1]
+    b0, b1 = step[0, 2] - c0, step[1, 2] - c1  # weights of ag[k]
+    g = acc.tolist()
+    u = [0.0] * len(g)
+    x = v = 0.0
+    for k in range(1, len(g)):
+        x, v = (a11 * x + a12 * v + b0 * g[k - 1] + c0 * g[k],
+                a21 * x + a22 * v + b1 * g[k - 1] + c1 * g[k])
+        u[k] = x
+    result = np.array(u)
+    if not np.all(np.isfinite(result)):
+        raise ValueError("inputs exceed the floating-point range for SDOF response")
+    return result
+
+
 def _peaks(time, acc, periods, zeta):
     index = np.empty(periods.size, dtype=int)
     value = np.empty(periods.size)
     for i, period in enumerate(periods):
-        u = integrate_sdof(time, acc, natural_period_s=float(period),
-                           damping_ratio=zeta).relative_displacement_m
+        u = _displacement(time, acc, float(period), zeta)
         index[i] = int(np.argmax(np.abs(u)))
         value[i] = (2.0 * math.pi / period) ** 2 * u[index[i]]
     return index, value
@@ -84,10 +125,15 @@ def match_to_target_spectrum(
     integer >= 1. Booleans, complex, masked entries, time values, NaN,
     infinity, None and text are refused for every input.
 
-    Returns the matched record even when not converged; check ``converged``.
+    PSA is w² max|u| over the samples, with u integrated exactly for the
+    record taken as linear between samples (module docstring), not with
+    the Newmark step; ``psa_m_s2`` is on that basis.
+
+    Returns the last iterate even when not converged; check ``converged``.
 
     Raises:
-        ValueError: Any input outside the domain above.
+        TypeError: A setting that is None, boolean, complex, a time value or text.
+        ValueError: Any other input outside the domain above.
     """
     time = finite_values("time_s", time_s)
     acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
@@ -102,16 +148,20 @@ def match_to_target_spectrum(
     zeta = in_range("damping_ratio", damping_ratio, 0.0, 1.0,
                     low_inclusive=False, high_inclusive=False)
     tol = positive("tolerance_ln", tolerance_ln)
-    if isinstance(max_iterations, (bool, np.bool_)) or not isinstance(
-        max_iterations, (int, np.integer)
-    ):
+    # positive() refuses booleans, time values (np.timedelta64 included),
+    # complex, None and text first; only whole-number types are left to check.
+    positive("max_iterations", max_iterations)
+    if not isinstance(max_iterations, (int, np.integer)):
         raise ValueError(f"max_iterations must be an integer, got {max_iterations!r}")
-    limit = int(positive("max_iterations", max_iterations))
+    limit = int(max_iterations)
     if time.ndim == 1 and time.size >= 2:
         if time[1] - time[0] > periods.min() / 10.0 * (1.0 + 1e-9):
             raise ValueError("time step exceeds T/10 for the shortest period")
     if acc.ndim == 1 and acc.size and not np.any(acc):
         raise ValueError("ground_acceleration_m_s2 must not be zero at every sample")
+    # One Newmark run checks the record's shape, spacing and range exactly as
+    # integrate_sdof does; the match itself uses the exact recurrence.
+    integrate_sdof(time, acc, natural_period_s=float(periods.min()), damping_ratio=zeta)
     acc = acc.copy()
     iterations = 0
     while True:
@@ -124,8 +174,7 @@ def match_to_target_spectrum(
         response = np.empty((periods.size, periods.size))
         for j, wave in enumerate(wavelets):
             for i, period in enumerate(periods):
-                u = integrate_sdof(time, wave, natural_period_s=float(period),
-                                   damping_ratio=zeta).relative_displacement_m
+                u = _displacement(time, wave, float(period), zeta)
                 response[i, j] = (2.0 * math.pi / period) ** 2 * u[index[i]]
         shortfall = (target - np.abs(peak)) * np.sign(peak)
         amplitude = np.linalg.lstsq(response, shortfall, rcond=None)[0]

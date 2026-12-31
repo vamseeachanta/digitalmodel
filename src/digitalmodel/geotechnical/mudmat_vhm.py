@@ -83,8 +83,9 @@ submerged_unit_weight_kn_m3 finite and >= 0 (not needed for a linear-su soil);
 undrained_shear_strength_kpa and su_mudline_kpa finite and >= 0;
 su_gradient_kpa_per_m finite and > 0; roughness in [0, 1]; friction_angle_deg
 and interface_friction_angle_deg in [0, 90); effective_cohesion_kpa finite and
->= 0; skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or
-False; condition "undrained" or "drained"; resistance factors finite and >= 1.
+>= 0 (unused null cohesion is omitted for undrained soil);
+skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or False;
+condition "undrained" or "drained"; resistance factors finite and >= 1.
 Python and NumPy real numbers are accepted (np.int64, np.float32 included);
 booleans, NumPy booleans, None, NaN, infinities, masked entries, complex,
 datetime and timedelta values (np.timedelta64 included) and text are refused
@@ -105,9 +106,11 @@ the effective base B' x L' with su at base level; above 1 the case fails and
 "sliding with torsion" governs when it is the largest utilisation. Skirt side
 resistance is not counted in it, and torsion does not reduce the bearing
 capacity here (not established). A drained case with the key is refused.
+``vh_envelope`` takes the same optional ``torsion_knm``: each envelope point
+also passes this check, so torsion caps the horizontal reach of the envelope.
 
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion in ``vh_envelope``,
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion's reduction of bearing,
 code factor values and comparisons with load tests.
 """
 
@@ -250,6 +253,16 @@ def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
     return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
 
 
+def _torsion_utilisation(base, soil, vertical: float, horizontal: float, moment: float,
+                         moment_other: float, torsion: float) -> float:
+    """Dunne (2016) H-T sliding utilisation on B' x L' with su at base level."""
+    return horizontal_torsion_sliding(
+        width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
+        length_l_m=base["length_l_m"] - 2.0 * abs(moment_other) / vertical,
+        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal,
+        torsion_knm=torsion)["utilisation"]
+
+
 def _checked_base(base: Any) -> dict[str, Any]:
     """Copy of a geometry dict with its numbers checked (domain: module docstring)."""
     if not isinstance(base, dict):
@@ -287,6 +300,8 @@ def _checked_soil(soil: Any) -> dict[str, Any]:
         if "roughness" in soil:
             out["roughness"] = in_range("roughness", soil["roughness"], 0.0, 1.0)
     elif out["condition"] == "undrained":
+        if out.get("effective_cohesion_kpa") is None:
+            out.pop("effective_cohesion_kpa", None)  # unused, as when omitted
         out["undrained_shear_strength_kpa"] = non_negative(
             "undrained_shear_strength_kpa", soil["undrained_shear_strength_kpa"])
     else:
@@ -344,7 +359,7 @@ def _vertical_upper_bound(base, soil) -> float:
 
 
 def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int,
-           moment_other: float = 0.0) -> float | None:
+           moment_other: float = 0.0, torsion: float = 0.0) -> float | None:
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
@@ -354,14 +369,20 @@ def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: i
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
-                   last * step, (last + 1) * step)
+    vertical = _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
+                       last * step, (last + 1) * step)
+    # B' and L' grow with V, so the torsion check is easiest at the bearing limit:
+    # the upper branch keeps that V when torsion passes there, and has none otherwise.
+    if torsion == 0.0 or _torsion_utilisation(
+            base, soil, vertical, horizontal, moment, moment_other, torsion) <= 1.0:
+        return vertical
+    return None
 
 
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
     n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
-    resistance_factors: dict[str, Any] | None = None,
+    resistance_factors: dict[str, Any] | None = None, torsion_knm: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
@@ -378,6 +399,12 @@ def vh_envelope(
         resistance_factors: Optional {"bearing", "sliding", "source"} given by
             the caller; adds vertical_factored_kn = V / bearing,
             horizontal_factored_kn = H / sliding and resistance_factor_source.
+        torsion_knm: Torsion about the vertical axis (kNm, sign ignored),
+            undrained only. Each point must also pass the Dunne (2016) H-T
+            sliding check on B' x L' with su at base level, as in
+            :func:`evaluate_case`; skirt side resistance is not counted in it
+            and torsion does not reduce the bearing capacity (not
+            established). Default 0: the envelope is unchanged.
 
     Returns:
         [{"horizontal_kn": H, "vertical_kn": V_max}, ...] in increasing H.
@@ -390,12 +417,18 @@ def vh_envelope(
     base, soil = _checked_base(base), _checked_soil(soil)
     moment_knm = finite("moment_knm", moment_knm)
     other = finite("moment_other_axis_knm", moment_other_axis_knm)
+    torsion = abs(finite("torsion_knm", torsion_knm))
+    if torsion > 0.0:
+        _torsion(soil, {"torsion_knm": torsion})
 
     def v_max(horizontal: float) -> float | None:
-        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other)
+        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other, torsion)
 
     v_upper = _vertical_upper_bound(base, soil)
     if v_max(0.0) is None:
+        if torsion > 0.0 and _v_max(base, soil, 0.0, moment_knm, v_upper, grid, other) is not None:
+            raise ValueError("no vertical load is carried at this moment: torsion_knm exceeds "
+                             "the torsion sliding capacity of the effective base")
         raise ValueError("no vertical load is carried at this moment: the base overturns")
     h_upper = _capacity(base, soil, v_upper, 0.0, 0.0).sliding_capacity_kn
     if v_max(h_upper) is not None:
@@ -404,9 +437,11 @@ def vh_envelope(
         h_max = _bisect(lambda h: v_max(h) is not None, 0.0, h_upper, iterations=40)
     points = []
     for index in range(n_points):
-        horizontal = h_max * index / (n_points - 1)
+        horizontal = h_max if index == n_points - 1 else h_max * index / (n_points - 1)
         vertical = v_max(horizontal)
-        point = {"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0}
+        if vertical is None:
+            raise ValueError(f"no vertical solution at horizontal load {horizontal:g} kN")
+        point = {"horizontal_kn": horizontal, "vertical_kn": vertical}
         if factors is not None:
             point.update(vertical_factored_kn=point["vertical_kn"] / factors[0],
                          horizontal_factored_kn=horizontal / factors[1],
@@ -479,9 +514,16 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     resistance_factor_source. On this convention, the one the factored
     envelope of ``vh_envelope`` uses, a load outside the factored envelope
     never passes. An overturned case fails with bearing_utilisation_factored
-    inf. A case with ``torsion_knm`` also fails status_factored when its
-    torsion_sliding_utilisation (unfactored: no torsion factor is applied
-    here) exceeds 1, as ``status`` does. Inputs are checked against the
+    inf. With ``torsion_knm`` the factored check also requires
+    torsion_sliding_utilisation_factored <= 1 at gamma_s H and unchanged
+    torsion, as in the envelope. A load with no horizontal component
+    has sliding utilisation 0, even on a base with no sliding resistance. When
+    H is above the sliding resistance the base slides: governing is
+    "sliding" and bearing_utilisation is nan (not applicable), with a note.
+    ``governing`` describes the unfactored check only. When gamma_s H is above
+    the factored sliding resistance, bearing_utilisation_factored is nan and
+    FACTORED_SLIDES_NOTE is added to ``notes``; ``governing`` keeps the
+    unfactored mode, which can be "bearing". Inputs are checked against the
     domain in the module docstring.
     """
     factors = _resistance_factors(case.get("resistance_factors"))
@@ -498,18 +540,53 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         vertical, horizontal = load["vertical_kn"], load["horizontal_kn"]
         factored = _capacity(base, soil, vertical, factors[1] * horizontal,
                              load["moment_knm"], load["moment_other_axis_knm"])
-        bearing = (factors[0] * vertical / factored.vertical_capacity_kn
-                   if factored.vertical_capacity_kn > 0 else math.inf)
-        sliding = (factors[1] * horizontal / factored.sliding_capacity_kn
-                   if factored.sliding_capacity_kn > 0 else math.inf)
-        worst = max(bearing, sliding)
-    torsion = result.get("torsion_sliding_utilisation")
-    torsion_fails = (torsion is not None and torsion > 1.0
-                     and not math.isclose(torsion, 1.0, rel_tol=1e-9))
+        sliding = _utilisation(factors[1] * horizontal, factored.sliding_capacity_kn)
+        if _slides(factors[1] * horizontal, factored.sliding_capacity_kn):
+            bearing = math.nan
+            result = {**result, "notes": [*result["notes"], FACTORED_SLIDES_NOTE]}
+        else:
+            bearing = _utilisation(factors[0] * vertical, factored.vertical_capacity_kn)
+        worst = _worst(bearing, sliding)
+        if "torsion_sliding_utilisation" in result:
+            utilisation = _torsion_utilisation(
+                base, soil, vertical, factors[1] * horizontal, load["moment_knm"],
+                load["moment_other_axis_knm"], load["torsion_knm"])
+            result["torsion_sliding_utilisation_factored"] = utilisation
+            worst = max(worst, utilisation)
     return {**result, "bearing_utilisation_factored": bearing,
             "sliding_utilisation_factored": sliding,
-            "status_factored": "pass" if worst <= 1.0 and not torsion_fails else "fail",
+            "status_factored": "pass" if worst <= 1.0 else "fail",
             "resistance_factor_source": factors[2]}
+
+
+SLIDES_NOTE = ("bearing utilisation not applicable (nan): the horizontal load exceeds the "
+               "sliding resistance, so the base slides and sliding governs")
+FACTORED_SLIDES_NOTE = ("factored: gamma_s H exceeds the factored sliding resistance; "
+                        "bearing_utilisation_factored not applicable (nan); governing "
+                        "describes the unfactored check")
+
+
+def _utilisation(demand: float, capacity: float) -> float:
+    """demand / capacity; 0 for zero demand whatever the capacity, inf for zero capacity.
+
+    Domain: demand finite and >= 0, capacity finite and >= 0 (checked with
+    :mod:`digitalmodel.common.validate`).
+    """
+    demand = non_negative("demand", demand)
+    capacity = non_negative("capacity", capacity)
+    if demand == 0.0:
+        return 0.0
+    return demand / capacity if capacity > 0.0 else math.inf
+
+
+def _slides(horizontal: float, sliding_capacity: float) -> bool:
+    """True when H is above the sliding resistance (the case's strict pass test, <= 1)."""
+    return horizontal > sliding_capacity
+
+
+def _worst(bearing: float, sliding: float) -> float:
+    """Largest utilisation; a bearing utilisation of nan (the base slides) is skipped."""
+    return sliding if math.isnan(bearing) else max(bearing, sliding)
 
 
 def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
@@ -529,12 +606,17 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
         axis = "L" if "(L - 2e" in str(exc) else "B"
         return {**out, "bearing_utilisation": math.inf, "sliding_utilisation": math.nan,
                 "status": "fail", "governing": f"overturning: {axis} - 2e <= 0"}
-    bearing = vertical / result.vertical_capacity_kn if result.vertical_capacity_kn > 0 else math.inf
-    sliding = horizontal / result.sliding_capacity_kn if result.sliding_capacity_kn > 0 else math.inf
-    governing = "bearing" if bearing >= sliding else "sliding"
+    sliding = _utilisation(horizontal, result.sliding_capacity_kn)
+    notes = list(result.notes)
+    if _slides(horizontal, result.sliding_capacity_kn):
+        bearing, governing = math.nan, "sliding"
+        notes.append(SLIDES_NOTE)
+    else:
+        bearing = _utilisation(vertical, result.vertical_capacity_kn)
+        governing = "bearing" if bearing >= sliding else "sliding"
+    worst = _worst(bearing, sliding)
     out.update(bearing_utilisation=bearing, sliding_utilisation=sliding,
-               status="pass" if max(bearing, sliding) <= 1.0 else "fail", governing=governing,
-               notes=list(result.notes))
+               status="pass" if worst <= 1.0 else "fail", governing=governing, notes=notes)
     if torsion is None:
         return out
     check = horizontal_torsion_sliding(
@@ -542,9 +624,9 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
         length_l_m=base["length_l_m"] - 2.0 * abs(other) / vertical,
         su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal, torsion_knm=torsion)
     utilisation = check["utilisation"]
-    if utilisation > max(bearing, sliding):
+    if utilisation > worst:
         out["governing"] = "sliding with torsion"
-    if utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9):
+    if utilisation > 1.0:
         out["status"] = "fail"
     out["notes"].append("torsion: base interface H-T sliding on B' x L' with su at base level "
                         f"({METHOD_TORSION}); skirt side resistance not counted")

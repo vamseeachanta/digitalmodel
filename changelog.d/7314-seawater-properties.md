@@ -1,0 +1,1 @@
+- `data/seawater_properties`: ITTC 7.5-02-01-03 (2011) Table 3 standard seawater density, viscosity and vapour pressure at 1 to 30 degC (35.16504 g/kg), and `data/marine_growth`: DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth thickness by latitude band and depth with density 1325 kg/m3, with `seawater_at`, `seawater_environment_cases` and `marine_growth_at` (#7314).

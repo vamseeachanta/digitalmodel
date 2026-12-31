@@ -6,6 +6,8 @@ The executable is a stand-in file, the API path is switched off and
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -133,12 +135,58 @@ def test_launch_packet_needs_prepare_and_executable(ship_raos_spec_path, tmp_pat
         runner.launch_packet()
 
 
-def test_relative_output_dir_binds_the_same_files(ship_raos_spec_path, tmp_path, exe, monkeypatch):
+def _reporting_solver(tmp_path):
+    """Stand-in solver that prints its cwd and the SHA-256 of the file it opens."""
+    path = tmp_path / "bin" / "reporting_solver"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(
+        f"#!{sys.executable}\n"
+        "import hashlib, os, sys\n"
+        "print('cwd=' + os.getcwd())\n"
+        "with open(sys.argv[1], 'rb') as f:\n"
+        "    print('sha256=' + hashlib.sha256(f.read()).hexdigest())\n"
+    )
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shebang stand-in solver")
+def test_relative_output_dir_binds_the_same_files(ship_raos_spec_path, tmp_path, monkeypatch):
+    """#7262 follow-up: the solver opens the deck the packet hashed.
+
+    No patched subprocess: a real stand-in solver reports what it opened. An
+    unapproved deck is planted where the relative argv would resolve against
+    the solver's cwd (output_dir), so a mismatch shows as a wrong digest.
+    """
     monkeypatch.chdir(tmp_path)
+    exe = _reporting_solver(tmp_path)
     runner = _runner(ship_raos_spec_path, "out", exe)
     approved = runner.launch_packet()
-    assert approved.argv[1] == str(runner.result.input_file)
+    deck = runner.result.input_file
+    planted = tmp_path / "out" / "out" / deck.name
+    planted.parent.mkdir(parents=True, exist_ok=True)
+    planted.write_text("unapproved deck\n")
     runner = _runner(ship_raos_spec_path, "out", exe, packet=approved)
-    result, run = _execute(runner)
-    assert run.call_count == 1
+    result = runner.execute()
+    assert result.status == RunStatus.COMPLETED, result.error_message
     assert result.launch_packet == approved.to_dict()
+    opened = dict(line.split("=", 1) for line in result.stdout.split())
+    assert opened["sha256"] == approved.inputs[deck.name]
+    assert Path(opened["cwd"]).resolve() == (tmp_path / "out").resolve()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shebang stand-in solver")
+def test_relative_executable_path_binds_the_file_that_was_found(ship_raos_spec_path, tmp_path, monkeypatch):
+    """A relative executable_path is found against the process cwd; the packet
+    and the launch from cwd=output_dir must name that same file."""
+    monkeypatch.chdir(tmp_path)
+    exe = _reporting_solver(tmp_path)
+    rel = exe.relative_to(tmp_path)
+    runner = _runner(ship_raos_spec_path, "out", rel)
+    approved = runner.launch_packet()
+    assert approved.executable == str(exe.resolve())
+    runner = _runner(ship_raos_spec_path, "out", rel, packet=approved)
+    result = runner.execute()
+    assert result.status == RunStatus.COMPLETED, result.error_message
+    opened = dict(line.split("=", 1) for line in result.stdout.split())
+    assert opened["sha256"] == approved.inputs[runner.result.input_file.name]

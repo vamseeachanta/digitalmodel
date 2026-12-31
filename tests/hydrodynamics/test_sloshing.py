@@ -4,6 +4,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics import sloshing as s
@@ -204,8 +205,38 @@ def test_api650_convective_period_refuses_underflowed_depth_ratio():
         s.api650_convective_period(1e300, 1e-300)
 
 
+@pytest.mark.parametrize("field", ["diameter", "fill_height"])
+@pytest.mark.parametrize("ticks", [20, "NaT"])
+def test_api650_refuses_temporal_lengths(field, ticks):
+    np = pytest.importorskip("numpy")
+    dims = {"diameter": 40.0, "fill_height": 20.0}
+    dims[field] = np.timedelta64(ticks, "ns")
+    with pytest.raises(ValueError, match=field):
+        s.api650_convective_period(**dims)
+    with pytest.raises(ValueError):
+        s.router({"geometry": "cylindrical", "diameter": dims["diameter"],
+                  "fill_depth": dims["fill_height"], "excitation_periods": [6.4]})
+
+
 def test_api650_convective_period_accepts_numpy_integers():
     np = pytest.importorskip("numpy")
     assert s.api650_convective_period(np.int64(40), np.int64(20)) == pytest.approx(
         s.api650_convective_period(40.0, 20.0), rel=1e-15
     )
+
+
+@pytest.mark.parametrize("natural,drive", [(6.9, 6.), (np.uint64(9), np.uint64(10))])
+def test_inclusive_resonance(natural, drive):
+    assert s.resonance_check([natural], [drive]) == [natural]
+
+
+def test_oval_period_is_for_an_ellipse_only():
+    # Half ellipse area pi*a*b/2, free surface 2a.
+    assert s.oval_tank_periods(6, 2, .5, 1) == pytest.approx(
+        s.rectangular_tank_periods(6, math.pi / 4, 1))
+    assert "obround" not in s.oval_tank_periods.__doc__
+
+
+def test_excitation_iterator_retains_resonance():
+    result = s.screen_tank("rectangular", 5, length=20, excitation_periods=iter([6.25]))
+    assert result.resonance is True

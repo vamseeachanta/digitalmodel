@@ -35,9 +35,11 @@ BPCS cap: IEC 61511-1 (2016) BPCS layer RRF <= 10, so a claimed PFD 0.01 is
 
 from __future__ import annotations
 
+import datetime
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -192,6 +194,247 @@ def test_shared_element_credits_lower_pfd_only():
     assert result.threats[0].frequency_per_year == pytest.approx(1.0e-3)
     assert result.top_event_frequency_per_year == pytest.approx(3.0e-3)
     assert result.consequences[0].frequency_per_year == pytest.approx(3.0e-5)
+
+
+def test_shared_valve_across_top_event_counts_once():
+    """PR #8750 hand case: 0.1/yr × 0.01 = 0.001/yr, so PFD ≤ 1e-4/0.001."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    data["consequences"][0].update(
+        modifiers=[], tolerable_frequency_per_year=1e-4, tolerable_basis=BASIS
+    )
+    _, trip, _, isolation = data["barriers"]
+    isolation.update(pfd=0.01, elements=["SDV-1"])
+    data["barriers"] = [isolation, trip]
+
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B2").credited
+    mitigation = credit(result, "B4")
+    assert not mitigation.credited
+    assert mitigation.shared_elements == ("SDV-1",)
+    assert mitigation.conflicts_with == "B2"
+    (path,) = result.consequences
+    assert path.unprotected
+    assert path.frequency_per_year == pytest.approx(1e-3)
+    assert path.sif_requirement.sif_needed
+    assert path.sif_requirement.required_pfd == 0.1
+    assert path.sif_requirement.check(0.1).meets
+    assert not path.sif_requirement.check(0.1001).meets
+
+
+def test_independent_mitigation_still_credited_after_shared_valve():
+    """Only B2 and B4 count, even though the dependent B5 claims a lower PFD."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    _, trip, _, isolation = data["barriers"]
+    shared = dict(isolation, barrier_id="B5", elements=["SDV-1", "GD-1"], pfd=0.01)
+    data["barriers"] = [trip, shared, isolation]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B5").conflicts_with == "B2"
+    (path,) = result.consequences
+    assert path.credited_barrier_ids == ("B4",)
+    # 0.1/yr × 0.01 trip × 0.1 ignition × 0.1 independent isolation.
+    assert path.frequency_per_year == pytest.approx(1e-5)
+
+
+def test_mitigation_cannot_reuse_failed_initiator():
+    """A failed valve cannot isolate. Only ignition reduces 0.1/yr to 0.01/yr."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    data["threats"][0]["initiating_elements"] = ["ESDV-1"]
+    data["barriers"] = data["barriers"][-1:]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    mitigation = credit(result, "B4")
+    assert not mitigation.credited
+    assert mitigation.shared_elements == ("ESDV-1",)
+    assert "initiating cause" in mitigation.reason
+    assert result.consequences[0].frequency_per_year == pytest.approx(0.01)
+
+
+def test_same_valve_in_both_trips_withholds_isolation_credit():
+    data = base_data()
+    data["barriers"][2].update(name="T2 trip", elements=["SDV-1"])
+    data["barriers"][-1]["elements"] = ["SDV-1"]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B4").conflicts_with == "B2, B3"
+    assert not credit(result, "B4").credited
+    # Only ignition reduces the combined top-event rate.
+    assert result.top_event_frequency_per_year == pytest.approx(2.1e-3)
+    assert result.consequences[0].frequency_per_year == pytest.approx(2.1e-4)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_sum_mitigated_threats_before_checking_target(reverse):
+    """SDV-1 has already failed on T1 but can still isolate T2."""
+    data = base_data()
+    data["threats"][0]["frequency_per_year"] = 0.8
+    data["barriers"][-1]["elements"] = ["SDV-1"]
+    data["consequences"][0].update(
+        tolerable_frequency_per_year=9e-5, tolerable_basis=BASIS
+    )
+    if reverse:
+        data["threats"].reverse()
+    result = analyse_bowtie(BowTie.model_validate(data))
+    # T1 contributes 0.8 × 0.1 × 0.01 × 0.1 = 8e-5/yr.
+    # T2 contributes 0.02 × 0.1 × 0.1 × 0.1 = 2e-5/yr.
+    (path,) = result.consequences
+    assert path.frequency_per_year == pytest.approx(1e-4)
+    assert path.sif_requirement.sif_needed
+    assert path.sif_requirement.required_pfd == pytest.approx(0.9)
+    assert path.sif_requirement.check(0.9).meets
+    assert not path.sif_requirement.check(0.91).meets
+    isolation = credit(result, "B4")
+    assert isolation.credited_pfd is None
+    assert dict(isolation.credited_pfd_by_threat) == {"T1": None, "T2": 0.1}
+    assert isolation.conflicts_with == "B2"
+    hazard = to_major_accident_hazard(
+        result, "C1", hazard_id="LOC-JF", fatalities_per_event=1.0,
+        consequence_basis=BASIS, responsible_roles=("Process safety engineer",),
+    )
+    assert "Gas detection and ESD (T2 only)" in hazard.barriers
+
+
+def shared_sdv_data():
+    """One SDV-1 closes on the T1 trip, the T2 trip and the ESD isolation."""
+    return {
+        "top_event": "LOC",
+        "threats": [
+            {"threat_id": "T1", "description": "Blocked outlet",
+             "frequency_per_year": 0.1, "frequency_basis": BASIS},
+            {"threat_id": "T2", "description": "CV fails open",
+             "frequency_per_year": 0.2, "frequency_basis": BASIS},
+        ],
+        "consequences": [
+            {"consequence_id": "C1", "description": "Jet fire",
+             "modifiers": [{"name": "Ignition", "probability": 0.1, "basis": BASIS}],
+             "tolerable_frequency_per_year": 1e-5, "tolerable_basis": BASIS},
+        ],
+        "barriers": [
+            {"barrier_id": "P1", "name": "HP trip T1", "side": "preventive",
+             "path": "T1", "pfd": 0.01, "pfd_basis": BASIS,
+             "elements": ["PT-1", "SDV-1"]},
+            {"barrier_id": "P2", "name": "HP trip T2", "side": "preventive",
+             "path": "T2", "pfd": 0.01, "pfd_basis": BASIS,
+             "elements": ["PT-2", "SDV-1"]},
+            {"barrier_id": "M1", "name": "ESD isolation", "side": "mitigative",
+             "path": "C1", "pfd": 0.1, "pfd_basis": BASIS,
+             "elements": ["GD-1", "SDV-1"]},
+        ],
+    }
+
+
+def test_shared_sdv_uncredited_on_every_threat_gives_one_record():
+    """M1 is not credited on T1 (P1 holds SDV-1) nor on T2 (P2 holds it).
+
+    f_top = 0.1 x 0.01 + 0.2 x 0.01 = 3.0e-3/yr; f_C1 = 3.0e-3 x 0.1
+    = 3.0e-4/yr; required PFD = 1e-5 / 3.0e-4 = 0.0333 (SIL 1).
+    """
+    result = analyse_bowtie(BowTie.model_validate(shared_sdv_data()))
+    assert result.top_event_frequency_per_year == pytest.approx(3.0e-3)
+    path = result.consequences[0]
+    assert path.frequency_per_year == pytest.approx(3.0e-4)
+    assert path.unprotected
+    assert path.sif_requirement.required_pfd == pytest.approx(1 / 30)
+    assert path.sif_requirement.sil == SIL.SIL1
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert m1.shared_elements == ("SDV-1",)
+    assert m1.conflicts_with == "P1, P2"
+    assert m1.reason == (
+        "T1: not credited: shares SDV-1 with credited P1; "
+        "T2: not credited: shares SDV-1 with credited P2"
+    )
+
+
+@pytest.mark.parametrize("order", [("SDV-1", "SDV-2"), ("SDV-2", "SDV-1")])
+def test_mitigation_conflicts_name_the_barrier_holding_each_valve(order):
+    """M1 needs SDV-1 and SDV-2. On T1 they are held by P1 and P3, on T2
+    by P2 and P4. Each valve is attributed to its own holder.
+
+    f_T1 = 0.1 x 0.01 x 0.01 = 1e-5/yr; f_T2 = 0.2 x 0.01 x 0.01 = 2e-5/yr;
+    f_top = 3e-5/yr; M1 not credited, so f_C1 = 3e-5 x 0.1 = 3.0e-6/yr.
+    """
+    data = shared_sdv_data()
+    p1, p2, mitigation = data["barriers"]
+    data["barriers"] += [
+        dict(p1, barrier_id="P3", elements=["SDV-2"]),
+        dict(p2, barrier_id="P4", elements=["SDV-2"]),
+    ]
+    mitigation["elements"] = list(order)
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert result.top_event_frequency_per_year == pytest.approx(3.0e-5)
+    assert result.consequences[0].frequency_per_year == pytest.approx(3.0e-6)
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert set(m1.conflicting_barrier_ids) == {"P1", "P2", "P3", "P4"}
+    assert set(m1.conflicts_with.split(", ")) == {"P1", "P2", "P3", "P4"}
+    t1, t2 = m1.reason.split("; ")
+    for text, holders in ((t1, {"SDV-1": "P1", "SDV-2": "P3"}),
+                          (t2, {"SDV-1": "P2", "SDV-2": "P4"})):
+        for valve, holder in holders.items():
+            assert f"{valve} with credited {holder}" in text
+        assert text.count("with credited") == 2
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_consequence_coverage_follows_each_threat(reverse):
+    data = shared_sdv_data()
+    _, p2, m1 = data["barriers"]
+    p2["elements"] = ["SDV-2"]
+    if reverse:
+        data["threats"].reverse()
+
+    # Only T2 can use M1. (0.001 + 0.002 x 0.1) x 0.1 = 0.00012/yr.
+    partial = analyse_bowtie(BowTie.model_validate(data))
+    (path,) = partial.consequences
+    assert path.frequency_per_year == pytest.approx(1.2e-4)
+    assert path.credited_barrier_ids == ()
+    assert path.unprotected and partial.unprotected_paths == ("C1",)
+
+    # Only T1 can use M2. (0.001 x 0.1 + 0.002 x 0.1) x 0.1 = 0.00003/yr.
+    data["barriers"].append(
+        dict(m1, barrier_id="M2", name="Second ESD", elements=["SDV-2"])
+    )
+    result = analyse_bowtie(BowTie.model_validate(data))
+    (covered,) = result.consequences
+    assert covered.frequency_per_year == pytest.approx(3e-5)
+    assert covered.credited_barrier_ids == ()
+    assert not covered.unprotected
+    assert result.unprotected_paths == ()
+    assert path.unprotected_threat_ids == ("T1",)
+    assert covered.unprotected_threat_ids == ()
+    assert dict(credit(result, "M1").credited_pfd_by_threat) == {"T1": None, "T2": 0.1}
+    assert dict(credit(result, "M2").credited_pfd_by_threat) == {"T1": 0.1, "T2": None}
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1), np.complex128(1 + 2j)])
+def test_analysis_refuses_numeric_coercion_before_credit(bad):
+    data = shared_sdv_data()
+    data["barriers"][0]["pfd"] = bad
+    with pytest.raises(ValidationError, match="pfd"):
+        analyse_bowtie(data)
+    criteria = load_lopa_criteria().model_dump()
+    criteria["values"]["bpcs_max_rrf"]["value"] = bad
+    with pytest.raises(ValidationError, match="bpcs_max_rrf"):
+        analyse_bowtie(shared_sdv_data(), criteria)
+
+
+def test_uncredited_bpcs_mitigation_for_different_reasons_is_merged():
+    """M1 (BPCS, claimed PFD 0.01 below the cap) fails on T1 as part of the
+    cause and on T2 because P2 holds SDV-1: no credit either way, one record.
+
+    f_top = 0.1 + 0.2 x 0.01 = 0.102/yr; f_C1 = 0.102 x 0.1 = 1.02e-2/yr.
+    """
+    data = shared_sdv_data()
+    del data["barriers"][0]
+    data["threats"][0]["initiating_elements"] = ["SDV-1"]
+    data["barriers"][-1] |= {"bpcs": True, "pfd": 0.01}
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert result.consequences[0].frequency_per_year == pytest.approx(1.02e-2)
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert m1.conflicts_with == "P2"
+    assert "T1: not credited: shares SDV-1 with the initiating cause" in m1.reason
 
 
 def test_shared_element_on_mitigative_path():
@@ -539,3 +782,120 @@ def test_bpcs_rrf_clause_uses_2016_numbering():
     assert cap.citation.clause.split()[0] == "9.3"
     if "9.4.2" in cap.citation.clause:
         assert "edition 1" in cap.citation.clause
+
+
+def test_decimal_frequency_ratio_on_sil_boundary():
+    # 10^-6 / 10^-4 = 10^-2 exactly, the inclusive SIL 1 lower edge.
+    req = required_sif(1e-6, 1e-4)
+    assert req.sil is SIL.SIL1
+    assert req.check(0.01).meets
+    assert not req.check(math.nextafter(0.01, math.inf)).meets
+
+
+@pytest.mark.parametrize("bad", [True, None, "0.01"])
+def test_sif_check_requires_numeric_pfd(bad):
+    with pytest.raises(ValueError, match="pfd"):
+        required_sif(1, 1).check(bad)
+
+
+@pytest.mark.parametrize("bad", [None, "1e-4"])
+def test_frequency_type_refused_before_division(bad):
+    with pytest.raises(ValueError, match="tolerable_frequency"):
+        required_sif(bad, 1)
+
+
+def test_bpcs_limit_cannot_imply_probability_above_one():
+    from digitalmodel.asset_integrity.safety_case import LopaCriteria
+
+    data = load_lopa_criteria().model_dump()
+    data["values"]["bpcs_max_rrf"]["value"] = 0.5  # 1 / 0.5 = 2
+    with pytest.raises(ValueError, match="bpcs_max_rrf"):
+        LopaCriteria.model_validate(data)
+
+
+def test_copied_barrier_cannot_zero_a_threat():
+    model = BowTie.model_validate(base_data())
+    bad = model.barriers[0].model_copy(update={"pfd": 0})
+    with pytest.raises(ValueError, match="pfd"):
+        analyse_bowtie(model.model_copy(update={"barriers": (bad,)}))
+
+
+def test_numpy_flag_is_not_a_barrier_probability():
+    import numpy as np
+
+    data = base_data()
+    data["barriers"][0]["pfd"] = np.bool_(True)
+    with pytest.raises(ValueError, match="pfd"):
+        BowTie.model_validate(data)
+
+
+def test_missing_bowtie():
+    with pytest.raises(ValueError):
+        analyse_bowtie(None)
+
+
+def test_required_pfd_ignores_caller_decimal_precision():
+    # 1e-6 / 8.5e-5 = 1/85 = 0.0117647...; PFD 0.01195 gives
+    # 0.01195 * 8.5e-5 = 1.01575e-6 /year, above the 1e-6 /year target.
+    from decimal import localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 2
+        req = required_sif(1e-6, 8.5e-5)
+    assert req.required_pfd == 1 / 85
+    assert not req.check(0.01195).meets
+
+
+def test_required_pfd_ignores_caller_inexact_trap():
+    # 1e-6 / 3e-5 = 1/30 has no finite decimal form.
+    from decimal import Inexact, localcontext
+
+    with localcontext() as ctx:
+        ctx.traps[Inexact] = True
+        req = required_sif(1e-6, 3e-5)
+    assert req.required_pfd == 1 / 30  # 0.0333, inside SIL 1 (0.01 to 0.1)
+    assert req.sil is SIL.SIL1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.timedelta64(1, "s"),
+        np.bool_(True),
+        np.ma.masked,
+        1 + 0j,
+        "",
+        "abc",
+        None,
+        float("nan"),
+        datetime.timedelta(seconds=1),
+        datetime.datetime(2026, 1, 1),
+    ],
+    ids=[
+        "timedelta64", "np_bool", "masked", "complex", "empty", "text", "none",
+        "nan", "timedelta", "datetime",
+    ],
+)
+def test_sif_inputs_refuse_non_real_values(bad):
+    with pytest.raises(ValueError, match="tolerable_frequency"):
+        required_sif(bad, 1e-4)
+    with pytest.raises(ValueError, match="frequency_without_sif"):
+        required_sif(1e-6, bad)
+    with pytest.raises(ValueError, match="pfd"):
+        required_sif(1e-6, 1e-4).check(bad)
+
+
+def test_sif_inputs_accept_numpy_integers():
+    req = required_sif(np.int32(1), np.int64(10))
+    assert req.required_pfd == 0.1
+    assert req.check(np.float32(0.05)).meets
+
+
+@pytest.mark.parametrize("target", [1e-5, 1e-6, 1e-7])
+def test_displayed_pfd_limit_passes_the_numeric_check(target):
+    req = required_sif(target, 1.5e-5)
+    limit = float(req.message.split("<= ")[1])
+    assert req.check(limit).meets
+    assert limit == req.required_pfd
+    if target == 1e-6:
+        assert not req.check(0.0667).meets

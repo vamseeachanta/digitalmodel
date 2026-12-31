@@ -14,7 +14,8 @@ Output Structure:
   - file_metadata_mapping.csv: Maps each file to its metadata ID
 """
 
-import os
+from numbers import Integral
+import re
 import pandas as pd
 import numpy as np
 import logging
@@ -23,7 +24,45 @@ from typing import Dict, List, Tuple, Optional, Any
 import json
 from datetime import datetime
 
+from digitalmodel.common import validate
+
 logger = logging.getLogger(__name__)
+
+_METADATA_COLUMNS = ["metadata_id", "wind_factor", "wave_factor",
+                     "wind_reference", "wave_reference"]
+
+
+def _validate_case(config_id, fc_number, strut_number):
+    """Require a nonblank filename component and positive Python or NumPy integers."""
+    if (not isinstance(config_id, str) or not config_id.strip() or not config_id.isprintable()
+            or re.search(r'[\\/:*?"<>|]', config_id)):
+        raise ValueError("config_id must be a nonblank filename component")
+    for name, value in (("fc_number", fc_number), ("strut_number", strut_number)):
+        try:
+            validate.positive(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(value, Integral):
+            raise ValueError(f"{name} must be a positive integer")
+
+
+def _validate_factors(wind_factor, wave_factor):
+    """Require two finite nonnegative real scaling factors."""
+    try:
+        validate.non_negative("wind_factor", wind_factor)
+        validate.non_negative("wave_factor", wave_factor)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _paired_samples(time_series, scaled_tension):
+    """Pair nonempty finite vectors by position. Seconds increase and kN may be signed."""
+    times = validate.finite_values("time_series", time_series)
+    loads = validate.finite_values("scaled_tension", scaled_tension)
+    if (times.ndim != 1 or loads.ndim != 1 or not len(times) or len(times) != len(loads)
+            or not np.all(times[1:] > times[:-1])):
+        raise ValueError("Expected paired samples with strictly increasing time")
+    return times, loads
 
 
 class EfficientOutputWriterV2:
@@ -37,6 +76,7 @@ class EfficientOutputWriterV2:
             base_output_dir: Base directory for outputs
         """
         self.base_output_dir = Path(base_output_dir)
+        self._written = set()
         self.metadata_cache = {}
         self.metadata_index = {}
         self.file_metadata_mapping = []  # Maps files to metadata IDs
@@ -64,23 +104,38 @@ class EfficientOutputWriterV2:
         Write scaled tension data with file-level metadata mapping.
         
         Args:
-            config_id: Configuration identifier
-            fc_number: Fatigue case number
-            strut_number: Strut number
-            time_series: Time array in seconds
-            scaled_tension: Scaled tension array in kN
-            wind_factor: Wind scaling factor
-            wave_factor: Wave scaling factor
-            wind_reference: Wind reference case ID
-            wave_reference: Wave reference case ID
+            config_id: Nonblank filename component, compared case-insensitively
+            fc_number: Positive integer fatigue case number
+            strut_number: Positive integer strut number
+            time_series: Nonempty vector of strictly increasing finite seconds
+            scaled_tension: Equal-length vector of signed finite loads in kN
+            wind_factor: Finite nonnegative wind scaling factor
+            wave_factor: Finite nonnegative wave scaling factor
+            wind_reference: Nonblank wind reference text
+            wave_reference: Nonblank wave reference text
             
         Returns:
             Dictionary with file information
         """
         
-        # Create metadata key for deduplication
-        metadata_key = f"{wind_factor:.6f}_{wave_factor:.6f}_{wind_reference}_{wave_reference}"
-        
+        _validate_case(config_id, fc_number, strut_number)
+        for name, value in (("wind_reference", wind_reference), ("wave_reference", wave_reference)):
+            if not isinstance(value, str) or not value.strip() or not value.isprintable():
+                raise ValueError(f"{name} must be nonblank text")
+        tension_filename = f"{config_id}_FC{fc_number:03d}_Strut{strut_number}_tension.csv"
+        tension_path = self.tensiondata_dir / tension_filename
+        # All cases share one directory. Check its filenames portably before
+        # changing metadata, even when the current filesystem distinguishes case.
+        path_key = tension_filename.casefold()
+        if path_key in self._written:
+            raise ValueError(f"Duplicate load case output path: {tension_filename}")
+        time_series, scaled_tension = _paired_samples(time_series, scaled_tension)
+        _validate_factors(wind_factor, wave_factor)
+
+        # Keep a JSON-compatible key without rounding or ambiguous ID separators.
+        metadata_key = json.dumps([float(wind_factor), float(wave_factor),
+                                   wind_reference, wave_reference])
+
         # Check if this metadata combination already exists
         if metadata_key not in self.metadata_index:
             # Assign new metadata ID
@@ -101,10 +156,6 @@ class EfficientOutputWriterV2:
             metadata_id = self.metadata_index[metadata_key]
             logger.debug(f"Reusing metadata ID={metadata_id}")
         
-        # Generate filename
-        tension_filename = f"{config_id}_FC{fc_number:03d}_Strut{strut_number}_tension.csv"
-        tension_path = self.tensiondata_dir / tension_filename
-        
         # Write ONLY time and tension data (no metadata ID in the file)
         tension_df = pd.DataFrame({
             "Time (s)": time_series,
@@ -112,7 +163,8 @@ class EfficientOutputWriterV2:
         })
         
         # Write to CSV
-        tension_df.to_csv(tension_path, index=False, float_format='%.6f')
+        tension_df.to_csv(tension_path, index=False)
+        self._written.add(path_key)
         
         # Add to file-metadata mapping
         self.file_metadata_mapping.append({
@@ -147,9 +199,7 @@ class EfficientOutputWriterV2:
         )
         
         # Ensure proper column order
-        column_order = ['metadata_id', 'wind_factor', 'wave_factor', 
-                       'wind_reference', 'wave_reference']
-        metadata_df = metadata_df[column_order]
+        metadata_df = metadata_df[_METADATA_COLUMNS]
         metadata_df.to_csv(metadata_file, index=False)
         
         logger.info(f"Wrote metadata lookup with {len(self.metadata_cache)} unique entries")
@@ -289,32 +339,62 @@ class EfficientDataReaderV2:
         self._load_file_mapping()
     
     def _load_metadata(self):
-        """Load metadata lookup table."""
+        """Load the lookup with exactly the writer's five fields on every row.
+
+        Factors are finite nonnegative reals and references nonblank text.
+        """
         metadata_file = self.metadata_dir / "metadata_lookup.csv"
         
         if not metadata_file.exists():
             raise FileNotFoundError(f"Metadata lookup not found: {metadata_file}")
         
-        self.metadata_df = pd.read_csv(metadata_file)
+        self.metadata_df = pd.read_csv(
+            metadata_file, dtype={"wind_reference": str, "wave_reference": str},
+            keep_default_na=False, float_precision="round_trip",
+        )
+        # An extra field makes pandas use metadata_id as an implicit index and
+        # shift every factor one column left.
+        if (not isinstance(self.metadata_df.index, pd.RangeIndex)
+                or list(self.metadata_df.columns) != _METADATA_COLUMNS):
+            raise ValueError(f"Unexpected metadata lookup fields in {metadata_file}")
         self.metadata_dict = self.metadata_df.set_index('metadata_id').to_dict('index')
+        for row in self.metadata_dict.values():
+            _validate_factors(row["wind_factor"], row["wave_factor"])
+            for name in ("wind_reference", "wave_reference"):
+                if not isinstance(row[name], str) or not row[name].strip():
+                    raise ValueError(f"{name} must be nonblank text")
         
         logger.info(f"Loaded {len(self.metadata_dict)} metadata entries")
     
     def _load_file_mapping(self):
-        """Load file-to-metadata mapping."""
+        """Require distinct case keys and filenames unique under case folding.
+
+        Each case has a nonblank config and positive integer case and strut IDs.
+        """
         mapping_file = self.metadata_dir / "file_metadata_mapping.csv"
         
         if not mapping_file.exists():
             raise FileNotFoundError(f"File mapping not found: {mapping_file}")
         
-        self.mapping_df = pd.read_csv(mapping_file)
+        self.mapping_df = pd.read_csv(
+            mapping_file, dtype={"config": str, "filename": str}, keep_default_na=False
+        )
+        if not isinstance(self.mapping_df.index, pd.RangeIndex):
+            raise ValueError(f"Unexpected file mapping fields in {mapping_file}")
+        # Older writers could overwrite one file while retaining both rows.
+        if self.mapping_df["filename"].str.casefold().duplicated().any():
+            raise ValueError("Duplicate tension filename in file mapping")
         
         # Create quick lookup dictionary
         self.file_mapping = {}
         for _, row in self.mapping_df.iterrows():
             key = (row['config'], row['fc_number'], row['strut_number'])
+            _validate_case(*key)
+            if key in self.file_mapping:
+                raise ValueError(f"Duplicate load case {key}")
             self.file_mapping[key] = {
                 'filename': row['filename'],
+                'data_points': row['data_points'],
                 'metadata_id': row['metadata_id']
             }
         
@@ -328,13 +408,14 @@ class EfficientDataReaderV2:
         Read scaled tension data and reconstruct full DataFrame.
         
         Args:
-            config_id: Configuration identifier
-            fc_number: Fatigue case number
-            strut_number: Strut number
+            config_id: Nonblank configuration filename component
+            fc_number: Positive integer fatigue case number
+            strut_number: Positive integer strut number
             
         Returns:
             DataFrame with all original columns reconstructed
         """
+        _validate_case(config_id, fc_number, strut_number)
         # Look up file and metadata
         key = (config_id, fc_number, strut_number)
         
@@ -350,8 +431,17 @@ class EfficientDataReaderV2:
         if not tension_path.exists():
             raise FileNotFoundError(f"Tension file not found: {tension_path}")
         
-        tension_df = pd.read_csv(tension_path)
-        
+        tension_df = pd.read_csv(tension_path, float_precision="round_trip", skip_blank_lines=False)
+        # Extra fields on the first row can make pandas use the time as an
+        # implicit index, shifting the load into the time column.
+        if (not isinstance(tension_df.index, pd.RangeIndex)
+                or list(tension_df.columns) != ["Time (s)", "Scaled Tension (kN)"]):
+            raise ValueError(f"Unexpected tension CSV fields in {file_info['filename']}")
+
+        if len(tension_df) != file_info["data_points"]:
+            raise ValueError(f"Unexpected sample count in {file_info['filename']}")
+        _paired_samples(tension_df["Time (s)"], tension_df["Scaled Tension (kN)"])
+
         # Get metadata
         if metadata_id not in self.metadata_dict:
             raise ValueError(f"Metadata ID {metadata_id} not found")

@@ -4,13 +4,23 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from math import isfinite
 from typing import Sequence
+
+import numpy as np
+
+from digitalmodel.common import validate as _v
+
+
+def _scalar(value, name):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a number, not a boolean")
+    return _v.finite(name, value)
 
 
 def finite(value: float, name: str, *, positive: bool = False) -> None:
-    """Reject nonfinite, negative, and optionally zero physical magnitudes."""
-    if not isfinite(value) or value < 0 or (positive and value == 0):
+    """Reject booleans and nonfinite, negative, and optionally zero physical magnitudes."""
+    value = _scalar(value, name)
+    if value < 0 or (positive and value == 0):
         raise ValueError(
             f"{name} must be finite and {'positive' if positive else 'nonnegative'}"
         )
@@ -56,7 +66,7 @@ class OperatingPoint:
 
     def __post_init__(self):
         finite(self.speed_m_s, "speed")
-        if not isfinite(self.heading_deg) or not -180 <= self.heading_deg <= 180:
+        if not -180 <= _scalar(self.heading_deg, "heading") <= 180:
             # +/-180 is the signed angle representation, not a method limit.
             raise ValueError("heading must be finite and in [-180, 180] degrees")
 

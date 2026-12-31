@@ -1,0 +1,1 @@
+- Solved CalculiX checks for the stiffened deck patch: pedestal mid-height stress against P/A + M/Z and the stiffener web stress change over the mesh ladder (#6788).

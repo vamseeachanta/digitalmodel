@@ -1,0 +1,1 @@
+- `subsea/cross_sections` module report with a worked three-layer bonded section (`docs/reports/modules/cross_sections/index.html`). The schema now refuses a wall thicker than the radius, two layer dimensions in different units and a boolean value (#7866).

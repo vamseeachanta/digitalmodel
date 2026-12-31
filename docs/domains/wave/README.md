@@ -1,6 +1,7 @@
 # Wave and wave-plus-current loads on unit members (#5003, wave phase)
 
 Code: `src/digitalmodel/wave_loads/`. Tests: `tests/wave_loads/`.
+[Module report](../../reports/modules/wave_loads/index.html): public API, worked example, reference-case spread and code-review findings.
 Method follows the wind-on-1 m² study (#4974) and the current phase
 (`docs/domains/current/README.md`): one unit reference case, each code's basis,
 the spread across codes, the step that causes it, and a lookup table.
@@ -25,9 +26,17 @@ instantaneous surface, with waves and current in line.
 |---|---|---|
 | Linear (Airy) | chart region "linear"; sensitivity rows | Wheeler stretching above still water level, or loads to still water level (`stretching="none"`) |
 | Stream function, order 18 (Fenton 1988) | chart regions "Stokes 5th" and "stream function" | Fourier solution of the full nonlinear steady wave; Newton iteration with height stepping; residual < 1e-8 |
-| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd`, `T_app = 2 pi / (omega - k V_I)`; `V_I` is the API effective in-line current `2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz` |
+| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd` and `T_app = 2 pi / (omega - k V_I)`. The API effective in-line current is `V_I = 2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz`. |
 
 Table: wave-kinematics methods in the module.
+
+`effective_inline_current` splits the integral at each tabulated depth in
+`profile.speed`, including every component of a nested `SumProfile`. For a
+plain callable, supply the depths of sharp changes in `breakpoints` so
+adaptive sampling picks up narrow peaks. Extra depths supplement the table.
+Pass finite, nonnegative depths in metres below still water. Omit the
+argument when there are no extra depths. Speeds at all sampled depths,
+including breakpoints within the water column, must be finite real numbers.
 
 The Stokes 5th region is evaluated with the stream-function solution. That
 solution converges to the exact steady wave that the 5th-order expansion
@@ -133,7 +142,7 @@ Table: reference-case spread across code rows (`codes.spread_summary`).
 | Kinematics factor: 1.0 / 0.85 | 1.259 | 1.276 |
 | Current profile: slab / 1/7 power law | 1.048 | 1.021 |
 | Doppler: with / without | 1.000 | 0.975 |
-| Coefficient rule: DNV rough (1/7 profile) / API rough (slab) | 0.954 | 0.979 |
+| Coefficient rule, DNV rough / API rough, both 1/7 profile | 1.000 | 1.000 |
 
 Table: spread by step for the reference case (`codes.spread_by_step`).
 
@@ -237,3 +246,8 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.
 
 See [code spread](code-spread.md) for the same member run through the `code_sensitivity` framework (DNV-RP-C205, API RP 2A-WSD and ISO 19902), with Cd and Cm by KC, the kinematics factor and current blockage separated into physics and convention.
+
+## Continual improvement
+
+Compare the Doppler shift against measured waves and depth-resolved currents
+when paired observations become available.

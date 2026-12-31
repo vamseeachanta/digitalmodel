@@ -52,15 +52,15 @@ mirrors the governance posture of the loading-computer screening lane.
    The reporting frames (default: the allowable-curve knots) only select the
    rows of the utilisation tables.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**
-   The closed-form rule wave envelopes per UR S11 (Rev.7, 2010):
-   * wave bending moment (2.2.1): `Mwv,hog = +0.19·C·L²·B·Cb`,
+   IACS UR S11 Rev.10 (Dec 2020) gives the following wave envelopes.
+   * wave bending moment (S11.2.2.1) `Mwv,hog = +0.19·C·L²·B·Cb`,
      `Mwv,sag = −0.11·C·L²·B·(Cb+0.7)` (kN·m) distributed along the length by
-     factor `M` (Fig. 1 — 0 at the ends, 1.0 over 0.4L–0.65L);
-   * wave shear force (2.2.2): `Fwv(±) = ±0.30·F1/F2·C·L·B·(Cb+0.7)` (kN)
-     with the distribution factors of Figs. 2–3;
+     factor `M` (Fig. 2 — 0 at the ends, 1.0 over 0.4L–0.65L);
+   * wave shear force (S11.2.2.2) `Fwv(+) = 0.30·F1·C·L·B·(Cb+0.7)` and
+     `Fwv(−) = −0.30·F2·C·L·B·(Cb+0.7)` (kN) with F1 and F2 from Figs. 3–4.
    * wave coefficient `C` piecewise by rule length (10.75 − ((300−L)/100)^1.5
      for 90–300 m; 10.75 for 300–350 m; 10.75 − ((L−350)/150)^1.5 for
-     350–500 m) and `Cb` floored at 0.60 per 2.2.1.
+     350–500 m) and `Cb` floored at 0.60 per S11.2.2.1.
 
    With `total_*` allowable curves configured, a second utilisation mode is
    reported: **total = |still-water + wave|** per sign combination
@@ -75,7 +75,7 @@ mirrors the governance posture of the loading-computer screening lane.
    neutral axis, inertia, SM; `depth_m`, the deck height above the keel, is
    required). Permissible stress uses the highest tabulated grade the yield
    reaches; a yield below 235 MPa is refused. Bending stress at the still-water hogging and
-   sagging extremes is checked against the IACS permissible `175/k` via the
+   sagging extremes is checked against the IACS UR S11.3.1.1 limit `175/k` MPa via the
    validated `hull_girder_strength` module; the IACS UR S11 wave
    bending moment is combined per condition when `wave_loads` (or the SM
    block's own `wave` mapping) is present.
@@ -153,7 +153,7 @@ hull_girder_screening:
     method: box           # box | hydrostatics_table | direct
   wave_loads:               # optional; IACS UR S11 rule wave BM/SF envelopes
     beam_m: 20.0
-    block_coefficient: 0.9  # floored at 0.6 per S11 2.2.1
+    block_coefficient: 0.9  # floored at 0.6 per S11.2.2.1
     # length_m: 100.0       # rule length L (default: hull length)
   allowables:
     shear_force:            # still-water (harbour) allowables

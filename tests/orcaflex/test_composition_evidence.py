@@ -3,6 +3,8 @@ catenary decks are native; the small decks are synthetic. Nothing here sets
 readiness."""
 from pathlib import Path
 
+import datetime
+
 import numpy as np
 import pytest
 
@@ -16,6 +18,9 @@ C1 = DOCS / 'benchmarks/catenary_closed_form/inputs/catenary_c1_plain.yml'
 
 def _deck(model):
     return [(A01 / model / 'includes' / p).read_text(encoding='utf-8') for p in PARTS]
+
+
+CLASH = 'LineType, Length, TargetSegmentLength, ClashCheck'
 
 
 def _yml(sections='[[pipe, 10, 1]]', rep='Finite element', units='SI', types='[{Name: pipe}]',
@@ -81,6 +86,18 @@ def test_half_ratio_from_decimal_steps_counts_as_half():
     ([_yml('[[pipe, 10, 4]]')], 'L1', {1: 2.0}),
     ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.int32(2), 2: 1}),   # no section 2
     ([_yml('[[pipe, 10, 4]]')], 'L1', {'1': 2}),                  # text key
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.timedelta64(2)}),    # a NumPy integer
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {np.timedelta64(1): 2}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.bool_(True)}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {np.bool_(True): 2}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.ma.masked}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.ma.masked_array(2, mask=True)}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: 2 + 0j}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: float('nan')}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: None}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: datetime.timedelta(2)}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.datetime64(2, 'D')}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {0: 2}),                    # sections start at 1
     ([_yml()], 'L1', {1: 10}),                         # not a half section
     ([_yml()], 'L1', [10]),
     ([_yml('[[pipe, 1, 4]]')], 'L1', None),             # 0.25 rounds to no segment
@@ -102,6 +119,13 @@ def test_half_ratio_from_decimal_steps_counts_as_half():
     ([_yml('[[pipe, Yes, 1]]')], 'L1', None),
     ([_yml('[[pipe, "10", 1]]')], 'L1', None),
     ([_yml('[[pipe, 2001-12-14, 1]]')], 'L1', None),          # YAML date
+    ([_yml('[[pipe, 12:30, 1]]')], 'L1', None),               # YAML 1.1 base 60: 750
+    ([_yml('[[pipe, 10, 1:30.5]]')], 'L1', None),             # YAML 1.1 base 60: 90.5
+    ([_yml('[[pipe, 1000, 1:30.5]]')], 'L1', None),           # main: 1000/90.5 -> 11
+    ([_yml('[[pipe, !!int 12:30, 1]]')], 'L1', None),         # explicit tag, base 60
+    ([_yml('[[pipe, 1000, !!float 1:30.5]]')], 'L1', None),
+    ([_yml('[[pipe, 10, 1, Yes]]')], 'L1', None),             # 4 cells, 3-column key
+    ([_yml('[[pipe, 10, 1]]', key=CLASH)], 'L1', None),       # 3 cells, 4-column key
     ([_yml('[[pipe, 10]]')], 'L1', None),
     ([_yml('[]')], 'L1', None),
     (['Lines: ['], 'L1', None),
@@ -126,3 +150,46 @@ def test_first_last_and_shared_boundary_nodes():
     assert out['nodes'] == [0.0, 1.0, 2.0, 3.5, 5.0]
     assert out['sections'][1] == {'line_type': 'pipe', 'length': 3.0, 'target': 1.5,
                                   'segments': 2, 'count_source': 'rounded'}
+
+
+def test_base60_text_elsewhere_in_the_deck_is_harmless():
+    # Outside the table a base-60 scalar stays text and changes nothing.
+    text = _yml().replace('- Name: L1\n', '- Name: L1\n  Note: 12:30\n')
+    assert orcaflex_line_domain([text], 'L1')['nodes'][-1] == 10.0
+
+
+def test_clash_check_row_and_numpy_integer_half_count():
+    out = orcaflex_line_domain([_yml('[[pipe, 10, 4, Yes]]', key=CLASH)], 'L1',
+                               half_counts={np.int64(1): np.int64(3)})
+    # 10/4 = 2.5 (half step); 3 segments of 10/3 each.
+    assert out['sections'][0]['segments'] == 3
+    assert out['nodes'][-1] == 10.0 and len(out['nodes']) == 4
+
+
+def test_file_extraction_binds_include_files_in_order():
+    import hashlib
+    from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain_from_files
+    paths = [A01 / 'A01 Catenary riser' / 'includes' / p for p in PARTS]
+    out = orcaflex_line_domain_from_files(paths, 'Catenary Hose')
+    expected = orcaflex_line_domain(_deck('A01 Catenary riser'), 'Catenary Hose')
+    assert {k: v for k, v in out.items() if k != 'artifacts'} == expected
+    assert [a['path'] for a in out['artifacts']] == [str(p) for p in paths]
+    for artifact, path in zip(out['artifacts'], paths):
+        raw = path.read_bytes()
+        assert artifact == {'path': str(path), 'bytes': len(raw),
+                            'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
+
+
+def test_file_extraction_passes_half_counts_and_refuses_bad_paths(tmp_path):
+    from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain_from_files
+    deck = tmp_path / 'half.yml'
+    deck.write_text(_yml(sections='[[pipe, 10, 4]]'))        # 10 / 4 = 2.5
+    with pytest.raises(ValueError, match='section 1'):
+        orcaflex_line_domain_from_files([deck], 'L1')
+    out = orcaflex_line_domain_from_files((deck,), 'L1', half_counts={1: 3})
+    assert out['sections'][0]['segments'] == 3 and len(out['artifacts']) == 1
+    bad = tmp_path / 'bad.yml'
+    bad.write_bytes(b'\xff' + _yml().encode())
+    for paths in ([], str(deck), [tmp_path / 'absent.yml'], [bad], [b'half.yml'], None):
+        with pytest.raises(ValueError):
+            orcaflex_line_domain_from_files(paths, 'L1')

@@ -57,7 +57,10 @@ def main():
     moment = 46e4  # From legacy code
     tension_pos, tension_neg = analyzer.calculate_maximum_tension(moment)
     print(f"\nTension Analysis (Moment={moment/1e3:.0f} kN⋅m):")
-    print(f"  Max Tension: +{tension_pos/1e3:.0f} kN, {tension_neg/1e3:.0f} kN")
+    if tension_pos < tension_neg:
+        print("  No admissible axial force")
+    else:
+        print(f"  Axial force range {tension_neg/1e3:.0f} to {tension_pos/1e3:.0f} kN")
 
     # Direct Von Mises calculations
     print("\n2. DIRECT VON MISES CALCULATIONS")

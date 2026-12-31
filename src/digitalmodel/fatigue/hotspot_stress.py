@@ -13,9 +13,9 @@ Two approaches:
 - **Type 'b'** (through-thickness linearisation): decompose the
   stress distribution through the plate thickness into membrane + bending.
 
-Read-out points per DNV-RP-C203 Table 4-1:
-  - For t ≤ 0.5t_attachment: 0.5t and 1.5t
-  - Standard: 0.4t and 1.0t (linear), or 0.4t, 0.9t, 1.4t (quadratic)
+Read-out points returned by ``recommended_readout_distances``:
+  - 0.4t and 1.0t (linear), 0.4t, 0.9t and 1.4t (quadratic), or 0.4t, 1.0t
+    and 1.5t (fine mesh)
 
 References
 ----------
@@ -31,6 +31,7 @@ from typing import List, Optional, Tuple, Union
 import numpy as np
 from pydantic import BaseModel, Field
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -352,8 +353,7 @@ def recommended_readout_distances(
     list[float]
         Distances in mm.
     """
-    require_inputs(plate_thickness=(plate_thickness, 'positive'))  # #5364
-    t = plate_thickness
+    t = positive("plate_thickness", plate_thickness)
     if method == "linear":
         return [0.4 * t, 1.0 * t]
     elif method == "quadratic":

@@ -281,11 +281,13 @@ def test_router_wave_loads_total_utilization(tmp_path):
         )
     )
     result = cfg["hull_girder_screening"]
-    # C = 10.75 - 2^1.5 for L = 100 m (S11 wave coefficient, extrapolated range)
+    # C = 10.75 - 2^1.5 for L = 100 m (S11.2.2.1, 90–300 m)
     assert result["wave_loads"]["wave_coefficient"] == pytest.approx(
         10.75 - 2.0**1.5, rel=1e-9
     )
-    assert "IACS UR S11" in result["wave_loads"]["code_reference"]
+    assert result["wave_loads"]["code_reference"] == (
+        "IACS UR S11 Rev.10 (Dec 2020) S11.2.2.1-S11.2.2.2"
+    )
     rows = {row["frame"]: row for row in result["total_utilization"]}
     mid = rows["Midship"]
     # sagging governs: |sw sag + wave sag| vs the total sagging allowable

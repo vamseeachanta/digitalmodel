@@ -24,6 +24,26 @@ CHANGES = [{
         "constructor rate, which put the spectrum on a wrong frequency axis. "
         "An unknown detrend string is now refused; it had meant no detrend."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "The sampling rate of every method is now checked with "
+        "digitalmodel.common.validate.positive. A zero, negative or "
+        "non-finite rate still raises ValueError; a bool, NumPy bool, "
+        "masked, complex, text, datetime or timedelta rate (np.timedelta64 "
+        "included) now raises TypeError. True had been read as 1 Hz, main's "
+        "fft path had taken '4' as 4 Hz, and an np.timedelta64 rate had "
+        "raised ValueError. A rate of 10**400 had raised OverflowError and "
+        "now raises ValueError; a Decimal rate had raised TypeError on "
+        "welch, periodogram and window_averaged_fft and now works "
+        "(#6002 follow-up)."
+    ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": "Round both linearly detrended amplitudes to 14 decimal places for reproducible builds (#6324).",
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -35,19 +55,24 @@ SOURCES = [
     "scripts/reports/build_signal_processing_module_report.py",
     "tests/reporting/test_signal_processing_module_report.py",
     "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py",
+    "tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
     "RainflowCounter": (
         "Signal [any unit]; method name; bin count.",
-        "Cycle table (range and mean in signal units, count 0.5 or 1.0 per row, "
-        "reversal indices), histogram, statistics and the ASTM E1049-85 self-check.",
+        "Cycle table grouped by equal range and mean (signal units) by default. "
+        "Counts sum and can exceed one. Indices identify the first reversal pair. "
+        "The half_cycle method reports separate half cycles. Histogram, statistics "
+        "and the ASTM E1049-85 self-check.",
     ),
     "SpectralAnalyzer": (
         "Signal [unit]; sampling rate [Hz]; method fft, welch or periodogram; detrend.",
         "One-sided spectrum: frequency [Hz]; fft amplitude [unit] or Welch and "
-        "periodogram √PSD [unit/√Hz]; PSD [unit²/Hz]; phase [rad]; peaks, band filter, inverse.",
+        "periodogram √PSD [unit/√Hz]; PSD [unit²/Hz]; FFT phase [rad]. "
+        "Welch and periodogram report zero placeholders because phase is unavailable. "
+        "Peaks, band filter, inverse.",
     ),
     "TimeSeriesProcessor": (
         "Signal [unit]; window and method options.",
@@ -133,8 +158,10 @@ def calculate():
                      "self_check": bool(counter.validate_against_astm())},
         "fft": {"rows": fft_rows, "spectrum_mean_square": float(spec.power.sum() * fs / n),
                 "n_bins": len(spec), "nyquist_hz": float(spec.frequency.iloc[-1]),
-                "linear_detrend_sine_amplitude": float(linear.magnitude.iloc[bins[1]]),
-                "linear_detrend_dc": float(linear.magnitude.iloc[0])},
+                # Least-squares roundoff varies with BLAS. Stabilize both
+                # detrended bins in the report, leaving the API unchanged.
+                "linear_detrend_sine_amplitude": round(float(linear.magnitude.iloc[bins[1]]), 14),
+                "linear_detrend_dc": round(float(linear.magnitude.iloc[0]), 14)},
         "statistics": {k: float(stats[k]) for k in
                        ("mean", "std", "rms", "min", "max", "crest_factor", "zero_crossings")},
         "leakage_sweep": sweep,
@@ -232,8 +259,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Rainflow: the three-point rule of ASTM E1049-85 §5.4.4 with the residual retained; each range Y is counted as a half cycle when it holds the starting point and as a full cycle otherwise, and every range left in the residual is a half cycle [A, S]. Range is peak minus valley; mean is their average.</p>
-<p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so a tone A sin(2πf t) on bin m returns A. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
-<p>A tone between bins leaks into its neighbours. For a rectangular window the peak amplitude falls to about 2/π = 0.6366 of the tone amplitude at a half-bin offset, for large N; the PSD still integrates to the mean square [H].</p>
+<p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so an undetrended rectangular record of A sin(2πf t + φ) returns A on a paired bin. At DC and Nyquist the sampled amplitude is A|sin(φ)|, zero for φ = 0. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
+<p>A tone between bins leaks into its neighbours. For a rectangular window the large-N half-bin peak ratio approaches 2/π ≈ 0.6366 for an isolated tone far from DC and Nyquist in bin units. At a fixed 5.5 cycles the negative-frequency component still contributes as N grows. The PSD still integrates to the mean square [H].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the core sub-package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -244,7 +271,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Range</th><th>Count</th></tr></thead><tbody>{range_rows}</tbody></table>
 <p class="caption">Table 5. Rainflow counts by range from the public API; the hand count above gives the same values.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
+<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals, and <code>tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py</code> checks that a non-real rate raises TypeError [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Bin</th><th>Frequency [Hz]</th><th>Amplitude [unit]</th><th>PSD [unit²/Hz]</th></tr></thead><tbody>{fft_rows}</tbody></table>
 <p class="caption">Table 6. FFT path, <code>detrend='none'</code>: the three tones of the worked record. The spectrum has {ff['n_bins']} one-sided bins to the Nyquist frequency {ff['nyquist_hz']:g} Hz.</p>
@@ -257,11 +284,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 7. Record statistics of the worked record from <code>TimeSeriesProcessor.calculate_statistics</code>.</p>
 <table><thead><tr><th>Offset [bins]</th><th>Tone [Hz]</th><th>Peak bin</th><th>Peak amplitude</th><th>Ratio to 2.0</th><th>Σ PSD f<sub>s</sub>/N</th><th>Mean square in time</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 8. Off-bin leakage sweep of the 5 Hz sine, rectangular window, <code>detrend='none'</code>; other tones as the worked record.</p>
-<figure>{figure}<figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the large-N half-bin value 2/π [H, S].</figcaption></figure>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<figure>{figure}<figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the isolated-tone approximation 2/π for a half-bin offset [H, S].</figcaption></figure>
+<p>The tables use rounded values. In <a href="results.json">results.json</a>, only the two linearly detrended FFT amplitudes are rounded to 14 decimal places to account for differences between least-squares implementations. The fitted intercept removes the mean, so the DC residual is zero in exact arithmetic.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and a zero, negative, non-finite or timedelta rate raises ValueError on every method [S, T].</li>
+<li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and on every method a zero, negative or non-finite rate raises ValueError and a non-real rate (bool, text, complex, datetime or timedelta, <code>np.timedelta64</code> included) raises TypeError [S, T].</li>
 <li><b>F2, fixed.</b> The FFT path accepted any <code>detrend</code> string and treated every value other than <code>'mean'</code> and <code>'linear'</code> as no detrend. Values other than <code>'none'</code>, <code>'mean'</code> and <code>'linear'</code> now raise ValueError [S, T].</li>
 <li><b>F3, open.</b> <code>RainflowCounter</code> accepts any method string. The docstring lists <code>'simplified'</code> and <code>'full_cycle'</code>, which give the same rows as <code>'astm'</code>; only <code>'half_cycle'</code> differs. The CLI offers an undocumented <code>'rainflow'</code> choice. A refusal would change the CLI, so it is left for a decision [S].</li>
 <li><b>F4, open.</b> The FFT default is <code>detrend='linear'</code>. On the worked record, a whole number of periods, the linear fit removes part of the sine: the 5 Hz amplitude becomes {ff['linear_detrend_sine_amplitude']:.6f} instead of 2.0 and the DC value {ff['linear_detrend_dc']:.6f} instead of 1.5 [S, H]. Callers that need tone amplitudes should pass <code>detrend='none'</code> or <code>'mean'</code>.</li>
@@ -278,7 +305,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''

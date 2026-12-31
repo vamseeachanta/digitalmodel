@@ -923,3 +923,30 @@ class TestAQWAMeshCopyCollisions5004:
         assert len(warnings) == 1
         assert "mesh_2.gdf" in warnings[0]
         assert "Turret" in warnings[0]
+
+    def test_occupied_case_variant_suffix_protects_original_hull(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        hulls = [box, box.replace(b"-1.000000", b"-2.000000")]
+        assert hulls[0] != hulls[1]
+        sources = [tmp_path / "one/a.gdf", tmp_path / "two/A.gdf"]
+        for source, hull in zip(sources, hulls):
+            source.parent.mkdir()
+            source.write_bytes(hull)
+        spec, _ = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "one/a.gdf", "two/A.gdf"
+        )
+        out = tmp_path / "out"
+        out.mkdir()
+        link = out / "A_2.gdf"
+        link.hardlink_to(sources[0])
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+
+        for _ in range(2):
+            copies = runner._copy_mesh_files(spec, out, spec_dir=tmp_path)
+            assert [path.read_bytes() for path in sources] == hulls
+            assert link.samefile(sources[0])
+            assert copies == [out / "a.gdf", out / "A_3.gdf"]
+            assert [path.read_bytes() for path in copies] == hulls
+            assert runner._validate_mesh_references(spec, out, spec_dir=tmp_path) == []

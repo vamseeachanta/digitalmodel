@@ -278,6 +278,20 @@
               "type": "number",
               "minimum": 0,
               "maximum": 180
+            },
+            "bending_stiffness_n_m_per_rad": {
+              "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "enum": [
+                    "infinite"
+                  ]
+                }
+              ]
             }
           }
         },
@@ -546,6 +560,7 @@
             "buoy_mass_kg",
             "buoy_volume_m3",
             "buoy_initial_position_m",
+            "buoy_initial_attitude_deg",
             "height_m",
             "centre_of_mass_m",
             "centre_of_volume_m",
@@ -568,6 +583,14 @@
               "exclusiveMinimum": 0
             },
             "buoy_initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "buoy_initial_attitude_deg": {
               "type": "array",
               "minItems": 3,
               "maxItems": 3,
@@ -701,6 +724,20 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 180
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "enum": [
+                        "infinite"
+                      ]
+                    }
+                  ]
                 }
               }
             },
@@ -730,6 +767,20 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 180
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "enum": [
+                        "infinite"
+                      ]
+                    }
+                  ]
                 }
               }
             },
@@ -1055,6 +1106,8 @@
                 "bending_stiffness_nm2",
                 "normal_drag_coefficient",
                 "axial_drag_coefficient",
+                "normal_drag_diameter_m",
+                "axial_drag_diameter_m",
                 "normal_added_mass_coefficient",
                 "axial_added_mass_coefficient"
               ],
@@ -1086,6 +1139,14 @@
                 "axial_drag_coefficient": {
                   "type": "number",
                   "minimum": 0
+                },
+                "normal_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "normal_added_mass_coefficient": {
                   "type": "number",

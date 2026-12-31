@@ -4,15 +4,18 @@
 
 G22 = Guide to Cone Penetration Testing, seventh edition (2022), pp. 18,
 30-32, 41, 48-49 and 53. R09 = Interpretation of cone penetration tests —
-a unified approach (2009), equations 5-7. See the documentation source links.
+a unified approach (2009), equations 2 and 5-7. See the documentation source links.
 Numerical comparison tolerances below concern arithmetic, not design acceptance.
 """
 
 from dataclasses import FrozenInstanceError, asdict, replace
+from datetime import datetime, timedelta
+from decimal import Decimal
 from math import log10, sqrt
 from pathlib import Path
 import runpy
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.cpt import (
@@ -179,7 +182,7 @@ def corrected_row(qn=1000000, fs=10000, effective=100000):
 
 
 def test_normalisation_at_reference_pressure():
-    """R09 eqs.5-7: effective=pa=100 kPa makes Qtn=qn/pa=10 for any n.
+    """R09 eqs. 2 and 5-7: effective=pa=100 kPa makes Qtn=qn/pa=10 for any n.
 
     Fr=100*10/1000=1%; Ic=sqrt((3.47-1)^2+1.22^2);
     n=min(1,0.381*Ic+0.05-0.15). Expected values use this closed form.
@@ -195,7 +198,7 @@ def test_normalisation_at_reference_pressure():
 
 
 def test_nontrivial_iteration_constructed_fixed_point():
-    """Independent inverse of R09 eqs.5-7, not a production-code result.
+    """Independent inverse of R09 eqs. 2 and 5-7, not a production-code result.
 
     Choose Ic=2, effective/pa=4 => n=0.381*2+0.05*4-0.15=0.812.
     Choose log10 Qtn=2.47 => (3.47-log10 Qtn)^2=1.
@@ -437,6 +440,63 @@ def test_negative_resistance_cannot_be_corrected():
         correct_partial_drainage(-1, drainage())
 
 
+def test_row_without_qn_is_not_evaluated():
+    """A row without u2 carries qn=None; the correction reports it, not raises."""
+    rows = correct_cpt(
+        three_rows(u2=[100, None, 300]),
+        total_stress_pa=[20000, 40000, 60000],
+        equilibrium_pore_pressure_pa=[10000, 20000, 30000],
+    )
+    check = drainage(rows[1])
+    assert check.status == "NOT_EVALUATED"
+    result = correct_partial_drainage(rows[1].qn_pa, check)
+    assert result.measured_resistance_pa is None
+    assert result.corrected_resistance_pa is None
+    assert result.status == "NOT_EVALUATED"
+    assert "qn is unavailable" in result.reason
+    assert check.reason in result.reason
+
+
+@pytest.mark.parametrize("value", [0, 0.0, np.int32(1000), np.float64(1e6)])
+def test_resistance_domain_edges_are_accepted(value):
+    result = correct_partial_drainage(value, drainage())
+    assert result.measured_resistance_pa == float(value)
+    assert type(result.measured_resistance_pa) is float
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.True_,
+        float("nan"),
+        float("inf"),
+        -1e-300,
+        1 + 0j,
+        "1000",
+        np.ma.masked,
+        timedelta(seconds=1),
+        datetime(2026, 1, 1),
+    ],
+)
+def test_invalid_resistance_is_refused(value):
+    with pytest.raises((TypeError, ValueError)):
+        correct_partial_drainage(value, drainage())
+
+
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400")])
+def test_nonzero_resistance_cannot_underflow_to_zero(value):
+    """Both magnitudes are below half the smallest positive binary64 value."""
+    with pytest.raises(ValueError, match="resistance_pa"):
+        correct_partial_drainage(value, drainage())
+
+
+@pytest.mark.parametrize("assessment", [None, "NOT_EVALUATED", object()])
+def test_assessment_must_be_a_drainage_assessment(assessment):
+    with pytest.raises(TypeError):
+        correct_partial_drainage(1000, assessment)
+
+
 def test_undrained_strength_hand_calculation():
     """G22 p.41: synthetic qn=1000 kPa, specified Nkt=20 => Su=50 kPa.
 
@@ -620,6 +680,8 @@ def test_database_round_trip_preserves_values_units_and_provenance(tmp_path):
     bq = db.lookup("parameter", "Pore-pressure ratio Bq")[0]
     assert float(bq.value_or_range) == pytest.approx(0.09)
     assert "2022" in qt.test_or_derivation_method
+    fr = db.lookup("parameter", "Normalised friction ratio Fr")[0]
+    assert "eqs. 2 and 5-7" in fr.test_or_derivation_method
     assert "0.8" in db.lookup("parameter", "Cone area ratio a")[0].value_or_range
     assert (
         db.lookup("parameter", "Drainage regime")[0].value_or_range

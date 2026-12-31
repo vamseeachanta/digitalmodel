@@ -6,8 +6,7 @@ modular-generator riser: the FPSO, the 6D lumped buoy ``Arch``, the two
 umbilical lines, two chain tethers and four bridles. The comparator is the
 public Orcina example "A02 Steep S" held in the repository
 (``docs/domains/orcaflex/examples/modular/A02/A02 Steep S/includes``): the
-generated rows are read back and compared value by value with the native
-rows. No OrcaFlex licence is used and no static analysis is run.
+tests compare the specified geometry, connections and properties with native rows. No OrcaFlex licence is used and no static analysis is run.
 """
 
 from __future__ import annotations
@@ -35,8 +34,7 @@ STIFFNESS_KEY = (
 NATIVE_STIFFNESS_KEY = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
 SEGMENTS_KEY = "LineType, Length, TargetSegmentLength"
 
-# Caller inputs. Segment lengths and friction are the native example's values
-# (07_lines.yml, 05_line_types.yml); the seabed stiffness is a test input only.
+# Uniform segment targets, friction and seabed stiffness are caller choices.
 BRIDGE = {
     "umbilical_drag_coefficient": 1.2,
     "poisson_ratio": 0.5,
@@ -66,7 +64,8 @@ def generated(tmp_path_factory) -> dict[str, dict]:
         data = yaml.safe_load((out / "includes" / name).read_text(encoding="utf-8"))
         return {item["Name"]: item for item in data[key]}
 
-    return {"lines": read("07_riser_lines.yml", "Lines"),
+    return {"types": read("05_riser_line_types.yml", "LineTypes"),
+            "lines": read("07_riser_lines.yml", "Lines"),
             "buoys": read("06_riser_buoys.yml", "6DBuoys")}
 
 
@@ -133,7 +132,7 @@ def test_arch_buoy_equals_native(generated):
         assert arch[key] == native[key], key
 
 
-def test_line_types_equal_native():
+def test_line_dimensions_mass_stiffness_and_umb_axial_drag_equal_native():
     spec = ssa.to_modular_spec(BRIDGE)
     types = {lt["name"]: lt for lt in spec["riser"]["line_types"]}
     native = _native("05_line_types.yml", "LineTypes")
@@ -216,3 +215,63 @@ def test_infinite_end_stiffness_in_the_typed_end():
     lower = next(line for line in spec["riser"]["lines"] if line["name"] == "Umb lower")
     assert lower["end_a"]["bending_stiffness"] == math.inf
     assert lower["end_b"]["bending_stiffness"] == math.inf
+
+
+@pytest.mark.parametrize("key", ["Ca", "CompressionIsLimited", "OuterContactDiameter"])
+def test_chain_properties_emitted_as_in_a02(generated, key):
+    native = _native("05_line_types.yml", "LineTypes")['2" chain']
+    got = generated["types"][ssa.CHAIN_LINE_TYPE][key]
+    if key == "CompressionIsLimited":
+        assert got == "Yes" and native[key] is True
+    elif key == "OuterContactDiameter":
+        assert got == pytest.approx(native[key])
+    else:
+        assert got == native[key]
+
+
+@pytest.fixture
+def configurations(monkeypatch):
+    catalogue = ssa.load_umbilicals()
+    monkeypatch.setattr(ssa, "load_umbilicals", lambda directory: catalogue)
+    return catalogue["configurations"]
+
+
+@pytest.mark.parametrize("field", ["water_depth_m", "seawater_density_kg_m3", "mass_kg"])
+def test_conflicting_shared_inputs(configurations, field):
+    row = configurations[ssa.LOWER]
+    target = row["arch_buoy"] if field == "mass_kg" else row
+    target[field] += 1000
+    with pytest.raises(ValueError, match="different"):
+        ssa.to_modular_spec(BRIDGE)
+
+
+@pytest.mark.parametrize("group", ["bridles", "tethers"])
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_incomplete_assembly(configurations, group, duplicate):
+    for key in (ssa.UPPER, ssa.LOWER):
+        rows = configurations[key]["arch_buoy"][group]
+        if duplicate:
+            rows[-1]["line"] = rows[0]["line"]
+        else:
+            rows.pop()
+    with pytest.raises(ValueError, match="A02"):
+        ssa.to_modular_spec(BRIDGE)
+
+
+def test_effective_target_respects_section_limit():
+    with pytest.raises(ValueError, match="50"):
+        ssa.to_modular_spec(dict(BRIDGE, umbilical_segment_length_m=51))
+    spec = ssa.to_modular_spec(dict(BRIDGE, umbilical_segment_length_m=50, chain_segment_length_m=51))
+    ProjectInputSpec(**spec)  # All chain sections are shorter than 50 m.
+
+
+def test_segment_and_friction_sources():
+    lines = _native("07_lines.yml", "Lines")
+    types = _native("05_line_types.yml", "LineTypes")
+    targets = {name: [row[2] for row in lines[name][SEGMENTS_KEY]] for name in LINES}
+    assert targets["Umb upper"] == [0.5, 2.5, 0.5]
+    assert targets["Umb lower"] == [0.5, 2, 0.5]
+    for name in LINES[2:]:
+        assert targets[name] == ([5] if name.startswith("Tether") else [2.5])
+    assert types['2" chain']["SeabedAxialFrictionCoefficient"] is None
+    assert types["Umb"]["SeabedAxialFrictionCoefficient"] == 0.25

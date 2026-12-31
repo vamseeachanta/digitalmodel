@@ -5,7 +5,7 @@
 Point 1: ``generate_cases`` records "extremes cited" only for extremes equal
 to the block's own extremes, and only for a block naming its region,
 citation and locator. Point 2: the depth refusal of ``regional_events``
-marks the table's depth limit as assumed (not re-read from the source).
+gives the region's depth-limit status (assumed pending verification, #7308).
 
 Extremes are API Bulletin 2INT-MET (May 2007) values in
 ``data/regional_metocean`` at 100 years: West (Table 4.5.1-1A) Hs 13.1 m,
@@ -73,6 +73,13 @@ def test_edited_extremes_are_refused():
         _cases(events, out["metocean"])
 
 
+def test_masked_extreme_status_cannot_establish_cited_cases():
+    out = _west()
+    out["metocean"]["extreme_status"] = np.ma.masked
+    with pytest.raises(ValueError, match="metocean.extreme_status"):
+        _cases(out["events"], out["metocean"], years=np.int64(100), headings=[0, 90])
+
+
 def test_minimal_block_is_refused():
     with pytest.raises(ValueError, match="metocean.region"):
         _cases(_west()["events"], {"return_period_years": 100, "extreme_status": "cited"})
@@ -128,13 +135,14 @@ def test_assumed_region_status_is_not_recorded_as_cited():
 # Point 2 -----------------------------------------------------------------
 
 @pytest.mark.parametrize("depth, component", [(999.999, "wave"), (0.0, "wave")])
-def test_depth_refusal_marks_the_limit_as_assumed(depth, component):
+def test_depth_refusal_gives_the_limit_status(depth, component):
     with pytest.raises(ValueError) as info:
         _west(depth)
     message = str(info.value)
     assert message.startswith("not established")
     assert component in message
-    assert "assumed" in message and "not re-read" in message
+    assert "assumed pending independent verification" in message
+    assert "re-read 2026-12-26" in message and "1000 m" in message
 
 
 def test_depth_refusal_uses_the_region_applicability_status():
@@ -198,3 +206,26 @@ def test_generate_cases_missing_component_is_refused(component):
     del events[component]
     with pytest.raises(ValueError, match=f"missing {component}"):
         _cases(events, None)
+
+
+def test_audit_maximum_depth():
+    catalogue = load_regional_metocean()
+    applicability = catalogue.regions["gom_west"]["applicability"]
+    applicability["max_water_depth_m"] = 1400
+    with pytest.raises(ValueError, match="not established.*1400"):
+        elc.regional_events("gom_west", 100, water_depth_m=1500, associated=ASSOCIATED,
+                            catalogue=catalogue)
+
+
+def test_audit_missing_independent_extremes():
+    with pytest.raises(ValueError, match="not established.*tp_s.*surface_current_m_s"):
+        elc.regional_events("north_sea_buchan_deep", 50, water_depth_m=120,
+                            associated=ASSOCIATED)
+
+
+def test_audit_regional_identity_and_duplicate_writes(tmp_path):
+    cases = [_cases(**_west(depth))[0] for depth in (1200, 1400)]
+    assert len(set(elc.write_case_specs(cases, tmp_path))) == 2
+    with pytest.raises(ValueError, match="duplicate"):
+        elc.write_case_specs(cases * 2, tmp_path / "duplicates")
+    assert not list((tmp_path / "duplicates").glob("*.yml"))

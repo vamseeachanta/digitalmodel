@@ -141,7 +141,7 @@ def test_generic_screening_page_has_matched_interactive_exports():
                'id="reproduce"', '<section id="revisions">']
     assert [text.index(marker) for marker in markers] == sorted(text.index(marker) for marker in markers)
     assert '<details id="revisions" open' not in text
-    assert '46.1 % at 2 % hull damping and 23.3 % at 5 %' in text
+    assert '49.3 % at 2 % hull damping and 25.7 % at 5 %' in text
 
 @pytest.mark.parametrize("fault", ["changed", "missing", "uncommitted"])
 def test_load_explorer_sidecar_drift_is_detected(tmp_path, monkeypatch, fault):

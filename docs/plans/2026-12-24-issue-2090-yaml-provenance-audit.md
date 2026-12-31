@@ -1,7 +1,7 @@
 # Issue 2090: YAML context and diagnostic provenance audit
 
 - Issue: [#2090](https://github.com/vamseeachanta/digitalmodel/issues/2090)
-- Status: audit done; two defects reproduced and repaired; no blanket refactor.
+- Status: audit done; two defects reproduced and repaired, plus a crash in the second repair (section 5); no blanket refactor.
 - Date: 2026-12-24
 
 ## 1. Defect classes from issue 716
@@ -64,3 +64,12 @@ matches an earlier key. Raw-text matches such as `"1"`/`1` are still refused, so
 file that was refused before is now accepted. A key that cannot be built (for example
 `2026-02-30`) or has an unknown tag falls back to its raw text. The committed public
 inventory regenerates byte for byte.
+
+Follow-up crash (after the merge of #7153): the first repair caught only
+`YAMLError`, `ValueError`, `TypeError` and `OverflowError`. An explicit core tag that
+does not fit its text raises other errors in PyYAML's constructor: `!!int ''` and
+`!!float ''` raise `IndexError`, `!!bool maybe` raises `KeyError`, and
+`!!timestamp 10:30` raises `AttributeError`. Nothing above caught them, so one such
+key stopped the whole run and no artifact was written. Every exception now falls
+back to the raw text, so these files are counted as `local_census` again, as before
+the first repair.

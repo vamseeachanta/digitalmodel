@@ -75,7 +75,10 @@ def compute(data: dict) -> dict:
         'required_bollard_pull_without_slot_N': required_without_slot,
         'go_without_slot': go_without_slot,
         'loads': loads, 'uniform_surface_loads': uniform, 'assessment': assessment,
-        'surge_reduction_percent': 100 * (1 - loads['Fx_surge_N'] / uniform['Fx_surge_N']),
+        'surge_reduction_percent': (
+            100 * (1 - loads['Fx_surge_N'] / uniform['Fx_surge_N'])
+            if uniform['Fx_surge_N'] else None
+        ),
     }}
 
 
@@ -87,7 +90,7 @@ def profile_svg(depth: float, surface_speed: float, exponent_m: float = 6.0) -> 
     """
     heights, speeds = river_velocity_profile(
         31, depth, surface_velocity=surface_speed, exponent_m=exponent_m)
-    points = ' '.join(f'{60 + 360 * u / surface_speed:.1f},{300 - 250 * z / depth:.1f}'
+    points = ' '.join(f'{60 + 360 * u / (surface_speed or 1.0):.1f},{300 - 250 * z / depth:.1f}'
                       for z, u in zip(heights, speeds))
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 350" role="img" '
@@ -103,8 +106,8 @@ def profile_svg(depth: float, surface_speed: float, exponent_m: float = 6.0) -> 
     )
 
 
-def _rows(values: list[tuple[str, float, str]]) -> str:
-    return ''.join(f'<tr><td>{html.escape(label)}</td><td>{value:.1f}</td>'
+def _rows(values: list[tuple[str, float | None, str]]) -> str:
+    return ''.join(f'<tr><td>{html.escape(label)}</td><td>{format(value, ".1f") if value is not None else "undefined"}</td>'
                    f'<td>{html.escape(unit)}</td></tr>' for label, value, unit in values)
 
 
@@ -142,6 +145,11 @@ def render(data: dict, results: dict) -> str:
                       f'<td>{r["mean"]:.1f}</td><td>{r["maximum"]:.1f}</td></tr>'
                       for s, r in b['seasons'].items())
     verdict = 'GO' if t['assessment']['go'] else 'NO-GO'
+    advice = (
+        "The force criterion passes."
+        if within_limit(t['assessment']['required_bollard_pull_N'], inp['available_pull_N'])
+        else "More nominal pull or reduced current is needed for the force criterion."
+    )
     if t['go_without_slot'] != t['assessment']['go']:
         slot_summary = f'''The verdict depends on the unvalidated full-width slot multiplier of {t['shallow_drag_factor']:.1f};
 without it, required nominal pull is {t['required_bollard_pull_without_slot_N']/1000:.1f} kN,
@@ -180,8 +188,8 @@ mid-channel and section blockage factors. The current is from the bow; vessel sp
 The slot multiplier is [H/(H-T)]². Existing approximate load coefficients are reused.
 Nominal pull demand is hypot(Fx,Fy)*reserve/efficiency, with reserve {inp['reserve_factor']:.1f}
 and efficiency {inp['efficiency']:.1f}. Yaw demand is compared separately with the stated
-{inp['yaw_capacity_Nm']:.1f} N m capacity. More nominal pull or reduced current is needed
-for the force criterion; actual towing requires a calibrated resistance and thrust assessment.</p>
+{inp['yaw_capacity_Nm']:.1f} N m capacity. {advice}
+Actual towing requires a calibrated resistance and thrust assessment.</p>
 <table><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr>{tow_rows}</table>
 {profile_svg(inp['depth_m'], t['surface_speed_m_s'], inp['exponent_m'])}
 <h2>Assumptions and limits</h2><ul>{assumptions}</ul>

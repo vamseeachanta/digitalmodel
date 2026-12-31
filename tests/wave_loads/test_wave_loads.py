@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from digitalmodel.current_loads import PowerLawProfile, slab_profile
+from digitalmodel.current_loads import PowerLawProfile, SumProfile, TabulatedProfile, slab_profile
 from digitalmodel.wave_loads import lookup
 from digitalmodel.wave_loads.codes import (
     API,
@@ -100,9 +100,8 @@ def test_airy_wheeler_matches_existing_wind_energy_morison():
     ref = morison_pile_load(H, T, D_W, 1.0, cd=1.05, cm=1.2, n_z=400, n_phase=720)
     ld = morison_member_load(AiryWave(H, T, D_W), 1.0, 1.05, 1.2)
     assert ld.overturning_moment / 1e3 == pytest.approx(ref["mudline_moment_knm"], rel=1e-3)
-    # the existing function reports the shear at the phase of maximum moment, which is <= the maximum shear
-    assert ld.base_shear / 1e3 >= ref["base_shear_kn"] * (1 - 1e-4)
-    assert ld.base_shear / 1e3 == pytest.approx(ref["base_shear_kn"], rel=5e-3)
+    # both report the largest shear over the cycle (issue #6374)
+    assert ld.base_shear / 1e3 == pytest.approx(ref["base_shear_kn"], rel=1e-3)
 
 
 # ------------------------------------------------------------ stream function
@@ -313,3 +312,180 @@ def test_lookup_linear_row_inertia_hand():
     peak = float(np.max(np.sin(th) * (1 + a * np.cos(th) / d)))
     expected = RHO * A_UNIT * G * a * math.tanh(k * d) * peak / 1e3
     assert float(r["inertia_shear_kN"]) == pytest.approx(expected, rel=1e-4)
+
+
+def test_deep_uniform_profile_blocks_short_wave():
+    # The maximum of sqrt(g k) - 0.4 k is g / 1.6, below 2 pi.
+    with pytest.raises(ValueError, match="block"):
+        apparent_period(1, 1000, lambda s: -0.4)
+    assert effective_inline_current(lambda s: -0.4, 4.0, 1000) == pytest.approx(-0.4)
+
+
+def test_shallow_wave_follows_single_crest_branch():
+    # Independent height continuations at orders 32 and 42 (15 and 16 steps).
+    wave = StreamFunctionWave(0.1, 25, 1)
+    assert wave.surface(0) == pytest.approx(0.090802, abs=1e-6)
+    assert wave.wavelength == pytest.approx(81.0344, abs=0.0001)
+    elevations = wave.surface(np.linspace(0, math.pi, 257))
+    assert np.max(elevations - np.minimum.accumulate(elevations)) < 1e-6
+
+
+@pytest.mark.parametrize("profile, exact, expected_k, period", [
+    (lambda s: 1.5 - 10.2 * s * math.exp(-s / 1.2),
+     lambda k: 1.5 - 20.4 * k / (2 * k + 1 / 1.2)**2, 0.619303, 2.54958),
+    (lambda s: -2.5 * (1 - math.exp(-s)),
+     lambda k: -2.5 / (1 + 2 * k), 0.488371, 2.87108),
+])
+def test_doppler_profile_matches_integrated_dispersion(profile, exact, expected_k, period):
+    # Integrating 2k exp(-2ks) U(s) gives exact(k) to roundoff at these depths.
+    t, k, speed = apparent_period(4, 50, profile)
+    assert k == pytest.approx(expected_k, abs=1e-6)
+    assert speed == pytest.approx(exact(k), abs=1e-10)
+    assert math.sqrt(G * k) + k * speed == pytest.approx(math.pi / 2, abs=1e-11)
+    assert t == pytest.approx(period, abs=1e-5)
+
+
+def test_airy_integer_depth_reflected_term():
+    wave = AiryWave(2, 10, np.int8(100), "none")
+    assert isinstance(wave.depth, float)
+    u, _ = wave.kinematics(0, [-80])
+    expected = math.pi / 5 * math.cosh(20 * wave.k) / math.sinh(100 * wave.k)
+    assert u[0] == pytest.approx(expected)
+
+
+def test_profile_requires_scalar_samples():
+    with pytest.raises(ValueError, match="current profile"):
+        effective_inline_current(lambda s: np.array([1.0]), 0.04, 50)
+
+
+@pytest.mark.parametrize("kwargs", [{"depth_ratio": math.nan}, {"miche": -0.1}])
+def test_breaking_coefficients_must_be_positive(kwargs):
+    from digitalmodel.wave_loads.theory import breaking_height
+
+    assert breaking_height(16, 10) == pytest.approx(7.8)
+    with pytest.raises(ValueError, match=next(iter(kwargs))):
+        breaking_height(16, 10, **kwargs)
+
+
+def test_eulerian_current_refuses_flag():
+    with pytest.raises(ValueError, match="current_e"):
+        StreamFunctionWave(2, 10, 50, current_e=True)
+
+
+def _piecewise_inline_current(depths, speeds, k, depth):
+    """Exact V_I for a linear-between-points profile: per segment,
+    d/ds[-U sinh(c(d-s))/c - b cosh(c(d-s))/c^2] = U cosh(c(d-s)), c = 2k."""
+    c, total = 2 * k, 0.0
+    for s0, s1, u0, u1 in zip(depths, depths[1:], speeds, speeds[1:]):
+        b = (u1 - u0) / (s1 - s0)
+
+        def primitive(s, u):
+            return -u * math.sinh(c * (depth - s)) / c - b * math.cosh(c * (depth - s)) / c**2
+
+        total += primitive(s1, u1) - primitive(s0, u0)
+    return c / math.sinh(c * depth) * total
+
+
+@pytest.mark.parametrize("depths, speeds, expected_period", [
+    ((0, 5, 12, 22, 35, 50, 72, 100), (1.3, 1.25, 1.1, 0.9, 0.75, 0.6, 0.45, 0.3), 13.2171157446),
+    ((0, 10, 50, 200, 1500), (1.3, 1.25, 0.9, 0.6, 0.3), 13.2999329414),
+])
+def test_apparent_period_for_tabulated_current(depths, speeds, expected_period):
+    # Bisect sqrt(g k tanh(k d)) + k V_I(k) = 2 pi / T using the exact segment integrals above.
+    depth = depths[-1]
+    profile = TabulatedProfile(depths, speeds, depth)
+    period, k, speed = apparent_period(T, depth, profile.speed)
+    assert speed == pytest.approx(_piecewise_inline_current(depths, speeds, k, depth), abs=1e-10)
+    assert period == pytest.approx(expected_period, abs=1e-10)
+
+
+def test_tabulated_subsurface_peak_is_integrated():
+    """Second reader, round 2: a 1.5 m/s peak at 5 m lies between the first
+    adaptive samples (3.49 and 6.75 m); the old quadrature returned 0.5."""
+    depths, speeds = (0, 4, 5, 6, 100), (0.5, 0.5, 1.5, 0.5, 0.5)
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    assert exact == pytest.approx(0.5327809853, abs=1e-10)
+    p = TabulatedProfile(depths, speeds, 100)
+    assert effective_inline_current(p.speed, 0.02, 100) == pytest.approx(exact, abs=1e-10)
+    assert effective_inline_current(p.speed, 0.02, 100, breakpoints=[100]) == pytest.approx(exact, abs=1e-10)
+    assert effective_inline_current(lambda s: p.speed(s), np.int32(1) / 50, np.int32(100),
+                                    breakpoints=np.array(depths, dtype=np.int32)) == pytest.approx(exact, abs=1e-10)
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_summed_subsurface_peak_is_integrated(nested):
+    depths = (0, 4, 5, 6, 100)
+    speeds = (0.5, 0.5, 1.5, 0.5, 0.5)
+    peak = TabulatedProfile(depths, (0, 0, 1, 0, 0), 100)
+    profile = SumProfile((slab_profile(0.5, 100), peak))
+    if nested:
+        base = slab_profile(0.25, 100)
+        profile = SumProfile((base, SumProfile((base, peak))))
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    assert effective_inline_current(profile.speed, 0.02, np.int32(100), n=np.int32(96)) == pytest.approx(
+        exact, abs=1e-10)
+    # Independent bisection with the segment integrals of the equivalent single table.
+    period, k, speed = apparent_period(T, 100, profile.speed)
+    assert speed == pytest.approx(_piecewise_inline_current(depths, speeds, k, 100), abs=1e-10)
+    assert period == pytest.approx(12.9409129291, abs=1e-10)
+
+
+def test_sum_uses_breakpoints_from_both_tables():
+    # With only the deep table's splits, quadrature misses the 18 m peak
+    # on [0, 39]. With only the shallow table's splits, it misses 40 m on [19, 100].
+    base = slab_profile(0.5, 100)
+    shallow = TabulatedProfile((0, 17, 18, 19, 100), (0, 0, 1, 0, 0), 100)
+    deep = TabulatedProfile((0, 39, 40, 41, 100), (0, 0, 1, 0, 0), 100)
+    summed = SumProfile((base, shallow, deep))
+    nested = SumProfile((shallow, SumProfile((base, deep))))
+    depths = (0, 17, 18, 19, 39, 40, 41, 100)
+    speeds = (0.5, 0.5, 1.5, 0.5, 0.5, 1.5, 0.5, 0.5)
+    table = TabulatedProfile(depths, speeds, 100)
+
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    expected = apparent_period(T, 100, table.speed)
+    for profile in (summed, nested):
+        assert effective_inline_current(profile.speed, 0.02, 100) == pytest.approx(exact, abs=1e-10)
+        assert apparent_period(T, 100, profile.speed) == pytest.approx(expected, abs=1e-10)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+    np.timedelta64(2, "s"), np.datetime64("2026-01-01"), 2 + 0j, "2 m",
+    np.array([[0, np.nan], [5, np.nan]]),
+    np.ma.array([[0, 1], [5, 6]], mask=[[False, True], [False, True]]),
+])
+def test_inline_current_refuses_invalid_inputs(bad):
+    with pytest.raises(ValueError, match="current"):
+        effective_inline_current(bad, 0.02, 100)
+    with pytest.raises(ValueError, match="current profile"):
+        effective_inline_current(lambda s: bad if s == 5 else 0.5, 0.02, 100, breakpoints=[5])
+    with pytest.raises(ValueError, match="n "):
+        effective_inline_current(lambda s: 1, 0.02, 100, n=bad)
+    with pytest.raises(ValueError, match="breakpoints"):
+        effective_inline_current(lambda s: 1, 0.02, 100, breakpoints=bad)
+    with pytest.raises(ValueError, match="k "):
+        effective_inline_current(lambda s: 1, bad, 100)
+    with pytest.raises(ValueError, match="depth"):
+        effective_inline_current(lambda s: 1, 0.02, bad)
+
+
+@pytest.mark.parametrize("n", [0, -1, 2.5])
+def test_inline_current_requires_positive_subdivision_count(n):
+    with pytest.raises(ValueError, match="n "):
+        effective_inline_current(lambda s: 1, 0.02, 100, n=n)
+
+
+@pytest.mark.parametrize("bad", [[5.0, math.nan], [True, 5.0], [np.timedelta64(5, "s")], ["5 m"], [None], [-1.0],
+                                 [5 + 0j]])
+def test_inline_current_breakpoints_refuse_invalid(bad):
+    with pytest.raises(ValueError, match="breakpoints"):
+        effective_inline_current(lambda s: 1.0, 0.02, 100, breakpoints=bad)
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, math.nan, None, np.timedelta64(1, "s"), "0.02", 1j])
+def test_inline_current_k_and_depth_refuse_invalid(bad):
+    with pytest.raises(ValueError):
+        effective_inline_current(lambda s: 1.0, bad, 100)
+    with pytest.raises(ValueError):
+        effective_inline_current(lambda s: 1.0, 0.02, bad)

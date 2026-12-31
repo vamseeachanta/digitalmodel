@@ -1,10 +1,4 @@
-"""ROM 3.1-99 Table 4.2 C_CT against depth/draft, digitised from the p. 134 graph (#7718).
-
-Comparator: the abscissae and ordinates are re-read here from the grid of the
-published figure (C_CT = 1 to 7 against depth/draft = 1 to 7). The checks are
-the endpoints the Table 4.2 text states (1.00 in deep water, 6.00 at 1.00),
-monotonic decrease, and the reading uncertainty the module reports.
-"""
+"""Assumed ROM 3.1-99 Table 4.2 readings and uncertainty pending verification (#7718)."""
 
 import math
 
@@ -21,17 +15,49 @@ def test_tabulated_points_returned_exactly():
     for ratio, cct, _unc in CURRENT_TRANSVERSE_FACTOR_CURVE:
         out = current_transverse_factor(water_depth_m=ratio * 10.0, draft_m=10.0)
         assert out["value"] == pytest.approx(cct, abs=1e-12)
-        assert out["status"] == "digitised"
+        assert out["status"] == "assumed"
 
 
-def test_values_read_from_the_figure():
-    # Points read from the stroke centre on the ROM grid (p. 134).
+def test_all_reading_uncertainties():
+    for ratio, _, expected in CURRENT_TRANSVERSE_FACTOR_CURVE:
+        out = current_transverse_factor(water_depth_m=ratio, draft_m=1)
+        assert out["uncertainty"] == expected
+
+
+@pytest.mark.parametrize("ratio", [5.8, 5.9, 6.0, 6.5, 7.0])
+def test_upper_edge_reading_covers_grid_line(ratio):
+    out = current_transverse_factor(water_depth_m=ratio, draft_m=1)
+    assert out["value"] - out["uncertainty"] <= 1.0
+
+
+def test_grid_mask_leaves_endpoint_unsampled(tmp_path):
+    from PIL import Image, ImageDraw
+
+    from scripts.tug.digitise_rom31_cct import digitise
+
+    path = tmp_path / "grid.png"
+    grid = Image.new("L", (141, 141), 255)
+    draw = ImageDraw.Draw(grid)
+    for i in range(10, 131, 20):
+        draw.line((i, 10, i, 130), 0)
+        draw.line((10, i, 130, i), 0)
+    draw.line((14, 15, 126, 125), 0)
+    grid.save(path)
+    readings = dict(digitise(path))
+    assert readings[6.0] is not None
+    assert readings[7.0] is None
+    endpoint = current_transverse_factor(water_depth_m=70, draft_m=10)
+    assert endpoint["value"] == 1.06
+    assert any("assumed endpoint" in gap for gap in endpoint["gaps"])
+
+
+def test_assumed_curve_values():
     assert current_transverse_factor(water_depth_m=20.0, draft_m=10.0)["value"] == pytest.approx(2.61, abs=0.1)
     assert current_transverse_factor(water_depth_m=30.0, draft_m=10.0)["value"] == pytest.approx(1.67, abs=0.05)
     assert current_transverse_factor(water_depth_m=50.0, draft_m=10.0)["value"] == pytest.approx(1.17, abs=0.05)
 
 
-def test_curve_decreases_and_stays_in_text_range():
+def test_curve_decreases_and_stays_in_assumed_range():
     pts = CURRENT_TRANSVERSE_FACTOR_CURVE
     assert all(b[0] > a[0] and b[1] < a[1] for a, b in zip(pts, pts[1:]))
     assert all(1.0 <= p[1] <= 6.0 for p in pts)
@@ -44,10 +70,10 @@ def test_linear_interpolation_between_points():
     assert out["value"] == pytest.approx(0.5 * (y0 + y1))
 
 
-def test_deep_water_uses_text_value():
+def test_deep_water_is_assumed():
     out = current_transverse_factor(water_depth_m=100.0, draft_m=10.0)
     assert out["value"] == 1.0
-    assert out["status"] == "text"
+    assert out["status"] == "assumed"
 
 
 def test_shallow_end_not_established():

@@ -1,0 +1,1 @@
+- The MCP contract table pins `process_piping.floater_screen.line_pressure_drop`, ported by the Deckhand tool `line_pressure_drop`, at the tool example: head loss 8.300 m at 3.183 m/s (#7720). The value equals the website parity file `tests/parity/mcp-parity/line_pressure_drop.json`, first case.

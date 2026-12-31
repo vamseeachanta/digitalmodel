@@ -1,0 +1,1 @@
+- Wind benchmarks reject unsupported reference heights and drag regimes, and the ship table omits an unestablished moment. Wind and current calculations correct ballast heights, spectral windows, spread forces and vortex screening. Report figures use the supplied cases and generated blocks protect handwritten notes.

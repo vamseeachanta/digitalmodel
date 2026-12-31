@@ -14,6 +14,7 @@ pending the maintainer's licensed-text check for
 | 1 | 2026-10-18 | Added the #2726 supersession note to distinguish historical conversions from the current product-level basis. |
 | 2 | 2026-10-18 | Reworded the grade designation sentence to pass the engineering register check. |
 | 3 | 2026-10-21 | Replaced the superseded PSL interpretation with the current lookup basis and added an executable example to prevent stale answers. |
+| 4 | 2026-12-26 | Corrected the S355 tensile minimum and thickness range to match the grade registry (#5999). |
 
 ## Scope
 
@@ -74,7 +75,7 @@ They describe the repository basis; original-source qualification is pending.
 | Grade A (hull) | 235 | 400 | NS, Charpy +20 C |
 | AH36 / EH36 / FH36 | 355 | 490 | letter = toughness only |
 | EH40 | 390 | 510 | HS-40 |
-| S355 | 355 | 510 | EN, t ≤ 16 mm |
+| S355 | 355 | 470 | EN 10025-2, 3.000 mm ≤ t ≤ 16.000 mm |
 
 Young's modulus by family: line pipe 207 GPa, hull 206 GPa, EN structural
 210 GPa; ν = 0.30, ρ = 7850 kg/m³.

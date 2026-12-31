@@ -1,0 +1,1 @@
+- `synthesize_directional_forecast` refuses a frequency count that is not an integer of 1 or more and a non-finite mean heading; `dpz_horizon` refuses a non-finite aperture and an energetic fraction outside (0, 1] (motion_forecast module report revision E, part of #7107).

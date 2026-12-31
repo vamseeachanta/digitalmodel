@@ -94,9 +94,10 @@ def test_pipeline_block_is_refused_without_the_grade_or_coating(missing):
 
 @pytest.mark.parametrize("row_id", ["e02-hinged-stinger-piggyback",
                                     "e03-detailed-hinged-stinger"])
-def test_pipeline_block_is_refused_with_a_tensioner_slider_section(row_id):
-    with pytest.raises(ValueError, match="slider"):
-        pipelay_cases.slay_pipeline(row_id, material="X65", corrosion_coating=COATING)
+def test_pipeline_block_writes_the_tensioner_slider_section(row_id):
+    # Sections and slider line type: test_pipelay_slider_sections_7300.py.
+    block = pipelay_cases.slay_pipeline(row_id, material="X65", corrosion_coating=COATING)
+    assert Pipeline.model_validate(block["pipeline"]).general_line_types
 
 
 def test_unknown_grade_is_refused_by_the_generator_material_table():

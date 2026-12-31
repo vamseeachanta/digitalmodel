@@ -23,11 +23,13 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <tr><td>#3782</td><td>2026-12-21</td><td>Distinguish the pipeline capacity citation from the Part B pressure factors and separate screening from design editions. The assessment results and evidence status are unchanged.</td></tr>
 <tr><td>dmold4</td><td>2026-12-21</td><td>Reviewed runtime release labeling in the calm-water renderer; retained numerical evidence and qualification are unchanged.</td></tr>
 <tr><td>#2331</td><td>2026-12-21</td><td>Record explicit margin and rating semantics in the pipeline FFS decision payload (margin_label, derated_rating). The assessment results and evidence status are unchanged.</td></tr>
+<tr><td>Audit 009</td><td>2026-12-26</td><td>The pipeline manifest records the revised RSTRENG grid and bore checks. The synthetic results and qualification are unchanged.</td></tr>
+<tr><td>FIX 065</td><td>2026-12-26</td><td>Add a padeye regression for integer load overflow. The synthetic report and its evidence status are unchanged.</td></tr>
 </tbody></table>
 <h2>Scope and method</h2>
 <p>Observation time: 2026-12-21T11:11:44+00:00. Source revision: <code>fbffdef691728c1616fbec4a750a7ae5676b6375</code>.</p>
 <p>Discovery roots: docs/benchmarks, docs/domains/openfoam, docs/reports, docs/subsea/cross_sections.</p>
-<p>106 tracked HTML pages were enumerated; 101 are outside the reviewed subset. Supporting pages are included in discovery. This is not a complete repository census.</p>
+<p>Discovery counts are not stored in this file, so a new report does not change it. The main-after-merge workflow builds them for each merge commit (artifact capability-report-inventory). Supporting pages are included in discovery. This is not a complete repository census.</p>
 <p>Only tracked, public paths are eligible. No report producer or solver runs. Audit outputs are excluded from discovery and source hashes. The JSON observations block preserves judgments, criteria, observation time and source digests. Regeneration refuses stale source digests. Links assume publication in docs/audits; an output directory elsewhere is staging only. There is no generated timestamp to exclude.</p>
 <h2>Reviewed reports and proposed card links</h2>
 <section id="cfd-calm-water"><h3>CFD calm-water resistance</h3>
@@ -107,10 +109,10 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <li>Report-specific tests have not been executed by this inventory.</li>
 <li>Illustrative allowables and incomplete lifting checks prevent qualification.</li>
 </ul><details><summary>Reviewed source digests (SHA-256)</summary><ul>
-<li><a href="../reports/padeye-lift-point-analysis.html">docs/reports/padeye-lift-point-analysis.html</a>: <code>72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959</code></li>
-<li><a href="../../src/digitalmodel/lifting_lug/report.py">src/digitalmodel/lifting_lug/report.py</a>: <code>28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf</code></li>
-<li><a href="../../tests/lifting_lug/test_assessment.py">tests/lifting_lug/test_assessment.py</a>: <code>71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d</code></li>
-<li><a href="../../tests/lifting_lug/test_report.py">tests/lifting_lug/test_report.py</a>: <code>b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171</code></li>
+<li><a href="../reports/padeye-lift-point-analysis.html">docs/reports/padeye-lift-point-analysis.html</a>: <code>5b8d3f993aedfcc8f1e14aff56f372a406703ed7abc6e898ad94a8e09ed552a3</code></li>
+<li><a href="../../src/digitalmodel/lifting_lug/report.py">src/digitalmodel/lifting_lug/report.py</a>: <code>3cb79b6bc5a56915cb2e76cb7b0e7d09926cc0b5833cf5cc628c6bfcb24c5a81</code></li>
+<li><a href="../../tests/lifting_lug/test_assessment.py">tests/lifting_lug/test_assessment.py</a>: <code>b0be346d5bf135bc945a76dad038df96e8586bf0202bfe219999abd584fb32bb</code></li>
+<li><a href="../../tests/lifting_lug/test_report.py">tests/lifting_lug/test_report.py</a>: <code>487621de773eed02920247be703981754085f2d8a8e35c5b3c15903ca89fd313</code></li>
 </ul></details></section>
 <section id="pipeline-assessment"><h3>Pipeline fitness-for-service assessment</h3>
 <p>Evidence status: <strong>RETAINED</strong>; qualification: INDICATIVE.</p>
@@ -130,7 +132,7 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <li>The scenario assumptions are declared criteria, not independent validation references.</li>
 </ul><details><summary>Reviewed source digests (SHA-256)</summary><ul>
 <li><a href="../reports/pipeline-ffs-assessment.html">docs/reports/pipeline-ffs-assessment.html</a>: <code>3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11</code></li>
-<li><a href="../reports/pipeline-ffs-assessment.manifest.json">docs/reports/pipeline-ffs-assessment.manifest.json</a>: <code>6ba13301760c5a4f503596da379f5c51e1af45fbc974868eb966a267731c6bc2</code></li>
+<li><a href="../reports/pipeline-ffs-assessment.manifest.json">docs/reports/pipeline-ffs-assessment.manifest.json</a>: <code>1f9317ce85e95bb4edc9f943a154b4d8e177c7192c89b958457c84144fea8997</code></li>
 <li><a href="../../examples/workflows/pipeline-ffs-assessment/assumptions.yml">examples/workflows/pipeline-ffs-assessment/assumptions.yml</a>: <code>f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952</code></li>
 <li><a href="../../examples/workflows/pipeline-ffs-assessment/input.yml">examples/workflows/pipeline-ffs-assessment/input.yml</a>: <code>717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711</code></li>
 <li><a href="../../scripts/reporting/build_pipeline_ffs_report.py">scripts/reporting/build_pipeline_ffs_report.py</a>: <code>c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225</code></li>
@@ -143,7 +145,6 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <li>Priority 2; diffraction-report-pipeline; qualification: Keep the synthetic report-pipeline label; obtain retained independent solver outputs and justified physical comparison criteria for a program benchmarking analysis.</li>
 <li>Priority 2; padeye-analysis; missing-evidence: Run the report-specific tests and retain a digest-bound result record; resolve sourced allowables and outstanding lifting checks before qualification claims.</li>
 <li>Priority 2; pipeline-assessment; qualification: Execute and retain the report-specific tests and independent expected-answer evidence before presenting numerical verification; preserve the synthetic-input label.</li>
-<li>Priority 3; coverage; coverage: Review 101 additional tracked HTML pages in the declared roots; these include supporting pages and are not counts of missing reports.</li>
 </ol>
 <h2>Known limits</h2>
 <p>This inventory establishes record accessibility and review boundaries, not engineering accuracy or completion of missing reports. Private data, external records, solver results not retained here, engineering calculations and website linking are not evaluated. Implementation sources cannot serve as independent engineering references. Proposed links are local files; website changes require separate work.</p>

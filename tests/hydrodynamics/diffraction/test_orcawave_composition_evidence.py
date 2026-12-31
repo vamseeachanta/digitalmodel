@@ -97,6 +97,16 @@ def test_yz_mirror_negates_x_and_lid_is_recorded():
     (_yml(), _gdf(isx=2), 'box.gdf'),
     (_yml(), _gdf(ulen='0'), 'box.gdf'),
     (_yml(), _gdf(ulen='inf'), 'box.gdf'),
+    # After-merge read of #7256: WAMIT §6.1 requires both ULEN and GRAV.
+    (_yml(), _gdf().replace(' 1.0 9.80665 ULEN, GRAV', ''), 'box.gdf'),      # blank line 2
+    (_yml(), _gdf().replace(' 1.0 9.80665 ULEN, GRAV', ' 1.0'), 'box.gdf'),  # ULEN only
+    (_yml(), _gdf().replace('9.80665', 'nan'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '0'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '-9.80665'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', 'True'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '1+2j'), 'box.gdf'),
+    (_yml(symmetry='[a]'), _gdf(), 'box.gdf'),             # unhashable YAML list
+    (_yml(symmetry='{a: 1}'), _gdf(), 'box.gdf'),          # unhashable YAML map
     (None, _gdf(), 'box.gdf'),
     (True, _gdf(), 'box.gdf'),
     (_yml(), b'bytes', 'box.gdf'),
@@ -111,3 +121,39 @@ def test_one_panel_on_the_edge_counts():
     out = orcawave_body_domain(_yml(), _gdf(), 'box.gdf')
     assert out['stated_panels'] == 1 and out['cells'] == [[0, 1, 2, 3]]
     assert out['generated'] == [] and out['unit'] == 'm'
+
+
+def test_file_extraction_binds_native_pair_to_original_bytes():
+    import hashlib
+    from digitalmodel.hydrodynamics.diffraction.orcawave_composition_evidence import (
+        orcawave_body_domain_from_files,
+    )
+    out = orcawave_body_domain_from_files(BASE, GDF, 'test01.gdf')
+    expected = orcawave_body_domain(BASE.read_text(encoding='utf-8'), GDF.read_text(), 'test01.gdf')
+    assert {k: v for k, v in out.items() if k != 'artifacts'} == expected
+    records = []
+    for role, path in (('yml', BASE), ('gdf', GDF)):
+        raw = path.read_bytes()
+        records.append({'role': role, 'path': str(path), 'bytes': len(raw),
+                        'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()})
+    assert out['artifacts'] == records
+
+
+def test_file_extraction_digest_ignores_line_endings_and_refuses_bad_input(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_composition_evidence import (
+        orcawave_body_domain_from_files,
+    )
+    yml, gdf, crlf = tmp_path / 'box.yml', tmp_path / 'box.gdf', tmp_path / 'crlf.gdf'
+    yml.write_text(_yml())
+    gdf.write_bytes(_gdf().encode())
+    crlf.write_bytes(_gdf().replace('\n', '\r\n').encode())
+    lf_out = orcawave_body_domain_from_files(yml, gdf, 'box.gdf')
+    crlf_out = orcawave_body_domain_from_files(yml, crlf, 'box.gdf')
+    assert lf_out['artifacts'][1]['sha256'] == crlf_out['artifacts'][1]['sha256']
+    assert lf_out['nodes'] == crlf_out['nodes']
+    bad = tmp_path / 'bad.gdf'
+    bad.write_bytes(b'\xff' + _gdf().encode())
+    for args in ((yml, tmp_path / 'absent.gdf', 'box.gdf'), (yml, bad, 'box.gdf'),
+                 (b'box.yml', gdf, 'box.gdf'), (yml, gdf, 'other.gdf'), ('', gdf, 'box.gdf')):
+        with pytest.raises(ValueError):
+            orcawave_body_domain_from_files(*args)
