@@ -6,11 +6,14 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
+from digitalmodel.lifting_lug.abs_lifting_allowables import (
+    abs_lifting_appliance_allowables,
+)
 from digitalmodel.lifting_lug.assessment import (
     DirectWeld,
-    PadeyeAllowables,
     PadeyeAssessment,
     PlateGeometry,
     SlingLoad,
@@ -22,15 +25,23 @@ from digitalmodel.lifting_lug.report import render_report
 
 BASIS = (
     "Synthetic illustration; assumed, based on previous experience; "
-    "values are illustrative inputs, not ABS or lifting-standard limits"
+    "geometry, load factors, material strengths (Fy 355 MPa, Fu 490 MPa, no "
+    "grade implied), the shipboard and offshore crane class and the weld "
+    "allowable are illustrative inputs; the plate allowables follow from them "
+    "by the superseded August 2014 ABS lifting-appliance guide"
 )
+# Illustrative material strengths and crane class for the ABS plate allowables.
+YIELD_MPA, TENSILE_MPA, CRANE_CLASS = 355, 490, "shipboard_offshore"
 
 
 def synthetic_assessment() -> PadeyeAssessment:
     """Return the worked case; the independent arithmetic is in the tests."""
     # Every numeric input below is synthetic, with BASIS as its assumption source.
     # Nominal stress equations: MIT Stress-Strain Curves (2001), Eq. (1), and
-    # MIT Shear and Torsion (2000), p. 2. No resistance value comes from a rule.
+    # MIT Shear and Torsion (2000), p. 2. Plate allowables: ABS Guide for
+    # Certification of Lifting Appliances (August 2014 consolidation, superseded
+    # 1 July 2016), 2-2/5.5 and 2-2/Table 1. The weld allowable is illustrative;
+    # that guide gives none.
     return assess_padeye(
         plate=PlateGeometry(
             thickness_mm=20, pin_diameter_mm=40, hole_diameter_mm=50,
@@ -40,10 +51,8 @@ def synthetic_assessment() -> PadeyeAssessment:
             static_load_kn=100, dynamic_amplification=1.5,
             skew_factor=1.2, basis=BASIS,
         ),
-        allowables=PadeyeAllowables(
-            pin_bearing=StressLimit(300, BASIS),
-            net_tension=StressLimit(120, BASIS),
-            shear_tearout=StressLimit(100, BASIS),
+        allowables=replace(
+            abs_lifting_appliance_allowables(YIELD_MPA, TENSILE_MPA, CRANE_CLASS),
             weld_direct_shear=StressLimit(100, BASIS),
         ),
         weld=DirectWeld(effective_length_mm=200, effective_throat_mm=8),

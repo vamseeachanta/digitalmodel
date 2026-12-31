@@ -23,6 +23,14 @@ Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 NORMAL_SOURCE = "MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A"
 SHEAR_SOURCE = "MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A"
 LIFTING_SOURCE = "NASA-STD-8719.9C (2024), section 13.3.2.4"
+ABS_COMPLIANCE_REASON = (
+    "Plate allowables of the superseded ABS Guide for Certification of Lifting "
+    "Appliances (July 2007, consolidated August 2014), 2-2/5.5 and 2-2/Table 1, "
+    "are available from abs_lifting_appliance_allowables. Not established: a weld "
+    "allowable (that guide gives none), the values of the current ABS edition, "
+    "and whether crane allowables apply to this padeye (see 2-3/9 for eye plates). "
+    "Supply the applicable edition, clauses and applicability assessment."
+)
 
 
 def _positive(value: float, name: str) -> None:
@@ -230,8 +238,7 @@ def assess_padeye(
         CheckResult(
             "abs_compliance", None, None, None, "NOT_EVALUATED",
             "ABS lifting-appliance rules: applicable edition and clause evidence required",
-            "", "Accessible ABS equation and allowable evidence is unavailable. "
-            "Supply the applicable edition, clauses and applicability assessment.",
+            "", ABS_COMPLIANCE_REASON,
         ),
         CheckResult(
             "lifting_qualification", None, None, None, "NOT_EVALUATED",
