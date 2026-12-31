@@ -114,13 +114,13 @@ JBC_FILES=jbc-spacer.igs,jbc-boss.igs,jbc-boss-cap.igs JBC_DROP_X=-3376.23 JBC_O
 uv run --no-project --python 3.12 --with numpy --with scipy python -I \
     scripts/cfd/jbc/repair_hull_stl.py --hull hull_mm.stl --boss boss_mm.stl --out-dir stl
 # cases, runs, reduction
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
     python scripts/cfd/jbc/build_jbc_cases.py --stl-dir stl --out cases
 scripts/cfd/jbc/run_jbc_case.sh cases/vof_medium 7 all
 python3 scripts/cfd/jbc/settle_watch.py cases/vof_medium
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
     python scripts/cfd/jbc/sample_wake.py cases/vof_fine S4-woDuct-woProp.dat stl/hull_stl_repair.json
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' --with matplotlib \
+uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with matplotlib \
     python scripts/cfd/jbc/reduce_jbc.py --cases cases --spiv S4-woDuct-woProp.dat --out reduce
 ```
 

@@ -40,13 +40,18 @@ FLAG_OPTIONS = {
     "--managed-python", "--module", "--no-binary", "--no-build", "--no-build-isolation",
     "--no-cache", "--no-config", "--no-default-groups", "--no-dev", "--no-editable",
     "--no-env-file", "--no-index", "--no-managed-python", "--no-progress", "--no-project",
+    "--no_workspace",
     "--no-python-downloads", "--no-require-build-hashes", "--no-sources", "--no-sync",
     "--offline", "--only-dev", "--quiet", "--refresh", "--reinstall", "--require-build-hashes",
     "--script", "--system-certs", "--upgrade", "--verbose", "-U", "-h", "-m", "-n", "-q",
     "-s", "-v"}
 # Short aliases that matter here, read as their long names.
-ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-links"}
-UV_RUN = re.compile(r"(?<![\w-])uv\s+run(?![\w-])")
+# ``--no_workspace`` is uv's hidden alias of ``--no-project`` (``--no-workspace`` is refused).
+ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-links",
+           "--no_workspace": "--no-project"}
+NO_PROJECT_SPELLINGS = ("--no-project", "--no_workspace")
+# ``uv run``, also with global options between them (``uv -q run``, ``uv --directory . run``).
+UV_RUN = re.compile(r"(?<![\w-])uv(?:\s+-\S*(?:\s+[^\s-]\S*)?)*\s+run(?![\w-])")
 
 
 def _locked_wkhtmltopdf() -> str:
@@ -64,13 +69,13 @@ def _agents_test_command() -> str:
 
 
 def _docstring_commands(path: Path) -> list[str]:
-    """Each line holding ``uv run`` and ``--no-project``, in any order, continuations joined.
+    """Each line holding ``uv run`` and a ``--no-project`` spelling, continuations joined.
 
     Whether ``--no-project`` is a ``uv run`` option is decided later from the shell tokens.
     """
     joined = re.sub(r"\\\n\s*", " ", path.read_text(encoding="utf-8"))
     return [" ".join(line.split()) for line in joined.splitlines()
-            if UV_RUN.search(line) and "--no-project" in line]
+            if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
 
 
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
@@ -83,12 +88,20 @@ def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
     if not isinstance(command, str):
         raise TypeError(f"command must be str, not {type(command).__name__}")
     tokens = shlex.split(command, comments=True)
-    start = next((i + 2 for i in range(len(tokens) - 1)
-                  if tokens[i].lstrip("@`") == "uv" and tokens[i + 1] == "run"), None)
-    if start is None:
-        return None
+    for start, token in enumerate(tokens):
+        if token.lstrip("@`") != "uv":
+            continue
+        # Global options may come before ``run``; uv reads them for ``run`` too.
+        options, i = _read_options(tokens, start + 1, command)
+        if i < len(tokens) and tokens[i] == "run":
+            return options + _read_options(tokens, i + 1, command)[0]
+    return None
+
+
+def _read_options(tokens: list[str], i: int, command: str
+                  ) -> tuple[list[tuple[str, str | None]], int]:
+    """Options from ``tokens[i]`` up to the first non-option, and the index after them."""
     options: list[tuple[str, str | None]] = []
-    i = start
     while i < len(tokens) and tokens[i].startswith("-"):
         option = tokens[i]
         if option == "--":
@@ -105,7 +118,13 @@ def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
         else:
             raise ValueError(f"unknown uv run option {option!r} in: {command}")
         options.append((ALIASES.get(name, name), value))
-    return options
+    return options, i
+
+
+def _with_values(options: list[tuple[str, str | None]]) -> list[str]:
+    """Each package of each ``--with`` value; uv splits a value at its commas."""
+    return [part.strip() for name, value in options if name == "--with" and value is not None
+            for part in value.split(",")]
 
 
 def _installs_assetutilities(command: str) -> bool:
@@ -113,31 +132,47 @@ def _installs_assetutilities(command: str) -> bool:
     options = _uv_run_options(command)
     if options is None or ("--no-project", None) not in options:
         return False
-    for name, value in options:
-        if name == "--with-editable":
-            return True
-        if name == "--with" and value is not None and (
-                value == "." or value.startswith(".[") or value.startswith("assetutilities")):
-            return True
-    return False
+    if any(name == "--with-editable" for name, _ in options):
+        return True
+    return any(value.rstrip("/") == "." or re.match(r"\./?\[", value)
+               or value.startswith("assetutilities") for value in _with_values(options))
 
 
 def _wkhtmltopdf_pins(command: str) -> list[str]:
     """Every ``--with`` value before the executable that names wkhtmltopdf."""
-    return [value for name, value in _uv_run_options(command) or []
-            if name == "--with" and value is not None
-            and re.match(rf"\s*{PACKAGE}(?![\w.-])", value, flags=re.IGNORECASE)]
+    return [value for value in _with_values(_uv_run_options(command) or [])
+            if re.match(rf"{PACKAGE}(?![\w.-])", value, flags=re.IGNORECASE)]
 
 
 def _pins_locked_wkhtmltopdf(command: str, locked: str) -> bool:
     return _wkhtmltopdf_pins(command) == [f"{PACKAGE}=={locked}"]
 
 
+# Files listed in #6156 after #6215. Those with no command that installs assetutilities
+# (they take only pytest, numpy and the like) are still read, so a new one there is counted.
+FOLLOW_UP_FILES = (
+    ".github/workflows/capability-datasets-published.yml",
+    "docs/domains/openfoam/hull_tessellation_provenance.md",
+    "docs/domains/openfoam/jbc-resistance-validation.md",
+    "docs/domains/openfoam/process_supervision_runbook.md",
+    "docs/domains/openfoam/resistance-campaign.md",
+    "docs/domains/orcaflex/native-yaml-reverse-proof.md",
+    "docs/reports/modules/well_tubulars/README.md",
+    "scripts/cfd/jbc/build_jbc_cases.py",
+    "scripts/cfd/jbc/build_self_propulsion.py",
+    "scripts/cfd/jbc/reduce_jbc.py",
+    "scripts/cfd/jbc/repair_hull_stl.py",
+    "scripts/cfd/jbc/sample_wake.py",
+    "scripts/reports/build_well_tubulars_module_report.py",
+)
+
+
 def _commands() -> list[tuple[str, str]]:
     found = [("AGENTS.md test_command", _agents_test_command())]
     paths = [ROOT / "README.md", ROOT / "Makefile",
              ROOT / "src" / "digitalmodel" / "cathodic_protection" / "README.md",
-             *sorted((ROOT / "scripts" / "oss_pilots").glob("*.py"))]
+             *sorted((ROOT / "scripts" / "oss_pilots").glob("*.py")),
+             *(ROOT / rel for rel in FOLLOW_UP_FILES)]
     for path in paths:
         rel = path.relative_to(ROOT).as_posix()
         found += [(f"{rel}#{i}", command) for i, command in enumerate(_docstring_commands(path))]
@@ -165,6 +200,15 @@ EXPECTED_COUNTS = {
     "scripts/oss_pilots/fatpack_v1_half_residue.py": 1,
     "scripts/oss_pilots/flife_pilot.py": 1,
     "scripts/oss_pilots/virocon_contour_crosscheck.py": 1,
+    ".github/workflows/capability-datasets-published.yml": 1,
+    "docs/domains/openfoam/jbc-resistance-validation.md": 3,
+    "docs/domains/orcaflex/native-yaml-reverse-proof.md": 1,
+    "docs/reports/modules/well_tubulars/README.md": 1,
+    "scripts/cfd/jbc/build_jbc_cases.py": 1,
+    "scripts/cfd/jbc/build_self_propulsion.py": 1,
+    "scripts/cfd/jbc/reduce_jbc.py": 1,
+    "scripts/cfd/jbc/sample_wake.py": 1,
+    "scripts/reports/build_well_tubulars_module_report.py": 1,
 }
 
 
@@ -194,6 +238,13 @@ REORDERED = [
     "uv run --no-project --extra test --with . python x.py",
     "uv run --no-project -w . python x.py",
     "uv run -p 3.12 --no-project -w 'assetutilities @ git+x' python x.py",
+    # #6156 follow-up: uv options before ``run``, the hidden alias, comma lists and ``./``.
+    "uv -q run --no-project --with . python x.py",
+    "uv --directory . run --no-project --with . python x.py",
+    "uv run --no_workspace --with . python x.py",
+    "uv run --no-project --with 'pyyaml,.' python x.py",
+    "uv run --no-project --with ./ python x.py",
+    "uv run --no-project --with './[test]' python x.py",
 ]
 
 
@@ -204,13 +255,16 @@ def test_reordered_unpinned_command_is_collected_and_fails(tmp_path, command):
     assert _docstring_commands(readme) == [command]
     assert _installs_assetutilities(command) is True
     assert _pins_locked_wkhtmltopdf(command, "0.2") is False
-    pinned = command.replace("--no-project", "--no-project --with wkhtmltopdf==0.2", 1)
+    flag = next(flag for flag in NO_PROJECT_SPELLINGS if flag in command)
+    pinned = command.replace(flag, f"{flag} --with wkhtmltopdf==0.2", 1)
     assert _pins_locked_wkhtmltopdf(pinned, "0.2") is True
 
 
 @pytest.mark.parametrize("command", [
     "uv run --no-project --made-up-option x --with . python x.py",
     "uv run --no-project -Z --with . python x.py",
+    "uv run --no-workspace --with . python x.py",
+    "uv --made-up run --no-project --with . python x.py",
     "uv run --no-project --with 'unbalanced python x.py",
 ])
 def test_unreadable_command_is_refused_not_skipped(command):
@@ -234,6 +288,9 @@ def test_non_text_command_is_refused(value):
     ("uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py", False),
     ("uv run --no-sources --with 'assetutilities @ git+x' python", False),
     ("uv run --no-project --with pyyaml python x.py --with .", False),
+    ("uv run --no-project --with 'pyyaml,numpy' python x.py", False),
+    ("uv run --no-project --with ./scripts python x.py", False),
+    ("uv pip install . && uv run --no-project python x.py", False),
     ("# uv run --no-project --with . python x.py", False),
     ("", False),
     ("python x.py", False),
@@ -256,6 +313,9 @@ def test_selection_of_commands_that_install_assetutilities(command, expected):
     ("uv run --no-project --with 'wkhtmltopdf>=0.2' --with . python x.py", False),
     ("uv run --no-project --with 'wkhtmltopdf==0.2' --with 'wkhtmltopdf==0.1' --with . python", False),
     ("uv run --no-project --with . python x.py", False),
+    ("uv run --no-project --with 'wkhtmltopdf==0.2,.' python x.py", True),
+    ("uv -q run --no-project --with wkhtmltopdf==0.2 --with . python x.py", True),
+    ("uv --directory . run --no-project --with . python x.py", False),
     ("uv run --no-project --with", False),
     ("", False),
 ])

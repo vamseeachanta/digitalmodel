@@ -1,6 +1,6 @@
 """Reduce the JBC runs to the comparison table, GCI, form factor and wake.
 
-    uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+    uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
         --with matplotlib python scripts/cfd/jbc/reduce_jbc.py \
         --cases CASES_DIR --spiv S4-woDuct-woProp.dat --out OUT_DIR
 

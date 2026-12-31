@@ -1,6 +1,6 @@
 """Body-force self-propulsion case (Tokyo 2015 case 1.5a) from a towed JBC run.
 
-    uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+    uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
         python scripts/cfd/jbc/build_self_propulsion.py TOWED_CASE NEW_CASE STL_REPAIR_JSON
 
 Propeller model: a uniform axial body force over an annulus from the hub
