@@ -370,14 +370,24 @@ def test_scratch_in_checkout_is_refused():
 
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
-    module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+    try:
+        module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+    except AssertionError as exc:
+        if "is stale" in str(exc):
+            name = str(exc).split()[0]
+            actual = (tmp_path / "a" / name).read_text(encoding="utf-8")
+            held = (REPORT / name).read_text(encoding="utf-8")
+            pos = next((i for i, (a, b) in enumerate(zip(actual, held)) if a != b),
+                       min(len(actual), len(held)))
+            pytest.fail(f"{exc} at {pos}: expected {actual[pos:pos + 90]!r}, held {held[pos:pos + 90]!r}")
+        raise
 
 
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=manifest["reviewed_sources"]))
     except LookupError as error:
         pytest.skip(str(error))
 
