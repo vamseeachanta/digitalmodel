@@ -1,0 +1,8 @@
+# Generic free-hanging dynamic cable for the riser frame (J0). Cable properties come
+# from the 150 mm2 set of the repository cable catalogue (subsea.umbilicals.cable_cases);
+# the water depth and the touchdown horizontal tension are assumed for this example.
+status: assumed
+source: Generic static exercise for the riser frame. Applies to every field below.
+conductor_mm2: 150
+water_depth_m: 200
+horizontal_tension_n: 20000
