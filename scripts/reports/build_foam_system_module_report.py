@@ -8,7 +8,6 @@ Only public package functions run; every rate is synthetic, none is taken
 from a standard.
 """
 import os
-from os import fspath
 from pathlib import Path
 import sys
 
@@ -380,19 +379,25 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Use nonblank text paths for scratch outside the checkout and output distinct from cwd."""
-    if not fspath(scratch).strip():
+    """Write to a nonblank text path (str or PathLike) distinct from the working directory.
+
+    Existing components must be directories and each `..` must have an existing parent.
+    Scratch must be a nonblank text path outside the checkout.
+    """
+    if not os.fspath(scratch).strip():
         raise ValueError("--scratch must name a nonblank directory outside the checkout")
-    # Resolve missing/.. before mkdir can make it reachable. Compare directory
-    # identities because the working directory can have a junction or short name.
-    path = Path(output_dir)
-    output_dir = path.resolve()
-    if not str(path).strip() or (output_dir.exists() and output_dir.samefile(".")):
-        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
-    # A broken link can still resolve to an existing directory (link -> missing/..).
-    # Refuse every link or junction on the path as given whose own target is absent.
-    if any(os.path.lexists(p) and not p.exists() for p in (path.absolute(), *path.absolute().parents)):
-        raise ValueError("--output-dir cannot pass through a broken link")
+    # Keep the path as given. Non-strict resolve() can erase a missing
+    # component before ".." and redirect writes through a broken link.
+    output_dir = Path(output_dir)
+    if not str(output_dir).strip() or "\0" in str(output_dir):
+        raise ValueError("--output-dir must be a nonblank directory path without NUL")
+    for part in (output_dir, *output_dir.parents):
+        if part.name == ".." and not part.parent.is_dir():
+            raise ValueError("--output-dir cannot traverse an unresolved directory")
+        if os.path.lexists(part) and not part.is_dir():
+            raise ValueError("--output-dir contains a broken link or a non-directory")
+    if output_dir.exists() and output_dir.samefile("."):
+        raise ValueError("--output-dir cannot be the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 

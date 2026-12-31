@@ -164,7 +164,8 @@ def test_non_path_foam_scratch_is_refused_before_any_write(tmp_path, monkeypatch
 
 @pytest.mark.parametrize("module", BUILDERS)
 @pytest.mark.parametrize("where", ["destination", "parent"])
-def test_broken_link_to_an_unrelated_directory_is_refused(tmp_path, monkeypatch, module, where):
+@pytest.mark.parametrize("prefix", [Path("."), Path("gone/..")], ids=["direct", "concealed"])
+def test_broken_link_to_an_unrelated_directory_is_refused(tmp_path, monkeypatch, module, where, prefix):
     """A link to project/missing/.. is broken, yet non-strict resolve() reaches project."""
     monkeypatch.chdir(tmp_path)
     project = tmp_path / "project"
@@ -172,7 +173,9 @@ def test_broken_link_to_an_unrelated_directory_is_refused(tmp_path, monkeypatch,
     (project / "README.md").write_bytes(b"local notes\n")
     Path("out").symlink_to("project/missing/..", target_is_directory=True)
     assert not Path("out").exists() and Path("out").resolve() == project
-    destination = "out" if where == "destination" else os.path.join("out", "report")
+    destination = prefix / "out"
+    if where == "parent":
+        destination /= "report"
     with pytest.raises(ValueError, match="output-dir"):
         _build(module, tmp_path, destination)
     assert {p.name: p.read_bytes() for p in project.iterdir()} == {"README.md": b"local notes\n"}
