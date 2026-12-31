@@ -28,6 +28,8 @@ CASES = [
 CHART_OUTPUTS = ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp", "CBE_lb")
 
 # Record only observed misses. A result entering its band must produce XPASS.
+# The empty API and Takacs entries rest on inputs pinned by the provenance
+# tests at the end of this file; their match to the originals is assumed.
 STROKE = "static rod stretch without chart stroke or tubing stretch"
 KNOWN_MISSES = {
     API: {},
@@ -212,3 +214,67 @@ def test_chart_output_tolerance_bands():
         assert chart_output_tolerance(case, "CBE_lb") == tolerances["tier_a_rel"]
         for key in ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp"):
             assert chart_output_tolerance(case, key) == tolerances["tier_b_rel"][key]
+
+
+# Input provenance, checked without analyse(). The API case inputs are not
+# printed by Basya (2021) Tabel 2.3; each is recovered here from that table's
+# printed factors with the RP 11L form relations (Fo = 0.340 G D^2 H,
+# 1/kr = Er L, Skr = S kr, No = 245000 / L, Wrf = W (1 - 0.128 G),
+# PD = 0.1166 Sp N D^2, Sp = (Sp/S) S - Fo/kt). The Takacs inputs are then checked the other way:
+# they must reproduce every printed intermediate of Examples 3-1 and 3-5 at
+# its printed digits. A wrong transcribed input breaks at least one relation.
+# Assumed: the copies read match the published originals (RP 11L Form 11L-1,
+# Takacs Chapter 3); no official copy of either was available.
+def test_api_inputs_recovered_from_printed_table():
+    case = next(case for case in CASES if case["case_id"] == API)
+    inputs, factors = case["inputs"], case["inputs"]["table_factors"]
+    printed = {**case["expected"]["intermediate"], **case["expected"]["outputs"]}
+    depth = printed["inv_kr_in_per_lb"] / factors["Er_in_per_lb_ft"]
+    gravity = (1 - printed["Wrf_lb"] / printed["W_lb"]) / 0.128
+    plunger_area = printed["PD_bpd"] / (0.1166 * printed["Sp_in"] * inputs["spm"])
+    recovered = {
+        "pump_depth_ft": depth,
+        "stroke_in": printed["Skr_lb"] * printed["inv_kr_in_per_lb"],
+        "spm": printed["N_over_No"] * 245000 / depth,
+        "fluid_sg": gravity,
+        "fluid_level_ft": printed["Fo_lb"] / (0.340 * inputs["fluid_sg"] * inputs["plunger_diameter_in"] ** 2),
+        "plunger_diameter_in": plunger_area ** 0.5,
+    }
+    # Each bound is one unit in the last printed digit of the value used.
+    bounds = {"pump_depth_ft": 1, "stroke_in": 0.01, "spm": 0.05,
+              "fluid_sg": 0.005, "fluid_level_ft": 1, "plunger_diameter_in": 0.005}
+    for name, value in recovered.items():
+        assert value == pytest.approx(inputs[name], abs=bounds[name]), name
+    assert printed["W_lb"] == pytest.approx(factors["Wr_lb_per_ft"] * depth, abs=1)
+    assert factors["Et_in_per_lb_ft"] * depth == pytest.approx(printed["inv_kt_in_per_lb"], abs=0.001e-3)
+    net = printed["Sp_over_S"] * printed["Skr_lb"] * printed["inv_kr_in_per_lb"] - printed["Fo_lb"] * printed["inv_kt_in_per_lb"]
+    assert net == pytest.approx(printed["Sp_in"], abs=0.05)
+
+
+def test_takacs_inputs_reproduce_printed_intermediates():
+    case = next(case for case in CASES if case["case_id"] == TAKACS)
+    inputs, factors = case["inputs"], case["inputs"]["table_factors"]
+    static = case["expected"]["example_3_1_approximate"]
+    printed = case["expected"]["example_3_5_rp11l"]
+    depth, stroke, spm = inputs["pump_depth_ft"], inputs["stroke_in"], inputs["spm"]
+    gravity, area = inputs["fluid_sg"], inputs["plunger_diameter_in"] ** 2
+    weight = factors["Wr_lb_per_ft"] * depth
+    compliance = printed["inv_kr_in_per_lb"]
+    skr = stroke / compliance
+    natural = 245000 / depth
+    fluid = 0.340 * gravity * area * inputs["fluid_level_ft"]
+    assert sum(rod["fraction"] for rod in inputs["rod_taper"]) == pytest.approx(1)
+    assert weight == pytest.approx(static["Wr_lb"], abs=1)
+    assert fluid == pytest.approx(static["Fo_lb"], abs=2)  # printed 3487, 1 lb rounding
+    assert weight * (1 - 0.128 * gravity) == pytest.approx(printed["Wrf_lb"], abs=1)
+    assert 1 / compliance == pytest.approx(printed["kr_lb_per_in"], abs=0.1)
+    assert natural == pytest.approx(printed["No_spm"], abs=0.5)
+    assert natural * factors["Fc"] == pytest.approx(printed["No_prime_spm"], abs=0.05)
+    assert spm / natural == pytest.approx(printed["N_over_No"], abs=0.01)
+    assert spm / (natural * factors["Fc"]) == pytest.approx(printed["N_over_No_prime"], abs=0.01)
+    assert static["Fo_lb"] / skr == pytest.approx(printed["Fo_over_Skr"], abs=0.01)
+    assert printed["Wrf_lb"] / skr == pytest.approx(printed["Wrf_over_Skr"], abs=0.01)
+    tubing = factors["Et_in_per_lb_ft"] * depth
+    net = printed["Sp_over_S"] * stroke - static["Fo_lb"] * tubing
+    assert net == pytest.approx(printed["Sp_in"], abs=0.05)
+    assert 0.116 * printed["Sp_in"] * spm * area == pytest.approx(printed["PD_bpd"], abs=0.05)
