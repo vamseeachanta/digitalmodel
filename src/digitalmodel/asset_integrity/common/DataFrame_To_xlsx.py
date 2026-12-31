@@ -1,30 +1,102 @@
 """DataFrame to Excel export for asset integrity reports."""
 
 import os
+import shutil
+import tempfile
 
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
 
-def _single_sheet(df, data):
-    # Validate before an ExcelWriter can truncate an existing survey.
-    if not isinstance(df, (pd.DataFrame, pd.Series)):
-        raise ValueError("df must contain a table")
-    name = data.get('SheetName')
+# Excel and XlsxWriter refuse these characters in a worksheet title.
+_FORBIDDEN_TITLE_CHARACTERS = set('[]:*?/\\')
+
+
+def _sheet_title(name):
+    """Return ``name`` if Excel accepts it as a worksheet title.
+
+    Accepted: a str of 1 to 31 characters, not blank, none of ``[]:*?/\\``,
+    neither starting nor ending with an apostrophe. Anything else, including
+    None, booleans, numbers and dates, raises ValueError.
+    """
     if not isinstance(name, str) or not name.strip():
         raise ValueError("SheetName must be a nonempty string")
+    if (
+        len(name) > 31
+        or _FORBIDDEN_TITLE_CHARACTERS.intersection(name)
+        or name.startswith("'")
+        or name.endswith("'")
+    ):
+        raise ValueError(
+            "SheetName must be at most 31 characters, without []:*?/\\ "
+            "and without a leading or trailing apostrophe"
+        )
     return name
+
+
+def _single_sheet(df, data):
+    """Check the table and title before any workbook is opened.
+
+    ``df`` must be a DataFrame or Series holding at least one non-missing
+    cell; an empty or fully missing table would replace a populated survey
+    sheet with no readings.
+    """
+    if not isinstance(df, (pd.DataFrame, pd.Series)):
+        raise ValueError("df must contain a table")
+    if df.size == 0 or bool(df.isna().to_numpy().all()):
+        raise ValueError("df must contain at least one reading")
+    return _sheet_title(data.get('SheetName'))
+
+
+def _write_replacing(path, write, keep_existing):
+    """Run ``write(target)`` on a temporary workbook, then replace ``path``.
+
+    A failure at any step leaves ``path`` as it was and removes the temporary
+    file. A caller-supplied stream is written directly.
+    """
+    if not isinstance(path, (str, os.PathLike)):
+        return write(path)
+    path = os.fspath(path)
+    folder, base = os.path.split(os.path.abspath(path))
+    handle, temporary = tempfile.mkstemp(
+        prefix='.' + base + '.', suffix=os.path.splitext(base)[1], dir=folder
+    )
+    os.close(handle)
+    try:
+        if keep_existing and os.path.exists(path):
+            shutil.copy2(path, temporary)
+        else:
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(temporary, 0o666 & ~mask)
+        write(temporary)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
+def _close_on_error(writer, df, name):
+    try:
+        df.to_excel(writer, sheet_name=name)
+    finally:
+        writer.close()  # public close(); private _save() left the handle open
 
 
 """
 https://xlsxwriter.readthedocs.io/working_with_pandas.html
 """
 def DataFrame_To_xlsx_xlsxwriter(df, data):
-    """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``."""
+    """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``.
+
+    An existing file is replaced only after the new workbook is complete.
+    """
     name = _single_sheet(df, data)
-    writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-    df.to_excel(writer, sheet_name=name)
-    writer.close()  # public close(); private _save() left the handle open
+
+    def write(target):
+        _close_on_error(pd.ExcelWriter(target, engine='xlsxwriter'), df, name)
+
+    _write_replacing(data['FileName'], write, keep_existing=False)
 
 """
 References:
@@ -35,19 +107,25 @@ def DataFrame_To_xlsx_openpyxl(df, data):
     """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
     A new file is created. An existing workbook keeps its other sheets; a
-    sheet of the same name is replaced (#4349).
+    sheet of the same name is replaced (#4349). The destination changes only
+    after the updated workbook is complete.
     """
     name = _single_sheet(df, data)
-    if os.path.exists(data['FileName']):
-        writer = pd.ExcelWriter(
-            data['FileName'], engine='openpyxl', mode='a', if_sheet_exists='replace'
-        )
-    else:
-        writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
-    # pandas looks up the title exactly, while Excel ignores case.
-    name = next((key for key in writer.sheets if key.lower() == name.lower()), name)
-    df.to_excel(writer, sheet_name=name)
-    writer.close()  # public close(); private _save() left the handle open
+    path = data['FileName']
+    existing = isinstance(path, (str, os.PathLike)) and os.path.exists(path)
+
+    def write(target):
+        if existing:
+            writer = pd.ExcelWriter(
+                target, engine='openpyxl', mode='a', if_sheet_exists='replace'
+            )
+        else:
+            writer = pd.ExcelWriter(target, engine='openpyxl')
+        # pandas looks up the title exactly, while Excel ignores case.
+        title = next((key for key in writer.sheets if key.lower() == name.lower()), name)
+        _close_on_error(writer, df, title)
+
+    _write_replacing(path, write, keep_existing=existing)
 """
 References:
 https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl

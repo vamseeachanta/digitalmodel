@@ -481,14 +481,9 @@ class SaveData():
 
         https://xlsxwriter.readthedocs.io/working_with_pandas.html
         """
-        import pandas as pd
+        from .DataFrame_To_xlsx import DataFrame_To_xlsx_xlsxwriter
 
-        from .DataFrame_To_xlsx import _single_sheet
-
-        name = _single_sheet(df, data)
-        writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-        df.to_excel(writer, sheet_name=name)
-        writer.close()  # pandas 2 removed ExcelWriter.save()
+        return DataFrame_To_xlsx_xlsxwriter(df, data)
 
     """
     References:

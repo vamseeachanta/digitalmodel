@@ -144,3 +144,80 @@ def test_inverse_cannot_return_a_polar_utm_latitude():
     frame = pd.DataFrame(dict(E=[500000], N=[10000000]))
     with pytest.raises(ValueError, match="Latitude"):
         Transform().get_gis_converted_df_superseded(dict(gis=gis), frame)
+
+
+def _populated_survey(path):
+    pd.DataFrame({"kN": [10]}).to_excel(path, sheet_name="UT")
+    return path.read_bytes()
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize(
+    "table",
+    [
+        pd.DataFrame(columns=["kN"]),
+        pd.DataFrame({"kN": [np.nan, None]}),
+        pd.DataFrame({"kN": pd.Series([pd.NA], dtype="Int32")}),
+        pd.Series([], dtype="float64"),
+    ],
+    ids=["no-rows", "all-nan", "all-na-int32", "empty-series"],
+)
+def test_empty_survey_cannot_replace_readings(tmp_path, api, engine, table):
+    path = tmp_path / "survey.xlsx"
+    before = _populated_survey(path)
+    with pytest.raises(ValueError, match="reading"):
+        getattr(api, "DataFrame_To_xlsx_" + engine)(
+            table, dict(FileName=path, SheetName="ut")
+        )
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize(
+    "name",
+    ["UT/2026", "UT:A", "UT[1]", "U*T", "UT?", "U\\T", "'UT", "UT'", "U" * 32,
+     True, np.int32(1), np.timedelta64(1, "D"), 1.5],
+)
+def test_excel_illegal_title_preserves_workbook(tmp_path, api, engine, name):
+    path = tmp_path / "survey.xlsx"
+    before = _populated_survey(path)
+    with pytest.raises(ValueError, match="SheetName"):
+        getattr(api, "DataFrame_To_xlsx_" + engine)(
+            pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName=name)
+        )
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_longest_legal_title_and_partial_table_are_written(tmp_path, engine):
+    path = tmp_path / "survey.xlsx"
+    _populated_survey(path)
+    title = "U" * 31
+    getattr(writers, "DataFrame_To_xlsx_" + engine)(
+        pd.DataFrame({"kN": [np.int32(20), np.nan]}), dict(FileName=path, SheetName=title)
+    )
+    sheets = pd.read_excel(path, sheet_name=None, index_col=0)
+    assert sheets[title]["kN"].tolist()[0] == 20
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_writer_failure_after_opening_leaves_workbook(tmp_path, monkeypatch):
+    # A late failure (here at close) must not reach the destination.
+    path = tmp_path / "survey.xlsx"
+    before = _populated_survey(path)
+
+    def broken_close(self):
+        raise OSError("disk full")
+
+    # XlsxWriter truncates its target when it opens, before the late failure.
+    monkeypatch.setattr(pd.io.excel._xlsxwriter.XlsxWriter, "_save", broken_close)
+    with pytest.raises(OSError, match="disk full"):
+        writers.DataFrame_To_xlsx_xlsxwriter(
+            pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="UT")
+        )
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
