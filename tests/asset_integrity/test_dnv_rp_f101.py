@@ -742,3 +742,31 @@ def test_dnv_geometry_product_does_not_wrap_at_256():
     assert interaction_spacing_limit(od, wall) == pytest.approx(2 * math.sqrt(288))
     assert result.allowable_pressure_psi == pytest.approx(5379.180862)
     assert result.acceptable
+
+
+@pytest.mark.parametrize("assess, factors", [
+    (dnv_f101_single_defect, {}),
+    (dnv_f101_psf, dict(std_rel_depth=0, gamma_m=.648, gamma_d=1, epsilon_d=0)),
+])
+def test_narrow_depth_ratio_does_not_pass_at_829_psi(assess, factors):
+    # Hand calculation with the actual stored depth, 901/4096 in.
+    # d/t = 901/1536, Q² = 1 + 31/7.5. Both formats use 0.648 here.
+    result = assess(20, np.float16(.375), np.float16(.22), 10, 60000,
+                    maop_psi=829, **factors)
+    assert result.allowable_pressure_psi == pytest.approx(828.8657160646)
+    assert result.acceptable is False
+
+
+def test_invalid_temperature_cannot_bypass_derating():
+    # -999 degC is -725.85 K. A missing-data sentinel cannot prove a pass.
+    with pytest.raises(ValueError, match="temperature_c"):
+        dnv_f101_single_defect(20, .5, .25, 10, 77500,
+                               temperature_c=-999, maop_psi=1500)
+
+
+@pytest.mark.parametrize("start", [0, 5])
+def test_colony_cannot_sum_overlapping_loss_areas(start):
+    # Two 10 in x 0.1 in rectangles would count 2 in² over a union
+    # containing only (10 + start) * 0.1 in² of uniform loss.
+    with pytest.raises(ValueError, match="overlap"):
+        dnv_f101_interacting(20, .5, [(0, 10, .1), (start, 10, .1)], 77500)

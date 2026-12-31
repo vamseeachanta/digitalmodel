@@ -14,13 +14,28 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "f81c9b5221f289e0986b92272084f71e04ffb9b5"
+REVIEWED_REVISION = "e17630103bf23dc12e81f62584118a3962b8c7e9"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%. The native transient peak is refined until it converges or is withheld.",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Rebinds the reviewed source revision to 9b3d36da. The native transient now marches at least 32 cells before its convergence test, and forwarded well inputs refuse Boolean values. No reported value changes.",
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": "The transient checks both wellhead wave histories across refinements. It withholds a pass if the grid change exceeds the rating margin. Scalar report values are unchanged.",
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": "The transient now reserves pressure margin for reflected changes between samples as well as the change across grids. Scalar report values are unchanged.",
+}, {
+    "revision": "G", "date": "2026-12-30",
+    "change": "Check the resolution of the reflected peak independently of the rating. Scalar report values are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -78,7 +93,7 @@ INVENTORY = {
     ),
     "transient_shut_in": (
         "Steady well inputs, closure times [s], openings [-], acoustic speed [m/s], cell count [-], duration [s], reverse productivity [m³/(s Pa)], rating [Pa].",
-        "TransientContainment: pressure [Pa] and local rate [m³/s] histories, times [s], peak [Pa], peak time [s], static terminal and computed-peak containment results. NOT_EVALUATED: elastic constant-density model only.",
+        "TransientContainment includes pressure [Pa] and local rate [m³/s] histories, times [s], peak [Pa], peak time [s], static terminal and computed-peak checks. Unresolved histories raise ValueError. Elastic constant-density model only. NOT_EVALUATED.",
     ),
 }
 
@@ -235,12 +250,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <pre>{escape(json_text(data['inputs']))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>For z positive downward from the upper datum, a static fluid element gives A dp = ρ A g dz. Integration gives p_res − p_wh,raw = ∫ρg dz = ρgh for constant density. The implementation then uses p_screen = max(p_res − ρgh, 0), U = p_screen/R, and is_contained = (p_screen ≤ R) [H, S]. Pressure units are kg/(m s²), or Pa. The zero clamp is an implementation policy; it is not evidence of flow direction or absolute vacuum.</p>
-<p>Buoyancy force is the weight of displaced fluid. Net downward force W = (m − ρV)g, hook force F = DAF × W, lift utilisation = F/SWL, and the returned scalar flag requires both F/SWL ≤ unity and Hs ≤ Hs_limit [H, S]. DAF means supplied dynamic amplification factor, Hs means significant wave height and SWL means the supplied crane load limit.</p>
+<p>Buoyancy force is the weight of displaced fluid. Net downward force W = (m − ρV)g, governing hook force F = max(mg, DAF × W) for W &gt; 0, lift utilisation = F/SWL, and the returned scalar flag requires both F/SWL ≤ unity and Hs ≤ Hs_limit [H, S]. DAF means supplied dynamic amplification factor, Hs means significant wave height and SWL means the supplied crane load limit.</p>
 <table><thead><tr><th>Public function / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Public types: ContainmentResult; PressureClass (including its pascals property), ConnectorClass, WellheadSpec, CappingStackSpec, InterfaceResult; CappingStack, DeploymentScenario, DeploymentResult; FlowOperatingPoint, StagedContainment, TransientContainment. The pressure property converts the enum using PSI_TO_PA. Exported GAS_COLUMN_DENSITY, OIL_COLUMN_DENSITY, BRINE_COLUMN_DENSITY and PSI_TO_PA are convenience inputs, not qualified data. The private root-finding helper is implementation support, not a public entry point [S].</p>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H] Independent hand derivation: with ρ = 1000 kg/m³ and h = 0 m, ∫ρg dz = 0 Pa for any finite constant g. For p_res = 3.0, 4.0 and 5.0 MPa, scalar wellhead pressures are respectively 3.0, 4.0 and 5.0 MPa. With supplied R = 4.0 MPa, U = 3/4, unity and 5/4; the exact inclusive flags are True, True and False. These pressures and the rating are arbitrary scalar inputs, not an equipment pressure class.</p>
-<p>[H] For mass 2000 kg, volume 1 m³ and water density 1000 kg/m³, W_wet/W_dry = (2000 − 1000 × 1)/2000 = one-half. The dry comparison uses the same mass and zero displaced volume. Standard gravity from [G] supplies dimensional forces; it is not needed for the one-half ratio. The supplied crane limit is the dry force, and DAF is unity, so lift utilisation is also one-half.</p>
+<p>[H] For mass 2000 kg, volume 1 m³ and water density 1000 kg/m³, W_wet/W_dry = (2000 − 1000 × 1)/2000 = one-half. The dry comparison uses the same mass and zero displaced volume. Standard gravity from [G] supplies dimensional forces; it is not needed for the one-half ratio. The supplied crane limit is the dry force, and DAF is unity, so dry pickup governs at 19613.3 N and lift utilisation is unity.</p>
 <figure>{figure}<figcaption>Generated force-ratio diagram from public helper outputs; bar lengths are proportional forces, not physical dimensions [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
 <p>The dedicated regression test independently derives the preceding balances without importing implementation constants. Positive values use relative tolerance 1e-12 with no absolute tolerance, solely for binary floating-point roundoff; exact zero and inclusive decision flags are compared exactly. This is not an uncertainty allowance or a decision tolerance [T].</p>
@@ -253,8 +268,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <ul><li>Pressure reference and datum: static functions do not tag gauge versus absolute pressure or perform ambient-pressure conversion. Callers must provide a consistent reference for pressure and rating. Flow helpers require absolute pressures. Mixing these conventions is outside the evidence [S].</li>
 <li>Density: static containment defaults to GAS_COLUMN_DENSITY = 200 kg/m³; the oil and brine presets are 800 and 1030 kg/m³ respectively [S]. These convenience densities are assumed, based on previous experience. Constant density and gravity are assumed; this report supplies density explicitly and checks no nonzero hydrostatic gradient. The clamp does not resolve an overbalanced well or flow behaviour [S, W].</li>
-<li>Displacement and dynamics: omitted displacement is inferred as mass divided by STACK_BULK_DENSITY. The implemented bulk density is 4000 kg/m³, water density defaults to 1025 kg/m³ and DAF defaults to 2.0 [S]. These convenience assumptions are assumed, based on previous experience; they are not calibrated data. No default is qualified here; displacement, density and DAF are explicit in every displayed case. Water depth is stored but unused by feasibility; current, splash-zone loads, crane geometry and line dynamics are NOT_EVALUATED [S].</li>
-<li>Input domains: static pressure and lift helpers reject nonpositive rating or crane SWL, but do not comprehensively validate finite or physically meaningful density, depth, mass, volume and dynamic multiplier. Broader input validation and the treatment of buoyant upward force remain open findings, without an algorithm or acceptance-policy change [S].</li>
+<li>Displacement and dynamics: omitted displacement gives no buoyancy credit. Water density defaults to 1025 kg/m³ and DAF defaults to 2.0 [S]. These convenience assumptions are assumed, based on previous experience; they are not calibrated data. No default is qualified here; displacement, density and DAF are explicit in every displayed case. Water depth is stored but unused by feasibility; current, splash-zone loads, crane geometry and line dynamics are NOT_EVALUATED [S].</li>
+<li>Input domains: static pressure and lift helpers require positive rating and crane SWL. Gravity lowering requires positive submerged weight. The caller supplies the actual displacement to establish the submerged load [S].</li>
 <li>Nominal interface compatibility, connector/seal mechanics, interface standards, well-control operations, emergency-response decisions, deployment suitability and all standards qualification are NOT_EVALUATED. No licensed clause values or acceptance criteria are reproduced.</li>
 <li>Inflow curves, choke callbacks, local gas-volume conversion, elastic transients, multiphase/compositional behaviour, cavitation and physical calibration are NOT_EVALUATED. Existing transient helpers do not imply transient multiphase qualification [S].</li></ul>
 <h2 id="s9">9. Way forward</h2>
@@ -268,6 +283,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[T] <code>tests/reporting/test_capping_stack_module_report.py</code>: independent oracle, negative controls, replay, rebuild, manifest and link assertions. Test outcomes belong to the delivery record; executing the builder alone does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest to avoid a circular binding. Its digest convention is SHA-256 over exact UTF-8 bytes with LF line endings. No runtime timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare reflected pressure peaks with independent transient benchmarks before extending the scope of this scalar report.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
