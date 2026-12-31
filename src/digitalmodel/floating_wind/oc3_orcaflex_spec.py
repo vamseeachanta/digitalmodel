@@ -7,8 +7,8 @@ mooring line properties), ``system.yml`` (mass properties, centre of buoyancy,
 fairleads and anchors; written by ``scripts/fowt/extract_oc3_system_data.py``)
 and ``generator_data.yml`` (WAMIT and HydroDyn values; written by
 ``scripts/fowt/extract_oc3_generator_data.py``). All are read from OpenFAST/r-test
-case 5MW_OC3Spar_DLL_WTurb_WavesIrr at commit dd5feaaa; the definition report
-(Jonkman 2010, NREL/TP-500-47535) was not read.
+case 5MW_OC3Spar_DLL_WTurb_WavesIrr at commit dd5feaaa. Jonkman (2010,
+NREL/TP-500-47535, section 5) distinguishes line stiffness from the yaw spring.
 
 HydroDyn ``AddBLin`` is diagonal and is written as the hull's other linear
 damping. HydroDyn ``AddCLin`` holds one entry, the yaw spring that stands in for
@@ -45,9 +45,9 @@ OC3_DESIGN: dict[str, Any] = {
                    "wind model",
     "source_note": (
         "basis.yml, system.yml and generator_data.yml (OpenFAST r-test at {commit}, case "
-        "5MW_OC3Spar_DLL_WTurb_WavesIrr; the definition report NREL/TP-500-47535 was not "
-        "read). Hull mass properties are whole-system values (rigid representation) "
-        "aggregated from the ElastoDyn platform, tower, nacelle and rotor inputs; mooring "
+        "5MW_OC3Spar_DLL_WTurb_WavesIrr). Hull mass properties are whole-system values "
+        "(rigid representation) aggregated from the ElastoDyn platform, tower, nacelle "
+        "and rotor inputs; mooring "
         "line mass is excluded. Finite-period radiation uses assumed symmetry for both A and B "
         "(22 = 11, 44 = 55, 24 = -15). The generator separately mirrors the upper triangle. Mooring "
         "coefficients are the MAP line dictionary values Ca 0.6 and Cdt 0.05, which a "
@@ -55,9 +55,11 @@ OC3_DESIGN: dict[str, Any] = {
         "-1.0) and is written as 0; axial added mass is not given and is written as 0; "
         "statics are unaffected, dynamics are. The MAP input models one homogeneous line per azimuth; the delta "
         "connection is not modelled. HydroDyn AddBLin is written as other linear damping. "
-        "Departure: the HydroDyn AddCLin yaw spring, {yaw_spring:.6g} N m/rad, is not "
-        "modelled (the hull spec has no added-stiffness field), so yaw stiffness and the "
-        "yaw period are not represented. Spar.3 is extracted at 100 periods and seven "
+        "The additional HydroDyn AddCLin yaw spring, {yaw_spring:.6g} N m/rad, is not "
+        "modelled because the hull spec has no added-stiffness field. The three mooring "
+        "lines still provide yaw stiffness. Without the spring, the model underestimates "
+        "yaw stiffness and does not reproduce the reference yaw period "
+        "(NREL/TP-500-47535, section 5). Spar.3 is extracted at 100 periods and seven "
         "headings. This builder omits first-order wave loads. "
         "HydroDyn member strip-theory drag (SimplCd on the vertical members below still "
         "water) is written as diagonal other quadratic damping about the hull origin at "
