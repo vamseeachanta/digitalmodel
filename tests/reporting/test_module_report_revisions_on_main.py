@@ -102,6 +102,25 @@ def test_foam_rebind_preserves_criteria_library_revision():
     assert "31423c7e" in entries["G"]
 
 
+def test_subsea_revision_h_covers_the_complete_package_tree():
+    """Check the squash tree independently of the manifest's list of files."""
+    git = kit()._git
+    revision = "e17630103bf23dc12e81f62584118a3962b8c7e9"
+    path = ROOT / "docs/reports/modules/subsea_trees_connectors/manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert manifest["reviewed_source_revision"] == revision
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    assert git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0
+    tree = git("rev-parse", f"{revision}^{{tree}}")
+    assert tree.stdout.strip() == b"bdae0331794fcae47c99c42f520a7b62a64a5980"
+    listing = git("ls-tree", "-r", "-z", "--name-only", revision, "--",
+                  "src/digitalmodel/subsea/trees", "src/digitalmodel/subsea/connectors")
+    assert listing.returncode == 0, listing.stderr
+    modules = {p.decode() for p in listing.stdout.split(b"\0") if p.endswith(b".py")}
+    assert modules == package_sources(manifest).keys()
+
+
 @pytest.mark.parametrize("report", [
     "assessment", "hipps", "jacket_topside", "on_bottom_stability", "pipelay",
     "plate_capacity", "process_diagrams", "subsea_trees_connectors",
@@ -140,9 +159,14 @@ def test_reviewed_baseline_survives_squash(report):
         sources[pack] = "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
+    # Assessment and subsea trees and connectors both include the shared limits update.
     # Process diagrams was reviewed again after the validator correction (#9383).
     sources[changed] = {
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/limits.py": (
+            "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+            if report in {"assessment", "subsea_trees_connectors"} else
+            "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+        ),
         "src/digitalmodel/common/validate.py": (
             "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
             if report == "process_diagrams" else

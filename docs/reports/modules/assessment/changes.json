@@ -18,5 +18,10 @@
     "change": "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged.",
     "date": "2026-12-28",
     "revision": "D"
+  },
+  {
+    "change": "Pin the assessment and shared limit checks to main commit 9c76f392. Worked values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "E"
   }
 ]

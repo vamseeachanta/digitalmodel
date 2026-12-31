@@ -211,11 +211,9 @@ def kit():
 def test_pinned_revision_holds_the_inspected_package_bytes():
     """Table A says its inventory is at the pin; every linked package file must match it.
 
-    Uses main's rule (module_report_kit.check_reviewed_revision): the pin must be
-    a full lowercase 40-hex SHA; a commit missing from a full clone fails; only a
-    shallow clone that lacks it skips. The squash merge leaves the pin, a commit of
-    the pull request branch, out of main, so full-history runs of main fail here
-    until the report is repinned to the squash commit right after the merge.
+    A full checkout can retain objects from branches dropped by a squash merge.
+    Require the reviewed commit in HEAD's history even when those objects exist.
+    A shallow checkout can verify available bytes but cannot prove ancestry.
     """
     build = builder()
     revision = build.REVIEWED_REVISION
@@ -224,7 +222,12 @@ def test_pinned_revision_holds_the_inspected_package_bytes():
     assert packages, "no package source is pinned"
     spec = types.SimpleNamespace(reviewed_revision=revision, sources=packages)
     try:
-        kit().check_reviewed_revision(spec, manifest)
+        report_kit = kit()
+        report_kit.check_reviewed_revision(spec, manifest)
+        git = report_kit._git
+        if git("rev-parse", "--is-shallow-repository").stdout.strip() != b"true":
+            assert git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0, \
+                f"{revision} is not an ancestor of HEAD"
     except OSError:
         pytest.skip("git is unavailable")
     except LookupError as missing:
