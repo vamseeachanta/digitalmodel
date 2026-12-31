@@ -305,3 +305,105 @@ Issues: FLife #5934, python-ags4 #5935 (label `adopt-oss`).
 Sources: PyPI JSON API for each package, read 23 Dec 2026; FLife source
 docstrings (method references); pilot output from
 `scripts/oss_pilots/flife_pilot.py`.
+
+## Update, 30 December 2026
+
+Daily scout, fatigue, pipelines, risers and geotechnics. Only candidates and
+releases not covered in the 22 and 23 December sections or the 27 December
+watch list are listed.
+
+### Answer
+
+1. **ADD BuckPy 0.1.4 (GPL-3.0-or-later) as an external program for
+   probabilistic lateral buckling** ([#9625](https://github.com/vamseeachanta/digitalmodel/issues/9625)).
+   It is the first open-source subsea pipeline design code found by these
+   scouts. It samples lognormal lateral friction and horizontal
+   out-of-straightness per element and reports buckle-formation probability,
+   characteristic virtual anchor spacing and characteristic friction at the
+   buckles. The repository's `subsea/pipeline/global_buckling/` package is
+   deterministic. No pilot was run. Neither the wheel nor the sdist ships an
+   example input workbook, and the GUI-first entry point needs a batch wrapper.
+2. **WATCH geolysis 0.24.1 (MIT).** Its Vesic factors agree with
+   `geotechnical/mudmat.py` to within its own rounding, at most 2.6e-4 at
+   phi = 30 deg. It is not usable as a cross-check as released: it fails to
+   import with func-validator 1.6.0 (20 Dec 2026), which it does not pin;
+   it rounds D/B to one decimal in `d_c`; and there has been no release since
+   31 Jan 2026.
+3. No new open-source code for free span (DNV-RP-F105), on-bottom stability
+   or wall thickness and collapse was found. The 22 December conclusion
+   stands for those checks.
+
+### Candidates
+
+| Name | URL | Licence (SPDX) | Activity (30 Dec 2026) | Validation evidence | Plug-in route | Recommendation |
+|---|---|---|---|---|---|---|
+| BuckPy | https://github.com/Xodus-Group/BuckPy | GPL-3.0-or-later | 0.1.4, 1 Dec 2025; 5 releases, 8 Nov to 1 Dec 2025 | Method papers SPT 2023, ISOPE 2024, SPT 2025; the project site lists benchmarks against two commercial lateral buckling tools (values not read in this run) | External program in its own Python 3.11 environment (exact pins: numpy 1.26.4, numba 0.59.0, scipy 1.12.0, pandas 2.2.1) | **ADD** (#9625) |
+| geolysis | https://github.com/patrickboateng/geolysis | MIT | 0.24.1, 31 Jan 2026; no release in last 6 months | Unit tests and coverage CI; factor check below | Optional cross-check of `geotechnical/mudmat.py` | WATCH |
+| pyDIGGS | https://github.com/xinp-hub/pydiggs | Apache-2.0 for the code; bundled schemas and data under MPL-2.0, MIT, Energistics PLA, POSC, OGC 2001 and EPSG terms of use, plus Schematron rules with no stated licence | 1.24.2, 20 Dec 2026; 6 releases between 5 and 20 Dec 2026 | Test fixtures from the official DIGGS example files (MPL-2.0); conformance module | Optional reader beside `gef_cpt.py` and `ags4_cpt.py` | WATCH (DIGGS is mainly an onshore exchange format of North American transport agencies; licence of the bundled Schematron rules not established; high release churn) |
+| VIVyD | https://gitlab.uliege.be/structural-and-stochastic-dynamics/vivyd | MIT | 1.0.1, 5 Nov 2026; 18 releases since 2 Mar 2026 | Not established (documentation not read in this run) | Dependency | WATCH (VIV wake-oscillator models; requires taichi on Python 3.12, zarr and zenodo-get; no riser fatigue output found) |
+| pystrata | https://github.com/arkottke/pystrata | MIT | 0.6.1, 17 Nov 2026 | Not assessed | Dependency | SKIP (1-D seismic site response; low fit) |
+| geotech-staff-engineer | https://github.com/soconnell345-geotech/GeotechStaffEngineer | MIT | 5.36.0, 17 Nov 2026 | Not assessed | None | SKIP (requires PyMuPDF, which is AGPL, and pystra, which is GPL, plus an LLM agent stack) |
+| geostructpy | https://github.com/albertp16/geostructpy | MIT | 0.3.1, 4 Apr 2026; 3 releases | Not stated | Dependency | SKIP (early; low fit) |
+| crackpy | https://pypi.org/project/crackpy/ | MIT | 1.4.0, 8 Oct 2026 | Not assessed | Dependency | SKIP (crack detection from digital image correlation; test-lab tool) |
+
+Table 6. Candidates found on 30 Dec 2026. Licence and release dates come from
+the PyPI JSON API. GitHub stars and commit activity are not established: the
+GitHub API of this session reaches only this repository.
+
+Release watch for packages already listed in this file: no release since the
+27 December watch (fatpack 1.3.0, py-fatigue 3.1.0, openpile 1.0.3, pygef
+0.14.2, FLife 3.0.1, python-ags4 1.2.0, pystra 2.1.0, groundhog 0.15.0,
+pyLife 2.3.1, rainflow 3.3.0).
+
+### geolysis factor check (not committed as a pilot)
+
+geolysis 0.24.1 with func-validator 1.5.0, Python 3.12. Rectangular base
+B = 4 m, L = 8 m, D = 0.5 m; `VesicBearingCapacityFactors`,
+`VesicShapeFactors` and `VesicDepthFactors` were called directly and compared
+with `mudmat.bearing_capacity_factors`, `_shape_factors` and `_depth_factors`.
+
+| phi (deg) | Factor | digitalmodel | geolysis | Rel. diff | Cause |
+|---:|---|---:|---:|---:|---|
+| 30 | Nc | 30.139628 | 30.14 | +1.2e-05 | rounding to 2 decimals |
+| 30 | Nq | 18.401122 | 18.40 | -6.1e-05 | rounding |
+| 30 | Ngamma | 15.069814 (Brinch Hansen, 1.5 (Nq - 1) tan phi) | 22.40 (Vesic, 2 (Nq + 1) tan phi) | +0.486 | different method |
+| 30 | sc, sq, sgamma | 1.305265, 1.288675, 0.800000 | 1.305, 1.289, 0.800 | at most 2.5e-04 | rounding to 3 decimals |
+| 30 | dc, dq | 1.038158, 1.036084 | 1.038, 1.036 | at most 1.5e-04 | rounding |
+| 0 | Nc | 5.141593 | 5.14 | -3.1e-04 | fixed constant 5.14 |
+| 0 | sc | 1.100 (1 + 0.2 B'/L') | 1.097 (1 + (B/L) Nq/Nc) | -2.7e-03 | different method |
+| 0 | dc | 1.050 (1 + 0.4 D/B, D/B = 0.125) | 1.040 | -9.5e-03 | geolysis rounds D/B to 0.1 before use |
+
+Table 7. Factor comparison. The ultimate capacities were not compared: the
+geolysis inclination factors use the load angle (Meyerhof), while the
+repository uses the Brinch Hansen H/V forms, and geolysis rounds the
+capacity to 0.1 kPa.
+
+Findings:
+
+- The shared closed forms (Nc, Nq, the De Beer and Vesic shape factors and
+  the Brinch Hansen depth factors) agree with the repository to rounding.
+  This is a second implementation of the same formulas, not validation.
+- The Ngamma spread between methods is 49 % at phi = 30 deg. A drained
+  mudmat result should state which Ngamma it uses. The repository's
+  docstring already states Brinch Hansen.
+- The D/B rounding in geolysis `d_c` is a defect for shallow mudmat
+  embedment. With D/B = 0.125, dc is 0.95 % low.
+
+### Recommendation and risks
+
+- **BuckPy, ADD as an external program (#9625).** Risks: GPL-3.0-or-later
+  means a separate process only, never an import into `src/`. It pins exact
+  2024 numerical versions, so it needs its own environment. There has been
+  no release since 1 Dec 2025. The Excel input format is undocumented, and
+  the entry point opens a GUI.
+- **geolysis, WATCH.** Revisit when a release pins func-validator and stops
+  rounding D/B. It would then give a Vesic Ngamma and Terzaghi spread for
+  `mudmat.py` at little cost.
+- **pyDIGGS, WATCH.** Revisit if a DIGGS CPT file arrives from a project. The
+  bundled Energistics and Schematron terms should be reviewed before
+  pyDIGGS becomes an optional extra.
+
+Sources: PyPI JSON API for each package, read 30 Dec 2026; BuckPy 0.1.4
+sdist (module and function names) and project site https://buckpy-org.github.io/;
+pyDIGGS 1.24.2 wheel `NOTICE` and licence files; geolysis 0.24.1 wheel
+(`bearing_capacity/ubc/_vesic_ubc.py`).

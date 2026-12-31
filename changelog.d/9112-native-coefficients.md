@@ -1,1 +1,1 @@
-- OrcaWave (#9112) preserves nearby frequencies, small couplings and zero matrices in native exports. Native excitation rows label each axis and unit and preserve signed phases.
+- OrcaWave (#9112) preserves nearby frequencies, small couplings and zero matrices in native exports. Native excitation rows label each axis and its unit per unit wave amplitude (N/m, N·m/m) and preserve signed phases.

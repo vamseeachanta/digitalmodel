@@ -137,3 +137,44 @@ def test_factored_pressure_is_not_called_the_rp1111_burst_pressure():
     for label in ("f_d × P_b, t = 15 mm", "f_d × P_b, t = 25 mm", "synthetic targets",
                   "46.658 MPa", "80.814 MPa"):
         assert label in page, label
+
+
+def test_printed_barlow_jump():
+    from digitalmodel.structural.pipe_capacity.burst_regime import barlow_required_wall
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert barlow_required_wall(300, 324, 20, 33) == math.nextafter(15, math.inf)
+    assert "strictly above 15.000 mm" in page
+    assert "32.4 MPa" in page and "34.105 MPa" in page
+
+
+def test_printed_cited_results():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "cited collapse pressure [psi] and minimum wall [in]" in page
+    assert "citation lookups only" not in page
+
+
+def test_pressure_reference_scope_in_report():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "evaluable positive residual wall" in page
+    assert "collapse reports zero on either pressure basis" in page
+
+
+def test_fourth_edition_equation_mapping_is_assumed():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Sec. 4.3.1, Eqs. (4) and (5) is assumed pending licensed verification" in page
+    assert page.count("4.3.1") == 1
+
+
+def test_pipe_report_requires_finite_worked_values():
+    import numpy as np
+
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for value in (math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                  np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        data["rp1111_burst_MPa"]["15"] = value
+        with pytest.raises((TypeError, ValueError), match="RP 1111"):
+            module.sections(data)
+    data["rp1111_burst_MPa"]["15"] = np.int32(42)
+    assert "42.000 MPa" in module.sections(data)[0]

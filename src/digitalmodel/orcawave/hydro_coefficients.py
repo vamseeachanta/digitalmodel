@@ -44,8 +44,11 @@ class HydroMatrix6x6(BaseModel):
 
 
 class ExcitationForceVector(BaseModel):
-    """Finite real loads at nonnegative rad/s with signed heading and phase in degrees.
-    Surge, sway, heave (N), roll, pitch, yaw (N m) use nonnegative amplitude × exp(+i phase_deg π / 180).
+    """Finite real load RAOs at nonnegative rad/s with signed heading and phase in degrees.
+    Per unit wave amplitude: surge, sway, heave in N/m and roll, pitch, yaw in N·m/m,
+    as nonnegative amplitude × exp(+i phase_deg π / 180). Multiply by the wave amplitude
+    (m) to get a load. Phase reference point and heading convention are those of the
+    supplied source; this model does not record them.
     """
 
     model_config = ConfigDict(revalidate_instances="always")
@@ -149,6 +152,8 @@ def interpolate_excitation_at_frequency(
     if not subset:
         raise ValueError(f"No excitation data for heading {heading_deg} deg")
 
+    nearest = min(subset, key=lambda f: abs(f.heading_deg - heading_deg)).heading_deg
+    subset = [f for f in subset if f.heading_deg == nearest]
     subset.sort(key=lambda f: f.frequency_rad_s)
     freqs = np.array([f.frequency_rad_s for f in subset])
 
@@ -182,7 +187,8 @@ def interpolate_excitation_at_frequency(
 
 
 _LOAD_HEADER = (
-    "omega_rad_s heading_deg surge_N sway_N heave_N roll_Nm pitch_Nm yaw_Nm "
+    "omega_rad_s heading_deg surge_N_per_m sway_N_per_m heave_N_per_m "
+    "roll_Nm_per_m pitch_Nm_per_m yaw_Nm_per_m "
     "surge_deg sway_deg heave_deg roll_deg pitch_deg yaw_deg"
 )
 

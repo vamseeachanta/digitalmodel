@@ -4,19 +4,20 @@
 | --- | --- |
 | Module / repository | materials / digitalmodel |
 | Package | `src/digitalmodel/materials` |
-| Pack revision / date | 7 / 2026-12-26 |
-| Code revision | `03bdebdd81855ffac1c33920d4a87681136fe0c0` (PR #6121 merge; [#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
-| Normalized grades.py SHA-256 | `45fb84436b8228a9d4a6b94b28be851afffad24131e3f5f85a0e952fee6c76ec` |
+| Pack revision / date | 9 / 2026-12-30 |
+| Code revision | `719a0ec22005bec2d00ef5e60e30b3dfdf2df507` (PR #9385 merge; [#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
+| Normalized grades.py SHA-256 | `be616ff1ac2f01702c4d5504735c50b3f0c72b293608b9edf43158e87db66fd2` |
 | Analysis family | Engineering calculations (EC), AQG r0 Python calculations |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT; independent review pending |
 
-The code revision is the PR #6121 merge, reachable from main; the provenance
+The code revision is the PR #9385 merge, at which #1147 changed the
+pipeline adapter documentation; it is reachable from main. The provenance
 tests check that the normalised grades.py digest at that revision equals the
 pin, and an unassigned revision fails on main (issue #2778). The digest above hashes UTF-8 text after
 replacing CRLF and lone CR with LF; it identifies the inspected grade source
 bytes only. That digest was recorded, and the records' `retrieved_on_utc`
-set, on 2026-12-26 UTC.
+set, on 2026-12-29 UTC.
 
 Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and
 470 MPa (3 mm <= t <= 16 mm) and recorded S420 as an EN 10025-3/-4 grade with
@@ -43,6 +44,8 @@ original-standard qualification remains pending.
 | 5 | 2026-12-23 | Issue #5999 changed the grade source, so the revision-3 pin no longer identified it; the pin kept only the digest, with assignment and re-anchoring pending (#2778, #6120). |
 | 6 | 2026-12-26 | Refreshed the digest after binding EN strengths to their citations and documented how to read the archived locators. |
 | 7 | 2026-12-26 | Assigned the PR #6121 merge as the reachable source revision; the grade source is unchanged and locator re-anchoring remains pending (#2778, #6120). |
+| 8 | 2026-12-29 | Refreshed the digest for the historical pipeline adapter documentation (#1147). The grade matrix is unchanged. |
+| 9 | 2026-12-30 | Assigned the PR #9385 merge as the reachable source revision (#9615); the grade source is unchanged and locator re-anchoring remains pending (#2778, #6120). |
 
 ## 1. Purpose and scope
 
@@ -67,7 +70,7 @@ The line-pipe factory returns geometry and a reference string, with no product-s
 | `lower_bound_toughness` | J, °C, mm, MPa; Pint quantities converted | Method defaults to auto, class to ferritic; reference routes require temperature and yield; method-specific reference thickness, fractile, cap and scope constants remain in source | [src/digitalmodel/materials/ffs_material_library.py:L84-L114] [src/digitalmodel/materials/ffs_material_library.py:L216-L230] [src/digitalmodel/materials/ffs_material_library.py:L267-L368] |
 | `TrueStressStrainCurve` | MPa, °C; true/plastic strain dimensionless | Positive moduli/strengths; exponent strictly between 0 and 1; explicit uniform ultimate true strain required; temperature default is recorded only | [src/digitalmodel/materials/ffs_material_library.py:L395-L452] |
 | Curve evaluation / tables | Tensile strain positive; stress MPa | Negative strain rejected; total/plastic tables default to 20 rows; plateau strain defaults to twice ultimate; minimum row counts 4/3 respectively | [src/digitalmodel/materials/ffs_material_library.py:L473-L556] |
-| `Strengths`, `MaterialRecord`, `RepositoryProvenance` | MPa and repository metadata | Finite positive strengths, tensile at least yield; nonempty identities; mandatory digest and ISO date; schema permits a null revision; shipped records carry the assigned full commit hash (#2778); unestablished links remain null | [src/digitalmodel/materials/database_schema.py:L20-L37] [src/digitalmodel/materials/database_schema.py:L52-L78] [src/digitalmodel/materials/database_schema.py:L91-L118] |
+| `Strengths`, `MaterialRecord`, `RepositoryProvenance` | MPa and repository metadata | Finite positive strengths, tensile at least yield; nonempty identities; mandatory digest and ISO date; schema permits a null revision; the revision is the PR #9385 merge commit (#2778); unestablished links remain null | [src/digitalmodel/materials/database_schema.py:L20-L37] [src/digitalmodel/materials/database_schema.py:L52-L78] [src/digitalmodel/materials/database_schema.py:L91-L118] |
 
 ### Outputs
 
@@ -294,7 +297,7 @@ Historical revision-3 receipt (not the current code pin; the shipped revision is
 
 | Item | Scope / evidence needed | Tracking / responsible role |
 | --- | --- | --- |
-| Repository provenance | Partly pending: shipped records carry the PR #6121 merge revision, and the tests show its grade text matches the normalized digest. The locators are still to be re-anchored to it (#6120); until then they resolve at the PR #2741 merge. Generated inventory claims are bounded to their snapshot. CI retains full history and missing history fails the check. | #2778; materials maintainer |
+| Repository provenance | The current pin covers the normalized digest. After merge, record the reachable revision and re-anchor the locators (#6120). The locators still resolve at the PR #2741 merge. Generated inventory claims are bounded to their snapshot. CI retains full history and missing history fails the check. | #2778; materials maintainer |
 | U1 | UNVERIFIED: original qualification of grade values, dimensions and physical defaults; publisher sources and editions have not been checked here; existing values stay referenced rather than reproduced. [docs/domains/materials/database-gaps.html:L39-L61] | #1204 and issue pending (3); materials maintainer |
 | U2 | UNVERIFIED: correspondence of toughness coefficients and published-anchor tests to the named original publications; only the repository statements were inspected. [src/digitalmodel/materials/ffs_material_library.py:L123-L165] [tests/materials/test_ffs_material_library.py:L5-L17] | issue pending (3); engineering calculations quality manager |
 | U3 | UNVERIFIED: calibrated, independent end-to-end FFS material assessment example; V1 covers a synthetic boundary; V2–V6 are formula anchors, not calibrated end-to-end assessments. [tests/materials/test_ffs_material_library.py:L269-L297] | issue pending (3); engineering calculations quality manager |
@@ -305,3 +308,8 @@ Historical revision-3 receipt (not the current code pin; the shipped revision is
 | Documentation and citations | Stale grade count, edition ambiguity, missing calculation sidecars and downstream report evidence integration. [docs/domains/materials/grade-matrix-validation-2026-06-28.md:L80-L84] [src/digitalmodel/materials/database.py:L95-L114] [src/digitalmodel/materials/ffs_material_library.py:L299-L368] | issue pending (3); materials maintainer |
 | Map follow-up | Section-9 uncounted methods need map rows before entering counted-family coverage. [src/digitalmodel/materials/line_pipe.py:L34-L215] [src/digitalmodel/materials/ffs_material_library.py:L473-L556] | issue pending (4); materials maintainer |
 | Review disposition | This DRAFT will require independent A1–A8 review, actual issue numbers replacing draft references, and a gate disposition before clearance | issue pending (3); engineering calculations quality manager; AQG r0 section 11 |
+
+## Continual improvement
+
+Refresh the source revision and verify the pack's line references together
+whenever the grade source changes.

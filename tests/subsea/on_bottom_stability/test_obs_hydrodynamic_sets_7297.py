@@ -140,7 +140,8 @@ def test_sets_combine_with_the_table_3_1_roughness():
     assert [c["environment"]["seabed_roughness"]["z0_m"] for c in cases] == [4e-5, 4e-5]
     gaps = evaluate_case(cases[0])["gaps"]
     assert "not established: Table 3-1" not in gaps
-    assert len(gaps) == 4  # peak loads, friction, near-bed current and seabed wave velocity
+    # peak loads, friction, near-bed current, seabed wave velocity and U*/T*
+    assert len(gaps) == 5
 
 
 @pytest.mark.parametrize("bad", [

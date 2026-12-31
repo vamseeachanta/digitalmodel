@@ -297,15 +297,17 @@ def test_native_excitation_round_trip_preserves_signed_phasors_and_sparse_grid()
     coeffs = HydroCoefficients(frequencies_rad_s=[0, 1, 1 + 1e-7, 2], excitation_forces=loads)
     text = orcawave.to_native_excitation(HydroCoefficients.model_validate_json(coeffs.model_dump_json()))
     header, first, *_ = text.splitlines()
-    assert header == ("omega_rad_s heading_deg surge_N sway_N heave_N roll_Nm pitch_Nm yaw_Nm "
-                      "surge_deg sway_deg heave_deg roll_deg pitch_deg yaw_deg")
+    # Load RAOs are per unit wave amplitude (WAMIT 7.5 section 3.3; output_schemas N/m, N.m/m).
+    assert header == ("omega_rad_s heading_deg surge_N_per_m sway_N_per_m heave_N_per_m "
+                      "roll_Nm_per_m pitch_Nm_per_m yaw_Nm_per_m surge_deg sway_deg heave_deg roll_deg pitch_deg yaw_deg")
     assert list(map(float, first.split())) == [0, -45, 1, 2, 3, 4, 5, 6, 90, -90, 180, 0, 270, -180]
     parsed = orcawave.from_native_excitation(text)
     assert parsed == loads
     a, p = interpolate_excitation_at_frequency(parsed, -45, 1)
     np.testing.assert_allclose(a * np.exp(1j * np.deg2rad(p)), [1j, -2j, -3, 4, -5j, -6], atol=1e-14)
     assert orcawave.from_native_excitation(header) == []
-    for broken in (text.replace("surge_N", "surge_kN"), first, text.rsplit(maxsplit=1)[0],
+    for broken in (text.replace("surge_N_per_m", "surge_kN_per_m"), first,
+                   text.replace("_per_m", ""), text.rsplit(maxsplit=1)[0],
                    text.replace("-45", "nan"), text.replace("-45", "bad")):
         with pytest.raises(ValueError):
             orcawave.from_native_excitation(broken)

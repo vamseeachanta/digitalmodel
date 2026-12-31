@@ -176,7 +176,9 @@ P(path) = product of distinct event probabilities on that path
 P(sink | source demand) = Boolean union of minimal event sets
 ranking score = P(sink | source demand) * supplied consequence weight</pre>
 <p>The model assumes constant DU rates, full proof-test coverage, negligible
-restoration time and uniformly timed demands. The upper rate times interval
+restoration time and uniformly timed demands. The exponential failure model is
+an assumption and the PFDavg expression is its derivation over one interval;
+NUREG-0492 chapter XI gives only the first-order limit lambda_DU * tau / 2. The upper rate times interval
 must be at most 0.1 for unfailed events. Products of average PFDs additionally assume independent
 random test phases; synchronized testing can produce a different joint average.
 Permanently abandoned barriers without proof testing cannot use this formula
@@ -249,7 +251,7 @@ current jurisdiction-specific values and applicability require supplied criteria
 <li>SINTEF <em>PDS Data Handbook</em>, 2021 edition, section 4.4.1.
 Reference only; no rates, intervals or mode fractions are reproduced.</li>
 <li><a href="https://www.nrc.gov/regulations-legislation/nureg-series-publications/publications-prepared-by-nrc-staff/sr0492">NRC Fault Tree Handbook, NUREG-0492, January 1981</a>,
-chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and periodic-test unavailability.</li>
+chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and the first-order periodic-test unavailability lambda * tau / 2.</li>
 <li><a href="https://www.iso.org/standard/63192.html">ISO 16530-1:2017, public scope</a>:
 life-cycle governance frame, including abandonment. No proprietary risk-ranking method is implemented.</li>
 <li><a href="https://patents.google.com/patent/US20160024896A1/en">US20160024896A1 public patent text</a>:

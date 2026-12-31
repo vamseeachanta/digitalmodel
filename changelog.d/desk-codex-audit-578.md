@@ -1,0 +1,1 @@
+- Asset integrity matches peak loads and related measurements by exact time interval and repeat, rejects reversed intervals and invalid numeric measurements, and preserves large integer peaks supplied as text.

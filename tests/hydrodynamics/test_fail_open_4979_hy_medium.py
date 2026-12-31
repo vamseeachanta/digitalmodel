@@ -103,9 +103,56 @@ def test_hy16_no_component_across_the_current():
         assert _current(beam)[0] == 0.0
     for along in (0.0, 180.0, 360.0):
         assert _current(along)[1] == 0.0
-    # 60 deg, hand: 0.5 rho V^2 B T (0.45 + 0.1 cos 60) 0.3
+    # At 60 degrees the surge is cos²(60°) = 1/4 of the head force.
     rho = OCIMFLoading().rho_water
-    assert _current(60.0)[0] == pytest.approx(0.5 * rho * 45.0 * 16.0 * 0.50 * 0.3)
+    assert _current(60.0)[0] == pytest.approx(0.5 * rho * 45.0 * 16.0 * 0.55 / 4)
+
+
+def test_current_worked_forces():
+    # q = 1153.125 Pa. TU Delft (4.57, 4.59), scaled to head and beam.
+    # For s = sin(theta), the sway series expands to s*(.395+1.124*s²-.528*s⁴).
+    model = OCIMFLoading()
+    for heading, surge, sway in [
+        (0, 456637.5, 0),
+        (1, 456498.414386, 46243.833260),
+        (45, 228318.75, 3909886.653410),
+        (90, 0, 6642000),
+        (179, -456498.414386, 46243.833260),
+    ]:
+        load = model.current_load(VESSEL, 1.5, np.int32(heading), np.int32(1025))
+        assert load["Fy_sway_N"] == pytest.approx(sway, abs=1e-6)
+        assert load["Fx_surge_N"] == pytest.approx(surge, abs=1e-6)
+
+
+def test_current_continuity_at_axes_and_old_surge_steps():
+    for heading in (0, 45, 90, 135, 180):
+        for side in (-1, 1):
+            near = _current(heading + side * 1e-10)
+            np.testing.assert_allclose(near[:2], _current(heading)[:2], rtol=1e-9, atol=1e-5)
+
+
+def test_current_requires_real_scalars_and_positive_dimensions():
+    model = OCIMFLoading()
+    invalid = (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+               np.datetime64("2000"), 1j, "bad", np.array([np.nan, np.nan]))
+    for bad in invalid:
+        with pytest.raises((TypeError, ValueError)):
+            model.current_load(VESSEL, 1, 0, bad)
+        with pytest.raises((TypeError, ValueError)):
+            model.current_load(VESSEL, bad)
+        with pytest.raises((TypeError, ValueError)):
+            model.current_load(VESSEL, 1, bad)
+        with pytest.raises((TypeError, ValueError)):
+            model.current_load(bad, 1)
+    for density in (0, -1):
+        with pytest.raises(ValueError):
+            model.current_load(VESSEL, 1, 0, density)
+    for field in ("beam", "draft", "length_overall"):
+        vessel = VesselProperties("generic", 300, 45, 16, 150000)
+        for bad in (*invalid, 0, -1):
+            setattr(vessel, field, bad)
+            with pytest.raises((TypeError, ValueError)):
+                model.current_load(vessel, 1)
 
 
 def test_hy16_nonfinite_direction_is_refused():

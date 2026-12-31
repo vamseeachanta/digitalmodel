@@ -467,6 +467,23 @@ def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
     raise AssertionError("unreachable")
 
 
+def _table_slack(table: list[dict[str, float]], disp: float, key: str) -> float:
+    """Bound on the error of ``key`` interpolated at ``disp`` from displacement roundoff.
+
+    The final displacement is a rounded sum and the table displacements are rounded
+    inputs, so the interpolation fraction can be off by a few units in the last place
+    of the displacement; the interpolated value is then off by that much times the
+    segment slope. Zero checks on GM and effective MCT add this bound to their
+    tolerance so that splitting a segment at an exact intermediate row cannot change
+    their outcome.
+    """
+    pairs = list(zip(table, table[1:]))
+    a, b = next(((a, b) for a, b in pairs if disp <= b["displacement_t"]), pairs[-1])
+    span = b["displacement_t"] - a["displacement_t"]
+    d_err = 4 * math.ulp(max(abs(disp), b["displacement_t"]))
+    return abs(b[key] - a[key]) / span * d_err
+
+
 def _mean_lcf(table: list[dict[str, float]], start: dict[str, float],
               end: dict[str, float]) -> float:
     """Centre of added buoyancy from the integral of piecewise linear LCF over displacement."""
@@ -600,9 +617,12 @@ def ballast_list_trim(
     increasing) and free_surface_inertia_m4, free_surface_inertia_long_m4 or
     both (the same columns in every row, m4, from the caller's tank tables);
     the inertias at each part-filled step are interpolated linearly in fill
-    fraction and reported per step in ``free_surface_inertias``; between rows
-    the chord is an estimate (for a V-section tank it overstates i_T, see
-    tests/process_piping/test_floater_free_surface_table_7720.py). Trim is
+    fraction and reported per step in ``free_surface_inertias``. Use the
+    limiting inertias just above empty and just below full for the endpoint
+    rows. Exactly empty or full tanks have zero applied correction. For a
+    V-section with these limiting values the chord overstates i_T between
+    rows. Substituting zero for a nonzero limit can understate the correction
+    in the adjacent interval and overstate GM or effective MCT. Trim is
     positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
@@ -611,7 +631,16 @@ def ballast_list_trim(
     at each step's final displacement and the sinkage is the table draft
     difference; displacements outside the table raise ValueError. MCT is taken
     as tabulated, on the table's own KG basis. Added buoyancy acts at the
-    displacement-weighted mean LCF. Trim rotates about the final LCF.
+    displacement-weighted mean LCF. Trim rotates about the final LCF. GM and
+    effective MCT within roundoff of zero count as zero (list or trim not
+    established); with a table the bound includes the interpolation error from
+    displacement roundoff, so inserting an exact intermediate row cannot change it.
+
+    Accepted inputs (each refused with ValueError otherwise, through
+    digitalmodel.common.validate): kg_m, tcg_m and tank x_m, y_m, z_m finite real;
+    lcf_m and table lcf_m non-negative and at most lbp_m; every other hydrostatic,
+    table and tank number positive and finite; inertias non-negative; fill fractions
+    in [0, 1]. Booleans, NaN, None, dates, times, complex, masked and text are refused.
     """
     if not isinstance(hydrostatics, dict):
         raise ValueError("hydrostatics must be a dict")
@@ -681,8 +710,11 @@ def ballast_list_trim(
             moment_lcf = lcf
             sinkage = w / h["tonnes_per_m_immersion"]
             basis = "reference draft (small-weight method)"
+            km_slack = mct_slack = 0.0
         else:
             row = _table_at(table, disp1)
+            km_slack = _table_slack(table, disp1, "km_t_m")
+            mct_slack = _table_slack(table, disp1, "mct_t_m_per_m")
             km, lcf, mct0 = row["km_t_m"], row["lcf_m"], row["mct_t_m_per_m"]
             moment_lcf = _mean_lcf(table, ref, row)
             sinkage = row["draft_m"] - ref["draft_m"]
@@ -696,13 +728,13 @@ def ballast_list_trim(
         fsc = sum(t["density"] * i for t, i in zip(parsed, i_t)
                   if part and i is not None) / disp1
         gm1 = km - kg1 - fsc
-        if abs(gm1) <= 4 * math.ulp(max(km, abs(kg1), fsc)):
+        if abs(gm1) <= 4 * math.ulp(max(km, abs(kg1), fsc)) + km_slack:
             gm1 = 0.0
         fs_moment_long = sum(t["density"] * i for t, i in zip(parsed, i_l)
                              if part and i is not None)
         reduction = fs_moment_long / length
         mct = mct0 - reduction
-        if abs(mct) <= 4 * math.ulp(max(mct0, reduction)):
+        if abs(mct) <= 4 * math.ulp(max(mct0, reduction)) + mct_slack:
             mct = 0.0
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
@@ -742,6 +774,20 @@ def ballast_list_trim(
     warnings = []
     if any(s["gm_t_m"] <= 0 for s in steps):
         warnings.append("GM <= 0 at one or more fill steps")
+
+    for tank in parsed:
+        rows = tank["fs_table"]
+        if rows is None:
+            continue
+        for end, row, lo, hi in (("empty", rows[0], 0, rows[1]["fill_fraction"]),
+                                 ("full", rows[-1], rows[-2]["fill_fraction"], 1)):
+            if any(row.get(k) == 0 for k in FREE_SURFACE_KEYS) and any(
+                    lo < f < hi for f in fractions):
+                warnings.append(
+                    f"{tank['name']}: zero free-surface inertia at {end} fill may understate "
+                    "the adjacent part-fill correction. Check the limiting inertia."
+                )
+
     def missing_inertia(t: dict[str, Any], key: str, short: str) -> bool:
         return t[short] is None and (t["fs_table"] is None or key not in t["fs_table"][0])
 
@@ -840,7 +886,10 @@ def _ring_split(ring: dict[str, Any], flow_m3_h: float) -> dict[str, Any]:
             "path_b_velocity_check": b["velocity_check"],
             "minor_loss_k_a": path_a.k, "minor_loss_k_b": path_b.k,
             "minor_loss_basis_a": path_a.k_source, "minor_loss_basis_b": path_b.k_source,
-            "warnings": _velocity_warnings([a, b], "path"),
+            # From the final balanced paths only, not from the bisection trials.
+            "warnings": _velocity_warnings([a, b], "path") + [
+                f"path {label}: transitional flow, turbulent correlation used"
+                for label, row in (("a", a), ("b", b)) if row["regime"] == "transitional"],
             "status": "computed", "path_a_flow_m3_h": qa, "path_b_flow_m3_h": flow_m3_h - qa,
             "path_a_velocity_m_s": a["velocity_m_s"], "path_b_velocity_m_s": b["velocity_m_s"],
             "head_loss_m": 0.5 * (a["head_loss_m"] + b["head_loss_m"]),
@@ -1319,12 +1368,21 @@ def ring_main_mesh(
             raise RuntimeError(f"fixed-head supplies did not converge; largest head "
                                f"residual {head_residual:.3e} m")
         extra = [float(x) for x in extra]
-        for n, q in zip(names, extra):
-            if n in curves and not (curves[n][0][0] - 1e-9 <= q <= curves[n][-1][0] + 1e-9):
+        # A head tolerance implies no fixed flow tolerance. Test all crossed
+        # endpoints together so every coupled head still meets the same limit.
+        bounded = extra.copy()
+        for i, n in enumerate(names):
+            if n in curves:
+                bounded[i] = min(max(extra[i], curves[n][0][0]), curves[n][-1][0])
+        if bounded != extra:
+            head_residual = max(map(abs, misfit(bounded)))
+            if head_residual > SUPPLY_HEAD_TOL_M:
+                n, q = next((n, q) for n, q, b in zip(names, extra, bounded) if q != b)
                 raise ValueError(
                     f"node {n!r} runs at {q:.6g} m3/h, outside the supplied pump curve "
                     f"({curves[n][0][0]:g} to {curves[n][-1][0]:g} m3/h); the operating "
                     f"point is not established")
+            extra = bounded
         feed = {**feed, **dict(zip(names, extra))}
         given = math.fsum(feed.values())
     if live:
