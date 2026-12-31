@@ -72,3 +72,69 @@ def test_seeded_workbook(monkeypatch):
         draws = iter([empty, broken])
         with pytest.raises(ValueError):
             worker.run("case.xlsx", 1)
+
+
+def test_m01_workbook(tmp_path):
+    from openpyxl import load_workbook
+
+    from scripts.reusable.buckpy_pilot import m01_workbook
+
+    path = tmp_path / "m01.xlsx"
+    m01_workbook(np.int32(3)).save(path)
+    book = load_workbook(path, data_only=True)
+    tables = {}
+    for sheet in book:
+        header, *rows = sheet.values
+        assert len(set(header)) == len(header)
+        tables[sheet.title] = [dict(zip(header, row, strict=True)) for row in rows]
+        assert all(row["Pipeline"] == "A" for row in tables[sheet.title])
+    scenario, = tables["Scenario"]
+    assert (scenario["Scenario"], scenario["Simulations"], scenario["Friction Sampling"]) == (1, 3, 0)
+    pipe, = tables["Pipe"]
+    # Public M01 lateral buckling pipe, including coating and displaced seawater.
+    assert pipe["OD"] == 0.2731
+    assert pipe["WT"] == pytest.approx((0.2731 - 0.24292) / 2)
+    assert (pipe["E"], pipe["Poisson"]) == (212e9, 0.293)
+    assert pipe["Alpha"] == pytest.approx(1.06e-5)
+    for stage in ("Empty", "Installation", "Hydrotest", "Operation"):
+        assert pipe[f"sw {stage}"] == pytest.approx(296.85843871329)
+    start, leg, end = tables["Route"]
+    assert (start["Route Type"], leg["Route Type"], end["Route Type"]) == ("Fixed", "Straight", "Fixed")
+    assert start["KP To"] == leg["KP From"] == 0
+    assert end["KP From"] == leg["KP To"] == 1000
+    assert (leg["HOOS Mean"], leg["HOOS STD"], leg["HOOS Reference Length"]) == (1, 0.1, 100)
+    soil, = tables["Soils"]
+    assert leg["Pipe Set"] == pipe["Pipe Set"]
+    assert leg["Friction Set"] == soil["Friction Set"]
+    for group in ("Axial", "Lateral Hydrotest", "Lateral Operation"):
+        assert [soil[f"{group} {k}"] for k in ("LE", "BE", "HE")] == [0.4, 0.5, 0.6]
+    assert [r["KP"] for r in tables["Operating"]] == [0, 1000]
+    for row in tables["Operating"]:
+        assert row["Loadcase Set"] == scenario["Loadcase Set"]
+        assert (row["Temperature Operation"], row["Pressure Operation"], row["RLT"]) == (12, 1e6, 0)
+    post, = tables["Post-Processing"]
+    assert post["Layout Set"] == leg["Layout Set"] == scenario["Layout Set"]
+    assert (post["KP From"], post["KP To"]) == (0, 1000)
+
+    if python := os.environ.get("DIGITALMODEL_BUCKPY_PYTHON"):
+        request = {"op": "run", "args": {"workbook": str(path), "seed": 42}}
+        process = subprocess.run([python, str(WORKER)], input=json.dumps(request),
+                                 capture_output=True, text=True, check=True)
+        reply = json.loads(process.stdout)
+        assert reply["ok"], reply
+        result = reply["result"]
+        assert (result["seed"], result["n_sim"]) == (42, 3)
+        p = result["probability"]
+        assert p in (0, 1 / 3, 2 / 3, 1)
+        assert result["standard_error"] == pytest.approx((p * (1 - p) / 3) ** 0.5)
+
+
+def test_m01_simulation_count():
+    from scripts.reusable.buckpy_pilot import m01_workbook
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("today"), 1j, "3", 1.5, -1, 0, 10**15):
+        with pytest.raises((TypeError, ValueError), match="n_sim"):
+            m01_workbook(bad)
+    for count in (1, 10**15 - 1):
+        assert m01_workbook(count)["Scenario"]["E2"].value == count
