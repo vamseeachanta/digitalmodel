@@ -1,0 +1,1 @@
+- Liquefaction screening rejects durations and preserves the depth and blow count when selecting equations. The geotechnical report documents all five public functions and the 1e-9 relative tolerance for a passing factor of safety (#7942).
