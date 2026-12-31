@@ -138,7 +138,7 @@ def check_ffs_level1(
         raise ValueError("outer_diameter_in must exceed twice the measured and nominal wall")
 
     # Barlow MAWP with measured thickness
-    mawp_psi = (2.0 * smys_psi * weld_efficiency * t_measured) / outer_diameter_in
+    mawp_psi = (2.0 * float(smys_psi) * weld_efficiency * t_measured) / outer_diameter_in
 
     pressure_capacity_ok = within_limit(design_pressure_psi, mawp_psi)
     acceptable = (
@@ -159,6 +159,9 @@ def check_ffs_level1(
 
 
 def _is_finite(value: object) -> bool:
+    # math.isfinite also coerces singleton vectors and arrays of flags or text.
+    if isinstance(value, np.ndarray) and (value.ndim or value.dtype.kind not in "iuf"):
+        return False
     if isinstance(value, (bool, np.bool_)):
         return False
     try:
@@ -214,7 +217,10 @@ def remaining_life(
     """
     if model not in ("linear", "power_law"):
         raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
-    if reference_date is not None and not isinstance(reference_date, date):
+    # A missing pandas timestamp (NaT) is a date subclass but unequal to itself.
+    if reference_date is not None and (
+        not isinstance(reference_date, date) or reference_date != reference_date
+    ):
         raise ValueError("reference_date must be a date or None")
     values = {
         "t_current": t_current,

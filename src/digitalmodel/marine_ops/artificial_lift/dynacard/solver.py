@@ -35,8 +35,9 @@ class DynacardWorkflow:
           handles deviated wells.
         - 'gibbs': Frequency-domain analytical method. Retained for
           comparison only.
-        - 'finite_difference': Time-domain finite difference. Numerically
-          unstable — see below.
+        - 'finite_difference': Spatial finite differences with Fourier time
+          derivatives for a single undamped rod. The legacy time stencil
+          for other cases can be unstable.
 
     The Gibbs path propagates displacement and force through ordered rod
     sections. Across five fixture wells with zero rod damping, 15 harmonics
@@ -48,7 +49,7 @@ class DynacardWorkflow:
     example with tabulated card values was found. Validation rests on closed-form
     cases derived from the cited equations and the five stored reference cards;
     a published-example check is NOT_EVALUATED. Field diagnostic accuracy remains
-    unestablished. The legacy finite-difference solver is also unqualified.
+    unestablished. The finite-difference solver is also unqualified.
     See gibbs-transfer.md for the equations and validation limits.
     """
 
@@ -288,9 +289,11 @@ class DynacardWorkflow:
         Stroke differences are reported separately; elastic plunger overtravel
         is permitted by all methods.
 
-        Invalid cards and load nRMSE above the envelope raise PhysicsError.
-        ``allow_divergence=True`` returns the failed gate and its evidence for
-        inspection, without returning invalid cards.
+        Invalid cards, unresolved finite-difference grids and load nRMSE
+        above the envelope raise PhysicsError. With ``allow_divergence=True``,
+        the report retains the failed gate and the other solver's evidence.
+        A grid failure has an error in ``comparisons["finite_difference"]``
+        and no corresponding card in ``solver_results``.
         Unexplained sample-count mismatches and programming errors propagate.
         The reference is always the default solver, even when this workflow
         explicitly selects a comparison-only alternative.

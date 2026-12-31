@@ -1,0 +1,1 @@
+- Pin the materials database grades.py source revision to the #9385 merge, so the provenance tests pass on main again (#9615).
