@@ -1,0 +1,1 @@
+- Add an optional cfdverify pilot that cross-checks the Eça–Hoekstra least-squares grid uncertainty on the ITTC, sloshing and manufactured grid families (scout, 31 Dec 2026).
