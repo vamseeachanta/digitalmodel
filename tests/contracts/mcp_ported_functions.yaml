@@ -443,6 +443,14 @@ functions:
     expected: 8.299991156792878
     source: website parity, line_pressure_drop "made-up 200 mm seawater line at 360 m3/h, 12 m rise, 3.5 m/s limit (the tool example)" (aceengineer-website#668, tests/parity/mcp-parity/line_pressure_drop.json first case, digitalmodel 8fabc19c); by hand, v = (360 / 3600) / (pi x 0.2^2 / 4) = 3.1831 m/s, v^2 / 2g = 0.516595 m at g = 9.80665 m/s2, friction 0.0154223 x 150 / 0.2 x 0.516595 = 5.9753 m, fittings 4.5 x 0.516595 = 2.3247 m, head loss 8.3000 m; the call also checks the 12 m rise in total head 20.3000 m and the velocity status within 3.5 m/s (made-up line, no K-factor or velocity-limit data; digitalmodel#7720)
 
+  - path: digitalmodel.process_piping.floater_screen.ballast_list_trim
+    tool: ballast_list_trim
+    tool_file: mcp-server/tools/ballast-list-trim.js
+    parameters: [hydrostatics, tanks, fill_fractions, hydrostatic_table]
+    output: trim_change_m
+    expected: -0.3677221654749745
+    source: hand, the tool example (aceengineer-website#808, merged 31 Dec 2026); made-up box barge 100 x 20 m at 5 m draft, 10250 t, KG 6 m, KM_T 9.166667 m, LCF 50 m, MCT 16724.583 t m/m, TPM 2050 t/m, with one 200 m3 tank of seawater 1.025 t/m3 filled to 1 at x 80, y 5, z 2 m (205 t); trim -205 x (80 - 50) / 16724.583 = -0.367722 m (by the head); the call also checks sinkage 205 / 2050 = 0.1 m, KG (10250 x 6 + 205 x 2) / 10455 = 5.921569 m, TCG 1025 / 10455 = 0.098039 m and GM 9.166667 - 5.921569 = 3.245098 m, with no free-surface correction for a full tank (small-weight method, made-up barge; digitalmodel#7720)
+
   - path: digitalmodel.structural.stress.plane_stress.plane_stress_state
     tool: plane_stress_state
     tool_file: mcp-server/tools/plane-stress-state.js
