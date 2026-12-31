@@ -425,15 +425,18 @@ class DualGradientScreen:
         """Minimum pressure band for conventional or dual_gradient drilling.
 
         Use a positive finite step in ft that advances at TD. Include the
-        one-sided DGD limit where the profile covers the mud line. The
-        fixed head and assumed fluid range are separate casing checks.
+        one-sided DGD limit where the profile covers the mud line. If the
+        fixed seawater head there already breaks a limit, the transformed
+        band closes without bound just below the mud line, so return -inf.
+        The assumed fluid range is a separate casing check.
         """
         minimum = math.inf
         for depth in self._open_hole_grid(step_ft, mode):
+            lo, hi = self.mud_weight_bounds(mode, depth)
             if mode == "dual_gradient" and depth == self.mud_line_depth_ft:
+                if lo > hi:
+                    return -math.inf
                 lo, hi = self._mud_line_limits()
-            else:
-                lo, hi = self.mud_weight_bounds(mode, depth)
             minimum = min(minimum, hi - lo)
         return minimum
 
@@ -629,6 +632,7 @@ def router(cfg: dict) -> dict:
     reals. Air gap and margins must be nonnegative finite reals. Supply
     the equal-length vectors or gradient endpoints of a DrillingWindow.
     String savings are undefined when either design violates the window.
+    A minimum window is null when it is unbounded below.
     """
     settings = cfg.get("dual_gradient") or {}
     geom = settings["geometry"]
@@ -673,13 +677,11 @@ def router(cfg: dict) -> dict:
                 else conv.n_strings - dgd.n_strings
             ),
         },
+        # null: the window is unbounded below (fixed DGD head out of limits).
         "min_window_ppg": {
-            "conventional": screen.min_available_window_ppg(
-                "conventional", step_ft=step_ft
-            ),
-            "dual_gradient": screen.min_available_window_ppg(
-                "dual_gradient", step_ft=step_ft
-            ),
+            m: (w if math.isfinite(w) else None)
+            for m in ("conventional", "dual_gradient")
+            for w in [screen.min_available_window_ppg(m, step_ft=step_ft)]
         },
         "riser_margin": {
             "conventional": riser.as_dict(),

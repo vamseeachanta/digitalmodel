@@ -506,6 +506,11 @@ def _top_down_rows(
     screen: DualGradientScreen, step_ft: float,
 ) -> tuple[TopDownSeat, ...]:
     design = screen.casing_design("conventional", step_ft=step_ft)
+    if design.window_violated:
+        # No top-down string exists, so no seat can agree with bottom-up.
+        raise ValueError(
+            "top-down conventional design violates the window; comparison refused"
+        )
     # Same grid as casing_design; the screen does not expose it publicly.
     grid = sorted(set(screen._open_hole_grid(step_ft) + design.seat_depths_ft))
     rows = []
@@ -614,6 +619,8 @@ def compare_seat_methods(
     (overbalance above pore) shall equal the bottom-up trip margin, and its
     ``fracture_margin_ppg`` shall equal the bottom-up kick margin. The profile
     top shall be the screen's mud line, where the top-down grid begins.
+    The comparison is also refused when the top-down design violates the
+    window (no mud weight from 8.33 to 18.99 ppg fits a section).
     """
     step_ft = positive("grid step", step_ft)
     if step_ft < math.ulp(selection.td_ft):

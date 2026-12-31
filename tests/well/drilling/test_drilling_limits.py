@@ -480,3 +480,26 @@ def test_water_depth(depth):
         WellDesign("standard_hole", 500).recommend_hole_type(depth, "exploration")
     with pytest.raises((TypeError, ValueError)):
         WellDesign("standard_hole", depth)
+
+
+def test_min_dgd_window_is_unbounded_below_when_mud_line_head_breaks_fracture(tmp_path):
+    screen = dg.DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=dg.DrillingWindow(depths_ft=[5000, 10000], pore_emw_ppg=[8.1, 11],
+                                 fracture_emw_ppg=[8.8, 14]),
+    )
+    # Seawater 8.55 ppg exceeds 8.8 - 0.3 = 8.5 ppg at the mud line. At 5 010 ft
+    # the ceiling is (8.5104 * 5010 - 8.55 * 5000) / 10 = -11.2896 ppg and it
+    # tends to -inf at the mud line, so every sampling step reports -inf.
+    assert screen.available_window_ppg("dual_gradient", 5010) == pytest.approx(-11.2896)
+    for step in (250, 10, np.int32(250)):
+        assert screen.min_available_window_ppg("dual_gradient", step) == -math.inf
+    assert screen.casing_design("dual_gradient").window_violated
+    cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {"depths_ft": [5000, 10000], "pore_emw_ppg": [8.1, 11],
+                   "fracture_emw_ppg": [8.8, 14]},
+    }}
+    result = dg.router(cfg)["dual_gradient"]["result"]
+    assert result["min_window_ppg"]["dual_gradient"] is None
+    assert math.isfinite(result["min_window_ppg"]["conventional"])

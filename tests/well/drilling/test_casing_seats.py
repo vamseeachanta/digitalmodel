@@ -466,6 +466,23 @@ def test_methods_agree_when_single_section_reaches_td():
     assert result.differences[0].startswith("seats agree")
 
 
+def test_failed_top_down_design_refuses_the_comparison():
+    # The 8.33 ppg fluid minimum exceeds the shallow limit 8.7 - 0.5 = 8.2 ppg,
+    # so no top-down string exists and no seat can agree.
+    flat = dict(depths_ft=(1000.0, 4000.0), pore_ppg=(7.6, 7.6),
+                fracture_ppg=(8.7, 12.0))
+    sel = selection(profile(**flat), td_ft=4000.0)
+    screen = DualGradientScreen(
+        water_depth_ft=925.0, air_gap_ft=75.0,
+        window=DrillingWindow(depths_ft=list(flat["depths_ft"]),
+                              pore_emw_ppg=list(flat["pore_ppg"]),
+                              fracture_emw_ppg=list(flat["fracture_ppg"])),
+        kick_margin_ppg=0.5, fracture_margin_ppg=0.5)
+    assert screen.casing_design("conventional", step_ft=500).window_violated
+    with pytest.raises(ValueError, match="violates the window"):
+        compare_seat_methods(sel, screen, step_ft=np.int32(500))
+
+
 @pytest.mark.parametrize("change, match", [
     ({"kick_margin_ppg": 0.3}, "margins"),
     ({"fracture_margin_ppg": 0.3}, "margins"),
