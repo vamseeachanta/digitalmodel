@@ -390,6 +390,18 @@ def test_report_records_revision_f_and_f16_f17():
         assert marker in page
 
 
+def test_f17_reports_the_separator_pressure_that_earned_full_credit(results):
+    fields = results["quality"]["cases"][0]["fields"]
+    invalid = dict(fields, static_wellhead_pressure_psi=-100, flowing_wellhead_pressure_psi=50)
+    assert quality_hand(invalid) == 85
+    assert quality_hand(dict(invalid, separator_pressure_psi=10)) == 100
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("F17: invalid records", "<b>F17, fixed"):
+        assert "separator pressure of 10 psi" in page.split(marker)[1].split("gave")[0]
+    assert "static WHP -100 psi, FWHP 50 psi, separator 10 psi (F17)" in results["quality"]["refusals"]
+    assert "FWHP 50 psi, separator 10 psi (F17)" in page.split("Table 4f.")[0]
+
+
 # Revision G: nonlinearity flags written from the rules of section 4,
 # independent of the module's constants.
 def nonlinearity_hand(f):

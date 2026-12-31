@@ -41,7 +41,7 @@ dock's rules or operating manual and are caller inputs.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 import math
@@ -501,10 +501,11 @@ def section_on_blocks(
     """Block reaction and effective GM of a box hull section during float-out or float-in.
 
     The section (a cut aft part or a new block, closed by bulkheads at the cuts so it
-    is watertight) sits level on the blocks. With water ``water_over_keel_m`` above
-    its keel, buoyancy is rho * L * B * h and the block reaction P = mass - buoyancy.
-    The section lifts off at the draught mass / (rho * L * B). Above that the section
-    floats and the returned upthrust is zero.
+    is watertight) sits level on the blocks. The input ``water_over_keel_m`` is
+    the water depth h above the seated keel. While supported, buoyancy is
+    rho * L * B * h and the block reaction P = mass - buoyancy. At lift-off
+    the reaction vanishes and the returned ``water_over_keel_m`` stays at the
+    floating draught mass / (rho * L * B).
 
     While on the blocks, the effective GM uses KM at the water depth (box closed form)
     and P by both methods. ``gm_afloat_m`` is the free-floating GM at the lift-off
@@ -530,7 +531,7 @@ def section_on_blocks(
         notes.append("free-floating GM at lift-off is not positive: the section "
                      "would loll or capsize when it leaves the blocks")
     if h >= t_lift:
-        return SectionOnBlocks(depth, lift, 0.0, True, None, gm_afloat, "; ".join(notes))
+        return SectionOnBlocks(lift, lift, 0.0, True, None, gm_afloat, "; ".join(notes))
     if h == 0.0:
         notes.append("no water over the keel: the section is carried wholly by the "
                      "blocks; virtual GM is not defined")
@@ -586,10 +587,10 @@ def section_float_off_sequence(
     """Float-off margin and the section's state at each ballast step of a submersible barge.
 
     A box section rests level on grillage ``grillage_height_m`` high on the barge
-    deck, ``barge_deck_height_m`` above the barge keel. At a barge draught T the water
-    over the section keel is h = max(0, T - deck - grillage), and ``section_on_blocks``
-    gives the grillage reaction and the section's effective GM at h. The section
-    floats off at h = mass / (rho * L * B). The barge needs the draught
+    deck, ``barge_deck_height_m`` above the barge keel. At barge draught T the water
+    depth over the grillage is h = max(0, T - deck - grillage). Section immersion
+    is min(h, lift-off draught), where lift-off draught = mass / (rho * L * B).
+    Any excess depth is clearance beneath the keel. The barge needs the draught
 
         T_req = deck + grillage + lift-off draught + clearance,
 
@@ -602,10 +603,12 @@ def section_float_off_sequence(
     Not covered: the barge's own stability with its deck awash (casing or tower
     waterplane), trim and heel of the barge, tide and swell, and guiding loads.
 
-    Accepted domain: L, B, mass, deck height and the limit positive; KG, grillage
-    height, clearance and free-surface moment nonnegative; rho positive; draughts a
-    non-empty one-dimensional array of finite nonnegative values. Booleans, NaN,
-    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    Length, breadth, mass, deck height, the limit and density must be positive.
+    KG, grillage height, clearance and free-surface moment must be nonnegative.
+    Draughts must be a non-empty one-dimensional sequence or iterator of
+    nonnegative values. For an iterator, step zero is the first remaining value.
+    All inputs must be finite real numbers. Booleans, None, text, complex,
+    masked, datetime and timedelta values are refused.
     """
     raw = {
         "length_m": (length_m, validate.positive),
@@ -628,6 +631,13 @@ def section_float_off_sequence(
         x[name] = _real(name, value)
     if isinstance(barge_draughts_m, (str, bytes)):
         raise ValueError("barge_draughts_m must be an array of draughts")
+    # Array conversion of a flat iterator includes consumed steps. Capture
+    # only the remaining values, keeping the scalar dtype of nditer's 0-D views.
+    if isinstance(barge_draughts_m, Iterator):
+        barge_draughts_m = tuple(
+            value[()] if isinstance(value, np.ndarray) and value.ndim == 0 else value
+            for value in barge_draughts_m
+        )
     try:
         draughts = validate.non_negative_values("barge_draughts_m", barge_draughts_m)
     except TypeError as exc:
@@ -641,8 +651,10 @@ def section_float_off_sequence(
     limit = _edge(x["max_barge_draught_m"], required)
     margin = limit - required
     steps, first, notes = [], None, []
-    for i, value in enumerate(draughts):
-        t = Fraction(repr(float(value)))
+    # The validation array widens float32 values. Read the original scalars
+    # so the draughts use the same shortest decimals as the edge heights.
+    for i, value in enumerate(barge_draughts_m):
+        t = _real("barge_draughts_m", value if isinstance(value, np.floating) else draughts[i])
         h = max(t - seat, Fraction(0))
         if math.isclose(float(t), float(seat), rel_tol=1e-9):
             h = Fraction(0)

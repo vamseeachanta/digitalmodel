@@ -1,0 +1,1 @@
+- `characteristic_cyclic_loading_factor` now isolates every root of Eqs. (3.18)-(3.19) on [0, 1] with interval bounds on g and g' (`cyclic_loading_factor_roots`) and refuses unless exactly one exists; before, a converged fixed point could return the one passing root of three (#7320).

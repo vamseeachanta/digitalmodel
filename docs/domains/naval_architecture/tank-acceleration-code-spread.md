@@ -32,9 +32,14 @@ positive downward. Neither code applies a cos(roll) factor to the pitch term.
 | Group | ABS 5C-1-3/Table 1A (p. 39) | CSR 5A-4-2 (pp. 190-198) |
 |---|---|---|
 | `head` | LC1 to LC4, mu = 0 | HSM-1, HSM-2 (Table 4), HSA-1, HSA-2 (Table 4) |
-| `oblique` | LC7, LC8, mu = 60 deg | OST-1P to OST-2S, OSA-1P to OSA-2S (Table 6), both weather sides |
+| `oblique` | LC7, LC8, mu = 60 deg, both weather sides (waves from port as the mirror image) | OST-1P to OST-2S, OSA-1P to OSA-2S (Table 6), both weather sides |
 
 Table 2: the load cases enveloped for each group.
+
+Table 1A is written for waves from starboard. The ABS row takes waves from port as its
+mirror image, the same case at the mirrored point, so a port tank point is enveloped
+over both weather sides, as the CSR P and S cases are (#7108). Before this, a point
+20 m to port gave 10.435 m/s2 against 11.291 m/s2 at the mirror starboard point.
 
 CSR FSM (following sea), BSR and BSP (beam sea) have no matched group. ABS Table 1A
 has no following-sea case.
