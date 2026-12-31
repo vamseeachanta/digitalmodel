@@ -315,10 +315,20 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
 
 
+def _joint_edges(values: Iterable[float], label: str) -> list[float]:
+    edges = [float(e) for e in values]
+    if (len(edges) < 2 or not all(map(math.isfinite, edges))
+            or any(b <= a for a, b in zip(edges, edges[1:]))):
+        raise RegionalMetoceanError(f"{label} edges need at least two finite, increasing values")
+    return edges
+
+
 def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[str, Any]) -> None:
     for key in ("wind_citation_id", "wave_citation_id"):
         if joint[key] not in known:
             raise RegionalMetoceanError(f"{rid}: citation {joint[key]} not in sources.yml")
+    _joint_edges(joint["wspd_edges_m_s"], "wind speed")
+    _joint_edges(joint["hs_edges_m"], "Hs")
     counts = joint["counts"]
     rows, columns = len(joint["wspd_edges_m_s"]) - 1, len(joint["hs_edges_m"]) - 1
     if len(counts) != rows or any(len(row) != columns for row in counts):
@@ -752,6 +762,28 @@ def _joint_bin(value: float, edges: list[float], label: str) -> int:
     return max(i for i, edge in enumerate(edges[:-1]) if value >= edge)
 
 
+def _joint_series(handle: Iterable[str], column: str) -> dict[datetime, float]:
+    values = {}
+    seen = set()
+    for row in csv.DictReader(handle):
+        stamp = _utc_stamp(row["time_utc"], column)
+        if stamp.minute or stamp.second or stamp.microsecond:
+            raise RegionalMetoceanError(f"{column} timestamp must be on a UTC hour")
+        if stamp in seen:
+            raise RegionalMetoceanError(f"duplicate {column} timestamp {stamp}")
+        seen.add(stamp)
+        if row[column] == "":
+            continue
+        try:
+            value = float(row[column])
+        except (TypeError, ValueError) as exc:
+            raise RegionalMetoceanError(f"invalid {column} at {stamp}") from exc
+        if not math.isfinite(value):
+            raise RegionalMetoceanError(f"{column} must be finite at {stamp}")
+        values[stamp] = value
+    return values
+
+
 def compute_joint_wind_wave(
     wind_path: str | Path,
     wave_path: str | Path,
@@ -763,19 +795,17 @@ def compute_joint_wind_wave(
     ``wind_path`` is an hourly gzip CSV with ``time_utc, wspd_ms`` (the
     ``isd_hourly_csv_gz`` layout); ``wave_path`` a plain CSV with
     ``time_utc, hs_m`` (the ``data/wave_scatter/series`` layout). An hour counts
-    when both values are present. Bins are ``[edge_i, edge_i+1)``; a value
+    when both values are present. Each timestamp must identify a unique UTC
+    hour in its file. Nonblank measurements must be finite. Bins are ``[edge_i, edge_i+1)``; a value
     outside the outer edges is refused, not dropped. ``pearson_r`` is the
     linear correlation of the paired values, to four decimals.
     """
-    wspd_edges = [float(e) for e in wspd_edges_m_s]
-    hs_edges = [float(e) for e in hs_edges_m]
-    for label, edges in (("wind speed", wspd_edges), ("Hs", hs_edges)):
-        if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
-            raise RegionalMetoceanError(f"{label} edges must be at least two increasing values")
+    wspd_edges = _joint_edges(wspd_edges_m_s, "wind speed")
+    hs_edges = _joint_edges(hs_edges_m, "Hs")
     with gzip.open(Path(wind_path), "rt", encoding="utf-8", newline="") as handle:
-        wind = {r["time_utc"]: float(r["wspd_ms"]) for r in csv.DictReader(handle) if r["wspd_ms"]}
+        wind = _joint_series(handle, "wspd_ms")
     with open(Path(wave_path), encoding="utf-8", newline="") as handle:
-        wave = {r["time_utc"]: float(r["hs_m"]) for r in csv.DictReader(handle) if r["hs_m"]}
+        wave = _joint_series(handle, "hs_m")
     keys = sorted(set(wind) & set(wave))
     counts = [[0] * (len(hs_edges) - 1) for _ in range(len(wspd_edges) - 1)]
     for key in keys:
@@ -785,13 +815,13 @@ def compute_joint_wind_wave(
         raise RegionalMetoceanError("a joint table needs at least two paired hours")
     u = [wind[k] for k in keys]
     v = [wave[k] for k in keys]
+    if min(u) == max(u) or min(v) == max(v):
+        raise RegionalMetoceanError(
+            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
     mu, mv = sum(u) / len(u), sum(v) / len(v)
     suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
     suu = sum((a - mu) ** 2 for a in u)
     svv = sum((b - mv) ** 2 for b in v)
-    if suu == 0.0 or svv == 0.0:
-        raise RegionalMetoceanError(
-            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
     return {
         "wspd_edges_m_s": wspd_edges,
         "hs_edges_m": hs_edges,

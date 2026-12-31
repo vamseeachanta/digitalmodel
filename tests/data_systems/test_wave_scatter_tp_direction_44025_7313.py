@@ -126,3 +126,48 @@ def test_every_ndbc_row_with_mwd_holds_a_tp_direction_table():
             assert [sum(line) for line in table["counts"]] == [
                 sum(c) for c in zip(*row["counts"])], rid
         assert not any("Tp-by-direction" in item for item in row["not_established"]), rid
+
+
+@pytest.mark.parametrize("axis", ["sector", "period"])
+def test_loader_refuses_redistribution_with_same_total(row, axis):
+    bad = json.loads(json.dumps(row))
+    counts = bad["wave_direction_tp"]["counts"]
+    if axis == "sector":
+        for line in counts:
+            line[3], line[4] = line[4], line[3]
+    else:
+        counts[5], counts[6] = counts[6], counts[5]
+    with pytest.raises(CatalogueValidationError, match="Tp-by-direction"):
+        _check_row(bad)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("tp_edges_s", 17), ("sector_centres_deg", 320),
+    ("sector_width_deg", 25), ("missing_direction_hours", 3397),
+])
+def test_loader_refuses_inconsistent_direction_bins_and_gaps(row, field, value):
+    bad = json.loads(json.dumps(row))
+    table = bad["wave_direction_tp"]
+    if isinstance(table[field], list):
+        table[field][-1] = value
+    else:
+        table[field] = value
+    with pytest.raises(CatalogueValidationError, match="Tp-by-direction"):
+        _check_row(bad)
+
+
+def test_partial_direction_coverage_cannot_overfill_a_period(row):
+    partial = json.loads(json.dumps(row))
+    # One missing northward observation in the 7–8 s bin.
+    for key in ("wave_direction", "wave_direction_tp"):
+        table = partial[key]
+        table["valid_hours"] -= 1
+        table["missing_direction_hours"] += 1
+    next(line for line in partial["wave_direction"]["counts"] if line[0])[0] -= 1
+    counts = partial["wave_direction_tp"]["counts"]
+    counts[5][0] -= 1
+    _check_row(partial)
+    counts[5][0] -= 1
+    counts[6][0] += 1
+    with pytest.raises(CatalogueValidationError, match="Tp-by-direction"):
+        _check_row(partial)
