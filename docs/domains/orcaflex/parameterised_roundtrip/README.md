@@ -8,7 +8,7 @@ text models (`.yml`) only and needs no OrcaFlex licence.
 
 A model is split into a **spec** and a **base model**. The spec is a named set of
 parameters for environment (with wave trains and currents), line types, vessels,
-wing types, Morison element types, 6D buoys, 3D buoys and lines.
+wing types, expansion tables, Morison element types, 6D buoys, 3D buoys and lines.
 The base model is the parsed source file. It
 holds everything the spec does not, and the keys it holds are reported as the **residual**.
 
@@ -18,7 +18,7 @@ For each model, four checks are recorded:
 | --- | --- |
 | `model_to_model` | spec written back into the base equals the parsed source |
 | `text_model_to_model` | the same, after dumping to YAML text and parsing again |
-| `spec_to_spec` | every number in the spec changed, written to text, parsed and extracted again: equals the changed spec |
+| `spec_to_spec` | Change every editable number, write the model to text and extract the spec again. It must equal the edited spec. |
 | `residual_preserved` | after that edit, every value outside the spec equals the source |
 
 Round-trip checks recorded per model in `roundtrip.jsonl`.
@@ -28,7 +28,7 @@ differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
 unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
 model that round-trips here is not shown to load in OrcaFlex.
 
-## Result, 2026-12-28
+## Result, 2026-12-30
 
 508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
 top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
@@ -43,6 +43,7 @@ resolved, so their spec holds only the values set in the file itself.
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
 | Wing types | 433 | 7,349 | 1,732 | 23.6 % |
+| Expansion tables | 6 | 18 | 6 | 33.3 % |
 | Morison element types | 26 | 203 | 52 | 25.6 % |
 | 6D buoys | 2,656 | 79,532 | 56,609 | 71.2 % |
 | 3D buoys | 613 | 8,975 | 8,460 | 94.3 % |
@@ -74,6 +75,17 @@ and cells beyond the header. Rows can be added or removed when the header
 has no residual columns. Unchanged exponent tokens retain their spelling
 when the YAML parser reads them as text.
 
+For expansion tables, `expansion_tables[name].factors` holds one finite real
+`factor` per row in base order. Temperature and pressure stay in the residual.
+Each saved row also records its `temperature` and `pressure` (a finite real
+or `N/A`) as a read-only check. A saved spec whose rows no longer match the
+base grid point by point, for example after the base rows were reordered, is
+refused rather than assigning factors to other grid points.
+Each axis must contain finite reals throughout or `N/A` throughout. A header
+missing any of these three columns stays wholly in the residual. Edits keep
+the grid and row count fixed. These checks do not establish grid completeness
+or physical validity.
+
 For Morison element types, `morison_element_types[name]` holds
 `normal_drag_diameter` and `normal_hydrodynamic_diameter` when present.
 Both accept finite nonnegative real values, including zero. Editing one
@@ -95,12 +107,13 @@ model and are not parameterised.
 The extractor refuses, rather than repairs, input that a parsed dictionary
 cannot represent without loss: duplicate mapping keys (a later setter would
 replace an earlier one), more than one YAML document, duplicate object names,
-and two keys or table columns that map to one spec parameter. A spec that names
-an object, key or column absent from the base, or that resizes a table holding
-residual columns, is also refused. None of the 508 models was refused.
+and two keys or table columns that map to one spec parameter. A spec must name
+objects, keys and columns present in the base. A null column name is refused
+even when the table has residual columns. Such tables cannot be resized.
+None of the 508 models was refused.
 
 A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
-`Vessels:`, `WingTypes:`, `MorisonElementTypes:`) is read as an empty section,
+`Vessels:`, `WingTypes:`, `ExpansionTables:`, `MorisonElementTypes:`) is read as an empty section,
 the same as `[]`. It gives an
 empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
 text) is refused.
