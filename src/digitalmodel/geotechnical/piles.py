@@ -104,7 +104,7 @@ def _finite(name: str, value: float, *, positive: bool = True) -> float:
     try:
         value = check.finite(name, value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a finite number") from exc
+        raise ValueError(f"{name} must be a finite number, got {value!r}") from exc
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
     return float(value)
