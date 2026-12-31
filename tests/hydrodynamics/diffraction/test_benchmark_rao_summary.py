@@ -777,3 +777,42 @@ def test_hz_overlay_is_plotted_in_rad_s(tmp_path, monkeypatch):
     assert trace.x[0] == pytest.approx(5.026548, abs=1e-6)
     assert fig.layout.xaxis6.title.text == "Frequency (rad/s)"
     assert results["B"].raos.surge.frequencies.unit == "Hz"
+
+
+@pytest.mark.parametrize("conventions", [("iso_lead", "iso_lead"), ("iso_lead", "orcina_lag"),
+                                         ("orcina_lag", "orcina_lag"), ("orcina_lag", "iso_lead")])
+def test_phase_rounding_keeps_magnitude_verdict(conventions):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import ComparisonPolicy, MultiSolverComparator
+
+    results = _grid_results()
+    phase_a = np.array([[10., 0], [20, 0], [30, 0], [40, 0], [50, 0]])
+    phase_b = phase_a.copy()
+    phase_b[3, 0] += 100.1
+    phase_b[:, 1] = np.arange(1, 6)
+    for result, convention, phase in zip(results.values(), conventions, (phase_a, phase_b)):
+        result.phase_convention = convention
+        result.raos.roll.phase = phase
+    report = MultiSolverComparator(results, policy=ComparisonPolicy(0.02, 0.0001, 0.95, "test")).generate_report()
+    assert report.consensus_by_dof["ROLL"].consensus_level == "FULL"
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    # Lead/lead: (x+180)%360-180 at 100.1 and its negated form differ in the
+    # last bit, so the phase RMS differs by about 1e-14 deg, not a real change.
+    assert "Magnitude consensus: FULL" in roll and "statistics differ" not in roll
+
+
+def test_rad_per_m_rotation_keeps_magnitude_verdict():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import ComparisonPolicy, MultiSolverComparator
+
+    results = _grid_results()
+    for result in results.values():
+        result.raos.roll.unit = "rad/m"
+        result.raos.roll.magnitude = result.raos.roll.magnitude * np.pi / 180
+        result.raos.roll.phase = np.arange(10., 51, 10)[:, None] * np.ones((1, 2))
+    results["B"].raos.roll.magnitude = results["B"].raos.roll.magnitude * 1.001
+    report = MultiSolverComparator(results, policy=ComparisonPolicy(0.02, 0.0001, 0.95, "test")).generate_report()
+    assert report.consensus_by_dof["ROLL"].consensus_level == "FULL"
+    roll = _dof_html(build_dof_report_sections(report, results, list(results), "period", False), "roll")
+    # The displayed RMS is in deg/m, 180/pi = 57.3 times the comparator's rad/m RMS.
+    assert "Magnitude consensus: FULL" in roll and "statistics differ" not in roll

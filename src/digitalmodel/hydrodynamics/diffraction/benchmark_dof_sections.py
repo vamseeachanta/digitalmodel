@@ -9,6 +9,7 @@ benchmark_dof_tables, diffraction_units, multi_solver_comparator, output_schemas
 from __future__ import annotations
 
 import html
+import math
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional
 
@@ -189,6 +190,19 @@ def _heading_sets_match(solver_results, solver_names, dof_name) -> bool:
                for h in sets[1:])
 
 
+def _same_statistic(original, shown) -> bool:
+    """Whether a comparator statistic matches its displayed recomputation.
+
+    Only statistics that do not change with rad/m to deg/m conversion or with
+    lead to lag negation are compared: both correlations and the phase RMS.
+    The magnitude RMS scales with the unit, so it is not compared. A relative
+    tolerance of 1e-9 absorbs rounding from the wrapped phase arithmetic.
+    """
+    if original is None or shown is None:
+        return original is None and shown is None
+    return math.isclose(original, shown, rel_tol=1e-9, abs_tol=1e-12)
+
+
 def _displayed_pair(solver_results, comparison, dof_name, first_comp) -> _DisplayedPair:
     """Recompute one pair's statistics in deg/m and lag phase.
 
@@ -284,10 +298,13 @@ def build_dof_report_sections(
         if refused:
             consensus_level = "REFUSED"
         elif any(
-            getattr(original, stats).correlation != getattr(shown, stats).correlation
-            or getattr(original, stats).rms_error != getattr(shown, stats).rms_error
+            not _same_statistic(getattr(original, stats).correlation,
+                                getattr(shown, stats).correlation)
             for original, shown in zip(comparisons, displayed)
             for stats in ("magnitude_stats", "phase_stats")
+        ) or any(
+            not _same_statistic(original.phase_stats.rms_error, shown.phase_stats.rms_error)
+            for original, shown in zip(comparisons, displayed)
         ):
             # A positional verdict cannot certify different, aligned evidence.
             consensus_level = "REFUSED"
