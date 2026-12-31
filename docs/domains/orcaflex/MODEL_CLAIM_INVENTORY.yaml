@@ -18,7 +18,7 @@
 #
 # How an entry moves from this file to the registry:
 #   1. Per-family proof test lands on disk under tests/solvers/orcaflex/
-#   2. Test runs green on dev-primary (or licensed-win-1 for L2+)
+#   2. Test runs green on the unlicensed development workstation (or licensed-win-1 for L2+)
 #   3. Add entry to MODEL_CLAIM_REGISTRY.yaml with `highest_validated_level`
 #      set to the proven level and `test_enforcing` pointing at the test
 #   4. Remove entry from this inventory file in the same commit

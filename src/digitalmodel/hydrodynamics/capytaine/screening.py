@@ -15,6 +15,8 @@ import numbers
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.common import validate
+
 
 def normalised_difference(computed: np.ndarray, held: np.ndarray) -> np.ndarray:
     """Return percent differences relative to the held maximum over periods.
@@ -191,6 +193,18 @@ def drag_band_flags(periods: np.ndarray, natural_periods: list[float]) -> np.nda
     """Flag periods within twenty percent of a heave, roll or pitch period.
 
     The plus/minus twenty-percent band is assumed, based on previous experience.
+    A period T is flagged when |T - Tn| <= 0.2 Tn for any natural period Tn.
+    Both band edges are inside the band. The comparison allows a relative
+    tolerance of sixteen machine epsilons of Tn (about 3.6e-15 Tn), so an
+    edge that is exact in decimal, such as 4.8 s and 7.2 s for Tn = 6 s, is
+    flagged for every Tn whatever the float rounding (issue 6742).
+
+    Accepted inputs: periods is an array or sequence of finite, positive
+    real numbers (``validate.finite_values``, then a positivity check);
+    each natural period is a finite, positive real scalar
+    (``validate.positive``). Booleans, None, NaN, infinity, complex values,
+    masked entries, timedelta and datetime values and text raise
+    ValueError or TypeError. An empty list of natural periods flags nothing.
 
     Args:
         periods: Wave periods in s.
@@ -199,14 +213,12 @@ def drag_band_flags(periods: np.ndarray, natural_periods: list[float]) -> np.nda
     Returns:
         Boolean flags with the same shape as periods.
     """
-    periods = np.asarray(periods, dtype=float)
-    if not np.all(np.isfinite(periods) & (periods > 0.0)):
+    periods = validate.finite_values("Wave periods", periods)
+    if not np.all(periods > 0.0):
         raise ValueError("Wave periods must be finite and positive")
+    half_width = 0.2 + 16.0 * np.finfo(float).eps
     flagged = np.zeros(periods.shape, dtype=bool)
     for natural in natural_periods:
-        if not (np.isfinite(natural) and natural > 0.0):
-            raise ValueError(
-                f"Each natural period must be finite and positive, got {natural}"
-            )
-        flagged |= (periods >= 0.8 * natural) & (periods <= 1.2 * natural)
+        natural = validate.positive("natural period", natural)
+        flagged |= np.abs(periods - natural) <= half_width * natural
     return flagged

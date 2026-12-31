@@ -1,0 +1,1 @@
+- `wave_loads`: module report with a worked Airy Morison example and the reference-case spread; `dnv_wake_amplification` and `dnv_coefficients` refuse a zero, negative or non-finite `psi_high_kc`, which gave a negative Cd, and `keulegan_carpenter` refuses non-finite, bool and text inputs (#7111).

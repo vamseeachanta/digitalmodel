@@ -10,8 +10,11 @@ the public example "A02 Lazy S simple". No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+import datetime
+import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -372,15 +375,23 @@ def test_hand_checks_follow_spec_inputs(example, path, factor, changed):
         assert mutated[key] != pytest.approx(base[key], rel=1e-4), key
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), float("-inf"), *yaml.safe_load("[yes, no]"),
+    np.bool_(True), np.timedelta64(1), np.datetime64("2026-01-01"),
+    datetime.timedelta(days=1), datetime.datetime(2026, 1, 1), np.ma.masked,
+    None, np.complex128(1), "1", "bad",
+], ids=repr)
 @pytest.mark.parametrize(
     "field",
     ["position", "attitude", "moments_of_inertia", "centre_of_mass", "centre_of_volume",
      "drag_area", "drag_coefficient", "added_mass_coefficient"],
 )
-def test_buoy_vector_inputs_must_be_finite(example, field, bad):
+def test_buoy_vector_inputs_must_be_finite_reals(example, field, bad):
     data = copy.deepcopy(example)
-    data["riser"]["buoys"][0][field] = [bad, 1.0, 1.0]
+    buoy = data["riser"]["buoys"][0]
+    buoy[field] = [np.int32(1), np.int64(2), 0.0]
+    assert getattr(ProjectInputSpec(**data).riser.buoys[0], field) == [1, 2, 0]
+    buoy[field][1] = bad
     with pytest.raises(ValidationError, match=field):
         ProjectInputSpec(**data)
 
@@ -403,3 +414,264 @@ def test_buoy_vector_validators_reject_non_finite_directly(bad):
         RiserBuoy.validate_vector3([bad, 1.0, 1.0])
     with pytest.raises(ValueError, match="finite"):
         RiserBuoy.validate_non_negative([bad, 1.0, 1.0])
+
+
+# Moment hydrodynamics (#7296): optional; when given they are emitted under
+# the native lumped-buoy data names, in the native key order.
+MOMENT_FIELDS = {
+    "drag_area_moment": ("DragAreaMoment", [2917, 407, 1333]),
+    "drag_moment_coefficient": ("DragMomentCoefficient", [1, 1, 1]),
+    "hydrodynamic_inertia": ("HydrodynamicInertia", [1622, 459, 1938]),
+    "added_inertia_coefficient": ("AddedInertiaCoefficient", [0, 0.5, 0.2]),
+}
+
+
+def test_buoy_moment_hydrodynamics_emitted_when_given(example, tmp_path):
+    data = copy.deepcopy(example)
+    for field, (_, value) in MOMENT_FIELDS.items():
+        data["riser"]["buoys"][0][field] = value
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_BUOYS)["6DBuoys"][0])
+    for field, (key, value) in MOMENT_FIELDS.items():
+        assert emitted[key] == value, key
+    assert set(emitted) <= set(native)
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_moment_hydrodynamics_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    assert not {key for key, _ in MOMENT_FIELDS.values()} & set(emitted)
+
+
+@pytest.mark.parametrize("field", sorted(MOMENT_FIELDS))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("inf")],
+                                   [1622, False, 1938], [1, 0, np.timedelta64(1)]))
+def test_buoy_moment_hydrodynamics_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+# Damping, slam and seabed contact (#7296): optional, emitted under the native
+# lumped-buoy data names in the native key order. Values are illustrative.
+CONTACT_VECTORS = {
+    "unit_damping_force": ("UnitDampingForce", [1.0, 2.0, 3.0]),
+    "unit_damping_moment": ("UnitDampingMoment", [4.0, 5.0, 6.0]),
+}
+CONTACT_SCALARS = {
+    "slam_area": ("LumpedBuoySlamArea", 7.0),
+    "slam_force_data_entry": ("LumpedBuoySlamForceDataEntry", 0.5),
+    "slam_force_data_exit": ("LumpedBuoySlamForceDataExit", 0.25),
+    "seabed_friction_coefficient": ("SeabedFrictionCoefficient", 0.3),
+}
+
+
+def test_buoy_contact_data_emitted_in_native_order(example, tmp_path):
+    data = copy.deepcopy(example)
+    for field, (_, value) in {**CONTACT_VECTORS, **CONTACT_SCALARS}.items():
+        data["riser"]["buoys"][0][field] = value
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_BUOYS)["6DBuoys"][0])
+    for field, (key, value) in {**CONTACT_VECTORS, **CONTACT_SCALARS}.items():
+        assert emitted[key] == value, key
+    assert set(emitted) <= set(native)
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_contact_data_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    keys = {key for key, _ in {**CONTACT_VECTORS, **CONTACT_SCALARS}.values()}
+    assert not keys & set(emitted)
+
+
+@pytest.mark.parametrize("field", sorted(CONTACT_VECTORS))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")],
+                                   [False, 0, 0], [0, True, 0], [0, 0, False]))
+def test_buoy_damping_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("field", sorted(CONTACT_SCALARS))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan"), False, True))
+def test_buoy_slam_and_friction_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+# Reference frame of the unit damping (#7296): optional, emitted after
+# Connection as in the native lumped buoy; omitted when not given.
+@pytest.mark.parametrize("frame", ("Fluid", "Earth"))
+def test_buoy_damping_frame_emitted_in_native_order(example, tmp_path, frame):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["damping_relative_to"] = frame
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_BUOYS)["6DBuoys"][0])
+    assert emitted["DampingRelativeTo"] == frame
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_damping_frame_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    assert "DampingRelativeTo" not in emitted
+
+
+@pytest.mark.parametrize("frame", ("fluid", "Vessel", ""))
+def test_buoy_damping_frame_validated(example, frame):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["damping_relative_to"] = frame
+    with pytest.raises(ValidationError, match="damping_relative_to"):
+        ProjectInputSpec(**data)
+
+
+# Hydrodynamic mass, fluid acceleration coefficients, contact area and applied
+# loads (#7296): optional. A component or a contact area given as None is
+# written as the OrcaFlex blank (~, the program's own value), as in the A02
+# examples; a field not given is not written. Values are illustrative. The
+# Steep S example is the comparator for key order: "Lazy S simple" has no
+# applied-load rows.
+NATIVE_STEEP_S_BUOYS = REPO / (
+    "docs/domains/orcaflex/examples/modular/A02/A02 Steep S/includes/08_buoys.yml"
+)
+BLANKS = {
+    "hydrodynamic_mass": ("HydrodynamicMass", [None, 2.0, None]),
+    "fluid_acceleration_force_coefficient": (
+        "FluidAccelerationForceCoefficient", [1.5, None, None]),
+    "total_contact_area": ("TotalContactArea", None),
+}
+LOADS = {
+    "global_applied_loads": ("GlobalAppliedLoads",
+                             [{"origin": [0, 0, 1], "force": [2, 0, 0], "moment": [0, 0, 3]}]),
+    "local_applied_loads": ("LocalAppliedLoads",
+                            [{"origin": [0, 0, 0], "force": [0, 0, 0], "moment": [0, 0, 0]},
+                             {"origin": [1, 0, 0], "force": [0, -4, 0], "moment": [0, 0, 0]}]),
+}
+
+
+def test_buoy_blanks_and_applied_loads_emitted_in_native_order(example, tmp_path):
+    data = copy.deepcopy(example)
+    for field, (_, value) in {**BLANKS, **LOADS}.items():
+        data["riser"]["buoys"][0][field] = value
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_STEEP_S_BUOYS)["6DBuoys"][0])
+    for field, (key, value) in BLANKS.items():
+        assert emitted[key] == value, key
+    for field, (key, value) in LOADS.items():
+        assert emitted[key] == [{"Origin": row["origin"], "Force": row["force"],
+                                 "Moment": row["moment"]} for row in value], key
+    assert set(emitted) <= set(native)
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_blanks_and_applied_loads_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    keys = {key for key, _ in {**BLANKS, **LOADS}.values()}
+    assert not keys & set(emitted)
+
+
+@pytest.mark.parametrize("field", ("hydrodynamic_mass", "fluid_acceleration_force_coefficient"))
+@pytest.mark.parametrize("value", ([-1, None, None], [1, 1], [None, float("nan"), 1],
+                                   [True, 0, None], [None, np.timedelta64(1), None]))
+def test_buoy_blank_vectors_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("value", (-0.1, float("inf"), False, np.bool_(True), np.timedelta64(1)))
+def test_buoy_total_contact_area_validated(example, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["total_contact_area"] = value
+    with pytest.raises(ValidationError, match="total_contact_area"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("load", (
+    {"origin": [0, 0], "force": [0, 0, 0], "moment": [0, 0, 0]},
+    {"origin": [0, 0, 0], "force": [0, float("nan"), 0], "moment": [0, 0, 0]},
+    {"origin": [0, 0, 0], "force": [0, 0, 0]},
+))
+def test_buoy_applied_loads_validated(example, load):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["global_applied_loads"] = [load]
+    with pytest.raises(ValidationError, match="global_applied_loads"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("table", sorted(LOADS))
+@pytest.mark.parametrize("component", ["origin", "force", "moment"])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.timedelta64(1)])
+def test_buoy_load_refuses_non_real_components(example, table, component, bad):
+    data = copy.deepcopy(example)
+    rows = copy.deepcopy(LOADS[table][1])
+    rows[-1][component][0] = bad
+    data["riser"]["buoys"][0][table] = rows
+    with pytest.raises(ValidationError, match=component):
+        ProjectInputSpec(**data)
+
+
+def test_zero_volume_requires_explicit_non_displacing_connector(example):
+    buoy = example["riser"]["buoys"][0]
+    buoy["volume"] = 0
+    with pytest.raises(ValidationError, match="volume"):
+        ProjectInputSpec(**example)
+    buoy["non_displacing"] = True
+    assert ProjectInputSpec(**example).riser.buoys[0].volume == 0
+    for key, bad in (("volume", 1), ("volume", False), ("mass", 0), ("mass", True),
+                     ("height", "6"), ("non_displacing", "true")):
+        changed = copy.deepcopy(example)
+        changed["riser"]["buoys"][0][key] = bad
+        with pytest.raises(ValidationError):
+            ProjectInputSpec(**changed)
+
+
+_BAD_BUOY_SCALARS = [
+    np.bool_(True), np.bool_(False), True, False, None, "6", math.nan, math.inf,
+    1 + 0j, np.complex128(1), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1),
+]
+
+
+@pytest.mark.parametrize("field", ["mass", "volume", "height"])
+@pytest.mark.parametrize("bad", _BAD_BUOY_SCALARS, ids=repr)
+def test_buoy_mass_volume_height_refuse_non_real_scalars(example, field, bad):
+    """Strict float still reads numpy.bool_ as 0.0/1.0; validate.real refuses it."""
+    for non_displacing in (False, True):
+        data = copy.deepcopy(example)
+        buoy = data["riser"]["buoys"][0]
+        if non_displacing:
+            buoy.update(non_displacing=True, volume=0)
+        buoy[field] = bad
+        with pytest.raises(ValidationError, match=field):
+            ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("field", ["mass", "volume", "height"])
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32, np.float64,
+                                  lambda v: np.array(v, dtype=np.int32)])
+def test_buoy_mass_volume_height_accept_numpy_reals(example, field, cast):
+    data = copy.deepcopy(example)
+    buoy = data["riser"]["buoys"][0]
+    expected = float(buoy[field])
+    buoy[field] = cast(int(expected)) if expected.is_integer() else cast(expected)
+    value = getattr(ProjectInputSpec(**data).riser.buoys[0], field)
+    assert type(value) is float
+    assert value == pytest.approx(float(buoy[field]))

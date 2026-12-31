@@ -1,0 +1,1 @@
+- Geotechnical module report revision N: legacy monopile scour and rock armour screens worked by hand; F29 fixed (a missing-input reason of the scour.py screens now ends its sentence) (#7103).

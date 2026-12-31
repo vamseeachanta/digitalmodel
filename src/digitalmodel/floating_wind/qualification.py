@@ -33,7 +33,9 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common.validate import finite
 
 __all__ = [
     "DNV_TRL_MAX",
@@ -60,11 +62,27 @@ _CRITERIA_YML = (
 )
 
 
+def _finite_number(value: Any, name: str) -> float:
+    """Reject booleans and non-finite scalars before numeric coercion."""
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def trl_to_maturity(trl: int, trl_max: int = DNV_TRL_MAX) -> float:
-    """Normalise a DNV-RP-A203 TRL onto the 0..1 maturity scale."""
-    if trl < 0 or trl > trl_max:
+    """Normalise a DNV-RP-A203 TRL onto the 0..1 maturity scale.
+
+    A TRL is an integer level; a boolean, NaN or fractional TRL is refused.
+    """
+    level = _finite_number(trl, "TRL")
+    maximum = _finite_number(trl_max, "trl_max")
+    # Compare the original scalar so float conversion cannot hide a fraction.
+    if trl != int(level):
+        raise ValueError(f"TRL must be an integer level, got {trl!r}")
+    if level < 0 or level > maximum:
         raise ValueError(f"TRL {trl} out of range 0..{trl_max}")
-    return trl / trl_max
+    return level / maximum
 
 
 class QualificationVerdict(str, Enum):
@@ -76,11 +94,17 @@ class QualificationVerdict(str, Enum):
 
 
 class Criterion(BaseModel):
-    """One weighted qualification criterion."""
+    """One criterion with a string key and a finite positive real weight."""
 
+    model_config = ConfigDict(revalidate_instances="always")
     key: str = Field(..., description="Stable identifier, e.g. 'technology_readiness'")
     weight: float = Field(..., gt=0.0, description="Relative weight (normalised)")
     description: str = Field("", description="What this criterion assesses")
+
+    @field_validator("weight", mode="before")
+    @classmethod
+    def _weight_number(cls, v: Any) -> Any:
+        return _finite_number(v, "weight")
 
 
 class QualificationCriteria(BaseModel):
@@ -90,6 +114,7 @@ class QualificationCriteria(BaseModel):
     split the 0..1 qualification score into the three verdicts.
     """
 
+    model_config = ConfigDict(revalidate_instances="always")
     criteria: list[Criterion] = Field(..., min_length=1)
     qualified_threshold: float = Field(
         0.70, ge=0.0, le=1.0, description="Score at/above -> qualified"
@@ -97,6 +122,11 @@ class QualificationCriteria(BaseModel):
     conditional_threshold: float = Field(
         0.50, ge=0.0, le=1.0, description="Score at/above -> conditional"
     )
+
+    @field_validator("qualified_threshold", "conditional_threshold", mode="before")
+    @classmethod
+    def _threshold_number(cls, v: Any) -> Any:
+        return _finite_number(v, "threshold")
 
     @model_validator(mode="after")
     def _check(self) -> "QualificationCriteria":
@@ -133,10 +163,19 @@ class QualificationCriteria(BaseModel):
 class ConceptMaturity(BaseModel):
     """A concept and its per-criterion maturity scores (0..1)."""
 
+    model_config = ConfigDict(revalidate_instances="always")
     name: str
     scores: dict[str, float] = Field(
         ..., description="criterion key -> maturity score in [0, 1]"
     )
+
+    @field_validator("scores", mode="before")
+    @classmethod
+    def _scores_numbers(cls, v: Any) -> Any:
+        if isinstance(v, Mapping):
+            for key, val in v.items():
+                _finite_number(val, f"score for {key!r}")
+        return v
 
     @model_validator(mode="after")
     def _in_range(self) -> "ConceptMaturity":
@@ -157,11 +196,27 @@ class QualificationResult(BaseModel):
 def score_concept(
     concept: ConceptMaturity, criteria: QualificationCriteria
 ) -> QualificationResult:
-    """Weighted-mean qualification score + verdict for one concept.
+    """Return a concept's weighted mean and verdict after rechecking both inputs.
+
+    The named concept supplies finite real scores in [0, 1] for known keys.
+    Criteria must include at least one distinct key, with no duplicates and
+    finite positive real weights. Both thresholds must be finite reals with
+    0 <= conditional_threshold <= qualified_threshold <= 1. These checks
+    also apply to edits made after construction, including nested weights.
 
     A criterion missing from ``concept.scores`` is treated as 0 maturity (a
     gap the concept has not yet evidenced), so omissions cannot inflate a score.
+    A score key that no criterion reads (a misspelt key, for example) is
+    refused, so it cannot fall to 0 without a note.
     """
+    concept = ConceptMaturity.model_validate(concept)
+    criteria = QualificationCriteria.model_validate(criteria)
+    known = {c.key for c in criteria.criteria}
+    unknown = sorted(set(concept.scores) - known)
+    if unknown:
+        raise ValueError(
+            f"score keys that no criterion reads: {unknown}; criteria are {sorted(known)}"
+        )
     weighted = sum(
         c.weight * concept.scores.get(c.key, 0.0) for c in criteria.criteria
     )

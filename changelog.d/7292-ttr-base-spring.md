@@ -1,0 +1,1 @@
+- TTR static screen: stress joint at the wellhead as a rotational spring, pinned to clamped (part of #7292).

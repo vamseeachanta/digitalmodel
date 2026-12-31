@@ -1,0 +1,1 @@
+- Signal-processing core module report (rainflow, spectral and time-series core) with worked example and rebuild test; `SpectralAnalyzer` now refuses an explicit zero sampling rate and an unknown `detrend` string (#7847).

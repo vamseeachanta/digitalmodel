@@ -306,7 +306,7 @@ def test_plate_buckling_sweep_keeps_fail_from_rounding_to_one(monkeypatch):
 
         def check_plate_buckling(self, plate, **_):
             return SimpleNamespace(utilization=1.00004, critical_stress=100.0,
-                                   safety_factor=0.99996)
+                                   safety_factor=0.99996, not_evaluated=())
 
     monkeypatch.setattr(bp, "PlateBucklingAnalyzer", Analyzer)
     cfg = bp.BucklingSweepConfig([10.0], [800.0], [2400.0], [(100.0, 0.0, 0.0)], ["AH36"])

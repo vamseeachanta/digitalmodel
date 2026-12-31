@@ -1,0 +1,1 @@
+- OC3-Hywind spar: hydrodynamic generator data (WAMIT hydrostatics, added mass and radiation damping; HydroDyn additional stiffness and damping) read from the OpenFAST r-test inputs, digest-pinned (#7307).

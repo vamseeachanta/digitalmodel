@@ -1,0 +1,1 @@
+- Route `data/spudcan_clay_crust/` (#7713) to the specialized checks, so a change to the stiff-over-soft clay sources runs the tests of `geotechnical/spudcan_clay_crust_cases.py`; before, the path selected no domain.

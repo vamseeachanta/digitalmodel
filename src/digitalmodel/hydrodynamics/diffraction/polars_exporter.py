@@ -143,6 +143,16 @@ class PolarsExporter:
         return records
 
     def _build_matrix_records(self, matrix_type: str) -> list[dict[str, Any]]:
+        """Build one row per DOF pair per matrix, keeping its source marker.
+
+        Accepted input: ``matrix_type`` is ``"added_mass"`` or ``"damping"``;
+        each matrix ``source`` is ``"solver"``, ``"placeholder"`` or
+        ``"unknown"`` (``HydrodynamicMatrix``). Anything else raises
+        ``ValueError``, so a placeholder zero never exports as a bare value.
+        """
+        if not isinstance(matrix_type, str) or matrix_type not in _MATRIX_TYPES:
+            msg = f"matrix_type must be one of {_MATRIX_TYPES}, got {matrix_type!r}"
+            raise ValueError(msg)
         matrix_set: AddedMassSet | DampingSet = (
             self._results.added_mass
             if matrix_type == "added_mass"
@@ -152,6 +162,7 @@ class PolarsExporter:
         freqs = matrix_set.frequencies.values
         periods = matrix_set.frequencies.periods
         for idx, matrix in enumerate(matrix_set.matrices):
+            source = _matrix_source(matrix_type, idx, matrix.source)
             freq = float(freqs[idx])
             period = float(periods[idx])
             for i in range(6):
@@ -174,6 +185,22 @@ class PolarsExporter:
                             "dof_j": dof_j.name,
                             "value": float(matrix.matrix[i, j]),
                             "unit": unit,
+                            "source": source,
                         }
                     )
         return records
+
+
+_MATRIX_TYPES = ("added_mass", "damping")
+_MATRIX_SOURCES = ("solver", "placeholder", "unknown")
+
+
+def _matrix_source(matrix_type: str, idx: int, value: object) -> str:
+    """Return a matrix's source marker, refusing anything outside the schema."""
+    if not isinstance(value, str) or value not in _MATRIX_SOURCES:
+        msg = (
+            f"{matrix_type} matrix {idx} source must be one of "
+            f"{_MATRIX_SOURCES}, got {value!r}"
+        )
+        raise ValueError(msg)
+    return str(value)

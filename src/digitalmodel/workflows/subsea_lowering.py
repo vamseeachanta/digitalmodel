@@ -23,6 +23,7 @@ from digitalmodel.weather_window.workflow import (
     window_workability,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 
 PHASES = ("splash", "submerged", "landing")
 PENDING = "NOT_EVALUATED"
@@ -367,6 +368,19 @@ def _value_text(check):
     return text
 
 
+def _verdict_text(result):
+    """Summary verdict and grid Hs limit (#5438). Accepted: status PASS with a
+    finite positive real limit, or FAIL / NOT_EVALUATED with no limit."""
+    status, limit = result.get("screening_status"), result.get("screened_hs_limit_m")
+    if status == "PASS" and limit is not None:
+        return status, f"{positive('screened_hs_limit_m', limit):g} m"
+    if status == "FAIL" and limit is None:
+        return status, "none; the lowest sampled Hs level fails"
+    if status == PENDING and limit is None:
+        return status, "not evaluated; the sampled grid is incomplete"
+    raise ValueError(f"Inconsistent screening verdict {status!r} with limit {limit!r}")
+
+
 def build_report(basis, result, *, date):
     """Render the standard report form with comparisons and explicit gaps."""
     from digitalmodel.reporting._metadata import package_code_edition
@@ -407,8 +421,7 @@ def build_report(basis, result, *, date):
         for case in result["cases"]
         for check in case["checks"]
     ]
-    limit = result["screened_hs_limit_m"]
-    limit_text = "not established" if limit is None else f"{limit:g} m"
+    status, limit_text = _verdict_text(result)
     weather_display = {
         key: format(value, ".1f" if key.endswith("_pct") else "g")
         if isinstance(value, float)
@@ -447,6 +460,7 @@ def build_report(basis, result, *, date):
                     TextBlock(
                         markdown=(
                             f"Purpose: {basis['purpose']}. Engineering status: **{PENDING}**. "
+                            f"Screening status: **{status}**. "
                             f"Screened grid Hs limit: {limit_text}. "
                             "The comparisons below govern the sampled envelope. "
                             "Qualification and approved criteria are required before operational use."

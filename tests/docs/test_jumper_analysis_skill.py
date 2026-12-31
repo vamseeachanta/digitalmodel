@@ -150,6 +150,12 @@ def test_worked_example(tmp_path):
     )
     assert run.returncode == 0, run.stderr + run.stdout
     assert "Preparation complete" in run.stdout
+    # Rigging shapes are logged as starting guesses (#6574), not suppressed;
+    # JumperLine (native table 74.98 m against 74.99 m of sections) passes.
+    assert "(named starting guess; native statics decides)" in run.stderr
+    for line in ("Cranewire#1", "Sling#4", "Connector2"):
+        assert f"Line '{line}': arc length FAIL" in run.stderr
+    assert "'JumperLine'" not in run.stderr
     for case, height in (("baseline", 2), ("height_case", 1.5)):
         out = tmp_path / case
         assert (out / "modular/master.yml").is_file()

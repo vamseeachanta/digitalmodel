@@ -28,8 +28,10 @@ import logging
 import numpy as np
 
 from digitalmodel import codes as _codes
+from digitalmodel.common import validate as _validate
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 logger = logging.getLogger(__name__)
 
@@ -100,35 +102,75 @@ class FabricationType(Enum):
     ERW = "erw"
 
 
-def wall_tolerance_os_f101_2005(wall_thickness, fabrication) -> float:
+def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row=False) -> float:
     """Negative wall tolerance as a fraction of the nominal wall (#5704).
 
     DNV-OS-F101 (January 2000, amended October 2005) Table 6-14, p. 63,
-    wall thickness rows. Welded pipe: t <= 15 mm 0.75 mm, 15 < t < 20 mm
-    1.0 mm, t >= 20 mm 1.0 mm (minus side). Seamless pipe: t < 20 mm 12.5 % t,
-    t >= 20 mm 10 % t but max. 3 mm. ``wall_thickness`` is the specified
-    nominal wall in metres; ``fabrication`` a :class:`FabricationType` or its
+    wall thickness rows as printed:
+
+    - t <= 15 mm: welded +-0.75 mm, seamless +-12.5 % t;
+    - 15 < t < 20 mm: welded +-1.0 mm, seamless +-12.5 % t;
+    - t <= 20 mm: welded +1.5 / -1.0 mm, seamless +-10 % t but max. 3 mm.
+
+    The third row is printed t <= 20 mm (all four official prints:
+    2000-01, 2002-04, 2003-10 and 2005-10). It overlaps the two rows above
+    and covers no wall above 20 mm, so
+    Table 6-14 prints no row for walls above 20 mm.
+    Its companion Table 6-15 (supplementary requirements,
+    enhanced dimensional requirements, p. 64 of the 2005-10 print) uses
+    the same three wall rows and prints the third as t >= 20 mm in all
+    four prints. That supports reading Table 6-14's third row as
+    t >= 20 mm, but Table 6-14 itself does not print it (register
+    PIPE-093/096/097). This helper therefore:
+
+    - for t < 20 mm uses the first two rows and does not take the
+      overlapping third row (which would give seamless 10 % t, welded
+      1.0 mm);
+    - at t = 20 mm uses the third row, the only printed row covering it;
+    - above 20 mm raises ``ValueError`` unless ``assume_thick_row=True``,
+      which applies the inferred t >= 20 mm reading of the third row.
+
+    ``wall_thickness`` is the specified nominal wall in metres (int, float
+    or NumPy real); ``fabrication`` a :class:`FabricationType` or its
     value, every route but ``SEAMLESS`` being welded. The result is the
-    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125 default
-    is only the seamless t < 20 mm row.
+    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125
+    default is the seamless t <= 15 mm and 15 < t < 20 mm rows.
     """
     if (
         isinstance(wall_thickness, (bool, np.bool_))
         or not isinstance(wall_thickness, (int, float, np.integer, np.floating))
     ):
-        raise ValueError("Wall thickness must be a real number in metres")
+        raise ValueError(
+            "Wall thickness must be a real number in metres (int, float or "
+            "NumPy real; Decimal and Fraction are not accepted), got "
+            f"{type(wall_thickness).__name__}"
+        )
+    if not isinstance(assume_thick_row, (bool, np.bool_)):
+        raise ValueError("assume_thick_row must be True or False")
     t = float(wall_thickness)
     if not math.isfinite(t) or t <= 0:
         raise ValueError("Wall thickness must be finite and positive")
     try:
         route = FabricationType(fabrication)
-    except ValueError:
+    except (ValueError, TypeError):
         raise ValueError(f"Unknown fabrication route: {fabrication!r}") from None
     t_mm = round(t * 1000.0, 9)
+    if t_mm > 20.0 and not assume_thick_row:
+        raise ValueError(
+            f"Wall {t * 1000.0:.12g} mm is above the rows of DNV-OS-F101 (2000/2005) "
+            "Table 6-14: its third row is printed t <= 20 mm, so Table 6-14 "
+            "prints no row for walls above 20 mm. Companion Table 6-15 prints "
+            "the same row as t >= 20 mm, which supports that reading of "
+            "Table 6-14, but Table 6-14 does not print it (register "
+            "PIPE-093/096/097). Pass assume_thick_row=True to apply that "
+            "reading."
+        )
     if route is FabricationType.SEAMLESS:
         if t_mm < 20.0:
             return 0.125
         return min(0.10 * t_mm, 3.0) / t_mm
+    if t_mm <= 0.75:
+        raise ValueError("Welded wall tolerance must leave a positive wall thickness")
     if t_mm <= 15.0:
         return 0.75 / t_mm
     return 1.0 / t_mm
@@ -145,19 +187,27 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14 seamless t < 20 mm row only;
-    # other routes and walls: wall_tolerance_os_f101_2005().
+    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14, seamless,
+    # t <= 15 mm and 15 < t < 20 mm rows. Other routes and walls:
+    # wall_tolerance_os_f101_2005(); its docstring states the third-row conflict.
     fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
         for field_name, label in (
             ("outer_diameter", "Outer diameter"),
             ("wall_thickness", "Wall thickness"),
             ("corrosion_allowance", "Corrosion allowance"),
             ("fabrication_tolerance", "Fabrication tolerance"),
         ):
-            if not math.isfinite(getattr(self, field_name)):
+            # real() refuses bool, np.bool_, complex, text and None: True
+            # would otherwise be read as a 1 m diameter, wall or allowance.
+            value = _validate.real(label, getattr(self, field_name))
+            if not math.isfinite(value):
                 raise ValueError(f"{label} must be finite")
+            setattr(self, field_name, value)
         if self.outer_diameter <= 0:
             raise ValueError("Outer diameter must be positive")
         if self.wall_thickness <= 0:
@@ -185,7 +235,9 @@ class PipeGeometry:
         """
         self.validate_remaining_wall()
         t1 = self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
-        if t1 <= 0:
+        # Rounding the product can leave one floating-point step of nominal
+        # wall when the decimal deductions consume the entire section.
+        if t1 <= math.ulp(self.wall_thickness):
             raise ValueError(
                 "Corroded, fabrication-reduced wall thickness t1 must be positive"
             )
@@ -221,14 +273,15 @@ class PipeMaterial:
     def from_config(cls, config: dict) -> "PipeMaterial":
         """Read workflow material fields with the existing grade default."""
         fields = {"grade": "unspecified", **config}
-        if "fabrication_type" in fields:
-            fields["fabrication_type"] = FabricationType(fields["fabrication_type"])
         return cls(**fields)
 
     def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
         for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
-            if not math.isfinite(getattr(self, field_name)):
-                raise ValueError(f"{field_name} must be finite")
+            setattr(self, field_name, finite(field_name, getattr(self, field_name)))
+        self.fabrication_type = FabricationType(self.fabrication_type)
         # Isotropic elasticity needs positive shear and bulk moduli,
         # G = E/(2(1+nu)) > 0 and K = E/(3(1-2nu)) > 0, so -1 < nu < 0.5;
         # the incompressible limit nu = 0.5 is kept. Outside this range the
@@ -270,12 +323,8 @@ class DesignLoads:
 
     def validate(self) -> None:
         for name in ("internal_pressure", "external_pressure", "bending_moment", "effective_tension"):
-            value = getattr(self, name)
-            # A bool is an int in Python: True would be read as 1 Pa, 1 N or 1 N·m.
-            if isinstance(value, (bool, np.bool_)):
-                raise TypeError(f"{name} must be a number, got {value!r}")
-            if not math.isfinite(value):
-                raise ValueError(f"{name} must be finite")
+            # Subtract pressures as floats so unsigned instrument readings cannot wrap.
+            setattr(self, name, finite(name, getattr(self, name)))
         # Pressures are absolute. A negative internal pressure stood for a net
         # external pressure that no collapse check saw, and the result was safe.
         for name in ("internal_pressure", "external_pressure"):
@@ -292,6 +341,9 @@ class DesignFactors:
     """Partial safety factors per DNV-ST-F101 Table 5-3."""
 
     safety_class: SafetyClass = SafetyClass.MEDIUM
+
+    def __post_init__(self):
+        self.safety_class = SafetyClass(self.safety_class)
 
     @property
     def gamma_sc(self) -> float:
@@ -381,7 +433,7 @@ class WallThicknessAnalyzer:
         self.material = material
         self.loads = loads
         self.factors = factors
-        self.code = code
+        self.code = DesignCode(code)
         self.edition = edition
         # Location zone for codes whose burst factor depends on it: "pipeline"
         # or "riser" (riser and platform piping). Codes without a zone
@@ -389,7 +441,7 @@ class WallThicknessAnalyzer:
         self.zone = zone
         edition_str = f", edition={edition}" if edition else ""
         logger.info(
-            f"WallThicknessAnalyzer initialised: code={code.value}{edition_str}, "
+            f"WallThicknessAnalyzer initialised: code={self.code.value}{edition_str}, "
             f"OD={geometry.outer_diameter:.4f} m, WT={geometry.wall_thickness:.4f} m, "
             f"grade={material.grade}"
         )
@@ -398,12 +450,20 @@ class WallThicknessAnalyzer:
     # DNV-ST-F101 checks
     # ------------------------------------------------------------------
 
+    def _validate_inputs(self) -> None:
+        # Callers can update the same section and loads between checks.
+        self.geometry.validate()
+        self.geometry.validate_remaining_wall()
+        self.material.validate()
+        self.loads.validate()
+
     def check_pressure_containment(self) -> tuple[float, Dict[str, float]]:
         """DNV-ST-F101 Sec 5 D401 — pressure containment (burst).
 
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         t1 = self.geometry.t1
         D = self.geometry.outer_diameter
         smys = self.material.smys
@@ -457,6 +517,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.DNV_ST_F101)
         return strategy._check_collapse(
             self.geometry, self.material, self.loads, self.factors
@@ -506,6 +567,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.DNV_ST_F101)
         return strategy._check_propagation_buckling(
             self.geometry, self.material, self.loads, self.factors
@@ -519,6 +581,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         D = self.geometry.outer_diameter
         t2 = self.geometry.t2
         smys = self.material.smys
@@ -590,7 +653,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_burst(self.geometry, self.material, self.loads)
 
@@ -600,7 +663,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_collapse(self.geometry, self.material, self.loads)
 
@@ -610,7 +673,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_propagation(self.geometry, self.material, self.loads)
 
@@ -646,8 +709,7 @@ class WallThicknessAnalyzer:
 
     def perform_analysis(self) -> WallThicknessResult:
         """Run all applicable design checks for the selected code."""
-        self.geometry.validate_remaining_wall()
-        self.loads.validate()
+        self._validate_inputs()
         strategy = self._strategy_for(self.code)
         raw_results = strategy.run_checks(self.geometry, self.material, self.loads, self.factors)
 

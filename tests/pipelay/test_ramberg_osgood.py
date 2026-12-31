@@ -345,3 +345,84 @@ def test_residual_mirrors_for_negative_reel_curvature():
         assert ro_residual_curvature(D, T, SOFT, -KR, -ks) == pytest.approx(
             -ro_residual_curvature(D, T, SOFT, KR, ks), rel=1e-12, abs=1e-15
         )
+
+
+# --- after-merge read of #6882 -------------------------------------------------
+
+# np.timedelta64 subclasses np.signedinteger, so it passed numbers.Real, and
+# float() returns the raw count for the "ns" and generic units.
+TIMES = [np.timedelta64(1, "ns"), np.timedelta64(1), np.timedelta64(1, "s"), np.timedelta64("NaT")]
+
+
+@pytest.mark.parametrize("bad", TIMES)
+@pytest.mark.parametrize("kr", [0.0, KR])
+def test_straightener_refuses_a_time_as_the_diameter(bad, kr):
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(bad, T, SOFT, kr)
+
+
+@pytest.mark.parametrize("bad", TIMES)
+def test_straightener_refuses_a_time_as_the_wall_or_reel_curvature(bad):
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(D, bad, SOFT, KR)
+    with pytest.raises(TypeError, match="real number"):
+        ro_straightener_curvature_for_zero_residual(D, T, SOFT, bad)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "ns"), np.timedelta64(1)])
+def test_scalar_guard_refuses_times_elsewhere(bad):
+    with pytest.raises(TypeError, match="real number"):
+        ro_moment(D, T, SOFT, bad)
+    with pytest.raises(TypeError, match="real number"):
+        ro_masing_moment(D, T, SOFT, KR, bad)
+    with pytest.raises(TypeError, match="real number"):
+        ro_residual_curvature(D, T, SOFT, KR, bad)
+    with pytest.raises(TypeError, match="real number"):
+        tube_moment_from_stress(D, T, SOFT.stress, bad)
+    with pytest.raises(TypeError, match="real number"):
+        RambergOsgood(E, SY, 0.002, bad)
+
+
+def test_numpy_integers_still_pass_the_scalar_guard():
+    # np.int64 and np.uint8 are real numbers, not times: 1 m tube, wall T, kr = 0.
+    assert ro_straightener_curvature_for_zero_residual(np.int64(1), T, SOFT, np.uint8(0)) == 0.0
+
+
+def test_missing_stress_cannot_contribute_to_moment():
+    with pytest.raises(ValueError, match="masked"):
+        tube_moment_from_stress(.30, .02, lambda x: np.ma.masked_where(abs(x) > .002, 200e9*x), .1)
+
+
+@pytest.mark.parametrize("bad", [[.004, False], np.ma.array([.002], mask=[True])])
+def test_invalid_strain_entries(bad):
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    with pytest.raises(TypeError):
+        material.stress(bad)
+
+
+def test_list_of_masked_strain_rows_is_refused():
+    # #8944 review round 2, point 3: the old guard returned 334.032 MPa here.
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    with pytest.raises(TypeError, match="masked"):
+        material.stress([np.ma.array([.002], mask=[True])])
+    with pytest.raises(TypeError, match="masked"):
+        material.strain([np.ma.array([4e8], mask=[True])])
+
+
+def test_list_of_masked_stress_rows_cannot_contribute_to_moment():
+    # #8944 review round 2, point 3: the old guard returned 3,465,805 N m.
+    with pytest.raises(ValueError, match="finite numbers"):
+        tube_moment_from_stress(
+            .30, .02, lambda x: list(np.ma.masked_where(abs(x) > .002, 200e9 * x)), .1)
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, np.ma.array(0.1, mask=True), np.timedelta64(1, "s")])
+def test_masked_or_time_curvature_is_refused(bad):
+    with pytest.raises(TypeError):
+        tube_moment_from_stress(.30, .02, lambda x: 200e9 * x, bad)
+
+
+def test_int32_curvature_and_strain_pass():
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    assert tube_moment_from_stress(.30, .02, lambda x: 200e9 * x, np.int32(0)) == 0.0
+    assert material.stress(np.array([0], dtype=np.int32)).tolist() == [0.0]

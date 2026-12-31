@@ -1,0 +1,1 @@
+- Flexible riser catalogue gains a lazy-S row from the public A02 example, with its mid-water arch data; the OrcaFlex bridge refuses arch cases (#7291).

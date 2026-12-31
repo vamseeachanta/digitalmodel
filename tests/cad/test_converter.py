@@ -169,3 +169,38 @@ def test_converter_is_not_used_for_other_formats(tmp_path):
     _, dxf, _, converter = inputs(tmp_path)
     with pytest.raises(CadReadError, match="only.*DWG"):
         read_cad(dxf, converter=converter)
+
+
+@pytest.mark.parametrize(
+    "timeout",
+    [True, "bool_", None, "10", 1 + 0j, "timedelta64", "datetime", "masked",
+     1e300, "next_above_max"],
+)
+def test_converter_timeout_domain_is_refused(tmp_path, timeout):
+    """Real, finite, > 0 and <= threading.TIMEOUT_MAX (the subprocess wait limit)."""
+    import datetime
+    import threading
+
+    import numpy as np
+
+    timeout = {
+        "bool_": np.bool_(True),
+        "timedelta64": np.timedelta64(10, "s"),
+        "datetime": datetime.timedelta(seconds=10),
+        "masked": np.ma.masked,
+        "next_above_max": float(np.nextafter(threading.TIMEOUT_MAX, np.inf)),
+    }.get(timeout, timeout) if isinstance(timeout, str) and timeout != "10" else timeout
+    with pytest.raises(CadReadError, match="timeout"):
+        DwgConverter(command=("tool", "{input}", "{output}"),
+                     timeout_seconds=timeout, work_dir=tmp_path)
+
+
+def test_converter_timeout_accepts_numpy_and_limit(tmp_path):
+    import threading
+
+    import numpy as np
+
+    for timeout in (np.int64(10), np.float64(0.5), threading.TIMEOUT_MAX):
+        converter = DwgConverter(command=("tool", "{input}", "{output}"),
+                                 timeout_seconds=timeout, work_dir=tmp_path)
+        assert type(converter.timeout_seconds) is float

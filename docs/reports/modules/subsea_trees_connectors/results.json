@@ -21,7 +21,7 @@
   },
   "inventory": [
     {
-      "inputs": "Design pressure and rating (psi), class and well temperatures (°F)",
+      "inputs": "Design pressure and rating (psi), class, equipment exposure (°F) and qualified pressure for X/Y (psi)",
       "interface": "select_rated_working_pressure; tree_rating_check; TreeRatingResult",
       "limits": "INSPECTED ONLY. Embedded rating tables and qualification claims are not independently established.",
       "outputs": "Discrete rating, pressure/temperature flags, margin (psi), utilization and passed",
@@ -42,10 +42,10 @@
       "source": "src/digitalmodel/subsea/trees/flow_capacity.py"
     },
     {
-      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors",
-      "interface": "liquid_critical_drop; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
-      "limits": "INSPECTED ONLY. The liquid screen assumes no attached fittings. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
-      "outputs": "Critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
+      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, fitting K values, valve size (in) and pipe bore (same unit), vapour and critical pressure",
+      "interface": "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; reducer_resistance_coefficient; bernoulli_coefficient; piping_geometry_factor; combined_recovery_factor; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
+      "limits": "INSPECTED ONLY. Fp and FLP follow from caller fitting K values (concentric reducer K and KB built in) or are supplied. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
+      "outputs": "FF, reducer K, KB, Fp, FLP, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
       "source": "src/digitalmodel/subsea/trees/pressure_control.py"
     },
     {
@@ -63,7 +63,7 @@
       "source": "src/digitalmodel/subsea/connectors/section_properties.py"
     },
     {
-      "inputs": "PipeSection, positive radius (m), elastic modulus and explicit stress limit (Pa)",
+      "inputs": "PipeSection, positive radius (m), elastic modulus, explicit stress limit (Pa) and optional minimum bend radius (m)",
       "interface": "bending_from_radius; BendingResult",
       "limits": "EXECUTED. Linear elastic curvature with a finite stress limit. No contact, ovalization or flexible-layer response.",
       "outputs": "Curvature (1/m), elastic stress (Pa), moment (N·m), utilization and passed",
@@ -72,7 +72,7 @@
     {
       "inputs": "Section, material strength/modulus (Pa), pressure (Pa), axial/preload/seating forces (N), moment (N·m), seal diameter (m), usage factor and make-up type",
       "interface": "end_cap_force; verify_connector; ConnectorType; ConnectorMaterial; ConnectorCheckResult; ConnectorCheckResult.utilisation",
-      "limits": "INSPECTED ONLY. Thin-wall hoop approximation, signed bending treatment, default factors and seal policy need engineering review.",
+      "limits": "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter. A welded connection uses its bore and refuses a seal diameter.",
       "outputs": "Pressure thrust, separating/residual force (N), stress/allowable (Pa), body/seal utilization, governing check, notes and passed",
       "source": "src/digitalmodel/subsea/connectors/connector_design.py"
     },

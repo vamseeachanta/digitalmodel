@@ -1,0 +1,1 @@
+- Holtrop-Mennen speed-sweep function shaped for the Deckhand tool `hull_resistance_holtrop` (part of #7715).

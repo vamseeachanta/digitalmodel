@@ -8,6 +8,10 @@ Hand values:
 - cylinder radius 10 mm, height 20 mm: the facets are inscribed, so the
   tetrahedra volume lies below pi * 0.010**2 * 0.020 = 6.283185e-6 m3 and,
   with a 0.05 mm chord, above it less 1 percent.
+- sphere radius 10 mm: 4/3 * pi * 0.010**3 = 4.188790e-6 m3; cone radius
+  10 mm, height 20 mm, apex: pi * 0.010**2 * 0.020 / 3 = 2.094395e-6 m3;
+  hemisphere (domed head) radius 10 mm: 2/3 * pi * 0.010**3 = 2.094395e-6 m3.
+  Inscribed facets put each sum below its closed form and within 1 percent.
 """
 
 import math
@@ -184,3 +188,28 @@ def test_two_disjoint_solids_fill_both(tmp_path):
     nodes, tets = mesh_step_tetra(_step(pair, tmp_path / "two.step"), 1e-3)
     assert len(nodes) == 16
     assert tet_volumes(nodes, tets).sum() == pytest.approx(2.0e-6, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "shape, exact",
+    [
+        ("sphere", 4.0 / 3.0 * math.pi * 0.010**3),
+        ("cone", math.pi * 0.010**2 * 0.020 / 3.0),
+        ("hemisphere", 2.0 / 3.0 * math.pi * 0.010**3),
+    ],
+)
+@pytest.mark.parametrize("angular", [np.float64(0.5), np.int64(1)])
+def test_pole_and_apex_solids_fill(tmp_path, shape, exact, angular):
+    """A pole or apex leaves zero-area facets; they are dropped, not refused."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCone, BRepPrimAPI_MakeSphere
+
+    solid = {
+        "sphere": lambda: BRepPrimAPI_MakeSphere(10.0).Shape(),
+        "cone": lambda: BRepPrimAPI_MakeCone(10.0, 0.0, 20.0).Shape(),
+        "hemisphere": lambda: BRepPrimAPI_MakeSphere(10.0, 0.0, math.pi / 2).Shape(),
+    }[shape]()
+    nodes, tets = mesh_step_tetra(_step(solid, tmp_path / f"{shape}.step"), 5e-5, angular)
+    volumes = tet_volumes(nodes, tets)
+    assert (volumes > 0).all()
+    assert 0.99 * exact < volumes.sum() < exact
+    assert not gmsh.isInitialized()

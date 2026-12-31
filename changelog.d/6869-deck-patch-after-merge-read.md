@@ -1,0 +1,1 @@
+- Deck patch (#6869 follow-up): edge support sets take only nodes exactly on the edge plane (a girder within 0.01 mm of x = length no longer adds its own nodes to x1), girder planes so close that mesh nodes would coincide are refused, and the docstring states that y0/y1 hold the girder web ends.

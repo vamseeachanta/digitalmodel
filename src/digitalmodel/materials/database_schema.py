@@ -84,8 +84,8 @@ class MaterialRecord:
 
     sn_curve_ids targets fatigue.sn_library.SNCurveRecord.curve_id.
     standards_registry_id targets the future standards-registry crosswalk.
-    structural_shape_id names the structural-shapes catalogue target; linkage
-    remains unresolved in this slice. See docs/domains/materials/database-gaps.html.
+    structural_shape_id: target open (synthetic steel_shapes.py sample or
+    data/aisc_shapes.yaml); unlinked. See docs/domains/materials/database-gaps.html.
     """
 
     designation: str

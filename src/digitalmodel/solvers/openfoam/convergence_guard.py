@@ -5,7 +5,16 @@ index (GCI) and which GCI governs. Moved from the pilot
 ``scripts/oss_pilots/openfoam_pygcs_crosscheck.py``. Checks, per triplet:
 
 1. the time-step refinement ratio matches the mesh ratio within 2 % when
-   the study states that space and time were refined together;
+   the study states that space and time were refined together. The test is
+   the shared ``relative_error`` operator of
+   :mod:`digitalmodel.infrastructure.analysis_criteria` (NIST DLMF 1.2.8,
+   eq. 3.1.9), ``|r_dt - r_h| / |r_h|`` with the mesh ratio as reference,
+   comparator ``<=`` (inclusive), limit ``DT_RATIO_TOL`` = 0.02, in exact
+   arithmetic on the shortest decimal text of each ratio (#8982). The
+   record of the worst pair is returned as ``dt_ratio_criterion``. Before
+   #8982 the denominator was ``max(|r_h|, |r_dt|)``; a time-step ratio
+   above the mesh ratio now gives a slightly larger metric (for r_h = 2 and
+   r_dt = 2.0404, 0.0202 instead of 0.0198, so FAIL instead of PASS);
 2. every run's maximum Courant number is at most the stated limit;
 3. oscillatory triplets get no order-based GCI (verdict NOT_ESTABLISHED);
 4. when pyGCS 1.1.1 is installed, the repository GCI
@@ -33,17 +42,24 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
 from digitalmodel.verification import FS_THREE_MESH, GridConvergenceError, grid_convergence
 
 __all__ = [
-    "AGREEMENT_REL", "DT_RATIO_TOL", "ORDER_DEPARTURE", "PYGCS_VERSION", "Triplet",
-    "guard", "pygcs_available", "pygcs_gci", "repository_gci",
+    "AGREEMENT_REL", "DT_RATIO_CRITERION", "DT_RATIO_TOL", "ORDER_DEPARTURE", "PYGCS_VERSION", "Triplet",
+    "dt_ratio_check", "guard", "pygcs_available", "pygcs_gci", "repository_gci",
 ]
 
 AGREEMENT_REL = 1e-6  # implementations of the same equations must agree to round-off
 DT_RATIO_TOL = 0.02  # space and time refined together: ratios within 2 %
+DT_RATIO_CRITERION = Criterion(
+    "relative_error", "<=", "1", Quantity("0.02", "1"),
+    "repository choice (#5769): time-step refinement ratio within 2 % of the mesh "
+    "refinement ratio when space and time are refined together; not from a standard",
+)
 ORDER_DEPARTURE = 0.10  # Oberkampf and Roy (2010) Table 8.1 band, as coded in pyGCS 1.1.1
 PYGCS_VERSION = "1.1.1"
 
@@ -120,6 +136,25 @@ def _rel(a: float, b: float) -> float:
     return abs(a - b) / max(abs(a), abs(b), 1e-300)
 
 
+def _ratio(value: float) -> Quantity:
+    """A refinement ratio (unit 1) at the shortest decimal text of its float."""
+    return Quantity(Decimal(repr(float(value))), "1")
+
+
+def dt_ratio_check(h: tuple[float, float, float],
+                   dt: tuple[float, float, float]) -> CriterionResult:
+    """Worst ``relative_error`` of the time-step ratios against the mesh ratios (#8982).
+
+    Each pair is ``DT_RATIO_CRITERION.evaluate(r_dt, r_h)``; the result with the
+    largest metric is returned (the first one on a tie).
+    """
+    checks = [
+        DT_RATIO_CRITERION.evaluate(_ratio(dt[i + 1] / dt[i]), _ratio(h[i + 1] / h[i]))
+        for i in range(2)
+    ]
+    return max(checks, key=lambda c: c.metric)
+
+
 def guard(t: Triplet, target_gci_pct: float | None = None, *,
           use_pygcs: bool | None = None) -> dict[str, Any]:
     """Convergence guard for one triplet. Verdict PASS, FAIL or NOT_ESTABLISHED.
@@ -132,11 +167,11 @@ def guard(t: Triplet, target_gci_pct: float | None = None, *,
     result: dict[str, Any] = {"case": t.name, "ours": mine}
 
     if t.dt is not None:
-        r_h = (t.h[1] / t.h[0], t.h[2] / t.h[1])
-        r_dt = (t.dt[1] / t.dt[0], t.dt[2] / t.dt[1])
-        worst = max(_rel(a, b) for a, b in zip(r_h, r_dt))
+        check = dt_ratio_check(t.h, t.dt)
+        worst = float(check.metric)
         result["dt_ratio_mismatch"] = worst
-        if worst > DT_RATIO_TOL:
+        result["dt_ratio_criterion"] = check.to_record()
+        if check.status == "FAIL":
             verdict = "FAIL"
             findings.append(f"time-step ratio differs from mesh ratio by {100 * worst:.1f} % "
                             f"(> {100 * DT_RATIO_TOL:.0f} %)")
@@ -158,8 +193,9 @@ def guard(t: Triplet, target_gci_pct: float | None = None, *,
         result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
         return result
     if not math.isfinite(mine["gci_fine_pct"]):
-        # Relative GCI |(f1 - f2)/f1| / (r21^p - 1) is undefined for f1 = 0 (#5967); the
-        # order-capped and pyGCS GCIs divide by f1 as well. An undefined GCI meets no target.
+        # The relative error ea = |(f1 - f2)/f1| divides by f1 and is undefined for f1 = 0
+        # (#5967), so GCI_fine = 1.25 ea / (r21^p - 1) (Celik et al. 2008, Eqs. 5 and 7) is
+        # too; the order-capped and pyGCS GCIs divide by f1 as well. It meets no target.
         findings.append(f"fine-grid GCI is not finite (fine value {t.f[0]!r}): "
                         "the relative GCI is undefined, no target can be met")
         result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)

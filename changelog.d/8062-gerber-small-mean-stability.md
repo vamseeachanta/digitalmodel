@@ -1,0 +1,1 @@
+- `fatigue.fatigue_margin.fatigue_margin_screen` keeps the Gerber factor of safety accurate for a nearly fully reversed load: the rationalised root replaces a cancelling `-1 + sqrt(1 + r*r)`, which returned 0.0 at a mean stress of 1e-6 MPa and named Gerber as governing (#8062).

@@ -11,9 +11,8 @@ optional variable modifier, one or more succeeding letters (the functions the
 device performs), and the loop number. Every device on a loop shares the number,
 so ``PDIC-1204`` and its final element ``PDV-1204`` are the same loop.
 
-A ``Z`` in the modifier position marks a safety-instrumented function, which is
-how a reader distinguishes a trip from an alarm without tracing bubble geometry
-(ISA-5.1-2009 permits this or an explicit ``(SIS)`` suffix).
+A Z modifier or (SIS) suffix marks a safety function in this grammar.
+Only the documented control logic establishes an automatic trip.
 """
 
 from __future__ import annotations
@@ -99,7 +98,12 @@ class Tag:
         return self.variable_modifier == "Z" or self.sis_suffix
 
     @property
-    def is_trip(self) -> bool:
+    def is_trip(self) -> None:
+        """Trip status is unknown from a tag alone. Consult the control logic."""
+        return None
+
+    @property
+    def has_hh_ll(self) -> bool:
         """True where the tag carries a high-high or low-low function modifier."""
         return self.function_modifier in ("HH", "LL")
 
@@ -122,6 +126,16 @@ class Tag:
         return self.raw
 
 
+def _tag_text(name: str, text: object) -> str:
+    """Refuse a non-text tag (None, NaN, bytes, numbers) with :class:`TagError`.
+
+    Nothing is coerced; a NumPy ``str_`` is a ``str`` and passes (#8459).
+    """
+    if not isinstance(text, str):
+        raise TagError(f"{name} must be text (str), got {text!r}")
+    return text
+
+
 def parse_tag(text: str) -> Tag:
     """Parse an ISA-5.1 instrument tag.
 
@@ -138,12 +152,16 @@ def parse_tag(text: str) -> Tag:
       because as a succeeding letter it means "actuator" and never appears
       there (position tags put Z first: ``ZV``, ``ZC``, ``ZT``).
     - Any other modifier letter is read as a modifier only when letters follow
-      it, so ``PDT-101`` is a differential pressure transmitter.
+      it, so ``PDT-101`` is a differential pressure transmitter. Where only a
+      function modifier (H, L, HH, LL) follows and the letter is also a
+      succeeding letter (S, Q, X), it is the function: ``LSHH-102`` is a level
+      switch high-high and ``PSV-101`` keeps S as the safety modifier.
 
     Project-specific tags that are common in oil and gas but outside strict
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
     they parse against the ISA reading of each letter, not the house meaning.
     """
+    text = _tag_text("instrument tag", text)
     m = _TAG_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed ISA-5.1 tag: {text!r}")
@@ -169,6 +187,11 @@ def parse_tag(text: str) -> Tag:
         if len(rest) >= len(suffix) and rest.endswith(suffix):
             function_modifier, rest = suffix, rest[: -len(suffix)]
             break
+
+    if modifier not in (None, "Z") and not rest and modifier in FUNCTIONS:
+        # Only a function modifier followed: S, Q or X is then the function
+        # letter, so LSHH is a level switch high-high, not "level, safety".
+        modifier, rest = None, modifier
 
     if not rest and modifier is None and function_modifier is None:
         raise TagError(f"tag {text!r} has no succeeding (function) letter")
@@ -216,19 +239,18 @@ def parse_line_number(text: str) -> LineNumber:
     A new line number is assigned whenever size, service, or piping class
     changes, so these three fields together are what makes a run distinct.
     """
+    text = _tag_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")
     size = m.group("size")
-    if "-" in size:  # e.g. 1-1/2"
-        whole, frac = size.split("-")
-        num, den = frac.split("/")
-        size_in = float(whole) + float(num) / float(den)
-    elif "/" in size:
-        num, den = size.split("/")
-        size_in = float(num) / float(den)
-    else:
-        size_in = float(size)
+    whole, _, frac = size.rpartition("-") if "-" in size else ("0", "", size)
+    num, _, den = frac.partition("/")
+    if den and float(den) == 0:
+        raise TagError(f"line size has a zero denominator: {text!r}")
+    size_in = float(whole) + (float(num) / float(den) if den else float(num))
+    if size_in <= 0:
+        raise TagError(f"line size must be positive: {text!r}")
     return LineNumber(
         raw=text.strip(),
         size_in=size_in,

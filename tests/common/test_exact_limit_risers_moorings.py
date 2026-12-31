@@ -161,7 +161,7 @@ def _jlay(allowable):
 
 
 def _reel(allowable):
-    pipe = SimpleNamespace(outer_diameter=0.3, submerged_weight_per_m=1000.0)
+    pipe = SimpleNamespace(outer_diameter=0.3, total_od=0.3, submerged_weight_per_m=1000.0)
     config = {"reel_core_radius_m": 10.0, "allowable_reeling_strain": allowable,
               "straightener_efficiency": 0.9, "residual_out_of_straightness_span_m": 10.0}
     return pipelay._reel_result(pipe, config)["screening_status"]
@@ -371,8 +371,8 @@ PROBES = [
     Probe("riser_fatigue.buoyancy_screening",
           _constraint("sag_bend_radius_m", "sag_bend_radius"), 200.0, 50.0, "bs_sag_radius"),
     Probe("riser_fatigue.touchdown", _touchdown, 1.0, 10.0, "touchdown"),
-    Probe("riser_fatigue.workflow", _rf_router, 0.001, 1e6, "rf_router"),
-    Probe("riser_fatigue.workflow", _rf_segment, 0.001, 1e6, "rf_segment"),
+    Probe("riser_fatigue.workflow", _rf_router, 1.0, 1e6, "rf_router"),
+    Probe("riser_fatigue.workflow", _rf_segment, 1.0, 1e6, "rf_segment"),
     Probe("riser_reporting.fatigue", _validate_report, 128.0, 32.0, "report_validate"),
     Probe("solvers.orcaflex.calm_workflow", _calm_status, 50.0, 200.0, "calm"),
     Probe("solvers.orcaflex.mooring_analysis.comprehensive_analysis.fender_forces", _fender,

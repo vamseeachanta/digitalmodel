@@ -1,0 +1,1 @@
+- Liquid cooling loop screen: optional header and CDU piping (`series_segments`, `series_k_factors`) and rated component losses (`rated_losses`, square-law in flow) in series with the branches, in the loop drop and the pump point (part of #8058).

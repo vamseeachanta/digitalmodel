@@ -1,0 +1,1 @@
+- Seafastening (#6734): `capacity_check` gives the utilisation and margin of each support, stopper or lashing demand against a capacity stated by value, with the criterion (code, clause, edition) given by the caller.

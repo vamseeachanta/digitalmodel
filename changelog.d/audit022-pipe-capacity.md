@@ -1,0 +1,1 @@
+- Correct pipe-specific von Mises stress and negative burst wall results. Reject invalid mass, temperature and pressure inputs and unsupported torque in asset integrity checks.

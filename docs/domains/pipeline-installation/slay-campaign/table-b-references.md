@@ -64,6 +64,8 @@ in metres. The example supplies the campaign geometry, D=0.762 m and R=150 m.
 Reports retain both inputs and the dimensionless `s1_limit` (`units` value `1`),
 computed as 1.10 D/(2R). This is the existing S1 conformity screen, with exact
 zero last-support force still required; it is not S2 design acceptance.
+The 1.10 factor is maintainer-adopted; it is not derived from a published
+standard, and its retrievable design basis is pending (#2625).
 
 ```python
 from digitalmodel.solvers.orcaflex.modular_generator.slay_probe import (

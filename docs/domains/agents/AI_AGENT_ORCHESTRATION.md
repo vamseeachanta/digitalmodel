@@ -720,9 +720,6 @@ done
 
 ### Related Guides
 
-- **AI Ecosystem:** `docs/AI_ECOSYSTEM.md`
-- **Factory.ai Guide:** `docs/FACTORY_AI_GUIDE.md`
-- **Factory.ai Quick Start:** `docs/FACTORY_AI_QUICK_START.md`
 
 ## Version History
 

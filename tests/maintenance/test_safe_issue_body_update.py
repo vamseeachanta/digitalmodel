@@ -14,15 +14,15 @@ _spec.loader.exec_module(sib)
 
 
 HUMAN_BODY = (
-    "- [ ] Add Analytical calculation for structures. Refer to MP's calculation\n"
-    "- [ ] Automate Orcaflex results for each mode\n"
+    "- [ ] Example human task one\n"
+    "- [ ] Example human task two\n"
 )
-WRK_1149_TEMPLATE = (
-    "## WRK-1149: Method assessment and selection — propeller-rudder\n\n"
+WRK_001_TEMPLATE = (
+    "## WRK-001: Example work item A\n\n"
     "**Status:** done | **Priority:** medium | **Category:** engineering\n"
 )
-WRK_036_TEMPLATE = (
-    "## WRK-036: OrcaFlex structure deployment analysis\n\n"
+WRK_002_TEMPLATE = (
+    "## WRK-002: Example work item B\n\n"
     "**Status:** done | **Priority:** medium\n"
 )
 
@@ -30,13 +30,13 @@ WRK_036_TEMPLATE = (
 def test_blocks_overwrite_of_human_body():
     """The exact #690 failure: stamping WRK template over a human body."""
     with pytest.raises(sib.UnsafeBodyOverwrite):
-        sib.assert_safe_to_overwrite(HUMAN_BODY, "WRK-1149")
+        sib.assert_safe_to_overwrite(HUMAN_BODY, "WRK-001")
 
 
 def test_blocks_wrong_target_wrk_template():
     """A DIFFERENT wrk's template already there = wrong-target mapping -> block."""
     with pytest.raises(sib.UnsafeBodyOverwrite):
-        sib.assert_safe_to_overwrite(WRK_1149_TEMPLATE, "WRK-036")
+        sib.assert_safe_to_overwrite(WRK_001_TEMPLATE, "WRK-002")
 
 
 def test_allows_empty_body():
@@ -47,9 +47,9 @@ def test_allows_empty_body():
 
 def test_allows_idempotent_restamp():
     # Same wrk template already present -> safe to refresh.
-    sib.assert_safe_to_overwrite(WRK_1149_TEMPLATE, "WRK-1149")
-    # normalization: WRK-036 vs WRK036
-    sib.assert_safe_to_overwrite(WRK_036_TEMPLATE, "WRK036")
+    sib.assert_safe_to_overwrite(WRK_001_TEMPLATE, "WRK-001")
+    # normalization: WRK-002 vs WRK002
+    sib.assert_safe_to_overwrite(WRK_002_TEMPLATE, "WRK002")
 
 
 def test_dry_run_is_default(monkeypatch):
@@ -67,7 +67,7 @@ def test_dry_run_is_default(monkeypatch):
         return R()
 
     monkeypatch.setattr(sib.subprocess, "run", fake_run)
-    msg = sib.gh_edit_body_safely("o/r", 13, "WRK-1149", "body", apply=False)
+    msg = sib.gh_edit_body_safely("o/r", 13, "WRK-001", "body", apply=False)
     assert "DRY-RUN" in msg
     assert calls == []  # no gh issue edit performed
 
@@ -79,5 +79,5 @@ def test_apply_blocked_does_not_write(monkeypatch):
     monkeypatch.setattr(sib.subprocess, "run",
                         lambda cmd, *a, **k: calls.append(cmd))
     with pytest.raises(sib.UnsafeBodyOverwrite):
-        sib.gh_edit_body_safely("o/r", 13, "WRK-1149", "body", apply=True)
+        sib.gh_edit_body_safely("o/r", 13, "WRK-001", "body", apply=True)
     assert calls == []  # blocked before any gh call

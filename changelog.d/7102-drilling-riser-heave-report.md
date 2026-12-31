@@ -1,0 +1,1 @@
+- `drilling_riser`: module report revision B adds `heave_response` and `motion_clearance` (heave period with risers, stroke budget, riser travel at the tensioner, deck clearance against heave) worked by hand; `deck_clearance_with_heave` refuses an integer deck elevation or heave too large for a float with `ValueError` instead of raising `OverflowError` (#7102).

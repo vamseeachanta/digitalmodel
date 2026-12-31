@@ -36,11 +36,11 @@ def test_offset_sine_dc_and_tone_amplitudes():
 
 
 def test_dc_power_is_half_the_doubled_scaling():
-    # power column keeps its |X|^2 * 2/N convention for non-DC bins; DC gets
-    # |X0|^2 / N, consistent with the magnitude column.
-    n = 64
-    spec = _fft(np.full(n, 3.0))
-    assert spec["power"].iloc[0] == pytest.approx((3.0 * n) ** 2 / n)
+    # power column is the one-sided PSD 2|X|^2/(N fs) for paired bins (#6000);
+    # DC is unpaired and gets |X0|^2 / (N fs), consistent with the magnitude.
+    n, fs = 64, 10.0
+    spec = _fft(np.full(n, 3.0), fs=fs)
+    assert spec["power"].iloc[0] == pytest.approx((3.0 * n) ** 2 / (n * fs))
 
 
 def test_odd_length_and_int32_input():
@@ -67,4 +67,5 @@ def test_window_averaged_fft_dc_equals_mean():
         np.full(512, 3.0), window_size=64, overlap=0.5, window_function="boxcar"
     )
     assert spec["magnitude"].iloc[0] == pytest.approx(3.0)
-    assert spec["power"].iloc[0] == pytest.approx((3.0 * 64) ** 2 / 64)
+    # PSD (#6160): |X0|**2 / (fs * N), not doubled.
+    assert spec["power"].iloc[0] == pytest.approx((3.0 * 64) ** 2 / (10.0 * 64))

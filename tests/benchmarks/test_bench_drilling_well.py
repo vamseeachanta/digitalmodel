@@ -29,16 +29,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "design-collapse-internal-pressure-formula9-aade-ex1":
-        "#6015: check_collapse compares Po - Pi with the unreduced rating; Formula 9 "
-        "(1994 Bulletin) gives DF 0.953, the module 1.0014",
-    "design-collapse-internal-pressure-tr5c3-2015":
-        "#6015: the 2015 Addendum adds Pi to the axial stress in Ypa; DF 0.9886, the module 1.0014",
-    "collapse-7in-29ppf-l80-published":
-        "#6176: collapse_psi gives 7025.598 psi, which rounds to 7,030; the published rating "
-        "is 7,020 psi (the raw formula is checked by collapse-7in-29ppf-l80-formula)",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
@@ -125,6 +116,11 @@ PUBLISHED_COLLAPSE = [c for c in CASES
                       if c["id"].startswith("collapse-") and c["id"].endswith("-published")]
 
 
+def _target(case):
+    """Dotted patch target of the property a case calls (``module:Class.attr``)."""
+    return case["call"].replace(":", ".")
+
+
 @pytest.mark.parametrize("case", PUBLISHED_COLLAPSE, ids=lambda c: c["id"])
 @pytest.mark.parametrize("step_psi", [-10.0, 10.0])
 def test_published_collapse_rejects_the_neighbouring_rating(case, step_psi):
@@ -132,7 +128,7 @@ def test_published_collapse_rejects_the_neighbouring_rating(case, step_psi):
     from unittest.mock import patch
 
     wrong = case["expected"]["p"] + step_psi
-    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", wrong):
+    with patch(_target(case), wrong):
         assert not run.run_case(case)["passes"]
 
 
@@ -171,7 +167,11 @@ def test_l80_formula_and_table_are_separate_cases():
     ids = {c["id"]: c for c in CASES}
     assert ids["collapse-7in-29ppf-l80-formula"]["expected"]["p"] == 7025.598
     assert ids["collapse-7in-29ppf-l80-published"]["expected"]["p"] == 7020.0
-    assert "collapse-7in-29ppf-l80-published" in KNOWN_GAPS
+    # #6176: the formula case checks collapse_psi (full D/t), the table case
+    # collapse_rating_psi (D/t to two decimals); both are scored.
+    assert ids["collapse-7in-29ppf-l80-formula"]["call"].endswith("Casing.collapse_psi")
+    assert ids["collapse-7in-29ppf-l80-published"]["call"].endswith("Casing.collapse_rating_psi")
+    assert "collapse-7in-29ppf-l80-published" not in KNOWN_GAPS
 
 
 @pytest.mark.parametrize("case", PUBLISHED_COLLAPSE, ids=lambda c: c["id"])
@@ -185,7 +185,7 @@ def test_published_collapse_passes_only_if_it_rounds_to_the_rating(case, step_ps
 
     rating = case["expected"]["p"]
     value = rating + step_psi
-    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", value):
+    with patch(_target(case), value):
         passes = run.run_case(case)["passes"]
     assert passes is (api_round_pressure_psi(value) == rating)
 
@@ -196,7 +196,7 @@ def test_l80_published_ties_round_to_7020(value, passes):
     from unittest.mock import patch
 
     case = next(c for c in CASES if c["id"] == "collapse-7in-29ppf-l80-published")
-    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", value):
+    with patch(_target(case), value):
         assert run.run_case(case)["passes"] is passes
 
 

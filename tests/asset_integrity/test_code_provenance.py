@@ -205,7 +205,7 @@ def test_citation_only_consumers_preserve_design_labels():
     # Caller-supplied factors: the label keeps that basis, not the module edition (#1146).
     assert combined.code_reference == (
         "DNV-RP-F101 Part A, factors given by the caller; "
-        "Sec. 3.7.4 H1 form not verified for acceptance (#1146)"
+        "H1 per DNV-RP-F101 (October 2010) Sec. 4.3"
     )
 
     design = WallThicknessAnalyzer(

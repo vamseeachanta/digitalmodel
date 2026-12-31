@@ -6,8 +6,11 @@ test runner, so they never turn a green CI domain red on an environment quirk.
 """
 
 import math
+from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.mooring_resilience import (
@@ -22,7 +25,7 @@ from digitalmodel.mooring_resilience.screening import (
     chain_corrosion_life_factor,
 )
 
-BASE = MooringConfig(n_lines=12, mbl_kN=15000, line_area_mm2=22600,
+BASE = MooringConfig(n_lines=8, mbl_kN=15000, line_area_mm2=22600,
                      anchor_diameter_m=5.0, anchor_length_m=20.0,
                      soil_su_kpa=60.0, water_depth_m=1000.0)
 
@@ -70,9 +73,9 @@ def test_fatigue_life_decreases_with_sea_state():
 def test_larger_chain_area_extends_fatigue_life():
     f = ResilienceFactors()
     thin = _fatigue_life_years(Metocean(4.0, 11.0),
-                               MooringConfig(12, 15000, 15000, 5, 20, 60, 1000), f)
+                               MooringConfig(8, 15000, 15000, 5, 20, 60, 1000), f)
     thick = _fatigue_life_years(Metocean(4.0, 11.0),
-                                MooringConfig(12, 15000, 30000, 5, 20, 60, 1000), f)
+                                MooringConfig(8, 15000, 30000, 5, 20, 60, 1000), f)
     assert thick > thin
 
 
@@ -133,27 +136,27 @@ def test_out_of_range_escalates_not_extrapolates():
 
 @needs_atlas
 def test_deeper_water_raises_tension_utilization():
-    shallow = assess(MooringConfig(12, 15000, 22600, 5, 20, 60, 500),
+    shallow = assess(MooringConfig(8, 15000, 22600, 5, 20, 60, 500),
                      Metocean(3.0, 11.0)).util_intact
-    deep = assess(MooringConfig(12, 15000, 22600, 5, 20, 60, 1500),
+    deep = assess(MooringConfig(8, 15000, 22600, 5, 20, 60, 1500),
                   Metocean(3.0, 11.0)).util_intact
     assert deep > shallow
 
 
 @needs_atlas
 def test_stronger_soil_reduces_foundation_utilization():
-    soft = assess(MooringConfig(12, 15000, 22600, 5, 20, 25, 1000),
+    soft = assess(MooringConfig(8, 15000, 22600, 5, 20, 25, 1000),
                   Metocean(3.0, 11.0)).util_foundation
-    stiff = assess(MooringConfig(12, 15000, 22600, 5, 20, 100, 1000),
+    stiff = assess(MooringConfig(8, 15000, 22600, 5, 20, 100, 1000),
                    Metocean(3.0, 11.0)).util_foundation
     assert stiff < soft
 
 
 @needs_atlas
 def test_higher_mbl_reduces_tension_utilization():
-    weak = assess(MooringConfig(12, 12000, 22600, 5, 20, 60, 1000),
+    weak = assess(MooringConfig(8, 12000, 22600, 5, 20, 60, 1000),
                   Metocean(3.0, 11.0)).util_intact
-    strong = assess(MooringConfig(12, 18000, 22600, 5, 20, 60, 1000),
+    strong = assess(MooringConfig(8, 18000, 22600, 5, 20, 60, 1000),
                     Metocean(3.0, 11.0)).util_intact
     assert strong < weak
 
@@ -228,7 +231,7 @@ def test_safety_factor_citations_degrade_gracefully(tmp_path):
 
 @pytest.mark.parametrize("mbl", [-15000.0, 0.0, math.nan, math.inf, True, None])
 def test_invalid_mbl_is_refused_not_green(mbl):
-    cfg = MooringConfig(12, mbl, 22600, 5.0, 20.0, 60.0, 1000.0)
+    cfg = MooringConfig(8, mbl, 22600, 5.0, 20.0, 60.0, 1000.0)
     with pytest.raises((ValueError, TypeError)):
         assess(cfg, Metocean(3.0, 11.0))
 
@@ -266,3 +269,114 @@ def test_onepager_line_factors_match_screen_defaults():
     assert f"{f.fos_intact:.2f}" in text and f"{f.fos_damaged:.2f}" in text
     assert "ABS" in text and "quasi-static" in text
     assert "assumed" in spec["bullets"][1]
+
+
+def test_published_screen_matches_fpso_grid(tmp_path, monkeypatch):
+    """Reproduce the example from the Hs=3 m, Tp=11 s grid rows (#5973)."""
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+    from digitalmodel.parametric.atlas import Atlas
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+    grid = Atlas.load(DEFAULT_ATLAS_ROOT, "fpso_mooring_full").grid
+    rows = grid[(grid.Hs == 3) & (grid.Tp == 11)].set_index("water_depth_m")
+    tension_mn = rows["max_line_tension_N"] / 1e6
+    # 15 MN line MBL, ABS April 2022 Sec. 3/7.7 Table 3 line factors
+    # and the example's assumed one-line redistribution of 1.30.
+    intact = 2.00 * tension_mn[1000] / 15
+    damaged = 1.43 * 1.30 * tension_mn[1000] / 15
+    assert intact > 1 > damaged
+
+    published = (_example_dir() / "README.md").read_text(encoding="utf-8")
+    assert curves.BASE.n_lines == 8
+    assert "8-line spread" in published
+    assert f"intact utilisation **{intact:.2f}**" in published
+    assert f"damaged utilisation **{damaged:.2f}**" in published
+    assert f"{tension_mn[1000]:.3f} MN" in published
+    assert f"{15 / 2 - tension_mn[1000]:+.3f} MN" in published
+    assert "**RED**" in published.split("## Baseline unit")[1].split("## Curves")[0]
+    assert f"{tension_mn[500]:.2f} MN to {tension_mn[1500]:.2f} MN" in published
+
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    paths = [tmp_path / f"{name}.png" for name in (
+        "resilience_vs_Hs", "util_intact_vs_damaged", "foundation_vs_soil",
+        "resilience_map_Hs_depth",
+    )]
+    assert curves.write_report(paths).read_text(encoding="utf-8") == published
+
+
+@pytest.mark.parametrize("plot", [
+    "curve_intact_vs_damaged", "curve_foundation_vs_soil", "curve_vs_Hs",
+])
+def test_screen_curves_show_full_range(plot, monkeypatch, tmp_path):
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+
+    figures = []
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    monkeypatch.setattr(curves.plt.Figure, "savefig", lambda fig, *a, **kw: figures.append(fig))
+    getattr(curves, plot)()
+    for ax in figures[0].axes:
+        low, high = ax.get_ylim()
+        for line in ax.lines:
+            assert low <= min(line.get_ydata()) <= max(line.get_ydata()) <= high
+
+
+@pytest.fixture
+def reference_loads(monkeypatch):
+    # Synthetic atlas predictions in N and kN, respectively.
+    import digitalmodel.mooring_resilience.screening as screening
+    from types import SimpleNamespace
+
+    def atlas(root, name):
+        value = 6e6 if name == "fpso_mooring_full" else 22855.087
+        prediction = SimpleNamespace(value=value, in_range=True, reason="")
+        return SimpleNamespace(predict=lambda point: prediction)
+
+    monkeypatch.setattr(screening, "_atlas", atlas)
+    return replace(BASE, mbl_kN=16000, water_depth_m=500)
+
+
+@pytest.mark.parametrize("count", [0, 1, True, 2.5])
+def test_broken_line_requires_survivors(reference_loads, count):
+    with pytest.raises((ValueError, TypeError), match="n_lines"):
+        assess(replace(reference_loads, n_lines=count), Metocean(3, 11))
+
+
+def test_only_reference_line_count_has_tension(reference_loads):
+    # parametric.generate._FPSO_REF_MOORING fixes the spread at eight lines.
+    assert assess(reference_loads, Metocean(3, 11)).light == "GREEN"
+    result = assess(replace(reference_loads, n_lines=12), Metocean(3, 11))
+    assert result.light == "ESCALATE"
+    assert math.isnan(result.t_damaged_kN)
+    assert any("n_lines" in note for note in result.notes)
+
+
+@pytest.mark.parametrize("hs,coefficient,exponent", [
+    (5, 45, np.uint8(3)), (np.int8(5), 45, 3), (np.int8(5), np.int8(45), 3),
+])
+def test_integer_fatigue_inputs_preserve_stress_and_slope(reference_loads, hs, coefficient, exponent):
+    factors = ResilienceFactors(sn_m=exponent, dyn_tension_per_Hs_kN=coefficient)
+    met = Metocean(hs, 11)
+    # Studless chain T-N curve, 225 kN range over 22600 mm².
+    life = 6e10 / (225000 / 22600)**3 / 3.15e6
+    assert _fatigue_life_years(met, reference_loads, factors) == pytest.approx(life)
+    result = assess(reference_loads, met, factors)
+    assert result.fatigue_margin == pytest.approx(life / 25)
+    assert result.light == "RED"
+
+
+@pytest.mark.parametrize("bad", [False, 0, "", {}])
+def test_only_none_selects_default_factors(reference_loads, bad):
+    with pytest.raises(TypeError, match="factors"):
+        assess(reference_loads, Metocean(3, 11), bad)
+
+
+def test_corrosion_grade_cannot_be_a_flag():
+    with pytest.raises(TypeError, match="grade"):
+        chain_corrosion_life_factor(True)
+
+
+def test_decimal_strength_and_life(reference_loads):
+    result = assess(replace(reference_loads, mbl_kN=Decimal("16000")), Metocean(3, 11),
+                    ResilienceFactors(design_life_years=Decimal("25")))
+    assert result.util_intact == pytest.approx(2 * 6000 / 16000)
+    assert result.fatigue_margin == pytest.approx(6e10 / (135000 / 22600)**3 / 3.15e6 / 25)

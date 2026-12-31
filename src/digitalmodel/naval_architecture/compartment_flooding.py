@@ -475,13 +475,16 @@ def float_damaged(
     x_ap: Optional[float] = None,
     lpp: Optional[float] = None,
     rho_t_m3: float = RHO_SEAWATER_T_M3,
+    trim_vcg_m: Optional[float] = None,
     _start: Optional[tuple[float, float]] = None,
 ) -> DamagedPosition:
     """Lost-buoyancy equilibrium at ``heel_deg`` with G at (LCG from AP, 0, VCG).
 
     With no compartments this is the intact :func:`heeled_hydrostatics.float_at`. With free
     trim the trim angle is solved so that the damaged centre of buoyancy and G share a
-    vertical; otherwise it is held at ``trim_angle_deg`` (positive by the head).
+    vertical; otherwise it is held at ``trim_angle_deg`` (positive by the head). The trim
+    balance uses ``trim_vcg_m`` when given (KG with the longitudinal free-surface correction,
+    #6198), else ``vcg_m``.
     """
     body = _as_body(hull)
     comps = _check_comps(body, compartments)
@@ -501,9 +504,11 @@ def float_damaged(
         raise MeshContractError(
             f"displacement {disp!r} t needs {target!r} m^3, at or above the damaged buoyant "
             f"volume {reserve!r} m^3 of the fully immersed hull: the vessel sinks")
-    if not (math.isfinite(lcg_m) and math.isfinite(vcg_m)):
+    vcg_trim = vcg_m if trim_vcg_m is None else trim_vcg_m
+    if not (math.isfinite(lcg_m) and math.isfinite(vcg_m) and math.isfinite(vcg_trim)):
         raise MeshContractError("LCG and VCG must be finite")
     g = np.array([xa + float(lcg_m), 0.0, float(vcg_m)])
+    g_trim = np.array([g[0], 0.0, float(vcg_trim)])
     theta = math.radians(float(trim_angle_deg)) if _start is None else _start[0]
     if not math.isfinite(theta) or abs(theta) >= 0.5 * math.pi:
         raise MeshContractError("trim angle must be finite and within +/-90 deg")
@@ -516,10 +521,10 @@ def float_damaged(
         if not free_trim:
             break
         exh = _horizontal_x(n)
-        lever = float((cut.centroid - g) @ exh)
+        lever = float((cut.centroid - g_trim) @ exh)
         if abs(lever) <= lever_tol:
             break
-        slope = cut.i_long / cut.volume + float(n @ (cut.centroid - g))
+        slope = cut.i_long / cut.volume + float(n @ (cut.centroid - g_trim))
         if not slope > 0.0:
             raise MeshContractError(f"no stable free-trim damaged equilibrium at heel "
                                     f"{heel_deg!r} deg: d(lever)/d(trim) = {slope!r} m")
@@ -630,13 +635,15 @@ def damaged_stability(
     x_ap: Optional[float] = None,
     lpp: Optional[float] = None,
     rho_t_m3: float = RHO_SEAWATER_T_M3,
+    kg_fluid_long_m: Optional[float] = None,
 ) -> LostBuoyancyResult:
     """Damaged equilibrium, GZ curve and progressive-flooding angle by lost buoyancy.
 
     ``heel_deg`` are magnitudes (start at 0, strictly increasing, at most 90). ``side`` is
     ``"auto"`` (the side the upright damaged GZ heels toward; starboard when symmetric),
-    ``"starboard"`` or ``"port"``. ``kg_fluid_m`` includes the free-surface correction of the
-    intact tanks; it is also used as the VCG for the free-trim balance. Each downflooding point
+    ``"starboard"`` or ``"port"``. ``kg_fluid_m`` includes the transverse free-surface
+    correction of the intact tanks. ``kg_fluid_long_m``, with the longitudinal correction, is
+    the VCG for the free-trim balance; it defaults to ``kg_fluid_m``. Each downflooding point
     is tracked over the sweep and the heel at which it reaches the waterplane is refined by
     root finding; the least of these is the progressive-flooding angle.
     """
@@ -652,9 +659,13 @@ def damaged_stability(
     kg = float(kg_fluid_m)
     if not math.isfinite(kg):
         raise MeshContractError("kg_fluid_m must be finite")
+    kg_long = kg if kg_fluid_long_m is None else float(kg_fluid_long_m)
+    if not math.isfinite(kg_long):
+        raise MeshContractError("kg_fluid_long_m must be finite")
     if side not in ("auto", "starboard", "port"):
         raise MeshContractError("side must be 'auto', 'starboard' or 'port'")
-    kw = dict(lcg_m=lcg_m, vcg_m=kg, free_trim=free_trim, x_ap=x_ap, lpp=lpp, rho_t_m3=rho_t_m3)
+    kw = dict(lcg_m=lcg_m, vcg_m=kg, free_trim=free_trim, x_ap=x_ap, lpp=lpp, rho_t_m3=rho_t_m3,
+              trim_vcg_m=kg_long)
     points = tuple(downflooding_points)
     if len({p.name for p in points}) != len(points):
         raise MeshContractError("downflooding point names must be unique")

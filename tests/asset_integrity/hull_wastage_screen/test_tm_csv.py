@@ -180,3 +180,23 @@ def test_checked_in_csv_matches_example():
     rows = read(folder / block["elements_csv"])["elements"]
     assert [row["id"] for row in rows] == [m["element_id"] for m in block["global"]["members"]]
     assert set(block["pitting"]["grids_mm"]) == {row["id"] for row in rows}
+
+
+@pytest.mark.parametrize("key", [" plate", "plate ", "\tplate"])
+def test_id_with_surrounding_whitespace_is_refused(tmp_path, key):
+    # F6 (#7120): "plate" and " plate" were accepted as two different elements.
+    path = tmp_path / "elements.csv"
+    path.write_text(CSV + ROW.replace("plate", f'"{key}"', 1) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="row 3.*id"):
+        read(path)
+
+
+@pytest.mark.parametrize("key", [" plate", "plate "])
+def test_inline_id_with_surrounding_whitespace_is_refused(key):
+    from digitalmodel.hull_wastage_screen.screen import assess
+    element = dict(id="plate", as_built_mm=12., measured_mm=9., uncertainty_mm=.2,
+                   corrosion_mm=3., voluntary_mm=1.)
+    data = {"rule_family": "csr", "limits": {"source": "synthetic fixture", "reserve_mm": .5},
+            "elements": [element, {**element, "id": key}]}
+    with pytest.raises(ValueError, match="id"):
+        assess(data)

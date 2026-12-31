@@ -1,0 +1,1 @@
+- cfd: SALib matched cases (Ishigami, Sobol g-function, Morris grid, fatigue limit state) pin SALib and the in-house Sobol estimator against closed forms; SALib 1.5.1 is the release that installs beside numpy<2 (#5770).

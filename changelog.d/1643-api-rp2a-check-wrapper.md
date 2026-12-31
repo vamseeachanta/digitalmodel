@@ -1,0 +1,1 @@
+- `api_rp2a_check` runs every API RP 2A-WSD member check (Sec. 3.2.1 to 3.2.5, 3.3.1 to 3.3.4) from member forces and moments (#1643).

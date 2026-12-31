@@ -37,18 +37,22 @@ import json
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
 
 
-# MBL (kN) = c * d^2 * (44 - 0.08 d), d in mm, with the grade coefficients of
-# solvers/orcaflex/modular_generator/routers/mooring_router.py CHAIN_DATABASE
-# (attributed there to DNV-OS-E302; edition and clause not selected). R6 has no
-# coefficient in this repository. Before #5426 the MBL was 3 d^2 x "grade factor"
-# with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below this formula.
+# MBL (kN) = c * d^2 * (44 - 0.08 d), d in mm: break load of DNV-OS-E302
+# (October 2008, amended October 2009) Ch.2 Sec.2 Table C1, the same c for stud
+# link and studless chain (#4363). The values agree with the Ramnas Bruk
+# Technical Brochure (URL below), PDF p. 8, "Proof and break loads", within its
+# whole-kN rounding. Later editions may differ: check the edition in force.
+# R6 has no coefficient in this repository. Before #5426 the MBL was 3 d^2 x
+# "grade factor" with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below.
 CHAIN_MBL_COEFFICIENTS = {'R3': 0.0223, 'R3S': 0.0249, 'R4': 0.0274, 'R4S': 0.0304, 'R5': 0.0320}
+CHAIN_MBL_BASIS = 'DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 break load, c d^2 (44 - 0.08 d)'
 # Mass in air (kg/m) = c d^2, d in mm (#4363):
 #   stud link c = 0.0219: Orcina, OrcaFlex help "Chain" and "Chain: Mechanical
 #     properties" (21.9 d^2 te/m, d in m, from Scana Ramnas catalogue data 1990
@@ -112,14 +116,24 @@ def chain_ea_kn(diameter_mm: float, stud_type: str) -> float:
     return CHAIN_EA_COEFFICIENTS[stud_type] * d ** 2
 
 
+def _chain_diameter_mm(diameter_mm: float) -> float:
+    # The break-load polynomial reaches zero at 44 / 0.08 = 550 mm.
+    # This mathematical bound does not establish a certified size range.
+    return validate.in_range("Chain diameter", diameter_mm, 0, 550,
+                             low_inclusive=False, high_inclusive=False)
+
+
 def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
-    """Minimum breaking load (kN) of a chain grade; ValueError for a grade with no coefficient."""
+    """Minimum breaking load (kN), DNV-OS-E302 (2008) Table C1 break load (#4363).
+
+    ``diameter_mm`` must be a finite real scalar in (0, 550) mm.
+    Reject an unknown grade or a load that underflows to zero.
+    """
     if grade not in CHAIN_MBL_COEFFICIENTS:
         raise ValueError(f"no breaking-load coefficient in this repository for chain grade {grade}")
-    d = float(diameter_mm)
-    if not np.isfinite(d) or d <= 0:
-        raise ValueError("Chain diameter must be finite and positive")
-    return CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
+    d = _chain_diameter_mm(diameter_mm)
+    load = CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
+    return validate.positive("Chain breaking load", load)
 
 
 def chain_proof_load_kn(grade: str, diameter_mm: float, stud_type: str = 'studlink') -> float:
@@ -242,9 +256,7 @@ class ChainDatabaseClient(BaseAPIClient):
         Returns:
             Complete chain specification dict
         """
-        if not np.isfinite(diameter) or diameter <= 0:
-            raise ValueError("Chain diameter must be finite and positive")
-        diameter_m = diameter / 1000  # Convert to meters
+        diameter = _chain_diameter_mm(diameter)
 
         if grade not in self.GRADE_FACTORS:
             raise KeyError(f"unknown chain grade {grade!r}")
@@ -264,6 +276,8 @@ class ChainDatabaseClient(BaseAPIClient):
 
         # Submerged mass (in seawater, density 1025 kg/m³)
         submerged_mass = mass_per_meter * CHAIN_SUBMERGED_FACTOR
+        if round(submerged_mass, 2) == 0:
+            raise ValueError("Chain diameter gives zero submerged mass at catalogue precision")
 
         # Axial stiffness EA (kN), studless coefficient while the construction is
         # unspecified (was 0.25 fill x 200 GPa, 54 % low); get_chain applies the
@@ -293,8 +307,7 @@ class ChainDatabaseClient(BaseAPIClient):
                                  if confirmed else 'no proof-load source in this repository'),
             'minimum_breaking_load': None if mbl is None else float(mbl),  # kN, full value
             'confirmed': confirmed,
-            'strength_basis': ('c d^2 (44 - 0.08 d), grade coefficient from mooring_router CHAIN_DATABASE'
-                               if confirmed else 'no breaking-load source in this repository'),
+            'strength_basis': (CHAIN_MBL_BASIS if confirmed else 'no breaking-load source in this repository'),
             'elongation_at_break': 15.0,  # % minimum per standards
 
             # Physical properties

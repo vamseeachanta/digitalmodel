@@ -1,7 +1,9 @@
 """Installation operability calculator.
 
-Determines Hs/Tp operational limits for a vessel/structure combination
-based on allowable crane tip motions, hook loads, and tilt criteria.
+Determines Hs/Tp operational limits for a vessel from allowable crane-tip
+heave and crane-tip velocity. ``compute_operability`` does not apply the
+hook-load or tilt criteria and does not use the structure, so its boundary
+is motion-only and not structure-specific (#2131).
 
 Given a wave scatter diagram, computes percentage operability (weather
 window availability) for each vessel.
@@ -84,10 +86,18 @@ def compute_operability(
     tp_range_s: np.ndarray,
     heading_deg: float = 0.0,
 ) -> OperabilityResult:
-    """Compute Hs limits and governing criterion for a vessel/structure pair.
+    """Compute motion-only Hs limits and the governing motion criterion.
 
-    For each Tp in the range, finds the maximum Hs satisfying all criteria.
-    The governing criterion is whichever gives the lowest limit.
+    For each Tp in the range, finds the maximum Hs at which crane-tip heave
+    and crane-tip velocity are within ``criteria``. The governing criterion
+    is whichever gives the lower mean limit.
+
+    The boundary is not structure-specific. ``structure`` is accepted for
+    the call signature but not used, and ``criteria.max_hook_load_factor``
+    and ``criteria.max_tilt_deg`` are not applied, so structures of
+    different mass, size or buoyancy give the same limits (#2131).
+    ``details`` records this in ``criteria_applied``,
+    ``criteria_not_applied`` and ``structure_dependent`` (False).
 
     Parameters
     ----------
@@ -107,11 +117,18 @@ def compute_operability(
     OperabilityResult
         Hs limits, governing criterion, and details.
     """
+    frequencies = _finite_real_1d(vessel.rao_frequencies, "rao_frequencies")
+    if frequencies.size < 2 or np.any(np.diff(frequencies) <= 0):
+        raise ValueError("rao_frequencies needs at least two strictly increasing values")
+    headings = _finite_real_1d(vessel.rao_headings, "rao_headings")
+    if not headings.size or not np.isfinite(heading_deg):
+        raise ValueError("finite heading and RAO headings required")
+
     # Get crane tip RAOs for this vessel
     tip_raos = crane_tip_raos(vessel)
 
     # Find heading index (nearest neighbour)
-    hdg_idx = int(np.argmin(np.abs(vessel.rao_headings - heading_deg)))
+    hdg_idx = int(np.argmin(np.abs((headings - heading_deg + 180) % 360 - 180)))
 
     # Crane tip heave RAO for this heading
     heave_rao = tip_raos["heave"]["amplitude"][:, hdg_idx]
@@ -169,7 +186,8 @@ def compute_operability(
     else:
         governing = "crane_tip_velocity"
 
-    # Apply operational contingency factor
+    # DNV-ST-N001 alpha factor, in (0, 1] (checked by InstallationCriteria):
+    # the forecast Hs limit is alpha x the operational limit.
     hs_combined *= criteria.alpha_operational
 
     hs_limit = float(np.min(hs_combined))
@@ -185,6 +203,12 @@ def compute_operability(
             "hs_combined": hs_combined,
             "heading_deg": heading_deg,
             "tp_range_s": tp_range_s,
+            "criteria_applied": (
+                "max_crane_tip_heave_m",
+                "max_crane_tip_velocity_m_s",
+            ),
+            "criteria_not_applied": ("max_hook_load_factor", "max_tilt_deg"),
+            "structure_dependent": False,
         },
     )
 
@@ -255,7 +279,8 @@ def weather_window_operability(
         integer and float scalars are accepted (#6412). An all-bool array is
         refused; a bool inside a mixed list is read as 0 or 1.
     ValueError
-        If ``details["tp_range_s"]`` is not in strictly ascending order.
+        If the Tp curve is not strictly ascending or a populated bin
+        lies outside its assessed period range.
     """
     scatter_hs = _finite_real_1d(scatter_hs, "scatter_hs")
     scatter_tp = _finite_real_1d(scatter_tp, "scatter_tp")
@@ -307,6 +332,11 @@ def weather_window_operability(
         raise ValueError("scatter_counts must be finite (no NaN or inf)")
     if np.any(scatter_counts < 0):
         raise ValueError("scatter_counts must be non-negative occurrence counts")
+
+    if len(tp_limits):
+        outside = (scatter_tp < tp_limits[0]) | (scatter_tp > tp_limits[-1])
+        if np.any(scatter_counts[:, outside] > 0):
+            raise ValueError("populated Tp bin outside assessed period range")
 
     if scatter_counts.size == 0 or np.max(scatter_counts) == 0:
         return 0.0

@@ -1,0 +1,1 @@
+- TTR bridge: wellhead moment and peak bending stress of the stepped stress joint against the tapered screen; the stress excess is first order in 1/n (part of #7292).

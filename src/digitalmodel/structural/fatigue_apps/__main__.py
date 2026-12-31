@@ -6,20 +6,20 @@ This module provides command-line interface for fatigue analysis of strut founda
 using reference seastate scaling methodology with rainflow counting and S-N curves.
 
 Usage:
-    python -m digitalmodel.structural.fatigue_apps [options]
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv [options]
     
 Examples:
     # Run with default production data
-    python -m digitalmodel.structural.fatigue_apps
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv
     
     # Run with specific input directory
-    python -m digitalmodel.structural.fatigue_apps --input-directory ./data
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --input-directory ./data
     
     # Run with sample data for testing
-    python -m digitalmodel.structural.fatigue_apps --sample --timesteps 1000
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --sample --timesteps 1000
     
     # Run specific configurations
-    python -m digitalmodel.structural.fatigue_apps --configs fsts_l015,fsts_l095
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --configs fsts_l015,fsts_l095
 """
 
 import argparse
@@ -39,6 +39,10 @@ PRODUCTION_DATA_PATH = Path(os.environ.get("DIGITALMODEL_PRIVATE_DATA", "<projec
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.structural.fatigue_apps.fatigue_damage import (
+    _CONDITION_ALIASES, _condition_columns, read_csv_unique_headings,
+)
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
 )
@@ -79,11 +83,11 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s                              # Run with default production data
-  %(prog)s --input-directory ./data    # Use specific input directory
-  %(prog)s --sample --timesteps 1000   # Run with sample data
-  %(prog)s --configs fsts_l015         # Process specific configuration
-  %(prog)s --struts 1,2,3,4           # Process specific struts
+  %(prog)s --stress-table table.csv                              # Run with default production data
+  %(prog)s --stress-table table.csv --input-directory ./data    # Use specific input directory
+  %(prog)s --stress-table table.csv --sample --timesteps 1000   # Run with sample data
+  %(prog)s --stress-table table.csv --configs fsts_l015         # Process specific configuration
+  %(prog)s --stress-table table.csv --struts 1,2,3,4           # Process specific struts
   %(prog)s --dry-run                   # Preview without processing
         """
     )
@@ -133,7 +137,7 @@ Examples:
     parser.add_argument(
         '--stress-table',
         type=str,
-        help='Path to tension-to-stress conversion table'
+        help='Tension-to-stress lookup CSV (required for analysis)'
     )
     
     # Sample data options
@@ -229,7 +233,9 @@ def validate_inputs(args):
     if args.weights and not Path(args.weights).exists():
         errors.append(f"Weights file not found: {args.weights}")
     
-    if args.stress_table and not Path(args.stress_table).exists():
+    if not args.dry_run and not args.stress_table:
+        errors.append("--stress-table is required for analysis")
+    elif args.stress_table is not None and not Path(args.stress_table).is_file():
         errors.append(f"Stress table file not found: {args.stress_table}")
     
     # Validate struts
@@ -247,9 +253,19 @@ def validate_inputs(args):
     
     return True
 
+
 def run_analysis(args):
-    """Run the fatigue analysis with given arguments"""
+    """Run parsed CLI options with positive SCF and design life.
+
+    Require integer sample and worker counts (at least two and zero respectively).
+    Conditions use finite directions in degrees, nonnegative wind speed and Hs,
+    positive Tp and valid occurrence percentages. Weights are percentages.
+    """
     
+    if not args.dry_run and not args.stress_table:
+        logging.error("--stress-table is required for analysis")
+        return False
+
     # Determine data source
     if args.sample:
         data_path = "sample_data"
@@ -273,43 +289,67 @@ def run_analysis(args):
     
     # Initialize processor
     try:
+        positive("scf", args.scf)
+        positive("design_life", args.design_life)
+        samples = positive("timesteps", args.timesteps)
+        workers = non_negative("parallel", vars(args).get("parallel", 1))
+        if not samples.is_integer() or samples < 2:
+            raise ValueError("timesteps must be an integer of at least two")
+        if not workers.is_integer():
+            raise ValueError("parallel must be a nonnegative integer")
+        parallel_workers = int(workers)
+        if len(set(strut_list)) != len(strut_list):
+            raise ValueError("Duplicate strut selection")
+
         # Create data handler
         data_handler = ProductionDataHandler(
             base_path=data_path,
-            sample_timesteps=args.timesteps
+            sample_timesteps=int(samples)
         )
         
         # Filter configurations if specified
         if config_list:
             available_configs = {k: v for k, v in data_handler.configurations.items() 
                                if k in config_list}
-            if not available_configs:
-                logging.error(f"No matching configurations found. Available: {list(data_handler.configurations.keys())}")
+            if len(available_configs) != len(config_list):
+                logging.error(f"Unknown or duplicate configuration. Available: {list(data_handler.configurations)}")
                 return False
             data_handler.configurations = available_configs
         
-        # Create processor
-        curve = FatigueDamageCalculator.CURVES[args.sn_curve]
-        processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life)
-        
-        # Load custom conditions if provided
-        if args.conditions:
-            import pandas as pd
-            df = pd.read_csv(args.conditions)
+        if args.weights:
+            weights = read_csv_unique_headings(args.weights).set_index("configuration", verify_integrity=True)
+            for name, config in data_handler.configurations.items():
+                config.weight = in_range("weight_pct", weights.at[name, "weight_pct"], 0, 100)
+            if sum(c.weight for c in data_handler.configurations.values()) > 100 + 1e-10:
+                raise ValueError("Configuration weights exceed 100%")
+
+        # Check CSV records before the processor reads its default conditions.
+        conditions = None
+        conditions_path = Path(args.conditions or "input/fatigue_conditions.csv")
+        if args.conditions or conditions_path.is_file():
+            df = _condition_columns(read_csv_unique_headings(conditions_path, _CONDITION_ALIASES))
+            if df.empty or "occurrence_pct" not in df:
+                raise ValueError("Supply at least one condition with Occurrence (%) or occurrence_pct")
             # Convert to FatigueCondition objects
             conditions = []
-            for _, row in df.iterrows():
+            for row in df.to_dict("records"):
                 conditions.append(IntegratedFatigueCondition(
-                    id=int(row.get('Row', len(conditions) + 1)),
-                    wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                    wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                    hs=float(row.get('Hs (m)', 0.15)),
-                    tp=float(row.get('Tp (s)', 2.0)),
-                    wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                    occurrence=float(row.get('Occurrence (%)', 1.0))
+                    id=int(row['condition_id']),
+                    wind_speed=non_negative('wind_speed', row.get('wind_speed', 5.0)),
+                    wind_dir=finite('wind_dir', row.get('wind_direction', 0.0)) % 360,
+                    hs=non_negative('hs', row.get('hs', 0.15)),
+                    tp=positive('tp', row.get('tp', 2.0)),
+                    wave_dir=finite('wave_dir', row.get('wave_direction', 0.0)) % 360,
+                    occurrence=in_range('occurrence', row['occurrence_pct'], 0, 100)
                 ))
+
+        # Create processor
+        curve = FatigueDamageCalculator.CURVES[args.sn_curve]
+        processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life,
+                                               stress_table_path=args.stress_table)
+        if conditions is not None:
             processor.fatigue_conditions = conditions
-            logging.info(f"Loaded {len(conditions)} fatigue conditions from {args.conditions}")
+            logging.info(f"Loaded {len(conditions)} fatigue conditions from {conditions_path}")
         
         # Create output directory
         output_path = Path(args.output_directory)
@@ -347,9 +387,6 @@ def run_analysis(args):
         logging.info("STARTING FATIGUE ANALYSIS")
         logging.info("="*60)
 
-        parallel_workers = getattr(args, 'parallel', 1)
-        if not isinstance(parallel_workers, int):
-            parallel_workers = 1
         adaptive_processing = getattr(args, 'adaptive', False)
         if not isinstance(adaptive_processing, bool):
             adaptive_processing = False
@@ -365,9 +402,8 @@ def run_analysis(args):
             # Create base processor for parallel processing
             from .reference_seastate_processor import (
                 ReferenceSeaStateProcessor,
-                TensionToStressConverter
             )
-            from .integrated_processor import STRESS_TABLE_PATH, summarize_struts
+            from .integrated_processor import summarize_struts
             
             base_processor = ReferenceSeaStateProcessor(
                 data_path=data_path,
@@ -375,11 +411,11 @@ def run_analysis(args):
                 sn_curve=curve,
                 scf=args.scf,
                 design_life_years=args.design_life,
-                sample_timesteps=args.timesteps
+                sample_timesteps=int(samples),
+                # Same stress table as the sequential path, so the worker count
+                # does not change the damage.
+                stress_table_path=args.stress_table,
             )
-            # Same stress conversion as the sequential path, so the worker count
-            # does not change the damage.
-            base_processor.stress_converter = TensionToStressConverter(STRESS_TABLE_PATH)
             
             # Create appropriate parallel processor
             if adaptive_processing:

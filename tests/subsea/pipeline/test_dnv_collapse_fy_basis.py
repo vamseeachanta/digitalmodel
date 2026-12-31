@@ -1,7 +1,7 @@
 """DNV collapse resistance and check basis, DNV-OS-F101 (October 2013) (#5792).
 
 Sec. 5 D401: Eq. 5.10 criterion p_e - p_min <= p_c / (gamma_m gamma_SC), no
-gamma_inc; Eq. 5.12 plastic collapse with f_y = (SMYS - f_y,temp) alpha_U
+gamma_inc; Eq. 5.13 plastic collapse with f_y = (SMYS - f_y,temp) alpha_U
 (Eq. 5.4), alpha_U = 0.96; gamma_SC from the other-limit-states row, 1.14 for
 normal. Hand values are from issue #5792 (benchmark cases
 dnv-collapse-pressure-fy and dnv-external-collapse-util) and are written out,
@@ -70,29 +70,30 @@ SIZING = {
 
 
 def test_sizing_workflow_checks_collapse_on_minimum_wall_t1():
-    # X65 library SMYS 448 MPa, f_y = 430.08 MPa. Nominal wall 8.267317 mm;
-    # t1 = 8.267317 x (1 - 0.125) - 0 = 7.233903 mm, D/t1 = 44.775278.
-    # p_el = 2 x 207000 / 44.775278^3 / 0.91 = 5.068087 (5.0681), p_p =
-    # 2 x 430.08 / 44.775278 = 19.210601; cubic root p_c = 4.767992 MPa (see
-    # test_sizing_hand_check_values_reproduce). Allowable 4.76799 / (1.15 x 1.14)
-    # = 3.63691 MPa; p_e = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa; U = 1.38239.
-    # On the nominal wall the check gave U = 0.93680, a false pass.
+    # X65 library SMYS 450 MPa, f_y = 432 MPa. The first passing wall
+    # on the collapse sizing bisection grid is 8.266004417 mm.
+    # t1 = 8.266004417 x (1 - 0.125) = 7.232753865 mm, D/t1 = 44.782389.
+    # p_el = 2 x 207000 / 44.782389^3 / 0.91 = 5.065673 (5.0657), p_p =
+    # 2 x 432.0 / 44.782389 = 19.293298; cubic root p_c = 4.767184 MPa (see
+    # test_sizing_hand_check_values_reproduce). Allowable 4.767184 / (1.15 x 1.14)
+    # = 3.63630 MPa; p_e = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa; U = 1.38262.
+    # On the nominal wall the check gave U = 0.93688, a false pass.
     result = WallThicknessSizingWorkflow({"pipeline": SIZING}).run()
     collapse = result["dnv_external_collapse"]
-    assert result["t_min_m"] == pytest.approx(8.267317e-3, abs=5e-10)
-    assert result["t_dnv_collapse_m"] == pytest.approx(7.233903e-3, abs=5e-10)
+    assert result["t_min_m"] == pytest.approx(8.266004e-3, abs=5e-10)
+    assert result["t_dnv_collapse_m"] == pytest.approx(7.232754e-3, abs=5e-10)
     assert collapse["p_water"] == pytest.approx(5.027625, abs=1e-9)
-    assert collapse["p_c"] == pytest.approx(4.76799, abs=5e-6)
-    assert collapse["p_allowable"] == pytest.approx(3.63691, abs=5e-6)
-    assert collapse["utilization"] == pytest.approx(1.38239, abs=5e-6)
+    assert collapse["p_c"] == pytest.approx(4.76718, abs=5e-6)
+    assert collapse["p_allowable"] == pytest.approx(3.63630, abs=5e-6)
+    assert collapse["utilization"] == pytest.approx(1.38262, abs=5e-6)
     assert collapse["pass"] is False
 
 
 # Published hand check for the sizing case (test comment above and PR body).
-HAND_D_OVER_T1 = 44.775278
-HAND_P_EL = 5.068087  # 5.0681 to 4 d.p.; 5.0682 was published in round 2
-HAND_P_P = 19.210601
-HAND_P_C = 4.767992
+HAND_D_OVER_T1 = 44.782389
+HAND_P_EL = 5.065673
+HAND_P_P = 19.293298
+HAND_P_C = 4.767184
 
 
 def _cubic_smallest_root(p_el, p_p, d_over_t, f_0=0.005):
@@ -117,8 +118,8 @@ def test_sizing_hand_check_values_reproduce():
     assert d_over_t1 == pytest.approx(HAND_D_OVER_T1, abs=5e-7)
     p_el = 2.0 * 207000.0 / d_over_t1**3 / (1.0 - 0.3**2)
     assert p_el == pytest.approx(HAND_P_EL, abs=5e-7)
-    assert round(p_el, 4) == 5.0681
-    assert 2.0 * 430.08 / d_over_t1 == pytest.approx(HAND_P_P, abs=5e-7)
+    assert round(p_el, 4) == 5.0657
+    assert 2.0 * 432.0 / d_over_t1 == pytest.approx(HAND_P_P, abs=5e-7)
     # The printed inputs give the production root, within the test tolerance.
     hand = _cubic_smallest_root(HAND_P_EL, HAND_P_P, HAND_D_OVER_T1)
     assert hand == pytest.approx(HAND_P_C, abs=5e-7)
@@ -135,13 +136,13 @@ def test_sizing_workflow_t1_deducts_corrosion_allowance():
 
 
 def test_direct_check_keeps_supplied_thickness():
-    # The direct check uses t as given: the nominal 8.267317 mm wall gives
-    # p_c = 7.03591 MPa, allowable 5.36683 MPa and U = 0.93680.
+    # The direct check uses t as given: the nominal 8.266004 mm wall gives
+    # p_c = 7.03531 MPa, allowable 5.36637 MPa and U = 0.93688.
     result = dnv_external_collapse_check(
-        depth=500.0, D=0.3239, t=8.267317205e-3, mat=MATERIAL_LIBRARY["X65"]
+        depth=500.0, D=0.3239, t=8.266004417e-3, mat=MATERIAL_LIBRARY["X65"]
     )
-    assert result["p_c"] == pytest.approx(7.03591, abs=5e-6)
-    assert result["utilization"] == pytest.approx(0.93680, abs=5e-6)
+    assert result["p_c"] == pytest.approx(7.03531, abs=5e-6)
+    assert result["utilization"] == pytest.approx(0.93688, abs=5e-6)
 
 
 def test_external_check_applies_minimum_ovality():

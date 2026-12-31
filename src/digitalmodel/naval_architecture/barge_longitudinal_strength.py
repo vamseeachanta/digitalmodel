@@ -4,9 +4,12 @@ ABS, Rules for Building and Classing Steel Barges, January 2024, 3-2-1,
 pp. 24-26. Screen the deck and bottom section moduli and minimum inertia.
 The caller selects effective net longitudinal material and supplies the
 full loading envelope. Special arrangements (e.g. continuous hatch coamings),
-higher-strength steel reductions, shear stress and buckling need separate
-assessment. Breadth/depth above about four needs special consideration
-under 3-2-1/1. These checks alone do not establish class compliance.
+higher-strength steel reductions, still-water shear stress and buckling need
+separate assessment. 3-2-1/7, "Still-water Bending Moment and Shear Force
+Calculations" (p. 26), sets both the loading conditions to submit and the
+shear stress limits; only its conditions are used here. Breadth/depth above
+about four can be specially considered under 3-2-1/1 (p. 24). These checks
+alone do not establish class compliance.
 """
 
 from __future__ import annotations
@@ -179,8 +182,11 @@ def check_barge_strength(
         sw = results[name]
         return max(sw.max_hogging_t_m, -sw.max_sagging_t_m)
 
-    governing = max(results, key=peak)
-    rule = abs_barge_requirements(barge, peak(governing) * G_M_S2)
+    # The rule takes the largest peak; conditions tied with it to within
+    # rounding (relative 1e-12) name the first of them as governing.
+    largest = max(peak(name) for name in results)
+    governing = next(n for n in results if peak(n) >= largest - 1e-12 * abs(largest))
+    rule = abs_barge_requirements(barge, largest * G_M_S2)
     return BargeStrengthCheck(
         section,
         results,

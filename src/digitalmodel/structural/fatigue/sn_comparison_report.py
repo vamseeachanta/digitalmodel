@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
 from digitalmodel.structural.fatigue.sn_curves import (
     PowerLawSNCurve,
     StandardSNCurves,
@@ -53,10 +54,12 @@ def _curve_points(
     n_max: float = 1e9,
     n_points: int = 200,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Generate (N, S) arrays for an S-N curve."""
+    """Generate (N, S) arrays for an S-N curve, without zero ranges."""
     N = np.logspace(math.log10(n_min), math.log10(n_max), n_points)
     S = curve.get_stress_range(N)
-    return N, S
+    # Past a cycle cap with no fatigue limit the range is 0 (#6738).
+    keep = S > 0
+    return N[keep], S[keep]
 
 
 def _build_plotly_html(traces_json: str, layout_json: str) -> str:
@@ -91,6 +94,14 @@ def generate_sn_comparison_report(
     """
     import json
 
+    try:
+        n_min = positive("n_min", n_min)
+        n_max = positive("n_max", n_max)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if n_max < n_min:
+        raise ValueError("n_max must be at least n_min")
+
     # Load curves and generate data
     curve_data = []
     for standard, curve_class in curves:
@@ -122,10 +133,12 @@ def generate_sn_comparison_report(
         ref = curve_data[0]
         for band in DFF_BANDS:
             if band["opacity"] > 0:
-                S_dff = ref["S"] / band["dff"]
+                # DFF * N / N_allow = 1, including across a knee or cycle cap.
+                S_dff = ref["curve"].get_stress_range(ref["N"] * band["dff"])
+                keep = S_dff > 0
                 traces.append({
-                    "x": ref["N"].tolist(),
-                    "y": S_dff.tolist(),
+                    "x": ref["N"][keep].tolist(),
+                    "y": S_dff[keep].tolist(),
                     "mode": "lines",
                     "name": band["label"],
                     "line": {"color": "gray", "width": 1, "dash": "dot"},

@@ -1,0 +1,1 @@
+- `geotechnical.pile_group` (#6703) calculates axial compression resistance for rectangular groups of driven piles in clay or sand and reports the governing resistance in kN.

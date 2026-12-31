@@ -33,6 +33,9 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+AT = "@"
+
+
 def _h(salt: str, token: str) -> str:
     return hashlib.sha256(f"{salt}:{token.lower()}".encode()).hexdigest()
 
@@ -182,6 +185,53 @@ def test_source_line_exclusion_is_bound_to_its_path_content_and_rule(gate):
     assert result.returncode == 1 and "sample.md:1: [denied-name]" in result.stdout
     assert "sample.md:1: [test-structure]" not in result.stdout
     assert "sample.md:2: [test-structure]" in result.stdout
+
+
+def test_rule_scoped_digest_of_a_file_name_clears_only_that_path(gate):
+    """A registry row is named <id>@<version>.yaml and matched an address rule.
+
+    A rule-scoped line digest equal to the path clears that rule on that path
+    only: the content is still read, other rules and names in the same path
+    are still reported, and another path is not cleared.
+    """
+    # Assembled at runtime: a literal address would trip the gate on this file.
+    name = "row" + AT + "2.yaml"
+    rules = _rules(
+        structural=[
+            {"id": "test-address", "pattern": r"\w+@\w+\.[a-z]{2,}"},
+            {"id": "test-row", "pattern": "^row"},
+        ],
+        exclusions=[{
+            "path": name,
+            "reason": "registry version suffix, not an address",
+            "rule": "test-address",
+            "line_sha256": [hashlib.sha256(name.encode()).hexdigest()],
+        }],
+    )
+    gate.write_rules(rules)
+    (gate.root / name).write_text("id: row\n", encoding="utf-8")
+    result = gate(name)
+    assert "path: [test-address]" not in result.stdout
+    assert "path: [test-row]" in result.stdout
+    rules["structural"].pop()
+    gate.write_rules(rules)
+    assert gate(name).returncode == 0
+    (gate.root / name).write_text("mail user" + AT + "host.org\n", encoding="utf-8")
+    result = gate(name)
+    assert result.returncode == 1 and "[test-address]" in result.stdout
+    other = "other" + AT + "2.yaml"
+    (gate.root / other).write_text("id: row\n", encoding="utf-8")
+    result = gate(other)
+    assert result.returncode == 1 and "[test-address]" in result.stdout
+    rules["hashed_names"] = [_h("new-salt-for-test-000000000", "zzrowname")]
+    gate.write_rules(rules)
+    named = "zzrowname" + AT + "2.yaml"
+    rules["exclusions"][0]["path"] = named
+    rules["exclusions"][0]["line_sha256"] = [hashlib.sha256(named.encode()).hexdigest()]
+    gate.write_rules(rules)
+    (gate.root / named).write_text("id: row\n", encoding="utf-8")
+    result = gate(named)
+    assert result.returncode == 1 and "path: [denied-name]" in result.stdout
 
 
 @pytest.mark.parametrize("second_list", ["hashed", "legacy", "private"])

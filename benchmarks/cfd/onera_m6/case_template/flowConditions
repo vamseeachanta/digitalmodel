@@ -1,0 +1,16 @@
+// ONERA M6, TMR case 2308 normalisation: root chord = 1 m (sharp TE grid).
+// M = 0.84, alpha = 3.06 deg, Re = 1.46e+07 per root chord, T = 300.0 K (540 R).
+// Sutherland mu(300 K) = 1.846002e-05 Pa s; p chosen so that Re matches.
+Minf        0.84;
+alphaDeg    3.06;
+Tinf        300.0;
+pinf        79569.216;
+rhoInf      0.92414078;
+magUInf     291.639790;
+Uinf        (291.223964 0 15.568225);
+liftDir     (-0.0533816898 0 0.9985741811);
+dragDir     (0.9985741811 0 0.0533816898);
+nuTildaInf  5.992598e-05;   // 3 nu_inf (TMR SA farfield)
+nutInf      4.203573e-06;
+Aref        1.15315084119231;   // TMR reference area, root chord = 1
+lRef        0.801672958512342;  // TMR reference MAC, root chord = 1

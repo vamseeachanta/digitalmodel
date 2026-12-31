@@ -1,0 +1,1 @@
+- The cross-asset RBI queue preserves numeric identifiers and compares costs, inspection history and risk thresholds exactly. Invalid labels and matrix categories stop the calculation before funding.

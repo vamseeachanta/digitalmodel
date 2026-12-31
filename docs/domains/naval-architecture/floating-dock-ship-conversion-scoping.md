@@ -7,11 +7,13 @@
 | Step | Screen | Existing module | Gap |
 |---|---|---|---|
 | 1. Dock lift and submergence | Dock-plus-ship GM and freeboard at each ballast step | `naval_architecture/floating_dock_screen.py` (new, transverse, box geometry) | Trim and longitudinal lift, keel-block load distribution, hull form outside the parallel midbody |
-| 1. Dock lift and submergence | Dock longitudinal bending (hog and sag) | `naval_architecture/barge_longitudinal_strength.py` (ABS steel barge rules, 2024, 3-2-1) treats a barge, not a dock with a concentrated ship load | Load and buoyancy curves along the dock; no floating-dock rule is in the repository |
+| 1. Dock lift and submergence | Critical instant: keel-block upthrust, virtual loss of GM, dock GM at the critical draught | `naval_architecture/docking_critical_instant.py` (new; see [docking-critical-instant.md](docking-critical-instant.md)); `naval_architecture/keel_block_load.py` (P along the keel: rigid hull on equally stiff blocks, trapezoidal or partial-contact triangular, with uniform strips for `floating_dock_bending`) | Hull flexibility on the blocks, block crushing, allowable block pressure, KM from ship tables |
+| 2. Section float-out and float-in | Block reaction and GM of a section on the blocks, lift-off draught | `naval_architecture/docking_critical_instant.py` (`section_on_blocks`, box section) | Hull form of the section, trimmed landing of a non-box section |
+| 1. Dock lift and submergence | Dock longitudinal bending (hog and sag) | `naval_architecture/floating_dock_bending.py` (new: box dock, uniform load blocks, trapezoidal buoyancy, still-water moment) | Section modulus and allowable moment from a floating-dock rule; no such rule is in the repository |
 | 2. Section float-out and float-in | Barge stability with the block on deck, ballast sequence | `naval_architecture/stability.py`, `trim_ballast.py`, `ballast_transfer_screen.py` | Load-out and float-off margins as a sequence |
 | 2. Section float-out and float-in | Towing and weather window | `tug/towline.py`, `tug/bollard_pull.py`, `tug/jackup_wet_tow.py` (`weather_window`) | none for a screening level |
 | 3. Joining | Draught, trim and heel match of the two floating parts | `naval_architecture/joining_alignment.py` (new, rigid bodies in calm water) | Hull deflection of either part, sway and surge offset, a published yard tolerance |
-| 3. Joining | Longitudinal strength of the lengthened hull | `naval_architecture/hull_girder_strength.py` (IACS UR S11, S11A) with a new section modulus from the caller | Section modulus of the new midbody section |
+| 3. Joining | Longitudinal strength of the lengthened hull | `naval_architecture/lengthened_hull.py` (`midbody_section_check`: section moduli of the new midbody section from its elements, UR S11 wave moment at the lengthened L, deck and keel yield check against 175/k) | UR S7 minimum section modulus, shear strength and buckling of the new section; still-water moments of the lengthened hull are caller inputs |
 
 Table 1. Conversion steps against existing modules.
 
@@ -42,4 +44,4 @@ The example uses invented generic dimensions, not a published case. A comparison
 
 ## Next step
 
-Before a module decision, the screen needs two things: a published dock lift with stated dimensions and stage GM values, and the GM criterion of a named floating-dock rule set with its edition and clause. Step 1 (longitudinal) is the remaining new work. For step 3, `joining_alignment.screen_joint_alignment` returns the keel step at the centreline and both bilges and the face opening from the trim mismatch; the alignment tolerance is a caller input, because no yard or class tolerance is established in a public source here.
+Before a module decision, the screen needs two things: a published dock lift with stated dimensions and stage GM values, and the GM criterion of a named floating-dock rule set with its edition and clause. For step 1 longitudinal, `floating_dock_bending.dock_still_water_bending` returns the largest still-water hogging and sagging moments; the allowable moment is a caller input. For step 3, `joining_alignment.screen_joint_alignment` returns the keel step at the centreline and both bilges and the face opening from the trim mismatch; the alignment tolerance is a caller input, because no yard or class tolerance is established in a public source here.

@@ -214,6 +214,72 @@ class TestSoilResistivityCorrection:
         assert factor < 1.0
 
 
+class TestSoilCorrectionBasisAndDomain:
+    """#4276 U5: the (50/rho)^0.3 factor is a project assumption, not ISO 15589-1."""
+
+    def test_basis_is_a_project_assumption(self):
+        from digitalmodel.cathodic_protection.pipeline_cp import (
+            SOIL_RESISTIVITY_CORRECTION_BASIS,
+        )
+        assert SOIL_RESISTIVITY_CORRECTION_BASIS.startswith("project assumption")
+        doc = soil_resistivity_correction.__doc__
+        assert "project assumption" in doc
+        assert "per ISO 15589-1" not in doc
+
+    def test_design_result_reports_the_basis(self):
+        from digitalmodel.cathodic_protection.pipeline_cp import (
+            SOIL_RESISTIVITY_CORRECTION_BASIS,
+        )
+        params = PipelineCPInput(
+            outer_diameter_m=0.6096, wall_thickness_m=0.01905,
+            length_m=1000.0, environment=PipelineEnvironment.BURIED_SOIL,
+            soil_resistivity_ohm_m=5.0,
+        )
+        result = design_pipeline_cp(params)
+        assert result.soil_resistivity_correction_basis == SOIL_RESISTIVITY_CORRECTION_BASIS
+        # Hand value: (50 / 5)^0.3 = 10^0.3 = 1.995262
+        assert result.soil_resistivity_correction_factor == pytest.approx(1.9953, abs=1e-12)
+
+    @pytest.mark.parametrize(
+        "rho, expected",
+        [
+            (5.0, 1.9952623149688795),       # 10^0.3, the audit case
+            (10 * 5.0, 1.0),                 # on the reference, built by a caller
+            (np.int32(50), 1.0),             # NumPy integer on the reference
+            (np.float64(500.0), 0.5011872336272722),  # 0.1^0.3
+        ],
+    )
+    def test_values_and_reference_edge(self, rho, expected):
+        assert soil_resistivity_correction(rho) == pytest.approx(expected, rel=1e-12)
+
+    def test_reference_as_numpy_integer(self):
+        assert soil_resistivity_correction(5.0, np.int32(50)) == pytest.approx(
+            10 ** 0.3, rel=1e-12
+        )
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            0.0, -50.0, float("nan"), float("inf"), True, np.True_, None,
+            1 + 0j, "50", np.ma.masked,
+        ],
+        ids=repr,
+    )
+    @pytest.mark.parametrize("arg", ["resistivity_ohm_m", "reference_ohm_m"])
+    def test_refuses_bad_inputs(self, bad, arg):
+        kwargs = {"resistivity_ohm_m": 5.0, "reference_ohm_m": 50.0, arg: bad}
+        with pytest.raises((TypeError, ValueError), match=arg):
+            soil_resistivity_correction(**kwargs)
+
+    @pytest.mark.parametrize("arg", ["resistivity_ohm_m", "reference_ohm_m"])
+    def test_refuses_time_values(self, arg):
+        import datetime as dt
+        for bad in (dt.timedelta(days=1), dt.datetime(2026, 1, 1)):
+            kwargs = {"resistivity_ohm_m": 5.0, "reference_ohm_m": 50.0, arg: bad}
+            with pytest.raises((TypeError, ValueError), match=arg):
+                soil_resistivity_correction(**kwargs)
+
+
 # ────────────────────────────────────────────────
 # Test check_potential_criteria
 # ────────────────────────────────────────────────

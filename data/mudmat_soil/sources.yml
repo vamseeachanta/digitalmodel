@@ -1,0 +1,29 @@
+# Sources of the soil rows in data.json. The values themselves live in
+# data/geotechnical/geotech_database.yaml (transcribed 2026-10-12, research
+# note on the geotechnical database issue); each locator below is the row's.
+schema_version: 1
+sources:
+  S01:
+    publisher: AIMS Press
+    title: 'Gundersen et al., "Characterization and engineering properties of the NGTS Onsøy soft clay site", AIMS Geosciences 5(3), 665-703'
+    edition_or_date: "2019"
+    url: https://aimspress.com/aimspress-data/aimsgeo/2019/3/PDF/geosci-05-03-665.pdf
+    locators: {P02: Sec 4.2, P11: Eq 9a}
+    retrieved: "2026-10-12"
+    licence: CC BY 4.0
+  S02:
+    publisher: AIMS Press
+    title: 'Quinteros et al., "Øysand research site: Geotechnical characterisation of deltaic sandy-silty soils", AIMS Geosciences 5(4), 750-783, doi 10.3934/geosci.2019.4.750'
+    edition_or_date: "2019"
+    url: https://www.aimspress.com/aimspress-data/aimsgeo/2019/4/PDF/geosci-05-04-750.pdf
+    locators: {P23: "Sec 6, unit weight text (before 6.4)", P26: Sec 8.1}
+    retrieved: "2026-10-12"
+    licence: CC BY 4.0
+  S03:
+    publisher: Offshore Technology Research Center for the Minerals Management Service (MMS Project 362)
+    title: '"Suction Caissons: Seafloor Characterization for Deepwater Foundation Systems", OTRC Library Number 6/06B171'
+    edition_or_date: "June 2006"
+    url: https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/362aa6.pdf
+    locators: {P30: Fig. 3, P31: Fig. 3 and text}
+    retrieved: "2026-10-12"
+    licence: terms not stated (US agency-funded report); cited as fact

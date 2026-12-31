@@ -6,10 +6,12 @@ This validates metadata and byte binding, not native execution, PNG decoding,
 annotation layout or pixel equality. Those claims remain NOT_EVALUATED.
 """
 
+from decimal import Decimal
 from hashlib import sha256
 
 from digitalmodel.ansys.cylinder_results import EvidenceError, decimal_context
 from digitalmodel.ansys.native_tensor_audit import number
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 
 REQUIRED = (
@@ -128,17 +130,30 @@ def validate_plot_evidence(
         if not low <= native_peak <= high:
             errors.append("Legend excludes native equivalent-stress maximum")
         if not errors:
-            delta = abs(native_peak - tensor_audit["raw_von_mises"])
-            same = delta <= peak_tolerance.value
+            # Shared |native - audited| <= tolerance in the result set's stress unit.
+            unit = result_set.stress_unit
+            outcome = Criterion(
+                operator="absolute_residual",
+                comparator="<=",
+                response_unit=unit,
+                limit=Quantity(peak_tolerance.value, unit),
+                source=peak_tolerance.reference,
+            ).evaluate(
+                Quantity(native_peak, unit),
+                Quantity(tensor_audit["raw_von_mises"], unit),
+            )
+            same = outcome.status == "PASS"
+            delta = outcome.metric
             result["native_peak_reconciliation"] = {
                 "status": "PASS" if same else "NON_PASS",
-                "difference": delta,
+                "difference": Decimal(delta.numerator) / Decimal(delta.denominator),
                 "tolerance": peak_tolerance.value,
                 "reference": peak_tolerance.reference,
+                "criterion": outcome.to_record(),
             }
             if not same:
                 errors.append("Native raw maximum differs from coherent tensors")
-    except (EvidenceError, TypeError):
+    except (EvidenceError, TypeError, ValueError):
         errors.append("Invalid numeric plot metadata")
     result.update(status="INCOMPLETE" if errors else "COMPLETE", errors=tuple(errors))
     return result

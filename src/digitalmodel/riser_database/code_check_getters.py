@@ -50,6 +50,8 @@ def get_dnv_safety_class_factor(
         "factor and clause text not independently validated against the licensed copy"
     )
     if override is not None:
+        if isinstance(override, bool):
+            raise ValueError("override must be finite and positive")
         try:
             value = float(override)
         except (TypeError, ValueError, OverflowError) as exc:

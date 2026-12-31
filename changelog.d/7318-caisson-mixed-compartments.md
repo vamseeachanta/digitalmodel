@@ -1,0 +1,1 @@
+- `stiffened_caisson_installation` refuses stiffener spacings that put water in one compartment and clay in another, instead of classifying every compartment by the lowest spacing (#7318).

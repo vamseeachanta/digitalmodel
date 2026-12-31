@@ -23,8 +23,10 @@ print(summary.periods_s)   # seconds, by motion
 
 Know these limits before you use it:
 
-- The adapter was written from the source of openraft 2.0.4 and tested with a stand-in.
-  It has not been run with RAFT itself. Check it on a design with known periods first.
+- The adapter was written from the source of openraft 2.0.4 and its unit tests use a
+  stand-in. It has been run with RAFT 2.0.4 on the OC4 semisubmersible test design;
+  the periods are in `docs/domains/orcaflex/examples/fowt/oc4-deepcwind/raft_periods.json`.
+  Check it on a design with known periods before relying on it for another one.
 - RAFT leaves potential-flow added mass out of the natural periods unless its panel
   solution has run. The adapter runs that solution first when the design asks for it.
 - `periods_s` is `None` when the modes cannot be matched to the motions one to one. The

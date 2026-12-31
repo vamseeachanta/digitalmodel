@@ -1,0 +1,63 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id; the row's
+# basis_file records the per-value locator of every number.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  allen-2020-volturnus-s:
+    title: "Definition of the UMaine VolturnUS-S Reference Platform Developed for the IEA Wind 15-Megawatt Offshore Reference Wind Turbine"
+    publisher: "National Renewable Energy Laboratory"
+    url: null
+    catalogue_number: "NREL/TP-5000-76773"
+    revision: "Technical report, Allen et al. (2020); day and month not established, the date field gives the year"
+    date: "2020-01-01"
+    page: "printed pages 3, 6 and 13"
+    table: "Table 1 (water depth, system mass), Table 2 (displacement), Table 6 (mooring)"
+    source_class: "public_agency_report"
+    reuse_terms: "Public NREL technical report; numerical values with table locators only, as transcribed in docs/domains/orcaflex/wind/fowt-volturnus/basis.yml"
+  robertson-2014-oc4-semi:
+    title: "Definition of the Semisubmersible Floating System for Phase II of OC4"
+    publisher: "National Renewable Energy Laboratory"
+    url: null
+    catalogue_number: "NREL/TP-5000-60601"
+    revision: "Technical report, Robertson et al. (2014); day and month not established, the date field gives the year"
+    date: "2014-01-01"
+    page: "printed pages 25 and 26"
+    table: "Table 4-6 (water depth, displacement), Table 5-1 (mooring)"
+    source_class: "public_agency_report"
+    reuse_terms: "Public NREL technical report; numerical values with table locators only, as transcribed in docs/domains/orcaflex/wind/fowt-oc4/basis.yml"
+  openfast-rtest-oc3-hywind:
+    title: "OpenFAST regression test 5MW_OC3Spar_DLL_WTurb_WavesIrr (NREL 5 MW on the OC3-Hywind spar): driver, HydroDyn, ElastoDyn and MAP input files"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr"
+    catalogue_number: "OpenFAST/r-test 5MW_OC3Spar_DLL_WTurb_WavesIrr"
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
+    date: "2026-12-25"
+    page: ".fst line 38 (WtrDpth); HydroDyn line 24 (PtfmVol0); ElastoDyn lines 45-47, 65, 66, 83, 87, 89 and 90, tower file lines 14 and 20-30, blade file lines 11 and 17-65 (system mass); MAP lines 4, 13 and 17"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only, as recorded in docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml"
+  openfast-rtest-iti-barge:
+    title: "OpenFAST regression test 5MW_ITIBarge_DLL_WTurb_WavesIrr (NREL 5 MW reference turbine on the ITI Energy barge): driver, HydroDyn, ElastoDyn and MAP input files"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr"
+    catalogue_number: "OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr"
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
+    date: "2026-12-25"
+    page: ".fst lines 33 and 38 (WtrDens, WtrDpth); HydroDyn line 24 (PtfmVol0); ElastoDyn lines 45-47, 65, 66, 83, 87, 89 and 90, tower file lines 14 and 20-30, blade file lines 11 and 17-65 (PtfmMass and system mass); MAP lines 4, 8, 9, 15, 16 and 20"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only, as recorded in docs/domains/orcaflex/wind/fowt-iti-barge/basis.yml"
+  openfast-rtest-mit-nrel-tlp:
+    title: "OpenFAST regression test 5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti (NREL 5 MW reference turbine on the MIT/NREL tension-leg platform): driver, HydroDyn, ElastoDyn and MAP input files"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti"
+    catalogue_number: "OpenFAST/r-test 5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti"
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
+    date: "2026-12-25"
+    page: ".fst lines 33 and 38 (WtrDens, WtrDpth); HydroDyn line 24 (PtfmVol0); ElastoDyn lines 45-47, 65, 66, 83, 87, 89 and 90, tower file lines 14 and 20-30, blade file lines 11 and 17-65 (PtfmMass and system mass); MAP lines 4, 8, 9, 13 and 17"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only, as recorded in docs/domains/orcaflex/wind/fowt-mit-nrel-tlp/basis.yml"

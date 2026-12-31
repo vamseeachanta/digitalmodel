@@ -1,0 +1,9 @@
+basename: mooring_tension_iteration
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+mooring_tension_iteration: {}

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate
 from digitalmodel.wind.averaging import FroyaTypeModel
 from digitalmodel.wind.loads import wind_force
 from digitalmodel.wind.sources import load_register
@@ -20,20 +21,32 @@ def comparison(speed_m_s=60 * KNOT, period_s=30.0, rho=1.225, area_m2=1.0, cf=1.
     Each code starts from the same Froya-derived one-hour mean. UFC's
     alternative conversion therefore need not recover the supplied 30 s wind.
     """
-    for name, value in locals().copy().items():
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be positive and finite")
+    try:
+        speed_m_s = validate.positive("speed_m_s", speed_m_s)
+        period_s = validate.positive("period_s", period_s)
+        rho = validate.positive("rho", rho)
+        area_m2 = validate.positive("area_m2", area_m2)
+        cf = validate.positive("cf", cf)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     reg = load_register()
     model = FroyaTypeModel.from_mapping("Froya DNV", reg["froya.dnv.coefficients"])
     u0 = model.convert(speed_m_s, period_s, 3600, 10)
+    # At extreme scales the bounded inversion can stop before resolving the input.
+    if not math.isclose(model.speed(u0, period_s, 10), speed_m_s, rel_tol=1e-9):
+        raise ValueError("speed_m_s cannot be recovered at the supplied period_s")
     base = wind_force(rho, u0, cf, area_m2).force
+    if not math.isfinite(base) or base <= 0:
+        raise ValueError("speed_m_s, period_s, rho, area_m2 and cf must give a finite positive reference force")
     rows = []
 
     def add(label, period, key, factor=1.0, speed=None, group="mooring"):
         u = model.speed(u0, period, 10) if speed is None else speed
         avg = wind_force(rho, u, cf, area_m2).force
         force = wind_force(rho, u, cf, area_m2, {"code speed factor squared": factor**2}).force
-        rows.append(dict(code=label, group=group, period_s=period, U_m_s=u*factor,
+        if not (0 < avg < math.inf and 0 < force < math.inf):
+            raise ValueError(f"{label} wind force must be finite and positive")
+        rows.append(dict(code=label, group=group, rho=rho, area_m2=area_m2, cf=cf, period_s=period, U_m_s=u*factor,
                          F0_N=base, averaging_N=avg-base, code_factor_N=force-avg,
                          averaging_factor=avg/base, code_factor=factor**2, F_N=force,
                          source=reg[key].source.cite()))

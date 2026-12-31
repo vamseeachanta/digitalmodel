@@ -11,10 +11,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from digitalmodel.riser_results.exporter import build_documents, export_results
-from digitalmodel.riser_results.schema import read_document, validate_document
+from digitalmodel.riser_results.exporter import _row_float, build_documents, export_results
+from digitalmodel.riser_results.native import final_touchdown
+from digitalmodel.riser_results.schema import number, read_document, validate_document, vector
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 
@@ -65,7 +67,8 @@ def snapshot():
         "data_basis": "synthetic", "software": {"name": "synthetic", "version": "fixture"},
         "units": {"length": "m", "force": "N", "moment": "N.m",
                   "stress": "Pa", "angle": "rad"},
-        "arc_length": [0, 10, 20, 30], "profiles": profiles,
+        "arc_length": [0, 10, 20, 30], "contact_nodes": [0, 10, 20, 30],
+        "profiles": profiles,
         "times_s": [150, 1950, 3750], "touchdown_arc_length": [20, 20, 20],
         "earlier_contacts": [[10], [10], [10]],
         "top_angle": {"static": math.pi / 18, "history": [0, math.pi / 9, math.pi / 18]},
@@ -259,6 +262,7 @@ def test_equivalent_unit_systems(case, settings, snapshot, run, force, moment, s
         for bound in ("static", "min", "max"):
             snapshot["profiles"][name][bound] = [x * factor for x in snapshot["profiles"][name][bound]]
     snapshot["arc_length"] = [x * length_factor for x in snapshot["arc_length"]]
+    snapshot["contact_nodes"] = [x * length_factor for x in snapshot["contact_nodes"]]
     snapshot["touchdown_arc_length"] = [x * length_factor for x in snapshot["touchdown_arc_length"]]
     snapshot["earlier_contacts"] = [[x * length_factor for x in row] for row in snapshot["earlier_contacts"]]
     for row in snapshot["stress_histories"]:
@@ -474,11 +478,25 @@ def test_fatigue_validator_recomputes_histogram(case, settings, snapshot, run, m
         validate_document(fatigue, "fatigue")
 
 
-def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run):
+RECORD_URI = "https://strathprints.strath.ac.uk/id/eprint/52862"
+PAPER_DOI = "10.1016/j.matdes.2015.04.046"
+
+
+@pytest.mark.parametrize("source", [
+    "Independent arithmetic fixture",
+    pytest.param(RECORD_URI + "0", id="longer-record"),
+    pytest.param(PAPER_DOI + "0", id="longer-doi"),
+    pytest.param("IIW FAT800", id="longer-class"),
+    pytest.param("IIW FAT90", id="other-class"),
+])
+def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run, source):
     _, fatigue = build_documents(snapshot, case, settings, run)
     fatigue.update(duration_s=7200, annual_hours_basis=1000)
     fatigue["sea_state"]["occurrence"] = 0.2
-    fatigue["sn_curve"].update(m=2, log_a=8, thickness_correction=2)
+    fatigue["sn_curve"].update(
+        name="Synthetic curve", source=source,
+        m=2, log_a=8, thickness_correction=2,
+    )
     # 1000*3600/7200*0.2 = 100 repetitions/year; stress factor = 1.5*2.
     # D = 100*(0.5*60^2 + 2*120^2)/1e8 = 0.0306, cycles = 250.
     for hot in fatigue["hot_spots"]:
@@ -497,9 +515,21 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run)
         validate_document(fatigue, "fatigue")
 
 
-@pytest.mark.parametrize("kind", ["strength", "fatigue"])
+@pytest.mark.parametrize("kind, source", [
+    ("strength", None),
+    ("fatigue", None),
+    pytest.param("renamed-curve", None, id="original-citation"),
+    pytest.param("renamed-curve", RECORD_URI, id="record-uri"),
+    pytest.param("renamed-curve", PAPER_DOI, id="doi-only"),
+    pytest.param("renamed-curve", "Toumpis et al. 2015, https://doi.org/" + PAPER_DOI
+                 + " section 3.2.1 / Figure 16, IIW FAT80", id="doi-citation"),
+    pytest.param("renamed-curve", "IIW FAT80, 80 MPa at 2 million cycles, m=3", id="source-class"),
+    pytest.param("renamed-curve", "IIW_fat_80MPa", id="source-separators"),
+    pytest.param("renamed-curve", RECORD_URI + " section 3.2.1 / Figure 16, IIW FAT80",
+                 id="record-citation"),
+])
 def test_retry_rejects_inconsistent_arithmetic_without_reading(
-        tmp_path, case, settings, snapshot, kind):
+        tmp_path, case, settings, snapshot, kind, source):
     sim, inp, out = tmp_path / "synthetic.sim", tmp_path / "synthetic.dat", tmp_path / "results"
     sim.write_bytes(b"synthetic simulation")
     inp.write_bytes(b"synthetic input")
@@ -517,6 +547,15 @@ def test_retry_rejects_inconsistent_arithmetic_without_reading(
     if kind == "strength":
         doc["von_mises_stress_MPa"][2] = 720
         doc["envelopes"]["von_mises_stress_MPa"]["max"][2] = 720
+    elif kind == "renamed-curve":
+        # Only the citation identifies the benchmark on this retry.
+        if source is not None:
+            doc["sn_curve"]["source"] = source
+        doc["sn_curve"].update(name="Screening curve", log_a=math.log10(2 * 2_000_000 * 80**3))
+        for hot in doc["hot_spots"]:
+            hot["damage_per_year"] /= 2
+        doc["damage_per_year"] /= 2
+        doc["life_years"] *= 2
     else:
         doc["hot_spots"][0]["range_histogram"][0]["stress_range_MPa"] = 400
     path.write_text(json.dumps(doc))
@@ -661,3 +700,272 @@ def test_export_refuses_unsafe_names_and_partial_output(tmp_path, case, settings
     with pytest.raises(FileExistsError, match="partial output"):
         export_results(sim, inp, case, settings, out, FakeAdapter())
     assert not (out / "fatigue-F03.json").exists()
+
+
+# Fixes from the riser_results module report code review (#7991).
+
+@pytest.mark.parametrize("value", [10**400, -(10**400), 10**309], ids=["1e400", "-1e400", "1e309"])
+def test_f1_integer_too_large_for_float_is_value_error(value):
+    # F1: math.isfinite and float() raised OverflowError, which the CLI does not catch.
+    with pytest.raises(ValueError, match="invalid numeric value"):
+        number(value, "x")
+    with pytest.raises(ValueError):
+        vector([0, value], "x")
+
+
+def test_f1_final_touchdown_overflow_is_value_error():
+    with pytest.raises(ValueError):
+        final_touchdown([0, 10**400], [1.0, 0.0], 0.0)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_f2_case_row_boolean_is_refused(value):
+    # F2: float(True) == 1.0 read a boolean as a 1 mm diameter or a 1 s duration.
+    with pytest.raises(ValueError, match="fatigue_stationary_seconds"):
+        _row_float({"fatigue_stationary_seconds": value}, "fatigue_stationary_seconds")
+
+
+def test_case_row_text_and_numbers_still_accepted():
+    assert _row_float({"d": "273.100"}, "d") == 273.1
+    assert _row_float({"d": 3600}, "d") == 3600.0
+
+
+def test_allowable_matches_strength(case, settings, snapshot, run):
+    snapshot["profiles"]["von_mises_stress"]["max"][2] = 330e6
+    strength, _ = build_documents(snapshot, case, settings, run)
+    strength["utilisation_method"]["smys_MPa"] = 375  # 300 MPa allowable, utilisation 1.10
+    with pytest.raises(ValueError, match="allowable"):
+        validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("field", ["effective_tension_kN", "bending_moment_kNm", "hang_off_tension_kN"])
+def test_load_summaries(case, settings, snapshot, run, field):
+    strength, _ = build_documents(snapshot, case, settings, run)
+    if field == "hang_off_tension_kN":
+        snapshot["hang_off_tension"]["history"] = [1000, 1500, 1000]
+        with pytest.raises(ValueError, match="tension"):
+            build_documents(snapshot, case, settings, run)
+    else:
+        strength[field][2] /= 10
+        with pytest.raises(ValueError, match="envelope"):
+            validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("fault", ["fibre", "sea", "duration", "occurrence"])
+def test_retry_checks_request(tmp_path, case, settings, snapshot, fault):
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.write_bytes(b"simulation")
+    inp.write_bytes(b"input")
+
+    class Adapter:
+        def read(self, *args):
+            return snapshot
+
+    args = sim, inp, case, settings, tmp_path / "out", Adapter()
+    _, path = export_results(*args)
+    doc = read_document(path)
+    if fault == "fibre":
+        doc["hot_spots"].pop(1)
+    elif fault == "sea":
+        doc["sea_state"]["id"] = "F04"
+    else:
+        if fault == "duration":
+            doc["duration_s"] *= 10
+        else:
+            doc["sea_state"]["occurrence"] /= 10
+        for hot in doc["hot_spots"]:
+            hot["cycles_per_year"] /= 10
+            hot["damage_per_year"] /= 10
+        doc["damage_per_year"] /= 10
+        doc["life_years"] *= 10
+    validate_document(doc, "fatigue")
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        export_results(*args)
+
+
+@pytest.mark.parametrize("recorded", [0, 20])
+def test_missing_counted_peak(case, settings, snapshot, run, recorded):
+    _, doc = build_documents(snapshot, case, settings, run)
+    for hot in doc["hot_spots"]:
+        if not recorded:
+            hot.update(range_histogram=[], cycles_per_year=0, damage_per_year=0)
+        else:
+            hot["stress_range_MPa"] = recorded
+    if not recorded:
+        doc.update(damage_per_year=0, life_years=None)
+    with pytest.raises(ValueError, match="histogram"):
+        validate_document(doc, "fatigue")
+
+
+def test_null_extraction(tmp_path, case):
+    from digitalmodel.riser_results.__main__ import main
+
+    sim = tmp_path / "test.sim"
+    sim.touch()
+    sim.with_suffix(".dat").touch()
+    sim.with_suffix(".export.json").write_text(json.dumps(
+        {"input_file": "test.dat", "case_row": case, "extraction": None}))
+    assert main(["export", "--sim", str(sim), "--case", case["case_id"], "--out", str(tmp_path)]) == 2
+
+
+@pytest.fixture
+def bracketed_contact(snapshot, settings):
+    # Contact at 15 m lies between two fixed stress samples.
+    snapshot.update(contact_nodes=[0, 5, 15, 25, 30], touchdown_arc_length=[15]*3,
+                    earlier_contacts=[[], [], []])
+    for fibre in settings["fibres_deg"]:
+        snapshot["stress_histories"].append(
+            {"name": "touchdown", "arc_length": 10, "fibre_deg": fibre, "stress": [0, 80e6, 0]})
+    snapshot["profiles"]["von_mises_stress"]["max"][2] = 396e6
+    return snapshot
+
+
+def test_export_brackets_node_contact(case, settings, bracketed_contact, run):
+    strength, fatigue = build_documents(bracketed_contact, case, settings, run)
+    td = strength["touchdown"]
+    assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 15
+    assert td["arc_length_m"] == 20
+    assert td["utilisation"] == pytest.approx(396 / 360)
+    assert td["stress_range_arc_m"] == 10
+    assert td["stress_range_MPa"] == 80
+    assert fatigue["damage_per_year"] == pytest.approx(131.4 * 1.2**3 / 2e6)
+
+
+@pytest.mark.parametrize("change", [
+    {"contact_arc_m": 31}, {"contact_arc_m": None}, {"contact_arc_m": 5},
+    {"arc_length_m": 10, "utilisation": 120 / 360}, {"dynamic_arc_min_m": 15},
+    {"stress_range_MPa": 40},
+])
+def test_static_contact_must_bound_governing_station(
+        tmp_path, case, settings, bracketed_contact, change):
+    settings["analysis_type"] = "static"
+    settings.pop("sea_state")
+    bracketed_contact.update(touchdown_arc_length=[15], earlier_contacts=[[]])
+    bracketed_contact["profiles"]["von_mises_stress"]["static"][1:3] = [120e6, 396e6]
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.touch()
+    inp.touch()
+
+    class Adapter:
+        def read(self, *args):
+            return bracketed_contact
+
+    args = sim, inp, case, settings, tmp_path / "out", Adapter()
+    path, = export_results(*args)
+    doc = read_document(path)
+    td = doc["touchdown"]
+    assert td["contact_arc_m"] == 15 and td["arc_length_m"] == 20
+    assert td["utilisation"] == pytest.approx(396 / 360)
+    td.update(change)
+    with pytest.raises(ValueError, match="touchdown"):
+        validate_document(doc, "strength")
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="touchdown"):
+        export_results(*args)
+
+
+@pytest.mark.parametrize("change", [
+    {"arc_length_m": 10, "utilisation": 150 / 360}, {"dynamic_arc_min_m": 16},
+    {"dynamic_arc_max_m": 31}, {"contact_arc_m": 15}, {"stress_range_arc_m": 30},
+    {"fibre_deg": 360},
+])
+def test_dynamic_touchdown_reconciles_bounds(case, settings, bracketed_contact, run, change):
+    strength, _ = build_documents(bracketed_contact, case, settings, run)
+    strength["touchdown"].update(change)
+    with pytest.raises(ValueError, match="touchdown"):
+        validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("change", [
+    {"stress_range_MPa": 40}, {"stress_range_arc_m": 20}, {"fibre_deg": 90},
+    {"stress_range_arc_m": 20, "stress_range_MPa": 40},
+])
+def test_retry_reconciles_governing_range(tmp_path, case, settings, bracketed_contact, change):
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.touch()
+    inp.touch()
+
+    class Adapter:
+        def read(self, *args):
+            return bracketed_contact
+
+    args = sim, inp, case, settings, tmp_path / "out", Adapter()
+    path, _ = export_results(*args)
+    assert export_results(*args)[0] == path
+    strength = read_document(path)
+    strength["touchdown"].update(change)
+    path.write_text(json.dumps(strength))
+    with pytest.raises(ValueError, match="touchdown"):
+        export_results(*args)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.float32("nan"), None, np.timedelta64(15, "s"),
+    np.datetime64("2026-01-01"), 15 + 0j, "15m",
+])
+def test_touchdown_numeric_domains(case, settings, bracketed_contact, run, bad):
+    with pytest.raises(ValueError, match="contact nodes"):
+        build_documents({**bracketed_contact, "contact_nodes": [0, bad, 15, 25, 30]},
+                        case, settings, run)
+    strength, _ = build_documents(bracketed_contact, case, settings, run)
+    for key in ("stress_range_arc_m", "dynamic_arc_min_m", "dynamic_arc_max_m",
+                "arc_length_m", "utilisation", "stress_range_MPa", "fibre_deg"):
+        changed = copy.deepcopy(strength)
+        changed["touchdown"][key] = bad
+        with pytest.raises(ValueError):
+            validate_document(changed, "strength")
+    settings["analysis_type"] = "static"
+    settings.pop("sea_state")
+    bracketed_contact.update(touchdown_arc_length=[15], earlier_contacts=[[]])
+    strength, _ = build_documents(bracketed_contact, case, settings, run)
+    strength["touchdown"]["contact_arc_m"] = bad
+    with pytest.raises(ValueError):
+        validate_document(strength, "strength")
+
+
+def test_numpy_stations_and_missing_column(case, settings, bracketed_contact, run):
+    bracketed_contact["touchdown_arc_length"] = [np.int32(15)] * 3
+    bracketed_contact["contact_nodes"] = np.array([0, 5, 15, 25, 30], dtype=np.int32)
+    strength, _ = build_documents(bracketed_contact, case, settings, run)
+    assert strength["touchdown"]["dynamic_arc_min_m"] == 15
+    with pytest.raises(ValueError, match="contact nodes"):
+        build_documents({**bracketed_contact, "contact_nodes": np.ma.masked_all(5)},
+                        case, settings, run)
+    bracketed_contact["profiles"]["von_mises_stress"].pop("max")
+    with pytest.raises(ValueError):
+        build_documents(bracketed_contact, case, settings, run)
+
+def test_numeric_case_row_and_profile_types(case, settings, snapshot, run):
+    for value in (np.bool_(True), np.complex128(1), np.timedelta64(1, "s"), "1_0", None):
+        with pytest.raises(ValueError, match="fatigue_stationary_seconds"):
+            _row_float({"fatigue_stationary_seconds": value}, "fatigue_stationary_seconds")
+    for column in (np.ma.array([0, 10, 20, 30], mask=True), [0, 10, 20, np.timedelta64(30, "s")],
+                   [0, 10, 20, True], [None] * 4, [float("nan")] * 4, [0, 10, 20, 30j]):
+        snapshot["arc_length"] = column
+        with pytest.raises(ValueError):
+            build_documents(snapshot, case, settings, run)
+
+
+def test_numpy_scalars_survive_export_and_retry(tmp_path, case, settings, snapshot):
+    case["fatigue_stationary_seconds"] = np.int32(3600)
+    settings.update(smys_MPa=np.int32(450), fibres_deg=[np.int32(0), np.int32(180)])
+    snapshot["touchdown_arc_length"] = np.array([20, 20, 20], dtype=np.int32)
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.touch()
+    inp.touch()
+
+    class Adapter:
+        def read(self, *args):
+            return snapshot
+
+    args = sim, inp, case, settings, tmp_path / "out", Adapter()
+    paths = export_results(*args)
+    assert export_results(*args) == paths
+    assert read_document(paths[0])["touchdown"]["utilisation"] == pytest.approx(180 / 360)
+
+
+def test_contact_nodes_must_be_ordered(case, settings, bracketed_contact, run):
+    bracketed_contact["contact_nodes"] = [0, 15, 5, 25, 30]
+    with pytest.raises(ValueError, match="contact nodes"):
+        build_documents(bracketed_contact, case, settings, run)

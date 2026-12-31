@@ -10,6 +10,7 @@ import re
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader, orcaflex_dump
 from digitalmodel.workflows.installation_added_mass_bracket import read_pinned
 from digitalmodel.workflows.installation_added_mass_materialize import verify_solver
@@ -259,7 +260,7 @@ def prepare_numerical_checks(api,plan_path,plan_sha256,compact_output,expanded_o
         _json(compact/f"{case['id']}.json",receipt);cases.append(receipt)
     _reverify(plan_path,plan_sha256,plan,anchors,expanded)
     result=dict(status='native_verified_not_run',engineering_acceptance='NOT EVALUATED',plan_sha256=plan_sha256,
-        solver=identity,generator_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),cases=cases,evidence=evidence,
+        solver=identity,generator_sha256=source_text_sha256(__file__),cases=cases,evidence=evidence,
         source_anchors=plan['source_anchors'],limitations=['No statics or dynamics performed; no numerical or engineering acceptance inferred.',
         'Compact variations reference external pinned masters; regeneration requires the retained source chain.'])
     _json(compact/'manifest.json',result)

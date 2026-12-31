@@ -1,7 +1,7 @@
 # Full-Estate STEP Dedup — Tier-A results
 
 **Issues:** [#1007](https://github.com/vamseeachanta/digitalmodel/issues/1007) (dedup) · [#1017](https://github.com/vamseeachanta/digitalmodel/issues/1017) (shape-similarity spike) · scales the [Tier-A probe](./cad-ai-spike.md).
-**Where:** ace-linux-1, `cadpilot` env (pythonocc/OCCT 7.9), license-free, no ML. **Privacy:** paths reported as SHA-ids +
+**Where:** the Linux development workstation, `cadpilot` env (pythonocc/OCCT 7.9), license-free, no ML. **Privacy:** paths reported as SHA-ids +
 top-folder only.
 
 ## Method

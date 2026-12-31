@@ -90,11 +90,12 @@ def dispersion_wavenumber(period: float, depth: float) -> float:
         Wavenumber k (rad/m).
 
     Raises:
-        ValueError: If period or depth is a boolean (#6393) or is not
+        ValueError: If period or depth is a boolean or a boolean array
+            (#6393) or is not
             finite and positive.
     """
     for name, value in (("period", period), ("depth", depth)):
-        if isinstance(value, (bool, np.bool_)):
+        if _holds_boolean(value):
             raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not math.isfinite(period) or period <= 0.0:
         raise ValueError(f"period must be finite and positive, got {period}")
@@ -115,6 +116,33 @@ def dispersion_wavenumber(period: float, depth: float) -> float:
         if abs(step) < 1e-15 * max(k, 1.0):
             break
     return k
+
+
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
 
 
 def shallow_water_absorption_status(period: float, depth: float) -> Dict[str, Any]:

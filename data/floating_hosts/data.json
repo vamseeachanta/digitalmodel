@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "database": "floating_hosts",
+  "units": {
+    "loa_m": "m",
+    "beam_m": "m",
+    "depth_m": "m",
+    "draft_m": "m",
+    "displacement_t": "t"
+  },
+  "conventions": {
+    "null": "not established; never assumed zero",
+    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; the source revision and locator of each held value of the Wikipedia rows are in reread.json",
+    "loa_m": "length overall; for the semi-submersible row, the hull length the source gives",
+    "draft_m": "operating draft as the source gives it",
+    "estimates": "radii of gyration and centres of gravity in data/vessels are estimates and are not carried here"
+  },
+  "coverage_gaps": [
+    {
+      "host_type": "spar",
+      "status": "not established",
+      "reason": "the two spar records in data/vessels give dimensions only from secondary web summaries, which data/vessels/processed/particulars.csv does not carry"
+    },
+    {
+      "host_type": "tlp",
+      "status": "not established",
+      "reason": "no TLP record in data/vessels"
+    }
+  ],
+  "records": [
+    {
+      "id": "terra_nova_fpso",
+      "status": "cited",
+      "vessel_record": "floating_terra_nova_fpso",
+      "name": "Terra Nova FPSO",
+      "host_type": "fpso",
+      "principal_dimensions": {
+        "loa_m": 292.2,
+        "beam_m": 45.5,
+        "depth_m": null,
+        "draft_m": null,
+        "displacement_t": 193000.0
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "terra_nova_fpso-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "draft_m",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "searose_fpso",
+      "status": "cited",
+      "vessel_record": "floating_searose_fpso",
+      "name": "SeaRose FPSO",
+      "host_type": "fpso",
+      "principal_dimensions": {
+        "loa_m": 258.0,
+        "beam_m": 46.0,
+        "depth_m": null,
+        "draft_m": 18.043,
+        "displacement_t": 190102.0
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "searose_fpso-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "fpso_noble_seillean",
+      "status": "cited",
+      "vessel_record": "floating_fpso_noble_seillean",
+      "name": "FPSO Noble Seillean",
+      "host_type": "fpso",
+      "principal_dimensions": {
+        "loa_m": 249.7,
+        "beam_m": 37.0,
+        "depth_m": 19.8,
+        "draft_m": 11.54,
+        "displacement_t": 79600.0
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "fpso_noble_seillean-1"
+      ],
+      "gaps": [
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "fdpso_azurite",
+      "status": "cited",
+      "vessel_record": "floating_fdpso_azurite",
+      "name": "FDPSO Azurite",
+      "host_type": "fdpso",
+      "principal_dimensions": {
+        "loa_m": 322.22,
+        "beam_m": 56.0,
+        "depth_m": 29.5,
+        "draft_m": 19.667,
+        "displacement_t": null
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "fdpso_azurite-1"
+      ],
+      "gaps": [
+        "displacement_t",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "yavuz_drillship",
+      "status": "cited",
+      "vessel_record": "floating_yavuz_drillship",
+      "name": "Yavuz (drillship)",
+      "host_type": "drillship",
+      "principal_dimensions": {
+        "loa_m": 229.19,
+        "beam_m": 36.0,
+        "depth_m": null,
+        "draft_m": 14.7,
+        "displacement_t": null
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "yavuz_drillship-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "displacement_t",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "fatih_drillship",
+      "status": "cited",
+      "vessel_record": "floating_fatih_drillship",
+      "name": "Fatih (drillship)",
+      "host_type": "drillship",
+      "principal_dimensions": {
+        "loa_m": 229.19,
+        "beam_m": 36.0,
+        "depth_m": null,
+        "draft_m": 16.1,
+        "displacement_t": null
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "fatih_drillship-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "displacement_t",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "thunder_horse_pdq",
+      "status": "cited",
+      "vessel_record": "floating_thunder_horse_pdq",
+      "name": "Thunder Horse PDQ",
+      "host_type": "semi-submersible",
+      "principal_dimensions": {
+        "loa_m": 136.0,
+        "beam_m": 112.0,
+        "depth_m": null,
+        "draft_m": 30.0,
+        "displacement_t": 130000.0
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "thunder_horse_pdq-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "fsru_independence",
+      "status": "cited",
+      "vessel_record": "floating_fsru_independence",
+      "name": "FSRU Independence",
+      "host_type": "fsru",
+      "principal_dimensions": {
+        "loa_m": 294.0,
+        "beam_m": 46.0,
+        "depth_m": null,
+        "draft_m": 12.6,
+        "displacement_t": null
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "fsru_independence-1"
+      ],
+      "gaps": [
+        "depth_m",
+        "displacement_t",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    },
+    {
+      "id": "drill_gustoprd12000_1",
+      "status": "cited",
+      "vessel_record": "drill_gustoprd12000_1",
+      "name": "GustoMSC PRD12000-class DP drillship (class-level record)",
+      "host_type": "drillship",
+      "principal_dimensions": {
+        "loa_m": 187.45,
+        "beam_m": 39.01,
+        "depth_m": null,
+        "draft_m": 9.91,
+        "displacement_t": null
+      },
+      "fairlead_positions": null,
+      "hang_off_positions": null,
+      "hull_library_id": null,
+      "rao_set": null,
+      "citation_ids": [
+        "drill_gustoprd12000_1-1",
+        "drill_gustoprd12000_1-2",
+        "drill_gustoprd12000_1-3"
+      ],
+      "gaps": [
+        "depth_m",
+        "displacement_t",
+        "fairlead_positions",
+        "hang_off_positions",
+        "hull_library_id",
+        "rao_set"
+      ]
+    }
+  ]
+}

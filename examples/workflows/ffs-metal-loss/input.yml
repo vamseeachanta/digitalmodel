@@ -16,6 +16,8 @@ default:
 ffs_assessment:
   input_units: in
   row_spacing_in: 1.0
+  output_dir: results          # writes results/ffs-metal-loss-report.html (#2180)
+  report_date: '2026-09-25'    # document date; quoted so it stays a string
   component:
     component_id: LINE-001
     design_code: B31.8

@@ -1,0 +1,1 @@
+- General Dunkirk Sand Model PISA calibration (p, m, H_B, M_B) re-read first-hand from Burd et al. (2020) Table 6, p. 1060, and pinned in a test; every held value matches, and the calibration range (2 <= L/D <= 6, 5 <= h/D <= 15, 45% <= DR <= 90%) is recorded (slice of #7317).

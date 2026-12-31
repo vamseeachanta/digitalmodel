@@ -273,6 +273,7 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
         return
     offset = 0
     unresolved_precision = False
+    first_error = None
     for section, count in zip(sections, counts):
         section_length = fsum(chords[offset:offset + count])
         error = abs(section_length - section["Length"]) / section["Length"]
@@ -280,13 +281,19 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
             section_length, fsum(chord_roundoff[offset:offset + count]) + ulp(section_length),
             section["Length"], ulp(section["Length"]),
         )
-        if status == "FAIL":
-            add("sections", "FAIL", "Section polyline length differs from owning section",
-                error, ARC_LENGTH_RELATIVE_LIMIT)
+        # A later overflow must take precedence over a finite mismatch:
+        # only a finite geometry finding can be waived for a starting guess.
+        if not isfinite(error):
+            add("sections", "FAIL", "Section relative error exceeds finite range")
             return
+        if status == "FAIL" and first_error is None:
+            first_error = error
         unresolved_precision |= status == "NOT_EVALUATED"
         offset += count
-    if unresolved_precision:
+    if first_error is not None:
+        add("sections", "FAIL", "Section polyline length differs from owning section",
+            first_error, ARC_LENGTH_RELATIVE_LIMIT)
+    elif unresolved_precision:
         add("sections", "NOT_EVALUATED", "Coordinate precision is insufficient for the length limit")
     else:
         add("sections", "PASS", "Node count and each section polyline length agree")

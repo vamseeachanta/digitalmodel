@@ -1,0 +1,1 @@
+- The CP command line gains `design --checked` (assumption ledger and output checks) and `--ledger-out` to save the ledger; the synthetic example ledger is committed as a demo artifact (part of #689).

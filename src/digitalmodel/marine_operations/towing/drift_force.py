@@ -82,7 +82,7 @@ def drift_force(
 
     Velocities and wave drift take two finite real components; densities are
     finite positive real scalars. Inputs are refused as in :class:`Flow`, and
-    a component or total that overflows a float raises ValueError.
+    a component, total or resultant that overflows a float raises ValueError.
     """
     wave = vector("wave_drift_n", wave_drift_n)
     loads = DriftForce(
@@ -91,6 +91,7 @@ def drift_force(
         wave,
     )
     _finite_result("total drift force", loads.total_n)
+    _finite_result("drift force resultant", (loads.resultant_n,))
     return loads
 
 

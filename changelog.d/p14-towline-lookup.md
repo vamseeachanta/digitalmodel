@@ -1,0 +1,1 @@
+- The seven towline lookup tables cover 694,042 cells with no violations of 109 invariants. The unit tables give a median required-pull error of 0.048 % over 2,000 sampled cases. The rebuild includes the fixes for #6399, #6400 and #6401. The recorded tool outputs use the earlier air density and differ by up to 0.164 %. See `docs/lookup/towline/README.md`.

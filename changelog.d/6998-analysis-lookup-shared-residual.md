@@ -1,0 +1,1 @@
+- ANSYS analysis lookup decides the independent comparison (|actual - expected| <= absolute tolerance, AC-07) with the shared `absolute_residual` operator; a negative tolerance is still refused and verdicts are unchanged (#6998).

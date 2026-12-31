@@ -83,11 +83,23 @@ def test_missing_case_model_is_refused_before_any_file_is_written(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("bad", [None, True, np.bool_(True), 1, np.int32(1), float("nan"), 1j,
-                                 b"x", "", datetime.timedelta(1),
+class _FsPath:
+    """An os.PathLike whose file-system path is ``text`` (its str() is the repr)."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def __fspath__(self):
+        return self.text
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), 1, np.int32(1), float("nan"),
+                                 np.float64("nan"), 1j, b"x", "", _FsPath(""), _FsPath(b"x"),
+                                 _FsPath(b""), datetime.timedelta(1), datetime.date(2026, 1, 1),
                                  datetime.datetime(2026, 1, 1), np.ma.masked])
 @pytest.mark.parametrize("argument", ["campaign", "output"])
-def test_non_path_arguments_are_refused(tmp_path, bad, argument):
+def test_non_path_arguments_are_refused(tmp_path, monkeypatch, bad, argument):
+    monkeypatch.chdir(tmp_path)  # an empty path must not fall back to the cwd
     kwargs = {"campaign": CAMPAIGN, "output": tmp_path}
     kwargs[argument] = bad
     with pytest.raises(TypeError, match=argument):

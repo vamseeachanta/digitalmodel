@@ -10,8 +10,9 @@ changed leaf whose derived result equals the baseline has no effect; an added ke
 warning that names it is accepted silently.
 
 Run with Python 3.12 on Linux. Every run is forked, has a deadline and writes
-only below a temporary directory (the runner's own contract). Results go to the
-CSV named by --output; nothing in the repository is changed.
+only below a temporary directory (the runner's own contract; relative
+``output:`` paths are rebased there too, #1142). Results go to the CSV named by
+--output; nothing in the repository is changed.
 """
 
 from __future__ import annotations
@@ -168,6 +169,23 @@ def _platform_screen_light():
 LIGHT = {"platform-screen": _platform_screen_light}
 
 
+def contained(cfg, root):
+    """``cfg`` with each relative ``output:`` path rebased below ``root`` (#1142).
+
+    The embedded engine rebases its own folders, but ``fowt-mooring`` resolves
+    ``output.summary_json`` against the working folder and ``fpso-mooring-full``
+    its ``output:`` paths against the checkout root. Absolute paths and other
+    values are kept.
+    """
+    cfg = copy.deepcopy(cfg)
+    output = cfg.get("output")
+    if isinstance(output, dict):
+        for key, value in output.items():
+            if isinstance(value, str) and value and not Path(value).is_absolute():
+                output[key] = str(Path(root) / value)
+    return cfg
+
+
 def run(row, cfg, light=False):
     """Fingerprint and warnings of one run, or the exception class name.
 
@@ -184,7 +202,7 @@ def run(row, cfg, light=False):
     try:
         if light:
             LIGHT[row["id"]]()
-        cfg_base = engine(cfg=copy.deepcopy(cfg), embed=True, root_folder=root,
+        cfg_base = engine(cfg=contained(cfg, root), embed=True, root_folder=root,
                           log_to_file=False)
         return fingerprint(cfg_base, cfg, root), []
     except BaseException as exc:  # noqa: BLE001 - the class name is the finding

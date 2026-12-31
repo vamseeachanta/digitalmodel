@@ -29,6 +29,11 @@ is never assigned to permanent cement.</p>
 <tr><td>3</td><td>2026-11-03</td><td>Reject envelopes with no cement above inflow even when the supplied coverage minimum is zero.</td></tr>
 <tr><td>4</td><td>2026-12-24</td><td>Add the barrier-envelope count per well state (issue 3831).</td></tr>
 <tr><td>5</td><td>2026-12-24</td><td>Add P&amp;A plug placement per zone kind from a caller rule table (issue 3831).</td></tr>
+<tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
+<tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
+<tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
+<tr><td>9</td><td>2026-12-24</td><td>Envelope count per state: an element unverified anywhere in the state is unverified in every envelope; a state passes when any element-disjoint set of the required size qualifies (issue 3831, follow-up to PR 6915).</td></tr>
+<tr><td>10</td><td>2026-12-25</td><td>Plug placement: raise only when the reference is shallower than the above-minimum; otherwise a required top above MD 0 is set to MD 0 and the base extends to the length-minimum (follow-up to PR 7047).</td></tr>
 </tbody>
 </table>
 
@@ -61,10 +66,15 @@ selected criteria, rejected-barrier reasons and citation sidecars.</p>
 <p><code>assess_well_states</code> takes each <code>WellState</code> with its
 <code>BarrierEnvelope</code> list and a <code>TwoBarrierCriteria</code>: the
 required number of envelopes (a caller input; two is the common principle) and
-its basis. An envelope qualifies when every element is verified. A state fails
-with <code>envelope_count</code> when too few envelopes qualify, and with
-<code>shared_element</code> when one element name appears in two qualified
-envelopes. Element acceptance and element position are not assessed.</p>
+its basis. An element name stands for one physical element in the state, so it
+counts as verified only when every occurrence of that name in the state is
+verified. An envelope qualifies when every element counts as verified. A state
+passes when the required number of qualified envelopes can be chosen so that no
+element name appears in more than one of them; extra qualified envelopes that
+overlap that set do not fail the state. A state fails with
+<code>envelope_count</code> when too few envelopes qualify, and with
+<code>shared_element</code> when enough qualify but no set of the required size
+is element-disjoint. Element acceptance and element position are not assessed.</p>
 
 <h2>P&amp;A plug placement per zone kind</h2>
 <p><code>plug_placement</code> takes a <code>PlugZone</code> (reservoir, liner
@@ -75,8 +85,64 @@ and basis. No standard value is embedded. The required interval has base =
 reference + below-minimum and top = min(reference - above-minimum, base -
 length-minimum). <code>check_plug_placement</code> reports
 <code>plug_length</code>, <code>above_reference</code> and
-<code>below_reference</code> (each limit inclusive). <code>flow_zone</code>
-builds the <code>FlowZone</code> for the permanent-barrier screen above.</p>
+<code>below_reference</code> (each limit inclusive within float round-off of
+64 machine epsilons of the largest depth involved). The rule needs the reference
+at or below the above-minimum (within round-off): when the reference is
+shallower than the above-minimum, no interval in the well meets the rule and
+both functions raise <code>ValueError</code>. When only base - length-minimum
+lies above MD 0, the required top is MD 0 and the base extends to the larger
+of reference + below-minimum and the length-minimum, which is still the
+shortest interval that meets all three limits.
+<code>flow_zone</code> builds the <code>FlowZone</code> for the
+permanent-barrier screen above. That screen has no below-reference criterion:
+the below-reference rule is checked only by <code>check_plug_placement</code>.
+A passing plug must reach the reference, so a second, shallower plug that the
+screen counts toward the required number gives <code>below_reference</code>
+in <code>check_plug_placement</code>.</p>
+
+<h2>Barrier pressure-test acceptance</h2>
+<p><code>assess_pressure_test</code> compares one recorded hold with a caller
+<code>PressureTestCriteria</code>: test pressure, hold minutes, allowed decline
+and basis. No standard value is embedded. Pressures share one unit of the
+caller's choice, and times are in minutes. The hold starts at the first reading. The
+end pressure is linearly interpolated at start + hold, and readings after that
+are ignored. The decline is start minus end, so a rise gives a negative decline
+and passes; the stabilisation trend, thermal correction and volumes are not
+assessed. The minimum covers every reading in the hold and the interpolated
+end. Defects: <code>below_test_pressure</code> (minimum below the test
+pressure), <code>decline</code> (decline above the allowance) and
+<code>short_record</code> (record ends before the hold; the end is then the
+last reading). Each limit is inclusive within float round-off of 64 machine
+epsilons of the largest value involved, so a decline equal to a decimal
+allowance (34.5 &minus; 34.4 against 0.1) passes, and so does a record that
+ends on the hold end when its times were converted from seconds (133/60 to
+1033/60 min against a 15-min hold).</p>
+<p>Hand check (synthetic): readings 5000, 4990, 4982 and 4975 at 0, 5, 10 and
+15 min, with a 12-min hold. End = 4982 + (4975 &minus; 4982) &times; 2/5 = 4979.2.
+Decline = 5000 &minus; 4979.2 = 20.8, and the minimum is 4979.2. With a test pressure of 4900 and an
+allowance of 21 the hold passes.</p>
+
+<h2>Cement-bond length acceptance</h2>
+<p><code>assess_cement_bond</code> compares a bond log (measured depth against a
+bond index from 0 to 1) with a caller <code>CementBondCriteria</code>: the
+minimum bond index for a sample to count as bonded, the minimum continuous
+bonded length and the basis. No standard value is embedded. Depths share one
+length unit of the caller's choice. A segment between two consecutive samples
+is bonded only when both end samples reach the index minimum (inclusive). A
+run of bonded segments is measured as its base depth minus its top depth, and
+the longest run decides acceptance; the shallowest is reported when runs tie
+within round-off. The length minimum is inclusive within float round-off of 64
+machine epsilons of the largest value involved, so a run from 2040.7 to 2050.7
+passes a 10 minimum while a run one 0.1 step shorter fails. How the bond index
+is derived (amplitude, impedance or attenuation), its calibration and the
+position of the interval against a zone are not assessed. The defect is
+<code>bond_length</code>.</p>
+<p>Hand check (synthetic): depths 1000 to 1060 at 10 with bond indices 0.9,
+0.85, 0.6, 0.9, 0.95, 0.8 and 0.82, and an index minimum of 0.8. The bonded
+samples are 1000, 1010, 1030, 1040, 1050 and 1060, so the bonded segments are
+1000&ndash;1010 (10) and 1030&ndash;1060 (30). The longest run is 30, the total
+bonded length 40 and the logged length 60; with a length minimum of 25 the log
+passes, and with 31 it fails.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.
@@ -104,12 +170,15 @@ each WBE/mode pair has one event ID even when used on several connections.
 Assigning independent IDs to repeated appearances of the same physical failure
 would understate shared-event probability. Topology completeness and omitted
 failure modes require external review.</p>
-<pre>PFDavg = lambda_DU [1/h] * proof_test_interval [h] / 2
+<pre>x = lambda_DU [1/h] * proof_test_interval [h]
+PFDavg = 1 - (1 - exp(-x)) / x for x > 0, or 0 at x = 0
 P(path) = product of distinct event probabilities on that path
 P(sink | source demand) = Boolean union of minimal event sets
 ranking score = P(sink | source demand) * supplied consequence weight</pre>
 <p>The model assumes constant DU rates, full proof-test coverage, negligible
-restoration time and uniformly timed demands. The upper rate times interval
+restoration time and uniformly timed demands. The exponential failure model is
+an assumption and the PFDavg expression is its derivation over one interval;
+NUREG-0492 chapter XI gives only the first-order limit lambda_DU * tau / 2. The upper rate times interval
 must be at most 0.1 for unfailed events. Products of average PFDs additionally assume independent
 random test phases; synchronized testing can produce a different joint average.
 Permanently abandoned barriers without proof testing cannot use this formula
@@ -120,8 +189,7 @@ AC, the result is qA*(qB+qC-qB*qC), rather than a sum of path probabilities.
 Each minimal set retains one representative geometric route and its own PFD.
 Traversal and graph limits raise an error rather than return a partial ranking.</p>
 <p>Known failed elements use <code>known_failed=True</code> and probability 1.
-Their rate band and proof-test interval are retained as input metadata but are
-not evaluated; an observation of failure supersedes the rate approximation.
+Their observed state supersedes rate estimates. The ranking omits unused rate citations.
 Unknown data must not be entered as zero. Distinct event IDs require an explicit
 <code>independence_basis</code>. Repeated IDs remain shared. Distinct events
 with the same declared common-cause group are rejected; a specified common
@@ -183,7 +251,7 @@ current jurisdiction-specific values and applicability require supplied criteria
 <li>SINTEF <em>PDS Data Handbook</em>, 2021 edition, section 4.4.1.
 Reference only; no rates, intervals or mode fractions are reproduced.</li>
 <li><a href="https://www.nrc.gov/regulations-legislation/nureg-series-publications/publications-prepared-by-nrc-staff/sr0492">NRC Fault Tree Handbook, NUREG-0492, January 1981</a>,
-chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and periodic-test unavailability.</li>
+chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and the first-order periodic-test unavailability lambda * tau / 2.</li>
 <li><a href="https://www.iso.org/standard/63192.html">ISO 16530-1:2017, public scope</a>:
 life-cycle governance frame, including abandonment. No proprietary risk-ranking method is implemented.</li>
 <li><a href="https://patents.google.com/patent/US20160024896A1/en">US20160024896A1 public patent text</a>:

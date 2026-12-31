@@ -1,0 +1,1 @@
+- `geotechnical.tabulated_py` refuses a number or None in place of a ratio array (F39) and a scaled knot that overflows or underflows to zero (F40) with ValueError; the geotechnical module report revision U works the tabulated p-y adapter by hand (#7103). Earlier revisions' values are unchanged.

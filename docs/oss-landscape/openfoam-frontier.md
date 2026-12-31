@@ -109,6 +109,8 @@ Findings:
 
 Issues opened: pyGCS [#5769](https://github.com/vamseeachanta/digitalmodel/issues/5769), SALib [#5770](https://github.com/vamseeachanta/digitalmodel/issues/5770).
 
+SALib matched cases against closed-form Sobol and exact Morris-grid values: [salib-matched-cases.md](salib-matched-cases.md).
+
 ## 4. Recommendation and risks
 
 | Rank | Action | Verdict | Risk | Mitigation |
@@ -207,3 +209,74 @@ Findings:
 - When a deterministic oscillation has a fundamental at the stated period, the half-period block standard error is about 320 times the actual RMS error of the mean (0.0303 against 9.4 × 10⁻⁵). The estimate is large, not small, so coverage remains 100 %. Mean Cd in VS-01 does not show this because Cd oscillates at twice the shedding frequency, so each half-period block contains a whole Cd cycle. For the LTS hull-force wobble, whose period is the stated period, the reported standard error is therefore an upper bound and not an estimate. The settled-window half range should be quoted alongside it.
 - pymbar applies a noise model to every signal. A disagreement of more than a factor of 2 therefore identifies a deterministic oscillation or a short record, and in both cases the standard error is `not established` by either tool alone.
 - pymbar's import prints a JAX banner and a timeseries warning to the console. The pilot suppresses both.
+
+## Update 31 December 2026 (CFD scout, Thursday)
+
+### Answer
+
+1. **ADD cfdverify 0.0.3 (MIT, ORNL) as an optional comparator for the Eça–Hoekstra least-squares uncertainty** ([#9688](https://github.com/vamseeachanta/digitalmodel/issues/9688)). The 22 December report found no open-source comparator for `verification_uncertainty.least_squares_uncertainty`. cfdverify is the first one found. Its finest-grid uncertainty agrees with the repository within 5 % on 4 of 7 grid families: both manufactured families, the ITTC JBC friction family and the committed five-grid sloshing record. It disagrees by 14.4 % on the JBC total-resistance family and by 5.4 to 6.3 % on the two KCS families. In those three cases the comparator reports `NOT_ESTABLISHED`. The repository code stays the calculator, as with pyGCS.
+2. **cfdverify 0.0.3 has three defects that a comparator has to work around.** Its docstring states that the model "has not been fully verified against the original work".
+   - The weighted fits multiply the residual by w instead of √w. The weighted standard deviation is then about 5 times smaller than the Appendix B value of the same fit. Weighted fits therefore win the selection, which explains the JBC total difference.
+   - The result depends on the unit of h. On KCS friction, h = N^(−1/3) gives U = 0.106 and h/h_finest gives U = 0.285, because the optimiser stops after two evaluations on the weighted h + h² fit.
+   - One standard deviation is shared by all quantities passed together.
+
+   The pilot therefore divides h by the finest size and passes one quantity per call.
+3. **ESI OpenFOAM v2612 was released on 16 December 2026**, according to openfoam.com (Current Release and Release history pages). The two earlier reports wrote "not announced" because openfoam.com could not be opened from the research sandbox. The release is source-only. Binary packages and Apptainer images are listed for January 2027.
+   - GPU offload is now in the main code base, built on C++17 `<execution>` with GCC 13 or later.
+   - Offloaded: linear solvers (GAMG with the twoStageGaussSeidel smoother), field algebra and most finite-volume discretisation.
+   - New aDILU and aDIC preconditioners, tested on AMD MI300A and NVIDIA.
+   - GPU results are not guaranteed bit-identical to CPU, and no benchmark numbers are published.
+
+   **WATCH the new `valueConfidence` function object** (GPL, inside OpenFOAM, so external program only). It is described as detecting the initial transient and estimating the statistical error of a time-averaged signal from its bandwidth (Mockett, Knacke and Thiele, ETMM8, 2010). In file mode it is a third comparator for the settled force mean, beside `force_cycle_average` and pymbar (24 December). It was not run here: no OpenFOAM installation in the sandbox.
+4. **No other release changes since 24 December** for the PyPI packages named in this file. The one exception is chaospy 4.3.22 (29 Dec 2026, MIT), a routine release that needs no decision; chaospy stays WATCH.
+
+### New candidates scored
+
+Scales as in Table 2.
+
+| Candidate | URL | SPDX | Activity (latest release; stars; last push) | Validation evidence | Plug-in route | Fit | Mat. | Lic. | Val. | Effort | Verdict |
+|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|
+| cfdverify | github.com/ORNL/cfd-verify | MIT | 0.0.3 (19 Aug 2026, PyPI); 7 stars, 12 commits on main, 12 open issues (GitHub page, 31 Dec 2026) | Own regression test on data digitised from Eça and Hoekstra (2014) Fig. 9; ASME VVUQ 2025 paper (DOI 10.1115/VVUQ2025-151463, *not read*); pilot below | Optional comparator script | 4 | 1 | 5 | 2 | 5 | **ADD** |
+| convergence | github.com/Data-Only-Greater/convergence | not stated on PyPI (*not verified*) | 0.6.7 (20 Nov 2024) | Port of NASA NPARC `verify.f90` (three grids) | — | 1 | 2 | 2 | 3 | 4 | SKIP: duplicates pyGCS |
+| OpenFOAM v2612 `valueConfidence` | openfoam.com/news/main-news/openfoam-v2612/post-processing | GPL-3.0-or-later | v2612 (16 Dec 2026) | Mockett et al. 2010; DrivAer drag example | External program, file mode on `forceCoeffs` output | 3 | 3 | 2 | 3 | 3 | WATCH |
+| OpenFOAM v2612 GPU offload | openfoam.com/news/main-news/openfoam-v2612/infrastructure | GPL-3.0-or-later | v2612 (16 Dec 2026) | No published benchmark; "automatic GPU testing in QA is planned" | Build option of the external solver | 2 | 2 | 2 | 1 | 2 | WATCH |
+| SPUMA (GPU port of OpenFOAM) | arXiv 2512.22215 | not established | Paper, December 2025 | Paper benchmarks (*not read*) | External | 1 | 1 | 1 | 2 | 1 | SKIP: superseded by the v2612 offload |
+
+Table 10. Candidates new since 24 December 2026. Release dates come from PyPI and openfoam.com.
+
+### Pilot: cfdverify beside `least_squares_uncertainty`
+
+Script: `scripts/oss_pilots/openfoam_cfdverify_eh_crosscheck.py`. Test: `tests/scripts/test_openfoam_cfdverify_eh_crosscheck.py`. The tests that need cfdverify skip when it is absent or not at version 0.0.3. Reproduce with:
+
+```bash
+uv venv /tmp/pilot && uv pip install --python /tmp/pilot/bin/python cfdverify==0.0.3 numpy scipy pandas loguru pyyaml pydantic
+PYTHONPATH=src /tmp/pilot/bin/python scripts/oss_pilots/openfoam_cfdverify_eh_crosscheck.py
+```
+
+| Grid family | Published U (ITTC arithmetic) | Repository: fit, p, Fs, U | cfdverify (h/h_finest): fit, p, U | cfdverify, h as given: U | Difference | Verdict |
+|---|---:|---|---|---:|---:|---|
+| ITTC JBC friction × 10³, 5 grids | 0.0118 | weighted p, 1.750, 1.25, 0.01158 | p, 1.710, 0.01171 | 0.01171 | 1.1 % | AGREE |
+| ITTC JBC total × 10³, 5 grids | 0.0286 | p, 0.760, 1.25, 0.02713 | p, 0.670, 0.03102 | 0.03102 | 14.4 % | NOT_ESTABLISHED |
+| ITTC KCS friction × 10³, 6 grids | 0.1186 | h + h², none, 3, 0.2686 | h + h², 0.0004, 0.2854 | **0.1064** | 6.3 % | NOT_ESTABLISHED |
+| ITTC KCS total × 10³, 6 grids | 0.2067 | h + h², none, 3, 0.5006 | h + h², 0.112, 0.4738 | **0.2614** | 5.4 % | NOT_ESTABLISHED |
+| Sloshing frequency (Hz), 5 grids, `sloshing-convergence.json` | — | h + h², 0.164, 3, 0.000398 | h + h², 0.156, 0.000410 | 0.000410 | 3.1 % | AGREE |
+| Manufactured f = 1 + 0.05 h^1.6, h = 1 to 2.5 | 0.0625 exact (1.25 × error) | p, 1.600, 1.25, 0.06250 | p, 1.600, 0.06250 | 0.06250 | 0.0 % | AGREE |
+| Manufactured f = 1 + 0.02 h + 0.01 h², h = 1 to 2.5 | — | weighted p, 1.621, 1.25, 0.03030 | p, 1.616, 0.03032 | 0.03032 | 0.1 % | AGREE |
+
+Table 11. Finest-grid uncertainty from the two implementations. Agreement means a relative difference of 5 % or less. Run on 31 December 2026 with Python 3.12, cfdverify 0.0.3, NumPy and SciPy current; 3.2 s wall for the whole script. ITTC inputs are those of `tests/verification/test_verification_uncertainty.py`. "Published U" for the KCS families uses Fs 1.25, against the rules (see `docs/domains/cfd/numerical-uncertainty.md`, Section 3).
+
+| Diagnostic | Value | Consequence |
+|---|---:|---|
+| Weighted free-order fit, Appendix B σ ÷ cfdverify σ, same fit: JBC friction, JBC total, sloshing | 5.23, 4.69, 4.98 | Weighted fits are favoured in the selection. On JBC total this alone moves p from 0.760 to 0.670 and U by 14.4 % |
+| KCS friction U, h = N^(−1/3) against h/h_finest | 0.1064 against 0.2854 (factor 2.68) | The error model chosen depends on the unit of h. The comparator normalises h |
+| JBC friction U alone against passed together with JBC total | 0.011706 against 0.011774 (0.6 %) | σ is shared across quantities. The comparator passes one quantity per call |
+
+Table 12. cfdverify 0.0.3 defects found by the pilot.
+
+Findings:
+
+- Exact power-law data agree to round-off, so where the two implementations make the same selection, the procedure is coded alike in both. The repository has the published ITTC checks; cfdverify adds an independent code path, which is the purpose of a comparator.
+- Every disagreement comes from the selection between weighted and unweighted fits, and that selection is where cfdverify departs from Appendix B. A disagreement is therefore reported, never averaged. A disagreement does not by itself show the repository to be wrong: on JBC total the repository U (0.0271) is nearer the ITTC value (0.0286) than cfdverify's normalised U (0.0310) is.
+- cfdverify has no oscillation test and searches the order without bounds from p = 1. The repository's bounded order search and oscillation rule therefore have no comparator in either package.
+- The pilot changes no engineering number in the repository. It adds a script and a test.
+- The defects are recorded here only. No report has been made to the project (scout rule: no contact).

@@ -1,0 +1,1 @@
+- CFD pipeline config (four ordered stages) and staged orchestrator with output checks, no solver (#6966).

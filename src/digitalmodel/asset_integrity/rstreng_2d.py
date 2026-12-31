@@ -63,6 +63,7 @@ from digitalmodel.asset_integrity.corroded_pipe import (
     _B31G_MAX_DT,
     rstreng_effective_area,
 )
+from digitalmodel.common.validate import finite_values, positive
 
 # Default safety factor — mirrors corroded_pipe / ASME B31G practice (1.39).
 DEFAULT_SAFETY_FACTOR = 1.39
@@ -166,6 +167,14 @@ class RiverBottom2DResult:
         return self.result.rsf
 
 
+def _positive(name, value):
+    """Reject non-real NumPy scalars before pressure arithmetic or float casts."""
+    try:
+        return positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def project_grid(
     depth_grid: Sequence[Sequence[float]],
     t: float,
@@ -189,7 +198,8 @@ def project_grid(
     Returns:
         1D numpy array ``d_eff`` of length = number of axial stations.
     """
-    grid = np.asarray(depth_grid, dtype=float)
+    t = _positive("t", t)
+    grid = finite_values("depth_grid", depth_grid)
     if grid.ndim != 2 or grid.shape[0] < 2 or grid.shape[1] < 1:
         raise ValueError(
             "depth_grid must be 2D with >=2 axial rows and >=1 circ column."
@@ -205,7 +215,7 @@ def project_grid(
         if circ_weights is None:
             weights = np.ones(n_circ, dtype=float)
         else:
-            weights = np.asarray(circ_weights, dtype=float)
+            weights = finite_values("circ_weights", circ_weights)
             if weights.shape != (n_circ,):
                 raise ValueError(
                     "circ_weights length must equal the number of circ columns."
@@ -218,24 +228,30 @@ def project_grid(
     raise ValueError(f"projection must be one of {_PROJECTIONS}, got {projection!r}.")
 
 
-def _gate_on_raw_grid(
+def _gate_acceptance(
     result: CorrodedPipeResult,
     raw_applicability: Applicability,
-    maop_psi: Optional[float],
+    projection: str,
 ) -> CorrodedPipeResult:
-    """#3279 A43: no numeric pass when the deepest raw cell is outside range.
+    """Withhold passes outside raw applicability or on sensitivity-only runs.
 
     Projection (area weighting) can bring the profile inside the depth range
     while a supplied cell is outside it. A numeric failure is preserved; a
     numeric pass becomes ``None`` (not evaluated). The projected-profile
     ``applicability`` record of the embedded result is left unchanged.
     """
-    if raw_applicability.ok or maop_psi is None or result.acceptable is not True:
+    if result.acceptable is not True:
+        return result
+    if not raw_applicability.ok:
+        gate = "raw_grid_applicability"
+    elif projection == PROJECTION_AREA_WEIGHTED:
+        gate = "sensitivity_only"
+    else:
         return result
     details = {
         **result.details,
         "acceptance_status": "not_evaluated_outside_applicability",
-        "acceptance_gated_by": "raw_grid_applicability",
+        "acceptance_gated_by": gate,
     }
     return replace(result, acceptable=None, details=details)
 
@@ -277,21 +293,29 @@ def rstreng_2d_river_bottom(
         full 1D RSTRENG result. ``within_applicability`` retains its legacy
         projected-profile meaning; use ``applicability`` for decisions.
         ``result.acceptable`` is ``None`` (never ``True``) when the deepest
-        raw grid cell is outside the depth range, even if the projected
-        profile is inside it; a numeric failure stays ``False`` (#3279 A43).
+        raw grid cell is outside the depth range or the projection is
+        sensitivity-only. A numeric failure stays ``False`` (#3279 A43).
     """
     if projection not in _PROJECTIONS:
         raise ValueError(
             f"projection must be one of {_PROJECTIONS}, got {projection!r}."
         )
-    x = np.asarray(axial_positions_in, dtype=float)
-    grid = np.asarray(depth_grid, dtype=float)
+    x = finite_values("axial_positions_in", axial_positions_in)
+    grid = finite_values("depth_grid", depth_grid)
     if grid.ndim != 2 or x.shape != (grid.shape[0],):
         raise ValueError(
             "axial_positions_in length must equal the number of grid rows."
         )
 
+    D = _positive("outside diameter D", D)
+    t = _positive("t", t)
+    smys_psi = _positive("smys_psi", smys_psi)
+    safety_factor = _positive("safety_factor", safety_factor)
+    if maop_psi is not None:
+        maop_psi = _positive("maop_psi", maop_psi)
     d_eff = project_grid(grid, t, projection=projection, circ_weights=circ_weights)
+    if t >= D / 2:
+        raise ValueError("outside diameter D must be finite and exceed twice the nominal wall")
 
     result = rstreng_effective_area(
         D,
@@ -325,7 +349,7 @@ def rstreng_2d_river_bottom(
         raw_max_dt, _B31G_MAX_DT, flag=RAW_DEPTH_FLAG,
         quantity="raw grid max(d)/t", method="ASME B31G raw-measurement",
     )
-    result = _gate_on_raw_grid(result, raw_applicability, maop_psi)
+    result = _gate_acceptance(result, raw_applicability, projection)
 
     assessment = RiverBottom2DResult(
         projection_rule=projection,

@@ -1,0 +1,354 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Named-field steel catenary riser installations (#7289)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "database",
+  "units",
+  "records"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "database": {
+   "const": "scr_field_installations"
+  },
+  "units": {
+   "const": {
+    "water_depth_ft": "ft (report primary value)",
+    "water_depth_m": "m (water_depth_ft x 0.3048)",
+    "nominal_size_in": "in, nominal size as the report states it; null where the report gives none"
+   }
+  },
+  "records": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "status",
+     "citation_id",
+     "field",
+     "host_type",
+     "region",
+     "area_block",
+     "water_depth_ft",
+     "water_depth_m",
+     "riser_type",
+     "service_fluid",
+     "nominal_size_in",
+     "riser_count",
+     "top_termination",
+     "first_installed_year",
+     "gaps"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+     },
+     "status": {
+      "enum": [
+       "cited",
+       "synthetic"
+      ]
+     },
+     "citation_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+     },
+     "field": {
+      "type": "string",
+      "pattern": "\\S"
+     },
+     "host_type": {
+      "enum": [
+       "semisubmersible",
+       "fpso",
+       "spar",
+       "tlp"
+      ]
+     },
+     "region": {
+      "enum": [
+       "gulf_of_mexico"
+      ]
+     },
+     "area_block": {
+      "type": "string",
+      "pattern": "^[A-Z]{2} [0-9]+$"
+     },
+     "water_depth_ft": {
+      "$ref": "#/$defs/positive"
+     },
+     "water_depth_m": {
+      "$ref": "#/$defs/positive"
+     },
+     "riser_type": {
+      "enum": [
+       "production",
+       "export",
+       "oil_export",
+       "gas_export",
+       "injection"
+      ]
+     },
+     "service_fluid": {
+      "anyOf": [
+       {
+        "enum": [
+         "oil",
+         "gas"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nominal_size_in": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/positive"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "riser_count": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "top_termination": {
+      "anyOf": [
+       {
+        "enum": [
+         "flex_joint",
+         "stress_joint"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "first_installed_year": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1900,
+        "maximum": 2100
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gaps": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+       "type": "string",
+       "pattern": "^not established: \\S"
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "citation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "title",
+    "publisher",
+    "url",
+    "catalogue_number",
+    "revision",
+    "date",
+    "page",
+    "table",
+    "source_class",
+    "reuse_terms"
+   ],
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "publisher": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string",
+       "format": "uri",
+       "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "catalogue_number": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revision": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "date": {
+     "type": "string",
+     "format": "date"
+    },
+    "page": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_class": {
+     "enum": [
+      "mill_catalogue",
+      "manufacturer_catalogue",
+      "public_paper",
+      "public_thesis",
+      "public_agency_report",
+      "own_design_basis",
+      "standard_values",
+      "synthetic_fixture"
+     ]
+    },
+    "reuse_terms": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    }
+   },
+   "allOf": [
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "url": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "catalogue_number": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "page": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "table": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "description": "A locator for the values in each referencing row; class declarations require independent source review."
+  },
+  "sources": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "schema_version",
+    "citation_schema",
+    "citations"
+   ],
+   "properties": {
+    "schema_version": {
+     "const": 1
+    },
+    "citation_schema": {
+     "const": "schema.json#/$defs/citation"
+    },
+    "citations": {
+     "type": "object",
+     "propertyNames": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/citation"
+     }
+    }
+   }
+  }
+ }
+}

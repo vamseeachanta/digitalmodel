@@ -3,20 +3,22 @@
 The collapse routine solves the physical root of the existing interaction
 equation. Both external-collapse and combined-loading results now expose
 `standard_compliance: NOT_EVALUATED` and list the unqualified parts of the design
-basis. Combined loading also accepts explicit elastic properties. A passing
-`pass` flag denotes the legacy numerical screen only; it does not qualify a design.
+basis. Combined loading accepts explicit elastic properties. Its `pass` flag
+tests UF <= 1 for the external-overpressure screen. Check the wall and axial
+limits separately before relying on the result.
 
 ## Revision history
 
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-10-21 | Document explicit collapse inputs, assessment limits and an independent arithmetic example to distinguish numerical results from design qualification. |
-| 1 | 2026-12-22 | #5792: `pp` uses f_y = (SMYS - f_y,temp) alpha_U and alpha_fab (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12); the external check drops gamma_inc and uses the other-limit-states gamma_SC row (Eq. 5.10). The worked example sets SMYS = 350/0.96 so f_y stays 350 MPa. |
+| 1 | 2026-12-22 | #5792: `pp` uses f_y = (SMYS - f_y,temp) alpha_U and alpha_fab (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12, corrected in revision 2: p_p is Eq. 5.13); the external check drops gamma_inc and uses the other-limit-states gamma_SC row (Eq. 5.10). The worked example sets SMYS = 350/0.96 so f_y stays 350 MPa. |
+| 2 | 2026-12-24 | Follow-up to #6541: `pp` and alpha_fab cite Eq. 5.13 (Eq. 5.12 is `pel`); the DNV-OS-F101 clause, equation and table numbers on this page are checked against the official October 2013 PDF. Table 5-5 rows are forming routes: HFW takes the ERW row (0.93) and SAWL the row of its forming route (UO or TRB 0.93, UOE 0.85), by Sec. 7 A401; SAWH is not named. No computed value changes. |
 
 ## Method and sources
 
 The public [EPRG paper, Deeper, Longer and Thicker: Challenges for the Design of
-Subsea Pipelines (2022)](https://www.eprg.net/fileadmin/EPRG_Dokumente/00222_Position_Paper_-_Final__EPRG__49__2_29_.pdf),
+Subsea Pipelines (2022)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7),
 section 3.1, equation (3), gives the interaction model:
 
 ```text
@@ -31,11 +33,17 @@ pp  = 2 f_y alpha_fab t/D,   f_y = (SMYS - f_y,temp) alpha_U,  alpha_U = 0.96
 ```
 
 `fy` is taken as the characteristic yield strength of the DNV-OS-F101 (October
-2013) model, attributed to Sec. 5 Eq. 5.4 and Eq. 5.12, with the material
-strength factor 0.96; the temperature derating defaults to zero and alpha_fab
-to 1 (#5792). Before #5792 `pp` used SMYS. Assumed pending verification against
-the licensed text: the factor 0.96, zero elevation correction, and every 2013 clause and
-equation number; only the edition is confirmed. `dnv_external_collapse_check` raises an
+2013) model, Sec. 5 C302, Eq. 5.4, with the material strength factor 0.96
+(Table 5-4); `pel` is Eq. 5.12 and `pp` is Eq. 5.13 (Sec. 5 D402, cubic
+Eq. 5.11, criterion D401 Eq. 5.10). The temperature derating defaults to zero
+and alpha_fab to 1 (#5792); Table 5-5 gives the maximum alpha_fab by forming
+route (seamless 1.00; UO, TRB and ERW 0.93; UOE 0.85). HFW pipe is
+electric-resistance welded (Sec. 7 A401) and takes the ERW row; SAWL pipe takes
+the row of its forming route. For SAWH, which the table does not name, the user
+supplies and documents the value. alpha_fab is used as supplied. Before #5792
+`pp` used SMYS. These DNV-OS-F101 clause, equation and table numbers are checked against the
+official October 2013 PDF (rules.dnv.com). Zero elevation correction remains
+assumed. `dnv_external_collapse_check` raises an
 ovality below 0.005 to 0.005, and the sizing workflow checks collapse on the
 minimum wall t1 = t(1 − f) − c.
 
@@ -107,8 +115,10 @@ At `pc = 28.0 MPa`, the interaction residual is exactly zero:
 ```
 
 The root lies below both component pressures. With no moment or effective
-tension, the legacy combined-loading screen reduces to the pressure ratio:
-`U = abs((0 - 14)/28) = 0.5`. This arithmetic passes the legacy unity comparison;
+tension, the combined-loading screen reduces to the factored pressure term of
+the external-overpressure form (DNV-OS-F101, October 2013, Sec. 5 D607, Eq. 5.28):
+`UF = (1.15 × 1.14 × (14 - 0)/28)² = 0.4297` (#6368; the legacy screen gave
+`abs((0 - 14)/28) = 0.5`). This arithmetic passes the unity comparison;
 standard compliance remains `NOT_EVALUATED`.
 
 Run the executable example with the repository source available:
@@ -117,7 +127,7 @@ Run the executable example with the repository source available:
 PYTHONPATH=src python examples/pipeline_collapse.py
 ```
 
-Expected principal outputs are `28.0 MPa`, utilization `0.5`, and
+Expected principal outputs are `28.0 MPa`, utilization `0.4297`, and
 `NOT_EVALUATED`. The example also prints each outstanding qualification item.
 `test_dnv_collapse_basis.py` executes the same example and compares it against
 the independent hand calculation written in the test docstring.

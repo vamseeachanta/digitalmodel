@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "database": "fixed_wind_supports",
+  "units": {
+    "water_depth_m": "m",
+    "z_m": "m, positive up from still water level",
+    "outer_diameter_m": "m",
+    "wall_thickness_m": "m",
+    "youngs_modulus_pa": "Pa",
+    "density_kg_m3": "kg/m3",
+    "yield_strength_pa": "Pa",
+    "transition_piece_mass_kg": "kg"
+  },
+  "records": [
+    {
+      "id": "iea15-monopile",
+      "status": "cited",
+      "citation_id": "iea15-rwt-ontology",
+      "support_type": "monopile",
+      "turbine": "IEA Wind 15 MW reference turbine",
+      "water_depth_m": 30.0,
+      "water_depth_citation_id": "iea15-rwt-openfast-monopile",
+      "pile_toe_z_m": -75.0,
+      "sections": [
+        {
+          "z_bottom_m": -75.0,
+          "z_top_m": -25.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.055341
+        },
+        {
+          "z_bottom_m": -25.0,
+          "z_top_m": -20.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.053449
+        },
+        {
+          "z_bottom_m": -20.0,
+          "z_top_m": -15.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.051509
+        },
+        {
+          "z_bottom_m": -15.0,
+          "z_top_m": -10.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.049527
+        },
+        {
+          "z_bottom_m": -10.0,
+          "z_top_m": -5.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.047517
+        },
+        {
+          "z_bottom_m": -5.0,
+          "z_top_m": 0.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.045517
+        },
+        {
+          "z_bottom_m": 0.0,
+          "z_top_m": 5.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.043527
+        },
+        {
+          "z_bottom_m": 5.0,
+          "z_top_m": 10.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.042242
+        },
+        {
+          "z_bottom_m": 10.0,
+          "z_top_m": 15.0,
+          "outer_diameter_m": 10.0,
+          "wall_thickness_m": 0.041058
+        }
+      ],
+      "material": {
+        "youngs_modulus_pa": 200000000000.0,
+        "density_kg_m3": 7800.0,
+        "poisson_ratio": 0.3,
+        "yield_strength_pa": 345000000.0
+      },
+      "transition_piece_mass_kg": 100000.0,
+      "outfitting_factor": 1.07,
+      "locator": "components.monopile.outer_shape.outer_diameter, structure.layers[monopile_wall].thickness, reference_axis.z; materials[steel] E, rho, nu, Xy; water depth: IEA-15-240-RWT-Monopile.fst WtrDpth",
+      "gaps": "Soil profile and pile-soil springs are not part of this file; not established."
+    },
+    {
+      "id": "nrel5-oc3-monopile",
+      "status": "cited",
+      "citation_id": "openfast-rtest-oc3-monopile",
+      "support_type": "monopile",
+      "turbine": "NREL 5 MW reference turbine",
+      "water_depth_m": 20.0,
+      "water_depth_citation_id": "openfast-rtest-oc3-monopile",
+      "pile_toe_z_m": null,
+      "sections": [
+        {
+          "z_bottom_m": -20.0001,
+          "z_top_m": 10.0,
+          "outer_diameter_m": 6.0,
+          "wall_thickness_m": 0.06
+        }
+      ],
+      "material": {
+        "youngs_modulus_pa": 210000000000.0,
+        "density_kg_m3": 8500.0,
+        "poisson_ratio": null,
+        "yield_strength_pa": null
+      },
+      "transition_piece_mass_kg": null,
+      "outfitting_factor": null,
+      "locator": "NRELOffshrBsline5MW_OC3Monopile_SubDyn.dat: STRUCTURE JOINTS 1 to 4, MEMBERS 1 to 3, CIRCULAR BEAM CROSS-SECTION PROPERTIES PropSet 1; 5MW_OC3Mnpl_DLL_WTurb_WavesIrr.fst WtrDpth",
+      "gaps": "The r-test model is the pile only, clamped at the mudline (z -20.0001 m): embedded length, soil, Poisson ratio, yield strength, transition piece mass and the tower are not established in this row."
+    }
+  ]
+}

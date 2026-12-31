@@ -1,0 +1,1 @@
+- floating_wind module report revision I: `tradespace_economics`, LCOE per spar variant worked by hand; `variant_lcoe` refuses a non-finite reference steel mass (F22) and `pareto_front_with_lcoe` refuses an objective key that no record holds (F23), part of #7105.

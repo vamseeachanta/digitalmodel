@@ -1,0 +1,1 @@
+- `thermal`: `natick` also refuses inputs for which the lumped hull path cools the gas below the sea (an effectiveness of 1.0, a 5 kW load or an internal h of 100 W/(m2 K) gave a cold aisle below a 10 C sea), and booleans and other non-real inputs; report F6 and revision B say so (follow-up to #7228).

@@ -158,7 +158,7 @@ class CacheClient:
 
     Features:
     - Automatic Redis fallback to in-memory LRU
-    - Pickle serialization for complex objects
+    - JSON serialization on Redis (values that do not round-trip are not cached)
     - TTL support
     - Statistics tracking
     - Cache warming
@@ -265,7 +265,13 @@ class CacheClient:
 
             if self.backend == "redis" and self.redis:
                 # Use Redis
-                serialized = self._encode(value)
+                try:
+                    serialized = self._encode(value)
+                except Exception:
+                    # The new value cannot be stored; drop the old entry so the
+                    # next get is a miss, not the value the caller replaced.
+                    self.redis.delete(key)
+                    raise
                 self.redis.setex(key, ttl, serialized)
             else:
                 # Use memory backend
@@ -285,7 +291,8 @@ class CacheClient:
         these that come back equal from JSON. Refused with ValueError or
         TypeError: tuples, non-str dict keys, NaN and infinity, complex, sets,
         bytes, datetime/timedelta and NumPy scalars or arrays. ``set`` logs a
-        refusal as an error and leaves any earlier entry unchanged.
+        refusal as an error and deletes any earlier entry for the key, so the
+        next ``get`` is a miss.
         """
         text = json.dumps(value, allow_nan=False)
         decoded = json.loads(text)

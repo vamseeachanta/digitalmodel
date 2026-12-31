@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from digitalmodel.common import validate
+
 
 class BoundaryConditionF105(Enum):
     """Span end conditions (F105 Table 6-1)."""
@@ -149,6 +151,45 @@ class PipeSpanInput:
     # (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s and Table 2-2 gives gamma_s = 1.3.
     stress_concentration_factor: float = 1.0
     gamma_s: float = 1.0
+
+    # Coating (#7298), appended likewise. Defaults give the bare steel pipe.
+    # coating_mass_kgm   mass of all coating layers per metre [kg/m], added to the
+    #                    effective mass
+    # hydrodynamic_od_m  outer (coated) diameter [m] for the added mass, the gap
+    #                    ratio e/D, the reduced velocity, Ks, the wave
+    #                    kinematics, the sag ratio delta/D (F105 2006 Sec. 6.7.2)
+    #                    and the in-line L/D factor (Sec. 2.3.3); None = od_m.
+    #                    Bending stiffness and the stress range keep the steel od_m.
+    coating_mass_kgm: float = 0.0
+    hydrodynamic_od_m: float | None = None
+
+    # Concrete stiffness factor CSF (#7298), appended likewise. Opt-in: the default
+    # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 normally
+    # disregards the coating's stiffening. When given (for example from
+    # concrete_stiffening.concrete_stiffness_factor), it enters as assumed for F105 (2006)
+    # Sec. 6.7.2, f1 ~ C1 sqrt(1 + CSF) ..., Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,
+    # and Sec. 6.7.5, A = C4 (1 + CSF) D (Ds - t) E / Leff^2. EI stays the steel
+    # value. Check field-joint bending separately (Sec. 6.2.5 assumed).
+    concrete_stiffness_factor: float = 0.0
+
+
+def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:
+    """Check the opt-in factor before crediting stiffness or computing stress.
+
+    Accepted domain: a finite real scalar >= 0 (Python or NumPy integer or
+    float), through ``digitalmodel.common.validate.non_negative``. Booleans,
+    None, NaN, infinities, text, complex, datetime and timedelta values are
+    refused with ValueError.
+    """
+    try:
+        return validate.non_negative(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def hydrodynamic_diameter(inp: PipeSpanInput) -> float:
+    """Outer diameter seen by the flow [m]: the coated diameter, or od_m when bare."""
+    return inp.od_m if inp.hydrodynamic_od_m is None else inp.hydrodynamic_od_m
 
 
 @dataclass

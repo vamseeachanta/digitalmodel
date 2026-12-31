@@ -1,0 +1,1 @@
+- CI: the PR fast gate selects every test file of `tests/well_access` when `src/digitalmodel/well_access/` or `docs/reports/modules/well_access/` changes, and the marine-ops-other domain gate runs the folder; before, those six files ran only by hand (#9673).

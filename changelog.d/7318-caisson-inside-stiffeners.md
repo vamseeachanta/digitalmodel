@@ -1,0 +1,1 @@
+- `geotechnical.suction_caisson_installation.stiffened_caisson_installation`: suction caisson penetration resistance, underpressure and heave with inside ring stiffeners (DNV-RP-E303 2005, Appendix A, Sections A2.2 and A2.4) (#7318).

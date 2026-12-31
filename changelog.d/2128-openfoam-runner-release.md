@@ -1,0 +1,1 @@
+- Return a failed OpenFOAM run result, with the execution status and original error, when releasing the prebuilt-mesh lock or writing the run manifest fails (#2128).

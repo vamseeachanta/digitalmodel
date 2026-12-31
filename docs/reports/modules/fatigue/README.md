@@ -2,8 +2,15 @@
 
 [index.html](index.html) inventories the public S-N, rainflow, damage and spectral API of
 `src/digitalmodel/structural/fatigue`, works one synthetic example against
-independent hand calculations and records open finding F1. All inputs are
+independent hand calculations and records finding F1, fixed for issue #6738. All inputs are
 synthetic; standard curve values and physical validation are `NOT_EVALUATED`.
+
+The ninth revision updated damage accumulation. Revisions J through M cover
+S-N stress range checks, numeric sequences and large integer coefficients.
+Revision N covers slope and mean stress checks. Revision O checks spectral
+bins and modal inputs and gives zero cyclic range for static spectra.
+Revision Q covers rainflow gaps, masks, gates and range counts.
+The worked example gives the same results.
 
 ## Rebuild
 

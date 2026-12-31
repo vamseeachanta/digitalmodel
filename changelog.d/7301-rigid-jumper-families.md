@@ -1,0 +1,1 @@
+- Rigid jumper and spool family catalogue `data/rigid_jumpers` (inverted-U, M, seabed U, Z spool vertex templates), loader `load_rigid_jumpers`, and solver-neutral case generator `jumper_tools.jumper_cases` with a 24-case worked matrix (#7301).

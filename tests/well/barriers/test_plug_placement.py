@@ -78,7 +78,9 @@ def test_flow_zone_feeds_permanent_screen():
 
 BAD_SCALARS = [True, np.bool_(True), float("nan"), float("inf"), None, "10",
                1 + 2j, datetime.timedelta(1), datetime.datetime(2026, 1, 1),
-               np.ma.masked]
+               np.ma.masked, np.float64("nan"), np.timedelta64("NaT"),
+               np.timedelta64(5, "D"), np.timedelta64(2, "ns"),
+               np.datetime64("2026-01-01")]
 
 
 @pytest.mark.parametrize("bad", BAD_SCALARS)
@@ -127,3 +129,155 @@ def test_zone_table_and_interval_domain():
         check_plug_placement(RES, TABLE, 3000.0, 3000.0)
     with pytest.raises(ValueError):
         check_plug_placement(RES, TABLE, -1.0, 3000.0)
+
+
+def test_required_interval_passes_own_check_decimal_rule():
+    # Review repro A: base = 604.45 + 91.01 = 695.46; top = min(604.45 - 152.4,
+    # 695.46 - 268.68) = min(452.05, 426.78) = 426.78. In floats base - ref is
+    # 91.00999999999999, a few ULP short of 91.01, but within round-off.
+    zone = PlugZone("z", "liner_top", 604.45)
+    table = {"liner_top": PlugRule(1, 268.68, 152.4, 91.01, "b")}
+    top, base = required_plug_interval(zone, table)
+    assert top == pytest.approx(426.78, abs=1e-9) and base == pytest.approx(695.46, abs=1e-9)
+    assert check_plug_placement(zone, table, top, base).defects == ()
+
+
+def test_required_interval_passes_own_check_sweep():
+    # Non-round rules as in the review sweep; every interval within the well
+    # passes its own check, and a 1 mm shortening of either end fails it.
+    rng = np.random.default_rng(6949)
+    checked = 0
+    for _ in range(5000):
+        ref = round(float(rng.uniform(0, 5000)), int(rng.integers(1, 4)))
+        dec = int(rng.integers(0, 3))
+        length = round(float(rng.uniform(1, 300)), dec) or 1.0
+        above = round(float(rng.uniform(1, 200)), dec) or 1.0
+        below = round(float(rng.uniform(0, 100)), dec)
+        zone = PlugZone("z", "reservoir", np.float64(ref))
+        table = {"reservoir": PlugRule(np.int64(1), length, above, below, "b")}
+        try:
+            top, base = required_plug_interval(zone, table)
+        except ValueError:
+            # Judged against the rule, not the code: only ref < min_above is unmeetable.
+            assert ref < above, (ref, length, above, below)
+            continue
+        checked += 1
+        assert check_plug_placement(zone, table, top, base).passes, (ref, length, above, below)
+        assert not check_plug_placement(zone, table, top, base - 1e-3).passes
+        if top >= 1e-3:
+            assert not check_plug_placement(zone, table, top + 1e-3, base).passes
+    assert checked > 4000
+
+
+@pytest.mark.parametrize("top, base, defects", [
+    (1234.4, 1250.0, ()),                       # review repro B: 0.3 above, on the limit
+    (1234.4 + 1e-9, 1250.0, ("above_reference",)),  # 1e-9 m short is still a defect
+    (1234.5, 1250.0, ("above_reference",)),     # 0.2 < 0.3
+])
+def test_caller_value_on_decimal_limit(top, base, defects):
+    zone = PlugZone("r", "reservoir", 1234.7)
+    table = {"reservoir": PlugRule(1, 1.0, 0.3, 0.0, "b")}
+    assert check_plug_placement(zone, table, top, base).defects == defects
+
+
+@pytest.mark.parametrize("ref", [30.0, 0.0, np.int64(99), np.float64(99.9)])
+def test_rule_not_met_below_md_zero_raises(ref):
+    # Shallow rule needs 100 m above the reference: ref 30 would give top -70.
+    zone = PlugZone("sh", "shallow", ref)
+    with pytest.raises(ValueError, match="cannot be met below MD 0"):
+        required_plug_interval(zone, TABLE)
+    with pytest.raises(ValueError, match="cannot be met below MD 0"):
+        check_plug_placement(zone, TABLE, 0.0, float(ref) + 1.0)
+
+
+def test_rule_met_exactly_at_md_zero():
+    # ref 100 = min_above 100: top = min(0, 100 - 50) = 0, base 100.
+    zone = PlugZone("sh", "shallow", 100.0)
+    assert required_plug_interval(zone, TABLE) == (0.0, 100.0)
+    assert check_plug_placement(zone, TABLE, 0.0, 100.0).passes
+    # min_above 0.1 + 0.2 is 0.30000000000000004 in floats, so ref 0.3 gives
+    # top 0.3 - 0.30000000000000004 = -5.6e-17: round-off, clamped to MD 0.
+    tiny = PlugZone("t", "reservoir", 0.3)
+    table = {"reservoir": PlugRule(1, 0.3, 0.1 + 0.2, 0.0, "b")}
+    top, base = required_plug_interval(tiny, table)
+    assert top == 0.0 and check_plug_placement(tiny, table, top, base).passes
+
+
+@pytest.mark.parametrize("count", [np.timedelta64("NaT"), np.timedelta64(5, "D"),
+                                   np.timedelta64(2, "ns"), np.uint8(0)])
+def test_timedelta_or_zero_count_refused(count):
+    with pytest.raises(ValueError, match="required_barriers"):
+        PlugRule(count, 100.0, 50.0, 0.0, "b")
+
+
+def test_numpy_unsigned_count_accepted():
+    rule = PlugRule(np.uint16(2), 100.0, 50.0, 0.0, "b")
+    assert flow_zone(RES, {"reservoir": rule}).criteria.required_barriers == 2
+
+
+@pytest.mark.parametrize("ref, rule, interval, plugs", [
+    # shallow ref 60, rule (100, 50, 0): base 60, top min(10, -40) -> MD 0;
+    # base max(60, 0 + 100) = 100. Plug (0, 100): length 100, above 60, below 40.
+    # Plug (10, 110): length 100, above 50, below 50.
+    (60.0, (100.0, 50.0, 0.0), (0.0, 100.0), [(0.0, 100.0), (10.0, 110.0)]),
+    # liner top ref 80, rule (150, 30, 20): base 100, top min(50, -50) -> MD 0;
+    # base max(100, 150) = 150. Plug (0, 150): length 150, above 80, below 70.
+    (80.0, (150.0, 30.0, 20.0), (0.0, 150.0), [(0.0, 150.0)]),
+    # ref equal to min_above 50, rule (100, 50, 0): top min(0, -50) -> 0, base 100.
+    (np.int64(50), (100.0, 50.0, 0.0), (0.0, 100.0), [(0.0, 100.0)]),
+])
+def test_rule_met_from_md_zero_when_ref_reaches_min_above(ref, rule, interval, plugs):
+    zone = PlugZone("z", "shallow", ref)
+    table = {"shallow": PlugRule(np.uint8(1), *rule, "b")}
+    assert required_plug_interval(zone, table) == interval
+    for top, base in plugs:
+        result = check_plug_placement(zone, table, top, base)
+        assert result.passes and result.defects == ()
+        assert (result.required_top_md_m, result.required_base_md_m) == interval
+    # 1 mm shorter than the required base misses the length limit.
+    assert check_plug_placement(zone, table, 0.0, interval[1] - 1e-3).defects == ("plug_length",)
+
+
+def test_md_zero_boundary_round_off():
+    # round_off(50, 50) = 64 * eps * 50 = 7.1e-13 m.
+    table = {"shallow": PlugRule(1, 100.0, 50.0, 0.0, "b")}
+    assert required_plug_interval(PlugZone("z", "shallow", 50.0 - 1e-13), table) == (0.0, 100.0)
+    with pytest.raises(ValueError, match="shallower than min_above"):
+        required_plug_interval(PlugZone("z", "shallow", 50.0 - 2e-12), table)
+
+
+def test_shallow_sweep_raises_only_when_unmeetable():
+    # Shallow references (0-400 m) as in the after-merge read: a raise must
+    # mean ref < min_above; every returned interval passes its own check and
+    # a plug 1 mm shorter at the base fails.
+    rng = np.random.default_rng(7047)
+    clamped = raised = 0
+    for _ in range(3000):
+        ref = round(float(rng.uniform(0, 400)), int(rng.integers(0, 3)))
+        length = round(float(rng.uniform(1, 300)), 2) or 1.0
+        above = round(float(rng.uniform(1, 200)), 2) or 1.0
+        below = round(float(rng.uniform(0, 100)), 2)
+        zone = PlugZone("z", "liner_top", ref)
+        table = {"liner_top": PlugRule(1, length, above, below, "b")}
+        try:
+            top, base = required_plug_interval(zone, table)
+        except ValueError:
+            assert ref < above
+            raised += 1
+            continue
+        assert ref >= above
+        if top == 0.0:
+            clamped += 1
+            assert base == max(ref + below, length)
+        assert check_plug_placement(zone, table, top, base).passes, (ref, length, above, below)
+        assert not check_plug_placement(zone, table, top, base - 1e-3).passes
+    assert clamped > 100 and raised > 100
+
+
+def test_placement_freezes_validated_scalars():
+    length, ref = np.array(50.), np.array(100.)
+    table = {"shallow": PlugRule(1, length, 10, 5, "field")}
+    zone = PlugZone("S", "shallow", ref)
+    length[...] = ref[...] = np.nan
+    assert zone.reference_md_m == 100
+    assert check_plug_placement(zone, table, 90, 105).defects == ("plug_length",)

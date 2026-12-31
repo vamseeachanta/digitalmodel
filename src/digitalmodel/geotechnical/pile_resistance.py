@@ -37,20 +37,51 @@ import math
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.structural.stress.vm_stress import PipeGeometry
 
 
 def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, (float, int)):
-        raise ValueError(f'{name} must be a finite number')
-    if not math.isfinite(value) or (nonnegative and value < 0):
-        raise ValueError(f'{name} must be finite and nonnegative')
-    return float(value)
+    """Return ``value`` as a float, checked by ``digitalmodel.common.validate``.
+
+    Accepted: a Python or NumPy real scalar (int, float, np.int64, np.float32,
+    a 0-d numeric array) that fits in a float, finite and, by default, at
+    least zero. Refused with ValueError: bool and np.bool_, a masked value,
+    NaN, inf, None, np.timedelta64, np.datetime64, datetime values, complex
+    values, text, and an integer too large for a float.
+    """
+    try:
+        validate.real(name, value)
+    except TypeError as error:
+        raise ValueError(f'{name} must be a finite number') from error
+    except ValueError as error:
+        if isinstance(value, int):
+            raise ValueError(f'{name} must be finite; integer too large for a float') from error
+        raise ValueError(f'{name} must be finite: {error}') from error
+    check = validate.non_negative if nonnegative else validate.finite
+    try:
+        return check(name, value)
+    except ValueError as error:
+        raise ValueError(f"{name} must be finite{' and nonnegative' if nonnegative else ''}") from error
+
+
+def _finite_results(record: object) -> None:
+    """Refuse a result whose finite inputs overflowed to inf or NaN."""
+    for field in fields(record):
+        values = getattr(record, field.name)
+        for value in values if isinstance(values, tuple) else (values,):
+            if value is None:
+                continue
+            try:
+                validate.finite(field.name, value)
+            except ValueError as error:
+                raise ValueError(f'{field.name} overflowed; inputs are too large') from error
 
 
 def _check_fields(record: object) -> None:
+    """Check every field and store it as a float, so later arithmetic is float."""
     for field in fields(record):
-        _finite(getattr(record, field.name), field.name)
+        object.__setattr__(record, field.name, _finite(getattr(record, field.name), field.name))
 
 
 @dataclass(frozen=True)
@@ -81,7 +112,9 @@ def sand_lateral_resistance(point: SandPoint) -> SandLateralResistance:
     """Return shallow/deep sand resistance; API RP 2A, clause not stated in source."""
     shallow = (point.c1_ratio*point.depth_m + point.c2_ratio*point.diameter_m)*point.effective_stress_kpa
     deep = point.c3_ratio*point.diameter_m*point.effective_stress_kpa
-    return SandLateralResistance(shallow, deep, min(shallow, deep))
+    result = SandLateralResistance(shallow, deep, min(shallow, deep))
+    _finite_results(result)
+    return result
 
 
 @dataclass(frozen=True)
@@ -94,17 +127,19 @@ class FrictionCurve:
     points_kpa: tuple[tuple[float, float], ...]
 
     def __post_init__(self) -> None:
-        try:
-            points = tuple(tuple(pair) for pair in self.points_kpa)
-        except TypeError as error:
-            raise ValueError('curve requires strength/friction pairs') from error
-        if len(points) < 2 or any(len(pair) != 2 for pair in points):
+        raw = self.points_kpa
+        if not isinstance(raw, np.ndarray):
+            try:
+                raw = tuple(raw)
+            except TypeError as error:
+                raise ValueError('curve requires strength/friction pairs') from error
+        array = validate.non_negative_values('points_kpa', raw)
+        if array.ndim != 2 or array.shape[0] < 2 or array.shape[1] != 2:
             raise ValueError('curve requires at least two strength/friction pairs')
+        points = tuple((float(strength), float(friction)) for strength, friction in array)
         if points[0] != (0., 0.):
             raise ValueError('curve must start at the origin (0, 0)')
         for strength, friction in points:
-            _finite(strength, 'strength_kpa')
-            _finite(friction, 'friction_kpa')
             if friction > strength:
                 raise ValueError('friction cannot exceed strength')
         if any(b[0] <= a[0] or b[1] < a[1] for a, b in zip(points, points[1:])):
@@ -119,6 +154,8 @@ def cohesive_friction_from_curve(strength_kpa: float, curve: FrictionCurve) -> f
     and its citation belong to the caller. This can represent the older method.
     """
     strength = _finite(strength_kpa, 'strength_kpa')
+    if not isinstance(curve, FrictionCurve):
+        raise ValueError('curve must be a FrictionCurve')
     x, y = zip(*curve.points_kpa)
     return float(np.interp(strength, x, y))
 
@@ -131,14 +168,14 @@ def capped_sand_friction(effective_stress_kpa: float, interface_angle_deg: float
     coefficient, or stress limit is inferred. The caller qualifies
     delta (interface_angle_deg) for the soil and interface conditions.
     """
-    for value, name in ((effective_stress_kpa, 'effective_stress_kpa'),
-                        (interface_angle_deg, 'interface_angle_deg'),
-                        (earth_pressure_ratio, 'earth_pressure_ratio'), (limit_kpa, 'limit_kpa')):
-        _finite(value, name)
-    if interface_angle_deg >= 90:
+    stress = _finite(effective_stress_kpa, 'effective_stress_kpa')
+    angle = _finite(interface_angle_deg, 'interface_angle_deg')
+    ratio = _finite(earth_pressure_ratio, 'earth_pressure_ratio')
+    limit = _finite(limit_kpa, 'limit_kpa')
+    if angle >= 90:
         raise ValueError('interface angle must be below 90 degrees')
-    friction = earth_pressure_ratio * math.tan(math.radians(interface_angle_deg)) * effective_stress_kpa
-    return min(friction, limit_kpa)
+    friction = ratio * math.tan(math.radians(angle)) * stress
+    return min(friction, limit)
 
 
 @dataclass(frozen=True)
@@ -196,7 +233,12 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
     top = _finite(top_depth_m, 'top_depth_m', nonnegative=False)
     load = _finite(load_depth_m, 'load_depth_m', nonnegative=False)
     pivot = _finite(pivot_depth_m, 'pivot_depth_m')
-    nodes = tuple(nodes)
+    try:
+        nodes = tuple(nodes)
+    except TypeError as error:
+        raise ValueError('nodes must be an iterable of ResistanceNode instances') from error
+    if not all(isinstance(node, ResistanceNode) for node in nodes):
+        raise ValueError('nodes must be ResistanceNode instances')
     z = tuple(node.depth_m for node in nodes)
     if len(z) < 2 or any(b <= a for a, b in zip(z, z[1:])):
         raise ValueError('at least two strictly increasing nodes are required')
@@ -248,11 +290,13 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
         bending.append(moment)
         legacy_centroids.append(legacy_centroid)
         legacy_bending.append(legacy_moment)
-    return RigidPileResponse(capacity, tuple(forward), tuple(reverse), flags,
+    result = RigidPileResponse(capacity, tuple(forward), tuple(reverse), flags,
                              tuple(cumulative), tuple(centroids), tuple(shear), tuple(bending),
                              sum(signed)-capacity, sum(f*(depth-load) for f, depth in zip(signed, z)),
                              legacy_centroid_depth_m=tuple(legacy_centroids),
                              legacy_bending_moment_kn_m=tuple(legacy_bending))
+    _finite_results(result)
+    return result
 
 
 @dataclass(frozen=True)
@@ -267,7 +311,12 @@ class PileSection:
     def __post_init__(self) -> None:
         _check_fields(self)
         geometry = PipeGeometry(self.diameter_m, self.wall_thickness_m)
-        if self.bulkhead_area_m2 >= geometry.inner_area:
+        try:
+            inner_area = validate.finite('inner_area_m2', geometry.inner_area)
+            validate.finite('cross_sectional_area_m2', geometry.cross_sectional_area)
+        except (OverflowError, ValueError) as error:
+            raise ValueError('section areas overflowed; diameter_m is too large') from error
+        if self.bulkhead_area_m2 >= inner_area:
             raise ValueError('bulkhead area must be smaller than internal disk area')
 
 
@@ -324,9 +373,11 @@ def axial_components(section: PileSection, inputs: AxialInputs) -> AxialComponen
     open_bearing = min(internal+annulus, full)
     legacy_open_bearing = internal+annulus if internal < full else full
     installation = inputs.outer_friction_kn+internal+annulus
-    return AxialComponents(internal, full, annulus, open_bearing,
+    result = AxialComponents(internal, full, annulus, open_bearing,
                             inputs.outer_friction_kn+full-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+open_bearing-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+inputs.pile_submerged_weight_kn+min(inputs.plug_weight_kn, internal),
                             installation, (installation-inputs.pile_submerged_weight_kn)/geometry.inner_area,
                             legacy_open_end_bearing_kn=legacy_open_bearing)
+    _finite_results(result)
+    return result

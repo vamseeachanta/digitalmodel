@@ -1,0 +1,32 @@
+"""Code-review fixes from the current_loads module report (#7986)."""
+
+import pytest
+
+from digitalmodel.current_loads import (
+    SumProfile,
+    linear_shear_profile,
+    reference_spread,
+    slab_profile,
+    spread_summary,
+)
+
+
+def test_nested_sum_profile_keeps_inner_breakpoints():
+    """F1: V = 0.5 + 0.5 (1 - s/30) above 30 m and 0.5 below, d = 100 m.
+
+    Hand integrals: I0 = int V^2 ds = 30 (1 + 0.5 + 0.25) / 3 + 70 x 0.25 = 35.0 m^3/s^2,
+    I1 = int s V^2 ds = 1343.75 m^4/s^2 (piecewise polynomial, worked in the report).
+    """
+    inner = SumProfile((slab_profile(0.5, 100.0), linear_shear_profile(0.5, 100.0, 0.0, 30.0)))
+    nested = SumProfile((inner,))
+    i0, i1 = nested.integrals(0.0, 100.0)
+    assert i0 == pytest.approx(35.0, rel=1e-12)
+    assert i1 == pytest.approx(1343.75, rel=1e-12)
+
+
+def test_spread_summary_refuses_zero_force_with_value_error():
+    """F2: at zero current every load is zero, so the max/min ratio is undefined."""
+    with pytest.warns(UserWarning):
+        rows = reference_spread(surface_speed=0.0)
+    with pytest.raises(ValueError, match="zero"):
+        spread_summary(rows)

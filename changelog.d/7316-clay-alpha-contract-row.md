@@ -1,0 +1,1 @@
+- `tests/contracts/mcp_ported_functions.yaml` pins `alpha_method_capacity`, the engine of the Deckhand tool `pile_axial_capacity_clay`, at the tool example: an open-ended 1 m pile with a 25 mm wall, 30 m in Su 60 kPa clay, total 4894.680 kN with the plugged tip governing (slice of #7316).
