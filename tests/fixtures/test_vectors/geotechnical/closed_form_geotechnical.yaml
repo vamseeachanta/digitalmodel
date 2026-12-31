@@ -16,8 +16,7 @@ worked_examples:
   source: Robertson, P.K. and Cabal, K.L., Guide to Cone Penetration Testing for Geotechnical Engineering, 7th edition, Gregg
     Drilling LLC, 2022
   source_version: 7th edition (2022)
-  source_section: 'pp. 18 and 31-32: area correction and normalised parameters qt, qn, Rf, Bq. Page, section and equation
-    numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.'
+  source_section: qt on p. 23, Rf on p. 27 and qn and Bq on p. 31.
   formula: qt = qc + u2 (1 - a); qn = qt - sigma_v0; sigma'_v0 = sigma_v0 - u0; Rf = 100 fs/qt; Bq = (u2 - u0)/qn
   inputs:
     qc: 1200000.0
@@ -56,8 +55,7 @@ worked_examples:
   source: Robertson, P.K. and Cabal, K.L., Guide to Cone Penetration Testing for Geotechnical Engineering, 7th edition, Gregg
     Drilling LLC, 2022
   source_version: 7th edition (2022)
-  source_section: pp. 18 and 31-32; negative u2 is a valid measurement and enters the same correction. Page, section and equation
-    numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  source_section: qt on p. 23, Rf on p. 27 and qn and Bq on p. 31.
   formula: qt = qc + u2 (1 - a); qn = qt - sigma_v0; sigma'_v0 = sigma_v0 - u0; Rf = 100 fs/qt; Bq = (u2 - u0)/qn
   inputs:
     qc: 15000000.0
