@@ -75,8 +75,13 @@
     "revision": "O"
   },
   {
-    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
-    "date": "2026-12-30",
+    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
+    "date": "2026-12-29",
     "revision": "P"
+  },
+  {
+    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
+    "date": "2026-12-31",
+    "revision": "Q"
   }
 ]

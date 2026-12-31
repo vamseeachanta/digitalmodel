@@ -24,6 +24,7 @@ from enum import Enum
 from typing import Dict, List, Optional
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 
 # ---------------------------------------------------------------------------
@@ -73,7 +74,7 @@ class ChecklistItem:
     min_value : float
         Minimum acceptable value (inclusive).
     max_value : float
-        Maximum acceptable value (inclusive).
+        Upper bound, inclusive unless max_exclusive is set.
     unit : str
         Physical unit string (e.g. "t", "m", "kJ").
     """
@@ -84,16 +85,27 @@ class ChecklistItem:
     min_value: float
     max_value: float
     unit: str
+    max_exclusive: bool = False
     status: ChecklistStatus = field(default=ChecklistStatus.PENDING, init=False)
     actual_value: Optional[float] = field(default=None, init=False)
 
     def set_value(self, value: float) -> None:
-        """Evaluate the parameter and set pass/fail status."""
-        self.actual_value = value
-        if within_limit(self.min_value, value) and within_limit(value, self.max_value):
+        """Require a finite real reading and finite bounds. Invalid data fail."""
+        self.status = ChecklistStatus.FAIL
+        self.actual_value = None
+        try:
+            reading = finite("value", value)
+            self.actual_value = value
+            lower = finite("min_value", self.min_value)
+            upper = finite("max_value", self.max_value)
+        except (TypeError, ValueError):
+            return
+        upper_ok = (
+            not within_limit(upper, reading)
+            if self.max_exclusive else within_limit(reading, upper)
+        )
+        if within_limit(lower, reading) and upper_ok:
             self.status = ChecklistStatus.PASS
-        else:
-            self.status = ChecklistStatus.FAIL
 
 
 # ---------------------------------------------------------------------------
@@ -344,6 +356,7 @@ def build_wind_foundation_checklist(
                 ),
                 min_value=0.0,
                 max_value=0.05,
+                max_exclusive=True,
                 unit="-",
             ),
         ])

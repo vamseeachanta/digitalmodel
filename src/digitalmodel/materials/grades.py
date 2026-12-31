@@ -396,11 +396,10 @@ def smts_pa(name: str, *, psl: str = "PSL2") -> float:
 # through this module is a *zero value change* consolidation.  Where a snapshot
 # diverges from the canonical ``smys_mpa`` / ``smts_mpa`` above (US-customary
 # ksi rounding, PSL1-vs-PSL2 tensile, and small per-module drift) the LEGACY
-# value is kept as-is.  Every delta is catalogued in
-# ``docs/domains/grade-table-migration-2026-06-28.md`` as a future-convergence
-# candidate; DO NOT "fix" these toward canonical without that sign-off.
+# value is kept as-is. For convergence status and sign-off, see
+# ``docs/domains/grade-table-migration-2026-06-28.md``.
 #
-# Per-module SMYS drift on the low grades (a reconciliation target):
+# Historical SMYS differences at the time of the migration:
 #   X52  -> 358 (riser_config, pipeline_pressure) | 359 (pipeline_skill,
 #           pipe_db, wall_thickness) | 360 canonical ISO
 #   X60  -> 413 (pipeline_pressure) | 414 (others) | 415 canonical ISO
@@ -434,8 +433,8 @@ _LEGACY_RISER_MPA: dict[str, dict[str, float]] = {
     "X80": {"smys_mpa": 552, "smts_mpa": 621},
 }
 
-# subsea.pipeline.pipeline_pressure.MATERIAL_LIBRARY strengths — a third drift
-# variant (X52 358, X60 413, X70 482), MPa.
+# Historical pipeline strengths in MPa. MATERIAL_LIBRARY switched to canonical
+# yield and PSL2 tensile strengths in #1147 and no longer uses this snapshot.
 _LEGACY_PIPELINE_PRESSURE_MPA: dict[str, dict[str, float]] = {
     "X52": {"smys": 358.0, "smts": 455.0},
     "X60": {"smys": 413.0, "smts": 517.0},
@@ -492,8 +491,10 @@ def legacy_riser_pipe_grades_mpa() -> dict[str, dict[str, float]]:
 
 
 def legacy_pipeline_material_library_mpa() -> dict[str, dict[str, float]]:
-    """Reproduce ``subsea.pipeline.pipeline_pressure.MATERIAL_LIBRARY`` strengths.
+    """Return the historical pipeline strength snapshot from before #1147.
 
-    Keys ``smys`` / ``smts`` (MPa) per grade.
+    Takes no arguments. Each grade has ``smys`` and ``smts`` in MPa.
+    For current sizing use ``subsea.pipeline.pipeline_pressure.MATERIAL_LIBRARY``,
+    which no longer uses this snapshot.
     """
     return {g: dict(v) for g, v in _LEGACY_PIPELINE_PRESSURE_MPA.items()}
