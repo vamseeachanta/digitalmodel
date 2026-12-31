@@ -24,7 +24,10 @@ grids:
   coarse: {x: 100, channel: 4, fin: 2, half_fin: 1, die: 3, tim: 2, base: 6, height: 12}
   medium: {x: 150, channel: 6, fin: 3, half_fin: 2, die: 4, tim: 3, base: 9, height: 18}
   fine: {x: 225, channel: 9, fin: 4, half_fin: 2, die: 6, tim: 4, base: 14, height: 27}
+  # fine x 13/9 in every direction, to the nearest whole cell (fin, half fin, die, interface layer x 1.5; base x 1.43)
+  extra_fine: {x: 325, channel: 13, fin: 6, half_fin: 3, die: 9, tim: 6, base: 20, height: 39}
 iterations: 4000
+write_interval: 1000  # fields written every 1000 iterations as a restart point; purgeWrite keeps the latest only
 monitor_window: 500
 relaxation: {p_rgh: 0.5, U: 0.6, h: 0.8}
 decomposition: [6, 1, 1]

@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
 ht05 = importlib.import_module("ht05_cold_plate")
 CFG = ht05.load()
-MESHED = {"coarse": 240180, "medium": 809490, "fine": 2644065}  # cells counted by checkMesh, all regions
+MESHED = {"coarse": 240180, "medium": 809490, "fine": 2644065,  # cells counted by checkMesh, all regions
+          "extra_fine": 8053500}
 
 
 def cell_count(grid: str) -> int:
@@ -89,10 +90,37 @@ def test_coarse_grid_deficit_is_the_stencil():
 def test_stored_record_matches_meshes_and_verdict():
     """results.json holds the three grids meshed here, and its verdict follows its own numbers."""
     rec = json.loads((ht05.DOC / "results.json").read_text(encoding="utf-8"))
-    assert {g: r["manifest"]["cells"] for g, r in rec["grids"].items()} == MESHED
+    assert {g: r["manifest"]["cells"] for g, r in rec["grids"].items()} == {g: MESHED[g] for g in rec["grids"]}
     unc = rec["grid_study"]["r_junction_to_inlet"]["uncertainty_pct"]
-    fine = rec["grids"]["fine"]
+    fine = rec["grids"][ht05.study_grids(rec["grids"])[-1]]
     assert rec["checks_on_fine_grid"] == {
         "grid_uncertainty_resistance": unc <= CFG["pass"]["grid_uncertainty_resistance_pct"],
         "pressure_drop": abs(fine["pressure_drop_error_pct"]) <= CFG["pass"]["pressure_drop_pct"],
         "heat_balance": fine["heat_balance_pct"] <= CFG["pass"]["heat_balance_pct"]}
+
+
+def test_extra_fine_refines_fine_by_one_ratio():
+    """Every count of the fourth grid is the fine count times 13/9, to the nearest whole cell."""
+    fine, extra = CFG["grids"]["fine"], CFG["grids"]["extra_fine"]
+    assert all(extra[k] == round(fine[k] * 13 / 9) for k in fine)
+
+
+def test_extra_fine_closed_form():
+    """13 x 39 cells: developed friction 1.44 % low and Nusselt number 0.90 % high, half the fine-grid errors."""
+    n = CFG["grids"]["extra_fine"]
+    assert 100 * (1 / cf.fv_ratio(0.6, 3.0, n["channel"], n["height"]) - 1) == pytest.approx(-1.444, abs=0.01)
+    nu = cf.fv_nu_h1(0.6, 3.0, n["channel"], n["height"])
+    assert 100 * (nu / cf.nu_h1_polynomial(0.2) - 1) == pytest.approx(0.900, abs=0.01)
+
+
+def test_study_uses_the_three_finest_grids():
+    runs = {g: {"manifest": {"cells": c}} for g, c in MESHED.items()}
+    assert ht05.study_grids(runs) == ["medium", "fine", "extra_fine"]
+    del runs["extra_fine"]
+    assert ht05.study_grids(runs) == ["coarse", "medium", "fine"]
+
+
+def test_write_interval_from_yaml(tmp_path):
+    ht05.build(tmp_path, CFG, "extra_fine")
+    text = (tmp_path / "system/controlDict").read_text()
+    assert f"writeInterval {CFG['write_interval']};" in text and "purgeWrite 1;" in text

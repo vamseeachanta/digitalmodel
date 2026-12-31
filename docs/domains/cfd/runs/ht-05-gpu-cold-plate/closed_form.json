@@ -64,6 +64,16 @@
    "r_wetted_to_inlet_corrected_k_w": 0.02169840489553294,
    "r_total_k_w": 0.0723608,
    "r_total_corrected_k_w": 0.07274540489553294
+  },
+  "extra_fine": {
+   "cells_across": 13,
+   "cells_up": 39,
+   "nu_h1_fv": 5.789901063067183,
+   "nu_h1_error_pct": 0.9000402705819033,
+   "fv_flow_over_exact": 1.0146491650572054,
+   "developed_dp_error_pct": -1.4437665314965709,
+   "expected_dp_pa": 549.0117881727436,
+   "expected_error_against_shah_london_pct": -1.2892415805852209
   }
  }
 }

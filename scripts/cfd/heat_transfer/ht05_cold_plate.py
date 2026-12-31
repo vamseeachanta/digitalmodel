@@ -1,12 +1,16 @@
-"""HT-05: conjugate heat transfer in a 700 W GPU cold plate, three grids.
+"""HT-05: conjugate heat transfer in a 700 W GPU cold plate, grid study.
 
 Builds the case from ``docs/domains/cfd/runs/ht-05-gpu-cold-plate/case.yaml``,
 runs it with OpenFOAM v2606 and compares the pressure drop with Shah and
 London and the junction-to-inlet resistance with a hand-calculated network.
 The model is half the plate; heat flows and forces below are for the half.
 
-usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]
-       ht05_cold_plate.py reduce [--root DIR]
+With four grids the study uses the three finest, and the checks are made on the finest.
+
+usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]       (mesh, then solve)
+       ht05_cold_plate.py mesh --grid extra_fine [--root DIR]          (build, mesh, checkMesh, decompose)
+       ht05_cold_plate.py solve --grid extra_fine [--root DIR]         (solve a meshed case, write its manifest)
+       ht05_cold_plate.py reduce [--root DIR] [--out DIR]              (default out: the results note)
 """
 
 from __future__ import annotations
@@ -156,7 +160,7 @@ def write_numerics(case: Path, cfg: dict) -> None:
     end = cfg["iterations"]
     ht.write_dict(sysd / "controlDict", {
         "application": cfg["solver"], "startFrom": "latestTime", "startTime": 0, "stopAt": "endTime", "endTime": end,
-        "deltaT": 1, "writeControl": "timeStep", "writeInterval": end, "purgeWrite": 1, "writeFormat": "ascii",
+        "deltaT": 1, "writeControl": "timeStep", "writeInterval": cfg.get("write_interval", end), "purgeWrite": 1, "writeFormat": "ascii",
         "writePrecision": 8, "timePrecision": 8, "runTimeModifiable": False, "functions": functions(cfg)})
     ht.write_dict(sysd / "fvSchemes", {
         "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
@@ -248,12 +252,12 @@ def build(case: Path, cfg: dict, grid: str) -> None:
     (case / "case_setup.json").write_text(json.dumps({"grid": grid, "config": cfg}, indent=1) + "\n")
 
 
-def run(root: Path, grid: str) -> None:
+def mesh(root: Path, grid: str) -> Path:
+    """Build the case, mesh it, check every region and decompose it; raises if checkMesh fails."""
     cfg, env = load(), ht.foam_env()
     case = root / "ht-05" / grid
     ht.fresh(case)
     build(case, cfg, grid)
-    split = cfg["decomposition"]
     ht.sh(case, env, "blockMesh", ["blockMesh"])
     ht.sh(case, env, "topoSet.void", ["topoSet", "-dict", "system/topoSetDict.void"])
     ht.sh(case, env, "subsetMesh", ["subsetMesh", "keep", "-patch", "adiabatic", "-overwrite"])
@@ -263,11 +267,27 @@ def run(root: Path, grid: str) -> None:
     ht.sh(case, env, "fields", ["cp", "-rT", "0.ready", "0"])
     for region in REGIONS:
         ht.sh(case, env, f"checkMesh.{region}", ["checkMesh", "-region", region])
+        if not ht.mesh_quality(case / f"log.checkMesh.{region}")["mesh_ok"]:
+            raise RuntimeError(f"checkMesh failed on {region} of {grid}")
     ht.sh(case, env, "decomposePar", ["decomposePar", "-allRegions", "-force"])
+    return case
+
+
+def solve(root: Path, grid: str) -> None:
+    """Solve a case made by ``mesh`` on its stored partition and write its manifest."""
+    cfg, env = load(), ht.foam_env()
+    case, split = root / "ht-05" / grid, cfg["decomposition"]
+    if not (case / "log.decomposePar").is_file():
+        raise RuntimeError(f"{case} is not meshed; run the mesh action first")
     seconds = ht.solve(case, env, cfg["solver"], math.prod(split))
     cells = sum(ht.mesh_cells(case / f"log.checkMesh.{r}") for r in REGIONS)
     rec = ht.manifest(case, env, cfg["solver"], math.prod(split), split, seconds, cfg["iterations"], cells)
     print(grid, json.dumps(rec), flush=True)
+
+
+def run(root: Path, grid: str) -> None:
+    mesh(root, grid)
+    solve(root, grid)
 
 
 def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.dat") -> dict:
@@ -319,32 +339,39 @@ def reduce_case(case: Path, cfg: dict) -> dict:
             "largest_drift_pct": max(v["drift_pct"] for v in [*m.values(), *drag.values()])}
 
 
-def reduce(root: Path) -> None:
+def study_grids(runs: dict) -> list[str]:
+    """The three finest finished grids, coarsest first."""
+    return sorted(runs, key=lambda g: runs[g]["manifest"]["cells"])[-3:]
+
+
+def reduce(root: Path, dest: Path = DOC) -> None:
     cfg = load()
     runs = {g: reduce_case(root / "ht-05" / g, cfg) for g in cfg["grids"] if (root / "ht-05" / g / "manifest.json").is_file()}
     out = {"case": cfg["id"], "theory": friction(cfg), "grids": runs}
-    if len(runs) == 3:
-        cells = [r["manifest"]["cells"] for r in runs.values()]
+    if len(runs) >= 3:
+        names = study_grids(runs)
+        cells = [runs[g]["manifest"]["cells"] for g in names]
         picks = {"r_junction_to_inlet": lambda r: r["r_junction_to_inlet_k_w"], "pressure_drop": lambda r: r["pressure_drop_pa"],
                  "junction_max_rise": lambda r: r["r_junction_max_to_inlet_k_w"],
                  "r_wetted_wall_to_inlet": lambda r: r["resistance_parts_k_w"]["wetted_wall_to_inlet"],
                  "r_copper": lambda r: r["resistance_parts_k_w"]["copper_base_and_fins"]}
-        study = {n: ht.gci(cells, [f(r) for r in runs.values()]) for n, f in picks.items()}
-        fine, lim = runs["fine"], cfg["pass"]
+        study = {n: ht.gci(cells, [f(runs[g]) for g in names]) for n, f in picks.items()}
+        # "fine" in the key names the finest grid of the study
+        fine, lim = runs[names[-1]], cfg["pass"]
         unc = study["r_junction_to_inlet"]["uncertainty_pct"]
-        out |= {"grid_study": study, "checks_on_fine_grid": {
+        out |= {"study_grids": names, "grid_study": study, "checks_on_fine_grid": {
             "grid_uncertainty_resistance": unc is not None and unc <= lim["grid_uncertainty_resistance_pct"],
             "pressure_drop": abs(fine["pressure_drop_error_pct"]) <= lim["pressure_drop_pct"],
             "heat_balance": fine["heat_balance_pct"] <= lim["heat_balance_pct"]}}
-    ht.write_json(DOC / "results.json", out)
-    ht.write_csv(DOC / "summary.csv", ["grid", "cells", "wall_s", "dp_pa", "dp_error_pct", "r_ja_k_w", "junction_max_c", "heat_balance_pct"],
+    ht.write_json(dest / "results.json", out)
+    ht.write_csv(dest / "summary.csv", ["grid", "cells", "wall_s", "dp_pa", "dp_error_pct", "r_ja_k_w", "junction_max_c", "heat_balance_pct"],
                  [[g, r["manifest"]["cells"], r["manifest"]["solver_wall_s"], r["pressure_drop_pa"], r["pressure_drop_error_pct"],
                    r["r_junction_to_inlet_k_w"], r["junction_max_c"], r["heat_balance_pct"]] for g, r in runs.items()])
-    plot(cfg, out)
+    plot(cfg, out, dest)
     print(json.dumps(out, indent=1))
 
 
-def plot(cfg: dict, out: dict) -> None:
+def plot(cfg: dict, out: dict, dest: Path = DOC) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -371,21 +398,25 @@ def plot(cfg: dict, out: dict) -> None:
     for ax in (left, right):
         ax.set_xticks(spots, [f"{n}\n{runs[n]['manifest']['cells'] / 1e6:.2f} M cells" for n in names])
         ax.grid(axis="y", alpha=0.25)
-    fig.savefig(DOC / "grid_study.png", dpi=110)
+    fig.savefig(dest / "grid_study.png", dpi=110)
     plt.close(fig)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=("run", "reduce"))
+    ap.add_argument("action", choices=("run", "mesh", "solve", "reduce"))
     ap.add_argument("--grid", nargs="+", default=None)
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT)
+    ap.add_argument("--out", type=Path, default=DOC, help="folder for results.json, summary.csv and the figure")
     a = ap.parse_args()
     if a.action == "reduce":
-        reduce(a.root)
+        reduce(a.root, a.out)
         return
+    if a.action in ("mesh", "solve") and not a.grid:
+        ap.error(f"{a.action} needs --grid (mesh starts the case afresh)")
+    step = {"run": run, "mesh": mesh, "solve": solve}[a.action]
     for grid in a.grid or list(load()["grids"]):
-        run(a.root, grid)
+        step(a.root, grid)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ Table 1. Programme limits (case list, HT-05) and the runs of 30 to 31 December 2
 - **The resistance limit fails on one part only.** The die and the interface layer give the same resistance to five digits on all three grids. Copper conduction scatters within 1.1 %. The wetted-wall-to-water part rises by 2.2 % and then 1.9 % with each refinement, so no order of convergence can be observed.
 - **The cause is the grid across the 0.6 mm channel.** On 4, 6 and 9 cells across, the same second-order stencil over-predicts the developed Nusselt number by 6.5, 3.7 and 1.8 % (closed form, Section 3). Corrected by those amounts, the three totals agree within 0.33 %: 0.07276, 0.07252 and 0.07275 K/W. The correction is an estimate, because the closed form heats four walls and the plate heats three, through fins. It is not used for the verdict.
 - **The coarse pressure drop was 17 % under Shah and London because of the grid alone.** 11.5 points come from too few cells across the channel. The developed-flow solution on the same 4 × 12 cells gives exactly that deficit. The remaining 5.4 points come from the entrance increment, of which the coarse grid resolves half. Both parts shrink as the grid is refined: −8.7 % on the medium grid and −4.2 % on the fine grid. The extrapolated value, 565.6 Pa, is 1.7 % above Shah and London.
-- **Next step.** A fourth grid with about 13 cells across a channel, refined in every direction by the same ratio, should give an observable order on the resistance (Section 6).
+- **Next step, under way.** A fourth grid with 13 cells across a channel, the fine grid refined by 13/9 in every direction, should give an observable order on the resistance. Its set-up and the result it must show to pass are fixed in Section 7, before the run.
 
 ## 1. Case
 
@@ -103,7 +103,44 @@ python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-
 
 ## 6. Next step
 
-Add a fourth grid with about 13 cells across a channel, refined by the same ratio in every direction, including the fins, half fins and die. That is about 8 million cells and, scaled from the fine run, about 10 h on 6 ranks. Then use the three finest grids. The closed form expects the developed Nusselt error there to fall below 1 %, which leaves room under the 2 % limit if an order appears.
+Under way (Section 7). Add a fourth grid with about 13 cells across a channel, refined by the same ratio in every direction, including the fins, half fins and die. That is about 8 million cells and, scaled from the fine run, about 10 h on 6 ranks. Then use the three finest grids. The closed form expects the developed Nusselt error there to fall below 1 %, which leaves room under the 2 % limit if an order appears.
+
+## 7. Fourth grid: set-up and pass criteria (written before the run)
+
+**Grid.** `extra_fine` in [case.yaml](case.yaml): every count of the fine grid times 13/9, to the nearest whole cell.
+
+| Direction | Fine | Extra fine | Ratio |
+|---|---:|---:|---:|
+| Along the flow | 225 | 325 | 1.444 |
+| Across a channel | 9 | 13 | 1.444 |
+| Up a fin | 27 | 39 | 1.444 |
+| Base | 14 | 20 | 1.429 |
+| Across a fin / half fin | 4 / 2 | 6 / 3 | 1.5 / 1.5 |
+| Up the die / interface layer | 6 / 4 | 9 / 6 | 1.5 / 1.5 |
+
+Table 6. Cells in each direction. Small counts cannot take 13/9 exactly; the nearest whole cell differs from it by 4 % at most.
+
+**Hand checks.**
+
+- **Cells.** 381 across the half plate (3 + 20 × 13 + 19 × 6 + 3, plus 1 where the die edge splits a channel into 7 + 7) and 59 up the base and fins, over 325 along the flow, give 7 305 675. The die and interface layer add 169 × 295 × 15 = 747 825. Total **8 053 500**, 3.05 times the fine grid; the effective refinement ratio is 3.05^(1/3) = 1.449.
+- **Die edge.** 15.500 mm lies on a grid line: channel 16 (15.2 to 15.8 mm) is split at 15.5 mm into 7 + 7 cells. Along the flow the die edges fall on grid lines too: the die covers cells 79 to 247 of 325 (12 mm = 78 × 50/325 mm).
+- **Wall distance.** The first cell centre is 0.023 mm from a fin wall (0.6/13/2) and 0.038 mm from the base and lid (3/39/2), 1/26 of the channel width. The flow is laminar (Re 461), so no wall function applies; for scale, the developed wall shear of 2.5 Pa gives y⁺ = 1.5 at the first centre.
+- **Closed form on this grid** (Section 3, [closed_form.json](closed_form.json)): developed friction −1.44 % and developed Nusselt number (H1) +0.90 %, each half the fine-grid value, as second order expects ((9/13)² = 0.48). The expected pressure drop against Shah and London is −1.3 %.
+- **Memory.** Estimated at about 1.5 kB per cell for the solver, 12 GB over 6 ranks, and up to about 9 GB for the serial meshing steps on the 9.2 million cells of the block before the void is cut out. About 25 GB was free when the run was set up.
+- **Run time.** At 1.05 to 1.33 µs per cell-iteration on 6 ranks (fine and medium runs), 4000 iterations take 9.4 to 11.9 h.
+- **Mesh.** `checkMesh` must report `Mesh OK` on all four regions; the builder stops otherwise.
+
+**What the result must show to pass.** The limits are those of the programme, unchanged. The study uses the three finest grids (medium, fine and extra fine) and `htlib.gci` as it stands; the checks are made on the extra-fine grid.
+
+| Criterion | Limit | Passes when |
+|---|---|---|
+| Grid uncertainty on junction-to-inlet resistance | 2 % | `grid_study.r_junction_to_inlet.uncertainty_pct` ≤ 2.0. With an observed monotone order this is the GCI (factor 1.25, order capped at 2). Without one it is 3 × the spread of the three values, which is at least about 3 × 0.84 % = 2.5 % (the medium-to-fine step alone), so the case then fails. |
+| Channel pressure drop against Shah and London with K(∞) | 5 % | \|`pressure_drop_error_pct`\| ≤ 5.0 on the extra-fine grid |
+| Heat balance | 0.5 % | `heat_balance_pct` ≤ 0.5 on the extra-fine grid |
+
+Table 7. Pass criteria for the four-grid study.
+
+The run is valid only if it completes its 4000 iterations, all four regions pass `checkMesh`, and the settled values (mean of the last 500 iterations) drift by less than 0.1 % from the 500 before; otherwise it is reported as not settled, not as passed. No setting is changed to make the case pass. If a criterion fails, HT-05 is reported as failed, with the numbers.
 
 ## References
 
