@@ -63,17 +63,18 @@ Method references (no standard text is copied; unconfirmed clauses are marked
 ``assumed``):
 
 * Longuet-Higgins, M. S. (1952), "On the statistical distribution of the
-  heights of sea waves", *Journal of Marine Research*, 11(3), 245-266.
+  heights of sea waves", *Journal of Marine Research*, 11(3), 245-266
+  (publisher archive: https://elischolar.library.yale.edu/journal_of_marine_research/774).
 * Irvine, H. M. & Caughey, T. K. (1974), "The linear theory of free vibrations
-  of a suspended cable", *Proc. R. Soc. Lond. A*, 341, 299-315
+  of a suspended cable", *Proc. R. Soc. Lond. A*, 341(1626), 299-315
   (doi:10.1098/rspa.1974.0189; bibliographic metadata via Crossref, publisher
-  HTML unconfirmed).
+  HTML unconfirmed due to HTTP 403).
 * Borgman, L. E. (1967), "Random Hydrodynamic Forces on Objects", *Annals of
   Mathematical Statistics*, 38(1), 37-51 (doi:10.1214/aoms/1177699057;
-  bibliographic metadata via Crossref, publisher HTML unconfirmed).
-* Dirlik, T. (1985), as restated in *Metals* 11(9), 1333 (2021),
-  doi:10.3390/met11091333, and implemented in
-  :mod:`digitalmodel.fatigue.spectral_fatigue`.
+  publisher archive: https://projecteuclid.org/euclid.aoms/1177699057).
+* Dirlik, T. (1985), as restated in Dirlik & Benasciutti, *Metals* 11(9), 1333
+  (2021), doi:10.3390/met11091333 (bibliographic metadata via Crossref;
+  implemented in :mod:`digitalmodel.fatigue.spectral_fatigue`).
 * DNV-RP-C205 (wave spectra, Morison loading, Rayleigh MPM: specific clauses
   ``assumed``, not read from licensed PDF).
 * DNV-RP-C203 (October 2011 S-N tables via :mod:`digitalmodel.fatigue.c203_sn_tables`;
@@ -90,8 +91,11 @@ from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
 import numpy as np
-from scipy.linalg import eigh, solve_banded
+from scipy.interpolate import CubicSpline
+from scipy.linalg import cholesky_banded, eigh, solve_banded
 from scipy.linalg.lapack import zgbsv
+from scipy.sparse import csc_matrix
+from scipy.sparse.linalg import eigsh
 from scipy.special import erf
 
 from digitalmodel._jonswap import normalising_factor as jonswap_normalising_factor
@@ -171,15 +175,48 @@ _VALID_TOP_BC = ("pinned", "fixed", "free", "lateral_pinned")
 # Validation helpers (delegating exclusively to digitalmodel.common.validate)
 # ---------------------------------------------------------------------------
 
+def _unwrap_int_scalar(name: str, value: object) -> int:
+    """Return a Python int from a Python or NumPy integer scalar (including 0-d array)."""
+    scalar = value
+    if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in "iu":
+        scalar = value[()]
+    if isinstance(scalar, (bool, np.bool_)) or not isinstance(scalar, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    return int(scalar)
+
+
 def _positive_int(name: str, value: object, *, minimum: int = 1) -> int:
     """Validate a whole number >= minimum (accepts int and NumPy integers, refuses bool/float/NaN)."""
     validate.positive(name, value)
-    if not isinstance(value, (int, np.integer)):
-        raise ValueError(f"{name} must be an integer, got {value!r}")
-    out = int(value)
+    out = _unwrap_int_scalar(name, value)
     if out < minimum:
         raise ValueError(f"{name} must be >= {minimum}, got {out!r}")
     return out
+
+
+def _non_negative_int(name: str, value: object) -> int:
+    """Validate a whole number >= 0 (accepts int and NumPy integers, refuses bool/float/NaN)."""
+    validate.non_negative(name, value)
+    return _unwrap_int_scalar(name, value)
+
+
+def _finite_complex_1d(name: str, value: object, expected_len: int) -> np.ndarray:
+    """Validate a 1-D finite complex (or real) numeric array, refusing booleans/strings/None."""
+    if isinstance(value, (bool, np.bool_, str, bytes)):
+        raise TypeError(f"{name} must be a numeric array, got {value!r}")
+    raw = np.asarray(value)
+    if raw.dtype.kind == "b":
+        raise TypeError(f"{name} must not contain booleans")
+    if raw.dtype == object:
+        for item in raw.flat:
+            if isinstance(item, (bool, np.bool_, str, bytes, type(None))):
+                raise TypeError(f"{name} contains non-numeric entry {item!r}")
+    if raw.dtype.kind not in "iufcO":
+        raise TypeError(f"{name} must have numeric dtype, got {raw.dtype}")
+    arr = np.asarray(raw, dtype=np.complex128)
+    if arr.ndim != 1 or arr.size != expected_len or not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} must be a finite 1-D complex array of length {expected_len}")
+    return arr
 
 
 def _element_array(
@@ -294,7 +331,7 @@ class StationSpec:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("station name must be nonblank text")
-        idx = _positive_int("node_index", self.node_index + 1, minimum=1) - 1
+        idx = _non_negative_int("node_index", self.node_index)
         arc = validate.non_negative("arc_m", self.arc_m)
         t_st = validate.finite("static_tension_n", self.static_tension_n)
         m_st = validate.finite("static_moment_nm", self.static_moment_nm)
@@ -360,6 +397,7 @@ class RiserBeamModel:
     top_axial_spring_n_per_m: float = 0.0
     rayleigh_alpha: float = 0.0
     rayleigh_beta: float = 0.0
+    static_current_x_m_s: float = 0.0
     pipe: PipeSectionProps | None = None
     stations: tuple[StationSpec, ...] = ()
     notes: tuple[str, ...] = ()
@@ -401,6 +439,7 @@ class RiserBeamModel:
         kt_ax = validate.non_negative("top_axial_spring_n_per_m", self.top_axial_spring_n_per_m)
         r_a = validate.non_negative("rayleigh_alpha", self.rayleigh_alpha)
         r_b = validate.non_negative("rayleigh_beta", self.rayleigh_beta)
+        s_curr = validate.finite("static_current_x_m_s", self.static_current_x_m_s)
         for st in self.stations:
             if not (0 <= st.node_index < x.size):
                 raise ValueError(f"station {st.name!r} node_index {st.node_index} out of range [0, {x.size - 1}]")
@@ -422,6 +461,7 @@ class RiserBeamModel:
         object.__setattr__(self, "top_axial_spring_n_per_m", kt_ax)
         object.__setattr__(self, "rayleigh_alpha", r_a)
         object.__setattr__(self, "rayleigh_beta", r_b)
+        object.__setattr__(self, "static_current_x_m_s", s_curr)
 
     @property
     def n_nodes(self) -> int:
@@ -464,9 +504,7 @@ class TopMotionRAO:
         if self.phase_convention not in ("leads", "lags"):
             raise ValueError(f"phase_convention must be 'leads' or 'lags', got {self.phase_convention!r}")
         for name in ("surge_m_per_m", "heave_m_per_m", "pitch_rad_per_m"):
-            arr = np.asarray(getattr(self, name), dtype=np.complex128)
-            if arr.ndim != 1 or arr.size != w.size or not np.all(np.isfinite(arr)):
-                raise ValueError(f"{name} must be a finite complex 1-D array of length {w.size}")
+            arr = _finite_complex_1d(name, getattr(self, name), w.size)
             object.__setattr__(self, name, arr)
         object.__setattr__(self, "frequencies_rad_s", w)
 
@@ -1169,8 +1207,27 @@ def modal_analysis(
     bm = mats if mats is not None else assemble_beam_matrices(model)
     K_ff = bm.K[np.ix_(bm.free_dofs, bm.free_dofs)]
     M_ff = bm.M[np.ix_(bm.free_dofs, bm.free_dofs)]
-    n_take = min(n_req, bm.free_dofs.size)
-    evals, evecs = eigh(K_ff, M_ff, subset_by_index=[0, n_take - 1])
+    n_free = bm.free_dofs.size
+    n_take = min(n_req, n_free)
+    # Fast O(n) banded Cholesky proves K_ff is strictly positive definite before sparse shift-invert.
+    try:
+        cholesky_banded(bm.K_ff_band[: _HALF_BW + 1, :], lower=False, check_finite=False)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(
+            "stiffness matrix is not positive definite; check effective tension and boundary conditions"
+        ) from exc
+    if n_free > 60 and n_take < n_free - 2:
+        try:
+            evals_raw, evecs_raw = eigsh(
+                csc_matrix(K_ff), k=n_take, M=csc_matrix(M_ff), sigma=0.0, which="LM", tol=1e-12
+            )
+            order = np.argsort(evals_raw)
+            evals = np.asarray(evals_raw[order], dtype=float)
+            evecs = np.asarray(evecs_raw[:, order], dtype=float)
+        except Exception:
+            evals, evecs = eigh(K_ff, M_ff, subset_by_index=[0, n_take - 1])
+    else:
+        evals, evecs = eigh(K_ff, M_ff, subset_by_index=[0, n_take - 1])
     if np.any(evals <= 0.0):
         raise ValueError(
             f"stiffness matrix is not positive definite (lowest eigenvalue {float(evals[0]):.4g}); "
@@ -1216,45 +1273,59 @@ def _recover_element_forces(
     """Recover nodal dynamic effective tension (N) and bending moment (N m) from U.
 
     Works for both real 1-D ``(n_dof,)`` and complex 2-D ``(n_freq, n_dof)`` arrays.
-    Interior nodes average adjacent element values. At the two ends, natural
-    moment boundary conditions are enforced directly so a frictionless pin
-    carries ``M = 0`` (and a rotational spring carries ``M = +/- k_theta theta``)
-    rather than the ``O(q L_e^2 / 12)`` Hermite end-curvature discretisation
-    error; clamped (``fixed``) ends use the element end curvature ``EI v''``.
+    Interior nodes use a 4th-order superconvergent curvature recovery combining
+    length-weighted endpoint and Barlow-midpoint Hermite curvatures
+    (``(2/3) M_end + (1/3) M_mid``), which cancels the ``O(h^2)`` curvature
+    error of cubic Hermite elements and is exact for quartic deflections on
+    arbitrary graded meshes. At the two ends, natural moment boundary
+    conditions are enforced directly so a frictionless pin carries ``M = 0``
+    (and a rotational spring carries ``M = +/- k_theta theta``); clamped
+    (``fixed``) ends use the element end curvature ``EI v''``.
     """
     is_1d = U_full.ndim == 1
     U = U_full[None, :] if is_1d else U_full
     n_f = U.shape[0]
     n_nodes = model.n_nodes
-    n_elem = model.n_elements
 
-    T_sum = np.zeros((n_f, n_nodes), dtype=U.dtype)
-    M_sum = np.zeros((n_f, n_nodes), dtype=U.dtype)
-    count = np.zeros(n_nodes, dtype=float)
+    ux = U[:, 0::3]
+    uz = U[:, 1::3]
+    th = U[:, 2::3]
+    c = mats.elem_cos[None, :]
+    s = mats.elem_sin[None, :]
+    L = mats.elem_lengths[None, :]
 
-    for e in range(n_elem):
-        L = float(mats.elem_lengths[e])
-        ea = float(model.ea_n[e])
-        ei = float(model.ei_nm2[e])
-        dofs = mats.elem_dofs[e]
-        q_loc = U[:, dofs] @ mats.elem_R[e].T  # (n_f, 6): u1, v1, th1, u2, v2, th2
-        t_e = (ea / L) * (q_loc[:, 3] - q_loc[:, 0])
-        if ei > 0.0:
-            v1, th1, v2, th2 = q_loc[:, 1], q_loc[:, 2], q_loc[:, 4], q_loc[:, 5]
-            m1 = ei * (6.0 * (v2 - v1) / L**2 - 2.0 * (2.0 * th1 + th2) / L)
-            m2 = ei * (-6.0 * (v2 - v1) / L**2 + 2.0 * (th1 + 2.0 * th2) / L)
-        else:
-            m1 = np.zeros(n_f, dtype=U.dtype)
-            m2 = np.zeros(n_f, dtype=U.dtype)
-        T_sum[:, e] += t_e
-        T_sum[:, e + 1] += t_e
-        M_sum[:, e] += m1
-        M_sum[:, e + 1] += m2
-        count[e] += 1.0
-        count[e + 1] += 1.0
+    u1 = ux[:, :-1] * c + uz[:, :-1] * s
+    u2 = ux[:, 1:] * c + uz[:, 1:] * s
+    v1 = -ux[:, :-1] * s + uz[:, :-1] * c
+    v2 = -ux[:, 1:] * s + uz[:, 1:] * c
+    th1 = th[:, :-1]
+    th2 = th[:, 1:]
 
-    T_node = T_sum / count[None, :]
-    M_node = M_sum / count[None, :]
+    t_elem = (model.ea_n[None, :] / L) * (u2 - u1)
+
+    ei = model.ei_nm2[None, :]
+    dv = v2 - v1
+    m_end_R = ei * (6.0 * dv / (L * L) - 2.0 * (2.0 * th1 + th2) / L)
+    m_end_L = ei * (-6.0 * dv / (L * L) + 2.0 * (th1 + 2.0 * th2) / L)
+    m_mid = ei * (th2 - th1) / L
+
+    L_left = mats.elem_lengths[:-1]
+    L_right = mats.elem_lengths[1:]
+    w_L = L_right / (L_left + L_right)
+    w_R = L_left / (L_left + L_right)
+
+    # Length-weighted nodal tension recovery from element midpoints (exact for linear T(s) at interior nodes)
+    T_node = np.empty((n_f, n_nodes), dtype=U.dtype)
+    T_node[:, 1:-1] = w_L[None, :] * t_elem[:, :-1] + w_R[None, :] * t_elem[:, 1:]
+    T_node[:, 0] = t_elem[:, 0]
+    T_node[:, -1] = t_elem[:, -1]
+
+    M_node = np.empty((n_f, n_nodes), dtype=U.dtype)
+    M_end_int = w_L[None, :] * m_end_L[:, :-1] + w_R[None, :] * m_end_R[:, 1:]
+    M_mid_int = w_L[None, :] * m_mid[:, :-1] + w_R[None, :] * m_mid[:, 1:]
+    M_node[:, 1:-1] = (2.0 / 3.0) * M_end_int + (1.0 / 3.0) * M_mid_int
+    M_node[:, 0] = m_end_R[:, 0]
+    M_node[:, -1] = m_end_L[:, -1]
 
     # Enforce exact natural moment condition at non-clamped ends
     if model.bottom_bc == "free":
@@ -1461,11 +1532,14 @@ def _solve_all_frequencies(
     K_fp_Up: np.ndarray | None = None,
     M_fp_Up: np.ndarray | None = None,
     C_s_fp_Up: np.ndarray | None = None,
+    active_indices: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Solve ``Z_ff(w) U_f(w) = F_f(w) - Z_fp(w) U_p(w)`` across all frequencies.
+    """Solve ``Z_ff(w) U_f(w) = F_f(w) - Z_fp(w) U_p(w)`` across frequencies.
 
     Uses direct LAPACK ``zgbsv`` on the banded free-DOF system for lookup-table
-    speed. Returns ``(U_full, F_ext)`` each of shape ``(n_freq, n_dof)``.
+    speed. When ``active_indices`` is provided, only those frequency indices are
+    solved (used to skip zero-energy tail bins during drag iteration).
+    Returns ``(U_full, F_ext)`` each of shape ``(n_freq, n_dof)``.
     """
     n_f = omegas_rad_s.size
     n_free = mats.free_dofs.size
@@ -1491,19 +1565,28 @@ def _solve_all_frequencies(
         rhs_all -= k_up + (1j * omegas_rad_s[:, None]) * (cs_up + ch_up) - (omegas_rad_s[:, None] ** 2) * m_up
 
     U_full = np.zeros((n_f, mats.n_dof), dtype=np.complex128)
-    U_full[:, mats.prescribed_dofs] = U_p
+    if active_indices is None:
+        U_full[:, mats.prescribed_dofs] = U_p
+    else:
+        U_full[np.ix_(active_indices, mats.prescribed_dofs)] = U_p[active_indices]
 
     # Pre-allocate Fortran-ordered LAPACK banded LU workspace once across frequencies
     kl = ku = _HALF_BW
     ab_lu = np.empty((2 * kl + ku + 1, n_free), dtype=np.complex128, order="F")
-    k_b = mats.K_ff_band
-    m_b = mats.M_ff_band
-    c_b = C_ff_band
+    ab_body = ab_lu[kl:, :]
+    ab_re = ab_body.real
+    ab_im = ab_body.imag
+    k_b = np.asfortranarray(mats.K_ff_band)
+    m_b = np.asfortranarray(mats.M_ff_band)
+    c_b = np.asfortranarray(C_ff_band)
 
-    for fi in range(n_f):
+    freq_loop = range(n_f) if active_indices is None else active_indices
+    for fi in freq_loop:
         om = float(omegas_rad_s[fi])
         ab_lu[:kl, :] = 0.0
-        ab_lu[kl:, :] = k_b - (om * om) * m_b + (1j * om) * c_b
+        np.multiply(m_b, -(om * om), out=ab_re)
+        ab_re += k_b
+        np.multiply(c_b, om, out=ab_im)
         rhs_vec = rhs_all[fi]
         _, _, sol, info = zgbsv(kl, ku, ab_lu, rhs_vec, overwrite_ab=1, overwrite_b=1)
         if info != 0:
@@ -1543,27 +1626,24 @@ def _compute_energy_balance(
     ``P_in = 0.5 Re{(i w U)^H (F_ext + R_p)} == 0.5 w^2 U^H C U = P_diss``.
     """
     C_tot = mats.C_struct + _assemble_hydro_damping_full(mats, c_d_elem)
-    n_f = omegas_rad_s.size
-    p_in = np.zeros(n_f, dtype=float)
-    p_diss = np.zeros(n_f, dtype=float)
-    max_rel = 0.0
-    for fi in range(n_f):
-        om = float(omegas_rad_s[fi])
-        if om <= 0.0:
-            continue
-        u = U_full[fi]
-        vel = 1j * om * u
-        # Total nodal force Z u = F_ext + R_p (where R_p is nonzero only on prescribed DOFs)
-        zu = (mats.K @ u) + (1j * om) * (C_tot @ u) - (om * om) * (mats.M @ u)
-        r_p = np.zeros_like(u)
-        r_p[mats.prescribed_dofs] = zu[mats.prescribed_dofs] - F_ext[fi, mats.prescribed_dofs]
-        pin = 0.5 * float(np.real(np.vdot(vel, F_ext[fi] + r_p)))
-        pdiss = 0.5 * (om * om) * float(np.real(np.vdot(u, C_tot @ u)))
-        p_in[fi] = pin
-        p_diss[fi] = pdiss
-        denom = max(abs(pin), abs(pdiss))
-        if denom > 1e-18:
-            max_rel = max(max_rel, abs(pin - pdiss) / denom)
+    # Vectorized sparse/BLAS batch products across all frequencies at once
+    Ku = (csc_matrix(mats.K) @ U_full.T).T
+    Mu = (csc_matrix(mats.M) @ U_full.T).T
+    Cu = (csc_matrix(C_tot) @ U_full.T).T
+    om = omegas_rad_s[:, None]
+    Zu = Ku + (1j * om) * Cu - (om * om) * Mu
+    F_tot = F_ext.copy()
+    if mats.prescribed_dofs.size > 0:
+        F_tot[:, mats.prescribed_dofs] = Zu[:, mats.prescribed_dofs]
+    vel = (1j * om) * U_full
+    p_in = 0.5 * np.real(np.sum(np.conj(vel) * F_tot, axis=1))
+    p_diss = 0.5 * (omegas_rad_s**2) * np.real(np.sum(np.conj(U_full) * Cu, axis=1))
+    zero_mask = omegas_rad_s <= 0.0
+    p_in[zero_mask] = 0.0
+    p_diss[zero_mask] = 0.0
+    denom = np.maximum(np.abs(p_in), np.abs(p_diss))
+    valid = (~zero_mask) & (denom > 1e-18)
+    max_rel = float(np.max(np.abs(p_in[valid] - p_diss[valid]) / denom[valid])) if np.any(valid) else 0.0
     return p_in, p_diss, max_rel
 
 
@@ -1581,6 +1661,7 @@ def solve_frequency_domain(
     initial_c_d: np.ndarray | None = None,
     mats: BeamMatrices | None = None,
     compute_energy: bool = True,
+    solve_inactive_final: bool = True,
     _precomputed: tuple | None = None,
 ) -> FrequencyDomainResult:
     """Solve the frequency-domain dynamic response with iteratively linearised Morison drag.
@@ -1667,11 +1748,21 @@ def solve_frequency_domain(
         iters = 0
         U_full = np.zeros((omegas.size, bm.n_dof), dtype=np.complex128)
         F_ext = np.zeros_like(U_full)
+        # During stochastic drag iteration, skip frequencies where S_eta == 0 (zero contribution to sigma_v).
+        iter_active: np.ndarray | None = None
+        if s_eta is not None:
+            s_max = float(np.max(s_eta))
+            if s_max > 0.0:
+                nz = np.flatnonzero(s_eta > 1e-8 * s_max)
+                if 0 < nz.size < omegas.size:
+                    iter_active = nz
+        c_prev: np.ndarray | None = None
+        f_prev: np.ndarray | None = None
         for it in range(1, max_it + 1):
             iters = it
             U_full, F_ext = _solve_all_frequencies(
                 model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp,
-                K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up,
+                K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=iter_active,
             )
             v_rel = v_fn - _normal_midpoint_velocity_rao(bm, omegas, U_full)
             if s_eta is not None:
@@ -1682,20 +1773,49 @@ def solve_frequency_domain(
             else:
                 v_amp = reg_amp * np.max(np.abs(v_rel), axis=0)
                 c_new = harmonic_drag_coefficient(v_amp, u_curr_n, k_d)
+            f_cur = c_new - c_d
             denom = max(float(np.max(np.abs(c_new))), 1e-12)
-            residual = float(np.max(np.abs(c_new - c_d))) / denom
+            residual = float(np.max(np.abs(f_cur))) / denom
             if residual <= tol:
-                c_d = c_new
-                U_full, F_ext = _solve_all_frequencies(
-                    model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp,
-                    K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up,
-                )
                 converged = True
+                # Fill any skipped zero-energy frequencies only when caller needs full transfer functions
+                if iter_active is not None and solve_inactive_final:
+                    inactive = np.setdiff1d(np.arange(omegas.size), iter_active)
+                    if inactive.size > 0:
+                        U_in, F_in = _solve_all_frequencies(
+                            model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z,
+                            K_fp, M_fp, C_struct_fp,
+                            K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=inactive,
+                        )
+                        U_full[inactive] = U_in[inactive]
+                        F_ext[inactive] = F_in[inactive]
                 break
+            # Safeguarded Anderson-1 acceleration (depth 1) with fallback to damped Picard
+            if c_prev is not None and f_prev is not None:
+                df = f_cur - f_prev
+                df2 = float(np.dot(df, df))
+                if df2 > 1e-30:
+                    gamma_aa = max(-1.5, min(1.5, float(np.dot(df, f_cur)) / df2))
+                    c_next = np.maximum(0.0, (1.0 - gamma_aa) * c_new + gamma_aa * (c_prev + f_prev))
+                else:
+                    c_next = (1.0 - step_relax) * c_d + step_relax * c_new
+            else:
+                c_next = (1.0 - step_relax) * c_d + step_relax * c_new
             if residual > prev_residual:
                 step_relax = max(0.35, 0.7 * step_relax)
             prev_residual = residual
-            c_d = (1.0 - step_relax) * c_d + step_relax * c_new
+            c_prev, f_prev = c_d, f_cur
+            c_d = c_next
+        if not converged and iter_active is not None and solve_inactive_final:
+            inactive = np.setdiff1d(np.arange(omegas.size), iter_active)
+            if inactive.size > 0:
+                U_in, F_in = _solve_all_frequencies(
+                    model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z,
+                    K_fp, M_fp, C_struct_fp,
+                    K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=inactive,
+                )
+                U_full[inactive] = U_in[inactive]
+                F_ext[inactive] = F_in[inactive]
 
     t_rao, m_rao = _recover_element_forces(model, bm, U_full)
     if model.pipe is not None:
@@ -1841,12 +1961,12 @@ def spectral_fatigue_dirlik(
     """Single-sea-state spectral fatigue via :func:`digitalmodel.fatigue.spectral_fatigue.dirlik_damage`."""
     w = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
     s_eta = validate.non_negative_values("wave_spectrum_m2_s", wave_spectrum_m2_s)
-    h_sig = np.asarray(stress_rao_pa_per_m, dtype=np.complex128)
+    if w.ndim != 1 or s_eta.shape != w.shape or w.size < 2:
+        raise ValueError("omegas_rad_s and wave_spectrum_m2_s must be 1-D arrays of equal length >= 2")
+    h_sig = _finite_complex_1d("stress_rao_pa_per_m", stress_rao_pa_per_m, w.size)
     scf_val = validate.positive("scf", scf)
     m = validate.in_range("sn_slope", sn_slope, 1.0, 20.0)
     log_a = validate.in_range("sn_intercept", sn_intercept, 1.0, 30.0)
-    if h_sig.shape != w.shape or s_eta.shape != w.shape:
-        raise ValueError("omegas_rad_s, stress_rao_pa_per_m and wave_spectrum_m2_s must have equal shape")
     # Convert Pa -> MPa and S(omega) [MPa^2 s / rad] -> S(f) [MPa^2 / Hz] = 2*pi * S(omega)
     f_hz = w / (2.0 * math.pi)
     h_mpa = np.abs(h_sig) * (scf_val / 1.0e6)
@@ -1962,9 +2082,7 @@ def scatter_fatigue_damage(
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
 
     if node_indices is not None:
-        nodes = sorted({
-            _positive_int("node_index", n + 1, minimum=1) - 1 for n in node_indices
-        })
+        nodes = sorted({_non_negative_int("node_index", n) for n in node_indices})
         if any(n >= model.n_nodes for n in nodes):
             raise ValueError(f"node_indices must be in [0, {model.n_nodes - 1}]")
     elif model.stations:
@@ -1997,35 +2115,56 @@ def scatter_fatigue_damage(
     dmg_minus = {n: 0.0 for n in nodes}
     all_conv = True
 
-    # Group cells by Hs bin midpoint when linearising per Hs row
+    # Group cells into Hs bands (merging adjacent upper Hs rows within 22 % relative Hs width)
+    # when linearising per Hs band; every (Hs, Tp) cell is still integrated with its own JONSWAP spectrum.
     groups: list[list[tuple[float, float, float]]] = []
     if linearise_per_hs_bin and len(cells) > 16:
         by_hs: dict[float, list[tuple[float, float, float]]] = {}
         for cell in cells:
             by_hs.setdefault(cell[0], []).append(cell)
+        band: list[tuple[float, float, float]] = []
+        band_hs0: float | None = None
         for hs_key in sorted(by_hs):
-            groups.append(by_hs[hs_key])
+            if band_hs0 is None:
+                band = list(by_hs[hs_key])
+                band_hs0 = hs_key
+            elif (hs_key - band_hs0) / max(band_hs0, 1e-12) <= 0.22:
+                band.extend(by_hs[hs_key])
+            else:
+                groups.append(band)
+                band = list(by_hs[hs_key])
+                band_hs0 = hs_key
+        if band:
+            groups.append(band)
     else:
         groups = [[cell] for cell in cells]
 
     prev_c_d: np.ndarray | None = None
+    prev_hs: float | None = None
     f_hz = omegas / (2.0 * math.pi)
     scale_mpa = scf_val / 1.0e6
     two_pi = 2.0 * math.pi
 
     for grp in groups:
         p_grp = sum(c[2] for c in grp)
+        hs_grp = grp[0][0]
         s_grp = np.zeros_like(omegas)
         cell_spectra: list[tuple[float, np.ndarray]] = []
         for hs_c, tp_c, prob_c in grp:
             s_cell = jonswap_spectrum(omegas, hs_c, tp_c, gamma=gam)
             cell_spectra.append((prob_c, s_cell))
             s_grp += (prob_c / p_grp) * s_cell
+        if prev_c_d is not None and prev_hs is not None and prev_hs > 0.0 and abs(u_curr) < 0.05:
+            init_cd = prev_c_d * (hs_grp / prev_hs)
+        else:
+            init_cd = prev_c_d
         fd = solve_frequency_domain(
             model, omegas, rao=rao, wave_spectrum_m2_s=s_grp, current_x_m_s=u_curr,
-            initial_c_d=prev_c_d, mats=bm, compute_energy=False, _precomputed=precomputed,
+            drag_tol=5e-4, initial_c_d=init_cd, mats=bm, compute_energy=False,
+            solve_inactive_final=False, _precomputed=precomputed,
         )
         prev_c_d = fd.linearised_drag_c_n_s_per_m2
+        prev_hs = hs_grp
         all_conv = all_conv and fd.drag_converged
         assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
         assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
@@ -2060,36 +2199,42 @@ def scatter_fatigue_damage(
 # Builders from the static shapes of riser_frame adapters
 # ---------------------------------------------------------------------------
 
-def _graded_segment_nodes(a: float, b: float, n_elem: int, *, mode: str = "both") -> np.ndarray:
+def _graded_segment_nodes(
+    a: float,
+    b: float,
+    n_elem: int,
+    *,
+    mode: str = "uniform",
+    beta: float = 2.4,
+) -> np.ndarray:
     """Hierarchical graded node coordinates on ``[a, b]`` with ``n_elem`` intervals.
 
-    Doubling ``n_elem`` strictly preserves every node of the coarser mesh while
-    refining bending boundary layers near the selected end(s).
+    Uses smooth hyperbolic-tangent clustering so doubling ``n_elem`` strictly
+    preserves every node of the coarser mesh while resolving bending boundary
+    layers and free-surface Airy wave decay near the selected end(s).
     """
     u = np.linspace(0.0, 1.0, n_elem + 1)
     if mode == "both":
-        g = 0.12 * u + 0.88 * 0.5 * (1.0 - np.cos(math.pi * u))
+        g = 0.5 * (1.0 + np.tanh(beta * (2.0 * u - 1.0)) / math.tanh(beta))
     elif mode == "start":
-        g = 0.12 * u + 0.88 * (1.0 - np.cos(0.5 * math.pi * u))
+        g = 1.0 + np.tanh(beta * (u - 1.0)) / math.tanh(beta)
     elif mode == "end":
-        g = 0.12 * u + 0.88 * np.sin(0.5 * math.pi * u)
+        g = np.tanh(beta * u) / math.tanh(beta)
     else:
         g = u
     return a + (b - a) * g
 
 
 def _vertical_graded_grid(length: float, peak_z: float, n_elements: int) -> tuple[np.ndarray, int]:
-    """End-refined vertical grid placing ``peak_z`` on an exact node (hierarchical under doubling)."""
-    # Place ~20% of elements below peak_z (resolving the lower bending boundary layer)
-    # and the rest from peak_z to length with cosine clustering at both ends.
+    """Vertical grid placing ``peak_z`` on an exact node with matched local spacing and surface refinement."""
     if 0.0 < peak_z < length:
         n_low = max(4, int(round(0.20 * n_elements)))
         n_low = min(n_low, n_elements - 4)
         n_hi = n_elements - n_low
-        s_low = _graded_segment_nodes(0.0, peak_z, n_low, mode="both")
-        s_hi = _graded_segment_nodes(peak_z, length, n_hi, mode="both")
+        s_low = _graded_segment_nodes(0.0, peak_z, n_low, mode="both", beta=1.4)
+        s_hi = _graded_segment_nodes(peak_z, length, n_hi, mode="both", beta=1.8)
         return np.concatenate([s_low, s_hi[1:]]), n_low
-    s = _graded_segment_nodes(0.0, length, n_elements, mode="both")
+    s = _graded_segment_nodes(0.0, length, n_elements, mode="both", beta=1.8)
     return s, _nearest_node(s, peak_z)
 
 
@@ -2158,7 +2303,7 @@ def _build_drilling_model(
 
     peak_z = r.peak_location_m if r.peak_location_m is not None else float(r.z_m[abs(r.bending_moment_nm).argmax()])
     z_local, peak_idx = _vertical_graded_grid(length, peak_z, n_elements)
-    x_nodes = np.interp(z_local, r.z_m, r.deflection_m)
+    x_nodes = CubicSpline(r.z_m, r.deflection_m)(z_local)
     z_nodes = z_local - depth  # -depth at LFJ to 0 at MSL
     t_nodes = np.interp(z_local, r.z_m, r.tension_n)
 
@@ -2201,6 +2346,7 @@ def _build_drilling_model(
         mass_axial_kg_m=m_dry, mass_normal_kg_m=m_norm, bottom_bc="pinned", top_bc="lateral_pinned",
         water_depth_m=depth, water_density_kg_m3=v["seawater_density_kg_m3"],
         drag_diameter_m=od, displaced_area_m2=a_disp, cd_normal=cd, ca_normal=ca,
+        static_current_x_m_s=float(speed),
         pipe=pipe, stations=stations, notes=notes,
     ), None
 
@@ -2247,7 +2393,7 @@ def _build_ttr_model(
         else float(r.response.z_m[abs(r.response.bending_moment_nm).argmax()])
     )
     z_local, peak_idx = _vertical_graded_grid(length, peak_z, n_elements)
-    x_nodes = np.interp(z_local, r.response.z_m, r.response.deflection_m)
+    x_nodes = CubicSpline(r.response.z_m, r.response.deflection_m)(z_local)
     z_nodes = z_local - length
     t_nodes = r.base_tension_n + r.submerged_weight_n_per_m * z_local
 
@@ -2322,9 +2468,9 @@ def _exact_catenary_mesh(
     w = submerged_weight_n_m
     L = suspended_length_m
 
-    # Piecewise-constant weight segments ordered from hang-off (s_top = 0) to TDP (s_top = L)
-    # Use cosine end-grading on segments meeting TDP / hang-off so bending boundary layers
-    # are well resolved and mesh doubling strictly bisects every interval.
+    # Piecewise-constant weight segments ordered from hang-off (s_top = 0) to TDP (s_top = L).
+    # Free surface (hang-off) and clamped TDP receive tanh boundary-layer clustering; interior
+    # buoyed arch segments stay uniform so transverse wave dispersion stays resolved cleanly.
     if buoyed_start_m is not None and buoyed_length_m > 0.0:
         s1 = buoyed_start_m
         s2 = buoyed_start_m + buoyed_length_m
@@ -2333,18 +2479,19 @@ def _exact_catenary_mesh(
         v_s1 = V_top - w * s1
         s_hog = s1 + v_s1 / w_buoy if w_buoy < 0.0 and 0.0 < v_s1 / w_buoy < buoyed_length_m else 0.5 * (s1 + s2)
         segs = [
-            (0.0, s1, w, False, "both"),
-            (s1, s_hog, w_buoy, True, "both"),
-            (s_hog, s2, w_buoy, True, "both"),
-            (s2, L, w, False, "both"),
+            (0.0, s1, w, False, "start", 2.2),
+            (s1, s_hog, w_buoy, True, "uniform", 0.0),
+            (s_hog, s2, w_buoy, True, "uniform", 0.0),
+            (s2, L, w, False, "end", 3.0),
         ]
-        # Allocate proportional element counts; exact powers/ratios ensure doubling splits cleanly
-        raw = [max(4, int(round(n_elements * (b - a) / L))) for a, b, _, _, _ in segs]
+        # Fixed fractions aligned with wave-speed travel time so doubling n_elements doubles each segment cleanly.
+        fracs = (0.35, 0.225, 0.25, 0.175)
+        raw = [max(4, int(round(n_elements * f))) for f in fracs]
         diff = n_elements - sum(raw)
         raw[int(np.argmax(raw))] += diff
         counts = raw
     else:
-        segs = [(0.0, L, w, False, "both")]
+        segs = [(0.0, L, w, False, "both", 2.75)]
         counts = [n_elements]
 
     s_top_list = [0.0]
@@ -2355,9 +2502,9 @@ def _exact_catenary_mesh(
     hog_top_index: int | None = None
 
     V_cur = V_top
-    for seg_i, ((s_a, s_b, w_seg, is_b, grade_mode), n_seg) in enumerate(zip(segs, counts, strict=True)):
+    for seg_i, ((s_a, s_b, w_seg, is_b, grade_mode, beta_seg), n_seg) in enumerate(zip(segs, counts, strict=True)):
         x0, z0 = x_top_list[-1], z_top_list[-1]
-        ds_grid = _graded_segment_nodes(0.0, s_b - s_a, n_seg, mode=grade_mode)[1:]
+        ds_grid = _graded_segment_nodes(0.0, s_b - s_a, n_seg, mode=grade_mode, beta=beta_seg)[1:]
         for ds in ds_grid:
             v_end = V_cur - w_seg * float(ds)
             if abs(w_seg) < 1e-12:
@@ -2389,6 +2536,18 @@ def _exact_catenary_mesh(
     return x_bot, z_bot, t_bot, arc_bot, is_buoyed, hog_bot_index
 
 
+@lru_cache(maxsize=8)
+def _cached_catenary_screen(name: str) -> tuple[dict, dict, dict]:
+    """Run and cache the deterministic zero-offset static screen for a worked config."""
+    from digitalmodel.riser_configuration_screen.workflow import screen
+
+    settings = adapters.config(name)["riser_configuration_screen"]
+    selected = screen(settings)["ranked_candidates"][0]
+    row = next(r for r in selected["offset_results"] if r["offset_m"] == 0)
+    conf = {**settings, **selected["configuration"]}
+    return settings, row, conf
+
+
 def _build_catenary_model(
     kind: str,
     ctx: SeaState,
@@ -2400,8 +2559,6 @@ def _build_catenary_model(
     name: str,
     foam_density_kg_m3: float = ASSUMED_BUOYANCY_FOAM_DENSITY_KG_M3,
 ) -> tuple[RiserBeamModel | None, str | None]:
-    from digitalmodel.riser_configuration_screen.workflow import screen
-
     if ctx.event == "one_component_lost":
         return None, f"accidental event (one component lost) is not modelled by the {kind.upper()} solver"
     if ctx.current_m_s is not None and ctx.current_m_s > 0.0:
@@ -2409,10 +2566,7 @@ def _build_catenary_model(
             f"riser_configuration_screen does not apply the {ctx.load_case} current ({ctx.current_m_s:g} m/s) "
             "to the static catenary equilibrium shape; no dynamic result is given for loads not applied in statics"
         )
-    settings = adapters.config(name)["riser_configuration_screen"]
-    selected = screen(settings)["ranked_candidates"][0]
-    row = next(r for r in selected["offset_results"] if r["offset_m"] == 0)
-    conf = {**settings, **selected["configuration"]}
+    settings, row, conf = _cached_catenary_screen(name)
     pipe_cfg = settings["pipe"]
     wb = settings["weight_basis"]
     limits = settings["constraints"]
@@ -2549,11 +2703,20 @@ UNSUPPORTED_TYPE_REASONS: Mapping[str, str] = {
 }
 
 
+#: Default mesh size per supported riser type (tuned for < 1 % mesh-doubling convergence and < 1 s runtime).
+DEFAULT_ELEMENTS_BY_TYPE: Mapping[str, int] = {
+    "drilling": 80,
+    "ttr": 60,
+    "scr": 80,
+    "slwr": 120,
+}
+
+
 def build_model_from_adapter(
     riser_type: str,
     ctx: SeaState,
     *,
-    n_elements: int = 60,
+    n_elements: int | None = None,
     cd_normal: float | None = None,
     ca_normal: float | None = None,
     scf: float = 1.0,
@@ -2565,7 +2728,8 @@ def build_model_from_adapter(
     """
     if riser_type not in TYPE_IDS:
         raise ValueError(f"unknown riser type {riser_type!r}; known: {', '.join(TYPE_IDS)}")
-    n_el = _positive_int("n_elements", n_elements, minimum=4)
+    default_n = DEFAULT_ELEMENTS_BY_TYPE.get(riser_type, 80)
+    n_el = _positive_int("n_elements", default_n if n_elements is None else n_elements, minimum=4)
     scf_val = validate.positive("scf", scf)
     if riser_type in UNSUPPORTED_TYPE_REASONS:
         return None, UNSUPPORTED_TYPE_REASONS[riser_type]
@@ -2608,6 +2772,7 @@ class DynamicCaseOutput:
     fd_extreme: FrequencyDomainResult | None
     fatigue: ScatterFatigueResult | None
     wall_time_s: float
+    station_stress_raos_pa_per_m: Mapping[str, np.ndarray] = field(default_factory=dict)
     linearisation_limits: tuple[str, ...] = LINEARISATION_LIMITS
 
 
@@ -2655,6 +2820,16 @@ def _extreme_von_mises(
     return max(rd.von_mises_from_principal(sa, s_h, s_r) for sa in candidates)
 
 
+def _validate_factors_mapping(factors: Mapping[str, float] | None) -> dict[str, float]:
+    """Check factors through ``digitalmodel.common.validate`` (accepting NumPy scalars) then catalogue."""
+    if factors is None:
+        return {}
+    if not isinstance(factors, Mapping):
+        raise TypeError(f"factors must be a mapping, got {type(factors).__name__}")
+    coerced = {k: validate.positive(f"factor {k}", v) for k, v in factors.items()}
+    return check_factors(coerced)
+
+
 def run_dynamic_case(
     riser_type: str,
     load_case_id: str,
@@ -2665,7 +2840,7 @@ def run_dynamic_case(
     rao_variation_id: str = DEFAULT_RAO_VARIATION,
     heading_deg: float = 0.0,
     scatter: WaveScatterTable | None = None,
-    n_elements: int = 60,
+    n_elements: int | None = None,
     storm_duration_s: float = DEFAULT_STORM_DURATION_S,
     design_life_years: float = 1.0,
     dff: float = 1.0,
@@ -2690,7 +2865,7 @@ def run_dynamic_case(
     t0 = time.perf_counter()
     cat = catalogue()
     where = site_id or cat["sites"][0]["id"]
-    supplied = check_factors(factors)
+    supplied = _validate_factors_mapping(factors)
     ctx = sea_state(load_case_id, where)
     dur = validate.positive("storm_duration_s", storm_duration_s)
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
@@ -2734,7 +2909,7 @@ def run_dynamic_case(
 
     omegas = default_wave_frequencies(model, mats=bm, modal=modal)
     s_eta = jonswap_spectrum(omegas, ctx.hs_m, ctx.tp_s, gamma=gam)
-    u_curr = 0.0 if ctx.current_m_s is None else ctx.current_m_s
+    u_curr = model.static_current_x_m_s if ctx.current_m_s is None else ctx.current_m_s
     fd = solve_frequency_domain(
         model, omegas, rao=top_rao, wave_spectrum_m2_s=s_eta, current_x_m_s=u_curr, mats=bm
     )
@@ -2883,6 +3058,15 @@ def run_dynamic_case(
             )
         )
 
+    assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
+    assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
+    station_stress_raos: dict[str, np.ndarray] = {}
+    for st in model.stations:
+        ni = st.node_index
+        hp = fd.axial_stress_outer_plus_rao_pa_per_m[:, ni] * scf_val
+        hm = fd.axial_stress_outer_minus_rao_pa_per_m[:, ni] * scf_val
+        station_stress_raos[st.name] = hp if float(np.max(np.abs(hp))) >= float(np.max(np.abs(hm))) else hm
+
     return DynamicCaseOutput(
         riser_type=riser_type,
         load_case=ctx.load_case,
@@ -2894,6 +3078,7 @@ def run_dynamic_case(
         fd_extreme=fd,
         fatigue=fat_res,
         wall_time_s=time.perf_counter() - t0,
+        station_stress_raos_pa_per_m=station_stress_raos,
     )
 
 
