@@ -51,7 +51,9 @@ TF_N = 1000.0 * G
 
 #: Densities shared with ``required_bollard_pull`` (tug toolkit constants), so
 #: the same wind or current gives the same force in tf: air 1.222 kg/m^3 as in
-#: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, sea water 1025 kg/m^3.
+#: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, p. 12, sea water 1025 kg/m^3.
+#: B101 reads "P = the air mass density (1.222 kg/m3)", checked on 31 Dec 2026 in
+#: https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-04/Os-C301.pdf#page=12
 DEFAULT_AIR_DENSITY_KG_M3 = AIR_DENSITY_T_M3 * 1000.0
 DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
@@ -289,8 +291,9 @@ def tug_push_alongside(
             "steady beam wind and current act toward the tugs",
             "required push acts away from the tugs, positive resisting yaw turns the bow "
             "away from the tugs about midships",
-            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
-            f"B101, as in required_bollard_pull), water density {rho_w} kg/m^3",
+            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 April 2011, Ch. 2 "
+            f"Sec. 1 B101, p. 12, as in required_bollard_pull), water density "
+            f"{rho_w} kg/m^3",
             "1 tf = 9.80665 kN",
         ],
         "method": "drag-form wind and current loads with two-support statics",
