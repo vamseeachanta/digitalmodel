@@ -41,7 +41,10 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from decimal import Decimal
+from typing import Any, Dict, List, Optional, Tuple
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .wave_tank import GRAVITY, dispersion_wavenumber
 
@@ -697,6 +700,92 @@ def extract_inline_force(
     return t.tolist(), fx.tolist()
 
 
+FORCE_CRITERION_SOURCE = (
+    "maccamy_fuchs force gate (#1171): CFD peak inline force amplitude within "
+    "MACCAMY_FUCHS_FORCE_TOLERANCE of MacCamy & Fuchs (1954) at the measured "
+    "wave height, a pre-run limit of this module"
+)
+PHASE_CRITERION_SOURCE = (
+    "maccamy_fuchs phase gate (#1171): force lead over velocity, wrapped to "
+    "(-180, 180] deg, within PHASE_TOLERANCE_DEG of the MacCamy & Fuchs (1954) "
+    "lead gamma, a pre-run limit of this module"
+)
+PERIOD_CRITERION_SOURCE = (
+    "maccamy_fuchs period gate (#1171): zero-upcrossing force period within "
+    "LOADING_PERIOD_TOLERANCE of the input wave period, a pre-run limit of this module"
+)
+
+
+def _exact(value: float) -> Decimal:
+    """A float as its shortest decimal text (0.15, not 0.1499999...)."""
+    return Decimal(repr(float(value)))
+
+
+def _evidence(value: float, unit: str) -> Optional[Quantity]:
+    """A finite float as exact evidence; NaN or infinity is missing evidence."""
+    return Quantity(_exact(value), unit) if math.isfinite(value) else None
+
+
+def cylinder_loading_gate(
+    force_amplitude: float,
+    force_reference: float,
+    phase_lead_error_deg: float,
+    force_period: float,
+    wave_period: float,
+) -> Dict[str, Any]:
+    """The three #1171 gates through the shared criterion operators (#8272).
+
+    * force: ``relative_error`` ``|F - F_mf| / |F_mf| <= MACCAMY_FUCHS_FORCE_TOLERANCE`` (N);
+    * phase: ``absolute_residual`` ``|phase_lead_error - 0| <= PHASE_TOLERANCE_DEG``
+      (deg), where ``phase_lead_error_deg`` is the measured lead minus gamma,
+      already wrapped to (-180, 180] by the caller;
+    * period: ``relative_error`` ``|T_F - T| / |T| <= LOADING_PERIOD_TOLERANCE`` (s).
+
+    The operators are NIST DLMF eq. 3.1.8 and 3.1.9 as implemented in
+    :mod:`digitalmodel.infrastructure.analysis_criteria`, evaluated in exact
+    rational arithmetic on the shortest decimal text of each float. All three
+    comparators are the inclusive ``<=`` used before #8272; no tolerance changes.
+    A nonfinite input (for example a NaN period from fewer than two
+    upcrossings) is missing evidence: its criterion is ``NOT_EVALUATED`` and its
+    gate flag is False, as before. The float errors are still reported beside
+    the criterion records. At an exact decimal boundary the verdict can differ
+    from the earlier binary-float rule: a 2.1 s force period against a 2.0 s
+    wave gives a float ratio 4.4e-17 above 0.05 (old: fail) and an exact ratio
+    of 1/20 (now: pass the inclusive limit).
+    """
+    force = Criterion(
+        "relative_error", "<=", "N",
+        Quantity(_exact(MACCAMY_FUCHS_FORCE_TOLERANCE), "1"), FORCE_CRITERION_SOURCE,
+    ).evaluate(_evidence(force_amplitude, "N"), _evidence(force_reference, "N"))
+    phase = Criterion(
+        "absolute_residual", "<=", "deg",
+        Quantity(_exact(PHASE_TOLERANCE_DEG), "deg"), PHASE_CRITERION_SOURCE,
+    ).evaluate(_evidence(phase_lead_error_deg, "deg"), Quantity("0", "deg"))
+    period = Criterion(
+        "relative_error", "<=", "s",
+        Quantity(_exact(LOADING_PERIOD_TOLERANCE), "1"), PERIOD_CRITERION_SOURCE,
+    ).evaluate(_evidence(force_period, "s"), _evidence(wave_period, "s"))
+
+    def _relative(value: float, reference: float) -> float:
+        if not (math.isfinite(value) and math.isfinite(reference)) or reference == 0.0:
+            return float("nan")
+        return abs(value - reference) / abs(reference)
+
+    return {
+        "force_rel_error": _relative(force_amplitude, force_reference),
+        "within_force_gate": force.status == "PASS",
+        "phase_lead_error_deg": float(phase_lead_error_deg),
+        "within_phase_gate": phase.status == "PASS",
+        "period_error": _relative(force_period, wave_period),
+        "within_period_gate": period.status == "PASS",
+        "criteria": {
+            "force": force.to_record(),
+            "phase": phase.to_record(),
+            "period": period.to_record(),
+        },
+    }
+
+
 def analyze_cylinder_loading(
     case_dir: Path | str,
     config: CylinderWaveLoadingConfig | None = None,
@@ -713,7 +802,9 @@ def analyze_cylinder_loading(
     velocity is the force phase minus the incident-wave phase at the cylinder.
 
     Gate: ``|Fx - F_mf(H_measured)| / F_mf <= 0.15``, ``|phase_lead - gamma|
-    <= 15 deg`` and the force period within 5% of the wave period.
+    <= 15 deg`` and the force period within 5% of the wave period, each
+    evaluated by :func:`cylinder_loading_gate` through the shared criterion
+    operators; their records are written under ``gate["criteria"]`` (#8272).
 
     Writes ``results.json`` (the report reads it) and returns the same dict.
     """
@@ -766,14 +857,15 @@ def analyze_cylinder_loading(
     lead = math.degrees(phase_fx - incident_phase)
     lead = (lead + 180.0) % 360.0 - 180.0                 # wrap to (-180, 180]
     phase_lead_error = (lead - gamma + 180.0) % 360.0 - 180.0
-    force_rel_error = abs(amp_fx - ref["F_amplitude"]) / ref["F_amplitude"]
-    within_force = force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE
-    within_phase = abs(phase_lead_error) <= PHASE_TOLERANCE_DEG
-    if math.isfinite(period_fx):
-        period_error = abs(period_fx - config.wave_period) / config.wave_period
-    else:
-        period_error = float("nan")
-    within_period = math.isfinite(period_error) and period_error <= LOADING_PERIOD_TOLERANCE
+    gate = cylinder_loading_gate(
+        float(amp_fx), ref["F_amplitude"], phase_lead_error,
+        float(period_fx), config.wave_period,
+    )
+    force_rel_error = gate["force_rel_error"]
+    period_error = gate["period_error"]
+    within_force = gate["within_force_gate"]
+    within_phase = gate["within_phase_gate"]
+    within_period = gate["within_period_gate"]
 
     result: Dict[str, Any] = {
         "issue": "#1171",
@@ -807,6 +899,7 @@ def analyze_cylinder_loading(
             "within_phase_gate": bool(within_phase),
             "period_error": float(period_error),
             "within_period_gate": bool(within_period),
+            "criteria": gate["criteria"],
         },
         "force_history": {"t": list(t_list), "fx": list(fx_list)},
         # flat convenience aliases (see tests/.../test_maccamy_fuchs.py)
