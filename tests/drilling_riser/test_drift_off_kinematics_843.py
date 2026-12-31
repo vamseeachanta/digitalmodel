@@ -43,7 +43,7 @@ def test_w2006_constructed_case_by_hand():
 def test_thrust_credit_and_station_held():
     # 50 % of 80 kN surviving thrust against 40 kN: net 0 N, station held.
     held = drift_off_kinematics(r_watch_m=60.0, f_env_n=40_000.0, surviving_thrust_n=80_000.0,
-                                thrust_efficiency=0.5, m_eff_kg=5.0e7, t_eds_s=60.0)
+                                thrust_efficiency_frac=0.5, m_eff_kg=5.0e7, t_eds_s=60.0)
     assert held.status == STATION_HELD
     assert math.isinf(held.time_to_limit_s) and math.isinf(held.lead_time_margin_s)
     assert held.point_of_disconnect_m == 60.0
@@ -65,7 +65,7 @@ def test_escalate_when_over_the_limit_or_eds_does_not_fit():
 
 @pytest.mark.parametrize("kwargs", [
     dict(r_watch_m=-1.0), dict(r_watch_m=math.nan), dict(f_env_n=0.0), dict(m_eff_kg=0.0),
-    dict(t_eds_s=0.0), dict(thrust_efficiency=1.5), dict(surviving_thrust_n=-1.0),
+    dict(t_eds_s=0.0), dict(thrust_efficiency_frac=1.5), dict(surviving_thrust_n=-1.0),
     dict(t_now_s=-1.0), dict(x0_m=math.inf), dict(v0_mps=math.nan),
 ])
 def test_impossible_inputs_are_refused_by_name(kwargs):
@@ -91,7 +91,7 @@ def test_screen_equals_kinematics_on_its_own_watch_circle_and_force():
         constant_tension=True)
     kin = drift_off_kinematics(
         r_watch_m=screen.r_watch_m, f_env_n=screen.f_env_n, surviving_thrust_n=2.0e5,
-        thrust_efficiency=0.2, m_eff_kg=9.0e7, t_eds_s=45.0, x0_m=5.0, v0_mps=0.05)
+        thrust_efficiency_frac=0.2, m_eff_kg=9.0e7, t_eds_s=45.0, x0_m=5.0, v0_mps=0.05)
     assert kin.status == screen.status
     for name in ("time_to_limit_s", "point_of_disconnect_m", "lead_time_margin_s", "f_net_n"):
         assert getattr(kin, name) == getattr(screen, name)

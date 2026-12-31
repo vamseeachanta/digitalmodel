@@ -113,7 +113,7 @@ def drift_off_kinematics(
     m_eff_kg: float,
     t_eds_s: float,
     surviving_thrust_n: float = 0.0,
-    thrust_efficiency: float = 0.0,
+    thrust_efficiency_frac: float = 0.0,
     x0_m: float = 0.0,
     v0_mps: float = 0.0,
     t_now_s: float = 0.0,
@@ -123,7 +123,7 @@ def drift_off_kinematics(
     The kinematic part of :func:`drift_off_screen` once the watch-circle radius
     ``r_watch_m`` [m] and the environmental force ``f_env_n`` [N] are known (from the
     caller, or from ``watch_circle_limit`` and ``environmental_force_n``):
-    ``f_net = f_env - thrust_efficiency * surviving_thrust``,
+    ``f_net = f_env - thrust_efficiency_frac * surviving_thrust``,
     ``a = f_net / m_eff``, ``r_watch - x0 = v0 t + a t^2 / 2``,
     ``lead_time_margin = t_limit - t_eds - t_now``, and the disconnect offset at
     ``t_limit - t_eds``. Status ``station_held`` when ``f_net <= 0``; ``escalate``
@@ -136,7 +136,7 @@ def drift_off_kinematics(
     m_eff = _v.positive("m_eff_kg", m_eff_kg)
     t_eds = _v.positive("t_eds_s", t_eds_s)
     thrust = _v.non_negative("surviving_thrust_n", surviving_thrust_n)
-    eta = _v.in_range("thrust_efficiency", thrust_efficiency, 0.0, 1.0)
+    eta = _v.in_range("thrust_efficiency_frac", thrust_efficiency_frac, 0.0, 1.0)
     _v.finite("x0_m", x0_m)
     _v.finite("v0_mps", v0_mps)
     _v.non_negative("t_now_s", t_now_s)
@@ -380,7 +380,7 @@ def drift_off_screen(
 
     kin = drift_off_kinematics(
         r_watch_m=r_watch_m, f_env_n=f_env_n, surviving_thrust_n=surviving_thrust_n,
-        thrust_efficiency=eta, m_eff_kg=m_eff_low, t_eds_s=t_eds, x0_m=x0_m,
+        thrust_efficiency_frac=eta, m_eff_kg=m_eff_low, t_eds_s=t_eds, x0_m=x0_m,
         v0_mps=v0_mps, t_now_s=t_now_s,
     )
     return _result(kin.status, kin.time_to_limit_s, kin.point_of_disconnect_m,
