@@ -75,13 +75,15 @@ def check_revision_on_main(kit, manifest, ref):
 
 
 def test_reviewed_revision_holds_every_manifest_source():
-    """Check the package, report test and style files even before main has the new bytes."""
+    """The revision shown to readers must hold every source bound by the manifest."""
     module = builder()
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     sources = kit.all_sources(module.SPEC)
     assert set(manifest["sources"]) == set(sources)
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
+    page = MANIFEST.with_name("index.html").read_text(encoding="utf-8")
+    assert f"Reviewed source revision: <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:
         kit.check_reviewed_revision(replace(module.SPEC, sources=sources), manifest)
@@ -101,6 +103,21 @@ def test_reviewed_revision_is_an_ancestor_of_main():
                     "ancestry is checked after the merge, in the Main after merge run")
     check_revision_on_main(kit, manifest, ref)
     kit.check_reviewed_revision(module.SPEC, manifest)
+
+
+def test_9633_merged_sources_on_main():
+    """Check the #9618 squash against the report even if main's files later change."""
+    kit = builder().kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    revision = "57a051936feb79f0002e276e265b0e1eae996193"
+    assert manifest["reviewed_source_revision"] == revision
+    assert len(manifest["sources"]) == 16
+    if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    if main_ref(kit) != MAIN:
+        pytest.skip("origin/main is unavailable")
+    check_revision_on_main(kit, manifest, MAIN)
+    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
 
 
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
