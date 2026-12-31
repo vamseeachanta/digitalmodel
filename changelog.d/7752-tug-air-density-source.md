@@ -1,0 +1,1 @@
+- Tug push alongside names the edition and page of its default air density (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101, p. 12, checked in the publisher's PDF); the value 1.222 kg/m³ is unchanged (follow-up to #7752).
