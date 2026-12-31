@@ -340,7 +340,8 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     grid = {}
     for a in _TABLE_AXES[name]:
         values = over.get(a, default(a))
-        if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
+        if (isinstance(values, (str, bytes, bytearray)) or not hasattr(values, "__iter__")
+                or isinstance(values, np.ndarray) and values.ndim == 0):
             raise ValueError(f"{a} needs a sequence of coordinates")
         grid[a] = [_finite(a, v, positive=a in ("T", "h")) for v in values]
     return grid
@@ -566,6 +567,16 @@ def _finite(name: str, value, *, positive: bool = True) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def _check_wave_root(result: LookupResult, k: float, omega: float, h: float, g: float, U: float):
+    # Bracket the rising branch of the absolute frequency. Reciprocal bounds
+    # keep both k and L = 2 pi / k within 1% of the propagating solution.
+    def frequency(q):
+        return math.sqrt(g * q * math.tanh(q * h)) + U * q
+
+    if result.trusted and not frequency(k / 1.01) <= omega <= frequency(k * 1.01):
+        result.checks_failed.append("propagating wave root not bracketed within 1%")
+
+
 def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
     """Wave number and wavelength from the ``universal`` table.
 
@@ -573,6 +584,8 @@ def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
     in both limits, where ``k h`` is a power of ``s``). Returns ``k`` (rad/m),
     ``L`` (m), ``kh``, ``s`` and the :class:`LookupResult`. NumPy scalars are
     accepted; NaN, infinite, zero, negative and boolean inputs are refused.
+    Check result.trusted before using k or L. A failed 1% dispersion check
+    appears in result.checks_failed.
     """
     if not isinstance(table, Table) or table.meta.get("table") != "universal":
         raise ValueError("lookup_wave needs the 'universal' table")
@@ -584,6 +597,7 @@ def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
     res: LookupResult = lookup(table, {"log10_s": math.log10(s)}, ["log10_kh"])
     kh = 10.0 ** res.values["log10_kh"]
     k = _finite("k", kh / h)
+    _check_wave_root(res, k, omega, h, g, 0.0)
     return {"k": k, "L": _finite("L", TWO_PI / k), "kh": kh, "s": s, "result": res}
 
 
@@ -593,7 +607,7 @@ def lookup_current(current: Table, universal: Table, U: float, T: float, h: floa
     ``k = k_still / (L / L_still)``: the still-water k from :func:`lookup_wave`
     and the interpolated ratio, which is smoother than k itself. Returns ``k``,
     ``L`` and the :class:`LookupResult` of the current table; check its
-    ``flag_boundary`` (a cell next to blocking) and ``outside_grid``.
+    ``trusted`` status for blocking, clamping and the 1% dispersion check.
     """
     if not isinstance(current, Table) or current.meta.get("table") != "current":
         raise ValueError("lookup_current needs the 'current' table")
@@ -606,4 +620,5 @@ def lookup_current(current: Table, universal: Table, U: float, T: float, h: floa
         return {"k": math.nan, "L": math.nan, "result": res}
     ratio = _finite("L_over_L_still", res.values["L_over_L_still"])
     k = _finite("k", still["k"] / ratio)
+    _check_wave_root(res, k, TWO_PI / float(T), float(h), G, U)
     return {"k": k, "L": _finite("L", TWO_PI / k), "result": res}

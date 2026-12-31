@@ -54,10 +54,14 @@ boundary.
   (median) and 6.7e-3 (max) of a direct call, so do not use it for k.
 - **Current.** `lookup_current(current, universal, U, T, h)` takes the
   still-water k from `universal` and divides it by the interpolated
-  L / L_still. Over 500 trusted, unblocked samples the relative errors are
+  L / L_still. Over 500 unblocked samples that passed the grid checks,
+  before the 1% dispersion check, the relative errors are
   2.95e-4 (median), 8.87e-3 (p99) and 1.83e-2 (max). Interpolating k itself
   gives 2.93e-3, 2.73e-2 and 6.77e-2. Both experiments use seed 2211.
-- Check `result.trusted` before using a lookup. A clamped universal coordinate
+- Check `result.trusted` before using a lookup. Both lookup functions flag
+  estimates when k / 1.01 and 1.01 k fail to bracket the rising branch of
+  the dispersion relation. Use the direct cell in that case. The check
+  flagged four of the 500 current samples. A clamped universal coordinate
   appears in `outside_grid` even on a current lookup. A cell spanning the
   blocking boundary has `"blocked"` in `flag_boundary`. Use `current_cell`
   there. If a discrete search misses a propagating root, the cell raises
