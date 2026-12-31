@@ -15,7 +15,34 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
-REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
+REVIEWED_REVISION = "fcba79c8563fac883084e2cec94f98845159c08c"
+# Package digests at REVIEWED_REVISION (revision F, the squash of #9266 on main).
+# The manifest lists later changes under changed_since_review and new files
+# under added_since_review.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/subsea/mooring_analysis/README.md":
+        "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
+    "src/digitalmodel/subsea/mooring_analysis/__init__.py":
+        "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
+    "src/digitalmodel/subsea/mooring_analysis/catenary.py":
+        "69560453b33a79aac28e6f8308ea20b5d8f03cc3472dd42bc7f5b7e2fac48422",
+    "src/digitalmodel/subsea/mooring_analysis/cli.py":
+        "baa96ed5a123f5b18c025d4a85fe082e5690a6b46f80fb62a9c7e06fdb47e603",
+    "src/digitalmodel/subsea/mooring_analysis/designer.py":
+        "67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4",
+    "src/digitalmodel/subsea/mooring_analysis/dynmoor.py":
+        "2f8e7ada1b0976b832aba4a921a6cb8460277c56c64000938a699bcb52dc6c87",
+    "src/digitalmodel/subsea/mooring_analysis/endpoint_geometry.py":
+        "48a8f011d85299ef12765eb6ac1109a6f4f4bddf66623529b0881e16856c3517",
+    "src/digitalmodel/subsea/mooring_analysis/fpso_workflow.py":
+        "c65aa453fdaa91323d15fef14196e8a77232d9a160adf290bf6bdd7b4ef3862a",
+    "src/digitalmodel/subsea/mooring_analysis/models.py":
+        "faec8a470db00c43689a4a65e138b23f0ac0cf37c7f080df0ddfd6e88d706c22",
+    "src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py":
+        "934125a585de860afa77e3e51c44389a66a80bbd9907055b0155e3ac39343b32",
+    "src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py":
+        "e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019",
+}
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": (
@@ -57,6 +84,15 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-27",
     "change": "Use the full frictionless line in the elastic term, distinguish suspended projection from anchor reach and reject simultaneous tension options.",
+}, {
+    "revision": "G", "date": "2026-12-30",
+    "change": (
+        "The catenary result adds a sourced caution about wind loading. Rebinds the "
+        "reviewed revision to main commit fcba79c8 (the squash of #9266), which holds "
+        "every package file of revision F; ae8ad205 predates them. models.py changed "
+        "after that review and the shared caution table is new; the manifest lists both. "
+        "The calculated values and strength checks are unchanged."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
@@ -67,6 +103,7 @@ SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py",) + REVIEWED_FILES + INVENTORIED_ONLY
 ] + [
     f"{PACKAGE}/README.md",
+    "src/digitalmodel/common/safety_cautions.py",
     "scripts/reports/build_mooring_analysis_module_report.py",
     "tests/reporting/test_mooring_analysis_module_report.py",
     "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py",
@@ -404,7 +441,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>One correctness defect was fixed: the <code>design</code> command assigned its line length onto the shared material catalog record, so later in-process callers saw a length they never set (F1). The frictionless model now includes the grounded section in the elastic compliance (F2). The module does not implement DNV-OS-E301; the scalar factors are quoted only as implemented [S], and no standards conformance is claimed. The DYNMOOR port is inventoried, not evaluated.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). Reviewed base revision: <code>{REVIEWED_REVISION}</code> [S]; the manifest binds the exact file bytes after the corrections in the revision history.</p>
+<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). The reviewed source revision <code>{REVIEWED_REVISION}</code> [S] includes the catalog fix (F1), the full-length stiffness correction (F2) and the tension option check (F4). The wind loading caution came later: {since_review()}. The manifest binds the exact current file bytes and the reviewed digests.</p>
 <p>Scope: the four reviewed files above. The legacy DYNMOOR port (<code>dynmoor.py</code>) and the OrcaFlex, MoorPy, endpoint-geometry and FPSO workflow files are listed by public name in section 4 and are NOT_EVALUATED here. All inputs are synthetic arithmetic fixtures, not a material, site, vessel or design basis.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every numerical input below as a synthetic arithmetic value. The mass 100 kg/m with the implemented g = {data["implemented_g_m_s2"]} m/s² [S] gives w = 0.981 kN/m, so H = 981 kN gives a = 1000 m exactly. The implemented g is a code convention, not standard gravity.</p>
@@ -450,7 +487,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in sections 4 and 5; every synthetic input is in section 3 and is pinned in the report test.</li>
 <li>[L] <a href="{LIBRETEXTS}">LibreTexts, General Physics I: Classical Mechanics, section 19.3 The Catenary</a>: y = a cosh(x/a) − a with a = H/w, and s = a sinh(x/a); consulted 2026-12-18.</li>
-<li>[S] Package source at base revision <code>{REVIEWED_REVISION}</code> with the corrections in the revision history; digests below. Docstrings describe code; they are not evidence of standards qualification.</li>
+<li>[S] Package source reviewed at <code>{REVIEWED_REVISION}</code>; {since_review()}. The digests below identify the current files. Docstrings describe the implementation. Standards qualification remains unverified.</li>
 <li>[T] <code>tests/reporting/test_mooring_analysis_module_report.py</code> and <code>tests/subsea/mooring_analysis/test_cli_catalog_isolation.py</code>. Running the builder does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest; digests are SHA-256 over exact UTF-8 bytes with LF line endings. No timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -487,6 +524,26 @@ hand calculation, numerical cross-checks, rebuild and manifest checks.
 """
 
 
+def digest(path):
+    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+
+
+def changed_since_review():
+    """Reviewed package files whose current bytes differ from REVIEWED_REVISION."""
+    return sorted(path for path, reviewed in REVIEWED_SOURCES.items() if digest(path) != reviewed)
+
+
+def added_since_review():
+    """Bound package files that did not exist at REVIEWED_REVISION."""
+    return sorted(path for path in SOURCES if path.startswith("src/") and path not in REVIEWED_SOURCES)
+
+
+def since_review():
+    def names(paths):
+        return ", ".join(f"<code>{path}</code>" for path in paths) or "none"
+    return f"changed since that review {names(changed_since_review())}; added {names(added_since_review())}"
+
+
 def build(scratch, output_dir):
     """Write deterministic artifacts and bind their actual bytes in a manifest."""
     data = calculate(scratch)
@@ -501,7 +558,10 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-        "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
+        "sources": {path: digest(path) for path in SOURCES},
+        "reviewed_sources": dict(REVIEWED_SOURCES),
+        "changed_since_review": changed_since_review(),
+        "added_since_review": added_since_review(),
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
     }
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")

@@ -1,0 +1,23 @@
+# Open the official report before adding a row. Preserve uncertainty in the
+# cause. The caution is engineering advice derived from the incident.
+# Run python scripts/reusable/build_safety_cautions.py after a change.
+# --check verifies the shipped table offline. --json exports it for Deckhand.
+# Full addresses and dates are in lessons.json. For archived MMS notices,
+# use the date printed in the PDF hosted by BSEE, including Pacific notices.
+# OSHA 201862737 can also be checked by SUMMARY_NR in the DOL downloads.
+# Join ABSTRACT_TEXT in LINE_NR order without inserting spaces.
+# https://data.dol.gov/data-catalog/OSHA/accident/OSHA_accident.zip
+# https://data.dol.gov/data-catalog/OSHA/accident_abstract/OSHA_accident_abstract.zip
+publishers:
+  www.bsee.gov: alert
+  www.ntsb.gov: incident
+  www.osha.gov: incident
+  www.csb.gov: incident
+
+# One reviewed lesson per tool. Never select a lesson by row order.
+tools:
+  mooring_catenary: DCA24FM016
+  sling_tension: bsee-435
+  towline_load: DCA19FM045
+  jtube_pull_in: gulf-280
+  pipe_burst: bsee-476

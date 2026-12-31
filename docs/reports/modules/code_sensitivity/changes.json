@@ -78,5 +78,10 @@
     "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
     "date": "2026-12-29",
     "revision": "P"
+  },
+  {
+    "change": "The towline result now includes a shackle pin caution and a link to the incident. The required loads and verdicts are unchanged.",
+    "date": "2026-12-30",
+    "revision": "Q"
   }
 ]

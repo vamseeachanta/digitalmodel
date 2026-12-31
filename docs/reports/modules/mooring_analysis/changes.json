@@ -28,5 +28,10 @@
     "change": "Use the full frictionless line in the elastic term, distinguish suspended projection from anchor reach and reject simultaneous tension options.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "The catenary result adds a sourced caution about wind loading. Rebinds the reviewed revision to main commit fcba79c8 (the squash of #9266), which holds every package file of revision F; ae8ad205 predates them. models.py changed after that review and the shared caution table is new; the manifest lists both. The calculated values and strength checks are unchanged.",
+    "date": "2026-12-30",
+    "revision": "G"
   }
 ]

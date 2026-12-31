@@ -101,6 +101,23 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
+@pytest.fixture(scope="module")
+def rebuilt_morison(tmp_path_factory):
+    output = tmp_path_factory.mktemp("morison")
+    builder().build(output)
+    return json.loads((output / "results.json").read_text(encoding="utf-8"))["morison"]
+
+
+def test_reported_inertia_matches_integrated_airy_acceleration(rebuilt_morison):
+    # At peak acceleration the depth integral is g a tanh(k d). Table 18
+    # stores the corresponding inertia force to 13 significant digits.
+    for case in (results()["morison"], rebuilt_morison):
+        rows = {row["code"]: row["inertia_only_n"] for row in case["codes"]}
+        for code, cm, fk in ((DNV, CM_DNV, 1.0), (API, 1.2, 0.95), (ISO, 1.2, 0.95)):
+            force = RHO * cm * math.pi * D**2 / 4 * fk * SI
+            assert rows[code] == float(f"{force:.13g}")
+
+
 def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
     report = builder()
     raw = report.calculate()
@@ -126,3 +143,33 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_towline_caution_follows_lift_point_assumptions():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    subjects = {
+        "I": "plate_buckling", "J": "viv", "K": "corroded_pipe", "L": "S460",
+        "M": "mooring_line_fatigue", "N": "Cap chi", "O": "Morison shears",
+        "P": "3 t minimum", "Q": "shackle pin caution",
+    }
+    revisions = [row for row in changes if row["revision"] in subjects]
+    assert [row["revision"] for row in revisions] == list(subjects)
+    for row in revisions:
+        assert subjects[row["revision"]] in row["change"]
+
+
+def test_morison_drag_peaks_and_ratios_use_report_precision(rebuilt_morison):
+    dnv_peak = peak(CD_DNV, CM_DNV, 1.0, 1.0)
+    api_peak = peak(1.05, 1.2, 0.95, 0.80)
+    for case in (results()["morison"], rebuilt_morison):
+        for row in case["codes"]:
+            cd, fk, b, force = ((CD_DNV, 1.0, 1.0, dnv_peak) if row["code"] == DNV
+                                else (1.05, 0.95, 0.80, api_peak))
+            # At the crest, integrate the square of wave plus blocked current velocity.
+            drag = 0.5 * RHO * cd * D * (fk**2 * S2 + 2 * fk * b * U * S1 + (b * U)**2 * DEPTH)
+            assert row["drag_only_n"] == float(f"{drag:.13g}")
+            assert row["value"] == float(f"{force:.13g}")
+            assert row["ratio_to_chosen"] == float(f"{force / dnv_peak:.13g}")
+        assert case["highest"]["value"] == float(f"{dnv_peak:.13g}")
+        assert case["lowest"]["value"] == float(f"{api_peak:.13g}")
+        assert case["spread_ratio"] == float(f"{dnv_peak / api_peak:.13g}")

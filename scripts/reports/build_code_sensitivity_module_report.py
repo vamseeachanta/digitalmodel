@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point, berthing energy, Morison, bracelet anode plate buckling and free-span VIV worked examples (#7108)."""
+"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point, berthing energy, Morison, bracelet anode, plate buckling, free-span VIV, corroded pipe and mooring line fatigue worked examples (#7108)."""
 
 import argparse
 import ast
@@ -165,6 +165,12 @@ CHANGES = [{
     "change": (
         "Mark the 3 t minimum for the offshore dynamic factor and the constant "
         "R60 design factor from 50 t as assumed. The lift calculations are unchanged."
+    ),
+}, {
+    "revision": "Q", "date": "2026-12-30",
+    "change": (
+        "The towline result now includes a shackle pin caution and a link to the incident. "
+        "The required loads and verdicts are unchanged."
     ),
 }]
 SPLASH_MODULE = "splash_allowance.py"

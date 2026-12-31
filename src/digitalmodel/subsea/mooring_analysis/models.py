@@ -9,6 +9,8 @@ from math import isfinite
 from typing import List, Dict, Optional, Tuple
 from enum import Enum
 
+from digitalmodel.common.safety_cautions import CAUTIONS
+
 
 class MooringType(Enum):
     """Types of mooring systems."""
@@ -172,6 +174,7 @@ class CatenaryResult:
     catenary_parameter: float     # a = H/w (m)
     grounded_length: float        # Line on seabed (m)
     vertical_height: float        # Vertical span (m)
+    caution: str = field(default=CAUTIONS["mooring_catenary"], init=False, compare=False)
 
 
 @dataclass

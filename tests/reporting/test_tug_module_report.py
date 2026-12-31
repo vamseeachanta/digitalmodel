@@ -103,6 +103,25 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.check_reviewed_revision(manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_reviewed_baseline_refuses_an_undeclared_change():
+    """The pin must hold the reviewed digests; every later change is declared."""
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    towline = "src/digitalmodel/tug/towline.py"
+    assert manifest["changed_since_review"] == [towline]
+    assert manifest["sources"][towline] != manifest["reviewed_sources"][towline]
+    try:
+        module.check_reviewed_revision(manifest)
+    except LookupError as error:
+        pytest.skip(str(error))
+    hidden = {**manifest, "changed_since_review": []}
+    with pytest.raises(AssertionError, match="changed_since_review"):
+        module.check_reviewed_revision(hidden)
+    forged = {**manifest, "reviewed_sources": {**manifest["reviewed_sources"], towline: manifest["sources"][towline]}}
+    with pytest.raises(AssertionError):
+        module.check_reviewed_revision(forged)

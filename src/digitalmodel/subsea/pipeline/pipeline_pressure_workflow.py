@@ -22,6 +22,7 @@ from typing import Any
 
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.safety_cautions import CAUTIONS
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     MATERIAL_LIBRARY,
     GAMMA_INC,
@@ -138,6 +139,7 @@ def api_internal_pressure_check(
         Dict with keys: ``pass``, ``utilization``, ``p_b``, ``p_allowable``
         (for the pressure checked), ``pressure_basis``,
         ``p_test_allowable``, ``p_design_allowable`` and ``p_incidental_allowable``.
+        The ``caution`` gives a pressure test precaution and its source.
 
     Raises:
         ValueError: If only one of ``df_burst`` and ``pressure_basis`` is given,
@@ -180,6 +182,7 @@ def api_internal_pressure_check(
         "p_test_allowable": limits["hydrostatic_test"],
         "p_design_allowable": limits["design"],
         "p_incidental_allowable": limits["incidental"],
+        "caution": CAUTIONS["pipe_burst"],
     }
 
 

@@ -1,0 +1,232 @@
+[
+  {
+    "id": "pacific-10",
+    "operation": "lifting",
+    "what_happened": "One end of a sand bin fell and punched holes in the platform deck.",
+    "cause": "Two pad eyes broke while the crane moved the bin.",
+    "caution": "Check pad eye capacity for the loaded bin, sling angles and vessel motion.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/alerts/sa10pdf.pdf",
+    "date": "1993-04-16",
+    "date_kind": "alert"
+  },
+  {
+    "id": "gulf-279",
+    "operation": "lifting",
+    "what_happened": "A wireline lubricator and tool string hit the deck and fell overboard.",
+    "cause": "A sharp bracket edge chafed an unprotected nylon sling rigged below the intended lifting point.",
+    "caution": "Use the designed lifting points and protect slings from hidden sharp edges.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/safety/sa-279-pdf.pdf",
+    "date": "2009-04-14",
+    "date_kind": "alert"
+  },
+  {
+    "id": "bsee-435",
+    "operation": "lifting",
+    "what_happened": "A gantry section fell to the deck as the crew rotated it.",
+    "cause": "The weight estimate omitted attached equipment and the choker hitches lacked capacity even for the estimate.",
+    "caution": "Verify the full lifted weight and sling capacity in the actual hitch before the lift.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/bsee-safety-alert-435-breakdowns-in-communication-and-preparation-lead-to-failure-of-synthetic.pdf",
+    "date": "2022-03-31",
+    "date_kind": "alert"
+  },
+  {
+    "id": "DCA24FM016",
+    "operation": "mooring",
+    "what_happened": "A bulk carrier broke free and struck a moored tug.",
+    "cause": "The probable cause was wind on the exposed hull exceeding the breaking strength of several lines.",
+    "caution": "Check line strength against wind loads on the exposed hull at the planned draft.",
+    "source": "https://www.ntsb.gov/investigations/Pages/DCA24FM016.aspx",
+    "date": "2024-01-08",
+    "date_kind": "incident"
+  },
+  {
+    "id": "DCA22FM013",
+    "operation": "mooring",
+    "what_happened": "A drilling unit broke free and drifted into a cargo ship.",
+    "cause": "A bollard modified to hold more bow lines failed in strong winds.",
+    "caution": "Verify the condition and capacity of each modified bollard for the lines it carries.",
+    "source": "https://www.ntsb.gov/investigations/Pages/DCA22FM013.aspx",
+    "date": "2022-03-12",
+    "date_kind": "incident"
+  },
+  {
+    "id": "DCA20FM024",
+    "operation": "mooring",
+    "what_happened": "A container ship broke away during loading and suspended containers struck the ship.",
+    "cause": "Sudden severe winds, likely from a thunderstorm downburst, parted the lines.",
+    "caution": "Include sudden thunderstorm gusts in the mooring assessment for cargo operations.",
+    "source": "https://www.ntsb.gov/investigations/pages/dca20fm024.aspx",
+    "date": "2020-08-02",
+    "date_kind": "incident"
+  },
+  {
+    "id": "DCA19FM045",
+    "operation": "towing",
+    "what_happened": "An unmanned vessel broke loose under tow and sank.",
+    "cause": "The probable cause was loss of a towline shackle pin, leaving the drifting vessel to flood in heavy seas.",
+    "caution": "Verify that each towline shackle pin is secured before departure.",
+    "source": "https://www.ntsb.gov/investigations/Pages/dca19fm045.aspx",
+    "date": "2019-08-05",
+    "date_kind": "incident"
+  },
+  {
+    "id": "DCA24FM038",
+    "operation": "towing",
+    "what_happened": "A tug capsized and sank while towing a barge in sudden severe weather.",
+    "cause": "Towline force from the barge prevented the tug from turning into the wind and caused a heel it could not recover from.",
+    "caution": "Check whether the tug can turn into the wind under peak towline load in severe weather.",
+    "source": "https://www.ntsb.gov/investigations/pages/DCA24FM038.aspx",
+    "date": "2024-05-13",
+    "date_kind": "incident"
+  },
+  {
+    "id": "DCA15LM021",
+    "operation": "towing",
+    "what_happened": "A barge under tow struck a railway bridge.",
+    "cause": "The investigation found inadequate planning for the crossing and ineffective use of the assist tug.",
+    "caution": "Plan how the assist tug will counter the current before the tow reaches the bridge.",
+    "source": "https://www.ntsb.gov/investigations/pages/DCA15LM021.aspx",
+    "date": "2015-04-26",
+    "date_kind": "incident"
+  },
+  {
+    "id": "gulf-280",
+    "operation": "pipelay",
+    "what_happened": "A moving pipe pinned and killed a worker between two joints on a lay barge.",
+    "cause": "The conveyor started unexpectedly and the crew had left the pinch point unguarded despite the hazard review.",
+    "caution": "Guard pinch points along the pull path and keep people clear before moving pipe.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/incident-and-investigations/sa-280-pdf.pdf",
+    "date": "2009-05-13",
+    "date_kind": "alert"
+  },
+  {
+    "id": "osha-201350881",
+    "operation": "pipelay",
+    "what_happened": "A drainage pipe fell into a trench and killed a worker during installation.",
+    "cause": "The hook came loose from its swivel as the excavator lowered the pipe.",
+    "caution": "Check that the hook is secured to the swivel before lowering pipe.",
+    "source": "https://www.osha.gov/ords/imis/accidentsearch.accident_detail?id=201350881",
+    "date": "1999-12-22",
+    "date_kind": "incident"
+  },
+  {
+    "id": "osha-113093",
+    "operation": "pipelay",
+    "what_happened": "A chain severed two fingers as a worker aligned a suspended storm pipe, and surgeons reattached one.",
+    "cause": "A support chain broke and caught the hand resting beside the chain.",
+    "caution": "Keep hands away from the support chains while aligning pipe joints.",
+    "source": "https://www.osha.gov/ords/imis/accidentsearch.accident_detail?id=113093.015",
+    "date": "2019-01-24",
+    "date_kind": "incident"
+  },
+  {
+    "id": "bsee-476",
+    "operation": "pressure testing",
+    "what_happened": "A well casing burst during a pressure test and killed a worker.",
+    "cause": "The high-pressure supply overpressured the casing because the test setup lacked a regulator and a pressure safety valve.",
+    "caution": "If supply pressure can exceed any test component rating, verify the regulator and relief valve before testing.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/2023-11/BSEE%20Safety%20Alert%20476%20-%20EI%20158%20Fatality%20Failure%20to%20Use%20Safety.pdf",
+    "date": "2023-11-21",
+    "date_kind": "alert"
+  },
+  {
+    "id": "bsee-442-1",
+    "operation": "pressure testing",
+    "what_happened": "A valve handle cut a worker’s thumb while the crew bled pressure after a hose test.",
+    "cause": "The unsecured hose whipped back and the valve came apart against the reel.",
+    "caution": "Restrain test hoses against movement through the entire bleed-down.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/2023-05/BSEE%20Safety%20Alert%20442%20-%20Unsecured%20Pressurized%20Hose%20Result%20in%20Hand%20Injuries%20442.pdf",
+    "date": "2022-06-01",
+    "date_kind": "alert"
+  },
+  {
+    "id": "osha-201862737",
+    "operation": "pressure testing",
+    "what_happened": "A worker suffered a fatal back injury during a hydrostatic pipe test.",
+    "cause": "The valve between the test header and pump failed during the pressure hold.",
+    "caution": "Keep people clear of the test header and pump connections throughout the pressure hold.",
+    "source": "https://www.osha.gov/ords/imis/accidentsearch.accident_detail?id=201862737",
+    "date": "2005-04-28",
+    "date_kind": "incident"
+  },
+  {
+    "id": "csb-canopy",
+    "operation": "hot work",
+    "what_happened": "An explosion killed two workers removing a canopy above a methanol tank.",
+    "cause": "A cutting torch likely ignited methanol vapour from the tank.",
+    "caution": "Check tank vents for flammable vapour before authorizing torch work overhead.",
+    "source": "https://www.csb.gov/bethune-point-wastewater-plant-explosion/",
+    "date": "2006-01-11",
+    "date_kind": "incident"
+  },
+  {
+    "id": "csb-oilfield",
+    "operation": "hot work",
+    "what_happened": "An explosion killed three workers preparing to weld piping on oil tanks.",
+    "cause": "A welding tool likely ignited flammable vapours from the tanks.",
+    "caution": "Include adjacent tanks in gas monitoring for welding on a tank battery.",
+    "source": "https://www.csb.gov/partridge-raleigh-oilfield-explosion-and-fire/",
+    "date": "2006-06-05",
+    "date_kind": "incident"
+  },
+  {
+    "id": "csb-clarifier",
+    "operation": "hot work",
+    "what_happened": "A welder died while repairing a crack in a water clarifier tank.",
+    "cause": "Leaked water collected under the tank skirt, where decomposing organic matter likely generated flammable gas.",
+    "caution": "Test hidden spaces under tank skirts for flammable gas before welding.",
+    "source": "https://www.csb.gov/recommendations/hot-work-investigations/",
+    "date": "2009-02-16",
+    "date_kind": "incident"
+  },
+  {
+    "id": "bsee-477-1",
+    "operation": "confined space",
+    "what_happened": "A worker needed resuscitation after entering a tank to free a vacuum nozzle.",
+    "cause": "The worker rushed into the tank without authorization using a respirator intended for work outside.",
+    "caution": "Stop and reassess entry requirements if a tool jams inside a tank.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/2023-12/BSEE%20Safety%20Alert%20477%20-%20Hazards%20of%20Working%20in%20Confined%20Spaces.pdf",
+    "date": "2023-12-13",
+    "date_kind": "alert"
+  },
+  {
+    "id": "gulf-272",
+    "operation": "wells",
+    "what_happened": "Gas escaped below the master valve and the crew evacuated the platform.",
+    "cause": "A corroded ring gasket failed while the subsurface safety valve leaked, and acid treatment may have hastened gasket failure.",
+    "caution": "Verify ring gasket condition before acid treatment when a subsurface safety valve leaks.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/incident-and-investigations/sa-272-pdf.pdf",
+    "date": "2008-11-12",
+    "date_kind": "alert"
+  },
+  {
+    "id": "gulf-215",
+    "operation": "diving",
+    "what_happened": "An underwater explosion killed a diver cutting well casing.",
+    "cause": "A hot particle ignited hydrogen trapped above vent holes in an adaptor that differed from the drawing.",
+    "caution": "Check the actual casing geometry for gas pockets above vents before underwater cutting.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/safety/safety-alert-no-215.pdf",
+    "date": "2003-10-06",
+    "date_kind": "alert"
+  },
+  {
+    "id": "pacific-11",
+    "operation": "helicopter",
+    "what_happened": "A crane boom swung into line with the helideck while a helicopter prepared for takeoff.",
+    "cause": "Miscommunication contributed to a crane restart while the helicopter was still running.",
+    "caution": "Confirm nearby cranes are shut down and booms secured throughout helicopter operations.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/incident-and-investigations/sa11pdf.pdf",
+    "date": "1994-03-03",
+    "date_kind": "alert"
+  },
+  {
+    "id": "gulf-271",
+    "operation": "marine transfer",
+    "what_happened": "A worker fell into the sea while transferring from a vessel to a platform.",
+    "cause": "The crew attempted the transfer at a condemned landing in rough seas without stopping work.",
+    "caution": "Stop the transfer if the only reachable landing is out of service.",
+    "source": "https://www.bsee.gov/sites/bsee.gov/files/safety-alerts/incident-and-investigations/sa-271-pdf.pdf",
+    "date": "2008-10-22",
+    "date_kind": "alert"
+  }
+]

@@ -6,9 +6,10 @@ that DNV-ST-N001 replaced; the values are the same
 (``citations/edition_evidence.yaml``, ``noble-denton-0030nd-2016-towing-gear``).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.safety_cautions import CAUTIONS
 from digitalmodel.tug.constants import GRAVITY_M_S2
 
 from ._validation import efficiency as check_efficiency
@@ -41,6 +42,7 @@ class GearCheck:
     required_leg_ulc_n: float
     towline_ok: bool
     bridle_ok: bool
+    caution: str = field(default=CAUTIONS["towline_load"], init=False, compare=False)
 
 
 def check_towing_gear(

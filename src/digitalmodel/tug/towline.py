@@ -19,10 +19,11 @@ References:
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.safety_cautions import CAUTIONS
 from digitalmodel.tug._inputs import _number
 
 
@@ -82,6 +83,7 @@ class TowlineLoadResult:
     selected_mbl_t: float | None
     adequate: bool | None  # selected_mbl >= required_mbl
     rule: str  # rule, edition and clause behind safety_factor
+    caution: str = field(default=CAUTIONS["towline_load"], init=False, compare=False)
 
 
 def speed_amplification_factor(
