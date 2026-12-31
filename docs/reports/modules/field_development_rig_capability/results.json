@@ -45,7 +45,7 @@
           "qualified": false,
           "rank": null,
           "rig_id": "precision_st1500",
-          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+          "source": "https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf (optional 7,500 psi system assumed installed)."
         },
         {
           "contractor": "Nabors",
@@ -59,7 +59,7 @@
           "qualified": false,
           "rank": null,
           "rig_id": "nabors_pace_x800",
-          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+          "source": "https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf (PACE-X walking capability. Skidding assumed for this case)."
         }
       ],
       "required_capability": {
@@ -133,7 +133,7 @@
           "qualified": true,
           "rank": 3,
           "rig_id": "precision_st1500",
-          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+          "source": "https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf (optional 7,500 psi system assumed installed)."
         },
         {
           "contractor": "Nabors",
@@ -146,7 +146,7 @@
           "qualified": false,
           "rank": null,
           "rig_id": "nabors_pace_x800",
-          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+          "source": "https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf (PACE-X walking capability. Skidding assumed for this case)."
         }
       ],
       "required_capability": {
@@ -220,7 +220,7 @@
           "qualified": true,
           "rank": 3,
           "rig_id": "precision_st1500",
-          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+          "source": "https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf (optional 7,500 psi system assumed installed)."
         },
         {
           "contractor": "Nabors",
@@ -237,7 +237,7 @@
           "qualified": true,
           "rank": 4,
           "rig_id": "nabors_pace_x800",
-          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+          "source": "https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf (PACE-X walking capability. Skidding assumed for this case)."
         }
       ],
       "required_capability": {

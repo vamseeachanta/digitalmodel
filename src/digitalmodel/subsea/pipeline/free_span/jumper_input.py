@@ -53,12 +53,18 @@ def _load(model_yaml: Any) -> Mapping[str, Any]:
 
 
 def _named(items: Any, name: str, kind: str) -> Mapping[str, Any]:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"{kind} lookup needs a non-empty name")
     if not isinstance(items, list):
         raise ValueError(f"model has no {kind} list")
     found = [i for i in items if isinstance(i, Mapping) and i.get("Name") == name]
     if len(found) != 1:
         raise ValueError(f"expected one {kind[:-1].lower()} named {name!r}, found {len(found)}")
     return found[0]
+
+
+def _section_key(key: Any) -> bool:
+    return [c.strip() for c in str(key).split(",")[:2]] == ["LineType", "Length"]
 
 
 def _sections(line: Mapping[str, Any]) -> list[Any]:
@@ -68,8 +74,9 @@ def _sections(line: Mapping[str, Any]) -> list[Any]:
         if re.match(r"\s*Length\s*\[", str(key), re.IGNORECASE):
             raise ValueError(f"apply {key} to the section table before screening")
     for key, rows in line.items():
-        cols = [c.strip() for c in str(key).split(",")]
-        if cols[:2] == ["LineType", "Length"] and isinstance(rows, list) and rows:
+        if _section_key(key) and isinstance(rows, list) and rows:
+            if any(other != key and _section_key(other) for other in line):
+                raise ValueError("line has multiple section tables")
             return rows
     raise ValueError("line has no 'LineType, Length, ...' section table")
 

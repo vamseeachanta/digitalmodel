@@ -13,7 +13,7 @@ Checks per case (tensions converted kN -> te by ``T/g``):
 * ``<item>_overload`` for each sling, ``hook`` and ``tip``: passes when
   ``T_max <= L`` with ``L = min(C, DAF_max * T_0/g)``; ``C`` is the sling
   SWL, the hook capacity, or ``SWL_crane * f_hoist`` for the tip.
-* ``<item>_slack``: passes when ``T_min > slack_ratio * T_0/g``.
+* ``<item>_slack``: passes when ``T_min >= slack_ratio * T_0/g``.
 * ``off_lead`` / ``side_lead``: ``max(|min|, |max|) <= limit``.
 * ``landing``: ``r*v_max - v_lower <= v_lim`` and ``r*v_min - v_lower >= -v_lim``.
 
@@ -23,17 +23,18 @@ stop at the first level where any case of the group fails or is missing.
 The allowable Hs is the level below it, 0 if that level is under
 ``hs_floor`` or if the first level fails. Passing cases above the first
 failure do not raise the result. With no failure the top analysed Hs is
-returned with ``capped=True``. Under ``common.limits.within_limit`` equality
-passes the upper limits and fails the strict slack minimum.
+returned with ``capped=True``. Under ``common.limits.within_limit``, equality
+passes both the upper limits and the minimum tension check.
 
-References (screening basis; edition and clause numbers not established,
-the standards were not opened for this port):
+Screening basis:
 
+* DNV-RP-H103, February 2014, §4.4.3.3 (p. 70) limits upward hydrodynamic
+  force to 90 % of the minimum static force. Taking the supplied static
+  tension as that reference leaves at least 10 % in tension. The screen
+  applies this margin to each item by default (``slack_ratio=0.1``).
 * DNV-ST-N001 Marine operations and marine warranty, lifting chapter:
   dynamic amplification factor, hook, sling and crane load checks.
-* DNV-RP-H103 / DNV-RP-N103 Modelling and analysis of marine operations:
-  the slack-sling criterion (minimum tension above 10 % of static is the
-  common reading; ``slack_ratio`` defaults to 0.1) and landing.
+  Edition and clauses for these checks are unconfirmed.
 * ``Hmax/Hs = 1.86`` is the Rayleigh estimate for about 1000 waves; it is a
   parameter, not a code value. Lead-angle and landing-speed limits are
   project or crane-manufacturer limits with no code clause behind them.
@@ -61,14 +62,12 @@ __all__ = [
 
 _GROUP_FIELDS = ("tp", "heading")
 _PAIRS = ("off_lead_deg", "side_lead_deg", "velocity_m_s")
+_NON_NUMERIC_SEQUENCES = (str, bytes, bytearray, memoryview, Mapping)
 
 
 def hs_from_hmax(hmax: float, ratio: float = 1.86) -> float:
-    """Significant wave height [m] from a design maximum wave height [m]."""
-    hmax, ratio = _finite("hmax", hmax), _finite("ratio", ratio)
-    if hmax < 0 or ratio <= 0:
-        raise ValueError("hmax must be >= 0 and ratio > 0")
-    return hmax / ratio
+    """Return Hs [m] for finite real Hmax [m] >= 0 and Hmax/Hs ratio > 0."""
+    return validate.non_negative("hmax", hmax) / validate.positive("ratio", ratio)
 
 
 @dataclass(frozen=True)
@@ -100,7 +99,7 @@ class LiftLimits:
 class CheckOutcome:
     """Utilisation is demand/limit for upper limits. For slack it is
     limit/demand (required/minimum tension), infinite for nonpositive
-    tension. Equality fails the slack check.
+    tension. Equality passes, including zero tension at a zero slack ratio.
     """
 
     passed: bool
@@ -148,42 +147,59 @@ class LiftScreenResult:
         raise KeyError((hs, tp, heading))
 
 
-def _finite(name: str, value) -> float:
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return value
+def _validate_limits(limits: LiftLimits, statics: Mapping[str, float]) -> LiftLimits:
+    """Match static item names and return positive finite real limits as floats.
 
-
-def _validate_limits(limits: LiftLimits, statics: Mapping[str, float]) -> None:
-    for name in ("hook_capacity_te", "crane_swl_te", "hoist_factor", "daf_max",
-                 "off_lead_deg", "side_lead_deg", "landing_speed_m_s", "velocity_reduction", "g"):
-        validate.positive(name, getattr(limits, name))
-    validate.non_negative("lowering_speed_m_s", limits.lowering_speed_m_s)
+    Lowering speed may be zero. Convert before multiplying NumPy integer limits.
+    """
+    if not isinstance(limits, LiftLimits):
+        raise TypeError("limits must be a LiftLimits instance")
+    for name in ("sling_swl_te", "daf_max_per_item"):
+        if not isinstance(getattr(limits, name), Mapping):
+            raise ValueError(f"{name} must map item names to limits")
+    scalars = {
+        name: validate.positive(name, getattr(limits, name))
+        for name in ("hook_capacity_te", "crane_swl_te", "hoist_factor", "daf_max",
+                     "off_lead_deg", "side_lead_deg", "landing_speed_m_s", "velocity_reduction", "g")
+    }
+    swls = {}
     for item, swl in limits.sling_swl_te.items():
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("sling_swl_te requires nonempty sling names")
         if item in ("hook", "tip"):
             raise ValueError(f"sling_swl_te cannot use reserved item {item}")
-        validate.positive(f"sling_swl_te {item}", swl)
-    items = {"hook", "tip", *limits.sling_swl_te}
+        swls[item] = validate.positive(f"sling_swl_te {item}", swl)
+    items = {"hook", "tip", *swls}
     if items != statics.keys():
         raise ValueError(f"statics and lift items differ: {items ^ statics.keys()}")
+    dafs = {}
     for item, daf in limits.daf_max_per_item.items():
         if item not in items:
             raise ValueError(f"daf_max_per_item has unknown item {item}")
-        validate.positive(f"daf_max_per_item {item}", daf)
+        dafs[item] = validate.positive(f"daf_max_per_item {item}", daf)
+    return LiftLimits(
+        **scalars, sling_swl_te=swls, daf_max_per_item=dafs,
+        lowering_speed_m_s=validate.non_negative("lowering_speed_m_s", limits.lowering_speed_m_s),
+    )
 
 
 def _tension_extrema(item, ends):
+    """Read ordered finite real kN extrema for one hook/tip end or two sling ends."""
     count = 1 if item in ("hook", "tip") else 2
-    lows, highs = ends.get("min"), ends.get("max")
-    if any(isinstance(seq, (str, bytes, Mapping)) or not hasattr(seq, "__len__") or len(seq) != count
-           for seq in (lows, highs)):
-        raise ValueError(f"{item} needs paired tension extrema for {count} end(s)")
-    lows = [_finite(f"{item} min", v) for v in lows]
-    highs = [_finite(f"{item} max", v) for v in highs]
-    if any(lo > hi for lo, hi in zip(lows, highs)):
+    if not isinstance(ends, Mapping):
+        raise ValueError(f"{item} needs a mapping of min and max tensions")
+    extrema = {}
+    for key in ("min", "max"):
+        values = ends.get(key)
+        if values is None or isinstance(values, _NON_NUMERIC_SEQUENCES):
+            raise ValueError(f"{item} needs paired tension extrema for {count} end(s)")
+        extrema[key] = validate.finite_values(f"{item} {key}", values)
+        if extrema[key].shape != (count,):
+            raise ValueError(f"{item} needs paired tension extrema for {count} end(s)")
+    lows, highs = extrema["min"], extrema["max"]
+    if (lows > highs).any():
         raise ValueError(f"{item} minimum tension exceeds maximum at an end")
-    return min(lows), max(highs)
+    return float(lows.min()), float(highs.max())
 
 
 def _overload(item, t_max, t0, limits) -> CheckOutcome:
@@ -196,10 +212,22 @@ def _overload(item, t_max, t0, limits) -> CheckOutcome:
 
 
 def _screen_case(case, statics_te, limits, slack_ratio) -> CaseRow:
-    hs, tp, hd = (_finite(k, case[k]) for k in ("hs", "tp", "heading"))
+    """Screen one finite row against validated positive statics and limits
+    and a nonnegative slack ratio. Hs is nonnegative and Tp is positive.
+    """
+    if not isinstance(case, Mapping):
+        raise ValueError("each case must be a mapping")
+    for key in ("hs", "tp", "heading", "tension_kn", *_PAIRS):
+        if case.get(key) is None:
+            raise ValueError(f"missing case field {key}")
+    hs = validate.non_negative("hs", case["hs"])
+    tp = validate.positive("tp", case["tp"])
+    hd = validate.finite("heading", case["heading"])
     g = limits.g
     checks: dict[str, CheckOutcome] = {}
     tension = case["tension_kn"]
+    if not isinstance(tension, Mapping):
+        raise ValueError("tension_kn must map items to extrema")
     if tension.keys() != statics_te.keys():
         raise ValueError(f"case (Hs {hs}, Tp {tp}, heading {hd}) tension items differ: "
                          f"{tension.keys() ^ statics_te.keys()}")
@@ -209,11 +237,15 @@ def _screen_case(case, statics_te, limits, slack_ratio) -> CaseRow:
         checks[f"{item}_overload"] = _overload(item, t_max, t0, limits)
         required = slack_ratio * t0
         util = required / t_min if t_min > 0 else math.inf
-        checks[f"{item}_slack"] = CheckOutcome(not within_limit(t_min, required), util, t_min, required)
+        checks[f"{item}_slack"] = CheckOutcome(within_limit(required, t_min), util, t_min, required)
     pairs = {}
     for key in _PAIRS:
-        lo, hi = case[key]
-        lo, hi = _finite(key, lo), _finite(key, hi)
+        if isinstance(case[key], _NON_NUMERIC_SEQUENCES):
+            raise ValueError(f"{key} needs a [min, max] pair")
+        pair = validate.finite_values(key, case[key])
+        if pair.shape != (2,):
+            raise ValueError(f"{key} needs a [min, max] pair")
+        lo, hi = pair.tolist()
         if lo > hi:
             raise ValueError(f"{key} minimum exceeds maximum")
         pairs[key] = (lo, hi)
@@ -256,22 +288,35 @@ def screen_lift_cases(
     ``tp`` [s], ``heading`` [deg], ``tension_kn`` ({item: {"min": [ends],
     "max": [ends]}} in kN, items as in ``statics``), ``off_lead_deg``,
     ``side_lead_deg`` and ``velocity_m_s`` (each ``[min, max]``).
-    ``statics`` gives the static tension [kN] of every sling (end A),
-    ``hook`` and ``tip``. Each sling needs both ends in the same order for
-    min and max. Hook and tip each have one end. Limits and factors must
-    be positive. Lowering speed, slack ratio and Hs floor may be zero.
-    Raises ``ValueError`` for invalid limits, missing or reversed extrema,
-    an empty table, duplicates, non-finite values or unknown grouping fields.
+    All numbers must be finite real values. Hs is nonnegative and Tp is
+    positive. Heading and ordered extrema may be signed. Extrema are flat
+    arrays. Each named sling needs both ends in the same order for min and
+    max. Hook and tip each have one end. ``statics`` maps nonempty sling
+    names (end A), ``hook`` and ``tip`` to positive static tensions [kN]
+    that must remain finite and positive in te.
+    Limits and factors are positive except that lowering speed, slack ratio
+    and Hs floor may be zero. Group by ``tp``, ``heading`` or both, once each.
+
+    Raises ``ValueError`` for missing fields, invalid ranges or extrema,
+    an empty table, duplicates or unknown grouping fields. Non-real scalar
+    inputs raise ``TypeError``.
     """
     if not cases:
         raise ValueError("case table is empty")
     group_by = tuple(group_by)
-    if not group_by or any(f not in _GROUP_FIELDS for f in group_by) or len(set(group_by)) != len(group_by):
+    if (
+        not group_by
+        or any(not isinstance(f, str) or f not in _GROUP_FIELDS for f in group_by)
+        or len(set(group_by)) != len(group_by)
+    ):
         raise ValueError(f"group_by must be drawn from {_GROUP_FIELDS}, got {group_by!r}")
-    _validate_limits(limits, statics)
-    statics_te = {k: _finite(f"statics {k}", v) / limits.g for k, v in statics.items()}
-    if any(v <= 0 for v in statics_te.values()):
-        raise ValueError("statics must be > 0")
+    if not isinstance(statics, Mapping):
+        raise ValueError("statics must map lift items to static tensions")
+    limits = _validate_limits(limits, statics)
+    statics_te = {}
+    for item, force in statics.items():
+        force_kn = validate.positive(f"statics {item}", force)
+        statics_te[item] = validate.positive(f"statics {item} in te", force_kn / limits.g)
     hs_floor = validate.non_negative("hs_floor", hs_floor)
     slack_ratio = validate.non_negative("slack_ratio", slack_ratio)
 
