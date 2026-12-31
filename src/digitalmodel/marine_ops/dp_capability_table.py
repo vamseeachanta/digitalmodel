@@ -15,23 +15,36 @@ One row per heading from ``capability_polar`` (or the points of
 - ``active_thrusters``: names, in thruster order and separated by spaces, of
   the thrusters whose ratio exceeds ``active_fraction``.
 
+``run_manifest`` records one polar run: the thrusters, ``n_sides``, the
+caller's named environment values, a summary of the points (count, feasible
+count, infeasible headings, lowest level and its heading), the Python and
+package versions, and the size and SHA-256 digest of each output file. It
+holds no clock time or path, so the same run gives the same manifest.
+
 No power limit, interaction loss or DNV-ST-0111 level is applied here.
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
 import math
 import os
-from collections.abc import Iterable, Sequence
+import platform
+from collections.abc import Iterable, Mapping, Sequence
+from importlib import metadata
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.validate import finite, finite_values, in_range, real
 from digitalmodel.marine_ops.dp_capability import CapabilityPoint, Thruster
 
-__all__ = ["COLUMNS", "polar_rows", "write_polar_csv"]
+__all__ = ["COLUMNS", "MANIFEST_SCHEMA", "polar_rows", "run_manifest", "write_polar_csv",
+           "write_run_manifest"]
 
+MANIFEST_SCHEMA = "digitalmodel.dp_capability_polar.run/1"
 COLUMNS = ("heading_deg", "level", "sqrt_level", "feasible", "utilisation", "active_thrusters")
 
 
@@ -108,4 +121,109 @@ def write_polar_csv(path: str | os.PathLike, points: Iterable[CapabilityPoint],
             if math.isnan(row["utilisation"]):
                 row = {**row, "utilisation": ""}
             writer.writerow(row)
+    return path
+
+
+def _version(package: str) -> str:
+    try:
+        return metadata.version(package)
+    except metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def _file_record(path: object) -> dict:
+    if not isinstance(path, (str, os.PathLike)) or isinstance(os.fspath(path), bytes):
+        raise TypeError(f"an output must be a text path, got {path!r}")
+    if not os.path.isfile(path):
+        raise ValueError(f"output {os.fspath(path)!r} is not an existing file")
+    with open(path, "rb") as handle:
+        data = handle.read()
+    return {"file": os.path.basename(os.fspath(path)), "bytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def run_manifest(points: Iterable[CapabilityPoint], thrusters: Sequence[Thruster], *,
+                 n_sides: int = 72, environment: Mapping[str, float] | None = None,
+                 outputs: Iterable[str | os.PathLike] = (),
+                 active_fraction: float = 0.01) -> dict:
+    """Record of one capability polar run, as a JSON-ready dict.
+
+    Accepted input: ``points`` and ``thrusters`` as in ``polar_rows``, with at
+    least one point; ``n_sides`` the polygon side count passed to
+    ``capability_polar``, a whole real (int, NumPy integer or whole float)
+    that is a multiple of 4 and at least 8; ``environment`` ``None`` or a
+    mapping from nonempty text names to finite reals (for example Hs and
+    current speed held on the polar); each output an existing file named by
+    a text path, with distinct file names. Only the file name is recorded.
+    Booleans, NaN, None, complex, time values, masked values and text
+    numbers are refused. The lowest level is over the feasible points, the
+    first heading among levels equal to it within a relative 1e-9; it is
+    ``None`` when no point is feasible and the text ``"inf"`` when every
+    feasible level is unlimited.
+    """
+    rows = polar_rows(points, thrusters, active_fraction=active_fraction)
+    if not rows:
+        raise ValueError("at least one point is required")
+    sides = validate.positive("n_sides", n_sides)
+    if not sides.is_integer() or sides < 8 or sides % 4:
+        raise ValueError(f"n_sides must be a whole multiple of 4 and >= 8, got {n_sides!r}")
+    if environment is None:
+        environment = {}
+    if not isinstance(environment, Mapping):
+        raise TypeError("environment must be a mapping of names to values")
+    env = {}
+    for name, value in environment.items():
+        if not isinstance(name, str) or not name:
+            raise TypeError(f"environment names must be nonempty text, got {name!r}")
+        env[name] = validate.finite(f"environment {name}", value)
+    files = [_file_record(path) for path in outputs]
+    if len({f["file"] for f in files}) != len(files):
+        raise ValueError("output file names must be distinct")
+    feasible = [r for r in rows if r["feasible"]]
+    lowest = None
+    if feasible:
+        # Levels within one part in 1e9 of the least count as equal, so a
+        # rounding step does not move the governing heading.
+        least = min(r["level"] for r in feasible)
+        lowest = next(r for r in feasible
+                      if r["level"] == least or math.isclose(r["level"], least, rel_tol=1e-9))
+    level = None if lowest is None else lowest["level"]
+    return {
+        "schema": MANIFEST_SCHEMA,
+        "software": {"python": platform.python_version(), "digitalmodel": _version("digitalmodel"),
+                     "numpy": _version("numpy"), "scipy": _version("scipy")},
+        "inputs": {
+            "thrusters": [{
+                "name": t.name, "x_m": float(t.x_m), "y_m": float(t.y_m),
+                "max_thrust_kN": float(t.max_thrust_kN), "azimuth": bool(t.azimuth),
+                "direction_deg": float(t.direction_deg),
+                "reverse_fraction": float(t.reverse_fraction),
+                "forbidden_zones_deg": [[float(a), float(b)] for a, b in t.forbidden_zones_deg],
+                "redundancy_group": t.redundancy_group,
+            } for t in thrusters],
+            "n_sides": int(sides),
+            "environment": env,
+            "active_fraction": float(active_fraction),
+        },
+        "results": {
+            "headings": len(rows),
+            "feasible": len(feasible),
+            "infeasible_headings_deg": [r["heading_deg"] for r in rows if not r["feasible"]],
+            "lowest_level": "inf" if level == math.inf else level,
+            "lowest_level_heading_deg": None if lowest is None else lowest["heading_deg"],
+        },
+        "outputs": files,
+    }
+
+
+def write_run_manifest(path: str | os.PathLike, points: Iterable[CapabilityPoint],
+                       thrusters: Sequence[Thruster], **options) -> str | os.PathLike:
+    """Write ``run_manifest`` to ``path`` as strict JSON; return ``path``.
+
+    Inputs as in ``run_manifest``; ``options`` are its keyword arguments.
+    """
+    manifest = run_manifest(points, thrusters, **options)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, indent=2, allow_nan=False)
+        handle.write("\n")
     return path
