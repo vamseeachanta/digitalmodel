@@ -14,18 +14,29 @@ import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative, non_negative_values, positive, real
+from digitalmodel.fatigue.c203_sn_tables import CLASSES as DNV_CLASSES
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 from .damage_accumulation import _allowable
 from .sn_curves import PowerLawSNCurve
 from .worked_examples import ExampleResult
 
+_DNV_ENVIRONMENTS = {
+    "air": "Air",
+    "seawater_cp": "Seawater + CP",
+    "free_corrosion": "Free corrosion",
+}
+_DNV_LABELS = {
+    "curve_class": DNV_CLASSES,
+    "environment": (*_DNV_ENVIRONMENTS, *_DNV_ENVIRONMENTS.values()),
+}
+
 _SUPPORTED_STANDARDS: Dict[str, Dict[str, Any]] = {
     "DNV-RP-C203": {
         "methodology": "Offshore welded-joint fatigue based on DNV S-N classes with optional thickness/environment adjustments.",
         "scope": "Offshore structures, pipelines, risers, welded details in air, seawater+CP, and free-corrosion environments.",
-        "default_curve": "D",
-        "environment": "Seawater + CP",
+        "default_curve": "not established",
+        "environment": "not established",
         "references": [
             "DNV-RP-C203 S-N class framework; the curve constants in this module are "
             "not traced to a single DNV-RP-C203 edition (the library checked "
@@ -282,6 +293,8 @@ class DesignCodeReport:
         ranges and counts finite and nonnegative. Damage and life are nonnegative
         when known. Only uncorrected bins with a PowerLawSNCurve or both A and m
         can supply missing results. A null or empty breakdown stays unavailable.
+        Optional DNV labels must name a C203 class and environment. The
+        factory's class and environment take precedence over report labels.
         """
         payload = vars(result).copy() if isinstance(result, ExampleResult) else dict(result)
         histogram = _rows_to_histogram(payload.get("histogram"))
@@ -297,6 +310,17 @@ class DesignCodeReport:
         ):
             raise ValueError("Unknown mean_stress_correction")
         curve = _build_curve(payload, self.standard)
+        if self.standard == "DNV-RP-C203":
+            for key, choices in _DNV_LABELS.items():
+                if key in payload and (
+                    not isinstance(payload[key], str) or payload[key] not in choices
+                ):
+                    raise ValueError(f"Unknown DNV {key}")
+            if curve is not None and curve._dnv_identity is not None:
+                payload["curve_class"], payload["environment"] = curve._dnv_identity
+            env = payload.get("environment", self.meta["environment"])
+            payload["environment"] = _DNV_ENVIRONMENTS.get(env, env)
+            payload.setdefault("curve_class", self.meta["default_curve"])
         payload["sn_curve"] = curve
         payload["references"] = list(payload.get("references", []))
         contributions = _checked_contributions(payload.get("damage_contributions"))
@@ -324,12 +348,13 @@ class DesignCodeReport:
         return payload
 
     def _sn_curve_table_html(self) -> str:
-        """Show checked curve parameters or a notice when the curve is absent."""
+        """Show the normalized labels and checked power law, or an unavailable notice."""
         curve = self.payload["sn_curve"]
         if curve is None:
             return "<p><em>S-N curve unavailable. Supply a curve or both A and m.</em></p>"
-        curve_name = curve.name if curve.name else self.meta["default_curve"]
-        curve_class = self.payload.get("curve_class") or _infer_curve_class(curve_name, self.standard)
+        curve_class = self.payload.get("curve_class") or _infer_curve_class(
+            curve.name or self.meta["default_curve"], self.standard
+        )
         log_a = math.log10(curve.A)
         env = self.payload.get("environment", self.meta["environment"])
         return (
@@ -355,7 +380,10 @@ class DesignCodeReport:
         # Past a cycle cap with no fatigue limit the range is 0 (#6738).
         keep = s_arr > 0
         n_arr, s_arr = n_arr[keep], s_arr[keep]
-        line_trace = {"type": "scatter", "mode": "lines", "name": curve.name, "x": n_arr.tolist(), "y": s_arr.tolist(), "line": {"color": "#1f4e79", "width": 2.5}}
+        name = curve.name
+        if self.standard == "DNV-RP-C203":
+            name = f"Class {self.payload['curve_class']}, environment {self.payload['environment']}"
+        line_trace = {"type": "scatter", "mode": "lines", "name": name, "x": n_arr.tolist(), "y": s_arr.tolist(), "line": {"color": "#1f4e79", "width": 2.5}}
         traces = [line_trace]
         title = "S-N Curve"
         if correction is not None:

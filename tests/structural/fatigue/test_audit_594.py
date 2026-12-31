@@ -12,7 +12,9 @@ from digitalmodel.structural.fatigue.damage_accumulation import (
 )
 from digitalmodel.structural.fatigue.design_code_report import DesignCodeReport
 from digitalmodel.structural.fatigue.fatigue_reliability import sensitivity_analysis
-from digitalmodel.structural.fatigue.sn_curves import BilinearSNCurve, PowerLawSNCurve
+from digitalmodel.structural.fatigue.sn_curves import (
+    BilinearSNCurve, PowerLawSNCurve, StandardSNCurves, ThicknessCorrection,
+)
 
 
 @pytest.fixture
@@ -294,3 +296,71 @@ def test_finite_life_markers_keep_their_ranges_and_counts():
     assert points["y"] == [101, 200]
     assert points["marker"]["size"] == [12, 24]
     assert "log(A)" in report.generate()
+
+
+@pytest.mark.parametrize("with_total", [True, False])
+@pytest.mark.parametrize("environment, label, log_a", [
+    ("air", "Air", 11.546),
+    ("seawater_cp", "Seawater + CP", 11.146),
+    ("free_corrosion", "Free corrosion", 11.068),
+])
+def test_null_breakdown_keeps_dnv_curve_identity(environment, label, log_a, with_total):
+    # F3 intercepts from the repository's c203_sn_tables. At 100 MPa both
+    # two-slope curves are above the knee stress, so all three use m = 3.
+    curve = StandardSNCurves.get_dnv_c203_curve("F3", environment)
+    rows = pd.DataFrame({"range": [100], "count": [150000]}, dtype=np.int32)
+    payload = {"sn_curve": curve, "histogram": rows, "damage_contributions": None}
+    allowable = 10**log_a / 100**3
+    verdict = "NOT EVALUATED"
+    if with_total:
+        damage = LinearDamageAccumulation().calculate_damage(rows, curve)["total_damage"]
+        assert damage == pytest.approx(150000 / allowable)
+        payload["total_damage"] = damage
+        verdict = "PASS" if 150000 <= allowable else "FAIL"
+    report = DesignCodeReport("DNV", payload)
+    html = report.generate()
+    assert f"<strong>{verdict}</strong>" in html
+    assert f"<td>F3</td><td>3.00</td><td>{log_a:.3f}</td>" in html
+    assert f"<td>{label}</td>" in html
+    line, points = json.loads(report._sn_chart_json())["data"]
+    assert line["name"] == f"Class F3, environment {label}"
+    assert points["x"] == pytest.approx([allowable])
+
+
+def test_dnv_curve_identity_survives_renaming_and_conflicting_labels():
+    curve = StandardSNCurves.get_curve("DNV", "F3")
+    curve.name = "Joint A"
+    report = DesignCodeReport("DNV", {
+        "sn_curve": curve, "curve_class": "D", "environment": "Seawater + CP",
+        "damage_contributions": None,
+    })
+    table = report._sn_curve_table_html()
+    assert "<td>F3</td>" in table
+    assert "<td>Air</td>" in table
+
+
+@pytest.mark.parametrize("parameters", [
+    {"sn_curve": PowerLawSNCurve("DNV-F3", 1e12, 3)},
+    {"A": 1e12, "m": np.int32(3)},
+])
+def test_dnv_labels_are_not_inferred_from_a_name_or_coefficients(parameters):
+    report = DesignCodeReport("DNV", {**parameters, "damage_contributions": None})
+    assert report._sn_curve_table_html().count("<td>not established</td>") == 2
+    assert "DNV-RP-C203-D" not in report._sn_chart_json()
+
+
+def test_thickness_adjustment_keeps_dnv_environment():
+    curve = StandardSNCurves.get_dnv_c203_curve("F3", "seawater_cp")
+    adjusted = ThicknessCorrection.apply_thickness_effect(curve, np.int32(50))
+    report = DesignCodeReport("DNV", {"sn_curve": adjusted, "damage_contributions": None})
+    table = report._sn_curve_table_html()
+    assert "<td>F3</td>" in table
+    assert "<td>Seawater + CP</td>" in table
+
+
+@pytest.mark.parametrize("field", ["curve_class", "environment"])
+def test_dnv_report_refuses_invalid_labels(field):
+    for value in (False, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+                  np.datetime64("2026-01-01"), 1j, "<invalid>"):
+        with pytest.raises(ValueError, match=field):
+            DesignCodeReport("DNV", {"A": 1e12, "m": 3, field: value})

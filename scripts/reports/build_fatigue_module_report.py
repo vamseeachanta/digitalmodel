@@ -117,10 +117,10 @@ SPEC = kit.ReportSpec(
               "Record main commit 13233f892e for revision Q after the squash merge of #8731. "
               "The bound sources and worked results are unchanged."},
              {"revision": "S", "date": "2026-12-30", "change":
-              "Audit 594 updates damage_accumulation.py relative to reviewed baseline 13233f892e. "
+              "Audit 594 updates damage_accumulation.py and sn_curves.py from baseline 13233f892e. "
               "Repeated stress levels now share a count in two nonlinear damage models, "
               "including a histogram indexed by stress range or held in a narrow "
-              "integer column. "
+              "integer column. DNV curves retain their class and environment for reports. "
               "Stress histories use floating-point arithmetic. The worked example is unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
@@ -206,7 +206,7 @@ def sections(data):
     ])
     return [
         f"<p>The public functions of <code>structural/fatigue</code> reproduce independent hand values for every number in this report: a synthetic power-law S-N curve [H1], ASTM E1049 rainflow counting of a seven-point history [H2], Palmgren-Miner damage {data['miner_damage']:.6e} [H3], the Goodman mean-stress correction [H4] and the closed-form narrow-band (Rayleigh) damage rate {nb['damage_rate_per_s']:.6e} 1/s [H5]. Finding F1 (section 8), fixed for issue #6738: the single-slope inverse now honours the default cycle cap. Standard S-N tables, thickness rules and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. Audit 594 changes damage_accumulation.py. The manifest records both the baseline and the source used for this build. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p>{inventory}",
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. Audit 594 changes damage_accumulation.py and sn_curves.py. The manifest records both the baseline and the source used for this build. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form. No standard curve, no measured history and no licensed table is used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("S-N curve N = A S^−m", "A = 10¹² MPa³, m = 3, no fatigue limit, cap removed (cutoff_cycles = ∞)", "Synthetic"),
@@ -242,16 +242,20 @@ def build(scratch, output_dir):
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 
-    # The reviewed revision must survive a squash merge. Only the accumulator
-    # differs from that baseline. Keep the current digests in sources.
+    # Keep the reviewed main baseline separate from the current source digests.
     path = Path(output_dir) / "manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
     reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
     reviewed[f"{PACKAGE}/damage_accumulation.py"] = (
         "5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5"
     )
+    reviewed[f"{PACKAGE}/sn_curves.py"] = (
+        "56398df94cebcbe9d1611db48226eb6e12c46481d49fc683306b1557b20fdc37"
+    )
     manifest["reviewed_sources"] = reviewed
-    manifest["changed_since_review"] = [p for p in reviewed if reviewed[p] != manifest["sources"][p]]
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
     path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 

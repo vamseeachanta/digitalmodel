@@ -112,7 +112,8 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     assert set(reviewed) == set(module.SPEC.sources)
     changed = [p for p in reviewed if reviewed[p] != manifest["sources"][p]]
     assert changed == manifest["changed_since_review"] == [
-        "src/digitalmodel/structural/fatigue/damage_accumulation.py"
+        "src/digitalmodel/structural/fatigue/damage_accumulation.py",
+        "src/digitalmodel/structural/fatigue/sn_curves.py",
     ]
     try:
         module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
