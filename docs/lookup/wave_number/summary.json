@@ -7,8 +7,8 @@
  "violations_module_tables": 0,
  "violations_solvers_table": 0,
  "build_seconds": {
-  "base": 8.58676988100001,
-  "refined": 50.92539737499999
+  "base": 14.966221380999968,
+  "refined": 60.81436830799993
  },
  "tables": {
   "dispersion": {
@@ -59,7 +59,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 58353508,
-     "meta": 21551,
+     "meta": 21552,
      "parquet": 18202347
     },
     "deep_cells": 82911,
@@ -267,9 +267,9 @@
  },
  "timing": {
   "points": 2000,
-  "dispersion_lookup_us": 30.282688499994492,
-  "universal_lookup_us": 20.060404999981074,
-  "direct_call_us": 14.393250000011903,
+  "dispersion_lookup_us": 30.97674050002297,
+  "universal_lookup_us": 21.70026100003497,
+  "direct_call_us": 15.478290000032755,
   "rel_error_k_dispersion_table_log10_k": {
    "median": 0.00013207409558102512,
    "p99": 0.006491868045262583,

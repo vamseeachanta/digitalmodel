@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
+from html import escape
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -34,6 +35,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_lookup import _validate_grid_inputs
+from digitalmodel.structural.analysis.wall_thickness_comparison import _utilisation
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     API_5L_GRADES,
     ParametricSweep,
@@ -107,7 +109,7 @@ class InteractiveReportBuilder:
         ``wt_min = min(0.010, wt_max / 4)``. For OD >= 88.9 mm this is the
         former 10-40 mm range; a 60.3 mm OD gives 6.784-27.135 mm.
         """
-        _validate_grid_inputs(geometry, material, codes, safety_class, wt_steps=wt_steps)
+        geometry, material = _validate_grid_inputs(geometry, material, codes, safety_class, wt_steps=wt_steps)
         if wt_max is _DIAMETER_DEFAULT:
             wt_max = min(0.040, 0.45 * geometry.outer_diameter)
         wt_max = positive("wt_max", wt_max)
@@ -180,10 +182,20 @@ class InteractiveReportBuilder:
         if not isinstance(comparison, PhaseComparisonResult) or not comparison.results:
             raise ValueError("comparison requires phase results")
         codes = comparison.codes
+        phase_names = [p.name for p in comparison.phases]
+        # Filtering and reindexing must never discard a failed run.
+        expected = {(name, code) for name in phase_names for code in codes}
+        actual = {(r.phase_name, r.code) for r in comparison.results}
+        if (actual != expected or len(actual) != len(comparison.results)
+                or len(expected) != len(phase_names) * len(codes)):
+            raise ValueError("comparison requires one result per distinct phase and code")
+        for result in comparison.results:
+            checks = result.wt_result.checks
+            if not checks or any(_utilisation(u) is None for u in checks.values()):
+                raise ValueError("phase check utilisation is missing")
         self._code_values = list(set(self._code_values) | {c.value for c in codes})
 
         df = comparison.to_dataframe()
-        phase_names = [p.name for p in comparison.phases]
 
         fig = go.Figure()
 
@@ -237,6 +249,17 @@ class InteractiveReportBuilder:
         chart_html_parts = []
         for i, chart in enumerate(self._charts):
             include_js = "cdn" if i == 0 else False
+            # Plotly serialises infinity as null. Identify every unbounded
+            # failure alongside the plot without inventing a finite ordinate.
+            failures = []
+            for trace in chart["fig"].data:
+                for x, y in zip(trace.x, trace.y):
+                    if y == np.inf:
+                        point = f"{x:.3f} mm" if trace.type == "scatter" else str(x)
+                        failures.append(
+                            f"<p><strong>FAIL — {escape(trace.name)} at {escape(point)}"
+                            " (unbounded utilisation)</strong></p>"
+                        )
             chart_div = chart["fig"].to_html(
                 full_html=False,
                 include_plotlyjs=include_js,
@@ -245,6 +268,7 @@ class InteractiveReportBuilder:
             chart_html_parts.append(f"""
                 <div class="chart-section">
                     <h2>{chart["title"]}</h2>
+                    {''.join(failures)}
                     {chart_div}
                 </div>
             """)

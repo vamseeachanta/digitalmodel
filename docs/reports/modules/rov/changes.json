@@ -13,5 +13,10 @@
     "change": "Compare each validated scatter height at the same precision as the single sea state.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Integrate harmonic velocity over the full forecast and require finite velocity limits. Preserve task iterators and reject boolean ratings.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

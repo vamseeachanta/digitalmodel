@@ -89,15 +89,15 @@ Table 4. Assumed geometry, contents and offsets. Cross is a horizontal (x, y) ve
 
 | Factor or formula | Unit | Source line |
 | --- | --- | --- |
-| burst design factor f_d | 1 | [`api_std_2rd.py:112`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L112) |
-| collapse design factor f_c | 1 | [`api_std_2rd.py:158`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L158) |
-| combined base design factor F_d | 1 | [`api_std_2rd.py:47`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L47) |
-| burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | Pa | [`api_std_2rd.py:110`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L110) |
-| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | Pa | [`api_std_2rd.py:147`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L147) |
-| combined pressure capacity p_capacity = p_b for p_net ≥ 0, otherwise p_c | Pa | [`api_std_2rd.py:230`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L230) |
-| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_capacity)²)) | 1 | [`api_std_2rd.py:241`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L241) |
-| yield tension T_y = SMYS A | N | [`api_std_2rd.py:222`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L222) |
-| first-yield moment M_y = (π/4) SMYS (OD − t)² t | N·m | [`api_std_2rd.py:69`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L69) |
+| burst design factor f_d | 1 | [`api_std_2rd.py:119`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L119) |
+| collapse design factor f_c | 1 | [`api_std_2rd.py:165`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L165) |
+| combined base design factor F_d | 1 | [`api_std_2rd.py:48`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L48) |
+| burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | Pa | [`api_std_2rd.py:117`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L117) |
+| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | Pa | [`api_std_2rd.py:154`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L154) |
+| combined pressure capacity p_capacity = p_b for p_net ≥ 0, otherwise p_c | Pa | [`api_std_2rd.py:235`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L235) |
+| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_capacity)²)) | 1 | [`api_std_2rd.py:247`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L247) |
+| yield tension T_y = SMYS A | N | [`api_std_2rd.py:227`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L227) |
+| first-yield moment M_y = (π/4) SMYS (OD − t)² t | N·m | [`api_std_2rd.py:76`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L76) |
 | utilisation limit 1.0 | 1 | [`riser_case_screening.py:118`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L118) |
 
 Table 5. Cited dimensionless factors and equations in the API STD 2RD strategy. All scenarios use the same factors. Design factors are identified by symbol and source line without reproducing their values. The engine uses its fixed limit for status. This report applies the Table 2 limit.

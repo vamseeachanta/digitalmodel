@@ -310,7 +310,7 @@ class DriveOffPoint:
 
     Primary forces are the interaction increment; fallback forces are the total
     rudder force. None denotes an undefined coefficient or unevaluated fallback.
-    Bollard coefficients are reported as inf, never passed to the force models.
+    Bollard loading is undefined at zero thrust and infinite at positive thrust.
     """
     regime: str
     V_s: float  # ship speed [m/s]
@@ -349,7 +349,8 @@ def _driveoff_point(
         T = vessel.rho * n**2 * diameter**4 * K_T
         if abs(V_A) < 1e-12:
             regime = "bollard"
-            C_th_primary = C_T_fallback = math.inf
+            if T != 0.0:
+                C_th_primary = C_T_fallback = math.inf
             slipstream = _bollard_slipstream_velocity(
                 T, vessel.rho, diameter, 0.5 * diameter,
             )

@@ -35,8 +35,40 @@ def _merge(base: Dict[str, Any], override: Dict[str, Any], lists: ListRule) -> D
 
 
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
-    """``base`` with the content of an include file added."""
+    """Add an include, refusing edits that cannot survive flattening."""
+    _check_include(base, include)
     return _merge(base, include, lambda held, new: held + new)
+
+
+def _check_include(base: dict, update: dict) -> None:
+    """Check assignments before merging loses their order or original units."""
+    if "UnitsSystem" in base and "UnitsSystem" in update:
+        if base["UnitsSystem"] != update["UnitsSystem"]:
+            raise ValueError("Cannot convert a change of UnitsSystem across includes")
+
+    for key, value in update.items():
+        held = base.get(key)
+        if isinstance(value, dict):
+            if isinstance(held, list) and any(isinstance(row, dict) and "Name" in row for row in held):
+                raise ValueError(f"Cannot apply named edits to the {key} declarations")
+            _check_include(held if isinstance(held, dict) else {}, value)
+
+    combined = {**base, **update}
+    if "WaterDepth" in combined and "SeabedOriginDepth" in combined:
+        if combined["WaterDepth"] != combined["SeabedOriginDepth"]:
+            raise ValueError("Conflicting WaterDepth and SeabedOriginDepth assignments")
+
+    # A table can be keyed by a comma-separated list of its columns.
+    for edits, tables in ((base, update), (update, base)):
+        indexed = {key.split("[", 1)[0].strip(): key for key in edits
+                   if isinstance(key, str) and "[" in key}
+        if indexed:
+            for table, rows in tables.items():
+                if isinstance(rows, list) and isinstance(table, str):
+                    for name in table.split(","):
+                        if name.strip() in indexed:
+                            edit = indexed[name.strip()]
+                            raise ValueError(f"Cannot preserve {edit} alongside table {table}")
 
 
 def merge_variation(base: Dict[str, Any], variation: Dict[str, Any]) -> Dict[str, Any]:
