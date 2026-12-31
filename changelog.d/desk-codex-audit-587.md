@@ -1,0 +1,1 @@
+- RSTRENG-2D withholds a pressure pass for sensitivity-only projections and rejects non-real inputs. The preliminary pressure plot checks wall and demand values and connects adjacent flaw lengths in order.

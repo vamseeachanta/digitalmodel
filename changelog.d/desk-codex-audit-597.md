@@ -1,0 +1,1 @@
+- Fatigue load scaling preserves aligned sample times, checks force units, reference IDs, repeated tension headers and every time-like header, and reloads histories on each run. The efficient format checks case IDs, sample pairs and the field count of its saved lookup and mapping rows. Parallel reports count failures even when every task lacks data.
