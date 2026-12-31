@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/pipeline"
-REVIEWED_REVISION = "2a7cb78d5e6dbe48ab03ca248844b9b67bf1aaad"
+REVIEWED_REVISION = "02fcb5dc830b8806bed11e791a4a58c7fdcce414"
 REVIEWED = {
     "simplified_checks": f"{PACKAGE}/simplified_checks.py",
     "span_natural_frequency": f"{PACKAGE}/free_span/span_natural_frequency.py",
@@ -233,7 +233,7 @@ def render(data):
 <p>All inputs are synthetic SI values: a 323.9 mm × 15.9 mm line pipe with 450 MPa yield and 535 MPa tensile strength. The partial factors are the package defaults (γ_m = 1.15, γ_SCPC = 1.05, γ_SC = 1.138, α_U = 0.96, α_fab = 0.85), which the package itself marks as not checked against the standard. The span uses the <code>PipeSpanInput</code> defaults for steel (207 GPa, 7850 kg/m³) and sea water (1025 kg/m³).</p>
 <table><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody>{inputs}</tbody></table>
 <h2 id="s4">4. Method</h2>
-<p>[C] f_cb = α_U min(f_y, f_u/1.15); P_b = (2t/D) f_cb α_fab; containment utilisation P_li γ_m γ_SCPC / P_b. Local buckling U = (M/M_c)² + Δp/p_c + |S|/S_c with R = t f_y/(γ_m γ_SC), S_c = π D R, M_c = S_c D/4 and p_c = 2R/D. Von Mises for plane stress √(σ_l² − σ_l σ_h + σ_h² + 3τ²). Buckle-arrest expression 10.7 f_y t² (t/D)^0.4 / γ_m. [F] f_n = C1/(2π L²) √(EI/m_e) √(1 + S/P_cr + C_e (δ/D)²), with C1 = 9.87 (pinned-pinned), C_e = 0 in-line and 0.8 cross-flow, P_cr = π² EI/L² and m_e = steel + contents + C_a ρ_w π D²/4, C_a = 0.68 + 1.6/(1 + 5 e/D) below e/D = 0.8. [X] ΔL = L α ΔT.</p>
+<p>[C] f_cb = α_U min(f_y, f_u/1.15); P_b = (2t/D) f_cb α_fab; containment utilisation P_li γ_m γ_SCPC / P_b. Local buckling U = (M/M_c)² + Δp/p_c + |S|/S_c with R = t f_y/(γ_m γ_SC), S_c = π D R, M_c = S_c D/4 and p_c = 2R/D. Von Mises for plane stress √(σ_l² − σ_l σ_h + σ_h² + 3τ²). Buckle-arrest expression 10.7 f_y t² (t/D)^0.4 / γ_m. [F] f_n = C1/(2π L²) √(EI/m_e) √(1 + S/P_cr + C_e (δ/D)²), with C1 = 9.87 (pinned-pinned), C_e = 0 in-line (assumed) and 0.8 cross-flow, P_cr = π² EI/L² and m_e = steel + contents + C_a ρ_w π D²/4, C_a = 0.68 + 1.6/(1 + 5 e/D) below e/D = 0.8. [X] ΔL = L α ΔT.</p>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H1] 535/1.15 = 465.2 MPa exceeds 450 MPa, so f_cb = 0.96 × 450 = 432 MPa; P_b = 2 × 0.0159/0.3239 × 432 × 0.85 MPa; utilisation 20 × 1.15 × 1.05 / P_b.</p>
 <p>[H2] R = 0.0159 × 450×10⁶ / (1.15 × 1.138) N/m; S_c = π × 0.3239 × R; M_c = S_c × 0.3239/4; p_c = 2R/0.3239; U = (300×10³/M_c)² + 10×10⁶/p_c + 500×10³/S_c.</p>
@@ -253,7 +253,7 @@ def render(data):
 <ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
 <li>O2. <code>buckle_arrest_capacity</code> returns a force in N, not a pressure, and its coefficient 10.7 has no qualified source; it is reported here only as the value of the expression and should not be compared with a pressure.</li>
 <li>O3. [F] codes C1 = 9.87 for pinned-pinned ends where its comment reads π² (9.8696); the coded value is 0.004 % higher, and so is the frequency. The value is kept so that existing results are unchanged.</li>
-<li>O4. For the pinned span, vertical sag increases the cross-flow frequency only. The axial and sag terms add inside one square root. The calculation follows the supplied comparison with <a href="https://sesam.dnv.com/download/userdocumentation/pet-user-manual.pdf#page=36">DNV PET, Eq. 4.18</a>. Independent edition verification is not established.</li></ul>
+<li>O4. The additive axial and sag terms and pinned coefficient of 0.8 follow <a href="https://sesam.dnv.com/download/userdocumentation/pet-user-manual.pdf#page=36">DNV PET v4.1, Eq. 4.18 and the adjoining table</a>. Applying sag only in cross-flow is a model assumption. F105 clause locations are assumed pending edition verification.</li></ul>
 <p>DNV-ST-F101 pressure containment, collapse and combined loading, and DNV-RP-F105 onset, response and fatigue, are NOT_EVALUATED by this report.</p>
 <h2 id="s9">9. Way forward</h2>
 <p>The DNV pressure workflow and the free-span onset and fatigue chain should receive their own report revisions with hand-checked values. O4 should be settled against the licensed DNV-RP-F105 edition before the frequency carries a compliance verdict.</p>
