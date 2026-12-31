@@ -17,7 +17,9 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 Push capacity per tug = push fraction x bollard pull. A push fraction within
 1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
 utilisation passes, by the same 1e-9 relative rule as the verdict
-(``common.limits.within_limit``).
+(``common.limits.within_limit``). The capacity bound of the feasible wind
+range uses the same rule: a current load within it of capacity counts as at
+capacity (issue 9641).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -223,7 +225,11 @@ def tug_push_alongside(
                     high = -1.0
                     break
                 continue
-            lower, upper = sorted((-b / a, (cap - b) / a))
+            # A current load within the verdict's 1e-9 tolerance of capacity
+            # counts as at capacity, so a passing fleet keeps V = 0 in its
+            # range (#9641, as in the website port, aceengineer-website #680).
+            b_cap = min(b, cap) if within_limit(b, cap) else b
+            lower, upper = sorted((-b / a, (cap - b_cap) / a))
             low, high = max(low, lower), min(high, upper)
         if low <= high:
             minimum, limiting = math.sqrt(low), math.sqrt(high)
