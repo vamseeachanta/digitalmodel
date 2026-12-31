@@ -87,6 +87,8 @@ import math
 from numbers import Integral
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.common import validate as _v
 from digitalmodel.process_piping.hydraulics import (
     GRAVITY_M_S2,
@@ -902,7 +904,11 @@ def _ring_split(ring: dict[str, Any], flow_m3_h: float) -> dict[str, Any]:
 def _node_index(name: str, key: object, n: int) -> int:
     if isinstance(key, bool):
         raise ValueError(f"{name} key {key!r} is not a node number")
-    if isinstance(key, str) and key.strip().isdigit():
+    # NumPy signed or unsigned integers only: np.timedelta64 subclasses
+    # np.integer but has dtype kind "m"; np.bool_ has kind "b".
+    if isinstance(key, np.generic) and key.dtype.kind in "iu":
+        key = int(key)
+    if isinstance(key, str) and key.strip().isascii() and key.strip().isdigit():
         key = int(key)
     if not isinstance(key, int):
         raise ValueError(f"{name} key {key!r} is not a node number")
@@ -932,6 +938,23 @@ def ring_main_network(
     reported "isolated"; an offtake there is refused. ``head_below_supply_m``
     at a node is the friction and minor loss along its flow path plus the rise
     ``z_node - z_0``. The governing node is the offtake with the largest one.
+
+    Accepted inputs: ``segments`` a list of at least two mappings, each
+    ``length_m`` finite and positive and ``closed`` a Python bool. Pipe bore,
+    density and viscosity are finite and positive, roughness finite and
+    nonnegative. ``offtakes_m3_h`` is a non-empty mapping from node 1..n-1 to a
+    finite nonnegative flow, with a positive total. ``node_elevations_m`` is
+    omitted, None or a mapping from node 0..n-1 to a finite signed elevation;
+    any other value (an empty list, false, 0, text) is refused. Node keys are
+    Python or NumPy integers or ASCII decimal text. Scalars are checked by
+    ``digitalmodel.common.validate``, which refuses booleans, NumPy booleans,
+    masked values, NaN, infinity, None, timedelta, datetime, complex and text.
+
+    The open-loop root is the trial with the smallest loop residual among the
+    bisection trials and the points ``Q0 = S_i`` where a segment carries
+    nothing; it must lie within ``RING_BALANCE_REL_TOL`` of the summed head
+    losses. A trial that balances exactly at a friction-regime boundary is
+    therefore kept, and a stagnant segment is reported as "no flow".
     """
     if not isinstance(segments, list) or len(segments) < 2:
         raise ValueError("segments must be a list of at least two ring segments")
@@ -967,7 +990,12 @@ def ring_main_network(
         raise ValueError("offtakes_m3_h must carry a positive total flow")
     z = [0.0] * n
     seen = set()
-    for key, value in (node_elevations_m or {}).items():
+    if node_elevations_m is None:
+        node_elevations_m = {}
+    if not isinstance(node_elevations_m, dict):
+        raise ValueError("node_elevations_m must be omitted, null or a mapping of node to "
+                         f"elevation, got {node_elevations_m!r}")
+    for key, value in node_elevations_m.items():
         node = _node_index("node_elevations_m", key, n)
         elevation = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
         if node in seen and z[node] != elevation:
@@ -998,22 +1026,32 @@ def ring_main_network(
         basis = f"closed valves in segments {closed}: two branches fed from node 0"
     else:
         isolated = set()
+
+        def loop_residual(q: float) -> float:
+            return math.fsum(signed(i, q - s[i]) for i in range(n))
+
+        # Zero-flow points first, so an exact tie keeps the stagnant segment at 0.
+        trials = [(loop_residual(q), q) for q in sorted({0.0, *s[1:]})]
         lo, hi = 0.0, total
         for _ in range(200):
             mid = 0.5 * (lo + hi)
-            residual = math.fsum(signed(i, mid - s[i]) for i in range(n))
-            # Keep an exact root. A further half-step can turn a stagnant
-            # segment into a spurious nonzero flow with a "within" result.
+            residual = loop_residual(mid)
+            trials.append((residual, mid))
             if residual == 0:
-                lo = hi = mid
                 break
             if residual > 0:
                 hi = mid
             else:
                 lo = mid
             if hi - lo <= 1e-14 * total:
+                trials.append((loop_residual(0.5 * (lo + hi)), 0.5 * (lo + hi)))
                 break
-        q0 = 0.5 * (lo + hi)
+        # The residual jumps at the laminar friction step (Re = 2300), so the
+        # bracket can close on the jump after passing a balanced trial; and
+        # the last half-step can give a stagnant segment a spurious flow. Keep
+        # the best balanced trial; the balance check below still refuses an
+        # unbalanced loop.
+        q0 = min(trials, key=lambda tr: abs(tr[0]))[1]
         basis = "single loop, all segments open: signed head losses sum to zero"
     # With valves closed, segments from the first to the last closed one carry nothing.
     flows = [0.0 if closed and first <= i <= last else q0 - s[i] for i in range(n)]

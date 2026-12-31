@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs; no licensed text is used.
 """
+import json
 import math
 from pathlib import Path
 import sys
@@ -765,7 +766,7 @@ def calculate_floater_line():
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the ten sections from the complete results mapping returned by calculate."""
     pf, npsh, tdh = data["fixed_f_pipe"], data["npsh"], data["tdh"]
     pr = data["pressure"]
     th, thick, thin = pr["thickness"], pr["hydrotest"]["thick_wall"], pr["hydrotest"]["thin_wall"]
@@ -923,7 +924,7 @@ def sections(data):
         f"<p>Revision F adds <code>flange_rating.py</code> and <code>bolting.py</code>. On a synthetic two-class rating table (not ASME B16.5 values; the module ships none), Class 150 rates {fs[0]['rated_pressure_psig']:.3f} psig at 250 F, so a 250 psig design gives utilisation {fs[0]['utilisation']:.3f} and fails; Class 300 rates {fs[1]['rated_pressure_psig']:.3f} psig (utilisation {fs[1]['utilisation']:.3f}), so <code>select_class</code> returns Class {fl['selection']['lowest_passing_class']}. The Class 300 shell test is 1.5 × 710 = 1065 psig, rounded up to {fl['shell_300']['shell_test_psig']:.0f} psig [H15]. A synthetic 8-bolt joint at 300 MPa bolt stress gives {b8['assembly_load_n'] * 1e-3:.3f} kN and {b8['torque_per_bolt_nm']:.3f} N m per bolt; with 80 % of the load retained at 2 MPa every check passes, and with 10 % retained the operating gasket stress and the Appendix 2 operating load Wm1 fail [H16]. The review found three defects in <code>flange_rating.py</code>, fixed here (F7 to F9, section 8), and none in <code>bolting.py</code>.</p>"
         f"<p>Revision G checks the Hardy Cross solver <code>solve_network</code> on the published EPANET Example Network 1 pipe loops: eleven Hazen-Williams pipes with C = 100, three loops and 1100 gpm ({nw['inflow_m3_s']:.6f} m³/s) of base demand fed from node 10. Against an EPANET 2.2 solution of the same network the largest flow difference is {nw['max_flow_rel_diff'] * 100:.3f} % (pipe {nw['max_flow_rel_diff_pipe']}) and the largest head difference is {nw['max_head_abs_diff_m'] * 1e3:.1f} mm (node {nw['max_head_abs_diff_node']}) [H17]. This is a cross-solver check of the same equations; it is not physical validation. The review found no defect in <code>solve_network</code>.</p>"
         f"<p>Revision R adds <code>pipe_flexibility.py</code>. A synthetic NPS 6 run (168.3 mm × 7.110 mm, 1.500 mm corrosion allowance, 12.5 % mill tolerance) at 20 bar g needs a B31.3 eq. (3a) pressure thickness of {fx['pressure_design_thickness_mm']:.3f} mm and an ordered wall of {fx['minimum_nominal_thickness_mm']:.3f} mm, so the 7.110 mm wall holds pressure; its MAWP is {fx['mawp_barg']:.2f} bar g. Heated from 20 °C to 150 °C, the 30 m developed run grows {fx['free_thermal_growth_mm']:.3f} mm. Against S_A = {fx['allowable_stress_range_mpa']:.3f} MPa (eq. (1a), f = 1), a guided-cantilever leg needs {fx6['required_leg_length_m']:.3f} m: the 6 m leg has utilisation {fx6['utilisation']:.4f} and the 3 m leg {fx3['utilisation']:.4f}, which governs and fails. The assumed 319.4.1 criterion gives {fx['simplified_criterion_value']:.3f} mm²/m² against the caller's K1 = 213.2 mm²/m² (H18, revision AD). This passes the simplified check alone. The 3 m leg needs redesign or further analysis. A code exemption is not established. The review found three defects in the leg-length checks, fixed in revision S (F15 to F17, section 8).</p>"
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core, pressure design, line sizing, the reverse-osmosis stage screen, the B31 wall comparison, flange rating and bolting below; the network solver on the Net1 loops; and the two pipe flexibility screens, <code>pipe_flexibility.py</code> and <code>flexibility_screen.py</code>. The package-level <code>pipe_flexibility_screen</code> is the <code>pipe_flexibility</code> function. Of <code>floater_screen.py</code>, <code>line_pressure_drop</code>, <code>ballast_time</code> without its list-and-trim option and <code>fire_water_demand</code> with a two-path ring main and no pump redundancy check are in this report; <code>ballast_list_trim</code>, <code>ring_main_network</code> and <code>ring_main_mesh</code> are outside it.</p>"
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code> predates the ring main fix and the report test update. The source register lists the SHA-256 digests of the files used for this build. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core, pressure design, line sizing, the reverse-osmosis stage screen, the B31 wall comparison, flange rating and bolting below; the network solver on the Net1 loops; and the two pipe flexibility screens, <code>pipe_flexibility.py</code> and <code>flexibility_screen.py</code>. The package-level <code>pipe_flexibility_screen</code> is the <code>pipe_flexibility</code> function. Of <code>floater_screen.py</code>, <code>line_pressure_drop</code>, <code>ballast_time</code> without its list-and-trim option and <code>fire_water_demand</code> with a two-path ring main and no pump redundancy check are in this report; <code>ballast_list_trim</code>, <code>ring_main_network</code> and <code>ring_main_mesh</code> are outside it.</p>"
         f"<p>Revision X adds <code>flexibility_screen.py</code> (#8064), which defines a second <code>pipe_flexibility_screen</code> with a material mapping and an optional edition-confirmed factor. The revision R pipe at 20 bar g, 20 °C to 150 °C and anchors 30 m apart takes a symmetric loop of two 6 m legs. The ordered wall needed is {fq['required_nominal_thickness_mm']:.3f} mm against 7.110 mm and the MAWP is {fq['mawp_barg']:.2f} bar g. The leg stress range is {fq['leg_bending_stress_mpa']:.3f} MPa against S_A = {fq['allowable_displacement_stress_range_mpa']:.3f} MPa (utilisation {fq['displacement_stress_utilisation']:.4f}). The eq. (16) value {fq['eq16_value']:.3f} is below K1 = {fq['eq16_limit']:.3f}. Revision AB requires formal stress analysis because the factor f = 1 is assumed (H19).</p>"
         f"<p>Revision Y adds <code>line_pressure_drop</code> from <code>floater_screen.py</code> (#7720). A synthetic seawater line carries 200 m³/h through a 0.2 m bore over 50 m, with K = 3.5 and a 4 m rise. It runs at {fw['velocity_m_s']:.3f} m/s (Re = {fw['reynolds']:.0f}, {fw['regime']}). The Colebrook-White Darcy factor is {fw['friction_factor']:.6f}; the Swamee-Jain check gives {fw['swamee_jain_friction_factor']:.6f} ({fw['swamee_jain_spread_percent']:.3f} %). The head loss is {fw['head_loss_m']:.3f} m, or {fw['total_head_m']:.3f} m with the rise, and the total pressure drop is {fw['total_pressure_drop_kpa']:.3f} kPa. The velocity is {fw['velocity_check']['status']} the 3 m/s synthetic limit (utilisation {fw['velocity_check']['utilisation']:.4f}) (H20). The module holds no K-factor table and no velocity limit by service; both are caller inputs.</p>"
         f"<p>Revision Z adds <code>ballast_time</code>. Moving 1200 m³ with two pumps at 200 m³/h each takes {br['time_h']:.3f} h; for a 4 h target the same volume needs {bt['pump_flow_m3_h']:.3f} m³/h per pump. The suction check runs on the revision Y line without its rise: a loss of {bs['suction_loss_m']:.3f} m at {bs['suction_velocity_m_s']:.3f} m/s gives an NPSHa of {bs['npsha_m']:.3f} m, a margin of {bs['margin_m']:.3f} m over the 3 m synthetic NPSHr (ratio {bs['margin_ratio']:.3f}) (H21). The required margin is <code>not established</code> in the module, and the time assumes a constant flow per pump with no pump curve, tank venting or head change.</p>"
@@ -1015,9 +1016,21 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from a scratch path outside the checkout into a writable output directory."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    # A squash retains the reviewed main baseline and the delivered files.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["reviewed_source_revision_role"] = "baseline before the ring main fix"
+    manifest["baseline_sources"] = {
+        **manifest["sources"],
+        f"{PACKAGE}/floater_screen.py":
+            "db59aaaa970fadb2fa75076fae876a5693817f307892602d0639251a4d580579",
+        SPEC.report_test:
+            "e01ce38b5152f2ae47796106ab611dafe8cb756af64d8d444b9dd7a1972d966d",
+    }
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

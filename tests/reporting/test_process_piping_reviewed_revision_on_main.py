@@ -12,17 +12,8 @@ step fetches; when that ref is absent (a checkout with no origin remote) HEAD is
 used. A local clone should fetch main first: a stale origin/main can make the
 test skip or fail there.
 
-Limit, by design: when a change binds source bytes that main does not hold yet,
-no main commit can hold them before the merge, so the test skips on that pull
-request and detects the fault after the merge: in the "Main after merge" run
-(main-after-merge.yml), which reruns the merge commit's fast-gate selection on
-every push to main and fetches main's history for it, and in the nightly Full
-Matrix Sweep (full-matrix-sweep.yml). A change that binds bytes main already
-holds is checked before the merge.
-
-The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
-history for its shard. Kept out of the report test because that file is a bound
-source: editing it would change the digest the revision must hold.
+Check the baseline on main and the delivered sources at HEAD separately.
+This also works after squash, when the original branch commit is absent.
 """
 import hashlib
 import importlib.util
@@ -75,18 +66,24 @@ def check_revision_on_main(kit, manifest, ref):
 
 
 def test_reviewed_revision_holds_every_manifest_source():
-    """The revision shown to readers must hold every source bound by the manifest."""
+    """Check every package, test and style file at the baseline and in the delivery."""
     module = builder()
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     sources = kit.all_sources(module.SPEC)
-    assert set(manifest["sources"]) == set(sources)
+    assert set(manifest["sources"]) == set(manifest["baseline_sources"]) == set(sources)
+    changed = {p for p in sources if manifest["sources"][p] != manifest["baseline_sources"][p]}
+    assert changed == {f"{module.PACKAGE}/floater_screen.py", module.SPEC.report_test}
+    assert holds_bound_bytes(kit, "HEAD", manifest), "HEAD differs from the delivered source register"
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
     page = MANIFEST.with_name("index.html").read_text(encoding="utf-8")
-    assert f"Reviewed source revision: <code>{module.SPEC.reviewed_revision}</code>" in page
+    assert f"Reviewed baseline <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:
-        kit.check_reviewed_revision(replace(module.SPEC, sources=sources), manifest)
+        kit.check_reviewed_revision(
+            replace(module.SPEC, sources=sources),
+            {**manifest, "sources": manifest["baseline_sources"]},
+        )
     except LookupError as error:
         pytest.skip(str(error))
 
@@ -97,12 +94,7 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
-    ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
-                    "ancestry is checked after the merge, in the Main after merge run")
-    check_revision_on_main(kit, manifest, ref)
-    kit.check_reviewed_revision(module.SPEC, manifest)
+    check_revision_on_main(kit, manifest, main_ref(kit))
 
 
 def test_9633_merged_sources_on_main():
@@ -111,13 +103,14 @@ def test_9633_merged_sources_on_main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     revision = "57a051936feb79f0002e276e265b0e1eae996193"
     assert manifest["reviewed_source_revision"] == revision
-    assert len(manifest["sources"]) == 16
+    assert len(manifest["baseline_sources"]) == len(manifest["sources"]) == 16
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     if main_ref(kit) != MAIN:
         pytest.skip("origin/main is unavailable")
     check_revision_on_main(kit, manifest, MAIN)
-    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
+    baseline = {"sources": manifest["baseline_sources"]}
+    assert holds_bound_bytes(kit, revision, baseline), f"{revision} differs from the baseline"
 
 
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
