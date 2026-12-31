@@ -3,6 +3,118 @@
     "awa_deg": 59.03624347,
     "aws_mps": 11.66190379
   },
+  "constants_review": [
+    {
+      "basis": "saturated liquid at 20.2713 K",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID B5000001 (parahydrogen); read 2026-12-28",
+      "module_value": 70.85,
+      "name": "LH2_DENSITY_KG_PER_M3",
+      "nist_value": 70.8281,
+      "relative_difference_percent": 0.0309199315
+    },
+    {
+      "basis": "vapour minus liquid enthalpy at saturation",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID B5000001 (parahydrogen); read 2026-12-28",
+      "module_value": 446.0,
+      "name": "LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG",
+      "nist_value": 446.065,
+      "relative_difference_percent": -0.01457186733
+    },
+    {
+      "basis": "saturation temperature",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID B5000001 (parahydrogen); read 2026-12-28",
+      "module_value": 20.28,
+      "name": "LH2_NBP_K",
+      "nist_value": 20.2713,
+      "relative_difference_percent": 0.04291781977
+    },
+    {
+      "basis": "-dfH H2O(g) 241.826 kJ/mol / M 2.01588 g/mol",
+      "locator": "NIST Chemistry WebBook, SRD 69, water C7732185 gas thermochemistry (CODATA) and hydrogen C1333740 molar mass; read 2026-12-28",
+      "module_value": 119.96,
+      "name": "H2_LOWER_HEATING_VALUE_MJ_PER_KG",
+      "nist_value": 119.9605135,
+      "relative_difference_percent": -0.0004280763855
+    },
+    {
+      "basis": "saturated liquid at 239.834 K",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C7664417 (ammonia); read 2026-12-28",
+      "module_value": 682.0,
+      "name": "NH3_LIQUID_DENSITY_KG_PER_M3",
+      "nist_value": 681.635,
+      "relative_difference_percent": 0.05354771982
+    },
+    {
+      "basis": "vapour minus liquid enthalpy at saturation",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C7664417 (ammonia); read 2026-12-28",
+      "module_value": 1370.0,
+      "name": "NH3_HEAT_OF_VAPORIZATION_KJ_PER_KG",
+      "nist_value": 1369.665,
+      "relative_difference_percent": 0.02445853548
+    },
+    {
+      "basis": "saturation temperature",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C7664417 (ammonia); read 2026-12-28",
+      "module_value": 239.82,
+      "name": "NH3_NBP_K",
+      "nist_value": 239.834,
+      "relative_difference_percent": -0.005837370848
+    },
+    {
+      "basis": "(1.5 x 241.826 - 45.94) kJ/mol / M 17.0305 g/mol",
+      "locator": "NIST Chemistry WebBook, SRD 69, ammonia C7664417 and water C7732185 gas thermochemistry (CODATA); read 2026-12-28",
+      "module_value": 18.6,
+      "name": "NH3_LOWER_HEATING_VALUE_MJ_PER_KG",
+      "nist_value": 18.60186137,
+      "relative_difference_percent": -0.01000634472
+    },
+    {
+      "basis": "liquid at 293.15 K",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C67561 (methanol); read 2026-12-28",
+      "module_value": 791.4,
+      "name": "METHANOL_DENSITY_KG_PER_M3",
+      "nist_value": 791.012,
+      "relative_difference_percent": 0.04905108898
+    },
+    {
+      "basis": "vapour minus liquid enthalpy at saturation",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C67561 (methanol); read 2026-12-28",
+      "module_value": 1100.0,
+      "name": "METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG",
+      "nist_value": 1101.07,
+      "relative_difference_percent": -0.09717819939
+    },
+    {
+      "basis": "saturation temperature (phase-change page: 337.8 +/- 0.3 K)",
+      "locator": "NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, isobaric data at 0.101325 MPa, default reference state, ID C67561 (methanol); read 2026-12-28",
+      "module_value": 337.8,
+      "name": "METHANOL_NBP_K",
+      "nist_value": 337.632,
+      "relative_difference_percent": 0.04975831675
+    },
+    {
+      "basis": "(725.7 - 2 x 44.004) kJ/mol / M 32.0419 g/mol",
+      "locator": "NIST Chemistry WebBook, SRD 69, methanol C67561 liquid combustion enthalpy (Chao and Rossini 1965) and water C7732185 formation enthalpies (CODATA); read 2026-12-28",
+      "module_value": 19.9,
+      "name": "METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG",
+      "nist_value": 19.90181606,
+      "relative_difference_percent": -0.009125094873
+    }
+  ],
+  "f5_side_sign": {
+    "heeling_moment_nm": -75961.78321,
+    "inputs": {
+      "air_density_kg_m3": 1.225,
+      "area_m2": 100.0,
+      "awa_deg": 60.0,
+      "aws_mps": 10.0,
+      "cd": 0.1,
+      "centre_of_effort_m": 30.0,
+      "cl": -1.0
+    },
+    "side_force_n": -2532.05944,
+    "thrust_n": -5610.655598
+  },
   "fuel_chain": {
     "consumed": {
       "bog_exceeds_consumption": false,
@@ -415,5 +527,116 @@
       "thrust_n": 10780.0,
       "twa_deg": 180.0
     }
-  ]
+  ],
+  "wind_assist": {
+    "bins": [
+      {
+        "power_saving_kw": 396.8571429,
+        "probability": 0.4,
+        "thrust_kn": 45.0,
+        "twa_deg": 300.0,
+        "tws_mps": 7.5
+      },
+      {
+        "power_saving_kw": 500.0,
+        "probability": 0.2,
+        "thrust_kn": 100.0,
+        "twa_deg": 150.0,
+        "tws_mps": 15.0
+      },
+      {
+        "power_saving_kw": 110.2380952,
+        "probability": 0.1,
+        "thrust_kn": 12.5,
+        "twa_deg": 90.0,
+        "tws_mps": 2.5
+      },
+      {
+        "power_saving_kw": 0.0,
+        "probability": 0.1,
+        "thrust_kn": 0.0,
+        "twa_deg": 0.0,
+        "tws_mps": 5.0
+      }
+    ],
+    "calm_probability": 0.2,
+    "effective_shaft_power_kw": 230.2333333,
+    "expected_power_saving_kw": 269.7666667,
+    "inputs": {
+      "matrix": {
+        "thrust_kn": [
+          [
+            -10,
+            50
+          ],
+          [
+            -20,
+            100
+          ]
+        ],
+        "twa_deg": [
+          0,
+          90
+        ],
+        "tws_mps": [
+          5,
+          10
+        ]
+      },
+      "propulsive_efficiency": 0.7,
+      "required_shaft_power_kw": 500,
+      "rose": [
+        [
+          7.5,
+          300,
+          0.4
+        ],
+        [
+          15,
+          150,
+          0.2
+        ],
+        [
+          2.5,
+          90,
+          0.1
+        ],
+        [
+          5,
+          0,
+          0.1
+        ]
+      ],
+      "ship_speed_kn": 12
+    },
+    "required_shaft_power_kw": 500.0,
+    "saving_fraction": 0.5395333333,
+    "ship_speed_mps": 6.173333333,
+    "signed_thrust_kn": [
+      45.0,
+      100.0,
+      12.5,
+      -10.0
+    ]
+  },
+  "workflow": {
+    "direct_gross_tank_volume_m3": 22.28351633,
+    "direct_required_fuel_mass_kg": 1452.484161,
+    "f14_nan_text_price": "ValueError: economics.fuel_price_per_kg must be numeric, got 'nan'",
+    "f14_negative_price": "ValueError: alt_fuel_ship_sizing economics.fuel_price_per_kg must be non-negative",
+    "f15_list_economics": "ValueError: alt_fuel_ship_sizing economics must be a mapping",
+    "inputs": {
+      "distance_nm": 200.0,
+      "fuel_price_per_kg": 6.0,
+      "service_speed_kn": 10.0
+    },
+    "summary": {
+      "bog_lost_kg": 0.0,
+      "endurance_hours": 20.0,
+      "fuel_cost": 8714.904968,
+      "gross_tank_volume_m3": 22.28351633,
+      "required_fuel_mass_kg": 1452.484161,
+      "voyage_fuel_kg": 1452.484161
+    }
+  }
 }

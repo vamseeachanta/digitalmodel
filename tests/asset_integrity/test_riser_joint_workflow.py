@@ -66,7 +66,7 @@ def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
     assert "weld_default_cvn_joules" in report
 
 
-@pytest.mark.parametrize("values", ["\n", "0,1\n", "inf,1\n", "-1,1\n"])
+@pytest.mark.parametrize("values", ["\n", "0,1\n", "inf,1\n", "-1,1\n", "True,12.7\n"])
 def test_invalid_grid_fails_without_report(tmp_path, values):
     cfg = yaml.safe_load(EXAMPLE.read_text())
     grid = tmp_path / "invalid.csv"
@@ -135,6 +135,9 @@ def test_catalog_does_not_deny_existing_composition_record():
         ("campaign_years", -1),
         ("campaign_water_depth_ft", 0),
         ("design_pressure_psi", float("nan")),
+        ("differential_head_fraction", True),
+        ("differential_head_fraction", None),
+        ("differential_head_fraction", "1"),
         ("n_campaigns", 0),
     ],
 )
@@ -188,6 +191,79 @@ def test_unselected_register_rows_cannot_inflate_fleet(tmp_path, field, value):
     with pytest.raises(ValueError, match="Line A register"):
         RiserJointFFSWorkflow().router(cfg)
     assert not (tmp_path / "riser-joint-ffs.html").exists()
+
+
+def _synthetic_report(tmp_path, rows, *, grid="12.7,12.7\n", joint_id="J"):
+    from digitalmodel.asset_integrity.riser_joint_report import run_report
+
+    spec = yaml.safe_load(EXAMPLE.read_text())["riser_joint_ffs"]["report"]
+    (tmp_path / "register.csv").write_text(
+        "component,joint_id,scan_location,min_life_years,corrosion_rate_mm_per_year\n"
+        + rows
+    )
+    (tmp_path / "grid.csv").write_text(grid)
+    spec.update(
+        register_csv=str(tmp_path / "register.csv"), campaign_water_depth_ft=5,
+        scans=[dict(joint_id=joint_id, scan_location="A", grid_csv=str(tmp_path / "grid.csv"))],
+    )
+    return run_report(spec, dict(analysis_root_folder=EXAMPLE.parent, result_folder=tmp_path))
+
+
+def test_blank_station_counts_against_coverage(tmp_path):
+    # Two 12.700 mm readings over three axial stations cannot establish full coverage.
+    result = _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid="12.7\n\n12.7\n")
+    placement = result["joint_governing"][0]
+    assert placement["measured_coverage"] == pytest.approx(2 / 3)
+    assert placement["verdict"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize(
+    "grid, missing, total",
+    [
+        ("\n12.7\n12.7\n", 1, 3),
+        ("\n12.7,12.7\n12.7,12.7\n", 2, 6),
+        ("\n\n12.7,\n12.7,\n", 6, 8),  # Two blank stations and an empty column.
+    ],
+)
+def test_leading_blank_stations_retain_grid_width(tmp_path, grid, missing, total):
+    result = _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid=grid)
+    assert result["scans"][0]["unmeasured_cells"] == missing
+    placement = result["joint_governing"][0]
+    assert placement["measured_coverage"] == pytest.approx((total - missing) / total)
+    assert placement["measured_stations_verdict"] == "ACCEPT"
+    assert placement["verdict"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("reading", ["NaN", "None", "1_2", '"1"2.7', "12.7\x00ERR"])
+def test_invalid_reading_is_not_an_empty_cell(tmp_path, reading):
+    with pytest.raises(ValueError, match="grid"):
+        _synthetic_report(tmp_path, "Line A,J,A,10,0\n", grid=f"12.7,{reading}\n")
+    assert not (tmp_path / "riser-joint-ffs.html").exists()
+
+
+def test_report_preserves_joint_id_digits(tmp_path):
+    # Joint 1 has 10 years and covers three years. Joint 001 has one year.
+    result = _synthetic_report(
+        tmp_path, "Line A,001,B,1,0\nLine A,1,A,10,0\n", joint_id=1,
+    )
+    assert result["scans"][0]["joint_governing_life_years"] == 10
+    assert result["rollup"]["n_joints"] == 2
+
+
+def test_numeric_joint_minimum_with_text_in_other_component(tmp_path):
+    # min(10, 2) = 2 years, below the three-year mid-zone requirement.
+    result = _synthetic_report(
+        tmp_path, "Line A,J,A,10,0\nLine A,J,B,2,0\nLine B,J,A,unknown,0\n"
+    )
+    assert result["scans"][0]["joint_governing_life_years"] == 2
+    assert result["joint_governing"][0]["verdict"] == "REPAIR"
+    assert result["rollup"]["campaigns"][0]["repair_joints"] == 1
+
+
+@pytest.mark.parametrize("values", ["True,0", "10,False"])
+def test_register_boolean_is_neither_life_nor_growth(tmp_path, values):
+    with pytest.raises(ValueError):
+        _synthetic_report(tmp_path, f"Line A,J,A,{values}\n")
 
 
 def test_placement_uses_worst_joint_life_and_governing_measured_scan(tmp_path):

@@ -4,37 +4,39 @@ ABOUTME: Command-line interface for signal analysis providing rainflow counting,
 FFT/spectral analysis, and signal processing utilities.
 """
 
-import click
+import csv
 import json
 import sys
-import numpy as np
-import pandas as pd
 from pathlib import Path
 
+import click
+import numpy as np
+import pandas as pd
 import scipy.signal
 
 from digitalmodel.common import validate
+from digitalmodel.common.validate import finite_values, in_range
 
 from . import __version__, RainflowCounter, SpectralAnalyzer
-
 
 
 def _load_signal(input_file, column):
     """Read one column of a .csv or a single-column .txt as a float record.
 
     Accepted domain: a nonempty one-dimensional record of finite real
-    numbers. NaN, infinity, an empty cell (read as NaN), text, booleans,
-    time values and complex entries are refused through
-    ``digitalmodel.common.validate.finite_values``. A blank line is a
-    missing sample and is refused in both formats (pandas and NumPy would
-    otherwise skip it). A .txt file must hold exactly one value per line;
-    a row of several values is refused, and a single value is a
-    one-sample record. Returns None for an unsupported file extension.
+    numbers. NaN, infinity, an empty cell, text, booleans, time values and
+    complex entries are refused through
+    ``digitalmodel.common.validate.finite_values``. A .csv goes through
+    ``_csv_signal``: its first line must be a header of nonblank,
+    nonnumeric names (a headerless file is refused, so its first sample
+    is never taken as a name), and every record, including a blank line,
+    must have the header's width. A .txt file must hold exactly one value
+    per line; a blank line or a row of several values is refused, and a
+    single value is a one-sample record. Returns None for an unsupported
+    file extension.
     """
     if input_file.endswith('.csv'):
-        # Keep blank lines as all-NaN rows so finite_values refuses them.
-        df = pd.read_csv(input_file, skip_blank_lines=False)
-        signal = df.iloc[:, int(column)] if column.isdigit() else df[column]
+        signal = _csv_signal(input_file, column)
     elif input_file.endswith('.txt'):
         with open(input_file) as f:
             if any(not line.strip() for line in f.read().splitlines()):
@@ -52,6 +54,46 @@ def _load_signal(input_file, column):
     if signal.ndim != 1 or signal.size == 0:
         raise ValueError("signal must be a nonempty single-column record")
     return signal
+
+
+def _csv_signal(input_file: str | Path, column: str) -> np.ndarray:
+    """Read finite real samples from a UTF-8 CSV path with nonblank, nonnumeric labels.
+
+    Select by exact name or zero-based decimal index supplied as text.
+    Each record must match the header width and supply one selected sample.
+    """
+    if not isinstance(column, str) or not column.strip():
+        raise ValueError("CSV column must be a name or index in text form")
+    with Path(input_file).open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream, strict=True)
+        header = next(rows, None)
+        if not header or any(not name.strip() for name in header):
+            raise ValueError("CSV requires a nonblank header for each column")
+        for name in header:
+            try:
+                float(name)
+            except ValueError:
+                continue
+            raise ValueError("CSV requires a nonnumeric header")
+        if column.isdecimal():
+            index = int(in_range("column", int(column), 0, len(header) - 1))
+        elif column in header:
+            index = header.index(column)
+        else:
+            raise ValueError(f"CSV column {column!r} not found")
+
+        # Consume the validated records directly. A second parser can skip blank lines.
+        samples = []
+        for row in rows:
+            if len(row) != len(header):
+                raise ValueError(
+                    f"CSV line {rows.line_num} has {len(row)} fields, expected {len(header)}"
+                )
+            try:
+                samples.append(float(row[index]))
+            except ValueError as exc:
+                raise ValueError(f"CSV line {rows.line_num} requires a numeric signal") from exc
+    return finite_values("signal", samples)
 
 
 @click.group()
@@ -195,8 +237,11 @@ def psd_cmd(input_file, column, sampling_rate, output):
     Input: a nonempty single column of finite real numbers and a finite
     positive sampling rate. Total power is the integrated Welch power:
     the sum of the one-sided density bins times their spacing. It is the
-    Hann-weighted mean square, which can differ from the record's plain
-    mean square. The peak is the bin of highest density; when that
+    Hann-weighted mean square averaged over the Welch segments, taken
+    after subtracting each segment's own mean (SciPy's default constant
+    detrend). A steady offset therefore adds no power: a constant 4 gives
+    0, not 16. It can also differ from the record's plain mean square
+    without an offset. The peak is the bin of highest density; when that
     density is shared by more than one bin (a flat or idle channel) no
     peak is defined and the JSON gives null. The JSON lists every bin.
     """
@@ -215,8 +260,9 @@ def psd_cmd(input_file, column, sampling_rate, output):
         # Welch one-sided density bins already hold the DC and Nyquist bins
         # undoubled, so integrated power = sum(P_k) * df. Trapezoidal
         # integration would halve the two endpoint bins (SciPy 1.15.3
-        # signal.welch). This is the window-weighted mean square, not
-        # always the record's plain mean square.
+        # signal.welch). This is the window-weighted mean square after
+        # each segment's mean is subtracted (welch's default
+        # detrend='constant'), not always the record's plain mean square.
         freq = psd['frequency'].to_numpy()
         spacing = freq[1] - freq[0] if len(freq) > 1 else sampling_rate
         total_power = float(np.sum(psd['psd'])) * spacing

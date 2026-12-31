@@ -38,6 +38,7 @@ One of the two entries that have left the queue withdrew: 0.5.
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -71,8 +72,11 @@ def _text(name: str, value: object, *, optional: bool = False) -> str | None:
 def _iso_date(name: str, value: object) -> date:
     if not isinstance(value, str):
         raise TypeError(f"{name} must be an ISO date text YYYY-MM-DD, got {value!r}")
+    value = value.strip()
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}")
     try:
-        return date.fromisoformat(value.strip())
+        return date.fromisoformat(value)
     except ValueError as exc:
         raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}") from exc
 
@@ -228,11 +232,11 @@ def interconnection_queue_screen(
     active_mw_any_type = _v.finite("active_mw_any_type", sum(e["mw"] for e in nearby_active))
     incomplete = any(not e["mw_complete"] for e in nearby_active)
 
-    # A state match already includes every county. For county matches, use
-    # all represented states, even when the resource filter excludes a row.
-    county_states = {e["state"] for e in nearby if e["state"] != place}
+    # Count every county match, even when the state has the same name.
+    county_states = {e["state"] for e in nearby if e["county"] == place}
+    # A statewide selection already includes requests without a county.
     missing_county = bool(county_states) and any(
-        e["iso"] == region and e["state"] in county_states
+        e["iso"] == region and e["state"] in county_states and e["state"] != place
         and e["status"] == "active" and e["county"] is None
         for e in entries
     )

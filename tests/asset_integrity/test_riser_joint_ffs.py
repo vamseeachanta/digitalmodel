@@ -237,6 +237,33 @@ def test_maximum_length_stays_on_passing_side():
     assert modified_b31g(21, WT, 0.70 * WT, length, 80000).safe_pressure_psi >= 3000
 
 
+def test_weld_pressure_product_uses_full_range():
+    import numpy as np
+
+    # Barlow hoop stress = 4000 * 20 / (2 * 1) = 40000 psi = 275.79 MPa.
+    env = level1_flaw_envelope(
+        np.int16(20), 1.0, "X52", np.int16(4000), region="weld",
+        depth_fracs=[0.4], weld_k_mat=100, weld_sigma_b_mpa=0,
+    )
+    assert env["weld_sigma_m_mpa"] == 275.79
+    assert env["max_acceptable_length_in"] == pytest.approx([2.5923692])
+
+
+@pytest.mark.parametrize("region,frac,pressure", [("weld", 0.55, 1000), ("base", 0.80, 200)])
+def test_campaign_growth_to_inclusive_cap(region, frac, pressure):
+    # Growth of 0.025 in on 0.500 in wall adds 0.05 to d/t, reaching
+    # 0.60 (weld) or 0.85 (DNV). The direct cap case reaches the search ceiling.
+    def lengths(depth, rate):
+        return level1_flaw_envelope(
+            12, 0.5, "X52", pressure, region=region, method="dnv",
+            depth_fracs=[depth], campaign_years=1, corrosion_rate_in_per_yr=rate,
+            weld_k_mat=100, weld_sigma_b_mpa=0,
+        )["max_acceptable_length_in"]
+
+    assert lengths(frac, 0.025) == lengths(round(frac + 0.05, 2), 0) == [40]
+    assert lengths(frac, 0.02500001) == [0]
+
+
 def test_base_cap_includes_equality():
     # 0.85 * 0.404 = 0.3434 in, exactly at the cap. Verify the search ceiling.
     from digitalmodel.asset_integrity.ffs_acceptance_curves import _pipe_safe_pressure

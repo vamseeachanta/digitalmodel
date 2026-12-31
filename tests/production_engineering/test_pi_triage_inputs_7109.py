@@ -1,9 +1,9 @@
 """F15 of the production_engineering module report (#7109): triage refuses invalid test records.
 
 A NaN choke compared as equal (``abs(nan - x) > tol`` is False), so the
-triage went on to diagnose skin damage from an unrecorded choke. A water cut
-outside 0 to 1 and a negative GOR were also accepted and passed the mobility
-step. Each now raises ValueError before any diagnosis.
+triage went on to diagnose skin damage from an unrecorded choke. At 800 STB/d after
+1000 STB/d, a water cut of 1.5 or a GOR of -100 scf/STB was accepted
+and triggered mobility_change at step 3. Each now raises ValueError before any diagnosis.
 """
 
 import math
@@ -31,12 +31,21 @@ def point(q, **changes):
     return WellTestPoint(**values)
 
 
+@pytest.mark.parametrize("rate_tolerance", [0.05, 0.10])
+def test_inclusive_pi_tolerance(rate_tolerance):
+    thresholds = TriageThresholds(0.05, rate_tolerance, 0.05, 0.10, 2.0, 50.0, 50.0)
+    result = pre_stimulation_triage(point(950), point(1000), ROCK, thresholds)
+    assert result.cause is TriageCause.NO_DECLINE
+
+
 def test_valid_records_still_reach_the_skin_step():
     result = pre_stimulation_triage(point(800.0), point(1000.0), ROCK, THRESHOLDS)
     assert result.cause is TriageCause.SKIN_DAMAGE and result.step == 5
 
 
 @pytest.mark.parametrize("changes,match", [
+    ({"stabilised": "false"}, "stabilised"),
+    ({"stabilised": math.nan}, "stabilised"),
     ({"choke_64ths": math.nan}, "choke_64ths"),
     ({"choke_64ths": math.inf}, "choke_64ths"),
     ({"choke_64ths": -5.0}, "choke_64ths"),

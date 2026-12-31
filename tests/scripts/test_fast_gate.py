@@ -288,6 +288,11 @@ def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     assert fast_gate.needs_history([real], ROOT) is True
 
 
+def test_history_is_fetched_for_pinned_newsletter_replay():
+    # The replay subprocess reads original hull and sloshing inputs by blob ID.
+    assert fast_gate.needs_history(["tests/report_evals/test_report_evals.py"], ROOT)
+
+
 def test_history_is_fetched_for_the_module_report_revision_check():
     # #5933: the fatigue module report test reads its reviewed revision, an older
     # commit of main, through module_report_kit.check_reviewed_revision.
@@ -371,6 +376,17 @@ def test_every_pull_request_runs_the_smoke_set_and_the_contracts(select_for):
     expected = [path for name in ("smoke_tests.txt", "repo_contract_tests.txt")
                 for path in fast_gate.read_list(ROOT / "scripts/ci" / name)]
     assert result["selected"] == sorted(expected)
+
+
+@pytest.mark.parametrize("path", [
+    "docs/reports/modules/new_report/manifest.json",
+    "docs/audits/analytical-riser-regression.json",
+])
+def test_report_pin_selects_the_squash_check_with_main_history(select_for, path):
+    node = "tests/reporting/test_module_report_revisions_on_main.py::test_report_revisions_survive_squash"
+    selection = select_for([path])
+    assert node in selection["selected"]
+    assert fast_gate.needs_history([node])
 
 
 @pytest.mark.parametrize("changed, test", [

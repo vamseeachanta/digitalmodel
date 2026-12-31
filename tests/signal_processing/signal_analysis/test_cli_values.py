@@ -5,6 +5,7 @@
 DFT/PSD references: NumPy 1.26 DFT and SciPy 1.14.1 Spectral Analysis
 (2024), cited in the worked example. All inputs are synthetic test choices.
 An absolute 1e-9 allowance covers FFT, detrending and CSV roundoff.
+The rainflow example checks that CSV input preserves both reversals.
 """
 
 import json
@@ -15,6 +16,7 @@ import pytest
 from click.testing import CliRunner
 
 from digitalmodel.signal_processing.signal_analysis.cli import (
+    _csv_signal,
     fft_cmd,
     filter_cmd,
     psd_cmd,
@@ -22,8 +24,10 @@ from digitalmodel.signal_processing.signal_analysis.cli import (
 )
 
 
-def _arguments(command, source, output):
-    args = [str(source), "--column", "signal"]
+def _arguments(command, source, output, column="signal"):
+    args = [str(source)]
+    if column is not None:
+        args += ["--column", column]
     if command is filter_cmd:
         args.insert(1, str(output))
         args += ["--sampling-rate", "256", "--cutoff", "32"]
@@ -400,3 +404,109 @@ def test_psd_idle_channel_has_no_peak(tmp_path):
     data = json.loads(output.read_text())
     assert data["peak_frequency"] is None and data["total_power"] == 0
     assert "no peak found" in result.output
+
+
+@pytest.mark.parametrize("command", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize(("record", "error"), [
+    ("0\n10\n0\n", "header"),
+    ("time,1e1\n0,0\n1,10\n2,0\n", "header"),
+    ("signal\n0,1\n10,1\n0,1\n", "fields"),
+    ("signal,other\n0,1\n10\n0,1\n", "fields"),
+])
+def test_csv_rejects_numeric_headers_and_mismatched_widths(command, record, error, tmp_path):
+    """Header inference can drop the first reversal or shift the signal column."""
+    source, output = tmp_path / "input.csv", tmp_path / "output.json"
+    source.write_text(record)
+    args = _arguments(command, source, output, column=None)
+    result = CliRunner().invoke(command, args)
+    assert result.exit_code == 1, result.output
+    assert error in result.output, result.output
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("command", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize("header", [" ", "\t"], ids=["space", "tab"])
+def test_csv_rejects_whitespace_header(command, header, tmp_path):
+    source, output = tmp_path / "input.csv", tmp_path / "output.json"
+    source.write_text(f"{header}\n0\n10\n0\n")
+    result = CliRunner().invoke(command, _arguments(command, source, output, column=None))
+    assert result.exit_code == 1, result.output
+    assert "header" in result.output, result.output
+    assert "Total Cycles" not in result.output
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("sample", [
+    " ", "\t", "NaN", "inf", "True", "None", "--", "1+2j", "2026-01-01", "12:00", "bad",
+])
+def test_csv_rejects_invalid_sample_without_skipping_it(sample, tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text(f"signal\n0\n{sample}\n10\n0\n")
+    with pytest.raises(ValueError, match="signal"):
+        _csv_signal(source, "0")
+
+
+def test_csv_rejects_fully_missing_signal_column(tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text("time,signal\n0,\n1,\n2,\n")
+    with pytest.raises(ValueError, match="signal"):
+        _csv_signal(source, "signal")
+
+
+def test_csv_keeps_both_reversals_and_quoted_column_name(tmp_path):
+    # By hand, 0 -> 10 -> 0 gives two half cycles of range 10.
+    source = tmp_path / "input.csv"
+    source.write_text('time,"load,kN"\n0,0\n1,10\n2,0\n')
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "--column", "load,kN"])
+    assert result.exit_code == 0, result.output
+    assert "Total Cycles:  1.0" in result.output
+    assert "Max Range:     10.00" in result.output
+
+
+@pytest.mark.parametrize(("record", "power"), [
+    ([3, 5] * 128, 1.0),
+    ([4] * 256, 0.0),
+    (np.array([7] * 256, dtype=np.int32), 0.0),
+])
+def test_psd_total_power_excludes_segment_mean(record, power, tmp_path):
+    """Welch's default constant detrend removes each segment's mean first.
+
+    One 256-sample Hann segment at 64 Hz, sum(w^2) = 96, df = 0.25 Hz.
+    [3,5]*128 minus its mean 4 is +-1 at Nyquist: |X128| = 128,
+    |X127| = 64, densities 8/3 and 4/3, total (8/3 + 4/3) * 0.25 = 1.
+    Without the mean removal the DC bins would add 16 (total 17).
+    A constant record has zero power.
+    """
+    source, output = tmp_path / "offset.txt", tmp_path / "psd.json"
+    np.savetxt(source, record)
+    result = CliRunner().invoke(psd_cmd, [str(source), "-fs", "64", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert data["total_power"] == pytest.approx(power, rel=0, abs=1e-9)
+
+
+def test_psd_help_states_segment_mean_removal():
+    result = CliRunner().invoke(psd_cmd, ["--help"])
+    assert "subtracting each segment's" in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize("record", ["0\n10\n0\n", "signal\n0,1\n10,1\n0,1\n"])
+def test_rainflow_refuses_headerless_or_ragged_csv(record, tmp_path):
+    """The second reader's two cases: 0.5 cycles and 0 cycles were exported."""
+    source, output = tmp_path / "input.csv", tmp_path / "result.json"
+    source.write_text(record)
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "-o", str(output)])
+    assert result.exit_code == 1, result.output
+    assert not output.exists()
+
+
+def test_headed_csv_and_txt_give_one_full_cycle(tmp_path):
+    """0 -> 10 -> 0 is two half cycles of range 10: count 1, sum count*range^3 = 1000."""
+    for name, text in [("a.csv", "signal\n0\n10\n0\n"), ("a.txt", "0\n10\n0\n")]:
+        source, output = tmp_path / name, tmp_path / (name + ".json")
+        source.write_text(text)
+        result = CliRunner().invoke(rainflow_cmd, [str(source), "-o", str(output)])
+        assert result.exit_code == 0, result.output
+        cycles = json.loads(output.read_text())["cycles"]
+        assert sum(c["count"] for c in cycles) == pytest.approx(1.0)
+        assert sum(c["count"] * c["range"] ** 3 for c in cycles) == pytest.approx(1000.0)

@@ -95,6 +95,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/pipelay_installation/", ("infrastructure-core", "subsea")),
     ("data/line_pipe/", ("infrastructure-core", "subsea")),
     ("data/umbilicals/", ("subsea",)),
+    ("data/dynamic_cables/", ("subsea",)),
     ("data/flexible_pipe/", ("infrastructure-core", "subsea")),
     ("data/soil_stiffness/", ("infrastructure-core", "subsea")),
     ("data/geotechnical/", ("subsea",)),
@@ -139,6 +140,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/seabed_roughness/", ("subsea",)),
     ("data/f109_peak_load_coefficients/", ("subsea",)),
     ("data/f109_soil_friction/", ("subsea",)),
+    ("data/pipeline_weight_coats/", ("subsea",)),
     # Read by data_systems/seawater_properties.py (infrastructure-core) and counted by the register (subsea), #7314.
     ("data/seawater_properties/", ("infrastructure-core", "subsea")),
     ("data/marine_growth/", ("infrastructure-core", "subsea")),
@@ -164,6 +166,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("docs/domains/risers/worked-configurations/", ("contracts", "subsea")),
     ("scripts/corrosion/", ("specialized",)),
     ("docs/reports/modules/corrosion/", ("specialized",)),
+    # The well_access module report pins the package; tests/well_access checks its numbers (#9673).
+    ("docs/reports/modules/well_access/", ("marine-ops-other",)),
     # Domain records bind retained inputs and outputs checked by contracts tests.
     ("docs/domains/", ("contracts",)),
     ("docs/registry/", ("contracts", "workflows", "subsea", "asset-integrity")),

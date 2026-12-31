@@ -1,0 +1,1 @@
+- Generated odd-symmetry checks require zero at the origin. PR preparation ignores nested changelog fragments and rejects an in-place gate result if the checkout changed during testing.

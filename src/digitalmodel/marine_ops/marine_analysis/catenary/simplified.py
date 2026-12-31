@@ -341,6 +341,12 @@ class SimplifiedCatenarySolver:
         return (Fv, F, Fh)
 
 
+def _require_fields(data, *fields):
+    for field in fields:
+        if data.get(field) is None:
+            raise ValueError(f"Missing required field: {field}")
+
+
 def solve_catenary_dict(data: dict) -> dict:
     """Dictionary wrapper that accepts and returns catenary data.
 
@@ -349,7 +355,9 @@ def solve_catenary_dict(data: dict) -> dict:
 
     Args:
         data: Dictionary with keys:
-              - For force-based: 'F', 'w', 'd'
+              - For force-based: 'F', 'w', 'd'. Each supplied angle ('q' or
+                'angle_from_vertical_deg') and 'X' must agree with the force
+                route within 0.0005 m (#7846)
               - For angle-based: 'angle_from_vertical_deg' (legacy 'q'), 'd'.
                 'q' is from vertical unless 'q_reference_axis' is 'horizontal'
               - For distance-based: 'X', 'd' (raises NotImplementedError)
@@ -359,7 +367,8 @@ def solve_catenary_dict(data: dict) -> dict:
 
     Raises:
         NotImplementedError: If X-based calculation requested
-        ValueError: If inputs are invalid
+        ValueError: If inputs are invalid, or a 'q' or 'X' given with 'F'
+            conflicts with the force route
 
     Example:
         >>> data = {'F': 10000.0, 'w': 50.0, 'd': 100.0, 'q': None, 'X': None}
@@ -374,19 +383,20 @@ def solve_catenary_dict(data: dict) -> dict:
         raise ValueError(
             f"q_reference_axis must be 'vertical' or 'horizontal', got {axis!r}"
         )
-    if angle_from_vertical_deg is None:
-        angle_from_vertical_deg = data.get("q")
-        if angle_from_vertical_deg is not None and axis == "horizontal":
-            angle_from_vertical_deg = 90.0 - angle_from_vertical_deg
+    q = data.get("q")
+    if q is not None and axis == "horizontal":
+        q = 90.0 - _finite("q", q)
 
     # Determine which method to use.
     if data.get("F") is not None:
         # Force-based method
+        _require_fields(data, "w", "d")
         result = solver.solve_from_force(
             force=data["F"],
             weight_per_length=data["w"],
             vertical_distance=data["d"]
         )
+        _check_force_route_extras(solver, data, result, angle_from_vertical_deg, q)
         data.update({
             "S": result.arc_length,
             "X": result.horizontal_distance,
@@ -394,16 +404,19 @@ def solve_catenary_dict(data: dict) -> dict:
             "THorizontal": result.horizontal_tension,
             "b": result.shape_parameter
         })
+        if data.get("q") is not None:
+            data["q_reference_axis"] = axis or "vertical"
         return data
 
     elif data.get("X") is not None:
         # Distance-based (not implemented)
         raise NotImplementedError("X-based calculation not implemented yet")
 
-    elif angle_from_vertical_deg is not None:
+    elif angle_from_vertical_deg is not None or q is not None:
         # Angle-based method
+        _require_fields(data, "d")
         result = solver.solve_from_angle(
-            angle_deg=angle_from_vertical_deg,
+            angle_deg=angle_from_vertical_deg if angle_from_vertical_deg is not None else q,
             vertical_distance=data["d"]
         )
         data.update({
@@ -425,6 +438,36 @@ def solve_catenary_dict(data: dict) -> dict:
 # Stored lengths match a datum when within half a millimetre (records kept to
 # three decimals in metres, or at full precision).
 _LEGACY_GEOMETRY_ABS_TOL_M = 0.0005
+
+
+def _check_force_route_extras(solver, data, result, *vertical_angles):
+    """Refuse a q or X given with F that the force route does not reproduce (#7846 F2).
+
+    F, w and d fix the line, so X and the fairlead angle follow from them. A
+    supplied X must match the force-route span, and the geometry of a supplied
+    angle (from vertical, after any 'q_reference_axis') must match its span and
+    arc length, each within 0.0005 m. A consistent value is kept, so a solved
+    record can be solved again.
+    """
+    def close(a, b):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M)
+
+    x = data.get("X")
+    if x is not None and not close(_finite("X", x), result.horizontal_distance):
+        raise ValueError(
+            f"X = {x} m conflicts with the force route, which gives "
+            f"X = {result.horizontal_distance} m; give F or X, not both")
+    for angle_from_vertical_deg in vertical_angles:
+        if angle_from_vertical_deg is None:
+            continue
+        geometry = solver.solve_from_angle(angle_from_vertical_deg, data["d"])
+        if not (close(geometry.horizontal_distance, result.horizontal_distance)
+                and close(geometry.arc_length, result.arc_length)):
+            implied = math.degrees(math.atan2(result.horizontal_tension,
+                                              result.weight_suspended))
+            raise ValueError(
+                f"angle {angle_from_vertical_deg} deg from vertical conflicts with the "
+                f"force route, which gives {implied} deg from vertical; give F or q, not both")
 
 
 def _legacy_geometry_angle_from_vertical(solver, data):
@@ -476,6 +519,9 @@ def calculate_forces_dict(data: dict) -> dict:
     Returns:
         Updated dictionary with Fv, F, Fh added
 
+    Raises:
+        ValueError: A required field is missing or invalid.
+
     Example:
         >>> data = {'weightPerUnitLength': 50.0, 'S': 100.0, 'q': 30.0}
         >>> result = calculate_forces_dict(data)
@@ -486,6 +532,9 @@ def calculate_forces_dict(data: dict) -> dict:
 
     angle_from_vertical_deg = data.get("angle_from_vertical_deg")
     axis = data.get("q_reference_axis")
+    _require_fields(data, "weightPerUnitLength", "S")
+    if angle_from_vertical_deg is None:
+        _require_fields(data, "q")
     if angle_from_vertical_deg is None and axis is not None:
         if axis == "vertical":
             angle_from_vertical_deg = data["q"]

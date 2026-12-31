@@ -382,7 +382,7 @@
   {
     "id": "sloshing-explorer",
     "title": "Tank sloshing natural-period & resonance explorer",
-    "summary": "Fundamental sloshing natural period across tank shapes — rectangular, upright cylinder, horizontal cylinder (road tanker) and elliptical/obround fuel tanks — as a normalized master curve that collapses every size onto one dimensionless family, a shape-selector lookup for real periods, and a resonance screen showing partial-fill coupling with vessel roll. Backed by a worldwide relationship survey.",
+    "summary": "Fundamental sloshing natural period across tank shapes — rectangular, upright cylinder, horizontal cylinder (road tanker) and elliptical fuel tanks — as a normalized master curve that collapses every size onto one dimensionless family, a shape-selector lookup for real periods, and a resonance screen showing partial-fill coupling with vessel roll. Backed by a worldwide relationship survey.",
     "key_figure": {
       "value": "4",
       "label": "tank shapes"

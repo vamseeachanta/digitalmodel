@@ -3,7 +3,7 @@
 """Shared SVG/CSV rendering from the same unrounded, auditable data rows.
 
 All pixel dimensions, colours, tick counts and font sizes below are presentation
-choices, not engineering parameters. Display labels use one decimal place;
+choices, not engineering parameters. Ratios display at least three decimals.
 CSV, SVG metadata, mark attributes and manifests retain the exported precision.
 """
 
@@ -13,13 +13,24 @@ from collections import defaultdict
 import csv
 import json
 from pathlib import Path
+import shutil
 import textwrap
+from tempfile import TemporaryDirectory
 from typing import Any
 import xml.etree.ElementTree as ET
+
+from digitalmodel.common import validate
 
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 COLORS = ("#176b9b", "#d05a21", "#328253", "#8155a3", "#a13758", "#756122")
+
+
+def _display(value: float, ratio: bool) -> str:
+    if not ratio:
+        return f"{value:.1f}"
+    shown = f"{value:.3f}"
+    return str(value) if value > 1 and shown == "1.000" else shown
 
 
 def element(parent: ET.Element, tag: str, **attrs: Any) -> ET.Element:
@@ -46,6 +57,84 @@ def write_json(path: Path, value: Any) -> None:
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def _write_pair(output: Path, rows: list[dict[str, Any]], csv_name: str,
+                name: str, content: bytes) -> None:
+    """Publish uniform records and rendered bytes under sibling names.
+
+    Coordinates and measured values must be finite reals. Metadata may
+    contain text, in_scope and buoyed are flags and utilisation is either
+    nonnegative or marked "not in scope". Existing destinations must be
+    regular files; a directory or other entry is refused before any move.
+
+    The report is absent while the CSV changes. A failed rollback leaves
+    the previous files in the named recovery directory and blocks retries.
+    """
+    if not isinstance(output, Path) or not isinstance(rows, list) or not all(
+            isinstance(row, dict) for row in rows):
+        raise TypeError("expected an output path and a list of row dictionaries")
+    if not rows or not rows[0] or any(row.keys() != rows[0].keys() for row in rows):
+        raise ValueError("expected nonempty rows with matching columns")
+    if (not isinstance(content, bytes) or not content
+            or any(not isinstance(n, str) or Path(n).name != n for n in (csv_name, name))
+            or not csv_name.endswith(".csv") or not name.endswith((".md", ".svg"))):
+        raise ValueError("expected local CSV and report names and nonempty report bytes")
+    for record in rows:
+        for field, value in record.items():
+            if field in ("in_scope", "buoyed"):
+                if not isinstance(value, bool):
+                    raise TypeError(f"{field} must be a flag")
+            elif field == "utilisation":
+                if not (isinstance(value, str) and value == "not in scope"):
+                    validate.non_negative(field, value)
+            elif field in ("x", "y", "direction_deg", "span_offset_m", "software",
+                           "analytical", "difference") or not isinstance(value, str):
+                validate.finite(field, value)
+    data, report = output / csv_name, output / name
+    # Only regular files are replaced; the backup is later removed recursively.
+    for target in (data, report):
+        if target.exists() and not target.is_file():
+            raise IsADirectoryError(f"export destination {target} exists and is not a file")
+    backup = output / f".{csv_name}.recovery"
+    with TemporaryDirectory(dir=output) as directory:
+        staged = Path(directory)
+        with (staged / csv_name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        (staged / name).write_bytes(content)
+        # Exclusive creation serialises publishers and protects earlier backups.
+        backup.mkdir()
+        keep_backup = False
+        try:
+            if data.exists():
+                shutil.copy2(data, backup / csv_name)
+            if report.exists():
+                report.replace(backup / name)
+            published_csv = False
+            try:
+                (staged / csv_name).replace(data)
+                published_csv = True
+                (staged / name).replace(report)
+            except BaseException:
+                # Only put the old report back after the old CSV is in place.
+                keep_backup = True
+                try:
+                    if published_csv:
+                        if (backup / csv_name).exists():
+                            (backup / csv_name).replace(data)
+                        else:
+                            data.unlink()
+                    if (backup / name).exists():
+                        (backup / name).replace(report)
+                except OSError as exc:
+                    raise OSError(f"Export rollback failed. Please recover files from {backup}") from exc
+                keep_backup = False
+                raise
+        finally:
+            if not keep_backup:
+                shutil.rmtree(backup)
+
+
 def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     title: str, x_title: str, y_title: str,
                     categorical: bool = False, equal_scale: bool = False,
@@ -53,17 +142,20 @@ def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     note: str = "Exported results; method and allowable recorded in manifest.") -> dict[str, Any]:
     """Write a figure and its exact numeric table, returning its manifest entry.
 
+    Each mark requires finite real x and y. Annotations use the same units.
     Equal scale uses positive depth downwards. Category plots use explicit
     case indices in the table and draw unconnected result marks and ranges.
     """
     if not rows:
         raise ValueError("cannot render an empty figure")
+    if any("x" not in r or "y" not in r for r in rows):
+        raise ValueError("missing plot column x or y")
+    rows = [dict(r, x=validate.finite("x", r["x"]), y=validate.finite("y", r["y"]))
+            for r in rows]
+    annotations = [dict(a, x=validate.finite("x", a.get("x")), y=validate.finite("y", a.get("y")))
+                   for a in annotations or []]
     output.mkdir(parents=True, exist_ok=True)
     csv_name, svg_name = token + ".csv", token + ".svg"
-    with (output / csv_name).open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
     root = ET.Element(f"{{{SVG}}}svg", {
         "viewBox": "0 0 1240 820", "width": "1240", "height": "820",
         "role": "img", "aria-labelledby": "title description"})
@@ -82,10 +174,8 @@ def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     x_title=x_title, y_title=(indexed[0][1].get("panel_y_title") or y_title),
                     categorical=categorical, equal_scale=equal_scale,
                     annotations=annotations, note=note)
-    ET.ElementTree(root).write(output / svg_name, encoding="utf-8", xml_declaration=True)
-    # Keep hook-compatible terminal newlines for XML as well as JSON/CSV.
-    with (output / svg_name).open("ab") as stream:
-        stream.write(b"\n")
+    svg = ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
+    _write_pair(output, rows, csv_name, svg_name, svg)
     return {"id": token, "file": svg_name, "csv_file": csv_name, "rows": rows}
 
 
@@ -148,15 +238,15 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
           transform=f"rotate(-90 24 {top+height/2})")
     cases = sorted({r["case_id"] for r in rows if r["case_id"]})
     pairs = sorted({case.rsplit("-", 1)[0] for case in cases})
-    groups: dict[tuple[str, str, str], list[tuple[int, dict[str, Any]]]] = defaultdict(list)
+    groups: dict[tuple[str, str, str, int], list[tuple[int, dict[str, Any]]]] = defaultdict(list)
     for index, datum in indexed_rows:
-        groups[(datum["case_id"], datum["series"], datum.get("axis", "left"))].append((index, datum))
+        groups[(datum["case_id"], datum["series"], datum.get("axis", "left"), datum.get("segment", 0))].append((index, datum))
     def style(case: str) -> tuple[str, str]:
         if not case:
             return "#555555", "5 4"
         color = COLORS[pairs.index(case.rsplit("-", 1)[0]) % len(COLORS)]
         return color, "8 4" if case.endswith("SLWR") else "none"
-    for (case, series, axis), points in groups.items():
+    for (case, series, axis, _segment), points in groups.items():
         oy, sy = scales[axis]
         color, dash = style(case)
         if not categorical or series in {"limit", "zero", "screen"}:
@@ -190,8 +280,9 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
                 stroke=color, stroke_width=1.5, stroke_dasharray=dash,
                 data_row=index, data_x=datum["x"], data_y=datum["y"],
                 data_case=datum["case_id"], data_series=datum["series"], data_axis=datum.get("axis", "left"))
+        shown = _display(datum["y"], datum["y_unit"] == "-")
         element(mark, "title").text = (f'{datum["case_id"]} {datum["series"]}: '
-                                        f'{datum["y"]:.1f} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
+                                        f'{shown} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
     oy, sy = scales["left"]
     for index, case in enumerate(cases):
         color, dash = style(case)
@@ -218,21 +309,27 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
 
 def render_table(output: Path, token: str, rows: list[dict[str, Any]], *,
                  title: str) -> dict[str, Any]:
-    """Write an exact CSV and a readable Markdown table from the same rows."""
+    """Export uniform records with finite numeric fields and text metadata.
+
+    Utilisation is a nonnegative real or the explicit "not in scope" marker.
+    The in_scope flag and provenance fields carry their original values.
+    """
+    if not rows:
+        raise ValueError("cannot render an empty table")
+    # Normalize NumPy scalars for the Markdown formatter and JSON manifest.
+    rows = [{key: value if isinstance(value, (str, int, float)) else validate.finite(key, value)
+             for key, value in record.items()} for record in rows]
     output.mkdir(parents=True, exist_ok=True)
     csv_name, name = token + ".csv", token + ".md"
-    with (output / csv_name).open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    def display(value: Any) -> str:
-        return (f"{value:.1f}" if isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    def display(field: str, value: Any) -> str:
+        return (_display(value, field == "utilisation") if isinstance(value, (int, float)) and not isinstance(value, bool)
                 else str(value).replace("|", "\\|"))
     fields = list(rows[0])
     # Digests and portable source labels remain in CSV/manifest provenance.
     fields = [f for f in fields if f not in {"input_sha256", "result_sha256", "source_file"}]
     lines = [title, "", "| " + " | ".join(fields) + " |",
              "| " + " | ".join("---" for _ in fields) + " |"]
-    lines += ["| " + " | ".join(display(r[f]) for f in fields) + " |" for r in rows]
-    (output / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    lines += ["| " + " | ".join(display(f, r[f]) for f in fields) + " |" for r in rows]
+    _write_pair(output, rows, csv_name, name, ("\n".join(lines) + "\n").encode("utf-8"))
     return {"id": token, "file": name, "csv_file": csv_name, "rows": rows}
