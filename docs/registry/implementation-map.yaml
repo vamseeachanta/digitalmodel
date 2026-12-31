@@ -30531,12 +30531,12 @@ rejected_candidates:
   families: [*ada1ca9f368]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._detect_aqwa_error
-  line: 905
+  line: 904
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner._derive_spec_name
-  line: 1016
+  line: 1015
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *ac38e8cfa4f

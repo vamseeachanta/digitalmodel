@@ -77,6 +77,9 @@ compete for the same slot. A different hull gets the next free suffix.
 An unchanged copy or conversion can keep its filename on repeat runs.
 For example, when `a.gdf` matches an existing `A.GDF`, packaging keeps
 `A.GDF` in the spec and uses `gdf` as the format identifier.
+If an entry appears at a planned name after planning, the AQWA runner
+keeps it only when every byte matches the source mesh; otherwise it raises
+`FileExistsError` and leaves the entry unchanged.
 
 The default OrcaWave quality gates block a GDF mesh with a crossed wetted
 panel even when no buoyancy tolerance is set. `OrcaWaveRunner.prepare`
