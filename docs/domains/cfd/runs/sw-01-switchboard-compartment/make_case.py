@@ -42,7 +42,7 @@ PITCH = CFG["busbars"]["pitch_m"]
 T_AMB = CFG["ambient_c"] + 273.15
 SIGMA = 5.670374419e-8
 AIR = CFG["air"]
-RADIATION = {"on": True}       # switched off only for the diagnostic run of the README (--no-radiation)
+RADIATION = {"on": True}       # --no-radiation: diagnostic switch; no such run is reported in the README
 
 
 def bar_power() -> dict:

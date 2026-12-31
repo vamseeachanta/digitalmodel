@@ -994,3 +994,24 @@ def test_regate_failure_leaves_published_pair_unchanged(tmp_path, monkeypatch):
         r.regate(str(tmp_path))
     assert {n: (tmp_path / n).read_bytes() for n in before} == before
     assert not list(tmp_path.glob(".regate-*"))
+
+
+# --------------------------------------------------------------------------- README against the stored runs
+def test_readme_stratification_claim_matches_sensitivity_runs():
+    """Review of PR 9670 (s1, point 1): more radiated bar heat gives a smaller top-to-mid ratio, so the README
+    must not name the radiated share as the cause of the 2.00 ratio, and the ratios it quotes must be the stored ones."""
+    stored = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+    sens, coarse = stored["sensitivity_coarse"], stored["grids"]["coarse"]
+
+    def ratio(case):
+        rise = case["air_rise_K"]
+        return rise["0.975"]["mean"] / rise["0.5"]["mean"]
+
+    r = [ratio(sens["eps_bars_0p1"]), ratio(coarse), ratio(sens["eps_bars_0p9"])]
+    assert [round(x, 2) for x in r] == [2.16, 1.95, 1.78]
+    assert r[0] > r[1] > r[2]                     # ratio falls as the radiated share rises (17, 48, 61 %)
+    readme = (CASE / "README.md").read_text(encoding="utf-8")
+    assert "2.16, 1.95, 1.78" in readme
+    for wrong in ("and 49 % of the bar heat radiated", "the concentrated bars and the radiated share",
+                  "block radiation and plumes"):
+        assert wrong not in readme
