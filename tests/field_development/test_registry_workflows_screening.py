@@ -99,3 +99,4 @@ def test_all_gated_status_fails(cfg):
     summary = run(cfg)
     assert all(row["gated"] for row in summary["ranked"])
     assert summary["screening_status"] == "fail"
+    assert summary["selected_host"] is None

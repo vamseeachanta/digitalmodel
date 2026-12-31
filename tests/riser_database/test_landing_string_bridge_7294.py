@@ -2,24 +2,10 @@
 
 Hand checks (closed form, not a solver result):
 
-* OrcaFlex adds the contents over the bore and seawater buoyancy over the OD
-  of a line. The string hangs in annulus fluid of density rho_o, so the
-  bridge line mass per metre is rho_s A_s + (rho_w - rho_o) A_o; the line's
-  OrcaFlex effective weight per metre, (m + rho_i A_i - rho_w A_o) g, then
-  equals the ledger's g (rho_s A_s + rho_i A_i - rho_o A_o).
-* The payload is one clump at End B of mass payload / g + rho_w V, so that its
-  weight less seawater buoyancy is the effective payload.
-* OrcaFlex applies buoyancy only up to the water surface, so above MWL the
-  line weighs g (m + rho_i A_i) = w_e + rho_w g A_o per metre. The static top
-  effective tension of the written model is therefore
-  w_e L + payload + rho_w g A_o min(max(hook_z, 0), L), where
-  w_e L + payload = hook load - overpull of ``run_case`` (#7694 after-merge
-  read). For the B01 string with 250 kN payload, 50 kN overpull and 2200 kg/m3
-  inside and out, w_e L + payload = 526141.536 - 50000 = 476141.536 N (the
-  ledger's figure); A_o = pi/4 0.1397^2 = 0.015327901 m2 and
-  rho_w g A_o = 1025 x 9.80665 x A_o = 154.073247 N/m, so with the hook 20 m
-  above MWL the model's top effective tension is
-  476141.536 + 20 x 154.073247 = 479223.000 N.
+* For B01, the reference static weight is 226141.536 N over 1035 m.
+  With a 250 kN effective clump the total is 476141.536 N. Above water,
+  seawater contributes zero buoyancy. Below water it contributes
+  1025 x 9.80665 x pi/4 x 0.1397^2 = 154.073247 N/m.
 """
 
 import datetime
@@ -53,26 +39,24 @@ def _orcaflex_top_tension_n(data, g):
     od, bore = lt["outer_diameter"], lt["inner_diameter"]
     rho_w = data["environment"]["water"]["density"] * 1000.0
     rho_i = line["contents"]["density"] * 1000.0
-    w = g * (lt["mass_per_length"] * 1000.0 + rho_i * math.pi / 4 * bore**2
-             - rho_w * math.pi / 4 * od**2)
-    length = sum(s["length"] for s in line["sections"])
-    # Above MWL OrcaFlex gives the line no buoyancy: rho_w g A_o per dry metre more.
-    dry = min(max(line["end_a"]["position"][2], 0.0), length)
-    w_dry_extra = g * rho_w * math.pi / 4 * od**2
+    sections = line["sections"]
+    masses = {t["name"]: t["mass_per_length"] * 1000 for t in data["riser"]["line_types"]}
+    length = sum(s["length"] for s in sections)
+    mass = sum(masses[s["line_type"]] * s["length"] for s in sections)
+    wet = length - max(line["end_a"]["position"][2], 0)
+    line_eff = g * (mass + rho_i * math.pi / 4 * bore**2 * length
+                    - rho_w * math.pi / 4 * od**2 * wet)
     clump_eff = g * (clump["mass"] * 1000.0 - rho_w * clump["volume"])
-    return w * length + w_dry_extra * dry + clump_eff
-
-
-RHO_W_G_A_O = 1025.0 * 9.80665 * math.pi / 4 * 0.1397**2  # 154.073247 N/m
+    return line_eff + clump_eff
 
 
 @pytest.mark.parametrize("rho_o", [2200.0, 1025.0])
-def test_bridge_top_tension_is_ledger_less_overpull_plus_the_dry_length_term(rho_o):
+def test_bridge_top_tension_is_ledger_less_overpull(rho_o):
     spec = _spec()
     spec["structure"]["outside_fluid_density_kg_per_m3"] = rho_o
     data = bridge_mod.to_modular_spec(spec, bridge=BRIDGE)
     hook = run_case(spec)["hook_load_n"]
-    expected = hook - 50000.0 + RHO_W_G_A_O * 20.0
+    expected = hook - 50000.0
     assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(expected, rel=1e-12)
 
 
@@ -84,18 +68,20 @@ def test_a_wholly_wet_string_has_the_ledger_top_tension():
     assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(hook - 50000.0, rel=1e-12)
 
 
-@pytest.mark.parametrize("hook_z, top_te_n", [(15.000000001, 478452.634),
-                                             (20.0, 479223.000), (34.0, 481380.026)])
-def test_b01_hand_value(hook_z, top_te_n):
-    # 476141.536 N (ledger) + 154.073247 N/m x the dry length above MWL.
+@pytest.mark.parametrize("hook_z", [15.000000001, 20.0, 34.0])
+def test_b01_hand_value(hook_z):
     data = bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": hook_z})
-    assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(top_te_n, abs=1e-3)
+    assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(476141.536, abs=1e-3)
+    dry, wet = data["riser"]["lines"][0]["sections"]
+    assert dry["length"] == hook_z and wet["length"] == 1035 - hook_z
+    wet_type, dry_type = data["riser"]["line_types"]
+    difference = wet_type["mass_per_length"] - dry_type["mass_per_length"]
+    assert difference * 1000 * 9.80665 == pytest.approx(154.073247, abs=1e-6)
 
 
-def test_the_gaps_name_the_dry_length_over_weight():
+def test_the_gaps_name_the_dry_length_assumption():
     text = " ".join(bridge_mod.MODULAR_BRIDGE_GAPS)
-    assert "above mean water level" in text and "rho_w g A_o" in text
-    assert "min(max(hook_z, 0), L)" in text
+    assert "above mean water level" in text and "before stretch" in text
 
 
 @pytest.mark.parametrize("hook_z", [2000.0, 1035.0, 1033.6, 1033.5])
@@ -206,8 +192,8 @@ def test_numpy_integer_and_float_inputs_are_accepted():
     data = bridge_mod.to_modular_spec(spec, bridge=b)
     line = data["riser"]["lines"][0]
     assert line["end_a"]["position"][2] == 20.0 and type(line["end_a"]["position"][2]) is float
-    assert line["sections"][0]["segment_length"] == 50.0
-    assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(479223.000, abs=1e-3)
+    assert [s["segment_length"] for s in line["sections"]] == [20.0, 50.0]
+    assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(476141.536, abs=1e-3)
 
 
 def test_string_hangs_from_the_hook_with_a_free_lower_end():
@@ -256,3 +242,13 @@ def test_gaps_name_what_the_bridge_does_not_carry():
     text = " ".join(bridge_mod.MODULAR_BRIDGE_GAPS)
     for word in ("overpull", "surface pressure", "marine riser", "tool joints", "static"):
         assert word in text
+
+
+def test_bridge_requires_solver_gravity():
+    with pytest.raises(ValueError, match="gravity"):
+        bridge_mod.to_modular_spec(_spec(payload_n=0, gravity_m_s2=10), bridge=BRIDGE)
+
+
+def test_dry_portion_does_not_add_to_static_hook_load():
+    data = bridge_mod.to_modular_spec(_spec(payload_n=0), bridge=BRIDGE)
+    assert _orcaflex_top_tension_n(data, 9.80665) == pytest.approx(226141.536, abs=0.001)

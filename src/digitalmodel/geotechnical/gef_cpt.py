@@ -29,9 +29,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Real
 from pathlib import Path
 from typing import Mapping, Sequence
+
+from digitalmodel.common import validate
 
 from .cpt import CPTData
 
@@ -60,36 +61,57 @@ class GEFCPTRead:
     dropped_void_rows: tuple[int, ...]
 
 
-def _is_void(value, void) -> bool:
-    return (
-        value is None
-        or (isinstance(value, float) and math.isnan(value))
-        or (void is not None and value == void)
-    )
+def _checked(check, label: str, value, *bounds) -> float:
+    """Run a :mod:`digitalmodel.common.validate` check on ``value``.
 
-
-def _number(name: str, value) -> float:
-    """A non-void cell as a float; booleans, text and overflowing integers are refused."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise GEFCPTError(f"{name}: {value!r} is not a number")
+    A refusal becomes a GEFCPTError that starts with ``label``; the messages of
+    revision D (not a number, integer too large for a float) are kept.
+    """
     try:
-        return float(value)
-    except OverflowError:
-        raise GEFCPTError(f"{name}: integer too large for a float") from None
+        return check(label, value, *bounds)
+    except TypeError:
+        raise GEFCPTError(f"{label} {value!r} is not a number") from None
+    except ValueError as error:
+        if isinstance(value, int) and "fit in a float" in str(error):
+            raise GEFCPTError(f"{label} integer too large for a float") from None
+        raise GEFCPTError(str(error)) from None
 
 
-def _area_ratio(file_ratio: float | None, given: float | None) -> tuple[float, str]:
-    for label, value in (("file cone surface quotient", file_ratio), ("given area ratio", given)):
-        if isinstance(value, bool):
-            raise GEFCPTError(f"area ratio: the {label} {value!r} is not a number")
+def _void_value(name: str, void) -> float | None:
+    """A column's void value: None or a finite real number."""
+    return None if void is None else _checked(validate.finite, f"{name}: void value", void)
+
+
+def _cell(name: str, value, void: float | None) -> float | None:
+    """A cell as a float, or None when void.
+
+    None, a Python float NaN (``np.float64`` included) and a value equal to the column's void value are
+    void. Any other cell must be a finite real number (validate.finite), so
+    booleans, text, dates, durations, complex numbers, masked entries, pandas
+    NA and integers too large for a float are refused, before the void test.
+    """
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    number = _checked(validate.finite, f"{name}:", value)
+    return None if void is not None and number == void else number
+
+
+def _area_ratio(file_ratio, given) -> tuple[float, str]:
+    """The area ratio and its source; each given value must be finite and in [0, 1]."""
+    checked = {}
+    for key, label, value in (("file", "file cone surface quotient", file_ratio),
+                              ("given", "given area ratio", given)):
+        if value is not None:
+            checked[key] = _checked(validate.in_range, f"area ratio: the {label}", value, 0, 1)
+    file_ratio, given = checked.get("file"), checked.get("given")
     if file_ratio is not None and given is not None and not math.isclose(file_ratio, given):
         raise GEFCPTError(
             f"area ratio {given} conflicts with the file's cone surface quotient {file_ratio}"
         )
     if file_ratio is not None:
-        return float(file_ratio), "file cone_surface_quotient"
+        return file_ratio, "file cone_surface_quotient"
     if given is not None:
-        return float(given), "caller"
+        return given, "caller"
     raise GEFCPTError("the file holds no cone surface quotient; supply area_ratio")
 
 
@@ -109,6 +131,15 @@ def cpt_from_gef_columns(
     maps a column to its void value. ``file_area_ratio`` is the file's cone
     surface quotient; ``area_ratio`` is used only when the file has none, and
     a different value from the file's is refused.
+
+    Accepted domain, checked with :mod:`digitalmodel.common.validate`: a cell
+    is None or a Python float NaN, ``np.float64`` included (void), or a finite real number; a cell
+    equal to its column's void value is void. A void value is None or a finite
+    real number. Each area ratio is None (not given) or a finite real number in
+    [0, 1]. Booleans (Python or NumPy), text, bytes, NumPy dates and
+    durations, ``datetime`` values, complex numbers, masked entries, pandas NA
+    and integers too large for a float are refused with :class:`GEFCPTError`.
+    Depth order and sign, and the qc and fs sign, are checked by ``CPTData``.
     """
     ratio, ratio_source = _area_ratio(file_area_ratio, area_ratio)
     for name in REQUIRED:
@@ -135,15 +166,18 @@ def cpt_from_gef_columns(
     if len(pores) != size:
         raise GEFCPTError(f"{U2} has {len(pores)} rows, {DEPTH} has {size}")
 
+    void = {name: _void_value(name, voids.get(name)) for name in (*REQUIRED, U2)}
     depth, qc, fs, u2, dropped = [], [], [], [], []
     for i, (d, q, f, p) in enumerate(zip(columns[DEPTH], columns[QC], columns[FS], pores)):
-        if _is_void(d, voids.get(DEPTH)) or _is_void(q, voids.get(QC)) or _is_void(f, voids.get(FS)):
+        d, q, f, p = (_cell(name, value, void[name])
+                      for name, value in ((DEPTH, d), (QC, q), (FS, f), (U2, p)))
+        if d is None or q is None or f is None:
             dropped.append(i)
             continue
-        depth.append(_number(DEPTH, d))
-        qc.append(_number(QC, q) * factor[QC])
-        fs.append(_number(FS, f) * factor[FS])
-        u2.append(None if _is_void(p, voids.get(U2)) else _number(U2, p) * factor[U2])
+        depth.append(d)
+        qc.append(q * factor[QC])
+        fs.append(f * factor[FS])
+        u2.append(None if p is None else p * factor[U2])
     if not depth:
         raise GEFCPTError("no row without a void depth, qc or fs")
     cpt = CPTData(depth, qc, fs, area_ratio=ratio, pressure_unit="Pa", u2=u2)

@@ -297,7 +297,8 @@ def test_ufc_gust_ratios_are_the_2016_change_2_reading():
     ratios = entry.require()
     assert ratios == {"hour_over_30_non_hurricane": 0.753, "hour_over_30_hurricane": 0.706,
                       "three_over_30_non_hurricane": 1.145, "three_over_30_hurricane": 1.175,
-                      "sixty_over_30_non_hurricane": 0.938, "sixty_over_30_hurricane": 0.932}
+                      "sixty_over_30_non_hurricane": 0.938, "sixty_over_30_hurricane": 0.932,
+                      "four_hundred_over_30_hurricane": 0.780}
     assert "2016 Change 2" in entry.source.edition and "p39" in entry.source.locator
     rows = {r["code"]: r for r in pc.wind_pressure_rows()}
     assert rows["UFC 2016 C2 ratio, hurricane"]["U10_m_s"] == pytest.approx(_hour_from_30s() / 0.706, rel=1e-6)

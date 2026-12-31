@@ -224,8 +224,8 @@ def anode_resistance_slender_standoff(
         Anode-to-electrolyte resistance [ohm].
     """
     _ = normalize_edition(edition, stacklevel=3)
-    if proximity_factor <= 0.0:
-        raise ValueError(f"proximity_factor must be positive, got {proximity_factor!r}")
+    if _v.finite("proximity_factor", proximity_factor) < 1.0:
+        raise ValueError(f"proximity_factor must be at least one, got {proximity_factor!r}")
     return kernel.slender_standoff(rho, L_a, r_a) * proximity_factor
 
 

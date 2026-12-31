@@ -154,3 +154,32 @@ def test_replay_refuses_singular_fitted_angles(metadata):
     first, second = survey.targets
     with pytest.raises(ValueError, match="yaw"):
         calibrate(replace(survey, targets=(replace(first, x_m=1e308), second)), order="1a")
+
+
+def test_replay_subtracts_unsigned_observations_as_signed_distances(metadata):
+    import numpy as np
+
+    from digitalmodel.subsea.survey_qa.survey import SlopeSample
+
+    survey = example(metadata, roll_deg=0, pitch_deg=0, yaw_deg=0, latency_s=-0.5)
+    # At x=10,14,18 m, t=-0.5 s shifts the three tracks by -2,-1,+2 m.
+    rows = tuple(
+        SlopeSample(20 + k, np.uint16(x - 2), np.uint16(x - 1), np.uint16(x + 2))
+        for k, x in enumerate((10, 14, 18))
+    )
+    result = calibrate(replace(survey, slope_samples=rows), order="Special")
+    assert result.latency_s == -0.5  # (8 - 9) / (4 - 2)
+    assert result.pitch_deg == 0  # 8 - 12 - 2 * 4 * (-0.5) = 0
+    assert result.max_overlap_m == 0
+
+
+def test_replay_uses_validated_decimal_observations(metadata):
+    from decimal import Decimal
+
+    survey = example(replace(metadata, slope=Decimal("0.25")))
+    left, right = survey.targets
+    # Corrected x = 4 - 3 and 2 - 3 m at y = -10 and 10 m.
+    targets = (replace(left, x_m=Decimal("4")), replace(right, depth_m=Decimal("21")))
+    result = calibrate(replace(survey, targets=targets), order="Special")
+    assert result.yaw_deg == pytest.approx(degrees(atan(2 / 20)))
+    assert result.max_overlap_m == pytest.approx(0, abs=1e-12)

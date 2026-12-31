@@ -124,9 +124,14 @@ def _real(name: str, x) -> float:
         value = float(x)
         # Wider NumPy scalars can round onto a valid endpoint or grade.
         if isinstance(x, np.longdouble) and x != value:
-            if (name == "smys_psi" or value == 0 or
-                    (name == "d_t" and not 0 <= x <= 1)):
+            if (name == "smys_psi" or value == 0 or (name == "d_t" and value == 1)
+                    or (name == "pipe_temperature_c" and value == f101.DERATING_START_C
+                        and x > value)):
                 raise ValueError(f"{name} loses precision at a limit")
+            if name == "L_ratio":
+                for limit in (20, 50):
+                    if value == math.sqrt(limit) and x > np.sqrt(np.longdouble(limit)):
+                        return math.nextafter(value, math.inf)
         return value
     except OverflowError as e:
         raise ValueError(f"{name} is too large for a float, got {x!r}") from e
@@ -320,7 +325,8 @@ def build_table(
     grid = base
     for name, values in given.items():
         if values is not None:
-            if isinstance(values, (str, bytes)) or not isinstance(values, (Sequence, np.ndarray)):
+            if (isinstance(values, (str, bytes, bytearray, memoryview))
+                    or not isinstance(values, (Sequence, np.ndarray))):
                 raise ValueError(f"{name} must be a sequence of numbers")
             if isinstance(values, np.ndarray) and values.ndim != 1:
                 raise ValueError(f"{name} must be a one-dimensional axis")
@@ -436,9 +442,9 @@ def range_probes() -> list:
         ("strength zero", D, t, d, L, 0.0, "refuse"),
         ("strength negative", D, t, d, L, -65_000.0, "refuse"),
         ("strength True", D, t, d, L, True, "refuse"),
-        # F101 refuses 2t >= D (#6250); corroded_pipe still accepts 1 < D/t <= 2.
+        # F101 refuses 2t >= D (#6250); corroded_pipe refuses D - 2t <= 0 (no bore).
         ("D/t 1.01", D, D / 1.01, 0.5 * D / 1.01, L, None,
-         {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}),
+         {"b31g": "refuse", "mb31g": "refuse", "dnvb": "refuse", "dnva": "refuse"}),
     ]
 
 
@@ -550,11 +556,35 @@ def _class_order(row) -> bool:
 
 
 def _flag_matches(row) -> bool:
-    depth = row["d_in"] / row["t_in"]
+    if not all(isinstance(row[k], (bool, np.bool_)) for k in (*SWEEP_FLAGS, *EXTRA_FLAGS)
+               if k != "grade"):
+        return False
+    try:
+        depth = _real("d_in", row["d_in"]) / _finite_positive("t_in", row["t_in"])
+    except ValueError:
+        return False
+    if not 0 <= depth <= 1 or row["through_wall"] != (depth == 1):
+        return False
     b = depth > 0.80 and not math.isclose(depth, 0.80, rel_tol=1e-9)
     n = depth > 0.85 and not math.isclose(depth, 0.85, rel_tol=1e-9)
     return (row["b31g_flagged"] == (b and not row["b31g_refused"])
             and row["dnv_flagged"] == (n and not row["dnvb_refused"]))
+
+
+def _ratios_match(row) -> bool:
+    for ratio in RATIOS:
+        key = ratio.rsplit("_", 1)[0]
+        pressure, intact = METHODS[key]
+        if _refused(row, key) or (key == "dnva_normal" and row["dnvb_refused"]):
+            continue
+        try:
+            value = _real(ratio, row[ratio])
+        except ValueError:
+            return False
+        if not (row[intact] > 0 and math.isclose(
+                value, row[pressure] / row[intact], rel_tol=1e-12)):
+            return False
+    return True
 
 
 def invariants(with_axes: bool = True) -> list:
@@ -575,6 +605,7 @@ def invariants(with_axes: bool = True) -> list:
                                lambda r, c=col, i=intact: f"{r[c]:.17g} vs {r[i]:.17g}"))
     out += [
         RowRule("Part A allowable: high <= normal <= low safety class", _class_order),
+        RowRule("ratios agree with pressure divided by intact pressure", _ratios_match),
         RowRule("validity flags set beyond d/t 0.80 (B31G) and 0.85 (DNV) only", _flag_matches),
     ]
     if not isinstance(with_axes, (bool, np.bool_)):
@@ -613,8 +644,11 @@ TOOL_FIELDS = {
 def direct_dnvb(D: float, t: float, d: float, L: float, smts_psi: float,
                 *, temperature_c: Optional[float] = None) -> dict:
     """``dnv_f101_single_defect`` at physical inputs (in, psi), as tool-check columns."""
+    original_d, original_t = d, t
     D, t = _finite_positive("D", D), _finite_positive("t", t)
     d, L = _real("d", d), _real("L", L)
+    if d == t and original_d > original_t:
+        raise ValueError("d exceeds t")
     smts_psi = _finite_positive("smts_psi", smts_psi)
     _length_parameter(D, t, L)
     if temperature_c is not None:
@@ -636,8 +670,8 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
     if not isinstance(cases, Sequence) or not cases:
         raise ValueError("cases must contain at least one capture")
     rel = _real("rel", rel)
-    if not math.isfinite(rel) or rel < 0:
-        raise ValueError("rel must be finite and non-negative")
+    if not 0 <= rel < 1:
+        raise ValueError("rel must be in [0, 1)")
     compared, mismatches, worst = 0, [], 0.0
     for c in cases:
         if not isinstance(c, dict) or not isinstance(c.get("args"), dict):
@@ -651,6 +685,9 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
                 raise ValueError("expected only a refusal message")
         elif not isinstance(c.get("result"), dict):
             raise ValueError("expected a captured result or refusal")
+        elif c.get("is_error") or c.get("error"):
+            mismatches.append({"case": c["name"], "field": None, "detail": "tool error"})
+            continue
         try:
             m = direct_dnvb(a["outside_diameter_in"], a["wall_thickness_in"],
                             a["defect_depth_in"], a["defect_length_in"], a["smts_psi"],

@@ -1,0 +1,1 @@
+- Wind follow-up to #8838: spread runs read element iterators once, stack drag-regime checks use the final crossed strip speed and pressure, ballast-only and hull-only ships are accepted, either knot definition is accepted for a quoted speed, the current-averaging caption is qualified, and three unconfirmed clause claims are marked assumed.

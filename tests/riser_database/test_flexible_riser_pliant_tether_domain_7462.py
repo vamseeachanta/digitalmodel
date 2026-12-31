@@ -59,6 +59,47 @@ def test_clump_the_bridge_cannot_write_is_refused(tmp_path, old, new, match):
         extract_row(source, LINE)
 
 
+def test_second_clamp_from_end_b_is_refused(tmp_path):
+    # 232.5 - 56.5 = 176 m. Losing the second clamp halves the 940.407698 kg mass.
+    end = "    - 176\n    - End A\n"
+    source = _copy_with(tmp_path, "07_lines.yml", end,
+                        end + "  - [Clamp Type, 0.2, 0, 56.5, End B]\n")
+    with pytest.raises(ValueError, match="one clump attachment"):
+        extract_row(source, LINE)
+
+
+@pytest.mark.parametrize("name, old, new", [
+    ("11_links.yml", "UnstretchedLength: 9.9", "UnstretchedLength: 1:30"),
+    ("11_links.yml", "UnstretchedLength: 9.9", "UnstretchedLength: 1_0"),
+    ("07_lines.yml", "    - 176\n", "    - 2:56\n"),
+])
+def test_yaml11_number_spellings_are_refused(tmp_path, name, old, new):
+    source = _copy_with(tmp_path, name, old, new)
+    with pytest.raises(TypeError, match="real scalar"):
+        extract_row(source, LINE)
+
+
+def test_leading_zero_length_is_decimal(tmp_path):
+    source = _copy_with(tmp_path, "11_links.yml", "UnstretchedLength: 9.9", "UnstretchedLength: 010")
+    assert extract_row(source, LINE)["tether"]["unstretched_length_m"] == 10.0
+
+
+def test_duplicate_clump_offset_is_refused(tmp_path):
+    source = _copy_with(tmp_path, "01_general.yml", "  AlignWith: Line axes\n",
+                        "  AlignWith: Line axes\n  Offset: 2\n  Offset: 0\n")
+    with pytest.raises(ValueError, match="duplicate"):
+        extract_row(source, LINE)
+
+
+def test_decimal_line_end_is_inclusive(monkeypatch):
+    def edit(d, _):
+        sections = _line(d)[frc._SECTIONS]
+        sections[0][1], sections[1][1] = 97.1, 64.8
+        _arclength(d, 231.9)  # 97.1 + 64.8 + 10 + 3.5 + 3.5 + 53
+
+    assert _extract(monkeypatch, edit)["tether"]["line_arclength_m"] == 231.9
+
+
 def test_clamp_attachment_offset_is_refused(tmp_path):
     source = _copy_with(tmp_path, "07_lines.yml", "  - - Clamp Type\n    - 0\n",
                         "  - - Clamp Type\n    - 0.2\n")

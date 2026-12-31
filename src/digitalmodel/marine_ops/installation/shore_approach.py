@@ -630,7 +630,7 @@ def recommend_method(
             if case["capacity_status"] != "within_declared_capacity":
                 reasons.append("Winch capacity exceeded or unknown")
         elif method == "open_cut":
-            if not case["slope_stable"]:
+            if case.get("slope_stable") is not True:
                 reasons.append("Insufficient slope safety factor")
             if not math.isfinite(case["cover_m"]) or not within_limit(
                 required_cover_m, case["cover_m"]

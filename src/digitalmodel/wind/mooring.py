@@ -46,7 +46,7 @@ def comparison(speed_m_s=60 * KNOT, period_s=30.0, rho=1.225, area_m2=1.0, cf=1.
         force = wind_force(rho, u, cf, area_m2, {"code speed factor squared": factor**2}).force
         if not (0 < avg < math.inf and 0 < force < math.inf):
             raise ValueError(f"{label} wind force must be finite and positive")
-        rows.append(dict(code=label, group=group, period_s=period, U_m_s=u*factor,
+        rows.append(dict(code=label, group=group, rho=rho, area_m2=area_m2, cf=cf, period_s=period, U_m_s=u*factor,
                          F0_N=base, averaging_N=avg-base, code_factor_N=force-avg,
                          averaging_factor=avg/base, code_factor=factor**2, F_N=force,
                          source=reg[key].source.cite()))

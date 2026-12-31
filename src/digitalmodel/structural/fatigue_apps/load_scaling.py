@@ -11,8 +11,11 @@ This module implements the core load scaling methodology:
 5. Outputs results in specified format
 """
 
+import csv
 import os
 import logging
+import re
+from numbers import Integral
 import yaml
 import pandas as pd
 import numpy as np
@@ -21,12 +24,51 @@ from dataclasses import dataclass
 from pathlib import Path
 import warnings
 
+from digitalmodel.common import validate
+
+# NIST Metric (SI) Prefixes. Only the legacy tension names may omit the unit.
+_FORCE_TO_KN = {"N": 0.001, "kN": 1.0, "MN": 1000.0}
+_UNMARKED_KN = {"tension", "effective tension", "effectivetension",
+                "tension at vessel end", "effective tension at vessel end"}
+_FORCE_TOKEN = re.compile(
+    r"(?:[QRYZEPTGMkhdcmµμnpfazyrq]|da)?N"
+    r"|(?i:n|kn|mn|[km]?lbf?s?|kips?|kgf|t[ef]?|ton(?:ne)?s?)"
+)
+_BRACKETED_FORCE = re.compile(r"\(\s*[kM]?N\s*\)|\[\s*[kM]?N\s*\]")
+_TIME_SECONDS = re.compile(r"seconds|t_s|time(?:_s|\s*\(\s*s\s*\)|\s*\[\s*s\s*\])?", re.I)
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+def _number(value, name, *, positive=False, signed=False):
+    """Read a finite real or numeric field, nonnegative unless signed or positive."""
+    try:
+        if isinstance(value, str):
+            value = float(value)
+        if positive:
+            return validate.positive(name, value)
+        if signed:
+            return validate.finite(name, value)
+        return validate.non_negative(name, value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"Invalid {name}: {value!r}") from None
+
+
+def _reference_numbers(column):
+    # Skip unusable candidates. Pandas otherwise maps a boolean to 0 or 1.
+    values = column.mask(column.map(lambda x: isinstance(x, (bool, np.bool_))))
+    return pd.to_numeric(values, errors="coerce")
+
+
+def _direction_distance(column, target):
+    # Compare signed and unsigned bearings on the same circle.
+    degrees = _reference_numbers(column)
+    return abs((degrees - target + 180) % 360 - 180)
 
 
 @dataclass
@@ -66,6 +108,7 @@ class LoadScalingProcessor:
         self.reference_metadata = None
         self.fatigue_seastates = None
         self.reference_data = {}
+        self.reference_times = {}
         self.results = []
         
     def _load_config(self) -> Dict[str, Any]:
@@ -99,39 +142,42 @@ class LoadScalingProcessor:
             logger.warning(f"Fatigue seastate occurrences sum to {total_occurrence}%, expected 100%")
             
     def load_reference_data(self, config: str, env_ref: str, strut: int) -> np.ndarray:
+        """Read a nonempty finite tension history and return kN.
+
+        Config and env_ref are nonblank filename components. Strut is a
+        positive integer. Signed tensions use N, kN or MN. Only names in
+        _UNMARKED_KN default to kN and the tension header appears once. The
+        one optional time header is Time, time_s, t_s or Seconds, with finite,
+        strictly increasing seconds; any other header naming time, sec or
+        seconds, or starting with a t token, is refused.
         """
-        Load reference time series data
-        
-        Args:
-            config: Vessel configuration (e.g., 'fsts_l015')
-            env_ref: Environment reference (e.g., 'wave01', 'wind01')
-            strut: Strut number
-            
-        Returns:
-            Time series array of effective tensions
-        """
-        # Build file path
+        for name, value in (("config", config), ("env_ref", env_ref)):
+            if (not isinstance(value, str) or not value.strip()
+                    or re.search(r'[\\/:*?"<>|\x00-\x1f]', value)):
+                raise ValueError(f"{name} must be a filename component")
+        try:
+            validate.positive("strut", strut)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(strut, Integral):
+            raise ValueError("strut must be a positive integer")
         data_folder = self.config['input_data']['reference_seastate']['data_folder']
-        
-        # Handle different naming patterns based on config
-        if '125km3' in config:
-            # Extended configuration name
-            file_name = f"{config}_mwl_{env_ref}_Strut{strut}.csv"
-        else:
-            # Standard configuration name
-            file_name = f"{config}_mwl_{env_ref}_Strut{strut}.csv"
-            
+        file_name = f"{config}_mwl_{env_ref}_Strut{strut}.csv"
         file_path = os.path.join(data_folder, file_name)
         
         # Check cache first
-        cache_key = f"{config}_{env_ref}_Strut{strut}"
+        cache_key = (config, env_ref, str(strut))
         if cache_key in self.reference_data:
             return self.reference_data[cache_key]
             
         try:
             # Load CSV file
-            df = pd.read_csv(file_path)
+            df = pd.read_csv(file_path, skip_blank_lines=False, float_precision="round_trip")
+            if not isinstance(df.index, pd.RangeIndex):
+                raise ValueError(f"Unexpected reference CSV fields in {file_path}")
             tension_column = self.config['input_data']['reference_seastate']['tension_column']
+            if not isinstance(tension_column, str) or not tension_column.strip():
+                raise ValueError("tension_column must be a nonblank header")
             
             if tension_column not in df.columns:
                 # Try alternative column names
@@ -145,7 +191,51 @@ class LoadScalingProcessor:
                     available_cols = ', '.join(df.columns.tolist())
                     raise ValueError(f"Tension column '{tension_column}' not found in {file_path}. Available columns: {available_cols}")
                     
-            tensions = df[tension_column].values
+            tensions = validate.finite_values("tension samples", df[tension_column])
+            if not tensions.size:
+                raise ValueError(f"Expected finite tension samples in {tension_column}")
+
+            # Underscores also delimit tokens. Only complete force labels may
+            # appear in brackets, and a compound unit like N/m is not a force.
+            units = {
+                token for token in re.split(r"[\W_]+", tension_column)
+                if _FORCE_TOKEN.fullmatch(token)
+            }
+            bare_name = " ".join(tension_column.casefold().replace("_", " ").split())
+            if (len(units) > 1 or not units.issubset(_FORCE_TO_KN)
+                    or (not units and bare_name not in _UNMARKED_KN)
+                    or re.search(r"[][()/]", _BRACKETED_FORCE.sub("", tension_column))):
+                raise ValueError(f"Unsupported tension units in {tension_column}")
+            unit = next(iter(units), "kN")
+            if unit != "kN":
+                tensions = validate.finite_values(
+                    "tension samples in kN", tensions * _FORCE_TO_KN[unit]
+                )
+
+            # pandas renames a repeated header to "name.1", so read the raw row.
+            with open(file_path, newline="", encoding="utf-8-sig") as f:
+                header = next(csv.reader(f), [])
+            if header.count(tension_column) != 1:
+                raise ValueError(f"Duplicate tension column {tension_column} in {file_path}")
+
+            # Any header naming time or seconds is a recorded clock, never
+            # ignored: it is either a supported seconds column or refused.
+            time_columns = [
+                c for c in df if c != tension_column and (
+                    re.search(r"time", c, re.I)
+                    or re.match(r"t(?:[\W_]|$)", c.strip(), re.I)
+                    or re.search(r"(?:^|[\W_])sec(?:ond)?s?(?:[\W_]|$)", c, re.I))
+            ]
+            if len(time_columns) > 1:
+                raise ValueError(f"Ambiguous time columns: {time_columns}")
+            if time_columns:
+                column = time_columns[0]
+                if not _TIME_SECONDS.fullmatch(column.strip()):
+                    raise ValueError(f"Unsupported time column or units: {column}")
+                times = validate.finite_values("time samples", df[column])
+                if not np.all(times[1:] > times[:-1]):
+                    raise ValueError(f"Invalid time samples in {column}")
+                self.reference_times[cache_key] = times
             self.reference_data[cache_key] = tensions
             return tensions
             
@@ -167,12 +257,12 @@ class LoadScalingProcessor:
         wind_dir = fatigue_state.get('Wind Dir (deg)', fatigue_state.get('Wind Dir (°)', None))
         if wind_dir is None:
             raise KeyError(f"Wind direction column not found in fatigue state: {fatigue_state.keys()}")
-        wind_speed = fatigue_state['Wind Speed (m/s)']
+        wind_dir = _number(wind_dir, "Wind Dir", signed=True)
         wave_dir = fatigue_state.get('Wave Dir (deg)', fatigue_state.get('Wave Dir (°)', None))
         if wave_dir is None:
             raise KeyError(f"Wave direction column not found in fatigue state: {fatigue_state.keys()}")
-        wave_hs = fatigue_state['Hs (m)']
-        wave_tp = fatigue_state['Tp (s)']
+        wave_dir = _number(wave_dir, "Wave Dir", signed=True)
+        wave_tp = _number(fatigue_state['Tp (s)'], "Tp (s)", positive=True)
         
         # Filter reference metadata for wind and wave conditions
         wind_refs = self.reference_metadata[
@@ -198,44 +288,19 @@ class LoadScalingProcessor:
     def _select_closest_by_direction(self, refs: pd.DataFrame, target_dir: float, 
                                      dir_column: str) -> str:
         """Select reference with closest direction match"""
-        if refs.empty:
-            return None
-            
-        # Calculate angular differences - handle non-numeric values
-        refs = refs.copy()
-        refs['dir_diff'] = refs[dir_column].apply(
-            lambda x: min(abs(float(x) - target_dir), 360 - abs(float(x) - target_dir)) 
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit() 
-            else float('inf')
-        )
-        
-        # Find minimum difference
-        best_match = refs.loc[refs['dir_diff'].idxmin()]
-        return best_match['env reference']
-        
+        distance = _direction_distance(refs[dir_column], target_dir)
+        if not np.isfinite(distance).any():
+            raise ValueError(f"No valid reference for {dir_column}")
+        return refs.loc[distance.idxmin(), 'env reference']
+
     def _select_closest_wave_reference(self, refs: pd.DataFrame, 
                                        target_dir: float, target_tp: float) -> str:
         """Select wave reference by direction and period"""
-        if refs.empty:
-            return None
-            
-        # Make a copy to avoid modifying original
         refs = refs.copy()
-        
-        # Calculate direction differences - handle non-numeric values
-        refs['dir_diff'] = refs['Wave Dir [deg]'].apply(
-            lambda x: min(abs(float(x) - target_dir), 360 - abs(float(x) - target_dir))
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit()
-            else float('inf')
-        )
-        
-        # Calculate period differences - handle non-numeric values
-        refs['tp_diff'] = refs['Tp [s]'].apply(
-            lambda x: abs(float(x) - target_tp)
-            if pd.notna(x) and str(x).replace('.','',1).replace('-','',1).isdigit()
-            else float('inf')
-        )
-        
+        refs['dir_diff'] = _direction_distance(refs['Wave Dir [deg]'], target_dir)
+        periods = _reference_numbers(refs['Tp [s]'])
+        refs['tp_diff'] = abs(periods.where(periods > 0) - target_tp)
+
         # Combined score (weighted)
         dir_weight = 0.7
         tp_weight = 0.3
@@ -243,6 +308,8 @@ class LoadScalingProcessor:
                        (refs['tp_diff'] / 10) * tp_weight
         
         # Find best match
+        if not np.isfinite(refs['score']).any():
+            raise ValueError("No valid wave direction and period reference")
         best_match = refs.loc[refs['score'].idxmin()]
         return best_match['env reference']
         
@@ -259,34 +326,38 @@ class LoadScalingProcessor:
         Returns:
             ScalingFactors object with calculated factors
         """
-        # Get reference values
-        wind_ref_data = self.reference_metadata[
-            self.reference_metadata['env reference'] == wind_ref
-        ].iloc[0]
-        
-        wave_ref_data = self.reference_metadata[
-            self.reference_metadata['env reference'] == wave_ref
-        ].iloc[0]
-        
+        def reference_row(name):
+            rows = self.reference_metadata[self.reference_metadata["env reference"] == name]
+            if len(rows) != 1:
+                raise ValueError(f"Expected one reference for {name}, found {len(rows)}")
+            return rows.iloc[0]
+
+        wind_ref_data = reference_row(wind_ref)
+        wave_ref_data = reference_row(wave_ref)
+
         # Wind scaling: (V_fatigue / V_reference)^2
-        v_fatigue = float(fatigue_state['Wind Speed (m/s)'])
-        v_reference = float(wind_ref_data['Vw [m/s]']) if pd.notna(wind_ref_data['Vw [m/s]']) else 0
-        wind_factor = (v_fatigue / v_reference) ** 2 if v_reference > 0 else 0
-        
-        # Wave scaling: Hs_fatigue / Hs_reference  
-        hs_fatigue = float(fatigue_state['Hs (m)'])
-        hs_reference = float(wave_ref_data['Hs [m]']) if pd.notna(wave_ref_data['Hs [m]']) else 0
-        wave_factor = hs_fatigue / hs_reference if hs_reference > 0 else 0
-        
-        # Apply scaling limits
+        v_fatigue = _number(fatigue_state['Wind Speed (m/s)'], "Wind Speed (m/s)")
+        v_reference = _number(wind_ref_data['Vw [m/s]'], "Vw [m/s]", positive=True)
+        wind_factor = (v_fatigue / v_reference) ** 2
+
+        # Wave scaling: Hs_fatigue / Hs_reference
+        hs_fatigue = _number(fatigue_state['Hs (m)'], "Hs (m)")
+        hs_reference = _number(wave_ref_data['Hs [m]'], "Hs [m]", positive=True)
+        wave_factor = hs_fatigue / hs_reference
+
         validation = self.config['load_scaling']['validation']
-        wind_factor = np.clip(wind_factor, 
-                              validation['min_wind_scaling_factor'],
-                              validation['max_wind_scaling_factor'])
-        wave_factor = np.clip(wave_factor,
-                              validation['min_wave_scaling_factor'],
-                              validation['max_wave_scaling_factor'])
-        
+
+        def clip_factor(factor, kind):
+            low, high = (f"{bound}_{kind}_scaling_factor" for bound in ("min", "max"))
+            lower = _number(validation[low], low)
+            upper = _number(validation[high], high)
+            if lower > upper:
+                raise ValueError(f"{low} exceeds {high}")
+            return np.clip(factor, lower, upper)
+
+        wind_factor = clip_factor(wind_factor, "wind")
+        wave_factor = clip_factor(wave_factor, "wave")
+
         # Determine match quality
         wind_match = "exact" if abs(v_fatigue - v_reference) < 1.0 else "approximate"
         wave_match = "exact" if abs(hs_fatigue - hs_reference) < 0.05 else "approximate"
@@ -301,17 +372,19 @@ class LoadScalingProcessor:
         )
         
     def apply_scaling(self, config: str, fatigue_idx: int, strut: int) -> LoadCase:
+        """Combine aligned histories for a nonblank config and positive integer strut.
+
+        fatigue_idx is a zero-based integer row index. The fallback grid uses
+        a finite positive step in seconds. Recorded times must agree to 1 ns.
         """
-        Apply scaling to generate scaled tension time series
-        
-        Args:
-            config: Vessel configuration
-            fatigue_idx: Index of fatigue seastate
-            strut: Strut number
-            
-        Returns:
-            LoadCase object with scaled results
-        """
+        try:
+            validate.in_range("fatigue_idx", fatigue_idx, 0, len(self.fatigue_seastates),
+                              high_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(fatigue_idx, Integral):
+            raise ValueError("fatigue_idx must identify a fatigue seastate")
+        fatigue_idx = int(fatigue_idx)
         fatigue_state = self.fatigue_seastates.iloc[fatigue_idx]
         
         # Select reference conditions
@@ -327,14 +400,21 @@ class LoadScalingProcessor:
         )
         
         # Apply scaling: Effective_tension = scaled_wind + scaled_wave
+        if len(wind_tensions) != len(wave_tensions):
+            raise ValueError("Wind and wave histories must have equal sample counts")
+        # Use the configured grid only for histories without recorded times.
+        series = self.config.get("processing", {}).get("time_series", {})
+        step = _number(series.get("time_step_seconds", 0.1), "time_step_seconds", positive=True)
+        grid = np.arange(len(wind_tensions)) * step
+        wind_time = self.reference_times.get((config, wind_ref, str(strut)), grid)
+        wave_time = self.reference_times.get((config, wave_ref, str(strut)), grid)
+        if wind_time is not wave_time and not np.allclose(wind_time, wave_time, rtol=0, atol=1e-9):
+            raise ValueError("Wind and wave sample times must match")
+        time_vector = (wave_time if wind_time is grid else wind_time).copy()
         scaled_wind = wind_tensions * scaling_factors.wind_factor
         scaled_wave = wave_tensions * scaling_factors.wave_factor
         scaled_tension = scaled_wind + scaled_wave
-        
-        # Create time vector
-        time_step = self.config.get('processing', {}).get('time_series', {}).get('time_step_seconds', 0.1)
-        time_vector = np.arange(len(scaled_tension)) * time_step
-        
+
         # Create load case result
         fc_number = fatigue_idx + 1
         return LoadCase(
@@ -489,7 +569,9 @@ class LoadScalingProcessor:
         logger.info("Starting load scaling analysis...")
         
         try:
-            # Load input data
+            self.results.clear()
+            self.reference_data.clear()
+            self.reference_times.clear()
             self.load_input_data()
             
             # Process all load cases

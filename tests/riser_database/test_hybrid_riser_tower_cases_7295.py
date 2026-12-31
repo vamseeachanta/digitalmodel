@@ -143,7 +143,7 @@ def test_unresolved_citation_fails_closed(tmp_path):
 # elastic line from End A with the returned end tensions (dx/ds = H/T + H/EA,
 # dz/ds = V/T + V/EA, V = V_A + w s, 20,000 midpoint strips over the unstretched
 # length) must land on End B; the two end vertical tensions must sum to w L; a
-# level jumper must hang half its weight on each end. Jumper rows: data/flexible_jumpers (A03, three lines on
+# level jumper must hang half its weight on each end. Jumper rows: data/flexible_jumpers (A03, five lines on
 # 'Top Can').
 
 
@@ -194,19 +194,21 @@ def test_level_jumper_hangs_half_its_weight_on_the_can(jumpers):
         0.5 * load["submerged_weight_n_m"] * load["length_m"], rel=1e-9)
 
 
-def test_tower_balance_with_the_a03_jumpers(rows, jumpers):
+@pytest.mark.parametrize("count,load_n,ratio", [(3, 421308.244, 9.677), (5, 640498.763, 8.999)])
+def test_tower_balance_with_the_a03_jumpers(rows, jumpers, count, load_n, ratio):
     from digitalmodel.riser_database.hybrid_riser_tower_cases import (
         jumper_can_load,
         tower_balance_with_jumpers,
     )
 
+    jumpers = jumpers[:count]
     base = tower_balance(rows[0])
     with_jumpers = tower_balance_with_jumpers(rows[0], jumpers)
     share = sum(jumper_can_load(j)["vertical_load_on_can_n"] for j in jumpers)
-    assert len(with_jumpers["jumpers"]) == 3
+    assert len(with_jumpers["jumpers"]) == count
     # engine output pinned for the A03 rows (not a published value)
-    assert share == pytest.approx(421308.244, rel=1e-6)
-    assert with_jumpers["uplift_ratio"] == pytest.approx(9.677, abs=1e-3)
+    assert share == pytest.approx(load_n, rel=1e-6)
+    assert with_jumpers["uplift_ratio"] == pytest.approx(ratio, abs=1e-3)
     assert with_jumpers["jumper_vertical_load_n"] == pytest.approx(share, rel=1e-12)
     assert with_jumpers["suspended_weight_n"] == pytest.approx(base["suspended_weight_n"] + share,
                                                                rel=1e-12)
@@ -244,3 +246,133 @@ def test_register_lists_the_hybrid_riser_tower_dataset_with_its_row_count():
                          .read_text(encoding="utf-8"))["records"]
     assert (entry["count"], entry["status"]) == (len(records), "populated") == (1, "populated")
     assert entry["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("density", [True, -1000, math.nan])
+def test_invalid_contents_cannot_create_uplift(rows, density):
+    with pytest.raises((TypeError, ValueError), match="contents"):
+        tower_balance(rows[0], density)
+
+
+@pytest.mark.parametrize("key,value", [("inner_diameter_m", 0.32), ("inner_diameter_m", -0.1),
+                                       ("length_m", 0)])
+def test_impossible_riser_cannot_create_uplift(rows, key, value):
+    riser = {**rows[0]["risers"][0], "outer_diameter_m": 0.30, key: value}
+    with pytest.raises(ValueError):
+        tower_balance({**rows[0], "risers": [riser]})
+
+
+def test_only_dean_stream_is_extracted_as_dean(rows, tmp_path):
+    row = rows[0]
+    shutil.copytree(ROOT / row["source_dir"] / "includes", tmp_path / "includes")
+    env = tmp_path / "includes/03_environment.yml"
+    env.write_text(env.read_text().replace("WaveType: Dean stream", "WaveType: Airy"))
+    with pytest.raises(ValueError, match="WaveType"):
+        extract_row(tmp_path, row["can_name"], row["tower_line"], row["riser_lines"])
+
+
+def test_tower_output_names_preserve_wave_and_density(rows):
+    states = [{"name": name, "trains": [{"height_m": 5, "period_s": 12, "direction_deg": d}]}
+              for name, d in [("H5.0", 90), ("H5p0", 180)]]
+    cases = expand_cases(rows, sea_states=states, riser_contents_kg_m3=[1025, 1025.001])
+    assert len({c["case_id"] for c in cases}) == 4
+    with pytest.raises(ValueError, match="duplicate"):
+        expand_cases(rows * 2, sea_states=states, riser_contents_kg_m3=[1025])
+
+
+def test_buoyant_tower_has_no_weight_ratio(rows):
+    cases = expand_cases(rows, sea_states=[{"name": "source"}], riser_contents_kg_m3=[0, 1.2])
+    # A03 empty pipes, submerged weight from steel less displaced water.
+    empty = cases[0]["hand_checks"]
+    assert empty["suspended_weight_n"] == pytest.approx(-150784.884, abs=0.001)
+    assert empty["base_uplift_n"] == pytest.approx(28297169.470, abs=0.001)
+    assert all(case["hand_checks"]["uplift_ratio"] is None for case in cases)
+    json.dumps(cases, allow_nan=False)
+
+
+@pytest.mark.parametrize("bore", [10, 12])
+def test_can_requires_positive_annular_area(tmp_path, bore):
+    target = shutil.copytree(DATABASE_DIR, tmp_path / "tower")
+    path = target / "data.json"
+    data = json.loads(path.read_text())
+    data["records"][0]["buoyancy_can"]["cylinders"][-1]["inner_diameter_m"] = bore
+    path.write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="cylinder"):
+        load_tower_rows(target)
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "undeclared", "repeated declaration"])
+def test_riser_inventory_matches_declaration(tmp_path, fault):
+    target = shutil.copytree(DATABASE_DIR, tmp_path / "tower")
+    path = target / "data.json"
+    data = json.loads(path.read_text())
+    row = data["records"][0]
+    if fault == "missing":
+        row["risers"].pop()
+    elif fault == "duplicate":
+        row["risers"].append(row["risers"][0])
+    elif fault == "undeclared":
+        row["risers"][0]["line_name"] = "other"
+    else:
+        row["riser_lines"].append(row["riser_lines"][0])
+    path.write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="riser"):
+        load_tower_rows(target)
+
+
+def test_extraction_counts_each_line_once(rows):
+    row = rows[0]
+    names = row["riser_lines"]
+    with pytest.raises(ValueError, match="unique"):
+        extract_row(ROOT / row["source_dir"], row["can_name"], row["tower_line"],
+                    iter([*names, names[0]]))
+
+
+@pytest.mark.parametrize("old,new", [("Variation scheme", "Interpolated"),
+                                     ("Power law", "Interpolated")])
+def test_only_power_law_current_is_extracted(rows, tmp_path, old, new):
+    row = rows[0]
+    shutil.copytree(ROOT / row["source_dir"] / "includes", tmp_path / "includes")
+    env = tmp_path / "includes/03_environment.yml"
+    env.write_text(env.read_text().replace(old, new))
+    with pytest.raises(ValueError, match="current"):
+        extract_row(tmp_path, row["can_name"], row["tower_line"], row["riser_lines"])
+
+
+def test_case_edits_leave_input_and_sibling_intact():
+    rows = load_tower_rows()
+    first, sibling = expand_cases(rows, sea_states=[{"name": "source"}],
+                                  riser_contents_kg_m3=[860, 1025])
+    first["environment"]["wave_trains"][0]["height_m"] = 99
+    first["geometry"]["risers"][0]["base_position_m"][0] = 999
+    first["geometry"]["tower"]["top_on_can_m"][0] = 999
+    original = load_tower_rows()[0]
+    assert rows[0] == original
+    assert sibling["environment"]["wave_trains"] == original["source_environment"]["wave_trains"]
+    assert sibling["geometry"]["tower"] == original["tower"]
+    assert sibling["geometry"]["risers"][0]["base_position_m"] == original["risers"][0]["base_position_m"]
+
+
+def test_synthetic_inputs_remain_synthetic(tmp_path):
+    target = shutil.copytree(DATABASE_DIR, tmp_path / "tower")
+    path = target / "data.json"
+    data = json.loads(path.read_text())
+    data["records"][0]["status"] = "synthetic"
+    path.write_text(json.dumps(data))
+    sources = target / "sources.yml"
+    sources.write_text(sources.read_text().replace("public_example_model", "synthetic_fixture"))
+    rows = load_tower_rows(target, allow_synthetic=True)
+    case, = expand_cases(rows, sea_states=[{"name": "source"}], riser_contents_kg_m3=[860])
+    assert case["sources"]["status"] == "synthetic"
+    assert case["sources"]["source_class"] == "synthetic_fixture"
+    assert case["environment"]["wave_source"].startswith("synthetic")
+    assert case["environment"]["current_source"].startswith("synthetic")
+    assert case["load_case"]["contents_source"].startswith("synthetic")
+
+
+def test_buoyant_tower_with_one_jumper_has_no_weight_ratio(rows, jumpers):
+    from digitalmodel.riser_database.hybrid_riser_tower_cases import tower_balance_with_jumpers
+
+    balance = tower_balance_with_jumpers(rows[0], jumpers[:1], 0)
+    assert balance["suspended_weight_n"] == pytest.approx(-41201.884, abs=0.001)
+    assert balance["uplift_ratio"] is None

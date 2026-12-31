@@ -3,6 +3,7 @@
 import json
 import math
 import shutil
+from dataclasses import replace
 
 import pytest
 
@@ -138,3 +139,74 @@ def test_schema_violation_is_refused(tmp_path):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(RegionalSoilError, match="validation failed"):
         load_regional_soil_profiles(target)
+
+
+# After-merge read of #7450. S03 (MMS Project 362, pp. 4-6): Fig. 3 is captioned
+# "Generic soil profile." and the text calls it "a generic soil profile"; no region
+# is named for it. Only the report's Fig. 1 site data are Gulf of Mexico.
+def test_gulf_of_mexico_attribution_of_s03_fig3_is_marked_assumed(catalogue):
+    from digitalmodel.geotechnical.database import load_database
+    db = load_database()
+    for row_id in ("P30", "P31", "P32", "P33"):
+        assert db.rows[row_id].site_or_region == "Gulf of Mexico (generic; assumed)"
+    gom = catalogue.profiles["gom_generic_nc_clay"]
+    assert "Fig. 3 names no region (Gulf of Mexico assumed)" in gom.description
+    assert "Gulf of Mexico attribution is assumed" in catalogue.regions["gulf_of_mexico"]["not_established"]
+    # MMS Project 362, pp. 2-4. Tables 1 and 2 also include North Sea sites.
+    region = catalogue.regions["gulf_of_mexico"]["not_established"]
+    assert "Fig. 1 shows Gulf of Mexico sites" in region
+    assert "Fig. 1 shows Gulf of Mexico sites" in gom.description
+    # The numbers are unchanged: 80 psf = 3.830 kPa and 10 psf/ft = 1.571 kPa/m.
+    assert gom.values["su_mudline_kpa"].value == pytest.approx(3.8304207, rel=1e-7)
+    assert gom.values["su_gradient_kpa_per_m"].value == pytest.approx(1.5708746, rel=1e-7)
+    root = DATA_DIR.parents[1]
+    for dataset in ("mudmat_soil", "pipe_soil", "pile_axial_soil"):
+        text = (root / "data" / dataset / "data.json").read_text(encoding="utf-8")
+        assert "Fig. 1 shows Gulf of Mexico sites" in text, dataset
+        assert "deepwater clay profile, Gulf of Mexico" not in text, dataset
+        assert "Fig. 3 names no region (Gulf of Mexico assumed)" in text, dataset
+    changelog = (root / "changelog.d" / "7315-regional-soil-profiles.md").read_text(encoding="utf-8")
+    assert "Gulf of Mexico assumed" in changelog
+
+
+def test_p05_locator_names_the_sections_that_print_the_value(catalogue):
+    # S01 Gundersen et al. 2019: "typically around 44%" in Sec 2.4 (Stratigraphy);
+    # "a typical Ip of 44%" in Sec 4.4 (Atterberg limits, Fig. 8). Sec 3 is soil composition.
+    value = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].values["plasticity_index_percent"]
+    assert value.locator == "Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4"
+    assert value.as_dict()["value"] == NOT_ESTABLISHED
+
+
+@pytest.mark.parametrize("index,key,wrong", [
+    (2, "plastic_limit_percent", "P33"), (2, "liquid_limit_percent", "P32"),
+    (0, "su_ratio_triaxial_compression", "P17"),
+])
+def test_same_site_and_unit_do_not_establish_quantity(tmp_path, index, key, wrong):
+    path = _copy(tmp_path) / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["profiles"][index]["parameters"][key] = wrong
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(RegionalSoilError, match=key):
+        load_regional_soil_profiles(path.parent)
+
+
+@pytest.mark.parametrize("field,bad", [("value", math.nan), ("minimum", -math.inf),
+                                       ("maximum", math.inf)])
+def test_nonfinite_soil_values_are_refused(catalogue, field, bad):
+    row = catalogue.profiles["gom_generic_nc_clay"].values["su_mudline_kpa"]
+    with pytest.raises(RegionalSoilError, match="P30"):
+        replace(row, **{field: bad})
+
+
+def test_onsoy_strength_extends_below_unit_ii(catalogue):
+    description = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].description
+    assert "below Unit II" in description
+    assert "5 < z <= 20 m" in description
+
+
+def test_case_ids_preserve_distinct_water_depths():
+    depths = [1500.296, 1500.304]
+    cases = expand_soil_cases(["gom_generic_nc_clay"], water_depths_m=depths, estimates=["lower"])
+    assert [float(c["case_id"].split("-wd")[-1]) for c in cases] == depths
+    with pytest.raises(RegionalSoilError, match="case_id"):
+        expand_soil_cases(["gom_generic_nc_clay"] * 2, water_depths_m=depths)

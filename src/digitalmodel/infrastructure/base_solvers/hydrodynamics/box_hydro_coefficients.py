@@ -84,9 +84,8 @@ and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
 numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
 masked value raises TypeError; NaN, an infinity or a value outside its domain
 raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
-of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
-it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
-refused or moved to the other branch by a rounding step.
+of the perforation limits 5, 34 and 50 or of the default rotation threshold
+1.6 counts as on that edge. Other rotation thresholds use a strict comparison.
 """
 
 from __future__ import annotations
@@ -310,7 +309,7 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold and not _on(r, threshold):
+        if r < threshold and not (threshold == 1.6 and _on(r, threshold)):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))
@@ -329,9 +328,11 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
 def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
                      height_m: float, xg_m: float, yg_m: float, zg_m: float,
                      **_ignored) -> dict:
-    """Mass inertia [te m^2] about parallel axes through the box centre and bottom-face centre.
+    """Mass inertia [te m^2] about the supplied CoG and the bottom-face centre.
 
-    I_bottom includes the parallel-axis shift from the supplied CoG position.
+    I_centre is the assumed centroidal inertia. The workbook uses the uniform
+    box formula about the CoG even when it is offset from the geometric centre.
+    I_bottom shifts those axes to the bottom-face centre by the parallel-axis theorem.
     I_cog is a legacy alias for I_bottom and includes the same shift.
     """
     d = _dims(length_m, width_m, height_m)
@@ -368,6 +369,7 @@ def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, leng
         "units": {"mass": "te", "length": "m", "inertia": "te m^2", "area": "m^2"},
         "assumptions": [
             f"sea-water density {RHO_TE_PER_M3} te/m^3 (workbook value)",
+            "I_centre is the assumed centroidal inertia at the supplied CoG. "
             "zg is measured from mid-height. I_bottom uses axes through the bottom-face "
             "centre (zg + H/2). I_cog is a legacy alias for I_bottom.",
             f"rotational branch threshold r < {rotation_branch_ratio} "

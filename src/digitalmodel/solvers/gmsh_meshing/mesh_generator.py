@@ -235,14 +235,18 @@ class GMSHMeshGenerator:
         if not self.initialized:
             raise RuntimeError("GMSH not initialized — generate a mesh first")
 
+        nodes, elements = self._extract_mesh_data()
         if element_type_map is None:
             element_type_map = {
                 'Tetrahedron 4': 'C3D4', 'Tetrahedron 10': 'C3D10',
                 'Hexahedron 8': 'C3D8', 'Hexahedron 20': 'C3D20',
                 'Triangle 3': 'CPS3', 'Triangle 6': 'CPS6',
             }
+        else:
+            # An explicit skin export excludes solids before dimension selection.
+            elements = {name: block for name, block in elements.items()
+                        if name in element_type_map}
 
-        nodes, elements = self._extract_mesh_data()
         output_path = Path(output_file)
 
         with open(output_path, 'w') as f:
@@ -251,9 +255,16 @@ class GMSHMeshGenerator:
             for i, (x, y, z) in enumerate(nodes):
                 f.write(f"{i + 1}, {x:.10g}, {y:.10g}, {z:.10g}\n")
 
+            # Element numbers are global in CalculiX: number across blocks.
+            # A volume mesh writes its solid blocks only; the boundary
+            # triangles Gmsh also generates would add CPS3 skin stiffness.
+            min_dim = 3 if any(
+                e['dimension'] >= 3 for e in elements.values()
+            ) else 2
+            next_id = 1
             for elem_name, elem_data in elements.items():
                 ccx_type = element_type_map.get(elem_name)
-                if ccx_type is None or elem_data['dimension'] < 2:
+                if ccx_type is None or elem_data['dimension'] < min_dim:
                     continue
                 elset_name = f"E{ccx_type}"
                 f.write(
@@ -263,9 +274,10 @@ class GMSHMeshGenerator:
                 rows = elem_data['connectivity']
                 if order is not None:
                     rows = rows[:, order]
-                for j, conn in enumerate(rows):
+                for conn in rows:
                     node_ids = ", ".join(str(int(n) + 1) for n in conn)
-                    f.write(f"{j + 1}, {node_ids}\n")
+                    f.write(f"{next_id}, {node_ids}\n")
+                    next_id += 1
 
             f.write("*NSET, NSET=NALL, GENERATE\n")
             f.write(f"1, {len(nodes)}, 1\n")

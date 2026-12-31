@@ -11,8 +11,10 @@ In the Part 9 intake a misspelled optional field (``flaw.ligament_mm``,
 from __future__ import annotations
 
 import copy
+import datetime
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -113,3 +115,59 @@ def test_non_text_key_is_refused(name, block, basename, key, tmp_path):
     cfg[block][key] = 1.0
     with pytest.raises(ValueError, match=rf"{block}: unknown key"):
         _run(cfg, tmp_path)
+
+
+# After-merge read of #8589: a stated value outside its domain was dropped too.
+# ``active_leak: "yes"`` (or 1, or np.True_) kept the ACCEPT verdict of a
+# leaking line, because the breach check reads ``is True``.
+_BAD_VALUES = [
+    ("active_leak", "yes"), ("active_leak", "true"), ("active_leak", 1),
+    ("active_leak", np.int64(1)), ("active_leak", np.bool_(True)),
+    ("active_leak", float("nan")), ("active_leak", None),
+    ("through_wall_now", "yes"), ("through_wall_now", np.bool_(True)),
+    ("through_wall_within_repair_life", 0), ("axial_load", "no"),
+    ("pressure_psi", float("nan")), ("pressure_psi", -1.0), ("pressure_psi", None),
+    ("pressure_psi", True), ("pressure_psi", np.bool_(False)),
+    ("pressure_psi", np.timedelta64(5)), ("pressure_psi", np.datetime64("2026-01-01")),
+    ("pressure_psi", 1 + 0j), ("pressure_psi", "500"), ("pressure_psi", np.ma.masked),
+    ("repair_life_yr", 0), ("repair_life_yr", float("inf")),
+    ("repair_life_yr", datetime.timedelta(days=1)),
+    ("temperature_f", -10.0), ("temperature_f", datetime.datetime(2026, 1, 1)),
+    ("service", "sour"), ("service", ""), ("service", 1), ("service", None),
+    ("defect_type", ""), ("defect_type", "  "), ("defect_type", 3),
+]
+
+
+def _accept_case() -> dict:
+    cfg = _example("ffs-metal-loss")
+    cfg["ffs_assessment"]["grid"] = [[0.5] * 6] * 6  # no wall loss: ACCEPT
+    return cfg
+
+
+@pytest.mark.parametrize("field, value", _BAD_VALUES,
+                         ids=[f"{f}={v!r}" for f, v in _BAD_VALUES])
+def test_repair_context_value_outside_its_domain_is_refused(field, value, tmp_path):
+    cfg = _accept_case()
+    cfg["ffs_assessment"]["repair_context"] = {field: value}
+    with pytest.raises((TypeError, ValueError), match=rf"repair_context\.{field}"):
+        _run(cfg, tmp_path)
+
+
+@pytest.mark.parametrize("context", [[1], "active_leak", 1.0])
+def test_repair_context_that_is_not_a_mapping_is_refused(context, tmp_path):
+    cfg = _accept_case()
+    cfg["ffs_assessment"]["repair_context"] = context
+    with pytest.raises(TypeError, match="repair_context must be a mapping"):
+        _run(cfg, tmp_path)
+
+
+@pytest.mark.parametrize("context, verdict", [
+    (None, "ACCEPT"), ({}, "ACCEPT"), ({"active_leak": False}, "ACCEPT"),
+    ({"active_leak": True}, "REPAIR"), ({"through_wall_now": True}, "REPAIR"),
+    ({"pressure_psi": 0, "repair_life_yr": np.int64(5), "temperature_f": np.float32(120),
+      "service": "OIL", "defect_type": "pitting"}, "ACCEPT"),
+])
+def test_repair_context_in_its_domain_keeps_its_verdict(context, verdict, tmp_path):
+    cfg = _accept_case()
+    cfg["ffs_assessment"]["repair_context"] = context
+    assert _run(cfg, tmp_path)["ffs"]["verdict"] == verdict

@@ -88,7 +88,15 @@ def test_screen_2n_is_two_independent_trains():
     r = cooling_redundancy_screen(7500.0, [_chillers("2N")], header="looped")
     sub = r["subsystems"][0]
     assert sub["units_installed"] == 6
+    assert sub["spare_capacity_kw"] == 6 * 2500 - 7500
     assert sub["availability"] == pytest.approx(1 - (1 - 0.9**3) ** 2)
+
+
+def test_shared_outages_can_raise_availability_when_both_units_are_required():
+    r = cooling_redundancy_screen(5000, [_chillers("N")])
+    # With identical outages the two units are both up 90% of the time.
+    assert r["availability"] == pytest.approx(0.81)
+    assert any("direction of error depends on the failure model" in w for w in r["warnings"])
 
 
 def test_screen_n_and_single_header_flag_single_points():
@@ -202,7 +210,7 @@ def test_load_with_margin_matches_two_of_three_at_full_load(configuration):
     assert result["availability"] == pytest.approx(1300 / 1331, abs=1e-15)
     assert row["spare_capacity_kw"] == 385
     assert row["comparison"][0]["spare_capacity_kw"] == 0
-    assert row["comparison"][3]["spare_capacity_kw"] == 0
+    assert row["comparison"][3]["spare_capacity_kw"] == 4 * 385 - 770
     assert result["concurrently_maintainable"] is True
 
 

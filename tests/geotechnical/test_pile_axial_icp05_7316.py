@@ -90,3 +90,76 @@ def test_axial_capacity_uniform_profile_matches_integral():
 def test_shaft_friction_rejects_bad_inputs(kwargs):
     with pytest.raises((ValueError, TypeError)):
         icp05_shaft_friction_kpa([1.0], [1.0], [1.0], 1.0, 0.0, **kwargs)
+
+
+# Follow-up to #8601: equality at either plug threshold means unplugged (Prendergast et al.
+# 2020, Eq. 10 reads Di >= ...). Both thresholds are computed in floats that round up:
+# 2.0 * (0.4 - 0.3) = 0.20000000000000007 and 0.083 * 6600 / 100 * 0.036 = 0.19720800000000002.
+@pytest.mark.parametrize("inner, dr, qc_avg, plugged", [
+    # density threshold 2 (Dr - 0.3) = 0.2 m; cone threshold 0.5976 m is not reached
+    (0.2, 0.4, 20000.0, False),
+    (0.2 * (1.0 + 1e-6), 0.4, 20000.0, False),
+    (0.2 * (1.0 - 1e-6), 0.4, 20000.0, True),
+    # cone threshold 0.083 * 66 * 0.036 = 0.197208 m; density threshold 1.0 m is not reached
+    (0.197208, 0.8, 6600.0, False),
+    (0.197208 * (1.0 + 1e-6), 0.8, 6600.0, False),
+    (0.197208 * (1.0 - 1e-6), 0.8, 6600.0, True),
+    # Dr = 0.3 gives a zero density threshold: any open pile is unplugged
+    (1e-6, 0.3, 20000.0, False),
+    # NumPy scalar types are accepted like floats
+    (np.float32(0.25), np.float64(0.4), np.int64(20000), False),
+])
+def test_plug_threshold_equality_is_unplugged(inner, dr, qc_avg, plugged):
+    assert icp05_is_plugged(inner, dr, qc_avg) is plugged
+
+
+def test_base_at_density_threshold_uses_annulus():
+    # D 0.21, Di 0.2, Dr 0.4: unplugged, qb = 20000 (1 - (0.2/0.21)^2) = 1859.410431 kPa,
+    # not the plugged 20000 (0.5 - 0.25 log10(0.21/0.036)) = 6170.416030 kPa
+    qb = icp05_base_resistance_kpa(20000.0, 0.21, 0.2, relative_density=0.4)
+    assert qb == pytest.approx(1859.410431, abs=1e-6)
+    assert qb * math.pi * 0.21 ** 2 / 4.0 == pytest.approx(64.402649, abs=1e-6)
+
+
+def test_base_at_cone_threshold_uses_annulus():
+    # D 0.2, Di 0.197208, qc 6600, Dr 0.8: unplugged, qb = 6600 (1 - 0.98604^2) = 182.985781 kPa,
+    # not the plugged 6600 (0.5 - 0.25 log10(0.2/0.036)) = 2071.199633 kPa
+    qb = icp05_base_resistance_kpa(6600.0, 0.2, 0.197208, relative_density=0.8)
+    assert qb == pytest.approx(182.985781, abs=1e-6)
+
+
+_BAD = [float("nan"), float("inf"), None, True, np.bool_(False), np.ma.masked, 1j,
+        np.timedelta64(1, "s"), np.datetime64("2020-01-01"), "0.4", "abc"]
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+@pytest.mark.parametrize("bad", _BAD, ids=repr)
+def test_plug_test_refuses_non_real_inputs(position, bad):
+    args = [0.2, 0.4, 20000.0]
+    args[position] = bad
+    with pytest.raises((TypeError, ValueError)):
+        icp05_is_plugged(*args)
+
+
+@pytest.mark.parametrize("bad", _BAD, ids=repr)
+def test_open_base_refuses_non_real_relative_density(bad):
+    with pytest.raises((TypeError, ValueError)):
+        icp05_base_resistance_kpa(20000.0, 0.21, 0.2, relative_density=bad)
+
+
+@pytest.mark.parametrize("args", [(0.0, 0.4, 1.0), (-0.1, 0.4, 1.0), (0.2, -0.01, 1.0),
+                                  (0.2, 1.01, 1.0), (0.2, 0.4, -1.0)])
+def test_plug_test_refuses_out_of_domain(args):
+    with pytest.raises(ValueError):
+        icp05_is_plugged(*args)
+
+
+@pytest.mark.parametrize("position", [0, 1, 2, 3])
+@pytest.mark.parametrize("bad", _BAD, ids=repr)
+def test_closed_base_refuses_non_real_inputs(position, bad):
+    if bad is None and position == 3:
+        pytest.skip("Dr None is the closed-ended default")
+    args = [10000.0, 1.0, 0.0, 0.5]
+    args[position] = bad
+    with pytest.raises((TypeError, ValueError)):
+        icp05_base_resistance_kpa(*args[:3], relative_density=args[3])

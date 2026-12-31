@@ -1,0 +1,1 @@
+- FFS campaigns reject masked readings. Plate lookups reject fully consumed walls and preserve utilization, remaining thickness and retained capacity at calculation precision.

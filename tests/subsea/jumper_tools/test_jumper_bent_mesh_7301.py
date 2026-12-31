@@ -145,3 +145,15 @@ def test_one_metre_straight_at_1e15_m_is_kept():
     assert len(mesh.elements) == 2
     assert mesh.nodes_m[1] == (0.5, 0.0, 1e15)
     assert sum(mesh.chord_lengths_m) == pytest.approx(1.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("n", [4, 6])
+def test_projected_survey_keeps_straight_vertex_and_one_quarter_circle(n):
+    local = [(0, 0, 0), (0.07, 0.30, 0), (0.14, 0.60, 0), (0.14, 0.60, -2)]
+    survey = [(x + 700000, y + 9000000, z) for x, y, z in local]
+    expected = 2 * math.hypot(0.07, 0.30) + 2 - 0.30 + 0.30 * n * math.sin(math.pi / (4 * n))
+    for points in (local, survey):
+        mesh = mesh_bent_centreline(points, 0.15, elements_per_straight=1, elements_per_bend=n)
+        assert len(mesh.nodes_m) == n + 4
+        assert mesh.nodes_m[1] == points[1]
+        assert sum(mesh.chord_lengths_m) == pytest.approx(expected, abs=1e-8)

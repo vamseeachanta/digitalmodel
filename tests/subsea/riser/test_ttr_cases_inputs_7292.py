@@ -161,7 +161,7 @@ def test_negative_contents_density_is_refused_and_zero_runs():
 @pytest.mark.parametrize("bad", [None, "0.1143,0.00688", [(0.1143,)], [(0.1143, 0.00688, 1.0)],
                                  [(0.1143, math.nan)], [(True, 0.00688)], [(0.1143, 0.0)],
                                  [(-0.1143, 0.00688)], [(0.1143, None)], [[0.1143j, 0.00688]],
-                                 np.ma.masked_array([[0.1143, 0.00688]], mask=[[0, 1]])],
+                                 [[]], np.ma.masked_array([[0.1143, 0.00688]], mask=[[0, 1]])],
                          ids=repr)
 def test_bad_inner_strings_are_refused(bad):
     with pytest.raises(ERR, match="inner_strings"):

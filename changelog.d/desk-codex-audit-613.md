@@ -1,0 +1,1 @@
+- Pipe capacity and buckle propagation lookups preserve calculation limits for high-precision inputs, reject binary axes and durations, and flag inconsistent table records and invalid corrosion comparisons.

@@ -363,7 +363,8 @@ class TestResultFormat:
     def test_bus_result_keys(self) -> None:
         net = _make_3bus_network()
         result = solve_power_flow(net)
-        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu"}
+        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu",
+                         "q_gen_pu", "v_min_pu", "v_max_pu", "v_status", "q_limit"}
         for br in result.bus_results:
             assert set(br.keys()) == expected_keys
 
@@ -385,3 +386,38 @@ class TestResultFormat:
         net = _make_3bus_network()
         result = solve_power_flow(net)
         assert len(result.bus_results) == 3
+
+
+def test_text_pq_supplies_scheduled_load():
+    network = Network(
+        [Bus(1, BusType.SLACK), Bus(2, BusType.PQ), Bus(3, "pq", p_load_pu=0.5)],
+        [Branch(1, 2, 0, .1), Branch(1, 3, 0, .1)], 100,
+    )
+    result = solve_power_flow(network)
+    assert result.converged
+    # Lossless branches, so the slack supplies the full 0.5 pu.
+    assert result.bus_results[0]["p_net_pu"] * network.base_mva == pytest.approx(50)
+
+
+def test_integer_initial_voltage_and_angle():
+    network = Network(
+        [Bus(1, BusType.SLACK, 1, 0), Bus(2, BusType.PQ, 1, 0, p_load_pu=.5, q_load_pu=.2)],
+        [Branch(1, 2, 0, .1)], 100,
+    )
+    # Lossless two-bus balance with u = V² gives u² - .96u + .0029 = 0.
+    result = solve_power_flow(network)
+    assert result.converged
+    assert result.bus_results[1]["v_pu"] == pytest.approx(.97824823)
+
+
+def test_unreferenced_island_has_no_solved_voltage():
+    buses = [Bus(1, BusType.SLACK), Bus(2, BusType.PQ), Bus(3, BusType.PQ)]
+    with pytest.raises(ValueError, match="SLACK"):
+        solve_power_flow(Network(buses, [Branch(1, 2, 0, .1)], 100))
+
+
+@pytest.mark.parametrize("tol", [True, False, 0, -1, math.inf, math.nan])
+def test_power_flow_requires_positive_real_tolerance(tol):
+    buses = [Bus(1, BusType.SLACK), Bus(2, BusType.PQ, p_load_pu=.5)]
+    with pytest.raises(ValueError, match="tol"):
+        solve_power_flow(Network(buses, [Branch(1, 2, 0, .1)], 100), tol=tol)

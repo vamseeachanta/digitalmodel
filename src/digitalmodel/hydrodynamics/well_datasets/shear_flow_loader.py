@@ -28,6 +28,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+from itertools import islice
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class ShearFlowLoader:
     """Load and stream snapshots from The Well's shear_flow dataset.
 
     The shear_flow dataset contains DNS-quality 2-D turbulent shear flow
-    simulations with velocity (u, v) and vorticity (omega_z) fields.  It is
+    simulations with velocity, pressure and tracer. Vorticity is derived.  It is
     suitable as a ground-truth benchmark for neural operator surrogate models
     targeting offshore wake modelling or CFD validation.
 
@@ -70,7 +71,7 @@ class ShearFlowLoader:
         Dataset split to use — ``"train"``, ``"valid"``, or ``"test"``.
     data_root:
         Local filesystem path where The Well stores its data.  Passed
-        directly to ``WellDataset``.  ``None`` uses the library default
+        directly to WellDataset. None selects the local cache
         (usually ``~/.cache/the_well``).
     """
 
@@ -128,9 +129,7 @@ class ShearFlowLoader:
 
         dataset = self._build_dataset()
         snapshots: List[Dict[str, Any]] = []
-        for i, sample in enumerate(dataset):
-            if i >= n_steps:
-                break
+        for sample in islice(dataset, n_steps):
             snapshots.append(self._extract_fields(sample))
         if len(snapshots) < n_steps:
             raise ValueError(
@@ -152,23 +151,28 @@ class ShearFlowLoader:
 
     def _build_dataset(self) -> Any:
         """Construct and return the underlying WellDataset iterator."""
-        kwargs: Dict[str, Any] = {
-            "dataset_name": DATASET_NAME,
-            "split": self.split,
-        }
-        if self.data_root is not None:
-            kwargs["data_root"] = self.data_root
+        from pathlib import Path
 
-        dataset = WellDataset(**kwargs)
-        # The Well supports both direct iteration and torch Dataset interfaces.
-        # Prefer direct iteration for framework-agnostic usage.
-        if hasattr(dataset, "as_torch_dataset"):
-            return dataset.as_torch_dataset()
-        return dataset  # pragma: no cover
+        return WellDataset(
+            well_base_path=self.data_root or str(Path.home() / ".cache" / "the_well"),
+            well_dataset_name=DATASET_NAME,
+            well_split_name=self.split,
+        )
 
     @staticmethod
     def _extract_fields(sample: Any) -> Dict[str, Any]:
         """Extract velocity and vorticity arrays from a raw dataset sample."""
+        if "input_fields" in sample:
+            # The Well flattens scalar fields before vector components.
+            # Default input window is one frame, axes (time, x, y, channel).
+            fields = _to_numpy(sample["input_fields"])
+            grid = _to_numpy(sample["space_grid"])
+            if fields.shape != (1, *grid.shape[:2], 4) or grid.ndim != 3 or grid.shape[-1] != 2:
+                raise ValueError("expected shear_flow scalar pair, velocity pair and spatial grid")
+            velocity = np.moveaxis(fields[0, ..., 2:4], -1, 0)
+            u, v = velocity
+            curl = np.gradient(v, grid[:, 0, 0], axis=0) - np.gradient(u, grid[0, :, 1], axis=1)
+            return {"velocity": velocity, "vorticity": curl[None]}
         velocity = _to_numpy(sample["velocity"])
         vorticity = _to_numpy(sample["vorticity"])
         return {"velocity": velocity, "vorticity": vorticity}

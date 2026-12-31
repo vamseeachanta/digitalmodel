@@ -343,3 +343,20 @@ class TestTiebackDepthIndependence:
         assert _depth_scale(1500.0, HostType.SPAR) == 1.0
         # 1 + (2500 - 1500) * 0.00015 = 1.15
         assert _depth_scale(2500.0, HostType.SPAR) == pytest.approx(1.15, rel=1e-12)
+
+
+def test_serialized_tieback_keeps_distance_cost():
+    # Reference capacity. 0.85 bn plus 10 km at 0.020 bn/km.
+    assert estimate_capex("Subsea_Tieback", 100000, 900, 30).base_usd_bn == pytest.approx(1.05)
+
+
+def test_public_benchmarks_match_host_and_distance_model():
+    from digitalmodel.field_development import capex_estimator
+
+    # Shell Whale production announcement, January 2025.
+    doc = capex_estimator.__doc__
+    assert "Whale" in next(line for line in doc.splitlines() if "Semi:" in line)
+    assert "2600 m" in doc
+    near = estimate_capex(HostType.SUBSEA_TIEBACK, 100000, 900, 5)
+    assert near.low_usd_bn == 0.1
+    assert "$100" in doc

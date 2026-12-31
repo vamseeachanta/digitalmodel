@@ -1,0 +1,1 @@
+- Correct the OC4 mooring comparison and source references, protect package indexes, leave zero-thrust bollard loading undefined and reject conflicting pipelay citations. The pipelay guide identifies assumed locators and explains the ovality floor.

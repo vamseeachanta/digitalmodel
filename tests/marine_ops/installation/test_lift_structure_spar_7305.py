@@ -77,8 +77,11 @@ def test_displaced_volume_is_the_cylinder_stack(anchor):
 
 
 def test_centre_of_volume_along_the_stack(anchor):
-    z = (CAP * 0.025 + math.pi / 4 * (25 - 4.9**2) * (0.95 * (0.05 + 0.475)
-         + sum(1.0 * (1.0 + 0.5 + k) for k in range(29)))) / VOLUME
+    # OrcaFlex lists spar cylinders top first: the 0.05 m cap (listed first)
+    # spans z = 29.95 to 30.00, where the slings attach (z = 30) and the cap
+    # child buoys sit (z = 29.975); the walls span z = 0 to 29.95 (#7514 read).
+    z = (CAP * 29.975 + WALL * 29.95 / 2) / VOLUME
+    assert z == pytest.approx(15.581786297956347, rel=1e-12)
     assert anchor["centre_of_volume_m"] == pytest.approx([0.0, 0.0, z], rel=1e-12)
 
 
@@ -167,3 +170,15 @@ def test_docstrings_state_that_the_children_are_read():
     assert "dry stack only" not in module_doc
     assert "are not read" not in module_doc
     assert "child_buoys" in extract_row.__doc__
+
+
+def test_f07_assembly_includes_wet_child_mass(anchor):
+    case = expand_cases([anchor], sea_states=[{"name": "source"}], lowering_depths_m=[29.975])[0]
+    assert case["hand_checks"]["added_mass_kg"].startswith("not established")
+    for depth, wet in [(29.975, 0.5), (30.0, 1.0)]:
+        hydro = lift_structure_cases.assembly_lumped_hydrodynamics(
+            ROOT / F07, "Suction anchor", parent_depth_m=depth)
+        assert hydro["added_mass_kg"][2] == pytest.approx(wet * (578_900 + 72_410))
+    doc = lift_structure_cases.__doc__
+    assert "hand checks do not include the children" not in doc
+    assert "hand checks leave them out" not in doc

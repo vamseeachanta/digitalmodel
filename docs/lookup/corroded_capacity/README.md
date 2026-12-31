@@ -2,7 +2,7 @@
 
 **Screening result. Verify with a qualified engineer before use.** Treat a through-wall defect as a leak. The positive Part B values at d = t are diagnostics for #6035 and give no basis for continued operation.
 
-**Answer.** There are two tables with 636,726 cells in total. The full table (596,736 cells) sweeps four module functions. The dense ratio table (39,990 cells) is the one to interpolate in. Of the 29 cell rules and 48 rules for neighbouring cells, only one fails. DNV Part B returns a positive pressure at d = t, where a through-wall defect requires zero or a refusal.
+**Answer.** There are two tables with 636,726 cells in total. The full table (596,736 cells) sweeps four module functions. The dense ratio table (39,990 cells) is the one to interpolate in. Of the 30 cell rules and 48 rules for neighbouring cells, only one fails. DNV Part B returns a positive pressure at d = t, where a through-wall defect requires zero or a refusal.
 
 | Function | Cells at d = t | Positive at d = t | Fraction of intact | Issue |
 |---|---|---|---|---|
@@ -66,9 +66,9 @@ Refinement adds a midpoint where a ratio column changes by more than 0.02 (full)
 - RSTRENG (`rstreng_effective_area`) takes a measured depth profile, not one depth and one length.
 - Interacting defects, combined loads, the 2015 Part A tables (which the module marks as not checked), absolute sizing, and other StD values.
 - Check flow stress against the specified tensile strength for the selected grade. For this X80 row, original B31G uses 1.1 × 80 = 88 ksi and Modified B31G uses 80 + 10 = 90 ksi. Both are below the tabulated 90.6 ksi. Applicability to a particular X80 pipe is not established by that comparison.
-- Part B and Part A refuse D/t ≤ 2 (#6250), so the range probe at D/t 1.01 is refused by both DNV functions. `corroded_pipe` (B31G and Modified B31G) still accepts any D/t above 1 and gives a finite pressure there. The table stays within D/t 5 to 150.
+- Part B and Part A refuse D/t ≤ 2 (#6250), and `corroded_pipe` (B31G and Modified B31G) refuses D − 2t ≤ 0, so all four functions refuse the range probe at D/t 1.01. The table stays within D/t 5 to 150.
 
-## Table 1: 77 invariants across cells and neighbours
+## Table 1: 78 invariants across cells and neighbours
 
 For each of the six pressure columns (`b31g_pf_psi`, `mb31g_pf_psi`, `dnvb_cap_psi`, `dnva_{low,normal,high}_psi`):
 
@@ -88,6 +88,7 @@ Also:
 
 - the class order (high ≤ normal ≤ low);
 - the flags against the d/t limits;
+- each available ratio against its pressure divided by the intact pressure (relative tolerance 1e-12)
 - for each ratio column, independence of D, D/t and grade (in both directions, rel 1e-12).
 
 | Invariant broken | Base grid (178,848 cells) | Full table (596,736) | Ratio table (39,990) |
@@ -95,7 +96,7 @@ Also:
 | through-wall: `b31g_pf_psi` | 0 | 0 | 0 |
 | through-wall: `mb31g_pf_psi` | 0 | 0 | 0 |
 | through-wall: `dnvb_cap_psi` | 6,624 | 10,656 | 186 |
-| any other of the 77 | 0 | 0 | 0 |
+| any other of the 78 | 0 | 0 | 0 |
 | distinct cells | 6,624 | 10,656 | 186 |
 
 Before main's #6571, B31G broke in 3,456 / 7,776 / 121 cells and Modified B31G in 6,624 / 10,944 / 188 (the grids then had 590,976 and 39,856 cells). The tests no longer accept a B31G break at d = t.

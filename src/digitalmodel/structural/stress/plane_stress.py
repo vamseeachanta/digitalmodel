@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from fractions import Fraction
 
 from digitalmodel.structural.stress.vm_stress import VonMisesStressCalculator
 
@@ -57,10 +58,6 @@ THICK_WALL_WARNING = (
     "Plane stress assumes the through-thickness stress is small: it does not "
     "hold for thick walls, where the radial stress must be included."
 )
-
-#: Relative size of R against the stress level below which the principal
-#: direction is treated as undefined (every direction is principal).
-_ISOTROPIC_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True)
@@ -132,10 +129,19 @@ def plane_stress_state(
     radius = math.hypot(half_diff, txy)
     s1 = centre + radius
     s2 = centre - radius
+    # Near cancellation, recover the small principal from the determinant
+    # of the supplied floats. A tolerance on its sign would hide real loads.
+    if centre and abs(abs(centre) - radius) <= 4 * math.ulp(radius):
+        det = Fraction(sx) * Fraction(sy) - Fraction(txy) ** 2
+        if centre > 0:
+            s2 = float(det / Fraction(s1))
+        else:
+            s1 = float(det / Fraction(s2))
+        if not det:
+            radius = abs(centre)
 
     warnings = [THICK_WALL_WARNING]
-    scale = max(abs(sx), abs(sy), abs(txy))
-    if radius <= _ISOTROPIC_TOLERANCE * scale or scale == 0.0:
+    if radius == 0.0:
         theta_p = 0.0
         warnings.append(
             "Equal in-plane normal stresses and no shear: every direction is "

@@ -631,3 +631,53 @@ def test_axis_volume_spread_criterion_is_dimensionless():
     assert (
         next(row for row in assess([]).checks if row.check_id == "G4.2b").units == "1"
     )
+
+
+@pytest.mark.parametrize("ratios,flags", [
+    ({1: 6.5, 2: 4.5}, [False, False]), ("12", [False, False]),
+    (bytes([1, 2]), [False, False]), ({1, 2}, [False, False]),
+    ([1, 2], {True, False}), ([1, 2], {True: False, False: True}),
+])
+def test_panel_evidence_requires_ordered_values(ratios, flags, artifact):
+    with pytest.raises(ValueError):
+        check_panels(ratios, flags, 1, 6, artifact)
+
+
+def test_boolean_displacement_refused(artifact):
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        check_mass(1025, np.bool_(True), 1025, artifact)
+
+
+def test_complex_frequency_refused(artifact):
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        check_irregular_frequencies(
+            np.complex128(complex(1, math.nan)), 1.5, artifact,
+            bodies=[BodySurface("hull", False)],
+        )
+
+
+@pytest.mark.parametrize("maximum, first, estimate", [
+    (8, 10, None),
+    (10, 11, None),
+    (10, 10, Artifact("other", b"other estimate")),
+])
+def test_frequency_rows_require_the_same_inputs_and_estimate(artifact, maximum, first, estimate):
+    rows = complete_rows(artifact)
+    if estimate is None:
+        # No native proofs. A different frequency pair would exclude removal.
+        rows[6] = check_irregular_frequencies(maximum, first, artifact)[1]
+    else:
+        rows[6] = complete_rows(estimate)[6]
+    with pytest.raises(ValueError, match="frequency"):
+        assess(rows)
+
+
+@pytest.mark.parametrize("check_id", ["G4.2a", "G4.6a", "G4.8a"])
+@pytest.mark.parametrize("observed", [{}, {"reviewer_role": " "}])
+def test_manual_pass_requires_review_role(artifact, check_id, observed):
+    with pytest.raises(ValueError, match="reviewer role"):
+        Check(check_id, True, Status.PASS, observed, (artifact,), "mesh passed")

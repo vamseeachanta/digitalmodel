@@ -71,7 +71,8 @@ def build_case(settings: Mapping, applied: dict[str, Any]) -> tuple[SlayCase, st
         for key, value in values.items():
             if key == "grade" or value is None:
                 continue
-            values[key] = finite_number(value, f"{block}.{key}", inclusive=True)
+            values[key] = finite_number(value, f"{block}.{key}",
+                                        inclusive=key != "water_density_kg_per_m3")
     weight = (G * (1000 * ils["mass_t"]
                    - ils["water_density_kg_per_m3"] * ils["displaced_volume_m3"])
               - 1000 * ils["added_buoyancy_kn"])
@@ -141,6 +142,10 @@ def _surrogate(case: SlayCase, grade: str, criteria: Mapping) -> dict[str, Any]:
     hog, sag = found["hog"], found["sag"]
     checks = _checks(case, grade, criteria, hog.upper_strain, sag.upper_strain,
                      "structure ends, upper estimate")
+    model = SlayModel(case)
+    _, state = model.solve()
+    bare = model.strains(state)
+    checks += _checks(case, grade, criteria, float(-bare.min()), float(bare.max()), "pipe alone")
     return {**_verdict(checks),
             "structure_end_overbend_bending_strain": hog.strain,
             "structure_end_sagbend_bending_strain": sag.strain,
@@ -212,6 +217,8 @@ def run_study(settings: Mapping, base: Path) -> dict[str, Any]:
                       for k in ("count", "seed")}
     if sets["train"]["seed"] == sets["held_out"]["seed"]:
         raise ValueError("study.held_out.seed must differ from study.train.seed")
+    if not isinstance(study["directory"], str) or not study["directory"].strip():
+        raise ValueError("study.directory must be nonblank text")
     directory = Path(study["directory"])
     if not directory.is_absolute():
         directory = base / directory
