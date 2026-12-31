@@ -230,7 +230,7 @@ VALIDATION_VERDICT_MODULES = {
     "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
     "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
-    "maccamy_fuchs.py": "within_force = ",
+    "maccamy_fuchs.py": "force = Criterion(",
     "referent_free_resistance.py": "if identity_residual <=",
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
     "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
