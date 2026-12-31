@@ -1,0 +1,654 @@
+"""Reduce the SW-01 runs to results.json and the figure, and compare them with IEC TR 60890.
+
+    python reduce.py <runs folder> <this folder>
+    python reduce.py --regate <this folder>     # re-apply the checks to the stored results.json
+
+The runs folder holds coarse/, medium/ and fine/ (the grid study) and, when run, the
+coarse-grid sensitivity cases named in SENSITIVITY. A run is used only if its manifest
+reports a finished solver and the expected number of iterations, and every monitor has
+all its samples in the common final window (the last WINDOW iterations, one sample every
+OUTPUT_EVERY). Every value is the mean over that window; its half-range is the iterative
+uncertainty. The heat balance is the exterior loss integrated over walls and roof at each
+sample (wallHeatFlux, radiation included), then averaged; without that record no
+heat-balance pass is issued. A restart supersedes the older run's rows after its start time, so
+missing rows are never borrowed; the restart times are those of the whole case, so a monitor that wrote no
+file in a restart has no rows after it; a non-finite reading makes the run incomplete. The grid uncertainty needs
+the same physical inputs (power, ambient, exterior coefficients, emissivities) recorded on all three grids,
+and consistent cell counts (manifest total, measured region counts, setup).
+
+A stored result counts as complete only if it records that window and every required monitor has its
+samples; results without a window record give runs_complete = null, and passes that depend on it are
+withheld (a shown failure stands). The published files are replaced only when the three grids and every
+published sensitivity case are present, and only after all outputs are built.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "common"))
+import make_case as mc  # noqa: E402
+import study  # noqa: E402
+
+WINDOW = 500                       # iterations
+OUTPUT_EVERY = 10                  # function objects write every 10 iterations (make_case.py)
+GRIDS = ["coarse", "medium", "fine"]
+SENSITIVITY = {"eps_bars_0p1": "bar emissivity 0.1", "eps_bars_0p9": "bar emissivity 0.9",
+               "i1600": "1600 A (power x 1.638)"}
+LEVELS = {"Tz0250": 0.25, "Tz0500": 0.5, "Tz0750": 0.75, "Tz0900": 0.9, "Tz0975": 0.975}
+SIGMA = 5.670374419e-8
+BASIS_INTEGRATED = "integrated exterior flux: wallHeatFlux of walls and roof, summed per sample, then averaged"
+NOTE_ESTIMATE = ("estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged "
+                 "patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term")
+
+
+class IncompleteRun(RuntimeError):
+    """A run that did not finish, stopped short or lacks samples in the common final window."""
+
+
+def expected_steps(key: str) -> int:
+    """Iterations a run must have completed: case.yaml grids.iterations, or sensitivity_iterations."""
+    g = mc.CFG["grids"]
+    return g["iterations"][key] if key in g["iterations"] else g["sensitivity_iterations"]
+
+
+def window_times(end: int) -> list[int]:
+    return list(range(end - WINDOW + OUTPUT_EVERY, end + 1, OUTPUT_EVERY))
+
+
+def check_manifest(man: dict, steps: int, where: str = "") -> None:
+    if man.get("finished") is not True:
+        raise IncompleteRun(f"{where}: solver did not finish (manifest finished = {man.get('finished')!r})")
+    if man.get("steps") != steps:
+        raise IncompleteRun(f"{where}: {man.get('steps')} iterations, {steps} expected")
+
+
+def in_window(times, end: int, where: str) -> list[int]:
+    """Indices of the rows at the window times. Every window time must be present as that exact iteration
+    (the solver steps by one, so a row at 2999.6 is not iteration 3000), and the last row must be at ``end``."""
+    want = window_times(end)
+    t = [float(x) for x in times]
+    if not t or not all(math.isfinite(x) for x in t):
+        raise IncompleteRun(f"{where}: no samples or a non-finite sample time")
+    at = {int(x): i for i, x in enumerate(t) if x.is_integer()}
+    missing = [w for w in want if w not in at]
+    if missing or max(t) != end:
+        raise IncompleteRun(f"{where}: final window {want[0]} to {end} incomplete "
+                            f"(last sample {max(t):g}, {len(missing)} of {len(want)} missing)")
+    return [at[w] for w in want]
+
+
+def stats(v: np.ndarray, where: str = "") -> dict:
+    """Window summary; every reading must be finite (a NaN reading is not a sample)."""
+    v = np.asarray(v, dtype=float)
+    if not np.isfinite(v).all():
+        raise IncompleteRun(f"{where}: {int((~np.isfinite(v)).sum())} non-finite readings in the final window")
+    half = len(v) // 2
+    return {"mean": float(v.mean()), "half_range": float((v.max() - v.min()) / 2),
+            "drift": float(v[half:].mean() - v[:half].mean()), "samples": int(len(v))}
+
+
+def settled(case: Path, name: str, end: int, col: int = 1, offset: float = 0.0) -> dict:
+    try:
+        rows = mc.history(case, name)
+    except mc.RestartOutputMissing as e:
+        raise IncompleteRun(str(e)) from e
+    idx = in_window([r[0] for r in rows], end, f"{Path(case).name}/{name}")
+    return stats(np.array([rows[i][col] for i in idx]) - offset, f"{Path(case).name}/{name}")
+
+
+def patch_integrals(case: Path, name: str) -> dict:
+    """wallHeatFlux rows (time patch min max integral) over every restart: {time: {patch: integral}}.
+
+    Each time takes its patches from one segment only: a restart supersedes the older run after its start
+    (make_case.merge_restarts), so a patch the restart did not write is missing, not borrowed. The segments
+    are those of the whole case (make_case.segment_starts): a restart that wrote no flux file at all leaves
+    the flux after its start missing too.
+    """
+    files = {float(f.parent.name): f for f in Path(case).glob(f"postProcessing/*/{name}/*/*.dat")}
+    if not files:
+        raise FileNotFoundError(f"{name} in {case}/postProcessing")
+    segments = []
+    for start in sorted(set(mc.segment_starts(case)) | set(files)):   # one timeline for the case
+        rows: dict = {}
+        lines = files[start].read_text(encoding="utf-8").splitlines() if start in files else []
+        for line in lines:
+            if line.strip() and not line.startswith("#"):
+                t, patch, _mn, _mx, integral = line.split()[:5]
+                rows.setdefault(float(t), {})[patch] = float(integral)
+        segments.append((start, rows))
+    return mc.merge_restarts(segments)
+
+
+def exterior_loss(case: Path, end: int) -> dict:
+    """Heat leaving the air through walls and roof, summed per sample, then averaged over the window.
+
+    Assumed: wallHeatFlux includes the radiative flux qr (OpenFOAM source); confirm on a run against the bar side.
+
+    wallHeatFlux is positive into the region (the bars give -145 W), so the loss is minus the sum.
+    In steady state the sheet stores no heat, so this is the integrated exterior flux of the boundary.
+    """
+    try:
+        rows = patch_integrals(case, "q_air")
+    except mc.RestartOutputMissing as e:
+        raise IncompleteRun(str(e)) from e
+    times = sorted(rows)
+    where = f"{Path(case).name}/q_air"
+    idx = in_window(times, end, where)
+    gaps = [times[i] for i in idx if not {"walls", "roof"} <= set(rows[times[i]])]
+    if gaps:
+        raise IncompleteRun(f"{where}: walls or roof missing at {len(gaps)} window times, first {gaps[0]:g}")
+    v = np.array([-(rows[times[i]]["walls"] + rows[times[i]]["roof"]) for i in idx])
+    return stats(v, where)
+
+
+def iec(power: float) -> dict:
+    """IEC TR 60890 calculation, values only (case.yaml, iec_tr_60890)."""
+    cfg = mc.CFG["iec_tr_60890"]
+    w, d, h = mc.W, mc.D, mc.H
+    b = cfg["surface_factor_b"]
+    a_e = w * d * b["exposed_top"] + 2 * (w + d) * h * b["exposed_side"]
+    ae_k = np.array(cfg["k_from_figure_3"])
+    k = float(np.interp(a_e, ae_k[:, 0], ae_k[:, 1]))
+    x, dd, c = cfg["exponent_x_no_ventilation"], cfg["factor_d_no_partitions"], cfg["c_at_f_2p8_all_sides_free"]
+    dt05 = k * dd * power**x
+    return {"A_e_m2": a_e, "f": h**1.35 / (w * d), "k": k, "d": dd, "x": x, "c": c, "P_W": power,
+            "dt_0p5_K": dt05, "dt_0p75_K": dt05 * (1 + c) / 2, "dt_1p0_K": c * dt05,
+            "k_read_uncertainty": 0.01, "dt_0p5_band_K": [(k - 0.01) * dd * power**x, (k + 0.01) * dd * power**x]}
+
+
+def reduce_case(case: Path, expected_steps: int) -> dict:
+    case = Path(case)
+    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+    check_manifest(man, expected_steps, case.name)
+    end = expected_steps
+    ta, p = setup["ambient_k"], setup["power"]["total_w"]
+    out = {"setup": setup, "manifest": man,
+           "window": {"first": window_times(end)[0], "last": end, "samples": len(window_times(end))}}
+    out["air_rise_K"] = {f"{z:g}": settled(case, n, end, offset=ta) for n, z in LEVELS.items()}
+    out["air_mean_rise_K"] = settled(case, "airMean", end, offset=ta)
+    out["bars_mean_rise_K"] = settled(case, "bars_volAverage", end, offset=ta)
+    out["bars_max_rise_K"] = settled(case, "bars_max", end, offset=ta)
+    t_w = settled(case, "T_walls", end)["mean"]
+    t_r = settled(case, "T_roof", end)["mean"]
+    eps = mc.CFG["enclosure_m"]["emissivity_outside"]
+
+    def loss(t, h, a):
+        return a * (h * (t - ta) + eps * SIGMA * (t**4 - ta**4))
+
+    a_w, a_r = 2 * (mc.W + mc.D) * mc.H, mc.W * mc.D
+    q_w, q_r = loss(t_w, setup["h_out_wall"], a_w), loss(t_r, setup["h_out_roof"], a_r)
+    out["outside"] = {"wall_rise_K": t_w - ta, "roof_rise_K": t_r - ta, "loss_walls_W": q_w, "loss_roof_W": q_r,
+                      "h_wall_suggested": mc.h_vertical(t_w), "h_roof_suggested": mc.h_roof(t_r),
+                      "h_wall_used": setup["h_out_wall"], "h_roof_used": setup["h_out_roof"],
+                      "radiative_part_of_loss": (q_w + q_r - setup["h_out_wall"] * a_w * (t_w - ta)
+                                                 - setup["h_out_roof"] * a_r * (t_r - ta)) / (q_w + q_r)}
+    try:
+        loss = exterior_loss(case, end)
+        hb = {"power_W": p, "outer_surfaces_W": loss["mean"], "error_pct": 100 * (loss["mean"] / p - 1),
+              "outer_half_range_W": loss["half_range"], "basis": BASIS_INTEGRATED}
+    except FileNotFoundError:
+        hb = {"power_W": p, "outer_surfaces_W": None, "error_pct": None, "basis": None}
+    hb["estimate_from_patch_means_W"] = q_w + q_r
+    hb["estimate_from_patch_means_pct"] = 100 * ((q_w + q_r) / p - 1)
+    hb["estimate_note"] = NOTE_ESTIMATE
+    hb["bars_solid_side_W"] = -settled(case, "q_bars", end, 3)["mean"]
+    out["heat_balance"] = hb
+    try:
+        qr = {pch: settled(case, f"qr_{pch}", end)["mean"] for pch in ("walls", "roof", "floor", "air_to_bars")}
+        out["radiation"] = {"net_absorbed_W": qr, "bars_radiated_W": -qr["air_to_bars"],
+                            "bars_radiated_share": -qr["air_to_bars"] / p, "closure_W": sum(qr.values())}
+    except FileNotFoundError:
+        out["radiation"] = None
+    yp = [r for r in (Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat"))]
+    rows = {}
+    for f in sorted(yp, key=lambda q: float(q.parent.name)):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                t, patch, mn, mx, av = line.split()
+                rows[patch] = {"min": float(mn), "max": float(mx), "mean": float(av)}
+    out["y_plus"] = rows
+    out["iec"] = iec(p)
+    for key, z in (("dt_0p5_K", "0.5"), ("dt_1p0_K", "0.975")):
+        out.setdefault("against_iec_pct", {})[key] = 100 * (out["air_rise_K"][z]["mean"] / out["iec"][key] - 1)
+    out["c_cfd"] = out["air_rise_K"]["0.975"]["mean"] / out["air_rise_K"]["0.5"]["mean"]
+    return out
+
+
+PHYSICAL_INPUTS = ("power", "ambient_k", "h_out_wall", "h_out_roof", "emissivity_bars", "emissivity_enclosure")
+_ABSENT = object()
+
+
+def _physical(key, v):
+    """A recorded input in comparable form, _ABSENT if unrecorded, None if malformed.
+
+    The five scalar inputs must be finite numbers (Python or NumPy, not bool). The power record must be a flat
+    mapping of finite numbers that includes total_w; its fields are compared across grids.
+    """
+    if v is _ABSENT:
+        return v
+    if key == "power":
+        if not isinstance(v, dict) or not _finite(v.get("total_w")) or not all(_finite(x) for x in v.values()):
+            return None
+        return {k: float(x) for k, x in v.items()}
+    return float(v) if _finite(v) else None
+
+
+def _regions(cells) -> dict | None:
+    """A per-region cell breakdown as ints if it names exactly make_case.REGIONS (air, bars) with positive whole
+    counts, else None. A mesh with no copper cells cannot give the reported bar temperatures."""
+    if not isinstance(cells, dict) or set(cells) != set(mc.REGIONS):
+        return None
+    out = {k: _whole(v) for k, v in cells.items()}
+    return out if all(v is not None and v > 0 for v in out.values()) else None
+
+
+def grid_fault(res: dict) -> str | None:
+    """Why the three folders are not a refinement sequence, or None.
+
+    The cell counts must be positive whole numbers that increase strictly from coarse to fine, and where a
+    run's setup records its grid name or cell counts they must match the folder and the manifest. Every
+    per-region breakdown that is recorded (setup lattice counts, manifest checkMesh counts) must name exactly
+    the air and bars regions with positive whole counts, add up to the manifest total and agree region by
+    region. Copies of one solution give no evidence of discretization error. The physical inputs
+    (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities) must be recorded, and recorded
+    identically, on all three grids: the five scalars as finite numbers, power as finite fields including
+    total_w. Otherwise the change between grids is not shown to be discretization error alone (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed); an unrecorded input withholds the study.
+    """
+    faults, n = [], []
+    for g in GRIDS:
+        r = res.get(g) or {}
+        c = _whole((r.get("manifest") or {}).get("cells_total"))
+        n.append(c)
+        s = r.get("setup") or {}
+        if "grid" in s and s["grid"] != g:
+            faults.append(f"the {g} folder holds the {s['grid']!r} setup")
+        cs = s.get("cells", _ABSENT)
+        if cs is _ABSENT:
+            cs = None
+        else:                                      # lattice counts per region (make_case.setup)
+            cs = _regions(cs)
+            if cs is None:
+                faults.append(f"the {g} setup region cells are not positive whole counts for {mc.REGIONS}")
+            elif c is not None and sum(cs.values()) != c:
+                faults.append(f"the {g} setup cells do not add up to the manifest total {c}")
+        mcells = (r.get("manifest") or {}).get("cells", _ABSENT)
+        if mcells is not _ABSENT:                  # checkMesh counts per region (make_case.execute)
+            mcells = _regions(mcells)
+            if mcells is None:
+                faults.append(f"the {g} measured region cells are not positive whole counts for {mc.REGIONS}")
+            elif c is None or sum(mcells.values()) != c:
+                faults.append(f"the {g} measured region cells do not add up to the manifest total {c}")
+            elif cs is not None and cs != mcells:
+                faults.append(f"the {g} measured region cells differ from the setup")
+    setups = [(res.get(g) or {}).get("setup") or {} for g in GRIDS]
+    for key in PHYSICAL_INPUTS:
+        vals = [_physical(key, s.get(key, _ABSENT)) for s in setups]
+        if any(v is _ABSENT for v in vals):
+            faults.append(f"the physical inputs are not recorded on every grid ({key})")
+        elif any(v is None for v in vals):
+            faults.append(f"the physical inputs are not finite values on every grid ({key})")
+        elif any(v != vals[0] for v in vals):
+            faults.append(f"the physical inputs differ between grids ({key})")
+    if any(c is None or c <= 0 for c in n):
+        faults.append("cell counts are not positive whole numbers")
+    elif not n[0] < n[1] < n[2]:
+        faults.append(f"cell counts {n} do not increase strictly from coarse to fine")
+    return "; ".join(faults) or None
+
+
+def grid_study(res: dict) -> dict:
+    n = [res[g]["manifest"]["cells_total"] for g in GRIDS]
+    fault = grid_fault(res)
+    items = {
+        "air rise at 0.5 h (K)": lambda r: r["air_rise_K"]["0.5"],
+        "air rise at 0.975 h (K)": lambda r: r["air_rise_K"]["0.975"],
+        "air rise at 0.75 h (K)": lambda r: r["air_rise_K"]["0.75"],
+        "air mean rise (K)": lambda r: r["air_mean_rise_K"],
+        "bar mean rise (K)": lambda r: r["bars_mean_rise_K"],
+        "bar max rise (K)": lambda r: r["bars_max_rise_K"],
+    }
+    out = {"cells": n, "refinement_ratios": [_num(lambda: (n[1] / n[0]) ** (1 / 3)),
+                                             _num(lambda: (n[2] / n[1]) ** (1 / 3))], "items": {}}
+    for name, get in items.items():
+        vals = [get(res[g])["mean"] for g in GRIDS]
+        if fault:
+            u = {"state": f"not established: {fault}", "U_fine_pct": None}
+        else:
+            u = study.uncertainty([(1.0 / x) ** (1 / 3) for x in n], vals)
+        if u["state"] == "no change" and vals[1] != vals[2]:
+            # study.py reads e32 = 0 as "no change", U = 0; with the fine value different, R = e21/0 is undefined
+            u.update(state="not established (coarse equals medium, fine differs)", U_fine_pct=None)
+        # a fine value of 0 gives no percentage (#7225), as study.uncertainty does for U grid (#6339)
+        u_i = _num(lambda: 100 * get(res["fine"])["half_range"] / abs(vals[-1]))
+        u_g = u.get("U_fine_pct")
+        u["U_iterative_fine_pct"] = u_i
+        u["U_numerical_fine_pct"] = math.hypot(u_g, u_i) if u_g is not None and u_i is not None else None
+        out["items"][name] = u
+    return out
+
+
+def figure(res: dict, runs: Path, path: Path) -> None:
+    raw = sorted((runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw"), key=lambda q: float(q.parent.name))
+    if not raw:
+        raise MissingInput(f"{runs}/fine: no cut/T_mid.raw for panel (b); published results left unchanged")
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, (a, b) = plt.subplots(1, 2, figsize=(8.0, 3.6), gridspec_kw={"width_ratios": [1, 1.1]})
+    for g, style in zip(GRIDS, (":", "--", "-")):
+        z = [0.0] + list(LEVELS.values())
+        v = [0.0] + [res[g]["air_rise_K"][f"{q:g}"]["mean"] for q in LEVELS.values()]
+        a.plot(v[1:], z[1:], style, marker="o", ms=3, label=f"CFD {g}")
+    i = res["fine"]["iec"]
+    a.plot([i["dt_0p5_K"], i["dt_1p0_K"]], [0.5, 1.0], "k-", lw=2, label="IEC TR 60890 (calc.)")
+    a.plot([0, i["dt_0p5_K"]], [0, 0.5], "k:", lw=1)
+    a.set_xlabel("Air temperature rise (K)")
+    a.set_ylabel("Height / enclosure height")
+    a.set_ylim(0, 1)
+    a.legend(fontsize=7, loc="lower right")
+    a.set_title("(a) Plane-averaged air rise", fontsize=9)
+    d = np.loadtxt(raw[-1], comments="#")
+    sc = b.tricontourf(d[:, 0], d[:, 2], d[:, 3] - mc.T_AMB, levels=np.linspace(0, 30, 31), cmap="inferno",
+                       extend="max")
+    fig.colorbar(sc, ax=b, label="Rise (K)")
+    b.set_aspect("equal")
+    b.set_xlabel("x (m)")
+    b.set_ylabel("z (m)")
+    b.set_title("(b) Fine grid, plane through the bars", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=110, format="png")
+    plt.close(fig)
+
+
+def _fmt(v, spec: str) -> str:
+    return "not established" if v is None else format(v, spec)
+
+
+def write_md(out: dict, path: Path) -> None:
+    """results.md: the numbers of results.json as tables (written by this script; do not edit)."""
+    g = out["grids"]
+    f = g["fine"]
+    i = f["iec"]
+    recorded = all("window" in g[k] for k in GRIDS)
+    over = (f"the last {out['window_iterations']} iterations" if recorded else
+            f"the last {out['window_iterations']} iterations as intended; these runs did not record the window "
+            "endpoints, so the alignment is not verified")
+    lines = ["# SW-01 results", "",
+             "Written by `reduce.py` from `results.json`; README.md explains the case. Calculation comparison with "
+             f"IEC TR 60890, not a comparison with measurements. Values are means over {over}; ± is half the range "
+             "over that window.", "",
+             "| Quantity | Coarse | Medium | Fine |", "|---|---:|---:|---:|",
+             "| Cells | " + " | ".join(f"{g[k]['manifest']['cells_total']:,}".replace(",", " ") for k in GRIDS) + " |"]
+    for z in ("0.25", "0.5", "0.75", "0.9", "0.975"):
+        lines.append(f"| Air rise at {z} h (K) | " + " | ".join(
+            f"{g[k]['air_rise_K'][z]['mean']:.3f} ± {g[k]['air_rise_K'][z]['half_range']:.3f}" for k in GRIDS) + " |")
+    for lab, key in (("Mean air rise (K)", "air_mean_rise_K"), ("Bar mean rise (K)", "bars_mean_rise_K"),
+                     ("Bar maximum rise (K)", "bars_max_rise_K")):
+        lines.append(f"| {lab} | " + " | ".join(f"{g[k][key]['mean']:.3f}" for k in GRIDS) + " |")
+    def hb(k, key, fmt):
+        v = g[k]["heat_balance"].get(key)
+        return "not recorded" if v is None else format(v, fmt)
+
+    lines += ["| Outer loss, integrated flux (W) | " + " | ".join(hb(k, "outer_surfaces_W", ".2f") for k in GRIDS) + " |",
+              "| Heat balance, integrated flux (%) | " + " | ".join(hb(k, "error_pct", "+.2f") for k in GRIDS) + " |",
+              "| Outer loss, patch-mean estimate (W) | " + " | ".join(
+                  hb(k, "estimate_from_patch_means_W", ".2f") for k in GRIDS) + " |",
+              "| Heat balance, patch-mean estimate, not a gate (%) | " + " | ".join(
+                  hb(k, "estimate_from_patch_means_pct", "+.2f") for k in GRIDS) + " |",
+              "| Bar heat radiated (share) | " + " | ".join(f"{g[k]['radiation']['bars_radiated_share']:.3f}"
+                                                         for k in GRIDS) + " |",
+              "| Radiation closure (W) | " + " | ".join(f"{g[k]['radiation']['closure_W']:+.2f}" for k in GRIDS) + " |",
+              "| y+ mean / max, bars | " + " | ".join(
+                  f"{g[k]['y_plus']['air_to_bars']['mean']:.1f} / {g[k]['y_plus']['air_to_bars']['max']:.1f}"
+                  for k in GRIDS) + " |",
+              "| Run complete (finished, iterations, final window) | " + " | ".join(
+                  {True: "yes", False: "no", None: "not verified (no window record)"}[complete(g[k], k)]
+                  for k in GRIDS) + " |",
+              "| Solver wall time (s), 4 ranks | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
+                                                              for k in GRIDS) + " |",
+              "", "Table 1. Grid study at 145.05 W.", "",
+              "| IEC TR 60890 item | Value |", "|---|---:|",
+              f"| A_e (m²) | {i['A_e_m2']:.3f} |", f"| k (read from Figure 3) | {i['k']:.4f} ± 0.01 |",
+              f"| x; d; c (c assumed) | {i['x']}; {i['d']:.2f}; {i['c']} |",
+              f"| Δt_0.5 (K) | {i['dt_0p5_K']:.2f} ({i['dt_0p5_band_K'][0]:.2f} to {i['dt_0p5_band_K'][1]:.2f}) |",
+              f"| Δt_1.0 (K) | {i['dt_1p0_K']:.2f} |",
+              f"| Fine grid against Δt_0.5; against Δt_1.0 | {_fmt(f['against_iec_pct']['dt_0p5_K'], '+.1f')} %; "
+              f"{_fmt(f['against_iec_pct']['dt_1p0_K'], '+.1f')} % |", "", "Table 2. Calculation and comparison.", "",
+              "| Quantity | Behaviour | U grid (%) | U iteration (%) | U numerical (%) |", "|---|---|---:|---:|---:|"]
+    for name, u in out["grid_study"]["items"].items():
+        ug = "not established" if u.get("U_fine_pct") is None else f"{u['U_fine_pct']:.2f}"
+        un = "not established" if u.get("U_numerical_fine_pct") is None else f"{u['U_numerical_fine_pct']:.2f}"
+        lines.append(f"| {name} | {u['state']} | {ug} | {u['U_iterative_fine_pct']:.2f} | {un} |")
+    lines += ["", "Table 3. Numerical uncertainty, fine grid.", "",
+              "| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h "
+              "| Heat balance, patch-mean estimate, not a gate (%) |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+    for key, r in [("base", g["coarse"])] + list(out["sensitivity_coarse"].items()):
+        lab = r.get("label", "base")
+        lines.append(f"| {lab} | {r['setup']['power']['total_w']:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
+                     f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
+                     f"{_fmt(r['against_iec_pct']['dt_0p5_K'], '+.1f')} % / "
+                     f"{_fmt(r['against_iec_pct']['dt_1p0_K'], '+.1f')} % | "
+                     f"{_fmt(r['heat_balance']['estimate_from_patch_means_pct'], '+.2f')} |")
+    lines += ["", "Table 4. Sensitivity, coarse grid.", "", "Checks on the fine grid: "
+              + "; ".join(f"{k} = {v if not isinstance(v, float) else round(v, 2)}"
+                          for k, v in out["checks_on_fine_grid"].items()) + ".", ""]
+    path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
+def _whole(v) -> int | None:
+    """v as an int if it is a whole finite number (Python or NumPy, not bool), else None."""
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+        return None
+    v = float(v)
+    return int(v) if math.isfinite(v) and v.is_integer() else None
+
+
+def _finite(v) -> bool:
+    return v is not None and not isinstance(v, (bool, np.bool_)) and isinstance(
+        v, (int, float, np.integer, np.floating)) and math.isfinite(float(v))
+
+
+REQUIRED_MONITORS = ("air_rise_K", "air_mean_rise_K", "bars_mean_rise_K", "bars_max_rise_K")
+
+
+def complete(r: dict, key: str) -> bool | None:
+    """Evidence that the run finished and every required monitor covers the expected final window.
+
+    True: the manifest reports the expected iterations, the stored window is the expected one, and every
+    required monitor (five air levels, air mean, bar mean, bar maximum) has that window's samples and finite
+    mean, half-range and drift.
+    False: any of these is shown to be wrong or missing. None: nothing is wrong but the window is not
+    recorded (results reduced before the window was stored), so alignment is not verified.
+    """
+    steps = expected_steps(key)
+    try:
+        check_manifest(r.get("manifest") or {}, steps, key)
+    except IncompleteRun:
+        return False
+    want = window_times(steps)
+    expect = {"first": want[0], "last": want[-1], "samples": len(want)}
+    mons = []
+    for name in REQUIRED_MONITORS:
+        m = r.get(name)
+        if name == "air_rise_K":
+            if not isinstance(m, dict) or set(m) != {f"{z:g}" for z in LEVELS.values()}:
+                return False
+            mons += list(m.values())
+        else:
+            mons.append(m)
+    if not all(isinstance(m, dict) and _whole(m.get("samples")) == expect["samples"]
+               and all(_finite(m.get(f)) for f in ("mean", "half_range", "drift")) for m in mons):
+        return False
+    win = r.get("window")
+    if win is None:
+        return None
+    if not isinstance(win, dict) or any(_whole(win.get(k)) != v for k, v in expect.items()):
+        return False
+    return True
+
+
+def _all(states) -> bool | None:
+    """False if any is False, None if any is unknown, else True."""
+    states = list(states)
+    return False if any(s is False for s in states) else (None if any(s is None for s in states) else True)
+
+
+def _pass(ok: bool | None, evidence: bool | None) -> bool | None:
+    """A pass stands only on complete evidence; a shown failure stands regardless; unknown stays unknown."""
+    if ok is None:
+        return None
+    return ok if (evidence is True or not ok) else None
+
+
+def _num(f) -> float | None:
+    """f() as a float if it can be computed and is finite, else None (a malformed summary gives no verdict)."""
+    try:
+        v = f()
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, AttributeError):
+        return None
+    return float(v) if _finite(v) else None
+
+
+def _pct(num, den) -> float | None:
+    return _num(lambda: 100 * (num / den - 1))
+
+
+def refresh(r: dict) -> None:
+    """Recompute a case's derived percentages from its stored summaries, so a stale cached value cannot stand."""
+    p = r["setup"]["power"]["total_w"]
+    r["iec"] = iec(p)
+    for key, z in (("dt_0p5_K", "0.5"), ("dt_1p0_K", "0.975")):
+        r["against_iec_pct"][key] = _pct(r["air_rise_K"][z]["mean"], r["iec"][key])
+    hb = r["heat_balance"]
+    if hb.get("outer_surfaces_W") is not None or hb.get("error_pct") is not None:
+        hb["error_pct"] = _pct(hb.get("outer_surfaces_W"), p)
+    hb["estimate_from_patch_means_pct"] = _pct(hb.get("estimate_from_patch_means_W"), p)
+    r["c_cfd"] = _num(lambda: r["air_rise_K"]["0.975"]["mean"] / r["air_rise_K"]["0.5"]["mean"])
+
+
+def checks(out: dict) -> dict:
+    """Fine-grid checks. A pass needs complete runs on all grids; the heat balance needs the integrated flux.
+
+    Every checked number is recomputed here from the stored summaries (means, half-ranges, cells, power and
+    integrated loss); the cached grid_study and percentages are not trusted.
+    """
+    res, crit = out["grids"], mc.CFG["pass"]
+    fine = res["fine"]
+    all_complete = _all(complete(res[g], g) for g in GRIDS)
+    u_mid = _num(lambda: grid_study(res)["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"])
+    hb = [res[g]["heat_balance"] for g in GRIDS]
+    integrated = all(h.get("basis") == BASIS_INTEGRATED for h in hb)
+    hb_pct = [_pct(_num(lambda h=h: h["outer_surfaces_W"]), _num(lambda g=g: res[g]["setup"]["power"]["total_w"]))
+              for h, g in zip(hb, GRIDS)]
+    miss = _pct(_num(lambda: fine["air_rise_K"]["0.5"]["mean"]),
+                _num(lambda: iec(fine["setup"]["power"]["total_w"])["dt_0p5_K"]))
+    mid_ok = bool(abs(miss) <= crit["mid_height_rise_within_pct_of_iec"]) if _finite(miss) else None
+    u_ok = bool(u_mid <= crit["grid_uncertainty_mid_height_rise_pct"]) if _finite(u_mid) else None
+    hb_ok = (bool(all(abs(e) <= crit["heat_balance_pct"] for e in hb_pct))
+             if integrated and all(e is not None for e in hb_pct) else None)
+    return {
+        "runs_complete": all_complete,
+        "runs_complete_note": None if all_complete is not None else
+        "not verified: the stored results have no window record, so equal sample counts cannot show that every "
+        "monitor ends at the last iteration; passes that depend on complete runs are withheld",
+        "mid_height_rise_against_iec_pct": miss,
+        "mid_height_rise_within_limit": _pass(mid_ok, all_complete),
+        "numerical_uncertainty_mid_height_pct": u_mid,
+        "numerical_uncertainty_within_limit": _pass(u_ok, all_complete),
+        "heat_balance_pct_all_grids": hb_pct if integrated else None,
+        "heat_balance_within_limit": _pass(hb_ok, all_complete),
+        "heat_balance_note": None if integrated else
+        "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux "
+        "histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates "
+        "(heat_balance.estimate_from_patch_means_pct) do not bound the actual error"}
+
+
+def regate(outdir: str) -> None:
+    """Recompute the grid study, percentages and checks from the stored summaries; rewrite both files.
+
+    Stored heat balances without the integrated basis are marked as patch-mean estimates.
+    """
+    path = Path(outdir) / "results.json"
+    out = json.loads(path.read_text(encoding="utf-8"))
+    for r in [*out["grids"].values(), *out["sensitivity_coarse"].values()]:
+        hb = r["heat_balance"]
+        if hb.get("basis") != BASIS_INTEGRATED and "estimate_from_patch_means_W" not in hb:
+            r["heat_balance"] = {"power_W": hb["power_W"], "outer_surfaces_W": None, "error_pct": None, "basis": None,
+                                 "estimate_from_patch_means_W": hb["outer_surfaces_W"],
+                                 "estimate_from_patch_means_pct": hb["error_pct"], "estimate_note": NOTE_ESTIMATE,
+                                 "bars_solid_side_W": hb["bars_solid_side_W"]}
+        refresh(r)
+    out["grid_study"] = grid_study(out["grids"])
+    out["checks_on_fine_grid"] = checks(out)
+    path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_md(out, Path(outdir) / "results.md")
+
+
+class MissingInput(FileNotFoundError):
+    """A run the published set needs is not in the runs folder; nothing is written."""
+
+
+def main(runs: str, outdir: str) -> None:
+    """Reduce every run, then replace results.json, results.md and profiles.png together.
+
+    The three grids are required, and so is every sensitivity case already in the published results.json,
+    so that a wrong or partial runs folder cannot replace the published set (the raw runs were not kept).
+    All outputs are built in a staging folder unique to this call (under the output folder); the published
+    files change only if all of them succeed, and only that staging folder is removed afterwards.
+    """
+    runs, outdir = Path(runs), Path(outdir)
+    if not outdir.is_dir():
+        raise MissingInput(f"output folder {outdir} does not exist")
+    published = outdir / "results.json"
+    old = json.loads(published.read_text(encoding="utf-8")) if published.exists() else {}
+    need = [*GRIDS, *(old.get("sensitivity_coarse") or {})]
+    missing = [k for k in need if not (runs / k / "manifest.json").is_file()]
+    if missing:
+        raise MissingInput(f"{runs}: no manifest.json for {', '.join(missing)}; published results left unchanged")
+    res = {g: reduce_case(runs / g, expected_steps(g)) for g in GRIDS}
+    out = {"case": "SW-01", "comparison": "calculation comparison with IEC TR 60890; not validation",
+           "window_iterations": WINDOW, "grids": res, "grid_study": grid_study(res)}
+    out["checks_on_fine_grid"] = checks(out)
+    out["sensitivity_coarse"] = {}
+    for key, label in SENSITIVITY.items():
+        if (runs / key / "manifest.json").exists():
+            r = reduce_case(runs / key, expected_steps(key))
+            r["label"] = label
+            out["sensitivity_coarse"][key] = r
+    targets = {n: outdir / n for n in ("results.json", "results.md", "profiles.png")}
+    stage = Path(tempfile.mkdtemp(prefix=".reduce-", dir=outdir))
+    tmp = {n: stage / n for n in targets}
+    try:
+        tmp["results.json"].write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+        write_md(out, tmp["results.md"])
+        figure(res, runs, tmp["profiles.png"])
+        for n in targets:
+            tmp[n].replace(targets[n])
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    print(json.dumps({g: {k: round(res[g]["air_rise_K"][k]["mean"], 3) for k in res[g]["air_rise_K"]}
+                      for g in res}, indent=1))
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1] == "--regate":
+            regate(sys.argv[2])
+        else:
+            main(*sys.argv[1:3])
+    except (MissingInput, IncompleteRun) as e:
+        sys.exit(f"reduce.py: {e}")

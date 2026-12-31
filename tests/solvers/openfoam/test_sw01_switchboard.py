@@ -1,0 +1,961 @@
+"""SW-01 generator and reducer: evidence gates, case safety and the roof correlation (no solver needed).
+
+Review of PR 5875 (round 1): the heat-balance gate must use the integrated exterior flux, a fresh
+run must not touch an existing case, and an incomplete run must not give passing evidence.
+"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+CASE = Path(__file__).resolve().parents[3] / "docs/domains/cfd/runs/sw-01-switchboard-compartment"
+SIGMA = 5.670374419e-8
+
+
+def load(name):
+    sys.path.insert(0, str(CASE))
+    sys.path.insert(0, str(CASE.parent / "common"))
+    spec = importlib.util.spec_from_file_location(f"sw01_{name}", CASE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# --------------------------------------------------------------------------- synthetic run folder
+TA = 308.15
+T_WALL_MEAN = 313.685091                      # coarse grid of results.json: 308.15 + 5.535091
+T_ROOF_MEAN = TA + 8.287451398400037          # coarse grid of results.json
+POWER = 145.04664726562498
+
+
+def _dat(path: Path, rows: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# Time value\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def fake_run(tmp: Path, end: int = 3000, steps: int = 3000, finished: bool = True, last_time: int | None = None,
+             wall_flux_w: float = 146.754034, roof_flux_w: float = 0.0, cells: int = 1000,
+             rise_mid: float = 10.0) -> Path:
+    """A run folder with constant monitor histories every 10 iterations up to ``last_time``."""
+    mc = load("make_case")
+    case = tmp / "fine"
+    last = end if last_time is None else last_time
+    times = range(10, last + 1, 10)
+    setup = {"ambient_k": TA, "power": {"total_w": POWER}, "h_out_wall": 2.61, "h_out_roof": 3.81, "iterations": 800,
+             "emissivity_bars": 0.5, "emissivity_enclosure": 0.9}     # round 7: all six inputs recorded
+    case.mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps(setup), encoding="utf-8")
+    (case / "manifest.json").write_text(json.dumps({"steps": steps, "finished": finished, "cells_total": cells,
+                                                    "wall_s": {"solver": 100.0}}),
+                                        encoding="utf-8")
+    pp = case / "postProcessing"
+    const = {**{n: TA + 10.0 for n in ("Tz0250", "Tz0500", "Tz0750", "Tz0900", "Tz0975", "airMean")},
+             "bars_volAverage": TA + 50.0, "bars_max": TA + 52.0, "T_walls": T_WALL_MEAN, "T_roof": T_ROOF_MEAN}
+    const["Tz0500"] = TA + rise_mid
+    for name, v in const.items():
+        _dat(pp / "air" / name / "0" / "surfaceFieldValue.dat", [f"{t} {v}" for t in times])
+    _dat(pp / "bars/q_bars/0/wallHeatFlux.dat", [f"{t} bars_to_air -1 -1 {-POWER}" for t in times])
+    rows = []
+    for t in times:
+        rows += [f"{t} walls -1 -1 {-wall_flux_w}", f"{t} roof -1 -1 {-roof_flux_w}", f"{t} floor 0 0 0",
+                 f"{t} air_to_bars 1 1 {POWER}"]
+    _dat(pp / "air/q_air/0/wallHeatFlux.dat", rows)
+    assert mc.history(case, "T_walls")[-1][0] == last
+    return case
+
+
+# --------------------------------------------------------------------------- review point 1
+def test_counterexample_wall_split_is_not_a_pass(tmp_path):
+    """Wall halves at 313.685091 +/- 3 K: patch-mean formula gives +0.73 %, the actual flux +1.18 %."""
+    r = load("reduce")
+    a_w = 2.4
+    exact = sum(a_w / 2 * (2.61 * (t - TA) + 0.9 * SIGMA * (t**4 - TA**4)) for t in (T_WALL_MEAN - 3, T_WALL_MEAN + 3))
+    mean_formula = a_w * (2.61 * (T_WALL_MEAN - TA) + 0.9 * SIGMA * (T_WALL_MEAN**4 - TA**4))
+    assert exact - mean_formula == pytest.approx(a_w * 0.9 * SIGMA * (6 * T_WALL_MEAN**2 * 9 + 81), rel=1e-6)
+    roof = 0.36 * (3.81 * (T_ROOF_MEAN - TA) + 0.9 * SIGMA * (T_ROOF_MEAN**4 - TA**4))   # roof held fixed, uniform
+    case = fake_run(tmp_path, wall_flux_w=exact, roof_flux_w=roof)
+    out = r.reduce_case(case, expected_steps=3000)
+    hb = out["heat_balance"]
+    assert hb["basis"].startswith("integrated")
+    assert hb["outer_surfaces_W"] == pytest.approx(exact + roof, rel=1e-9)
+    assert hb["error_pct"] > 1.0
+    assert out["outside"]["loss_roof_W"] == pytest.approx(roof, rel=1e-9)
+    assert hb["estimate_from_patch_means_W"] == pytest.approx(mean_formula + roof, rel=1e-9)
+    assert hb["estimate_from_patch_means_W"] == pytest.approx(146.103225, abs=1e-5)   # +0.7284 %: old gate passed
+    assert hb["outer_surfaces_W"] == pytest.approx(146.754034, abs=1e-5)              # +1.1771 %: above 1 %
+    assert hb["error_pct"] == pytest.approx(1.1771, abs=1e-4)
+
+
+def test_heat_balance_not_established_without_integrated_flux():
+    """The committed runs recorded no per-face exterior flux: no heat-balance pass is issued."""
+    r = load("reduce")
+    stored = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+    checks = r.checks(stored)
+    assert checks["heat_balance_within_limit"] is None
+    assert checks["mid_height_rise_within_limit"] is False                # the nominal miss stands
+    assert checks["mid_height_rise_against_iec_pct"] == pytest.approx(-27.55, abs=0.005)
+    assert checks["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.718, abs=0.001)
+    assert checks["numerical_uncertainty_within_limit"] is None          # round 3: window not recorded
+    assert checks["runs_complete"] is None
+    assert stored["checks_on_fine_grid"] == checks
+
+
+# --------------------------------------------------------------------------- review point 2
+def test_install_fields_keeps_unrelated_files(tmp_path):
+    mc = load("make_case")
+    (tmp_path / "0").mkdir()
+    (tmp_path / "0/keep").write_text("x", encoding="utf-8")
+    (tmp_path / "0.orig").mkdir()
+    with pytest.raises(FileExistsError):
+        mc.install_fields(tmp_path)
+    assert (tmp_path / "0/keep").exists()
+
+
+def test_install_fields_replaces_split_mesh_output(tmp_path):
+    mc = load("make_case")
+    (tmp_path / "0/air").mkdir(parents=True)
+    (tmp_path / "0/cellToRegion").write_text("x", encoding="utf-8")
+    (tmp_path / "0/air/cellToRegion").write_text("x", encoding="utf-8")
+    (tmp_path / "0.orig/air").mkdir(parents=True)
+    (tmp_path / "0.orig/air/T").write_text("T", encoding="utf-8")
+    mc.install_fields(tmp_path)
+    assert (tmp_path / "0/air/T").read_text(encoding="utf-8") == "T"
+    assert not (tmp_path / "0/cellToRegion").exists()
+
+
+def test_fresh_write_rejects_nonempty_target(tmp_path):
+    mc = load("make_case")
+    (tmp_path / "keep").write_text("x", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        mc.write(tmp_path, "coarse", 2.61, 3.81, 10, 4)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["keep"]
+
+
+def test_fresh_write_into_empty_target(tmp_path):
+    mc = load("make_case")
+    s = mc.write(tmp_path / "new", "coarse", 2.61, 3.81, 10, 4)
+    assert s["iterations"] == 10 and (tmp_path / "new/system/controlDict").exists()
+
+
+def test_execute_refuses_existing_decomposition(tmp_path):
+    mc = load("make_case")
+    (tmp_path / "processor0/1000").mkdir(parents=True)
+    with pytest.raises(FileExistsError):
+        mc.execute(tmp_path, 4, None)
+    assert (tmp_path / "processor0/1000").exists()
+
+
+# --------------------------------------------------------------------------- review point 3
+@pytest.mark.parametrize("kw", [{"finished": False}, {"steps": 2990}, {"last_time": 2990}])
+def test_incomplete_run_is_rejected(tmp_path, kw):
+    r = load("reduce")
+    case = fake_run(tmp_path, **kw)
+    with pytest.raises(r.IncompleteRun):
+        r.reduce_case(case, expected_steps=3000)
+
+
+def test_complete_run_uses_common_final_window(tmp_path):
+    r = load("reduce")
+    case = fake_run(tmp_path)
+    out = r.reduce_case(case, expected_steps=3000)
+    assert out["air_rise_K"]["0.5"]["samples"] == 50
+    assert out["window"] == {"first": 2510, "last": 3000, "samples": 50}
+
+
+# --------------------------------------------------------------------------- round 3, point 1
+def _stored():
+    return json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+
+
+def test_stored_grids_without_window_are_not_verified():
+    r = load("reduce")
+    g = _stored()["grids"]
+    assert all("window" not in g[k] for k in r.GRIDS)                    # legacy reduction: no window record
+    assert [r.complete(g[k], k) for k in r.GRIDS] == [None, None, None]
+
+
+@pytest.mark.parametrize("window", [{"first": 2500, "last": 2990, "samples": 50},   # the review's repro
+                                    {"first": 2510, "last": 3000, "samples": 49},
+                                    {"first": 2510.0, "last": float("nan"), "samples": 50},
+                                    {"first": "2510", "last": 3000, "samples": 50},
+                                    {"first": 2510, "last": 3000}, "2510-3000"])
+def test_wrong_window_fails_regate(tmp_path, window):
+    """grids.fine.window shifted to 2500-2990 with a 3000-step manifest: not complete, no uncertainty pass."""
+    r = load("reduce")
+    stored = _stored()
+    stored["grids"]["fine"]["window"] = window
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    r.regate(str(tmp_path))
+    c = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["checks_on_fine_grid"]
+    assert c["runs_complete"] is False
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is False
+
+
+def test_expected_window_on_all_grids_allows_the_pass(tmp_path):
+    r = load("reduce")
+    stored = _stored()
+    for k in r.GRIDS:
+        stored["grids"][k]["window"] = {"first": np.int32(2510), "last": np.int64(3000), "samples": np.int32(50)}
+    assert [r.complete(stored["grids"][k], k) for k in r.GRIDS] == [True, True, True]
+    c = r.checks(stored)
+    assert c["runs_complete"] is True and c["numerical_uncertainty_within_limit"] is True
+    assert type(c["numerical_uncertainty_within_limit"]) is bool
+
+
+@pytest.mark.parametrize("damage", ["drop_level", "drop_bars_max", "short_samples", "nan_samples"])
+def test_missing_or_short_monitor_fails(damage):
+    r = load("reduce")
+    fine = _stored()["grids"]["fine"]
+    fine["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    if damage == "drop_level":
+        del fine["air_rise_K"]["0.9"]
+    elif damage == "drop_bars_max":
+        del fine["bars_max_rise_K"]
+    elif damage == "short_samples":
+        fine["air_mean_rise_K"]["samples"] = 49
+    else:
+        fine["bars_mean_rise_K"]["samples"] = float("nan")
+    assert r.complete(fine, "fine") is False
+
+
+def test_nan_inputs_give_unknown_not_a_verdict():
+    """NaN in the stored summaries the checks are computed from: no verdict either way."""
+    r = load("reduce")
+    stored = _stored()
+    for k in r.GRIDS:
+        stored["grids"][k]["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["mean"] = float("nan")
+    c = r.checks(stored)
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is None
+    assert c["mid_height_rise_against_iec_pct"] is None
+
+
+def test_new_reduction_records_the_window_and_passes_complete(tmp_path):
+    r = load("reduce")
+    out = r.reduce_case(fake_run(tmp_path), expected_steps=3000)
+    assert r.complete(out, "fine") is True
+
+
+# --------------------------------------------------------------------------- round 3, point 2
+def _published(tmp_path):
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    for n in ("results.json", "results.md", "profiles.png"):
+        (outdir / n).write_bytes((CASE / n).read_bytes())
+    return outdir
+
+
+def test_missing_input_leaves_published_results_intact(tmp_path):
+    r = load("reduce")
+    outdir = _published(tmp_path)
+    before = {n: (outdir / n).read_bytes() for n in ("results.json", "results.md", "profiles.png")}
+    with pytest.raises(r.MissingInput):
+        r.main(str(tmp_path / "nonexistent"), str(outdir))
+    assert {n: (outdir / n).read_bytes() for n in before} == before
+    assert sorted(p.name for p in outdir.iterdir()) == sorted(before)
+
+
+def test_missing_published_sensitivity_case_is_refused(tmp_path):
+    """All three grids present but the published sensitivity runs absent: the set is not replaced."""
+    r = load("reduce")
+    outdir = _published(tmp_path)
+    before = (outdir / "results.json").read_bytes()
+    runs = tmp_path / "runs"
+    for g in r.GRIDS:
+        (runs / g).mkdir(parents=True)
+        (runs / g / "manifest.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(r.MissingInput, match="eps_bars_0p1"):
+        r.main(str(runs), str(outdir))
+    assert (outdir / "results.json").read_bytes() == before
+
+
+def test_failed_reduction_leaves_published_results_intact(tmp_path):
+    r = load("reduce")
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "results.json").write_text('{"grids": {}, "sensitivity_coarse": {}}', encoding="utf-8")
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for g in r.GRIDS:                                                      # fine stopped at 2990 of 3000
+        fake_run(tmp_path / f"src_{g}", steps=2990 if g == "fine" else 3000).rename(runs / g)
+    with pytest.raises(r.IncompleteRun):
+        r.main(str(runs), str(outdir))
+    assert sorted(p.name for p in outdir.iterdir()) == ["results.json"]
+    assert (outdir / "results.json").read_text(encoding="utf-8") == '{"grids": {}, "sensitivity_coarse": {}}'
+
+
+def test_cli_missing_input_exits_nonzero(tmp_path):
+    import subprocess
+
+    outdir = _published(tmp_path)
+    before = (outdir / "results.json").read_bytes()
+    p = subprocess.run([sys.executable, str(CASE / "reduce.py"), str(tmp_path / "nonexistent"), str(outdir)],
+                       capture_output=True, text=True)
+    assert p.returncode != 0 and "unchanged" in p.stderr
+    assert (outdir / "results.json").read_bytes() == before
+
+
+def test_expected_steps_from_case_yaml():
+    r = load("reduce")
+    assert [r.expected_steps(g) for g in ("coarse", "medium", "fine")] == [3000, 3000, 3000]
+    assert {r.expected_steps(k) for k in r.SENSITIVITY} == {1500}
+
+
+# --------------------------------------------------------------------------- review point 6
+def test_roof_correlation_transition_of_lloyd_and_moran():
+    mc = load("make_case")
+    assert mc.nu_roof(9e6) == pytest.approx(0.15 * 9e6 ** (1 / 3))       # 31.20, turbulent branch
+    assert mc.nu_roof(9e6) == pytest.approx(31.20, abs=0.01)
+    assert mc.nu_roof(2e6) == pytest.approx(0.54 * 2e6**0.25)
+    with pytest.raises(ValueError):
+        mc.nu_roof(1e4)                                                   # below 2.2e4: outside the source
+
+
+def test_roof_correlation_at_the_transition_and_odd_inputs():
+    """At exactly 8e6 the upper branch is used (30.000, not 28.719), as README reference 10 now states."""
+    mc = load("make_case")
+    assert mc.nu_roof(8e6) == pytest.approx(30.000, abs=1e-9)
+    assert mc.nu_roof(np.float32(2e6)) == pytest.approx(20.307, abs=1e-3)
+    assert mc.nu_roof(np.int32(9_000_000)) == pytest.approx(31.201, abs=1e-3)
+    with pytest.raises(ValueError):
+        mc.nu_roof(float("nan"))
+    with pytest.raises(ValueError):
+        mc.nu_roof(1.7e9)                                                 # above the assumed 1.6e9 bound
+
+
+# --------------------------------------------------------------------------- round 4, point 1
+CELLS = (100776, 211640, 402948)                  # the published lattice totals
+
+
+def _grid_runs(tmp_path, rises, cells=CELLS):
+    """Three complete synthetic grids, wall flux = power, roof flux zero (heat balance exactly 0 %)."""
+    r = load("reduce")
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for g, rise, n in zip(r.GRIDS, rises, cells):
+        fake_run(tmp_path / f"src_{g}", cells=n, rise_mid=rise, wall_flux_w=POWER).rename(runs / g)
+        pp = runs / g / "postProcessing/air"
+        for patch, q in (("walls", 50.0), ("roof", 20.0), ("floor", 0.0), ("air_to_bars", -70.0)):
+            _dat(pp / f"qr_{patch}/0/surfaceFieldValue.dat", [f"{t} {q}" for t in range(10, 3001, 10)])
+        _dat(pp / "yPlus/0/yPlus.dat", ["3000 air_to_bars 0.1 1.0 0.5"])
+    return r, runs
+
+
+def _reduced(tmp_path, rises, cells=CELLS):
+    r, runs = _grid_runs(tmp_path, rises, cells)
+    res = {g: r.reduce_case(runs / g, 3000) for g in r.GRIDS}
+    out = {"grids": res, "grid_study": r.grid_study(res)}
+    return r, out, r.checks(out)
+
+
+def test_coarse_equals_medium_gives_no_uncertainty_pass(tmp_path):
+    """Rises 12, 12, 18 K: the fine change is 100 x 6 / 18 = 33.333 %, R = 6/0; no basis for a 5 % pass."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 18.0))
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["change_fine_pct"] == pytest.approx(100 * 6 / 18)
+    assert u["U_fine_pct"] is None and u["U_numerical_fine_pct"] is None
+    # main's study.py reports "undefined" itself; this branch's older copy needs the local guard
+    assert u["state"] == "undefined" or u["state"].startswith("not established")
+    assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_all_three_equal_is_no_change(tmp_path):
+    """Rises 12, 12, 12 K and constant histories: no grid change, no iterative range, U = 0 and a pass."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["state"] == "no change" and u["U_fine_pct"] == 0.0 and u["U_numerical_fine_pct"] == 0.0
+    assert c["numerical_uncertainty_within_limit"] is True
+
+
+def test_nan_history_and_int32_cells(tmp_path):
+    """A NaN mid-height history is not a complete run (round 6: rejected on reduction, not just unknown);
+    NumPy int32 cell counts give the same result as int."""
+    (tmp_path / "nan").mkdir()
+    with pytest.raises(RuntimeError, match="medium/Tz0500: 50 non-finite"):
+        _reduced(tmp_path / "nan", (12.0, float("nan"), 12.0))
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
+    for g, n in zip(r.GRIDS, CELLS):
+        out["grids"][g]["manifest"]["cells_total"] = np.int32(n)
+        out["grids"][g]["air_rise_K"]["0.5"]["mean"] = 12.0
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] == 0.0 and c["numerical_uncertainty_within_limit"] is True
+
+
+# --------------------------------------------------------------------------- round 4, point 2
+def _windowed():
+    stored = _stored()
+    for k in ("coarse", "medium", "fine"):
+        stored["grids"][k]["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    return stored
+
+
+def test_regate_recomputes_uncertainty_from_summaries(tmp_path):
+    """Fine mid-height half-range 1.0 K: iterative 100 x 1 / 10.44386367 = 9.57500 %, with grid 1.68782 %
+    the numerical uncertainty is (1.68782^2 + 9.57500^2)^0.5 = 9.72262 %, above 5 %; the cached 1.718 % is stale.
+    Grid part: two-ratio order 4.79706, capped at 2, GCI denominator from r21 = 1.239416 (#6169)."""
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["half_range"] = 1.0
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    import subprocess
+
+    p = subprocess.run([sys.executable, str(CASE / "reduce.py"), "--regate", str(tmp_path)], capture_output=True)
+    assert p.returncode == 0, p.stderr
+    out = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    c = out["checks_on_fine_grid"]
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(9.72262, abs=5e-5)
+    assert c["numerical_uncertainty_within_limit"] is False
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["U_iterative_fine_pct"] == pytest.approx(9.57500, abs=5e-5)
+    assert u["U_fine_pct"] == pytest.approx(1.68782, abs=5e-5)
+
+
+def test_checks_ignore_stale_cached_percentages():
+    """Cached mid-height miss 0 % and cached heat balance 0 % with an integrated loss of 160 W: both recomputed."""
+    r = load("reduce")
+    stored = _windowed()
+    stored["grids"]["fine"]["against_iec_pct"]["dt_0p5_K"] = 0.0
+    stored["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"] = 0.0
+    for k in r.GRIDS:
+        stored["grids"][k]["heat_balance"].update(basis=r.BASIS_INTEGRATED, outer_surfaces_W=160.0, error_pct=0.0)
+    c = r.checks(stored)
+    assert c["mid_height_rise_against_iec_pct"] == pytest.approx(-27.5458, abs=5e-5)
+    assert c["mid_height_rise_within_limit"] is False
+    assert c["heat_balance_pct_all_grids"][2] == pytest.approx(100 * (160.0 / POWER - 1))   # +10.3093 %
+    assert c["heat_balance_within_limit"] is False
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.71795, abs=5e-5)
+
+
+def test_regate_of_published_results_is_byte_stable(tmp_path):
+    r = load("reduce")
+    for n in ("results.json", "results.md"):
+        (tmp_path / n).write_bytes((CASE / n).read_bytes())
+    r.regate(str(tmp_path))
+    for n in ("results.json", "results.md"):
+        assert (tmp_path / n).read_bytes() == (CASE / n).read_bytes(), n
+
+
+# --------------------------------------------------------------------------- round 4, point 3
+def _cut(run: Path) -> None:
+    x, z = np.meshgrid(np.linspace(0, 0.6, 5), np.linspace(0, 1, 5))
+    rows = [f"{a} 0.3 {b} {TA + 10 * b}" for a, b in zip(x.ravel(), z.ravel())]
+    _dat(run / "postProcessing/air/cut/3000/T_mid.raw", rows)
+
+
+def _minimal_out(tmp_path):
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "results.json").write_text('{"grids": {}, "sensitivity_coarse": {}}', encoding="utf-8")
+    return outdir
+
+
+def test_cleanup_keeps_files_it_did_not_create(tmp_path, monkeypatch):
+    """A sentinel at out/.profiles.png.tmp and a figure that fails: the sentinel and the published file survive."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    outdir = _minimal_out(tmp_path)
+    (outdir / ".profiles.png.tmp").write_text("another reduction", encoding="utf-8")
+
+    def boom(*a, **k):
+        raise RuntimeError("figure failed")
+
+    monkeypatch.setattr(r, "figure", boom)
+    with pytest.raises(RuntimeError, match="figure failed"):
+        r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == [".profiles.png.tmp", "results.json"]
+    assert (outdir / ".profiles.png.tmp").read_text(encoding="utf-8") == "another reduction"
+
+
+def test_missing_fine_cut_leaves_published_results_intact(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    outdir = _minimal_out(tmp_path)
+    with pytest.raises(r.MissingInput, match="T_mid.raw"):
+        r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == ["results.json"]
+
+
+def test_complete_reduction_replaces_all_and_leaves_no_staging(tmp_path):
+    pytest.importorskip("matplotlib")
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _cut(runs / "fine")
+    outdir = _minimal_out(tmp_path)
+    r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == ["profiles.png", "results.json", "results.md"]
+    out = json.loads((outdir / "results.json").read_text(encoding="utf-8"))
+    assert out["checks_on_fine_grid"]["runs_complete"] is True
+
+
+# --------------------------------------------------------------------------- round 5, point 1
+@pytest.mark.parametrize("cells", [(100776,) * 3, (402948, 211640, 100776), (100776, 211640, 211640), (0, 211640, 402948)])
+def test_one_mesh_or_unrefined_grids_give_no_uncertainty_pass(tmp_path, cells):
+    """One mesh in three folders: ratios (100776/100776)^(1/3) = 1, no discretization evidence, so no grid U
+    and no uncertainty verdict; the midpoint and heat-balance verdicts are unaffected."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0), cells=cells)
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["state"].startswith("not established") and u["U_fine_pct"] is None
+    assert u["U_numerical_fine_pct"] is None
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
+    assert c["mid_height_rise_within_limit"] is True         # 100 x (12 / 14.414434 - 1) = -16.7501 %
+
+
+def test_int32_equal_cells_give_no_uncertainty_pass(tmp_path):
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
+    assert c["numerical_uncertainty_within_limit"] is True
+    for g in r.GRIDS:
+        out["grids"][g]["manifest"]["cells_total"] = np.int32(100776)
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] is None and c["numerical_uncertainty_within_limit"] is None
+
+
+def test_equal_cells_ratio_is_one():
+    r = load("reduce")
+    stored = _windowed()
+    for g in r.GRIDS:
+        stored["grids"][g]["manifest"]["cells_total"] = 100776
+    assert r.grid_study(stored["grids"])["refinement_ratios"] == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("damage", ["coarse_setup_everywhere", "setup_cells_mismatch", "nan_cells", "missing_cells"])
+def test_mislabelled_or_undefined_grid_withholds_the_uncertainty_pass(damage):
+    r = load("reduce")
+    stored = _windowed()
+    assert r.checks(stored)["numerical_uncertainty_within_limit"] is True      # the published 1.718 % basis
+    g = stored["grids"]
+    if damage == "coarse_setup_everywhere":
+        for k in ("medium", "fine"):
+            g[k]["setup"] = json.loads(json.dumps(g["coarse"]["setup"]))
+    elif damage == "setup_cells_mismatch":
+        g["fine"]["setup"]["cells"]["air"] = 98400                             # coarse air cells
+    elif damage == "nan_cells":
+        g["medium"]["manifest"]["cells_total"] = float("nan")
+    else:
+        del g["fine"]["manifest"]["cells_total"]
+    c = r.checks(stored)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is False                          # -27.5458 % still fails
+
+
+# --------------------------------------------------------------------------- round 5, point 2
+def _displace_last(path: Path, new: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = [ln.replace("3000 ", f"{new} ", 1) if ln.startswith("3000 ") else ln for ln in lines]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("monitor", ["air/Tz0500/0/surfaceFieldValue.dat", "air/q_air/0/wallHeatFlux.dat"])
+@pytest.mark.parametrize("new", ["2999.6", "3000.4", "nan"])
+def test_displaced_final_sample_is_incomplete(tmp_path, monitor, new):
+    """A final row at 2999.6 is not iteration 3000 (unit time step): only 49 of 50 window times exist."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _displace_last(runs / "fine/postProcessing" / monitor, new)
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_whole_times_written_as_decimals_are_accepted(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _displace_last(runs / "fine/postProcessing/air/Tz0500/0/surfaceFieldValue.dat", "3000.0")
+    assert r.reduce_case(runs / "fine", 3000)["air_rise_K"]["0.5"]["samples"] == 50
+
+
+# --------------------------------------------------------------------------- round 6, point 1
+def _restart(runs: Path, rel: str, rows: list[str]) -> None:
+    _dat(runs / "fine/postProcessing" / rel, rows)
+
+
+def _full_restart(runs: Path) -> None:
+    """Round 7: a restart writes every monitor; copy each fine history after 2800 into a 2800 folder."""
+    for f in list((runs / "fine/postProcessing").glob("*/*/0/*.dat")):
+        _dat(f.parents[1] / "2800" / f.name,
+             [s for s in f.read_text().splitlines() if not s.startswith("#") and float(s.split()[0]) > 2800])
+
+
+def test_restart_drops_superseded_rows_of_the_older_run(tmp_path):
+    """A restart from 2800 that ends at 2999.6: the older run's 3000 row is superseded and must not fill the
+    window (old valid 2510-2800 = 30 times, new 2810-2990 = 19 times, 49 of 50)."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _full_restart(runs)
+    _restart(runs, "air/Tz0500/2800/surfaceFieldValue.dat",
+             [f"{t} 320.15" for t in range(2810, 3000, 10)] + ["2999.6 320.15"])
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_complete_restart_uses_only_the_new_rows_after_the_boundary(tmp_path):
+    """Restart from 2800 to 3000 at 338.15 K (rise 30 K): window mean (30 x 12 + 20 x 30) / 50 = 19.2 K."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _full_restart(runs)
+    _restart(runs, "air/Tz0500/2800/surfaceFieldValue.dat", [f"{t} 338.15" for t in range(2810, 3001, 10)])
+    m = r.reduce_case(runs / "fine", 3000)["air_rise_K"]["0.5"]
+    assert m["samples"] == 50 and m["mean"] == pytest.approx((30 * 12 + 20 * 30) / 50)
+
+
+@pytest.mark.parametrize("patches", [("walls",), ("roof",), ()])
+def test_restart_flux_needs_both_patches_from_the_active_segment(tmp_path, patches):
+    """The restart writes 2810-3000 but lacks a patch: the older run's patch must not be borrowed."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _full_restart(runs)
+    rows = []
+    for t in range(2810, 3001, 10):
+        rows += [f"{t} {p} -1 -1 {-POWER if p == 'walls' else 0.0}" for p in patches]
+        rows += [f"{t} floor 0 0 0"]
+    _restart(runs, "air/q_air/2800/wallHeatFlux.dat", rows)
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_merge_restarts_keeps_the_restart_time_of_the_older_run():
+    mc = load("make_case")
+    merged = mc.merge_restarts([(0.0, {2790.0: "a", 2800.0: "a", 2810.0: "a"}), (2800.0, {2810.0: "b"})])
+    assert merged == {2790.0: "a", 2800.0: "a", 2810.0: "b"}
+
+
+# --------------------------------------------------------------------------- round 6, point 2
+PHYSICAL = [("emissivity_bars", 0.1), ("emissivity_enclosure", 0.5), ("ambient_k", 300.0),
+            ("h_out_wall", 3.0), ("h_out_roof", 4.0), ("power", {"total_w": 100.0})]
+
+
+@pytest.mark.parametrize("key, coarse", PHYSICAL)
+def test_different_physical_inputs_withhold_grid_uncertainty(tmp_path, key, coarse):
+    """Rises 13.12, 12.1, 12 K would give U = 1.94286 % (a pass); with one coarse input changed the three
+    runs are not one refinement study (ITTC 7.5-03-01-01, 3.3), so no uncertainty verdict is issued."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        s = _stored()["grids"][k]["setup"]
+        s[key] = coarse if k == "coarse" else s[key]
+        (runs / k / "case_setup.json").write_text(json.dumps(s))
+    res = {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}
+    c = r.checks({"grids": res})
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert "physical inputs" in r.grid_study(res)["items"]["air rise at 0.5 h (K)"]["state"]
+
+
+def test_same_physical_inputs_keep_the_uncertainty(tmp_path):
+    """Same published setups on all grids: U = 125 x 0.10 / (12 (r21^2 - 1)) with r21 = 1.239416 = 1.94286 % (GCI denominator from r21, #6169)."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        (runs / k / "case_setup.json").write_text(json.dumps(_stored()["grids"][k]["setup"]))
+    res = {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}
+    c = r.checks({"grids": res})
+    rr = 1.239416
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(125 * 0.10 / (12 * (rr**2 - 1)), rel=1e-4)
+    assert c["numerical_uncertainty_within_limit"] is True
+
+
+def test_physical_input_recorded_on_one_grid_only_is_a_fault():
+    r = load("reduce")
+    stored = _stored()
+    stored["grids"]["coarse"]["setup"].pop("emissivity_bars")
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    stored = _stored()
+    stored["grids"]["fine"]["setup"]["ambient_k"] = float("nan")
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    stored = _stored()
+    stored["grids"]["fine"]["setup"]["ambient_k"] = np.float32(308.15)   # 308.149993896..., not equal
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    assert r.grid_fault(_stored()["grids"]) is None
+
+
+# --------------------------------------------------------------------------- round 6, point 3
+@pytest.mark.parametrize("monitor", ["Tz0250", "airMean", "bars_volAverage", "bars_max"])
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+def test_nonfinite_required_reading_is_incomplete(tmp_path, monitor, bad):
+    """3000 nan in a required monitor: 49 finite readings of 50; the run is not complete."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    f = runs / f"fine/postProcessing/air/{monitor}/0/surfaceFieldValue.dat"
+    lines = f.read_text(encoding="utf-8").splitlines()
+    f.write_text("\n".join(ln.split()[0] + f" {bad}" if ln.startswith("3000 ") else ln for ln in lines) + "\n")
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_nonfinite_flux_reading_is_incomplete(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    f = runs / "fine/postProcessing/air/q_air/0/wallHeatFlux.dat"
+    text = f.read_text()
+    assert "3000 roof -1 -1 -0.0" in text
+    f.write_text(text.replace("3000 roof -1 -1 -0.0", "3000 roof -1 -1 nan"))
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+@pytest.mark.parametrize("field", ["mean", "half_range", "drift"])
+def test_stored_nonfinite_summary_is_not_complete(field):
+    """A stored 0.25 h summary with NaN: complete() is False, so no pass stands."""
+    r = load("reduce")
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.25"][field] = float("nan")
+    assert r.complete(stored["grids"]["fine"], "fine") is False
+    stored["grids"]["fine"]["air_rise_K"]["0.25"][field] = np.float32(1.0)
+    assert r.complete(stored["grids"]["fine"], "fine") is True
+
+
+# --------------------------------------------------------------------------- round 7, point 1
+def _restart_all_but(tmp_path, skip):
+    """Published setups, one restart at 2800 (manifest restarts = 1): every monitor's last 20 rows copied into a
+    2800 folder, except the monitors in ``skip`` (and the end-only yPlus)."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        (runs / k / "case_setup.json").write_text(json.dumps(_stored()["grids"][k]["setup"]))
+    fine = runs / "fine"
+    path = fine / "manifest.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), restarts=1)))
+    for f in list((fine / "postProcessing").glob("*/*/0/*.dat")):
+        if f.parents[1].name in (*skip, "yPlus"):
+            continue
+        _dat(f.parents[1] / "2800" / f.name,
+             [s for s in f.read_text().splitlines() if not s.startswith("#") and float(s.split()[0]) > 2800])
+    return r, runs
+
+
+@pytest.mark.parametrize("skip", ["q_air", "Tz0500", "bars_max"])
+def test_restart_without_a_file_for_one_monitor_is_incomplete(tmp_path, skip):
+    """The review's repro: no q_air (or Tz0500) file in the 2800 restart. The case timeline has the 2800 segment,
+    so the older rows after 2800 are superseded and only 30 of 50 window times remain: no pass of any kind."""
+    r, runs = _restart_all_but(tmp_path, (skip,))
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+    for g in ("coarse", "medium"):                                   # the untouched grids still reduce
+        assert r.reduce_case(runs / g, 3000)["window"]["samples"] == 50
+
+
+def test_restart_with_every_file_still_reduces(tmp_path):
+    r, runs = _restart_all_but(tmp_path, ())
+    grids = {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}
+    c = r.checks({"grids": grids})
+    assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
+    assert c["numerical_uncertainty_within_limit"] is True
+
+
+def test_restored_restart_flux_gives_the_true_balance(tmp_path):
+    """Restart flux at walls -160 W, roof 0: (30 x 145.046647 + 20 x 160) / 50 = 151.027988 W, +4.12374 %."""
+    r, runs = _restart_all_but(tmp_path, ("q_air",))
+    rows = []
+    for t in range(2810, 3001, 10):
+        rows += [f"{t} walls -1 -1 -160.0", f"{t} roof -1 -1 0.0", f"{t} floor 0 0 0", f"{t} air_to_bars 1 1 {POWER}"]
+    _dat(runs / "fine/postProcessing/air/q_air/2800/wallHeatFlux.dat", rows)
+    hb = r.reduce_case(runs / "fine", 3000)["heat_balance"]
+    assert hb["outer_surfaces_W"] == pytest.approx((30 * POWER + 20 * 160) / 50)
+    assert hb["outer_surfaces_W"] == pytest.approx(151.027988, abs=1e-6)
+    assert hb["error_pct"] == pytest.approx(4.12374, abs=1e-5)
+
+
+@pytest.mark.parametrize("count", [2, np.int32(2)])
+def test_manifest_restarts_without_output_folders_is_incomplete(tmp_path, count):
+    r, runs = _restart_all_but(tmp_path, ())
+    path = runs / "fine/manifest.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), restarts=int(count))))
+    with pytest.raises(r.IncompleteRun, match="2 restarts"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+# --------------------------------------------------------------------------- round 7, point 2
+@pytest.mark.parametrize("key", ["emissivity_bars", "emissivity_enclosure", "ambient_k", "power"])
+def test_input_unrecorded_on_every_grid_withholds_the_uncertainty(tmp_path, key):
+    """The review's repro: a physical input absent on all three grids gave 1.574046 %, true. ITTC 7.5-03-01-01
+    holds the other inputs fixed; without the record that is not shown, so no uncertainty verdict."""
+    r = load("reduce")
+    out = _windowed()
+    assert r.checks(out)["numerical_uncertainty_within_limit"] is True
+    for k in r.GRIDS:
+        del out["grids"][k]["setup"][key]
+    if key == "power":                      # no power, no IEC value to refresh: checks() on the stored summaries
+        c = r.checks(out)
+        assert c["mid_height_rise_against_iec_pct"] is None and c["mid_height_rise_within_limit"] is None
+    else:
+        (tmp_path / "results.json").write_text(json.dumps(out))
+        r.regate(tmp_path)
+        c = json.loads((tmp_path / "results.json").read_text())["checks_on_fine_grid"]
+        assert c["mid_height_rise_within_limit"] is False              # -27.5458 % still fails
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_fresh_reduction_without_emissivities_gives_no_uncertainty(tmp_path):
+    """Rises 13.12, 12.1, 12 K with both emissivities unrecorded: was 1.773967 %, true; now not established."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        s = json.loads((runs / k / "case_setup.json").read_text())
+        del s["emissivity_bars"], s["emissivity_enclosure"]
+        (runs / k / "case_setup.json").write_text(json.dumps(s))
+    c = r.checks({"grids": {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}})
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_fake_run_records_all_six_inputs(tmp_path):
+    r = load("reduce")
+    setup = json.loads((fake_run(tmp_path) / "case_setup.json").read_text())
+    assert set(r.PHYSICAL_INPUTS) <= set(setup)
+
+
+# --------------------------------------------------------------------------- round 7, point 3
+@pytest.mark.parametrize("damage", ["copied", "nan", "missing_region", "int32_wrong_sum", "not_a_dict"])
+def test_contradictory_measured_region_cells_withhold_the_uncertainty(damage):
+    """The review's repro: coarse checkMesh counts (98 400 + 2 376 = 100 776) copied into medium and fine,
+    whose totals say 211 640 and 402 948. The records contradict each other, so no grid study."""
+    r = load("reduce")
+    out = _windowed()
+    g = out["grids"]
+    if damage == "copied":
+        for k in ("medium", "fine"):
+            g[k]["manifest"]["cells"] = g["coarse"]["manifest"]["cells"].copy()
+    elif damage == "nan":
+        g["fine"]["manifest"]["cells"]["air"] = float("nan")
+    elif damage == "missing_region":
+        del g["fine"]["manifest"]["cells"]["bars"]
+    elif damage == "int32_wrong_sum":
+        g["fine"]["manifest"]["cells"]["air"] = np.int32(392447)
+    else:
+        g["fine"]["manifest"]["cells"] = 402948
+    assert "region cells" in r.grid_fault(g)
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_region_cells_moved_between_regions_differ_from_the_setup():
+    """Same total 402 948 but 392 447 air + 10 501 bars measured against 392 448 + 10 500 in the setup."""
+    r = load("reduce")
+    g = _windowed()["grids"]
+    g["fine"]["manifest"]["cells"] = {"air": 392447, "bars": 10501}
+    assert "differ from the setup" in r.grid_fault(g)
+
+
+def test_consistent_int32_region_cells_keep_the_uncertainty():
+    r = load("reduce")
+    out = _windowed()
+    for k in r.GRIDS:
+        m = out["grids"][k]["manifest"]
+        m["cells"] = {x: np.int32(v) for x, v in m["cells"].items()}
+    assert r.grid_fault(out["grids"]) is None
+    assert r.checks(out)["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.71795, abs=5e-5)
+
+
+# --------------------------------------------------------------------------- round 8, point 1
+@pytest.mark.parametrize("damage", ["empty_dict", "dict_value", "list", "string", "bool", "none", "nan", "int32_ok"])
+def test_scalar_inputs_must_be_finite_scalars(tmp_path, damage):
+    """The review's repro: emissivity_bars = {} on all three grids gave 1.574046 %, true. No emissivity can be read
+    from an empty object, so the three grids are not shown to share it; uncertainty withheld. int32 is a scalar."""
+    r, out = load("reduce"), _windowed()
+    bad = {"empty_dict": {}, "dict_value": {"value": 0.5}, "list": [0.5], "string": "0.5", "bool": True,
+           "none": None, "nan": float("nan"), "int32_ok": None}[damage]
+    for g in out["grids"].values():
+        if damage == "int32_ok":
+            g["setup"]["h_out_wall"] = np.int32(3)          # same finite scalar on every grid: no fault
+        else:
+            g["setup"]["emissivity_bars"] = bad
+    if damage == "int32_ok":
+        assert r.grid_fault(out["grids"]) is None
+        return
+    assert "physical inputs" in r.grid_fault(out["grids"])
+    (tmp_path / "results.json").write_text(json.dumps(out, default=str))
+    r.regate(tmp_path)
+    c = json.loads((tmp_path / "results.json").read_text())["checks_on_fine_grid"]
+    assert c["mid_height_rise_within_limit"] is False                   # -27.5458 % still fails
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+@pytest.mark.parametrize("damage", ["no_total", "empty", "nan_total", "scalar", "nan_other_field", "bool_total"])
+def test_power_record_needs_a_finite_total(damage):
+    """The review's repro: setup.power.total_w deleted on all grids gave 1.574046 %, true from checks()."""
+    r, out = load("reduce"), _windowed()
+    for g in out["grids"].values():
+        p = g["setup"]["power"]
+        if damage == "no_total":
+            del p["total_w"]
+        elif damage == "empty":
+            g["setup"]["power"] = {}
+        elif damage == "nan_total":
+            p["total_w"] = float("nan")
+        elif damage == "scalar":
+            g["setup"]["power"] = 145.04664726562498
+        elif damage == "nan_other_field":
+            p["per_bar_w"] = float("nan")
+        else:
+            p["total_w"] = True
+    assert "physical inputs" in r.grid_fault(out["grids"])
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_power_fields_still_compared_across_grids():
+    r, out = load("reduce"), _windowed()
+    out["grids"]["coarse"]["setup"]["power"]["resistivity_ohm_m"] *= 1.01
+    assert "differ between grids" in r.grid_fault(out["grids"])
+
+
+def test_fresh_reduction_with_empty_emissivity_gives_no_uncertainty(tmp_path):
+    """Rises 13.12, 12.1, 12 K, emissivity_bars = {} in every case_setup.json: was all four checks true
+    (U = 125 x 0.10 / [12 (1.259839773^2 - 1)] = 1.773967 %); now the uncertainty is not established."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        s = json.loads((runs / k / "case_setup.json").read_text())
+        s["emissivity_bars"] = {}
+        (runs / k / "case_setup.json").write_text(json.dumps(s))
+    c = r.checks({"grids": {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}})
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["heat_balance_within_limit"] is True                     # unrelated checks unchanged
+
+
+# --------------------------------------------------------------------------- round 8, point 2
+@pytest.mark.parametrize("cells", [{"air": 402948, "bars": 0}, {"air": 402949, "bars": -1}, {"air": 402948},
+                                   {"air": 402948, "bars": 0, "x": 0}, {"air": 392448, "copper": 10500},
+                                   {"air": 392448.5, "bars": 10499.5}, {}])
+@pytest.mark.parametrize("where", ["both", "setup", "manifest"])
+def test_region_breakdown_needs_both_regions_positive(tmp_path, cells, where):
+    """The review's repro: fine air 402 948 + bars 0 = 402 948 in setup and manifest gave 1.574046 %, true. The case
+    has an air and a copper region (make_case.REGIONS); a mesh without copper cells cannot give the bar temperatures."""
+    r, out = load("reduce"), _windowed()
+    fine = out["grids"]["fine"]
+    for source in (("setup", "manifest") if where == "both" else (where,)):
+        fine[source]["cells"] = dict(cells)
+    assert "region cells" in r.grid_fault(out["grids"])
+    (tmp_path / "results.json").write_text(json.dumps(out))
+    r.regate(tmp_path)
+    c = json.loads((tmp_path / "results.json").read_text())["checks_on_fine_grid"]
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_published_region_breakdowns_pass_the_new_gate():
+    r, out = load("reduce"), _windowed()
+    for g in out["grids"].values():
+        assert set(g["setup"]["cells"]) == set(g["manifest"]["cells"]) == {"air", "bars"}
+    assert r.grid_fault(out["grids"]) is None
+
+
+@pytest.mark.parametrize("source", ["setup", "manifest"])
+def test_region_breakdown_recorded_as_null_is_a_fault(source):
+    r, out = load("reduce"), _windowed()
+    out["grids"]["fine"][source]["cells"] = None
+    assert "region cells" in r.grid_fault(out["grids"])
+
+
+def test_zero_fine_value_gives_no_percentage_7225():
+    """A fine-grid value of exactly 0 has no percentage: U iteration and U numerical are None, not a
+    ZeroDivisionError (#7225), as study.uncertainty already gives U grid None (#6339)."""
+    r = load("reduce")
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["mean"] = 0.0
+    u = r.grid_study(stored["grids"])["items"]["air rise at 0.5 h (K)"]
+    assert u["U_iterative_fine_pct"] is None
+    assert u["U_numerical_fine_pct"] is None
+    c = r.checks(stored)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    other = r.grid_study(stored["grids"])["items"]["air rise at 0.975 h (K)"]
+    assert other["U_numerical_fine_pct"] == pytest.approx(1.40, abs=0.005)   # the other items are unaffected
