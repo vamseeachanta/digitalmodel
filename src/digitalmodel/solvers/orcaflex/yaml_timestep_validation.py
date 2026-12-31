@@ -163,7 +163,7 @@ def _is_include_entry(node):
 
 
 def _document_shape_issues(root):
-    """Require content and recognizable property-section containers.
+    """Check a composed YAML document for mappings or nonempty include lists.
 
     Source: Orcina, OrcaFlex help, Text data files, Indentation (online,
     retrieved 2026-10-19; no edition stated):
@@ -190,6 +190,8 @@ def _document_shape_issues(root):
     effective = {_key(key): (key, value) for key, value in effective_root.value}
     issues = []
     for name, (key, value) in effective.items():
+        if name is not None and name.casefold() == "general":
+            name = "General"
         if name not in {"General", "Environment"}:
             continue
         if isinstance(value, MappingNode):

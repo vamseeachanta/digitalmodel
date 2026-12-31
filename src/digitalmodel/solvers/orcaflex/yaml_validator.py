@@ -54,6 +54,8 @@ class ValidationResult:
     format_detected: str = ""  # "flat" or "include-based" or "hybrid" or "unknown"
 
     starting_shapes: list[StartingShapeFinding] = field(default_factory=list)
+    # File name -> the UnitsSystem and unit names that file states (#2519).
+    units: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[ValidationIssue]:
@@ -99,6 +101,7 @@ UNCONFIRMED_SECTIONS: frozenset[str] = frozenset({
 })
 
 VALID_TOP_LEVEL_SECTIONS: frozenset[str] = CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
+_SECTION_NAMES = {name.casefold(): name for name in VALID_TOP_LEVEL_SECTIONS}
 
 # Valid top-level keys in include-file fragments (no section wrapper)
 VALID_FRAGMENT_TOP_LEVEL = {
@@ -137,7 +140,12 @@ WAVE_TRAIN_ONLY_PROPERTIES = {
     "WaveSpectrumMaxComponentFrequencyRange",
 }
 
+UNITS_SYSTEMS = ("SI", "US", "User")
+USER_UNIT_KEYS = ("LengthUnits", "MassUnits", "ForceUnits", "TemperatureUnits")
+_UNIT_KEYS = {name.casefold(): name for name in ("UnitsSystem", *USER_UNIT_KEYS)}
+
 KNOWN_GENERAL_PROPS = {
+    *USER_UNIT_KEYS,
     "ImplicitUseVariableTimeStep", "ImplicitVariableMaxTimeStep",
     "UnitsSystem", "StageDuration", "StaticsMinDamping",
     "DynamicsSolutionMethod", "ImplicitConstantTimeStep",
@@ -182,6 +190,78 @@ def _check_water_depth(container, result, filename):
         )
 
 
+def _check_units(
+    root: yaml.MappingNode, loader: yaml.SafeLoader, result: ValidationResult, filename: str,
+) -> dict[str, str]:
+    """Check General mappings or a bare fragment in assignment order (#2519).
+
+    The file's SafeLoader expands merges in the preflighted YAML mapping.
+    Match General and unit keys without regard to case, keeping the values
+    intact. Only exact SI, US and User text selectors or explicit YAML null
+    tokens are valid. Names require nonblank text and a User or unspecified
+    system. Report canonical keys in both diagnostics and the final record.
+    """
+    loader.flatten_mapping(root)
+    # Keep every occurrence. A dictionary would lose earlier assignments.
+    mappings = []
+    has_sections = False
+    for key, section in root.value:
+        if not isinstance(key, yaml.ScalarNode):
+            continue
+        section_name = _SECTION_NAMES.get(key.value.casefold())
+        if section_name is None:
+            continue
+        has_sections = True
+        if section_name == "General" and isinstance(section, yaml.MappingNode):
+            loader.flatten_mapping(section)
+            mappings.append(section)
+    if not has_sections:
+        mappings.append(root)
+
+    system = None
+    names: dict[str, tuple[str, int]] = {}
+    for mapping in mappings:
+        for key, node in mapping.value:
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            name = _UNIT_KEYS.get(key.value.casefold())
+            if name is None:
+                continue
+            line = key.start_mark.line + 1
+            value = node.value
+            text = node.tag == "tag:yaml.org,2002:str" and type(value) is str
+            if name == "UnitsSystem":
+                # SafeLoader would turn a blank or even !!null wrong into None.
+                if node.tag == "tag:yaml.org,2002:null" and value in ("~", "null", "Null", "NULL"):
+                    system = None
+                    continue
+                if not text or value not in UNITS_SYSTEMS:
+                    result.add(Severity.ERROR, f"UnitsSystem must be one of {UNITS_SYSTEMS}, "
+                               f"got {value!r}", file=filename, line=line, prop=name)
+                    return {}
+                if system == "User" and value in ("SI", "US"):
+                    names.clear()
+                system = value
+            else:
+                if not text or not value.strip():
+                    result.add(Severity.ERROR, f"{name} must be a nonblank unit name, got {value!r}",
+                               file=filename, line=line, prop=name)
+                    return {}
+                names[name] = (value, line)
+
+            # Check both orders, including a name before the first selector.
+            if system in ("SI", "US") and names:
+                prop, (_, source_line) = next(iter(names.items()))
+                result.add(Severity.ERROR, f"{prop} needs UnitsSystem: User, got UnitsSystem "
+                           f"{system!r}", file=filename, line=source_line, prop=prop)
+                return {}
+
+    stated = {name: value for name, (value, _) in names.items()}
+    if system is not None:
+        stated["UnitsSystem"] = system
+    return stated
+
+
 def _add_source_issues(result, source_issues, filename):
     """Prefer source locations to legacy diagnostics without losing occurrences."""
     for severity, message, prop, line in source_issues:
@@ -215,7 +295,7 @@ class OrcaFlexYAMLValidator:
         """Validate a single YAML file.
 
         Args:
-            path: Path to the YAML file.
+            path: Path to a UTF-8 YAML model, include list or fragment.
 
         Returns:
             ValidationResult with any issues found.
@@ -249,7 +329,30 @@ class OrcaFlexYAMLValidator:
             if halt:
                 _add_source_issues(result, source_issues, filename)
                 return result
-            data = yaml.safe_load(raw_text)
+            # Keep the pairs and scalar spelling from SafeLoader's composition
+            # step until the unit check has seen every assignment.
+            loader = yaml.SafeLoader(raw_text)
+            try:
+                root = loader.get_single_node()
+                units = {}
+                if isinstance(root, yaml.MappingNode):
+                    units = _check_units(root, loader, result, filename)
+                try:
+                    # Capture even identical top-level keys before dict construction.
+                    # construct_document finishes the same cached child objects.
+                    pairs = loader.construct_pairs(root) if isinstance(root, yaml.MappingNode) else []
+                    data = loader.construct_document(root) if root is not None else None
+                except (ValueError, OverflowError, LookupError, AttributeError) as exc:
+                    # Bad typed scalars (e.g. impossible dates) can bypass
+                    # YAMLError. Keep the more specific unit error if present.
+                    if result.valid:
+                        result.add(Severity.ERROR, f"YAML parse error: {exc}", file=filename)
+                    _add_source_issues(result, source_issues, filename)
+                    return result
+                if units:
+                    result.units[filename] = units
+            finally:
+                loader.dispose()
         except (yaml.YAMLError, RecursionError) as exc:
             # The YAML composer can exhaust recursion before our graph check.
             result.add(Severity.ERROR, f"YAML parse error: {exc}", file=filename)
@@ -280,8 +383,20 @@ class OrcaFlexYAMLValidator:
         fmt = self._detect_format(data)
         result.format_detected = fmt
 
+        # Bare properties keep their value and placement checks even beside
+        # recognized sections. WaterDepth accepts positive finite reals or ~.
+        if isinstance(data, dict):
+            _check_water_depth(data, result, filename)
+            for prop in WAVE_TRAIN_ONLY_PROPERTIES.intersection(data):
+                result.add(
+                    Severity.ERROR,
+                    f"Wave property '{prop}' must be inside a WaveTrains list item, "
+                    f"not at the top level of a {fmt} file",
+                    file=filename, prop=prop,
+                )
+
         if fmt == "flat":
-            self._validate_flat_format(data, result, filename)
+            self._validate_flat_format(pairs, result, filename)
         elif fmt == "include-based":
             self._validate_include_format(data, result, filename, base_dir=path.parent)
         elif fmt == "hybrid":
@@ -329,6 +444,7 @@ class OrcaFlexYAMLValidator:
             file_result = self.validate_file(yml_file)
             result.issues.extend(file_result.issues)
             result.starting_shapes.extend(file_result.starting_shapes)
+            result.units.update(file_result.units)
             if not file_result.valid:
                 result.valid = False
 
@@ -339,7 +455,7 @@ class OrcaFlexYAMLValidator:
     # ------------------------------------------------------------------
 
     def _detect_format(self, data: Any) -> str:
-        """Detect whether file is flat, include-based, fragment, or hybrid.
+        """Classify the decoded YAML root. Only mappings and lists are supported.
 
         Returns:
             One of: "flat", "include-based", "hybrid", "fragment", "unknown".
@@ -357,7 +473,7 @@ class OrcaFlexYAMLValidator:
             return "hybrid"
         elif isinstance(data, dict):
             # Check if it has any recognized top-level sections -> flat
-            has_sections = any(k in VALID_TOP_LEVEL_SECTIONS for k in data)
+            has_sections = any(isinstance(k, str) and k.casefold() in _SECTION_NAMES for k in data)
             if has_sections:
                 return "flat"
             # Otherwise it's a fragment file (e.g. stages, wave params)
@@ -368,9 +484,50 @@ class OrcaFlexYAMLValidator:
     # Flat format validation
     # ------------------------------------------------------------------
 
-    def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate flat YAML format (top-level dict with named sections)."""
-        for key in data:
+    def _validate_flat_format(
+        self, pairs: list[tuple[Any, Any]], result: ValidationResult, filename: str,
+    ) -> None:
+        """Check all decoded section pairs in a flat YAML model.
+
+        Line and vessel sections and their types require lists of mappings.
+        Supplied names must be nonblank text. Include dependencies in any
+        section defer geometry. The geometry selector is the exact key.
+        """
+        # Check original spellings before "lines" can mask a stray "Line".
+        self._check_singular_section_keys(dict(pairs), result, filename)
+        sections: dict[Any, list] = {}
+        objects: dict[str, list[dict]] = {"Vessels": [], "VesselTypes": [], "Lines": [], "LineTypes": []}
+        type_names: dict[str, set[str]] = {"VesselTypes": set(), "LineTypes": set()}
+        for key, section in pairs:
+            if isinstance(key, str):
+                key = _SECTION_NAMES.get(key.casefold(), key)
+            sections.setdefault(key, []).append(section)
+            if key == "General" and isinstance(section, dict):
+                self._validate_general(section, result, filename)
+            elif key == "Environment" and isinstance(section, dict):
+                self._validate_environment(section, result, filename)
+            elif key in objects:
+                if not isinstance(section, list):
+                    result.add(Severity.ERROR, f"{key} must be a list, got {type(section).__name__}",
+                               file=filename, prop=key)
+                    continue
+                for idx, item in enumerate(section):
+                    if not isinstance(item, dict):
+                        result.add(Severity.ERROR, f"{key}[{idx}] must be a dict",
+                                   file=filename, prop=key)
+                        continue
+                    if "Name" not in item:
+                        result.add(Severity.WARNING, f"{key}[{idx}] is missing 'Name'",
+                                   file=filename, prop=key)
+                    elif not isinstance(item["Name"], str) or not item["Name"].strip():
+                        result.add(Severity.ERROR, f"{key}[{idx}] Name must be nonblank text",
+                                   file=filename, prop="Name")
+                    elif key in type_names:
+                        type_names[key].add(item["Name"])
+                    objects[key].append(item)
+
+        reported = {issue.property for issue in result.errors}
+        for key in sections:
             if key in UNCONFIRMED_SECTIONS:
                 result.add(
                     Severity.WARNING,
@@ -379,10 +536,7 @@ class OrcaFlexYAMLValidator:
                     file=filename, prop=key,
                 )
                 continue
-            if key in VALID_TOP_LEVEL_SECTIONS or key == "BaseFile":
-                continue
-            # Check if it looks like a named object declaration (New: pattern)
-            if key == "New":
+            if key in VALID_TOP_LEVEL_SECTIONS or key in ("BaseFile", "New") or key in reported:
                 continue
             result.issues.append(ValidationIssue(
                 Severity.WARNING,
@@ -391,25 +545,18 @@ class OrcaFlexYAMLValidator:
                 file=filename, property=key,
             ))
 
-        if "Environment" in data and isinstance(data["Environment"], dict):
-            self._validate_environment(data["Environment"], result, filename)
+        self._validate_vessel_types(objects["VesselTypes"], result, filename)
+        self._validate_vessels(objects["Vessels"], type_names["VesselTypes"], result, filename)
+        for line_type in objects["LineTypes"]:
+            self._check_invalid_properties(line_type, result, filename)
+        self._validate_lines(objects["Lines"], type_names["LineTypes"], result, filename)
 
-        if "General" in data and isinstance(data["General"], dict):
-            self._validate_general(data["General"], result, filename)
-
-        if "VesselTypes" in data:
-            self._validate_vessel_types(data["VesselTypes"], result, filename)
-
-        if "Vessels" in data:
-            self._validate_vessels(data, result, filename)
-
-        if "LineTypes" in data:
-            self._validate_line_types(data["LineTypes"], result, filename)
-
-        if "Lines" in data:
-            self._validate_lines(data, result, filename)
-
-        for finding in validate_starting_shapes(data):
+        # Lines from every section, and every section for the BaseFile and
+        # includefile search. The selector is the exact General.UnitsSystem
+        # key of the decoded mapping, as on main: line keys are read as on main.
+        model = {"General": dict(pairs).get("General"), "Lines": objects["Lines"],
+                 "source": sections}
+        for finding in validate_starting_shapes(model):
             result.starting_shapes.append(finding)
             if finding.status != "PASS":
                 result.add(
@@ -418,9 +565,6 @@ class OrcaFlexYAMLValidator:
                     f"{finding.status}: {finding.message}",
                     file=filename, prop="StartingShape",
                 )
-
-        # Check for common singular-key mistakes
-        self._check_singular_section_keys(data, result, filename)
 
     # ------------------------------------------------------------------
     # Include-based format validation
@@ -480,20 +624,8 @@ class OrcaFlexYAMLValidator:
     )
 
     def _validate_fragment(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate a fragment file (bare properties, not wrapped in a section)."""
+        """Validate a mapping of bare fragment properties after unit inspection."""
         self._check_invalid_properties_recursive(data, result, filename)
-        _check_water_depth(data, result, filename)
-
-        # Check for wave properties at top level (valid only inside WaveTrains list)
-        for prop in WAVE_TRAIN_ONLY_PROPERTIES:
-            if prop in data:
-                result.add(
-                    Severity.ERROR,
-                    f"Wave property '{prop}' must be inside a WaveTrains list item, "
-                    f"not at the top level of a fragment",
-                    file=filename, prop=prop,
-                )
-
         # Check for common singular-key mistakes (same as flat format checks)
         self._check_singular_section_keys(data, result, filename)
 
@@ -502,7 +634,9 @@ class OrcaFlexYAMLValidator:
         # invented properties that OrcaFlex will reject at load time.
         # WARNING (not ERROR) because the whitelists are not exhaustive.
         for key in data:
-            if key in self._FRAGMENT_KNOWN_KEYS:
+            if key in self._FRAGMENT_KNOWN_KEYS or (
+                isinstance(key, str) and key.casefold() in _UNIT_KEYS
+            ):
                 continue
             if key in WAVE_TRAIN_ONLY_PROPERTIES or key in INVALID_PROPERTIES:
                 continue  # already reported above with a specific message
@@ -553,7 +687,7 @@ class OrcaFlexYAMLValidator:
                     pass
 
     def _validate_general(self, gen: dict, result: ValidationResult, filename: str) -> None:
-        """Validate General section properties."""
+        """Validate the constructed General mapping after unit inspection."""
         self._check_invalid_properties(gen, result, filename)
 
         # StageDuration should be a list of positive numbers
@@ -601,32 +735,11 @@ class OrcaFlexYAMLValidator:
                     file=filename, prop="WaveTrains",
                 )
 
-    def _validate_vessel_types(self, vessel_types: Any, result: ValidationResult, filename: str) -> None:
-        """Validate VesselTypes section structure."""
-        if not isinstance(vessel_types, list):
-            result.add(
-                Severity.ERROR,
-                f"VesselTypes must be a list, got {type(vessel_types).__name__}",
-                file=filename, prop="VesselTypes",
-            )
-            return
-
+    def _validate_vessel_types(
+        self, vessel_types: list[dict], result: ValidationResult, filename: str,
+    ) -> None:
+        """Check property placement in vessel type mappings."""
         for idx, vt in enumerate(vessel_types):
-            if not isinstance(vt, dict):
-                result.add(
-                    Severity.ERROR,
-                    f"VesselTypes[{idx}] must be a dict",
-                    file=filename, prop="VesselTypes",
-                )
-                continue
-
-            if "Name" not in vt:
-                result.add(
-                    Severity.WARNING,
-                    f"VesselTypes[{idx}] is missing 'Name'",
-                    file=filename, prop="VesselTypes",
-                )
-
             for key in (
                 "AMDMethod", "ReferenceOrigin", "ReferenceOriginDatumPosition",
                 "HydrostaticStiffnessMethod",
@@ -648,41 +761,11 @@ class OrcaFlexYAMLValidator:
                     file=filename, prop="VesselType",
                 )
 
-    def _validate_vessels(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate Vessels section and cross-reference VesselTypes."""
-        vessels = data.get("Vessels")
-        if not isinstance(vessels, list):
-            result.add(
-                Severity.ERROR,
-                f"Vessels must be a list, got {type(vessels).__name__}",
-                file=filename, prop="Vessels",
-            )
-            return
-
-        # Collect known vessel type names for cross-referencing
-        known_types: set[str] = set()
-        vt_section = data.get("VesselTypes")
-        if isinstance(vt_section, list):
-            for vt in vt_section:
-                if isinstance(vt, dict) and "Name" in vt:
-                    known_types.add(vt["Name"])
-
+    def _validate_vessels(
+        self, vessels: list[dict], known_types: set[str], result: ValidationResult, filename: str,
+    ) -> None:
+        """Check vessel mappings against the set of nonblank vessel type names."""
         for idx, vessel in enumerate(vessels):
-            if not isinstance(vessel, dict):
-                result.add(
-                    Severity.ERROR,
-                    f"Vessels[{idx}] must be a dict",
-                    file=filename, prop="Vessels",
-                )
-                continue
-
-            if "Name" not in vessel:
-                result.add(
-                    Severity.WARNING,
-                    f"Vessels[{idx}] is missing 'Name'",
-                    file=filename, prop="Vessels",
-                )
-
             # VesselType reference should be a string, not a dict
             vt_ref = vessel.get("VesselType")
             if isinstance(vt_ref, dict):
@@ -700,77 +783,11 @@ class OrcaFlexYAMLValidator:
                     file=filename, prop="VesselType",
                 )
 
-    def _validate_line_types(self, line_types: Any, result: ValidationResult, filename: str) -> None:
-        """Validate LineTypes section structure."""
-        if not isinstance(line_types, list):
-            result.add(
-                Severity.ERROR,
-                f"LineTypes must be a list, got {type(line_types).__name__}",
-                file=filename, prop="LineTypes",
-            )
-            return
-
-        for idx, lt in enumerate(line_types):
-            if not isinstance(lt, dict):
-                result.add(
-                    Severity.ERROR,
-                    f"LineTypes[{idx}] must be a dict",
-                    file=filename, prop="LineTypes",
-                )
-                continue
-
-            if "Name" not in lt:
-                result.add(
-                    Severity.WARNING,
-                    f"LineTypes[{idx}] is missing 'Name'",
-                    file=filename, prop="LineTypes",
-                )
-
-            self._check_invalid_properties(lt, result, filename)
-
-    def _validate_lines(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate Lines section and cross-reference LineTypes."""
-        lines = data.get("Lines")
-        if not isinstance(lines, list):
-            result.add(
-                Severity.ERROR,
-                f"Lines must be a list, got {type(lines).__name__}",
-                file=filename, prop="Lines",
-            )
-            return
-
-        # Collect known object names for connection validation
-        known_objects: set[str] = set()
-        for section in ("Vessels", "6DBuoys", "3DBuoys"):
-            sec = data.get(section)
-            if isinstance(sec, list):
-                for item in sec:
-                    if isinstance(item, dict) and "Name" in item:
-                        known_objects.add(item["Name"])
-
-        known_line_types: set[str] = set()
-        lt_section = data.get("LineTypes")
-        if isinstance(lt_section, list):
-            for lt in lt_section:
-                if isinstance(lt, dict) and "Name" in lt:
-                    known_line_types.add(lt["Name"])
-
+    def _validate_lines(
+        self, lines: list[dict], known_line_types: set[str], result: ValidationResult, filename: str,
+    ) -> None:
+        """Check line mappings against the set of nonblank line type names."""
         for idx, line in enumerate(lines):
-            if not isinstance(line, dict):
-                result.add(
-                    Severity.ERROR,
-                    f"Lines[{idx}] must be a dict",
-                    file=filename, prop="Lines",
-                )
-                continue
-
-            if "Name" not in line:
-                result.add(
-                    Severity.WARNING,
-                    f"Lines[{idx}] is missing 'Name'",
-                    file=filename, prop="Lines",
-                )
-
             # Check LineType reference
             lt_ref = line.get("LineType")
             if lt_ref is not None:
