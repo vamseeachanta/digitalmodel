@@ -1,0 +1,1 @@
+- `common.optimize` rejects encoded text and unordered inputs that can change a design point or its limits. It also rejects durations as iteration counts and counts that overflow SLSQP.

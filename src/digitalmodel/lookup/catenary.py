@@ -32,7 +32,7 @@ The invariants are physical expectations of a grounded catenary:
    one the other way round ("a longer suspended length"); the closed form contradicts
    that wording, and :func:`issue_wording_counts` counts both directions;
 4. an elastic line is never stiffer than an inextensible one: the series horizontal
-   stiffness is not above the geometric (inextensible) stiffness, nor above EA / s.
+   stiffness is not above the geometric (inextensible) stiffness, nor above EA / L.
 
 Every valid cell must also be finite, keep a nonnegative grounded length and a span
 no longer than its arc (``x <= s``).
@@ -44,6 +44,8 @@ import math
 import sys
 from numbers import Integral, Real
 from typing import Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.lookup.invariants import Invariant, Monotone, NotAbove, RowRule
 from digitalmodel.lookup.table import Table, sweep
@@ -86,7 +88,7 @@ _NAN_ROW = {k: math.nan for k in OUTPUTS}
 
 
 def _number(name, value, *, allow_zero=False):
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number")
     try:
         value = float(value)
@@ -99,7 +101,7 @@ def _number(name, value, *, allow_zero=False):
 
 def _axis(name, values):
     # sweep converts to float, which would silently accept bools and numeric text.
-    if isinstance(values, (str, bytes)):
+    if isinstance(values, (str, bytes, bytearray)) or (isinstance(values, memoryview) and values.itemsize == 1):
         raise ValueError(f"{name} must be a numeric sequence")
     try:
         axis = [_number(name, v) for v in values]
@@ -186,7 +188,7 @@ def depth_axis() -> list:
 
 def tension_axis(n: int = 7) -> list:
     """``n`` log-spaced horizontal tensions from 10 to 10,000 kN."""
-    if isinstance(n, bool) or not isinstance(n, Integral) or not 2 <= n <= sys.maxsize:
+    if isinstance(n, (bool, np.timedelta64)) or not isinstance(n, Integral) or not 2 <= n <= sys.maxsize:
         raise ValueError("n must be an integer of at least two within the platform size limit")
     return [round(10 ** (1 + 3 * i / (n - 1)), 9) for i in range(n)]
 
@@ -216,7 +218,8 @@ def build_table(
     """
     if not isinstance(refine, bool):
         raise ValueError("refine must be boolean")
-    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+    if (isinstance(max_cells, (bool, np.timedelta64)) or not isinstance(max_cells, Integral)
+            or max_cells < 1):
         raise ValueError("max_cells must be a positive integer")
     fraction_tol = _number("fraction_tol", fraction_tol, allow_zero=True)
     angle_tol = _number("angle_tol", angle_tol, allow_zero=True)
@@ -295,7 +298,7 @@ def _elastic_not_stiffer(row) -> bool:
 
 def _describe_elastic(row) -> str:
     return (f"k_horizontal {row['k_horizontal_kn_m']:.6g} kN/m above min(k_geometric "
-            f"{row['k_geometric_kn_m']:.6g}, EA/s {row['k_elastic_kn_m']:.6g}) kN/m")
+            f"{row['k_geometric_kn_m']:.6g}, EA/L {row['k_elastic_kn_m']:.6g}) kN/m")
 
 
 def catenary_invariants() -> list:

@@ -27,6 +27,7 @@ import json
 import hashlib
 from dataclasses import replace
 from datetime import date, datetime
+from decimal import ROUND_DOWN, Decimal, localcontext
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -299,6 +300,8 @@ def generate_mt_report(
         internal_pressure=internal_pressure,
         external_pressure=external_pressure,
     )
+    # Keep the report on the same signed floats as the strategy checks.
+    internal_pressure, external_pressure = loads.internal_pressure, loads.external_pressure
     factors = DesignFactors()
 
     # Run pressure-only checks
@@ -1023,7 +1026,7 @@ def _build_contour_chart(
         y=[0, 0],
         mode="markers+text",
         marker=dict(color="#D62728", size=10, symbol="diamond"),
-        text=[f"T<sub>y</sub> = {T_y / 1e3:.0f} kN", f"\u2013T<sub>y</sub>"],
+        text=[f"T<sub>y</sub> = {T_y / 1e3:.6g} kN", f"\u2013T<sub>y</sub>"],
         textposition=["top center", "top center"],
         textfont=dict(size=11),
         name="Yield Tension",
@@ -1035,7 +1038,7 @@ def _build_contour_chart(
         y=[M_p / 1e3, -M_p / 1e3],
         mode="markers+text",
         marker=dict(color="#2CA02C", size=10, symbol="diamond"),
-        text=[f"M<sub>p</sub> = {M_p / 1e3:.0f} kN\u00b7m", f"\u2013M<sub>p</sub>"],
+        text=[f"M<sub>p</sub> = {M_p / 1e3:.6g} kN\u00b7m", f"\u2013M<sub>p</sub>"],
         textposition=["middle right", "middle right"],
         textfont=dict(size=11),
         name="Plastic Moment",
@@ -1054,8 +1057,8 @@ def _build_contour_chart(
             f"{code.value} Von Mises Tension\u2013Moment Interaction<br>"
             f"<sub>OD={OD_mm:.1f} mm, WT={WT_mm:.1f} mm, "
             f"SMYS={smys / 1e6:.0f} MPa, f<sub>d</sub>={f_d}, "
-            f"P<sub>i</sub>={pi / 1e6:.1f} MPa, "
-            f"P<sub>e</sub>={pe / 1e6:.1f} MPa</sub>"
+            f"P<sub>i</sub>={pi / 1e6:.6g} MPa, "
+            f"P<sub>e</sub>={pe / 1e6:.6g} MPa</sub>"
         ),
         xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN\u00b7m)",
@@ -1246,12 +1249,21 @@ def _build_envelope_chart(
 
 def _fmt_mpa(val_pa: Optional[float]) -> str:
     """Format Pa value as MPa string; a missing value reads not evaluated."""
-    return NOT_EVALUATED if is_missing(val_pa) else f"{val_pa / 1e6:.2f}"
+    if is_missing(val_pa):
+        return NOT_EVALUATED
+    mpa = val_pa / 1e6
+    return f"{mpa:.6g}" if 0 < abs(mpa) < 1 else f"{mpa:.2f}"
 
 
-def _fmt_moment(moment_knm: float) -> str:
-    """Retain small bending limits that would round away at 0.1 kN·m."""
-    return f"{moment_knm:.4g}" if 0 < abs(moment_knm) < 10 else f"{moment_knm:.1f}"
+def _fmt_tension_limit(limit_kn: float) -> str:
+    """Round either signed limit toward zero to stay inside the feasible interval."""
+    with localcontext(rounding=ROUND_DOWN):
+        return f"{Decimal.from_float(limit_kn):.6g}"
+
+
+def _fmt_load(load: float) -> str:
+    """Retain small loads that would round away at 0.1 kN or kN·m."""
+    return f"{load:.4g}" if 0 < abs(load) < 10 else f"{load:.1f}"
 
 
 def _fmt_mm(val_m: float) -> str:
@@ -1379,8 +1391,8 @@ def _build_html(
         kp_rows += (
             f"<tr>"
             f"<td>{pt['label']}</td>"
-            f"<td>{pt['T_kN']:.1f}</td>"
-            f"<td>{_fmt_moment(pt['M_kNm'])}</td>"
+            f"<td>{_fmt_load(pt['T_kN'])}</td>"
+            f"<td>{_fmt_load(pt['M_kNm'])}</td>"
             f"<td>{pt['T_ratio']:.3f}</td>"
             f"<td>{pt['M_ratio']:.3f}</td>"
             f"<td>{format_ratio(pt['util'], 3)}</td>"
@@ -1397,9 +1409,9 @@ def _build_html(
                 f"<tr>"
                 f"<td>{cl['name']}</td>"
                 f"<td>{cl['f_d']:.2f}</td>"
-                f"<td>{cl['T_pos_kN']:.1f}</td>"
-                f"<td>{cl['T_neg_kN']:.1f}</td>"
-                f"<td>{_fmt_moment(cl['M_allow_kNm'])}</td>"
+                f"<td>{_fmt_tension_limit(cl['T_pos_kN'])}</td>"
+                f"<td>{_fmt_tension_limit(cl['T_neg_kN'])}</td>"
+                f"<td>{_fmt_load(cl['M_allow_kNm'])}</td>"
                 f"</tr>"
             )
 
@@ -1449,7 +1461,7 @@ def _build_html(
                 moment = _find_limit_bisection(
                     A, Z, sigma_h, material.smys, condition["f_d"], tension, 0.0, "M",
                 )
-                value = _fmt_moment(moment / 1e3) if math.isfinite(moment) else "Infeasible"
+                value = _fmt_load(moment / 1e3) if math.isfinite(moment) else "Infeasible"
                 row += f"<td>{value}</td>"
             envelope_table_html += f"<tr>{row}</tr>"
         envelope_table_html += "</tbody></table>"
@@ -1485,9 +1497,9 @@ def _build_html(
                     f"<tr>{first_col}"
                     f"<td>{lim['name']}</td>"
                     f"<td>{lim['f_d']:.2f}</td>"
-                    f"<td>{lim['T_pos_kN']:.1f}</td>"
-                    f"<td>{lim['T_neg_kN']:.1f}</td>"
-                    f"<td>{_fmt_moment(lim['M_allow_kNm'])}</td>"
+                    f"<td>{_fmt_tension_limit(lim['T_pos_kN'])}</td>"
+                    f"<td>{_fmt_tension_limit(lim['T_neg_kN'])}</td>"
+                    f"<td>{_fmt_load(lim['M_allow_kNm'])}</td>"
                     f"</tr>"
                 )
         ps_table_html += "</tbody></table>"
@@ -1820,18 +1832,18 @@ def _build_html(
                         <tr><td>External Pressure (P<sub>e</sub>)</td><td>{_fmt_mpa(pe)} MPa</td></tr>
                         <tr><td>Net Pressure (P<sub>net</sub>)</td><td>{_fmt_mpa(p_net)} MPa</td></tr>
                         <tr><td>Hoop Stress (&sigma;<sub>h</sub>)</td><td>{_fmt_mpa(sigma_h)} MPa</td></tr>
-                        <tr><td>Closed-end thrust (P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub>)</td><td>{end_thrust(geometry.outer_diameter, geometry.outer_diameter - 2 * geometry.wall_thickness, pi, pe) / 1e3:.1f} kN</td></tr>
+                        <tr><td>Closed-end thrust (P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub>)</td><td>{_fmt_load(end_thrust(D, d_i, pi, pe) / 1e3)} kN</td></tr>
                     </table>
                     <p class="note">{WALL_TENSION_NOTE}</p>
                 </div>
                 <div class="data-group">
                     <h3>Derived Section Properties</h3>
                     <table>
-                        <tr><td>Cross-sectional Area (A)</td><td>{A * 1e4:.2f} cm&sup2;</td></tr>
-                        <tr><td>Section Modulus (Z)</td><td>{Z * 1e6:.2f} cm&sup3;</td></tr>
-                        <tr><td>Second Moment of Area (I)</td><td>{I_val * 1e8:.2f} cm&#8308;</td></tr>
-                        <tr><td>Yield Tension (T<sub>y</sub>)</td><td>{T_y / 1e3:.1f} kN</td></tr>
-                        <tr><td>Plastic Moment (M<sub>p</sub>)</td><td>{M_p / 1e3:.1f} kN&middot;m</td></tr>
+                        <tr><td>Cross-sectional Area (A)</td><td>{A * 1e4:.6g} cm&sup2;</td></tr>
+                        <tr><td>Section Modulus (Z)</td><td>{Z * 1e6:.6g} cm&sup3;</td></tr>
+                        <tr><td>Second Moment of Area (I)</td><td>{I_val * 1e8:.6g} cm&#8308;</td></tr>
+                        <tr><td>Yield Tension (T<sub>y</sub>)</td><td>{T_y / 1e3:.6g} kN</td></tr>
+                        <tr><td>Plastic Moment (M<sub>p</sub>)</td><td>{M_p / 1e3:.6g} kN&middot;m</td></tr>
                     </table>
                 </div>
             </div>
