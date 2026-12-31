@@ -220,15 +220,24 @@ def test_repository_inventory_is_current_and_explicitly_bounded(auditor):
             "orcaflex-reproduce", "orcawave-batch", "aqwa-external-force"} <= ids
 
 
-def test_worker_pool_pin_has_a_review_in_the_history(auditor):
+@pytest.mark.parametrize("entry_id, filename", [
+    ("ghs-sentinel", "runner.py"),
+    ("orcaflex-reproduce", "orcaflex_reproduce.py"),
+    ("orcawave-batch", "orchestrator.py"),
+    ("aqwa-external-force", "aqwa_utilities.py"),
+    ("orcaflex-pool", "parallel_runner.py"),
+    ("openfoam-detached", "runner.py"),
+    ("calculix-chain", "fem_chain.py"),
+])
+def test_source_pin_has_a_review_in_the_history(auditor, entry_id, filename):
     """A digest refresh alone cannot record the review required by #5461."""
     docs = ROOT / "docs/validation"
     inventory = auditor["load_inventory"](docs / "solver-cleanup-inventory.json")
-    pool = next(entry for entry in inventory["entries"] if entry["id"] == "orcaflex-pool")
-    source, = pool["sources"]
+    entry = next(row for row in inventory["entries"] if row["id"] == entry_id)
+    source, = [item for item in entry["sources"] if Path(item["path"]).name == filename]
     history = (docs / "solver-cleanup-audit.md").read_text(encoding="utf-8")
     revisions = history.split("## Revision history", 1)[1].split("\n## ", 1)[0]
     assert any(
-        line.startswith("|") and pool["id"] in line and source["sha256"][:12] in line
+        line.startswith("|") and entry_id in line and source["sha256"][:12] in line
         for line in revisions.splitlines()
-    ), "Review the worker pool and record its digest prefix in the revision history."
+    ), f"Review {entry_id} and record its digest prefix in the revision history."

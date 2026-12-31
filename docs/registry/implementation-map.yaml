@@ -13868,8 +13868,8 @@ families:
   - search: constants_or_keys
     matching_files: 88
   reconciliation:
-    matched_definitions: 1308
-    unresolved_definitions: 1258
+    matched_definitions: 1301
+    unresolved_definitions: 1251
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: wave-spectra
@@ -22431,18 +22431,6 @@ families:
     file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     body_sha256: 7464c4afa03e3e80fe37a89f84a822bc2c965851fdb8ead8267033d8be079017
   - path: *a339539e833
-    symbol: _cathode_potential
-    line: 528
-    kind: function
-    what: *a0dda86fbaf
-    signals: *aac6a17f29b
-    relation: independent
-    module: *a1ee70e6de2
-    file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
-    delegates_to:
-    - &a71de94861f {path: *a339539e833, symbol: _o2_reduction_density}
-    body_sha256: 978d85e048c55ec87c867d38a1f8efd53a8810fedd29c78c6f6e0e43e175fe0a
-  - path: *a339539e833
     symbol: galvanic_corrosion
     line: 549
     kind: function
@@ -22453,8 +22441,7 @@ families:
     file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     delegates_to:
     - {path: *a339539e833, symbol: _anode_potential}
-    - {path: *a339539e833, symbol: _cathode_potential}
-    - *a71de94861f
+    - &a71de94861f {path: *a339539e833, symbol: _o2_reduction_density}
     body_sha256: 3baeb299179a1df125ae82ab16e0010f03e0459ca6bb0e2fb0700cc503b69cc6
   - path: src/digitalmodel/cathodic_protection/cp_survey.py
     symbol: attenuation_analysis
@@ -26176,8 +26163,8 @@ families:
   - search: constants_or_keys
     matching_files: 8556
   reconciliation:
-    matched_definitions: 919
-    unresolved_definitions: 767
+    matched_definitions: 918
+    unresolved_definitions: 766
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: &a07dc977c19 dnv-rp-e305-on-bottom-stability
@@ -26523,8 +26510,8 @@ families:
   - search: constants_or_keys
     matching_files: 518
   reconciliation:
-    matched_definitions: 554
-    unresolved_definitions: 537
+    matched_definitions: 553
+    unresolved_definitions: 536
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: linear-wave-kinematics

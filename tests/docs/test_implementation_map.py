@@ -44,6 +44,16 @@ def test_implementation_map_references(map_document, sources):
             "Implementation map snapshot has %s staleness diagnostics; run the generator to inspect drift.", len(stale))
 
 
+def test_unresolved_counts_follow_the_recorded_candidates(map_document):
+    """Moving several helpers to one definition changes the family totals."""
+    for family in map_document["families"]:
+        pending = sum(
+            row.get("disposition") == "needs_review" and family["id"] in row["families"]
+            for row in map_document["rejected_candidates"]
+        )
+        assert family["reconciliation"]["unresolved_definitions"] == pending, family["id"]
+
+
 def test_ocimf_snapshot_has_one_canonical_implementation(map_document):
     """The removed twin must not survive as duplicate canonical evidence."""
     path = "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"

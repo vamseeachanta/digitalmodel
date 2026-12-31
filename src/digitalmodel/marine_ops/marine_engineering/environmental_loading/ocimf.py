@@ -243,6 +243,12 @@ class _CoefficientInterpolator:
                 bounds_error=False,
                 fill_value=None,
             )
+            # Even finite endpoints can overflow when SciPy forms a span.
+            # Keep single points on the batch path for unusable axes.
+            self._finite_grid = np.isfinite(grid).all() and all(
+                np.isfinite(float(axis[-1]) - float(axis[0]))
+                for axis in (self._headings, self._displacements)
+            )
             self._mode = 'regular'
             return
 
@@ -280,6 +286,18 @@ class _CoefficientInterpolator:
         points_array = np.asarray(points, dtype=float)
         if points_array.ndim == 1:
             points_array = points_array.reshape(1, 2)
+
+        # At a tabulated heading and displacement the grid already holds
+        # the mean for duplicate samples. Avoid six SciPy calls per lookup.
+        if self._mode == 'regular' and self._finite_grid and points_array.shape == (1, 2):
+            heading, displacement = points_array[0]
+            i = self._headings.searchsorted(heading)
+            j = self._displacements.searchsorted(displacement)
+            if (
+                i < self._headings.size and self._headings[i] == heading
+                and j < self._displacements.size and self._displacements[j] == displacement
+            ):
+                return np.array([self._regular.values[i, j]])
 
         result_shape = points_array.shape[:-1]
         clipped = self._clip_points(points_array.reshape(-1, 2))
