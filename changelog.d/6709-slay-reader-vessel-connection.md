@@ -1,0 +1,1 @@
+- The S-lay layout reader now refuses a vessel whose Connection is not Free or Fixed (an Anchored vessel or one on a parent object is not in global axes), duplicate or unnamed support coordinate systems, and non-mapping support entries (#6709 follow-up).

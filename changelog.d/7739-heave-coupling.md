@@ -1,0 +1,1 @@
+- Heave natural period with riser tensioner stiffness and deck air gap in the design wave (#7739).

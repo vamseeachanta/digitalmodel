@@ -1,0 +1,1 @@
+- On-bottom stability tests: the #6253 and E305 hand values now match the tests' own inputs (5930.571 and 3106.902 N/m at KC 0.283 and 0.566; 2949.367 N/m), pinned at rel 1e-6 and checked against independent arithmetic. No module number changed.

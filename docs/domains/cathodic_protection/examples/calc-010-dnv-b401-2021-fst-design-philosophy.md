@@ -37,7 +37,7 @@ Exposed) using DNV-RP-B401 §7.8–7.9 methodology. That calculation is the prim
 target and is captured in full below. The design code for the example calc is identified as
 DNV-RP-B401 (references to §7.9.3, §7.9.4, §7.9.5, §7.8.3 appear explicitly in the source
 table). The current density values used (200 mA/m² bare steel, initial/mean/final) match ABS
-GN Ships 2017 rather than DNV-RP-B401 Table 10-1 — this is noted in Gaps Found.
+GN Ships 2017 rather than DNV-RP-B401 Table 8-1 — this is noted in Gaps Found.
 
 Regulatory context: ABS Class (statutory), IMO Gas Carrier Code (via ABS), CSA Z662 (no
 specific hull CP requirements; coating selection provisions applicable), CSA EXP276.2
@@ -156,8 +156,8 @@ Reference draft for preliminary CP calculation: 15 m (the largest submerged surf
 
 **Reproduction note (this branch, `DNV_RP_B401_offshore` route, edition "2021", cfg below):**
 with the hull as one submerged Category III zone at 10 °C (temperate) in the 0–30 m band, the
-values come from DNV-RP-B401 Tables 10-1 / 10-2 / 10-4 as of #2207: 0.200 / 0.100 / 0.130 A/m²
-and f_ci / f_cm / f_cf = 0.020 / 0.260 / 0.500 at 40 yr (Table 10-4 CAT III, 0–30 m:
+values come from DNV-RP-B401 Tables 8-1 / 8-2 / 8-4 as of #2207: 0.200 / 0.100 / 0.130 A/m²
+and f_ci / f_cm / f_cf = 0.020 / 0.260 / 0.500 at 40 yr (Table 8-4 CAT III, 0–30 m:
 a = 0.02, b = 0.012/yr), where the source uses 200 mA/m² for all three stages with fci 0.02 and
 0.005/yr (fcm 0.12, fcf 0.22). The code returns an initial current demand of 53.784 A —
 identical to the source (both 0.200 × 0.02 × 13 446.04) — and mean / final demands of 349.6 /
@@ -218,7 +218,7 @@ cfg = {
             "coating_type": "glass_flake_reinforced_epoxy",
             "coating_coverage": 1.0,             # 100% coated
             # Router zone: whole submerged hull at 15 m draft, 0-30 m band. Category III
-            # (Table 10-4, 0-30 m: a = 0.02, b = 0.012/yr) is the closest router category to
+            # (Table 8-4, 0-30 m: a = 0.02, b = 0.012/yr) is the closest router category to
             # the source's high-integrity coating (fci 0.02, 0.005/yr); see Reproduction note.
             "zones": [
                 {"zone": "submerged", "area_m2": 13446.04, "coating_category": "III"},
@@ -319,7 +319,7 @@ print("Anode resistance (ohm):", result["anode_resistance_ohm"])
   The B401 route is `DNV_RP_B401_offshore`; the edition is selected with
   `design_data.edition` (requires #2207 or later). The cfg above runs through that route.
 - **Current density table conflict**: The example calculation uses 200 mA/m² bare steel
-  current density values from ABS GN Ships 2017, not DNV-RP-B401 2021 Table 10-1 values.
+  current density values from ABS GN Ships 2017, not DNV-RP-B401 2021 Table 8-1 values.
   The DNV_RP_B401_2021 route must clarify which standard's current density table applies
   for FST hull (ship hull) geometry, or accept user-supplied values.
 - **Coating breakdown formula**: The source uses a linear annual-rate model

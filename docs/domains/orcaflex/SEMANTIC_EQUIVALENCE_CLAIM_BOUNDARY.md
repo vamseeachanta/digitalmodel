@@ -124,8 +124,8 @@ When any of these reconciliations fail, the test emits a human-readable diff. Th
 
 | L-level | Where it runs | Marker |
 |---|---|---|
-| L1 (loadable) | dev-primary CI; gated by `uv run pytest tests/solvers/orcaflex/` | none — runs by default |
-| L2 (behavioral) | dev-primary if no OrcFxAPI dependency in the assertion path; otherwise licensed-win-1 | `@pytest.mark.licensed_win_1` (when OrcFxAPI statics required) |
+| L1 (loadable) | Unlicensed development CI; gated by `uv run pytest tests/solvers/orcaflex/` | none — runs by default |
+| L2 (behavioral) | Unlicensed development workstation if no OrcFxAPI dependency in the assertion path; otherwise licensed-win-1 | `@pytest.mark.licensed_win_1` (when OrcFxAPI statics required) |
 | L3 (semantic identity) | not currently attainable; no enforcement | n/a |
 
 ### 3.3 Cross-references
@@ -155,7 +155,7 @@ When a contributor wants to upgrade a model's claimable level (e.g. add a new fa
    - `name`, `family`, `builder_track`, `highest_validated_level: L1`
    - `test_enforcing: <path>`
    - `known_diffs: [<list of C1/C2/C3 diffs with property names>]`
-6. PR review: confirm `test_skip_list_reconciliation.py` still passes; confirm the test runs in dev-primary CI.
+6. PR review: confirm `test_skip_list_reconciliation.py` still passes; confirm the test runs in unlicensed development CI.
 
 ### 4.2 Promote L1 → L2
 

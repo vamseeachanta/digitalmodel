@@ -16,6 +16,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import non_negative, positive
 from digitalmodel.naval_architecture.reference_constants import (
     RHO_SEAWATER_KG_M3 as RHO_SW,
@@ -124,13 +125,23 @@ def estimate_rig_hull_dimensions(
 
 
 def classify_rig_hull_geometry(loa_m: float, beam_m: float) -> str:
-    """Classify a hull family from measured LOA/beam geometry."""
-    if loa_m <= 0 or beam_m <= 0:
-        raise ValueError("loa_m and beam_m must be positive")
+    """Classify a hull family from measured LOA/beam geometry.
+
+    ``loa_m`` and ``beam_m`` must be finite real numbers greater than zero
+    (Python or NumPy); booleans, complex values, text and None are refused.
+    LOA/beam <= 2.5 is ``semi_sub`` and >= 3.0 is ``ship_shape``; a ratio
+    within rel_tol=1e-9 of either limit counts as on it.
+    """
+    loa_m = validate.positive("loa_m", loa_m)
+    beam_m = validate.positive("beam_m", beam_m)
     aspect_ratio = loa_m / beam_m
-    if aspect_ratio <= _SEMI_SUB_MAX_ASPECT_RATIO:
+    if aspect_ratio <= _SEMI_SUB_MAX_ASPECT_RATIO or math.isclose(
+        aspect_ratio, _SEMI_SUB_MAX_ASPECT_RATIO, rel_tol=1e-9
+    ):
         return "semi_sub"
-    if aspect_ratio >= _SHIP_MIN_ASPECT_RATIO:
+    if aspect_ratio >= _SHIP_MIN_ASPECT_RATIO or math.isclose(
+        aspect_ratio, _SHIP_MIN_ASPECT_RATIO, rel_tol=1e-9
+    ):
         return "ship_shape"
     return "ambiguous"
 
@@ -247,21 +258,21 @@ def _matched_hull_family(hull_id: str) -> str:
 
 
 def _coerce_positive_number(value: Any) -> Optional[float]:
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, (int, float)):
-        result = float(value)
-        return result if result > 0 else None
+    """Return a finite positive float from a record cell, or None.
+
+    Accepts Python and NumPy real numbers and numeric text. NaN, infinity,
+    zero, negatives, booleans, complex values, masked entries and other
+    text give None, so one bad cell drops its record rather than the batch.
+    """
     if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
         try:
-            result = float(stripped)
+            value = float(value.strip())
         except ValueError:
             return None
-        return result if result > 0 else None
-    return None
+    try:
+        return validate.positive("value", value)
+    except (TypeError, ValueError):
+        return None
 
 
 def block_coefficient(

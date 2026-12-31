@@ -1,0 +1,1 @@
+- AGENTS.md and README.md open with the repository Objective section (#7647); the previous AGENTS.md objective text is kept under Mission.

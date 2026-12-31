@@ -14,6 +14,7 @@ in #1978. Refs #1980 and #1528.
 |---|---|---|
 | 1 | 2026-10-19 | Add motion-enabled preparation and evidence assessment because a static hold does not establish run-up clearance. |
 | 2 | 2026-10-25 | Retain liquid boundary settings in input digests and preserve completed variants during subset reduction to prevent reuse of mismatched evidence or loss of other records. |
+| 3 | 2026-12-27 | Evaluate the volume check with the shared `relative_error` operator in exact arithmetic and return its record (#8980): a sample exactly on the limit now passes the inclusive comparator, where float rounding had failed it (100.7 against 100 m3 at 0.7 %). The tolerance value is unchanged. |
 
 ## Scope and inputs
 
@@ -53,7 +54,7 @@ empirical amplification factor:
 |---|---|---|
 | Liquid volume | `V(t) = integral(alpha.water dV)` | OpenFOAM v2312, `volFieldValue`, `volIntegrate` operation [1] |
 | Signed deviation | `d(t) = 100*(V(t)-V0)/V0` in percent | Relative change definition; percent is a fraction multiplied by 100 |
-| Volume check | `max(abs(d(t))) <= tolerance_pct` | Existing `ExtractionConfig.mass_balance_rtol` in `time_history.py`; the study converts it to percent |
+| Volume check | `abs(V(t)-V0)/V0 <= tolerance_pct/100` for every sample, shared `relative_error` operator in exact arithmetic; the criterion record is returned as `volume_criterion` | Existing `ExtractionConfig.mass_balance_rtol` in `time_history.py`; the study converts it to percent |
 | Nominal depth | `h = F*H` | Rectangular prism: `V0 = F*L*W*H = L*W*h`, cancelling plan area |
 | Nominal freeboard | `b = H-h` | Difference of roof and nominal free-surface elevations |
 | Peak run-up | `eta_max = z_max-h` | Definition of excursion above nominal level, in tank coordinates |
@@ -175,6 +176,8 @@ Hand calculation: `h = 0.8*10 = 8.0 m`, `b = 10-8 = 2.0 m`,
 `100, 98, 100, 100, 100 m3`, endpoint drift is still 0.0 % but the maximum
 loss is `100*(100-98)/100 = 2.0 %`; conservation fails. For `z_max = 10.0 m`,
 clearance is 0.0 m and headroom fails even if the inventory is constant.
+A sample on the limit passes: `abs(100.7-100)/100 = 0.007` equals a 0.7 % limit
+exactly, and the comparator is `<=`; `100.70001 m3` fails.
 These calculations are repeated independently in `test_vent_runup.py`.
 
 ## Remedy and remaining execution

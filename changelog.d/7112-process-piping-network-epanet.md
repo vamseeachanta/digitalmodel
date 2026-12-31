@@ -1,0 +1,1 @@
+- The process_piping module report revision G checks `solve_network` against EPANET 2.2 on the EPANET Example Network 1 pipe loops: the largest flow difference is 0.038 % (pipe 21) and the largest head difference is 2.3 mm (node 32), against regression tolerances of 0.1 % and 5 mm (part of #7112).

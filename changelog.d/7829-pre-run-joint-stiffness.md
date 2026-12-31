@@ -1,0 +1,1 @@
+- `static_dynamic_joint_rotation` takes `pre_run_joint_stiffness` for the 10° pre-run; 24 and 77 kNm/deg reproduce the #7829 golden `K` row to 2e-8 (part of #7829).

@@ -24,6 +24,15 @@ neglected. The inverse :func:`dent_depth_for_energy` assumes the whole energy
 goes into denting, so it gives an upper bound on the dent, not an energy share
 between the vessel and the installation.
 
+:func:`residual_axial_after_impact` passes the dent depth into the Cho (1987)
+residual axial screen, :mod:`digitalmodel.structural.jacket_topside.dented_axial_screen`.
+Cho normalises by the mid-wall diameter D - t; Eq. (3.6) is taken here with D
+as the outer diameter. That reading is assumed, not established: the publisher
+copy (read 26 Dec 2026) defines D in Sec. 1.6 Symbols, page 8, only as the
+diameter of circular sections, and Sec. 3.6 does not say outer or mid-wall.
+Every dent result carries ``diameter_status`` and ``diameter_basis``. The
+hand-off converts w_d/D to w_d/(D - t) and D/t to (D - t)/t.
+
 The curve constants are keyed by edition in :data:`DENT_CURVES`; an edition not
 held there is refused. This is a screening calculation; no structural
 acceptance is implied.
@@ -35,6 +44,12 @@ import math
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping, Sequence
+
+from digitalmodel.structural.jacket_topside.dented_axial_screen import (
+    DentedAxialInput,
+    DentedAxialResult,
+    screen_dented_axial,
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +64,14 @@ class DentCurve:
     c2_offset: float
     b_over_d_max: float
     dent_ratio_max: float
+    diameter_reading: str
+    diameter_status: str
+    diameter_locator: str
+
+    @property
+    def diameter_basis(self) -> str:
+        return (f"D read as the {self.diameter_reading} diameter "
+                f"({self.diameter_status}); {self.diameter_locator}")
 
 
 DENT_CURVES: Mapping[str, DentCurve] = MappingProxyType({
@@ -64,6 +87,13 @@ DENT_CURVES: Mapping[str, DentCurve] = MappingProxyType({
         c2_offset=3.5,
         b_over_d_max=2.0,
         dent_ratio_max=0.5,
+        diameter_reading="outer",
+        diameter_status="assumed",
+        diameter_locator=(
+            "DNV-RP-C204 (October 2010) Sec. 1.6 Symbols, page 8, defines D "
+            "only as the diameter of circular sections; Sec. 3.6 does not "
+            "say outer or mid-wall"
+        ),
     ),
 })
 DEFAULT_EDITION = "DNV-RP-C204:2010-10"
@@ -186,10 +216,12 @@ def dent_energy_j(inp: TubularDentInput, dent_depth_m: float) -> float:
 @dataclass(frozen=True)
 class DentForEnergyResult:
     dent_depth_m: float
-    dent_depth_ratio: float  # w_d / D, the input to dented_axial_screen
+    dent_depth_ratio: float  # w_d / D (outer); Cho uses w_d / (D - t)
     resistance_n: float
     energy_j: float
     citation: str
+    diameter_status: str
+    diameter_basis: str
     note: str = (
         "All energy assigned to local denting: an upper bound on the dent. "
         "DNV-RP-C204 Sec. 3.6 says denting is small for typical jacket braces."
@@ -227,6 +259,61 @@ def dent_depth_for_energy(
         resistance_n=dent_resistance_n(inp, w),
         energy_j=e,
         citation=inp.curve.citation,
+        diameter_status=inp.curve.diameter_status,
+        diameter_basis=inp.curve.diameter_basis,
+    )
+
+
+@dataclass(frozen=True)
+class ImpactResidualAxialResult:
+    """Dent from impact energy and the Cho (1987) residual axial screen."""
+
+    dent: DentForEnergyResult
+    axial_input: DentedAxialInput
+    axial: DentedAxialResult
+
+
+def residual_axial_after_impact(
+    inp: TubularDentInput,
+    energy_j: float,
+    *,
+    reduced_slenderness: float,
+    neutral_axis_bow_ratio: float,
+    elastic_to_yield_ratio: float,
+    axial_demand_ratio: float,
+    simply_supported: bool,
+    sharp_midspan_dent: bool,
+    bow_at_plastic_neutral_axis: bool,
+    has_applied_bending: bool,
+    has_hydrostatic_pressure: bool,
+) -> ImpactResidualAxialResult:
+    """Impact energy [J] -> dent depth -> Cho (1987) residual axial capacity.
+
+    The dent is the upper bound of :func:`dent_depth_for_energy` (all energy
+    into denting). The remaining arguments are those of
+    :class:`DentedAxialInput`; axial_demand_ratio is axial stress over yield
+    stress, not the N_Sd/N_Rd of ``inp.axial_utilisation``. A dent outside
+    the Cho study envelope returns ``outside_applicability`` with no capacity.
+    """
+    if not isinstance(inp, TubularDentInput):
+        raise TypeError("inp must be TubularDentInput")
+    dent = dent_depth_for_energy(inp, energy_j)
+    midwall = inp.diameter_m - inp.wall_thickness_m
+    axial_input = DentedAxialInput(
+        midwall_diameter_to_thickness=midwall / inp.wall_thickness_m,
+        reduced_slenderness=reduced_slenderness,
+        dent_depth_ratio=dent.dent_depth_m / midwall,
+        neutral_axis_bow_ratio=neutral_axis_bow_ratio,
+        elastic_to_yield_ratio=elastic_to_yield_ratio,
+        axial_demand_ratio=axial_demand_ratio,
+        simply_supported=simply_supported,
+        sharp_midspan_dent=sharp_midspan_dent,
+        bow_at_plastic_neutral_axis=bow_at_plastic_neutral_axis,
+        has_applied_bending=has_applied_bending,
+        has_hydrostatic_pressure=has_hydrostatic_pressure,
+    )
+    return ImpactResidualAxialResult(
+        dent=dent, axial_input=axial_input, axial=screen_dented_axial(axial_input),
     )
 
 
@@ -267,12 +354,15 @@ def fender_response(
         seg = 0.5 * (f[i - 1] + f[i]) * dx
         if cumulative + seg >= e:
             # Solve 0.5 * (2 f0 + s u) u = e_rem on this segment, s = slope.
-            e_rem = e - cumulative
+            # The root is u = 2 e_rem / (f0 + sqrt(f0^2 + 2 s e_rem)): this
+            # form has no cancellation on a near-flat segment (#7117 F1), and
+            # covers s = 0. The discriminant is f1^2 >= 0 at e_rem = seg, so a
+            # rounding residue below zero is clipped (#7117 F2).
+            e_rem = max(e - cumulative, 0.0)
             f0, s = f[i - 1], (f[i] - f[i - 1]) / dx
-            if s == 0.0:
-                u = e_rem / f0 if f0 > 0.0 else 0.0
-            else:
-                u = (-f0 + math.sqrt(f0 * f0 + 2.0 * s * e_rem)) / s
+            denominator = f0 + math.sqrt(max(f0 * f0 + 2.0 * s * e_rem, 0.0))
+            u = 2.0 * e_rem / denominator if e_rem > 0.0 else 0.0
+            u = min(u, dx)
             capacity = cumulative + sum(
                 0.5 * (f[j - 1] + f[j]) * (x[j] - x[j - 1])
                 for j in range(i, len(x))

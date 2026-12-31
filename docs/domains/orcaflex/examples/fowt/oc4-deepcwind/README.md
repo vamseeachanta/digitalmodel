@@ -38,14 +38,15 @@ rotor thrust is applied in this case.
 | Heave hydrostatic stiffness | 3.820 MN/m | 3.836 MN/m | Table 4-6 | 2 % | −0.41 % |
 | Pitch hydrostatic stiffness, weight term excluded | −380.7 MN·m/rad | −377.6 MN·m/rad | Table 4-6 | 3 % | +0.83 % |
 | Mooring vertical load, undisplaced | −1.887 MN | −1.839 MN | Eq. (5-14) | 3 % | +2.60 % |
-| Mooring stiffness, surge | 70.1 kN/m | 70.8 kN/m | Eq. (5-15) | 3 % | −0.94 % |
+| Mooring stiffness, surge | 70.1 kN/m | 70.8 kN/m | Eq. (5-15) | 3 % | −0.96 % |
 | Mooring stiffness, heave | 19.08 kN/m | 19.1 kN/m | Eq. (5-15) | 3 % | −0.10 % |
 | Mooring stiffness, pitch | 86.7 MN·m/rad | 87.3 MN·m/rad | Eq. (5-15) | 3 % | −0.68 % |
 | Mooring stiffness, yaw | 116.1 MN·m/rad | 117 MN·m/rad | Eq. (5-15) | 3 % | −0.78 % |
-| Mooring stiffness, surge–pitch | −105.0 kN/rad | −108 kN/rad | Eq. (5-15) | 5 % | −2.75 % |
+| Mooring stiffness, surge–pitch | −103.2 kN/rad | −108 kN/rad | Eq. (5-15) | 5 % | −4.46 % |
 
 Table 1. Hydrostatic and mooring checks against Robertson et al. (2014),
-NREL/TP-5000-60601.
+NREL/TP-5000-60601. The mooring checks use zero displacement in all six
+degrees of freedom. The natural periods use the still-water equilibrium.
 
 In still water the model is almost exactly balanced. It settles 0.5 mm higher
 and trims −0.07°, and each fairlead carries 1,098 kN.
@@ -76,12 +77,52 @@ The paper quotes surge, heave and pitch frequencies to one or two significant
 figures. The computed frequencies lie inside the rounding band of each quoted
 value: surge 0.0088 Hz, heave 0.0579 Hz and pitch 0.0393 Hz.
 
+## OpenFAST free decays
+
+| Mode | Initial offset | OpenFAST decay | Cycles | Difference from linearisation |
+|---|---|---|---|---|
+| Surge | 5 m | 113.3 s | 4 | +6.0 % |
+| Heave | 2 m | 17.35 s | 33 | +0.36 % |
+| Pitch | 2 deg | 25.96 s | 22 | +2.0 % |
+| Yaw | 5 deg | 81.0 s | 6 | +0.95 % |
+
+Table 3. Damped free-decay periods from OpenFAST v5.0.0 on the r-test case
+`5MW_OC4Semi_WSt_WavesWN` (MoorDyn) at the `basis.yml` commit, in still water
+with no wind and the rotor parked, 600 s per run. Each period is the mean
+zero-up-crossing interval about the record mean.
+
+`scripts/fowt/run_oc4_openfast_decay.py --fst <case .fst>` writes
+`openfast_decay.json`. The time-domain surge period lies within 0.4 % of this
+model's frequency-dependent value, 113.7 s, and 6.0 % above the linearisation
+period; the cause of that difference is not established.
+
+## RAFT natural periods
+
+| Mode | RAFT | Difference from OpenFAST decay | Difference from linearisation |
+|---|---|---|---|
+| Surge | 113.1 s | −0.18 % | +5.8 % |
+| Heave | 17.44 s | +0.55 % | +0.92 % |
+| Pitch | 24.98 s | −3.8 % | −1.8 % |
+| Yaw | 79.8 s | −1.5 % | −0.52 % |
+
+Table 4. Undamped natural periods from RAFT (`openraft` 2.0.4) through
+`marine_ops.fowt_raft.run_raft`, on the RAFT v2.0.4 test design
+`tests/test_data/OC4semi-WAMIT_Coefs.yaml` with its WAMIT coefficient files.
+The comparators are the damped decay periods of Table 3 and the OpenFAST
+linearisation periods. With damping ratios near 0.01 the damped and undamped
+periods differ by less than 0.01 %.
+
+`scripts/fowt/run_oc4_raft_periods.py --design <OC4semi-WAMIT_Coefs.yaml>`
+writes `raft_periods.json`. RAFT reproduces the decay surge period to 0.2 %,
+so the 6 % surge difference from the linearisation is shared by RAFT and the
+OpenFAST decay. The 3.8 % pitch difference from the decay is not explained;
+the RAFT design is a separate model of the same platform, not the r-test deck.
+
 ## Not established
 
 - That the generated model loads and solves in OrcaFlex. No licensed load has
   been performed.
-- Time-domain decay periods and damping, including the surge added-mass
-  question above.
+- Damping ratios from the decays, and decays in OrcaFlex.
 - Wave response. As in the IEA case, the VesselType carries no load RAOs.
 - Any line utilisation, because the report publishes no breaking load.
 
@@ -93,7 +134,9 @@ values with tolerances. The OC4 basis carries no rotor thrust and no sea state,
 so only still-water cases are prepared.
 `scripts/fowt/write_oc4_run_packages.py <output_dir>` regenerates them. Regeneration replaces a package only when every file in it is one
 the script wrote, unchanged; a folder holding anything else, such as saved
-solver results, is refused and left as it is.
+solver results, is refused and left as it is. The writer checks the root
+`index.json` against `.oc4-index.sha256` before regenerating cases. For older
+packages without this record, use a fresh output directory.
 
 | Package | Expected comparator |
 |---|---|
@@ -103,7 +146,7 @@ solver results, is refused and left as it is.
 | `LC3_pitch_decay` | Period 25.43 s (5 %); OpenFAST linearisation 25.45 s (5 %) |
 | `LC6_yaw_decay` | Period 79.8 s (10 %); OpenFAST linearisation 80.2 s (10 %) |
 
-Table 3. Licensed run packages.
+Table 5. Licensed run packages.
 
 ## Reproduce
 

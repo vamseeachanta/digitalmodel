@@ -248,18 +248,19 @@ cases:
     reflection_coefficient: 0.5
     tug_efficiency: 1.0
   outputs: {wind: wind_t}
-  expected: {wind: 7.028903856056859}
+  expected: {wind: 7.0404266492635115}
   tolerance: {rel: 1.0e-9}
   units: {wind_parts: "m2, -, -", wind_speed_m_s: m/s, current_speed_m_s: m/s, bow_area_m2: m2,
           drag_coefficient: "-", beam_m: m, hs_m: m, reflection_coefficient: "-", tug_efficiency: "-", wind: t}
-  assumed: true
   source:
     type: standard
     ref: >-
-      DNV-OS-C301 (2012) Ch. 2 Sec. 1 B101, wind force 0.5 rho_air Cs Ch A V^2 as named by the module;
-      the air density 1.22 kg/m3 could not be read from an official copy (not scored)
+      DNV-OS-C301 (April 2011) p. 12, Ch. 2 Sec. 1 B101, wind force 0.5 Cs Ch rho V^2 A with
+      air mass density 1.222 kg/m3 (official PDF). Second source: 46 CFR 174.055(b)(2),
+      k = 0.0623 kg s2/m4, 2 x 0.0623 x 9.80665 = 1.2219 kg/m3.
   hand_calculation: >-
-    Effective area 200 + 50 x 1.5 x 1.1 = 282.5 m2; 0.5 x 0.00122 t/m3 x 400 x 282.5 = 68.93 kN = 7.0289 tf.
+    Effective area 200 + 50 x 1.5 x 1.1 = 282.5 m2; 0.5 x 0.001222 t/m3 x 400 x 282.5 = 69.043 kN
+    = 69.043 / 9.80665 = 7.0404 tf.
 
 - id: bp-refuses-reflection-above-one
   function: digitalmodel.tug.bollard_pull:required_bollard_pull

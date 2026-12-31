@@ -1,0 +1,1 @@
+- Typed riser line ends can connect to another riser line (`type: line`, `z_relative_to: End A` or `End B`), emitted as the OrcaFlex `ConnectionzRelativeTo` cell; checked against the Bridle NE row of the public Orcina example "A02 Steep S" (#7296).

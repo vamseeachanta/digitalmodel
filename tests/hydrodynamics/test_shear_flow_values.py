@@ -38,9 +38,9 @@ def _synthetic_dataset(expected_frames, expected_curl, representation, data_root
     class SyntheticDataset:
         def __init__(self, **kwargs):
             assert kwargs == {
-                "dataset_name": "shear_flow",
-                "split": "test",
-                "data_root": str(data_root),
+                "well_dataset_name": "shear_flow",
+                "well_split_name": "test",
+                "well_base_path": str(data_root),
             }
 
         def __iter__(self):

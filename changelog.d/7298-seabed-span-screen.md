@@ -1,0 +1,1 @@
+- Free-span cases: `seabed_span_screen_for_case` evaluates the DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4 screening criteria at the case span with the single-span-on-seabed Leff frequencies (#7298).

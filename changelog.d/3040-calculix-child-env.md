@@ -1,0 +1,1 @@
+- CalculiX `FEMChain.solve` now launches `ccx` by its absolute path with only `OMP_NUM_THREADS` in the child environment; inherited variables such as `LD_PRELOAD` no longer reach the solver (#3040).

@@ -895,7 +895,10 @@ def check(
         # here -- never the argument as given, which can be absolute and
         # carry the account that ran the gate.
         disp = shown.replace("\\", "/")
-        scan(disp, "path", disp)
+        # A file's line digests also apply to its own path, read as one line:
+        # a registry row named <id>@<version>.yaml is not an address, and a
+        # rule-scoped digest of that exact path clears that rule there only.
+        scan(disp, "path", disp, source_lines.get(disp))
         label = disp
         if len(findings) > before and not show_lines:
             # The path itself carries the identifier: name it by digest, for

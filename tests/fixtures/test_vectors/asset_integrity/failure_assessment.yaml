@@ -1,0 +1,68 @@
+source_type: standard
+source_description: Failure assessment curves for a synthetic steel with a plastic collapse cut-off of 1.1.
+category: asset_integrity
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  description: Fracture ratio at a given reference stress ratio
+  output_units: {Kr: '-'}
+
+option1: &option1
+  <<: *case
+  model: option1
+  source: BS 7910, Guide to methods for assessing the acceptability of flaws in metallic structures
+  source_version: 2013+A1:2015
+  source_section: Clause 7.3.2, Option 1, continuous yielding
+  formula: >-
+    For E = 200000, yield = 500 and ultimate = 600 MPa, mu = 0.4 and N = 0.05.
+    f(x) = (0.3 + 0.7 exp(-0.4 x^6)) / sqrt(1 + x^2/2) up to 1,
+    then f(1) x^(-9.5) up to the cut-off.
+  input_units: {lr: '-', sigma_y_mpa: MPa, sigma_u_mpa: MPa, e_mpa: MPa}
+
+level2: &level2
+  <<: *case
+  model: level2
+  source: API 579-1/ASME FFS-1, Fitness-For-Service
+  source_version: "2016"
+  source_section: Part 9, Level 2 failure assessment curve
+  formula: f(x) = (1 - 0.14 x^2) (0.3 + 0.7 exp(-0.65 x^6))
+  input_units: {lr: '-', sigma_y_mpa: MPa, sigma_u_mpa: MPa}
+
+worked_examples:
+  - <<: *option1
+    id: fad_option1_50
+    inputs: {lr: 0.5, sigma_y_mpa: 500, sigma_u_mpa: 600, e_mpa: 200000}
+    outputs: {Kr: 0.9386971151803157}
+  - <<: *option1
+    id: fad_option1_90
+    inputs: {lr: 0.9, sigma_y_mpa: 500, sigma_u_mpa: 600, e_mpa: 200000}
+    outputs: {Kr: 0.7305570624320575}
+  - <<: *option1
+    id: fad_option1_100
+    inputs: {lr: 1.0, sigma_y_mpa: 500, sigma_u_mpa: 600, e_mpa: 200000}
+    outputs: {Kr: 0.6280687922791086}
+  - <<: *option1
+    id: fad_option1_110
+    inputs: {lr: 1.1, sigma_y_mpa: 500, sigma_u_mpa: 600, e_mpa: 200000}
+    outputs: {Kr: 0.2539666588858145}
+  - <<: *level2
+    id: fad_level2_50
+    inputs: {lr: 0.5, sigma_y_mpa: 500, sigma_u_mpa: 600}
+    outputs: {Kr: 0.9581741741948934}
+  - <<: *level2
+    id: fad_level2_90
+    inputs: {lr: 0.9, sigma_y_mpa: 500, sigma_u_mpa: 600}
+    outputs: {Kr: 0.7053238343944453}
+  - <<: *level2
+    id: fad_level2_100
+    inputs: {lr: 1.0, sigma_y_mpa: 500, sigma_u_mpa: 600}
+    outputs: {Kr: 0.5722715576101317}
+  - <<: *level2
+    id: fad_level2_110
+    inputs: {lr: 1.1, sigma_y_mpa: 500, sigma_u_mpa: 600}
+    outputs: {Kr: 0.4330003160471368}

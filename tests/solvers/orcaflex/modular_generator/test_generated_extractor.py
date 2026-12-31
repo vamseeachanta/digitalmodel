@@ -147,7 +147,16 @@ def roundtrip(request, tmp_path_factory):
     original = ProjectInputSpec.model_validate(yaml.safe_load(source))
     assert original.is_generic()
     out = tmp_path_factory.mktemp(request.param.name)
-    ModularModelGenerator.from_spec(original.model_copy(deep=True)).generate(out)
+    # plet_to_plem rigging lines are statics starting guesses, as
+    # rigid_jumper.starting_guess_lines names them (#6616); JumperLine and
+    # the riser lines stay under the starting-shape screen.
+    guesses = set()
+    if request.param.name == "plet_to_plem":
+        guesses = {line.name for line in original.generic.lines
+                   if line.properties.get("StaticsStep1") == "User specified"
+                   and line.name != "JumperLine"}
+    ModularModelGenerator.from_spec(original.model_copy(deep=True)).generate(
+        out, starting_guess_lines=guesses)
     extracted = GeneratedModelExtractor(out / "master.yml").extract()
     return original, ProjectInputSpec.model_validate(extracted)
 

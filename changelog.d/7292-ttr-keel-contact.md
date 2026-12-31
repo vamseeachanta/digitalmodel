@@ -1,0 +1,1 @@
+- TTR static screen: keel guide of a spar as a lateral support, with keel-joint angle and keel contact force (part of #7292).

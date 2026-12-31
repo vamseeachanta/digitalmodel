@@ -115,12 +115,12 @@ comparison:
       Derived from published forces and trim; assumes thrust and all forces
       act through the centre of gravity and ignores spray drag.
   solver_mass_estimate:
-    min_t: 99.5                           # B = 4.0 m, deadrise 24 deg
-    max_t: 325.5                          # B = 5.0 m, deadrise 12 deg
+    min_t: 9.41                           # B = 4.0 m, deadrise 12 deg
+    max_t: 30.80                          # B = 5.0 m, deadrise 24 deg
     rel_tol: 0.01
-    min_ratio_to_implied_displacement: 2.2
+    min_ratio_to_implied_displacement: 0.209
     result: >-
-      The RAO solver's wedge mass estimate is 2.2 to 7.2 times the implied
+      The RAO solver's wedge mass estimate is 0.21 to 0.68 times the implied
       displacement over the assumed beam and deadrise range. RAOs for this
       craft from the solver's internal mass are not representative.
   strip_planing_lift_at_published_trim:

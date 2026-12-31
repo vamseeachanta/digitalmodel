@@ -1,0 +1,1 @@
+- regional metocean catalogue: Norwegian Sea region `norwegian_sea_heidrun_011025` with hourly wind statistics of the Heidrun platform from NOAA ISD 011025-99999 (FM-15 reports; 2013 to 2024; 103,915 hours, mean 10.672 m/s, Weibull k 2.0379 and scale 12.092 m/s on non-calm hours); anemometer height, averaging, waves, currents and extremes are not established (#7309).

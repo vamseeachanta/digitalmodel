@@ -1,0 +1,1 @@
+- DNV-RP-F109 (2010) peak load coefficients (`data/f109_peak_load_coefficients`, Tables 3-9 C_Y* and 3-10 C_Z*, 11 M* rows by 11 K* columns each), their loader, and `peak_load_coefficients_from_catalogue`, which returns table entries, applies the K* < 2.5 rule for C_Y*, and interpolates only when the caller asks (#7297).

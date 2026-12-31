@@ -1,0 +1,1 @@
+- `lift_structure_cases.assembly_wave_inertia` takes the assembly's angular acceleration and angular velocity (`angular_acceleration_rad_s2`, `angular_velocity_rad_s`, both default zero) and applies each part's added mass to its rigid-body acceleration a_O + alpha x r + w x (w x r) at its load point, with `structure_acceleration_m_s2` the acceleration at `about_m` (#7305).

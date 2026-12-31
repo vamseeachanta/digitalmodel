@@ -21,7 +21,9 @@ import logging
 from math import log10
 from pathlib import Path
 
-from digitalmodel.common.validate import non_negative, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite, finite_values, in_range, non_negative, non_negative_values, positive,
+)
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.common.limits import within_limit
@@ -143,13 +145,28 @@ class FatigueDamageCalculator:
             scf: Stress Concentration Factor (default: 1.0)
             design_life_years: Design life in years for fatigue assessment
         """
-        self.sn_curve = sn_curve or self.CURVES['ABS_E_AIR']
+        self.sn_curve = self.CURVES['ABS_E_AIR'] if sn_curve is None else sn_curve
+        if not isinstance(self.sn_curve, SNCurveParameters):
+            raise TypeError("sn_curve must be SNCurveParameters")
+        if self.sn_curve.stress_units != "MPa":
+            raise ValueError("S-N coefficients must use MPa stress ranges")
+        finite("log_a1", self.sn_curve.log_a1)
+        positive("m1", self.sn_curve.m1)
+        if self.sn_curve.threshold is None:
+            if self.sn_curve.log_a2 is not None or self.sn_curve.m2 is not None:
+                raise ValueError("A second S-N branch requires a cycle threshold")
+        else:
+            positive("threshold", self.sn_curve.threshold)
+            if self.sn_curve.log_a2 is None or self.sn_curve.m2 is None:
+                raise ValueError("A bilinear threshold requires both log_a2 and m2")
+            finite("log_a2", self.sn_curve.log_a2)
+            positive("m2", self.sn_curve.m2)
         for key, preset in _ABS_CURVES.items():
             if self.sn_curve == preset:
                 validate_citation(self.CURVE_CITATIONS[key], repo_root=self.CITATION_ROOT)
                 break
-        self.scf = scf
-        self.design_life_years = design_life_years
+        self.scf = positive("scf", scf)
+        self.design_life_years = positive("design_life_years", design_life_years)
         self.damage_results = []
         
         logger.info(f"Initialized fatigue calculator with {self.sn_curve.name} curve, SCF={scf}")
@@ -170,7 +187,9 @@ class FatigueDamageCalculator:
             Number of cycles to failure
         """
         # Apply stress concentration factor
-        stress = stress_range * self.scf
+        stress = non_negative("stress_range", stress_range) * self.scf
+        if stress == 0:
+            return float("inf")
         
         curve = self.sn_curve
         n_failure = curve.a1 * (stress ** -curve.m1)
@@ -194,10 +213,10 @@ class FatigueDamageCalculator:
         Returns:
             Total fatigue damage (dimensionless)
         """
-        if len(stress_ranges) == 0:
-            return 0.0
-        non_negative_values("stress_ranges", stress_ranges)
-        non_negative_values("cycle_counts", cycle_counts)
+        stress_ranges = non_negative_values("stress_ranges", stress_ranges)
+        cycle_counts = non_negative_values("cycle_counts", cycle_counts)
+        if stress_ranges.ndim != 1 or stress_ranges.shape != cycle_counts.shape:
+            raise ValueError("Provide one cycle count per stress range")
         non_negative("time_duration", time_duration)
         
         total_damage = 0.0
@@ -252,7 +271,7 @@ class FatigueDamageCalculator:
             Dictionary with fatigue life results
         """
         positive("time_duration", time_duration)
-        non_negative("occurrence_weight", occurrence_weight)
+        occurrence_weight = in_range("occurrence_weight", occurrence_weight, 0, 1)
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
         
@@ -302,25 +321,22 @@ class FatigueDamageCalculator:
         uts = 500.0  # MPa
         yield_strength = 355.0  # MPa
         
-        corrected_ranges = np.zeros_like(stress_ranges)
-        
-        for i, (s_range, s_mean) in enumerate(zip(stress_ranges, mean_stresses)):
-            if method == 'goodman':
-                # Goodman correction
-                corrected = s_range / (1 - s_mean / uts)
-            elif method == 'gerber':
-                # Gerber parabolic correction
-                corrected = s_range / (1 - (s_mean / uts) ** 2)
-            elif method == 'soderberg':
-                # Soderberg correction (conservative)
-                corrected = s_range / (1 - s_mean / yield_strength)
-            else:
-                corrected = s_range
-            
-            corrected_ranges[i] = corrected
-        
-        return corrected_ranges
-    
+        ranges = non_negative_values("stress_ranges", stress_ranges)
+        means = finite_values("mean_stresses", mean_stresses)
+        if ranges.shape != means.shape:
+            raise ValueError("Provide one mean stress per stress range")
+        if method == 'goodman':
+            denominator = 1 - means / uts
+        elif method == 'gerber':
+            denominator = 1 - (means / uts) ** 2
+        elif method == 'soderberg':
+            denominator = 1 - means / yield_strength
+        else:
+            raise ValueError("Unknown mean stress correction method")
+        if np.any(denominator <= 0):
+            raise ValueError("Mean stress correction requires a positive denominator")
+        return ranges / denominator
+
     def get_damage_histogram(self, n_bins: int = 20) -> pd.DataFrame:
         """
         Get histogram of damage contributions
@@ -394,11 +410,14 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
         weights = {config: 1.0 / len(configurations) 
                   for config in configurations}
     
+    if configurations.keys() != weights.keys():
+        raise ValueError("Provide one weight per configuration")
+
     # Calculate weighted damage
     total_annual_damage = 0.0
     
     for config, results in configurations.items():
-        weight = non_negative(f"weight of {config}", weights.get(config, 1.0))
+        weight = non_negative(f"weight of {config}", weights[config])
         non_negative(f"annual_damage of {config}", results['annual_damage'])
         total_annual_damage += results['annual_damage'] * weight
     

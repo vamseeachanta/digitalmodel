@@ -166,3 +166,100 @@ class TestManualAudit:
         out = run(write(tmp_path, "".join(parts) + "\n"))
         assert out.returncode == status, out.stdout
         assert "scanned 1 file" in out.stdout
+
+
+class TestBacklogStructuralFalsePositives:
+    """Issue 2155: structural findings that are not identifiers stay cleared.
+
+    Each listed file had lines that matched a structural rule without naming
+    anything private: a placeholder workspace drive in an example config,
+    this repository's own public SSH remote, a versioned file name, OrcaFlex
+    YAML text and synthetic UNC strings in a path-pattern test. Each such line
+    carries the documented example marker, which skips the structural rules
+    for that line only; denied names are still checked on it.
+    """
+
+    @pytest.mark.parametrize("path", [
+        "config/solver-queue/hosts.example.yaml",
+        "tests/solver/test_solver_queue.py",
+        "tests/workflows/test_registry_versioning.py",
+        "tests/solvers/orcaflex/test_parameterised_model.py",
+        "tests/legal/test_published_pages_have_no_internal_paths.py",
+        # A pinned workflow row is named <id>@<version>.yaml by the registry
+        # (workflow_registry.row_path); the path read as an e-mail address.
+        "docs/registry/workflows/mooring-fatigue" + "@" + "2.yaml",
+        # A link to a published article whose slug names a public incident.
+        "docs/domains/sensitivity-index.md",
+    ])
+    def test_file_has_no_identifier_findings(self, path):
+        out = run(path)
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_public_vessel_catalogue_test_lines_are_cleared(self):
+        """Lines naming catalogue owners carry line digests in the exclusions.
+
+        The vessel-spec test asserts owner names from the public vessel
+        catalogue. Its denied-name exclusions are per line, so lines added
+        after the digests were taken were reported until their digests
+        were recorded.
+        """
+        out = run("tests/data_systems/test_vessel_specs.py")
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_reviewed_compressed_force_history_is_in_the_baseline(self):
+        """The DTC hull force history is gzip, which the gate cannot read.
+
+        Its decompressed text (one header and 4000 rows of numbers) was
+        reviewed and its digest recorded, so it passes by baseline match.
+        """
+        out = run("docs/domains/cfd/benchmarks/dtchull/forces.csv.gz")
+        assert "1 uninspectable file(s) match the baseline" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    CATALOGUE = (
+        "assets/data/vessel_specs_hlv.json",
+        "assets/data/vessel_specs_pipelay.json",
+        "assets/data/vessel_specs_provenance.json",
+        "assets/data/vessel_specs_README.md",
+    )
+
+    @pytest.mark.parametrize("path", CATALOGUE)
+    def test_public_vessel_catalogue_lines_are_cleared(self, path):
+        """Owner names in the public vessel catalogue carry line digests.
+
+        The catalogue's denied-name exclusions are per line and per token.
+        Lines added or edited after the digests were taken were reported,
+        and the heavy-lift file had no entry at all.
+        """
+        out = run(path)
+        assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_public_vessel_catalogue_digests_are_not_stale(self):
+        """Every catalogue line digest still names a line in its file.
+
+        A digest whose line was edited away clears nothing today but would
+        clear that exact line if it came back; the list holds live lines only.
+        """
+        import hashlib
+
+        import yaml
+
+        rules = yaml.safe_load(RULES.read_text(encoding="utf-8"))
+        stale = []
+        for entry in rules["exclusions"]:
+            if entry["path"] not in self.CATALOGUE or "line_sha256" not in entry:
+                continue
+            text = (REPO / entry["path"]).read_text(encoding="utf-8")
+            live = {hashlib.sha256(ln.encode()).hexdigest() for ln in text.splitlines()}
+            stale += [(entry["path"], h[:12]) for h in entry["line_sha256"] if h not in live]
+        assert stale == []
+
+    def test_marker_clears_only_its_own_line(self, tmp_path):
+        drive = "D:" + "\\workspace"
+        mark = "identifier-gate: " + "example"
+        out = run(write(tmp_path, f"a: '{drive}'  # {mark}\nb: '{drive}'\n", "s.yaml"))
+        assert out.returncode == 1, out.stdout
+        assert out.stdout.count("[mapped-drive-path]") == 1

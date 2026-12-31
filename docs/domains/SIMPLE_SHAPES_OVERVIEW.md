@@ -441,7 +441,6 @@ To add new shapes to this collection:
 
 - **OpenSCAD Manual**: https://openscad.org/documentation.html
 - **FreeCAD Documentation**: https://wiki.freecad.org/
-- **Parametric Design Principles**: See `docs/PARAMETRIC_DESIGN.md` (if available)
 - **CAD Best Practices**: See workspace-hub standards
 
 ---

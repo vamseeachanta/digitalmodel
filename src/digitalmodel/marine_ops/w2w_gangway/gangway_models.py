@@ -1,6 +1,7 @@
 """Operating limits for a nominally horizontal, motion-compensated gangway."""
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.citations import Citation
 
@@ -15,6 +16,23 @@ DNV_ST_0358 = Citation(
 )
 
 
+def _is_boolean(value):
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value.item()
+    return isinstance(value, (bool, np.bool_))
+
+
+def _refuse_booleans(value):
+    """Refuse True and False, which pydantic would take as 1 and 0."""
+    if isinstance(value, np.ndarray):
+        items = value.flat
+    else:
+        items = value if isinstance(value, (tuple, list)) else (value,)
+    if any(_is_boolean(item) for item in items):
+        raise ValueError("boolean given where a number is required")
+    return value
+
+
 class LandingPoint(BaseModel):
     """Lever arms from each RAO origin to the same nominal landing, in metres.
 
@@ -26,6 +44,8 @@ class LandingPoint(BaseModel):
 
     sov_xyz_m: tuple[float, float, float]
     floater_xyz_m: tuple[float, float, float]
+
+    _no_booleans = field_validator("*", mode="before")(_refuse_booleans)
 
 
 class GangwayEnvelope(BaseModel):
@@ -47,6 +67,8 @@ class GangwayEnvelope(BaseModel):
     max_velocity_mps: float = Field(gt=0)
     max_acceleration_mps2: float = Field(gt=0)
     inclination_deg: float = Field(gt=0, lt=90)
+
+    _no_booleans = field_validator("*", mode="before")(_refuse_booleans)
 
     @model_validator(mode="after")
     def _check_reach(self) -> "GangwayEnvelope":

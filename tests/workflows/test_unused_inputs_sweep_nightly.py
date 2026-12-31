@@ -72,12 +72,13 @@ ROWS = _rows()
 # Runs of one workflow overlap only while processors are idle (``isolated_all``),
 # so the sweep's last, longest workflows no longer run one at a time at the end
 # of a full run. Each run keeps its own fork and deadline.
-RUNS_AT_A_TIME = max(1, (os.cpu_count() or 1) // 4)
+# Half the processors (``runs_at_a_time``): one at a time, platform-screen took
+# 611 s on 4 pinned CPUs against the 600 s limit; two at a time, 303 s (#6619).
 
 
 @pytest.mark.parametrize("row", ROWS, ids=[row["id"] for row in ROWS])
 def test_no_new_silent_input(row, sweep, listed):
-    found = sweep.audit((row, 60.0, RUNS_AT_A_TIME))
+    found = sweep.audit((row, 60.0, sweep.runs_at_a_time(os.cpu_count())))
     if found and found[0][3] == "baseline":
         pytest.skip(f"{row['id']}: no reproducible baseline here ({found[0][4]})")
     new = []

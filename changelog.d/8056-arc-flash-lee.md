@@ -1,0 +1,1 @@
+- `power.protection.arc_flash.arc_flash_incident_energy_lee` gives the Ralph Lee arc-flash incident energy (J/cm2 and cal/cm2) and the arc-flash boundary at 1.2 cal/cm2. Voltage in the IEEE 1584-2018 range alone does not establish model applicability. PPE category remains unassigned (#8056).

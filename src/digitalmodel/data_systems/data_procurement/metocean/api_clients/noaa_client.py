@@ -263,7 +263,15 @@ class NOAAClient(BaseAPIClient):
         except KeyError as exc:
             raise ValueError("location needs 'lat' and 'lon' keys") from exc
         for name, raw in (('lat', raw_lat), ('lon', raw_lon)):
-            if raw is None or isinstance(raw, (bool, np.bool_)):
+            if raw is None or isinstance(raw, (bool, np.bool_, complex)):
+                raise ValueError(f"location {name} must be a number, got {raw!r}")
+            # float() reads a 0-d or 1-element bool array, an object array or
+            # a pandas boolean cell/Series as 1.0, and a NumPy complex as its
+            # real part; only a single int/uint/float element is a number.
+            dtype = getattr(raw, 'dtype', None)
+            if dtype is not None and not isinstance(raw, str) and (
+                np.size(raw) != 1 or getattr(dtype, 'kind', None) not in ('i', 'u', 'f')
+            ):
                 raise ValueError(f"location {name} must be a number, got {raw!r}")
         lat = float(raw_lat)
         lon = float(raw_lon)

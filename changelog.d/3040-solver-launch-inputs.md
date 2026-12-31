@@ -1,0 +1,1 @@
+- CalculiX `FEMChain.solve` now refuses non-integer or non-positive `n_threads`, and MYSTRAN `MystranChain.solve` refuses a non-finite, non-positive or non-numeric `timeout` before removing stale outputs (#3040).

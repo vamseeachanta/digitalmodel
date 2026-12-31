@@ -1,0 +1,1 @@
+- Production engineering module report for the inflow performance models; `flowing_pressure` refuses a non-finite rate and `CompositeIpr` refuses a reservoir pressure below bubble point (#7109).

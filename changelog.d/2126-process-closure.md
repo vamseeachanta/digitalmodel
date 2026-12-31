@@ -1,0 +1,1 @@
+- Shared provenance helpers `descendant_closure` and `check_stable_closure` include children of bound controller PIDs and refuse process populations that change between samples (#2126).

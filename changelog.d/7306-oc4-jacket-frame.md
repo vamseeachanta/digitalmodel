@@ -1,0 +1,1 @@
+- OC4 jacket (NREL 5 MW) space-frame catalogue from the OpenFAST r-test SubDyn model, with member lengths, frame mass (length × tube area × density; includes the file's equivalent tube for the grouted connection, so it is not a steel mass) and solver-neutral frame cases, part of #7306.

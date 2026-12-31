@@ -1,0 +1,244 @@
+{
+  "bends": {
+    "bend_radius_m": 1.0,
+    "bends": [
+      {
+        "arc_length_m": 1.5707963267948966,
+        "deflection_deg": 90.0,
+        "tangent_length_m": 0.9999999999999999,
+        "vertex_index": 1
+      },
+      {
+        "arc_length_m": 1.5707963267948966,
+        "deflection_deg": 90.0,
+        "tangent_length_m": 0.9999999999999999,
+        "vertex_index": 2
+      }
+    ],
+    "length_m": 29.141592653589793,
+    "minimum_straight_m": 4.0,
+    "straight_lengths_m": [
+      4.0,
+      18.0,
+      4.0
+    ]
+  },
+  "catenary": {
+    "grounded_length_m": 98.271879656176,
+    "hangoff_angle_from_horizontal_rad": 0.7378672986467428,
+    "hangoff_angle_from_vertical_rad": 0.8329290281481538,
+    "horizontal_tension_n": 50000.0,
+    "parameter_m": 56.89496085762847,
+    "rise_m": 20.0,
+    "suspended_length_m": 51.72812034382401,
+    "suspended_span_m": 46.4080532497239,
+    "top_tension_n": 67576.24901970418,
+    "top_vertical_force_n": 45459.31622421383
+  },
+  "catenary_mesh": {
+    "chord_lengths_m": [
+      12.90504353169644,
+      12.909752788450685,
+      12.916120670990551,
+      12.921565311425988
+    ],
+    "elements": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "nodes_m": [
+      [
+        98.271879656176,
+        0.0,
+        0.0
+      ],
+      [
+        111.0950688028572,
+        0.0,
+        1.4511955979183422
+      ],
+      [
+        123.31901377202995,
+        0.0,
+        5.602928543273387
+      ],
+      [
+        134.55760599898264,
+        0.0,
+        11.968477847447222
+      ],
+      [
+        144.6799329058999,
+        0.0,
+        20.000000000000007
+      ]
+    ]
+  },
+  "inputs": {
+    "bend_radius_m": 1.0,
+    "catenary_elements": 4,
+    "horizontal_tension_n": 50000.0,
+    "polyline_elements": [
+      2,
+      4,
+      2
+    ],
+    "polyline_vertices_m": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        5.0
+      ],
+      [
+        20.0,
+        0.0,
+        5.0
+      ],
+      [
+        20.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "rise_m": 20.0,
+    "section": {
+      "coating_density_kg_m3": 900.0,
+      "coating_thickness_m": 0.005,
+      "contents_density_kg_m3": 800.0,
+      "gravity_m_s2": 9.80665,
+      "outer_diameter_m": 0.25,
+      "pipe_density_kg_m3": 7800.0,
+      "wall_thickness_m": 0.02,
+      "water_density_kg_m3": 1025.0,
+      "youngs_modulus_pa": 200000000000.0
+    },
+    "total_length_m": 150.0
+  },
+  "polyline_mesh": {
+    "chord_lengths_m": [
+      2.5,
+      2.5,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      2.5,
+      2.5
+    ],
+    "elements": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        9
+      ]
+    ],
+    "nodes_m": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        2.5
+      ],
+      [
+        0.0,
+        0.0,
+        5.0
+      ],
+      [
+        5.0,
+        0.0,
+        5.0
+      ],
+      [
+        10.0,
+        0.0,
+        5.0
+      ],
+      [
+        15.0,
+        0.0,
+        5.0
+      ],
+      [
+        20.0,
+        0.0,
+        5.0
+      ],
+      [
+        20.0,
+        0.0,
+        2.5
+      ],
+      [
+        20.0,
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "section": {
+    "axial_stiffness_n": 2890265241.30261,
+    "bending_stiffness_n_m2": 19256392.170178637,
+    "bore_area_m2": 0.03463605900582747,
+    "coated_diameter_m": 0.26,
+    "coating_area_m2": 0.0040055306333269865,
+    "displaced_area_m2": 0.05309291584566751,
+    "dry_mass_kg_m": 116.32532198079608,
+    "filled_mass_kg_m": 144.03416918545804,
+    "inner_diameter_m": 0.21,
+    "pipe_area_m2": 0.01445132620651305,
+    "second_moment_m4": 9.628196085089319e-05,
+    "section_modulus_m3": 0.0007702556868071455,
+    "submerged_weight_n_m": 878.8124509852089
+  }
+}

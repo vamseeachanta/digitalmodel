@@ -1,0 +1,1 @@
+- Asset integrity allows up to 5 mm of rounding above the tank diameter for edge and bottom surveys, checks thickness profiles, rejects malformed uniform-loss inputs and incomplete pressure plots, and refuses a corrosion allowance that consumes the 0.075 in lower wall.

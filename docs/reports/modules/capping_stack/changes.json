@@ -3,5 +3,35 @@
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
     "date": "2026-10-28",
     "revision": "A"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%. The native transient peak is refined until it converges or is withheld.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to 9b3d36da. The native transient now marches at least 32 cells before its convergence test, and forwarded well inputs refuse Boolean values. No reported value changes.",
+    "date": "2026-12-27",
+    "revision": "D"
+  },
+  {
+    "change": "The transient checks both wellhead wave histories across refinements. It withholds a pass if the grid change exceeds the rating margin. Scalar report values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "E"
+  },
+  {
+    "change": "The transient now reserves pressure margin for reflected changes between samples as well as the change across grids. Scalar report values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "F"
+  },
+  {
+    "change": "Check the resolution of the reflected peak independently of the rating. Scalar report values are unchanged.",
+    "date": "2026-12-30",
+    "revision": "G"
   }
 ]

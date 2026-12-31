@@ -298,6 +298,9 @@ def test_router_full_fixture(tmp_path):
     demand = out["demand"]
     assert demand["governing_area"] == "drill floor"
     assert demand["design_solution_flow_lpm"] == pytest.approx(3400.0)
+    # #7993 F5: the routed result names the volume-governing area and its warnings.
+    assert out["concentrate_result"]["concentrate_area"] == "drill floor"
+    assert out["concentrate_result"]["warnings"] == []
 
     conc = out["concentrate_result"]
     assert conc["total_concentrate_l"] == pytest.approx(3300.0)
@@ -372,3 +375,176 @@ def test_engine_routes_basename():
 
     source = Path(engine_module.__file__).read_text()
     assert 'basename == "foam_system_sizing"' in source
+
+
+def test_router_reports_flow_and_concentrate_from_different_areas(tmp_path):
+    # #7993 F5 through the routed workflow: helideck 300 m2 x 13 = 3900 L/min
+    # for 5 min (19 500 L) governs the flow; drill floor 2600 L/min for 15 min
+    # (39 000 L) governs the concentrate: 39 000 x 0.03 = 1170 L.
+    cfg = _base_config(tmp_path)
+    settings = cfg["foam_system_sizing"]
+    settings["criteria"]["helideck_foam"]["application_rate_lpm_per_m2"] = 13.0
+    settings["criteria"]["helideck_foam"]["discharge_time_min"] = 5.0
+    settings.pop("proportioner")
+    settings.pop("hydraulics")
+    out = router(cfg)["foam_system_sizing"]
+    assert out["demand"]["governing_area"] == "helideck"
+    conc = out["concentrate_result"]
+    assert conc["concentrate_area"] == "drill floor"
+    assert conc["area_concentrate_l"] == pytest.approx(1170.0)
+    assert len(conc["warnings"]) == 1
+    assert "helideck" in conc["warnings"][0] and "drill floor" in conc["warnings"][0]
+
+
+def test_proportioner_needs_full_concentrate_flow():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10, 3)
+    assert not result.ok and not result.concentrate_flow_ok
+    assert result.injection_rate_lpm == 30  # 3% of 1000 L/min
+
+
+def test_proportioner_accepts_rounding_without_relaxing_capacity():
+    # PR #8935 hand check: 1234 L/min x 3% = 37.02 L/min, reported as 37.0.
+    prop = Proportioner(100, 1500, 150, 3)
+    result = proportioner_check(prop, 1234, 37.0, 3)
+    assert result.ok
+    assert result.injection_rate_lpm == pytest.approx(37.02)
+    assert not proportioner_check(Proportioner(100, 1500, 37, 3), 1234, 37.0, 3).ok
+    assert not proportioner_check(prop, 1234, 36.6, 3).ok  # Over 1% short.
+    assert proportioner_check(prop, 1000, 30.3).ok  # Rated 3%, exactly 1% over.
+    assert not proportioner_check(prop, 1000, 30.31).ok
+
+
+@pytest.mark.parametrize("density", [math.inf, math.nan])
+def test_terminal_pressure_needs_finite_density(density):
+    args = Pump("P", 1200, 50), [PipeRun("P", "T", 10, 100)], [Terminal("T", 1000, 7)]
+    with pytest.raises(ValueError, match="density"):
+        solve_tree_network(*args, density_kg_m3=density)
+    result = solve_tree_network(*args, density_kg_m3=1000)
+    assert result.required_pump_head_m == pytest.approx(71.948, abs=0.001)
+    assert not result.pump_head_ok
+
+
+# FIX 081 round 2, point 2: rated 3% at 1000 L/min needs 30 L/min, above the
+# 20 L/min concentrate limit, even when the caller omits the concentration.
+def test_rated_concentration_sets_injection_when_concentration_omitted():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10)
+    assert result.concentration_percent == 3 and result.concentration_established
+    assert result.injection_rate_lpm == 30
+    assert not result.concentrate_flow_ok and not result.ok
+
+
+def test_unknown_concentration_withholds_qualification():
+    # 1000 L/min within [100, 1500]; 10 L/min within 20 L/min, but no concentration.
+    result = proportioner_check(Proportioner(100, 1500, 20), 1000, 10)
+    assert result.solution_flow_ok and result.concentrate_flow_ok
+    assert not result.concentration_established and not result.ok
+    assert proportioner_check(Proportioner(100, 1500, 20), 1000, 10, 1).ok  # 1% x 1000 = 10
+
+
+def test_numpy_scalars_are_accepted():
+    import numpy as np
+
+    result = proportioner_check(Proportioner(np.int32(100), np.float64(1500), np.int32(30),
+                                             np.int32(3)), np.int32(1000), np.float32(30.0))
+    assert result.ok and type(result.injection_rate_lpm) is float
+
+
+@pytest.mark.parametrize("bad", [True, None, "30", math.nan,
+                                 math.inf, 1j, -1])
+def test_proportioner_check_refuses_bad_injection(bad):
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, bad)
+
+
+@pytest.mark.parametrize("bad", [True, "3", math.nan, 0, 100, 1j])
+def test_proportioner_refuses_bad_rated_concentration(bad):
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, 20, bad)
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 30, bad)
+
+
+@pytest.mark.parametrize("bad", ["numpy_bool", "timedelta", "datetime", "masked"])
+def test_numpy_non_reals_are_refused(bad):
+    import datetime
+
+    import numpy as np
+
+    value = {"numpy_bool": np.bool_(True), "timedelta": np.timedelta64(30, "s"),
+             "datetime": datetime.datetime(2026, 1, 1),
+             "masked": np.ma.masked_array([30.0], mask=[True])[0]}[bad]
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, value)
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, value, 3)
+
+
+@pytest.mark.parametrize("policy, hose, design, ok", [
+    ("max", 0, 1000, False), ("max", 300, 1300, True), ("sum", 0, 1200, True),
+])
+def test_router_proportioner_minimum_per_fire(tmp_path, policy, hose, design, ok):
+    cfg = _base_config(tmp_path)
+    settings = cfg["foam_system_sizing"]
+    del settings["hydraulics"]
+    settings["demand_policy"] = policy
+    settings["criteria"]["helideck_foam"]["application_rate_lpm_per_m2"] = 5
+    settings["protected_areas"] = [
+        {"name": name, "area_m2": size, "criterion": "helideck_foam"}
+        for name, size in [("large", 200), ("small", 40)]
+    ]
+    settings["hose_streams"] = [{"flow_lpm": hose, "duration_min": 20}] if hose else []
+    settings["proportioner"]["max_solution_flow_lpm"] = 1500
+    result = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert result["design_solution_flow_lpm"] == design
+    assert result["utilization_percent"] == pytest.approx(100 * design / 1500)
+    assert result["solution_flow_ok"] is result["ok"] is ok
+    if not ok:
+        assert any("small" in msg and "200" in msg and "500" in msg for msg in result["messages"])
+
+
+@pytest.mark.parametrize("missing", ["", "  ", None, True, False])
+def test_router_rejects_fictitious_junction(tmp_path, missing):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    hyd["runs"] = [
+        {"from": "PUMP", "length_m": 10, "diameter_mm": 100},
+        {"to": "A", "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"flow_lpm": 1000, "required_pressure_bar": 7}]
+    if missing != "":
+        hyd["runs"][0]["to"] = hyd["runs"][1]["from"] = hyd["terminals"][0]["node"] = missing
+    with pytest.raises(ValueError, match=r"runs\[0\]\.to"):
+        router(cfg)
+    hyd["runs"][0]["to"] = "J"
+    with pytest.raises(ValueError, match=r"runs\[1\]\.from"):
+        router(cfg)
+    hyd["runs"][1]["from"] = "J"
+    with pytest.raises(ValueError, match=r"terminals\[0\]\.node"):
+        router(cfg)
+    hyd["terminals"][0]["node"] = "A"
+    hyd["pump"]["node"] = missing
+    with pytest.raises(ValueError, match=r"pump\.node"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("numbered", [True, False], ids=["integer-nodes", "default-pump"])
+def test_router_hydraulic_node_ids(tmp_path, numbered):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    if numbered:
+        hyd["pump"]["node"] = 1
+    else:
+        del hyd["pump"]["node"]
+    start, junction, end = (1, 0, 2) if numbered else ("PUMP", "J", "A")
+    hyd["runs"] = [
+        {"from": start, "to": junction, "length_m": 10, "diameter_mm": 100},
+        {"from": junction, "to": end, "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"node": end, "flow_lpm": 1000, "required_pressure_bar": 7}]
+    result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["governing_terminal"] == str(end)
+    # 7 bar gives 71.3801 m plus 5.6805 m Hazen-Williams loss over 100 m.
+    assert result["required_pump_head_m"] == pytest.approx(77.061, abs=0.001)
+    assert not result["pump_head_ok"]

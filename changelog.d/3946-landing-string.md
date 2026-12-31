@@ -1,0 +1,1 @@
+- Add landing string bore stresses and three worked depth cases (#3946).

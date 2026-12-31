@@ -1,0 +1,1 @@
+- Pile axial load-transfer curves (t-z and Q-z) by API RP 2GEO (2011) Sec. 8.4, part of #7316.

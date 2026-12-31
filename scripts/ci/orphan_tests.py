@@ -30,11 +30,13 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    "full-matrix-sweep": "dabf9b065c5c7643f637",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
-    "pages": "2d0edd785ce9382860c3",
+    # #6990 follow-up: the publish-path step and its two guards removed; no test command changed.
+    "pages": "fcc4c13e984d27893ab2",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
     "parametric-atlas-drift": "54f615aba0fbf38b589f",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
@@ -46,11 +48,19 @@ OPAQUE_STEPS = {
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
-    # promisor clone (git only, no test command).
-    "pr-fast": "170077891c4ab6eb0734",
+    # promisor clone (git only, no test command). #5509: a background step syncs the
+    # test environment and imports digitalmodel and pytest only; it runs no test.
+    # The aggregate also fails on test-relevant paths that select no test (the
+    # selection's "unrouted" list); it reads JSON only and runs no test command.
+    "pr-fast": "2fee3f85a8e42315e91c",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
-    "main-after-merge": "bff4c16445ea667968a9",
+    # Follow-up to #6526: the report skips unreadable JUnit files and caps the list at 200;
+    # the issue step writes a printf fallback body (no test command added).
+    # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
+    # #8157: an inventory step runs scripts/reporting/capability_report_inventory.py
+    # (no pytest) and uploads its output.
+    "main-after-merge": "8947cc5b9d16131f5f02",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -58,7 +68,9 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    "quality-gates-by-domain": "e26ea9a1905d27b125db",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    # 24 Dec 2026: the aggregate runs aggregate_verdict.py (#3346); it starts no test.
+    "quality-gates-by-domain": "6c3115cf0c953a0c3f6c",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two
@@ -68,7 +80,11 @@ OPAQUE_STEPS = {
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
-    "store-data-tests": "3262b47acef18b6c2fe5",
+    # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
+    "store-data-tests": "18add3a76182ce334157",
+    # #8761: nightly and manual only; `make testmon-check` runs the whole tests/ tree under
+    # testmon as an advisory shadow and uploads .testmondata. It selects no PR test.
+    "testmon-shadow": "c0c996a49d2629be44b8",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",
@@ -184,6 +200,19 @@ def under_roots(files, roots):
 
 
 def selected_paths(command, files, ignored, root):
+    """Select candidate files for a literal pytest command under a Path root.
+
+    Files and collect_ignore entries are collections of relative POSIX path strings.
+    For overlapping operands, credit only the most specific paths in this command.
+    """
+    if not isinstance(command, str) or not isinstance(root, Path):
+        raise TypeError("expected a pytest command string and a Path root")
+    for paths in (files, ignored):
+        if not isinstance(paths, (set, frozenset, list, tuple)) or not all(
+            isinstance(path, str) and path and not path.startswith("/") and "\0" not in path
+            for path in paths
+        ):
+            raise TypeError("expected a collection of relative path strings")
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
         raise ValueError("expected pytest invocation")
@@ -195,8 +224,9 @@ def selected_paths(command, files, ignored, root):
         prefix = prefix[:-2]
     if prefix and prefix[:2] != ["uv", "run"] or any(t in {"&&", "||", ";", "|"} for t in prefix):
         raise ValueError("unresolved pytest launcher")
+    root = Path(os.path.abspath(root))
     args = iter(tokens[start:])
-    includes, excludes = [], []
+    includes, excludes = set(), set(ignored)
     for arg in args:
         if arg in {"-p", "-m", "-k"}:
             next(args)
@@ -204,21 +234,39 @@ def selected_paths(command, files, ignored, root):
             operand = next(args) if arg == "--ignore" else arg.partition("=")[2]
             if not re.fullmatch(r"[./\w-]+", operand):
                 raise ValueError(f"unresolved pytest exclusion {operand!r}")
-            excludes.append(Path(operand).as_posix())
+            # Match pytest's lexical absolute path, including parent segments.
+            excluded = Path(os.path.abspath(root / operand))
+            excludes.add(excluded.relative_to(root).as_posix())
         elif re.fullmatch(r"-(?:[qvx]+|r\w+)|--no-header|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg):
             continue
         elif arg.startswith("-") or re.search(r"[$;&|`<>]", arg):
             raise ValueError(f"unresolved pytest argument {arg!r}")
         else:
             operand = arg.partition("::")[0]
+            # Path.glob recurses here even when the shell has globstar off.
+            if "**" in Path(operand).parts:
+                raise ValueError(f"unresolved recursive shell glob {operand!r}")
             matches = [root] if operand == "." else list(root.glob(operand))
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
-            includes.extend(path.relative_to(root).as_posix() for path in matches)
+            includes.update(Path(os.path.abspath(path)).relative_to(root).as_posix() for path in matches)
+    # Pytest can visit a parent while resolving an explicit descendant and
+    # then skip collecting the parent again. Its siblings are not guaranteed.
+    ancestors = {parent.as_posix() for name in includes for parent in Path(name).parents}
+    includes -= ancestors
     selected = under_roots(files, includes or ["."])
-    # Explicit files override collect_ignore, but never the command's --ignore.
-    selected.difference_update(under_roots(selected, excludes))
-    return selected - (under_roots(selected, ignored) - set(includes))
+    # Pytest starts at each initial path. Only ignores encountered while
+    # descending from there can prune a file, including nested exclusions.
+    for name in under_roots(selected, excludes):
+        path = Path(name)
+        for entry in (path, *path.parents):
+            prefix = entry.as_posix()
+            if prefix in includes:
+                break
+            if prefix in excludes:
+                selected.remove(name)
+                break
+    return selected
 
 
 def domain_commands(root, text):

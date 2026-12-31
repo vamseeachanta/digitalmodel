@@ -1,0 +1,1 @@
+- geotechnical: `CPTData` and the CPT interpretation checks no longer print "must be finite and >= None" for a value with no lower bound, such as an infinite u2; the message is now "u2 must be finite" (F20, #7103).

@@ -1,0 +1,1 @@
+- Added a licence-free reader that returns the declared S-lay layout (seabed, vessel, global roller centres, End A and End B) of a generated modular model and refuses models outside the generator's geometry convention (#2431).

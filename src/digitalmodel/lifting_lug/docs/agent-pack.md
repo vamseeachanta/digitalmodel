@@ -3,7 +3,7 @@
 | Header | Value |
 | --- | --- |
 | Package | `src/digitalmodel/lifting_lug` |
-| Code pin | `1d9d0018aaf61db4cbba3d6c4d5864a34adbf4b0` |
+| Code pin | `6416ae5a5d3189628d779a021634b15808bae62b` |
 | Status | DRAFT; software contracts documented, engineering qualification incomplete |
 | Import | `digitalmodel.lifting_lug` |
 
@@ -22,6 +22,10 @@ criteria and applicability remain NOT_EVALUATED.
 | 3 | 2026-12-22 | #5743: add the built-up and API 17D form padeye_checks functions; geometric areas without allowables, weld loads about both axes, sling angle limited to 45 degrees. |
 | 4 | 2026-12-22 | #5743 review 2: api17d_checks uses the Annex G limits (0.85 Sy tear-out, Sy/2.5 shear) for every equipment type; the workbook policy moves to api17d_workbook_policy_checks. |
 | 5 | 2026-12-22 | #5743 review 3: api17d_checks no longer takes factor overrides, so the published Annex G limits cannot be weakened under that name; basis is API Spec 17D 3rd ed. (Oct 2021) with Addendum 1 (Dec 2022). |
+| 6 | 2026-12-24 | #6865: lug_checks counts each cheek plate over its own radius in the net-tension and tear-out area; inputs are checked with common.validate. |
+| 7 | 2026-12-24 | #6503 follow-up: the code checks refuse numpy.timedelta64 (NumPy registers it as an integer); the code_checks.py locators, stale since #6577, are recomputed. No factor or limit changes. |
+| 8 | 2026-12-25 | #7174 (part): add padeye_design_space, five mechanisms on one AISC ASD (1989, assumed) basis and a sample set in which each mechanism governs one design. |
+| 9 | 2026-12-26 | Require a consequence factor and apply the AISC ASD (1989) D3 effective net area and allowable. |
 
 ## 1. Purpose and scope
 
@@ -29,7 +33,7 @@ Three interfaces coexist: circular-padeye workflow screening, typed nominal
 plate/direct-weld assessment, and an offline rectangular welded-plate demand
 study. Their geometry, units and status conventions differ. No interface alone
 establishes lifting qualification or code compliance.
-[src/digitalmodel/lifting_lug/workflow.py:L4-L24]
+[src/digitalmodel/lifting_lug/workflow.py:L4-L26]
 [src/digitalmodel/lifting_lug/assessment.py:L4-L11]
 [src/digitalmodel/lifting_lug/welded_study.py:L1-L6]
 
@@ -50,77 +54,82 @@ rows show getter signatures; access those members as attributes.
 
 | Public symbol | Fields or call signature | Output contract | Evidence |
 | --- | --- | --- | --- |
-| `PlateGeometry` | `thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; width_mm: float; centre_to_loaded_edge_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L39-L57] |
-| `PlateGeometry.demands` | `PlateGeometry.demands(self, load_kn: float)` | PlateDemands | [src/digitalmodel/lifting_lug/assessment.py:L52-L57] |
-| `SlingLoad` | `static_load_kn: float; dynamic_amplification: float; skew_factor: float; basis: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L61-L79] |
-| `StressLimit` | `allowable_mpa: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L83-L96] |
-| `PadeyeAllowables` | `pin_bearing: StressLimit \| None = None; net_tension: StressLimit \| None = None; shear_tearout: StressLimit \| None = None; weld_direct_shear: StressLimit \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L100-L106] |
-| `DirectWeld` | `effective_length_mm: float; effective_throat_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L110-L125] |
-| `CheckResult` | `name: str; demand_mpa: float \| None; allowable_mpa: float \| None; utilization: float \| None; status: Status; method_source: str; allowable_source: str; reason: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L129-L139] |
-| `PadeyeAssessment` | `plate: PlateGeometry; load: SlingLoad; allowables: PadeyeAllowables; weld: DirectWeld \| None; design_load_kn: float; checks: tuple[CheckResult, ...]; qualification_checks: tuple[CheckResult, ...]; required_weld_throat_mm: float \| None; screening_status: Status; status: Status` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L143-L155] |
-| `assess_padeye` | `assess_padeye(plate: PlateGeometry, load: SlingLoad, allowables: PadeyeAllowables, weld: DirectWeld \| None=None)` | PadeyeAssessment | [src/digitalmodel/lifting_lug/assessment.py:L186-L248] |
+| `PlateGeometry` | `thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; width_mm: float; centre_to_loaded_edge_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L47-L65] |
+| `PlateGeometry.demands` | `PlateGeometry.demands(self, load_kn: float)` | PlateDemands | [src/digitalmodel/lifting_lug/assessment.py:L60-L65] |
+| `SlingLoad` | `static_load_kn: float; dynamic_amplification: float; skew_factor: float; basis: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L69-L87] |
+| `StressLimit` | `allowable_mpa: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L91-L104] |
+| `PadeyeAllowables` | `pin_bearing: StressLimit \| None = None; net_tension: StressLimit \| None = None; shear_tearout: StressLimit \| None = None; weld_direct_shear: StressLimit \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L108-L114] |
+| `DirectWeld` | `effective_length_mm: float; effective_throat_mm: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L118-L133] |
+| `CheckResult` | `name: str; demand_mpa: float \| None; allowable_mpa: float \| None; utilization: float \| None; status: Status; method_source: str; allowable_source: str; reason: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L137-L147] |
+| `PadeyeAssessment` | `plate: PlateGeometry; load: SlingLoad; allowables: PadeyeAllowables; weld: DirectWeld \| None; design_load_kn: float; checks: tuple[CheckResult, ...]; qualification_checks: tuple[CheckResult, ...]; required_weld_throat_mm: float \| None; screening_status: Status; status: Status` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L151-L163] |
+| `assess_padeye` | `assess_padeye(plate: PlateGeometry, load: SlingLoad, allowables: PadeyeAllowables, weld: DirectWeld \| None=None)` | PadeyeAssessment | [src/digitalmodel/lifting_lug/assessment.py:L194-L255] |
+| `abs_lifting_appliance_allowables` | `abs_lifting_appliance_allowables(yield_mpa: float, tensile_mpa: float, crane_class: str)` | PadeyeAllowables: ABS Guide for Certification of Lifting Appliances (2007, Aug 2014; superseded 1 July 2016) 2-2/5.5 and 2-2/Table 1 plate allowables; weld left None. | [src/digitalmodel/lifting_lug/abs_lifting_allowables.py:L60-L106] |
 | `PlateDemands` | `pin_bearing: float; net_tension: float; shear_tearout: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/mechanics.py:L22-L27] |
-| `plate_demands_mpa` | `plate_demands_mpa(load_kn: float, thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, width_mm: float, centre_to_loaded_edge_mm: float)` | PlateDemands | [src/digitalmodel/lifting_lug/mechanics.py:L30-L73] |
+| `plate_demands_mpa` | `plate_demands_mpa(load_kn: float, thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, width_mm: float, centre_to_loaded_edge_mm: float)` | PlateDemands | [src/digitalmodel/lifting_lug/mechanics.py:L30-L75] |
 | `render_report` | `render_report(result: PadeyeAssessment)` | HTML string; no file write. | [src/digitalmodel/lifting_lug/report.py:L18-L161] |
-| `Load` | `gross_kip: float; factor: float; lug_count: int; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/welded_study.py:L98-L120] |
-| `Load.fy` | `Load.fy(self)` | Factored vertical reaction per lug, kip. | [src/digitalmodel/lifting_lug/welded_study.py:L114-L120] |
-| `Geometry` | `width: float; height: float; hole_x: float; hole_y: float; hole_radius: float; weld_leg: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/welded_study.py:L124-L166] |
-| `Geometry.scaled` | `Geometry.scaled(self, scale)` | Scaled width, height and hole offsets, in. | [src/digitalmodel/lifting_lug/welded_study.py:L147-L155] |
-| `Geometry.invalid_reason` | `Geometry.invalid_reason(self, scale)` | Reason string or None. | [src/digitalmodel/lifting_lug/welded_study.py:L157-L166] |
-| `demands` | `demands(geometry, load, thickness, scale, weld_multiplier, angle, direction)` | Nine signed demands keyed by UNITS; kip, kip-in, kip/in and ksi. | [src/digitalmodel/lifting_lug/welded_study.py:L169-L214] |
-| `build_study` | `build_study(geometry, load)` | Dictionary of grid rows, provenance, units, limits and content revision. | [src/digitalmodel/lifting_lug/welded_study.py:L297-L319] |
-| `validate` | `validate(data)` | Same dictionary or ValueError. | [src/digitalmodel/lifting_lug/welded_study.py:L322-L328] |
-| `lookup` | `lookup(data, revision, parameters, intended_use)` | Independent copy of exact grid row or error. | [src/digitalmodel/lifting_lug/welded_study.py:L331-L344] |
-| `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study.py:L347-L351] |
+| `Load` | `gross_kip: float; factor: float; lug_count: int; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/welded_study.py:L99-L121] |
+| `Load.fy` | `Load.fy(self)` | Factored vertical reaction per lug, kip. | [src/digitalmodel/lifting_lug/welded_study.py:L115-L121] |
+| `Geometry` | `width: float; height: float; hole_x: float; hole_y: float; hole_radius: float; weld_leg: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/welded_study.py:L125-L170] |
+| `Geometry.scaled` | `Geometry.scaled(self, scale)` | Scaled width, height and hole offsets, in. | [src/digitalmodel/lifting_lug/welded_study.py:L148-L156] |
+| `Geometry.invalid_reason` | `Geometry.invalid_reason(self, scale)` | Reason string or None. | [src/digitalmodel/lifting_lug/welded_study.py:L158-L170] |
+| `demands` | `demands(geometry, load, thickness, scale, weld_multiplier, angle, direction)` | Nine signed demands keyed by UNITS; kip, kip-in, kip/in and ksi. | [src/digitalmodel/lifting_lug/welded_study.py:L173-L219] |
+| `build_study` | `build_study(geometry, load)` | Dictionary of grid rows, provenance, units, limits and content revision. | [src/digitalmodel/lifting_lug/welded_study.py:L302-L324] |
+| `validate` | `validate(data)` | Same dictionary or ValueError. | [src/digitalmodel/lifting_lug/welded_study.py:L327-L333] |
+| `lookup` | `lookup(data, revision, parameters, intended_use)` | Independent copy of exact grid row or error. | [src/digitalmodel/lifting_lug/welded_study.py:L336-L349] |
+| `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study.py:L352-L356] |
 | `render_report` | `render_report(data)` | HTML string; no file write. | [src/digitalmodel/lifting_lug/welded_study_output.py:L147-L150] |
 | `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study_output.py:L190-L205] |
-| `LoadFactor` | `name: str; value: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L63-L69] |
-| `Padeye` | `plate_thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; outer_radius_mm: float; yield_strength_mpa: float; cheek_thickness_mm: float = 0.0; cheek_radius_mm: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L72-L109] |
-| `Padeye.thickness_mm` | `Padeye.thickness_mm(self)` | Total plate thickness at the hole, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L101-L103] |
-| `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L105-L109] |
-| `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L112-L125] |
-| `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L128-L151] |
-| `api_rp_2a_wsd_lift_load_factor` | `api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str)` | dict: minimum load factor of API RP 2A-WSD 2.4.2.c, tension allowable over yield, required yield over static tension stress, and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L169-L194] |
-| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L197-L210] |
-| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L213-L258] |
-| `dnv_273_sling_required_mbl_kn` | `dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str)` | dict: required sling minimum breaking load (MBL) in kN to DNV 2.7-3 (2011-05) 7.3.2, the resultant sling force, the factor and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L267-L288] |
-| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L291-L300] |
-| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L303-L310] |
-| `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L57-L63] |
-| `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float, consequence_factor: float=1.0)` | float | [src/digitalmodel/lifting_lug/workflow.py:L66-L81] |
-| `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L84-L117] |
-| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/lifting_lug/workflow.py:L131-L146] |
-| `PlateLayer` | `radius: float; thickness: float; count: int = 1` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L118-L128] |
-| `effective_cheek_thickness` | `effective_cheek_thickness(cheek: float, parent: float, fraction: float=0.75)` | float: Effective cheek-plate thickness, `min(t_cheek, fraction * t_parent)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L131-L133] |
-| `pin_hole_diameter` | `pin_hole_diameter(pin: float, clearance: float=3.0, ratio: float=1.05)` | float: Pin-hole diameter `max(D + clearance, ratio * D)` (clearance in pin units). | [src/digitalmodel/lifting_lug/padeye_checks.py:L136-L143] |
-| `padeye_radii_from_pin` | `padeye_radii_from_pin(pin: float, main: float=2.0, cheek: float=1.75, second_cheek: float=1.5)` | tuple[float, float, float]: First-guess radii as multiples of the pin diameter: main, cheek, second cheek. | [src/digitalmodel/lifting_lug/padeye_checks.py:L146-L150] |
-| `padeye_bearing_stress` | `padeye_bearing_stress(load: float, pin: float, layers: Sequence[PlateLayer])` | float: Nominal pin bearing stress `P / (D_pin * sum(n_i t_i))`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L158-L160] |
-| `padeye_pullout_shear_area` | `padeye_pullout_shear_area(hole: float, layers: Sequence[PlateLayer])` | float: Geometric two-plane shear pull-out area `2 * sum(n_i (R_i - D_h/2) t_i)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L163-L176] |
-| `padeye_net_tension_area` | `padeye_net_tension_area(hole: float, layers: Sequence[PlateLayer])` | float: Geometric net section across the hole `sum(n_i (2 R_i - D_h) t_i)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L179-L188] |
-| `cheek_plate_load` | `cheek_plate_load(load: float, cheek_thickness: float, layers: Sequence[PlateLayer])` | float: Load taken by one cheek plate, shared in proportion to bearing thickness. | [src/digitalmodel/lifting_lug/padeye_checks.py:L191-L193] |
-| `ring_fillet_weld_throat_area` | `ring_fillet_weld_throat_area(radius: float, leg: float)` | float: Throat area of a circular fillet weld of radius `R`: `2 pi R a / sqrt(2)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L196-L198] |
-| `shackle_jaw_side_gap` | `shackle_jaw_side_gap(jaw_width: float, total_thickness: float)` | float: Clear gap each side of the padeye inside the shackle jaw. | [src/digitalmodel/lifting_lug/padeye_checks.py:L201-L203] |
-| `sling_clearance` | `sling_clearance(shackle_inside_length: float, sling_diameter: float, radius: float, hole: float)` | float: Gap between sling and padeye crown inside the shackle bow. | [src/digitalmodel/lifting_lug/padeye_checks.py:L206-L212] |
-| `Rectangle` | `b: float; h: float; y: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L216-L221] |
-| `BuiltUpSection` | `area: float; centroid_y: float; ixx: float; iyy: float; ixx_own: float; ixx_transfer: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L225-L231] |
-| `built_up_section` | `built_up_section(rects: Sequence[Rectangle])` | BuiltUpSection: Area, centroid and second moments of rectangles symmetric about x = 0. | [src/digitalmodel/lifting_lug/padeye_checks.py:L234-L245] |
-| `padeye_base_moments` | `padeye_base_moments(in_plane: float, vertical: float, out_of_plane: float, hole_height: float, vertical_offset: float)` | tuple[float, float]: Moments at the padeye base from the pin forces. | [src/digitalmodel/lifting_lug/padeye_checks.py:L248-L258] |
-| `combined_stress` | `combined_stress(fx: float, fy: float, fs: float)` | float: Plane-stress von Mises `sqrt(fx^2 + fy^2 - fx fy + 3 fs^2)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L261-L268] |
-| `api17d_padeye_design_load` | `api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg: float, laf: float, *, g: float=9.80665, single_point_factor: float=5.0, multi_point_factor: float=3.0)` | float: Design load on one padeye, N. | [src/digitalmodel/lifting_lug/padeye_checks.py:L289-L310] |
-| `dnv_shackle_wll` | `dnv_shackle_wll(set_wll: float, lift_points: int, sling_angle_deg: float)` | float: Minimum shackle WLL from the lifting-set WLL (DNV 2.7-1 sec. 8 rule). | [src/digitalmodel/lifting_lug/padeye_checks.py:L313-L329] |
-| `max_shackle_pin_diameter` | `max_shackle_pin_diameter(nominal: float, plus_tolerance_pct: float, coating: float=0.0)` | float: Largest pin diameter: `B (1 + tol/100) + 2 * coating`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L332-L334] |
-| `api17d_hole_limits` | `api17d_hole_limits(pin_max: float, upper: float=1.06, lower: float=1.03)` | tuple[float, float]: Hole diameter limits `(lower * B, upper * B)` from the largest pin diameter. | [src/digitalmodel/lifting_lug/padeye_checks.py:L337-L339] |
-| `api17d_thickness_limits` | `api17d_thickness_limits(jaw_width: float, lower: float=0.75, upper: float=0.9)` | tuple[float, float]: Padeye thickness limits `(0.75 A, 0.9 A)` from the shackle jaw width `A`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L342-L344] |
-| `api17d_min_radius` | `api17d_min_radius(hole_max: float, factor: float=1.75)` | float: Minimum padeye radius `1.75 * DH_max`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L347-L349] |
-| `api17d_weld_height` | `api17d_weld_height(min_thickness: float, factor: float=0.5)` | float: Full-penetration weld height `h = 0.5 * t_min`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L352-L354] |
-| `api17d_clearance` | `api17d_clearance(design_load_n: float, threshold_n: float=57827.0, large_mm: float=25.4, small_mm: float=12.7)` | float: Clearance below the shackle, mm: 25.4 mm (1 in) above 57 827 N (13 000 lbf), else 12.7 mm. | [src/digitalmodel/lifting_lug/padeye_checks.py:L357-L360] |
-| `api17d_padeye_height` | `api17d_padeye_height(flange_width: float, weld_height: float, clearance: float)` | float: Height from base to hole centre `H = F/2 + h + C`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L363-L365] |
-| `api17d_padeye_length` | `api17d_padeye_length(radius: float, height: float, weld_height: float, angle_deg: float=30.0)` | float: Base length `L = 2 (R / cos 30 + (H - h) tan 30)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L368-L372] |
-| `api17d_tearout_stress` | `api17d_tearout_stress(load_n: float, radius: float, hole: float, thickness: float)` | float: Tear-out stress `3 Fp / (2 R t - DH t)`, MPa for N and mm. | [src/digitalmodel/lifting_lug/padeye_checks.py:L375-L377] |
-| `Api17dWeldStresses` | `throat_area: float; in_plane_shear_force: float; out_of_plane_shear_force: float; shear_stress: float; tensile_force: float; tensile_stress: float; in_plane_moment: float; out_of_plane_moment: float; in_plane_lever: float; out_of_plane_lever: float; in_plane_inertia: float; out_of_plane_inertia: float; in_plane_bending_stress: float; out_of_plane_bending_stress: float; bending_stress: float; direct_stress: float; max_shear_stress: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L381-L407] |
-| `api17d_weld_stresses` | `api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: float, length: float, thickness: float, height: float, *, static_sling_load_n: float, side_load_fraction: float=0.05, throat_factor: float=0.707)` | Api17dWeldStresses: Stresses on the two-sided base weld group (length `L`, thickness `t`). | [src/digitalmodel/lifting_lug/padeye_checks.py:L410-L456] |
-| `api17d_checks` | `api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses)` | dict[str, bool]: Pass/fail of the API 17D (2021) Annex G tear-out and weld stress limits. | [src/digitalmodel/lifting_lug/padeye_checks.py:L465-L490] |
-| `api17d_workbook_policy_checks` | `api17d_workbook_policy_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *, reusable: bool, reusable_factor: float=0.85, shear_sf: float=1.44, shear_yield_ratio: float=1.0 / math.sqrt(3.0), tension_sf: float=1.67, bending_sf: float=1.52)` | dict[str, bool]: The source workbook's acceptance policy, kept apart from the code check. | [src/digitalmodel/lifting_lug/padeye_checks.py:L493-L521] |
+| `LoadFactor` | `name: str; value: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L65-L71] |
+| `Padeye` | `plate_thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; outer_radius_mm: float; yield_strength_mpa: float; cheek_thickness_mm: float = 0.0; cheek_radius_mm: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L74-L111] |
+| `Padeye.thickness_mm` | `Padeye.thickness_mm(self)` | Total plate thickness at the hole, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L103-L105] |
+| `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L107-L111] |
+| `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L114-L127] |
+| `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L130-L158] |
+| `api_rp_2a_wsd_lift_load_factor` | `api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str)` | dict: minimum load factor of API RP 2A-WSD 2.4.2.c, tension allowable over yield, required yield over static tension stress, and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L176-L201] |
+| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L204-L217] |
+| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L220-L266] |
+| `dnv_273_sling_required_mbl_kn` | `dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str)` | dict: required sling minimum breaking load (MBL) in kN to DNV 2.7-3 (2011-05) 7.3.2, the resultant sling force, the factor and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L275-L296] |
+| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L299-L308] |
+| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L311-L318] |
+| `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L62-L67] |
+| `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float, consequence_factor: float)` | float | [src/digitalmodel/lifting_lug/workflow.py:L70-L87] |
+| `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float, *, cheek_thickness_mm: float=0.0, cheek_radius_mm: float \| None=None)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L90-L141] |
+| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/lifting_lug/workflow.py:L155-L170] |
+| `PlateLayer` | `radius: float; thickness: float; count: int = 1` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L122-L132] |
+| `effective_cheek_thickness` | `effective_cheek_thickness(cheek: float, parent: float, fraction: float=0.75)` | float: Effective cheek-plate thickness, `min(t_cheek, fraction * t_parent)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L135-L137] |
+| `pin_hole_diameter` | `pin_hole_diameter(pin: float, clearance: float=3.0, ratio: float=1.05)` | float: Pin-hole diameter `max(D + clearance, ratio * D)` (clearance in pin units). | [src/digitalmodel/lifting_lug/padeye_checks.py:L140-L147] |
+| `padeye_radii_from_pin` | `padeye_radii_from_pin(pin: float, main: float=2.0, cheek: float=1.75, second_cheek: float=1.5)` | tuple[float, float, float]: First-guess radii as multiples of the pin diameter: main, cheek, second cheek. | [src/digitalmodel/lifting_lug/padeye_checks.py:L150-L154] |
+| `padeye_bearing_stress` | `padeye_bearing_stress(load: float, pin: float, layers: Sequence[PlateLayer])` | float: Nominal pin bearing stress `P / (D_pin * sum(n_i t_i))`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L162-L164] |
+| `padeye_pullout_shear_area` | `padeye_pullout_shear_area(hole: float, layers: Sequence[PlateLayer])` | float: Geometric two-plane shear pull-out area `2 * sum(n_i (R_i - D_h/2) t_i)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L167-L180] |
+| `padeye_net_tension_area` | `padeye_net_tension_area(hole: float, layers: Sequence[PlateLayer])` | float: Geometric net section across the hole `sum(n_i (2 R_i - D_h) t_i)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L183-L192] |
+| `cheek_plate_load` | `cheek_plate_load(load: float, cheek_thickness: float, layers: Sequence[PlateLayer])` | float: Load taken by one cheek plate, shared in proportion to bearing thickness. | [src/digitalmodel/lifting_lug/padeye_checks.py:L195-L197] |
+| `ring_fillet_weld_throat_area` | `ring_fillet_weld_throat_area(radius: float, leg: float)` | float: Throat area of a circular fillet weld of radius `R`: `2 pi R a / sqrt(2)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L200-L202] |
+| `shackle_jaw_side_gap` | `shackle_jaw_side_gap(jaw_width: float, total_thickness: float)` | float: Clear gap each side of the padeye inside the shackle jaw. | [src/digitalmodel/lifting_lug/padeye_checks.py:L205-L207] |
+| `sling_clearance` | `sling_clearance(shackle_inside_length: float, sling_diameter: float, radius: float, hole: float)` | float: Gap between sling and padeye crown inside the shackle bow. | [src/digitalmodel/lifting_lug/padeye_checks.py:L210-L216] |
+| `Rectangle` | `b: float; h: float; y: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L220-L225] |
+| `BuiltUpSection` | `area: float; centroid_y: float; ixx: float; iyy: float; ixx_own: float; ixx_transfer: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L229-L235] |
+| `built_up_section` | `built_up_section(rects: Sequence[Rectangle])` | BuiltUpSection: Area, centroid and second moments of rectangles symmetric about x = 0. | [src/digitalmodel/lifting_lug/padeye_checks.py:L238-L250] |
+| `PadeyeBaseMoments` | `PadeyeBaseMoments(m_out: float, m_in: float, out_of_plane_lever: float, in_plane_lever: float)` | Tuple `(M_out, M_in)` with the levers used as attributes. | [src/digitalmodel/lifting_lug/padeye_checks.py:L253-L263] |
+| `padeye_base_moments` | `padeye_base_moments(in_plane: float, vertical: float, out_of_plane: float, hole_height: float, vertical_offset: float, *, out_of_plane_lever: float \| None=None)` | PadeyeBaseMoments: Moments at the padeye base from the pin forces; the out-of-plane lever is the load-point height above the base section (default: the hole height). | [src/digitalmodel/lifting_lug/padeye_checks.py:L266-L293] |
+| `combined_stress` | `combined_stress(fx: float, fy: float, fs: float)` | float: Plane-stress von Mises `sqrt(fx^2 + fy^2 - fx fy + 3 fs^2)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L296-L304] |
+| `api17d_padeye_design_load` | `api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg: float, laf: float, *, g: float=9.80665, single_point_factor: float=5.0, multi_point_factor: float=3.0)` | float: Design load on one padeye, N. | [src/digitalmodel/lifting_lug/padeye_checks.py:L325-L350] |
+| `dnv_shackle_wll` | `dnv_shackle_wll(set_wll: float, lift_points: int, sling_angle_deg: float)` | float: Minimum shackle WLL from the lifting-set WLL (DNV 2.7-1 sec. 8 rule). | [src/digitalmodel/lifting_lug/padeye_checks.py:L353-L369] |
+| `max_shackle_pin_diameter` | `max_shackle_pin_diameter(nominal: float, plus_tolerance_pct: float, coating: float=0.0)` | float: Largest pin diameter: `B (1 + tol/100) + 2 * coating`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L372-L374] |
+| `api17d_hole_limits` | `api17d_hole_limits(pin_max: float, upper: float=1.06, lower: float=1.03)` | tuple[float, float]: Hole diameter limits `(lower * B, upper * B)` from the largest pin diameter. | [src/digitalmodel/lifting_lug/padeye_checks.py:L377-L379] |
+| `api17d_thickness_limits` | `api17d_thickness_limits(jaw_width: float, lower: float=0.75, upper: float=0.9)` | tuple[float, float]: Padeye thickness limits `(0.75 A, 0.9 A)` from the shackle jaw width `A`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L382-L384] |
+| `api17d_min_radius` | `api17d_min_radius(hole_max: float, factor: float=1.75)` | float: Minimum padeye radius `1.75 * DH_max`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L387-L389] |
+| `api17d_weld_height` | `api17d_weld_height(min_thickness: float, factor: float=0.5)` | float: Full-penetration weld height `h = 0.5 * t_min`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L392-L394] |
+| `api17d_clearance` | `api17d_clearance(design_load_n: float, threshold_n: float=57827.0, large_mm: float=25.4, small_mm: float=12.7)` | float: Clearance below the shackle, mm: 25.4 mm (1 in) above 57 827 N (13 000 lbf), else 12.7 mm. | [src/digitalmodel/lifting_lug/padeye_checks.py:L397-L401] |
+| `api17d_padeye_height` | `api17d_padeye_height(flange_width: float, weld_height: float, clearance: float)` | float: Height from base to hole centre `H = F/2 + h + C`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L404-L406] |
+| `api17d_padeye_length` | `api17d_padeye_length(radius: float, height: float, weld_height: float, angle_deg: float=30.0)` | float: Base length `L = 2 (R / cos 30 + (H - h) tan 30)`. | [src/digitalmodel/lifting_lug/padeye_checks.py:L409-L413] |
+| `api17d_tearout_stress` | `api17d_tearout_stress(load_n: float, radius: float, hole: float, thickness: float)` | float: Tear-out stress `3 Fp / (2 R t - DH t)`, MPa for N and mm. | [src/digitalmodel/lifting_lug/padeye_checks.py:L416-L418] |
+| `Api17dWeldStresses` | `throat_area: float; in_plane_shear_force: float; out_of_plane_shear_force: float; shear_stress: float; tensile_force: float; tensile_stress: float; in_plane_moment: float; out_of_plane_moment: float; in_plane_lever: float; out_of_plane_lever: float; in_plane_inertia: float; out_of_plane_inertia: float; in_plane_bending_stress: float; out_of_plane_bending_stress: float; bending_stress: float; direct_stress: float; max_shear_stress: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/padeye_checks.py:L422-L448] |
+| `api17d_weld_stresses` | `api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: float, length: float, thickness: float, height: float, *, static_sling_load_n: float, side_load_fraction: float=0.05, throat_factor: float=0.707)` | Api17dWeldStresses: Stresses on the two-sided base weld group (length `L`, thickness `t`). | [src/digitalmodel/lifting_lug/padeye_checks.py:L451-L497] |
+| `api17d_checks` | `api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses)` | dict[str, bool]: Pass/fail of the API 17D (2021) Annex G tear-out and weld stress limits. | [src/digitalmodel/lifting_lug/padeye_checks.py:L506-L531] |
+| `api17d_workbook_policy_checks` | `api17d_workbook_policy_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *, reusable: bool, reusable_factor: float=0.85, shear_sf: float=1.44, shear_yield_ratio: float=1.0 / math.sqrt(3.0), tension_sf: float=1.67, bending_sf: float=1.52)` | dict[str, bool]: The source workbook's acceptance policy, kept apart from the code check. | [src/digitalmodel/lifting_lug/padeye_checks.py:L534-L562] |
+| `PadeyeDesign` | `name: str; pin_diameter_mm; hole_diameter_mm; plate_thickness_mm; edge_distance_mm; width_mm; base_length_mm; hole_height_mm; cheek_thickness_mm=0.0; cheek_radius_mm=0.0; weld_leg_mm=0.0` | Dataclass record; mm. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L45-L58] |
+| `mechanism_utilisations` | `mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mpa: float, electrode_mpa: float, *, side_fraction: float=0.05)` | dict: AISC ASD (1989, assumed) utilisation of bearing, tear_out, net_tension, cheek_weld (None without cheeks) and out_of_plane, plus the governing name, chosen at 1 N so it is the same at every load. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L90-L134] |
+| `governing_table` | `governing_table(designs, design_load_kn: float, yield_mpa: float, electrode_mpa: float, *, side_fraction: float=0.05)` | list[dict]: one row per named design in a nonempty iterable with each utilisation and the governing mechanism. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L150-L160] |
 
 Table 1. Public definitions, including methods and properties.
 
@@ -132,13 +141,13 @@ typed load requires explicit factor basis; limits require positive finite MPa
 and nonempty source text. Missing limits or effective weld geometry produce
 NOT_EVALUATED checks. Source text is retained without authentication.
 [src/digitalmodel/lifting_lug/mechanics.py:L30-L73]
-[src/digitalmodel/lifting_lug/assessment.py:L28-L125]
+[src/digitalmodel/lifting_lug/assessment.py:L36-L133]
 
 The circular workflow uses kN, mm and MPa, requires positive load/factors and
 compares to internal yield-based limits. Its router mutates cfg and writes JSON;
-explicit skew input is required. Its defaults differ from the typed API.
-[src/digitalmodel/lifting_lug/workflow.py:L66-L117]
-[src/digitalmodel/lifting_lug/workflow.py:L131-L300]
+the AISC path requires explicit skew and consequence factors. Its defaults differ from the typed API.
+[src/digitalmodel/lifting_lug/workflow.py:L69-L135]
+[src/digitalmodel/lifting_lug/workflow.py:L149-L321]
 
 The welded study uses inches, kip and degrees from upward vertical. Load takes
 unfactored gross weight, a positive explicit factor, integer positive lug count
@@ -182,7 +191,7 @@ implicit doubling or leg conversion. Required throat rearranges the same
 nominal demand equation using the supplied allowable. Screening compares demand
 to allowable; overall status also includes unresolved qualification checks.
 Thus passing nominal stresses does not make overall qualification PASS.
-[src/digitalmodel/lifting_lug/assessment.py:L158-L248]
+[src/digitalmodel/lifting_lug/assessment.py:L166-L255]
 
 The circular workflow maps outline radius to plate width and edge distance and
 combines main/cheek thickness. It uses internal yield multipliers and imported
@@ -192,9 +201,9 @@ The typed assessment accepts explicit limits instead and does not inherit those
 workflow resistance policies. `design.standard` can instead select DNVGL-ST-N001
 (June 2016) or DNV 2.7-3 (May 2011), each with its own load factors, stress
 limit, pin-bearing and tear-out formulas.
-[src/digitalmodel/lifting_lug/workflow.py:L50-L53]
-[src/digitalmodel/lifting_lug/workflow.py:L84-L117]
-[src/digitalmodel/lifting_lug/workflow.py:L131-L213]
+[src/digitalmodel/lifting_lug/workflow.py:L53-L56]
+[src/digitalmodel/lifting_lug/workflow.py:L87-L135]
+[src/digitalmodel/lifting_lug/workflow.py:L149-L234]
 
 The welded study resolves a vertical reaction and horizontal component, forms
 the signed moment at the base, distributes direct and moment loads over two
@@ -274,27 +283,27 @@ cover runtime behavior; none independently certifies engineering applicability.
 - Do not mix SI mechanics with the inch/kip welded study. SlingLoad assumes
   tension already includes angle; study Load derives each equal vertical
   reaction from unfactored gross weight and applies its factor once.
-  [src/digitalmodel/lifting_lug/assessment.py:L61-L80]
+  [src/digitalmodel/lifting_lug/assessment.py:L69-L88]
   [src/digitalmodel/lifting_lug/welded_study.py:L98-L120]
 - The typed direct weld assumes concentric direct shear only. Its screening
   status is distinct from qualification. Missing limits are unevaluated, and
   overall status remains unevaluated unless a failed check makes it FAIL.
-  [src/digitalmodel/lifting_lug/assessment.py:L110-L125]
-  [src/digitalmodel/lifting_lug/assessment.py:L178-L248]
+  [src/digitalmodel/lifting_lug/assessment.py:L118-L133]
+  [src/digitalmodel/lifting_lug/assessment.py:L186-L255]
 - Circular thickness aggregation and internal allowables do not resolve cheek
   load transfer or interaction. The workflow also fails a below-minimum entered
   skew factor even when its design calculation uses the governing minimum.
-  [src/digitalmodel/lifting_lug/workflow.py:L131-L213]
+  [src/digitalmodel/lifting_lug/workflow.py:L149-L234]
 - Study lookup returns a row with validity and qualification statuses, not
   necessarily calculated values. Digest validation detects content edits but
   does not authenticate provenance. Off-grid requests raise KeyError.
   [src/digitalmodel/lifting_lug/welded_study.py:L235-L282]
   [src/digitalmodel/lifting_lug/welded_study.py:L322-L344]
-- Output functions have side effects. Circular JSON output may overwrite an
-  existing summary; study output requires a new or empty directory. Two source
+- Output functions have side effects. Circular JSON output protects the input configuration but may overwrite an
+  existing summary, and study output requires a new or empty directory. Two source
   modules define write_outputs and two define render_report: both definitions
   appear separately in section 2, distinguished by source path.
-  [src/digitalmodel/lifting_lug/workflow.py:L291-L300]
+  [src/digitalmodel/lifting_lug/workflow.py:L312-L321]
   [src/digitalmodel/lifting_lug/welded_study_output.py:L190-L205]
 
 ## 7. Lessons log
@@ -321,7 +330,7 @@ its output module adds CSV and temporary staging. No licensed solver is run by
 these interfaces. No independent program comparison is supplied by this pack.
 [src/digitalmodel/lifting_lug/mechanics.py:L15-L18]
 [src/digitalmodel/lifting_lug/assessment.py:L13-L19]
-[src/digitalmodel/lifting_lug/workflow.py:L26-L47]
+[src/digitalmodel/lifting_lug/workflow.py:L28-L51]
 [src/digitalmodel/orcaflex/installation_analysis.py:L16-L21]
 [src/digitalmodel/lifting_lug/welded_study.py:L8-L16]
 [src/digitalmodel/lifting_lug/welded_study_output.py:L1-L11]

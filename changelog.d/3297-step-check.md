@@ -1,0 +1,1 @@
+- Added `digitalmodel.cad.step_check.check_step`, which reports STEP B-rep validity, solid count, bounding box and volume in metres through the optional `cad` kernel (#3297).

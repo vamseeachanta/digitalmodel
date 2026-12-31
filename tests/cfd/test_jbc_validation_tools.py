@@ -79,6 +79,30 @@ def test_xing_stern_monotonic():
     assert out["FS"] == pytest.approx(1.6)
 
 
+@pytest.mark.parametrize(
+    "p, fs, ug_pct",
+    [
+        # P = p/2 = 0.75: FS = 2.45 - 0.85 P = 1.8125; S = 4 + 0.1 h^1.5 gives
+        # delta_RE = 0.1, U_G = 0.18125 and U_G/S1 = 0.18125/4.1 = 4.42073 %.
+        (1.5, 1.8125, 100 * 0.18125 / 4.1),
+        # P = 1.5: FS = 16.4 P - 14.8 = 9.8; S = 4 + 0.1 h^3 gives delta_RE = 0.1,
+        # U_G = 0.98 and U_G/S1 = 0.98/4.1 = 23.9024 %.
+        (3.0, 9.8, 100 * 0.98 / 4.1),
+    ],
+)
+def test_xing_stern_factor_of_safety_off_the_asymptotic_range(p, fs, ug_pct):
+    # At P = 1 both FS branches give 1.6, so the case above cannot detect a wrong
+    # 2.45 or 14.8. Coefficients as in Xing and Stern (2010); assumed, not
+    # confirmed from a second source.
+    r = math.sqrt(2)
+    s = [4.0 + 0.1 * (r**k) ** p for k in range(3)]
+    out = post.xing_stern_ug(s[1] - s[0], s[2] - s[1], r, s[0])
+    assert out["p"] == pytest.approx(p, rel=1e-9)
+    assert out["delta_RE"] == pytest.approx(0.1, rel=1e-9)
+    assert out["FS"] == pytest.approx(fs, rel=1e-9)
+    assert out["UG_pct_S1"] == pytest.approx(ug_pct, rel=1e-9)
+
+
 def test_xing_stern_oscillatory_flagged():
     out = post.xing_stern_ug(0.01, -0.02, math.sqrt(2), 4.0)
     assert out["convergence"] == "oscillatory"

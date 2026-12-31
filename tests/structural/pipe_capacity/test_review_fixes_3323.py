@@ -40,3 +40,26 @@ def test_valid_walls_keep_their_hand_values():
     assert rp1111_burst_pressure(OD, 886.5, 15.0, 15.0) == pytest.approx(0.9 * 886.5 * 15 / 285, rel=1e-12)
     # Thin Barlow at D/t = 30 >= 20: 2 x 10 x 324 / 300 = 21.6 MPa.
     assert barlow_burst_pressure(OD, 324.0, 20.0, 10.0, 0.0) == pytest.approx(21.6, rel=1e-12)
+
+
+@pytest.mark.parametrize("transition", [math.nan, math.inf, -math.inf])
+def test_missing_transition(transition):
+    from digitalmodel.structural.pipe_capacity import burst_regime as burst
+
+    with pytest.raises(ValueError, match="transition"):
+        barlow_burst_pressure(OD, 324, transition, 10, 0)
+    with pytest.raises(ValueError, match="transition"):
+        burst.barlow_required_wall(OD, 324, transition, 20)
+    with pytest.raises(ValueError, match="transition"):
+        rp1111_burst_pressure(OD, 886.5, transition, 15)
+    with pytest.raises(ValueError, match="transition"):
+        burst.rp1111_required_wall(OD, 886.5, transition, 30)
+
+
+@pytest.mark.parametrize("od", [0, -300])
+def test_inverse_needs_positive_diameter(od):
+    from digitalmodel.structural.pipe_capacity import burst_regime as burst
+
+    for inverse in (burst.barlow_required_wall, burst.rp1111_required_wall):
+        with pytest.raises(ValueError, match="OD"):
+            inverse(od, 324, 20, 20)

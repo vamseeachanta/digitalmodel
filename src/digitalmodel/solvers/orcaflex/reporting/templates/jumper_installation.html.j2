@@ -25,6 +25,7 @@
 {% call section('weight-tally', '5. Weight Tally') %}
 <table><caption>Dry weights; kit weights include insulation.</caption><tr><th>Component</th><th>Mass [kg]</th></tr>{% for name, mass in p.weight_items.items() %}<tr><td>{{ name }}</td><td>{{ '%.3f'|format(mass) }}</td></tr>{% endfor %}<tr><th>Grand total</th><td>{{ '%.3f'|format(p.weight_check.grand_total_kg) }}</td></tr></table>
 {{ charts['jumper-weight']|safe }}<p>Figure 1. Dry lift weight breakdown [kg]; components match the weight table.</p>
+{{ p.get('svg_figures', {}).get('weight', '')|safe }}
 {% endcall %}
 {% call section('rigging', '6. Rigging') %}<p>Rigging stiffness and spreader dimensions not returned by run_jumper_analysis; rigging evidence is missing.</p>{% endcall %}
 {% call section('crane-configuration', '7. Crane Configuration') %}
@@ -34,13 +35,14 @@
 {% call section('orcaflex-sections', '8. OrcaFlex Sections') %}
 <table><thead><tr><th>Section</th><th>Line type</th><th>Length [m]</th></tr></thead><tbody>{% for s in p.orcaflex_sections %}<tr><td>{{ s.name }}</td><td>{{ s.line_type }}</td><td>{{ '%.3f'|format(s.length_m) }}</td></tr>{% endfor %}</tbody></table>
 {{ charts['jumper-lengths']|safe }}<p>Figure 2. Section lengths [m] including connectors; values match the section table.</p>
+{{ p.get('svg_figures', {}).get('lengths', '')|safe }}
 {% endcall %}
 {% call section('cog', '9. COG per KIT') %}
 <p>Baseline calculation values; not established as responsive to arbitrary spec overrides.</p>
 <table><tr><th>Condition</th><th>KIT</th><th>X [m]</th><th>Z [m]</th></tr>{% for condition in ('uninsulated', 'insulated') %}{% for kit, cog in p['cog_' + condition].items() %}<tr><td>{{ condition }}</td><td>{{ kit }}</td><td>{{ '%.3f'|format(cog.cog_x_m) }}</td><td>{{ '%.3f'|format(cog.cog_z_m) }}</td></tr>{% endfor %}{% endfor %}</table>
 {% endcall %}
 {% call section('decision-criteria', '10. Go/No-Go Decision Criteria') %}
-{% if p.criteria %}<table><thead><tr>{% for heading in ('Criterion', 'State', 'Value', 'Limit', 'Unit', 'Margin', 'Governing condition', 'Reference') %}<th>{{ heading }}</th>{% endfor %}</tr></thead><tbody>{% for c in p.criteria %}<tr><td>{{ c.name }}</td><td>{{ c.state }}</td><td>{{ '%.3f'|format(c.value) }}</td><td>{{ '%.3f'|format(c.limit) }}</td><td>{{ c.unit }}</td><td>{{ '%.3f'|format(c.margin) }}</td><td>{{ c.description }}</td><td>{{ c.reference }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>Go/No-Go not evaluated; no PASS conclusion is available.</p>{% endif %}
+{% if p.criteria %}<table><thead><tr>{% for heading in ('Criterion', 'State', 'Value', 'Limit', 'Unit', 'Margin', 'Governing condition', 'Reference') %}<th>{{ heading }}</th>{% endfor %}</tr></thead><tbody>{% for c in p.criteria %}<tr><td>{{ c.name }}</td><td>{{ c.state }}</td><td>{{ ('%.6g' if c.unit == 'ratio' else '%.3f')|format(c.value) }}</td><td>{{ '%.3f'|format(c.limit) }}</td><td>{{ c.unit }}</td><td>{{ '%.3f'|format(c.margin) }}</td><td>{{ c.description }}</td><td>{{ c.reference }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>Go/No-Go not evaluated; no PASS conclusion is available.</p>{% endif %}
 {% endcall %}
 {% call section('calculation-references', '11. Calculation References') %}
 <p>Python references: jumper_lift.run_jumper_analysis (pipe, geometry, weights, cranes, COG); go_no_go.evaluate_go_no_go (criteria). Cell mappings not supplied; workbook provenance is not asserted.</p>

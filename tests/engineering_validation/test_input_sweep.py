@@ -75,10 +75,11 @@ def test_axial_compression():
         axial_compression_uc(replace(section, outer_diameter=nan), 40)
 
 
+# Full Weibull moments at 20 years, with the pipeline split at its S-N knee.
 @pytest.mark.parametrize("example,damage", [
-    (fatigue.scr_touchdown, 55.555621981),
-    (fatigue.pipeline_girth_weld, 64.914008857),
-    (fatigue.mooring_chain, 110.668327713),
+    (fatigue.scr_touchdown, 557.868508085),
+    (fatigue.pipeline_girth_weld, 1733.734120094),
+    (fatigue.mooring_chain, 5732.192979956),
 ])
 @pytest.mark.parametrize("life", [nan, -20])
 def test_fatigue_life(example, damage, life):
@@ -132,7 +133,10 @@ def test_connector_bending():
 def test_deployment():
     scenario = deployment.DeploymentScenario(1.66e6, 1000, 1, 2)
     result = deployment.feasibility(deployment.CappingStack(100000), scenario)
-    assert result.lift_utilisation == pytest.approx(2 * (100000 - 1025 * 25) * 9.80665 / 1.66e6)
+    assert result.lift_utilisation == pytest.approx(2 * 100000 * 9.80665 / 1.66e6)
+    assert not result.feasible
+    specified = deployment.feasibility(deployment.CappingStack(100000, 25), scenario)
+    assert specified.lift_utilisation == pytest.approx(2 * (100000 - 1025 * 25) * 9.80665 / 1.66e6)
     with pytest.raises(ValueError, match="mass_air"):
         deployment.feasibility(deployment.CappingStack(-100000), scenario)
 

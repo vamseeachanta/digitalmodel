@@ -26,9 +26,12 @@ Geometry is read from DXF modelspace, stereolithography (STL) meshes and Wavefro
 object (OBJ) meshes. Drawing (DWG) input is accepted only through a configured
 external converter producing DXF.
 
-STEP solid and IGES surface adapters are deferred. ISO 10303 exchange files are
-referred to as STEP; Initial Graphics Exchange Specification files are referred
-to as IGES. No geometry kernel is imported or invoked by these readers.
+The optional `cad` extra supplies Open CASCADE (OCCT) for STEP (.step, .stp)
+and IGES (.iges, .igs). The reader transfers shape roots, applies face
+placements and winding and returns indexed surface triangles. Vertex indices
+are local to each face before assembly. Closed solids and open surfaces share
+this representation. Analytic curves, annotations, independent wires and
+assembly metadata are outside the returned geometry.
 
 # 3. Basis and criteria
 
@@ -61,13 +64,14 @@ basis of `file`, `caller` or `file_and_caller`. Its scale is applied once; resul
 deduplicates exact-coordinate corners into shared point indices before unit
 conversion, so source corner numbering is not preserved. Face vertex order and
 winding are retained. No tolerance-based welding, triangulation or healing is
-performed by this interface.
+performed on STL or OBJ input.
 
 # 5. Supported formats
 
 The supported geometry is bounded explicitly. An unsupported DXF modelspace
 entity causes the complete read to fail; no partial drawing is returned.
 
+- STEP and IGES: triangulated faces. IGES model scale must be one.
 - DXF: POINT, LINE, straight LWPOLYLINE, straight two-dimensional or
   three-dimensional POLYLINE, and triangular or quadrilateral 3DFACE entities.
 - DXF exclusions: bulge arcs, width, thickness, fitted polylines, polygon meshes,
@@ -159,7 +163,7 @@ fidelity, design suitability and source authenticity are NOT_EVALUATED.
 
 The pre-flight checklist covers explicit unit basis, independent expected
 coordinates, refusal of unsupported geometry, optional dependencies, retained
-converter evidence and documented deferred formats. The synthetic triangle
+converter evidence and documented kernel limitations. The synthetic triangle
 schematic and comment controls are included in the accompanying HTML guide.
 
 ## 9.2 Sources and companion artifacts
@@ -179,13 +183,22 @@ schematic and comment controls are included in the accompanying HTML guide.
   [published distribution](https://pypi.org/project/meshio/5.3.5/).
 - [Commentable HTML guide](../../../docs/cad-reader/guide.html) and
   [change panel data](../../../docs/cad-reader/changes.json).
-- Synthetic validation: `tests/cad/`.
+- Synthetic validation in `tests/cad/` and `tests/integration/test_cad_exchange.py`.
 
 # 10. Further development
 
-Kernel-backed STEP solids and IGES surfaces are required before those formats
-are accepted. Separate adapters with synthetic kernel-generated reference shapes
-and independently checked unit handling are the next scope.
+STEP uses [OCCT STEPControl_Reader](https://dev.opencascade.org/doc/refman/html/class_s_t_e_p_control___reader.html)
+FileUnits and a millimetre transfer unit. Mixed length contexts are refused.
+The [IGES global section](https://dev.opencascade.org/doc/refman/html/class_i_g_e_s_data___global_section.html)
+provides the flag and unit name (IGES 5.3, parameters 14 and 15).
+A caller must supply missing units even when the kernel has a default.
+For example, `read_cad("part.step")` reads declared units and
+`read_cad("surface.igs", units="mm")` checks or supplies millimetres.
+
+The tessellation uses the installed OCCT `IMeshTools_Parameters` defaults.
+The tests use a closed box of volume 6 m³ and a translated open rectangle
+in inch and millimetre exports. Transfer failure or an unmeshed face stops
+the read. Curved-face accuracy and mesh convergence are not established.
 
 Curved DXF entities, block expansion, assembly metadata and converter fidelity
 checks remain separate extensions. Analysis-specific geometric criteria are
@@ -260,22 +273,95 @@ concave, self-intersecting and non-planar polygons refuse the export, as does a
 face with zero area in the float32 coordinates written. Triangle areas,
 windings and polygon turns are computed in exact rational arithmetic, so
 binary64 cancellation cannot turn a collinear face into a surface, and any
-reflex vertex, however shallow, refuses the export in the input or as stored
-(a straight vertex is allowed). Every fan triangle must
+reflex vertex, however shallow, refuses the export in the input or as stored.
+Straight vertices are allowed wherever the fan starts. If a fan triangle is
+a segment in the input, the exporter omits it only if it remains a segment
+after float32 rounding. Otherwise the export fails. Every fan triangle must
 face the polygon's normal, so a crossing polygon whose turns look nearly
 straight is refused too. One exact Newell normal serves the planarity, turn
 and fan tests, so translating a flat face (for example to X = 1e6 m) does not
 make it non-planar. Integer coordinates (NumPy int32 included) are taken
 whole, Fraction and Decimal values exactly and float32 exactly, and the glTF
 axis map negates the float values (a NumPy uint8 or int32 cannot wrap); a
-missing, non-numeric or non-finite coordinate
+missing, boolean, non-numeric or non-finite coordinate
 refuses the export. The exports are not yet
 part of the DXF pilot report.
 
-The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
-installation feasibility for those tools, mixed-format success rate, and a
-one-minute complete rebuild are not established by this DXF slice.
+`digitalmodel.cad.step_check.check_step` reads one STEP file with the
+OpenCASCADE kernel of the `cad` extra (cadquery-ocp, imported as `OCP`) and
+returns B-rep validity, solid count, the bounding box in metres, the volume in
+cubic metres summed over the solids, and the count of faces that belong to no
+solid (`free_face_count`; such faces stay out of the volume). The file's own
+length unit sets the scale; a file without a solid, malformed text and
+non-finite results are refused. Validity is topological only; fidelity is
+NOT_EVALUATED. Synthetic box, cylinder, two-solid and box-plus-free-face STEP
+files in `tests/cad/test_step_check.py` check the values against closed-form
+volumes and extents.
+
+`digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
+STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
+`CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
+sets the chord deflection in metres, at least 1e-7, and the angular deflection
+in radians, [1e-12, pi]; smaller values are refused because the kernel
+rejects them (Precision::Confusion and Precision::Angular). Only faces that
+bound a solid are meshed, so a free face or open shell in the same file is left
+out. Triangles on reversed faces are flipped so every normal points out of
+the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
+volume lies within 1% below the closed form, and a drilled box checks the hole
+wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
+
+`digitalmodel.cad.step_volume.mesh_step_tetra` passes those outward
+triangles to gmsh (the `cfd` extra, GPL, free for commercial use) as one
+discrete surface, merges coincident nodes and fills the enclosed volume with
+linear tetrahedra, without the gmsh OpenCASCADE kernel. Zero-area triangles
+that the tessellation leaves at a pole or apex (sphere, cone, domed head) are
+dropped first. The tetrahedra must all have positive volume and sum to the
+facet volume within 1e-9 (relative). All solids share one surface loop, so a
+closed internal cavity or a nested solid fails that check and is refused, and
+separate solids touching on an edge share its merged nodes.
+`write_c3d4_inp` writes the nodes and `*ELEMENT, TYPE=C3D4` cards only;
+material, section, boundary and step cards belong to the analysis deck. A
+synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is
+installed, a CalculiX static run of it returns base reactions equal to the
+1000 N applied to the free top nodes. Mesh quality is NOT_EVALUATED.
+
+The DXF pilot also takes `.step` and `.stp` inputs in the same batch, so
+one report gives a mixed-format success rate. A STEP row (`"format": "step"`)
+has the checks input, step_check, stl, gltf and artifacts; `check_step`'s
+validity, solid count, bounding box and volume are logged under `"step"`, and
+a solid that is not valid or has no positive volume fails step_check. The
+artifact check compares the STL size (84 + 50 bytes per facet) and the glTF
+index count with the facet count. `--step-deflection` (metres, > 0) sets the
+tessellation chord deflection and is required when a STEP input is given;
+`report.json` is schema version 2. A synthetic 8 DXF + 1 box + 1 malformed
+STEP batch passes 9 of 10 (90.0%).
+
+`.dwg` inputs join the same batch through a `DwgConverter` (`dwg_converter=`
+in the API, or `--dwg-command` with `--dwg-timeout` seconds on the command
+line). The command line is split by `shlex` but never run by a shell, and
+needs both `{input}` and `{output}`. On Linux and macOS shell quoting rules
+apply, so a backslash escapes the next character. On Windows backslashes are
+kept and one pair of surrounding double or single quotes is removed from each
+argument, so `C:\tools\dwg2dxf.exe {input} {output}` works unquoted and a path
+with spaces is quoted. Quotes inside an argument are kept as literal
+characters, so `--out="{output}"` is passed with its quotes; write such an
+argument without quotes. The timeout is in seconds, > 0 and at most
+`threading.TIMEOUT_MAX`, the lock-wait limit, used as a safe bound for the
+subprocess wait. `--output` is made absolute with `os.path.abspath`: a
+relative path is taken from the current directory and `..` is removed as
+text, so `--output ../exports` works. A DWG row
+(`"format": "dwg"`) has the checks input, dwg_to_dxf, geometry_and_units,
+json, svg and artifacts; it counts only when all six pass. The converter reads
+the retained `source.dwg` snapshot and writes its `converted.dxf` and
+`converter.log` in a fresh `cad-converter-*` subfolder of that input's numbered
+directory; `outputs` lists that DXF path with the JSON and SVG. A nonzero
+exit, a timeout or a missing DXF fails dwg_to_dxf. The report's toolchain
+records the converter's executable name only. Tests use a synthetic
+copy-a-DXF converter, so they establish the call path, not DWG fidelity.
+
+The remaining issue scope is open: a run with a real DWG decoder such as
+LibreDWG (its `dwg2dxf` options are not confirmed here) and a one-minute
+complete rebuild.
 
 The SVG API basis is the ezdxf drawing add-on documentation,
 [SVGBackend usage](https://ezdxf.readthedocs.io/en/stable/addons/drawing.html#svgbackend).

@@ -6,8 +6,11 @@
 import hashlib
 import importlib.util
 import json
+import datetime
 import math
 from pathlib import Path
+
+import numpy as np
 
 import pytest
 
@@ -86,3 +89,100 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_buckling_rows_ignore_eigen_round_off(monkeypatch):
+    """#6946: an aarch64 runner moved the stored Euler error in its 7th figure.
+
+    A relative change of 2e-12 in the eigenvalue (LAPACK round-off) must not
+    change the stored rows: the error is derived from the stored loads.
+    """
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    module = builder()
+    reference = module.calculate()
+    router = elastic_buckling_workflow.router
+
+    def perturbed(cfg):
+        result = router(cfg)
+        block = result["elastic_buckling"]
+        load = block["first_critical_load"] * (1.0 + 2e-12)
+        block["first_critical_load"] = load
+        euler = block["euler_reference_load"]
+        block["euler_relative_error"] = abs(load - euler) / euler
+        return result
+
+    monkeypatch.setattr(elastic_buckling_workflow, "router", perturbed)
+    shifted = module.calculate()
+    for key in ("fixed_free", "pinned_pinned"):
+        assert shifted[key] == reference[key], key
+    for rows in (reference["fixed_free"], reference["pinned_pinned"]):
+        for row in rows:
+            first, euler = row["first_critical_load"], row["euler_reference_load"]
+            assert row["euler_relative_error"] == float(f"{abs(first - euler) / euler:.10g}")
+
+
+def _meaningful_figures(row):
+    """Figures of the derived error that the stored 10-figure loads support."""
+    first, euler = row["first_critical_load"], row["euler_reference_load"]
+    half_unit = sum(0.5 * 10.0 ** (math.floor(math.log10(v)) - 9) for v in (first, euler))
+    return math.floor(-math.log10(half_unit / abs(first - euler)))
+
+
+def test_report_text_states_errors_are_derived_from_stored_loads():
+    """#6968 read: the errors are not workflow outputs and not unrounded."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert "keeps the workflow outputs to 10 significant figures" not in text
+    assert "unrounded results" not in text
+    assert "Each relative error is computed from those stored loads" in text
+    # 616851.5459 - 616850.2751 = 1.2708 N, each load known to +/- 5e-5 N.
+    assert _meaningful_figures(data["fixed_free"][-1]) == 4
+    assert "about four for the eight-element fixed-free column" in text
+    assert "differ by 1.2708 N" in text
+
+
+BAD_LOADS = [
+    float("nan"), float("inf"), -616851.5459, 0.0, None, True, np.bool_(True),
+    np.timedelta64(616851, "s"), datetime.timedelta(seconds=1), datetime.datetime(2026, 12, 25),
+    complex(616851.5459, 0.0), "616851.5459", "6168x1", np.ma.masked, np.float64("nan"),
+]
+
+
+@pytest.mark.parametrize("key", ["first_critical_load", "euler_reference_load"])
+@pytest.mark.parametrize("value", BAD_LOADS, ids=repr)
+def test_buckling_rows_refuse_bad_loads(monkeypatch, key, value):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    module = builder()
+    router = elastic_buckling_workflow.router
+
+    def bad(cfg):
+        result = router(cfg)
+        result["elastic_buckling"][key] = value
+        return result
+
+    monkeypatch.setattr(elastic_buckling_workflow, "router", bad)
+    with pytest.raises((TypeError, ValueError)):
+        module.calculate()
+
+
+@pytest.mark.parametrize("cast", [np.float32, np.float64, np.int64, int])
+def test_buckling_rows_accept_numpy_and_integer_loads(monkeypatch, cast):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    module = builder()
+    router = elastic_buckling_workflow.router
+
+    def typed(cfg):
+        result = router(cfg)
+        block = result["elastic_buckling"]
+        block["first_critical_load"] = cast(616860)
+        return result
+
+    monkeypatch.setattr(elastic_buckling_workflow, "router", typed)
+    row = module.calculate()["fixed_free"][-1]
+    assert type(row["first_critical_load"]) is float
+    assert row["first_critical_load"] == 616860.0
+    # |616860 - 616850.2751| / 616850.2751 = 9.7249 / 616850.2751 = 1.5765414060e-05
+    assert row["euler_relative_error"] == 1.576541406e-05

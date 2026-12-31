@@ -1,0 +1,1 @@
+- Add `mooring_anchor_endpoint` and `anchor_tension_check` to `geotechnical.anchor_cases`: a drag anchor case becomes a modular-generator mooring `anchor` endpoint, and the anchor tension from a run is checked against the NAVFAC SP-2209-OCN Equation 7-2 capacity (no factor of safety; `not established` for uplift or a pair without a published curve; part of #7320).

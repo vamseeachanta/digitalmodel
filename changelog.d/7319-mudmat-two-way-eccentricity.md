@@ -1,0 +1,1 @@
+- Mudmat bearing capacity takes a second moment for two-way eccentricity (Meyerhof effective area on both plan axes), part of #7319.

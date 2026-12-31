@@ -48,6 +48,13 @@ SOURCES = {
         "scripts/capabilities/build_ipr_explorer.py",
         "Synthetic saturated inflow curves; rounded flow rates; no measured wells.",
     ),
+    "dynacard_cases": (
+        "artificial-lift/dynacard-troubleshooting.json",
+        "scripts/capabilities/build_dynacard_troubleshooting.py",
+        "Eight synthetic library cards (one seed) in one reference well; "
+        "loads rounded to 1 lbf, card area to 1 in-lbf, area ratio to 0.1 %. "
+        "Classifier output on its own library, not field accuracy.",
+    ),
     "anchor_holding": (
         "structural/anchor-holding-explorer.json",
         "scripts/capabilities/build_anchor_holding_explorer.py",
@@ -63,10 +70,40 @@ SOURCES = {
         "scripts/capabilities/build_viv_explorer.py",
         "Synthetic member screening; source status is not a fatigue qualification.",
     ),
+    "sloshing_master_curve": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "Linear first-mode curves. For every shape fill_ratio is h/Lc and "
+        "omega1 is dimensionless (angular frequency times sqrt(Lc/g)), rounded "
+        "to 4 decimals. The horizontal-cylinder and elliptical curves use an "
+        "equivalent rectangle. The engine gives a mid-fill range of F 0.15-0.75. "
+        "The 4 rows at F = 0.05 and 0.10 lie outside it. Accuracy across this "
+        "range is not established. See docs/lookup/sloshing/README.md H7 for "
+        "the conflicting half-full cylinder estimates.",
+    ),
+    "sloshing_resonance_screen": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "One synthetic upright-cylinder ballast tank against one roll period; "
+        "fill_pct rounded to a whole percent; periods rounded to 0.01 s; "
+        "flags use unrounded periods.",
+    ),
     "pore_pressure": (
         "structural/pore-pressure-explorer.json",
         "scripts/capabilities/build_pore_pressure_explorer.py",
         "Synthetic sonic trend; no calibrated log or drilling approval.",
+    ),
+    "casing_design_checks": (
+        "well/casing-design-explorer.json",
+        "scripts/capabilities/build_casing_design_explorer.py",
+        "Eight candidate products in one reference frac well; rounded checks; "
+        "rating and max_load units vary by mode (load_unit). No well approval.",
+    ),
+    "casing_design_profiles": (
+        "well/casing-design-explorer.json",
+        "scripts/capabilities/build_casing_design_explorer.py",
+        "Product-independent pressure profiles of the same reference well, "
+        "61 depth points rounded to 0.1 psi.",
     ),
     "field_economics": (
         "structural/field-economics-explorer.json",

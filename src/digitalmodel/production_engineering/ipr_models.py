@@ -31,6 +31,8 @@ from typing import Optional
 
 from scipy.optimize import brentq
 
+from digitalmodel.common.validate import in_range, positive
+
 
 @dataclass
 class ReservoirConditions:
@@ -53,9 +55,42 @@ def _finite_pwf(pwf_psi: float) -> float:
     return value
 
 
+def _finite_rate(q_bopd: float) -> float:
+    """Return q as float, refusing NaN and infinity (issue #7109).
+
+    ``flowing_pressure`` clamps through ``max``/``min``, which turned a NaN
+    rate into Pwf = Pr (Vogel) or 0 psi (Fetkovich) instead of raising.
+    """
+    value = float(q_bopd)
+    if not math.isfinite(value):
+        raise ValueError(f"q_bopd must be finite, got {q_bopd!r}")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Linear IPR (PI model) — above bubble point
 # ---------------------------------------------------------------------------
+
+def liquid_fraction_of_ipr_rate(ipr: object, watercut: float) -> float:
+    """Return the fraction of gross liquid that ``ipr``'s rate measures.
+
+    An IPR declares ``rate_basis`` "liquid" (default) or "oil". Gross liquid
+    rate is the IPR rate divided by this fraction: 1 for a liquid basis and
+    1 - watercut for an oil basis. Accepted domain: watercut a finite real in
+    [0, 1] (``validate.in_range``); an oil basis with watercut 1 has no oil and
+    is refused with ValueError.
+    """
+    wc = in_range("watercut", watercut, 0.0, 1.0)
+    basis = getattr(ipr, "rate_basis", "liquid")
+    if basis == "liquid":
+        return 1.0
+    if basis != "oil":
+        raise ValueError(f"rate_basis must be 'liquid' or 'oil', got {basis!r}")
+    fraction = 1.0 - wc
+    if fraction <= 0.0:
+        raise ValueError("an oil-rate IPR needs a positive oil fraction (watercut < 1)")
+    return fraction
+
 
 class LinearIpr:
     """
@@ -67,8 +102,9 @@ class LinearIpr:
     """
 
     def __init__(self, reservoir: ReservoirConditions, pi_bopd_psi: float) -> None:
+        positive("reservoir_pressure_psi", reservoir.reservoir_pressure_psi)
         self.reservoir = reservoir
-        self.pi = pi_bopd_psi
+        self.pi = positive("pi_bopd_psi", pi_bopd_psi)
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at flowing bottomhole pressure Pwf."""
@@ -78,6 +114,7 @@ class LinearIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given liquid rate."""
+        q_bopd = _finite_rate(q_bopd)
         return self.reservoir.reservoir_pressure_psi - q_bopd / self.pi
 
 
@@ -94,13 +131,16 @@ class VogelIpr:
     Solution-Gas Drive Wells. JPT, 20(1), 83-92.
     """
 
+    rate_basis = "liquid"
+
     def __init__(
         self,
         reservoir: ReservoirConditions,
         qmax_bopd: float,
     ) -> None:
+        positive("reservoir_pressure_psi", reservoir.reservoir_pressure_psi)
         self.reservoir = reservoir
-        self.qmax_bopd = qmax_bopd
+        self.qmax_bopd = positive("qmax_bopd", qmax_bopd)
 
     @classmethod
     def from_productivity_index(
@@ -109,10 +149,10 @@ class VogelIpr:
         pi_bopd_psi: float,
     ) -> "VogelIpr":
         """
-        Build Vogel IPR from PI measured at test conditions.
-        Standard derivation: qmax = PI * Pr / 1.8
+        Use only the zero-drawdown tangent PI, giving qmax = PI * Pr / 1.8.
+        For a measured rate and flowing pressure use from_test_point.
         """
-        qmax = pi_bopd_psi * reservoir.reservoir_pressure_psi / 1.8
+        qmax = positive("pi_bopd_psi", pi_bopd_psi) * reservoir.reservoir_pressure_psi / 1.8
         return cls(reservoir=reservoir, qmax_bopd=qmax)
 
     @classmethod
@@ -154,7 +194,9 @@ class VogelIpr:
         qmax = test_rate_bopd / factor
         if not math.isfinite(qmax):
             raise ValueError("The calibrated maximum oil rate must be finite")
-        return cls(reservoir=reservoir, qmax_bopd=qmax)
+        model = cls(reservoir=reservoir, qmax_bopd=qmax)
+        model.rate_basis = "oil"  # The calibration test explicitly supplies stock-tank oil.
+        return model
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at flowing bottomhole pressure Pwf."""
@@ -166,6 +208,7 @@ class VogelIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given liquid rate using quadratic formula."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         # 0.8*(Pwf/Pr)^2 + 0.2*(Pwf/Pr) + (q/qmax - 1) = 0
         # Use quadratic: x = Pwf/Pr
@@ -184,16 +227,16 @@ class VogelIpr:
 
 class FetkovichIpr:
     """
-    Fetkovich (1973) empirical IPR for oil and gas wells.
-    q = C * (Pr^2 - Pwf^2)^n
+    Fetkovich (1973) IPR: q = C * (Pr^2 - Pwf^2)^n, the gas-well
+    back-pressure form that the paper's oil-well tests followed.
+    C and n are fitted to the test; both coefficients must be finite and positive.
 
-    n is the flow exponent:
-    - n = 1.0: Darcy (laminar) flow
-    - n = 0.5: fully turbulent flow
-    - 0.5 < n < 1.0: transitional flow
+    Theoretical reading of n: 1.0 Darcy (laminar), 0.5 fully turbulent,
+    transitional between. That is not an observed validity range: some
+    40 oil-well tests gave n from 0.568 to 1.000 (deposited abstract).
 
     Reference: Fetkovich, M.J. (1973). The Isochronal Testing of Oil Wells.
-    SPE 4529.
+    Fall Meeting of the SPE of AIME, SPE 4529, doi:10.2118/4529-MS.
     """
 
     def __init__(
@@ -202,9 +245,10 @@ class FetkovichIpr:
         c_coeff: float,
         n_exponent: float = 1.0,
     ) -> None:
+        positive("reservoir_pressure_psi", reservoir.reservoir_pressure_psi)
         self.reservoir = reservoir
-        self.c = c_coeff
-        self.n = n_exponent
+        self.c = positive("c_coeff", c_coeff)
+        self.n = positive("n_exponent", n_exponent)
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at Pwf."""
@@ -215,6 +259,7 @@ class FetkovichIpr:
 
     def flowing_pressure(self, q_bopd: float) -> float:
         """Return Pwf (psi) at given rate using inverse of Fetkovich equation."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         if self.c <= 0 or q_bopd <= 0:
             return pr
@@ -243,10 +288,18 @@ class CompositeIpr:
     """
 
     def __init__(self, reservoir: ReservoirConditions) -> None:
+        positive("reservoir_pressure_psi", reservoir.reservoir_pressure_psi)
         self.reservoir = reservoir
-        self._pi = reservoir.productivity_index_bopd_psi
+        self._pi = positive("productivity_index_bopd_psi", reservoir.productivity_index_bopd_psi)
         pr = reservoir.reservoir_pressure_psi
         pb = reservoir.bubble_point_psi
+        # Below Pb the Vogel branch is normalised by Pb, not Pr, so it would
+        # give flow at zero drawdown (Pwf = Pr). A saturated reservoir is the
+        # VogelIpr case.
+        if pr < pb:
+            raise ValueError(
+                f"reservoir pressure {pr} psi is below bubble point {pb} psi; "
+                "the composite form needs Pr >= Pb, use VogelIpr")
         # Rate at bubble point from linear segment
         self._q_b = self._pi * max(0.0, pr - pb)
         # AOF contribution from Vogel extension below Pb
@@ -272,6 +325,7 @@ class CompositeIpr:
 
     def flowing_pressure(self, q_bopd: float) -> Optional[float]:
         """Return Pwf (psi) at given rate (bisection search)."""
+        q_bopd = _finite_rate(q_bopd)
         pr = self.reservoir.reservoir_pressure_psi
         if q_bopd <= 0:
             return pr

@@ -65,6 +65,7 @@ import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
 from .sn_library import get_library_curve
@@ -78,6 +79,12 @@ _THICKNESS_EXPONENT = {name: p.k for name, p in _c203.BILINEAR.items()}
 _DEFAULT_K = 0.25
 # Below this many allowable cycles the result carries a note (#6186).
 _LOW_CYCLE_CAP_CYCLES = 1e5
+# Keys run_from_config reads; any other key is refused, not ignored (#7048).
+CONFIG_KEYS = frozenset({
+    "weld_class", "environment", "thickness_mm", "t_ref_mm", "thickness_exponent",
+    "design_life_years", "block_years", "allowable_damage", "histogram",
+})
+BIN_KEYS = frozenset({"stress_range", "cycles"})
 
 
 @dataclass
@@ -302,8 +309,15 @@ def run_from_config(config: dict) -> WeldFatigueResult:
           histogram:
             - {stress_range: 90.0, cycles: 1.0e6}
             - {stress_range: 60.0, cycles: 3.0e6}
+
+    A key outside ``CONFIG_KEYS`` in the block, or outside ``BIN_KEYS`` in a
+    histogram row, raises ``ValueError`` naming it (#7048): a misspelled key
+    such as ``design_life_yeras`` used to run on the default and PASS.
     """
     cfg = config.get("weld_fatigue", config)
+    refuse_unknown_keys("weld_fatigue", cfg, CONFIG_KEYS)
+    for i, row in enumerate(cfg["histogram"]):
+        refuse_unknown_keys(f"weld_fatigue.histogram[{i}]", row, BIN_KEYS)
     bins = [
         StressBin(float(row["stress_range"]), float(row["cycles"]))
         for row in cfg["histogram"]
@@ -385,6 +399,63 @@ def result_to_html(result: WeldFatigueResult) -> str:
  S-N class parameters: DNV-RP-C203 Table 2-1 (air) / Table 2-2
  (seawater with cathodic protection). N = a·S<sup>-m</sup>.</p>
 </body></html>"""
+
+
+def result_to_dict(result: WeldFatigueResult) -> dict:
+    """Return the result as plain JSON-ready values, with one record per bin."""
+    payload = {
+        key: getattr(result, key)
+        for key in (
+            "weld_class",
+            "environment",
+            "standard",
+            "thickness_mm",
+            "t_ref_mm",
+            "thickness_exponent",
+            "design_life_years",
+            "block_years",
+            "total_damage",
+            "allowable_damage",
+            "life_factor",
+            "pass_fail",
+        )
+    }
+    payload["bins"] = result.bins.to_dict(orient="records")
+    payload["notes"] = list(result.notes)
+    return payload
+
+
+def router(cfg: dict) -> dict:
+    """Engine arm for the ``weld_fatigue`` basename (#818).
+
+    Runs :func:`run_from_config` on ``cfg["weld_fatigue"]`` and writes
+    ``weld_fatigue_summary.json``, ``weld_fatigue_result.csv`` and
+    ``weld_fatigue_result.html`` to ``<result folder>/weld_fatigue``. The result
+    goes back in ``cfg["weld_fatigue"]["result"]``.
+    """
+    import json
+    import pathlib
+
+    settings = cfg["weld_fatigue"]
+    result = run_from_config({"weld_fatigue": settings})
+
+    analysis = cfg.get("Analysis") or {}
+    if analysis.get("result_folder"):
+        base = pathlib.Path(analysis["result_folder"])
+    else:
+        base = pathlib.Path(cfg.get("_config_dir_path") or pathlib.Path.cwd()) / "results"
+    out_dir = base / "weld_fatigue"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    payload = result_to_dict(result)
+    summary_path = out_dir / "weld_fatigue_summary.json"
+    summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.csv").write_text(result_to_csv(result), encoding="utf-8")
+    (out_dir / "weld_fatigue_result.html").write_text(result_to_html(result), encoding="utf-8")
+
+    cfg["weld_fatigue"] = {**settings, "result": payload, "summary_json": str(summary_path)}
+    cfg["screening_status"] = "pass" if result.passed else "fail"
+    return cfg
 
 
 def main(argv: Sequence[str] | None = None) -> int:

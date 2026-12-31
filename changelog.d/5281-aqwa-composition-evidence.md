@@ -1,0 +1,1 @@
+- Added AQWA extractors that list every DAT node and panel and read the solver-generated lid blocks from the LIS for verification composition (#5281).

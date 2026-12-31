@@ -1,0 +1,1 @@
+- `thermal.package_thermal.package_thermal_resistance_stack(..., include_spreading=True)`: adds the Lee et al. (1995) average spreading resistance to each layer wider than the one below it; off by default (#8060).

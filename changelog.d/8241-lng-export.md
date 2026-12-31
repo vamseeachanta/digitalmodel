@@ -1,0 +1,1 @@
+- Economics report revision C checks LNG delivery margin and contract payback. `lng_export_economics` rejects invalid inputs, bounds recovery by the term and withholds margin without port costs (#8241).

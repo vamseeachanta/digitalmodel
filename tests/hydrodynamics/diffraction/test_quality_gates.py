@@ -282,3 +282,47 @@ class TestValidateSpecQuality:
             spec_dir=good_mesh_spec.parent,
         )
         assert warnings
+
+
+class TestConvertAllGating:
+    """``convert_all`` and ``convert-spec --solver all`` honour the gate switch."""
+
+    def test_convert_all_blocks_bad_mesh(self, bad_mesh_spec, tmp_path):
+        with pytest.raises(MeshQualityError, match="quality gates failed"):
+            SpecConverter(bad_mesh_spec).convert_all(output_dir=tmp_path / "out")
+
+    def test_convert_all_escape_hatch(self, bad_mesh_spec, tmp_path):
+        converter = SpecConverter(bad_mesh_spec)
+        results = converter.convert_all(
+            output_dir=tmp_path / "out", quality_gates=False
+        )
+        assert set(results) == {"aqwa", "orcawave"}
+        assert all(path.exists() for path in results.values())
+        assert converter.quality_warnings == []
+
+    def test_convert_all_forwards_checker(self, good_mesh_spec, tmp_path):
+        converter = SpecConverter(good_mesh_spec)
+        checker = GeometryQualityChecker(min_panels=100)
+        converter.convert_all(output_dir=tmp_path / "out", quality_checker=checker)
+        assert any("caller minimum 100" in w for w in converter.quality_warnings)
+        record, = json.loads(
+            (tmp_path / "out" / "orcawave" / QUALITY_REPORT_FILENAME).read_text()
+        )
+        assert record["report"]["screening_thresholds"] == checker.screening_thresholds
+
+    @pytest.mark.parametrize(
+        ("flag", "exit_code"), [("--quality-gates", 1), ("--no-quality-gates", 0)]
+    )
+    def test_cli_solver_all_gate_switch(self, bad_mesh_spec, tmp_path, flag, exit_code):
+        from click.testing import CliRunner
+
+        from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+        result = CliRunner().invoke(
+            cli,
+            [
+                "convert-spec", str(bad_mesh_spec), "--solver", "all",
+                "-o", str(tmp_path / "out"), flag,
+            ],
+        )
+        assert result.exit_code == exit_code, result.output

@@ -1,0 +1,205 @@
+"""#7295 slice: modular-generator writer for the hybrid riser tower neutral case.
+
+``hybrid_riser_tower_cases.to_modular_spec`` writes one neutral case of the
+A03 riser tower row as a ``ProjectInputSpec`` dictionary (m, te, kN). The
+comparators are the catalogue row, which a committed test keeps equal to the
+public OrcaFlex example A03 "Jumper to high tower" (converted copy in
+``docs/domains/orcaflex/examples/modular/A03/``), and closed-form section
+properties (``math`` only). No OrcaFlex licence is used.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+import numpy as np
+
+import pytest
+import yaml
+
+from digitalmodel.riser_database import hybrid_riser_tower_cases as hrt
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+
+BRIDGE = {
+    "axial_drag_coefficient": 0.008, "segment_length_m": 10.0,
+    "end_bending_stiffness_kn_m_per_rad": 1.0e8,
+    "seabed_normal_stiffness_kn_m_m2": 100.0, "seabed_shear_stiffness_kn_m_m2": 100.0,
+}
+
+
+@pytest.fixture(scope="module")
+def case():
+    rows = hrt.load_tower_rows()
+    return hrt.expand_cases(rows, sea_states=[{"name": "source"}],
+                            riser_contents_kg_m3=[860.0])[0]
+
+
+def test_spec_is_valid_and_builds_the_model_files(case, tmp_path):
+    data = hrt.to_modular_spec(case, bridge=BRIDGE)
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    inc = tmp_path / "includes"
+    lines = yaml.safe_load((inc / "07_riser_lines.yml").read_text(encoding="utf-8"))["Lines"]
+    assert [line["Name"] for line in lines] == [
+        "Tower", "Product Riser1", "Product Riser2", "Product Riser3", "Product Riser4"]
+    env = yaml.safe_load((inc / "03_environment.yml").read_text(encoding="utf-8"))["Environment"]
+    assert env["VerticalCurrentVariationMethod"] == "Power law"
+    assert (env["CurrentSpeedAtSurface"], env["CurrentSpeedAtSeabed"], env["CurrentExponent"]) == (
+        1.5, 0.45, 7.0)
+    assert [(w["WaveType"], w["WaveHeight"], w["WavePeriod"], w["WaveDirection"])
+            for w in env["WaveTrains"]] == [("Dean stream", 7.5, 16.0, 270.0),
+                                            ("Dean stream", 3.0, 9.0, 0.0)]
+
+
+def test_can_is_one_lumped_buoy_with_the_stacked_cylinder_totals(case):
+    buoy = hrt.to_modular_spec(case, bridge=BRIDGE)["riser"]["buoys"][0]
+    can = case["geometry"]["buoyancy_can"]
+    assert buoy["name"] == "Top Can"
+    assert buoy["mass"] == pytest.approx(350.0)  # te; A03 Mass 350
+    assert buoy["moments_of_inertia"] == pytest.approx([62025.0, 62025.0, 4050.0])
+    assert buoy["centre_of_mass"] == [-0.5, 0.0, 5.0]
+    assert buoy["position"] == pytest.approx(can["initial_position_m"])
+    # Five 10 m x 8 m solid cylinders: V = 5 pi 10^2 8 / 4, height 40 m.
+    assert buoy["volume"] == pytest.approx(5 * math.pi * 100 * 8 / 4, rel=1e-12)
+    assert buoy["height"] == pytest.approx(40.0)
+    # Stack base at z = -20 in buoy axes: centre of volume at -20 + 40 / 2.
+    assert buoy["centre_of_volume"] == pytest.approx([0.0, 0.0, 0.0])
+    assert buoy["drag_area"] == pytest.approx([240.0, 240.0, 28.0])
+    assert buoy["drag_coefficient"] == pytest.approx([0.8, 0.8, 0.85])
+    assert buoy["added_mass_coefficient"] == pytest.approx([1.0, 1.0, 0.06])
+
+
+@pytest.mark.parametrize("index, centre_z", [(0, 16.0), (2, 0.0), (-1, -16.0)])
+def test_can_centre_weights_each_cylinder_by_displaced_volume(case, index, centre_z):
+    # OrcaFlex numbers spar cylinders backwards along the stack axis (help page
+    # "6D buoys: Spar buoy and towed fish properties"): the first listed is at
+    # the top, the last listed at the stack base. Synthetic A03 variant: five
+    # equal 8 m cylinders from the base at -20, centres -16, -8, 0, 8, 16 m in
+    # base-up order, so listed cylinder 1 is at +16 and cylinder 5 at -16.
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][index]["outer_diameter_m"] = 8.0
+    spec = ProjectInputSpec(**hrt.to_modular_spec(changed, bridge=BRIDGE))
+    # The common pi L / 4 cancels: z = centre (64 - 100) / (4 x 100 + 64).
+    z = centre_z * (64 - 100) / (400 + 64)
+    assert spec.riser.buoys[0].centre_of_volume == pytest.approx([0, 0, z], abs=1e-12)
+
+
+def test_segment_length_limit_matches_riser_section(case):
+    bridge = dict(BRIDGE, segment_length_m=50)
+    spec = ProjectInputSpec(**hrt.to_modular_spec(case, bridge=bridge))
+    assert all(line.sections[0].segment_length == 50 for line in spec.riser.lines)
+    for length in (50.01, 60):
+        with pytest.raises(ValueError, match="segment_length_m"):
+            hrt.to_modular_spec(case, bridge=dict(BRIDGE, segment_length_m=length))
+
+
+def test_lines_hang_from_the_can_to_their_cited_anchors(case):
+    data = hrt.to_modular_spec(case, bridge=BRIDGE)
+    lines = {line["name"]: line for line in data["riser"]["lines"]}
+    for pipe in [case["geometry"]["tower"], *case["geometry"]["risers"]]:
+        line = lines[pipe["line_name"]]
+        assert line["end_a"]["type"] == "buoy" and line["end_a"]["name"] == "Top Can"
+        assert line["end_a"]["position"] == pipe["top_on_can_m"]
+        assert line["end_b"]["type"] == "anchor"
+        assert line["end_b"]["position"] == pipe["base_position_m"]
+        assert sum(s["length"] for s in line["sections"]) == pytest.approx(1270.0)
+        assert line["contents"]["density"] == pytest.approx(pipe["contents_density_kg_m3"] / 1000)
+
+
+def test_line_types_carry_closed_form_section_properties(case):
+    types = {lt["name"]: lt for lt in hrt.to_modular_spec(case, bridge=BRIDGE)["riser"]["line_types"]}
+    riser = case["geometry"]["risers"][0]
+    lt = types[riser["line_type"]]
+    od, id_ = 0.3, 0.28  # A03 'Production Riser'
+    steel = math.pi / 4 * (od**2 - id_**2)
+    ei = 212.0e9 * math.pi / 64 * (od**4 - id_**4)
+    assert lt["mass_per_length"] == pytest.approx(7850.0 * steel / 1000, rel=1e-12)
+    assert lt["axial_stiffness"] == pytest.approx(212.0e9 * steel / 1000, rel=1e-12)
+    assert lt["bending_stiffness"] == pytest.approx(ei / 1000, rel=1e-12)
+    assert lt["torsional_stiffness"] == pytest.approx(ei / (1 + 0.293) / 1000, rel=1e-12)
+    assert (lt["drag_coefficient"], lt["added_mass_coefficient"]) == (1.2, 1.0)
+    assert set(types) == {"Support", "Production Riser"}
+
+
+def test_line_weight_in_water_matches_the_hand_check(case):
+    data = hrt.to_modular_spec(case, bridge=BRIDGE)
+    types = {lt["name"]: lt for lt in data["riser"]["line_types"]}
+    rho = case["environment"]["water_density_kg_m3"]
+    for line, pipe in zip(data["riser"]["lines"],
+                          [case["geometry"]["tower"], *case["geometry"]["risers"]]):
+        lt = types[line["sections"][0]["line_type"]]
+        od, id_ = lt["outer_diameter"], lt["inner_diameter"]
+        written = (lt["mass_per_length"] * 1000 + line["contents"]["density"] * 1000
+                   * math.pi / 4 * id_**2 - rho * math.pi / 4 * od**2) * hrt.STANDARD_GRAVITY
+        assert written == pytest.approx(hrt.line_submerged_weight_n_m(pipe, rho), rel=1e-12)
+
+
+@pytest.mark.parametrize("drop", sorted(BRIDGE))
+def test_every_bridge_input_is_required(case, drop):
+    bridge = copy.deepcopy(BRIDGE)
+    del bridge[drop]
+    with pytest.raises(ValueError, match="no value is defaulted"):
+        hrt.to_modular_spec(case, bridge=bridge)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("segment_length_m", 0.0), ("axial_drag_coefficient", -0.1),
+    ("end_bending_stiffness_kn_m_per_rad", float("nan")),
+    ("seabed_normal_stiffness_kn_m_m2", float("inf")),
+])
+def test_bridge_values_out_of_range_are_refused(case, key, value):
+    with pytest.raises(ValueError):
+        hrt.to_modular_spec(case, bridge=dict(BRIDGE, **{key: value}))
+
+
+def test_cylinders_with_different_coefficients_are_refused(case):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][0]["drag_coefficient_normal_axial"] = [1.0, 0.85]
+    with pytest.raises(ValueError, match="lumped"):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+def test_bridge_gaps_are_named():
+    gaps = " ".join(hrt.MODULAR_BRIDGE_GAPS)
+    for word in ("lumped", "jumpers", "vessel", "drag table", "stream function", "static equilibrium"):
+        assert word in gaps
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.timedelta64(8), float("nan"),
+                                   float("inf"), None, 8 + 0j, "8", np.ma.masked, -8.0, 0.0])
+@pytest.mark.parametrize("field", ["length_m", "outer_diameter_m"])
+def test_can_cylinder_dimensions_refuse_non_positive_or_non_real(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][-1][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), None, -1.0, "0"])
+def test_can_cylinder_inner_diameter_refuses_negative_or_non_real(case, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][0]["inner_diameter_m"] = value
+    with pytest.raises((TypeError, ValueError), match="inner_diameter_m"):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("stack_base_centre_m", [0.0, float("nan"), -20.0]),
+    ("stack_base_centre_m", [0.0, True, -20.0]),
+    ("stack_base_centre_m", [0.0, 0.0]),
+    ("cylinders", []),
+])
+def test_can_stack_refuses_malformed_base_or_empty_stack(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+def test_can_cylinder_accepts_numpy_integer_dimensions(case):
+    changed = copy.deepcopy(case)
+    for cylinder in changed["geometry"]["buoyancy_can"]["cylinders"]:
+        cylinder["length_m"] = np.int32(8)
+        cylinder["outer_diameter_m"] = np.int64(10)
+    buoy = hrt.to_modular_spec(changed, bridge=BRIDGE)["riser"]["buoys"][0]
+    assert buoy["volume"] == pytest.approx(5 * math.pi * 100 * 8 / 4, rel=1e-12)

@@ -1,0 +1,1 @@
+- `environmental_load_cases.to_case_specs` puts each generated environmental load case into a solver-neutral case spec (#7287 schema), so a load-case matrix reaches the OrcaFlex modular-generator bridge; a base value the load case would overwrite is refused (#7288).

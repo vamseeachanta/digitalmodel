@@ -14,12 +14,13 @@ References:
 
 import math
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -118,10 +119,11 @@ class PipelayPipeProperties(BaseModel):
 # ---------------------------------------------------------------------------
 
 class SLayConfig(BaseModel):
-    """S-Lay configuration parameters.
+    """S-Lay configuration: finite positive numbers (NumPy too), no booleans.
 
     Reference: Bai & Bai (2014) Chapter 4.
     """
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     water_depth: float = Field(200.0, gt=0.0, description="Water depth (m)")
     pipe: PipelayPipeProperties = Field(default_factory=PipelayPipeProperties)
     stinger_radius: float = Field(120.0, gt=0.0, description="Stinger radius of curvature (m)")
@@ -142,7 +144,7 @@ class SLayConfig(BaseModel):
         Bending strain = D/(2R), bending stress = E * strain.
 
         Returns:
-            Dict with overbend stress results.
+            Dict with overbend results, unrounded; round in the report (#6423).
         """
         D = self.pipe.outer_diameter
         R = self.stinger_radius
@@ -151,13 +153,12 @@ class SLayConfig(BaseModel):
         bending_strain = D / (2.0 * R)
         bending_stress = E * bending_strain
         utilisation = bending_strain / self.strain_limit_overbend
-
         return {
-            "overbend_bending_strain": round(bending_strain, 6),
-            "overbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "overbend_strain_utilisation": display_round(utilisation, 3, 1.0),
+            "overbend_bending_strain": bending_strain,
+            "overbend_bending_stress_MPa": bending_stress / 1e6,
+            "overbend_strain_utilisation": utilisation,
             "stinger_radius_m": self.stinger_radius,
-            "min_stinger_radius_m": round(D / (2.0 * self.strain_limit_overbend), 1),
+            "min_stinger_radius_m": D / (2.0 * self.strain_limit_overbend),
         }
 
     def _require_positive_submerged_weight(self) -> None:
@@ -173,6 +174,10 @@ class SLayConfig(BaseModel):
                 f"got {w:.3f} N/m (buoyant or neutral pipe is unsupported)"
             )
 
+    def _tension_newtons(self) -> float:
+        """Lay tension in N; refuse a kN value that overflows to inf (#6913)."""
+        return validate.positive("lay_tension in N", self.lay_tension * 1000.0)
+
     def calculate_sagbend_stress(self) -> Dict[str, float]:
         """Estimate sagbend bending stress.
 
@@ -182,10 +187,14 @@ class SLayConfig(BaseModel):
         Reference: Mousselli (1981) Ch. 5.
 
         Returns:
-            Dict with sagbend stress results.
+            Dict with sagbend results, unrounded; round in the report (#6423).
+
+        Raises:
+            ValueError: If the submerged weight is not positive, or the
+                tension in N or the sagbend radius is not finite.
         """
         w = self.pipe.submerged_weight_per_m  # N/m
-        T = self.lay_tension * 1000.0  # N
+        T = self._tension_newtons()  # N
         theta = math.radians(self.departure_angle)
         D = self.pipe.outer_diameter
         E = self.pipe.youngs_modulus
@@ -196,18 +205,18 @@ class SLayConfig(BaseModel):
         H = T * math.cos(theta)
 
         # Sagbend radius
-        R_sag = H / w
+        R_sag = validate.positive("sagbend radius in m", H / w)
 
         bending_strain = D / (2.0 * R_sag)
         bending_stress = E * bending_strain
         utilisation = bending_strain / self.strain_limit_sagbend
 
         return {
-            "sagbend_radius_m": round(R_sag, 1),
-            "sagbend_bending_strain": round(bending_strain, 6),
-            "sagbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "sagbend_strain_utilisation": display_round(utilisation, 3, 1.0),
-            "horizontal_tension_kN": round(H / 1000.0, 1),
+            "sagbend_radius_m": R_sag,
+            "sagbend_bending_strain": bending_strain,
+            "sagbend_bending_stress_MPa": bending_stress / 1e6,
+            "sagbend_strain_utilisation": utilisation,
+            "horizontal_tension_kN": H / 1000.0,
         }
 
     def calculate_departure_angle_table(self) -> List[Dict[str, Optional[float]]]:
@@ -227,9 +236,11 @@ class SLayConfig(BaseModel):
             is None.
 
         Raises:
-            ValueError: If the submerged weight is not positive.
+            ValueError: If the submerged weight is not positive or the
+                tension in N is not finite.
         """
         self._require_positive_submerged_weight()
+        T = self._tension_newtons()
         depths = np.arange(50, min(self.water_depth * 1.5, 500) + 1, 25)
         table = []
 
@@ -237,7 +248,6 @@ class SLayConfig(BaseModel):
             # Target sagbend radius: R_sag >= D / (2 * strain_limit)
             R_min = self.pipe.outer_diameter / (2.0 * self.strain_limit_sagbend)
             w = self.pipe.submerged_weight_per_m
-            T = self.lay_tension * 1000.0
 
             # H_required = w * R_min
             H_req = w * R_min

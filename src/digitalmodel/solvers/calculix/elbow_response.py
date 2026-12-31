@@ -31,12 +31,14 @@ from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from typing import Sequence
 
-_REFUSED_TYPE_NAMES = ("bool_", "timedelta64", "datetime64")
+import numpy as np
+
+_REFUSED_TYPE_NAMES = ("timedelta64", "datetime64")
 
 
 def _real(value, name: str) -> float:
     if (
-        isinstance(value, (bool, str, bytes))
+        isinstance(value, (bool, np.bool_, str, bytes))
         or type(value).__name__ in _REFUSED_TYPE_NAMES
     ):
         raise ValueError(f"{name} must be a real number, got {value!r}")

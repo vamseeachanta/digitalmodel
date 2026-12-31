@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from numbers import Real
 from dataclasses import dataclass
 from typing import Literal
 
@@ -45,6 +46,9 @@ Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 
 
 def _number(name: str, value: float, *, positive: bool = False) -> None:
+    # A bool is an int subclass: True would pass as 1 Pa, 1 m or unity (#7870 F1).
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be finite and a real number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
         raise ValueError(f"{name} must be finite and {bound}")
@@ -292,12 +296,13 @@ def check_pressure(
     _number("water_depth", water_depth)
     _number("water_density", water_density, positive=True)
     _number("gravity", gravity, positive=True)
-    external = water_density * gravity * water_depth
+    external = float(water_density) * float(gravity) * float(water_depth)
     _number("external pressure", external)
     results = []
     for e in elements:
         internal = internal_pressures[e.name]
         _number("internal pressure", internal)
+        internal = float(internal)
         results.append(
             ElementPressureResult(
                 e.name,

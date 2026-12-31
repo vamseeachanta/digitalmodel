@@ -1,0 +1,1 @@
+- Added the lift operability screen: allowable Hs per Tp from per-case lift results (#7825).

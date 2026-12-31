@@ -379,7 +379,6 @@ Files are automatically skipped if output exists. To force reconversion, delete 
 
 ## 📖 Related Documentation
 
-- **Skill**: `.claude/skills/orcaflex-file-conversion/SKILL.md`
 - **Source Code**: `src/digitalmodel/solvers/orcaflex/orcaflex_converter_enhanced.py`
 - **CLI**: `src/digitalmodel/solvers/orcaflex/convert_cli.py`
 - **Tests**: `tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py`
@@ -408,4 +407,4 @@ Files are automatically skipped if output exists. To force reconversion, delete 
 
 ---
 
-**Questions?** See full skill documentation: `.claude/skills/orcaflex-file-conversion/SKILL.md`
+**Questions?** See the [operator map](../../maps/digitalmodel-operator-map.md).

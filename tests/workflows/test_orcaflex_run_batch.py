@@ -95,6 +95,36 @@ def test_workers_default_is_ninety_percent_of_cores(monkeypatch):
     assert orb.resolve_workers({"workers": 4}) == 4
 
 
+def test_workers_accepts_numpy_integers_as_builtin_int():
+    import numpy as np
+
+    for value in (np.int32(3), np.int64(3), np.uint8(3)):
+        resolved = orb.resolve_workers({"workers": value})
+        assert resolved == 3 and type(resolved) is int
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, False, "4", "two", 2.0, 2.9, float("nan"), float("inf"), 4 + 0j,
+     __import__("decimal").Decimal("2"), __import__("numpy").bool_(True),
+     __import__("numpy").float64(2.0), __import__("numpy").ma.masked,
+     __import__("datetime").timedelta(seconds=2),
+     __import__("datetime").datetime(2026, 1, 1), [2], 0, -1],
+)
+def test_workers_refuses_coercible_non_counts(value):
+    # Hosted resource boundary (#3040): int() used to turn True, "4", 2.9 into counts.
+    with pytest.raises((TypeError, ValueError)):
+        orb.resolve_workers({"workers": value})
+
+
+def test_router_refuses_coerced_workers_before_any_output(tmp_path):
+    cfg = _copy_example(tmp_path)
+    cfg["orcaflex_run_batch"]["run_batch"]["workers"] = "2"
+    with pytest.raises(TypeError):
+        orb.router(cfg)
+    assert not (tmp_path / "results").exists()
+
+
 def test_workers_default_never_below_one(monkeypatch):
     monkeypatch.setattr(orb.os, "cpu_count", lambda: 1)
     assert orb.resolve_workers({}) == 1

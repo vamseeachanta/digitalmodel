@@ -1,0 +1,1 @@
+- Added a propagating buckle lookup table with DNV and API arrestor depths, range flags and checks against captured tool results (#6364).

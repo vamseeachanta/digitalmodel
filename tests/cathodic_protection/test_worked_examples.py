@@ -102,3 +102,26 @@ def test_worked_example_block_executes(
                 f"{path.name}#{index} passes calculation_type={key!r}; "
                 f"the router accepts {sorted(router_keys_from_source())}"
             )
+
+
+def test_ship_layout_shortfall_at_25_years(monkeypatch):
+    monkeypatch.setenv("LLM_WIKI_PATH", str(ROOT / "tests" / "citations" / "fixtures"))
+    text = next(EXAMPLES.glob("example-02-ship-hull-*.md")).read_text(encoding="utf-8")
+    namespace = {}
+    exec(FENCE.search(text).group(1), namespace)
+    cfg = namespace["cfg"]
+    cfg["inputs"]["design_data"]["design_life"] = 25
+    report = namespace["cp"].router(cfg)["cathodic_protection"]["anode_requirements"]
+    # 10778 m² × 1.35 A/m² × 1.5% × 25 years at 2500 Ah/kg and 82.5% utilisation.
+    mass = 10778 * 1.35 * 0.015 * 25 * 8760 / (2500 * 0.825)
+    assert report["total_mass_kg"] == pytest.approx(mass)
+    assert report["mass_count"] == 800
+    assert report["selected_anode_count"] == 460
+    assert "340 anodes short" in text
+
+
+def test_both_ship_index_entries_use_adapter():
+    index = (EXAMPLES.parent / "_index.md").read_text(encoding="utf-8")
+    for key in ("ABS_gn_ships_2018", "ABS_gn_ships_2018_legacy"):
+        row = next(line for line in index.splitlines() if line.startswith(f"| `{key}` |"))
+        assert row.endswith("| engine adapter |")

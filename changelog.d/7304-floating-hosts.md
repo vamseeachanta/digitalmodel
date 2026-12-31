@@ -1,0 +1,1 @@
+- Floating host particulars catalogue (`data/floating_hosts/`) with a loader and a solver-neutral case generator (#7304).

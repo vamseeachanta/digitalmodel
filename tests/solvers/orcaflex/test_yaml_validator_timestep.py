@@ -111,6 +111,20 @@ def test_general_sequence_does_not_prove_mapping_context(tmp_path, prefix):
     assert result.errors or result.warnings
 
 
+@pytest.mark.parametrize("key", [
+    f"{{{METHOD}: Implicit time domain, {MODE}: true, {MAXIMUM}: 0.125}}",
+    f"[{{{METHOD}: Implicit time domain, {MODE}: true, {MAXIMUM}: 0.125}}]",
+])
+def test_general_complex_key_does_not_prove_mapping_context(tmp_path, key):
+    # Issue 2090: a mapping key is not an assignment in its parent mapping.
+    # Construction refuses the key; the source finding must survive and must
+    # not claim the property sits outside General.
+    result = check(tmp_path, f"General:\n  ? {key}\n  : x\n")
+    assert any(i.property == MAXIMUM and i.line == 2 and "context" in i.message
+               for i in result.warnings), [str(i) for i in result.issues]
+    assert not any("not this section" in i.message for i in result.errors)
+
+
 def test_duplicate_maxima_retain_each_source_line(tmp_path):
     result = check(tmp_path, general(f"{MAXIMUM}: 0.125", f"{MAXIMUM}: 0.25"))
     assert {i.line for i in result.warnings if i.property == MAXIMUM} == {2, 3}

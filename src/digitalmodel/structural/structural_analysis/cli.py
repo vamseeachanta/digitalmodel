@@ -107,7 +107,8 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
 @click.option('--width', type=float, required=True, help='Plate width b (mm)')
 @click.option('--thickness', type=float, required=True, help='Plate thickness t (mm)')
 @click.option('--sigma-x', type=float, required=True, help='Compressive stress (MPa)')
-@click.option('--sigma-y', type=float, default=0.0, help='Transverse stress (MPa)')
+@click.option('--sigma-y', type=float, default=0.0,
+              help='Transverse stress (MPa); not evaluated: a nonzero value gives status NOT ESTABLISHED')
 @click.option('--tau', type=float, default=0.0, help='Shear stress (MPa)')
 @click.option('--material', type=click.Choice(['S275', 'S355', 'S420']), default='S355')
 @click.option('--gamma-m', type=float, default=1.15, help='Material safety factor')
@@ -138,7 +139,10 @@ def check_plate_buckling(length, width, thickness, sigma_x, sigma_y, tau, materi
         'safety_factor': display_round(result.safety_factor, 2, 1.0),
         'material': material,
         'gamma_m': gamma_m,
-        'status': 'PASS' if result.passes else 'FAIL'
+        'not_evaluated': list(result.not_evaluated),
+        # A check that left an applied stress out is not a pass (#6739).
+        'status': ('NOT ESTABLISHED' if result.not_evaluated
+                   else 'PASS' if result.passes else 'FAIL')
     }
 
     # Output
@@ -151,6 +155,9 @@ def check_plate_buckling(length, width, thickness, sigma_x, sigma_y, tau, materi
     click.echo(f"Utilization:          {format_ratio(result.utilization, 3)} ({format_ratio(result.utilization * 100, 1, limit=100.0)}%)")
     click.echo(f"Safety Factor:        {format_ratio(result.safety_factor, 2)}")
     click.echo(f"Status:               {results['status']}")
+    if result.not_evaluated:
+        click.echo(f"Not evaluated:        {', '.join(result.not_evaluated)} "
+                   "(no biaxial interaction; utilization covers σx and τ only)")
     click.echo("=" * 70 + "\n")
 
     if output:

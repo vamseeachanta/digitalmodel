@@ -1,0 +1,1 @@
+- Catalogue the three published SCR case-study design bases of the 2008 MMS SCR touch-down-zone JIP report (two semisubmersible, one FPSO) in `data/scr_design_bases`, with a loader that checks unit conversions and printed SI values, and `scr_cases.cited_design_basis_ranges` for cited water depth, OD, wall and D/t ranges (#7289).

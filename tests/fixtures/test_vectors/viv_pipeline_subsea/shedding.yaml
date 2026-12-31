@@ -1,0 +1,36 @@
+source_type: textbook
+source_description: Synthetic steady currents. Strouhal number and structural frequency are supplied inputs.
+category: viv_pipeline_subsea
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  source: R. D. Blevins, Flow-Induced Vibration, Van Nostrand Reinhold
+  source_version: 2nd edition (1990)
+  source_section: Chapters 1 and 3, reduced velocity and Strouhal relations
+  description: Fixed cylinder shedding frequency and reduced velocity
+  formula: f_s = St U / D, V_r = U / (f_n D)
+  input_units: {D: m, U: m/s, St: '-', f_n: Hz}
+  output_units: {f_s: Hz, V_r: '-'}
+
+worked_examples:
+  - <<: *case
+    id: viv_shedding_1
+    inputs: {D: 0.5, U: 1, St: 0.2, f_n: 0.5}
+    outputs: {f_s: 0.4, V_r: 4.0}
+  - <<: *case
+    id: viv_shedding_2
+    inputs: {D: 0.5, U: 1.25, St: 0.2, f_n: 0.5}
+    outputs: {f_s: 0.5, V_r: 5.0}
+  - <<: *case
+    id: viv_shedding_3
+    inputs: {D: 0.5, U: 1.5, St: 0.2, f_n: 0.5}
+    outputs: {f_s: 0.6, V_r: 6.0}
+  - <<: *case
+    id: viv_shedding_4
+    inputs: {D: 0.3, U: 1.2, St: 0.19, f_n: 0.4}
+    outputs: {f_s: 0.76, V_r: 10.0}

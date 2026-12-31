@@ -372,7 +372,7 @@ def group_dispersion() -> None:
         ),
     }
     tol_note = {
-        "subsea/pipeline/free_span/wave_velocity.py:solve_dispersion": "Newton, |dk h| < 1e-8",
+        "subsea/pipeline/free_span/wave_velocity.py:solve_dispersion": "Newton, |dk|/k < 1e-8",
         "hydrodynamics/parametric_hull_analysis/forward_speed.py:wave_number": "Newton, |dk| < 1e-10",
         "motion_forecast/reconstruct.py:wavenumber": "bisection, |f| <= 1e-10 omega^2",
         "solvers/openfoam/wave_models.py:_solve_dispersion": "Newton, |dk| < 1e-8",

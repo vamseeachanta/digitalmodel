@@ -28,12 +28,23 @@ nav:
       - Report Build: cfd/report_build/README.md
 
   # ---------------------------------------------------------------------------
+  # Structural
+  # ---------------------------------------------------------------------------
+  - Structural:
+      - Fatigue Engine: structural/fatigue-engine.md
+
+  # ---------------------------------------------------------------------------
   # Contributing / Standards
   # ---------------------------------------------------------------------------
   - Contributing:
       - Import Safety: contributing/import-safety.md
       - Release Authorization: contributing/releases.md
       - Page Layout Standard: _assets/LAYOUT.md
+
+  # ---------------------------------------------------------------------------
+  # Report gallery: curated whitelist of published reports (#913)
+  # ---------------------------------------------------------------------------
+  - Report Gallery: gallery.md
 
 plugins:
   - search

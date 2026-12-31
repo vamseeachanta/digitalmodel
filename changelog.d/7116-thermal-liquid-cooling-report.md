@@ -1,0 +1,1 @@
+- Thermal module report revision D covers `liquid_cooling` with a hand-checked rack loop, CDU, manifold and pump example. `liquid_cooling` now refuses finite inputs whose results are not finite (#7116).

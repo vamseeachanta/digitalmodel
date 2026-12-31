@@ -144,7 +144,7 @@ import sys
 
 import yaml
 
-from digitalmodel.solvers.orcaflex.format_converter import SpecToModularConverter
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 
 library = Path("docs/domains/orcaflex/jumper")
 output = Path(os.environ["OUTPUT_DIR"])
@@ -166,6 +166,12 @@ with (library / "plet_to_plem/spec.yml").open() as stream:
 with (library / "plet_to_plem/monolithic/SZ.yml").open(encoding="utf-8-sig") as stream:
     splash = yaml.safe_load(stream)
 
+# Source: spec generic.lines StaticsStep1. Rigging node tables are native
+# starting guesses; JumperLine, the payload, stays under the shape screen.
+guesses = [line["name"] for line in baseline["generic"]["lines"]
+           if line["properties"].get("StaticsStep1") == "User specified"
+           and line["name"] != "JumperLine"]
+
 # Source: spec environment.waves.height and native SZ WaveTrains.WaveHs.
 heights = {"baseline": baseline["environment"]["waves"]["height"],
            "height_case": splash["Environment"]["WaveTrains"][0]["WaveHs"]}
@@ -177,19 +183,23 @@ for name, height in heights.items():
     folder.mkdir(exist_ok=True)
     spec_path = folder / "spec.yml"
     spec_path.write_text(yaml.safe_dump(case, sort_keys=False))
-    report = SpecToModularConverter().convert(spec_path, folder / "modular")
-    if not report.success:
-        raise RuntimeError(report.warnings)
+    ModularModelGenerator(spec_path).generate(folder / "modular",
+                                              starting_guess_lines=guesses)
     convert("modular2single", folder / "modular/master.yml", "-o", folder / "model.yml")
 print("Preparation complete")
 ```
 
 Use `PYTHONPATH=src python` to execute the block in an uninstalled source checkout.
-The CLI equivalent for an edited, complete spec is
-`python -m digitalmodel.solvers.orcaflex.format_converter spec2modular SPEC -o OUTPUT`.
-`SpecToModularConverter` calls `ModularModelGenerator`, which validates
-`ProjectInputSpec` and the generated includes. Retain validation failures and
-warnings; repair missing input data rather than suppressing validation.
+`ModularModelGenerator` validates `ProjectInputSpec` and the generated includes.
+The rigging lines (crane wires, slings, connectors) carry node tables copied
+from a native static state, so they fail the offline starting-shape arc-length
+screen; `starting_guess_lines` logs those findings as warnings and leaves
+native statics to settle them (#6574). Every other check still applies, and
+`JumperLine` is not named, so its shape is still screened. The CLI
+`python -m digitalmodel.solvers.orcaflex.format_converter spec2modular SPEC -o OUTPUT`
+names no starting guesses, so it stops on these library specs.
+Retain validation failures and warnings; repair missing input data rather than
+suppressing validation.
 
 Expected answer: `named_model/master.yml`, and each case's `spec.yml`,
 `modular/master.yml`, `modular/inputs/parameters.yml`, includes and `model.yml`.

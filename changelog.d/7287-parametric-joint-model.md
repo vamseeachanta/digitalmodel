@@ -1,0 +1,1 @@
+- Case spec: `parametric_joint_sample` draws Hs-Tp cases from a caller-fitted 3-parameter Weibull Hs and log-normal Tp given Hs, one case per probability stratum; `hs_tp_conditional_quantile` gives the pair at stated probabilities (part of #7287).

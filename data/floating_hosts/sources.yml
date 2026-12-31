@@ -1,0 +1,160 @@
+# Row citation contract: schema.json#/$defs/citation defines the fields.
+# Each data row lists keys below in citation_ids. Every citation repeats the
+# source, URL, access date and field list of the in-repo vessel record
+# (data/vessels/raw/floating__particulars.json) that transcribed the values.
+schema_version: 1
+citation_schema: schema.json#/$defs/citation
+citations:
+  terra_nova_fpso-1:
+    title: Wikipedia — Terra Nova FPSO
+    url: https://en.wikipedia.org/wiki/Terra_Nova_FPSO
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - height_m
+    - displacement_t
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  searose_fpso-1:
+    title: Wikipedia — SeaRose FPSO
+    url: https://en.wikipedia.org/wiki/SeaRose_FPSO
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - draft_operating_m
+    - displacement_t
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  fpso_noble_seillean-1:
+    title: Wikipedia — FPSO Noble Seillean
+    url: https://en.wikipedia.org/wiki/FPSO_Noble_Seillean
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - depth_m
+    - draft_operating_m
+    - displacement_t
+    - GT
+    - NT
+    - DWT
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  fdpso_azurite-1:
+    title: Wikipedia — FDPSO Azurite
+    url: https://en.wikipedia.org/wiki/FDPSO_Azurite
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - depth_m
+    - draft_operating_m
+    - displacement_t
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  yavuz_drillship-1:
+    title: Wikipedia — Yavuz (drillship)
+    url: https://en.wikipedia.org/wiki/Yavuz_(drillship)
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - draft_operating_m
+    - GT
+    - DWT
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  fatih_drillship-1:
+    title: Wikipedia — Fatih (drillship)
+    url: https://en.wikipedia.org/wiki/Fatih_(drillship)
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - draft_operating_m
+    - GT
+    - DWT
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  thunder_horse_pdq-1:
+    title: Wikipedia — Thunder Horse PDQ
+    url: https://en.wikipedia.org/wiki/Thunder_Horse_PDQ
+    access_date: '2026-06-18'
+    fields:
+    - length_m
+    - beam_m
+    - draft_operating_m
+    - displacement_t
+    - topsides_hull_weight_t
+    - owner_operator
+    - year_built
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  fsru_independence-1:
+    title: Wikipedia — FSRU Independence
+    url: https://en.wikipedia.org/wiki/FSRU_Independence
+    access_date: '2026-06-18'
+    fields:
+    - LOA_m
+    - beam_m
+    - draft_operating_m
+    - GT
+    - DWT
+    - LNG_storage_m3
+    - year_built
+    - owner_operator
+    - vessel_id
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  drill_gustoprd12000_1-1:
+    title: worldenergydata vessel_fleet curated drilling_rigs.csv, columns LOA_M / BEAM_M, DATA_SOURCE
+      bsee_war (BSEE well activity reports), row for a hull of this design class; LOA 187.45 m is the
+      hull value, the curated rig table gives 615 ft deck length
+    url: https://github.com/vamseeachanta/worldenergydata/blob/main/packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/drilling_rigs.csv
+    access_date: '2026-09-26'
+    fields:
+    - LOA_m
+    - beam_m
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  drill_gustoprd12000_1-2:
+    title: worldenergydata offshore_assets curated drilling_rigs.csv, columns LENGTH_FT 615 / WIDTH_FT
+      128 / OPERATING_DRAFT_FT 32.5, VESSEL_DESIGN 'Gusto MSC ... PRD' (upstream source not recorded in
+      that file); 32.5 ft = 9.91 m; 128 ft = 39.01 m
+    url: https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv
+    access_date: '2026-09-26'
+    fields:
+    - draft_operating_m
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named
+  drill_gustoprd12000_1-3:
+    title: Offshore Magazine, 'Downsized drillship allows operations in wider depth range' (GustoMSC PRD12,000
+      design description; names no individual rig)
+    url: https://www.offshore-mag.com/vessels/article/16754249/downsized-drillship-allows-operations-in-wider-depth-range
+    access_date: '2026-09-26'
+    fields:
+    - vessel_type
+    - moonpool
+    transcribed_in: data/vessels/raw/floating__particulars.json
+    reuse_terms: numerical particulars only, with the source named

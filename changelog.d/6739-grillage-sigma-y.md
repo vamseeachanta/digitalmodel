@@ -1,0 +1,1 @@
+- structural: `check_grillage` lists a nonzero `sigma_y` in `GrillageBucklingResult.not_evaluated`, `details["not_evaluated"]` and, per mode, `details["not_evaluated_by_mode"]` (plate field and longitudinal stiffener); no utilisation changes (#6739).

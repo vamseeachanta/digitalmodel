@@ -1,0 +1,1 @@
+- floating_wind module report revision H: `tradespace` Pareto front and correlations checked against independent implementations; unknown objective keys (F20) and correlation columns (F21) now raise ValueError, part of #7105.

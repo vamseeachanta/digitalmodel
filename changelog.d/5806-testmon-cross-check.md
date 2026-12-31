@@ -1,0 +1,1 @@
+- Measured pytest-testmon against the PR fast gate on five merged pull requests and added an optional `make testmon-check` target that changes no default (#5806).

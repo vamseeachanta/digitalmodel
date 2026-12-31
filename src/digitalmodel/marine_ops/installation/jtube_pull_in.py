@@ -184,11 +184,24 @@ class LineSection:
 def _finite(name: str, value: float) -> float:
     # numbers.Real admits NumPy scalars such as int32 and float32. Callers use
     # the returned float, never the original, so fixed-width types cannot wrap.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    # np.timedelta64 subclasses np.signedinteger, so it passes the Real check;
+    # a NumPy dtype kind outside integer/float (m = timedelta, M = datetime)
+    # is refused, or a duration would be read as kN or m.
+    dtype = getattr(value, "dtype", None)
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or (dtype is not None and getattr(dtype, "kind", None) not in ("i", "u", "f"))
+    ):
         raise ValueError(f"{name} must be a real number")
-    if not math.isfinite(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        # e.g. an int too large for a float (10**400).
+        raise ValueError(f"{name} must be finite") from None
+    if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
-    return float(value)
+    return result
 
 
 def _declared(name: str, item: Declared, *, positive: bool) -> float:
@@ -354,7 +367,16 @@ def _arc(arc: Arc, tension0: float, weight: float, mu: float) -> dict:
         def demand(p, solution=solution, sigma=sigma):
             return sigma * (eps * solution(p) / radius - weight * math.cos(p))
 
+        def slope(p):
+            return weight * math.sin(p) + mu * demand(p)
+
         grid = [phi + (phi1 - phi) * k / _SAMPLES_PER_ARC for k in range(_SAMPLES_PER_ARC + 1)]
+        # Between zeros of cos(p) + mu*sigma*sin(p) the integrating
+        # factor times dT/ds is monotone. Include 0 to bracket contact changes.
+        shift = math.atan(mu * sigma)
+        grid.extend(p for p in (0, shift - math.pi/2, shift + math.pi/2)
+                    if min(phi, phi1) < p < max(phi, phi1))
+        grid.sort(reverse=eps < 0)
         switch = None
         for left, right in zip(grid, grid[1:]):
             if demand(right) < -1e-12 * max(abs(solution(right)) / radius, abs(weight), 1e-300):
@@ -365,11 +387,21 @@ def _arc(arc: Arc, tension0: float, weight: float, mu: float) -> dict:
                         low = mid
                     else:
                         high = mid
-                switch = 0.5 * (low + high)
-                break
+                right = switch = 0.5 * (low + high)
+            if slope(left) < 0 < slope(right):
+                low, high = left, right
+                for _ in range(60):
+                    mid = (low + high) / 2
+                    if slope(mid) < 0:
+                        low = mid
+                    else:
+                        high = mid
+                min_t = min(min_t, solution(mid))
             q = abs(eps * solution(right) / radius - weight * math.cos(right))
             max_q = max(max_q, q, abs(eps * solution(left) / radius - weight * math.cos(left)))
             min_t = min(min_t, solution(right))
+            if switch is not None:
+                break
         if eps * sigma > 0:
             intrados = True
         else:

@@ -20,9 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from scipy.special import gamma, gammaincc
 
-# numpy 1.x has only trapz; 2.x renamed it trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+from digitalmodel.common import validate as _v
 
 from .atmosphere import RHO_STANDARD
 
@@ -92,16 +92,26 @@ class PowerCurve:
         A turbine at density ``rho`` sees the same power at speed V as the
         reference curve at V_eq = V (rho / rho_ref)^(1/3), capped at rated
         power. The site table holds the reference speed points plus each
-        reference point mapped to site speed (V_ref / factor), so linear
-        interpolation of the returned curve equals the reference curve at V_eq
-        everywhere, not only on the table points.
+        reference point mapped to site speed (V_ref / factor), so for a speed
+        V inside the site table whose V_eq is inside the reference table,
+        linear interpolation of the returned curve equals the reference curve
+        at V_eq, between table points as well as on them.
 
-        For rho < rho_ref the site turbine cuts in later, at
-        V_min = V_ref,0 / factor; the table starts there, so :meth:`power`
-        gives zero below it (and the thrust coefficient is that of a parked
-        rotor). The thrust coefficient is otherwise kept as a function of the
-        actual speed (screening simplification; it matters above rated, where
-        pitch control acts).
+        Bounds are kept at actual speed, not at V_eq:
+
+        * cut-out stays at the reference cut-out speed, exactly;
+        * for rho < rho_ref the site turbine cuts in later, at
+          V_min = V_ref,0 / factor; the table starts there, so :meth:`power`
+          gives zero below it (and the thrust coefficient is that of a parked
+          rotor);
+        * for rho > rho_ref, speeds just below cut-out have V_eq beyond the
+          reference table; the site curve keeps the last reference power
+          there (rated, for a pitch regulated table) where the reference
+          curve would give zero.
+
+        The thrust coefficient is kept as a function of the actual speed
+        (screening simplification; it matters above rated, where pitch control
+        acts).
         """
         rho = float(rho)
         if not (np.isfinite(rho) and rho > 0.0):
@@ -113,9 +123,10 @@ class PowerCurve:
             raise ValueError(f"air density {rho} puts site cut-in {lo:.3f} m/s above cut-out")
         mapped = self.wind_speed / factor
         u = np.concatenate([self.wind_speed, mapped, [lo]])
+        # keep every point, including near-duplicates: np.unique already gives
+        # strictly increasing speeds, and a spacing filter could drop the exact
+        # cut-out (a mapped point a rounding error below it) or the cut-in
         u = np.unique(u[(u >= lo) & (u <= hi)])
-        # drop points closer than 1e-9 m/s (rounding duplicates of a knot)
-        u = u[np.concatenate([[True], np.diff(u) > 1e-9])]
         # u >= lo, so v_eq >= the first reference speed; clip only rounding
         v_eq = np.maximum(u * factor, self.wind_speed[0])
         p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw, left=0.0), self.rated_kw)
@@ -128,6 +139,8 @@ class PowerCurve:
         """Mean power over the finite records of a hub height speed series."""
         u = np.asarray(u_series, dtype=float)
         u = u[np.isfinite(u)]
+        if u.size == 0:
+            raise ValueError("wind speed series has no finite record")
         return float(self.power(u).mean())
 
     def aep_mwh_from_series(self, u_series) -> float:
@@ -135,9 +148,39 @@ class PowerCurve:
         return self.mean_power_kw(u_series) * HOURS_PER_YEAR / 1000.0
 
     def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
-        """Annual energy, MWh, integrating the curve over a Weibull pdf."""
-        u = np.arange(0.0, self.cut_out + 5.0, du)
-        return float(_trapezoid(self.power(u) * weibull.pdf(u), u) * HOURS_PER_YEAR / 1000.0)
+        """Annual energy, MWh, integrated exactly over a Weibull distribution.
+
+        Between table points :meth:`power` is linear, P = p_a + s (u - a), so
+        each segment contributes (p_a - s a) dF + s dM. dF is the Weibull
+        probability of the segment and dM its partial mean,
+        A Gamma(1 + 1/k) [Q(1 + 1/k, (a/A)^k) - Q(1 + 1/k, (b/A)^k)], with Q the
+        regularised upper incomplete gamma function. No speed grid is needed,
+        so a narrow distribution near cut-in or rated speed is resolved.
+
+        Accepted input: ``weibull`` with finite positive ``k`` and ``A``, a
+        finite positive ``du`` (kept for callers; it no longer affects the
+        result), and a table of at least two speed and power points, all
+        finite. An empty table, or one with a NaN speed or power, raises
+        ValueError: annual energy is not established without a power curve.
+        """
+        _v.positive("du", du)
+        k = _v.positive("Weibull k", weibull.k)
+        scale = _v.positive("Weibull A", weibull.A)
+        _v.finite_values("wind_speed", self.wind_speed)
+        _v.finite_values("power_kw", self.power_kw)
+        if self.wind_speed.size < 2:
+            raise ValueError("annual energy needs at least two power curve points")
+        a, b = self.wind_speed[:-1], self.wind_speed[1:]
+        p_a, p_b = self.power_kw[:-1], self.power_kw[1:]
+        slope = (p_b - p_a) / (b - a)
+        with np.errstate(over="ignore"):
+            z = (self.wind_speed / scale) ** k
+        survival = np.exp(-z)
+        upper = gammaincc(1.0 + 1.0 / k, z)
+        probability = survival[:-1] - survival[1:]
+        partial_mean = scale * gamma(1.0 + 1.0 / k) * (upper[:-1] - upper[1:])
+        mean_kw = np.sum((p_a - slope * a) * probability + slope * partial_mean)
+        return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------
     @classmethod

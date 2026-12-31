@@ -13,11 +13,14 @@ consumer helper degrades.
 
 from __future__ import annotations
 
+import datetime
+import math
 import shutil
 import time
 import warnings
 from pathlib import Path, PureWindowsPath
 
+import numpy as np
 import pytest
 
 from digitalmodel.citations.resolver import find_wiki_content_root
@@ -544,3 +547,212 @@ def test_user_override_wins_for_von_mises_and_angle_limits():
         limit = getters.get_flexjoint_angle_limit(kind, override=1.5, repo_root=root)
         assert limit.value == 1.5
         assert limit.citation.note == f"user override; standard value {standard}"
+
+
+# -- #3272: SCF clause locator and override domain --------------------------------
+
+
+def test_get_riser_scf_cites_the_scf_section_3272():
+    """The official October 2011 contents list Sec.2 as fatigue analysis based
+    on S-N data and Sec.3 as stress concentration factors. The 2021 numbering
+    was not checked against the licensed copy, so the locator says so."""
+    for override in (None, 1.2):
+        cv = getters.get_riser_scf(override=override, repo_root=_fixture_repo_root())
+        assert cv.citation.section == (
+            "Sec.3 (stress concentration factors; 2021 numbering assumed)")
+
+
+def test_get_riser_scf_override_domain_3272():
+    """A positive finite real scalar, NumPy integers included; nothing else."""
+    import datetime
+
+    import numpy as np
+
+    for value in (np.int32(2), np.int64(2), np.float32(1.5), 0.8):
+        cv = getters.get_riser_scf(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+    bad_values = (
+        True, False, np.bool_(True), float("nan"), float("inf"), np.float64("nan"),
+        0.0, -1.0, np.int32(0), object(), "1.2", "", 1 + 0j, np.complex128(1),
+        datetime.timedelta(1), datetime.datetime(2021, 1, 1), np.ma.masked,
+    )
+    for bad in bad_values:
+        with pytest.raises((TypeError, ValueError), match="scf override"):
+            getters.get_riser_scf(override=bad, repo_root=_fixture_repo_root())
+
+
+# -- #6723 S14-S17: f_wt, f_bt, design factor and angle override domains ----------
+# f_wt: positive finite real scalar. f_bt: (0, 1], a buoyancy loss factor.
+# Von Mises design factor: (0, 1], allowable = DF x SMYS. Angle: (0, 90] degrees.
+
+
+def _angle_mean_6723(**kw):
+    return getters.get_flexjoint_angle_limit("mean", **kw)
+
+
+def _angle_max_6723(**kw):
+    return getters.get_flexjoint_angle_limit("max", **kw)
+
+
+CASES_6723 = [
+    ("f_wt override", getters.get_tension_weight_factor, (1.1, np.int32(2), 5.0), ()),
+    ("f_bt override", getters.get_buoyancy_tension_factor, (0.9, 1.0, np.float32(0.5)), (1.01, 2.0)),
+    ("design factor override", getters.get_von_mises_design_factor, (0.8, 1.0, np.int64(1)), (1.01,)),
+    ("angle override", _angle_mean_6723, (1.5, np.int32(3), 90.0), (90.5, 360.0)),
+    ("angle override", _angle_max_6723, (1.5, np.int16(10), 0.5), (91.0,)),
+]
+
+COMMON_BAD_6723 = (
+    True, False, np.bool_(True), math.nan, math.inf, -math.inf, np.float64("nan"),
+    0.0, -1.0, np.int32(0), np.int32(-2), object(), "1.0", "nan", "",
+    1 + 0j, np.complex128(1), datetime.timedelta(1), datetime.datetime(2021, 1, 1),
+    np.ma.masked, [1.0], np.array([1.0]),
+)
+
+
+@pytest.mark.parametrize("name, getter, good, _bad", CASES_6723)
+def test_override_accepts_domain_6723(name, getter, good, _bad):
+    for value in good:
+        cv = getter(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+        assert "user override" in cv.citation.note
+
+
+@pytest.mark.parametrize("name, getter, _good, extra_bad", CASES_6723)
+def test_override_refuses_outside_domain_6723(name, getter, _good, extra_bad):
+    for bad in COMMON_BAD_6723 + tuple(extra_bad):
+        with pytest.raises((TypeError, ValueError), match=name):
+            getter(override=bad, repo_root=_fixture_repo_root())
+
+
+@pytest.mark.parametrize("name, getter, _good, _bad", CASES_6723)
+def test_no_override_keeps_standard_value_6723(name, getter, _good, _bad):
+    expected = {
+        getters.get_tension_weight_factor: 1.05,
+        getters.get_buoyancy_tension_factor: 0.96,
+        getters.get_von_mises_design_factor: 0.67,
+        _angle_mean_6723: 2.0,
+        _angle_max_6723: 4.0,
+    }[getter]
+    assert getter(repo_root=_fixture_repo_root()).value == expected
+
+
+# -- #6723 S18-S20: the AMJIG criteria block is read fail-closed (synthetic values) ---
+
+
+_GOOD_ROW_6723 = (
+    "{category: synthetic, von_mises_design_factor: 0.5, "
+    "flexjoint_angle_mean_deg: 1.25, flexjoint_angle_max_deg: 3.5}"
+)
+
+
+def _block_6723(row: str = _GOOD_ROW_6723) -> str:
+    return (
+        "```yaml\namjig_envelope_criteria_v1:\n  criteria_by_mode:\n"
+        f"    drilling: {row}\n```\n"
+    )
+
+
+def _get_6723(tmp_path: Path, body: str):
+    return getters.get_amjig_envelope_criteria("drilling", repo_root=_amjig_page(tmp_path, body))
+
+
+def test_empty_list_and_text_fences_are_skipped(tmp_path):
+    body = (
+        "```yaml\n\n```\n\n```yaml\n# comment only\n```\n\n```yaml\n- a list\n```\n\n"
+        "```yaml\namjig_envelope_criteria_v1 is named in this text\n```\n\n" + _block_6723()
+    )
+    assert _get_6723(tmp_path, body).von_mises_design_factor.value == 0.5
+
+
+@pytest.mark.parametrize("payload", ["[1, 2]", "null", "text"])
+def test_non_mapping_block_is_refused_not_skipped(tmp_path, payload):
+    bad = f"```yaml\namjig_envelope_criteria_v1: {payload}\n```\n"
+    with pytest.raises(CitationResolutionError, match="criteria_block_invalid"):
+        _get_6723(tmp_path / "alone", bad)
+    # A later good block must not be used in place of the bad one.
+    with pytest.raises(CitationResolutionError, match="criteria_block_duplicate"):
+        _get_6723(tmp_path / "then_good", bad + "\n" + _block_6723())
+
+
+def test_repeated_block_is_refused(tmp_path):
+    with pytest.raises(CitationResolutionError, match="criteria_block_duplicate"):
+        _get_6723(tmp_path, _block_6723() + "\n" + _block_6723())
+
+
+def test_malformed_fence_is_a_resolution_error(tmp_path):
+    with pytest.raises(CitationResolutionError, match="criteria_yaml_malformed"):
+        _get_6723(tmp_path, "```yaml\nkey: [unclosed\n```\n" + _block_6723())
+
+
+def test_repeated_key_in_a_fence_is_refused(tmp_path):
+    row = _GOOD_ROW_6723.replace("}", ", von_mises_design_factor: 0.9}")
+    with pytest.raises(CitationResolutionError, match="criteria_yaml_malformed"):
+        _get_6723(tmp_path, _block_6723(row))
+
+
+@pytest.mark.parametrize("field, text", [
+    ("von_mises_design_factor", ".nan"),
+    ("von_mises_design_factor", ".inf"),
+    ("von_mises_design_factor", "'0.5'"),
+    ("von_mises_design_factor", "'0,5'"),
+    ("von_mises_design_factor", "true"),
+    ("von_mises_design_factor", "null"),
+    ("von_mises_design_factor", "[0.5]"),
+    ("von_mises_design_factor", "0"),
+    ("von_mises_design_factor", "1.5"),
+    ("flexjoint_angle_mean_deg", "-1.0"),
+    ("flexjoint_angle_max_deg", "91"),
+    ("flexjoint_angle_max_deg", "1_000"),
+    ("flexjoint_angle_max_deg", "2001-01-01"),
+])
+def test_criteria_value_outside_its_domain_is_refused(tmp_path, field, text):
+    row = _GOOD_ROW_6723.replace(f"{field}: ", f"{field}: {text}, _old_{field}: ")
+    with pytest.raises(CitationResolutionError, match=f"value_invalid:drilling:{field}"):
+        _get_6723(tmp_path, _block_6723(row))
+
+
+@pytest.mark.parametrize("field", sorted(getters._AMJIG_FIELD_RANGES))
+@pytest.mark.parametrize("text", [
+    "1:30", "1:00", "010", "0x1", "0b1", "4_5", "!!int 0x1", "00.5", "+.inf",
+])
+def test_yaml_1_1_number_forms_are_refused(tmp_path, field, text):
+    """#6931 second read, point 3: ``1:30`` was read as 90, ``010`` as 8."""
+    row = _GOOD_ROW_6723.replace(f"{field}: ", f"{field}: {text}, _old_{field}: ")
+    with pytest.raises(CitationResolutionError, match=f"value_invalid:drilling:{field}"):
+        _get_6723(tmp_path, _block_6723(row))
+    block = (
+        "```yaml\namjig_envelope_criteria_v1:\n  criteria_by_mode:\n    drilling:\n"
+        "      category: synthetic\n      von_mises_design_factor: 0.5\n"
+        "      flexjoint_angle_mean_deg: 1.25\n      flexjoint_angle_max_deg: 3.5\n```\n"
+    ).replace(f"{field}: ", f"{field}: {text}\n      _old_{field}: ")
+    with pytest.raises(CitationResolutionError, match=f"value_invalid:drilling:{field}"):
+        _get_6723(tmp_path / "block_style", block)
+
+
+@pytest.mark.parametrize("text, value", [
+    ("0.5", 0.5), ("+0.5", 0.5), (".5", 0.5), ("1.", 1.0), ("5.0e-1", 0.5),
+    ("1", 1.0), ("!!float '0.5'", 0.5),
+])
+def test_plain_decimal_design_factor_forms_are_read(tmp_path, text, value):
+    row = _GOOD_ROW_6723.replace("von_mises_design_factor: 0.5", f"von_mises_design_factor: {text}")
+    got = _get_6723(tmp_path, _block_6723(row)).von_mises_design_factor.value
+    assert got == value and type(got) is float
+
+
+def test_whole_number_and_bound_values_are_accepted(tmp_path):
+    row = _GOOD_ROW_6723.replace("0.5", "1").replace("3.5", "90")
+    criteria = _get_6723(tmp_path, _block_6723(row))
+    assert criteria.von_mises_design_factor.value == 1.0
+    assert type(criteria.von_mises_design_factor.value) is float
+    assert criteria.flexjoint_angle_max_deg.value == 90.0
+
+
+@pytest.mark.parametrize("category", [None, "''", "'  '", "1", "true", "[a]"])
+def test_missing_or_non_text_category_is_refused(tmp_path, category):
+    if category is None:
+        row = _GOOD_ROW_6723.replace("category: synthetic, ", "")
+    else:
+        row = _GOOD_ROW_6723.replace("synthetic", category)
+    with pytest.raises(CitationResolutionError, match="category_invalid:drilling"):
+        _get_6723(tmp_path, _block_6723(row))

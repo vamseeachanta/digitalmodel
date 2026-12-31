@@ -1,0 +1,1 @@
+- Lateral pile matrices refresh case metadata, reject overlapping axes and duplicate loads, and preserve existing YAML files (#7330).

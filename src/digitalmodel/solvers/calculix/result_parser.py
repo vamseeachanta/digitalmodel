@@ -32,12 +32,17 @@ class DatStressFrame:
 
 # CalculiX 2.22 printout.f format 106 and printoutint.f global S records.
 # Native 2.21 S8R and C3D8 runs use the same header, precision and shear order.
-DAT_STRESS_VERSIONS = ("2.21", "2.22")
+# The 2.23 source (ccx_2.23.src.tar.bz2, dhondt.de) leaves format 106, the S
+# rows, writesta.f and the STEP/INCREMENT labels unchanged from 2.22.
+DAT_STRESS_VERSIONS = ("2.21", "2.22", "2.23")
 _STRESS_HEADER = re.compile(
     r"stresses \(elem, integ\.pnt\.,sxx,syy,szz,sxy,sxz,syz\) "
     r"for set (\S+) and time\s+(\d\.\d{7}[ED][+-]\d{2})"
 )
 _STRESS_VALUE = re.compile(r"[+-]?\d\.\d{6}[ED][+-]\d{2}")
+# printout.f *NODE PRINT TOTALS header; the value line follows after blanks.
+_REACTION_HEADER = re.compile(r"total force \(fx,fy,fz\)\s+for set (\S+)")
+_REACTION_VALUE = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([EDed][+-]?\d+)?")
 
 
 def _number(value: str) -> float:
@@ -116,14 +121,14 @@ class CalculiXResultParser:
     def parse_dat_stresses(
         self, *, solver_version: str, expected_points: set[tuple[int, int]]
     ) -> DatStressFrame:
-        """Read one CalculiX 2.21 or 2.22 *EL PRINT, GLOBAL=YES stress table.
+        """Read one CalculiX 2.21, 2.22 or 2.23 *EL PRINT, GLOBAL=YES stress table.
 
         Supply the run's version and expected (element, integration point) pairs
         from the mesh. DAT contains neither a version nor a record count. A
         matching STA file is required. FRD display fields remain independent.
         """
         if solver_version not in DAT_STRESS_VERSIONS:
-            raise ValueError("DAT stress parsing requires CalculiX 2.21 or 2.22")
+            raise ValueError("DAT stress parsing requires CalculiX 2.21, 2.22 or 2.23")
         lines = (self.work_dir / f"{self.job_name}.dat").read_text().splitlines()
         headers = [i for i, line in enumerate(lines) if line.lstrip().startswith("stresses")]
         if not headers:
@@ -374,21 +379,31 @@ class CalculiXResultParser:
         return factors
 
 
-    def _extract_reactions(self, content: str) -> list[dict]:
-        """Extract reaction force summaries from .dat content."""
+    @staticmethod
+    def _extract_reactions(content: str) -> list[dict]:
+        """Read *NODE PRINT RF totals in the layout of native 2.21/2.22 runs.
+
+        Each ``total force (fx,fy,fz) for set S`` header line must be followed,
+        after blank lines only, by one line of exactly three finite reals.
+        Anything else raises ``ValueError`` naming the set and line; a file
+        with no header gives ``[]``. DAT prints no solver version.
+        """
+        from digitalmodel.common.validate import finite_values
+
         reactions = []
-        pattern = re.compile(
-            r"total force \(fx,fy,fz\)\s+for set (\S+).*?\n"
-            r"\s+([\d.Ee+-]+)\s+([\d.Ee+-]+)\s+([\d.Ee+-]+)",
-            re.DOTALL,
-        )
-        for match in pattern.finditer(content):
-            reactions.append({
-                "set": match.group(1),
-                "fx": float(match.group(2)),
-                "fy": float(match.group(3)),
-                "fz": float(match.group(4)),
-            })
+        lines = content.splitlines()
+        for i, line in enumerate(lines):
+            header = _REACTION_HEADER.search(line)
+            if not header:
+                continue
+            name = header.group(1)
+            j = next((k for k in range(i + 1, len(lines)) if lines[k].strip()), None)
+            fields = lines[j].split() if j is not None else []
+            where = f"DAT total force for set {name} at line {i + 1}"
+            if len(fields) != 3 or not all(_REACTION_VALUE.fullmatch(f) for f in fields):
+                raise ValueError(f"{where}: next line is not three reals: {fields}")
+            fx, fy, fz = finite_values(where, [float(f.upper().replace("D", "E")) for f in fields]).tolist()
+            reactions.append({"set": name, "fx": fx, "fy": fy, "fz": fz})
         return reactions
 
 

@@ -1,5 +1,8 @@
 """Mathematical solver utilities for asset integrity analyses."""
 
+from digitalmodel.common import validate
+
+
 class Polynomial():
 
     def solve_by_coefficients(self, coefficients):
@@ -10,9 +13,16 @@ class Polynomial():
         '''
         import numpy as np
 
-        # coefficients = [3.2, 2, 1]
-        solution = np.roots(coefficients)
-        return solution
+        # Keep complex polynomials, but check real data before NumPy can
+        # discard missing leading/trailing coefficients as zeros.
+        if np.iscomplexobj(coefficients):
+            if not np.isfinite(coefficients).all():
+                raise ValueError("coefficients must be finite")
+        else:
+            coefficients = validate.finite_values("coefficients", coefficients)
+        if not np.any(coefficients):
+            raise ValueError("coefficients must include a nonzero term")
+        return np.roots(coefficients)
 
     def solve_using_sympy(self):
         '''
@@ -33,10 +43,25 @@ class Polynomial():
 class Scipy_Interpolation():
 
     def solve_y_for_X(self, X, y, n_neighbors, input_array_to_predict):
+        import operator
+
+        import numpy as np
+
+        # sklearn accepts only an integral count; int() would truncate 1.9 to 1
+        if isinstance(n_neighbors, (bool, np.bool_)):
+            raise TypeError("n_neighbors must be an integer, got a bool")
+        try:
+            n_neighbors = operator.index(n_neighbors)
+        except TypeError:
+            raise TypeError(
+                f"n_neighbors must be an integer, got {n_neighbors!r}"
+            ) from None
+
         from sklearn.neighbors import KNeighborsRegressor
-        neigh = KNeighborsRegressor(n_neighbors=int(n_neighbors))
-        neigh.fit(X, y)
-        return neigh.predict([input_array_to_predict])
+        neigh = KNeighborsRegressor(n_neighbors=n_neighbors)
+        neigh.fit(validate.finite_values("X", X), validate.finite_values("y", y))
+        point = validate.finite_values("input_array_to_predict", input_array_to_predict)
+        return neigh.predict([point])
 
 
 class FFT_Methods():
@@ -67,19 +92,20 @@ class Geometry():
         import numpy as np
         from scipy.spatial.distance import pdist, squareform
 
-        points = np.asarray(spatial_data_sets, dtype=float)
+        points = validate.finite_values("spatial_data_sets", spatial_data_sets)
         if points.ndim != 2 or points.shape[0] < 2:
             raise ValueError("spatial_data_sets needs at least two points as rows")
-        if not np.all(np.isfinite(points)):
-            raise ValueError("spatial_data_sets must hold finite coordinates only")
+        if points.shape[1] == 0:
+            raise ValueError("spatial_data_sets points need at least one coordinate")
 
         # issue #6320: the minimum is over all pairs, not only point 0's pairs
         pair_distances = pdist(points)
         D = squareform(pair_distances)
         distance_max = pair_distances.max()
         distance_min = pair_distances.min()
-        max_data_set = np.where(D == distance_max)
+        # a point's distance to itself is not a pair (matters when all coincide)
         off_diagonal = ~np.eye(len(points), dtype=bool)
+        max_data_set = np.where((D == distance_max) & off_diagonal)
         min_data_set = np.where((D == distance_min) & off_diagonal)
         result = {
             'distance_max': distance_max,

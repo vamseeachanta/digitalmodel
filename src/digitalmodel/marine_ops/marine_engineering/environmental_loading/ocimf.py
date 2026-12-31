@@ -52,6 +52,8 @@ import matplotlib.patches as mpatches
 from mpl_toolkits.mplot3d import Axes3D
 import seaborn as sns
 import warnings
+from digitalmodel.common import validate
+
 
 # Optional plotly for interactive 3D charts
 try:
@@ -75,8 +77,10 @@ class OCIMFCoefficients:
         CXc: Current force coefficient (longitudinal)
         CYc: Current force coefficient (lateral)
         CMc: Current moment coefficient
-        heading: Heading angle in degrees (0-180)
+        heading: Requested heading in degrees, wrapped to [0, 360)
         displacement: Vessel displacement in tonnes
+        table_heading: Table heading the values were interpolated at; for a
+            folded port heading h this is 360 - h (signs already applied)
     """
     CXw: float  # Wind force coefficient (longitudinal)
     CYw: float  # Wind force coefficient (lateral)
@@ -86,6 +90,7 @@ class OCIMFCoefficients:
     CMc: float  # Current moment coefficient
     heading: Optional[float] = None
     displacement: Optional[float] = None
+    table_heading: Optional[float] = None
 
     def to_dict(self) -> Dict[str, float]:
         """Convert coefficients to dictionary."""
@@ -97,8 +102,17 @@ class OCIMFCoefficients:
             'CYc': self.CYc,
             'CMc': self.CMc,
             'heading': self.heading,
-            'displacement': self.displacement
+            'displacement': self.displacement,
+            'table_heading': self.table_heading,
         }
+
+
+def _checked(check, name, value):
+    """Apply a ``common.validate`` check; a boolean or text value raises ValueError."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
 
 @dataclass
@@ -111,6 +125,13 @@ class EnvironmentalConditions:
     air_density: float = 1.225  # kg/m³ (standard at sea level)
     water_density: float = 1025.0  # kg/m³ (seawater)
 
+    def __post_init__(self):
+        """Refuse booleans, text, non-finite values, negative speeds and densities <= 0."""
+        for name, check in (("wind_speed", validate.non_negative), ("current_speed", validate.non_negative),
+                            ("wind_direction", validate.finite), ("current_direction", validate.finite),
+                            ("air_density", validate.positive), ("water_density", validate.positive)):
+            setattr(self, name, _checked(check, name, getattr(self, name)))
+
 
 @dataclass
 class VesselGeometry:
@@ -120,11 +141,22 @@ class VesselGeometry:
     draft: float  # Draft in meters
     frontal_area_wind: Optional[float] = None  # Projected frontal area for wind (m²)
     lateral_area_wind: Optional[float] = None  # Projected lateral area for wind (m²)
-    frontal_area_current: Optional[float] = None  # Projected frontal area for current (m²)
+    frontal_area_current: Optional[float] = None  # Surge current reference area, L x T (m²)
     lateral_area_current: Optional[float] = None  # Projected lateral area for current (m²)
 
     def __post_init__(self):
-        """Calculate projected areas if not provided."""
+        """Check the dimensions and supplied areas; estimate the missing areas.
+
+        Each dimension and supplied area must be a positive finite number.
+        The wind-area estimates assume a 10 m freeboard; that value has no
+        stated source, so supply the wind areas for a real vessel.
+        """
+        for name in ("loa", "beam", "draft"):
+            setattr(self, name, _checked(validate.positive, name, getattr(self, name)))
+        for name in ("frontal_area_wind", "lateral_area_wind",
+                     "frontal_area_current", "lateral_area_current"):
+            if getattr(self, name) is not None:
+                setattr(self, name, _checked(validate.positive, name, getattr(self, name)))
         if self.frontal_area_wind is None:
             # Simplified estimate: beam × (0.8 × freeboard + above water structures)
             freeboard = 10.0  # Assumed average freeboard
@@ -136,8 +168,9 @@ class VesselGeometry:
             self.lateral_area_wind = self.loa * freeboard
 
         if self.frontal_area_current is None:
-            # Simplified estimate: beam × draft
-            self.frontal_area_current = self.beam * self.draft
+            # OCIMF surge current force is referred to L x T, like sway
+            # (Fxc = 0.5 C_Xc rho V^2 L_BP T); LOA stands in for L_BP here.
+            self.frontal_area_current = self.loa * self.draft
 
         if self.lateral_area_current is None:
             # Simplified estimate: loa × draft
@@ -156,9 +189,11 @@ class EnvironmentalForceResults:
     total_fx: float  # Total force longitudinal (N)
     total_fy: float  # Total force lateral (N)
     total_mz: float  # Total moment (N·m)
-    coefficients: OCIMFCoefficients  # Coefficients used
+    coefficients: OCIMFCoefficients  # Lookup at the wind direction (wind loads)
     conditions: EnvironmentalConditions  # Conditions used
     geometry: VesselGeometry  # Geometry used
+    # Lookup at the current direction: the coefficients of the current loads (#7849, F9)
+    current_coefficients: Optional[OCIMFCoefficients] = None
 
 
 class _CoefficientInterpolator:
@@ -343,16 +378,104 @@ class OCIMFDatabase:
 
     def _setup_interpolators(self):
         """Set up 2D interpolators for each coefficient."""
+        self.has_port_data = self._detect_port_data()
+        table = self.data
+        heading = table['heading'].astype(float)
+        if self.has_port_data:
+            # A full-circle table read directly needs 360 = 0 to interpolate
+            # between its last port heading and 360 deg: at each displacement
+            # with no 360 row, append its 0 rows as 360 rows.
+            disp = table['displacement'].astype(float)
+            closed = disp[heading == 360].unique()
+            closure = table[(heading == 0) & ~disp.isin(closed)]
+            if len(closure):
+                table = pd.concat([table, closure.assign(heading=360.0)],
+                                  ignore_index=True)
+
         # Get unique headings and displacements
-        self.headings = np.sort(self.data['heading'].unique())
-        self.displacements = np.sort(self.data['displacement'].unique())
+        self.headings = np.sort(table['heading'].unique())
+        self.displacements = np.sort(table['displacement'].unique())
 
         # Create interpolators for each coefficient
         self.interpolators = {}
         coefficients = ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']
 
         for coef in coefficients:
-            self.interpolators[coef] = _CoefficientInterpolator(self.data, coef)
+            self.interpolators[coef] = _CoefficientInterpolator(table, coef)
+
+    def _detect_port_data(self) -> bool:
+        """Return True when the table holds its own port-side samples.
+
+        A sample with 180 < heading < 360 is port data. A 360-degree row with
+        no other port sample is accepted only as a closure row identical to the
+        0-degree row; it carries no port information, so port headings are
+        still mirrored from the starboard half. A 360 row that differs from
+        the 0 row is ambiguous and rejected. Port samples must cover every
+        displacement or none; mixed coverage is rejected. At each displacement
+        the port samples must also span the arc: the largest gap among 180,
+        the port headings and 360 may not exceed the largest step among the
+        0-180 headings, or the table is rejected as partial port coverage
+        (a 0-195 table would otherwise read 270 deg across 195-360 deg). In
+        a table read directly, each displacement without a 360 row gets its
+        0 rows appended as 360 rows in _setup_interpolators.
+
+        Input domain: the heading and displacement columns must be finite
+        real numbers (checked with digitalmodel.common.validate.finite_values;
+        NaN, booleans, time values, complex values and text are refused).
+        """
+        headings = pd.Series(
+            validate.finite_values('heading column', self.data['heading'].to_numpy()),
+            index=self.data.index)
+        displacements = validate.finite_values(
+            'displacement column', self.data['displacement'].to_numpy())
+        keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
+        is_port = (headings > 180) & (headings < 360)
+        if is_port.any():
+            # Port coverage must be uniform: interpolation across displacements
+            # cannot mix mirrored and directly read samples.
+            # Group by displacement only: the interpolators ignore vessel_type,
+            # and a blank vessel_type would drop rows from the grouping.
+            covered = is_port.groupby(displacements).any()
+            if not covered.all():
+                lacking = [str(k) for k in covered[~covered].index.tolist()]
+                raise ValueError(
+                    "Port headings (180-360 deg) are present for some displacements "
+                    f"but missing for {', '.join(lacking)}: mixed port coverage "
+                    "cannot be interpolated. Supply port headings for every "
+                    "displacement, or for none.")
+            for disp, part in headings.groupby(displacements):
+                h = np.unique(part.to_numpy())
+                stbd = h[h <= 180]
+                port = np.concatenate(([180.0], h[(h > 180) & (h < 360)], [360.0]))
+                stbd_step = np.diff(stbd).max() if stbd.size > 1 else 0.0
+                port_gap = np.diff(port).max()
+                if port_gap > stbd_step + 1e-9:
+                    raise ValueError(
+                        f"Port headings (180-360 deg) at displacement {disp} leave a "
+                        f"{port_gap:g} deg gap, wider than the largest 0-180 deg step "
+                        f"({stbd_step:g} deg): partial port coverage would interpolate "
+                        "across the untabulated arc. Supply port headings over the "
+                        "whole 180-360 deg arc, or none.")
+            return True
+        if not (headings == 360).any():
+            return False
+        cols = ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']
+
+        def rows(h):
+            part = self.data[headings == h]
+            return part.sort_values(keys)[keys + cols].reset_index(drop=True)
+
+        zero, end = rows(0.0), rows(360.0)
+        same = (zero.shape == end.shape
+                and zero[keys].astype(str).equals(end[keys].astype(str))
+                and np.allclose(zero[cols].to_numpy(float), end[cols].to_numpy(float),
+                                equal_nan=True))
+        if not same:
+            raise ValueError(
+                "Heading 360 rows differ from the heading 0 rows and the table has "
+                "no other port headings (180-360 deg): port coverage is ambiguous. "
+                "Make the 360 rows a copy of the 0 rows, or supply port headings.")
+        return False
 
     def get_coefficients(self, heading: float, displacement: float,
                         vessel_type: Optional[str] = None) -> OCIMFCoefficients:
@@ -360,7 +483,7 @@ class OCIMFDatabase:
         Get interpolated coefficients for given heading and displacement.
 
         Args:
-            heading: Heading angle in degrees (0-180)
+            heading: Heading angle in degrees (any value; wrapped to [0, 360))
             displacement: Vessel displacement in tonnes
             vessel_type: Optional vessel type filter
 
@@ -368,12 +491,35 @@ class OCIMFDatabase:
             OCIMFCoefficients object with interpolated values
 
         Note:
-            Heading is normalized to 0-180 degrees (port/starboard symmetry)
+            When the table has no port samples (headings 0-180, optionally
+            with a 360 row identical to the 0 row), a port heading h
+            (180-360 degrees) is read from the starboard heading 360 - h.
+            For a hull symmetric about its centreline the longitudinal
+            coefficients keep their sign and the transverse force and yaw
+            moment coefficients (CYw, CMw, CYc, CMc) change sign (#5974).
+            The result's ``heading`` is the wrapped request and
+            ``table_heading`` the angle used for interpolation, after
+            clamping to the table's heading range. A table with port samples
+            for some displacements but not others, or with port samples that
+            leave part of the 180-360 arc untabulated, raises ``ValueError``
+            when the database is loaded.
+            In a table read directly, each displacement that has 0 rows but
+            no 360 row uses its 0 rows as 360 rows, so headings near 360
+            interpolate toward 0.
+
+        Raises:
+            ValueError: a heading that is not a finite number, or a
+                displacement that is not a positive finite number; booleans
+                and text are refused (#7849, F8).
         """
-        # Normalize heading to 0-180 range (symmetry assumption)
-        heading_norm = heading % 360
-        if heading_norm > 180:
+        heading = _checked(validate.finite, "heading", heading)
+        displacement = _checked(validate.positive, "displacement", displacement)
+        requested = float(heading) % 360
+        heading_norm = requested
+        lateral_sign = 1.0
+        if heading_norm > 180 and not self.has_port_data:
             heading_norm = 360 - heading_norm
+            lateral_sign = -1.0
 
         # Check bounds
         if heading_norm < self.headings.min() or heading_norm > self.headings.max():
@@ -398,13 +544,15 @@ class OCIMFDatabase:
 
         return OCIMFCoefficients(
             CXw=coeffs['CXw'],
-            CYw=coeffs['CYw'],
-            CMw=coeffs['CMw'],
+            CYw=lateral_sign * coeffs['CYw'],
+            CMw=lateral_sign * coeffs['CMw'],
             CXc=coeffs['CXc'],
-            CYc=coeffs['CYc'],
-            CMc=coeffs['CMc'],
-            heading=heading_norm,
-            displacement=displacement
+            CYc=lateral_sign * coeffs['CYc'],
+            CMc=lateral_sign * coeffs['CMc'],
+            heading=requested,
+            displacement=displacement,
+            table_heading=float(np.clip(heading_norm, self.headings.min(),
+                                        self.headings.max())),
         )
 
     def plot_coefficient_surface(self, coefficient_name: str,
@@ -706,9 +854,14 @@ class EnvironmentalForces:
         total_fy = wind_fy + current_fy
         total_mz = wind_mz + current_mz
 
-        # Get coefficients for reference
+        # Coefficients for reference: the wind-direction lookup keeps its
+        # field; the current-direction lookup is the one the current loads use.
         coeffs = self.database.get_coefficients(
-            conditions.wind_direction,  # Use wind direction as primary
+            conditions.wind_direction,
+            displacement
+        )
+        current_coeffs = self.database.get_coefficients(
+            conditions.current_direction,
             displacement
         )
 
@@ -724,7 +877,8 @@ class EnvironmentalForces:
             total_mz=total_mz,
             coefficients=coeffs,
             conditions=conditions,
-            geometry=geometry
+            geometry=geometry,
+            current_coefficients=current_coeffs,
         )
 
     def plot_force_diagram(self, results: EnvironmentalForceResults,

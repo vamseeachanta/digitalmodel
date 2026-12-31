@@ -38,6 +38,24 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def _check_report_path(path: Path, header: str) -> None:
+    """Allow a report Path with its expected nonempty, single-line header."""
+    if not isinstance(path, Path) or not isinstance(header, str):
+        raise TypeError("Expected a report Path and a text header")
+    if not header.strip() or "\r" in header or "\n" in header:
+        raise ValueError("Expected a nonempty single-line report header")
+    if path.exists():
+        expected = header.encode()
+        with path.open("rb") as stream:
+            first = stream.readline(len(expected) + 2)
+            # An empty batch can leave only the line ending in its summary.
+            if (path.name == "rainflow_summary.csv"
+                    and first in (b"", b"\n", b"\r\n") and not stream.read(1)):
+                return
+            if first.rstrip(b"\r\n") != expected:
+                raise ValueError(f"Refusing to overwrite existing data in {path}")
+
+
 class RainflowCounter:
     """Implements rainflow counting algorithm for fatigue analysis"""
     
@@ -144,32 +162,31 @@ class RainflowCounter:
         
         if len(ranges) == 0:
             logger.warning(f"No cycles found in {label}")
-            return {
-                'label': label,
-                'ranges': np.array([]),
-                'counts': np.array([]),
-                'statistics': {}
-            }
         
         # Apply gate filter to the ranges and their counts
-        if self.gate_value > 0:
+        if self.gate_value > 0 and len(ranges) > 0:
             kept = np.isin(ranges, self.apply_gate_filter(ranges, np.max(ranges)))
             ranges, counts = ranges[kept], counts[kept]
             if len(ranges) == 0:
                 logger.warning(f"Gate filter removed every cycle in {label}")
-                return {'label': label, 'ranges': ranges, 'counts': counts, 'statistics': {}}
 
-        # Calculate statistics
+        # Calculate statistics; with no cycle left the counts are 0 and the ranges NaN
         statistics = {
             'total_cycles': float(np.sum(counts)),
             'unique_ranges': len(ranges),
-            'max_range': float(np.max(ranges)),
-            'min_range': float(np.min(ranges)),
-            'mean_range': float(np.mean(ranges)),
-            'weighted_mean_range': float(np.average(ranges, weights=counts)),
             'turning_points': len(turning_points),
             'original_points': len(time_series)
         }
+        if len(ranges) > 0:
+            statistics.update({
+                'max_range': float(np.max(ranges)),
+                'min_range': float(np.min(ranges)),
+                'mean_range': float(np.mean(ranges)),
+                'weighted_mean_range': float(np.average(ranges, weights=counts)),
+            })
+        else:
+            statistics.update(dict.fromkeys(
+                ('max_range', 'min_range', 'mean_range', 'weighted_mean_range'), float('nan')))
         
         result = {
             'label': label,
@@ -270,6 +287,8 @@ class RainflowCounter:
         """
         input_dir = Path(input_dir)
         files = sorted(input_dir.glob(pattern))
+        summary_path = self.output_dir / "rainflow_summary.csv"
+        _check_report_path(summary_path, "file,label,total_cycles,unique_ranges,max_range,mean_range,weighted_mean")
         
         logger.info(f"Processing {len(files)} files from {input_dir}")
         
@@ -281,6 +300,7 @@ class RainflowCounter:
             
             # Save individual results
             output_file = self.output_dir / f"{result['label']}_cycles.csv"
+            _check_report_path(output_file, "# Rainflow Cycle Counting Results")
             self.save_cycle_data(result, output_file)
             
             # Add to summary
@@ -301,9 +321,9 @@ class RainflowCounter:
         summary_df = pd.DataFrame(results)
         
         # Save summary
-        summary_path = self.output_dir / "rainflow_summary.csv"
-        summary_df.to_csv(summary_path, index=False)
-        logger.info(f"Saved summary to: {summary_path}")
+        if files:  # An empty selection has no report header and must not erase a prior run.
+            summary_df.to_csv(summary_path, index=False)
+            logger.info(f"Saved summary to: {summary_path}")
         
         # Generate report
         self._generate_report(summary_df)

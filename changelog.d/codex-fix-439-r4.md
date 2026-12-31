@@ -1,0 +1,1 @@
+- Spectral fatigue: withhold a pass when the life or 1% legacy-agreement decision lies within the 0.1% integration accuracy of the converged damage. Refinement now stops at per-state convergence; the life-driven refinement is removed.

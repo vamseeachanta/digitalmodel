@@ -6,6 +6,10 @@
   "f1_refused": [
     "missing lookup table"
   ],
+  "f2_refused": [
+    "no lookup table",
+    "tension range above the table"
+  ],
   "inputs": {
     "lookup_kN_MPa": [
       [

@@ -1,0 +1,1 @@
+- `cathodic_protection`: module report for the shared formula kernel with a worked anode design and sweeps; `anode_count` and `anodes_for_current` no longer add an anode when the demand is an exact multiple (2.1 A at 0.7 A per anode gave 4 anodes, now 3) (#7101).

@@ -40,14 +40,23 @@ class DeckClearanceInput:
     datum: str
 
 
+def _finite(value: float, name: str) -> float:
+    """Return ``value`` as float; refuse bool, non-numbers, non-finite and huge ints."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not isfinite(number):
+        raise ValueError(f"{name} must be a finite number")
+    return number
+
+
 def deck_clearance_with_heave(data: DeckClearanceInput) -> AirGapResult:
     """Return the air gap after moving the deck by the signed upward heave."""
-    heave = data.upward_heave_m
-    if isinstance(heave, bool) or not isinstance(heave, (int, float)) or not isfinite(heave):
-        raise ValueError("upward_heave_m must be a finite number")
-    deck = data.deck_elevation_m
-    if isinstance(deck, bool) or not isinstance(deck, (int, float)) or not isfinite(deck):
-        raise ValueError("deck_elevation_m must be a finite number")
+    heave = _finite(data.upward_heave_m, "upward_heave_m")
+    deck = _finite(data.deck_elevation_m, "deck_elevation_m")
     basis = AirGapBasis(
         Elevation(deck + heave, data.datum),
         Elevation(data.still_water_elevation_m, data.datum),

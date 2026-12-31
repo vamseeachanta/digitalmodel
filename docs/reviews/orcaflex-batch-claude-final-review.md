@@ -4,7 +4,7 @@ PR: https://github.com/vamseeachanta/digitalmodel/pull/2081
 
 Reviewed head: `ce3728094a631ca6da3d3f8c99a331b3d80db33f`
 
-Provider: Claude Sonnet CLI on ace-linux-1, Max auth preverified by orchestration. Read-only tools-disabled review.
+Provider: Claude Sonnet CLI on the Linux development workstation, Max auth preverified by orchestration. Read-only tools-disabled review.
 
 Started UTC: 2026-09-10T00:36:10.112089+00:00
 

@@ -42,6 +42,27 @@ SAFE_TAGS = {
 }
 
 
+def _resolved_key(key: ScalarNode) -> object:
+    """Return the value a safe loader would use for a scalar mapping key.
+
+    Issue 2090: raw text alone missed ``1``/``0x1`` and ``true``/``yes``.
+    SafeConstructor builds only the safe scalar types. Any key it cannot
+    build falls back to its raw text: an unknown tag, an unbuildable date
+    such as 2026-02-30, or an explicit core tag that does not fit its text.
+    For the last, PyYAML raises IndexError (``!!int ''``), KeyError
+    (``!!bool maybe``) or AttributeError (``!!timestamp 10:30``), so every
+    exception is caught; one such key must not stop the census.
+
+    Input domain: any composed ``ScalarNode``; no numeric argument is taken.
+    """
+    try:
+        value = yaml.constructor.SafeConstructor().construct_object(key)
+        hash(value)
+    except Exception:  # noqa: BLE001 - unbuildable keys fall back to raw text
+        return ("raw", key.value)
+    return ("value", value)
+
+
 def _node_issues(node: Node, active: set[int], visited: set[int]) -> set[str]:
     """Inspect syntax without evaluating tags, expressions, or dependencies."""
     if id(node) in active:
@@ -54,14 +75,16 @@ def _node_issues(node: Node, active: set[int], visited: set[int]) -> set[str]:
     if node.tag not in {"tag:yaml.org,2002:" + tag for tag in SAFE_TAGS}:
         issues.add("unsupported_tag")
     if isinstance(node, MappingNode):
-        keys = set()
+        keys: set[object] = set()
         for key, value in node.value:
             if not isinstance(key, ScalarNode):
                 issues.add("unsupported_key")
             else:
-                if key.value in keys:
+                # Equal raw text or an equal resolved value is one loader key.
+                identities = {("raw", key.value), _resolved_key(key)}
+                if identities & keys:
                     issues.add("duplicate_key")
-                keys.add(key.value)
+                keys |= identities
                 if key.value in DEPENDENCIES:
                     issues.add("unresolved_dependency")
                 if key.value == "<<":

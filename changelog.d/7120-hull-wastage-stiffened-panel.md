@@ -1,0 +1,1 @@
+- Hull wastage screen module report revision G: the stiffened-panel path of `buckling.py` (DNV-RP-C201 column and tripping checks) worked by hand on a flat-bar panel, 0.669 ACCEPT at 50 MPa and 1.204 RENEW at 90 MPa. The tripping length is the panel span: the case block takes no tripping-bracket spacing, so a bracket between frames is not credited (#7120).

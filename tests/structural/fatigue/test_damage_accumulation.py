@@ -312,6 +312,16 @@ class TestLinearDamageAccumulation:
         with pytest.raises(ValueError, match="cycle range"):
             LinearDamageAccumulation().calculate_damage(df, simple_curve)
 
+    # Issue #6674: a timedelta count cast to nanosecond ticks, so 1 s read as 1e9 cycles.
+    def test_timedelta_cycle_count_refused(self, simple_curve):
+        df = pd.DataFrame({
+            "range": [100.0],
+            "mean": [0.0],
+            "count": pd.to_timedelta([1], unit="s"),
+        })
+        with pytest.raises(ValueError, match="cycle count must be finite numbers"):
+            LinearDamageAccumulation().calculate_damage(df, simple_curve)
+
     def test_zero_count_skipped(self, simple_curve):
         df = pd.DataFrame({
             "range": [100.0, 200.0],

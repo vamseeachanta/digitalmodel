@@ -1,0 +1,1 @@
+- The comprehensive mooring analysis config now states that its 1.67 / 1.25 line factors are ABS dynamic-analysis factors, not DNV-OS-E301 values, and that the 1.35 transient factor is an assumed placeholder; no value changes (#4253).

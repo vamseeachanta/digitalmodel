@@ -1,0 +1,1 @@
+- Plate anchor static resistance in clay from DNV-RP-E302 (December 2002) Sec. 3.2, Eqs. (3.2), (3.4) and (3.6); the anchor register now lists it as implemented (#7320).

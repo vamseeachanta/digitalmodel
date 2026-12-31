@@ -1,0 +1,1 @@
+- The criterion-operator coverage register enumerates `solvers/orcaflex/modular_input_validation` with no rows: its comparisons check model inputs against project data and CALM buoy reference ranges, which the register excludes as input validation (#6960).

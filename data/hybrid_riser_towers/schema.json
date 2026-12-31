@@ -1,0 +1,587 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Hybrid riser tower catalogue",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "database",
+  "units",
+  "records"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "database": {
+   "const": "hybrid_riser_towers"
+  },
+  "units": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "records": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/record"
+   }
+  }
+ },
+ "$defs": {
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "status",
+    "citation_id",
+    "source_dir",
+    "can_name",
+    "tower_line",
+    "riser_lines",
+    "tower_type",
+    "host_type",
+    "water_depth_m",
+    "buoyancy_can",
+    "tower",
+    "risers",
+    "source_environment",
+    "gaps"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "status": {
+     "enum": [
+      "cited",
+      "synthetic"
+     ]
+    },
+    "citation_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source_dir": {
+     "type": "string",
+     "minLength": 1
+    },
+    "can_name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "tower_line": {
+     "type": "string",
+     "minLength": 1
+    },
+    "riser_lines": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "tower_type": {
+     "enum": [
+      "hybrid_riser_tower",
+      "single_line_offset_riser",
+      "buoyancy_supported_riser"
+     ]
+    },
+    "host_type": {
+     "enum": [
+      "FPSO",
+      "semi-submersible",
+      "spar",
+      "TLP"
+     ]
+    },
+    "water_depth_m": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "buoyancy_can": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "mass_kg",
+      "moments_of_inertia_kg_m2",
+      "centre_of_mass_m",
+      "stack_base_centre_m",
+      "initial_position_m",
+      "cylinders"
+     ],
+     "properties": {
+      "mass_kg": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "moments_of_inertia_kg_m2": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "centre_of_mass_m": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number"
+       }
+      },
+      "stack_base_centre_m": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number"
+       }
+      },
+      "initial_position_m": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number"
+       }
+      },
+      "cylinders": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "outer_diameter_m",
+         "inner_diameter_m",
+         "length_m",
+         "drag_area_normal_axial_m2",
+         "drag_coefficient_normal_axial",
+         "added_mass_coefficient_normal_axial"
+        ],
+        "properties": {
+         "outer_diameter_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "inner_diameter_m": {
+          "type": "number",
+          "minimum": 0
+         },
+         "length_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "drag_area_normal_axial_m2": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+           "type": "number",
+           "minimum": 0
+          }
+         },
+         "drag_coefficient_normal_axial": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+           "type": "number",
+           "minimum": 0
+          }
+         },
+         "added_mass_coefficient_normal_axial": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+           "type": "number",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "tower": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_name",
+      "line_type",
+      "outer_diameter_m",
+      "inner_diameter_m",
+      "steel_density_kg_m3",
+      "youngs_modulus_pa",
+      "poisson_ratio",
+      "normal_drag_coefficient",
+      "normal_added_mass_coefficient",
+      "length_m",
+      "contents_density_kg_m3",
+      "top_on_can_m",
+      "base_position_m",
+      "base_z_relative_to"
+     ],
+     "properties": {
+      "line_name": {
+       "type": "string",
+       "minLength": 1
+      },
+      "line_type": {
+       "type": "string",
+       "minLength": 1
+      },
+      "outer_diameter_m": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "inner_diameter_m": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "steel_density_kg_m3": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "youngs_modulus_pa": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "poisson_ratio": {
+       "type": "number",
+       "minimum": 0
+      },
+      "normal_drag_coefficient": {
+       "type": "number",
+       "minimum": 0
+      },
+      "normal_added_mass_coefficient": {
+       "type": "number",
+       "minimum": 0
+      },
+      "length_m": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "contents_density_kg_m3": {
+       "type": "number",
+       "minimum": 0
+      },
+      "top_on_can_m": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number"
+       }
+      },
+      "base_position_m": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number"
+       }
+      },
+      "base_z_relative_to": {
+       "type": "string",
+       "minLength": 1
+      }
+     }
+    },
+    "risers": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "line_name",
+       "line_type",
+       "outer_diameter_m",
+       "inner_diameter_m",
+       "steel_density_kg_m3",
+       "youngs_modulus_pa",
+       "poisson_ratio",
+       "normal_drag_coefficient",
+       "normal_added_mass_coefficient",
+       "length_m",
+       "contents_density_kg_m3",
+       "top_on_can_m",
+       "base_position_m",
+       "base_z_relative_to"
+      ],
+      "properties": {
+       "line_name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "line_type": {
+        "type": "string",
+        "minLength": 1
+       },
+       "outer_diameter_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "inner_diameter_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "steel_density_kg_m3": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "youngs_modulus_pa": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "poisson_ratio": {
+        "type": "number",
+        "minimum": 0
+       },
+       "normal_drag_coefficient": {
+        "type": "number",
+        "minimum": 0
+       },
+       "normal_added_mass_coefficient": {
+        "type": "number",
+        "minimum": 0
+       },
+       "length_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "contents_density_kg_m3": {
+        "type": "number",
+        "minimum": 0
+       },
+       "top_on_can_m": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number"
+        }
+       },
+       "base_position_m": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number"
+        }
+       },
+       "base_z_relative_to": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     }
+    },
+    "source_environment": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "water_density_kg_m3",
+      "wave_trains",
+      "current"
+     ],
+     "properties": {
+      "water_density_kg_m3": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "wave_trains": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "type",
+         "height_m",
+         "period_s",
+         "direction_deg"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1
+         },
+         "type": {
+          "enum": [
+           "dean_stream"
+          ]
+         },
+         "height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "period_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "direction_deg": {
+          "type": "number"
+         }
+        }
+       }
+      },
+      "current": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "profile",
+        "surface_speed_m_s",
+        "seabed_speed_m_s",
+        "exponent",
+        "direction_deg"
+       ],
+       "properties": {
+        "profile": {
+         "enum": [
+          "power_law"
+         ]
+        },
+        "surface_speed_m_s": {
+         "type": "number",
+         "minimum": 0
+        },
+        "seabed_speed_m_s": {
+         "type": "number",
+         "minimum": 0
+        },
+        "exponent": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "direction_deg": {
+         "type": "number"
+        }
+       }
+      }
+     }
+    },
+    "gaps": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "citation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "title",
+    "publisher",
+    "url",
+    "catalogue_number",
+    "revision",
+    "date",
+    "page",
+    "table",
+    "source_class",
+    "reuse_terms"
+   ],
+   "properties": {
+    "title": {
+     "type": "string",
+     "pattern": "\\S"
+    },
+    "publisher": {
+     "type": "string",
+     "pattern": "\\S"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "catalogue_number": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "\\S"
+    },
+    "date": {
+     "type": "string",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "page": {
+     "type": "string",
+     "pattern": "\\S"
+    },
+    "table": {
+     "type": "string",
+     "pattern": "\\S"
+    },
+    "source_class": {
+     "enum": [
+      "public_example_model",
+      "public_paper",
+      "public_agency_report",
+      "synthetic_fixture"
+     ]
+    },
+    "reuse_terms": {
+     "type": "string",
+     "pattern": "\\S"
+    }
+   }
+  },
+  "sources": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "schema_version",
+    "citation_schema",
+    "citations"
+   ],
+   "properties": {
+    "schema_version": {
+     "const": 1
+    },
+    "citation_schema": {
+     "const": "schema.json#/$defs/citation"
+    },
+    "citations": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "$ref": "#/$defs/citation"
+     }
+    }
+   }
+  }
+ }
+}

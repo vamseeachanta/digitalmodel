@@ -1,0 +1,1 @@
+- structural: `check_panel` lists a nonzero `sigma_y` accepted with `sigma_y_carried_by_girder=True` in `PanelBucklingResult.not_evaluated` and `details["not_evaluated"]`; no utilisation changes; scalar inputs and the girder flag are domain-checked (#6739).

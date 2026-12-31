@@ -106,7 +106,16 @@ def blocks(reg: Register | None = None) -> dict[str, str]:
 
 def render(text: str, parts: dict[str, str]) -> str:
     """Replace each generated block; every key must be present exactly once."""
+    # A second opening marker inside a match could swallow handwritten text.
+    markers = re.findall(r"<!--\s*(/?)generated:([^\s]+?)\s*-->", text)
+    seen = set()
+    for i in range(0, len(markers), 2):
+        closing, key = markers[i]
+        if closing or key in seen or markers[i+1:i+2] != [("/", key)]:
+            raise ValueError(f"unpaired or duplicate generated block {key!r}")
+        seen.add(key)
     for key, body in parts.items():
+        key = re.escape(key)
         pattern = re.compile(rf"(<!-- generated:{key} -->\n).*?(<!-- /generated:{key} -->)", re.S)
         text, count = pattern.subn(lambda m: f"{m.group(1)}{body}\n{m.group(2)}", text)
         if count != 1:

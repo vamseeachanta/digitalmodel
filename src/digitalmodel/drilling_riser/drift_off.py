@@ -95,6 +95,86 @@ class DriftOffResult:
     provenance: dict
 
 
+@dataclass(frozen=True)
+class DriftOffKinematics:
+    """Drift-off kinematics from a known watch circle and environmental force."""
+
+    f_net_n: float
+    time_to_limit_s: float
+    point_of_disconnect_m: float
+    lead_time_margin_s: float
+    status: str
+
+
+def drift_off_kinematics(
+    *,
+    r_watch_m: float,
+    f_env_n: float,
+    m_eff_kg: float,
+    t_eds_s: float,
+    surviving_thrust_n: float = 0.0,
+    thrust_efficiency_frac: float = 0.0,
+    x0_m: float = 0.0,
+    v0_mps: float = 0.0,
+    t_now_s: float = 0.0,
+) -> DriftOffKinematics:
+    """Constant-acceleration drift-off from offset ``x0_m`` to the watch circle.
+
+    The kinematic part of :func:`drift_off_screen` once the watch-circle radius
+    ``r_watch_m`` [m] and the environmental force ``f_env_n`` [N] are known (from the
+    caller, or from ``watch_circle_limit`` and ``environmental_force_n``):
+    ``f_net = f_env - thrust_efficiency_frac * surviving_thrust``,
+    ``a = f_net / m_eff``, ``r_watch - x0 = v0 t + a t^2 / 2``,
+    ``lead_time_margin = t_limit - t_eds - t_now``, and the disconnect offset at
+    ``t_limit - t_eds``. Status ``station_held`` when ``f_net <= 0``; ``escalate``
+    when ``x0 >= r_watch`` or the margin or the EDS window is at or below 0 s;
+    otherwise ``drift_off``. A lower bound on time to limit: hull drag, riser
+    restoring force and thruster ramp-down are left out (see the module docstring).
+    """
+    _v.non_negative("r_watch_m", r_watch_m)
+    _v.positive("f_env_n", f_env_n)
+    m_eff = _v.positive("m_eff_kg", m_eff_kg)
+    t_eds = _v.positive("t_eds_s", t_eds_s)
+    thrust = _v.non_negative("surviving_thrust_n", surviving_thrust_n)
+    eta = _v.in_range("thrust_efficiency_frac", thrust_efficiency_frac, 0.0, 1.0)
+    _v.finite("x0_m", x0_m)
+    _v.finite("v0_mps", v0_mps)
+    _v.non_negative("t_now_s", t_now_s)
+    f_net_n = f_env_n - eta * thrust
+
+    def _kin(status, time_to_limit_s, point_of_disconnect_m, lead_time_margin_s):
+        return DriftOffKinematics(
+            f_net_n=f_net_n, time_to_limit_s=time_to_limit_s,
+            point_of_disconnect_m=point_of_disconnect_m,
+            lead_time_margin_s=lead_time_margin_s, status=status,
+        )
+
+    # station held: net drift force does not push the vessel off station
+    if f_net_n <= 0.0:
+        return _kin(STATION_HELD, math.inf, r_watch_m, math.inf)
+
+    remaining = r_watch_m - x0_m
+    if remaining <= 0.0:
+        # already at/over the limit — must disconnect now
+        return _kin(ESCALATE, 0.0, x0_m, -t_eds - t_now_s)
+
+    a = f_net_n / m_eff  # LOW m_eff -> higher accel -> shorter time (conservative)
+    # remaining = v0*t + 1/2 a t^2  ->  t_limit
+    t_limit = (-v0_mps + math.sqrt(v0_mps**2 + 2.0 * a * remaining)) / a
+
+    t_disc = t_limit - t_eds
+    lead_time_margin_s = t_limit - t_eds - t_now_s
+    if t_disc <= 0.0 or lead_time_margin_s <= 0.0:
+        # cannot complete an EDS before the limit — escalate (disconnect now).
+        # The status follows the reported margin, which also subtracts t_now_s
+        # (review finding F15, #7102: a negative margin was reported as drift_off).
+        return _kin(ESCALATE, t_limit, x0_m, lead_time_margin_s)
+
+    # velocity at EDS initiation is v0 + a*t_disc (nonzero) -> disconnect offset
+    point_of_disconnect_m = x0_m + v0_mps * t_disc + 0.5 * a * t_disc**2
+    return _kin(DRIFT_OFF, t_limit, point_of_disconnect_m, lead_time_margin_s)
+
+
 def _check_inputs(condition: EnvironmentalConditions, config: dict) -> None:
     """Refuse NaN and non-physical environment and vessel inputs (#5364).
 
@@ -177,6 +257,10 @@ def watch_circle_limit(
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
 
+    When every offset of the sweep is allowable no limit is reached: the radius
+    is the sweep end (a lower bound on the watch circle) and the name is
+    ``None`` (#7102, F16).
+
     The current in ``condition`` drives both this limit (via the flex-joint angle
     the offset produces) AND the drift force in ``drift_off_screen`` — one design
     condition. The angle limits come fail-closed from the cited getters through
@@ -205,10 +289,13 @@ def watch_circle_limit(
         return 0.0, gov
     last = int(allowable_idx.max())
     r_watch_m = watch_circle_radius_m(float(offsets_pct[last]), water_depth_m)
-    # the limit that first bites just outside the allowable region (or the last
-    # governing limit if the whole sweep is allowable)
-    gov_idx = min(last + 1, len(offsets_pct) - 1)
-    governing = str(result.governing_limit[gov_idx, 0, 0])
+    if last == len(offsets_pct) - 1:
+        # The whole sweep is allowable: no limit is reached, so the radius is the
+        # sweep end, a lower bound on the watch circle, and no limit governs
+        # (review finding F16, #7102).
+        return r_watch_m, None
+    # the limit that first bites just outside the allowable region
+    governing = str(result.governing_limit[last + 1, 0, 0])
     return r_watch_m, governing
 
 
@@ -236,6 +323,9 @@ def drift_off_screen(
     varying along the riser. ``constant_tension=True`` is the explicit choice of
     the constant-tension model, which understates the lower flex-joint angle
     and so overstates the watch circle. Exactly one of the two is required.
+
+    ``lead_time_margin_s = time_to_limit_s - t_eds - t_now_s``; the status is
+    ``escalate`` when it is at or below 0 s (#7102, F15).
     """
     config = config or load_config()
     _check_inputs(condition, config)
@@ -268,6 +358,8 @@ def drift_off_screen(
         "m_eff_used_kg": m_eff_low,
         "thrust_efficiency": eta,
         "governing_limit": governing,
+        # "sweep_end": no limit within the offset sweep; r_watch_m is a lower bound
+        "watch_circle_basis": "limit" if governing is not None else "sweep_end",
         "environmental_force_components_kn": components_kn,
         "standards": [
             {"id": "API-RP-16Q", "note": "flex-joint angle limit (cited getter)"},
@@ -286,25 +378,10 @@ def drift_off_screen(
             provenance=provenance,
         )
 
-    # station held: net drift force does not push the vessel off station
-    if f_net_n <= 0.0:
-        return _result(STATION_HELD, math.inf, r_watch_m, math.inf)
-
-    remaining = r_watch_m - x0_m
-    if remaining <= 0.0:
-        # already at/over the limit — must disconnect now
-        return _result(ESCALATE, 0.0, x0_m, -t_eds - t_now_s)
-
-    a = f_net_n / m_eff_low  # LOW m_eff -> higher accel -> shorter time (conservative)
-    # remaining = v0*t + 1/2 a t^2  ->  t_limit
-    t_limit = (-v0_mps + math.sqrt(v0_mps**2 + 2.0 * a * remaining)) / a
-
-    t_disc = t_limit - t_eds
-    lead_time_margin_s = t_limit - t_eds - t_now_s
-    if t_disc <= 0.0:
-        # cannot complete an EDS before the limit — escalate (disconnect now)
-        return _result(ESCALATE, t_limit, x0_m, lead_time_margin_s)
-
-    # velocity at EDS initiation is v0 + a*t_disc (nonzero) -> disconnect offset
-    point_of_disconnect_m = x0_m + v0_mps * t_disc + 0.5 * a * t_disc**2
-    return _result(DRIFT_OFF, t_limit, point_of_disconnect_m, lead_time_margin_s)
+    kin = drift_off_kinematics(
+        r_watch_m=r_watch_m, f_env_n=f_env_n, surviving_thrust_n=surviving_thrust_n,
+        thrust_efficiency_frac=eta, m_eff_kg=m_eff_low, t_eds_s=t_eds, x0_m=x0_m,
+        v0_mps=v0_mps, t_now_s=t_now_s,
+    )
+    return _result(kin.status, kin.time_to_limit_s, kin.point_of_disconnect_m,
+                   kin.lead_time_margin_s)

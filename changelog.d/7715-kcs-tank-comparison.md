@@ -1,0 +1,1 @@
+- KCS Holtrop-Mennen CT at model scale against the Tokyo 2015 Case 2.1 tank CT, with a Cstern sensitivity of -10, 0 and +10 (`naval_architecture.kcs_tank_comparison`, part of #7715).
