@@ -1,4 +1,5 @@
-"""API RP 2GEO edition label in the lateral soil response citations (#6183).
+"""API RP 2GEO edition label in the lateral soil response citations, piles.py
+and the geotechnical agent pack (#6183).
 
 Public sources (API 2024 Publications Catalog, p. 8) give API RP 2GEO as a
 Recommended Practice, 1st edition, April 2011, with Addendum 1 dated
