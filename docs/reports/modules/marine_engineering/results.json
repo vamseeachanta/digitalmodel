@@ -67,7 +67,8 @@
         "CYc": 0.2875,
         "CYw": 0.25,
         "displacement": 150000.0,
-        "heading": 45.0
+        "heading": 45.0,
+        "table_heading": 45.0
       },
       "conditions": {
         "air_density": 1.225,
@@ -85,7 +86,8 @@
         "CYc": 0.575,
         "CYw": 0.5,
         "displacement": 150000.0,
-        "heading": 90.0
+        "heading": 90.0,
+        "table_heading": 90.0
       },
       "current_fx": 0.0,
       "current_fy": 1886000.0,
@@ -117,7 +119,8 @@
         "CYc": 0.0,
         "CYw": 0.0,
         "displacement": 150000.0,
-        "heading": 0.0
+        "heading": 0.0,
+        "table_heading": 0.0
       },
       "conditions": {
         "air_density": 1.225,
@@ -135,7 +138,8 @@
         "CYc": 0.2875,
         "CYw": 0.25,
         "displacement": 150000.0,
-        "heading": 45.0
+        "heading": 45.0,
+        "table_heading": 45.0
       },
       "current_fx": 3690000.0,
       "current_fy": 2121750.0,

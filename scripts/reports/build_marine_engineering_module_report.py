@@ -28,7 +28,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost), "
               "CALM buoy mooring fatigue and environmental loading (wind, current and yaw moment)"),
     package=PACKAGE,
-    reviewed_revision="6fb22c388489d50bc812a6404687caeebd208884",
+    reviewed_revision="fcba79c8563fac883084e2cec94f98845159c08c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -77,7 +77,13 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
               "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
               "that the squash merge left off main. No reported value changes. F2 stays open."},
-             {"revision": "I", "date": "2026-12-28", "change":
+             {"revision": "I", "date": "2026-12-27", "change":
+              "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model."},
+             {"revision": "J", "date": "2026-12-30", "change":
+              "Revision I named a branch commit that the squash merge of #9266 left off main. "
+              "The reviewed revision is now main commit fcba79c8, which holds every bound source. "
+              "The calculated results are unchanged."},
+             {"revision": "K", "date": "2026-12-30", "change":
               "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks "
               "current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 "
               "remain open. Spread and fatigue results are unchanged."}],
@@ -87,7 +93,7 @@ SPEC = kit.ReportSpec(
                   "against an independent closed-form catenary, records F1 (fixed in revision B)\n"
                   "and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic\n"
                   "constant-amplitude tension history worked by hand and the F3 to F5 refusals.\n"
-                  "Revision I adds `environmental_loading` with two hand checks against the public\n"
+                  "Revision K adds `environmental_loading` with two hand checks against the public\n"
                   "synthetic moored-vessel benchmark. H7 sums loads at different headings and\n"
                   "H8 checks the current reference area. Both supply wind areas explicitly.\n"
                   "The other sub-packages are outside this revision. Code conformance and dynamic\n"

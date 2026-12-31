@@ -80,8 +80,13 @@
     "revision": "P"
   },
   {
-    "change": "Reviewed source revision 00f7863b5f includes audit 036. Rainflow rejects masked samples and warns when omitting floating NaN or infinity, including in object histories. Histograms retain single ranges and clear prior counts. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked results are unchanged.",
+    "change": "Branch commit 00f7863b5f includes audit 036. It was merged at https://github.com/vamseeachanta/digitalmodel/commit/13233f892e8880f3adc4f145e8d87bb240929c11. Rainflow rejects masked samples and warns when omitting floating NaN or infinity, including in object histories. Histograms retain single ranges and clear prior counts. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked results are unchanged.",
     "date": "2026-12-29",
     "revision": "Q"
+  },
+  {
+    "change": "Record main commit 13233f892e for revision Q after the squash merge of #8731. The bound sources and worked results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "R"
   }
 ]

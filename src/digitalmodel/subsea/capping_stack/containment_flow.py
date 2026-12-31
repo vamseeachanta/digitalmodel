@@ -51,6 +51,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
+
+from ...common import validate
 from ..hipps.valve_sizing import _nonnegative, _positive
 from ._root_finding import _bisect
 from .containment_capacity import ContainmentResult, G, check_containment
@@ -145,10 +148,9 @@ def gas_backpressure_inflow(
 
 
 def _rate(function: Callable[[float], float], pressure: float) -> float:
-    """Reject invalid callback rates before root solving or reporting."""
-    value = function(pressure)
-    _nonnegative(callback_rate=value)
-    return value
+    """Evaluate a rate callback at finite nonnegative Pa and require finite nonnegative m³/s."""
+    pressure = validate.non_negative("pressure", pressure)
+    return validate.non_negative("callback_rate", function(pressure))
 
 
 def solve_operating_point(
@@ -177,15 +179,20 @@ def solve_operating_point(
         A blocked or fully closed path returns the physical static state.
 
     Raises:
-        ValueError: For invalid inputs, a dry-column limit or invalid callbacks.
+        TypeError: For a Boolean, None, complex, time or text scalar input.
+        ValueError: For nonfinite or out-of-domain inputs, a dry-column limit
+            or invalid callbacks.
     """
-    _positive(reservoir_pressure=reservoir_pressure, column_density=column_density,
-              gravity=gravity, bore_diameter=bore_diameter)
-    _nonnegative(vertical_depth=vertical_depth, bore_length=bore_length,
-                 friction_factor=friction_factor, outlet_pressure=outlet_pressure,
-                 opening=opening)
-    if opening > 1:
-        raise ValueError("opening must be <= 1")
+    # validate refuses bool, np.bool_, None, complex, time and text scalars.
+    reservoir_pressure = validate.positive("reservoir_pressure", reservoir_pressure)
+    column_density = validate.positive("column_density", column_density)
+    gravity = validate.positive("gravity", gravity)
+    bore_diameter = validate.positive("bore_diameter", bore_diameter)
+    vertical_depth = validate.non_negative("vertical_depth", vertical_depth)
+    bore_length = validate.non_negative("bore_length", bore_length)
+    friction_factor = validate.non_negative("friction_factor", friction_factor)
+    outlet_pressure = validate.non_negative("outlet_pressure", outlet_pressure)
+    opening = validate.in_range("opening", opening, 0, 1)
     head = column_density * gravity * vertical_depth
     static = reservoir_pressure - head
     if static <= 0 or _rate(inflow, reservoir_pressure) != 0:
@@ -248,7 +255,8 @@ def staged_shut_in(
         ValueError: For incomplete closure, invalid history or mismatched units.
     """
     _validate_stages(time_s, openings, transient_pressure_allowance_pa)
-    _positive(rated_working_pressure=rated_working_pressure)
+    rated_working_pressure = validate.positive("rated_working_pressure",
+                                               rated_working_pressure)
     stages = tuple(solve_operating_point(opening=o, **well_inputs) for o in openings)
     bounded = [s.wellhead_pressure_pa + a for s, a in zip(
         stages, transient_pressure_allowance_pa
@@ -272,17 +280,34 @@ def staged_shut_in(
 def _validate_stages(
     times: Sequence[float], openings: Sequence[float], allowances: Sequence[float],
 ) -> None:
-    """Require an ordered closure history with an explicit bound at every stage."""
-    if not times or len(times) != len(openings) or len(times) != len(allowances):
+    """Require finite nonnegative vectors, increasing times and fractions closing to zero."""
+    vectors = []
+    for name, values in (("time_s", times), ("openings", openings),
+                         ("transient_allowance", allowances)):
+        # Preserve individual scalar types in mixed sequences. Inferring a
+        # numeric dtype can coerce a masked integer before validation.
+        if isinstance(values, (list, tuple)):
+            values = np.asarray(values, dtype=object)
+        vectors.append(validate.non_negative_values(name, values))
+    times, openings, allowances = vectors
+    if (times.ndim != 1 or not times.size or openings.shape != times.shape
+            or allowances.shape != times.shape):
         raise ValueError("nonempty equally sized stage histories are required")
-    for time, opening, allowance in zip(times, openings, allowances):
-        _nonnegative(time=time, opening=opening, transient_allowance=allowance)
-        if opening > 1:
-            raise ValueError("opening must be <= 1")
-    if any(b <= a for a, b in zip(times, times[1:])):
+    if np.any(np.diff(times) <= 0):
         raise ValueError("stage times must increase strictly")
-    if any(b > a for a, b in zip(openings, openings[1:])) or openings[-1] != 0:
-        raise ValueError("stages must close monotonically to zero")
+    if openings[0] > 1 or np.any(np.diff(openings) > 0) or openings[-1] != 0:
+        raise ValueError("opening fractions must close monotonically from at most one to zero")
+
+
+# Relative characteristic change allowed between halvings, and the most halvings.
+PEAK_GRID_TOLERANCE = 1e-3
+PEAK_GRID_HALVINGS = 4
+# Fewest cells before the halving test starts: dt = L/(cells*a), so the
+# 2L/a acoustic round trip spans 2*cells = 64 steps. Coarser grids can agree
+# while all of them miss a reflected peak between samples (review round 3).
+PEAK_MIN_CELLS = 32
+# Bound the cost of testing a lossless interval between two march samples.
+PEAK_SUBSTEPS = 64
 
 
 @dataclass(frozen=True)
@@ -306,51 +331,171 @@ def transient_shut_in(
     """Compute an elastic, constant-density well/choke transient natively.
 
     Args:
-        time_s: Closure-knot times [s], beginning at zero and increasing.
-        openings: Capacity fractions at knots, nonincreasing and ending at zero.
-        acoustic_speed: Qualified constant acoustic speed [m/s].
-        cells: Equal well-reach intervals, integer >= 2.
-        duration: Duration [s], including full closure and at least one grid step.
-        reverse_productivity: Explicit injection PI [m3/(s*Pa)] above reservoir
+        time_s: Finite vector of strictly increasing knot times [s] from zero.
+        openings: Paired finite fractions in [0, 1], nonincreasing to zero.
+        acoustic_speed: Positive constant acoustic speed [m/s].
+        cells: Minimum equal well-reach intervals, Python or NumPy integer >= 2.
+        duration: Positive duration [s] covering closure and at least one grid step.
+        reverse_productivity: Nonnegative injection PI [m3/(s*Pa)] above reservoir
             pressure; zero models a nonreturn formation boundary.
-        rated_working_pressure: Qualified stack working pressure [Pa].
-        **well_inputs: solve_operating_point inputs, excluding opening.
+        rated_working_pressure: Positive stack working pressure [Pa].
+        **well_inputs: Finite real solve_operating_point inputs, excluding
+            opening. Reservoir pressure, density, gravity, length, diameter,
+            static pressure and initial flow must be positive. Depth, friction
+            and outlet pressure must be nonnegative. Require continuous
+            nonincreasing inflow (zero at reservoir) and nondecreasing choke
+            capacity, both returning finite nonnegative real rates.
 
     Returns:
-        Native wellhead pressure/rate history and peak containment check.
-        Terminal_containment checks static SIWHP separately, not the last
-        oscillating sample. Time rounds up by less than one grid step.
+        Native wellhead pressure/rate history on the finest grid used, and
+        its peak containment check. Terminal_containment checks static SIWHP
+        separately, not the last oscillating sample. Time rounds up by less
+        than one grid step.
 
     Raises:
-        ValueError: For invalid histories, model-domain exit or nonconvergence.
+        TypeError: For a Boolean, None, complex, time or text scalar input.
+        ValueError: For invalid histories, nonfinite or out-of-domain values,
+            model-domain exit, nonconvergence or an unresolved peak.
 
     Notes:
         Pressure potential removes constant-density vertical head. The
-        characteristic invariants are p +/- Z*q with Z=rho*a/area; explicit
-        Darcy losses are applied along each interval. The formation boundary
+        characteristic equations use p +/- Z*q with Z=rho*a/area and explicit
+        Darcy losses (Ghidaoui et al., A Review of Water Hammer Theory and
+        Practice, 2005, section 11.1, equations 63–72). The formation boundary
         intersects the incoming characteristic with the supplied production IPR
         or explicit reverse PI. The choke boundary intersects the outgoing
         characteristic with the supplied pressure-dependent capacity. Opening
         is interpolated linearly between closure knots. The grid has dt=dx/a;
-        closure faster than dt is unresolved, and cavitation is not modeled.
+        refine up to eightfold to sample every closure knot or reject the grid,
+        then double cells to at least PEAK_MIN_CELLS (32, so 64 steps per 2L/a
+        round trip). Two successive halvings must resolve both wellhead
+        characteristics and the peak within 0.1 % of the finer peak. Returning
+        waves must also resolve the sampled peak to that tolerance at any
+        rating. A pass additionally reserves margin for the grid change and
+        wave variation. With Darcy losses the variation is a screening estimate.
+        Withhold unresolved results after four halvings. Cavitation is not modeled.
     """
     _validate_stages(time_s, openings, [0.0]*len(time_s))
-    _positive(acoustic_speed=acoustic_speed, duration=duration,
-              rated_working_pressure=rated_working_pressure)
-    _nonnegative(reverse_productivity=reverse_productivity)
+    acoustic_speed = validate.positive("acoustic_speed", acoustic_speed)
+    duration = validate.positive("duration", duration)
+    rated_working_pressure = validate.positive("rated_working_pressure",
+                                               rated_working_pressure)
+    reverse_productivity = validate.non_negative("reverse_productivity",
+                                                 reverse_productivity)
+    # validate refuses bool, np.bool_ and np.timedelta64 before the integer test.
+    if validate.positive("cells", cells) < 2 or not isinstance(cells, (int, np.integer)):
+        raise ValueError("cells must be an integer >= 2")
+    cells = int(cells)
+    time_s = [float(t) for t in time_s]
+    openings = [float(o) for o in openings]
     if time_s[0] != 0 or duration < time_s[-1]:
         raise ValueError("closure history must start at zero and fit within duration")
-    if isinstance(cells, bool) or not isinstance(cells, int) or cells < 2:
-        raise ValueError("cells must be an integer >= 2")
     initial = solve_operating_point(opening=openings[0], **well_inputs)
-    length = float(well_inputs["bore_length"])
-    _positive(bore_length=length, initial_flow=initial.flow_rate_m3_s)
+    length = validate.positive("bore_length", well_inputs["bore_length"])
+    validate.positive("initial_flow", initial.flow_rate_m3_s)
     dt = length / (cells * acoustic_speed)
     if duration < dt:
         raise ValueError("duration must include at least one characteristic step")
-    return _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
-                       math.ceil(duration / dt), reverse_productivity,
-                       rated_working_pressure, well_inputs)
+    # Keep dx/a = dt. Bound automatic refinement since work grows quadratically.
+    for factor in range(1, 9):
+        ticks = [t / (dt / factor) for t in time_s]
+        if all(abs(t - round(t)) <= 4 * math.ulp(t) for t in ticks):
+            cells *= factor
+            dt /= factor
+            break
+    else:
+        raise ValueError("choose cells that resolve every closure knot")
+    # Doubling keeps every closure knot on the grid.
+    while cells < PEAK_MIN_CELLS:
+        cells, dt = 2 * cells, dt / 2
+    area = math.pi * float(well_inputs["bore_diameter"])**2 / 4
+    impedance = float(well_inputs["column_density"]) * acoustic_speed / area
+
+    def lossless_peak_resolved() -> bool:
+        """Check suspect steps of the current grid using the validated lossless well."""
+        # Lossless waves travel unchanged between boundaries. Follow each
+        # suspect interval from the initial wave through all its returns.
+        head = (float(well_inputs["column_density"]) * float(well_inputs["gravity"])
+                * float(well_inputs["vertical_depth"]))
+        outlet = float(well_inputs["outlet_pressure"])
+        reservoir = float(well_inputs["reservoir_pressure"])
+        for start in np.unique((uncertain - 1) % round_trip_steps):
+            ticks = range(int(start), len(pressure) - 1, round_trip_steps)
+            left = reflected[start:-1:round_trip_steps].copy()
+            for part in range(1, PEAK_SUBSTEPS + 1):
+                incoming = initial.wellhead_pressure_pa + impedance * initial.flow_rate_m3_s
+                bound = 0.0
+                for k, tick in enumerate(ticks):
+                    time = (tick + part / PEAK_SUBSTEPS) * dt
+                    opening = _opening_at(time, time_s, openings)
+                    p, q = _choke_boundary(incoming, impedance, outlet, opening,
+                                           well_inputs["choke_capacity"])
+                    if p + bound > limit:
+                        return False
+                    if k + 1 == len(ticks):
+                        break
+                    # Carry the subinterval's excursion to the next return.
+                    right = p - impedance * q
+                    bound += abs(right - left[k])
+                    left[k] = right
+                    p, q = _formation_boundary(right, impedance, head, reservoir,
+                                               reverse_productivity, well_inputs["inflow"])
+                    incoming = p + impedance * q
+        return True
+
+    previous = _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
+                           math.ceil(duration / dt), reverse_productivity,
+                           rated_working_pressure, well_inputs)
+    agreed = 0
+    for _ in range(PEAK_GRID_HALVINGS):
+        cells, dt = 2 * cells, dt / 2
+        finer = _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
+                            math.ceil(duration / dt), reverse_productivity,
+                            rated_working_pressure, well_inputs)
+        # Equal maxima can hide a steep reflection between samples. Compare
+        # both waves throughout the ramps and their returns, including new
+        # midpoints: max(|dp + Z*dq|, |dp - Z*dq|) = |dp| + Z*|dq|.
+        pressure = np.asarray(finer.wellhead_pressure_pa)
+        flow = np.asarray(finer.flow_rate_m3_s)
+        dp = pressure - np.interp(finer.time_s, previous.time_s, previous.wellhead_pressure_pa)
+        dq = flow - np.interp(finer.time_s, previous.time_s, previous.flow_rate_m3_s)
+        change = max(np.max(np.abs(dp) + impedance * np.abs(dq)),
+                     abs(finer.peak_pressure_pa - previous.peak_pressure_pa))
+        agreed = agreed + 1 if change <= PEAK_GRID_TOLERANCE * finer.peak_pressure_pa else 0
+        previous = finer
+        if agreed < 2:
+            continue
+
+        # A monotone formation can reverse the slope of the returning wave
+        # without amplifying its excursion. At fixed opening the choke is
+        # also nonexpansive. Closing raises both p and the reflected p-Zq.
+        # Thus within a step p can exceed its right endpoint by the incoming
+        # excursion, and p-Zq can differ from either endpoint by that much
+        # plus its endpoint swing. Carry this forward one round trip at a time.
+        reflected = pressure - impedance * flow
+        excursion = np.zeros_like(pressure)
+        round_trip_steps = 2 * cells
+        for i in range(round_trip_steps + 1, len(pressure)):
+            j = i - round_trip_steps
+            excursion[i] = excursion[j] + abs(reflected[j] - reflected[j - 1])
+        upper = pressure + excursion
+        if finer.peak_containment.is_contained and change > rated_working_pressure - np.max(upper):
+            continue
+
+        # A generous rating (or a sampled failure) says nothing about peak
+        # accuracy. Check the same excursion against the peak tolerance.
+        limit = finer.peak_pressure_pa * (1 + PEAK_GRID_TOLERANCE)
+        uncertain = np.flatnonzero(upper > limit)
+        if not uncertain.size:
+            return finer
+        if well_inputs["friction_factor"] != 0:
+            continue  # Distributed losses require another full march.
+
+        if lossless_peak_resolved():
+            return finer
+    raise ValueError(
+        "peak wellhead pressure is not grid-resolved after "
+        f"{PEAK_GRID_HALVINGS} halvings; choose more cells")
 
 
 def _opening_at(time: float, knots: Sequence[float], fractions: Sequence[float]) -> float:
@@ -369,7 +514,10 @@ def _formation_boundary(
     """Intersect production/injection response with the incoming characteristic."""
     bottom_at_zero = incoming + head
     if bottom_at_zero <= 0:
-        raise ValueError("formation boundary left the positive-pressure model domain")
+        # The zero-flow intercept can lie below the physical production branch.
+        bottom = _bisect(lambda p: (p - bottom_at_zero) / impedance - _rate(inflow, p),
+                         math.nextafter(0.0, 1.0), reservoir)
+        return bottom - head, (bottom - bottom_at_zero) / impedance
     if bottom_at_zero >= reservoir:
         flow = -reverse_pi*(bottom_at_zero-reservoir)/(1+reverse_pi*impedance)
     else:

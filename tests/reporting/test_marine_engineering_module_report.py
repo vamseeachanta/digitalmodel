@@ -153,7 +153,7 @@ def assert_environmental_hand_values(env):
         }
         for key, h in (("coefficients", hw), ("current_coefficients", hc)):
             assert row[key] == pytest.approx({
-                "heading": h, "displacement": 150000, "CXw": 1 - h / 90, "CXc": 1 - h / 90,
+                "heading": h, "table_heading": h, "displacement": 150000, "CXw": 1 - h / 90, "CXc": 1 - h / 90,
                 "CYw": h / 180, "CMw": 0.1 - h / 900, "CYc": h / 180 * 1.15, "CMc": 0.05,
             }, rel=1e-12)
         qw = 1.225 * wind**2 / 2
