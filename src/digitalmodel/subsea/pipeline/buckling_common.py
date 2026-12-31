@@ -8,6 +8,8 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 )
 from scipy import interpolate
 
+from digitalmodel.common.validate import non_negative
+
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
@@ -87,15 +89,10 @@ class CommonBucklingCaculations:
         mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
-        axial_friction_force = (
-            mass_in_water * friction_cfg["axial_breakout_friction_coeff"]
-        )
-        lateral_friction_force = (
-            mass_in_water * friction_cfg["lateral_breakout_friction_coeff"]
-        )
-
-        friction = {"axial": axial_friction_force, "lateral": lateral_friction_force}
-
+        friction = {}
+        for axis in ("axial", "lateral"):
+            key = f"{axis}_breakout_friction_coeff"
+            friction[axis] = mass_in_water * non_negative(key, friction_cfg[key])
         return friction
 
     def get_mesh(self, length):

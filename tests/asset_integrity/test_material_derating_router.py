@@ -3,6 +3,7 @@
 from copy import deepcopy
 import re
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.custom.MaterialProperties import MaterialProperties
@@ -67,9 +68,53 @@ def test_setup_routed_codes_keep_unit_factor(code, pipe_flag):
     }
 
 
+@pytest.mark.parametrize("temperature", [np.timedelta64(2, "D"), 10**400])
+def test_unusable_temperature_refused_by_name(temperature):
+    with pytest.raises(ValueError, match="temperature"):
+        MaterialProperties({}).temperatureDerating(
+            {"Code": "ASME B31.8", "temperature": temperature}
+        )
+
+
+def test_misspelled_pipe_cannot_hide_maximum_temperature():
+    # Operating 82 degF alone would qualify, but 500 exceeds the 250 degF limit.
+    condition = {
+        "Code": [{"Outer_Pipe": "ASME B31.8"}],
+        "Temperature": {"Operating": {"Outer_Pipe": 82}, "Maximum": {"Outer_pipe": 500}},
+    }
+    with pytest.raises(ValueError, match="Outer_pipe"):
+        MaterialProperties({"Design": [condition]}).set_up_temperature_derating("Outer_Pipe")
+    assert "Material" not in condition
+
+
+def test_pipe_mass_requires_consistent_wall_and_bore_areas():
+    section = {"A": 1, "Ai": 20, "Ao": 30}
+    design = {"InternalFluid": {"Outer_Pipe": 0}, "ExternalFluid": {"Outer_Pipe": 0}}
+    cfg = {
+        "Outer_Pipe": {
+            "Material": {"Material": "steel"},
+            "Manufacturing": {"Coupling Mass Ratio": 0},
+            "section_properties": {"pipe": section},
+        },
+        "Material": {"steel": {"Rho": 0.28}},
+        "Design": [design],
+    }
+    material = MaterialProperties(cfg)
+    with pytest.raises(ValueError, match="Ao"):
+        material.evaluate_mass_and_weight_properties("Outer_Pipe")
+    assert "mass" not in design
+    # Annulus area 30 - 20 = 10 in², 12 in/ft, density 0.28 lb/in³.
+    section["A"] = 10
+    material.evaluate_mass_and_weight_properties("Outer_Pipe")
+    assert design["mass"]["wet"] == pytest.approx(33.6)
+
+
 UNROUTED_CODE = "DNV-OS-F101-2013"
 UNROUTED_MESSAGE = f"no temperature de-rating route for Code {UNROUTED_CODE!r}"
 INVALID_CODES = [
+    ("ASME B310", "no temperature de-rating route for Code 'ASME B310'"),
+    ("30 CFR Part 2500", "no temperature de-rating route for Code '30 CFR Part 2500'"),
+    ("API RP 16QQ", "no temperature de-rating route for Code 'API RP 16QQ'"),
     ("ASME Section VIII", "no temperature de-rating route for Code 'ASME Section VIII'"),
     ("API 579-1/ASME FFS-1", "no temperature de-rating route for Code 'API 579-1/ASME FFS-1'"),
     (UNROUTED_CODE, UNROUTED_MESSAGE),
@@ -80,7 +125,7 @@ INVALID_CODES = [
 
 @pytest.mark.parametrize(("code", "message"), INVALID_CODES)
 def test_invalid_code_refused_directly(code, message):
-    data = {"Code": code}
+    data = {"Code": code, "temperature": 82}
     original = deepcopy(data)
     with pytest.raises(ValueError, match="^" + re.escape(message) + "$"):
         MaterialProperties({}).temperatureDerating(data)

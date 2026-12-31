@@ -17,6 +17,7 @@ E 207 GPa, alpha 1.17e-5):
 """
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.global_buckling import PipeSection
@@ -86,15 +87,27 @@ def test_profile_below_installation_temperature_is_refused():
         restrained_force_profile(pipe, temps, installation_temperature_c=40.0)
 
 
-# Internal pressure per route point (#7299, pressure profile).
-# Same pipe; EA = 3.184697e9 N, alpha 1.17e-5, A_i = 0.067012064 m2, nu 0.3:
-#   inlet (rise 86 K), 12 MPa: S = EA alpha 86 + 12e6 A_i 0.4 = 3 526 099.59 N
-#   10 km (rise 48.239932 K), 8 MPa: S = 1 797 465.7 + 214 438.6 = 2 011 904.29 N
 def _pipe():
     return PipeSection.from_dimensions(e_modulus_pa=207e9, od_m=0.3239, wt_m=0.0159,
                                        submerged_weight_N_m=900.0)
 
 
+def test_restrained_force_basis_floors_net_tension():
+    temps = steady_temperature_profile([0.0], inlet_temperature_c=5.0,
+                                       ambient_temperature_c=4.0, **FLOW)
+    # At 1 K the thermal compression is 37,260.95 N, less than the lay tension.
+    out = restrained_force_profile(_pipe(), temps, installation_temperature_c=4.0,
+                                   residual_lay_tension_N=50_000.0)
+    assert out["restrained_force_n"] == [0.0]
+    formula = "max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H)"
+    assert formula in out["basis"]
+    assert formula in restrained_force_profile.__doc__
+
+
+# Internal pressure per route point (#7299, pressure profile).
+# Same pipe; EA = 3.184697e9 N, alpha 1.17e-5, A_i = 0.067012064 m2, nu 0.3:
+#   inlet (rise 86 K), 12 MPa: S = EA alpha 86 + 12e6 A_i 0.4 = 3 526 099.59 N
+#   10 km (rise 48.239932 K), 8 MPa: S = 1 797 465.7 + 214 438.6 = 2 011 904.29 N
 def test_pressure_per_point_hand_values():
     out = restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
                                    installation_temperature_c=4.0,
@@ -119,3 +132,67 @@ def test_bad_pressure_profiles_are_refused(pressure):
         restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
                                  installation_temperature_c=4.0,
                                  internal_pressure_pa=pressure)
+
+
+@pytest.mark.parametrize("temps", [[90, False], [90, None], [90, "52"], None,
+                                   {0: 90, 10000: 52}])
+def test_temperatures_must_be_ordered_readings(temps):
+    profile = _profile([0, 10000])
+    profile["temperature_c"] = temps
+    with pytest.raises(ValueError, match="temperature_c"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("distances", [[0], [0, math.nan], [0, True], [10000, 0], None])
+def test_force_needs_a_valid_station_for_each_temperature(distances):
+    profile = _profile([0, 10000])
+    profile["distance_m"] = distances
+    with pytest.raises(ValueError, match="distance_m"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("profile", [None, {}, {"temperature_c": [90], "distance_m": [0]}])
+def test_missing_profile_data_is_refused(profile):
+    with pytest.raises(ValueError, match="temperature_profile"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0)
+
+
+@pytest.mark.parametrize("key", ["distance_m", "temperature_c", "internal_pressure_pa"])
+def test_encoded_digits_are_not_route_readings(key):
+    profile = _profile([0, 10000])
+    kwargs = {}
+    target = kwargs if key == "internal_pressure_pa" else profile
+    target[key] = bytearray(b"12")  # byte codes 49 and 50
+    with pytest.raises(ValueError, match=key):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=0, **kwargs)
+
+
+@pytest.mark.parametrize("key", ["ambient_temperature_c", "inlet_temperature_c"])
+def test_route_temperature_below_absolute_zero(key):
+    inputs = dict(FLOW, ambient_temperature_c=4, inlet_temperature_c=90)
+    inputs[key] = -999  # -725.85 K
+    with pytest.raises(ValueError, match=key):
+        steady_temperature_profile([0, 10000], **inputs)
+
+
+def test_force_rejects_impossible_absolute_temperatures():
+    profile = _profile([0, 10000])
+    with pytest.raises(ValueError, match="installation_temperature_c"):
+        restrained_force_profile(_pipe(), profile, installation_temperature_c=-999)
+
+
+@pytest.mark.parametrize("pressure", [
+    {0: 12e6, 10000: 8e6}, {0: None, 10000: None}, {12e6, 8e6}, frozenset([12e6, 8e6]),
+])
+def test_pressure_profile_requires_ordered_values(pressure):
+    with pytest.raises(ValueError, match="internal_pressure_pa"):
+        restrained_force_profile(_pipe(), _profile([0, 10000]),
+                                 installation_temperature_c=4, internal_pressure_pa=pressure)
+
+
+def test_zero_dimensional_pressure_is_constant():
+    out = restrained_force_profile(_pipe(), _profile([0, 10000]),
+                                   installation_temperature_c=4, internal_pressure_pa=np.asarray(10e6))
+    assert out["internal_pressure_pa"] == [10e6, 10e6]
+    assert "constant internal pressure" in out["basis"]
+    assert out["restrained_force_n"] == pytest.approx([3472489.94, 2065513.94], rel=1e-8)

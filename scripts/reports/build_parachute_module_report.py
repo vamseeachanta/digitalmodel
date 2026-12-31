@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/parachute"
-REVIEWED_REVISION = "d559d39fc6b8b848ea37769c1f29c8950f90ea02"
+REVIEWED_REVISION = "4ee637112ffa856e418b14085de19a95ab8ba9dd"
 WORKED = f"{PACKAGE}/docs/worked-synthetic-canopy-drag.md"
 FRAME_TEST = "tests/structural/parachute/test_frame_solver.py"
 REVIEWED_MODULES = ["parachute_drag", "frame_model", "frame_geometry_3d", "frame_solver", "member_check"]

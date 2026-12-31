@@ -1,0 +1,1 @@
+- Asset integrity applies the full plasticity correction at saturation, handles zero reference load, and checks the detailed growth seed against the fracture limit. BS 7910 calculations reject invalid surface angles, stress ranges, cycle columns and service lives.

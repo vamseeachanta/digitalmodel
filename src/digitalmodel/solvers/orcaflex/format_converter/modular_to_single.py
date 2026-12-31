@@ -114,9 +114,18 @@ class ModularToSingleConverter:
             Merged dictionary of all include contents.
         """
         master_data, _ = orcaflex_load(master_path)
-        return self._merge_master(master_path, master_data, [])
+        return self._merge_fragments(master_path, master_data, [])
 
     def _merge_master(
+        self, master: Path, master_data: Any, warnings: list[str]
+    ) -> dict[str, Any]:
+        try:
+            return self._merge_fragments(master, master_data, warnings)
+        except ValueError as exc:
+            warnings.append(str(exc))
+            return {}
+
+    def _merge_fragments(
         self, master: Path, master_data: Any, warnings: list[str]
     ) -> dict[str, Any]:
         """Merge master content and all includefile contents into one dict.

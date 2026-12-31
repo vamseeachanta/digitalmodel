@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "920c3ccb8c353e97fc0373728c746659ef242e44789b11c22bd6d43a29f97773",
+  "table_sha256": "0f0867d5e98c309ea2b23716be3ace725fbf91f212ed87e1458c716f05360dd7",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -198,6 +198,16 @@
         "Wavefm2": 4,
         "WaveDirectionSpreadingExponent": 3,
         "WaveNumberOfComponentsPerDirection": 3
+      }
+    },
+    "ExpansionTables": {
+      "objects": 6,
+      "keys": 18,
+      "keys_in_spec": 6,
+      "fraction": 0.3333,
+      "residual": {
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTablePressure": 6,
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTableTemperature": 6
       }
     },
     "LineTypes": {
@@ -4144,6 +4154,20 @@
         "WakeModel[9]": 1
       }
     },
+    "MorisonElementTypes": {
+      "objects": 26,
+      "keys": 203,
+      "keys_in_spec": 52,
+      "fraction": 0.2562,
+      "residual": {
+        "AxialDragDiameter": 26,
+        "AxialHydrodynamicDiameter": 26,
+        "Ca": 26,
+        "Cd": 26,
+        "Cm": 26,
+        "Pen": 21
+      }
+    },
     "Vessels": {
       "objects": 466,
       "keys": 9622,
@@ -4277,11 +4301,9 @@
     "P-yModels": 42,
     "RayleighDampingCoefficients": 36,
     "LineContactData": 31,
-    "MorisonElementTypes": 26,
     "CodeChecks": 20,
     "Turbines": 14,
     "MultibodyGroups": 7,
-    "ExpansionTables": 6,
     "SHEAR7Data": 4,
     "DragChainTypes": 1
   }

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from html.parser import HTMLParser
 
+import numpy as np
 import pytest
 
 from digitalmodel.reporting.hse_section import (
@@ -30,6 +32,13 @@ def _markdown(skip: int = 0) -> str:
         parts += [f"### F.{n} {heading}", ""]
         if n == 1:
             parts += ["| Source | Records |", "|---|---|", "| Synthetic set | 7 |", ""]
+        elif n == 5:
+            parts += [
+                "| Finding or recommendation stated by the investigation | Case | Addressed in |",
+                "|---|---|---|",
+                "| Synthetic finding (p. 1) | 1 | Section 6.3 |",
+                "",
+            ]
         elif n == 6:
             parts += [
                 "- [H1] Synthetic set. https://example.org/a.zip (read 2026-01-31).",
@@ -206,6 +215,53 @@ def test_link_keeps_query_and_drops_trailing_full_stop() -> None:
 
 
 @pytest.mark.parametrize(
+    "path", ["report.pdf", "report(final).pdf", "report(rev(a))"]
+)
+def test_parenthesized_reference_keeps_only_url_parentheses(tmp_path, path):
+    url = f"https://example.org/{path}"
+    reference = f"Investigation ({url})."
+    data = _sidecar()
+    data["references"].append(reference)
+    md = tmp_path / "appendix.md"
+    md.write_text(_markdown() + f"- {reference}\n", encoding="utf-8")
+    md.with_suffix(".json").write_text(json.dumps(data), encoding="utf-8")
+
+    rendered = load_hse_appendix(md)["hse_references"]
+    parser = _Anchors()
+    parser.feed(rendered)
+    assert parser.attrs[-1] == {"href": url}
+    assert f'Investigation (<a href="{url}">{url}</a>).' in rendered
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(False),
+        np.int64(1),
+        np.uint32(2),
+        np.ma.masked,
+        float("nan"),
+        None,
+        dt.timedelta(days=1),
+        np.timedelta64(1, "D"),
+        dt.datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1j,
+        "",
+    ],
+)
+def test_reference_requires_nonblank_text_even_if_printed(value):
+    data = _sidecar(references=[value])
+    assert check_consistency(_markdown() + f"- {value}\n", data)
+    assert check_consistency(value, _sidecar())
+    assert check_consistency(_markdown(), value)
+    if not isinstance(value, str):
+        with pytest.raises(ValueError, match="text"):
+            markdown_to_html(value)
+
+
+@pytest.mark.parametrize(
     "response", ["", "   ", None, 7, "not yet assigned", " Not Yet Assigned "]
 )
 def test_unanswered_lesson_blocks_issue_but_not_a_draft(response) -> None:
@@ -283,3 +339,95 @@ def test_mixed_appendix_letters_are_refused() -> None:
 def test_every_citation_reaches_the_rendered_slots(tmp_path) -> None:
     html_text = "".join(_load(tmp_path, _markdown()).values())
     assert "https://example.org/a.zip" in html_text
+
+
+@pytest.mark.parametrize("stale", ["not yet assigned", "Section 6.30"])
+def test_lesson_response_must_match_retained_cell(tmp_path, stale):
+    text = _markdown().replace("Section 6.3", stale)
+    with pytest.raises(ValueError, match="lesson"):
+        _load(tmp_path, "Section 6.3\n" + text)
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "| Additional finding | 2 | not yet assigned |",
+        "| --- |     | --- |",
+        "| --- | :-:-- | --- |",
+    ],
+)
+def test_lesson_separator_cannot_hide_a_finding(tmp_path, replacement):
+    text = _markdown().replace("|---|---|---|", replacement)
+    assert check_sidecar(_sidecar()) == []
+    assert check_consistency(text, _sidecar()) == ["invalid lesson table separator"]
+    with pytest.raises(ValueError, match="lesson table separator"):
+        _load(tmp_path, text)
+
+
+def test_lesson_table_cannot_omit_response_column(tmp_path):
+    text = (
+        _markdown()
+        .replace(" Case | Addressed in |", " Case |")
+        .replace("|---|---|---|", "|---|---|")
+        .replace(" 1 | Section 6.3 |", " 1 |")
+    )
+    with pytest.raises(ValueError, match="lesson table column"):
+        _load(tmp_path, text)
+
+
+def test_table_after_prose_cannot_hide_lessons_from_empty_sidecar():
+    text = _markdown().replace("| Finding", "No findings.\n\n| Finding")
+    assert check_consistency(text, _sidecar(lessons=[]))
+
+
+def test_aligned_lesson_separator_is_not_rendered_as_a_response(tmp_path):
+    text = _markdown().replace("|---|---|---|", "| :--- |\t:---:\t| ---: |")
+    rendered = _load(tmp_path, text)["hse_lessons"]
+    assert rendered.count("<td>") == 3
+
+
+def test_open_lesson_requires_a_matching_draft(tmp_path):
+    md = tmp_path / "appendix.md"
+    draft = _markdown().replace("Section 6.3", "not yet assigned")
+    md.write_text(draft, encoding="utf-8")
+    data = _sidecar()
+    data["lessons"][0]["addressed_in"] = "not yet assigned"
+    md.with_suffix(".json").write_text(json.dumps(data), encoding="utf-8")
+    assert "not yet assigned" in load_hse_appendix(md, allow_open=True)["hse_lessons"]
+    with pytest.raises(ValueError, match="no design response"):
+        load_hse_appendix(md)
+
+
+def test_source_title_cannot_shift_record_counts(tmp_path):
+    text = _markdown().replace("| Source | Records |", "| Source | Read | Matching |")
+    text = text.replace("|---|---|", "|---|---|---|", 1)
+    text = text.replace("| Synthetic set | 7 |", "| Public | Data | 2 | 1 |")
+    with pytest.raises(ValueError, match="column"):
+        _load(tmp_path, text)
+
+
+@pytest.mark.parametrize("url", ["https://", "https:///file", "https://bad host/file"])
+def test_source_requires_https_host(url):
+    data = _sidecar()
+    data["sources"][0]["url"] = url
+    assert check_sidecar(data) == ["source synthetic: no public link"]
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.org/files/Report(2026).zip",
+    "https://example.org/a?tag=one,two;",
+])
+def test_source_reaches_anchor_intact(tmp_path, url):
+    md = tmp_path / "appendix.md"
+    md.write_text(_markdown().replace("https://example.org/a.zip", url), encoding="utf-8")
+    md.with_suffix(".json").write_text(
+        json.dumps(_sidecar()).replace("https://example.org/a.zip", url), encoding="utf-8"
+    )
+    assert f'<a href="{url}">' in load_hse_appendix(md)["hse_references"]
+
+
+def test_existing_empty_hse_section_cannot_bypass_required_blocks():
+    skeleton = _skeleton().model_dump()
+    skeleton["sections"].append({"key": "hse_safety", "label": "HSE and safety"})
+    with pytest.raises(ValueError, match="HSE"):
+        with_hse_section(ReportSkeleton.model_validate(skeleton))
