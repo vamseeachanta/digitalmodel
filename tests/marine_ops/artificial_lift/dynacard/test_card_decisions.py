@@ -170,3 +170,48 @@ def test_invalid_stroke_length(cycle, bad):
     cycle.surface_unit.stroke_length = bad
     with pytest.raises(DynacardException, match="stroke_length"):
         estimate_optimal_counterbalance(cycle)
+
+
+@pytest.mark.parametrize("stroke,cut", [
+    (97.54279, slice(2, 19)),  # Both neighbours of the bottom are missing too.
+    (0, slice(1, None)),      # Only the bottom sample is missing.
+    (np.int32(98), slice(2, 19)),
+])
+def test_sparse_card_needs_both_reversals(cycle, stroke, cut):
+    cycle.surface_unit.stroke_length = stroke
+    card = cycle.surface_card
+    card.position = card.position[::5]
+    card.load = card.load[::5]
+    # Equalise the complete card's controlling torque lines at samples 3 and 15.
+    moment = (517.390006 + 365.232142) / (.722457773 + .999463981)
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(moment)
+
+    card.position = card.position[cut]
+    card.load = card.load[cut]
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)
+    with pytest.raises(DynacardException, match="both strokes"):
+        calculate_torque_objective(cycle, moment)
+    assert "both strokes" in calculate_torque_balance(cycle).warning_message
+
+
+def test_reversals_halfway_between_samples(cycle):
+    stroke = cycle.surface_unit.stroke_length = 97.54279
+    phase = (np.arange(20) + 0.5) * np.pi / 10
+    card = cycle.surface_card
+    card.position = (stroke / 2 * (1 - np.cos(phase))).tolist()
+    card.load = (10000 + 2500 * np.sin(phase)).tolist()
+    assert np.ptp(card.position) == pytest.approx(stroke * np.cos(np.pi / 20))
+    assert calculate_torque_balance(cycle).warning_message == ""
+
+
+@pytest.mark.parametrize("stroke", [97.54279, np.int32(100)])
+def test_missing_top_sample(cycle, stroke):
+    cycle.surface_unit.stroke_length = stroke
+    card = cycle.surface_card
+    card.position = (np.asarray(card.position) * (stroke / 97.54279)).tolist()
+    assert estimate_optimal_counterbalance(cycle) == pytest.approx(514.24965)
+    card.position = card.position[:50] + card.position[51:]
+    card.load = card.load[:50] + card.load[51:]
+    with pytest.raises(DynacardException, match="both strokes"):
+        estimate_optimal_counterbalance(cycle)

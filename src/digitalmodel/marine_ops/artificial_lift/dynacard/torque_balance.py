@@ -150,8 +150,9 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
 
         Geometry comes from the validated positive linkage. Stroke length
         is finite and nonnegative in inches. Zero selects the linkage
-        travel. Allow one mean sample step of span error
-        for reversals between samples. Include the closing gap at any shift.
+        travel. Check reversal coverage before scaling the measured span.
+        Assume sinusoidal travel near reversals. Allow whole-inch rounding
+        only when the supplied stroke matches the rounded linkage travel.
         """
         try:
             position = finite_values("position", self.ctx.surface_card.position)
@@ -183,16 +184,23 @@ class TorqueBalanceCalculator(BaseCalculator[TorqueBalanceAnalysis]):
 
         psi_bottom = self._safe_acos((C**2 + K**2 - (P + R)**2) / (2 * C * K))
         psi_top = self._safe_acos((C**2 + K**2 - (P - R)**2) / (2 * C * K))
-        expected_span = stroke or A * (psi_bottom - psi_top)
+        linkage_span = A * (psi_bottom - psi_top)
+        expected_span = stroke or linkage_span
         top = int(np.argmax(position))
         span = position[top]
-        # Assume regular sampling. For sinusoidal motion the largest step
-        # is at most pi/2 times the mean. Allow twice the mean step of
-        # the better sampled stroke, but never skip half a stroke.
+        # With n equally spaced phases, each reversal is within pi/n of
+        # a sample. The two missed ends together cost at most 1 - cos(pi/n)
+        # of the full sinusoidal stroke, even when neither is sampled.
+        sampling_loss = expected_span * (1 - math.cos(math.pi / n))
+        rounding = abs(expected_span - linkage_span) if stroke == round(linkage_span) else 0.0
+        span_tolerance = max(sampling_loss, rounding) + math.ulp(expected_span)
+        # The largest sinusoidal step is at most pi/2 times the mean.
+        # Allow twice the mean of the better sampled stroke, but never
+        # skip half a stroke.
         mean_step = span / max(top, n - top)
         largest_gap = np.max(np.abs(np.diff(position, append=0.0)))
         if (
-            abs(span - expected_span) > mean_step
+            abs(span - expected_span) > span_tolerance
             or largest_gap >= span / 2
             or largest_gap > 2 * mean_step
         ):
