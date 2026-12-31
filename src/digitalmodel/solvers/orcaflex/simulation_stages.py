@@ -103,7 +103,9 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
     the containing file. Both base directives reset the model. Example analysis
     also expands text restart parents. The runner reads only the restart
     directive and explicit settings, never the restart parent's timing.
-    General and object actions retain order, including repeated New keys.
+    General, Environment and object actions retain order. A sequence of
+    includes accepts one or more IncludeFile settings per mapping. Property
+    includes expand in place before applying the final Name and Type.
     """
     if not isinstance(path, Path) or not isinstance(restart_only, bool):
         raise ValueError("Expected a model Path and a boolean restart_only flag")
@@ -120,7 +122,7 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
             return (source.parent / Path(target.replace("\\", "/"))).resolve()
 
         def section(node, context: str):
-            if isinstance(node, SequenceNode) and context == "General":
+            if isinstance(node, SequenceNode):
                 if not node.value:
                     raise ValueError("Expected a non-empty include sequence")
                 for item in node.value:
@@ -128,15 +130,21 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
             else:
                 yield from entries(node, context)
 
+        def properties(node):
+            # Both collection rows and legacy edits can include property files.
+            if isinstance(node, MappingNode):
+                return dict(entries(node, "properties"))
+            return reader.constructor.construct_object(node, deep=True)
+
         def entries(mapping: MappingNode, context: str, sequence: bool = False):
             if not isinstance(mapping, MappingNode):
                 raise ValueError("Expected an OrcaFlex mapping")
             reader.constructor.flatten_mapping(mapping)
-            if sequence and len(mapping.value) != 1:
-                raise ValueError("Expected one IncludeFile per sequence entry")
+            if sequence and not mapping.value:
+                raise ValueError("Expected a non-empty IncludeFile entry")
             for key, node in mapping.value:
                 raw = key.value
-                if not isinstance(raw, str):
+                if not isinstance(raw, str) or not raw.strip():
                     raise ValueError("Expected an OrcaFlex property name")
                 # Orcina marks settings changed by hand with a trailing '*'.
                 base, bracket, index = raw.removesuffix("*").partition("[")
@@ -161,84 +169,76 @@ def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[s
                         raise ValueError("Example analysis requires a text parent")
                 elif context == "objects":
                     # Object names are user text: keep them as written.
-                    yield (
-                        reader.constructor.construct_object(key),
-                        reader.constructor.construct_object(node, deep=True),
-                    )
-                elif context == "top" and name == "General":
-                    yield name, list(section(node, "General"))
-                elif context == "top" and name in _OBJECT_SECTIONS and not restart_only:
-                    if isinstance(node, MappingNode):
-                        yield name, tuple(section(node, "objects"))
-                    else:
-                        yield name, reader.constructor.construct_object(node, deep=True)
-                elif context != "top" or not restart_only:
-                    if context == "top" and base.casefold() not in _DATA_NAMES:
-                        name = raw
+                    yield reader.constructor.construct_object(key), properties(node)
+                elif context == "properties":
+                    prop = reader.constructor.construct_object(key)
+                    if isinstance(prop, str):
+                        prop = prop.removesuffix("*")
+                        prop = {"name": "Name", "type": "Type"}.get(prop.casefold(), prop)
+                    yield prop, reader.constructor.construct_object(node, deep=True)
+                elif context != "top":
                     yield name, reader.constructor.construct_object(node, deep=True)
+                elif name == "General" or (name == "Environment" and not restart_only):
+                    yield name, list(section(node, name))
+                elif not restart_only:
+                    if name in _OBJECT_SECTIONS and isinstance(node, MappingNode):
+                        yield name, tuple(entries(node, "objects"))
+                    elif name in _OBJECT_SECTIONS and isinstance(node, SequenceNode):
+                        yield name, [properties(row) for row in node.value]
+                    else:
+                        # A top-level mapping may edit a legacy object by name.
+                        if base.casefold() not in _DATA_NAMES:
+                            name = raw
+                        yield name, properties(node)
 
         with _model_stream(source) as stream:
             found = False
             for document in reader.compose_all(stream):
                 found = True
-                if isinstance(document, SequenceNode):
-                    if not document.value:
-                        raise ValueError("Expected a non-empty include sequence")
-                    for item in document.value:
-                        yield from entries(item, context, sequence=True)
-                else:
-                    yield from entries(document, context)
+                yield from section(document, context)
             if not found:
                 raise ValueError("Expected an OrcaFlex document")
 
     yield from documents(path.resolve(), (), "top")
 
 
-def _check_restart(path: Path | None, first_stage: float) -> None:
-    """Check a text model Path and positive finite first-stage seconds.
+def restart_settings(path: Path) -> dict | None:
+    """Capture explicit restart times at load from a local model Path.
 
-    None and binary model paths carry no readable restart directives.
+    Ordinary and binary models have no text restart settings. An unreadable
+    text model yields an empty mapping so only duration overrides fail.
     """
-    first_stage = validate.positive("first stage", first_stage)
-    if path is not None and not isinstance(path, Path):
+    if not isinstance(path, Path):
         raise ValueError("Expected a model Path")
-    if path is None or path.suffix.lower() not in (*_YAML_SUFFIXES, ".zip"):
-        return
-    restart = False
-    general = {}
+    if path.suffix.lower() not in (*_YAML_SUFFIXES, ".zip"):
+        return None
+    settings = None
     try:
         for section, value in model_entries(path, restart_only=True):
             if section == "BaseFile":
-                # A base file clears the model before its contents load.
-                restart, general = False, {}
+                settings = None
             elif section == "RestartingFrom":
-                restart, general = True, {}
-            elif section == "General":
-                general.update(value)
-        # A binary base is not read, as a binary model path is not checked.
-        if not restart:
-            return
-        start, ramp_start, ramp_end = (
-            validate.finite(key, general.get(key))
-            for key in ("StartTime", "RampStartTime", "RampFinishTime")
-        )
-    except (OSError, YAMLError, ValueError, TypeError) as exc:
-        raise ValueError("restart override requires explicit start and ramp times") from exc
-    boundary = validate.finite("first stage end", start + first_stage)
-    if not max(start, ramp_start) < ramp_end <= boundary:
-        raise ValueError("restart override requires a build-up within the first stage")
+                settings = {}
+            elif section == "General" and settings is not None:
+                for key, time in value:
+                    if key in ("StartTime", "RampStartTime", "RampFinishTime"):
+                        settings[key] = time
+    except (OSError, YAMLError, ValueError, TypeError):
+        return {}
+    return settings
 
 
 def set_main_stage_duration(
-    general: Any, seconds: float, *, model_path: Path | None = None,
+    general: Any, seconds: float, *, restart: dict | None = None,
 ) -> List[float]:
     """Write ``seconds`` to stage 1 and return the durations read back.
 
     Stage 0, the build-up stage, is left as it is in the model. Raises
     ValueError for a duration that is not positive and finite, for a model
     without exactly two stages, and when the value read back is not the one
-    written. For YAML restarts, the explicit ramp must finish by the end
-    of the first stage and after both the restart and the ramp start.
+    written. For a restart settings mapping, all three times must be finite
+    real seconds. The ramp must finish by the end of the first stage and
+    after both the restart and ramp start. None means no text restart.
     """
     try:
         seconds = validate.positive("duration", seconds)
@@ -251,7 +251,19 @@ def set_main_stage_duration(
             "model with a build-up stage and one main stage. Set the stage durations in "
             "the model and run without a duration"
         )
-    _check_restart(model_path, before[0])
+    if restart is not None:
+        if not isinstance(restart, dict):
+            raise ValueError("Expected a restart settings mapping")
+        try:
+            start, ramp_start, ramp_end = (
+                validate.finite(key, restart.get(key))
+                for key in ("StartTime", "RampStartTime", "RampFinishTime")
+            )
+        except (ValueError, TypeError) as exc:
+            raise ValueError("restart override requires explicit start and ramp times") from exc
+        boundary = validate.finite("first stage end", start + before[0])
+        if not max(start, ramp_start) < ramp_end <= boundary:
+            raise ValueError("restart override requires a build-up within the first stage")
     general.StageDuration[1] = seconds
     after = stage_durations(general)
     if not math.isclose(after[1], seconds) or not math.isclose(after[0], before[0]):

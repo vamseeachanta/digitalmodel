@@ -31,15 +31,11 @@ def _properties(row: Any) -> dict:
     """Read a property mapping, preserving the spelling of object names."""
     if not isinstance(row, dict):
         raise ValueError("Expected an object property mapping")
-    result = {}
-    for key, value in row.items():
-        if not isinstance(key, str) or not key.strip():
-            raise ValueError("Expected a property name")
-        key = key.removesuffix("*")
-        result[{"name": "Name", "type": "Type"}.get(key.casefold(), key)] = value
-    if "Name" in result:
-        _object_name(result["Name"])
-    return result
+    if any(not isinstance(key, str) or not key.strip() for key in row):
+        raise ValueError("Expected a property name")
+    if "Name" in row:
+        _object_name(row["Name"])
+    return row
 
 
 class _Objects:
@@ -133,6 +129,7 @@ def load_example(path: Path) -> Dict:
     sections accept row lists or ordered mappings with non-empty text names.
     Sequences replace, named edits preserve siblings and only explicit creation
     can reuse a deleted name. Simplified Buoys.Type is 3DOF or 6DOF (default).
+    Environment retains ordered (setting, value) pairs across wave selections.
     """
     data = {}
     objects = _Objects()
@@ -144,7 +141,9 @@ def load_example(path: Path) -> Dict:
             data, objects, rows, count = {}, _Objects(), {}, 0
             continue
         if section != "General":
-            if section in _COUNTED:
+            if section == "Environment":
+                data.setdefault(section, []).extend(value)
+            elif section in _COUNTED:
                 objects.apply(section, value)
             elif section in ("Delete", "Deleted"):
                 objects.delete(_object_name(value))
@@ -317,16 +316,12 @@ class FeatureAnalyzer:
                 kind = "6d_buoys" if buoy.get("Type", "6DOF").casefold() == "6dof" else "3d_buoys"
                 features["components"]["buoys"][kind] += 1
 
-            # Look for environment
-            if 'Environment' in data:
-                env_data = data['Environment']
-                if 'Waves' in env_data:
-                    wave_data = env_data['Waves']
-                    features['environment']['waves']['type'] = wave_data.get('Type', 'Unknown')
-
-                if 'Current' in env_data:
-                    current_data = env_data['Current']
-                    features['environment']['current']['profile'] = current_data.get('Profile', 'Unknown')
+            # Native wave selections can assign the same property repeatedly.
+            for key, setting in data.get("Environment", []):
+                if key == "Waves" and isinstance(setting, dict):
+                    features["environment"]["waves"]["type"] = setting.get("Type", "Unknown")
+                elif key == "Current" and isinstance(setting, dict):
+                    features["environment"]["current"]["profile"] = setting.get("Profile", "Unknown")
 
         except Exception as e:
             logger.error(f"Failed to analyze {yaml_path}: {e}")

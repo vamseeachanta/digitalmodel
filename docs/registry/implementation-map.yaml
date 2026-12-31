@@ -7031,33 +7031,33 @@ families:
     body_sha256: c56eb2dffd32a66b0ae48ea7f9e20159021a05d0301c79fcb15b53304c5ee949
   - path: &ac98a18a574 src/digitalmodel/solvers/orcaflex/core/model_interface.py
     symbol: OrcaFlexModelWrapper.save_simulation
-    line: 539
+    line: 543
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 3f3116a4bb0628a6e9b34851e1a3e621ce41e32ef046a2be465963e10a822aed
+    file_sha256: 724f517551357337edf30f91250609ad9e1dcc725f2958d476d7515762613832
     body_sha256: 08eb304292cea31487c79b2eef44c31f8c818beb8d262dd19510b5e4f2c77a99
   - path: &ae5f697091d src/digitalmodel/solvers/orcaflex/examples_integration/analyzer.py
     symbol: FeatureAnalyzer.analyze_file
-    line: 282
+    line: 281
     kind: writer
     what: *ae08252f3a6
     signals: *a2663f1a1f2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 767b9010314cdc3073e769df5ce9a503ef6e47ab48a806d813513ef6566f5bfc
-    body_sha256: 6b8567d4b6ca4498243342fbb07d4b24f604e40ec786711329a64ecd56d5d0f5
+    file_sha256: 298c27c4cade5b7aced1f6e3a6098b783018a07506e9b3d27efb8588417e4ae3
+    body_sha256: e0c619be3ff6376c29169d49a5515662f18cd97e21a9087a4c30974ea76858fc
   - path: *ae5f697091d
     symbol: FeatureAnalyzer.generate_summary
-    line: 371
+    line: 366
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 767b9010314cdc3073e769df5ce9a503ef6e47ab48a806d813513ef6566f5bfc
+    file_sha256: 298c27c4cade5b7aced1f6e3a6098b783018a07506e9b3d27efb8588417e4ae3
     body_sha256: 70acfd80d2068e4dd15d3c6df8455be634025883f147787b666fa92c37fda0da
   - path: src/digitalmodel/solvers/orcaflex/examples_integration/converter.py
     symbol: YamlConverter.convert_batch
@@ -25416,24 +25416,24 @@ families:
     body_sha256: 33dab365a35e36d6a78f60d29b6a2d01ce0a2e38b54fb02e8adaf6a2b00ecd40
   - path: *ac98a18a574
     symbol: &aa52a1ef721 OrcaFlexModelWrapper.run_static_analysis
-    line: 373
+    line: 375
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 3f3116a4bb0628a6e9b34851e1a3e621ce41e32ef046a2be465963e10a822aed
+    file_sha256: 724f517551357337edf30f91250609ad9e1dcc725f2958d476d7515762613832
     body_sha256: b1d183885ace5ac363efdfc5014690053216e5eb84c451109844bb509af6e9a3
   - path: *ac98a18a574
     symbol: &a6162f576ef OrcaFlexModelWrapper.run_dynamic_simulation
-    line: 450
+    line: 452
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 3f3116a4bb0628a6e9b34851e1a3e621ce41e32ef046a2be465963e10a822aed
-    body_sha256: 23d6d06bc92af8727085aaec2ba97c77de821cc05c2d5ceed7c9ab2ab8c4fd0e
+    file_sha256: 724f517551357337edf30f91250609ad9e1dcc725f2958d476d7515762613832
+    body_sha256: dfbe11e689581fd33e27c60ff3ad0ff0eaacc927d30f991e3820bc973de4485b
   - path: &a011011c5b6 src/digitalmodel/solvers/orcaflex/modular_generator/slay_execution.py
     symbol: write_queue
     line: 91
@@ -25616,13 +25616,13 @@ families:
     body_sha256: f1c663ef3ff2af456955f56f44fe94568615655b5a2adaecd83cdf257f2ac0f6
   - path: src/digitalmodel/solvers/orcaflex/universal/batch_processor.py
     symbol: BatchProcessor._default_processor
-    line: 395
+    line: 398
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 79049ab3de9fff918d2f1839ce9c7609d76d5652360bd90ead11927de0ef9328
+    file_sha256: 0f36b2103f211c5730e3bbd303f2f18d80826761c781afe698f549d71f72e4af
     body_sha256: 9fe73d5a9cc0bda7b6f9b97262050e69d12818572c0a62c2e7942e9e555ff633
   - path: *aff7592fb92
     symbol: *a29e70fba3d
@@ -31907,37 +31907,37 @@ rejected_candidates:
   families: *ae21016381d
 - path: *ac98a18a574
   symbol: OrcaFlexModelWrapper._check_license
-  line: 189
+  line: 190
   reason: *a0957e52299
   families: *ae21016381d
 - path: *ac98a18a574
   symbol: OrcaFlexModelWrapper.load_file
-  line: 257
+  line: 258
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ac98a18a574
   symbol: OrcaFlexModelWrapper.validate_model
-  line: 308
+  line: 310
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *ac98a18a574
   symbol: *aa52a1ef721
-  line: 373
+  line: 375
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *ac98a18a574
   symbol: *a6162f576ef
-  line: 450
+  line: 452
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *ac98a18a574
   symbol: OrcaFlexModelWrapper.extract_results
-  line: 609
+  line: 613
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ac98a18a574
   symbol: check_orcaflex_available
-  line: 720
+  line: 724
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: &a68cc72e33e src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py
@@ -39259,21 +39259,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: MockOrcaFlexModel
-  line: 675
+  line: 679
   families:
   - *a4a6997f7bf
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: MockOrcaFlexModel.SaveData
-  line: 708
+  line: 712
   families:
   - *a4a6997f7bf
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: check_orcaflex_available
-  line: 720
+  line: 724
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -56962,21 +56962,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: MockOrcaFlexModel
-  line: 675
+  line: 679
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: MockOrcaFlexModel.CalculateStatics
-  line: 696
+  line: 700
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac98a18a574
   symbol: MockOrcaFlexModel.RunSimulation
-  line: 700
+  line: 704
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57508,7 +57508,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/universal/batch_processor.py
   symbol: solve_model
-  line: 46
+  line: 47
   families:
   - *ada1ca9f368
   disposition: needs_review

@@ -478,3 +478,51 @@ def test_zip_include_checks_contents_before_overriding(api, tmp_path, route):
     with ZipFile(archive, "a") as bundle:
         bundle.writestr("extra.yaml", timing)
     assert not _run(route, path, tmp_path)[0]
+
+
+@pytest.mark.parametrize("change", ["directory", "replace"])
+def test_loaded_restart_cannot_be_replaced(api, tmp_path, monkeypatch, change):
+    path = tmp_path / "case.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: 1000\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    wrapper = OrcaFlexModelWrapper()
+    wrapper.load_file(path.name)
+    if change == "directory":
+        monkeypatch.chdir(_file(tmp_path / "other", path.name).parent)
+    else:
+        path.write_text(MODEL_TEXT)
+
+    with pytest.raises(ModelError, match="restart"):
+        wrapper.run_dynamic_simulation(duration=50)
+    assert wrapper.model.general.StageDuration == [10, 100]
+    assert "dynamics" not in wrapper.model.calls
+
+    # Reloading replaces the restart settings with those of the new model.
+    wrapper.load_file(path.name)
+    assert wrapper.run_dynamic_simulation(duration=50)["stage_durations"] == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_repeated_includes_in_one_entry_run_in_order(api, tmp_path, route):
+    path = tmp_path / "case.yml"
+    path.write_text("- includefile: first.yml\n  includefile: second.yml\n")
+    first = tmp_path / "first.yml"
+    second = tmp_path / "second.yml"
+    first.write_text("General: {StageDuration: [10, 100]}\n")
+    second.write_text("Environment: {WaterDepth: 100}\n")
+    ok, error = _run(route, path, tmp_path)
+    assert ok, error
+    assert api.made[-1].general.StageDuration == [10, 50]
+
+    first.write_text(
+        "RestartingFrom: parent.yml\nGeneral: {StageDuration: [10, 100], "
+        "StartTime: 900, RampStartTime: 900, RampFinishTime: 910}\n"
+    )
+    second.write_text("General: {RampFinishTime: 1000}\n")
+    ok, error = _run(route, path, tmp_path)
+    assert not ok and "restart" in error
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls

@@ -795,3 +795,63 @@ def test_invalid_buoy_type_is_not_a_dimension(tmp_path, kind):
     path = tmp_path / "bad.yml"
     path.write_text(f"Buoys: [{{Name: A, type*: {kind}}}]")
     assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+@pytest.mark.parametrize("text", [
+    "Buoys: [{Name: Float1, IncludeFile: props.yml}]",
+    "Buoys: {Float1: {IncludeFile: props.yml}}",
+    "Buoy: {Name: Float1, IncludeFile: props.yml}",
+    "Buoys: [{Name: Float1}]\n---\nFloat1: {IncludeFile: props.yml}",
+])
+def test_property_include_sets_buoy_type(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "case.yml"
+    path.write_text(text)
+    (tmp_path / "props.yml").write_text("Type: 6DOF\nIncludeFile: kind.yml\n")
+    (tmp_path / "kind.yml").write_text("type*: 3DOF\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    counts = FeatureAnalyzer().analyze_file(path)["components"]["buoys"]
+    assert (counts["3d_buoys"], counts["6d_buoys"]) == (1, 0)
+
+
+@pytest.mark.parametrize("properties", [
+    "Name: B", "IncludeFile: missing.yml", "IncludeFile: rename.yml", "Name: .nan",
+])
+def test_property_include_cannot_hide_invalid_edit(tmp_path, properties):
+    path = tmp_path / "case.yml"
+    path.write_text("Lines: [{Name: A}, {Name: B}]\n---\nLines: {A: {IncludeFile: rename.yml}}")
+    (tmp_path / "rename.yml").write_text(properties)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+def test_selected_wave_assignments_keep_source_order(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+    from digitalmodel.solvers.orcaflex.simulation_stages import model_entries
+
+    # Orcina, Text data files, Examples of setting data, wave trains.
+    path = tmp_path / "case.yml"
+    path.write_text(
+        "General: {StageDuration: [10, 100]}\nEnvironment:\n"
+        "  NumberOfWaveTrains: 2\n  WaveName[2]: AiryWave\n  WaveType: Airy\n"
+        "  WaveDirection: 180\n  WaveHeight: 3.2\n  WavePeriod: 12.5\n"
+        "  SelectedWave: Wave1\n  WaveDirection: 100\n  SelectedWaveIndex: 1\n"
+        "  WaveHeight: 4.3\n  WavePeriod: 7.8\n"
+    )
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    env = dict(model_entries(path))["Environment"]
+    assert [(key, value) for key, value in env if key in {"WaveDirection", "SelectedWave"}] == [
+        ("WaveDirection", 180), ("SelectedWave", "Wave1"), ("WaveDirection", 100),
+    ]
+    analyzer = FeatureAnalyzer()
+    result = analyzer.analyze_file(path)
+    assert result["analysis"]["time_domain_duration"] == 10 + 100
+    assert analyzer.analyze_directory(tmp_path) == [result]
+
+
+def test_property_reader_leaves_native_object_keys_alone(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
+    path = tmp_path / "case.yml"
+    path.write_text("6DBuoys: {1: {}, 2: {}}\n")
+    assert load_example(path)["6DBuoys"] == {1: {}, 2: {}}

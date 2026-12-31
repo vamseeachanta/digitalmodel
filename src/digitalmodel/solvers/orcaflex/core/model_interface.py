@@ -36,7 +36,7 @@ from .configuration import OrcaFlexConfig, AnalysisType
 from ..orcaflex_api import available as _orcaflex_available
 from ..orcaflex_api import lazy_api as _lazy_orcaflex_api
 from ..run_state import check_simulation, check_statics
-from ..simulation_stages import set_main_stage_duration, stage_durations
+from ..simulation_stages import restart_settings, set_main_stage_duration, stage_durations
 
 ORCFXAPI_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCFXAPI_AVAILABLE else None
@@ -178,6 +178,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
         self._state = ModelState.UNINITIALIZED
         self._progress = AnalysisProgress()
         self._file_path: Optional[Path] = None
+        self._restart_settings = None
         
         # Initialize logger
         self.log_info(f"Initialized OrcaFlexModelWrapper (mock={self.use_mock})")
@@ -259,13 +260,13 @@ class OrcaFlexModelWrapper(LoggerMixin):
         Load an OrcaFlex model file.
         
         Args:
-            file_path: Path to .dat, .sim, or .yml file
+            file_path: Local string or Path to a .dat, .sim, .yml or .yaml file
             
         Raises:
             FileError: If file doesn't exist or is invalid
             ModelError: If loading fails
         """
-        file_path = Path(file_path)
+        file_path = Path(file_path).resolve()
         
         if not file_path.exists():
             raise FileError(
@@ -296,6 +297,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 self._model.LoadData(str(file_path))
             
             self._file_path = file_path
+            self._restart_settings = restart_settings(file_path) if not self.use_mock else None
             self._state = ModelState.LOADED
             
             self._update_progress(
@@ -497,7 +499,9 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 # Real dynamic simulation
                 # Set simulation parameters
                 if duration is not None:
-                    set_main_stage_duration(self._model.general, duration, model_path=self._file_path)
+                    set_main_stage_duration(
+                        self._model.general, duration, restart=self._restart_settings
+                    )
                 if time_step is not None:
                     self._apply_general('InnerTimeStep', time_step)
                 stages = stage_durations(self._model.general)
