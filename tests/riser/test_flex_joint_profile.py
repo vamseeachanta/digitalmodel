@@ -224,9 +224,24 @@ def test_case1_monotone_taper_includes_limit():
     # #7829: zero wall slope at L gives k_max = (t_top - t) / (L - L1)^2.
     limit = (0.035 - 0.020) / (3.0 - 0.3) ** 2
     assert stress_joint_profile(**(CASE1 | {"k": limit})).top_moment > 0
-    for k in (0.03, math.nextafter(limit, math.inf), -limit):
+    for k in (0.03, limit * (1 + 1e-6), -limit):
         with pytest.raises(ValueError, match="k"):
             stress_joint_profile(**(CASE1 | {"k": k}))
+
+
+@pytest.mark.parametrize("t, t_top, L1, L", [
+    (0.025, 0.045, 0.5, 4.0),     # case 2 geometry: k = 0.02/3.5**2
+    (0.008, 0.009, 0.95, 1.45),   # computed limit 0.003999999999999997 < k = 0.004
+])
+def test_k_on_decimal_limit_is_accepted(t, t_top, L1, L):
+    # The second reader, round 2: k written as the correctly rounded exact
+    # limit must pass even when the float limit rounds an ulp or more low.
+    from decimal import Decimal
+    k = float((Decimal(str(t_top)) - Decimal(str(t))) / (Decimal(str(L)) - Decimal(str(L1))) ** 2)
+    result = stress_joint_profile(D=0.324, t=t, t_top=t_top, L1=L1, L=L, k=k, E=207e9,
+                                  T=2.5e6, k_fj=30e3 * 180 / math.pi, theta=6 * math.pi / 180,
+                                  steps=(0.025, 0.040, 0.060))
+    assert result.top_moment > 0
 
 
 @pytest.mark.parametrize("name", ["D", "t", "t_top", "L1", "L", "k", "E", "T", "k_fj", "theta"])

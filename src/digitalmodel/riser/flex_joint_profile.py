@@ -165,6 +165,9 @@ def _march(phi_n: float, z: Sequence[float], ei: Sequence[float], T: float, k_in
     return m, phi
 
 
+_K_LIMIT_RTOL = 1e-12  # rounding allowance on the taper limit for k
+
+
 def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, k: float,
                          E: float, T: float, k_fj: float, theta: float,
                          steps: Sequence[float],
@@ -178,7 +181,8 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
     large ``k_fj`` models a stress joint built in at the support.
 
     All scalars are finite reals. Require ``0 < t < D/2``, ``t_top >= t``,
-    ``0 < L1 < L``, ``0 <= k <= (t_top - t)/(L - L1)^2`` and positive
+    ``0 < L1 < L``, ``0 <= k <= (t_top - t)/(L - L1)^2`` (to a relative
+    rounding allowance of 1e-12 at the upper bound) and positive
     ``E``, ``T`` and ``k_fj``. Rotation is signed. The steps and counts
     follow :func:`march_grid` and must reach the end of the taper.
     """
@@ -189,7 +193,9 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
         raise ValueError("t_top must be at least t")
     L = positive("L", L)
     L1 = in_range("L1", L1, 0, L, low_inclusive=False, high_inclusive=False)
-    k = in_range("k", k, 0, stress_joint_taper_limit(t_top, t, L1, L))
+    # The limit is computed in binary floats and can round an ulp or more low,
+    # so allow a 1e-12 relative margin for a k given exactly on the bound.
+    k = in_range("k", k, 0, stress_joint_taper_limit(t_top, t, L1, L) * (1 + _K_LIMIT_RTOL))
     E = positive("E", E)
     T = positive("T", T)
     k_fj = positive("k_fj", k_fj)
