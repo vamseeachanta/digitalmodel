@@ -230,6 +230,8 @@ def sweep(wt_min, wt_max, wt_steps, od, grade, pi, pe, code, safety_class, outpu
     for diameter in od:
         PipeGeometry(diameter, wt_min)
         PipeGeometry(diameter, wt_max)
+    if wt_min > wt_max:
+        raise ValueError("--wt-min must not exceed --wt-max")
     wall_thicknesses = np.linspace(wt_min, wt_max, wt_steps)
     outer_diameters = list(od)
     grades = [g.upper() for g in grade]

@@ -62,6 +62,41 @@ trapezoid, discrete 3-block Rayleigh Miner roll-up, and the fixed
 0°/45°/90° spreading matrix. The port therefore reproduces the legacy
 arithmetic exactly rather than re-expressing it through the modern chain.
 
+## Screening decision
+
+The workflow reports the legacy life and margin. Each exposed spectral peak
+must lie inside the supplied frequency band. To check a possible pass, the
+workflow preserves the supplied response ordinates and uses shape-preserving
+cubic interpolation (PCHIP) between them. It starts with 16 equal steps per
+interval and doubles the count up to 1,024.
+
+For each exposed state, both the preceding linear grid and a logarithmic
+grid with the current step count must agree with the current linear grid
+within 0.1% of that state's current damage. Logarithmic spacing samples
+the low-frequency end of wide intervals more densely.
+
+Agreement between grids does not bound the true integration error: both
+grids can overestimate life by the same amount near the limit. Both
+decisions therefore must hold for every annual damage `D` within 0.1%
+of the converged damage `D_r`, that is for `D_r·0.999 ≤ D ≤ D_r·1.001`.
+Life must reach design life times DFF at `D = D_r·1.001`, and the legacy
+damage must lie within 1% of both band edges.
+
+For example, one state with Tz 5.5 s, constant response 683.556 on
+0.652–1.710 rad/s and a 20-year requirement converges at 32 steps on
+20.000004 years. The exact band integral gives 19.999997 years. The band
+reaches down to 20.000004 / 1.001 = 19.980024 years, so the workflow
+withholds the legacy pass. A pass within 0.1% of either limit is withheld
+even when the exact integral would clear it.
+
+If convergence remains unresolved at the cap, `refined_subdivisions` is
+blank in the summary CSV. The last linear estimate remains visible as
+`refined_life_years`. A legacy pass becomes `not established` with
+`passes=False` if convergence is unresolved, if life can fall below the
+requirement within the band, or if legacy annual damage can differ from
+the band's damage by more than 1%.
+A legacy failure remains a failure.
+
 ## Validation
 
 No executable or original input/output decks survived with the source, so
@@ -77,12 +112,6 @@ fully synthetic 18-point RAO + 3-row scatter deck:
   (algebraic identity);
 - sweeps over all member presets × S-N curves, both spreading modes,
   plus slope-3 scaling and Hs-linearity property checks.
-
-Gap: validation against an output deck produced by the compiled legacy
-binary is still outstanding (no Fortran compiler on the porting machine);
-the transliteration oracle is the interim source of truth. Re-running
-`gfortran -std=legacy` on the original source against the synthetic deck
-in `tests/fatigue/test_fatg.py` would close this.
 
 ## Usage
 
@@ -108,3 +137,9 @@ Outputs: per-sea-state CSV (Hs, Tz, Tp echo, significant stress range,
 damage/year), summary CSV, and the legacy report echoes
 (`life_used_percent_1yr`, `life_used_percent_10yr`) alongside the modern
 `fatigue_life_years` / `margin` / `screening_status` fields.
+
+## Continual improvement
+
+Validation against the compiled legacy program remains open. Compare the
+synthetic deck in `tests/fatigue/test_fatg.py` with the original Fortran
+output when a compiled version is available.

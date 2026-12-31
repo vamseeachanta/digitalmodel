@@ -23,11 +23,13 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.reference_electrodes import (
-    ReferenceElectrode, convert_potential,
+    ReferenceElectrode,
+    convert_potential,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
-
 
 # Protection criteria
 PROTECTION_POTENTIAL_CSE: float = -0.850  # V vs Cu/CuSO4
@@ -37,6 +39,8 @@ OVERPROTECTION_LIMIT_CSE: float = -1.200  # V vs CSE (risk of coating disbondmen
 
 class CISSurveyPoint(BaseModel):
     """A single close-interval survey data point."""
+
+    model_config = ConfigDict(strict=True)
 
     distance_m: float = Field(..., description="Distance along pipeline [m]")
     on_potential_V: float = Field(
@@ -85,6 +89,8 @@ class CISAnalysisResult(BaseModel):
 class DCVGIndication(BaseModel):
     """A DCVG (Direct Current Voltage Gradient) survey indication."""
 
+    model_config = ConfigDict(strict=True)
+
     distance_m: float = Field(..., description="Distance along pipeline [m]")
     voltage_gradient_mV: float = Field(
         ..., description="Measured voltage gradient [mV]"
@@ -122,7 +128,7 @@ SEVERITIES = ("minor", "moderate", "severe", "very_severe")
 class SurveyInput(BaseModel):
     """Finite, validated inputs for synthetic and user-supplied survey criteria."""
 
-    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", frozen=True)
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", frozen=True, strict=True)
 
 
 class PCMSurveyPoint(SurveyInput):
@@ -212,7 +218,7 @@ def analyze_pcm_survey(
             start_current_mA=start.signal_current_mA,
             end_current_mA=end.signal_current_mA,
             loss_per_m=loss, loss_unit=config.loss_unit,
-            loss_threshold=config.loss_threshold, flagged=loss >= config.loss_threshold,
+            loss_threshold=config.loss_threshold, flagged=within_limit(config.loss_threshold, loss),
             provenance=config.provenance,
         ))
     return segments
@@ -303,6 +309,15 @@ def analyze_cis_survey(
     CISAnalysisResult
         Survey analysis statistics and deficiency locations.
     """
+    if not isinstance(use_off_potential, bool):
+        raise ValueError("use_off_potential must be boolean")
+    for name, value in (
+        ("protection_criterion_V", protection_criterion_V),
+        ("overprotection_limit_V", overprotection_limit_V),
+        ("zinc_potential_she_V", zinc_potential_she_V),
+    ):
+        if value is not None:
+            validate.finite(name, value)
     reference_electrode = ReferenceElectrode(reference_electrode)
     options = {"zinc_potential_she_V": zinc_potential_she_V, "temperature_c": temperature_c}
     protection_criterion_V = convert_potential(
@@ -404,10 +419,10 @@ def classify_dcvg_indication(
     DCVGIndication
         Classification with severity rating.
     """
-    if pipe_to_soil_shift_mV <= 0:
-        ir_pct = 0.0
-    else:
-        ir_pct = (abs(voltage_gradient_mV) / abs(pipe_to_soil_shift_mV)) * 100.0
+    validate.finite("voltage_gradient_mV", voltage_gradient_mV)
+    if validate.finite("pipe_to_soil_shift_mV", pipe_to_soil_shift_mV) == 0:
+        raise ValueError("pipe_to_soil_shift_mV must be nonzero")
+    ir_pct = abs(voltage_gradient_mV / pipe_to_soil_shift_mV) * 100.0
 
     ir_pct = min(ir_pct, 100.0)
 
@@ -465,9 +480,8 @@ def attenuation_analysis(
         pipe_diameter_m_for_coating = pipe_od_m
 
     # Cross-sectional area of pipe wall
-    r_outer = pipe_od_m / 2.0
-    r_inner = r_outer - pipe_wt_m
-    cross_section_m2 = math.pi * (r_outer**2 - r_inner**2)
+    cross_section_m2 = kernel.pipeline_steel_area(pipe_od_m, pipe_wt_m)
+    validate.positive("pipe_diameter_m_for_coating", pipe_diameter_m_for_coating)
 
     # Pipe longitudinal resistance [ohm/m]
     r_pipe_per_m = pipe_resistivity_ohm_m / cross_section_m2

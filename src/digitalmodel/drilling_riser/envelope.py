@@ -43,6 +43,7 @@ from typing import Optional, Sequence
 import numpy as np
 import yaml
 
+from digitalmodel.common.validate import non_negative
 from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
 from digitalmodel.drilling_riser.operability import watch_circle_radius_m
 from digitalmodel.drilling_riser.riser_response import solve_static_response
@@ -409,6 +410,8 @@ def compute_operating_envelope(
     offsets = np.asarray(offsets_pct, dtype=float)
     currents = np.asarray(current_speeds_mps, dtype=float)
     seas = tuple(seastates)
+    for sea in seas:
+        non_negative("sea.hs_m", sea.hs_m)
     shape = (offsets.size, currents.size, len(seas))
 
     util = {

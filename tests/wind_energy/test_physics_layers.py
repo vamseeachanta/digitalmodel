@@ -439,6 +439,50 @@ def test_speeds_without_thrust_pass_the_farm_unchanged(iea):
     assert u[1, 0] == 10.0 and u[1, 2] < 10.0
 
 
+def test_monopile_annular_bending_limit():
+    inp = _iea_inputs(cases={"gust": (7600.0, 9.686, 16.654)})
+    result = size_monopile(inp, diameters=[9.2])
+    # Elastic section modulus I/(D/2) for a hollow circular section.
+    moment = result["load"]["moment_design_knm"] * 1e3
+    assert moment == pytest.approx(2_129_763_770, rel=1e-8)
+    limit = inp.fy_mpa * 1e6 / inp.gamma_m
+    assert result["wall_mm"] == 103
+    for wall, passes in [(0.102, False), (0.103, True)]:
+        z = math.pi * (9.2**4 - (9.2 - 2 * wall)**4) / (32 * 9.2)
+        assert (moment / z <= limit) == passes
+
+
+def test_monopile_rejects_missing_gust_after_valid_case():
+    inp = _iea_inputs(cases={"turbulence": (3450, 11.307, 18.505),
+                             "gust": (math.nan, 9.686, 16.654)})
+    with pytest.raises(ValueError, match="thrust"):
+        size_monopile(inp, diameters=[9.2])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("gamma_f", 0), ("fy_mpa", -355), ("gamma_m", 0), ("embedment_over_d", 0),
+])
+def test_monopile_rejects_invalid_design_inputs(field, value):
+    inp = _iea_inputs()
+    setattr(inp, field, value)
+    with pytest.raises(ValueError, match=field):
+        size_monopile(inp, diameters=[9.2])
+
+
+def test_crane_waits_for_valid_wind():
+    op = Operation("lift", 1, [2], 2, "crane", wind_limit_ms=10)
+    result = simulate_operation([1] * 24, op, wind=[-9999] * 2 + [8] * 22)
+    assert result["waiting_hours"] == 2
+    assert result["workability_pct"] == pytest.approx(100 * 22 / 24)
+
+
+@pytest.mark.parametrize("wind", [None, [8], [8] * 23])
+def test_crane_requires_aligned_wind(wind):
+    op = Operation("lift", 1, [2], 2, "crane", wind_limit_ms=10)
+    with pytest.raises(ValueError, match="wind"):
+        simulate_operation([1] * 24, op, wind=wind)
+
+
 @pytest.mark.parametrize("k, scale", [(2, -8), (0, 8), (-1, 8), (2, 0), (np.inf, 8), (2, np.nan)])
 def test_weibull_domain(k, scale):
     # NIST Engineering Statistics Handbook 1.3.6.6.8, two-parameter Weibull.
@@ -463,3 +507,84 @@ def test_weibull_energy_with_singular_density_at_zero():
     with np.errstate(divide="raise", invalid="raise"):
         energy = curve.aep_mwh_from_weibull(resource.Weibull(0.8, 8))
     assert energy == pytest.approx(577.664126 * 8.76, rel=1e-5)
+
+
+def test_concentrated_weibull_density_and_energy():
+    # Moment solution for 15.02 and 15.04 m/s. At scale A, f(A) = k/(A e).
+    fit = resource.Weibull(1926.942027, 15.034500)
+    curve = PowerCurve.generic(3000, 100, 90)
+    with np.errstate(over="raise", invalid="raise"):
+        assert fit.pdf([fit.A, 24.0]) == pytest.approx([fit.k / (fit.A * math.e), 0.0])
+        # Essentially all probability lies on the rated plateau.
+        assert curve.aep_mwh_from_weibull(fit) == pytest.approx(26280.0)
+
+
+def test_narrow_weibull_on_linear_ramp():
+    # 100 kW per m/s through the full mass of the distribution.
+    fit = resource.Weibull(961.751053, 8.0)
+    curve = PowerCurve([0, 25], [0, 2500], [0.8, 0.8], 100, 90)
+    expected = 100 * 8 * math.gamma(1 + 1 / fit.k) * 8.76
+    assert curve.aep_mwh_from_weibull(fit) == pytest.approx(expected)
+    assert curve.aep_mwh_from_weibull(fit, du=0.001) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("k", "scale", "du", "expected"),
+    [
+        # Reference values: scipy.integrate.quad of power(u) f(u) on each
+        # 0.25 m/s table segment, epsrel 1e-12, times 8.76 MWh per kW-year.
+        (800.0, 2.994, 0.005, 3.589682),  # mass just below the 3 m/s cut-in
+        (350.0, 2.99, 0.01, 20.555042),
+    ],
+)
+def test_narrow_weibull_across_cut_in(k, scale, du, expected):
+    curve = PowerCurve.generic(3000, 100, 90)
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        energy = curve.aep_mwh_from_weibull(resource.Weibull(k, scale), du=du)
+    assert energy == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    "du", [0.0, -0.05, math.nan, math.inf, None, True, np.bool_(True),
+           np.timedelta64(1, "s"), 1 + 0j, "0.05"],
+)
+def test_weibull_energy_refuses_bad_step(du):
+    curve = PowerCurve.generic(3000, 100, 90)
+    with pytest.raises((TypeError, ValueError)):
+        curve.aep_mwh_from_weibull(resource.Weibull(2.0, 8.0), du=du)
+
+
+def test_weibull_energy_accepts_numpy_integer_step():
+    curve = PowerCurve.generic(3000, 100, 90)
+    fit = resource.Weibull(2.0, 8.0)
+    assert curve.aep_mwh_from_weibull(fit, du=np.int32(1)) == curve.aep_mwh_from_weibull(fit)
+
+
+@pytest.mark.parametrize(
+    "table",
+    [([], [], []), ([math.nan], [math.nan], [math.nan]), ([5.0], [100.0], [0.8]),
+     ([3.0, math.nan], [0.0, 100.0], [0.8, 0.8]), ([3.0, 25.0], [0.0, math.nan], [0.8, 0.8])],
+)
+def test_weibull_energy_refuses_a_missing_power_curve(table):
+    # An empty sum over no segments is not an annual energy of zero.
+    curve = PowerCurve(*table, 100, 90, rated_kw=3000)
+    with pytest.raises(ValueError):
+        curve.aep_mwh_from_weibull(resource.Weibull(2, 8))
+
+
+@pytest.mark.parametrize("body", ["", "nan,nan,nan\n"])
+def test_weibull_energy_refuses_an_empty_or_nan_csv(tmp_path, body):
+    path = tmp_path / "curve.csv"
+    path.write_text("wind_speed_ms,power_kw,ct\n" + body, encoding="utf-8")
+    curve = PowerCurve.from_csv(path, 100, 90, rated_kw=3000)
+    with pytest.raises(ValueError):
+        curve.aep_mwh_from_weibull(resource.Weibull(2, 8))
+
+
+def test_weibull_energy_accepts_a_two_point_int32_table():
+    # Linear ramp 3 to 25 m/s, 0 to 3000 kW: same energy as the float table.
+    as_int = PowerCurve(np.array([3, 25], dtype=np.int32), np.array([0, 3000], dtype=np.int32),
+                        [0.8, 0.8], 100, 90, rated_kw=3000)
+    as_float = PowerCurve([3.0, 25.0], [0.0, 3000.0], [0.8, 0.8], 100, 90, rated_kw=3000)
+    fit = resource.Weibull(np.int32(2), np.int32(8))
+    assert as_int.aep_mwh_from_weibull(fit) == as_float.aep_mwh_from_weibull(fit) > 0.0

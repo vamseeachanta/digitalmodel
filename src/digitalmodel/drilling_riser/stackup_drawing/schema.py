@@ -113,6 +113,10 @@ REVIEW_ROW_KEYS = ("datums", "tensioner_system")
 
 #: Design-data source classes and the one-letter flag the drawing prints.
 SOURCE_CLASSES = {"public": "P", "owner_decision": "D", "assumed": "A"}
+#: Reference bases that are not independent evidence: the adapter computed
+#: the value from the same data, an assumed value has no establishing source
+#: and a derived value restates other inputs.
+NOT_EVIDENCE_BASES = ("adapter", "assumed", "derived")
 #: Units a design-data item may state its value in.
 DESIGN_DATA_UNITS = ("m", "ft", "in", "count", "-")
 _DD_ID_RE = re.compile(r"D-\d{2,3}")
@@ -671,6 +675,28 @@ class StackupDrawingSpec:
     def design_item(self, item_id: Optional[str]) -> Optional[DesignDataItem]:
         """Design-data item by id, or ``None``."""
         return next((it for it in self.design_data if it.id == item_id), None)
+
+    def unestablished_basis(self, key: str) -> Optional[str]:
+        """Why reference total ``key`` is not independent evidence, or ``None``.
+
+        Returns the reference's own basis when it is ``adapter``, ``assumed``
+        or ``derived``; otherwise ``"assumed"`` when its linked design-data
+        item is ``source_class="assumed"`` (no establishing reference), so an
+        omitted basis, which defaults to ``workbook``, cannot turn an assumed
+        value into evidence (round 3, point 1). ``None`` means established.
+        An absent ``key`` also gives ``None``: there is nothing to judge.
+        """
+        if not isinstance(key, str):
+            raise TypeError(f"reference key must be text, not {type(key).__name__}")
+        ref = self.reference_totals.get(key)
+        if ref is None:
+            return None
+        if ref.basis in NOT_EVIDENCE_BASES:
+            return ref.basis
+        item = self.design_item(ref.design_data_id)
+        if item is not None and item.source_class == "assumed":
+            return "assumed"
+        return None
 
     def non_finite_fields(self) -> list[str]:
         """Numeric fields that are neither finite, ``NOT_FOUND`` nor ``None``."""

@@ -39,13 +39,11 @@ def _inputs(col, plate):
         f"D_{up}": 40.0,
         f"σ{up}_xx": 10.0, f"σ{up}_yy": 5.0, f"τ_{up}": 3.0,
         f"k4_{up}": 0.26,
-        "f_I": 34.0, "E_I": 30450.0, "p_I": 0.3,
+        f"f_{up}": 34.0, f"E_{up}": 30450.0, f"p_{up}": 0.3,
         "c_xx": 4.0, "cxx": 7.0, "ϒ_M": 1.15,
         "x7": 101325, "x8": 1025, "x9": 9.81, "x10": 0.000145038, "x11": 0.001,
         "C_τ": 1, "ci_1": 0, "C_τe2": 1,
     }
-    # plateBucklingCal_H reads column I's buckling factor k4_I (open finding).
-    names.setdefault("k4_I", 0.26)
     # plateBucklingCal_i prints the provider's loading dictionary.
     names[f"plate{up}Loading"] = {"ShearStress": names[f"τ_{up}"]}
     # Python folds identifiers to NFKC (the scripts' ϒ_M is read as Υ_M).

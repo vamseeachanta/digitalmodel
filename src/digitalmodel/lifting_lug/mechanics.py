@@ -49,6 +49,8 @@ def plate_demands_mpa(
         raise ValueError("plate dimensions must be finite and positive")
     if not math.isfinite(load_kn) or load_kn < 0:
         raise ValueError("load_kn must be finite and nonnegative")
+    thickness_mm, pin_diameter_mm, hole_diameter_mm, width_mm, centre_to_loaded_edge_mm = map(float, dimensions)
+    load_kn = float(load_kn)
     if pin_diameter_mm > hole_diameter_mm:
         raise ValueError("pin diameter must not exceed hole diameter")
     if width_mm <= hole_diameter_mm:

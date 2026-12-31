@@ -2,9 +2,13 @@
 
 # docs/domains/rigging/padeye-lift-point.md lines 395-405 (example inputs from
 # examples/workflows/lifting-lug-design/padeye_assessment.py).
+from dataclasses import replace
+
+from digitalmodel.lifting_lug.abs_lifting_allowables import (
+    abs_lifting_appliance_allowables,
+)
 from digitalmodel.lifting_lug.assessment import (
     DirectWeld,
-    PadeyeAllowables,
     PlateGeometry,
     SlingLoad,
     StressLimit,
@@ -29,10 +33,8 @@ def _assess(throat):
         SlingLoad(
             static_load_kn=100, dynamic_amplification=1.5, skew_factor=1.2, basis=B
         ),
-        PadeyeAllowables(
-            pin_bearing=StressLimit(300, B),
-            net_tension=StressLimit(120, B),
-            shear_tearout=StressLimit(100, B),
+        replace(
+            abs_lifting_appliance_allowables(355, 490, "shipboard_offshore"),
             weld_direct_shear=StressLimit(100, B),
         ),
         DirectWeld(effective_length_mm=200, effective_throat_mm=throat),
@@ -73,6 +75,16 @@ def cases():
         out.append(
             dict(
                 label=f"{x.name} status", stated=st, computed=str(x.status), tolerance=0
+            )
+        )
+    for key, allowable in (("bearing", 239.904), ("tension", 116.424), ("tear", 112.7)):
+        x = find(key)
+        out.append(
+            dict(
+                label=f"{x.name} ABS allowable MPa",
+                stated=allowable,
+                computed=x.allowable_mpa,
+                tolerance=0.0005,
             )
         )
     out.append(

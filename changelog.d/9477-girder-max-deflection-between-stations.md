@@ -1,0 +1,1 @@
+- `hull_girder_deflection` reports `max_deflection_m` at the true largest deflection: interior zero-slope points of each segment are searched, so the result no longer depends on where the stations fall (#9477).

@@ -1,20 +1,20 @@
 {
   "artifacts": {
     "README.md": "76ac41ca9f2fd9fa7f3c5537942ac315b53e6102c5f607c7012546d2d81f296e",
-    "changes.json": "df036cc9bcf0f10803bc137e376e942fba5e0f7c59ae56935106ea1fd276457a",
-    "index.html": "93e72abbd7da38430d58653e36d4c164165425d87e8cc177cec46e107c1c8808",
-    "results.json": "1049b3a3f9a1282529ab7be24dabb45674e9fd8d50863012747c537a35fe72b9"
+    "changes.json": "8f4622fa7f3f05bb4de72bdbf01db0d3bdbde2224b18bcb509e2e2f5e21cc89c",
+    "index.html": "e18d2e8108420df8a13a7295c4e7b65d21e12a5aa6d89c41d29be1587f2c3be3",
+    "results.json": "40402d2a8cb42ff81c9a8d8faafd7822f2bed735b399d2f8ced7f5321f0b0b86"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_hull_wastage_screen_module_report.py": "7061c3946e4e573090441cbdb3aed3365f8d32030da9fa0cc944136e6162c68a",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "9c605ff52851962c26b7b61e7480f8d2c67cf442b878ebc4270959f3316e165b",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "5467749162a352c37165e7045a44c778790c748213af1cbe804d8062dd65a4ca",
-    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
-    "src/digitalmodel/hull_wastage_screen/buckling.py": "8684a249af287b2cadc224215eee437e03d97fe09f926d4df0c7a05a0cc77f5d",
+    "src/digitalmodel/hull_wastage_screen/buckling.py": "20136be98742a7b698d4f29141998fc7d94d214f14d1f59e1718a759fd230bfb",
     "src/digitalmodel/hull_wastage_screen/pitting.py": "46a1541bdfef5455bc0f7c83424e584ed816ff005eef3322734ec8dcd1709b9c",
     "src/digitalmodel/hull_wastage_screen/screen.py": "2b5b3e00e7404ddf4098237ff3108204c792c262324a30fc32d00d07251625c1",
     "src/digitalmodel/hull_wastage_screen/tm_csv.py": "97ce1f8584ca312ad24a6e47c8597e02c56e37ed00bdd8e9748a5b780e18e0ae",
@@ -27,6 +27,6 @@
     "tests/asset_integrity/hull_wastage_screen/test_screen.py": "34be1988210c01f62af3f2a34dc711d9cbc4275c2cad181cd2337d612770b9cc",
     "tests/asset_integrity/hull_wastage_screen/test_tm_csv.py": "1b231f854eb0118b19c01cfe2ea06a47ec7de4f3e70835c012d243bfdbecb767",
     "tests/asset_integrity/hull_wastage_screen/test_workflow.py": "0c84f4743ff3c202959cbeccb0cc1b6653efd5496593630f89885d7e125b5481",
-    "tests/reporting/test_hull_wastage_screen_module_report.py": "2623efc417f4a0fc7bc3adaec0e95887686f33a7a365a8b58c066029cfed2392"
+    "tests/reporting/test_hull_wastage_screen_module_report.py": "0a3bafb80b74709de753b9abf2d1cab59127b670acdf859e648ad126413b9779"
   }
 }

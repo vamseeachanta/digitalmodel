@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import sys
 from pathlib import Path
 
 import pytest
@@ -125,3 +126,56 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("argument", ["", "   "])
+def test_blank_output_dir_rejected_before_path_conversion(tmp_path, monkeypatch, argument):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--output-dir", argument])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("name", ARTIFACTS)
+def test_unrelated_target_prevents_all_writes(tmp_path, name):
+    (tmp_path / name).write_bytes(b"unrelated")
+    with pytest.raises(ValueError):
+        builder().build(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == {name: b"unrelated"}
+
+
+@pytest.mark.parametrize("name", ["README.md", "manifest.json"])
+def test_rebuild_preserves_edits(tmp_path, name):
+    report = builder()
+    report.build(tmp_path)
+    report.build(tmp_path)  # An intact delivery can be refreshed.
+    (tmp_path / name).write_bytes(b"edited")
+    with pytest.raises(ValueError):
+        report.build(tmp_path)
+    assert (tmp_path / name).read_bytes() == b"edited"
+
+
+def test_cable_scope_matches_configured_candidates():
+    report = builder()
+    data = report.calculate()
+    sizes = [row["size_mm2"] for row in data["cable"]["candidates"]]
+    assert (len(sizes), min(sizes), max(sizes)) == (21, 1.5, 1000)
+    page = report.render(data)
+    assert "configured subset of IEC 60228" in page
+    assert "21 sizes from 1.5 to 1000 mm2" in page
+    assert "every IEC 60228 size" not in page
+    assert "for each IEC 60228 size" not in page
+
+
+def test_oil_velocity_screen_is_an_assumption():
+    report = builder()
+    data = report.calculate()
+    assert data["flowline_case"]["density_kg_per_m3"] == 850
+    assert data["flowline"]["erosional_velocity_m_per_s"] == pytest.approx(4.1842, abs=5e-5)
+    page = report.render(data)
+    assert "API RP 14E two-phase correlation" in page
+    assert "assumed screening criterion for single-phase oil" in page
+    assert "API RP 14E erosional limit" not in page
+    assert "assumed" in report.README and "single-phase oil" in report.README

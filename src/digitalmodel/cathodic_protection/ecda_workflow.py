@@ -49,7 +49,7 @@ def run_ecda(cfg: dict[str, Any]) -> dict[str, Any]:
             "checks": {"anomalies": len(result.anomalies)},
         },
     }
-    directory = cfg.get("Analysis", {}).get("result_folder")
+    directory = (cfg.get("Analysis") or {}).get("result_folder")
     if directory:
         output = Path(directory)
         output.mkdir(parents=True, exist_ok=True)

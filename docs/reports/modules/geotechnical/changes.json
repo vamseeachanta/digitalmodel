@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
+    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 2 and 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
     "date": "2026-12-25",
     "revision": "F"
   },
@@ -95,7 +95,7 @@
     "revision": "S"
   },
   {
-    "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
+    "change": "Works the assumed NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in the soft and hard groups, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
     "date": "2026-12-25",
     "revision": "T"
   },
@@ -143,5 +143,25 @@
     "change": "Adds mudmat_bearing_capacity and size_mudmat worked by hand: an undrained 4 x 6 m base with H 60 kN and M 250 kN m (B' 3 m, ic 0.908248, q_ult 51.368 kPa, V capacity 924.629 kN), a drained base at 1 m embedment with phi' 30 deg (q_ult 395.402 kPa) and a three-width sizing grid at factor 2 that selects B 4 m. No defect found; no computed value changes.",
     "date": "2026-12-27",
     "revision": "AC"
+  },
+  {
+    "change": "Adds gravity_base worked by hand: the revision AC 4 x 6 m undrained base gives the same capacity 924.629 kN through check_gravity_base (bearing ratio 1.849 fails factor 2; sliding 3, overturning 4), a 6 m circle at e 0.6 m gives A' 21.123 m2 and 1263.389 kN, and a width grid selects B 5 m. One open finding: a load at or beyond the edge with no horizontal load returns a sliding ratio of 0 and a failed sliding check, while the docstring calls a ratio without a load infinite (F53). No computed value changes.",
+    "date": "2026-12-27",
+    "revision": "AD"
+  },
+  {
+    "change": "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its source as assumed. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
+    "date": "2026-12-27",
+    "revision": "AE"
+  },
+  {
+    "change": "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) and keeps the upper-branch alpha when the ratio overflows. axial_capacity refuses a Decimal or an int beyond the float range in a layer value or sand parameter with a ValueError naming the layer (huge values raised OverflowError). Results for finite float inputs are unchanged.",
+    "date": "2026-12-30",
+    "revision": "AF"
+  },
+  {
+    "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand_parameters is empty, incomplete or not a mapping (a bare TypeError before); a missing set was already named in AF. Computed capacities are unchanged.",
+    "date": "2026-12-30",
+    "revision": "AG"
   }
 ]

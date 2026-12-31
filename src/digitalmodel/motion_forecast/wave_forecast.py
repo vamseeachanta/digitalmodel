@@ -12,8 +12,7 @@ into. This module provides linear-wave-theory synthesis/propagation only.
 Two honestly-named horizon functions:
 - ``coherence_horizon`` — an INDICATIVE bandwidth-limited coherence time, NOT the
   Deterministic Predictable Zone.
-- ``dpz_horizon`` — the rigorous group-velocity DPZ temporal width, which needs a
-  measurement aperture.
+- ``dpz_horizon`` — the group travel time across an upstream aperture.
 """
 
 from __future__ import annotations
@@ -72,14 +71,11 @@ def dpz_horizon(
     components: Sequence[WaveComponent], *,
     aperture: float, energetic_fraction: float = 0.9,
 ) -> float:
-    """Rigorous group-velocity DPZ temporal width (seconds).
+    """Deep-water horizon for an upstream observation ending at the target.
 
-    Over the **highest-energy components summing to** ``energetic_fraction`` of
-    variance, ``tau = aperture * (1/cg_min - 1/cg_max)`` with deep-water group
-    velocity ``cg = 0.5 g / omega`` (the spread in group-arrival times across the
-    measurement aperture; Naaijen 2018). For a unimodal sea (the JONSWAP caller)
-    that set is contiguous around the peak; a bimodal sea would span both peaks
-    and overstate the group spread.
+    The fastest group in the selected energy band crosses the available
+    upstream distance first (Naaijen, Appendix C, Eq. C.2). The aperture
+    is the observed fetch along each propagation direction in metres.
 
     Raises:
         ValueError: ``aperture`` not finite and positive, ``energetic_fraction``
@@ -92,7 +88,7 @@ def dpz_horizon(
     if not (math.isfinite(float(energetic_fraction)) and 0.0 < energetic_fraction <= 1.0):
         raise ValueError(
             f"energetic_fraction must lie in (0, 1], got {energetic_fraction!r}")
-    comps = sorted(components, key=lambda c: 0.5 * c.amplitude**2, reverse=True)
+    comps = sorted(components, key=lambda c: (-c.amplitude**2, c.omega))
     total = sum(0.5 * c.amplitude**2 for c in comps)
     if total <= 0:
         raise ValueError("no wave energy")
@@ -103,7 +99,7 @@ def dpz_horizon(
         if acc >= energetic_fraction * total:
             break
     cg = np.array([0.5 * GRAVITY / c.omega for c in band], dtype=float)
-    return float(aperture * (1.0 / cg.min() - 1.0 / cg.max()))
+    return float(aperture / cg.max())
 
 
 # ---- directional spreading --------------------------------------------------
@@ -122,7 +118,8 @@ def directional_spread(
         raise ValueError(f"s must be finite and >= 0, got {s!r}")
     d = ((np.asarray(headings, float) - mean_heading + 180.0) % 360.0) - 180.0  # [-180,180)
     w = np.cos(np.deg2rad(d) / 2.0) ** (2.0 * s)
-    w = np.where(np.abs(d) < 180.0, w, 0.0)
+    if s > 0:
+        w = np.where(np.abs(d) < 180.0, w, 0.0)
     total = w.sum()
     if total <= 0:
         raise ValueError("degenerate directional spread")

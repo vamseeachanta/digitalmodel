@@ -1,0 +1,1 @@
+- Align the flexible IEA 15 MW tower fittings, check all 20 stations and preserve local files during regeneration. Reject duplicate merged spec keys, validate replacements of symlinks, refuse nonfinite pump pressures and protect riser register inputs and CSV counts.

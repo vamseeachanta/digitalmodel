@@ -55,10 +55,17 @@ def _line(line, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _index(values: np.ndarray, origin: float, cell: float) -> np.ndarray:
-    """Cell number of each value; a value on a cell edge (rel 1e-9) is on it."""
+    """Index finite real coordinates from a finite origin with positive finite cell size."""
+    values = validate.finite_values("values", values)
+    origin = _scalar(validate.finite, "origin", origin)
+    cell = _scalar(validate.positive, "cell", cell)
     q = (values - origin) / cell
     edge = np.rint(q)
-    on = np.isclose(q, edge, rtol=1e-9, atol=1e-9)
+    # Each coordinate can be rounded by half a spacing before subtraction.
+    # At zero the spacing is subnormal, far below the grid tolerance.
+    with np.errstate(under="ignore"):
+        rounding = (np.spacing(np.abs(values)) + np.spacing(abs(origin))) / (2 * cell)
+    on = np.isclose(q, edge, rtol=1e-9, atol=np.maximum(1e-9, rounding))
     return np.where(on, edge, np.floor(q)).astype(np.int64)
 
 
