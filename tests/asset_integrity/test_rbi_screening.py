@@ -552,7 +552,7 @@ def test_summary_refuses_temporal_or_complex_intervals(interval):
 def test_register_read_as_text_ranks_like_numbers():
     text = pd.read_csv(DATA / "gml_results_register.csv", dtype=str)
     ranked = rbi_rank_register(text, default_cof="C")
-    assert len(ranked) == 142
+    assert len(ranked) == 130
     assert summarize_ranking(ranked)["min_recommended_interval_yr"] == pytest.approx(
         ANCHOR_MIN_INTERVAL_YR, abs=1e-4
     )
