@@ -189,3 +189,38 @@ def test_intact_directory_link_still_builds(tmp_path, module):
     (tmp_path / "link").symlink_to(real, target_is_directory=True)
     _build(module, tmp_path, tmp_path / "link" / "report")
     assert sorted(p.name for p in (real / "report").iterdir()) == sorted(ARTIFACTS)
+
+
+def _link_reports_its_own_id(monkeypatch):
+    """Model a volume where os.stat through a directory link returns the link's own file ID.
+
+    The reviewer saw this on a mounted-VHD Windows profile: samefile() is False for a link and
+    its target while resolve() still names the same directory.
+    """
+    def key(path):
+        here = Path(os.path.abspath(path))
+        for part in (*reversed(here.parents), here):
+            if part.is_symlink():
+                return ("link", os.lstat(part).st_ino)
+        return ("dir", os.stat(here).st_ino)
+
+    monkeypatch.setattr(Path, "samefile", lambda self, other: key(self) == key(other))
+
+
+@pytest.mark.parametrize("module", BUILDERS)
+@pytest.mark.parametrize("spelling", ["relative", "absolute", "sibling"])
+def test_cwd_reached_through_a_link_with_its_own_file_id_is_refused(tmp_path, monkeypatch, module, spelling):
+    real = tmp_path / "work"
+    real.mkdir()
+    (real / "README.md").write_bytes(b"uncommitted edits\n")
+    (real / "here").symlink_to(".", target_is_directory=True)
+    (tmp_path / "wlink").symlink_to(real, target_is_directory=True)
+    monkeypatch.chdir(real)
+    _link_reports_its_own_id(monkeypatch)
+    destination = {"relative": "here", "absolute": str(real / "here"),
+                   "sibling": str(tmp_path / "wlink")}[spelling]
+    assert not Path(destination).samefile(".") and Path(destination).resolve() == real.resolve()
+    before = {p.name: p.read_bytes() for p in real.iterdir() if p.is_file()}
+    with pytest.raises(ValueError, match="output-dir"):
+        _build(module, tmp_path, destination)
+    assert {p.name: p.read_bytes() for p in real.iterdir() if p.is_file()} == before

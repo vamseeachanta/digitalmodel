@@ -395,7 +395,10 @@ def build(output_dir):
             raise ValueError("--output-dir cannot traverse an unresolved directory")
         if os.path.lexists(part) and not part.is_dir():
             raise ValueError("--output-dir contains a broken link or a non-directory")
-    if output_dir.exists() and output_dir.samefile("."):
+    # samefile() alone misses a link that reports its own file ID (seen on a
+    # mounted-VHD Windows profile); strict resolve() of an existing path does not.
+    if output_dir.exists() and (output_dir.samefile(".")
+                                or output_dir.resolve(strict=True) == Path.cwd().resolve(strict=True)):
         raise ValueError("--output-dir cannot be the working directory")
     data = calculate()
     outputs = {"index.html": render(data), "results.json": json_text(data),
