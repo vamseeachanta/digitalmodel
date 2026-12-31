@@ -239,3 +239,24 @@ def test_prefixed_column_numeric_domain(server, monkeypatch):
     table = pd.DataFrame({"GlobalFx Max": np.array([-900], dtype=np.int32), "Fy Max": [100]})
     result = server.module.process_single_strut_file("dm_strut_dyn.csv")
     assert result["max_force"] == 900
+
+
+@pytest.mark.parametrize("component", ["FxGlobal", "FxLocal"])
+def test_component_suffix_keeps_only_forces(server, monkeypatch, component):
+    csv = (f"{component} Max (N),Fy Max (N),{component} Max Stress (Pa),"
+           f"{component} Max Moment (Nm),{component} Max Time (s)\n900,100,3000,4000,5000")
+    peak = _peak(server, monkeypatch, **{"dm_strut_dyn.csv": csv}).get_json()
+    assert (peak["max_force"], peak["force_column"]) == (900, f"{component} Max (N)")
+
+
+@pytest.mark.parametrize("header", ["Fx_KN", "Fx KN", "FxGlobal [KN]"])
+def test_kilonewton_spelling(server, monkeypatch, header):
+    csv = f"{header},Fy_kN\n900,100"
+    peak = _peak(server, monkeypatch, **{"A_strut.csv": csv}).get_json()
+    assert (peak["max_force"], peak["force_column"]) == (900 * 1000, header)
+
+
+@pytest.mark.parametrize("header", ["Fx_kip", "Fx kips", "Fx_lbf", "Fx_mN", "Fx_bogus"])
+def test_unsupported_force_unit_fails_scan(server, monkeypatch, header):
+    csv = f"{header},Fy_kN\n900,100"
+    assert _peak(server, monkeypatch, **{"A_strut.csv": csv}).status_code == 422

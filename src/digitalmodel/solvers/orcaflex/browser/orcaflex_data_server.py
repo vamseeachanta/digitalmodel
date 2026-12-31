@@ -19,6 +19,7 @@ import multiprocessing
 import time
 
 from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex.results_analysis.component_classifier import UNIT_TABLE, extract_unit
 
 app = Flask(__name__)
 
@@ -641,8 +642,9 @@ def get_file_patterns(vessel_type):
 def process_single_strut_file(file_path):
     """Read a strut CSV path and return the largest force magnitude in N.
 
-    Each selected channel must contain finite real observations in N
-    (also the unlabelled default), kN or MN. Reject incomplete channels.
+    Each force channel needs finite real observations in N, kN (also KN)
+    or MN. Bare component and statistic labels default to N. Unknown unit
+    suffixes and missing observations invalidate the entire scan.
     """
     try:
         df = pd.read_csv(file_path)
@@ -656,21 +658,24 @@ def process_single_strut_file(file_path):
         max_force = -1
         max_col = None
         fe_filename = None
+        named = r"force|tension|f[xyz]" + (r"|strut" if is_summary else "")
+        bare_label = rf"(?:{named})[a-z0-9]*(?:[\s_]+(?:min|max|global|local|[xyz]|\d+))*$"
         for col in df:
             label = col.lower()
-            # A component can follow any prefix, e.g. GlobalFx, MaxFx or StrutFx.
-            named = r"force|tension|f[xyz](?=min|max|[^a-z]|$)" + (r"|strut" if is_summary else "")
+            # Component names can carry descriptors on either side (GlobalFx, FxLocal).
             if not re.search(named, label):
                 continue
             if re.search(r"time|stress|moment", label):
                 continue
             if is_summary and not re.search(r"min|max", label):
                 continue
-            unit = re.search(r"[\[(]\s*([^)\]]+?)\s*[)\]]|(?:^|[\s_])(kN|MN|N)(?=$|[\s_])", col)
-            symbol = (unit[1] or unit[2]) if unit else "N"
-            scale = {"N": 1, "kN": 1000, "MN": 1_000_000}.get(symbol)
-            if scale is None:
+            symbol = extract_unit(col)
+            if symbol is None and re.search(bare_label, label.strip()):
+                symbol = "N"
+            # Preserve the distinction between MN and mN before looking up the factor.
+            if symbol not in {"N", "kN", "KN", "MN"}:
                 raise ValueError(f"Unknown force unit in {col}")
+            scale = UNIT_TABLE[symbol.lower()][1]
             values = validate.finite_values(col, df[col])
             if not values.size:
                 raise ValueError(f"Incomplete force data in {col}")

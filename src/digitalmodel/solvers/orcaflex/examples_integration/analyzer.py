@@ -4,7 +4,6 @@ Feature Analyzer Module
 Analyzes OrcaFlex YAML files to extract model features and characteristics.
 """
 
-import hashlib
 import json
 import logging
 from pathlib import Path
@@ -23,9 +22,10 @@ def validate_model(data):
     ``General``, ``Environment`` and ``Buoys`` are mappings; every collection
     (vessels, lines, 3D and 6D buoys) is a list of mappings or a mapping of
     mappings; ``Environment.Waves`` and ``Environment.Current`` are mappings
-    when present and ``WaveTrains`` is a list of mappings. A missing (null)
-    entry, a scalar entry or a malformed section raises ValueError, so that no
-    count is made from an entry that is not there.
+    when present and ``WaveTrains`` is a list of mappings. When supplied,
+    wave types and current profiles are nonblank text. Wave heights (m)
+    are nonnegative and wave periods and stage durations (s) are positive.
+    All quantities must be finite real scalars. Invalid models raise ValueError.
     """
     sections = ("General", "Environment", "Buoys", "buoys")
     collections = ("Vessels", "vessels", "Lines", "lines", "3DBuoys", "6DBuoys")
@@ -47,9 +47,23 @@ def validate_model(data):
     trains = env.get("WaveTrains", [])
     if not isinstance(trains, list) or not all(isinstance(train, dict) for train in trains):
         raise ValueError("WaveTrains must be a list of mappings")
-    for key in ("Waves", "Current"):
+    for key, field in (("Waves", "Type"), ("Current", "Profile")):
         if key in env and not isinstance(env[key], dict):
             raise ValueError(f"Environment.{key} must be a mapping")
+        section = env.get(key, {})
+        if field in section and (not isinstance(section[field], str) or not section[field].strip()):
+            raise ValueError(f"Environment.{key}.{field} must be nonblank text")
+    for index, train in enumerate(trains):
+        path = f"Environment.WaveTrains[{index}]"
+        if "WaveType" in train and (not isinstance(train["WaveType"], str) or not train["WaveType"].strip()):
+            raise ValueError(f"{path}.WaveType must be nonblank text")
+        try:
+            if "WaveHeight" in train:
+                validate.non_negative(f"{path}.WaveHeight", train["WaveHeight"])
+            if "WavePeriod" in train:
+                validate.positive(f"{path}.WavePeriod", train["WavePeriod"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if "StageDuration" in data.get("General", {}):
         stages = data["General"]["StageDuration"]
         if not isinstance(stages, list) or not stages:
@@ -126,7 +140,8 @@ class FeatureAnalyzer:
         Analyze a single YAML file to extract features.
         
         Args:
-            yaml_path: Path to YAML file
+            yaml_path: Path to a YAML document accepted by validate_model.
+                Only a single wave train supplies scalar height and period.
             
         Returns:
             Dictionary of extracted features
@@ -138,8 +153,7 @@ class FeatureAnalyzer:
         data, _ = orcaflex_load(yaml_path)
         validate_model(data)
         features["metadata"].update(name=yaml_path.stem, category=yaml_path.parent.name,
-                                    file_size=yaml_path.stat().st_size,
-                                    sha256=hashlib.sha256(yaml_path.read_bytes()).hexdigest())
+                                    file_size=yaml_path.stat().st_size)
         components = features["components"]
         for key in ("Vessels", "Lines"):
             components[key.lower()]["count"] = len(data.get(key, data.get(key.lower(), [])))

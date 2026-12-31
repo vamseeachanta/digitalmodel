@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sys
 import types
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -214,26 +215,41 @@ def test_missing_or_malformed_entries_are_refused(tmp_path, text):
 
 
 def test_legacy_records_are_reconciled(tmp_path):
-    import json
-
     from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
 
     folder = tmp_path / "A01"
     folder.mkdir()
-    (folder / "model.yml").write_text("Vessels: [{}]\nLines: [{}]", encoding="utf-8")
+    source = folder / "model.yml"
+    source.write_bytes(b"Vessels: [{}]\nLines: [{}]")
     integrator = KnowledgeIntegrator(tmp_path)
-    legacy = FeatureAnalyzer().analyze_file(folder / "model.yml")
-    legacy["metadata"]["category"] = None          # main stored the stem only
-    other = json.loads(json.dumps(legacy))
-    other["metadata"]["name"] = "other"            # a distinct legacy example
-    integrator.save_knowledge(integrator.integrate_examples([legacy, other]))
-    raw = json.loads(integrator.knowledge_file.read_text())
-    raw["examples"] = {"model": raw["examples"]["model"], "other": raw["examples"]["other"]}
-    integrator.knowledge_file.write_text(json.dumps(raw))
+    # The original analyzer supplied no digest and used zeros for unknowns.
+    legacy = {
+        "metadata": {"name": "model", "category": None, "file_size": 25,
+                     "orcaflex_version": None, "conversion_date": None},
+        "components": {"vessels": {"count": 1, "types": []}, "lines": {"count": 1, "types": []},
+                       "buoys": {"6d_buoys": 0, "3d_buoys": 0, "types": []},
+                       "constraints": {"types": []}},
+        "analysis": {"static_analysis": False, "dynamic_analysis": False, "modal_analysis": False,
+                     "fatigue_analysis": False, "viv_analysis": False, "time_domain_duration": 0.0},
+        "environment": {"waves": {"type": None, "height": 0.0, "period": 0.0},
+                        "current": {"profile": None, "surface_speed": 0.0},
+                        "wind": {"type": None, "speed": 0.0}},
+    }
+    assert source.stat().st_size == legacy["metadata"]["file_size"]
+    record = {"features": legacy, "added": "2026-12-01"}
+    integrator.save_knowledge({"examples": {"model": record},
+                               "patterns": {"component_combinations": {"vessel_line_1_1": 1}}})
+    for _ in range(2):
+        integrator.save_knowledge(integrator.integrate_examples([FeatureAnalyzer().analyze_file(source)]))
+        saved = integrator.load_existing_knowledge()
+        assert saved["patterns"]["component_combinations"] == {"vessel_line_1_1": 1}
+        assert list(saved["examples"]) == ["A01/model"]
+        assert saved["unresolved_legacy"] == {"model": record}
 
-    saved = integrator.integrate_examples(FeatureAnalyzer().analyze_directory(tmp_path))
+    other = {**legacy, "metadata": {**legacy["metadata"], "name": "other"}}
+    saved = integrator.integrate_examples([other])
     assert sorted(saved["examples"]) == ["A01/model", "other"]
-    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+    assert saved["patterns"]["component_combinations"] == {"vessel_line_1_1": 2}
 
 
 def test_yaml12_time_only_duration_is_refused(tmp_path):
@@ -318,6 +334,83 @@ def test_unidentified_legacy_record_survives_reload(tmp_path, new_type):
     for _ in range(2):
         integrator.save_knowledge(integrator.integrate_examples([analyzer.analyze_file(new)]))
         saved = integrator.load_existing_knowledge()
-        assert sorted(saved["examples"]) == ["B02/model", "model"]
-        assert saved["examples"]["model"]["features"] == legacy
-        assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+        distinct = new_type == "3DOF"
+        expected = ["B02/model", "model"] if distinct else ["B02/model"]
+        assert sorted(saved["examples"]) == expected
+        records = saved["examples"] if distinct else saved["unresolved_legacy"]
+        assert records["model"]["features"] == legacy
+        assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == len(expected)
+
+
+@pytest.mark.parametrize("field", ["WaveHeight", "WavePeriod"])
+@pytest.mark.parametrize("token", ["2026-12-01", "12:00:00.0", ".nan", ".inf", "null", "true", "'5'", "-1"])
+def test_wave_validation_is_shared(tmp_path, standin_api, field, token):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text(f"%YAML 1.2\n---\nEnvironment:\n  WaveTrains:\n    - WaveType: Airy\n"
+                    f"      WaveHeight: {token if field == 'WaveHeight' else 5}\n"
+                    f"      WavePeriod: {token if field == 'WavePeriod' else 9}\n", encoding="utf-8")
+    cached = OrcaFlexBatchConverter(tmp_path, tmp_path / "out")._converter
+    assert (YamlConverter().validate_yaml(path), cached._validate_file(path)) == (False, False)
+    with pytest.raises(ValueError, match=field):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_wave_quantity_domains():
+    import numpy as np
+
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import validate_model
+
+    validate_model({"Environment": {"WaveTrains": [{"WaveHeight": np.int32(0), "WavePeriod": np.int32(9)}]}})
+    for key in ("WaveHeight", "WavePeriod"):
+        for value in (True, np.bool_(False), np.ma.masked, None, np.nan, np.inf, 1j,
+                      np.timedelta64(5, "s"), np.datetime64("2026-12-01"), "bad"):
+            with pytest.raises(ValueError, match=key):
+                validate_model({"Environment": {"WaveTrains": [{}, {key: value}]}})
+    with pytest.raises(ValueError, match="WavePeriod"):
+        validate_model({"Environment": {"WaveTrains": [{"WavePeriod": 0}]}})
+
+
+@pytest.mark.parametrize("data", ["WaveTrains: [{WaveType: 2026-12-01}]", "Waves: {Type: [Airy]}",
+                                  "Current: {Profile: false}"])
+def test_environment_labels_are_text(tmp_path, data):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text(f"Environment: {{{data}}}", encoding="utf-8")
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("bad", [date(2026, 12, 1), float("nan")])
+def test_failed_knowledge_save_preserves_database(tmp_path, bad):
+    from digitalmodel.solvers.orcaflex.examples_integration import KnowledgeIntegrator
+
+    integrator = KnowledgeIntegrator(tmp_path)
+    original = integrator.integrate_examples([])
+    integrator.save_knowledge(original)
+    before = integrator.knowledge_file.read_bytes()
+    with pytest.raises((ValueError, TypeError)):
+        integrator.save_knowledge({**original, "bad": bad})
+    assert integrator.knowledge_file.read_bytes() == before
+    assert integrator.load_existing_knowledge() == original
+
+
+def test_legacy_comparison_requires_whole_counts(tmp_path):
+    import numpy as np
+
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    path = tmp_path / "model.yml"
+    path.write_text("Vessels: [{}]\nLines: [{}]", encoding="utf-8")
+    sample = FeatureAnalyzer().analyze_file(path)
+    integrator = KnowledgeIntegrator(tmp_path)
+    for invalid in (True, np.bool_(False), np.ma.masked, None, np.nan, np.inf, 1j, -1, 0.5,
+                    np.timedelta64(1, "s"), np.datetime64("2026-12-01"), "1"):
+        sample["components"]["lines"]["count"] = invalid
+        with pytest.raises(ValueError):
+            integrator.integrate_examples([sample])
+    sample["components"]["lines"]["count"] = np.int32(1)
+    saved = integrator.integrate_examples([sample])
+    assert saved["patterns"]["component_combinations"] == {"vessel_line_1_1": 1}
