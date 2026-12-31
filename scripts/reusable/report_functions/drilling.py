@@ -1,8 +1,9 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
 revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
-revision G swab and surge case with the F7 probe and the revision I primary
-cementing case with the F8 probe (#7856)."""
+revision G swab and surge case with the F7 probe, the revision I primary
+cementing case with the F8 probe and the revision L pore-pressure case with
+the F10 probe (#7856)."""
 
 from dataclasses import asdict
 
@@ -18,6 +19,11 @@ from digitalmodel.well.drilling.cementing import PrimaryCementing
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.pore_pressure import (
+    bowers_pore_pressure,
+    combine_methods,
+    eaton_pore_pressure,
+)
 from digitalmodel.well.drilling.rig_calcs import (
     annular_capacity,
     circulation_times,
@@ -62,6 +68,18 @@ UNITS = {
     "L_sp": "ft",
     "rho_sp": "ppg",
     "rho_sl": "ppg",
+    "Sv": "ppg",
+    "Pn": "ppg",
+    "R_obs": "ohm.m",
+    "R_n": "ohm.m",
+    "dt_obs": "us/ft",
+    "dt_n": "us/ft",
+    "TVD_pp": "ft",
+    "V_p": "ft/s",
+    "V_0": "ft/s",
+    "A_bw": "-",
+    "B_bw": "-",
+    "sigma_m": "ppg",
 }
 
 
@@ -283,6 +301,45 @@ def cementing_case(D_h, D_p, D_pi, TD, D_fc, f_ex, TOC, L_sp, MW, rho_sp, rho_sl
     }
 
 
+def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw, B_bw, sigma_m):
+    """Pore pressure at one depth: Eaton (1975) from resistivity and sonic,
+    Bowers (1995) from velocity, their combined P50 and spread, the Bowers
+    case at the fluid velocity and the F10 probe (a velocity above the loading
+    curve's range). All inputs are assumed."""
+    eaton = {"overburden_emw_ppg": Sv, "normal_pressure_emw_ppg": Pn}
+    bowers = {"overburden_emw_ppg": Sv, "tvd_ft": TVD_pp, "v0_ft_s": V_0, "a": A_bw, "b": B_bw}
+    estimates = {
+        "eaton_resistivity": eaton_pore_pressure(**eaton, observed=R_obs, normal=R_n),
+        "eaton_sonic": eaton_pore_pressure(**eaton, observed=dt_obs, normal=dt_n, log_type="sonic"),
+        "bowers": bowers_pore_pressure(**bowers, velocity_ft_s=V_p),
+    }
+    spread = combine_methods(estimates, model_sigma_ppg=sigma_m)
+    return {
+        "pp_eaton_resistivity_ppg": estimates["eaton_resistivity"],
+        "pp_eaton_sonic_ppg": estimates["eaton_sonic"],
+        "pp_bowers_sigma_e_psi": 0.052 * Sv * TVD_pp - 0.052 * estimates["bowers"] * TVD_pp,
+        "pp_bowers_ppg": estimates["bowers"],
+        "pp_p50_ppg": spread.p50,
+        "pp_between_sigma_ppg": spread.between_method_sigma,
+        "pp_sigma_ppg": spread.sigma,
+        "pp_bowers_below_v0_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=0.8 * V_0),
+        "f10_bowers_fast_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=20000.0),
+    }
+
+
+PORE_UNITS = {
+    "pp_eaton_resistivity_ppg": "ppg",
+    "pp_eaton_sonic_ppg": "ppg",
+    "pp_bowers_sigma_e_psi": "psi",
+    "pp_bowers_ppg": "ppg",
+    "pp_p50_ppg": "ppg",
+    "pp_between_sigma_ppg": "ppg",
+    "pp_sigma_ppg": "ppg",
+    "pp_bowers_below_v0_ppg": "ppg",
+    "f10_bowers_fast_ppg": "ppg",
+}
+
+
 CEMENTING_UNITS = {
     "cem_nominal_annular_slurry_bbl": "bbl",
     "cem_annular_excess_bbl": "bbl",
@@ -378,6 +435,7 @@ RESULT_UNITS = {
     **RIG_UNITS,
     **SWAB_SURGE_UNITS,
     **CEMENTING_UNITS,
+    **PORE_UNITS,
 }
 
 FUNCTIONS = {
@@ -391,4 +449,5 @@ FUNCTIONS = {
     "rig_calcs_case": rig_calcs_case,
     "swab_surge_case": swab_surge_case,
     "cementing_case": cementing_case,
+    "pore_pressure_case": pore_pressure_case,
 }

@@ -47,8 +47,8 @@ def assert_hand_values(data):
     assert data["force_arc_length_m"] == pytest.approx(LENGTH, **EXACT)
     assert data["force_weight_suspended_N"] == pytest.approx(W * LENGTH, **EXACT)
     assert data["force_shape_parameter_per_m"] == pytest.approx(0.01, **EXACT)
-    # F1 (open): a missing key escapes as KeyError.
-    assert data["f1_missing_w"] == "KeyError: 'w'"
+    # F1: missing fields follow the public validation contract.
+    assert data["f1_missing_w"] == "ValueError: Missing required field: w"
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -102,11 +102,9 @@ def test_f1_text_matches_what_the_docstrings_document():
     from digitalmodel.marine_ops.marine_analysis.catenary import simplified
 
     forces_doc = " ".join(simplified.calculate_forces_dict.__doc__.split())
-    assert "raises ValueError" in forces_doc
+    assert "ValueError: A required field is missing" in forces_doc
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    finding = page.split("<p>F1 (open).", 1)[1].split("</p>", 1)[0]
+    finding = page.split("<p>F1 (fixed).", 1)[1].split("</p>", 1)[0]
     assert "states no error" not in finding
-    assert (
-        "<code>calculate_forces_dict</code> documents ValueError only for a "
-        "geometry record that matches neither datum"
-    ) in finding
+    assert "<code>calculate_forces_dict</code>" in finding
+    assert "ValueError: Missing required field: w" in finding

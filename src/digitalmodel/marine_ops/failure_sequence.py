@@ -27,6 +27,7 @@ class FailureMode:
 
     def utilization(self, factor: float) -> float:
         """Evaluate a finite ratio, rejecting invalid callback results."""
+        _number('load factor', factor)
         demand, capacity = self.demand(factor), self.capacity(factor)
         _number('demand', demand)
         _number('capacity', capacity, positive=True)
