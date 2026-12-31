@@ -62,7 +62,7 @@ class CPDesignSpec(BaseModel):
     are rejected. No input has a default.
     """
 
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True, validate_assignment=True)
 
     area_m2: PositiveFinite = Field(description="Protected surface area [m2].")
     current_density_A_m2: PositiveFinite = Field(
