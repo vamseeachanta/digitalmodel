@@ -80,3 +80,49 @@ maintainer confirmation; these inputs are not qualified engineering results.
 Vessel and crane dynamics, lift, splash-zone, lowering and landing results
 require later analysis. No licensed solver or licence check is invoked by these
 commands.
+
+## Conversion basis and lift input
+
+The canonical domain specs live under
+`docs/domains/orcaflex/subsea/jumper/installation/`. Conversion is pure YAML
+emission. Licensed `.dat` generation and load verification belong to #604.
+The two retained specs list crane radii and capacities. Vessel position, motion
+and lift attachment coordinates are not established by those entries. Without
+a `lift` block both connections stay fixed in the global frame.
+
+For a separate lift snapshot, add this synthetic block at the top level of
+either domain spec. All dimensions are in metres and angles in degrees.
+
+```yaml
+lift:
+  vessel_type: {name: Test hull, length: 80}
+  vessel:
+    name: Lift vessel
+    vessel_type: Test hull
+    initial_position: [10, 20, 1]
+    properties:
+      Orientation: [0, 0, 90]
+      PrimaryMotion: None
+  end_a_m: [2, 3, 8]
+```
+
+The vessel and its matching type follow the generic generator schema. Native
+properties, including any supplied motion data, pass through to the includes.
+The lift assumes rigid support at both ends in a level vessel frame.
+End A is the supplied pick point. End B follows by adding the profile's
+end-to-end displacement. The initial heading rotates the spline into global
+axes before translation by the vessel position. In the example the quarter
+turn maps (2, 3, 8) to (−3, 2, 8), placing End A at (7, 22, 9).
+There is no inferred hook height, sling compliance, dynamic release or RAO.
+A stage change requires a separate input.
+
+| Conversion | Basis and limits |
+| --- | --- |
+| M-profile | Walk A up, B across, C down, D across, E up, F across and G down in the local X-Z plane. Vertical connectors and six quarter turns use the calculated straight lengths and bend radius. Orientation is assumed pending drawing checks in #480 and #481. |
+| Fixed hub | End A lies 5 m above the seabed by assumption. The lift uses only relative profile offsets. |
+| Coating | The uniform annulus extends from pipe OD to kit hydrodynamic OD. Insulation and kit mass per length divided by annulus area gives its density. This approximation replaces arc-dependent buoyancy and strake data. |
+| Line coefficients | The existing extracted jumper line types supply normal drag 2.4 coated and 3.6 with kit, axial drag 0.008, normal added mass 1.0 and Poisson ratio 0.293. Applicability to other hardware is not established. |
+| Contents | Zero contents density approximates an air-filled lift with negligible contents mass. |
+| Discretisation | The converter assumes a 0.5 m target segment length, a 0.1 s step and 10 s and 60 s stages. Explicit simulation settings override the time defaults. Convergence is not established. |
+
+Table 2. Inputs and assumptions in `jumper_to_modular_spec.build_modular_spec`.

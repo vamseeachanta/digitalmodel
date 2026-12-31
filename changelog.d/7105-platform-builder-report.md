@@ -1,0 +1,1 @@
+- floating_wind module report revision AB: records F44, the `platform_cases.to_modular_spec` refusal of a builder other than "iea15", "oc4" or None (fixed by #8323), part of #7105.

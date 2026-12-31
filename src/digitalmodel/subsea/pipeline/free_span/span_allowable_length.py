@@ -25,10 +25,9 @@ analysis for direct wave action.
 The screens calibrate VIV fatigue to a life above 50 years. They are not a strength
 check: Sec. 2.3.1 requires the ULS criterion of Sec. 2.5 in every case.
 
-Sec. 2.2.2 gives one other length: for scour spans with no better data, the
-expected maximum span is the length whose static mid-span deflection is one
-outer diameter. ``expected_scour_span_m`` returns it. It is an estimate of the
-span that can occur, not an allowable span.
+``expected_scour_span_m`` estimates the length at one outer diameter of
+static deflection. The attribution to Sec. 2.2.2 is assumed. The allowable
+span is checked separately.
 """
 from __future__ import annotations
 
@@ -280,7 +279,7 @@ class SpanAllowableLength:
         if velocity <= 0.0:
             return math.inf
         demand = _in_line_demand(inp, velocity)
-        ld_limit = _LD_DIVISOR * inp.od_m
+        ld_limit = _LD_DIVISOR * hydrodynamic_diameter(inp)  # Sec. 2.3.3: D incl. coating
 
         def margin(length: float) -> float:
             return self._frequency(length, 0) / inp.gamma_IL - demand * (1.0 - length / ld_limit)
@@ -338,22 +337,29 @@ class SpanAllowableLength:
         return velocity > 0.0 and self._inp.current_velocity_ms / velocity <= 2.0 / 3.0
 
     def expected_scour_span_m(self) -> float:
-        """Expected maximum scour span without better data, Sec. 2.2.2 [m].
+        """Estimated scour span at one outer diameter of static deflection [m].
 
-        Length whose static mid-span deflection equals one outer diameter. Not an
-        allowable span. The deflection is the Sec. 6.7.7 form
+        The DNV-RP-F105 (February 2006) attributions are assumed pending
+        verification against that edition. The model uses one diameter
+        (Sec. 2.2.2), an axial multiplier (Sec. 6.7.7) and the span L as
+        effective length in Pcr (Sec. 6.7.2). The deflection is
         ``C6 q L^4 / (EI (1 + CSF)) / (1 + Seff / Pcr)`` with
         ``Pcr = (1 + CSF) C2 pi^2 EI / L^2``. With ``x = L^2`` it is the positive
         root of ``a x^2 - D b x - D = 0``, ``a = C6 q / (EI (1 + CSF))`` and
-        ``b = Seff / (C2 pi^2 EI (1 + CSF))``. Tension lengthens the span; under
-        compression the root stays below the Euler length.
+        ``b = Seff / (C2 pi^2 EI (1 + CSF))``. For positive submerged weight,
+        tension lengthens the span and compression shortens it below the
+        Euler length. At zero weight, infinity means no finite one-diameter
+        solution. The separate axial stability limit still applies.
         """
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)  # Sec. 6.7.7
+        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)
         a = coefficient * self._W_sub / stiffness
         b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
+        # Steel od_m: F105 (2006) ties no clause to this one-diameter sag length,
+        # so whether it takes the coated D (as delta/D in Sec. 6.7.2) is not
+        # established (#7298).
         d = self._inp.od_m
         if b == 0.0:
             return (d / a) ** 0.25

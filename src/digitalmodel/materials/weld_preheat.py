@@ -6,9 +6,10 @@ Engine of the Deckhand MCP tool ``weld_preheat``
 Carbon equivalents (composition in weight %)
 --------------------------------------------
 - CE(IIW) = C + Mn/6 + (Cr + Mo + V)/5 + (Ni + Cu)/15 (International Institute
-  of Welding, Doc. IX-535-67).
+  of Welding, Doc. IX-535-67, document number assumed: not confirmed from a
+  published source).
 - Pcm = C + Si/30 + (Mn + Cu + Cr)/20 + Ni/60 + Mo/15 + V/10 + 5 B
-  (Ito and Bessyo, 1968). ``B`` is optional; without it the 5 B term is omitted
+  (Ito and Bessyo, 1968; IIW Doc. IX-576-68, document number assumed). ``B`` is optional; without it the 5 B term is omitted
   and a note says so.
 - CET = C + (Mn + Mo)/10 + (Cr + Cu)/20 + Ni/40 (EN 1011-2:2001, Annex C,
   method B).
@@ -26,8 +27,26 @@ here.
 Validity range of the method, as published: CET 0.20 to 0.50 %, d 10 to 90 mm,
 HD 1 to 20 ml/100 g, Q 0.5 to 4.0 kJ/mm; composition C 0.05 to 0.32, Si up to
 0.8, Mn 0.5 to 1.9, Cr up to 1.5, Cu up to 0.7, Ni up to 2.5, Mo up to 0.75,
-V up to 0.18, Nb up to 0.06, Ti up to 0.12 (weight %). Outside the range the
-formula is still evaluated and a warning is given; nothing is clipped.
+V up to 0.18, Nb up to 0.06, Ti up to 0.12, B up to 0.005 (weight %). Outside
+the range the formula is still evaluated and a warning is given; nothing is
+clipped. A range end is inside the range: the comparisons use
+:func:`digitalmodel.common.limits.within_limit`, so a CET whose exact value is
+0.20 but computes to 0.19999999999999998 is inside, and a CE(IIW) whose exact
+value is 0.45 is not above the flag.
+
+Accepted input domain
+---------------------
+- ``composition``: a mapping whose keys are the required elements and, at
+  most, the optional ones; each value a real finite scalar in [0, 100) weight %
+  (Python or NumPy integer or float, ``Fraction``, ``Decimal``), checked with
+  :func:`digitalmodel.common.validate.in_range`.
+- ``plate_thickness_mm``, ``heat_input_kj_per_mm`` and
+  ``diffusible_hydrogen_ml_per_100g``: real, finite and positive, checked with
+  :func:`digitalmodel.common.validate.positive`.
+- Refused for every input: booleans (Python and NumPy), None, NaN, infinities,
+  masked values, ``timedelta``/``datetime`` and their NumPy forms, complex
+  numbers and text (``TypeError`` for a non-real type, ``ValueError`` for a
+  real value outside the domain).
 
 Source status: the formula and the ranges were read from secondary public pages
 that reproduce EN 1011-2 method B (a steelmaker's welding calculator help page
@@ -50,6 +69,9 @@ import math
 from dataclasses import dataclass, field
 from typing import Mapping
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
+
 __all__ = [
     "WeldPreheatResult",
     "carbon_equivalent_iiw",
@@ -63,8 +85,8 @@ __all__ = [
 
 #: Elements every call must give (weight %); no element defaults to zero.
 REQUIRED_ELEMENTS = ("C", "Mn", "Cr", "Mo", "V", "Ni", "Cu", "Si")
-#: Elements that may be given; only B enters a formula (Pcm), Nb and Ti are
-#: checked against the CET composition limits.
+#: Elements that may be given; only B enters a formula (Pcm). All three are
+#: checked against the CET composition limits when given.
 OPTIONAL_ELEMENTS = ("B", "Nb", "Ti")
 
 #: (low, high) validity ranges of the CET preheat formula.
@@ -87,6 +109,7 @@ CET_COMPOSITION_LIMITS = {
     "V": (0.0, 0.18),
     "Nb": (0.0, 0.06),
     "Ti": (0.0, 0.12),
+    "B": (0.0, 0.005),
 }
 
 #: Screening flag of the tool specification, not a code limit.
@@ -98,9 +121,9 @@ REFERENCES = (
     "from secondary public sources, equation number not established.",
     "ISO/TR 17844:2004 Welding - Comparison of standardised methods for the avoidance "
     "of cold cracks (CE as method A, CET as method B of EN 1011-2).",
-    "International Institute of Welding, Doc. IX-535-67 (CE(IIW)).",
+    "International Institute of Welding, Doc. IX-535-67 (CE(IIW)) (document number assumed).",
     "Ito, Y. and Bessyo, K. (1968). Weldability formula of high strength steels "
-    "related to heat-affected zone cracking. IIW Doc. IX-576-68 (Pcm).",
+    "related to heat-affected zone cracking. IIW Doc. IX-576-68 (Pcm) (document number assumed).",
 )
 
 
@@ -125,15 +148,6 @@ class WeldPreheatResult:
     references: tuple[str, ...] = REFERENCES
 
 
-def _number(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
-
-
 def _composition(composition: Mapping[str, float]) -> dict[str, float]:
     if not isinstance(composition, Mapping):
         raise ValueError("composition must be a mapping of element to weight %")
@@ -145,10 +159,9 @@ def _composition(composition: Mapping[str, float]) -> dict[str, float]:
         raise ValueError(f"composition is missing {missing} (give 0 for an element that is absent)")
     out = {}
     for element, value in composition.items():
-        v = _number(f"composition[{element!r}]", value)
-        if v < 0.0 or v >= 100.0:
-            raise ValueError(f"composition[{element!r}] must be between 0 and 100 weight %")
-        out[element] = v
+        out[element] = validate.in_range(
+            f"composition[{element!r}] (weight %)", value, 0.0, 100.0, high_inclusive=False
+        )
     return out
 
 
@@ -205,13 +218,9 @@ def weld_preheat(
     if method != "en1011-2-cet":
         raise ValueError("method must be 'en1011-2-cet' (other methods are not established here)")
     comp = _composition(composition)
-    d = _number("plate_thickness_mm", plate_thickness_mm)
-    q = _number("heat_input_kj_per_mm", heat_input_kj_per_mm)
-    hd = _number("diffusible_hydrogen_ml_per_100g", diffusible_hydrogen_ml_per_100g)
-    for name, v in (("plate_thickness_mm", d), ("heat_input_kj_per_mm", q),
-                    ("diffusible_hydrogen_ml_per_100g", hd)):
-        if v <= 0.0:
-            raise ValueError(f"{name} must be positive")
+    d = validate.positive("plate_thickness_mm", plate_thickness_mm)
+    q = validate.positive("heat_input_kj_per_mm", heat_input_kj_per_mm)
+    hd = validate.positive("diffusible_hydrogen_ml_per_100g", diffusible_hydrogen_ml_per_100g)
 
     ce = carbon_equivalent_iiw(comp)
     p = pcm(comp)
@@ -232,14 +241,14 @@ def weld_preheat(
     for name, v in (("cet", cet), ("plate_thickness_mm", d),
                     ("diffusible_hydrogen_ml_per_100g", hd), ("heat_input_kj_per_mm", q)):
         lo, hi = CET_METHOD_RANGES[name]
-        if not lo <= v <= hi:
+        if not (within_limit(lo, v) and within_limit(v, hi)):
             in_range = False
             warnings.append(f"{name} = {v:g} is outside the method range {lo:g} to {hi:g}")
     for element, (lo, hi) in CET_COMPOSITION_LIMITS.items():
-        if element in comp and not lo <= comp[element] <= hi:
+        if element in comp and not (within_limit(lo, comp[element]) and within_limit(comp[element], hi)):
             in_range = False
             warnings.append(f"{element} = {comp[element]:g} % is outside the CET composition range {lo:g} to {hi:g} %")
-    if ce > CE_IIW_SCREENING_FLAG:
+    if not within_limit(ce, CE_IIW_SCREENING_FLAG):
         warnings.append(
             f"CE(IIW) = {ce:.3f} exceeds the screening flag {CE_IIW_SCREENING_FLAG:.2f} "
             "of the tool specification (not a code limit)"
@@ -247,7 +256,7 @@ def weld_preheat(
     notes: list[str] = []
     if "B" not in comp:
         notes.append("B not given: the 5 B term of Pcm is omitted")
-    unchecked = [e for e in ("Nb", "Ti") if e not in comp]
+    unchecked = [e for e in OPTIONAL_ELEMENTS if e not in comp]
     if unchecked:
         notes.append(f"{', '.join(unchecked)} not given: not checked against the CET composition range")
 

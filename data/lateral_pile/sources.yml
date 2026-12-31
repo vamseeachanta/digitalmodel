@@ -58,25 +58,58 @@ sources:
     edition: August 1993
     locator: >-
       Chapter 3, Response of Stiff Clay below the Water Surface, pp. 328-335:
-      Eqs. 3.14-3.22 (static), Eqs. 3.23-3.26 (cyclic), Fig. 3.7 (A_s, A_c),
-      Table 3.2 (k), Table 3.3 (eps50); Response of Stiff Clay above the
-      Water Table, pp. 336-339: step 2 (Eqs. 3.8-3.9 with average c and
+      Eqs. 3.14-3.22 (static), Eqs. 3.23-3.26 (cyclic), Fig. 3.7 (A_s, A_c;
+      p. 330), Table 3.2 (k, static and cyclic) and Table 3.3 (eps50): Tables
+      3.2 and 3.3 on p. 331 (PDF page 353), read first-hand 2026-12-26, with the
+      Table 3.2 footnote averaging su to 5 pile diameters; Response of Stiff
+      Clay above the Water Table, pp. 336-339: step 2 (Eqs. 3.8-3.9 with average c and
       J = 0.5), Eq. 3.10 (p. 326), Eq. 3.27 and step 5 (static), Eqs.
       3.28-3.29 (cyclic); equations read from the page images (PDF SHA-256
       dbe590e3...c5243a4)
     url: https://rosap.ntl.bts.gov/view/dot/40955/dot_40955_DS1.pdf
     retrieved: 2026-12-25
-    licence: U.S. government work (public domain)
+    licence: >-
+      Public access via ROSA P. The manual carries a copyright notice and
+      requires departmental approval for reproduction, translation or
+      distribution (printed p. 2).
     evidence: >-
       tests/geotechnical/test_reese_stiff_clay_py_7317.py,
-      tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
+      tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py,
+      tests/geotechnical/test_reese_stiff_clay_table_average_7317.py
+  caltrans-py-2026:
+    publisher: California Department of Transportation, Geotechnical Services
+    title: Geotechnical Design Parameters for p-y Curves
+    edition: September 2026
+    locator: page 5, Table 4 (eps50 by average su, psf; cites the LPILE Technical Manual)
+    url: https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/20260715_geotechnicaldesign_parametersfor_p-y_curves-a11y.pdf
+    retrieved: 2026-12-25
+    licence: state government publication; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  openseespy-reese-stiff-clay:
+    publisher: OpenSeesPy documentation
+    title: ReeseStiffClayBelowWS
+    edition: latest, read 2026-12-25
+    locator: tables of static k_s and eps50 by average su (ton/ft^2), linking FHWA-SA-91-048 p. 328
+    url: https://openseespydoc.readthedocs.io/en/latest/src/ReeseStiffClayBelowWS.html
+    retrieved: 2026-12-25
+    licence: open documentation; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  bentley-staad-soil-section:
+    publisher: Bentley Systems
+    title: STAAD Foundation Advanced Help v18, Soil Section page
+    edition: v18, read 2026-12-25
+    locator: Table 1 (eps50) and Table 2 (k_s static, k_c cyclic) by average su (ksf), from USACE EI 02C097
+    url: https://docs.bentley.com/LiveContent/web/STAAD%20Foundation%20Advanced%20Help-v18/en/PLT_DRILLED_SOIL_SECTIONS.html
+    retrieved: 2026-12-25
+    licence: public help page; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
   welch-reese-1972:
     publisher: Center for Highway Research, The University of Texas at Austin
-    title: Welch, R.C. and Reese, L.C., Lateral Load Behavior of Drilled Shafts, Research Report No. 3-5-65-99
+    title: Welch, R.C. and Reese, L.C., Lateral Load Behavior of Drilled Shafts, Research Report No. 89-10
     edition: May 1972
-    locator: report not read in this run; equations cited through fhwa-sa-91-048 (reference list entry)
-    url: not retrieved in this run
-    retrieved: not retrieved in this run
+    locator: Research Project 3-5-65-89, static curve cited through fhwa-sa-91-048 (reference list entry); cyclic curve read from the report page images in digitalmodel PR 8859, Research Report 89-10, Eq. 9.6 (p. 89), Eq. 10.8 (p. 103), Fig. 7.15d (p. 67), Fig. 9.2a (p. 87)
+    url: https://library.ctr.utexas.edu/digitized/texasarchive/phase1/89-10-chr.pdf
+    retrieved: not recorded
     licence: not established; cited as fact
     evidence: tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
   reese-1997:
@@ -148,6 +181,30 @@ sources:
     retrieved: not retrieved
     licence: not checked in this run
     evidence: tests/geotechnical/test_pisa_py_7317.py
+  burd-pisa-sand:
+    publisher: Emerald Publishing (Géotechnique)
+    title: "Burd et al., PISA design model for monopiles for offshore wind turbines: application to a marine sand"
+    edition: Géotechnique 70(11), 1048-1066 (2020)
+    locator: >-
+      Tables 2 and 3 and equation (7) for void ratio and small-strain modulus.
+      Tables 4, 6 and 7 for geometry, calibration and the 1D load comparison.
+    url: https://doi.org/10.1680/jgeot.18.P.277
+    retrieved: "2026-12-29"
+    licence: CC BY 4.0
+    evidence: tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py
+  burd-pisa-layered:
+    publisher: Emerald Publishing (Géotechnique)
+    title: Burd et al., Application of the PISA design model to monopiles embedded in layered soils
+    edition: Géotechnique 70(11), 1067-1082 (2020)
+    locator: >-
+      Tables 1 and 2, pp. 1070 and 1072, C1 geometry and homogeneous Dunkirk
+      sand 3D loads. Table 12, p. 1081, Bothkennar clay calibration.
+    url: https://doi.org/10.1680/jgeot.20.PISA.009
+    retrieved: "2026-12-29"
+    licence: CC BY 4.0
+    evidence: >-
+      tests/geotechnical/test_pisa_bothkennar_7317.py and
+      tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py
   matlock-reese-1960:
     publisher: American Society of Civil Engineers
     title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)

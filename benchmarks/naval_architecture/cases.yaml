@@ -287,7 +287,7 @@ cases:
     ref: NIST SP 811 (2008), Appendix B.8, pound per gallon (US) = 1.198264 E+02 kg/m3 (exact lb and gal definitions)
   hand_calculation: >-
     10 x 0.45359237 kg / 0.003785411784 m3 = 1198.264273 kg/m3. The module constant
-    119.826426627972 differs by 6e-9 relative, inside the tolerance.
+    is derived from the same exact definitions (#6147).
 
 - id: hydrostatics-psi-to-pa
   function: digitalmodel.hydrostatics.fluid_column:psi_to_pa

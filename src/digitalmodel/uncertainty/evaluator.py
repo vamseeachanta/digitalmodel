@@ -43,7 +43,9 @@ def run_matrix(
             raise TypeError(f"Evaluator row {row_index} did not return a mapping")
         combined = dict(sample)
         for key, value in outputs.items():
-            if not isinstance(value, Real) or not math.isfinite(float(value)):
+            # bool is a Real subclass; a pass/fail flag is not a scalar result.
+            if (isinstance(value, bool) or not isinstance(value, Real)
+                    or not math.isfinite(float(value))):
                 raise ValueError(
                     f"Evaluator output {key!r} at row {row_index} must be a finite scalar"
                 )

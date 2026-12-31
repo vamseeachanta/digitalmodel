@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report on the core PipeSizing class: public method inventory, a synthetic single pipe and pipe-in-pipe section worked by hand, the coated legacy mass and weight chain worked by hand and a wall-thickness sweep. Two defects fixed: a pipe-in-pipe system raised KeyError because the equivalent-pipe record it updated did not exist (F1), and the coated and buoyancy legacy chain raised NameError on an unbound sectionProperties call (F2).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

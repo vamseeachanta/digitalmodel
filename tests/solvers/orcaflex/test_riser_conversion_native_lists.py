@@ -98,6 +98,17 @@ def test_typed_coefficient_edits_land_in_native_cells(tmp_path):
     assert "CdAxial" not in emitted
 
 
+def test_axial_added_mass_edit_lands_in_native_ca_cell(tmp_path):
+    """An authored axial Ca reaches native Ca cell 2 through the fallback (#7290)."""
+    spec = _a01_with_cells("Ca", [1.0, None, 0.0])
+    upgraded = upgrade_spec(spec, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert line_type["axial_added_mass_coefficient"] == 0.0
+    line_type["axial_added_mass_coefficient"] = 0.4
+    objects = _generated(upgraded, tmp_path / "axial_ca")["20_generic_objects.yml"]
+    assert objects["LineTypes"][0]["Ca"] == [1.0, None, 0.4]
+
+
 def test_axial_drag_on_scalar_cd_writes_native_list(tmp_path):
     """A scalar fallback Cd plus an authored axial value becomes [n, ~, a]."""
     spec = deepcopy(_spec("a01_catenary_riser"))

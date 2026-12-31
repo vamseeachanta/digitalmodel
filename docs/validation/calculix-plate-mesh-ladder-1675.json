@@ -1,0 +1,44 @@
+{
+  "issue": "https://github.com/vamseeachanta/digitalmodel/issues/1675",
+  "date": "2026-12-26",
+  "scope": "Mesh ladder of the plate-with-hole Kt on the fixed 200 mm domain of run_plate_validation; the rim mesh size (Gmsh Threshold SizeMin) halves from 2.5 mm to 0.3125 mm. The 8 mm global size, load, supports and the max |sxx| within 3 r read-out are unchanged.",
+  "base_commit": "d9d15b76f3f2175468a8679c55171429c9efc2b3",
+  "environment": {
+    "platform": "linux-64, isolated cloud sandbox scratch environment (micromamba, conda-forge)",
+    "python": "3.12.3",
+    "packages": {
+      "calculix": {"version": "2.23", "build": "pl5321h92dc11e_8", "channel": "conda-forge"},
+      "gmsh": {"version": "4.15.2", "channel": "conda-forge", "python_module": "gmsh.py of the conda-forge package"}
+    },
+    "commercial_solver_loaded": false
+  },
+  "criterion": {
+    "quantity": "percent change of Kt over the last two meshes",
+    "limit_pct": 2,
+    "basis": "screening limit chosen for this ladder, the same 2 % as the #6788 deck-patch criterion; not a code requirement"
+  },
+  "ladder": {
+    "rim_sizes_mm": [2.5, 1.25, 0.625, 0.3125],
+    "hole_sxx_mpa": [265.628, 298.715, 307.775, 315.022],
+    "kt": [2.65628, 2.98715, 3.07775, 3.15022],
+    "n_nodes": [3940, 15727, 60977, 388647],
+    "n_elements": [11396, 46537, 181908, 1676303],
+    "element_type": "C3D4",
+    "step_time_last_converged": [1.0, 1.0, 1.0, 1.0],
+    "solve_time_s": [1.0, 5.7, 28.8, 454.3],
+    "changes_pct": [11.076, 2.944, 2.3],
+    "observed_order_last_three": 0.322,
+    "observed_order_basis": "Celik et al. (2008), J. Fluids Eng. 130(7) 078001, Eqs. 3 and 4 with constant r = 2"
+  },
+  "status": "NOT_ESTABLISHED",
+  "findings": [
+    "The 1.25 mm row (the default r/8) reproduces the native qualification receipt: sigma_xx 298.715 MPa, 15727 nodes, 46537 elements.",
+    "Kt rises at every refinement and changes by 2.944 % and then 2.3 % over the last two pairs of meshes, above the 2 % limit. The 0.43 % agreement of Kt = 2.987 with 3.0 at r/8 is therefore not mesh-independent.",
+    "The observed order 0.322 is far below the formal order of 1 for linear-tetrahedron stresses, so the ladder is not in the asymptotic range and no Richardson-extrapolated Kt is reported."
+  ],
+  "not_established": [
+    "A converged Kt: the read-out is the largest nodal |sxx| within 3 r on C3D4 elements, and its rise past 3.0 is not separated into finite-width effect and nodal extrapolation at the rim.",
+    "A finite-width (W/d = 10) gross-section Kt reference with a read source.",
+    "A quadratic-element (C3D10) ladder, which would give the formal order 2 check."
+  ]
+}

@@ -34,6 +34,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate
+
 EXAMPLE = (Path(__file__).resolve().parents[4] / "docs" / "domains" / "orcaflex"
            / "examples" / "modular" / "F06" / "F06 Spool piece manoeuvring")
 SOURCE = ("Orcina example F06, Spool piece manoeuvring (modular YAML in the model library: "
@@ -43,8 +45,16 @@ _KPA = 1000.0  # kPa to Pa
 _SECTIONS_KEY = "LineType, Length, TargetSegmentLength, PreBendBendAngle, PreBendBendAxisDirection"
 
 
+class _F06Loader(yaml.SafeLoader):
+    def resolve(self, kind, value, implicit):
+        # YAML 1.1 would convert a time like 12:30 to the integer 750.
+        if kind is yaml.ScalarNode and ":" in value:
+            return self.DEFAULT_SCALAR_TAG
+        return super().resolve(kind, value, implicit)
+
+
 def _part(folder: Path, name: str) -> dict[str, Any]:
-    return yaml.safe_load((folder / "includes" / name).read_text(encoding="utf-8"))
+    return yaml.load((folder / "includes" / name).read_text(encoding="utf-8"), Loader=_F06Loader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -63,6 +73,8 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     line = _named(_part(folder, "07_lines.yml")["Lines"], "Spool")
     types = _part(folder, "05_line_types.yml")["LineTypes"]
     rows = line[_SECTIONS_KEY]
+    if not rows or any(not isinstance(row, list) or len(row) < 4 for row in rows):
+        raise ValueError("each spool section requires a length and a pre-bend angle")
     names = {row[0] for row in rows}
     pipe_types = [_named(types, name) for name in sorted(names)]
     keys = ("OD", "ID", "MaterialDensity", "E", "PoissonRatio", "CoatingThickness",
@@ -70,15 +82,31 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     if any(t[k] != pipe_types[0][k] for t in pipe_types for k in keys):
         raise ValueError("spool line types differ in section or material")
     pipe_type = pipe_types[0]
+    thickness = validate.non_negative("CoatingThickness", pipe_type["CoatingThickness"])
+    coating_density = 0.0
+    if thickness:
+        try:
+            densities = {validate.positive("CoatingMaterialDensity", t.get("CoatingMaterialDensity"))
+                         for t in pipe_types}
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if len(densities) != 1:
+            raise ValueError("spool line types differ in coating density")
+        coating_density = densities.pop() * _TE
     legs = []
     for row in rows:
-        length = float(row[1])
-        angle = float(row[3]) if len(row) > 3 and row[3] is not None else 0.0
+        try:
+            length = validate.positive("section length", row[1])
+            angle = validate.finite("pre-bend angle", row[3])
+            if angle:
+                axis = validate.finite("pre-bend axis", row[4] if len(row) > 4 else None)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         if angle == 0.0:
             legs.append({"kind": "straight", "length_m": length})
         else:
             legs.append({"kind": "bend", "length_m": length, "bend_angle_deg": angle,
-                         "bend_axis_direction_deg": float(row[4]),
+                         "bend_axis_direction_deg": axis,
                          "bend_radius_m": length / math.radians(angle)})
     od, id_ = float(pipe_type["OD"]), float(pipe_type["ID"])
     radii = {round(leg["bend_radius_m"], 9) for leg in legs if leg["kind"] == "bend"}
@@ -87,8 +115,9 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     return {
         "source": SOURCE,
         "pipe": {"od_m": od, "id_m": id_, "wt_m": (od - id_) / 2.0,
-                 "coating_thickness_m": float(pipe_type["CoatingThickness"])},
+                 "coating_thickness_m": thickness},
         "material": {
+            "coating_density_kg_m3": coating_density,
             "steel_density_kg_m3": float(pipe_type["MaterialDensity"]) * _TE,
             "youngs_modulus_pa": float(pipe_type["E"]) * _KPA,
             "poisson_ratio": float(pipe_type["PoissonRatio"]),
@@ -118,7 +147,8 @@ def f06_section(row: dict[str, Any], *, gravity_m_s2: float) -> dict[str, Any]:
         "source": row["source"],
         "coating_thickness_m": row["pipe"]["coating_thickness_m"],
         "pipe_density_kg_m3": row["material"]["steel_density_kg_m3"],
-        "coating_density_kg_m3": 0.0,
+        "coating_density_kg_m3": (row["material"]["coating_density_kg_m3"]
+                                  if row["pipe"]["coating_thickness_m"] else 0.0),
         "contents_density_kg_m3": water,
         "water_density_kg_m3": water,
         "youngs_modulus_pa": row["material"]["youngs_modulus_pa"],

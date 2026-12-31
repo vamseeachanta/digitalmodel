@@ -25,6 +25,8 @@ Line data are invented example inputs (generic 0.1 m line), not a product.
 from __future__ import annotations
 
 import math
+import re
+from pathlib import Path
 
 import pytest
 
@@ -39,7 +41,7 @@ from digitalmodel.parametrics.case_spec_moordyn import (
 G = 9.80665  # m/s^2
 RHO = 1025.0  # kg/m^3, example input
 DEPTH = 100.0  # m, example input
-H, T, HEADING = 4.0, 20.0, 30.0  # m, s, deg; example inputs (k h is about 1.1)
+H, T, HEADING = 4.0, 20.0, 30.0  # m, s, deg; example inputs (k h is about 1.2)
 
 
 def wave_case(wave):
@@ -162,3 +164,123 @@ def test_unsupported_or_incomplete_waves_are_refused(wave, message):
 def test_static_solve_refuses_a_wave_case():
     with pytest.raises(CaseSpecError, match="static"):
         static_fairlead_loads(wave_case(WAVE))
+
+
+def test_stated_kh_matches_the_dispersion_relation():
+    # omega = 2 pi / 20 = 0.314159 rad/s, omega^2 / g = 0.010064 1/m, and
+    # k tanh(100 k) = 0.010064 gives k = 0.0120503 1/m, so k h = 1.205
+    # (L = 521.4 m against L0 = 624.3 m in deep water). Follow-up to #7710.
+    kh = wavenumber(2.0 * math.pi / T, DEPTH) * DEPTH
+    assert kh == pytest.approx(1.2050297, abs=1e-6)
+    root = Path(__file__).resolve().parents[3]
+    stated = {
+        "docs": re.search(
+            r"\(k h about ([0-9.]+)\)",
+            (root / "docs/domains/analysis-inputs/case-spec.md").read_text(encoding="utf-8"),
+        ),
+        "test": re.search(
+            r"\(k h is about ([0-9.]+)\)", Path(__file__).read_text(encoding="utf-8")
+        ),
+    }
+    for where, match in stated.items():
+        assert match is not None, where
+        assert float(match.group(1)) == round(kh, 1), where
+
+
+@pytest.mark.parametrize("field", ["current", "wave"])
+def test_companion_conflict_keeps_first_deck_loads(tmp_path, field):
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(dict(WAVE, height_m=6))
+    case["environment"]["current"] = dict(surface_speed_m_s=2, heading_deg=0, profile=[[0, 1], [100, .5]])
+    write_moordyn_input(case, tmp_path / "a.txt")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    case["environment"][field]["height_m" if field == "wave" else "surface_speed_m_s"] = 1
+    with pytest.raises(CaseSpecError, match="conflicting"):
+        write_moordyn_input(case, tmp_path / "b.txt")
+    assert before == {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+
+def test_documented_initial_join():
+    from digitalmodel.parametrics import case_spec_moordyn as writer
+
+    assert "level run" in writer.__doc__ and "straight incline" in writer.__doc__
+    assert writer._initial_join([0, 0, -150], [760, 0, 0], 800, 300) == [300, 0, -150]
+
+
+def test_hard_linked_deck_keeps_wave_frequencies(tmp_path):
+    # #8944 review round 2, point 2: a deck path that is a hard link to the
+    # companion must not overwrite the frequency rows.
+    import os
+
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(WAVE)
+    write_moordyn_input(case, tmp_path / "deck.txt")
+    companion = tmp_path / "wave_frequencies.txt"
+    before = companion.read_bytes()
+    os.link(companion, tmp_path / "alias.txt")
+    with pytest.raises(CaseSpecError, match="same file"):
+        write_moordyn_input(case, tmp_path / "alias.txt")
+    assert companion.read_bytes() == before
+
+
+@pytest.mark.parametrize("hard_links", [True, False])
+def test_companion_created_by_a_concurrent_writer_is_checked(tmp_path, monkeypatch, hard_links):
+    # #8944 review round 3, point 2: a second writer publishes a 2 m wave's
+    # frequency file after this call's conflict checks. The 6 m deck must be
+    # refused, not paired with the 1 m amplitude rows.
+    from digitalmodel.parametrics.case_spec_moordyn import (
+        to_moordyn_wave_frequencies,
+        write_moordyn_input,
+    )
+
+    companion = tmp_path / "wave_frequencies.txt"
+    other = to_moordyn_wave_frequencies(wave_case(dict(WAVE, height_m=2)))
+    exists = Path.exists
+    raced = []
+
+    def exists_then_race(self, *args, **kwargs):
+        result = exists(self, *args, **kwargs)
+        if self == companion and not raced:
+            raced.append(True)
+            companion.write_text(other, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(Path, "exists", exists_then_race)
+    if not hard_links:
+        def no_link(*args):
+            raise PermissionError("no hard links on this file system")
+
+        monkeypatch.setattr("os.link", no_link)
+    with pytest.raises(CaseSpecError, match="conflicting"):
+        write_moordyn_input(wave_case(dict(WAVE, height_m=6)), tmp_path / "b.txt")
+    assert raced
+    assert companion.read_text(encoding="utf-8") == other
+    assert not (tmp_path / "b.txt").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["wave_frequencies.txt"]
+
+
+def test_concurrent_identical_writers_share_one_companion(tmp_path, monkeypatch):
+    from digitalmodel.parametrics.case_spec_moordyn import (
+        to_moordyn_wave_frequencies,
+        write_moordyn_input,
+    )
+
+    case = wave_case(WAVE)
+    companion = tmp_path / "wave_frequencies.txt"
+    same = to_moordyn_wave_frequencies(case)
+    exists = Path.exists
+    raced = []
+
+    def exists_then_race(self, *args, **kwargs):
+        result = exists(self, *args, **kwargs)
+        if self == companion and not raced:
+            raced.append(True)
+            companion.write_text(same, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(Path, "exists", exists_then_race)
+    write_moordyn_input(case, tmp_path / "b.txt")
+    assert companion.read_text(encoding="utf-8") == same
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["b.txt", "wave_frequencies.txt"]

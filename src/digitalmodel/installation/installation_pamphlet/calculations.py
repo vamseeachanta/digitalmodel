@@ -279,7 +279,7 @@ def assess_lifts(
     vessel_name = vessel_info["name"]
     rows: list[dict[str, Any]] = []
     for it in items:
-        te = float(it["mass_air_te"])
+        te = _v.positive("mass_air_te", it["mass_air_te"])
         req = vs.LiftRequirement(
             weight_te=te, radius_m=float(radius_m), daf=daf, lift_location=lift_location
         )
@@ -587,7 +587,8 @@ def compute_splashzone_envelope(
             key=lambda x: x[0],
         )[1]
         key = f"{round(tp, 1):.1f}"
-        hs_by_tp[key] = round(hs, 2)
+        # For inertia alone the published centimetre must not exceed W / DAF.
+        hs_by_tp[key] = math.floor(hs * 100) / 100 if a == 0.0 else round(hs, 2)
         gov_by_tp[key] = gov
 
     return {
@@ -597,6 +598,8 @@ def compute_splashzone_envelope(
         "bottom_area_m2": a_bottom,
         "daf": float(snap_daf),
         "v_lowering_ms": v_low,
+        # Unrounded force balance for the live monitor at arbitrary periods.
+        "snap_model": {"k_qs": k_qs, "k_in": k_in, "v_low": v_low, "target": target},
         "hs_by_tp": hs_by_tp,
         "gov_by_tp": gov_by_tp,
     }

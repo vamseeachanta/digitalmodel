@@ -3,7 +3,7 @@
 Source: Granherne Inc, "New Touch Down Zone (TDZ) Solutions for Steel Catenary
 Risers (SCRs)", JIP summary report to the US Minerals Management Service and
 PHMSA, March 2008, BSEE Technical Assessment Program file 494aa.pdf. Values
-are the Table 4.1 entries (page 4-1) and the Figure 4.1 caption (page 4-2),
+are the Table 4.1 entries (page 4-1) and the Figure 4.2 (page 4-2),
 read from the report on 25 Dec 2026. The imperial values are the report's
 primary values; the SI values printed beside them are rounded by the report.
 
@@ -112,7 +112,9 @@ def test_paper_row_holds_table_2_values() -> None:
 def test_hang_off_angle_and_pressure_only_where_the_report_gives_them() -> None:
     rows = {row["id"]: row for row in load_scr_design_bases(DATA)}
     production = rows["mms-tdz-gom-semisub-production"]
-    assert production["hang_off_angle_from_vertical_deg"] == 20.0  # Figure 4.1 caption
+    assert "Figure 4.2" in production["citation"]["page"]
+    assert "100 m titanium segment" in production["citation"]["page"]
+    assert production["hang_off_angle_from_vertical_deg"] == 20.0  # Figure 4.2
     assert production["internal_pressure_psi"] == 10000.0  # Section 4.2
     for key in ("mms-tdz-gom-semisub-oil-export", "mms-tdz-woa-fpso-production"):
         assert rows[key]["hang_off_angle_from_vertical_deg"] is None
@@ -130,7 +132,7 @@ def test_cited_ranges_over_the_bases() -> None:
     assert ranges["wall_thickness_m"] == pytest.approx((16.7e-3, 1.25 * INCH), rel=1e-12)
     # D/t: 10.75/1.25 = 8.6 (GOM production) to 24/0.938 = 25.586 (export).
     assert ranges["od_over_wall"] == pytest.approx((8.6, 24.0 / 0.938), rel=1e-12)
-    # 12 deg (paper, Table 2) to 20 deg (GOM production, Figure 4.1 caption).
+    # 12 deg (paper, Table 2) to 20 deg (GOM production, Figure 4.2).
     assert ranges["hang_off_angle_from_vertical_deg"] == (12.0, 20.0)
     assert ranges["hang_off_row_count"] == 2
     assert ranges["host_types"] == ("fpso", "semisubmersible")
@@ -200,3 +202,26 @@ def test_ranges_refuse_rows_without_an_od() -> None:
     assert len(rows) == 1
     with pytest.raises(ValueError, match="with an OD"):
         cited_design_basis_ranges(rows)
+
+
+def test_ranges_take_the_paper_od_from_its_nominal_size_when_asked() -> None:
+    # Opt-in: the paper's 8 in nominal size read as NPS 8, OD 8.625 in per the
+    # ASME B36.10M table in digitalmodel.materials.line_pipe.
+    rows = load_scr_design_bases(DATA)
+    ranges = cited_design_basis_ranges(rows, od_from_nominal_size=True)
+    assert ranges["od_m"] == pytest.approx((8.625 * INCH, 24.0 * INCH), rel=1e-12)
+    assert ranges["od_row_count"] == 4
+    assert ranges["od_from_nominal_size_row_ids"] == (PAPER_ROW_ID,)
+    # 8.625 in / 16.7 mm = 13.118 sits inside the D/t span of the other rows.
+    assert ranges["od_over_wall"] == pytest.approx((8.6, 24.0 / 0.938), rel=1e-12)
+    # The default keeps the cited ODs only.
+    default = cited_design_basis_ranges(rows)
+    assert default["od_row_count"] == 3
+    assert default["od_from_nominal_size_row_ids"] == ()
+
+
+def test_ranges_refuse_a_nominal_size_outside_the_nps_table() -> None:
+    rows = load_scr_design_bases(DATA)
+    _paper(rows)["nominal_size_in"] = 7.0
+    with pytest.raises(ValueError, match="NPS"):
+        cited_design_basis_ranges(rows, od_from_nominal_size=True)

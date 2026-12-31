@@ -12,7 +12,7 @@ import math
 from digitalmodel.citations.schema import Citation, CitedValue
 from digitalmodel.infrastructure.utils.pipe_friction import swamee_jain_friction_factor
 from digitalmodel.materials.line_pipe import list_nps, od_for_nps, wt_for_schedule
-from ._basis import citations, positive, nonnegative
+from ._basis import as_python, citations, positive, nonnegative
 from .pressure import PressureDesign, ThicknessResult, pressure_thickness
 
 
@@ -96,9 +96,9 @@ def _validate(flow: Flow, velocity_limit_m_s: float) -> None:
     ):
         raise ValueError("elevation_change_m must be a finite number")
     nonnegative(elevation_magnitude=abs(flow.elevation_change_m))
-    if flow.phase != "two_phase":
+    if flow.phase != "two_phase" or flow.viscosity_pa_s is not None:
         positive(viscosity_pa_s=flow.viscosity_pa_s)
-    else:
+    if flow.phase == "two_phase":
         positive(erosional_c_us=flow.erosional_c_us)
         if (
             not isinstance(flow.erosional_c_basis, str)
@@ -127,13 +127,22 @@ def _isothermal_outlet(
     acceleration/vena-contracta choking is not resolved. The upper-pressure
     root is bracketed between isothermal critical p=sqrt(G²*RT) and p1.
     """
-    b = (density * velocity) ** 2 * (p1 / density)
+    positive(p1=p1, density=density, velocity=velocity)
+    nonnegative(resistance=resistance)
+    p1, density, velocity, resistance = map(as_python, (p1, density, velocity, resistance))
+    mass_flux = density * velocity
+    b = mass_flux * mass_flux * (p1 / density)
+    p1_squared = float(p1) * p1
+    if not math.isfinite(p1_squared) or not math.isfinite(b):
+        raise ValueError("isothermal pressure terms overflowed a float")
+    if not p1_squared or not b:
+        raise ValueError("isothermal pressure terms underflowed a float")
     critical = math.sqrt(b)
     if critical >= p1:
         raise ValueError("inlet reaches isothermal choking; increase candidate size")
 
     def residual(p2):
-        return p1 * p1 - p2 * p2 - b * (resistance + 2 * math.log(p1 / p2))
+        return p1_squared - p2 * p2 - b * (resistance + 2 * math.log(p1 / p2))
 
     if residual(critical) <= 0:
         raise ValueError(
@@ -149,6 +158,14 @@ def _isothermal_outlet(
     return (lo + hi) / 2
 
 
+def _check_finite(name: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(
+            f"{name} overflowed a float ({value!r}); check flow, length, K, "
+            "elevation, density, viscosity and C"
+        )
+
+
 def _finite_result(result: "LineResult") -> "LineResult":
     """Refuse a result that overflowed a float (#7112 F13); never return inf or NaN."""
     for name in (
@@ -160,11 +177,8 @@ def _finite_result(result: "LineResult") -> "LineResult":
         "erosional_velocity_m_s",
     ):
         value = getattr(result, name)
-        if value is not None and not math.isfinite(value):
-            raise ValueError(
-                f"{name} overflowed a float ({value!r}); check flow, length, K, "
-                "elevation, density, viscosity and C"
-            )
+        if value is not None:
+            _check_finite(name, value)
     return result
 
 
@@ -207,14 +221,16 @@ def evaluate_line(
         raise ValueError("schedule must be a nonempty catalog label")
     wall = wt_for_schedule(nps, schedule) * 0.0254
     diameter = od_for_nps(nps) * 0.0254 - 2 * wall
-    velocity = 4 * flow.flow_m3_s / (math.pi * diameter**2)
+    velocity_limit_m_s = as_python(velocity_limit_m_s)
+    density = as_python(flow.density_kg_m3)
+    # Python number: 4 * Q in a NumPy int64 flow wraps (2**62 + 1 gives 4).
+    velocity = 4 * as_python(flow.flow_m3_s) / (math.pi * diameter**2)
     notes = []
     if flow.phase == "two_phase":
-        erosional = (
-            0.3048
-            * flow.erosional_c_us
-            / math.sqrt(flow.density_kg_m3 / 16.01846337396)
-        )
+        density_us = density / 16.01846337396
+        if not density_us:
+            raise ValueError("density_kg_m3 underflows in the erosional velocity check")
+        erosional = 0.3048 * as_python(flow.erosional_c_us) / math.sqrt(density_us)
         notes.extend(
             (
                 flow.erosional_c_basis,
@@ -239,8 +255,8 @@ def evaluate_line(
             tuple(notes),
             refs,
         ))
-    reynolds = flow.density_kg_m3 * velocity * diameter / flow.viscosity_pa_s
-    relative_roughness = flow.roughness_m / diameter
+    reynolds = density * velocity * diameter / as_python(flow.viscosity_pa_s)
+    relative_roughness = as_python(flow.roughness_m) / diameter
     if relative_roughness > 0.01:
         raise ValueError("relative roughness exceeds Swamee-Jain screening range .01")
     friction = swamee_jain_friction_factor(reynolds, relative_roughness)
@@ -261,17 +277,23 @@ def evaluate_line(
         notes.append(
             "Hydraulically smooth approximation outside stated relative-roughness fit range."
         )
-    resistance = friction * flow.length_m / diameter + flow.fittings_k
-    dp = resistance * flow.density_kg_m3 * velocity**2 / 2
+    resistance = friction * as_python(flow.length_m) / diameter + as_python(flow.fittings_k)
+    velocity_squared = velocity * velocity
+    _check_finite("velocity squared", velocity_squared)
+    dp = resistance * density * velocity_squared / 2
+    _check_finite("pressure_drop_pa", dp)
+    if not velocity_squared:
+        raise ValueError("velocity squared underflows a float")
     p2 = None
     method = "darcy_weisbach"
     if flow.phase == "liquid":
-        dp += flow.density_kg_m3 * 9.80665 * flow.elevation_change_m
+        dp += density * 9.80665 * as_python(flow.elevation_change_m)
     else:
-        p1 = flow.inlet_pressure_pa_abs
+        # Python number: p1 * p1 in a NumPy uint32/int32 inlet pressure wraps.
+        p1 = as_python(flow.inlet_pressure_pa_abs)
         method = "inlet_density"
         if dp / p1 > 0.10:
-            p2 = _isothermal_outlet(p1, flow.density_kg_m3, velocity, resistance)
+            p2 = _isothermal_outlet(p1, density, velocity, resistance)
             dp = p1 - p2
             method = "isothermal"
         else:
@@ -279,7 +301,7 @@ def evaluate_line(
         velocity *= p1 / p2
         # Isothermal sonic speed sqrt(RT); this also catches high-velocity
         # inlet cases with negligible resistance that bypass method switching.
-        if velocity >= math.sqrt(p1 / flow.density_kg_m3):
+        if velocity >= math.sqrt(p1 / density):
             raise ValueError(
                 "gas outlet reaches isothermal choking; increase candidate size"
             )

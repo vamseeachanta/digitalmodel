@@ -349,7 +349,7 @@ def test_rule_wave_loads_hand_calc():
 def test_rule_wave_loads_flags_short_hull_and_floors_cb():
     x = np.linspace(0.0, 60.0, 61)
     wave = rule_wave_loads(x, beam_m=12.0, block_coefficient=0.45)
-    assert wave.rule_block_coefficient == 0.6   # S11 2.2.1 floor
+    assert wave.rule_block_coefficient == 0.6   # S11.2.2.1 floor
     assert wave.block_coefficient == 0.45
     assert "below the IACS UR S11 applicability range" in wave.applicability_note
 

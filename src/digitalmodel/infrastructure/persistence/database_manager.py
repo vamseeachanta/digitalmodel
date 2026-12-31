@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, exc
 from sqlalchemy.engine import URL, Engine
 from sqlalchemy.pool import QueuePool
 
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
 
 logger = logging.getLogger(__name__)
@@ -584,6 +584,10 @@ class DatabaseManager:
                 - password: Password
                 - port: Port number
                 - connection_string: Optional connection string
+                - pool_size: Optional pool size, a positive whole number
+                  (int, NumPy integer or whole float); absent takes the
+                  db_type default. None, booleans, text, NaN and
+                  fractions raise TypeError or ValueError.
 
         Returns:
             DatabaseManager instance
@@ -605,10 +609,19 @@ class DatabaseManager:
 
         connection_string = db_properties.get('connection_string')
 
+        pool_size = None
+        if 'pool_size' in db_properties:
+            size = db_properties['pool_size']
+            positive('pool_size', size)
+            pool_size = int(size)
+            if size != pool_size:
+                raise ValueError(f"pool_size must be a whole number, got {size!r}")
+
         return cls(
             db_type=db_type,
             config=config,
-            connection_string=connection_string
+            connection_string=connection_string,
+            pool_size=pool_size
         )
 
 

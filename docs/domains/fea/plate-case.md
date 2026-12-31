@@ -81,9 +81,10 @@ averaging. The point order follows
 Nodal RF includes distributed loads. The check recovers reactions by virtual
 work with unit translation and two unit rotations on the boundary, tapering
 to zero across the adjacent cells. Compare force and moment residuals on
-each mesh against 1% of 1000 N and 1% of 1,000,000 N mm. Check positive
-strain energy and pressure work separately. A numerical limit on their
-difference and independent locking sensitivity are **not established**.
+each mesh against 1% of 1000 N and 1% of 1,000,000 N mm. Strain energy
+and ramped pressure work must both be positive and finite. Their absolute
+difference must be at most 1% of the work on each mesh. Independent
+locking sensitivity is **not established**.
 
 Require two successive changes within 2% for w and 5% for each moment and
 the same tolerances against the reference on the finest mesh. For each
@@ -165,6 +166,13 @@ in a linear elastic analysis. These comparisons use displacement and
 stress only. Agreement with CalculiX 2.22 is **not established** because
 that version was unavailable.
 
+The 27 December 2026 CalculiX 2.21 rerun reproduced the six deflections
+and both convergence decisions. The largest energy imbalance occurred on
+the simply supported 16×16 mesh. Strain energy was 46.90498945 N mm and
+ramped pressure work was 46.90381102 N mm. The difference was
+100 × |46.90498945 − 46.90381102| / 46.90381102 = **0.00251%**, below 1%.
+The largest clamped imbalance was 0.00111% on the 8×8 mesh.
+
 ### Hand check and sampling
 
 Use the same square, pressure, thickness, modulus and Poisson's ratio as
@@ -219,7 +227,7 @@ For completed runs, pass `simply_supported=` and `clamped=` lists of
 `PlateResult` from `read_plate_result` in 8, 16, 32 order. The table checks
 the full ladders before displaying the finest values and convergence status.
 To repeat the six solves with Python 3.12, run these commands from the
-repository root with CalculiX 2.21 or 2.22 on the search path.
+repository root with CalculiX 2.21, 2.22 or 2.23 on the search path.
 
 ```sh
 ccx -v  # Version 2.21 returns status 201 for this probe.
@@ -305,3 +313,7 @@ explicit skips for the four native comparisons.
 ```sh
 python -m pytest -rs tests/structural/mesh_machine/test_beam_strip.py tests/solvers/calculix/test_strip_native.py
 ```
+
+## Continual improvement
+
+Compare the energy balance and deflection history across solver versions on finer meshes before assigning a convergence result to either support.

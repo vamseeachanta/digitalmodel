@@ -6,7 +6,7 @@
     {
       "id": "gom_generic_nc_clay",
       "soil_type": "clay",
-      "description": "Generic normally consolidated deepwater clay profile, Gulf of Mexico",
+      "description": "Generic normally consolidated clay profile from an MMS deepwater study where Fig. 1 shows Gulf of Mexico sites. S03 Fig. 3 names no region (Gulf of Mexico assumed)",
       "parameters": {
         "su_mudline_pa": "P30",
         "su_gradient_pa_per_m": "P31"
@@ -65,9 +65,9 @@
     {
       "id": "touchdown_stiffness",
       "quantity": "SCR touchdown non-linear seabed stiffness and degradation",
-      "reference": "published non-linear seabed models (not yet selected)",
+      "reference": "Randolph and Quiggin (2009), OMAE2009-79259 (S04), Fig. 1 and Eqs (1)-(15), pp. 2-5, digitalmodel.geotechnical.seabed_nonlinear_soil. OrcaFlex 11.6b SI keys from scr.yml Environment (S05), parameter correspondence assumed.",
       "status": "not established",
-      "gap": "no open-access model paper is recorded in the repository source lists"
+      "gap": "Case history and nonlinear seabed export require caller parameters. Site calibration and solver validation are not established. Eq (14) needs the suction onset depth, which is unknown before first suction."
     }
   ]
 }

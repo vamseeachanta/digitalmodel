@@ -8,7 +8,7 @@ closed form): with H constant and V(s) = V_A + w s, T = sqrt(H^2 + V^2),
 
 A line with V < w L rests on a frictionless seabed over L_B = L - V / w, where
 the tension is H, so that part adds L_B (1 + H / EA) to x and nothing to z.
-The closed forms are those of Jonkman (2007), NREL/TP-500-41958, Sec. 4.2.
+The closed forms are those of Jonkman (2007), NREL/TP-500-41958, Sec. 2.5.
 
 F34: booleans were read as numbers (True as 1 N or 1 m) and inputs whose
 spans overflow raised OverflowError or returned NaN spans; both are now refused.

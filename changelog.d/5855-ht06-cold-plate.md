@@ -1,0 +1,1 @@
+- Compare resolved and porous cold plates at three flows in HT-06. Mean thermal resistance meets the 5 % comparison limit. Pressure-drop agreement remains unestablished because of grid uncertainty.

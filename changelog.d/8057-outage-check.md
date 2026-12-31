@@ -1,0 +1,1 @@
+- Check critical power availability against a seven-unit teaching example and retain small shortfalls and rare outage probabilities. Allow one floating-point step of rounding in derated capacity at the load boundary. Explicit nulls and numeric strings now raise errors (#8057).

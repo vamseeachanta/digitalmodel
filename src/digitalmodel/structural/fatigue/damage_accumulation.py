@@ -24,12 +24,15 @@ from typing import Dict, Optional, Union, Tuple, List, Literal, Callable
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 import logging
+import math
 from pathlib import Path
 import json
 
 from .sn_curves import SNCurveBase, MeanStressCorrection
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import (
+    finite, finite_values, in_range, non_negative, non_negative_values, positive, real,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +65,14 @@ class DamageState:
 
 
 def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
-    """Refuse a negative or non-finite range or count; skipping it would hide damage."""
+    """Refuse a negative or non-finite range or count; skipping it would hide damage.
+
+    The checked float64 values replace the columns, so a narrow integer or
+    sparse column cannot wrap when counts of one level are summed, and a
+    float16 column can be grouped.
+    """
     for column in ('range', 'count'):
-        non_negative_values(f"cycle {column}", cycles_df[column])
+        cycles_df[column] = non_negative_values(f"cycle {column}", cycles_df[column])
     return cycles_df
 
 
@@ -77,6 +85,8 @@ def _cycle_frame(cycles: CycleData) -> pd.DataFrame:
     so a histogram whose counts sit under another name keeps them (#5433 D2).
     A missing ``mean`` is zero mean stress.
     """
+    if not isinstance(cycles, (pd.DataFrame, np.ndarray)):
+        raise ValueError("cycles must be a DataFrame or an array of cycle data")
     if isinstance(cycles, np.ndarray):
         if cycles.ndim == 1:
             df = pd.DataFrame({'range': cycles, 'mean': 0.0, 'count': 1.0})
@@ -100,7 +110,7 @@ def _allowable(sn_curve: SNCurveBase, stress_range: float) -> float:
     is not a positive number would drop the bin from the sum, so it is refused
     as ``digitalmodel.fatigue.damage.miner_damage`` refuses it.
     """
-    n_allowable = float(sn_curve.get_allowable_cycles(stress_range))
+    n_allowable = real("allowable cycles", sn_curve.get_allowable_cycles(stress_range))
     if not (n_allowable > 0):
         raise ValueError(
             f"allowable cycles must be positive and known; {sn_curve.name!r} "
@@ -152,7 +162,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
             Mean stress correction method: 'goodman', 'gerber', 'soderberg'
         """
         super().__init__("Palmgren-Miner")
-        self.failure_criterion = failure_criterion
+        self.failure_criterion = positive("failure_criterion", failure_criterion)
         self.mean_stress_correction = mean_stress_correction
 
     def calculate_damage(self,
@@ -179,7 +189,9 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         df = _cycle_frame(cycles)
 
         # Apply mean stress correction if specified
-        if self.mean_stress_correction and hasattr(sn_curve, 'material'):
+        if self.mean_stress_correction is not None:
+            if not isinstance(self.mean_stress_correction, str) or not self.mean_stress_correction:
+                raise ValueError("mean_stress_correction must name a correction method")
             df = self._apply_mean_stress_correction(df, sn_curve)
 
         total_damage = 0.0
@@ -249,15 +261,22 @@ class LinearDamageAccumulation(DamageAccumulationBase):
                                     cycles_df: pd.DataFrame,
                                     sn_curve: SNCurveBase) -> pd.DataFrame:
         """Apply mean stress correction to cycle data"""
-        corrected_df = cycles_df.copy()
+        # Concatenated histograms can have repeated labels. Correct each row once.
+        corrected_df = cycles_df.reset_index(drop=True)
+        corrected_df['range'] = corrected_df['range'].astype(float)
+        corrected_df['mean'] = finite_values("cycle mean", corrected_df['mean'])
 
         # Get material properties
         if not hasattr(sn_curve, 'material') or sn_curve.material is None:
-            logger.warning("No material properties available for mean stress correction")
-            return corrected_df
+            raise ValueError("Mean stress correction requires material properties")
 
         material = sn_curve.material
         correction_method = self.mean_stress_correction.lower()
+
+        if correction_method == 'soderberg':
+            strength = positive("yield_strength", material.yield_strength)
+        else:
+            strength = positive("ultimate_strength", material.ultimate_strength)
 
         for idx, cycle in corrected_df.iterrows():
             stress_amplitude = cycle['range'] / 2
@@ -265,15 +284,17 @@ class LinearDamageAccumulation(DamageAccumulationBase):
 
             if correction_method == 'goodman':
                 corrected_amplitude = MeanStressCorrection.goodman(
-                    stress_amplitude, mean_stress, material.ultimate_strength
+                    stress_amplitude, mean_stress, strength
                 )
             elif correction_method == 'gerber':
+                if abs(mean_stress) >= strength:
+                    raise ValueError("Gerber requires |mean stress| below ultimate strength")
                 corrected_amplitude = MeanStressCorrection.gerber(
-                    stress_amplitude, mean_stress, material.ultimate_strength
+                    stress_amplitude, mean_stress, strength
                 )
             elif correction_method == 'soderberg':
                 corrected_amplitude = MeanStressCorrection.soderberg(
-                    stress_amplitude, mean_stress, material.yield_strength
+                    stress_amplitude, mean_stress, strength
                 )
             else:
                 raise ValueError(f"Unknown mean stress correction: {correction_method}")
@@ -319,8 +340,9 @@ class ModifiedMinersRule(LinearDamageAccumulation):
         """
         super().__init__(failure_criterion)
         self.name = "Modified Miner's Rule"
-        self.acceleration_threshold = damage_acceleration_threshold
-        self.acceleration_factor = acceleration_factor
+        self.acceleration_threshold = non_negative(
+            "damage_acceleration_threshold", damage_acceleration_threshold)
+        self.acceleration_factor = positive("acceleration_factor", acceleration_factor)
         self.sequence_sensitive = sequence_sensitive
 
     def calculate_damage(self,
@@ -353,12 +375,12 @@ class ModifiedMinersRule(LinearDamageAccumulation):
                 # Calculate base damage increment
                 base_damage = n_applied / N_allowable
 
-                # Apply modification factor based on current damage level
-                if total_damage > self.acceleration_threshold:
-                    modification_factor = self.acceleration_factor
-                else:
-                    modification_factor = 1.0
-
+                # The first cycle taking D strictly above the threshold
+                # still runs at the base rate, even in a grouped histogram.
+                remaining = (self.acceleration_threshold - total_damage) * N_allowable
+                normal = min(n_applied, max(0, math.floor(remaining) + 1))
+                accelerated = n_applied - normal
+                modification_factor = 1 + (self.acceleration_factor - 1) * (accelerated / n_applied)
                 damage_increment = base_damage * modification_factor
                 total_damage += damage_increment
 
@@ -420,6 +442,15 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
         """Calculate nonlinear cumulative damage"""
         df = _cycle_frame(cycles)
 
+        # Both models operate on counts per stress level. Splitting a level
+        # across rows must not add another power term or a self-interaction.
+        # The row index carries no data; drop it so an index also named
+        # 'range' (a histogram indexed by stress range) cannot make the
+        # grouping key ambiguous.
+        if self.model in ('marco_starkey', 'corten_dolan') and df['range'].duplicated().any():
+            df = (df.reset_index(drop=True)
+                  .groupby('range', sort=False, as_index=False)['count'].sum())
+
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)
         elif self.model == 'corten_dolan':
@@ -438,15 +469,15 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
         D = Σ[(ni/Ni)^αi] where αi depends on stress level
         """
         # Default parameters
-        alpha_base = self.parameters.get('alpha_base', 0.4)
-        stress_dependency = self.parameters.get('stress_dependency', 0.5)
+        alpha_base = finite("alpha_base", self.parameters.get('alpha_base', 0.4))
+        stress_dependency = finite("stress_dependency", self.parameters.get('stress_dependency', 0.5))
 
         total_damage = 0.0
         damage_contributions = []
 
         # Get reference stress for normalization
-        stress_ranges = cycles_df['range'].values
-        max_stress = np.max(stress_ranges)
+        applied = cycles_df.loc[cycles_df['count'] > 0, 'range']
+        max_stress = applied.max()
 
         for idx, cycle in cycles_df.iterrows():
             stress_range = cycle['range']
@@ -460,7 +491,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate stress-dependent exponent
                 stress_ratio = stress_range / max_stress
-                alpha = alpha_base + stress_dependency * stress_ratio
+                alpha = positive("alpha", alpha_base + stress_dependency * stress_ratio)
 
                 # Nonlinear damage increment
                 damage_ratio = n_applied / N_allowable
@@ -532,8 +563,9 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
 
         Different damage rates for initiation and propagation phases
         """
-        initiation_fraction = self.parameters.get('initiation_fraction', 0.1)
-        propagation_rate = self.parameters.get('propagation_rate', 2.0)
+        initiation_fraction = in_range(
+            "initiation_fraction", self.parameters.get('initiation_fraction', 0.1), 0, 1)
+        propagation_rate = positive("propagation_rate", self.parameters.get('propagation_rate', 2.0))
 
         total_damage = 0.0
         damage_contributions = []
@@ -548,17 +580,14 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
-                linear_damage = n_applied / N_allowable
-
-                # Check if in initiation or propagation phase
-                if total_damage < initiation_fraction:
-                    # Initiation phase - linear damage
-                    damage_increment = linear_damage
-                    phase = 'initiation'
-                else:
-                    # Propagation phase - accelerated damage
-                    damage_increment = linear_damage * propagation_rate
-                    phase = 'propagation'
+                # Propagation begins once initiation damage is reached.
+                remaining = (initiation_fraction - total_damage) * N_allowable
+                initiation = min(n_applied, max(0, math.ceil(remaining)))
+                propagation = n_applied - initiation
+                damage_increment = (initiation + propagation * propagation_rate) / N_allowable
+                phase = 'initiation' if initiation else 'propagation'
+                if initiation and propagation:
+                    phase = 'initiation+propagation'
 
                 total_damage += damage_increment
 
@@ -633,6 +662,11 @@ class CriticalPlaneAnalysis:
         float
             Equivalent uniaxial stress range
         """
+        # Convert before taking differences or products in the input integer dtype.
+        stress_tensor_history = finite_values("stress_tensor_history", stress_tensor_history)
+        if (stress_tensor_history.ndim != 2 or stress_tensor_history.shape[1] != 6
+                or not len(stress_tensor_history)):
+            raise ValueError("stress_tensor_history must have nonempty rows of six components")
         if self.criterion == 'findley':
             return self._findley_criterion(stress_tensor_history, material_constants)
         elif self.criterion == 'brown_miller':

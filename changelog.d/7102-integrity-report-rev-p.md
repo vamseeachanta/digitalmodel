@@ -1,0 +1,1 @@
+- Add `drilling_riser.integrity` to the drilling_riser module report as revision P, with hand-worked tension, collapse, utilisation and fatigue values, and make its collapse pressure, utilisations and annual fatigue damage refuse overflow, a boolean, text or missing cycles to failure with `ValueError` (F39 to F41, part of #7102).

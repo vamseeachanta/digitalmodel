@@ -1,0 +1,1 @@
+- Capability page for the fixed-platform air-gap engine (`asset_integrity.air_gap`), built from committed code (#3443).

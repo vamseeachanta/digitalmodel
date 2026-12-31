@@ -1,4 +1,7 @@
 import os
+import math
+from copy import deepcopy
+from urllib.parse import quote
 import pandas as pd
 from pathlib import Path
 from plotly.subplots import make_subplots
@@ -155,7 +158,8 @@ class RAOAnalysis:
             self.cfg["Analysis"]["result_folder"]
             + self.cfg["Analysis"]["file_name_for_overwrite"]
         )
-        file_name = file_name + "_rao_amp"
+        vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
+        file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_amp"
 
         col = 1
         for row_index in range(0, nrows):
@@ -212,7 +216,7 @@ class RAOAnalysis:
         if len(RAODirections) == 0:
             RAODirections = RAOs["RAODirection"].unique()
 
-        title_text = f"Amplitude RAOs, Draught: {draught}"
+        title_text = f"Phase RAOs, Draught: {draught}"
 
         xaxes_title_text = [
             "Period (s)",
@@ -267,7 +271,8 @@ class RAOAnalysis:
             self.cfg["Analysis"]["result_folder"]
             + self.cfg["Analysis"]["file_name_for_overwrite"]
         )
-        file_name = file_name + "_rao_phase"
+        vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
+        file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_phase"
 
         col = 1
         for row_index in range(0, nrows):
@@ -347,6 +352,19 @@ class RAOAnalysis:
                 "RAOs"
             ]
             RAOs_df = self.get_DisplacementRAOs_for_draught(RAOs)
+            RAOs_df.attrs["vessel"] = vessel_data["Name"]
+            axis = vessel_data.get("WavesReferredToBy", "period (s)")
+            if axis not in ("period (s)", "frequency (rad/s)", "frequency (Hz)"):
+                raise ValueError(f"unknown wave axis {axis}")
+            column = RAOs_df.columns[1]
+            RAOs_df[column] = RAOs_df[column].map(lambda x: rao_checks._period_s(x, axis))
+            if vessel_data.get("RAOResponseUnits") == "radians":
+                for motion in ("Roll", "Pitch", "Yaw"):
+                    key = f"RAO{motion}Amp"
+                    RAOs_df[key] = RAOs_df[key].map(math.degrees)
+            if vessel_data.get("RAOPhaseUnitsConvention") == "radians":
+                for key in RAOs_df.filter(regex="Phase$"):
+                    RAOs_df[key] = RAOs_df[key].map(math.degrees)
             RAOs_draughts.update({draughts[i]: RAOs_df})
 
         return RAOs_draughts
@@ -434,23 +452,9 @@ class RAOAnalysis:
     def assess_orcaflex_seastate_raos(self, cfg):
         self.cfg = cfg
         if self.cfg["rao_plot"]["seastate"]["flag"]:
-            vessel_data_all_files = []
             for file in cfg["Files"]:
-                if os.path.isfile(file["Name"]):
-                    # file_vessel_data = self.read_vessel_data_from_file(
-                    #     file['Name'])
-                    # filter_SeaStateRAOs_data, filtered_file_vessel_data = self.filter_orcaflex_seastate_raos(
-                    #     file_vessel_data)
-                    (
-                        filter_SeaStateRAOs_data,
-                        filtered_file_vessel_data,
-                    ) = self.filter_orcaflex_seastate_raos_visual_grid(file["Name"])
-                    self.write_filtered_orcaflex_seastate_rao_file(
-                        file["Name"],
-                        filter_SeaStateRAOs_data,
-                        filtered_file_vessel_data,
-                    )
-
+                rows, filtered = self.filter_orcaflex_seastate_raos_visual_grid(file["Name"])
+                self.write_filtered_orcaflex_seastate_rao_file(file["Name"], rows, filtered)
         else:
             print("No Seastate RAO plots requested")
 
@@ -508,7 +512,7 @@ class RAOAnalysis:
         ]
 
         filter_SeaStateRAOs_data = filter_SeaStateRAOs_df.to_dict("tight")["data"]
-        filtered_file_vessel_data = file_vessel_data.copy()
+        filtered_file_vessel_data = deepcopy(file_vessel_data)
         filtered_file_vessel_data[0]["Draughts"][0]["SeaStateRAOs"][
             SeaStateRAOs_key
         ] = filter_SeaStateRAOs_data
@@ -516,46 +520,7 @@ class RAOAnalysis:
         return filter_SeaStateRAOs_data, filtered_file_vessel_data
 
     def filter_orcaflex_seastate_raos_visual_grid(self, file_name):
-        filter_settings = self.cfg["rao_plot"]["seastate"]["filter"]
-
-        x_low = (
-            filter_settings["cog"]["x"]
-            - filter_settings["l"] / 2
-            - filter_settings["beyond_boundary"]
-        )
-        x_high = (
-            filter_settings["cog"]["x"]
-            + filter_settings["l"] / 2
-            + filter_settings["beyond_boundary"]
-        )
-        y_low = (
-            filter_settings["cog"]["y"]
-            - filter_settings["w"] / 2
-            - filter_settings["beyond_boundary"]
-        )
-        y_high = (
-            filter_settings["cog"]["y"]
-            + filter_settings["w"] / 2
-            + filter_settings["beyond_boundary"]
-        )
-
-        self.get_shape_data(file_name)
-
-        SeaStateRAOs_df = pd.DataFrame(SeaStateRAOs, columns=df_columns)
-        filter_SeaStateRAOs_df = SeaStateRAOs_df[
-            (SeaStateRAOs_df["SeaStateRAOX"] < x_high)
-            & (SeaStateRAOs_df["SeaStateRAOX"] > x_low)
-            & (SeaStateRAOs_df["SeaStateRAOY"] < y_high)
-            & (SeaStateRAOs_df["SeaStateRAOY"] > y_low)
-        ]
-
-        filter_SeaStateRAOs_data = filter_SeaStateRAOs_df.to_dict("tight")["data"]
-        filtered_file_vessel_data = file_vessel_data.copy()
-        filtered_file_vessel_data[0]["Draughts"][0]["SeaStateRAOs"][
-            SeaStateRAOs_key
-        ] = filter_SeaStateRAOs_data
-
-        return filter_SeaStateRAOs_data, filtered_file_vessel_data
+        return self.filter_orcaflex_seastate_raos(self.read_vessel_data_from_file(file_name))
 
     def get_shape_data(self, file_name):
         print("Reading file: {}".format(file_name))
@@ -606,7 +571,10 @@ class RAOAnalysis:
         if operation == "displacement_rao":
             return self.read_orcaflex_displacement_raos(self.cfg)
         elif operation == "filter_orcaflex_seastate_raos":
-            return self.filter_orcaflex_seastate_raos(self.cfg)
+            files = self.cfg["Files"]
+            if len(files) != 1:
+                raise ValueError("filter requires one vessel file")
+            return self.filter_orcaflex_seastate_raos_visual_grid(files[0]["Name"])
         elif operation == "assess_orcaflex_seastate_raos":
             return self.assess_orcaflex_seastate_raos(self.cfg)
         # An unknown operation used to report "RAO analysis completed

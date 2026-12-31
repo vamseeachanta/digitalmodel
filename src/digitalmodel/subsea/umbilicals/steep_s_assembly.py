@@ -12,7 +12,12 @@ OrcaFlex SI unit system (m, te, kN):
   moments of inertia, centres of mass and volume, displaced volume, height,
   drag areas and force coefficients, drag area moments and moment
   coefficients, added mass coefficients, hydrodynamic inertia and added
-  inertia coefficients (kg to te, kg m^2 to te m^2);
+  inertia coefficients, unit damping force and moment, slam area and slam
+  force data, the seabed friction coefficient, the damping frame
+  (``DampingRelativeTo``), the hydrodynamic mass, fluid acceleration force
+  coefficients and total contact area (blank, ``~``, in the example) and the
+  global and local applied loads (zero in the example) (kg to te, kg m^2 to
+  te m^2, N to kN);
 - ``Umb upper`` (FPSO to Arch) and ``Umb lower`` (Arch to an anchor) with the
   cited sections and end connections. The catalogue's ``infinite`` end
   bending stiffness is written as ``math.inf``, which the riser lines builder
@@ -64,15 +69,12 @@ _POSITIVE = ("umbilical_segment_length_m", "chain_segment_length_m")
 
 MODULAR_BRIDGE_GAPS = (
     "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
-    "not carried: the Arch HydrodynamicMass (blank, ~, in the example), damping, slam, "
-    "applied-load and seabed contact data (the typed RiserBuoy has no field for them)",
     "not carried: the FPSO vessel type (RAOs, displacement); the generator's default "
     "vessel type is written",
     "not carried: the example's spline statics starting shape and as-laid seabed "
     "friction policy of the umbilical lines; statics step 1 is Catenary",
     "not carried: tether and bridle end orientation angles (pinned ends, zero end "
     "stiffness; the catalogue does not hold the angles)",
-    "not carried: the chain's compression limit and outer contact diameter",
     "not established: tether and bridle breaking load, anchor type and holding capacity, "
     "umbilical MBR and allowable tension",
 )
@@ -117,6 +119,13 @@ def _end(end: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _segment_length(target: float, length: float) -> float:
+    segment = min(target, length)
+    if segment > 50:
+        raise ValueError("effective segment length exceeds the RiserSection limit of 50 m")
+    return segment
+
+
 def _umbilical_line(config: dict[str, Any], segment: float) -> dict[str, Any]:
     ends = {e["end"]: e for e in config["end_connections"]}
     return {
@@ -125,7 +134,7 @@ def _umbilical_line(config: dict[str, Any], segment: float) -> dict[str, Any]:
         "end_a": _end(ends["End A"]),
         "end_b": _end(ends["End B"]),
         "sections": [{"line_type": UMBILICAL_LINE_TYPE, "length": s["length_m"],
-                      "segment_length": min(segment, s["length_m"])}
+                      "segment_length": _segment_length(segment, s["length_m"])}
                      for s in config["sections"]],
         "contents": {"density": 0.0},
     }
@@ -135,7 +144,7 @@ def _chain_line(name: str, length: float, segment: float,
                 end_a: dict[str, Any], end_b: dict[str, Any]) -> dict[str, Any]:
     return {"name": name, "end_a": end_a, "end_b": end_b,
             "sections": [{"line_type": CHAIN_LINE_TYPE, "length": length,
-                          "segment_length": min(segment, length)}],
+                          "segment_length": _segment_length(segment, length)}],
             "contents": {"density": 0.0}}
 
 
@@ -151,17 +160,28 @@ def to_modular_spec(bridge: dict[str, Any],
         directory: The ``data/umbilicals`` catalogue directory.
     """
     bridge = _check_bridge(bridge)
-    configs = load_umbilicals(directory)["configurations"]
+    catalogue = load_umbilicals(directory)
+    configs = catalogue["configurations"]
     upper, lower = configs[UPPER], configs[LOWER]
-    line_types = load_umbilicals(directory)["line_types"]
+    line_types = catalogue["line_types"]
     umb_ids = {s["line_type_id"] for c in (upper, lower) for s in c["sections"]}
     if len(umb_ids) != 1:
         raise ValueError(f"the A02 lines use more than one line type: {sorted(umb_ids)}")
     umb = line_types[umb_ids.pop()]
     arch = upper["arch_buoy"]
-    if arch["buoy"] != lower["arch_buoy"]["buoy"] or arch["tethers"] != lower["arch_buoy"][
-            "tethers"] or arch["bridles"] != lower["arch_buoy"]["bridles"]:
+    for key in ("water_depth_m", "seawater_density_kg_m3"):
+        if upper[key] != lower[key]:
+            raise ValueError(f"the upper and lower A02 rows hold different {key}")
+    per_end = {"line_end", "position_on_buoy_m"}
+    other = lower["arch_buoy"]
+    if ({k: v for k, v in arch.items() if k not in per_end}
+            != {k: v for k, v in other.items() if k not in per_end}):
         raise ValueError("the upper and lower A02 rows hold different arch buoys")
+    for group, expected in (("tethers", {"Tether E", "Tether W"}),
+                            ("bridles", {"Bridle NE", "Bridle SE", "Bridle NW", "Bridle SW"})):
+        names = [row["line"] for row in arch[group]]
+        if len(names) != len(expected) or set(names) != expected:
+            raise ValueError(f"A02 requires distinct {group} {sorted(expected)}")
     hydro = arch["hydrodynamics"]
     chain = arch["tether_line_type"]
     od_chain = chain["outer_diameter_m"]
@@ -218,6 +238,21 @@ def to_modular_spec(bridge: dict[str, Any],
                 "hydrodynamic_inertia": [v / 1000.0
                                          for v in hydro["hydrodynamic_inertia_kg_m2"]],
                 "added_inertia_coefficient": list(hydro["added_inertia_coefficient"]),
+                "unit_damping_force": [v / 1000.0 for v in hydro["unit_damping_force_n_s_m"]],
+                "unit_damping_moment": [v / 1000.0
+                                        for v in hydro["unit_damping_moment_n_m_s_rad"]],
+                "slam_area": hydro["slam_area_m2"],
+                "slam_force_data_entry": hydro["slam_force_data_entry"],
+                "slam_force_data_exit": hydro["slam_force_data_exit"],
+                "seabed_friction_coefficient": hydro["seabed_friction_coefficient"],
+                "damping_relative_to": hydro["damping_relative_to"],
+                "hydrodynamic_mass": [None if v is None else v / 1000.0
+                                      for v in hydro["hydrodynamic_mass_kg"]],
+                "fluid_acceleration_force_coefficient":
+                    list(hydro["fluid_acceleration_force_coefficient"]),
+                "global_applied_loads": _applied_loads(hydro["global_applied_loads"]),
+                "local_applied_loads": _applied_loads(hydro["local_applied_loads"]),
+                "total_contact_area": hydro["total_contact_area_m2"],
             }],
             "line_types": [
                 {"name": UMBILICAL_LINE_TYPE,
@@ -242,6 +277,9 @@ def to_modular_spec(bridge: dict[str, Any],
                  "drag_coefficient": chain["normal_drag_coefficient"]
                  * chain["normal_drag_diameter_m"] / od_chain,
                  "added_mass_coefficient": chain["normal_added_mass_coefficient"],
+                 "axial_added_mass_coefficient": chain["axial_added_mass_coefficient"],
+                 # A02 Steep S, 05_line_types.yml, 2-inch chain.
+                 "compression_is_limited": True, "contact_diameter": 0.18,
                  "axial_drag_coefficient": chain["axial_drag_coefficient"]
                  * chain["axial_drag_diameter_m"] / od_chain, **friction},
             ],
@@ -249,3 +287,10 @@ def to_modular_spec(bridge: dict[str, Any],
                       *tethers, *bridles],
         },
     }
+
+
+def _applied_loads(rows: list[dict[str, Any]]) -> list[dict[str, list[float]]]:
+    """Catalogue applied-load rows (m, N, N m) in OrcaFlex SI (m, kN, kN.m)."""
+    return [{"origin": list(r["origin_m"]),
+             "force": [v / 1000.0 for v in r["force_n"]],
+             "moment": [v / 1000.0 for v in r["moment_n_m"]]} for r in rows]

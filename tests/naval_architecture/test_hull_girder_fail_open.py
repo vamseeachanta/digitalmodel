@@ -211,6 +211,16 @@ def test_rule_wave_outside_its_length_range_is_not_a_pass(tmp_path, length, stat
     assert ("applicability range" in " ".join(result["status_reasons"])) == (status != "pass")
 
 
+@pytest.mark.parametrize("value", [True, "0.8"])
+@pytest.mark.parametrize("section", [False, True])
+def test_wave_inputs_reach_validation_without_coercion(tmp_path, value, section):
+    wave = {**WAVE, "block_coefficient": value}
+    settings = ({"section_modulus": {**SECTION, "wave": wave}} if section
+                else {"wave_loads": wave, "allowables": {**STILL, **TOTAL}})
+    with pytest.raises(ValueError, match="block_coefficient"):
+        _run(tmp_path, **settings)
+
+
 def test_section_wave_block_has_the_same_length_range(tmp_path):  # H18
     status, result = _run(tmp_path, section_modulus={
         **SECTION, "wave": {**WAVE, "length_m": 80.0}})

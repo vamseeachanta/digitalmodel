@@ -9,8 +9,10 @@ the received config and hashes both artefacts by reading the written files.
 import hashlib
 import json
 import re
+import shutil
 from importlib import metadata
 from pathlib import Path
+from tempfile import mkdtemp
 
 from digitalmodel._output_paths import validate_output_paths
 
@@ -38,31 +40,60 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     ``input_bytes`` is UTF-8 JSON with sorted keys and ``allow_nan=False``,
     captured before router mutates its argument. Package metadata supplies the
     tool revision (distribution version); no source revision is inferred.
+
+    Accepted inputs: ``summary_path`` names an existing readable file;
+    ``input_bytes`` is a bytes-like object (text, ``None`` and numbers raise
+    ``TypeError`` from the write). Neither input is numeric, so no
+    ``digitalmodel.common.validate`` check applies.
+
+    Publication replaces the manifest, then the input, each by one atomic
+    rename from a staging folder beside the summary. Nothing is rolled back
+    and no writer deletes or restores a published file, so a failing writer
+    cannot remove another writer's input (#8944 review round 4, point 1).
+    The input is replaced last: if publication fails or is interrupted, the
+    previous input stays at its own path and verification reports the
+    mismatch (fails closed). Concurrent writers are not serialized; the last
+    rename of each file wins and verification reports any mismatched pair.
     """
     # Rechecked here for direct callers that wrote the summary themselves.
     summary_path, input_path, manifest_path = evidence_paths(summary_path)
-    input_path.write_bytes(input_bytes)
+    # Only regular files (or absent paths) may be replaced. A directory at a
+    # destination is refused before anything is moved, so its contents never
+    # enter the temporary workspace that cleanup deletes.
+    for destination in (input_path, manifest_path):
+        if destination.exists() and not destination.is_file():
+            raise IsADirectoryError(f"{destination.name} exists and is not a regular file")
+    summary_digest = hashlib.sha256(summary_path.read_bytes()).hexdigest()
     try:
         tool_revision = metadata.version("digitalmodel")
     except metadata.PackageNotFoundError:
         tool_revision = "NOT_EVALUATED"
-    manifest = {
-        "schema_version": SCHEMA_VERSION,
-        "hash_algorithm": "sha256",
-        "tool_revision": tool_revision,
-        "input": {
-            "file": input_path.name,
-            "sha256": hashlib.sha256(input_path.read_bytes()).hexdigest(),
-        },
-        "output": {
-            "file": summary_path.name,
-            "sha256": hashlib.sha256(summary_path.read_bytes()).hexdigest(),
-        },
-    }
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    directory = Path(mkdtemp(prefix=summary_path.name + ".staging-", dir=summary_path.parent))
+    try:
+        staged_input = directory / input_path.name
+        staged_manifest = directory / manifest_path.name
+        staged_input.write_bytes(input_bytes)
+        manifest = {
+            "schema_version": SCHEMA_VERSION,
+            "hash_algorithm": "sha256",
+            "tool_revision": tool_revision,
+            "input": {
+                "file": input_path.name,
+                "sha256": hashlib.sha256(staged_input.read_bytes()).hexdigest(),
+            },
+            "output": {
+                "file": summary_path.name,
+                "sha256": summary_digest,
+            },
+        }
+        staged_manifest.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        staged_manifest.replace(manifest_path)
+        staged_input.replace(input_path)
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
     return manifest_path
 
 

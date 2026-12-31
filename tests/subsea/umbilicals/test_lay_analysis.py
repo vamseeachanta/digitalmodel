@@ -214,3 +214,8 @@ def test_worked_example(capsys):
         "Bend / residual: PASS / PASS",
         "Standard qualification: NOT_EVALUATED",
     ]
+
+
+def test_boolean_companion_cannot_establish_bend_radius():
+    with pytest.raises(ValueError, match="companion_weight"):
+        analyze_lay(case(configuration="bundled", companion_weight=True))

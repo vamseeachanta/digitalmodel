@@ -3,8 +3,10 @@ data_class: REAL-EXTERNAL
 source_of_entries: research note on the issue
 checked: '2026-10-11'
 limits:
-- 'Other contractors: zero verified rig rows.'
-- 'Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.'
+- 'Other contractors: zero verified rig rows in the research note. The separate other_contractor_floaters block lists Valaris floaters from S7, read on 2026-12-25,
+  with no BOP pressure rating or water depth.'
+- 'Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in this pass. other_contractor_floaters lists one
+  Valaris semisubmersible (S7) with no rating.'
 - '"Only two 20K rigs worldwide" is not proven by this note: it verifies that these two have 20K stacks, not that no other rig does. Other contractors'' rigs were not verified (see Coverage).'
 - 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be read as a
   census of the 15K fleet.
@@ -63,6 +65,20 @@ sources:
   published: '2026-08-05'
   checked: '2026-12-24'
   note: Not from the research note; read from the filing for the fleet_operating_statistics block only.
+- key: S9
+  type: Primary, securities filing (8-K Ex. 99.1)
+  title: Noble Corporation plc Announces Third Quarter 2026 Results
+  url: https://www.sec.gov/Archives/edgar/data/1895262/000189526226000147/exhibit991-q32026pressrele.htm
+  published: '2026-10-26'
+  checked: '2026-12-26'
+  note: Not from the research note; read from the filing for the other_contractor_operating_statistics block only.
+- key: S10
+  type: Primary, securities filing (8-K Ex. 99.1)
+  title: Seadrill Announces Third Quarter 2026 Results
+  url: https://www.sec.gov/Archives/edgar/data/1737706/000173770626000029/seadrillpressreleaseq32026.htm
+  published: '2026-11-03'
+  checked: '2026-12-26'
+  note: Not from the research note; read from the filing for the other_contractor_contract_revenue_statistics block only.
 rigs:
 - name: {value: Deepwater Titan, source_key: S4, as_published_on: file dated 2023-12-14}
   owner_manager: {value: Transocean, source_key: S4, as_published_on: file dated 2023-12-14}
@@ -265,6 +281,87 @@ fleet_operating_statistics:
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-06-30', utilization_pct: 72.6, average_daily_revenue_usd: 455500, revenue_efficiency_pct: 95.7}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-03-31', utilization_pct: 82.1, average_daily_revenue_usd: 480700, revenue_efficiency_pct: 97.6}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2025-06-30', utilization_pct: 64.7, average_daily_revenue_usd: 457200, revenue_efficiency_pct: 96.7}
+other_contractor_operating_statistics:
+  contractor: Noble
+  source_key: S9
+  as_published_on: '2026-10-26'
+  checked: '2026-12-26'
+  scope: Noble fleet only; not a market-wide figure. Floaters rows of the Operational Information table (Average Rig Utilization, Operating Days, Average Dayrates),
+    columns "Three Months Ended" September 30, 2026, September 30, 2025 and June 30, 2026, in print order. Floaters are not split into drillships and semisubmersibles, and
+    no rig list, BOP pressure rating or water depth is given. The release's operating highlights give a fleet of 23 marketed floaters for the third quarter of 2026.
+  definitions:
+    average_rig_utilization_pct: Footnote (1). Average Rig Utilization statistics include all marketed and cold stacked rigs. Printed as a whole percent.
+    operating_days: Operating Days table, as printed. The release prints no definition.
+    average_dayrate_usd: Average Dayrates table, US dollars per day, as printed. The release prints no definition.
+  rows:
+  - {segment: Floaters, quarter_ended: '2026-09-30', average_rig_utilization_pct: 63, operating_days: 1398, average_dayrate_usd: 403113}
+  - {segment: Floaters, quarter_ended: '2025-09-30', average_rig_utilization_pct: 65, operating_days: 1488, average_dayrate_usd: 423489}
+  - {segment: Floaters, quarter_ended: '2026-06-30', average_rig_utilization_pct: 59, operating_days: 1335, average_dayrate_usd: 412650}
+other_contractor_contract_revenue_statistics:
+  contractor: Seadrill
+  source_key: S10
+  as_published_on: '2026-11-03'
+  checked: '2026-12-26'
+  scope: Seadrill fleet only; not a market-wide figure. Appendix II, Contract Revenues Supporting Information (Unaudited), columns "Three months ended" September 30, 2026
+    and June 30, 2026, in print order. Footnote (1) excludes three drillships managed on behalf of Sonadrill (West Gemini, Sonangol Quenguela, Sonangol Libongos). The
+    table does not split rig types and gives no rig list, BOP pressure rating or water depth.
+  definitions:
+    average_rigs_on_contract: Footnote (2). Aggregate days the Company's rigs were on contract during the reporting period divided by the number of days in that period. Printed as a whole number.
+    average_contractual_dayrate_usd_thousands: Footnote (3). Aggregate contractual dayrates during a reporting period divided by the aggregate number of days for the period. Printed in $ thousands.
+    economic_utilization_pct: Footnote (4). Dayrate revenue earned during the period, excluding bonuses, divided by the contractual operating dayrate multiplied by the number of days on contract in the period.
+  rows:
+  - {quarter_ended: '2026-09-30', average_rigs_on_contract: 9, average_contractual_dayrate_usd_thousands: 376, economic_utilization_pct: 94.5}
+  - {quarter_ended: '2026-06-30', average_rigs_on_contract: 10, average_contractual_dayrate_usd_thousands: 360, economic_utilization_pct: 95.5}
+other_contractor_floaters:
+  contractor: Valaris
+  source_key: S7
+  as_published_on: '2026-08-05'
+  checked: '2026-12-25'
+  page: 3
+  scope: Valaris floater rows of the S7 rig table (printed page 3, sections Drillships, Stacked and Semisubmersible), with rig, design and year delivered as printed. S7 prints
+    no BOP pressure rating, water depth rating or generation, so none is recorded. Contract rows are in other_contractor_contracts. One contractor only; not a census of the floater market.
+  rows:
+  - {rig: VALARIS DS-18, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-17, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships}
+  - {rig: VALARIS DS-16, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships}
+  - {rig: VALARIS DS-15, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships, status_as_published: 'Rig is warm stacked in Las Palmas, Spain'}
+  - {rig: VALARIS DS-12, rig_type: drillship, design: 'DSME 12000', year_delivered: 2013, section: Drillships}
+  - {rig: VALARIS DS-10, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2017, section: Drillships}
+  - {rig: VALARIS DS-9, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-8, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-7, rig_type: drillship, design: 'Samsung 96K', year_delivered: 2013, section: Drillships}
+  - {rig: VALARIS DS-4, rig_type: drillship, design: 'Samsung 96K', year_delivered: 2010, section: Drillships}
+  - {rig: VALARIS DS-14, rig_type: drillship, design: 'DSME 12000', year_delivered: 2023, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS DS-13, rig_type: drillship, design: 'DSME 12000', year_delivered: 2023, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS DS-11, rig_type: drillship, design: 'DSME 12000', year_delivered: 2013, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS MS-1, rig_type: semisubmersible, design: 'F&G ExD Millennium, Moored', year_delivered: 2011, section: Semisubmersible, stacked_location: Malaysia, status_as_published: 'Warm stacked'}
+other_contractor_contracts:
+  contractor: Valaris
+  source_key: S7
+  as_published_on: '2026-08-05'
+  checked: '2026-12-26'
+  page: 3
+  scope: Valaris floater contract rows of the S7 rig table (printed page 3), with location, contract start and end dates (month and two-digit year, as printed)
+    and day rate. S7 footnote 2 gives day rates to the nearest thousand and omits them where confidentiality provisions restrict disclosure; a blank day rate cell is
+    recorded as not_disclosed. Contract end dates exclude unexercised options (footnote 1). Customer names, total contract values and comments are not transcribed. One contractor only;
+    not a census of floater dayrates.
+  rows:
+  - {rig: VALARIS DS-18, location: Undisclosed, start: Nov 26, end: May 27, dayrate_usd: not_disclosed, letter_of_award: true}
+  - {rig: VALARIS DS-18, location: Gulf of America, start: Jun 27, end: Dec 29, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-17, location: Brazil, start: Mar 26, end: Jan 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-16, location: Gulf of America, start: Jun 24, end: Jun 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-16, location: Gulf of America, start: Jun 26, end: Dec 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-15, location: 'Cote d''Ivoire', start: Sep 26, end: May 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-12, location: Egypt, start: Apr 26, end: Apr 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-10, location: Nigeria, start: Jun 26, end: Jul 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-9, location: Angola, start: Jul 22, end: Jul 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-9, location: Angola, start: Jul 26, end: Jul 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-8, location: Brazil, start: Dec 23, end: Dec 26, dayrate_usd: 428000}
+  - {rig: VALARIS DS-8, location: Brazil, start: Mar 27, end: May 29, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-7, location: Angola, start: Jun 24, end: Oct 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-7, location: Angola, start: Oct 26, end: Sep 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-4, location: Brazil, start: Dec 24, end: Nov 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-4, location: Brazil, start: Nov 27, end: Oct 30, dayrate_usd: not_disclosed}
 secondary_reports:
 - source_key: S6
   as_published_on: '2024-07-10'
@@ -279,12 +376,14 @@ narrative_items:
   statement: Valaris reported a letter of award for a two-well exploration program for VALARIS DS-18, expected to start in the fourth quarter of 2026 and last up to seven months. No
     dayrate is published for it.
 not_verified:
-- statement: 'Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.'
+- statement: 'Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in that pass. S7 was read again on
+    2026-12-25 for other_contractor_floaters, which lists one Valaris semisubmersible (VALARIS MS-1) with no BOP pressure rating or water depth.'
   status: unverified
-- statement: 'Other contractors: zero verified rig rows. Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but their PDF tables did not extract with reliable
-    row alignment, and neither states a BOP pressure rating, so no rig row is reported from them. The only item taken from S7 is narrative text: "Letter of Award (LOA) for a two-well
-    exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with a duration of up to seven months." No dayrate is published for it. Noble''s
-    fleet status report was not located.'
+- statement: 'Other contractors: zero verified rig rows in the research note. For the note, Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but
+    their PDF tables did not extract with reliable row alignment, and neither states a BOP pressure rating, so the note reports no rig row from them. Its only item from S7
+    is narrative text: "Letter of Award (LOA) for a two-well exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with
+    a duration of up to seven months." No dayrate is published for it. S7 was read again on 2026-12-25 for other_contractor_floaters, which lists its Valaris floater
+    rows (rig, design, year delivered) with no BOP pressure rating or water depth. Seadrill rows were not transcribed. Noble''s fleet status report was not located.'
   status: unverified
 - statement: 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be
     read as a census of the 15K fleet.

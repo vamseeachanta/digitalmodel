@@ -9,15 +9,18 @@ from copy import deepcopy
 import math
 from typing import Any
 
+from digitalmodel.common.validate import finite, finite_values
+
 
 def _number(value: Any, name: str, minimum: float | None = None) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a finite number")
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    if minimum is not None and value < minimum:
+    """Read a finite real scalar, optionally bounded below by a finite minimum."""
+    try:
+        number = finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if minimum is not None and number < finite("minimum", minimum):
         raise ValueError(f"{name} must be at least {minimum}")
-    return float(value)
+    return number
 
 
 def _line(value: Any, name: str, *, increasing_x: bool = True) -> list[list[float]]:
@@ -85,6 +88,8 @@ def _strength(layer: dict[str, Any]) -> None:
 
 
 def _layer(layer: dict[str, Any]) -> None:
+    if not isinstance(layer, dict):  # F50
+        raise ValueError("each layer must be a mapping")
     allowed = {"top_boundary_m", "unit_weight_kn_m3", "gamma_kn_m3",
                "saturated_unit_weight_kn_m3", "c_kpa", "phi_deg", "su_kpa",
                "Su_kpa", "su_gradient_kpa_per_m", "reference_elevation_m",
@@ -97,9 +102,12 @@ def _layer(layer: dict[str, Any]) -> None:
         raise ValueError("unit_weight_kn_m3 must be positive")
     layer["unit_weight_kn_m3"] = weight
     if "saturated_unit_weight_kn_m3" in layer:
-        _number(layer["saturated_unit_weight_kn_m3"], "saturated_unit_weight_kn_m3", weight)
+        layer["saturated_unit_weight_kn_m3"] = _number(
+            layer["saturated_unit_weight_kn_m3"], "saturated_unit_weight_kn_m3", weight
+        )
     if "permeability_m_s" in layer:
-        if _number(layer["permeability_m_s"], "permeability_m_s", 0) == 0:
+        layer["permeability_m_s"] = _number(layer["permeability_m_s"], "permeability_m_s", 0)
+        if layer["permeability_m_s"] == 0:
             raise ValueError("permeability_m_s must be positive")
     _strength(layer)
 
@@ -123,6 +131,33 @@ def _strength_datums(layers: list[dict[str, Any]], bottom: float) -> None:
             )
 
 
+def _overlap(a, b, c, d) -> bool:
+    """Test two segments given four finite real (x, elevation) pairs in metres."""
+    points = finite_values("boundary_m", (a, b, c, d))
+    if points.shape != (4, 2):
+        raise ValueError("boundary_m points need x and elevation")
+
+    # Scale each axis independently so the determinant stays in range. Use
+    # the longer segment as the reference even when a boundary is subdivided.
+    scale = abs(points).max(axis=0)
+    scale[scale == 0] = 1
+    a, b, c, d = (points / scale).tolist()
+    if math.dist(a, b) < math.dist(c, d):
+        a, b, c, d = c, d, a, b
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    # Each scaled coordinate has magnitude <= 1. Allow roundoff in the
+    # endpoint differences and products, proportional to the segment span.
+    tolerance = 4 * math.ulp(1.0) * (abs(dx) + abs(dy))
+    if any(abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) > tolerance for p in (c, d)):
+        return False
+
+    # Keep the length comparison strict in the original coordinates.
+    axis = 0 if abs(dx) >= abs(dy) else 1
+    left, right = sorted(points[:2, axis])
+    start, end = sorted(points[2:, axis])
+    return bool(max(left, start) < min(right, end))
+
+
 def _seepage(profile: dict[str, Any]) -> None:
     if "seepage" not in profile:
         return
@@ -131,20 +166,27 @@ def _seepage(profile: dict[str, Any]) -> None:
         raise ValueError("seepage must be a mapping")
     if set(seep) - {"element_size_m", "heads_m"}:
         raise ValueError("unsupported seepage fields")
-    if _number(seep.get("element_size_m"), "element_size_m", 0) == 0:
+    seep["element_size_m"] = _number(seep.get("element_size_m"), "element_size_m", 0)
+    if seep["element_size_m"] == 0:
         raise ValueError("element_size_m must be positive")
     heads = seep.get("heads_m", [])
     if not isinstance(heads, (list, tuple)):
         raise ValueError("seepage heads_m must be a sequence")
     if not 2 <= len(heads) <= 5:
         raise ValueError("seepage needs two to five head boundaries")
+    segments = []
     for head in heads:
         if not isinstance(head, dict) or set(head) != {"head_m", "boundary_m"}:
             raise ValueError("head boundary needs head_m and boundary_m")
-        _number(head["head_m"], "head_m")
+        head["head_m"] = _number(head["head_m"], "head_m")
         # xslope v1.0.3 fileio.py _read_seep_bc_sheet: head coordinates are
         # polylines, including vertical model sides, rather than y(x) surfaces.
         head["boundary_m"] = _line(head["boundary_m"], "boundary_m", increasing_x=False)
+        line = head["boundary_m"]
+        for a, b in zip(line, line[1:]):
+            if any(h != head["head_m"] and _overlap(a, b, c, d) for c, d, h in segments):
+                raise ValueError("conflicting heads on overlapping boundary segments")
+            segments.append((a, b, head["head_m"]))
     if any("permeability_m_s" not in layer for layer in profile["layers"]):
         raise ValueError("seepage needs permeability_m_s for every layer")
 
@@ -160,6 +202,8 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
     Validation neither computes a factor of safety nor infers soil properties.
     See docs/examples/slope-profile-preflight.md for executable synthetic inputs.
     """
+    if not isinstance(profile, dict):
+        raise ValueError("profile must be a mapping")
     data = deepcopy(profile)
     allowed = {"units", "ground_surface_m", "bottom_elevation_m", "layers",
                "water_table_m", "water_unit_weight_kn_m3", "seismic_coefficient",
@@ -169,12 +213,17 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
     ground = _line(data.get("ground_surface_m"), "ground_surface_m")
     data["ground_surface_m"] = ground
     bottom = _number(data.get("bottom_elevation_m"), "bottom_elevation_m")
+    data["bottom_elevation_m"] = bottom  # the checked float, not the raw input (F51)
     data["seismic_coefficient"] = _number(
         data.get("seismic_coefficient", 0), "seismic_coefficient", 0
     )
-    if _number(data.get("water_unit_weight_kn_m3"), "water_unit_weight_kn_m3", 0) == 0:
+    water_weight = _number(data.get("water_unit_weight_kn_m3"), "water_unit_weight_kn_m3", 0)
+    if water_weight == 0:
         raise ValueError("water_unit_weight_kn_m3 must be positive")
+    data["water_unit_weight_kn_m3"] = water_weight
     layers = data.get("layers", [])
+    if not isinstance(layers, (list, tuple)):  # F50
+        raise ValueError("layers must be a sequence of mappings")
     if not 1 <= len(layers) <= 15:
         raise ValueError("one to fifteen layers are supported")
     previous = ground
@@ -195,13 +244,15 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("water table must span the ground surface")
         data["water_table_m"] = water
     circles = data.get("circles", [])
+    if not isinstance(circles, (list, tuple)):  # F50
+        raise ValueError("circles must be a sequence of mappings")
     if not 1 <= len(circles) <= 10:
         raise ValueError("one to ten starting circles are required")
     for circle in circles:
-        if set(circle) != {"x_m", "y_m", "radius_m"}:
+        if not isinstance(circle, dict) or set(circle) != {"x_m", "y_m", "radius_m"}:
             raise ValueError("circle needs x_m, y_m and radius_m")
         for key, value in circle.items():
-            _number(value, key)
+            circle[key] = _number(value, key)
         if circle["radius_m"] <= 0:
             raise ValueError("radius_m must be positive")
     _seepage(data)

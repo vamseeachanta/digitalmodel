@@ -245,3 +245,62 @@ def test_report_separates_observed_and_filtered_results(tmp_path):
     html=(tmp_path/'report/comparison.html').read_text(encoding='utf-8')
     assert 'As-observed' in html and 'Duration-filtered' in html
     assert 'not evidence of resolved snap loading' in html
+
+
+# Report verdicts (#5438): what the reader sees for missing or unusual values.
+
+def _page_result(value=12.5, delta=0.5, governing=True, sample_count=601):
+    case=dict(id='c0-f1',source_case_index=0,factor=1.,added_mass_t=4.,sample_count=sample_count,
+              extraction_interval_s=[20.,80.],logging_interval_s=.1,warnings=[])
+    point=dict(value=value,case_id='c0-f1',hs_m=1.5,tp_s=8.,object='Wire',position='End A')
+    rankings=[dict(factor=1.,metric='maximum_tension_kN',treatment='As-observed, unfiltered',
+                   governing=point if governing else None)]
+    comparisons=[dict(case_id='c0-f1',factor=1.,object='Wire',position='End A',
+                      values={'maximum_tension_kN':value},
+                      absolute_delta_from_factor_1={'maximum_tension_kN':delta})]
+    return dict(rankings=rankings,cases=[case],comparisons=comparisons,limitations=[])
+
+
+def _row(html, needle):
+    import re
+    return next(r for r in re.findall(r'<tr>.*?</tr>', html) if needle in r)
+
+
+@pytest.mark.parametrize('value',[float('nan'),float('inf'),None,True,np.bool_(True),'',' '])
+def test_render_missing_value_reads_not_evaluated(value):
+    html=comparison.render_html(_page_result(value=value,delta=value))
+    detail=_row(html,'<td>End A</td><td>maximum_tension_kN</td>')
+    assert detail.count('<td>not evaluated</td>')==2, detail
+    for word in ('>nan<','>inf<','>True<','>None<','<td></td>','<td> </td>','Not available'):
+        assert word not in html
+
+
+def test_render_headline_with_missing_value_reads_not_evaluated():
+    html=comparison.render_html(_page_result(value=float('nan')))
+    assert 'nan kN' not in html
+    assert 'the largest retained tensile demand is not evaluated' in html
+
+
+def test_render_no_governing_case_reads_not_evaluated_not_na():
+    html=comparison.render_html(_page_result(governing=False))
+    row=_row(html,'As-observed, unfiltered')
+    assert 'n/a' not in row and '<td>not evaluated</td>' in row
+    assert 'No post-exit peak' not in row
+
+
+def test_render_numpy_scalars_print_as_numbers():
+    html=comparison.render_html(_page_result(value=np.float32(1/3),delta=np.int32(3),
+                                             sample_count=np.int32(601)))
+    assert '<td>601</td>' in html
+    assert _row(html,'<td>End A</td><td>maximum_tension_kN</td>').endswith('<td>0.333333</td><td>3</td></tr>')
+
+
+@pytest.mark.parametrize('bad',[float('nan'),True,'7'])
+def test_rankings_governing_case_ignores_a_value_that_is_not_a_number(bad):
+    def case(name,value):
+        return dict(id=name,source_case_index=0,factor=1.,settings={'hs_m':1.,'tp_s':8.},
+                    channels=[dict(object='Wire',position='End A',channel=name,
+                                   metrics={'maximum_tension_kN':value})])
+    rows=comparison._rankings([case('bad',bad),case('first',.25),case('last',np.float32(.75))])
+    winner=next(r['governing'] for r in rows if r['factor']==1. and r['metric']=='maximum_tension_kN')
+    assert winner['case_id']=='last' and winner['value']==np.float32(.75)

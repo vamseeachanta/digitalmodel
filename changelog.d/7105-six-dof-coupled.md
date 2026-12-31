@@ -1,0 +1,1 @@
+- floating_wind: natural_periods returns coupled_periods_6dof, the full 6x6 coupling of surge-heave-pitch with sway-roll-yaw, solved when a cross-block term is present; module report revision Z (part of #7105).

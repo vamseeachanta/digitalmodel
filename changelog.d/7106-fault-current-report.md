@@ -1,0 +1,1 @@
+- power: module report revision for `protection/fault_current` against the IAEI July/August 2018 worked example (26,835 A at the 480 V bus against 26,845 A published from rounded intermediates; 31,378 A on an infinite bus); no code change, F14 open (#7106).

@@ -18,6 +18,7 @@ import yaml
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
@@ -43,13 +44,32 @@ WITHHELD_DISCLAIMER = (
 )
 
 
+_SETTINGS_KEYS = ("atlas", "point", "policy", "atlas_root", "output_dir")
+_POLICY_KEYS = ("on_out_of_range", "confidence")
+
+
 def router(cfg: dict) -> dict:
     settings = cfg.get("parametric_query") or {}
+    if not isinstance(settings, Mapping):
+        raise ValueError("parametric_query must be a mapping")
+    # A misspelled key would otherwise be ignored silently (#5415).
+    refuse_unknown_keys("parametric_query", settings, _SETTINGS_KEYS)
     basename = settings.get("atlas")
     if not basename:
         raise ValueError("parametric_query.atlas (workflow basename) is required")
     point = settings.get("point") or {}
-    policy = settings.get("policy") or {}
+    policy = settings.get("policy", {})
+    for name, block in (("point", point), ("policy", policy)):
+        if not isinstance(block, Mapping):
+            raise ValueError(f"parametric_query.{name} must be a mapping")
+    refuse_unknown_keys("parametric_query.policy", policy, _POLICY_KEYS)
+    # Every answer carries a confidence band or withholds its verdict, so
+    # "required" is the only setting the router can honour.
+    confidence = policy.get("confidence", "required")
+    if not isinstance(confidence, str) or confidence != "required":
+        raise ValueError(
+            f"parametric_query.policy.confidence must be 'required', got {confidence!r}"
+        )
     on_out_of_range = policy.get("on_out_of_range", "escalate")
     if on_out_of_range not in {"escalate", "error"}:
         raise ValueError(
@@ -285,11 +305,17 @@ _FATIGUE_CONTROL_KEYS = {
 }
 
 
+def _fatigue_controls(point):
+    return (validate.positive("design_life_years", point.get("design_life_years")),
+            validate.positive("dff", point.get("dff")))
+
+
 def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Per-cell damage atlas, Miner-summed over the queried bins, with fatigue
     life derived analytically. Shared by mooring_fatigue (area/sn_curve slice)
     and synthetic_rope_mooring_fatigue (MBL slice) — the slice axes are simply
     whatever point fields are not bin-level / load-case control keys."""
+    design_life, dff = _fatigue_controls(point)
     shared = {k: v for k, v in point.items() if k not in _FATIGUE_CONTROL_KEYS}
     bins = point.get("tension_range_bins")
     if bins is None:
@@ -301,6 +327,9 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("parametric_query: tension_range_bins is empty; "
                          "at least one bin is required")
 
+    for b in bins:
+        if not isinstance(b, Mapping) or set(b) != {"tension_range_kN", "n_cycles"}:
+            raise ValueError("each fatigue bin requires only tension_range_kN and n_cycles")
     total_damage = 0.0
     for b in bins:
         prediction = atlas.predict({**shared, **b})
@@ -312,11 +341,10 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     if unvalidated is not None:
         return unvalidated
 
-    design_life = float(point["design_life_years"])
     life = math.inf if total_damage <= 0 else design_life / total_damage
     # local error of the worst bin (#828)
     e = max(atlas.local_error({**shared, **b}) for b in bins)
-    return _life_result(atlas, life, design_life * float(point["dff"]), e,
+    return _life_result(atlas, life, design_life * dff, e,
                         {"total_damage": total_damage})
 
 
@@ -425,6 +453,9 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     utilisation = demand * FoS / capacity. The atlas axes stay geometry/soil
     only; the demand is not baked into the grid. Every result echoes the load
     case it used."""
+    if atlas.basename == "anchor_capacity":
+        allowed = [ax.name for ax in atlas.axes] + ["demand_kN", "factor_of_safety"]
+        refuse_unknown_keys("parametric_query.point", point, allowed)
     demand, fos = _load_case(point)
     result = _capacity_verdict(atlas, point, demand, fos)
     return {**result, "demand_kN": demand, "factor_of_safety": fos}
@@ -432,6 +463,14 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
 
 def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
                       fos: float) -> dict[str, Any]:
+    # Atlas.predict coerces continuous axes with float(), including True and
+    # numeric text. Do not let either stand in for a measured input.
+    try:
+        for ax in atlas.continuous_axes:
+            if ax.name in point:
+                validate.finite(ax.name, point[ax.name])
+    except (TypeError, ValueError) as exc:
+        return _escalation(atlas, str(exc))
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -442,6 +481,8 @@ def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
     if unvalidated is not None:
         return unvalidated
     capacity = prediction.value
+    if not math.isfinite(capacity):
+        return _withheld(atlas, "interpolated capacity is not finite")
     if capacity <= 0:
         return _withheld(
             atlas,
@@ -451,12 +492,65 @@ def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    u = demand * fos / capacity
+    load = demand * fos
+    u = load / capacity
     # capacity truth in capacity / (1 +/- e), so utilisation truth in u (1 -/+ e) (r4)
     band = [u * (1 - e), u * (1 + e)]
+    if not all(map(math.isfinite, band)):
+        return _withheld(atlas, "factored load or utilisation band is not finite")
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
+    if result.get("screening_status") == "fail":
+        return _confirm_fail(atlas, point, load, result)
+    return result
+
+
+def _confirm_fail(atlas: Atlas, point: dict[str, Any], load: float,
+                  result: dict[str, Any]) -> dict[str, Any]:
+    """Recheck a provisional capacity fail with the atlas's own direct kernel
+    (#6138 r3).
+
+    Samples overstate pile capacity by up to 5.56 %, inside the 10 % verdict
+    error. Interpolation across the alpha cap understates capacity by
+    10.40 % (0.5 m, 50 m, 30 kPa, 120 kPa), so u (1 - 0.1) > 1 does not prove
+    a fail. A fail is reported only when the direct kernel, run with the
+    atlas's recorded response kwargs and only the axis keys of the point,
+    also fails; otherwise the point escalates. The direct kernel is the
+    generator's, so it is the same calculation the atlas was built from.
+    """
+    from digitalmodel.parametric.generate import RESPONSE_FUNCS
+
+    fn = RESPONSE_FUNCS.get(atlas.basename)
+    if fn is None:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but no direct "
+                   f"kernel is registered for {atlas.basename!r} to confirm it")
+    kwargs = atlas.provenance.get("response_kwargs", {})
+    # Only the axis keys, as Atlas.predict reads them: an extra key such as Nc
+    # or alpha would make the recheck a different calculation from the atlas's.
+    try:
+        axis_point = {ax.name: point[ax.name] for ax in atlas.axes}
+        direct = validate.positive("direct capacity", fn(axis_point, **kwargs))
+        u_direct = validate.finite("direct utilisation", load / direct)
+    except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas; the direct "
+                   f"recheck raised {type(exc).__name__}: {exc}")
+    if within_limit(u_direct, 1.0):
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but the direct "
+                   f"recheck gives {u_direct:.6f} (capacity {direct:.3f} kN): the atlas "
+                   "understates capacity here, so the verdict needs the direct run")
+    # At the alpha cap the direct value can fall outside the interpolation
+    # band even when both calculations fail. Include the known value.
+    confidence = result["confidence"]
+    low, high = confidence["band"]
+    if not low <= u_direct <= high:
+        confidence["band"] = [min(low, u_direct), max(high, u_direct)]
+        confidence["basis"] += ", extended to include the direct utilisation"
+    result["direct_check"] = {"capacity_kN": direct, "utilisation": u_direct,
+                              "response_kwargs": dict(kwargs)}
     return result
 
 
@@ -499,13 +593,14 @@ def _handle_rao(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     # interpolation space), so convert here, then treat as a plain value.
     lookup = dict(point)
     if "frequency_rad_s" not in lookup and "period_s" in lookup:
-        lookup["frequency_rad_s"] = 2.0 * math.pi / float(lookup["period_s"])
+        lookup["frequency_rad_s"] = 2.0 * math.pi / validate.positive("period_s", lookup["period_s"])
     return _handle_value(atlas, lookup)
 
 
 def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Single-sea-state spectral fatigue: atlas predicts annual damage; life =
     1/annual_damage, margin against design_life*dff (spectral_fatigue)."""
+    design_life, dff = _fatigue_controls(point)
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -513,7 +608,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     unvalidated = _unvalidated(atlas, lambda: atlas.local_error(point))
     if unvalidated is not None:
         return unvalidated
-    required = float(point["design_life_years"]) * float(point["dff"])
+    required = design_life * dff
     life = math.inf if annual <= 0 else 1.0 / annual
     return _life_result(atlas, life, required, atlas.local_error(point),
                         {"annual_damage": annual})

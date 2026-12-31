@@ -70,6 +70,7 @@ import numpy as np
 # S11 wave bending moment / shear force already validated in this package.
 from digitalmodel.naval_architecture.hull_girder_strength import (
     SectionModulusCheck,
+    _s11_scalar,
     bending_distribution_factor,
     rule_block_coefficient,
     section_modulus_check,
@@ -80,6 +81,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 G_M_S2 = 9.81  # m/s^2 (tonnes-force -> kN)
 RHO_SEAWATER_T_M3 = 1.025
@@ -341,7 +343,7 @@ class FrameUtilization:
 class WaveLoads:
     """IACS UR S11 rule wave SF/BM envelopes along the hull (t / t·m units).
 
-    Closed-form rule values (kN / kN·m per UR S11 Rev.7 2010, 2.2.1-2.2.2)
+    Closed-form rule values (kN / kN·m per UR S11 Rev.10 Dec 2020, S11.2.2.1-S11.2.2.2)
     converted to tonnes-force / tonne-metres (``/ g``) so they combine
     directly with the still-water curves. ``x`` runs from the aft end of the
     rule length, matching the screening convention. Hogging / positive shear
@@ -352,7 +354,7 @@ class WaveLoads:
     length_m: float
     beam_m: float
     block_coefficient: float        # as supplied
-    rule_block_coefficient: float   # floored at 0.6 per S11 2.2.1
+    rule_block_coefficient: float   # floored at 0.6 per S11.2.2.1
     wave_coefficient: float
     hogging_t_m: tuple[float, ...]      # +Mwv(x), >= 0
     sagging_t_m: tuple[float, ...]      # -Mwv(x), <= 0
@@ -420,15 +422,15 @@ def _check_stations(x, **distributions) -> None:
     Station positions are signed coordinates and may repeat at a step in the
     load; weight and buoyancy per metre are finite and >= 0 (#5364).
     """
-    xs = np.asarray(x, dtype=float)
-    if xs.ndim != 1 or xs.size < 2 or not np.isfinite(xs).all():
+    xs = finite_values("stations x", x)
+    if xs.ndim != 1 or xs.size < 2:
         raise ValueError("stations x must be at least two finite positions")
-    if np.any(np.diff(xs) < 0.0):
+    if np.any(xs[1:] < xs[:-1]):
         raise ValueError("stations x must not descend")
     for name, values in distributions.items():
-        arr = np.asarray(values, dtype=float)
-        if not (np.isfinite(arr).all() and (arr >= 0.0).all()):
-            raise ValueError(f"{name} must be finite and >= 0 at every station")
+        arr = non_negative_values(name, values)
+        if arr.shape != xs.shape:
+            raise ValueError(f"{name} must have one value per station")
 
 
 def _cumtrapz(y: np.ndarray, x: np.ndarray) -> np.ndarray:
@@ -846,10 +848,10 @@ def rule_wave_loads(
 ) -> WaveLoads:
     """IACS UR S11 wave BM/SF envelopes sampled at the stations ``x``.
 
-    Wave bending moment (UR S11 Rev.7 2010, 2.2.1, distribution factor M of
-    Fig. 1): ``Mwv,hog(x) = +0.19 C L^2 B Cb M(x)``,
+    Wave bending moment (UR S11 Rev.10 Dec 2020, S11.2.2.1, distribution factor
+    M of Fig. 2): ``Mwv,hog(x) = +0.19 C L^2 B Cb M(x)``,
     ``Mwv,sag(x) = -0.11 C L^2 B (Cb + 0.7) M(x)`` (kN·m). Wave shear force
-    (2.2.2, factors F1/F2 of Figs. 2-3):
+    (S11.2.2.2, factors F1/F2 of Figs. 3-4):
     ``Fwv(+)(x) = +0.30 F1(x) C L B (Cb + 0.7)``,
     ``Fwv(-)(x) = -0.30 F2(x) C L B (Cb + 0.7)`` (kN). ``Cb >= 0.6`` (rule
     floor). Values are converted to t / t·m for combination with the
@@ -862,12 +864,13 @@ def rule_wave_loads(
     """
     _check_stations(x)
     x = np.asarray(x, dtype=float)
-    span = float(x[-1] - x[0])
-    length = span if length_m is None else float(length_m)
-    if not all(isfinite(v) and v > 0.0 for v in (length, beam_m, block_coefficient)):
-        raise ValueError(
-            "length_m, beam_m and block_coefficient must be finite and positive"
-        )
+    span = float(x[-1]) - float(x[0])
+    if not isfinite(span) or span <= 0.0:
+        raise ValueError("stations x must have a finite positive span")
+    length = span if length_m is None else _s11_scalar("length_m", length_m)
+    beam_m = _s11_scalar("beam_m", beam_m)
+    if beam_m <= 0.0:
+        raise ValueError("beam_m must be positive")
     cb = rule_block_coefficient(block_coefficient)
     c = wave_coefficient(length)
     if length < 90.0:
@@ -892,6 +895,11 @@ def rule_wave_loads(
     m_factor = np.array([bending_distribution_factor(v) for v in xi])
     f1 = np.array([shear_distribution_factor_f1(v, cb) for v in xi])
     f2 = np.array([shear_distribution_factor_f2(v, cb) for v in xi])
+
+    # F2 can exceed unity for a full hull. Check the peak before scaling.
+    peak_shear = sf_base * float(max(f1.max(), f2.max()))
+    if not all(map(isfinite, (bm_hog_amid, bm_sag_amid, peak_shear))):
+        raise ValueError("beam_m is too large for the wave loads")
 
     return WaveLoads(
         x_m=tuple(float(v) for v in x),
@@ -1090,9 +1098,9 @@ def section_modulus_screen(
     mwv = {"hogging": 0.0, "sagging": 0.0}
     if wave:
         wbm = wave_bending_moment(
-            float(wave.get("length_m", length)),
-            float(wave["beam_m"]),
-            float(wave["block_coefficient"]),
+            wave.get("length_m", length),
+            wave["beam_m"],
+            wave["block_coefficient"],
         )
         mwv = {"hogging": wbm.hogging_kn_m, "sagging": wbm.sagging_kn_m}
 

@@ -293,10 +293,17 @@ def layer_strain_stress(
     displacement, so the strain at z = h/2 is
     gamma = i*k*(A_m*exp(i*k*h/2) - B_m*exp(-i*k*h/2)) and the stress is
     tau = G*·gamma with G* = rho*v*^2. The outcrop displacement spectrum is
-    -a/w**2; the zero-frequency bin is set to zero (no strain from a rigid
-    translation). Padding and wrap-around are as in
-    ``propagate_outcrop_record``; a record that does not end at rest (net
-    velocity change sum(a)*dt not zero) also wraps its residual velocity.
+    -a/w**2. The zero-frequency bin of a is a constant acceleration a0, which
+    strains the column quasi-statically: gamma_m(0) = a0*M_m/G*_m, with
+    M_m = sum_{j<m} rho_j*h_j + rho_m*h_m/2 the mass per unit area above
+    mid-depth, the w -> 0 limit of the expression above (a*z/c**2 in uniform
+    rock). That bin keeps its real part, and the stress bin is a0*M_m. A
+    record that does not end at rest (sum(a)*dt not zero) is then exact when
+    the strain impulse response has died out within the padding, which is
+    as in ``propagate_outcrop_record``. In uniform rock it lasts 2z/c. An
+    undamped or lightly damped column over much stiffer rock rings longer
+    and wraps onto the start of the record, whether or not the record ends
+    at rest.
 
     Args:
         acceleration_m_s2: 1-D, at least two finite real rock-outcrop
@@ -340,12 +347,17 @@ def layer_strain_stress(
         strain = np.empty((layers, samples.size))
         stress = np.empty((layers, samples.size))
         safe = np.where(omega > 0.0, omega, 1.0)
+        mass_above = np.cumsum(density[:-1] * thickness) - 0.5 * density[:-1] * thickness
         for m in range(layers - 1, -1, -1):
             # i*k*U/(2*A_{n+1}) with U = -a/w**2 and k = w/v*.
             gamma = -1j * spectrum * brackets[m] * below / (2.0 * up * safe * v_star[m])
-            gamma[0] = 0.0
+            modulus = density[m] * v_star[m] ** 2
+            tau = gamma * modulus
+            # w = 0: quasi-static strain of a constant acceleration, a0*M_m/G*_m.
+            gamma[0] = (spectrum[0] * mass_above[m] / modulus).real
+            tau[0] = spectrum[0].real * mass_above[m]
             strain[m] = np.fft.irfft(gamma, size)[: samples.size]
-            stress[m] = np.fft.irfft(gamma * density[m] * v_star[m] ** 2, size)[: samples.size]
+            stress[m] = np.fft.irfft(tau, size)[: samples.size]
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")

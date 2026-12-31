@@ -106,13 +106,26 @@ def submerged_weight_n_per_m(
     seawater_density_kg_m3: float,
 ) -> float:
     """Submerged weight per metre [N/m]; ``inner_strings`` holds (OD, wall) in m."""
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    pairs = validate.finite_values("inner_strings", inner_strings)
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
+        raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
+    if (pairs <= 0).any():
+        raise ValueError("inner_strings OD and wall must be finite and positive")
+    inner_strings = [(float(od), float(wall)) for od, wall in pairs.reshape(-1, 2)]
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     outer_steel = _annulus_area(outer_diameter_m, wall_thickness_m)
     inner_steel = 0.0
-    for od, wall in inner_strings:
-        if od >= bore_d:
-            raise ValueError(f"inner string OD {od} m does not fit the {bore_d} m bore")
+    available = bore_d
+    for od, wall in sorted(inner_strings, reverse=True):
+        if od >= available:
+            raise ValueError(f"inner string OD {od} m does not fit the {available} m bore")
         inner_steel += _annulus_area(od, wall)
+        available = od - 2 * wall
     contents = math.pi / 4.0 * bore_d**2 - inner_steel
     displaced = math.pi / 4.0 * outer_diameter_m**2
     mass = steel_density_kg_m3 * (outer_steel + inner_steel) + contents_density_kg_m3 * contents
@@ -144,11 +157,43 @@ def screen_ttr(
     value held here) makes the wellhead end a rotational spring for a stress
     joint: ``EI y''(0) = k_theta y'(0)``; ``math.inf`` clamps it. ``None`` keeps
     the pinned end (#7292).
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
+    boolean, None, complex, timedelta, datetime, masked value or text raises
+    TypeError, a value outside its domain ValueError): lengths, diameters,
+    walls, the steel and seawater densities, Young's modulus, the tension
+    inputs, the minimum tension factor and the stroke capacity are finite and
+    positive; the contents density finite and nonnegative; ``top_offset_m`` and
+    ``current_load_n_per_m`` finite of either sign; the base stiffness, when
+    given, nonnegative or ``math.inf``; ``n_nodes`` a whole number of at least
+    3; ``inner_strings`` finite positive (OD, wall) pairs (#8218).
     """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
-    if length_m <= 0 or stroke_capacity_m <= 0:
-        raise ValueError("length_m and stroke_capacity_m must be positive")
+    length_m = validate.positive("length_m", length_m)
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    youngs_modulus_pa = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    top_offset_m = validate.finite("top_offset_m", top_offset_m)
+    current_load_n_per_m = validate.finite("current_load_n_per_m", current_load_n_per_m)
+    minimum_tension_factor = validate.positive("minimum_tension_factor", minimum_tension_factor)
+    stroke_capacity_m = validate.positive("stroke_capacity_m", stroke_capacity_m)
+    if top_tension_n is not None:
+        top_tension_n = validate.positive("top_tension_n", top_tension_n)
+    else:
+        tension_factor = validate.positive("tension_factor", tension_factor)
+    if base_rotational_stiffness_nm_per_rad is not None:
+        k = validate.real("base_rotational_stiffness_nm_per_rad", base_rotational_stiffness_nm_per_rad)
+        if math.isnan(k) or k < 0:
+            raise ValueError(f"base_rotational_stiffness_nm_per_rad must be nonnegative or inf, got {k!r}")
+        base_rotational_stiffness_nm_per_rad = k
+    validate.positive("n_nodes", n_nodes)  # refuses bool, timedelta64, NaN and text
+    if not isinstance(n_nodes, (int, np.integer)):
+        raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
+    n_nodes = int(n_nodes)
     w_s = submerged_weight_n_per_m(
         outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
@@ -216,7 +261,9 @@ TENSIONER_NOT_ESTABLISHED = (
 #: the first rigid-riser line is replaced by the limits of the stretch model.
 TENSIONER_STRETCH_NOT_ESTABLISHED = (
     "Elastic stretch counts the outer casing only; inner strings are assumed to carry no tension change. "
-    "Where they share it, the stretch is overstated and the stroke and tension are understated. "
+    "If they share it, the model overstates the magnitude of elastic length change and "
+    "understates stroke magnitude. It understates top tension during gas compression "
+    "and overstates it during expansion. "
     "Pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
 ) + TENSIONER_NOT_ESTABLISHED[1:]
 
@@ -226,8 +273,8 @@ class TTRTensionerScreenResult:
     """Static screen with the top tension taken from a hydropneumatic tensioner (SI units).
 
     ``tensioner_stroke_m`` is the riser-top travel down relative to the host,
-    the stroke that compresses the tensioner gas: the geometric stroke
-    component less the host set-down, and less the elastic stretch change
+    positive for gas compression. Travel uses the vertical projection of
+    the riser chord, including the elastic stretch change
     ``elastic_stretch_change_m`` when ``elastic_stretch_included``. ``screen``
     is the static screen at the tensioner tension for that stroke.
     """
@@ -282,7 +329,7 @@ def screen_ttr_with_tensioner(
     The tensioner holds ``nominal_tension_factor * w_s * L`` at nominal stroke
     (no offset, no set-down). Under a top offset ``X`` and host set-down
     ``s_d`` the riser top travels down relative to the host by
-    ``(sqrt(L^2 + X^2) - L) - s_d``; downward travel compresses the gas in
+    ``L - sqrt(L^2 - X^2) - s_d``; downward travel compresses the gas in
     either arrangement, so tension rises and the tensioner restores the riser.
     ``arrangement`` (``push_up`` or ``pull_up``) sets only whether the rods
     retract or extend. Every gas input is the caller's.
@@ -293,7 +340,7 @@ def screen_ttr_with_tensioner(
     so the outer casing stretches by ``e = dT L / (E A_s)`` with ``A_s`` its
     steel area. The stretch lifts the riser top, so the stroke solves
 
-    ``d = (sqrt(L^2 + X^2) - L) - s_d - (T(d) - T0) L / (E A_s)``,
+    ``d = L - sqrt((L + e)^2 - X^2) - s_d``,
 
     the gas spring and the riser in series. The residual rises monotonically
     in ``d``, so the root is unique and lies between zero and the rigid-riser
@@ -338,12 +385,6 @@ def screen_ttr_with_tensioner(
     if not isinstance(n_nodes, (int, np.integer)):
         raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
     n_nodes = int(n_nodes)
-    pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
-        raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
-    if (pairs <= 0).any():
-        raise ValueError("inner_strings OD and wall must be finite and positive")
-    inner_strings = [(float(od), float(wall)) for od, wall in pairs.reshape(-1, 2)]
     w_s = submerged_weight_n_per_m(
         outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
@@ -353,13 +394,17 @@ def screen_ttr_with_tensioner(
         raise ValueError(f"submerged weight {w_s:.3f} N/m is not positive; tension factor undefined")
     t0 = nominal_tension_factor * w_s * length_m
     x = top_offset_m
-    stroke = x * x / (math.hypot(length_m, x) + length_m) - host_set_down_m
+    if abs(x) >= length_m:
+        raise ValueError("top_offset_m magnitude must be less than length_m")
+    # Fixed-length chord. Curvature can require further shortening.
+    vertical = math.sqrt((length_m - x) * (length_m + x))
+    stroke = x * x / (length_m + vertical) - host_set_down_m
     gas = {"nominal_tension_n": t0, "nominal_gas_pressure_pa": nominal_gas_pressure_pa,
            "gas_volume_m3": gas_volume_m3, "polytropic_exponent": polytropic_exponent}
     stretch = 0.0
     if elastic_stretch:
         compliance = length_m / (youngs_modulus_pa * _annulus_area(outer_diameter_m, wall_thickness_m))
-        stroke = _stretch_coupled_stroke(stroke, t0, compliance, gas)
+        stroke = _stretch_coupled_stroke(stroke, t0, compliance, gas, length_m, vertical)
         stretch = (tensioner_tension_n(stroke, **gas) - t0) * compliance
     screen = screen_ttr(
         length_m=length_m, outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
@@ -369,10 +414,15 @@ def screen_ttr_with_tensioner(
         current_load_n_per_m=current_load_n_per_m, minimum_tension_factor=minimum_tension_factor,
         stroke_capacity_m=stroke_capacity_m, top_tension_n=tensioner_tension_n(stroke, **gas),
         n_nodes=n_nodes)
+    motion = ROD_MOTION_ON_RISER_DOWN[arrangement]
+    if stroke < 0:
+        motion = "extend" if motion == "retract" else "retract"
+    elif stroke == 0:
+        motion = "stationary"
     return TTRTensionerScreenResult(
         screen=screen,
         arrangement=arrangement,
-        rod_motion=ROD_MOTION_ON_RISER_DOWN[arrangement],
+        rod_motion=motion,
         nominal_tension_factor=float(nominal_tension_factor),
         nominal_top_tension_n=t0,
         host_set_down_m=float(host_set_down_m),
@@ -385,22 +435,25 @@ def screen_ttr_with_tensioner(
 
 
 def _stretch_coupled_stroke(rigid_stroke_m: float, t0: float, compliance_m_per_n: float,
-                            gas: dict) -> float:
-    """Root of ``d - rigid + (T(d) - T0) c`` by bisection between 0 and ``rigid``.
+                            gas: dict, length: float, vertical: float) -> float:
+    """Balance elastic extension against the change in chord length.
 
-    The residual is strictly increasing in ``d``: it is ``-rigid`` at zero and
-    ``(T(rigid) - T0) c`` at ``rigid``, of opposite sign. A rigid stroke that
-    would exhaust the gas is bracketed below the gas limit instead.
+    Between zero and the rigid stroke, extension increases while the
+    required chord length decreases. Bracket below gas exhaustion.
     """
     if rigid_stroke_m == 0.0:
         return 0.0
 
     def residual(d: float) -> float:
-        return d - rigid_stroke_m + (tensioner_tension_n(d, **gas) - t0) * compliance_m_per_n
+        rise = rigid_stroke_m - d
+        # Rationalise sqrt(L² + 2 vertical rise + rise²) - L.
+        delta = rise * (2 * vertical + rise)
+        required = delta / (math.sqrt(length**2 + delta) + length)
+        return (tensioner_tension_n(d, **gas) - t0) * compliance_m_per_n - required
 
     lo, hi = sorted((0.0, rigid_stroke_m))
     gas_limit = gas["gas_volume_m3"] * gas["nominal_gas_pressure_pa"] / t0
-    if hi >= gas_limit:
+    if hi >= gas_limit * (1.0 - 1e-12):
         hi = gas_limit * (1.0 - 1e-12)
         if residual(hi) < 0.0:
             raise ValueError("the stroke exhausts the tensioner gas before the riser stretch balances it")

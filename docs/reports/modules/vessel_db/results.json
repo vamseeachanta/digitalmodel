@@ -1,0 +1,282 @@
+{
+  "beam_sweep": [
+    {
+      "cog_m": [
+        -2.0,
+        0.0,
+        10.0
+      ],
+      "gaps": [],
+      "gyradii_m": {
+        "kxx": 7.0,
+        "kyy": 40.0,
+        "kzz": 41.6
+      },
+      "inertia_te_m2": {
+        "Ixx": 980000.0,
+        "Iyy": 32000000.0,
+        "Izz": 34611200.0
+      },
+      "mass_te": 20000.0,
+      "provenance": {
+        "Ixx": "estimated:kxx=0.35*beam",
+        "Iyy": "estimated:kyy=0.25*length_bp",
+        "Izz": "estimated:kzz=0.26*length_bp",
+        "cog_x": "cited",
+        "cog_y": "default:centreline(0)",
+        "cog_z": "cited",
+        "mass_te": "cited"
+      }
+    },
+    {
+      "cog_m": [
+        -2.0,
+        0.0,
+        10.0
+      ],
+      "gaps": [],
+      "gyradii_m": {
+        "kxx": 10.5,
+        "kyy": 40.0,
+        "kzz": 41.6
+      },
+      "inertia_te_m2": {
+        "Ixx": 2205000.0,
+        "Iyy": 32000000.0,
+        "Izz": 34611200.0
+      },
+      "mass_te": 20000.0,
+      "provenance": {
+        "Ixx": "estimated:kxx=0.35*beam",
+        "Iyy": "estimated:kyy=0.25*length_bp",
+        "Izz": "estimated:kzz=0.26*length_bp",
+        "cog_x": "cited",
+        "cog_y": "default:centreline(0)",
+        "cog_z": "cited",
+        "mass_te": "cited"
+      }
+    },
+    {
+      "cog_m": [
+        -2.0,
+        0.0,
+        10.0
+      ],
+      "gaps": [],
+      "gyradii_m": {
+        "kxx": 14.0,
+        "kyy": 40.0,
+        "kzz": 41.6
+      },
+      "inertia_te_m2": {
+        "Ixx": 3920000.0,
+        "Iyy": 32000000.0,
+        "Izz": 34611200.0
+      },
+      "mass_te": 20000.0,
+      "provenance": {
+        "Ixx": "estimated:kxx=0.35*beam",
+        "Iyy": "estimated:kyy=0.25*length_bp",
+        "Izz": "estimated:kzz=0.26*length_bp",
+        "cog_x": "cited",
+        "cog_y": "default:centreline(0)",
+        "cog_z": "cited",
+        "mass_te": "cited"
+      }
+    },
+    {
+      "cog_m": [
+        -2.0,
+        0.0,
+        10.0
+      ],
+      "gaps": [],
+      "gyradii_m": {
+        "kxx": 17.5,
+        "kyy": 40.0,
+        "kzz": 41.6
+      },
+      "inertia_te_m2": {
+        "Ixx": 6125000.0,
+        "Iyy": 32000000.0,
+        "Izz": 34611200.0
+      },
+      "mass_te": 20000.0,
+      "provenance": {
+        "Ixx": "estimated:kxx=0.35*beam",
+        "Iyy": "estimated:kyy=0.25*length_bp",
+        "Izz": "estimated:kzz=0.26*length_bp",
+        "cog_x": "cited",
+        "cog_y": "default:centreline(0)",
+        "cog_z": "cited",
+        "mass_te": "cited"
+      }
+    },
+    {
+      "cog_m": [
+        -2.0,
+        0.0,
+        10.0
+      ],
+      "gaps": [],
+      "gyradii_m": {
+        "kxx": 21.0,
+        "kyy": 40.0,
+        "kzz": 41.6
+      },
+      "inertia_te_m2": {
+        "Ixx": 8820000.0,
+        "Iyy": 32000000.0,
+        "Izz": 34611200.0
+      },
+      "mass_te": 20000.0,
+      "provenance": {
+        "Ixx": "estimated:kxx=0.35*beam",
+        "Iyy": "estimated:kyy=0.25*length_bp",
+        "Izz": "estimated:kzz=0.26*length_bp",
+        "cog_x": "cited",
+        "cog_y": "default:centreline(0)",
+        "cog_z": "cited",
+        "mass_te": "cited"
+      }
+    }
+  ],
+  "cited": {
+    "cog_m": [
+      -2.0,
+      0.0,
+      10.0
+    ],
+    "gaps": [],
+    "gyradii_m": {
+      "kxx": 12.0,
+      "kyy": 42.0,
+      "kzz": 43.0
+    },
+    "inertia_te_m2": {
+      "Ixx": 2880000.0,
+      "Iyy": 35280000.0,
+      "Izz": 36980000.0
+    },
+    "mass_te": 20000.0,
+    "provenance": {
+      "Ixx": "cited",
+      "Iyy": "cited",
+      "Izz": "cited",
+      "cog_x": "cited",
+      "cog_y": "default:centreline(0)",
+      "cog_z": "cited",
+      "mass_te": "cited"
+    }
+  },
+  "inputs": {
+    "beam_m": 32.0,
+    "cited": {
+      "kxx_roll_m": 12.0,
+      "kyy_pitch_m": 42.0,
+      "kzz_yaw_m": 43.0
+    },
+    "displacement_t": 20000.0,
+    "lbp_m": 160.0,
+    "lcg_m": -2.0,
+    "loa_m": 170.0,
+    "name": "SYNTHETIC monohull",
+    "sweep_beam_m": [
+      20.0,
+      30.0,
+      40.0,
+      50.0,
+      60.0
+    ],
+    "vcg_m": 10.0,
+    "vessel_type": "barge"
+  },
+  "loa_fallback": {
+    "cog_m": [
+      0.0,
+      0.0,
+      10.0
+    ],
+    "gaps": [],
+    "gyradii_m": {
+      "kxx": 11.2,
+      "kyy": 42.5,
+      "kzz": 44.2
+    },
+    "inertia_te_m2": {
+      "Ixx": 2508800.0,
+      "Iyy": 36125000.0,
+      "Izz": 39072800.0
+    },
+    "mass_te": 20000.0,
+    "provenance": {
+      "Ixx": "estimated:kxx=0.35*beam",
+      "Iyy": "estimated:kyy=0.25*loa",
+      "Izz": "estimated:kzz=0.26*loa",
+      "cog_x": "default:amidships(0)",
+      "cog_y": "default:centreline(0)",
+      "cog_z": "cited",
+      "mass_te": "cited"
+    }
+  },
+  "no_beam_body_block_refusal": "inertia tensor incomplete for 'SYNTHETIC monohull': missing Ixx (radius of gyration gap: kxx)",
+  "no_beam_gaps": [
+    "kxx",
+    "vcg"
+  ],
+  "semisubmersible_caveat": "ship-form gyradii relation applied to non-ship form 'semisubmersible'; column-stabilised/deep-draft gyradii are governed by column spacing/draft -- treat as a rough placeholder",
+  "worked": {
+    "cog_m": [
+      -2.0,
+      0.0,
+      10.0
+    ],
+    "gaps": [],
+    "gyradii_m": {
+      "kxx": 11.2,
+      "kyy": 40.0,
+      "kzz": 41.6
+    },
+    "inertia_te_m2": {
+      "Ixx": 2508800.0,
+      "Iyy": 32000000.0,
+      "Izz": 34611200.0
+    },
+    "mass_te": 20000.0,
+    "provenance": {
+      "Ixx": "estimated:kxx=0.35*beam",
+      "Iyy": "estimated:kyy=0.25*length_bp",
+      "Izz": "estimated:kzz=0.26*length_bp",
+      "cog_x": "cited",
+      "cog_y": "default:centreline(0)",
+      "cog_z": "cited",
+      "mass_te": "cited"
+    }
+  },
+  "worked_body_block": {
+    "BodyCentreOfMass": [
+      -2.0,
+      0.0,
+      10.0
+    ],
+    "BodyInertiaSpecifiedBy": "Matrix (for a general body)",
+    "BodyInertiaTensorOriginType": "Centre of mass",
+    "BodyInertiaTensorRx": [
+      2508800.0,
+      0.0,
+      0.0
+    ],
+    "BodyInertiaTensorRy": [
+      0.0,
+      32000000.0,
+      0.0
+    ],
+    "BodyInertiaTensorRz": [
+      0.0,
+      0.0,
+      34611200.0
+    ],
+    "BodyMass": 20000.0,
+    "BodyName": "SYNTHETIC monohull"
+  }
+}
