@@ -29,7 +29,8 @@ the current plan will still produce, and the stranded range would be too high.
 ``-3``, as in the YAML 1.2 core schema) and a float only with a dot. YAML 1.1
 base-60 forms (``1:30`` = 90, ``12:30:00`` = 45000), leading-zero octal
 (``010`` = 8), ``0x``/``0b`` forms and base-60 floats stay text, so the
-validators refuse them with a TypeError instead of accepting a wrong number.
+validators refuse them with a TypeError. Explicit numeric tags on these
+forms raise ValueError during loading.
 
 ``reconcile_with_resource`` sets the stranded range beside a basin resource
 range (for example a technically recoverable resource, TRR) and gives the share:
@@ -39,15 +40,21 @@ quoted in oil equivalent (MMboe); the share treats 1 bbl as 1 boe, so it is a
 screening check, not a like-for-like ratio. Resource bounds must be finite and
 > 0 (MMboe) with low <= high.
 
+A result that overflows a float from finite inputs (a volume, value or share
+of inf) raises ValueError.
+
 Inputs are the caller's; this module holds no field data.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from digitalmodel.common.validate import in_range, non_negative, positive
@@ -83,9 +90,28 @@ _DecimalSafeLoader.add_implicit_resolver(
 )
 
 
+def _construct_decimal(loader, node):
+    # Explicit tags bypass implicit resolution. Require the same scalar spelling.
+    if (not isinstance(node, yaml.ScalarNode)
+            or loader.resolve(yaml.ScalarNode, node.value, (True, False)) != node.tag):
+        raise ValueError(f"expected a decimal number at line {node.start_mark.line + 1}")
+    return yaml.SafeLoader.yaml_constructors[node.tag](loader, node)
+
+
+_DecimalSafeLoader.add_constructor(_INT_TAG, _construct_decimal)
+_DecimalSafeLoader.add_constructor(_FLOAT_TAG, _construct_decimal)
+
+
 def _load_yaml_text(stream):
     """Parse one YAML document with safe tags and YAML 1.2 core numbers."""
     return yaml.load(stream, Loader=_DecimalSafeLoader)  # noqa: S506
+
+
+def _finite_result(name, value):
+    """Refuse a result that overflowed from finite inputs (F1 of the #7104 report)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite ({value}); the inputs overflow a float")
+    return value
 
 
 _REQUIRED = ("name", "ooip_mmbbl", "observed_recovery",
@@ -153,15 +179,17 @@ def aggregate_stranded_barrels(
         if f.name in per_field:
             raise ValueError(f"duplicate field name {f.name!r}")
         per_field[f.name] = f.stranded_range_mmbbl()
-    low = sum(v[0] for v in per_field.values())
-    high = sum(v[1] for v in per_field.values())
+    for name, (f_low, f_high) in per_field.items():
+        _finite_result(f"{name} stranded_high_mmbbl", f_high)
+    low = _finite_result("stranded_low_mmbbl", sum(v[0] for v in per_field.values()))
+    high = _finite_result("stranded_high_mmbbl", sum(v[1] for v in per_field.values()))
     # MMbbl * USD/bbl = 1e6 USD; / 1e3 gives billion USD.
     return StrandedBarrels(
         stranded_low_mmbbl=low,
         stranded_high_mmbbl=high,
-        deferred_mmbbl=sum(f.deferred_mmbbl for f in fields),
-        value_low_busd=low * p_low / 1e3,
-        value_high_busd=high * p_high / 1e3,
+        deferred_mmbbl=_finite_result("deferred_mmbbl", sum(f.deferred_mmbbl for f in fields)),
+        value_low_busd=_finite_result("value_low_busd", low * p_low / 1e3),
+        value_high_busd=_finite_result("value_high_busd", high * p_high / 1e3),
         per_field=per_field,
     )
 
@@ -192,6 +220,15 @@ class ResourceCheck:
     exceeds_resource: bool
 
 
+def _volume_key(value):
+    """Compare validated scalars without rounding exact volumes to binary64."""
+    if isinstance(value, (np.ndarray, np.generic)):
+        value = value.item()
+    if isinstance(value, (float, np.floating)):
+        return Fraction(*value.as_integer_ratio())
+    return value
+
+
 def reconcile_with_resource(
     result, resource_low_mmboe, resource_high_mmboe
 ) -> ResourceCheck:
@@ -211,14 +248,16 @@ def reconcile_with_resource(
         raise TypeError(f"result must be StrandedBarrels, got {type(result).__name__}")
     s_low = non_negative("stranded_low_mmbbl", result.stranded_low_mmbbl)
     s_high = non_negative("stranded_high_mmbbl", result.stranded_high_mmbbl)
-    if s_low > s_high:
+    high_key = _volume_key(result.stranded_high_mmbbl)
+    if _volume_key(result.stranded_low_mmbbl) > high_key:
         raise ValueError(f"stranded_low_mmbbl {s_low} exceeds stranded_high_mmbbl {s_high}")
     r_low = positive("resource_low_mmboe", resource_low_mmboe)
     r_high = positive("resource_high_mmboe", resource_high_mmboe)
-    if r_low > r_high:
+    low_key = _volume_key(resource_low_mmboe)
+    if low_key > _volume_key(resource_high_mmboe):
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
-        share_low=s_low / r_high,
-        share_high=s_high / r_low,
-        exceeds_resource=s_high > r_low,
+        share_low=_finite_result("share_low", s_low / r_high),
+        share_high=_finite_result("share_high", s_high / r_low),
+        exceeds_resource=high_key > low_key,
     )

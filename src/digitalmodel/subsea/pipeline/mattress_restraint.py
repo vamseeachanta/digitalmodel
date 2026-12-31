@@ -18,7 +18,8 @@ uplift p over the spacing down, also when the line's own friction holds its
 horizontal load (q = 0, then s = R / (mu_m p)), and its normal force falls to
 N = W_m - L_m - p s; the spacing limit solves mu_m N - H_m = SF q s. With
 p = 0 it is R / (SF q), and u = SF q s_g / R. The mattress lifts off at
-s = (W_m - L_m) / p. The safety factor is applied to the line's horizontal
+s = (W_m - L_m) / p, which is the largest spacing when no horizontal load acts
+on the line or the mattress and the mattress has no friction. The safety factor is applied to the line's horizontal
 load only, as given.
 
 W, H and L are the submerged weight, horizontal load and lift; mu the friction
@@ -116,11 +117,18 @@ def mattress_restraint_spacing(
     normal_free_kn = max(w_m - l_m, 0.0)
     uplift_limit = None if p == 0.0 else normal_free_kn * 1000.0 / p
 
-    if q == 0.0 and p == 0.0:
+    # Even when the line needs no restraint, the proposed mattress must stay put.
+    if q == 0.0 and p == 0.0 and normal_free_kn > 0.0 and restraint_kn >= 0.0:
         max_spacing = None
         utilisation = 0.0 if s_given is not None else None
         status = "pass"
         warnings.append("the line's own friction holds its horizontal load: no mattress is needed")
+    elif q == 0.0 and h_m == 0.0 and restraint_n == 0.0 and normal_free_kn > 0.0:
+        # No horizontal load on line or mattress and no mattress friction: no
+        # sliding demand, so the net line uplift alone limits the spacing.
+        max_spacing = uplift_limit
+        utilisation = None if s_given is None else s_given / max_spacing
+        status = "pass" if utilisation is None or utilisation <= 1.0 else "fail"
     elif restraint_n <= 0.0:
         max_spacing = None
         utilisation = None
@@ -160,10 +168,13 @@ def mattress_restraint_spacing(
         "status": status,
         "line_type": line_type,
         "method": (
-            "static force balance with Coulomb friction: q = H - mu (W - L) on the line, "
-            "R = mu_m (W_m - L_m) - H_m per mattress, s_max = R / (SF q + mu_m p) "
-            "with net line uplift p = max(L_l - W_l, 0) carried by the mattress; "
-            "no code factors built in (aceengineer-website #684)"
+            "Static force balance with Coulomb friction. Line loads in N/m are "
+            "q = max(H_l - mu_l max(W_l - L_l, 0), 0) and net uplift p = max(L_l - W_l, 0). "
+            "Mattress restraint before transferred uplift is R = mu_m max(W_m - L_m, 0) - H_m "
+            "in kN. For positive restraint and positive denominator, "
+            "s_max = 1000 R / (SF q + mu_m p) in m. The mattress must remain in contact "
+            "and resist its own load even when q and p are zero. "
+            "No code factors built in (aceengineer-website #684)."
         ),
         "warnings": warnings,
     }

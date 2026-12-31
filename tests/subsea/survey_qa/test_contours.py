@@ -119,3 +119,10 @@ def test_bad_profiles_are_refused_on_every_line(bad, error):
 def test_lines_that_share_no_depths_are_refused():
     with pytest.raises(ValueError, match="fewer than two"):
         slope_samples(GOOD, ([0.0, 1.0], [30.0, 31.0]), GOOD)
+
+
+def test_interior_depth_near_endpoint_preserves_identical_profiles():
+    # Each exact depth match has zero shift, even 2 micrometres from the end.
+    profile = ([0, 1, 2], [3000, 3000.000002, 3000.1])
+    rows = slope_samples(profile, profile, profile)
+    assert rows[1].slow_x_m == rows[1].reverse_x_m == rows[1].fast_x_m == 1

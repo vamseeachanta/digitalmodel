@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report for field_development/screening.py: public API review of the API RP 14E erosional velocity, the conductor-loss-only cable screens and the two sizing sweeps, with an invented 300 kW, 690 V, 200 m cable (120 mm2 selected) and the module's own 300 m3/d, 2000 m flowline example (NPS 3 selected) worked by hand. No code change and no published value change; five open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  },
+  {
+    "change": "Limit the cable selection to the configured sizes and identify the oil velocity screen as an assumption. Both selections are unchanged. Rebuilds protect existing files.",
+    "date": "2026-12-29",
+    "revision": "B"
+  }
+]

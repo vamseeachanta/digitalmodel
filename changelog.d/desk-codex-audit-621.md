@@ -1,0 +1,1 @@
+- Limit historical NDBC wave heights to the published frequency range, reject invalid bands and observations, and prevent false matches from conflicting summaries, invalid lags and rounding at half steps.

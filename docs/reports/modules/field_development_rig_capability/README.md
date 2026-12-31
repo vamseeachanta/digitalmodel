@@ -6,8 +6,9 @@ capability from a well programme, the hard-gate screen of candidate rigs and
 the weighted fit score of the rigs that pass. It works two synthetic well
 programmes with the four bundled rig classes by hand and through the public
 API. Three input defects are fixed (F1 to F3); revision B fixes F4 (an
-unknown rig class key is refused); three findings are open. The
-rig-class values are marketing-grade and are not checked here.
+unknown rig class key is refused); revision C fixes F5 (the fit is taken
+from unrounded scores) and F7 (the rank is its own field); F6 is open. The
+equipment configurations and HT readiness scores are assumed.
 
 Rebuild from the repository root:
 

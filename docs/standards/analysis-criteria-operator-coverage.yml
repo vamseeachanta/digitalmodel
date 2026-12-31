@@ -31,8 +31,9 @@
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
-# manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
-# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# manifest without a Python verdict (dam_break.py, flat_plate.py, kleefsman.py,
+# cylinder.py), the shallow-water absorption input check (wave_tank.py:158,
+# 0 < kh < pi/10, enforced before writing at line 501), modules with no limit comparison
 # (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
 # sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
 # sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
@@ -270,12 +271,11 @@ rows:
     class: gap
     follow_up: 7057
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
-    line: 77
+    line: 54
     operator: >-
-      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
-      line 121)
-    class: gap
-    follow_up: 8226
+      Criterion(operator=relative_error, comparator=<=) via line_converged, used at
+      lines 112 and 166 (closed #8226 in #8230)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
     line: 135
     operator: >-
@@ -283,9 +283,9 @@ rows:
       (overload); util >= warning_utilization * 100 (line 130)
     class: signed-by-design
     reason: >-
-      Demand-versus-capacity check: fender force over a capacity refused unless
-      positive (line 115). A fender carries compression only, so a negative force is
-      no load and must not count as an overload; a magnitude would be wrong here.
+      The force-to-capacity ratio assumes positive compression and a positive
+      capacity (line 115). Convert signed forces to this convention before
+      selecting the peak. A negative component can represent compression.
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
     line: 177
     operator: >-
@@ -313,7 +313,7 @@ rows:
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
   - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
-    line: 130
+    line: 134
     operator: >-
       Criterion(operator=relative_error, comparator=<=) or
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
@@ -325,11 +325,12 @@ rows:
       tension_diff_percent against 0 % (closed #8293 in #8313)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
-    line: 192
+    line: 240
     operator: >-
-      relative_error(quantity, measured) <= tolerance (local relative error, line 185; a zero reference returns abs(measured), line 189)
-    class: gap
-    follow_up: 8261
+      within_tolerance passes on the status of Criterion(operator=relative_error,
+      comparator=<=, limit tolerance) from ValidationCase.criterion; no denominator
+      floor, so a zero reference is NOT_EVALUATED (#8261)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
     line: 99
     operator: >-
@@ -342,12 +343,18 @@ rows:
       max(drift, half_range) <= FORCE_STABILITY_BUDGET (local relative drift over abs(mean); sign check line 219 and band line 262 are signed)
     class: gap
     follow_up: 8265
-  - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
-    line: 178
+  - module: src/digitalmodel/solvers/openfoam/validation/floating_body.py
+    line: 649
     operator: >-
-      abs(dev) <= tolerance, dev = (y2 - y2_ref) / y2_ref (local relative error; also line 248)
+      all(p2 <= p1 * 1.05) for successive peaks (monotone_decay allows 5% growth)
     class: gap
-    follow_up: 8266
+    follow_up: 2122
+  - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
+    line: 130
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=).evaluate(solved, reference) in _relative_check,
+      for the jump depth (m, compare_jump) and each weir discharge (m^2/s, compare_weir) (#8266)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
     line: 248
     operator: >-
@@ -355,11 +362,14 @@ rows:
     class: gap
     follow_up: 8268
   - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
-    line: 770
+    line: 756
     operator: >-
-      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
-    class: gap
-    follow_up: 8272
+      Criterion(operator=relative_error, comparator=<=).evaluate(F, F_mf) in N for the force
+      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, zero)
+      in deg for the phase gate and Criterion(operator=relative_error, comparator=<=)
+      .evaluate(T_F, T) in s for the period gate, in cylinder_loading_gate; records returned
+      under gate.criteria (#8272)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
     line: 681
     operator: >-
@@ -456,7 +466,7 @@ rows:
       lines 777, 952 and 989 (#8425, #8436)
     class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
-    line: 468
+    line: 474
     operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
     class: signed-by-design
     reason: >-
@@ -486,18 +496,20 @@ rows:
       limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
-    line: 258
+    line: 297
     operator: >-
-      max drift <= tol, drift = abs(f - f_ref) / f_ref * 100 (local relative error, line 252)
-    class: gap
-    follow_up: 8981
+      Criterion(operator=relative_error, comparator=<=).evaluate(f, f_ref) per step in unit 1,
+      limit tolerance_pct / 100; the record at the step of maximum drift is returned as
+      criterion (#8981)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
-    line: 139
+    line: 174
     operator: >-
-      worst > DT_RATIO_TOL, worst = max _rel(r_h, r_dt) (local relative error, lines 120, 137;
-      the max Courant check at line 145 is one-sided)
-    class: gap
-    follow_up: 8982
+      DT_RATIO_CRITERION = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      unit 1).evaluate(r_dt, r_h) per refinement pair, reference the mesh ratio; the worst
+      record is returned as dt_ratio_criterion (dt_ratio_check, #8982). The max Courant
+      check (line 180) is a one-sided bound
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
     line: 306
     operator: >-
@@ -506,14 +518,14 @@ rows:
     class: gap
     follow_up: 8984
   - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
-    line: 386
+    line: 68
     operator: >-
-      agreement <= 2.0, agreement = abs(aitken_total - fit_total) / max(abs(fit_total),
-      1e-9) * 100 (lines 375 and 380; local relative error in percent, inclusive). The
-      cycle power gate (line 300) is abs(...) / abs(...) * 100, non-negative, one-sided
+      SETTLING_AGREEMENT = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      reference_floor 1E-9 N).evaluate(aitken_total, reference_total), reference the fit
+      total or, with the fit rejected, the latest cycle average (line 416). The cycle
+      power gate (line 334) is abs(...) / abs(...) * 100, non-negative, one-sided
       against the caller gate.
-    class: gap
-    follow_up: 9030
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
     line: 92
     operator: >-
@@ -531,5 +543,5 @@ rows:
       ASYMPTOTE_AGREEMENT = Criterion(operator=relative_error, comparator=<, limit 0.02,
       reference_floor 1E-9 N).evaluate(aitken_total, fit_total); the record is kept in
       each row (#9017). The cycle change (line 86) is abs(...) / abs(...) * 100 from
-      force_cycle_average.py:299, non-negative, one-sided against the caller gate.
+      force_cycle_average.py:334, non-negative, one-sided against the caller gate.
     class: shared-operator

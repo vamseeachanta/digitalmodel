@@ -94,6 +94,7 @@ from typing import Optional
 
 from digitalmodel.codes import API_579, ASME_B31_8
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 # --- Published screening defaults (all parameterized in assess_dent) --------
 #: Plain-dent depth acceptance, d/OD.  EPRG plain-dent guideline (7 % OD);
@@ -200,13 +201,10 @@ def dent_strain_b31_8(
             nonpositive, when the wall is not less than half the OD, or when
             the depth is not less than the OD.
     """
-    _validate_geometry(od_in, wt_in)
-    for name, value in (("dent_depth_in", dent_depth_in),
-                        ("dent_length_axial_in", dent_length_axial_in),
-                        ("dent_length_circ_in", dent_length_circ_in)):
-        _require_finite(name, value)
-        if value <= 0:
-            raise ValueError(f"{name} must be > 0 for a strain estimate (got {value}).")
+    od_in, wt_in = _validate_geometry(od_in, wt_in)
+    dent_depth_in = _positive("dent_depth_in", dent_depth_in)
+    dent_length_axial_in = _positive("dent_length_axial_in", dent_length_axial_in)
+    dent_length_circ_in = _positive("dent_length_circ_in", dent_length_circ_in)
     if dent_depth_in >= od_in:
         raise ValueError(f"dent_depth_in {dent_depth_in} must be smaller than od_in {od_in}.")
     d, ll, lc = dent_depth_in, dent_length_axial_in, dent_length_circ_in
@@ -282,30 +280,23 @@ def assess_dent(
         strain_limit: dent strain acceptance (default 0.06, ASME B31.8
             plain-dent strain practice).
     """
-    _validate_geometry(od_in, wt_in)
-    _require_finite("dent_depth_in", dent_depth_in)
+    od_in, wt_in = _validate_geometry(od_in, wt_in)
+    dent_depth_in = _require_finite("dent_depth_in", dent_depth_in)
     if dent_depth_in < 0:
         raise ValueError(f"dent depth must be >= 0 (got {dent_depth_in}).")
     if dent_depth_in >= od_in:
         raise ValueError(
             f"dent depth {dent_depth_in} must be smaller than OD {od_in}."
         )
-    for name, val in (("dent_length_axial_in", dent_length_axial_in),
-                      ("dent_length_circ_in", dent_length_circ_in)):
-        if val is not None:
-            _require_finite(name, val)
-            if val <= 0:
-                raise ValueError(f"{name} must be > 0 if given (got {val}).")
+    if dent_length_axial_in is not None:
+        dent_length_axial_in = _positive("dent_length_axial_in", dent_length_axial_in)
+    if dent_length_circ_in is not None:
+        dent_length_circ_in = _positive("dent_length_circ_in", dent_length_circ_in)
     if smys_psi is not None:
-        _require_finite("smys_psi", smys_psi)
-        if smys_psi <= 0:
-            raise ValueError(f"smys_psi must be > 0 if given (got {smys_psi}).")
-    for name, val in (("plain_dent_depth_limit", plain_dent_depth_limit),
-                      ("weld_dent_depth_limit", weld_dent_depth_limit),
-                      ("strain_limit", strain_limit)):
-        _require_finite(name, val)
-        if val <= 0:
-            raise ValueError(f"{name} must be > 0 (got {val}).")
+        smys_psi = _positive("smys_psi", smys_psi)
+    plain_dent_depth_limit = _positive("plain_dent_depth_limit", plain_dent_depth_limit)
+    weld_dent_depth_limit = _positive("weld_dent_depth_limit", weld_dent_depth_limit)
+    strain_limit = _positive("strain_limit", strain_limit)
     if not (0.0 < weld_dent_depth_limit <= plain_dent_depth_limit):
         raise ValueError(
             "weld_dent_depth_limit must be in (0, plain_dent_depth_limit] — "
@@ -359,8 +350,8 @@ def assess_dent(
             criteria.append(("NEEDS_ASSESSMENT", (
                 f"plain-dent depth screen passes (d/OD = "
                 f"{depth_ratio:.4f} <= {plain_dent_depth_limit:.2%}) but "
-                f"estimated dent strain {strain.eps_max:.3f} exceeds the "
-                f"{strain_limit:.0%} strain limit — strain governs; "
+                f"estimated dent strain {strain.eps_max:.10g} exceeds the "
+                f"{100 * strain_limit:.10g}% strain limit — strain governs; "
                 "detailed assessment required")))
         elif strain is None and dent_depth_in > 0:
             criteria.append(("NEEDS_ASSESSMENT", (
@@ -372,22 +363,22 @@ def assess_dent(
             criteria.append(("ACCEPT", (
                 f"plain dent, d/OD = {depth_ratio:.4f} <= "
                 f"{plain_dent_depth_limit:.2%} OD depth screen"
-                + (f"; strain {strain.eps_max:.3f} <= "
-                   f"{strain_limit:.0%}" if strain is not None else ""))))
+                + (f"; strain {strain.eps_max:.10g} <= "
+                   f"{100 * strain_limit:.10g}%" if strain is not None else ""))))
     elif strain_ok:
         criteria.append(("MONITOR", (
             f"d/OD = {depth_ratio:.4f} exceeds the "
             f"{plain_dent_depth_limit:.2%} OD depth screen but "
-            f"estimated strain {strain.eps_max:.3f} <= "
-            f"{strain_limit:.0%} (strain-qualified per ASME B31.8 "
+            f"estimated strain {strain.eps_max:.10g} <= "
+            f"{100 * strain_limit:.10g}% (strain-qualified per ASME B31.8 "
             "Appendix R practice) — monitor; confirm ILI passage and "
             "operational constraints")))
     else:
         criteria.append(("NEEDS_ASSESSMENT", (
             f"d/OD = {depth_ratio:.4f} exceeds the "
             f"{plain_dent_depth_limit:.2%} OD plain-dent depth screen"
-            + (f" and estimated strain {strain.eps_max:.3f} exceeds "
-               f"the {strain_limit:.0%} limit"
+            + (f" and estimated strain {strain.eps_max:.10g} exceeds "
+               f"the {100 * strain_limit:.10g}% limit"
                if strain_bad else " with no qualifying strain "
                "estimate") + " — detailed assessment required")))
 
@@ -466,22 +457,28 @@ def assess_dent(
     )
 
 
-def _require_finite(name: str, value) -> None:
+def _require_finite(name: str, value) -> float:
     try:
-        finite = math.isfinite(value)
-    except TypeError:
-        finite = False
-    if not finite:
-        raise ValueError(f"{name} must be a finite number (got {value!r}).")
+        return finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite number (got {value!r}).") from exc
 
 
-def _validate_geometry(od_in: float, wt_in: float) -> None:
-    _require_finite("od_in", od_in)
-    _require_finite("wt_in", wt_in)
+def _positive(name: str, value) -> float:
+    number = _require_finite(name, value)
+    if number <= 0:
+        raise ValueError(f"{name} must be > 0 (got {value}).")
+    return number
+
+
+def _validate_geometry(od_in: float, wt_in: float) -> tuple[float, float]:
+    od_in = _require_finite("od_in", od_in)
+    wt_in = _require_finite("wt_in", wt_in)
     if od_in <= 0 or wt_in <= 0 or wt_in >= od_in / 2.0:
         raise ValueError(
             f"Invalid geometry: od_in={od_in}, wt_in={wt_in}; od_in and wt_in "
             "must be > 0 and wt_in less than od_in / 2.")
+    return od_in, wt_in
 
 
 def router(cfg):

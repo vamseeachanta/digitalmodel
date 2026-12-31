@@ -243,9 +243,12 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
     positive real numbers (``_positive``); ``sea_states`` as in ``_sea_states``.
 
     Raises:
-        TypeError: a value that is not a real number (boolean, None, text,
-            complex, time value, masked entry).
-        ValueError: empty, non-finite, non-positive or repeated depths, a sea
+        TypeError: ``water_depths_m`` that is not a sequence, or a sea-state
+            or row value that is not a real number (boolean, None, text,
+            complex, time value).
+        ValueError: any bad depth entry (boolean, None, text, complex, time
+            value, masked, non-finite, non-positive or repeated, all refused
+            through ``validate.finite_values``), empty depths, a sea
             state without a source or with a bad name, a row whose draft is
             unknown (null), a water depth not greater than the row's draft, or
             two cases with one ``case_id``.

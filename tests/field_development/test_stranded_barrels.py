@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -180,6 +181,10 @@ _ROW = ("fields:\n"
     ("0b101", "0"),       # binary: 5
     ("1:30.5", "0"),      # base-60 float: 90.5
     ("1000", "1:30"),     # deferred 90
+    ("!!int 010", "0"),
+    ("!!int 1:30", "0"),
+    ("1000", "!!int 12:30:00"),
+    ("1000", "!!float 1:30.5"),
 ])
 def test_load_refuses_yaml11_base60_and_octal(tmp_path, ooip, deferred):
     p = tmp_path / "in.yml"
@@ -190,6 +195,7 @@ def test_load_refuses_yaml11_base60_and_octal(tmp_path, ooip, deferred):
 
 @pytest.mark.parametrize("text, value", [
     ("1000", 1000.0), ("0", 0.0), ("-0", 0.0), ("+5", 5.0), ("1_000", 1000.0),
+    ("!!int 10", 10), ("!!float 1.5", 1.5),
     ("1000.0", 1000.0), ("1.5e+3", 1500.0), (".5", 0.5), ("-3", -3.0),
 ])
 def test_load_keeps_plain_decimal_numbers(tmp_path, text, value):
@@ -247,6 +253,22 @@ def test_reconcile_accepts_hand_built_numpy_volumes():
     assert c.exceeds_resource is True
     z = reconcile_with_resource(_hand_built(0.0, 0.0), 200.0, 1000.0)
     assert (z.share_low, z.share_high, z.exceeds_resource) == (0.0, 0.0, False)
+
+
+@pytest.mark.parametrize("low,high", [
+    (260, Fraction(260) + Fraction(1, 10**14)),
+    (2**53, 2**53 + 1),
+])
+def test_exact_resource_ordering_survives_float_ties(low, high):
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    assert float(low) == float(high)
+    r = _hand_built(60, high)
+    assert reconcile_with_resource(r, low, high).exceeds_resource is True
+    with pytest.raises(ValueError, match="stranded_low"):
+        reconcile_with_resource(_hand_built(high, low), low, high)
+    with pytest.raises(ValueError, match="resource_low"):
+        reconcile_with_resource(r, high, low)
 
 
 def test_reconcile_threshold_is_strict():

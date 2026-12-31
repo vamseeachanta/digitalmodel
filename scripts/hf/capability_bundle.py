@@ -48,6 +48,13 @@ SOURCES = {
         "scripts/capabilities/build_ipr_explorer.py",
         "Synthetic saturated inflow curves; rounded flow rates; no measured wells.",
     ),
+    "dynacard_cases": (
+        "artificial-lift/dynacard-troubleshooting.json",
+        "scripts/capabilities/build_dynacard_troubleshooting.py",
+        "Eight synthetic library cards (one seed) in one reference well; "
+        "loads rounded to 1 lbf, card area to 1 in-lbf, area ratio to 0.1 %. "
+        "Classifier output on its own library, not field accuracy.",
+    ),
     "anchor_holding": (
         "structural/anchor-holding-explorer.json",
         "scripts/capabilities/build_anchor_holding_explorer.py",

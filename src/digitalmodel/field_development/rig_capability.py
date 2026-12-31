@@ -54,7 +54,7 @@ DEFAULT_SCORING_WEIGHTS = {
 }
 
 
-# Public rig-CLASS defaults. Values are class/marketing-grade and attributed.
+# Synthetic class configurations. Source links give context for equipment choices.
 # ht_track_record is a coarse 0-1 geothermal high-temperature readiness prior
 # (no contractor publishes this) — override per engagement with real evidence.
 RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -90,7 +90,8 @@ RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
         "data_interop": True,
         "bi_fuel_or_highline": True,
         "ht_track_record": 0.3,
-        "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade.",
+        "source": "https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf "
+                  "(optional 7,500 psi system assumed installed).",
     },
     "pten_apex": {
         "model": "Patterson-UTI APEX XC",
@@ -118,13 +119,14 @@ RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
         "mud_pump_total_hp": 3_000.0,
         "top_drive": True,
         "drive_type": "AC",
-        "pad": "skidding",  # PACE-X800 uses an X-Y skid system, not omnidirectional walking.
+        "pad": "skidding",  # Assumed for the synthetic pad-gate comparison.
         "walk_speed_ft_hr": 0.0,
         "automation": True,
         "data_interop": True,
         "bi_fuel_or_highline": True,
         "ht_track_record": 0.2,
-        "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade.",
+        "source": "https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf "
+                  "(PACE-X walking capability. Skidding assumed for this case).",
     },
 }
 
@@ -156,6 +158,7 @@ class RigAssessment:
     fit_score: float = 0.0
     dimension_scores: dict[str, float] = field(default_factory=dict)
     source: str = ""
+    rank: int | None = None  # 1 = best fit among qualified rigs; None if disqualified
 
 
 def _as_bool(value: Any) -> bool:
@@ -221,11 +224,11 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
     for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
         if record is not None and not (math.isfinite(float(record)) and float(record) >= 0):
             raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
-    source_key = spec.get("source")
     base: dict[str, Any] = {}
-    if source_key:
+    if "source" in spec:
+        source_key = spec["source"]
         # #7104 F4: an unknown key gave a rig with no values that failed every gate at 0.
-        if source_key not in RIG_CLASS_DEFAULTS:
+        if not isinstance(source_key, str) or source_key not in RIG_CLASS_DEFAULTS:
             raise ValueError(
                 f"unknown rig class source {source_key!r}; known: "
                 + ", ".join(sorted(RIG_CLASS_DEFAULTS))
@@ -274,10 +277,15 @@ def _margin_score(value: float, gate: float) -> float:
     return max(0.0, min(1.0, headroom / MARGIN_SATURATION))
 
 
+def _validated_weights(weights: dict[str, float]) -> dict[str, float]:
+    return {k: non_negative(f"scoring_weights.{k}", v) for k, v in weights.items()}
+
+
 def score_rig(
     rig: dict[str, Any], req: RequiredCapability, weights: dict[str, float]
 ) -> tuple[float, dict[str, float]]:
-    """Stage 4 — weighted fit score for a qualifying rig."""
+    """Stage 4 — weighted fit score for a qualifying rig with finite nonnegative weights."""
+    weights = _validated_weights(weights)
     capability_margin = (
         _margin_score(float(rig.get("hookload_lbf", 0)), req.min_hookload_lbf)
         + _margin_score(float(rig.get("drawworks_hp", 0)), req.min_drawworks_hp)
@@ -299,23 +307,31 @@ def score_rig(
     ht_readiness = max(0.0, min(1.0, float(rig.get("ht_track_record", 0.0))))
 
     dims = {
-        "capability_margin": round(capability_margin, 4),
-        "pad_mobility": round(pad_mobility, 4),
-        "automation_digital": round(automation_digital, 4),
-        "power_emissions": round(power_emissions, 4),
-        "ht_readiness": round(ht_readiness, 4),
+        "capability_margin": capability_margin,
+        "pad_mobility": pad_mobility,
+        "automation_digital": automation_digital,
+        "power_emissions": power_emissions,
+        "ht_readiness": ht_readiness,
     }
     total_w = sum(weights.values()) or 1.0
+    # #7104 F5: the fit was taken from scores already rounded to 4 decimals.
     fit = sum(weights.get(k, 0.0) * v for k, v in dims.items()) / total_w
-    return round(fit, 4), dims
+    return round(fit, 4), {k: round(v, 4) for k, v in dims.items()}
 
 
 def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
-    """Run stages 1-4 and return a JSON-able summary."""
+    """Run stages 1-4 and return a JSON-able summary.
+
+    Each ``ranked_rigs`` entry holds ``qualified``, ``rank`` (1 = best fit among
+    the qualified rigs, ``None`` if disqualified), ``fit_score`` in [0, 1] (the
+    weighted mean of the unrounded dimension scores, rounded to 4 decimals),
+    ``dimension_scores`` (the five scores in [0, 1], each rounded to 4 decimals;
+    empty if disqualified), ``fail_reasons`` and ``source``.
+    """
     req = derive_required_capability(cfg_params)
     weights = {**DEFAULT_SCORING_WEIGHTS, **(cfg_params.get("scoring_weights") or {})}
     # #7104 F3: a NaN, infinite or negative weight gave a NaN or unbounded fit score.
-    weights = {k: non_negative(f"scoring_weights.{k}", v) for k, v in weights.items()}
+    weights = _validated_weights(weights)
 
     candidates = cfg_params.get("candidate_rigs") or []
     results: list[RigAssessment] = []
@@ -343,8 +359,9 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
     ranked = sorted(
         results, key=lambda r: (r.qualified, r.fit_score), reverse=True
     )
+    # #7104 F7: the rank was put into dimension_scores as "_rank", next to the 0-1 scores.
     for rank, r in enumerate((x for x in ranked if x.qualified), start=1):
-        r.dimension_scores = {"_rank": rank, **r.dimension_scores}
+        r.rank = rank
 
     return {
         "calculation": "rig_capability_assessment",
@@ -367,6 +384,7 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
                 "model": r.model,
                 "contractor": r.contractor,
                 "qualified": r.qualified,
+                "rank": r.rank,
                 "fit_score": r.fit_score,
                 "fail_reasons": r.fail_reasons,
                 "dimension_scores": r.dimension_scores,

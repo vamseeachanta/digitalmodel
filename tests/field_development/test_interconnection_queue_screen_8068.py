@@ -150,6 +150,17 @@ def test_gaps_read_not_established():
     assert any("no queue entry" in w for w in none["warnings"])
 
 
+@pytest.mark.parametrize("field", ["queue_date", "agreement_date", "retrieval_date"])
+@pytest.mark.parametrize("value", ["2024-W01", "2024-W01-1", "20240101"])
+def test_queue_requires_calendar_dates(field, value):
+    entry = dict(ENTRIES[1], queue_date="2024-01-01", agreement_date="2024-01-08")
+    with pytest.raises(ValueError, match=field):
+        if field == "retrieval_date":
+            _screen(retrieval_date=value)
+        else:
+            _screen(queue_entries=[dict(entry, **{field: value})])
+
+
 def test_source_and_retrieval_date_are_returned():
     out = _screen(queue_basis="caller queue export, file q.csv", retrieval_date="2026-12-26")
     assert out["queue_basis"] == "caller queue export, file q.csv"
@@ -297,3 +308,37 @@ def test_lbnl_requires_retrieval_date(bad):
 def test_lbnl_requires_workbook_path(bad):
     with pytest.raises(ValueError, match="path"):
         queue.read_lbnl_nyiso_queue(bad, retrieval_date="2026-12-26")
+
+
+def test_county_name_in_two_states_withholds_headroom():
+    """F10 (#8241 revision I): a county name shared by two states is not one place."""
+    entries = [
+        dict(iso="X", state="A", county="Washington", resource_type="solar", mw=10,
+             status="active", queue_date="2020-01-01"),
+        dict(iso="X", state="B", county="Washington", resource_type="solar", mw=20,
+             status="active", queue_date="2020-01-01"),
+    ]
+    out = interconnection_queue_screen("X", "Washington", 5, "solar", queue_entries=entries,
+                                       headroom_mw=100)
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"] == "not established: county name in more than one state"
+    assert any("2 states (a, b)" in w for w in out["warnings"])
+    one_state = interconnection_queue_screen("X", "Washington", 5, "solar",
+                                             queue_entries=entries[:1], headroom_mw=100)
+    assert one_state["remaining_headroom_mw"] == 90
+
+
+def test_county_sharing_its_state_name_still_counts_for_ambiguity():
+    iowa = dict(ENTRIES[3], state="Iowa", county="Iowa", mw=10)
+    wisconsin = dict(iowa, state="Wisconsin", mw=20)
+    out = _screen(state_or_county="Iowa", mw_requested=5, headroom_mw=100,
+                  queue_entries=[iowa, wisconsin])
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"] == "not established: county name in more than one state"
+    assert any("2 states (iowa, wisconsin)" in w for w in out["warnings"])
+
+    # A statewide match already includes requests without a county.
+    state = _screen(state_or_county="Iowa", mw_requested=5, headroom_mw=100,
+                    queue_entries=[iowa, dict(iowa, county=None, mw=20)])
+    assert state["remaining_headroom_mw"] == 70
+    assert state["headroom_flag"] == "within headroom"
