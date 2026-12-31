@@ -374,10 +374,18 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 
 
 def test_reviewed_revision_holds_the_bound_source_bytes():
+    # Main holds the reviewed baseline. The delivery check also verifies
+    # every current digest against the checkout that builds the report.
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    changed = [p for p in reviewed if reviewed[p] != manifest["sources"][p]]
+    assert changed == manifest["changed_since_review"] == [
+        "src/digitalmodel/process_piping/floater_screen.py",
+    ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as error:
         pytest.skip(str(error))
 

@@ -150,7 +150,7 @@
     "revision": "AD"
   },
   {
-    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs. The worked results are unchanged.",
+    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs from baseline 57a051936f. The manifest records both the baseline and the source used for this build. The worked results are unchanged.",
     "date": "2026-12-30",
     "revision": "AE"
   }
