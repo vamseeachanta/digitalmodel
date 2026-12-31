@@ -185,7 +185,7 @@ def test_force_balance_uses_unrounded_tensions(tmp_path, monkeypatch, extra_N):
     (10, "§2.2 assumed"),
     (3, "inextensible solution is an approximation"),
     (6, "H3 identities at 1e-6 and 1e-8"),
-    (7, "13 significant digits"),
+    (7, "10 significant digits"),
     (7, "<td>Intact stiffness along the load</td><td>66432.616</td>"),
     (7, "<td>Intact fairlead tension, line L3</td><td>1229913.886</td>"),
 ])
@@ -196,16 +196,62 @@ def test_published_basis_and_precision(section, phrase):
 
 
 def test_evidence_preserves_solver_precision():
+    """results.json keeps 10 significant digits of each solver result and no round-off below the limits."""
     from digitalmodel.marine_ops.marine_engineering.mooring_analysis.spread_mooring_screen import screen
 
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     raw = screen(builder().spread())
     assert data["intact"]["stiffness_along_load_N_per_m"] == float(
-        f"{raw['intact_stiffness_along_load_N_per_m']:.13g}")
+        f"{raw['intact_stiffness_along_load_N_per_m']:.10g}")
     for saved, line in zip(data["intact"]["lines"], raw["intact"]["lines"], strict=True):
-        assert saved["T"] == float(f"{line['fairlead_tension_N']:.13g}")
-        assert saved["H"] == float(f"{line['horizontal_tension_N']:.13g}")
-        assert saved["grounded"] == float(f"{line['grounded_length_m']:.13g}")
+        assert saved["T"] == float(f"{line['fairlead_tension_N']:.10g}")
+        assert saved["H"] == float(f"{line['horizontal_tension_N']:.10g}")
+        assert saved["grounded"] == float(f"{line['grounded_length_m']:.10g}")
+    assert data["force_polygon_residual_N"] == 0.0
+    assert data["balanced_zero_load_residual_N"] == 0.0
+    assert data["intact"]["offset_y_m"] == 0.0
+
+
+def _solver_floats(value, path=""):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _solver_floats(item, f"{path}/{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _solver_floats(item, f"{path}[{index}]")
+    elif isinstance(value, float) and value != 0.0:
+        yield path, value
+
+
+def test_stored_digits_are_clear_of_platform_round_off(calculated):
+    """Each stored solver float lies at least 1e-12 (relative) from a 10-digit rounding boundary.
+
+    Platform round-off seen in CI is about 1e-14 relative in the line forces,
+    so a rebuild on another platform stores the same bytes.
+    """
+    module = builder()
+    skip = {"inputs", "calm_buoy_fatigue", "force_polygon_residual_N", "balanced_zero_load_residual_N"}
+    checked = 0
+    for key, value in calculated.items():
+        if key in skip:
+            continue
+        for path, number in _solver_floats(value, key):
+            if path == "intact/offset_y_m":
+                continue
+            unit = 10.0 ** (math.floor(math.log10(abs(number))) - (module.STORED_DIGITS - 1))
+            margin = abs((abs(number) / unit) % 1.0 - 0.5) * unit / abs(number)
+            assert margin > 1e-12, (path, number, margin)
+            checked += 1
+    assert checked >= 20
+
+
+def test_stored_values_round_to_the_table(calculated):
+    stored = builder().stored(calculated)
+    for raw, kept in ((calculated["intact"]["stiffness_along_load_N_per_m"], stored["intact"]["stiffness_along_load_N_per_m"]),
+                      (calculated["intact"]["L3_fairlead_tension_N"], stored["intact"]["L3_fairlead_tension_N"])):
+        assert f"{kept:.3f}" == f"{raw:.3f}"
+    assert f"{stored['intact']['stiffness_along_load_N_per_m']:.3f}" == "66432.616"
+    assert f"{stored['intact']['L3_fairlead_tension_N']:.3f}" == "1229913.886"
 
 
 @pytest.mark.parametrize("bad", BAD_NUMBERS)
@@ -270,3 +316,27 @@ def test_rendered_safety_factor_and_stiffness_steps_match_independent_values():
         f"MBL/T = {MBL / (h_of_span(math.hypot(x0, d3)) + W * RISE):.3f}",
     ):
         assert text in section, text
+
+
+@pytest.mark.parametrize("field", ["force_polygon_residual_N", "balanced_zero_load_residual_N", "offset_y_m"])
+@pytest.mark.parametrize("bad", BAD_NUMBERS)
+def test_stored_refuses_bad_rounded_fields(calculated, field, bad):
+    data = copy.deepcopy(calculated)
+    (data["intact"] if field == "offset_y_m" else data)[field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        builder().stored(data)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, 1 + 2j, np.timedelta64(1, "s")])
+def test_stored_refuses_nonfinite_solver_values(calculated, bad):
+    data = copy.deepcopy(calculated)
+    data["intact"]["lines"][0]["T"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        builder().stored(data)
+
+
+@pytest.mark.parametrize("residual", [np.int32(0), np.float32(0.0005), 0.001])
+def test_stored_accepts_numpy_residuals(calculated, residual):
+    data = copy.deepcopy(calculated)
+    data["force_polygon_residual_N"] = residual
+    assert builder().stored(data)["force_polygon_residual_N"] == round(float(residual), 3)

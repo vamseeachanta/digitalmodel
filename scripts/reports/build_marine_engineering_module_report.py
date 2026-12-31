@@ -79,7 +79,8 @@ SPEC = kit.ReportSpec(
               "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance "
               "in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. "
               "Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last "
-              "digits of the displayed L3 tension and stiffness."}],
+              "digits of the displayed L3 tension and stiffness. results.json keeps 10 significant digits of the "
+              "solver results, so a rebuild is byte-identical across platforms."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -88,8 +89,10 @@ SPEC = kit.ReportSpec(
                   "constant-amplitude tension history worked by hand and the F3 to F5 refusals.\n"
                   "The other sub-packages are outside this revision. Code conformance and dynamic\n"
                   "response are `NOT_EVALUATED`. The table and JSON each round the original\n"
-                  "solver results once. The stored digits support reproduction. Section 6\n"
-                  "gives the tolerances for comparison with the hand calculations."),
+                  "solver results once. Spread-mooring solver results are stored at 10\n"
+                  "significant digits, so a rebuild is byte-identical across platforms; the\n"
+                  "CALM results keep 13. Section 6 gives the tolerances for comparison with\n"
+                  "the hand calculations."),
 )
 DEPTH, LENGTH, W, R, PRE, LOAD = 200.0, 1000.0, 1500.0, 30.0, 1.0e6, 4.0e5
 # CALM buoy fatigue (synthetic): ten full cycles in 100 s, ranges 200 and 100 kN.
@@ -343,7 +346,7 @@ def sections(data):
         "<p>The report test [K] solves H1, H2 and H4 independently with the inextensible catenary and Brent's method. It checks the zero-load tensions at relative tolerance 1e-8, the anchor radius at 1e-7, the along-load offsets and the L3 tension at 1e-5, and the two H3 identities at 1e-6 and 1e-8 respectively. A regenerated report with a wrong offset or wrong CALM damage must fail the hand checks. Two clean builds must give identical bytes, and every manifest digest is read back. "
         "The revision K checks [K2] reuse that hand law: L1 to L4 must each occur once, each line's horizontal tension, the L3 tension and the minimum safety factors are checked at 1e-8 and the stiffness at 1e-7, and regenerated reports with missing or duplicate lines, wrong offsets, factors or stiffness must fail. They sit in a file the manifest does not bind, so the bound report test keeps the bytes of the reviewed revision. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
         "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>",
-        "<p>The table rounds the solver results directly to three decimal places. The same results are stored separately at 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
+        "<p>The table rounds the solver results directly to three decimal places. The same results are stored separately in <a href=\"results.json\">results.json</a>: the spread-mooring solver results at 10 significant digits, the two force residuals to 0.001 N and the cross-load offset to 1e-6 m, because the digits beyond are platform round-off. The CALM results keep 13 significant digits.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         f"<p>F1 (fixed in revision B). Revision A did not check that the pretensioned pattern balances at zero offset or that the solved offset stays inside the anchor pattern. Four lines at azimuths 0°, 10°, 20° and 30° with the same load return an intact offset of {data['f1_one_sided_offset_m']:.3f} m, past the {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, with a smallest safety factor of {data['f1_one_sided_min_safety_factor']:.3f}. The screen now returns <code>pattern_check</code> (zero-offset resultant {data['f1_one_sided_zero_load_residual_N']:.3f} N [H5], balanced: {str(data['f1_one_sided_balanced']).lower()}, tolerance 1e-6 of the summed horizontal pretension) and, per case, <code>lines_past_anchor</code> (intact: {', '.join(data['f1_one_sided_intact_lines_past_anchor'])}), with {data['f1_one_sided_warning_count']} warnings in <code>warnings</code>. The values are still returned, not refused. The balanced spread of section 3 has no warning. The test <code>test_spread_pattern_check_7849.py</code> fails on revision A with <code>KeyError: 'pattern_check'</code>.</p>"
         "<p>F3 to F5 (fixed by #8289, probed in revision D). Before that change <code>history_damage</code> returned 0.0 damage for a negative or NaN area and paired counts with ranges of another length; <code>MinersRuleDamage.compute</code> took NaN or negative cycles; <code>SNcurve.cycles_to_failure</code> took a NaN range. Each probe now raises <code>ValueError</code>, and the legacy unsourced chain curve is refused by <code>compute_fatigue_life</code>.</p>"
@@ -369,10 +372,48 @@ def sections(data):
     ]
 
 
+STORED_DIGITS = 10
+
+
+def stored(data):
+    """Return the results.json form of ``calculate`` output.
+
+    Iterative-solver floats keep 10 significant digits, so a rebuild is
+    byte-identical across platforms (their 13th digit is round-off) and each
+    stored value rounds to the same three decimals as the table. The two
+    force residuals are kept to 0.001 N and the cross-load offset to 1e-6 m,
+    the limits they are checked against; below those they are round-off. The
+    inputs and the closed-form CALM results are kept as computed. Input domain:
+    both residuals in [0, 0.001] N and a finite real cross-load offset (m);
+    every other float must be finite (``kit.canonical`` refuses the rest).
+    """
+    from digitalmodel.common import validate
+
+    residuals = {field: validate.in_range(field, data[field], 0, 0.001)
+                 for field in ("force_polygon_residual_N", "balanced_zero_load_residual_N")}
+    offset_y = validate.finite("offset_y_m", data["intact"]["offset_y_m"])
+
+    def walk(value):
+        if isinstance(value, dict):
+            return {key: walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        if isinstance(value, float) and not isinstance(value, bool):
+            return float(f"{value:.{STORED_DIGITS}g}")
+        return value
+
+    out = {key: (value if key in ("inputs", "calm_buoy_fatigue") else walk(value))
+           for key, value in data.items()}
+    for field, value in residuals.items():
+        out[field] = round(value, 3) + 0.0
+    out["intact"]["offset_y_m"] = round(offset_y, 6) + 0.0
+    return kit.canonical(out)
+
+
 def build(scratch, output_dir):
     """Write to a directory path using a scratch directory outside the checkout."""
     data = calculate(scratch)
-    kit.build(SPEC, kit.canonical(data), sections(data), output_dir)
+    kit.build(SPEC, stored(data), sections(data), output_dir)
 
 
 if __name__ == "__main__":
