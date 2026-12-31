@@ -491,7 +491,7 @@ class OrcaFlexYAMLValidator:
 
         Line and vessel sections and their types require lists of mappings.
         Supplied names must be nonblank text. Include dependencies in any
-        section defer geometry, even when a later section has the same name.
+        section defer geometry. The geometry selector is the exact key.
         """
         # Check original spellings before "lines" can mask a stray "Line".
         self._check_singular_section_keys(dict(pairs), result, filename)
@@ -551,9 +551,11 @@ class OrcaFlexYAMLValidator:
             self._check_invalid_properties(line_type, result, filename)
         self._validate_lines(objects["Lines"], type_names["LineTypes"], result, filename)
 
-        # Geometry needs the effective selector, all lines and the original
-        # sections for the recursive BaseFile/includefile check.
-        model = {"General": result.units.get(filename), "Lines": objects["Lines"], "source": sections}
+        # Lines from every section, and every section for the BaseFile and
+        # includefile search. The selector is the exact General.UnitsSystem
+        # key of the decoded mapping, as on main: line keys are read as on main.
+        model = {"General": dict(pairs).get("General"), "Lines": objects["Lines"],
+                 "source": sections}
         for finding in validate_starting_shapes(model):
             result.starting_shapes.append(finding)
             if finding.status != "PASS":

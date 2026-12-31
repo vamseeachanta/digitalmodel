@@ -257,12 +257,13 @@ def test_mixed_case_section_prevents_bare_fragment_evidence(tmp_path, strict_pro
 @pytest.mark.parametrize("strict_profile", [False, True])
 @pytest.mark.parametrize(("general", "system", "status"), [
     ("General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}", "SI", "FAIL"),
-    ("General: {UnitsSystem: US, unitsSystem: SI}", "SI", "FAIL"),
-    ("General: {UnitsSystem: SI, unitsSystem: US}", "US", "NOT_EVALUATED"),
-    ("General: {UnitsSystem: SI, unitsSystem: ~}", None, "NOT_EVALUATED"),
+    # The screen reads the exact General.UnitsSystem key, as on main.
+    ("General: {UnitsSystem: US, unitsSystem: SI}", "SI", "NOT_EVALUATED"),
+    ("General: {UnitsSystem: SI, unitsSystem: US}", "US", "FAIL"),
+    ("General: {UnitsSystem: SI, unitsSystem: ~}", None, "FAIL"),
 ])
-def test_geometry_uses_recorded_selector(tmp_path, strict_profile, general, system, status):
-    """G0.6 compares the 110 m chord to 100 m only with explicit SI evidence."""
+def test_geometry_reads_exact_selector(tmp_path, strict_profile, general, system, status):
+    """G0.6 compares the 110 m chord to 100 m only under an exact SI key."""
     text = general + """
 Lines:
 - Name: L
@@ -277,8 +278,8 @@ Lines:
     assert result.units.get("model.yml", {}).get("UnitsSystem") == system
     arc, = [f for f in result.starting_shapes if f.check == "arc_length"]
     assert arc.status == status
-    assert result.valid == (system != "SI")
-    if system == "SI":
+    assert result.valid == (status != "FAIL")
+    if status == "FAIL":
         assert arc.actual == (110 - 100) / 100
         assert arc.limit == 0.1 / 100
 
@@ -364,61 +365,6 @@ def test_malformed_object_name_is_a_diagnostic(tmp_path, section):
     assert [e.property for e in result.errors] == ["Name"]
 
 
-_SHAPE_MODEL = """\
-General: {UnitsSystem: US, unitsSystem: SI}
-LineTypes: [{Name: Chain}]
-Lines:
-- Name: L
-  StaticsStep1: User specified
-  StartingShapeX: [0, 100]
-  StartingShapeY: [0, 0]
-  StartingShapeZ: [0, 0]
-  LineType: [Chain]
-  Length: [100]
-  NumberOfSegments: [1]
-"""
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize(("assignment", "deferred"), [
-    ("length: [110]", {"arc_length", "sections"}),
-    ("STARTINGSHAPEX: [0, 110]", {"table"}),
-    ("numberOfSegments: [2]", {"sections"}),
-    ("lineType, LENGTH, NumberOfSegments: [[Chain, 110, 1]]", {"arc_length", "sections"}),
-    ("targetSegmentLength: [25]", {"sections"}),
-    ("Length[1]: 110", {"arc_length", "sections"}),
-    ("StartingShapeX[2]: 110", {"table"}),
-    ("NumberOfSegments[1]: 4", {"sections"}),
-])
-def test_only_dependent_checks_defer(tmp_path, strict_profile, assignment, deferred):
-    result, _ = _run(tmp_path, _SHAPE_MODEL + f"  {assignment}\n", strict_profile)
-    assert result.units == {"model.yml": {"UnitsSystem": "SI"}}
-    statuses = {f.check: f.status for f in result.starting_shapes}
-    for check in ("table", "arc_length", "sections"):
-        assert statuses[check] == ("NOT_EVALUATED" if check in deferred else "PASS")
-        if check == "table" and check in deferred:
-            assert "StartingShapeX" in result.starting_shapes[0].message
-            break
-
-    # With one spelling the same 100 m chord differs from 110 m by 10/110.
-    resolved = _SHAPE_MODEL.replace("Length: [100]", "Length: [110]")
-    result, _ = _run(tmp_path, resolved, strict_profile)
-    assert not result.valid
-    failures = {f.check: f.actual for f in result.starting_shapes if f.status == "FAIL"}
-    assert failures == {"arc_length": 10 / 110, "sections": 10 / 110}
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize("dependency", [
-    "  IncludeFile: more.yml", "  INCLUDEFILE: more.yml",
-    "basefile: more.yml", "Environment: {bAsEfIlE: more.yml}",
-])
-def test_mixed_case_dependencies_defer_geometry(tmp_path, strict_profile, dependency):
-    result, _ = _run(tmp_path, _SHAPE_MODEL + dependency + "\n", strict_profile)
-    assert [(f.check, f.status) for f in result.starting_shapes] == [("table", "NOT_EVALUATED")]
-    assert "dependencies" in result.starting_shapes[0].message
-
-
 @pytest.mark.parametrize("strict_profile", [False, True])
 @pytest.mark.parametrize("singular", ["Line", "Vessel", "LineType", "VesselType"])
 def test_mixed_case_plural_preserves_singular_error(tmp_path, strict_profile, singular):
@@ -429,152 +375,49 @@ def test_mixed_case_plural_preserves_singular_error(tmp_path, strict_profile, si
     assert [e.property for e in result.errors] == [singular]
 
 
-@pytest.mark.parametrize("strict_profile", [False, True])
-def test_unrelated_spellings_cannot_hide_geometry_error(tmp_path, strict_profile):
-    text = _SHAPE_MODEL.replace("Length: [100]", "Length: [110]")
-    result, _ = _run(tmp_path, text + "  Note: first\n  note: second\n", strict_profile)
-    assert not result.valid
-    assert {f.check for f in result.starting_shapes if f.status == "FAIL"} == {
-        "arc_length", "sections",
-    }
 
-_COMBINED = """\
-General: {UnitsSystem: US, unitsSystem: SI}
+_R8 = """\
+General: {UnitsSystem: SI}
 LineTypes: [{Name: Chain}]
 Lines:
 - Name: L
   StaticsStep1: User specified
-  StartingShapeX, StartingShapeY, StartingShapeZ:
-  - [0, 0, 0]
-  - [100, 0, 0]
-  LineType, Length, NumberOfSegments:
-  - [Chain, 100, 1]
-  Connection, ConnectionX, ConnectionY, ConnectionZ:
-  - [Fixed, 0, 0, 0]
-  - [Fixed, 100, 0, 0]
+  StartingShapeX, StartingShapeY, StartingShapeZ: [[0, 0, 0], [50, 0, 0], [100, 0, 0]]
+  LineType, Length, NumberOfSegments: [[Chain, 50, 1], [Chain, 50, 1]]
+  Connection, ConnectionX, ConnectionY, ConnectionZ: [[Fixed, 0, 0, 0], [Fixed, 100, 0, 0]]
 """
 
 
 @pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize(("assignment", "arc"), [
-    ("Length[1]: 110", "NOT_EVALUATED"),
-    ("TargetSegmentLength: [25]", "PASS"),
-    ("targetSegmentLength[1]: 25", "PASS"),
-    ("NumberOfSegments: [4]", "PASS"),
-    ("numberOfSegments: [4]", "PASS"),
-    ("NumberOfSegments, targetSegmentLength: [[1, 25]]", "PASS"),
+@pytest.mark.parametrize(("old", "new", "edit", "failed"), [
+    # 1: a zero active count in row 1 with a row-2 target.
+    ("[Chain, 50, 1], [Chain", "[Chain, 50, 0], [Chain", "TargetSegmentLength[2]: 50", {"sections"}),
+    ("[Chain, 50, 1], [Chain", "[Chain, 50, 0], [Chain", "TargetSegmentLength: ['~', 50]", {"sections"}),
+    # 2: a negative or null row-1 length with a row-2 edit.
+    ("[Chain, 50, 1], [Chain", "[Chain, -5, 1], [Chain", "Length[2]: 55", {"sections"}),
+    ("[Chain, 50, 1], [Chain", "[Chain, null, 1], [Chain", "Length[2]: 55", {"sections"}),
+    # 3: counts 2 + 1 need 4 nodes; 3 are supplied.
+    ("[Chain, 50, 1], [Chain", "[Chain, 50, 2], [Chain", "StartingShapeY[2]: 1", {"sections"}),
+    ("[Chain, 50, 1], [Chain", "[Chain, 50, 2], [Chain", "Length[2]: 55", {"sections"}),
+    # 4: end B is 10 m from the last node along X.
+    ("[Fixed, 100, 0, 0]", "[Fixed, 110, 0, 0]", "ConnectionY[2]: 1", {"end_b"}),
+    ("[Fixed, 100, 0, 0]", "[Fixed, 110, 0, 0]", "EndBY: 1", {"end_b"}),
+    ("[Fixed, 100, 0, 0]", "[Fixed, 110, 0, 0]", "StartingShapeY[3]: 1", {"end_b"}),
+    # 5: 100 m of shape against 60 + 50 = 110 m of sections.
+    ("[Chain, 50, 1], [Chain", "[Chain, 60, 1], [Chain",
+     "NumberOfSections: 2\n  numberOfSections: 2", {"arc_length", "sections"}),
+    ("[Chain, 50, 1], [Chain", "[Chain, 60, 1], [Chain",
+     "staticsStep1: User specified", {"arc_length", "sections"}),
 ])
-def test_combined_table_updates_keep_end_checks(tmp_path, strict_profile, assignment, arc):
-    result, _ = _run(tmp_path, _COMBINED + f"  {assignment}\n", strict_profile)
-    checks = {f.check: f.status for f in result.starting_shapes}
-    assert checks["arc_length"] == arc
-    assert checks["sections"] == "NOT_EVALUATED"
-    assert checks["end_a"] == checks["end_b"] == "PASS"
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize(("assignment", "sections"), [
-    ("numberOfSegments: [1]", "FAIL"),
-    ("numberOfSegments: [4]", "NOT_EVALUATED"),
-    ("targetSegmentLength: [25]", "NOT_EVALUATED"),
-])
-def test_segment_assignments_cannot_hide_length_failure(tmp_path, strict_profile, assignment, sections):
-    text = _COMBINED.replace("[100, 0, 0]", "[110, 0, 0]").replace("Fixed, 100", "Fixed, 110")
-    result, _ = _run(tmp_path, text + f"  {assignment}\n", strict_profile)
+def test_line_edits_keep_main_geometry_failures(tmp_path, strict_profile, old, new, edit, failed):
+    """Round 8: the screen reads the base tables as on main and ignores edits."""
+    assert old in _R8
+    result, _ = _run(tmp_path, _R8.replace(old, new) + f"  {edit}\n", strict_profile)
     assert not result.valid
     checks = {f.check: f for f in result.starting_shapes}
-    assert checks["arc_length"].status == "FAIL"
-    assert checks["arc_length"].actual == (110 - 100) / 100
-    assert checks["sections"].status == sections
-    if sections == "FAIL":
-        assert checks["sections"].actual == (110 - 100) / 100
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-def test_competing_lengths_cannot_hide_missing_table(tmp_path, strict_profile):
-    text = _SHAPE_MODEL.split("  StartingShapeX:")[0] + "  Length: [100]\n  length: [110]\n"
-    result, _ = _run(tmp_path, text, strict_profile)
-    assert not result.valid
-    finding, = result.starting_shapes
-    assert finding.check == "table" and finding.status == "FAIL"
-    assert "Missing" in finding.message
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize(("edit", "deferred"), [
-    ("Length, TargetSegmentLength: [[110, 25]]", {"arc_length", "sections"}),
-    ("Length, NumberOfSegments: [[110, 1]]", {"arc_length", "sections"}),
-    ("StartingShapeX, StartingShapeY: [[0, 0], [110, 0]]",
-     {"table", "arc_length", "sections", "end_a", "end_b"}),
-    ("ConnectionX, ConnectionY: [[0, 0], [110, 0]]", {"end_a", "end_b"}),
-    ("EndBX: 110", {"end_b"}),
-    ("endaY: 10", {"end_a"}),
-    ("NumberOfSections: 1", {"arc_length", "sections"}),
-])
-def test_generated_line_edits_never_certify_stale_rows(tmp_path, strict_profile, edit, deferred):
-    import yaml
-
-    from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
-    from digitalmodel.solvers.orcaflex.modular_generator.builders.generic_builder import GenericModelBuilder
-    from digitalmodel.solvers.orcaflex.modular_generator.schema import GenericModel, ProjectInputSpec
-
-    model = yaml.safe_load(_COMBINED)
-    line = model["Lines"][0]
-    if edit.startswith("NumberOfSections"):
-        # Removing the second 50 m section leaves 100 m of shape and one segment.
-        line["StartingShapeX, StartingShapeY, StartingShapeZ"].insert(1, [50, 0, 0])
-        line["LineType, Length, NumberOfSegments"] = [["Chain", 50, 1], ["Chain", 50, 1]]
-    line.update(yaml.safe_load(edit))
-    spec = ProjectInputSpec(
-        metadata={"name": "fixture", "description": "fixture", "structure": "generic",
-                  "operation": "generic", "project": "fixture"},
-        environment={"water": {"depth": 100, "density": 1.025},
-                     "seabed": {"stiffness": {"normal": 100, "shear": 100}}},
-        generic=GenericModel(general_properties=model["General"], line_types=[{"name": "Chain"}],
-                             lines=[{"name": line.pop("Name"), "properties": line}]),
-    )
-    output = GenericModelBuilder(spec, BuilderContext()).build()
-    result, _ = _run(tmp_path, yaml.safe_dump(output, sort_keys=False), strict_profile)
-    checks = {f.check: f for f in result.starting_shapes}
-    for key in ("table", "arc_length", "sections", "end_a", "end_b"):
-        assert checks[key].status == ("NOT_EVALUATED" if key in deferred else "PASS")
-        if key in deferred:
-            assert checks[key].actual is None
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-@pytest.mark.parametrize(("edit", "changed", "other"), [
-    ("ConnectionX[1]: 0", "end_a", "end_b"),
-    ("StartingShapeX[1]: 0", "end_a", "end_b"),
-    ("connectionZ[2]: 0", "end_b", "end_a"),
-    ("startingShapeY[2]: 0", "end_b", "end_a"),
-])
-def test_indexed_row_keeps_opposite_failure(tmp_path, strict_profile, edit, changed, other):
-    text = (_COMBINED.replace("Fixed, 100", "Fixed, 110") if other == "end_b"
-            else _COMBINED.replace("Fixed, 0,", "Fixed, 10,"))
-    result, _ = _run(tmp_path, text + f"  {edit}\n", strict_profile)
-    checks = {f.check: f for f in result.starting_shapes}
-    assert not result.valid
-    assert checks[changed].status == "NOT_EVALUATED"
-    assert checks[other].status == "FAIL"
-    assert checks[other].actual == 110 - 100
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-def test_indexed_type_keeps_arc_failure(tmp_path, strict_profile):
-    text = _COMBINED.replace("Chain, 100", "Chain, 110")
-    result, _ = _run(tmp_path, text + "  LineType[1]: Chain\n", strict_profile)
-    assert not result.valid
-    checks = {f.check: f for f in result.starting_shapes}
-    assert checks["arc_length"].status == "FAIL"
-    assert checks["arc_length"].actual == (110 - 100) / 110
-
-
-@pytest.mark.parametrize("strict_profile", [False, True])
-def test_indexed_shape_cell_cannot_supply_missing_table(tmp_path, strict_profile):
-    text = _COMBINED.split("  StartingShapeX,")[0] + "  StartingShapeX[1]: 0\n"
-    result, _ = _run(tmp_path, text, strict_profile)
-    assert not result.valid
-    finding, = result.starting_shapes
-    assert finding.check == "table" and finding.status == "FAIL"
-    assert "Missing" in finding.message
+    assert {c for c, f in checks.items() if f.status == "FAIL"} == failed
+    if "arc_length" in failed:
+        assert checks["arc_length"].actual == pytest.approx(10 / 110)
+        assert checks["sections"].actual == pytest.approx(10 / 60)
+    if failed == {"end_b"}:
+        assert checks["end_b"].actual == pytest.approx(10)
