@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "519654e4b975a357d478b878f628e5ff3a8407bd34ce9618c80d46d0572ae424",
+  "table_sha256": "0f0867d5e98c309ea2b23716be3ace725fbf91f212ed87e1458c716f05360dd7",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -198,6 +198,16 @@
         "Wavefm2": 4,
         "WaveDirectionSpreadingExponent": 3,
         "WaveNumberOfComponentsPerDirection": 3
+      }
+    },
+    "ExpansionTables": {
+      "objects": 6,
+      "keys": 18,
+      "keys_in_spec": 6,
+      "fraction": 0.3333,
+      "residual": {
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTablePressure": 6,
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTableTemperature": 6
       }
     },
     "LineTypes": {
@@ -4294,7 +4304,6 @@
     "CodeChecks": 20,
     "Turbines": 14,
     "MultibodyGroups": 7,
-    "ExpansionTables": 6,
     "SHEAR7Data": 4,
     "DragChainTypes": 1
   }

@@ -21,6 +21,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture import brep_tessellate as bt
@@ -240,6 +241,40 @@ def test_in_memory_ingestion_does_not_invent_a_cad_route(tmp_path):
         TRIANGLES, tmp_path, declared_units="m", forward="+x"
     )
     assert "tessellation" not in manifest.to_dict()["provenance"]
+
+
+def test_render_mesh_retains_float32_precision_for_appendage_volume(reader_fixture, tmp_path):
+    # Rhino exposes its single-precision mesh coordinates as Python floats.
+    # The intended fourth height is 2 * 1.2 - 1.1 = 1.3 m.
+    a, b = (-1, 1, 1.1), (0, 1, 1.2)
+    c, d = (-1, 2, 1.2), (0, 2, 1.3)
+    flat = np.asarray([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.float32)
+    source, _ = reader_fixture(Brep(4), excluded=Mesh(flat.tolist()))
+    with pytest.raises(ValueError, match="volume"):
+        hi.ingest_3dm(source, tmp_path / "out", layers=["Hull"], forward="+x",
+                      appendage_layers={"fin": ["Excluded"]})
+    assert not (tmp_path / "out" / "fin.stl").exists()
+
+
+def test_mesh_reader_checks_coordinates_and_indices_before_conversion():
+    mesh = Mesh(TRIANGLES)
+    mesh.Faces = np.asarray(mesh.Faces, dtype=np.int32)
+    assert hi._triangles_of_mesh(mesh) == TRIANGLES
+    for bad in (True, np.bool_(False), None, np.nan, np.inf, np.ma.masked, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "1", "bad"):
+        mesh = Mesh(TRIANGLES)
+        mesh.Vertices[0].X = bad
+        with pytest.raises(ValueError, match="coordinates"):
+            hi._triangles_of_mesh(mesh)
+        mesh = Mesh(TRIANGLES)
+        mesh.Faces[0] = (bad, 1, 2, 2)
+        with pytest.raises(ValueError, match="indices"):
+            hi._triangles_of_mesh(mesh)
+
+    for index in (-1, 0.5, len(mesh.Vertices)):
+        mesh.Faces[0] = (0, 1, 2, index)
+        with pytest.raises(ValueError, match="indices"):
+            hi._triangles_of_mesh(mesh)
 
 
 def test_appendage_route_is_recorded_separately_from_the_hull(reader_fixture, tmp_path):

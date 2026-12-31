@@ -78,8 +78,12 @@ def pontoon(y=0):
     return box.vertices[box.faces].tolist()
 
 
-def test_opposite_windings():
-    tris = kg.orient_consistently(pontoon() + [t[::-1] for t in pontoon(8)])
+@pytest.mark.parametrize("require_volume", [False, True])
+def test_opposite_windings(require_volume):
+    # Each pontoon is 10 x 4 x 3 m below z = 0: 120 m³ each, 240 m³ together.
+    tris = kg.orient_consistently(
+        pontoon() + [t[::-1] for t in pontoon(8)], require_volume=require_volume
+    )
     assert kg.enclosed_volume(tris) == pytest.approx(240)
     assert sections.waterplane(tris)["area_m2"] == pytest.approx(80)
 
