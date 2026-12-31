@@ -309,3 +309,15 @@ def test_regenerated_wrong_calm_damage_fails_hand_checks(tmp_path, monkeypatch):
     with pytest.raises(AssertionError):
         assert_calm_hand_values(
             json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8"))["calm_buoy_fatigue"])
+
+
+def test_environmental_texts_name_revision_k_and_port_sign_fix():
+    """Revision K texts: I is main's fatigue-life change, and #6079 (#5974) reverses port signs."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    changelog = (ROOT / "changelog.d/7849-environmental-loading-report.md").read_text(encoding="utf-8")
+    assert "in revision K, the <code>environmental_loading</code>" in page
+    assert "revision I checks wind" not in changelog and "revision K checks wind" in changelog
+    for text in (page, changelog):
+        assert "without reversing" not in text
+        assert "port-side signs" not in text
+    assert "reverse sway and yaw (#6079, #5974)" in page

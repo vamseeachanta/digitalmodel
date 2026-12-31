@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "30b53c10c03ce1e88ff79ad6aa2370f9ed1660b92b9a659ce419aa7790b8f081",
-    "changes.json": "ebcf69a7db5cccf06e19a780e4b5cef73d026996efe292b3a8d9702bc55db250",
-    "index.html": "9731b7201e600b05a47abea0f2df60bd881536b9f4b00c5dbb74fb136806a151",
+    "changes.json": "89991bbcc1e012d50ff21a39a53dd4063e90a611ac7e5cd42bbd9d90d4b5c145",
+    "index.html": "cc40d44f00e0cf429ebc60d3cf5759b23038c65ae37496e5e875cfa6afe928ca",
     "results.json": "b4c8430fed703c1bcb76d5e1473206232750b13354de8ff0a298dae5d93e002f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_marine_engineering_module_report.py",
-  "generator_sha256": "c95b0cc57e2426b140070226055b3633f515f286582c94dfeae24f2f4b30e1ad",
+  "generator_sha256": "b4497e8234fd0bf87eafa6fe8f9b8657266b84e251ae97d487f9728b2984b646",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
@@ -34,6 +34,6 @@
     "tests/marine_ops/marine_engineering/test_spread_independent.py": "fabb63ac0fad3e010400a60d567f4c5c87a4f98c9b80db256abcd2b873f6212b",
     "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py": "3b59917e832036d024bad0c6b9c4791a3503730aca43316cfdfaeff6f4f33036",
     "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py": "7f8b5d7865ad1ec39edd370d30212ace594911541d26edd146c4fc9e369d3047",
-    "tests/reporting/test_marine_engineering_module_report.py": "7d7aff700fab207681ed9058f0a04303c795385f68a86cd17403b9c89e1ad476"
+    "tests/reporting/test_marine_engineering_module_report.py": "55643a8cdc56f5b29ec9304f0a74db84e3a59202f787bc896bcb47eda21854c2"
   }
 }

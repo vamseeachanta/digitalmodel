@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged.",
+    "change": "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7 and F2 remain open. Spread and fatigue results are unchanged.",
     "date": "2026-12-30",
     "revision": "K"
   }
