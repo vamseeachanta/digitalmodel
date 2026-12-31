@@ -296,7 +296,10 @@ def test_flooding_preserves_existing_trim(lcg, end):
     for sign in (-1, 1):
         a, b = mean + sign * trim / 2, mean + sign * trim * 7.5 / 100
         moments += 42.5 * 16 * (a * a + a * b + b * b) / 6
-    assert result.damaged_gm_m == pytest.approx(moments / 8000 + 16**2 / (12 * mean) - 6.5)
+    # KB' keeps the intact T / 2 basis: remove the intact trim term t² / (24 T).
+    basis = trim**2 / (24 * 5)
+    assert result.damaged_gm_m == pytest.approx(
+        moments / 8000 - basis + 16**2 / (12 * mean) - 6.5)
     assert mean < 6 < mean + trim / 2
     assert result.screening_status == "fail"
     assert any(end in note and "6.18973" in note for note in result.notes)
@@ -476,8 +479,9 @@ def test_flooded_end_negative_gm(direction):
     assert result.sinkage_m == pytest.approx(1.2)
     a, b = 4.2, 5.8
     kb = (a * a + a * b + b * b) / (3 * (a + b))
-    gm = kb + 80 * 20**3 / (12 * 8000) - 9.2
-    assert gm == pytest.approx(-0.012)
+    # Same basis as the intact KB = T / 2: subtract t² / (24 T) = 4 / 96.
+    gm = kb - 4 / 96 + 80 * 20**3 / (12 * 8000) - 9.2
+    assert gm == pytest.approx(-0.053667, abs=1e-6)
     assert result.damaged_gm_m == pytest.approx(gm)
     assert result.screening_status == "fail"
     assert any("GM <= 0" in note for note in result.notes)
@@ -506,10 +510,38 @@ def test_partial_flooding_retains_buoyancy_in_trimmed_compartment():
     ) / (6 * 95**2 * 8000)
     bm = (100 * 20**3 - 0.5 * 20 * 10**3) / (12 * 8000)
     result = lc.damage_stability(hull, eq, case, 1)
-    assert result.damaged_gm_m == pytest.approx(kb + bm - 9.2)
+    assert result.damaged_gm_m == pytest.approx(kb - 4 / 96 + bm - 9.2)
     assert result.screening_status == "not_evaluated"
     sealed = lc.damage_stability(hull, eq, replace(case, permeability=0), 1)
     assert sealed.damaged_gm_m == pytest.approx(eq.gm_t_m)
+
+
+@pytest.mark.parametrize("x", [10, 50, 90])
+def test_trimmed_negligible_flood_matches_sealed(x):
+    """Review r4 point 1: damaged and intact KB share one basis on a trimmed hull."""
+    hull = lc.BoxHull(100, 20, 10)
+    ship = lc.WeightItem("ship", 8000, 50 + 2 * (2 + 100**2 / 48 - 9.2) / 100, 9.2, 90)
+    eq = lc.solve_equilibrium(hull, [ship], 1)
+    assert eq.trim_m == pytest.approx(2)
+    results = []
+    for mu in (0, 1e-9):
+        result = lc.damage_stability(hull, eq, lc.DamageCase("tiny", 1, x, mu, 1), 1)
+        results.append((result.damaged_gm_m, result.gm_reduction_m))
+    (sealed_gm, sealed_cut), (flood_gm, flood_cut) = results
+    assert sealed_gm == pytest.approx(eq.gm_t_m, abs=1e-12)
+    assert flood_gm == pytest.approx(sealed_gm, abs=1e-8)
+    assert flood_cut == pytest.approx(sealed_cut, abs=1e-8)
+    assert abs(flood_cut) < 1e-8
+
+    report = lc.run_loading_computer({
+        "hull": vars(hull),
+        "weight_items": [vars(ship)],
+        "damage_cases": [{"name": "tiny", "length_m": 1, "x_center_m": np.int32(x),
+                          "permeability": 1e-9, "breadth_m": 1}],
+        "water_density_t_m3": 1,
+    })
+    (row,) = report["damage_stability"]
+    assert row["gm_reduction_m"] == pytest.approx(0, abs=1e-8)
 
 
 def test_null_damage_cases_match_omitted_list():

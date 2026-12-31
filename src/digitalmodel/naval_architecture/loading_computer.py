@@ -476,10 +476,12 @@ def damage_stability(
     sinkage over the remaining waterplane restores the lost buoyancy.
     At the final waterline, subtract the permeable portion of the
     compartment from both the vertical first moment and the transverse
-    waterplane inertia. A sealed compartment retains the intact KB::
+    waterplane inertia. KB' applies only the change in that moment from
+    the intact hull at the same trim, so it shares the intact KB = T / 2
+    basis and a sealed compartment returns the intact GM::
 
         sinkage   = mu * v_compartment / (A_wp - mu*l*b)     (parallel rise)
-        KB'       = (M_hull - mu*M_compartment) / V           (flooded)
+        KB'       = KB + (M_hull - mu*M_compartment - M_intact) / V
         I_lost    = mu * (l * b^3 / 12)                        (own-centroid)
         GM_damage = KB' + (I_T - I_lost)/V - KG
 
@@ -525,15 +527,16 @@ def damage_stability(
     i_lost = damage.permeability * (damage.length_m * breadth**3 / 12.0)
     i_damaged = i_intact - i_lost
 
-    # A sealed compartment retains the intact solution. For a flooded box,
-    # integrate depth² / 2 over each plan area at the same fixed trim.
+    # Integrate depth² / 2 over each plan area at the same fixed trim.
     # A linear depth has mean square = midpoint depth² + end difference² / 12.
-    kb_damaged = eq.kb_m
-    if lost_area:
-        local_trim = eq.trim_m * damage.length_m / hull.length_m
-        hull_moment = hull_area * (damaged_draft**2 + eq.trim_m**2 / 12) / 2
-        lost_moment = lost_area * ((local_draft + sinkage)**2 + local_trim**2 / 12) / 2
-        kb_damaged = (hull_moment - lost_moment) / eq.volume_m3
+    # Apply only the change from the same integral of the intact hull, so
+    # KB' stays on the intact KB = T / 2 basis and mu -> 0 returns eq.kb_m.
+    local_trim = eq.trim_m * damage.length_m / hull.length_m
+    trim_term = eq.trim_m**2 / 12
+    hull_moment = hull_area * (damaged_draft**2 + trim_term) / 2
+    lost_moment = lost_area * ((local_draft + sinkage)**2 + local_trim**2 / 12) / 2
+    intact_moment = hull_area * (eq.draft_m**2 + trim_term) / 2
+    kb_damaged = eq.kb_m + (hull_moment - lost_moment - intact_moment) / eq.volume_m3
     bm_damaged = i_damaged / eq.volume_m3
     gm_damaged = kb_damaged + bm_damaged - eq.kg_m
     gm_reduction = eq.gm_t_m - gm_damaged

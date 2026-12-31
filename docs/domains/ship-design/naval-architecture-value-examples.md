@@ -167,16 +167,24 @@ increases from a = 4.2 m to b = 5.8 m.
 
 By S20 section 2.9.5, KB′ is the vertical first moment of the remaining
 buoyancy divided by its volume. Integrating the squared local draft divided
-by two over the remaining waterplane gives the following values.
+by two over the remaining waterplane gives (a² + ab + b²) / [3(a + b)] =
+75.64/30 = 2.521333 m. The intact KB of the model is T/2 = 2 m, but the same
+integral over the intact trimmed hull gives (T² + t²/12)/(2T) = 2.041667 m.
+The model applies only the change in the first moment to the intact T/2
+basis, so the damaged GM and the GM reduction use one basis, and a
+compartment of vanishing permeability returns the intact GM. The basis
+correction is t²/(24T) = 4/96 = 0.041667 m.
 
 | Quantity | Calculation | Result |
 | --- | --- | --- |
-| KB′ | (a² + ab + b²) / [3(a + b)] | 2.521333 m |
+| KB′ | 2 + (2.521333 − 2.041667) | 2.479667 m |
 | BM′ | 80 × 20³ / (12 × 8,000) | 6.666667 m |
-| GM′ | KB′ + BM′ − 9.2 m | −0.012 m |
+| GM′ | KB′ + BM′ − 9.2 m | −0.053667 m |
 
-GM′ falls 0.062 m below the model's 0.05 m screening floor. This failure
-stands even though additional trim and list remain unknown.
+GM′ falls 0.103667 m below the model's 0.05 m screening floor. On the exact
+fixed-trim basis GM′ is −0.012 m and the verdict is the same. Additional
+trim and list remain unknown. A coupled solution would add bow trim, which
+immerses the deck forward; the fixed-trim result is a screening verdict only.
 
 ## Hull-girder examples
 
