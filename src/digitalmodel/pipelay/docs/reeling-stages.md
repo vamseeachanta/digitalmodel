@@ -131,8 +131,13 @@ side. The default onset is the classical thin-cylinder axial buckling strain
 `t / (r sqrt(3 (1 - nu^2)))`, an indicative value that ignores host support,
 liner plasticity and imperfections; a qualified onset can be given instead.
 `tests/pipelay/test_liner_screen.py` checks 0.0149568 for a 3 mm liner in the
-illustrative tube (reel-on utilisation 1.0145). The effect of internal
-pressure during reeling is not represented.
+illustrative tube (reel-on utilisation 1.0145). `internal_pressure_pa`
+(closed ends) lowers the liner compressive strain by the end-cap axial
+force: the utilisation takes the elastic Lame strain (1.625897e-5 at 2.5 MPa,
+reel-on 1.0135) and `utilisation_fully_plastic_relief` the fully plastic
+neutral-axis shift of the host (4.59 mm, reel-on 0.9762), an indicative
+upper value. The radial support pressure gives the liner is not represented
+(it needs a public source for the pressure-raised onset).
 
 ## Not established
 

@@ -16,8 +16,23 @@ of the host pipe, plasticity of the liner, geometric imperfections and the
 liner-host grip, so it is an indicative estimate only; a qualified onset
 strain (test or finite element) can be given as ``wrinkle_onset_strain``.
 
-Not represented: internal pressure during reeling (the usual mitigation),
-liner slip, ovalisation and the closing of a wrinkle on reverse bending.
+Internal pressure (closed ends): the end-cap force ``N = p pi a^2`` (``a``
+the liner bore) puts the section in axial tension, which lowers the liner's
+compressive strain. Two bounds are reported. Elastic (used for the
+utilisation, conservative): the uniform Lame axial strain of a homogeneous
+closed cylinder, ``p a^2 (1 - 2 nu) / (E (b^2 - a^2))``, host and liner with
+the host ``E`` and the liner ``nu``. Fully plastic host (indicative, as
+``utilisation_fully_plastic_relief``): a thin tube at full plasticity under
+``N`` moves its neutral axis by ``r_m sin(pi N / (2 N_p))`` towards the
+compressed side, ``N_p = sigma_y pi (r_o^2 - r_i^2)`` (classical thin-tube
+plastic interaction, ``M / M_p = cos(pi N / (2 N_p))``), so the strain falls
+by ``|kappa|`` times that shift; the liner's own axial resistance and the
+hoop stress are ignored. The radial support that pressure gives the liner
+(the main mitigation) is not represented: it needs a public source for the
+pressure-raised onset.
+
+Not represented: liner slip, ovalisation and the closing of a wrinkle on
+reverse bending.
 """
 
 from __future__ import annotations
@@ -31,7 +46,7 @@ from digitalmodel.common import validate
 from digitalmodel.pipelay.moment_curvature import TubeSection
 from digitalmodel.pipelay.reeling_stages import _scalar, reeling_cycle_report
 
-__all__ = ["classical_wrinkle_strain", "liner_wrinkle_screen"]
+__all__ = ["classical_wrinkle_strain", "end_cap_strain_relief", "liner_wrinkle_screen"]
 
 
 def classical_wrinkle_strain(
@@ -51,6 +66,48 @@ def classical_wrinkle_strain(
     return t / (r * math.sqrt(3.0 * (1.0 - nu * nu)))
 
 
+def end_cap_strain_relief(
+    section: TubeSection,
+    liner_thickness_m: float,
+    internal_pressure_pa: float,
+    poisson_ratio: float = 0.3,
+) -> dict:
+    """Axial tension from the closed-end pressure force, as strain relief.
+
+    Returns the pressure, the end-cap force, its ratio to the host squash load, the elastic
+    uniform axial strain and the fully plastic neutral-axis shift (m).
+    Accepted inputs: ``section`` a ``TubeSection``; ``liner_thickness_m`` in
+    ``(0, r_i)``; ``internal_pressure_pa`` real, finite and non-negative, with
+    the end-cap force not above the host squash load (``ValueError``);
+    ``poisson_ratio`` in ``[0, 0.5)``.
+    """
+    if not isinstance(section, TubeSection):
+        raise TypeError(f"section must be a TubeSection, got {type(section).__name__}")
+    ri, ro = section.inner_radius_m, section.outer_radius_m
+    tl = _scalar(
+        lambda n, v: validate.in_range(n, v, 0.0, ri, low_inclusive=False,
+                                       high_inclusive=False),
+        "liner_thickness_m", liner_thickness_m,
+    )
+    p = _scalar(validate.non_negative, "internal_pressure_pa", internal_pressure_pa)
+    nu = _scalar(
+        lambda n, v: validate.in_range(n, v, 0.0, 0.5, high_inclusive=False),
+        "poisson_ratio", poisson_ratio,
+    )
+    a = ri - tl
+    force = p * math.pi * a * a
+    squash = section.yield_stress_pa * math.pi * (ro * ro - ri * ri)
+    ratio = force / squash
+    if math.isclose(ratio, 1.0, rel_tol=1e-9):
+        ratio = 1.0
+    if ratio > 1.0:
+        raise ValueError(f"end-cap force {force!r} N exceeds the host squash load {squash!r} N")
+    elastic = p * a * a * (1.0 - 2.0 * nu) / (section.youngs_modulus_pa * (ro * ro - a * a))
+    shift = (ro - section.wall_thickness_m / 2.0) * math.sin(math.pi * ratio / 2.0)
+    return {"internal_pressure_pa": p, "end_cap_force_n": force, "force_ratio": ratio,
+            "elastic_axial_strain": elastic, "plastic_neutral_axis_shift_m": shift}
+
+
 def liner_wrinkle_screen(
     section: TubeSection,
     liner_thickness_m: float,
@@ -62,6 +119,7 @@ def liner_wrinkle_screen(
     reel_off_curvature_1_per_m: float = 0.0,
     liner_poisson_ratio: float = 0.3,
     wrinkle_onset_strain: Optional[float] = None,
+    internal_pressure_pa: float = 0.0,
 ) -> dict:
     """Liner compressive strain by stage and side, against a wrinkle onset.
 
@@ -71,7 +129,7 @@ def liner_wrinkle_screen(
     (``straightener_curvature_1_per_m=None`` selects the zero-residual
     setting); ``liner_poisson_ratio`` in ``[0, 0.5)``;
     ``wrinkle_onset_strain`` positive, or ``None`` for the classical
-    estimate; ``aligner_same_sense`` a Python or NumPy boolean. Booleans (for
+    estimate; ``internal_pressure_pa`` as for ``end_cap_strain_relief``; ``aligner_same_sense`` a Python or NumPy boolean. Booleans (for
     numbers), NaN, infinities, None, text, complex, dates, times and masked
     values are refused.
     """
@@ -101,12 +159,15 @@ def liner_wrinkle_screen(
         onset = _scalar(validate.positive, "wrinkle_onset_strain", wrinkle_onset_strain)
         basis = "caller input"
 
+    relief = end_cap_strain_relief(section, tl, internal_pressure_pa, liner_poisson_ratio)
+    e_el, y0 = relief["elastic_axial_strain"], relief["plastic_neutral_axis_shift_m"]
     rep = reeling_cycle_report(section, rr, ra, h, ks, bool(aligner_same_sense), k_off)
     rows, sides, first = [], [], None
     for st in rep["stages"]:
         k = st["curvature_1_per_m"]
-        intrados, extrados = max(k, 0.0) * rl, max(-k, 0.0) * rl
+        intrados, extrados = max(k * rl - e_el, 0.0), max(-k * rl - e_el, 0.0)
         util = max(intrados, extrados) / onset
+        util_pl = max(abs(k) * (rl - y0), 0.0) / onset
         wrinkle = util > 1.0
         if wrinkle:
             first = first or st["stage"]
@@ -119,10 +180,12 @@ def liner_wrinkle_screen(
             "reel_intrados_compressive_strain": intrados,
             "reel_extrados_compressive_strain": extrados,
             "utilisation": util,
+            "utilisation_fully_plastic_relief": util_pl,
             "wrinkle": wrinkle,
         })
     return {
         "liner_mean_radius_m": rl,
+        "internal_pressure_pa": relief["internal_pressure_pa"],
         "wrinkle_onset_strain": onset,
         "wrinkle_onset_basis": basis,
         "stages": rows,
