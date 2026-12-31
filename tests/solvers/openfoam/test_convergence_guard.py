@@ -249,3 +249,13 @@ def test_matched_time_step_ratio_passes_with_a_record():
     assert result["dt_ratio_mismatch"] == 0.0
     assert result["dt_ratio_criterion"]["status"] == "PASS"
     assert result["verdict"] == "PASS"
+
+
+def test_dt_ratio_criterion_states_its_limit_is_not_from_a_standard():
+    """The 2 % limit is a repository choice (#5769); the record must say so (#8982)."""
+    from digitalmodel.solvers.openfoam.convergence_guard import DT_RATIO_CRITERION
+
+    record = DT_RATIO_CRITERION.to_record()
+    assert record["limit"] == {"value": "0.02", "unit": "1"}
+    assert record["reference_floor"] is None
+    assert "#5769" in record["source"] and "not from a standard" in record["source"]
