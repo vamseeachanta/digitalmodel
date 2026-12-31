@@ -558,3 +558,33 @@ def test_weibull_energy_accepts_numpy_integer_step():
     curve = PowerCurve.generic(3000, 100, 90)
     fit = resource.Weibull(2.0, 8.0)
     assert curve.aep_mwh_from_weibull(fit, du=np.int32(1)) == curve.aep_mwh_from_weibull(fit)
+
+
+@pytest.mark.parametrize(
+    "table",
+    [([], [], []), ([math.nan], [math.nan], [math.nan]), ([5.0], [100.0], [0.8]),
+     ([3.0, math.nan], [0.0, 100.0], [0.8, 0.8]), ([3.0, 25.0], [0.0, math.nan], [0.8, 0.8])],
+)
+def test_weibull_energy_refuses_a_missing_power_curve(table):
+    # An empty sum over no segments is not an annual energy of zero.
+    curve = PowerCurve(*table, 100, 90, rated_kw=3000)
+    with pytest.raises(ValueError):
+        curve.aep_mwh_from_weibull(resource.Weibull(2, 8))
+
+
+@pytest.mark.parametrize("body", ["", "nan,nan,nan\n"])
+def test_weibull_energy_refuses_an_empty_or_nan_csv(tmp_path, body):
+    path = tmp_path / "curve.csv"
+    path.write_text("wind_speed_ms,power_kw,ct\n" + body, encoding="utf-8")
+    curve = PowerCurve.from_csv(path, 100, 90, rated_kw=3000)
+    with pytest.raises(ValueError):
+        curve.aep_mwh_from_weibull(resource.Weibull(2, 8))
+
+
+def test_weibull_energy_accepts_a_two_point_int32_table():
+    # Linear ramp 3 to 25 m/s, 0 to 3000 kW: same energy as the float table.
+    as_int = PowerCurve(np.array([3, 25], dtype=np.int32), np.array([0, 3000], dtype=np.int32),
+                        [0.8, 0.8], 100, 90, rated_kw=3000)
+    as_float = PowerCurve([3.0, 25.0], [0.0, 3000.0], [0.8, 0.8], 100, 90, rated_kw=3000)
+    fit = resource.Weibull(np.int32(2), np.int32(8))
+    assert as_int.aep_mwh_from_weibull(fit) == as_float.aep_mwh_from_weibull(fit) > 0.0

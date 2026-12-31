@@ -157,12 +157,19 @@ class PowerCurve:
         regularised upper incomplete gamma function. No speed grid is needed,
         so a narrow distribution near cut-in or rated speed is resolved.
 
-        Accepted input: ``weibull`` with finite positive ``k`` and ``A``, and a
-        finite positive ``du`` (kept for callers; it no longer affects the result).
+        Accepted input: ``weibull`` with finite positive ``k`` and ``A``, a
+        finite positive ``du`` (kept for callers; it no longer affects the
+        result), and a table of at least two speed and power points, all
+        finite. An empty table, or one with a NaN speed or power, raises
+        ValueError: annual energy is not established without a power curve.
         """
         _v.positive("du", du)
         k = _v.positive("Weibull k", weibull.k)
         scale = _v.positive("Weibull A", weibull.A)
+        _v.finite_values("wind_speed", self.wind_speed)
+        _v.finite_values("power_kw", self.power_kw)
+        if self.wind_speed.size < 2:
+            raise ValueError("annual energy needs at least two power curve points")
         a, b = self.wind_speed[:-1], self.wind_speed[1:]
         p_a, p_b = self.power_kw[:-1], self.power_kw[1:]
         slope = (p_b - p_a) / (b - a)
