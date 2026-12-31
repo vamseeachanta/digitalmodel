@@ -1,1 +1,1 @@
-- Withhold stale peak-period checks after wave edits, reject delegated criteria marked as gaps and refuse nonfinite riser rotation limits.
+- Withhold stale peak-period checks after wave edits (a later Tz or gamma, an unusable period, repeated keys in file order), reject delegated criteria marked as gaps and refuse nonfinite riser rotation limits.

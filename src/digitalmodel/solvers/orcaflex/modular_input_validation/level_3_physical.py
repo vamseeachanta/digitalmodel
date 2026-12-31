@@ -42,7 +42,9 @@ from .utils import (
     extract_includefiles
 )
 from .config import ValidationConfig
+from digitalmodel.common import validate
 import re
+import yaml
 
 _PATH_INDEX_RE = re.compile(r'^(?P<name>[^\[\]]+)(?P<indices>(?:\[\d+\])*)$')
 
@@ -108,6 +110,8 @@ class Level3PhysicalValidator:
         # Checks that could not run in the last validate() call, with the
         # reason (#4955).  Copied to Level3Result.not_checked.
         self.last_not_checked: List[str] = []
+        # Why the last period edit withholds both Tp checks, if it does.
+        self._tp_withheld: Optional[str] = None
 
     def validate(self, file_path: Path) -> Level3Result:
         """
@@ -122,6 +126,7 @@ class Level3PhysicalValidator:
         file_path = Path(file_path)
         result = Level3Result()
         self.last_not_checked = []
+        self._tp_withheld = None
 
         # Check file existence
         if not file_path.exists():
@@ -217,7 +222,6 @@ class Level3PhysicalValidator:
             return None
 
         includefiles = extract_includefiles(base_content)
-        included_environments = {}
         merged = base_content.copy()
 
         for include_file in includefiles:
@@ -242,10 +246,9 @@ class Level3PhysicalValidator:
                     "its parameters were not checked"
                 )
             elif include_content:
-                included_environments[include_file] = include_content.get("Environment")
                 merged = merge_include(merged, include_content)
 
-        _apply_wave_period_edits(merged, base_content, included_environments)
+        self._tp_withheld = _resolve_wave_period(merged, file_path)
         return merged
 
     def _validate_hull_geometry(
@@ -425,6 +428,11 @@ class Level3PhysicalValidator:
 
     def _note_tz_only(self, content: Dict, check_name: str) -> None:
         """Record that a Tp check did not run because only WaveTz is given."""
+        if self._tp_withheld:
+            note = f"{check_name} not checked: {self._tp_withheld}"
+            if note not in self.last_not_checked:
+                self.last_not_checked.append(note)
+            return
         tz = _extract_first(content, ['Environment.WaveTrains[0].WaveTz', 'Environment.WaveTz'])
         if tz is None:
             return
@@ -685,37 +693,119 @@ class Level3PhysicalValidator:
         return checks
 
 
-def _apply_wave_period_edits(merged, base, included_environments):
-    """Resolve the last period assignment for a single train in input order."""
+
+_PERIOD_KEYS = ("WaveTp", "WaveTz", "WaveGamma")
+
+
+class _Pairs(list):
+    """A YAML mapping kept as (key, value) pairs in file order, repeats included."""
+
+
+class _PairsLoader(yaml.SafeLoader):
+    """Safe loader that keeps repeated keys, which a dictionary collapses."""
+
+
+def _construct_pairs(loader, node):
+    loader.flatten_mapping(node)
+    return _Pairs(loader.construct_pairs(node, deep=True))
+
+
+_PairsLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_pairs
+)
+
+
+def _load_pairs(path: Path) -> Any:
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return yaml.load(handle, Loader=_PairsLoader)
+    except Exception:
+        # The ordinary loader has already reported an unreadable file.
+        return None
+
+
+def _wave_period_events(file_path: Path) -> List[tuple]:
+    """Return (key, value, in_train) period assignments in OrcaFlex input order.
+
+    Orcina processes text data sequentially, so the base file, each direct
+    include at its position, and repeated keys are read in file order.  A new
+    WaveTrains definition starts the sequence again.
+    """
+    events: List[tuple] = []
+
+    def environment(section, flat):
+        if not isinstance(section, _Pairs):
+            return
+        for key, value in section:
+            if key == "WaveTrains":
+                events.clear()
+                if (type(value) is list and len(value) == 1
+                        and isinstance(value[0], _Pairs)):
+                    events.extend((k, v, True) for k, v in value[0] if k in _PERIOD_KEYS)
+            elif key in _PERIOD_KEYS:
+                events.append((key, value, flat))
+
+    def root(content, path, top):
+        if not isinstance(content, _Pairs):
+            return
+        flat = not any(
+            k == "Environment" and isinstance(v, _Pairs)
+            and any(ek == "WaveTrains" for ek, _ in v)
+            for k, v in content
+        )
+        for key, value in content:
+            if key == "Environment":
+                environment(value, flat)
+            elif top and key == "includefile" and isinstance(value, str):
+                root(_load_pairs(resolve_include_path(path, value)), path, False)
+
+    root(_load_pairs(file_path), file_path, True)
+    return events
+
+
+def _resolve_wave_period(merged: Dict, file_path: Path) -> Optional[str]:
+    """Apply the last period assignment of a single train; return why Tp is withheld.
+
+    Accepted domain of a period value: a finite positive real number
+    (``validate.positive``).  None, booleans, dates, text, lists, NaN and
+    infinities are refused, so the Tp comparisons are withheld, not run.
+    Orcina's ISSC and JONSWAP data link Tz and Tp; a later Tz replaces the
+    previous Tp, and a later gamma keeps Tz and recalculates Tp.
+    """
     env = _extract_path(merged, "Environment")
     if not isinstance(env, dict):
-        return
+        return None
     trains = env.get("WaveTrains", [env])
     if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
-        return
+        return None
     train = trains[0]
-    if "WaveTz" not in env and "WaveTz" not in train:
-        return
 
-    # Merging dictionaries loses the position of the include relative to edits.
-    def assignments():
-        for key, section in base.items():
-            if key == "includefile" and isinstance(section, str):
-                section = included_environments.get(section)
-            elif key != "Environment":
-                continue
-            if isinstance(section, dict):
-                for field, value in section.items():
-                    if field == "WaveTrains":
-                        yield from train.items()
-                    else:
-                        yield field, value
+    events = _wave_period_events(file_path)
+    if not any(k == "WaveTz" or not in_train for k, _, in_train in events):
+        return None
 
-    # Orcina's ISSC and JONSWAP parameters link Tz and Tp. A later Tz
-    # invalidates the previous Tp until the model explicitly supplies it again.
-    periods = [(k, v) for k, v in assignments() if k in ("WaveTp", "WaveTz")]
-    if periods:
-        key, value = periods[-1]
-        env.pop("WaveTp", None)
-        train.pop("WaveTp", None)
-        train[key] = value
+    periods = [i for i, (k, _, _) in enumerate(events) if k != "WaveGamma"]
+    last = periods[-1] if periods else -1
+    gamma_after = any(k == "WaveGamma" and not in_train
+                      for k, _, in_train in events[last + 1:])
+    env.pop("WaveTp", None)
+    train.pop("WaveTp", None)
+    if last < 0:
+        return "a later WaveGamma edit recalculates Tp, and the model gives no period"
+    key, value, _ = events[last]
+    try:
+        period = validate.positive(key, value)
+    except (TypeError, ValueError):
+        return f"the last period edit gives {key} = {value!r}, not a finite positive period"
+    if key == "WaveTz":
+        return (
+            f"the model gives WaveTz = {value} s, a zero-crossing period, "
+            "and the reference is a peak period Tp"
+        )
+    if gamma_after:
+        return (
+            f"a WaveGamma edit after WaveTp = {value} s keeps Tz and "
+            "recalculates Tp, which the model does not give"
+        )
+    train["WaveTp"] = period
+    return None

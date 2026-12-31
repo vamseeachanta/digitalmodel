@@ -296,6 +296,120 @@ def test_wave_period_edit_controls_both_tp_checks(tmp_path, included, restore):
         assert sum("WaveTz" in note for note in result.not_checked) == 2
 
 
+def _wave_edit_result(tmp_path, train, edits, reference_tp):
+    """Level 3 result for one train followed by Environment edits, in file order."""
+    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
+        CALMBuoyReferenceData, ParameterRange,
+    )
+
+    validator = Level3PhysicalValidator(_config(tmp_path))
+    limits = {
+        "operating_tp": ParameterRange("tp", 5, 12, "synthetic", ""),
+        "operating_wind_speed": ParameterRange("wind", 0, 20, "synthetic", ""),
+    }
+    validator.data_loader.load_all = lambda: CALMBuoyReferenceData(
+        {}, limits, {}, {"sea": {"hs": 2, "tp": reference_tp}}, {},
+    )
+    model = tmp_path / "model.yml"
+    model.write_text(
+        "Environment:\n  WaveTrains:\n    - Name: Wave1\n"
+        + "".join(f"      {line}\n" for line in train)
+        + "  WindSpeed: 10\n  SelectedWave: Wave1\n"
+        + "".join(f"  {line}\n" for line in edits)
+    )
+    result = validator.validate(model)
+    checks = {
+        c.parameter: c.actual_value
+        for c in result.metocean_checks + result.project_comparison_checks
+    }
+    return result, checks
+
+
+_ISSC_14 = ["WaveType: ISSC", "WaveHs: 2", "WaveTp: 14"]
+_JONSWAP_14 = [
+    "WaveType: JONSWAP", "WaveJONSWAPParameters: Partially specified",
+    "WaveGamma: 3.3", "WaveHs: 2", "WaveTp: 14",
+]
+
+
+@pytest.mark.parametrize("train, edits", [
+    # Round 2, point 1: the second reader's model.  Orcina keeps Tz and
+    # recomputes Tp when gamma changes, so the 11.5 s Tp no longer holds.
+    (_JONSWAP_14, ["WaveTz: 10", "WaveTp: 11.5", "WaveGamma: 1"]),
+    (_JONSWAP_14[:-1] + ["WaveTp: 11.5"], ["WaveGamma: 1"]),
+])
+def test_later_gamma_edit_withholds_both_tp_checks(tmp_path, train, edits):
+    result, checks = _wave_edit_result(tmp_path, train, edits, 11.5)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum("WaveGamma" in note for note in result.not_checked) == 2
+
+
+def test_gamma_before_the_last_tp_edit_keeps_both_tp_checks(tmp_path):
+    result, checks = _wave_edit_result(
+        tmp_path, _JONSWAP_14, ["WaveTz: 10", "WaveGamma: 1", "WaveTp: 11.5"], 11.5)
+    assert result.status == ValidationStatus.PASS
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "11.50"
+
+
+@pytest.mark.parametrize("edits", [
+    # Round 2, point 2: an unusable final period must not remove the
+    # previous peak silently.
+    ["WaveTz: 10", "WaveTz: null"],
+    ["WaveTz: 10", "WaveTp: 2026-12-29"],
+    ['WaveTz: 10', 'WaveTp: "12:30"'],
+    ['WaveTz: 10', 'WaveTp: ""'],
+    ["WaveTz: 10", "WaveTp: .nan"],
+    ["WaveTz: 10", "WaveTp: .inf"],
+    ["WaveTz: 10", "WaveTp: true"],
+    ["WaveTz: 10", "WaveTp: 0"],
+    ["WaveTz: 10", "WaveTp: -9"],
+    ["WaveTz: 10", "WaveTp: [9]"],
+    ["WaveTp: null"],
+])
+def test_unusable_period_edit_is_incomplete(tmp_path, edits):
+    result, checks = _wave_edit_result(tmp_path, _ISSC_14, edits, 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    key = edits[-1].split(":")[0]
+    assert sum(key in note for note in result.not_checked) == 2
+
+
+def test_repeated_period_edits_follow_file_order(tmp_path):
+    # Round 2, point 3: YAML keeps the first position of a repeated key, so
+    # a dictionary reads Tz, Tp.  The file ends with Tz = 11 s, which implies
+    # Tp = 11 * (5*pi/4)**0.25 = 15.484873 s for ISSC.
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["WaveTz: 10", "WaveTp: 8", "WaveTz: 11"], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum("WaveTz = 11" in note for note in result.not_checked) == 2
+
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["WaveTp: 9", "WaveTz: 10", "WaveTp: 8"], 8)
+    assert result.status == ValidationStatus.PASS
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "8.00"
+
+
+def test_repeated_period_edits_in_an_include_follow_file_order(tmp_path):
+    (tmp_path / "part.yml").write_text(
+        "Environment:\n  WaveTz: 10\n  WaveTp: 8\n  WaveTz: 11\n")
+    result, checks = _wave_edit_result(tmp_path, _ISSC_14, [], 8)
+    model = tmp_path / "model.yml"
+    model.write_text(model.read_text() + "includefile: part.yml\n")
+    result = Level3PhysicalValidator(_config(tmp_path))
+    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
+        CALMBuoyReferenceData, ParameterRange,
+    )
+    result.data_loader.load_all = lambda: CALMBuoyReferenceData(
+        {}, {"operating_tp": ParameterRange("tp", 5, 12, "synthetic", "")}, {},
+        {"sea": {"hs": 2, "tp": 8}}, {},
+    )
+    result = result.validate(model)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert sum("WaveTz = 11" in note for note in result.not_checked) == 2
+
+
 # ---------------------------------------------------------------------------
 # model_generator.validate
 # ---------------------------------------------------------------------------
