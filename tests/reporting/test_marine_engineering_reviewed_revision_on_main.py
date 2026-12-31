@@ -53,10 +53,13 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     ref = main_ref(kit)
     if not holds_bound_bytes(kit, ref, manifest):
         pytest.skip(f"this change binds source bytes {ref} does not hold yet")
-    kit.check_reviewed_revision(module.SPEC, manifest)
     revision = manifest["reviewed_source_revision"]
+    assert isinstance(revision, str) and kit.FULL_SHA.fullmatch(revision), revision
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
-        f"{revision} is not an ancestor of {ref}"
+        f"{revision} is not an ancestor of {ref}. Rebuild with a main commit holding the bound sources."
+    kit.check_reviewed_revision(module.SPEC, manifest)
+    # The kit checks SPEC.sources. The manifest also binds the report test and style files.
+    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
 
 
 def test_reviewed_revision_is_in_this_branch_and_binds_every_source_and_the_builder():

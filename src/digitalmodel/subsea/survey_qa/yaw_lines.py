@@ -21,7 +21,7 @@ import numpy as np
 from digitalmodel.common import validate
 
 from .patch_test import estimate_yaw
-from .swath import _array, _heading, _scalar
+from .swath import _array, _heading, _raw_bytes, _scalar
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,10 @@ class FeatureLine:
         beams = _array(validate.finite_values, "beam_m", self.beam_m)
         if beams.size == 0 or np.unique(beams).size != beams.size:
             raise ValueError("beam_m must hold distinct beams")
+        if _raw_bytes(self.depth_m) or (
+            isinstance(self.depth_m, (tuple, list)) and any(map(_raw_bytes, self.depth_m))
+        ):
+            raise ValueError("depth_m requires numeric observations, not raw bytes")
         try:
             depth = validate.non_negative_values("depth_m", self.depth_m).copy()
         except TypeError as exc:
@@ -101,6 +105,8 @@ def feature_x(line: FeatureLine) -> tuple[float, float]:
     Both tails must fall to at most 0.1% of the peak anomaly at the ends
     of the line (about 3.7 radii for a Gaussian above a flat baseline).
     """
+    if not isinstance(line, FeatureLine):
+        raise ValueError("line must be a FeatureLine")
     anomaly = line.depth_m.max(axis=0) - line.depth_m
     beam = int(np.argmax(anomaly.max(axis=0)))
     weights = anomaly[:, beam]

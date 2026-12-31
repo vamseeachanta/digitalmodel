@@ -69,3 +69,9 @@ def test_invalid_shape_and_empty_class_rejected():
         check_interface(tool, replace(target, envelope_m=(1, 2)), 5)
     with pytest.raises(ValueError):
         check_interface(replace(tool, class_id=""), target, 5)
+
+
+def test_boolean_reach_is_not_a_distance():
+    tool, target = pair()
+    with pytest.raises(ValueError):
+        check_interface(tool, replace(target, location_m=(0.9, 0, 0)), True)

@@ -91,6 +91,29 @@ def test_plug_contact_fails_even_with_pressure_reserve():
     assert result["installation_status"] == "screen failed"
 
 
+def test_exact_plug_contact_fails_with_pressure_reserve():
+    # Full crane support, A2.4: z + heave = z * (5 / 4.95)^2 = 10 m.
+    skirt = SKIRT | dict(diameter_m=5, wall_thickness_m=0.025)
+    before, at, after = [case["result"] for case in matrix(
+        caissons=[skirt], penetrations_m=[9.800999, 9.801, 9.801001])]
+    assert before["plug_clearance_m"] > 0 and not before["plug_reaches_lid"]
+    assert at["pressure_margin_kpa"] > 0
+    assert at["plug_heave_m"] == pytest.approx(0.199)
+    assert at["plug_clearance_m"] == 0
+    assert at["plug_reaches_lid"] is True
+    assert at["installation_status"] == "screen failed"
+    assert after["plug_clearance_m"] < 0 and after["plug_reaches_lid"]
+
+
+def test_lid_at_waterline_is_not_submerged():
+    # The lid is 10 - 8.3 = 1.7 m above the mudline.
+    assert matrix(penetrations_m=[8.3], water_depth_m=1.700001)
+    with pytest.raises(ValueError, match="water_depth_m"):
+        matrix(penetrations_m=[8.3], water_depth_m=1.7)
+    with pytest.raises(ValueError, match="water_depth_m"):
+        matrix(penetrations_m=[8.3], water_depth_m=1.699999)
+
+
 @pytest.mark.parametrize("name", [*SKIRT, "penetrations_m", "alphas", "water_depth_m",
                                   "submerged_unit_weight_kn_m3", "nc_tip", "nc_heave"])
 @pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, np.bool_(False), "5",
