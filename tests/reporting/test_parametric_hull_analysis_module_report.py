@@ -112,4 +112,9 @@ def test_open_findings_link_their_issues():
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "fixes F1, F5 and F6 and open findings F2 to F4" in readme
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [c["revision"] for c in changes] == ["A", "B", "C", "D", "E"]
+    assert [c["revision"] for c in changes] == ["A", "B", "C", "D", "E", "F", "G", "H"]
+
+
+@pytest.mark.parametrize("limit", ["1.05 ≤ h/T ≤ 5", "zero forward speed only"])
+def test_printed_fit_and_sweep_limits(limit):
+    assert limit in (REPORT / "index.html").read_text(encoding="utf-8")

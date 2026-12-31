@@ -1,0 +1,1 @@
+- Spectral fatigue refinement now converges on every sea state's damage, so errors of opposite sign between sea states cannot certify a coarse result. Describe the fatigue-margin ultimate-strength checks as nominal and Kf checks, with the Kt peak only a yield warning.

@@ -32,9 +32,9 @@ def assert_hand_values(data):
     assert [t["PDIC-1204"][k] for k in ("variable", "variable_modifier", "functions", "function_modifier")] == ["P", "D", "IC", None]
     assert [t["LSHH-102"][k] for k in ("variable_modifier", "functions", "function_modifier")] == [None, "S", "HH"]
     assert t["LSHH-102"]["describe"] == "level, switch, high-high"
-    assert t["LSHH-102"]["trip"] and not t["LSHH-102"]["safety"]
+    assert t["LSHH-102"]["hh_ll"] and not t["LSHH-102"]["safety"]
     assert [t["PSV-101"][k] for k in ("variable_modifier", "functions")] == ["S", "V"]
-    assert [t["PZHH-401"][k] for k in ("variable_modifier", "functions", "function_modifier", "safety", "trip")] == ["Z", "", "HH", True, True]
+    assert [t["PZHH-401"][k] for k in ("variable_modifier", "functions", "function_modifier", "safety", "hh_ll")] == ["Z", "", "HH", True, True]
     assert [t["FQI-416"][k] for k in ("variable_modifier", "functions")] == ["Q", "I"]
     # H2: 12, 1 + 1/2 and 3/4 in; zero size and zero denominator refused (F2).
     ln = data["line_numbers"]
@@ -66,7 +66,8 @@ def assert_hand_values(data):
                              "tag LIC-101 is used 2 times", "tag PZHH-102 is used 2 times"]
     assert sheet["loops"] == {"101": ["LIC-101", "lic-101", "LV-101"], "102": ["PZHH-102 (SIS)", "PZHH-102"]}
     assert sheet["svg_starts_with_svg"] is True
-    assert sheet["loop_text_with_suffix_F5"] is True
+    # F5 (#8198): the bubble shows the parsed loop, not "102 (SIS)".
+    assert sheet["suffix_drawn_on_loop_line_F5"] is False
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -115,3 +116,15 @@ def test_report_describes_the_inline_sheet():
     html = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "inline SVG" in html
     assert "standalone SVG" not in html
+
+
+def test_review_282_pzhh_trip_is_unknown():
+    from digitalmodel.process_diagrams.tags import parse_tag
+
+    tag = parse_tag("PZHH-401")
+    assert tag.is_safety_function and tag.has_hh_ll and tag.is_trip is None
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    example = page.split("[H1] HH", 1)[1].split("PZHH-401", 1)[1].split("FQI-416", 1)[0]
+    assert "safety-system high-high threshold" in example
+    assert "trip action remains unknown" in example
+    assert "both safety and trip" not in page

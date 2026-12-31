@@ -11,10 +11,15 @@ without requiring a diffraction solver at definition time.
 from __future__ import annotations
 
 import itertools
-from typing import Any, Iterator
+from functools import partial
+from typing import Annotated, Any, Iterator
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from digitalmodel.common.validate import finite, positive
+
+_Parameter = Annotated[float, BeforeValidator(partial(finite, "hull parameter"))]
 
 
 # ---------------------------------------------------------------------------
@@ -36,9 +41,11 @@ class ParametricRange(BaseModel):
 
     model_config = ConfigDict(allow_inf_nan=False)
 
-    min: float = Field(..., description="Minimum value of the range")
-    max: float = Field(..., description="Maximum value of the range")
-    steps: int = Field(..., ge=1, description="Number of evenly-spaced steps")
+    min: _Parameter = Field(..., description="Minimum value of the range")
+    max: _Parameter = Field(..., description="Maximum value of the range")
+    steps: Annotated[int, BeforeValidator(partial(positive, "steps"))] = Field(
+        ..., ge=1, description="Number of evenly-spaced steps",
+    )
 
     @model_validator(mode="after")
     def _validate_range(self) -> "ParametricRange":
@@ -99,7 +106,7 @@ class HullParametricSpace(BaseModel):
         default_factory=dict,
         description="Parametric range per dimension name",
     )
-    fixed_params: dict[str, float] = Field(
+    fixed_params: dict[str, _Parameter] = Field(
         default_factory=dict,
         description="Fixed parameter values applied to every combination",
     )
@@ -203,7 +210,8 @@ def _scale_profile(base: Any, combo: dict[str, float],
                    new_name: str) -> Any:
     """Return a new HullProfile scaled by the factors in *combo*.
 
-    Only the recognised scale keys are applied to hull geometry:
+    The base is a HullProfile and new_name is its variant identifier.
+    Scale factors must be finite positive reals. Cb and Cm are dimensionless.
     - ``length_scale``: scale ``length_bp`` and station x-positions
     - ``beam_scale``:   scale ``beam`` and station half-breadth y values
     - ``draft_scale``:  scale ``draft`` and station z offsets
@@ -215,10 +223,10 @@ def _scale_profile(base: Any, combo: dict[str, float],
         HullProfile, HullStation,
     )
 
-    length_scale = combo.get("length_scale", 1.0)
-    beam_scale = combo.get("beam_scale", 1.0)
-    draft_scale = combo.get("draft_scale", 1.0)
-    depth_scale = combo.get("depth_scale", draft_scale)
+    length_scale = positive("length_scale", combo.get("length_scale", 1.0))
+    beam_scale = positive("beam_scale", combo.get("beam_scale", 1.0))
+    draft_scale = positive("draft_scale", combo.get("draft_scale", 1.0))
+    depth_scale = positive("depth_scale", combo.get("depth_scale", draft_scale))
 
     new_length_bp = base.length_bp * length_scale
     new_beam = base.beam * beam_scale
@@ -274,6 +282,7 @@ def _scale_profile(base: Any, combo: dict[str, float],
         keel_profile=keel_profile,
         block_coefficient=base.block_coefficient,
         displacement=displacement,
+        **base.model_dump(include={"midship_coefficient"}, exclude_none=True),
     )
 
 

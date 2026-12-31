@@ -5,7 +5,7 @@ whose converted copy is held in docs/domains/orcaflex/examples/modular/B01.
 Every catalogue number is read back from those files through SOURCE_FIELDS.
 
 Hand check (closed form, not a solver result), main tube per metre:
-steel 7850 x pi/4 (0.65^2 - 0.60^2) = 385.33 kg/m (B01 slip joint 0.385 te/m);
+steel 7850 x pi/4 (0.65^2 - 0.60^2) = 385.34 kg/m (B01 slip joint 0.385 te/m);
 mud 2200 x pi/4 x 0.60^2 = 622.04 kg/m; displaced 1025 x pi/4 x 0.65^2 = 340.13 kg/m;
 effective 667.24 kg/m.
 """
@@ -46,7 +46,7 @@ def test_effective_weight_hand_check():
     row = drs.stackup_row(ROW)
     w = drs.effective_mass_per_length(row)
     assert w["main_tube"]["steel_kg_m"] == pytest.approx(7850 * math.pi / 4 * (0.65**2 - 0.6**2))
-    assert w["main_tube"]["steel_kg_m"] == pytest.approx(385.33, abs=0.01)
+    assert w["main_tube"]["steel_kg_m"] == pytest.approx(385.34, abs=0.01)
     assert w["main_tube"]["effective_kg_m"] == pytest.approx(667.24, abs=0.01)
     ck = 7850 * math.pi / 4 * (0.1651**2 - 0.1143**2) + 2200 * math.pi / 4 * 0.1143**2 \
         - 1025 * math.pi / 4 * 0.1651**2
@@ -105,3 +105,33 @@ def test_a_stream_function_order_on_another_wave_theory_is_refused(tmp_path):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="stream function order"):
         drs.load_stackups(directory)
+
+
+def test_auxiliary_lengths_only_apply_at_the_source_depth():
+    cases = drs.expand_matrix(ROW, water_depths_m=[500, 1020, 1500],
+                              mud_densities_kg_m3=[2200], wave_heights_m=[1.5])
+    assert [c["structure"]["choke_and_kill"]["length_m"] for c in cases] == [None, 1020, None]
+
+
+@pytest.mark.parametrize("second_length", [0, 9])
+def test_tensioner_lengths_increase_strictly(tmp_path, second_length):
+    import json
+    import shutil
+
+    directory = shutil.copytree(drs.DATABASE_DIR, tmp_path / drs.DATABASE)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["tensioners"]["link_length_tension_m_kn"][1][0] = second_length
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(drs.CatalogueValidationError, match="increasing"):
+        drs.load_stackups(directory)
+
+
+def test_b01_slip_joint_has_finite_axial_stiffness():
+    # B01, 05_line_types.yml, Slip Joint EA. At 10% strain EA * strain is 0.1 kN.
+    row = drs.stackup_row(ROW)
+    types = drs._read_include(drs._source_dir(row), "05_line_types.yml")["LineTypes"]
+    ea_kn = next(t["EA"] for t in types if t["Name"] == "Slip Joint")
+    assert ea_kn * 0.1 == pytest.approx(0.1)
+    note = row["slip_joint"]["axial_stiffness"]
+    assert f"EA = {ea_kn:g} kN" in note and "very low axial stiffness" in note

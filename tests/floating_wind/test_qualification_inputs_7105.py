@@ -14,6 +14,7 @@ that no criterion reads was ignored, so a misspelt key scored 0 without a note.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
 
@@ -113,6 +114,71 @@ def test_f29_boolean_threshold_is_refused():
     criteria = default_criteria().criteria
     with pytest.raises(ValidationError):
         QualificationCriteria(criteria=criteria, qualified_threshold=True)
+
+
+@pytest.mark.parametrize("weight", [True, 0, -1])
+def test_f28_edited_weight_cannot_promote_partial_evidence(weight):
+    criteria = default_criteria()
+    concept = ConceptMaturity(
+        name="partial", scores={"technology_readiness": np.int64(1), "track_record": np.uint8(1)}
+    )
+    # The two unevidenced criteria stay in the denominator: (0.35 + 0.25) / 1.
+    result = score_concept(concept, criteria)
+    assert result.score == pytest.approx(0.60)
+    assert result.verdict is QualificationVerdict.CONDITIONAL
+
+    criteria.criteria[0].weight = weight
+    with pytest.raises(ValidationError, match="weight"):
+        score_concept(concept, criteria)
+
+
+@pytest.mark.parametrize("threshold", [False, 0.4, 1.1])
+def test_f29_edited_threshold_cannot_qualify_empty_concept(threshold):
+    criteria = default_criteria()
+    concept = ConceptMaturity(name="empty", scores={})
+    criteria.qualified_threshold = threshold
+    with pytest.raises(ValidationError, match="qualified_threshold"):
+        score_concept(concept, criteria)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.ma.array(1.0, mask=True),
+    math.nan, math.inf, None, timedelta(days=1), np.timedelta64(1, "D"),
+    datetime(2025, 1, 1), np.datetime64("2025-01-01"), 1+0j, np.complex64(1),
+    "0.5", "not a number",
+])
+def test_scoring_rechecks_each_edited_numeric_input(bad):
+    criteria = default_criteria()
+    concept = ConceptMaturity(name="pilot", scores={})
+    for field in ("qualified_threshold", "conditional_threshold"):
+        edited = criteria.model_copy(update={field: bad})
+        with pytest.raises(ValidationError, match=field):
+            score_concept(concept, edited)
+
+    concept.scores["track_record"] = bad
+    with pytest.raises(ValidationError, match="track_record"):
+        score_concept(concept, criteria)
+
+    criteria.criteria[-1].weight = bad
+    with pytest.raises(ValidationError, match="weight"):
+        score_concept(ConceptMaturity(name="empty", scores={}), criteria)
+
+
+def test_ranking_distinguishes_omitted_column_from_missing_values():
+    criteria = default_criteria()
+    criteria.criteria[0].weight = np.int64(1)
+    criteria.qualified_threshold = np.uint8(1)
+    concepts = [
+        ConceptMaturity(name="partial", scores={"technology_readiness": 1}),
+        ConceptMaturity(name="empty", scores={}),
+    ]
+    # No concept reports cost confidence. Its weight still counts.
+    ranked = rank_concepts(concepts, criteria)
+    assert [r.score for r in ranked] == pytest.approx([1 / (1 + 0.25 + 0.20 + 0.20), 0])
+    for concept in concepts:
+        concept.scores["cost_confidence"] = math.nan
+    with pytest.raises(ValidationError, match="cost_confidence"):
+        rank_concepts(concepts, criteria)
 
 
 def test_f30_unknown_score_key_is_refused():

@@ -72,6 +72,11 @@ def test_resized_weld_at_exact_limit_and_rule_gaps():
     }
     assert all(c.status == "NOT_EVALUATED" for c in result.qualification_checks)
     assert "13.3.2.4" in result.qualification_checks[1].method_source
+    abs_reason = result.qualification_checks[0].reason
+    for text in ("superseded", "abs_lifting_appliance_allowables",
+                 "weld allowable", "current ABS edition", "2-3/9"):
+        assert text in abs_reason
+    assert "evidence is unavailable" not in abs_reason
 
 
 def test_absence_of_limits_preserves_demands_without_pass():
@@ -137,3 +142,15 @@ def test_derived_load_overflow_rejected():
     plate, _, limits, weld = example_inputs()
     with pytest.raises(ValueError, match="finite"):
         assess_padeye(plate, SlingLoad(1e308, 10, 10, BASIS), limits, weld)
+
+
+def test_narrow_integer_force_cannot_reverse_bearing_and_throat():
+    import numpy as np
+
+    limit = StressLimit(90, BASIS)
+    result = assess_padeye(PlateGeometry(20, 50, 52, 150, 80), SlingLoad(np.int16(100), np.int16(1), np.int16(1), BASIS),
+                           PadeyeAllowables(limit, limit, limit, limit), DirectWeld(300, 5))
+    assert result.screening_status == "FAIL"
+    assert type(result.design_load_kn) is float
+    assert result.checks[0].demand_mpa == 100
+    assert result.required_weld_throat_mm == pytest.approx(100000 / (300 * 90))
