@@ -87,22 +87,28 @@ def _phase_family_row(
 
 
 def _output_checks(
-    raw: Mapping[str, Any], family: Mapping[str, Any], available: bool = True
+    raw: Mapping[str, Any],
+    family: Mapping[str, Any],
+    initial_available: bool = True,
+    final_available: bool = True,
 ) -> dict[str, Any]:
     """Compare phase peak demand with the family's deliverable output.
 
     Input domain: each ``initial_current_A``/``final_current_A`` present is a
     finite, non-negative real scalar (``validate.non_negative``); Booleans,
     NaN, None, text, timedelta and complex values are refused.  A family with
-    no usable mass left (``available`` false) delivers 0 A.  The ratio is
+    no usable mass at the phase start (``initial_available`` false) delivers
+    0 A initially; a family whose phase consumption exceeds its usable mass
+    (``final_available`` false) delivers 0 A at the end of the phase.  The ratio is
     demand/output when output is positive, 0 when both are zero, and None with
     ``output_available`` false when demand meets zero output: the check FAILs
     and no finite adequacy ratio exists.
     """
     checks: dict[str, Any] = {}
+    availability = {"initial": initial_available, "final": final_available}
     for case in ("initial", "final"):
         demand_key = f"{case}_current_A"
-        output = float(family[f"total_output_{case}_A"]) if available else 0.0
+        output = float(family[f"total_output_{case}_A"]) if availability[case] else 0.0
         if demand_key not in raw:
             checks[f"{case}_output"] = {
                 "demand_A": None,
@@ -180,8 +186,9 @@ def _one_phase(
         state["life_years"] = life
         row = _phase_family_row(item, family, state)
         row["basis"] = basis(item.get("basis"), f"phase {name}.{family_name}.basis")
+        has_mass = row["usable_mass_start_kg"] > 0
         row["output_checks"] = _output_checks(
-            item, family, row["usable_mass_start_kg"] > 0
+            item, family, has_mass, has_mass and row["mass_shortfall_kg"] == 0
         )
         family_rows[family_name] = row
     return {
@@ -288,8 +295,8 @@ def _set_assessment_status(
                 result="FAIL",
                 governing_case="phase_output:output_unavailable",
                 reason=(
-                    f"family {name!r} has no usable anode mass in phase "
-                    f"{phase_name!r}: output is 0 A against a positive demand"
+                    f"family {name!r} has no usable anode mass for a check in "
+                    f"phase {phase_name!r}: output is 0 A against a positive demand"
                 ),
             )
         else:

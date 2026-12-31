@@ -132,6 +132,14 @@ def test_spent_phase(phased):
 
 
 def test_phase_governor(phased):
+    """Operation (1 A x 25 y x 8760 h / 2000 Ah/kg = 109.5 kg) exceeds the
+    81.24 kg left after storage (90 - 1 x 2 x 8760 / 2000), so its final
+    output is 0 A.  A 15-year operation (65.7 kg) keeps 8.641125 A."""
+    status = _run(phased[0])["status"]
+    assert status["governing_family"] == "sea"
+    assert status["governing_case"] == "phase_output:output_unavailable"
+    assert status["governing_ratio"] is None
+    _sustained(phased[1])
     status = _run(phased[0])["status"]
     assert status["governing_family"] == "sea"
     assert status["governing_ratio"] == pytest.approx(20 / 8.641125)
@@ -290,6 +298,47 @@ def test_spent_family_round_trip(phased):
     json.dumps(second, allow_nan=False)
 
 
+def test_spent_family_storage_final_output(phased):
+    """Storage consumes 109.5 kg against 90 kg usable, so it ends spent.
+
+    The family starts with usable mass, so the initial output stays at
+    15.481805 A (5 / 15.481805 = 0.322960); the nominal 8.641125 A final
+    output credit is removed.
+    """
+    cfg, assessment = phased
+    _spent(assessment)
+    storage = _run(cfg)["riser_base_assessment"]["phases"][0]["families"]["sea"]
+    assert storage["usable_mass_end_kg"] == 0
+    assert storage["physical_mass_end_kg"] == 0
+    assert storage["mass_shortfall_kg"] == pytest.approx(19.5)
+    checks = storage["output_checks"]
+    assert checks["initial_output"]["output_A"] == pytest.approx(15.481805)
+    assert checks["initial_output"]["output_available"] is True
+    assert checks["initial_output"]["ratio"] == pytest.approx(0.322960, abs=1e-6)
+    assert checks["initial_output"]["result"] == "PASS"
+    assert checks["final_output"] == {
+        "demand_A": 5.0,
+        "output_A": 0.0,
+        "output_available": False,
+        "ratio": None,
+        "result": "FAIL",
+    }
+
+
+def test_storage_within_mass_keeps_final_output(phased):
+    """1 A x 5 y x 8760 h / 2000 Ah/kg = 21.9 kg, within 90 kg usable."""
+    cfg, assessment = phased
+    _spent(assessment)
+    assessment["phases"][0]["families"][0].update(
+        mean_current_A=np.int32(1), final_current_A=np.int32(5)
+    )
+    storage = _run(cfg)["riser_base_assessment"]["phases"][0]["families"]["sea"]
+    assert storage["consumed_mass_kg"] == pytest.approx(21.9)
+    final = storage["output_checks"]["final_output"]
+    assert final["output_available"] is True
+    assert final["result"] == "PASS"
+
+
 @pytest.mark.parametrize(
     "ratio", [float("inf"), float("nan"), 0.0, 2.3, True, "inf", "missing"]
 )
@@ -317,8 +366,14 @@ def test_finite_ratio_echo_refuses(phased, ratio):
         _run(cfg)
 
 
+def _sustained(assessment):
+    """Shorten operation so 65.7 kg of the 81.24 kg usable is consumed."""
+    assessment["phases"][1]["life_years"] = np.int32(15)
+
+
 def test_finite_ratio_echo_accepts_numpy(phased):
     cfg, assessment = phased
+    _sustained(assessment)
     calc = _run(cfg)["riser_base_assessment"]["phases"][1]["families"]["sea"]
     check = calc["output_checks"]["initial_output"]
     record = _echo(check)
