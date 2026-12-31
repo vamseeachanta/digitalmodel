@@ -22,6 +22,7 @@ import numpy as np
 
 from digitalmodel.common import validate as check
 from digitalmodel.geotechnical.piles import (
+    _finite,
     skin_friction_clay,
     end_bearing_clay,
     tip_resistance,
@@ -59,6 +60,13 @@ class PileCapacityResult:
     layers: list[LayerFriction] = field(default_factory=list)
 
 
+def _positive(name: str, value: float) -> float:
+    try:
+        return _finite(name, value)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}") from exc
+
+
 def alpha_method_capacity(
     D: float,
     L: float,
@@ -73,7 +81,7 @@ def alpha_method_capacity(
 
     Q = pi * D * L * f + Qp, with Qp = Nc * Su * Ap for a closed or plugged tip.
     An open-ended pile takes the lesser of the plugged and unplugged tip (Sec. 8.1.2).
-    f = alpha * Su
+    f = alpha * Su, with alpha <= 1 (JacketSE, Eq. 2.4).
     alpha = 0.5 * (Su/sigma_v')^(-0.5)  for Su/sigma_v' <= 1.0
     alpha = 0.5 * (Su/sigma_v')^(-0.25) for Su/sigma_v' > 1.0
 
@@ -90,20 +98,11 @@ def alpha_method_capacity(
     Returns:
         PileCapacityResult with total capacity and breakdown.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    # #7103: D = -1 m gave a capacity of -1868 kN.
-    v = float(D)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"D must be finite and > 0, got {D!r}")
-    v = float(L)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"L must be finite and > 0, got {L!r}")
-    v = float(Nc)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
-    v = float(sigma_v)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"sigma_v must be finite and >= 0, got {sigma_v!r}")
+    D = _positive("D", D)
+    L = _positive("L", L)
+    Nc = _positive("Nc", Nc)
+    Su = _finite("undrained_shear_strength_kpa", Su, positive=False)
+    sigma_v = _finite("effective_overburden_kpa", sigma_v)
     sf = skin_friction_clay(
         undrained_shear_strength_kpa=Su,
         effective_overburden_kpa=sigma_v,
@@ -127,7 +126,7 @@ def alpha_method_capacity(
         alpha=sf.alpha,
         unit_skin_friction_kpa=sf.unit_friction_kpa,
         tip_condition=tip_basis,
-        layers=[LayerFriction(float(L), float(Su), float(sigma_v), sf.alpha,
+        layers=[LayerFriction(L, Su, sigma_v, sf.alpha,
                               sf.unit_friction_kpa, skin_friction_kn)],
     )
 
@@ -249,15 +248,7 @@ def alpha_method_capacity_multilayer(
                                            sf.unit_friction_kpa, layer_skin_kn))
 
     # End bearing from tip (last) layer
-    tip_thickness, tip_su, tip_sigma_v = layers[-1]
-    sf_tip = skin_friction_clay(
-        undrained_shear_strength_kpa=tip_su,
-        effective_overburden_kpa=tip_sigma_v,
-    )
-    eb_tip = end_bearing_clay(
-        undrained_shear_strength_kpa=tip_su,
-        nc=Nc,
-    )
+    eb_tip = end_bearing_clay(layer_records[-1].su_kpa, Nc)
     end_bearing_kn, tip_basis = tip_resistance(
         eb_tip.unit_bearing_kpa, D, total_skin_friction_kn, wall_thickness_m, tip_condition
     )
@@ -266,8 +257,8 @@ def alpha_method_capacity_multilayer(
         total_capacity_kn=total_skin_friction_kn + end_bearing_kn,
         skin_friction_kn=total_skin_friction_kn,
         end_bearing_kn=end_bearing_kn,
-        alpha=sf_tip.alpha,
-        unit_skin_friction_kpa=sf_tip.unit_friction_kpa,
+        alpha=sf.alpha,
+        unit_skin_friction_kpa=sf.unit_friction_kpa,
         tip_condition=tip_basis,
         layers=layer_records,
     )

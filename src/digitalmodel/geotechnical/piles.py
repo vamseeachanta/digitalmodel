@@ -57,24 +57,28 @@ def validate_pile_inputs(
         ValueError: If any provided value is outside its valid range.
     """
     if pile_diameter_m is not None:
+        pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
         lo, hi = _RANGE_PILE_DIAMETER_M
         if not (lo <= pile_diameter_m <= hi):
             raise ValueError(
                 f"pile_diameter_m={pile_diameter_m} out of the typical range [{lo}, {hi}] m"
             )
     if pile_length_m is not None:
+        pile_length_m = _finite("pile_length_m", pile_length_m)
         lo, hi = _RANGE_PILE_LENGTH_M
         if not (lo <= pile_length_m <= hi):
             raise ValueError(
                 f"pile_length_m={pile_length_m} out of the typical range [{lo}, {hi}] m"
             )
     if su_kpa is not None:
+        su_kpa = _finite("su_kpa", su_kpa)
         lo, hi = _RANGE_SU_KPA
         if not (lo <= su_kpa <= hi):
             raise ValueError(
                 f"su_kpa={su_kpa} out of the typical range [{lo}, {hi}] kPa"
             )
     if sigma_v_kpa is not None:
+        sigma_v_kpa = _finite("sigma_v_kpa", sigma_v_kpa)
         lo, hi = _RANGE_SIGMA_V_KPA
         if not (lo <= sigma_v_kpa <= hi):
             raise ValueError(
@@ -92,17 +96,15 @@ class SkinFrictionClayResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
-    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
-    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
-    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
-            or dtype_kind not in "iuf"):
+    """Finite real scalar, positive by default or nonnegative when requested."""
+    # Keep the layer API's exclusion of Decimal. The shared validator also
+    # checks NumPy dtypes, including timedelta64, before converting to float.
+    if not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     try:
-        finite = math.isfinite(value)
-    except OverflowError:  # an int beyond the float range, e.g. 10**400 (#9586)
-        finite = False
-    if not finite:
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
+        value = check.finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
     return float(value)
@@ -209,6 +211,8 @@ def skin_friction_clay(
     undrained_shear_strength_kpa: float,
     effective_overburden_kpa: float,
     validate: bool = False,
+    *,
+    alpha: float | None = None,
 ) -> SkinFrictionClayResult:
     """Alpha method for unit skin friction in clay per API RP 2GEO Sec. 8.1.3.
 
@@ -220,13 +224,18 @@ def skin_friction_clay(
         undrained_shear_strength_kpa: Undrained shear strength Su (kPa).
         effective_overburden_kpa: Effective vertical overburden stress (kPa).
         validate: If True, raise ValueError if inputs are outside the typical ranges.
+        alpha: Optional adhesion factor, a finite real in (0, 1]. When given,
+            f = alpha * Su and Eq. 17/18 are not used (for example alpha = 1,
+            adhesion equal to cohesion, in textbook examples); the result's
+            ``standard`` then says so. None (default) uses Eq. 17/18.
 
     Returns:
         SkinFrictionClayResult with unit friction and alpha factor.
 
     Raises:
         ValueError: If Su is not finite and >= 0, if sigma_v' is not finite
-            and > 0, or if validate=True and inputs are out of typical range.
+            and > 0, if alpha is given and is not a finite real in (0, 1],
+            or if validate=True and inputs are out of typical range.
             Su = 0 returns f = 0 only with validate=False; the project's
             screen starts at 10 kPa.
     """
@@ -234,6 +243,12 @@ def skin_friction_clay(
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa)
     if validate:
         validate_pile_inputs(su_kpa=su, sigma_v_kpa=sigma_v)
+    if alpha is not None:
+        alpha = _finite("alpha", alpha)
+        if alpha > 1.0:
+            raise ValueError(f"alpha must be at most 1.0, got {alpha!r}")
+        return SkinFrictionClayResult(unit_friction_kpa=alpha * su, alpha=alpha,
+                                      standard="user-supplied alpha (not API RP 2GEO Eq. 17/18)")
     if su == 0.0:
         # f = alpha su gives f = 0 at su = 0. Alpha = 1.0 is the limiting
         # convention (alpha -> cap as psi -> 0), not a value the standard states.
@@ -273,6 +288,8 @@ def skin_friction_sand(
             values with their source.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.beta * sigma_v
     limit = parameters.limiting_friction_kpa
     return SkinFrictionSandResult(
@@ -297,16 +314,13 @@ def end_bearing_clay(
     Returns:
         EndBearingResult with unit bearing pressure.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(nc)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"nc must be finite and > 0, got {nc!r}")
-    v = float(undrained_shear_strength_kpa)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
-    return EndBearingResult(
-        unit_bearing_kpa=nc * undrained_shear_strength_kpa,
-    )
+    # Multiply checked floats so fixed-width NumPy integers cannot wrap (#5987).
+    factor = _finite("nc", nc)
+    su = _finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa, positive=False)
+    bearing = factor * su
+    if not math.isfinite(bearing):
+        raise ValueError("unit_bearing_kpa overflowed for the supplied nc and undrained_shear_strength_kpa")
+    return EndBearingResult(unit_bearing_kpa=bearing)
 
 
 def end_bearing_sand(
@@ -322,6 +336,8 @@ def end_bearing_sand(
         parameters: As for :func:`skin_friction_sand`.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.nq * sigma_v
     limit = parameters.limiting_bearing_kpa
     return EndBearingResult(unit_bearing_kpa=min(unlimited, limit), limited=unlimited > limit)
@@ -467,6 +483,10 @@ def axial_capacity(
 
     Q = Qf + Qp = sum(f_i * As_i) + q * Ap
 
+    Diameter, length and thicknesses are positive finite real scalars.
+    Layers form a nonempty list. Stress and strength are nonnegative
+    finite reals, with strictly positive effective stress in clay.
+
     Each layer dict must contain:
         type: "clay" or "sand"
         thickness_m: layer thickness (m); the layers must add up to pile_length_m
@@ -549,8 +569,8 @@ def axial_capacity(
     sand_parameters: dict[int, SandDesignParameters] = {}
 
     for index, layer in enumerate(layers, start=1):
-        layer_type = layer["type"]
         thickness = layer["thickness_m"]
+        layer_type = layer["type"]
 
         if layer_type == "clay":
             sf = skin_friction_clay(

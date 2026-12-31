@@ -105,10 +105,7 @@ def test_coarsest_allowed_slice_error_at_the_friction_cap():
     case = _sand_case(length / 10.0, penetration=length)
     result = evaluate_case(case, catalogue_directory=DIRECTORY)
     exact = _sand_shaft(1.0, length)
-    # Mid-depth over-reads a concave kink by beta gamma h^2 / 8 per unit perimeter.
-    h = length / 10.0
-    assert result["skin_friction_kn"] - exact == pytest.approx(math.pi * 4.6 * h**2 / 8.0, rel=1e-9)
-    assert result["skin_friction_kn"] / exact - 1.0 < 0.0026
+    assert result["skin_friction_kn"] == pytest.approx(exact, rel=1e-12)
 
 
 def test_clay_tip_keeps_su_at_the_tip_and_shaft_follows_the_integral():
@@ -144,17 +141,17 @@ def test_layered_tip_is_in_the_bottom_stratum_and_slices_stay_mid_depth():
 
 # (diameter m, penetration m, profile) -> (shaft kN, tip kN, tip basis), 1 m slices, t/D = 1/40.
 WORKED_MATRIX = {
-    (0.914, 30.0, "uniform-dense-sand"): (5393.3801, 5763.4266, "unplugged"),
+    (0.914, 30.0, "uniform-dense-sand"): (5393.2677, 5763.3199, "unplugged"),
     (0.914, 30.0, "nc-clay"): (2136.1667, 295.2533, "plugged"),
-    (0.914, 60.0, "uniform-dense-sand"): (13663.0573, 6561.1848, "plugged"),
+    (0.914, 60.0, "uniform-dense-sand"): (13662.9449, 6561.1848, "plugged"),
     (0.914, 60.0, "nc-clay"): (8162.1513, 560.9813, "plugged"),
-    (0.914, 90.0, "uniform-dense-sand"): (21932.7344, 6561.1848, "plugged"),
+    (0.914, 90.0, "uniform-dense-sand"): (21932.6221, 6561.1848, "plugged"),
     (0.914, 90.0, "nc-clay"): (18066.1638, 826.7093, "plugged"),
-    (1.829, 30.0, "uniform-dense-sand"): (10792.6610, 12814.6905, "unplugged"),
+    (1.829, 30.0, "uniform-dense-sand"): (10792.4362, 12814.4769, "unplugged"),
     (1.829, 30.0, "nc-clay"): (4274.6706, 1182.3058, "plugged"),
-    (1.829, 60.0, "uniform-dense-sand"): (27341.0632, 26273.4614, "plugged"),
+    (1.829, 60.0, "uniform-dense-sand"): (27340.8383, 26273.4614, "plugged"),
     (1.829, 60.0, "nc-clay"): (16333.2328, 2246.3809, "plugged"),
-    (1.829, 90.0, "uniform-dense-sand"): (43889.4653, 26273.4614, "plugged"),
+    (1.829, 90.0, "uniform-dense-sand"): (43889.2404, 26273.4614, "plugged"),
     (1.829, 90.0, "nc-clay"): (36152.0936, 3310.4561, "plugged"),
 }
 
@@ -184,9 +181,7 @@ def test_worked_matrix_pins_agree_with_independent_integrals():
         if name == "uniform-dense-sand":
             exact = _sand_shaft(diameter, length)
             q = min(40.0 * 10.0 * length, 10000.0)
-            # Linear above the cap, constant below: only the slice holding the cap
-            # (20-21 m) differs, by at most pi D 4.6 h^2 / 8 with h = 1 m.
-            assert abs(shaft - exact) <= math.pi * diameter * 4.6 / 8.0
+            assert shaft == pytest.approx(exact, abs=5e-5)
         else:
             exact = _clay_shaft(diameter, length)
             q = 9.0 * (5.0 + 1.5 * length)
@@ -199,16 +194,16 @@ def test_worked_matrix_pins_agree_with_independent_integrals():
 
 
 def test_review_spot_values():
-    # The second reader's integrals: dense sand 5393.0 kN (z_cap rounded to 20.87 m),
-    # tip 6561.2 (1 - 0.95^2) + 5393.4 x 0.95 = 5763.4 kN; nc clay 2135.9 kN, tip 295.3 kN.
+    # Dense sand reaches the cap at 96 / 4.6 m. The unplugged tip governs.
     (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[0.914], penetrations_m=[30.0],
                            soil_profiles=[CLAY], wall_thickness_ratio=1 / 40.0)
     result = evaluate_case(case, catalogue_directory=DIRECTORY)
     assert _clay_shaft(0.914, 30.0) == pytest.approx(2135.9, abs=0.05)
     assert result["skin_friction_kn"] == pytest.approx(2136.167, abs=5e-4)  # main: 2138.323
     assert result["end_bearing_kn"] == pytest.approx(295.3, abs=0.05)
-    assert _sand_shaft(0.914, 30.0) == pytest.approx(5393.0, abs=0.3)
-    assert 6561.2 * (1 - 0.95**2) + 5393.4 * 0.95 == pytest.approx(5763.4, abs=0.05)
+    shaft = _sand_shaft(0.914, 30.0)
+    assert shaft == pytest.approx(5393.3, abs=0.05)
+    assert _tip(10000, 0.914, shaft) == pytest.approx(5763.3, abs=0.05)
 
 
 # --- Input domain ----------------------------------------------------------------
@@ -344,3 +339,19 @@ def test_thin_clay_crust_agrees_with_integrated_alpha_law():
     lower = math.sqrt(60) * (cap**1.5 - 2**1.5) / 3 + 10 * (20 - cap)
     expected = math.pi * (crust + lower + 9 * 10 / 4)
     assert evaluate_case(case)["total_capacity_kn"] == pytest.approx(expected, rel=0.01)
+
+
+def test_layered_sand_crosses_friction_cap():
+    clay = {"type": "clay", "submerged_unit_weight_kn_m3": 6.0}
+    profile = {"name": "sand-lens", "type": "layered", "status": "synthetic",
+               "basis": "hand check", "layers": [
+                   dict(clay, thickness_m=30, su_top_kpa=0, su_gradient_kpa_per_m=1),
+                   {"type": "sand", "thickness_m": 6, "relative_density": "dense",
+                    "submerged_unit_weight_kn_m3": 10.0},
+                   dict(clay, thickness_m=24, su_top_kpa=20, su_gradient_kpa_per_m=0)]}
+    case = expand_cases(water_depths_m=[100], diameters_m=[1], penetrations_m=[60],
+                        soil_profiles=[profile], tip_condition="closed", slice_m=6)[0]
+    # alpha = 1 in both clays. Table 1 sand starts at 0.46 * 180 = 82.8 kPa.
+    sand = 6 * 96 - (96 - 82.8)**2 / (2 * 4.6)
+    expected = math.pi * (30**2 / 2 + sand + 24 * 20 + 9 * 20 / 4)
+    assert evaluate_case(case)["total_capacity_kn"] == pytest.approx(expected, rel=1e-12)

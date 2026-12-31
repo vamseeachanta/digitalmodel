@@ -131,11 +131,13 @@ def test_bad_pile_target_raises(target):
 
 
 def test_default_pile_target_unchanged():
-    # 80 short tons = 80 x 8.896443 = 711.71544 kN; D2 pinned at 39.155 ft in #6547.
-    assert gtb._required_d2_ft() == pytest.approx(39.155, rel=1e-4)
-    # Integrating the capped API clay adhesion over the two layers gives
-    # 39.15513 ft at 80 tons. At the tip, the extra resistance is 4400 lbf/ft.
-    assert gtb._required_d2_ft(target_kn=np.int64(712)) == pytest.approx(39.16967, rel=1e-4)
+    # 80 short tons = 80 x 8.896443 = 711.71544 kN. FHWA Ex. 9-3 takes adhesion =
+    # cohesion (alpha = 1, #6704): D2 = 140 kips / (4 ft x 1100 psf) = 31.818 ft
+    # (FHWA answer 32 ft; #6547 pinned 39.155 ft with the API alpha).
+    assert gtb._required_d2_ft() == pytest.approx(31.818, rel=1e-4)
+    # At the tip the extra resistance is 4 ft x 1100 psf = 4400 lbf/ft, so 712 kN adds
+    # (712 - 711.71544) kN / 0.0044482 kN/lbf / 4400 lbf/ft = 0.014539 ft: 31.83272 ft.
+    assert gtb._required_d2_ft(target_kn=np.int64(712)) == pytest.approx(31.83272, rel=1e-4)
 
 
 def test_numpy_integer_ref_and_tolerance_grade():
