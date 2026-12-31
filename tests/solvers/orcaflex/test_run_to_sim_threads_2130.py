@@ -113,3 +113,19 @@ def test_bad_thread_counts_are_refused(bad):
 def test_bad_thread_count_refused_in_mock_mode_too():
     with pytest.raises(ValueError, match="solver_threads must"):
         run_to_sim.OrcaFlexModelRunner(mock_mode=True, solver_threads=0)
+
+
+def test_colliding_sim_outputs_refused_before_work(tmp_path):
+    runner = run_to_sim.OrcaFlexModelRunner(mock_mode=True)
+    with patch.object(runner, "run_single_model") as submit:
+        with pytest.raises(ValueError, match="duplicate"):
+            runner.run_batch([tmp_path / "A/base.yml", tmp_path / "B/base.yml"], tmp_path, max_workers=1)
+        submit.assert_not_called()
+
+
+def test_explicit_empty_models_do_not_discover(tmp_path):
+    _model_file(tmp_path)
+    with patch.object(run_to_sim, "find_model_files", return_value=[tmp_path / "base.yml"]) as find:
+        result = run_to_sim.run_models(directory=tmp_path, models=[], mock=True)
+    find.assert_not_called()
+    assert result["total"] == 0

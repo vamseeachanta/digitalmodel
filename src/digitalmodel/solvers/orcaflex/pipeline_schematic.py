@@ -15,11 +15,14 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 import base64
+import re
 import numpy as np
 import plotly.graph_objects as go
+import yaml
 from plotly.subplots import make_subplots
 
 from digitalmodel.common import fast_yaml
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 from loguru import logger
 
 # Optional OrcaFlex API access.
@@ -28,6 +31,7 @@ from loguru import logger
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcaflex_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _lazy_orcaflex_api
 from digitalmodel.solvers.orcaflex.run_state import check_statics
+from digitalmodel.solvers.orcaflex.starting_shape_validation import _table
 
 ORCAFLEX_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_AVAILABLE else None
@@ -35,11 +39,153 @@ if not ORCAFLEX_AVAILABLE:
     logger.debug("OrcFxAPI not available - API screenshot mode disabled")
 
 
+class _SchematicLoader(yaml.SafeLoader):
+    """Keep OrcaFlex's literal default token distinct from YAML null."""
+
+
+class _ModelMapping(dict):
+    """Expose the original sequence of YAML setters as well as ordinary lookup."""
+
+    pairs: list[tuple[Any, Any]]
+
+
+def _model_mapping(loader: yaml.SafeLoader, node: yaml.MappingNode) -> _ModelMapping:
+    """Construct a safe YAML mapping without discarding repeated named edits."""
+    loader.flatten_mapping(node)
+    mapping = _ModelMapping()
+    mapping.pairs = loader.construct_pairs(node)
+    mapping.update(mapping.pairs)
+    return mapping
+
+
+_SchematicLoader.add_constructor("tag:yaml.org,2002:map", _model_mapping)
+_SchematicLoader.add_constructor(
+    "tag:yaml.org,2002:null", lambda loader, node: "~" if node.value == "~" else None
+)
+
+
+_SECTIONS = ("Length", "TargetSegmentLength", "NumberOfSegments", "LineType")
+_SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ",
+          "StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")
+_CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+
+
+def _pipeline_edits(model: _ModelMapping):
+    """Read a YAML mapping with named or list-form Lines. Object names ignore case."""
+    if not isinstance(model, _ModelMapping):
+        raise TypeError("model must be a YAML mapping")
+    for key, value in model.pairs:
+        if isinstance(key, str) and key.casefold() == "pipeline":
+            yield value
+        elif key == "Lines":
+            if isinstance(value, list):
+                for line in value:
+                    name = line.get("Name") if isinstance(line, dict) else None
+                    if isinstance(name, str) and name.casefold() == "pipeline":
+                        yield line
+            elif isinstance(value, _ModelMapping):
+                for name, line in value.pairs:
+                    if isinstance(name, str) and name.casefold() == "pipeline":
+                        yield line
+            else:
+                raise TypeError("Lines must be a mapping or list")
+
+
+def _pipeline_rows(pipeline: dict, columns: tuple[str, ...]) -> list[dict]:
+    """Apply Orcina table setters in order to fresh rows of a pipeline mapping.
+
+    Read section, connection or starting-shape columns. Full tables and sets of
+    parallel lists replace earlier rows. Indices are one-based. Counts must be
+    positive whole numbers, lengths positive and poses finite. Connections and
+    line types are names. A positive target controls segmentation until reset
+    to '~'. Omitted or indeterminate row data cannot supply marker geometry.
+    """
+    if not isinstance(pipeline, dict) or columns not in (_SECTIONS, _CONNECTIONS, _SHAPE):
+        raise TypeError("expected a pipeline mapping and a supported table")
+    rows = {}
+    size = 0
+    parallel = set()
+    label = {_SECTIONS: "section", _SHAPE: "StartingShape", _CONNECTIONS: "Connection"}[columns]
+    required = columns[:3] if columns == _SHAPE else columns[:1]
+    pairs = pipeline.pairs if isinstance(pipeline, _ModelMapping) else pipeline.items()
+    for key, value in pairs:
+        if not isinstance(key, str):
+            raise TypeError("pipeline property names must be text")
+        if columns == _SHAPE and key == "StartingShape":
+            key = ", ".join(_SHAPE)
+        if "," in key:
+            header = {name.strip() for name in key.split(",")}
+            if header.isdisjoint(columns):
+                continue
+            if not header.issuperset(required):
+                raise ValueError(f"incomplete {label} columns")
+            table = _table({key: value}, required)
+            rows = dict(enumerate(table, 1))
+            size = len(rows)
+            parallel.clear()
+        elif key in columns:
+            if not isinstance(value, list):
+                raise TypeError(f"{key} must be a list")
+            if not parallel or key in parallel:
+                rows = {i: {} for i in range(1, len(value) + 1)}
+                size = len(rows)
+                parallel.clear()
+            if len(value) != size:
+                raise ValueError(f"{key} has a different row count")
+            for i, cell in enumerate(value, 1):
+                rows[i][key] = cell
+            parallel.add(key)
+        elif columns == _SECTIONS and key == "NumberOfSections":
+            count = positive(key, value)
+            if not count.is_integer():
+                raise ValueError("NumberOfSections must be a whole number")
+            size = int(count)
+            # Do not allocate untrusted numbers of blank rows. New rows need
+            # explicit data, since the schematic cannot infer solver defaults.
+            rows = {i: row for i, row in rows.items() if i <= size}
+            parallel.clear()
+        elif columns == _CONNECTIONS and key == "EndAConnection":
+            size = max(1, size)
+            rows.setdefault(1, {})["Connection"] = value
+            parallel.clear()
+        elif "[" in key:
+            column = key.partition("[")[0].strip()
+            if column not in columns:
+                if columns != _SECTIONS and column.startswith(label):
+                    raise ValueError(f"unsupported pipeline edit {key!r}")
+                continue
+            match = re.fullmatch(rf"{column}\[([1-9][0-9]*)\]", key)
+            if not match or int(match[1]) > size:
+                raise ValueError(f"unresolved {label} edit {key!r}")
+            row = rows.setdefault(int(match[1]), {})
+            if column == "NumberOfSegments":
+                if row.get("TargetSegmentLength", "~") != "~":
+                    raise ValueError("cannot edit a section count controlled by TargetSegmentLength")
+                if not positive(key, value).is_integer():
+                    raise ValueError(f"{key} must be a whole number")
+            elif column == "TargetSegmentLength":
+                if not (isinstance(value, str) and value == "~"):
+                    positive(key, value)
+                    row.pop("NumberOfSegments", None)
+            elif column == "Length":
+                positive(key, value)
+            elif column in ("LineType", "Connection"):
+                if not isinstance(value, str) or not value.strip() or value == "~":
+                    raise ValueError(f"{key} must be a name")
+            else:
+                finite(key, value)
+            row[column] = value
+            parallel.clear()
+    if len(rows) != size or any(columns[0] not in row for row in rows.values()):
+        raise ValueError(f"incomplete {label} table")
+    return [rows[i] for i in range(1, size + 1)]
+
+
 class BoundaryConditionType(Enum):
     """Types of boundary conditions in pipeline installation models."""
 
-    FIXED_SEABED = "fixed_seabed"  # End A - all DOF constrained
-    FREE_6DOF = "free_6dof"  # End B - 6D Buoy connection
+    FIXED_SEABED = "fixed_seabed"  # Fixed or anchored position
+    FREE_6DOF = "free_6dof"  # Free end or floating buoy
     WINCH_TENSION = "winch_tension"  # Tension controlled
     FIXED_SUPPORT = "fixed_support"  # Tug supports
     VERTICAL_RESTRAINT = "vertical_restraint"  # Roller support
@@ -117,7 +263,10 @@ class PipelineSchematicGenerator:
 
     def parse_model(self) -> PipelineData:
         """
-        Parse the YAML model file and extract pipeline and BC data.
+        Parse an SI model mapping with a named pipeline and optional BaseFile.
+
+        Marker placement requires a starting shape and matching section data
+        as specified by _node_reference_arcs.
 
         Returns:
             PipelineData object with parsed information.
@@ -125,18 +274,16 @@ class PipelineSchematicGenerator:
         if self._model_data is not None:
             return self._model_data
 
-        # Load YAML
-        with open(self.yaml_file, "r", encoding="utf-8") as f:
-            self._raw_yaml = fast_yaml.safe_load(f)
+        self._raw_yaml = self._load_model()
 
-        # Load base file if present and merge data
-        self._load_base_file()
+        general = self._raw_yaml.get("General", {})
+        if general.get("UnitsSystem", "SI") != "SI" or general.get("LengthUnits", "m") != "m":
+            raise ValueError("UnitsSystem must use SI lengths in metres")
 
         # Parse pipeline path
-        path_x, path_y, path_z = self._parse_pipeline_path()
-
-        # Parse boundary conditions
-        boundary_conditions = self._parse_boundary_conditions()
+        shape = self._parse_pipeline_path()
+        path_x, path_y, path_z = shape[:, :3].T
+        boundary_conditions = self._parse_boundary_conditions(shape)
 
         # Get metadata
         model_name = self.yaml_file.stem
@@ -155,76 +302,72 @@ class PipelineSchematicGenerator:
 
         return self._model_data
 
-    def _load_base_file(self) -> None:
-        """Load and merge base file data if BaseFile is specified."""
-        base_file_name = self._raw_yaml.get("BaseFile")
-        if not base_file_name:
-            return
+    def _load_model(self) -> Dict:
+        """Read a YAML mapping and optionally one local BaseFile mapping.
 
-        # Resolve base file path relative to main file
-        base_file_path = self.yaml_file.parent / base_file_name
-        if not base_file_path.exists():
-            # Try without extension changes
-            return
+        Orcina Text data files, Ordering issues. Combine General properties
+        in order and retain all pipeline setters for the table readers. The
+        schematic accepts SI metre coordinates and a single named pipeline.
+        """
+        model = fast_yaml.safe_load(self.yaml_file.read_text(encoding="utf-8-sig"), loader=_SchematicLoader)
+        if not isinstance(model, _ModelMapping):
+            raise TypeError("model must be a YAML mapping")
+        sources = [model]
+        if "BaseFile" in model:
+            name = model["BaseFile"]
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("BaseFile must be a file name")
+            path = self.yaml_file.parent / name
+            base = fast_yaml.safe_load(path.read_text(encoding="utf-8-sig"), loader=_SchematicLoader)
+            if not isinstance(base, _ModelMapping) or "BaseFile" in base:
+                raise ValueError("BaseFile must be a standalone model mapping")
+            sources.insert(0, base)
 
-        try:
-            with open(base_file_path, "r", encoding="utf-8") as f:
-                base_yaml = fast_yaml.safe_load(f)
-
-            # Merge base file data into main YAML
-            # Base file data is overridden by main file where conflicts exist
-            self._merge_yaml(base_yaml, self._raw_yaml)
-
-        except Exception as e:
-            print(f"Warning: Could not load base file {base_file_path}: {e}")
+        general = {}
+        pipeline = _ModelMapping()
+        pipeline.pairs = []
+        for source in sources:
+            for key, settings in source.pairs:
+                if isinstance(key, str) and key.casefold() == "general":
+                    if not isinstance(settings, _ModelMapping):
+                        raise TypeError("General must be a YAML mapping")
+                    general.update(settings.pairs)
+            for edit in _pipeline_edits(source):
+                if not isinstance(edit, _ModelMapping):
+                    raise TypeError("pipeline must be a YAML mapping")
+                pipeline.pairs.extend(edit.pairs)
+                pipeline.update(edit)
+        if len(sources) > 1:
+            self._merge_yaml(sources[0], model)
+        model["General"] = general
+        model["Lines"] = {"pipeline": pipeline}
+        return model
 
     def _merge_yaml(self, base: Dict, overlay: Dict) -> None:
-        """Merge base YAML data with overlay, modifying base in place."""
+        """Fill missing keys in the overlay from a base model, both YAML mappings.
+
+        Pipeline setters are handled separately in file order. A variation
+        replaces coordinate vectors and table rows as complete lists.
+        Numeric values are checked by the consumers of the merged model.
+        """
+        if not isinstance(base, dict) or not isinstance(overlay, dict):
+            raise TypeError("base and overlay must be YAML mappings")
         for key, value in base.items():
+            if key in ("Lines", "pipeline"):
+                continue  # Applied in source order by _load_model.
             if key not in overlay:
                 overlay[key] = value
             elif key == "6DBuoys":
                 # Special handling for 6DBuoys which can be list or dict
                 self._merge_6dbuoys(value, overlay)
-            elif key == "Lines":
-                # Special handling for Lines which can be list or dict
-                self._merge_lines(value, overlay)
             elif isinstance(value, dict) and isinstance(overlay.get(key), dict):
                 self._merge_yaml(value, overlay[key])
-            elif isinstance(value, list) and isinstance(overlay.get(key), list):
-                # For other lists, add unique items from base
+            elif isinstance(value, list) and isinstance(overlay[key], list):
+                # Only object records can be inherited individually. A vector
+                # or table supplied by the variation replaces the entire list.
                 for item in value:
-                    if item not in overlay[key]:
+                    if isinstance(item, dict) and item not in overlay[key]:
                         overlay[key].append(item)
-
-    def _merge_lines(self, base_lines, overlay: Dict) -> None:
-        """Merge Lines from base file into overlay, handling list/dict formats."""
-        overlay_lines = overlay.get("Lines", {})
-
-        # Convert base list format to dict if needed
-        base_dict = {}
-        if isinstance(base_lines, list):
-            for line in base_lines:
-                if isinstance(line, dict) and "Name" in line:
-                    name = line["Name"]
-                    base_dict[name] = line
-        elif isinstance(base_lines, dict):
-            base_dict = base_lines
-
-        # Ensure overlay Lines is a dict
-        if not isinstance(overlay_lines, dict):
-            overlay["Lines"] = {}
-            overlay_lines = overlay["Lines"]
-
-        # Merge each line from base into overlay
-        for name, line_data in base_dict.items():
-            if name not in overlay_lines:
-                overlay_lines[name] = line_data
-            elif isinstance(line_data, dict) and isinstance(overlay_lines.get(name), dict):
-                # Merge line properties (preserves overlay values, adds missing from base)
-                for prop_key, prop_value in line_data.items():
-                    if prop_key not in overlay_lines[name]:
-                        overlay_lines[name][prop_key] = prop_value
 
     def _merge_6dbuoys(self, base_buoys, overlay: Dict) -> None:
         """Merge 6DBuoys from base file into overlay, handling list/dict formats."""
@@ -267,50 +410,81 @@ class PipelineSchematicGenerator:
                     else:
                         overlay["6DBuoys"] = [buoy]
 
-    def _parse_pipeline_path(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Extract pipeline trajectory from YAML."""
-        lines = self._raw_yaml.get("Lines", {})
-        pipeline = lines.get("pipeline", {})
+    def _parse_pipeline_path(self) -> np.ndarray:
+        """Read finite XYZ positions in metres and optional complete node angles in degrees."""
+        rows = _pipeline_rows(self._raw_yaml["Lines"]["pipeline"], _SHAPE)
+        if not rows:
+            raise ValueError("No StartingShape pipeline path data found in YAML")
+        fields = _SHAPE if any(k in row for row in rows for k in _SHAPE[3:]) else _SHAPE[:3]
+        if any(k not in row for row in rows for k in fields):
+            raise ValueError("incomplete StartingShape columns")
+        return finite_values("StartingShape", [[row[k] for k in fields] for row in rows])
 
-        # Get the starting shape data
-        shape_key = "StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma"
-        shape_data = pipeline.get(shape_key, [])
-
-        if not shape_data:
-            # Try alternative format
-            shape_data = pipeline.get("StartingShape", [])
-
-        if not shape_data:
-            raise ValueError("No pipeline path data found in YAML")
-
-        # Extract X, Y, Z coordinates
-        coords = np.array(shape_data)
-        path_x = coords[:, 0]
-        path_y = coords[:, 1]
-        path_z = coords[:, 2]
-
-        return path_x, path_y, path_z
-
-    def _parse_boundary_conditions(self) -> List[BoundaryCondition]:
-        """Extract boundary conditions from the model."""
+    def _parse_boundary_conditions(self, shape: np.ndarray) -> List[BoundaryCondition]:
+        """Use finite XYZ rows, optionally followed by azimuth, declination and gamma."""
+        shape = finite_values("StartingShape", shape)
+        if shape.ndim != 2 or not len(shape) or shape.shape[1] not in (3, len(_SHAPE)):
+            raise ValueError("StartingShape needs XYZ and optionally three angles per row")
         bcs = []
+        pipeline = self._raw_yaml["Lines"]["pipeline"]
+        path_x, path_y, path_z = shape[:, :3].T
+        node_arcs = None  # reference (unstretched) arc length of each node, read on first use
 
-        # 1. End A - Fixed seabed (first point of pipeline)
-        lines = self._raw_yaml.get("Lines", {})
-        pipeline = lines.get("pipeline", {})
-        shape_key = "StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma"
-        shape_data = pipeline.get(shape_key, [])
+        def nearest_node(distance, end):
+            """Index of the node whose reference arc length is closest (Orcina attachments)."""
+            nonlocal node_arcs
+            if node_arcs is None:
+                node_arcs = self._node_reference_arcs(pipeline, len(path_x))
+            distance = non_negative("pipeline attachment z (m)", distance)
+            if end not in ("End A", "End B") or distance > node_arcs[-1]:
+                raise ValueError("invalid pipeline attachment distance or reference end")
+            arc = node_arcs[-1] - distance if end == "End B" else distance
+            return int(np.argmin(np.abs(node_arcs - arc))), arc
 
-        if shape_data:
-            first_point = shape_data[0]
-            bcs.append(
-                BoundaryCondition(
-                    name="End A - Fixed",
-                    bc_type=BoundaryConditionType.FIXED_SEABED,
-                    position=(first_point[0], first_point[1], first_point[2]),
-                    properties={"constraint": "All 6 DOF fixed"},
-                )
-            )
+        def node_point(node, dx, dy, what):
+            """Global position of local offset (dx, dy) in metres from a node, in its node axes.
+
+            Orcina object connections and line attachments: x and y are offsets relative to
+            the node axes, which follow the starting-shape azimuth, declination and gamma.
+            Accepted input: finite real offsets; a nonzero offset also needs the orientation
+            columns. Booleans, NaN, None, text, complex and time values raise.
+            """
+            dx = finite(f"{what} x offset (m)", dx)
+            dy = finite(f"{what} y offset (m)", dy)
+            origin = np.array([path_x[node], path_y[node], path_z[node]], dtype=float)
+            if dx == 0 and dy == 0:
+                return tuple(float(v) for v in origin)
+            if shape.shape[1] != len(_SHAPE):
+                raise ValueError("pipeline offsets require starting shape orientation")
+            az, dec, gamma = np.radians(shape[node, 3:])
+            x = dx * np.cos(gamma) - dy * np.sin(gamma)
+            y = dx * np.sin(gamma) + dy * np.cos(gamma)
+            origin = origin + x * np.array([np.cos(az) * np.cos(dec), np.sin(az) * np.cos(dec), -np.sin(dec)])
+            origin = origin + y * np.array([-np.sin(az), np.cos(az), 0])
+            return tuple(float(v) for v in origin)
+
+        connections = _pipeline_rows(pipeline, _CONNECTIONS)
+        for row in connections:
+            name = row["Connection"]
+            if not isinstance(name, str) or not name.strip() or name == "~":
+                raise ValueError("Connection must name a restraint or an object")
+            for key in _CONNECTIONS[1:]:
+                if key in row:
+                    finite(key, row[key])
+        end_a = connections[0]["Connection"] if connections else None
+        if end_a in ("Free", "Fixed", "Anchored"):
+            free = end_a == "Free"
+            properties = {"constraint": "Free" if free else "Position restrained"}
+            if not free:
+                stiffness = _table(pipeline, ("ConnectionxBendingStiffness",))
+                if stiffness:
+                    properties.update(stiffness[0])
+            bcs.append(BoundaryCondition(
+                name=f"End A - {end_a}",
+                bc_type=BoundaryConditionType.FREE_6DOF if free else BoundaryConditionType.FIXED_SEABED,
+                position=(path_x[0], path_y[0], path_z[0]),
+                properties=properties,
+            ))
 
         # 2. 6D Buoys (including vessel connection at End B)
         buoys_6d = self._raw_yaml.get("6DBuoys", {})
@@ -343,6 +517,10 @@ class PipelineSchematicGenerator:
                     pos = tuple(buoy.get("InitialPosition", [0, 0, 0]))
                 else:
                     continue
+
+                if connection.lower() == "pipeline":
+                    node, _ = nearest_node(pos[2], buoy.get("ConnectionzRelativeTo", "End A"))
+                    pos = node_point(node, pos[0], pos[1], f"6D buoy {name}")
 
                 # Determine BC type based on name, connection, and properties
                 name_lower = name.lower()
@@ -396,33 +574,23 @@ class PipelineSchematicGenerator:
 
         # 3. Winches
         winches = self._raw_yaml.get("Winches", {})
-        if isinstance(winches, dict):
-            for key, value in winches.items():
-                if isinstance(value, dict) and key != "New" and key != "Deleted":
-                    name = value.get("Name", key)
-                    # Winch position - typically at anchor or vessel
-                    # For now, estimate based on pipeline end
-                    if shape_data:
-                        last_point = shape_data[-1]
-                        # Winch anchor is typically beyond end B
-                        winch_pos = (5000, 0, 2)  # Default position
-                        bcs.append(
-                            BoundaryCondition(
-                                name=f"Winch - {name}",
-                                bc_type=BoundaryConditionType.WINCH_TENSION,
-                                position=winch_pos,
-                                properties={"winch_type": value.get("WinchType", "Simple")},
-                            )
-                        )
+        items = winches.items() if isinstance(winches, dict) else enumerate(winches)
+        for key, value in items:
+            if not isinstance(value, dict) or key in ("New", "Deleted"):
+                continue
+            rows = _table(value, ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"))
+            for row in rows or []:
+                if row["Connection"] == "Fixed":
+                    bcs.append(BoundaryCondition(
+                        name=f"Winch - {value.get('Name', key)}",
+                        bc_type=BoundaryConditionType.WINCH_TENSION,
+                        position=tuple(row[f"Connection{axis}"] for axis in "XYZ"),
+                        properties={"winch_type": value.get("WinchType", "Simple")},
+                    ))
 
         # 4. Pipeline attachments (buoyancy modules)
         attachments = pipeline.get("Attachments", [])
-        if attachments and shape_data:
-            # Calculate arc lengths along pipeline for interpolation
-            coords = np.array(shape_data)
-            path_x, path_y, path_z = coords[:, 0], coords[:, 1], coords[:, 2]
-            arc_lengths = self._calculate_arc_lengths(path_x, path_y, path_z)
-
+        if attachments:
             # Group attachments by type and collect arc length info
             bm_attachments = [a for a in attachments if a.get("AttachmentType") == "BM"]
 
@@ -432,18 +600,27 @@ class PipelineSchematicGenerator:
                 for att in bm_attachments:
                     att_pos = att.get("AttachmentPosition", [0, 0, 0])
                     if len(att_pos) >= 3:
-                        arc_len = att_pos[2]  # Arc length is 3rd element
-                        arc_positions.append(arc_len)
+                        end = att_pos[3] if len(att_pos) > 3 else att.get("AttachmentzRelativeTo", "End A")
+                        node, arc = nearest_node(att_pos[2], end)
+                        offset = (finite("attachment x offset (m)", att_pos[0]),
+                                  finite("attachment y offset (m)", att_pos[1]))
+                        arc_positions.append((node, arc, offset))
 
                 if arc_positions:
-                    min_arc = min(arc_positions)
-                    max_arc = max(arc_positions)
+                    min_node, min_arc, min_offset = min(arc_positions, key=lambda item: item[1])
+                    max_node, max_arc, max_offset = max(arc_positions, key=lambda item: item[1])
                     count = len(arc_positions)
 
-                    # Get positions at start, middle, and end of buoyancy region
-                    key_arcs = [min_arc, (min_arc + max_arc) / 2, max_arc]
-                    for i, arc in enumerate(key_arcs):
-                        pos = self._interpolate_position(arc, arc_lengths, path_x, path_y, path_z)
+                    # Start and end are the modules at the first and last reference arc, placed
+                    # at their node plus their local (x, y) offset in node axes. The middle marker
+                    # is the node nearest the mid reference arc, with the modules' offset when they
+                    # all share one and on the line centreline otherwise.
+                    mid_node, _ = nearest_node((min_arc + max_arc) / 2, "End A")
+                    offsets = {item[2] for item in arc_positions}
+                    mid_offset = next(iter(offsets)) if len(offsets) == 1 else (0.0, 0.0)
+                    for i, (node, offset) in enumerate(((min_node, min_offset), (mid_node, mid_offset),
+                                                         (max_node, max_offset))):
+                        pos = node_point(node, offset[0], offset[1], "attachment")
                         label = ["Start", "Middle", "End"][i]
                         bcs.append(
                             BoundaryCondition(
@@ -460,6 +637,51 @@ class PipelineSchematicGenerator:
                         )
 
         return bcs
+
+    @staticmethod
+    def _node_reference_arcs(pipeline: Dict, node_count: int) -> np.ndarray:
+        """Reference (unstretched) arc length from End A of every node, in metres.
+
+        Orcina Line data, Structure: a section of unstretched ``Length`` L has
+        ``round(L / TargetSegmentLength)`` equal segments, or ``NumberOfSegments``
+        when the target is ``~``; consecutive sections share their boundary node.
+        The pipeline mapping must supply positive finite section lengths and a
+        positive finite target or positive whole segment count per row.
+        NumberOfSections is a positive whole number. LineType is optional.
+        One-based edits use the same domains. Only a literal
+        target of "~" selects explicit counts in place of a numeric target.
+        The positive whole row count must equal the total segment count plus one.
+        """
+        if not isinstance(pipeline, dict):
+            raise TypeError("pipeline must be a YAML mapping")
+        node_count = positive("starting shape row count", node_count)
+        if not node_count.is_integer():
+            raise ValueError("starting shape row count must be a whole number")
+        node_count = int(node_count)
+        sections = _pipeline_rows(pipeline, _SECTIONS)
+        if not sections:
+            raise ValueError("pipeline markers need the line's section lengths and segmentation")
+
+        arcs = [0.0]
+        for index, section in enumerate(sections, 1):
+            length = positive(f"section {index} Length (m)", section["Length"])
+            target = section.get("TargetSegmentLength", "~")
+            if not (isinstance(target, str) and target == "~"):
+                target = positive(f"section {index} TargetSegmentLength (m)", target)
+                ratio = finite("segment ratio", length / target)
+                count = max(1, int(np.floor(ratio + 0.5)))
+            else:
+                count = positive(f"section {index} NumberOfSegments", section.get("NumberOfSegments"))
+                if not count.is_integer():
+                    raise ValueError(f"section {index} NumberOfSegments must be a whole number, got {count!r}")
+                count = int(count)
+            if len(arcs) + count > node_count:
+                raise ValueError("sections define more nodes than the starting shape")
+            start = arcs[-1]
+            arcs.extend(start + length * (k / count) for k in range(1, count + 1))
+        if len(arcs) != node_count:
+            raise ValueError(f"starting shape has {node_count} rows but the sections define {len(arcs)} nodes")
+        return np.array(arcs)
 
     def _calculate_arc_lengths(
         self, x: np.ndarray, y: np.ndarray, z: np.ndarray
@@ -499,7 +721,57 @@ class PipelineSchematicGenerator:
     def _get_water_depth(self) -> float:
         """Get water depth from environment settings."""
         env = self._raw_yaml.get("Environment", {})
-        return abs(env.get("SeabedOriginDepth", 0))
+        return abs(env.get("SeabedOriginDepth", env.get("WaterDepth", 0)))
+
+    def _seabed_origin(self) -> Tuple[float, float]:
+        """Global (X, Y) of the seabed origin in metres; ``[0, 0]`` when not given."""
+        env = self._raw_yaml.get("Environment", {})
+        origin = finite_values("SeabedOrigin (m)", env.get("SeabedOrigin", [0, 0]))
+        if origin.shape != (2,):
+            raise ValueError(f"SeabedOrigin must hold X and Y, got {env.get('SeabedOrigin')!r}")
+        return float(origin[0]), float(origin[1])
+
+    def _seabed_plane(self) -> Tuple[float, float, float, float]:
+        """(origin elevation, slope gradient, direction cosine, direction sine) of a flat seabed.
+
+        Orcina Environment, Seabed data: a Flat seabed is a plane through the seabed origin,
+        inclined at ``SeabedSlope`` degrees (0 to 45) upwards in ``SeabedSlopeDirection``,
+        measured anticlockwise from global X viewed from above. The origin elevation is
+        ``WaterSurfaceZ - depth``. Accepted input: ``SeabedType`` absent or ``Flat``; finite
+        real WaterSurfaceZ and direction; a finite positive ``SeabedOriginDepth`` (or
+        ``WaterDepth``); slope in [0, 45]. A profiled or 3D seabed, whose local elevation is
+        not resolved here, raises, as do Booleans, NaN, None, text and time values.
+        """
+        env = self._raw_yaml.get("Environment", {})
+        seabed_type = env.get("SeabedType", "Flat")
+        if seabed_type != "Flat":
+            raise ValueError(f"elevation view resolves only a Flat seabed, got SeabedType {seabed_type!r}")
+        surface = finite("WaterSurfaceZ (m)", env.get("WaterSurfaceZ", 0))
+        depth = positive("SeabedOriginDepth (m)", env.get("SeabedOriginDepth", env.get("WaterDepth")))
+        slope = in_range("SeabedSlope (deg)", env.get("SeabedSlope", 0), 0, 45)
+        direction = np.radians(finite("SeabedSlopeDirection (deg)", env.get("SeabedSlopeDirection", 0)))
+        return surface - depth, float(np.tan(np.radians(slope))), float(np.cos(direction)), float(np.sin(direction))
+
+    def _seabed_elevation(self, x: float, y: float) -> float:
+        """Global Z in metres of the flat seabed plane at global (x, y) in metres."""
+        z0, gradient, cos_d, sin_d = self._seabed_plane()
+        x0, y0 = self._seabed_origin()
+        return z0 + gradient * ((x - x0) * cos_d + (y - y0) * sin_d)
+
+    def _seabed_section_y(self, path_y: np.ndarray) -> float:
+        """Global Y at which the X-Z elevation view cuts the seabed plane.
+
+        The seabed line is single valued only when the plane does not vary across the
+        pipeline's Y range: a zero cross-slope (``tan(slope) * sin(direction)`` below
+        1e-12) or a path at one Y. Otherwise the elevation view would misstate clearance,
+        so it raises.
+        """
+        _, gradient, _, sin_d = self._seabed_plane()
+        y = finite_values("pipeline Y (m)", path_y)
+        if abs(gradient * sin_d) < 1e-12 or np.ptp(y) == 0:
+            return float(y[0])
+        raise ValueError("the seabed slopes across the pipeline's Y range; one elevation-view "
+                         "seabed line cannot represent it")
 
     def _calculate_pipeline_length(
         self, x: np.ndarray, y: np.ndarray, z: np.ndarray
@@ -614,23 +886,26 @@ class PipelineSchematicGenerator:
         fig = go.Figure()
 
         # 1. Draw water surface
+        surface_z = self._raw_yaml.get('Environment', {}).get('WaterSurfaceZ', 0)
         x_range = [min(data.path_x) - 100, max(data.path_x) + 200]
         fig.add_trace(
             go.Scatter(
                 x=x_range,
-                y=[0, 0],
+                y=[surface_z, surface_z],
                 mode="lines",
                 name="Water Surface",
                 line=dict(color="#00BFFF", width=2, dash="dash"),
             )
         )
 
-        # 2. Draw seabed
-        seabed_z = -data.water_depth
+        # 2. Draw seabed: the flat (plane) seabed in the X-Z section of the pipeline
+        seabed_y = self._seabed_section_y(data.path_y)
+        seabed_line = [self._seabed_elevation(x, seabed_y) for x in x_range]
+        seabed_z = self._seabed_elevation(*self._seabed_origin())
         fig.add_trace(
             go.Scatter(
                 x=x_range,
-                y=[seabed_z, seabed_z],
+                y=seabed_line,
                 mode="lines",
                 name="Seabed",
                 line=dict(color="#8B4513", width=3),
@@ -686,7 +961,7 @@ class PipelineSchematicGenerator:
         # 5. Add annotations for water depth
         fig.add_annotation(
             x=x_range[0] + 50,
-            y=seabed_z / 2,
+            y=(surface_z + seabed_z) / 2,
             text=f"Water Depth: {data.water_depth:.1f}m",
             showarrow=False,
             font=dict(size=12, color="#00BFFF"),
@@ -791,8 +1066,8 @@ class PipelineSchematicGenerator:
 
         bc_types = list(BoundaryConditionType)
         descriptions = {
-            BoundaryConditionType.FIXED_SEABED: "Fixed seabed connection (all 6 DOF constrained)",
-            BoundaryConditionType.FREE_6DOF: "6D Buoy connection (6 DOF free, vessel motion)",
+            BoundaryConditionType.FIXED_SEABED: "Fixed or anchored position",
+            BoundaryConditionType.FREE_6DOF: "Free end or floating buoy",
             BoundaryConditionType.WINCH_TENSION: "Winch system (tension controlled)",
             BoundaryConditionType.FIXED_SUPPORT: "Fixed support (Tug support positions)",
             BoundaryConditionType.VERTICAL_RESTRAINT: "Roller support (vertical restraint only)",

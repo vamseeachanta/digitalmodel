@@ -155,7 +155,7 @@ def save_orcaflex_views(
 def gdf_to_mesh3d(gdf_path: str | Path, color: str = "coral") -> "go.Mesh3d | None":
     """Parse a WAMIT GDF panel file and return a Plotly Mesh3d trace.
 
-    GDF format (4 quad corners per line after 4 header lines):
+    GDF format (4 corners per panel after 4 header lines):
         header
         ulen  grav
         isx   isy
@@ -178,23 +178,19 @@ def gdf_to_mesh3d(gdf_path: str | Path, color: str = "coral") -> "go.Mesh3d | No
         logger.warning("Plotly not available — cannot render GDF mesh.")
         return None
 
-    panels: list = []
     try:
         with open(gdf_path) as fh:
             lines = fh.readlines()
-        for line in lines[4:]:
-            parts = [float(x) for x in line.split() if x.strip()]
-            if len(parts) == 12:
-                panels.append(np.array(parts).reshape(4, 3))
+        # WAMIT 6.1 allows the four vertices to span multiple records.
+        n = int(lines[3].split()[0])
+        coords = [float(value) for line in lines[4:] for value in line.split()]
+        if n <= 0 or len(coords) != 12 * n:
+            raise ValueError("GDF panel count does not match coordinates")
+        verts = np.asarray(coords).reshape(-1, 3)
     except Exception as exc:
         logger.warning("GDF parse failed for %s: %s", gdf_path, exc)
         return None
 
-    if not panels:
-        return None
-
-    verts = np.vstack(panels)
-    n = len(panels)
     # Two triangles per quad panel: corners 0-1-2 and 0-2-3
     i_idx = list(range(0, 4 * n, 4)) * 2
     j_idx = list(range(1, 4 * n, 4)) + list(range(2, 4 * n, 4))

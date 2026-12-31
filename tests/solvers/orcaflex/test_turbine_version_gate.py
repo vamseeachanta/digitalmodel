@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.turbine_version_gate import (
     TurbineTextFileError,
@@ -133,3 +134,149 @@ def test_library_table_lists_every_turbine_yaml_with_its_version():
         assert blades == ("BladeSections" if "BladeSections:" in text
                           else "BladeProfile (beam)"), rel
         assert opens == ("OrcaFlex 11.x only" if pre12 else "OrcaFlex 12.0 and later"), rel
+
+
+def test_quoted_turbine_key_cannot_bypass_version_check(tmp_path):
+    path = tmp_path / "old.yml"
+    path.write_text(OLD_HEADER + SECTIONS_TURBINE.replace("Turbines:", "'Turbines':"))
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+def test_turbine_free_multi_document_model_passes(tmp_path):
+    """Review round 2, point 3: Orcina text data files may hold several documents."""
+    path = tmp_path / "multi.yml"
+    path.write_text("General: {UnitsSystem: SI}\n---\nEnvironment: {WaterDepth: 100}\n")
+    assert check_before_load(path, "12.0") is None
+
+
+def test_turbine_in_a_later_document_is_checked(tmp_path):
+    path = tmp_path / "multi.yml"
+    path.write_text(OLD_HEADER + "General: {UnitsSystem: SI}\n---\n" + SECTIONS_TURBINE)
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+NAMED_SECTIONS = ("General: {UnitsSystem: SI}\n---\n'Turbines':\n  New: T1\n  T1:\n    BladeCount: 3\n"
+                  "    BladeSections:\n      - BladeSectionLength: 5.0\n")
+
+
+def test_named_turbine_with_blade_sections_is_refused(tmp_path):
+    """Review round 3, point 2: Orcina named-object syntax hides BladeSections under T1."""
+    path = tmp_path / "named.yml"
+    path.write_text(NAMED_SECTIONS)
+    assert turbine_version_issue(NAMED_SECTIONS, "12.0")[0] == "error"
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+def test_named_turbine_formats_and_validator_data_route():
+    named = {"Turbines": {"New": "T1", "T1": {"BladeCount": 3, "BladeSections": [{"BladeSectionLength": 5.0}]}}}
+    assert blade_data_format(named) == "pre-12"
+    beam = {"Turbines": {"New": "T1", "T1": {"BladeProfileSpecifiedBy": "Span"}}}
+    assert blade_data_format(beam) == "12"
+    plain = {"Turbines": {"New": "T1", "T1": {"BladeCount": 3}}}
+    assert blade_data_format(plain) is None
+    mixed = {"Turbines": [{"New": "T1", "T1": {"BladeProfileSpecifiedBy": "Span"}},
+                          {"Name": "T2", "BladeCount": 3}]}
+    assert blade_data_format(mixed) is None
+    # the validator passes one parsed document as ``data``
+    assert turbine_version_issue("", "12.0", named)[0] == "error"
+    assert turbine_version_issue("", "12.0", beam) is None
+
+
+# Review round 4, point 2: Orcina applies successive named-object edits in file order;
+# PyYAML keeps only the last duplicate key, so the gate reads the raw mapping entries.
+SEQUENTIAL_EDITS = [
+    "Turbines:\n  New: T1\n  T1:\n    BladeSections:\n      - BladeSectionLength: 5.0\n"
+    "  T1:\n    BladeCount: 3\n",
+    "Turbines: {New: T1, T1: {BladeCount: 3}}\nT1:\n  BladeSections:\n    - BladeSectionLength: 5.0\n",
+    "Turbines:\n  - Name: T1\n    BladeSections: [{BladeSectionLength: 5.0}]\n"
+    "Turbines:\n  - Name: T1\n    BladeCount: 3\n",
+    "General: {UnitsSystem: SI}\n---\nTurbines: {New: T1}\n---\nT1:\n  BladeSections: []\n",
+    "Turbines:\n  New: T1\n  T1: &blade\n    BladeSections: [{BladeSectionLength: 5.0}]\n"
+    "  T1: {BladeCount: 3}\n",
+]
+
+
+@pytest.mark.parametrize("text", SEQUENTIAL_EDITS)
+def test_sequential_named_turbine_edits_are_refused(tmp_path, text):
+    path = tmp_path / "edits.yml"
+    path.write_text(text)
+    assert turbine_version_issue(text, "12.0")[0] == "error"
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+def test_raw_scan_also_applies_to_the_validator_data_route():
+    text = SEQUENTIAL_EDITS[0]
+    data = yaml.safe_load(text)  # the first T1 is already gone
+    assert turbine_version_issue(text, "12.0", data)[0] == "error"
+
+
+def test_blade_sections_without_turbines_and_beam_edits_pass():
+    assert turbine_version_issue("T1:\n  BladeSections: []\nLines: []\n", "12.0") is None
+    beam = ("Turbines:\n  New: T1\n  T1: {BladeProfileSpecifiedBy: Span}\n"
+            "  T1: {BladeProfileSpecifiedBy: Span}\n")
+    assert turbine_version_issue(beam, "12.0") is None
+    assert turbine_version_issue("Turbines: []\nTurbines: ~\n", "12.0") is None
+
+
+def test_recursive_alias_does_not_hang():
+    text = "Turbines: &t\n  New: T1\n  T1: [*t]\n"
+    assert turbine_version_issue(text, "12.0")[0] == "warning"
+
+
+@pytest.mark.parametrize("target", [True, None, float("nan"), 12.0, (True, False), (12.5, 0),
+                                    (float("nan"), 0), (12, -1), "12", "", 3 + 0j, b"12.0"])
+def test_malformed_target_versions_are_refused(target):
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, target)
+
+
+def test_numpy_integer_target_tuple_is_accepted():
+    import numpy as np
+    assert turbine_version_issue(SECTIONS_TURBINE, (np.int32(12), np.int64(0)))[0] == "error"
+    assert turbine_version_issue(SECTIONS_TURBINE, (np.int32(11), np.int32(6))) is None
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, (np.timedelta64(12), 0))
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, (np.bool_(True), 0))
+
+
+@pytest.mark.parametrize("parent", ["BaseFile", "BaseFileNoTracking"])
+def test_inherited_segmented_turbine_is_refused(tmp_path, parent):
+    # Orcina, Variation models and Migrating to version 12.0.
+    (tmp_path / "base.yml").write_text(OLD_HEADER + SECTIONS_TURBINE)
+    child = tmp_path / "child.yml"
+    text = OLD_HEADER + f"{parent}: base.yml\nT1:\n  BladeSections: [{{BladeSectionLength: 6.0}}]\n"
+    child.write_text(text)
+    check_before_load(child, "11.6b")
+    with pytest.raises(TurbineTextFileError, match="cannot open"):
+        check_before_load(child, "12.0")
+    assert turbine_version_issue(text, "12.1", yaml.safe_load(text))[0] == "error"
+    result = OrcaFlexYAMLValidator(target_orcaflex_version="12.0").validate_file(child)
+    assert [i.severity.value for i in result.issues if i.property == "Turbines"] == ["error"]
+    assert turbine_version_issue(OLD_HEADER + f"{parent}: base.yml\nT1: {{BladeProfileSpecifiedBy: Span}}", "12.0") is None
+
+
+def test_repeated_inherited_edit_survives_yaml_collapse():
+    text = "BaseFile: base.yml\nT1: {BladeSections: []}\nT1: {BladeCount: 3}\n"
+    assert turbine_version_issue(text, "12.0", yaml.safe_load(text))[0] == "error"
+
+
+def test_inherited_sections_in_parsed_model_without_source():
+    model = {"BaseFile": "base.yml", "T1": {"BladeSections": []}}
+    assert turbine_version_issue("", "12.0", model)[0] == "error"
+
+
+@pytest.mark.parametrize("target", ["12.0junk", "12.0.", "12.0-1", (12, 0, True)])
+def test_invalid_version_suffix_on_variation(target):
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue("BaseFile: base.yml\n", target)
+
+
+@pytest.mark.parametrize("bad", [True, None, float("nan"), 12 + 0j, b"text"])
+def test_variation_gate_requires_yaml_text_even_for_earlier_versions(bad):
+    with pytest.raises(TypeError):
+        turbine_version_issue(bad, "11.6b")

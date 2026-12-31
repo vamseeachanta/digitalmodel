@@ -89,6 +89,9 @@ def layout_from_model(model: dict) -> SlayLayout:
     """Return the declared layout of a merged (single-document) model mapping."""
     if not isinstance(model, dict):
         raise ValueError("model must be a mapping")
+    general = model.get("General", {})
+    if general.get("UnitsSystem", "SI") != "SI" or general.get("LengthUnits", "m") != "m":
+        raise ValueError("UnitsSystem must use SI lengths in metres")
     env = model.get("Environment")
     if not isinstance(env, dict):
         raise ValueError("model has no Environment")

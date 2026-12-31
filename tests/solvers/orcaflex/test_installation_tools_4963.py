@@ -2,6 +2,7 @@
 
 import importlib
 import math
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_linetypes import OrcaflexLineTypes
 from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import OrcaflexModelUtilities
 from digitalmodel.solvers.orcaflex.umbilical_installation_IV_to_host import InstallationVtoHost
 from digitalmodel.solvers.orcaflex.umbilical_installation_lower_2nd_end import Lower2ndEnd
+from digitalmodel.solvers.orcaflex.utils.installation import line_length_override
 from digitalmodel.solvers.orcaflex.vessel_reference_point import rotate_to_global, vessel_origin
 
 
@@ -123,7 +125,7 @@ def _positions(tool, reference, heading):
     else:
         cfg = {"installation": {"lay_direction": 0.0, "reference_distance_definition": [0, 0, 0],
                                 "installation_vessel": vessel}}
-        result = Lower2ndEnd().get_target_reference_distance(cfg, target, {"target": [{"value": 5.0}]})
+        result = Lower2ndEnd().get_target_reference_distance(cfg, target, {"target": [{"type": "line_length", "value": 5.0}]})
     return result["Vessels"]["IV"], result["Lines"]["U"]
 
 
@@ -218,3 +220,95 @@ def test_density_in_other_units_is_refused(density):
 def test_buoyant_mass_must_be_positive():
     with pytest.raises(ValueError, match="mass in air"):
         OrcaflexLineTypes.displaced_outer_diameter({**LINE, "mass": {"air": 60.0, "water": 60.0}})
+
+
+def test_lowering_depth_follows_length_target():
+    cfg = {"installation": {"lay_direction": 0, "reference_distance_definition": [0, 0, 0],
+                            "installation_vessel": {"reference_location": [0, 0, 0]}}}
+    move = {"type": "reference_distance", "value": 100, "initial_heading": 0,
+            "keychain_target_vessel": ["Vessels", "V"], "keychain_target_line": [["Lines", "U"]],
+            "keychain_target_6DBuoys": [["6DBuoys", "B"]], "keychain_target_3DBuoys": [["3DBuoys", "C"]]}
+    lower = {"type": "line_length", "value": 5, "keychain_target": ["Lines", "wire", "Length[1]"]}
+    tool = Lower2ndEnd()
+    for order in ([move, lower], [lower, move]):
+        result = tool.get_target_reference_distance(cfg, move, {"target": order})
+        assert result["Lines"]["U"]["EndBZ"] == -25  # -20 - 5
+        assert result["6DBuoys"]["B"]["InitialZ"] == result["3DBuoys"]["C"]["InitialZ"] == -25
+    related = {**lower, "keychain_target": ["Lines", "U", "Length[1]"]}
+    mixed = {"target": [{**lower, "value": 20}, move, related]}
+    assert tool.get_target_reference_distance(cfg, move, mixed)["Lines"]["U"]["EndBZ"] == -25
+    with pytest.raises(ValueError):
+        tool.get_target_reference_distance(cfg, move, {"target": [lower, move, lower]})
+
+
+@pytest.mark.parametrize("tool", [Lower2ndEnd, InstallationVtoHost])
+@pytest.mark.parametrize("kind, length, index, target", [
+    ("other", 60, 2, 50), ("wire", 60, 1, 50), ("wire", None, 1, 120),
+    ("wire", float("nan"), 1, 120), ("wire", 0, 1, 120),
+])
+def test_length_correction_requires_eligible_positive_section(monkeypatch, tool, kind, length, index, target):
+    module = sys.modules[tool.__module__]
+    rows = [["wire", 40, 1], [kind, length, 1]]
+    source = {"Lines": {"U": {"LineType, Length, TargetSegmentLength": rows}}}
+    monkeypatch.setattr(module, "is_file_valid_func", lambda *_: (True, "source.yml"))
+    monkeypatch.setattr(module, "ymlInput", lambda *_: source)
+    settings = {"reference_file": "source.yml", "Lines": ["U"], "LineType": ["wire"],
+                "value": target, "keychain_target": ["Lines", "U", f"Length[{index}]"]}
+    cfg = {"Analysis": {"analysis_root_folder": "."}}
+    with pytest.raises(ValueError):
+        tool().get_target_line_length(cfg, settings)
+    rows[1] = ["wire", 60, 1]
+    settings.update(value=120, keychain_target=["Lines", "U", "Length[1]"])
+    result = tool().get_target_line_length(cfg, settings)
+    assert result["Lines"]["U"]["Length[1]"] == 60  # 40 + (120 - 100)
+
+
+@pytest.mark.parametrize("tool", [Lower2ndEnd, InstallationVtoHost])
+def test_length_filter_requires_exact_names(monkeypatch, tool):
+    module = sys.modules[tool.__module__]
+    rows = [["Wire", 40, 1], ["Wire rope", np.int32(60), 1]]
+    source = {"Lines": {"U": {"LineType, Length, TargetSegmentLength": rows}}}
+    monkeypatch.setattr(module, "is_file_valid_func", lambda *_: (True, "source.yml"))
+    monkeypatch.setattr(module, "ymlInput", lambda *_: source)
+    cfg = {"Analysis": {"analysis_root_folder": "."}}
+    settings = {
+        "type": "line_length", "reference_file": "source.yml", "Lines": ["U"],
+        "LineType": "Wire rope", "value": np.int32(120),
+        "keychain_target": ["Lines", "U", "Length[2]"],
+    }
+    stage = tool()
+    with pytest.raises(ValueError, match="LineType"):
+        stage.get_target_line_length(cfg, settings)
+
+    # Only the second row qualifies, so 60 + (120 - 60) = 120 m.
+    settings["LineType"] = ["Wire rope"]
+    assert stage.get_target_line_length(cfg, settings) == {"Lines": {"U": {"Length[2]": 120}}}
+    with pytest.raises(ValueError, match="Lines"):
+        stage.get_target_line_length(cfg, {**settings, "Lines": "U"})
+    settings["LineType"] = ["Wire", "Wire rope"]
+    assert stage.get_target_line_length(cfg, settings) == {"Lines": {"U": {"Length[2]": 80}}}
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "  ",
+])
+def test_length_override_rejects_invalid_inputs(bad):
+    rows = [["Wire", 40, 1]]
+    model = {"Lines": {"U": {"LineType, Length, TargetSegmentLength": rows}}}
+    target = {"Lines": ["U"], "LineType": ["Wire"], "value": 120,
+              "keychain_target": ["Lines", "U", "Length[1]"]}
+    for change in ({"LineType": ["Wire", bad]}, {"value": bad}):
+        with pytest.raises(ValueError):
+            line_length_override(model, {**target, **change})
+    rows[0][1] = bad
+    with pytest.raises(ValueError):
+        line_length_override(model, target)
+
+
+def test_length_override_rejects_missing_length_column():
+    model = {"Lines": {"U": {"LineType, TargetSegmentLength": [["Wire", 1]]}}}
+    target = {"Lines": ["U"], "LineType": ["Wire"], "value": 120,
+              "keychain_target": ["Lines", "U", "Length[1]"]}
+    with pytest.raises(ValueError, match="Length"):
+        line_length_override(model, target)

@@ -53,6 +53,8 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
 
+import yaml
+
 from digitalmodel.common.validate import finite, positive
 
 from .qa_admission import AdmissionContext, AdmissionRefused
@@ -60,7 +62,9 @@ from .resource_audit import evaluate_budget
 
 DEFAULT_MAX_WORKERS = 57  # owner decision W325: 90 % of the 64 cores of the licensed host
 ANALYSES = ("statics", "dynamics")
-CASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+# 1-128 characters; no trailing '.', which Windows strips from a path, so "LC1."
+# and "LC1" would share work/LC1 and the second run would delete the first (R4.1).
+CASE_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$")
 RETRYABLE = {"licence_fault", "infra_fault"}
 MAX_POOL_RESTARTS = 3  # a worker pool that breaks more often than this ends the batch cleanly
 _make_pool = ProcessPoolExecutor  # executor factory; tests inject a thread pool
@@ -163,10 +167,11 @@ def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
     for c in cases:
         cid = c.get("case_id", "")
         if not isinstance(cid, str) or not CASE_ID.fullmatch(cid):
-            raise ValueError(f"case_id {cid!r}: letters, digits, '.', '_' and '-' only")
-        if cid in seen:
+            raise ValueError(f"case_id {cid!r}: letters, digits, '.', '_' and '-' only, "
+                             "not ending in '.'")
+        if cid.casefold() in seen:
             raise ValueError(f"duplicate case_id {cid!r}")
-        seen.add(cid)
+        seen.add(cid.casefold())
         if c.get("analysis") not in ANALYSES:
             raise ValueError(f"{cid}: analysis {c.get('analysis')!r} not in {ANALYSES}")
         json.dumps(c, allow_nan=False)  # strict JSON, hashed and sent to a worker
@@ -193,38 +198,120 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_REFERENCE_KEYS = ("BaseFile", "BaseFileNoTracking", "IncludeFile", "RestartingFrom")
 _REFERENCE_LINE = re.compile(
-    r"^[ \t]*(?:-[ \t]+)?(BaseFile|IncludeFile|RestartingFrom)[ \t]*:[ \t]*(.*?)[ \t]*$")
+    r"^[ \t]*(?:-[ \t]+)?(['\"]?)(BaseFile|BaseFileNoTracking|IncludeFile|RestartingFrom)\1[ \t]*:[ \t]*(.*?)[ \t]*$")
+_REFERENCE_WORD = re.compile(r"(BaseFile|BaseFileNoTracking|IncludeFile|RestartingFrom)", re.IGNORECASE)
+
+
+class _AnyTagLoader(yaml.SafeLoader):
+    """Safe loader used only to compose nodes; an unknown local tag stays on its node."""
+
+
+_NULL_TAG = "tag:yaml.org,2002:null"
+_STR_TAG = "tag:yaml.org,2002:str"
+
+
+def _yaml_references(node, found: list[tuple[str, object]], seen: set[int] | None = None) -> None:
+    """Collect (key, value) for every reference key in every mapping node, at any depth.
+
+    Walks the composed node tree, not the constructed mapping: PyYAML keeps only the last of
+    repeated keys when it constructs a dict, so ``{IncludeFile: ../outside.yml, IncludeFile:
+    local.yml}`` would hide the first reference (Orcina permits repeated IncludeFile entries).
+    A null or empty scalar is collected as None; a text scalar (or a scalar under an unknown
+    local tag) as its text; any other scalar, sequence or mapping value as a (tag, value) pair,
+    which the caller refuses because it is not a file name.
+    """
+    seen = set() if seen is None else seen
+    if id(node) in seen:
+        return
+    seen.add(id(node))
+    if isinstance(node, yaml.MappingNode):
+        keys = {k.casefold() for k in _REFERENCE_KEYS}
+        for key, value in node.value:
+            if (isinstance(key, yaml.ScalarNode) and isinstance(key.value, str)
+                    and key.value.strip().casefold() in keys):
+                if isinstance(value, yaml.ScalarNode) and value.tag == _NULL_TAG:
+                    found.append((key.value.strip(), None))
+                elif isinstance(value, yaml.ScalarNode) and (value.tag == _STR_TAG or value.tag.startswith("!")):
+                    found.append((key.value.strip(), value.value))
+                else:  # a number, Boolean, sequence or mapping names no file
+                    found.append((key.value.strip(), (value.tag, getattr(value, "value", None)
+                                                      if isinstance(value, yaml.ScalarNode) else "collection")))
+            _yaml_references(key, found, seen)
+            _yaml_references(value, found, seen)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            _yaml_references(item, found, seen)
+
+
+def _check_reference_target(root: Path, base: Path, path: Path, where: str, key: str, value: str) -> None:
+    target = (path.parent / value.replace("\\", "/")).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
+                         "the referenced input would not enter the input digest")
+    if not target.is_file():
+        raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
 
 
 def _check_reference_closure(root: Path, files: list[Path]) -> None:
     """Refuse file references that leave ``root`` or name no file below it.
 
-    The scan is textual so it also covers YAML that a safe loader would refuse.
-    Quoted values are unquoted; empty values and comments are ignored.
+    Two passes per YAML file. A textual pass reads block-style ``Key: value`` lines, so it also
+    covers YAML that a safe loader would refuse. A parsed pass reads every document and every
+    mapping key at any depth (block, flow ``{BaseFile: x}``, quoted or escaped keys). A file the
+    loader cannot parse may not mention a reference key outside a block-style line, because that
+    reference could neither be resolved nor hashed. Quoted values are unquoted; empty values and
+    comments are ignored; a reference whose value is not text is refused.
     """
     base = root.resolve()
     for path in files:
         if path.suffix.lower() not in (".yml", ".yaml"):
             continue
         text = path.read_text(encoding="utf-8-sig", errors="replace")
+        rel = path.relative_to(root).as_posix()
+        unmatched: list[int] = []
         for number, line in enumerate(text.splitlines(), 1):
             match = _REFERENCE_LINE.match(line)
             if not match:
+                if not line.lstrip().startswith("#") and _REFERENCE_WORD.search(line):
+                    unmatched.append(number)
                 continue
-            key, value = match.groups()
+            _, key, value = match.groups()
             value = value.split(" #", 1)[0].strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
                 value = value[1:-1]
             if not value or value.startswith("#"):
                 continue
-            target = (path.parent / value.replace("\\", "/")).resolve()
-            where = f"{path.relative_to(root).as_posix()}:{number}"
-            if not target.is_relative_to(base):
-                raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
-                                 "the referenced input would not enter the input digest")
-            if not target.is_file():
-                raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
+            _check_reference_target(root, base, path, f"{rel}:{number}", key, value)
+        try:
+            documents = list(yaml.compose_all(text, Loader=_AnyTagLoader))  # noqa: S506 - safe loader subclass
+        except yaml.YAMLError as exc:
+            if unmatched:
+                raise ValueError(f"{rel}:{unmatched[0]}: a file reference outside a block-style line in YAML "
+                                 "that cannot be parsed; it could not be resolved in the model folder") from exc
+            continue
+        found: list[tuple[str, object]] = []
+        for document in documents:
+            _yaml_references(document, found)
+        for key, value in found:
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+            if not isinstance(value, str):
+                raise ValueError(f"{rel}: {key} {value!r} is not a file name; "
+                                 "the referenced input could not enter the input digest")
+            _check_reference_target(root, base, path, rel, key, value.strip())
+
+
+def case_digest(case: dict) -> str:
+    """SHA-256 of the canonical case JSON (sorted keys, compact, NaN refused).
+
+    The ledger keeps it so a re-extraction can prove it was given the parameters the
+    ``.sim`` was solved with; ``input_digest`` alone cannot be recomputed without the
+    built model folder.
+    """
+    return hashlib.sha256(json.dumps(case, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
 
 
 def input_digest(master: Path, case: dict) -> str:
@@ -235,7 +322,7 @@ def input_digest(master: Path, case: dict) -> str:
     type (YAML, CSV, external-function or hydrodynamic data). The canonical case
     JSON is appended last. Absolute preparation and worker paths do not participate.
 
-    A ``BaseFile``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
+    A ``BaseFile``, ``BaseFileNoTracking``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
     must resolve to a file inside that folder; otherwise the referenced input would
     load without entering the digest, so ``ValueError`` is raised (#2519).
     """
@@ -315,6 +402,8 @@ def _verify(ofx, model, analysis: str) -> None:
     if state != ofx.ModelState.SimulationStopped:
         raise RuntimeError(f"reopened result is in state {state!r}, expected a completed simulation")
     ts = model.simulationTimeStatus
+    if not (math.isfinite(ts.CurrentTime) and math.isfinite(ts.StopTime)):
+        raise RuntimeError("simulation current and stop times must be finite")
     if ts.CurrentTime < ts.StopTime - 1e-6:
         raise RuntimeError(f"simulation ended at {ts.CurrentTime} s before its stop time {ts.StopTime} s")
 
@@ -354,6 +443,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         t = time.perf_counter()
         master = Path(ad.build(case, work / "model"))
         rec["input_sha256"] = input_digest(master, case)
+        rec["case_sha256"] = case_digest(case)
         timings["build"] = time.perf_counter() - t
 
         phase = "admission"
@@ -420,7 +510,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         res.parent.mkdir(parents=True, exist_ok=True)
         res.write_text(json.dumps({"case_id": cid, "input_sha256": rec["input_sha256"], "sim_sha256": rec["sim_sha256"],
                                    "qa_evidence_sha256": rec["qa_evidence_sha256"],
-                                   "statics_info": info, "channels": channels}, indent=1, sort_keys=True),
+                                   "statics_info": info, "channels": channels}, indent=1, sort_keys=True, allow_nan=False),
                        encoding="utf-8")
         rec["results_path"] = res.relative_to(out).as_posix()
         rec["results_sha256"] = sha256_file(res)
@@ -471,6 +561,7 @@ def _keep_failed_evidence(out: Path, work: Path, cid: str, attempt: int, rec: di
         shutil.move(str(work), str(dest))
     except Exception as exc:  # noqa: BLE001 - keep the record; the evidence stays where it was
         rec["failed_evidence"] = work.relative_to(out).as_posix()
+        rec["retry"] = False  # a retry would remove the only copy in work
         rec["failed_evidence_error"] = _describe(exc, 500)
         return
     rec["failed_evidence"] = dest.relative_to(out).as_posix()
@@ -480,18 +571,26 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
               expected_dll: str = "11.6c", tag: str = "reextract") -> dict:
     """Extract a kept ``.sim`` again with the adapter's current ``extract`` (no re-solve).
 
-    The ``.sim`` must still carry the digest of ``ledger_record`` and the DLL must equal the recorded one. The new
-    results go to ``results/<case>.<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
+    The case must carry the ledger's ``case_id``, ``analysis`` and ``case_sha256`` (the canonical case JSON the
+    ``.sim`` was solved with; a record without it is refused), the ``.sim`` must still carry the digest of
+    ``ledger_record`` and the DLL must equal the recorded one. The new
+    results go to ``reextractions/<case>/<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
     input digest and solver version) is appended, so the latest ok record points at the new results. If that
     append fails, the record is returned with ``ledger_error`` instead of raising."""
     out = Path(out_dir)
     cid = case["case_id"]
     rec = {k: ledger_record.get(k) for k in ("case_id", "attempt", "analysis", "input_sha256", "orcaflex_dll",
                                               "sim_sha256", "sim_bytes", "sim_kept", "threads",
-                                              "qa_evidence_sha256")}
+                                              "qa_evidence_sha256", "case_sha256")}
     rec.update(event=tag, started_utc=_utc(), results_path=None, results_sha256=None, message="")
     t0 = time.perf_counter()
     try:
+        if cid != rec["case_id"] or case["analysis"] != rec["analysis"]:
+            raise ValueError("case_id or analysis differs from the ledger record")
+        if not rec["case_sha256"] or case_digest(case) != rec["case_sha256"]:
+            raise ValueError("case parameters differ from the ledger record (case_sha256)")
+        if not CASE_ID.fullmatch(tag):
+            raise ValueError("invalid re-extraction tag")
         sim = out / ledger_record["sim_kept"]
         if sha256_file(sim) != ledger_record["sim_sha256"]:
             raise RuntimeError("sim digest differs from the ledger record")
@@ -504,13 +603,14 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         _verify(ofx, model, case["analysis"])
         channels = _adapter(adapter).extract(model, case)
         del model
-        res = out / "results" / f"{cid}.{tag}.json"
+        res = out / "reextractions" / cid / f"{tag}.json"
+        res.parent.mkdir(parents=True, exist_ok=True)
         prev = json.loads((out / ledger_record["results_path"]).read_text(encoding="utf-8")) \
             if ledger_record.get("results_path") and (out / ledger_record["results_path"]).exists() else {}
         res.write_text(json.dumps({"case_id": cid, "input_sha256": rec["input_sha256"], "sim_sha256": rec["sim_sha256"],
                                    "qa_evidence_sha256": rec["qa_evidence_sha256"],
                                    "statics_info": prev.get("statics_info"), "channels": channels},
-                                  indent=1, sort_keys=True), encoding="utf-8")
+                                  indent=1, sort_keys=True, allow_nan=False), encoding="utf-8")
         rec.update(status="ok", results_path=res.relative_to(out).as_posix(), results_sha256=sha256_file(res))
     except Exception as exc:  # noqa: BLE001 - recorded, never raised
         rec.update(status="extraction_failed", message=f"{type(exc).__name__}: {exc}"[:2000])
@@ -570,6 +670,8 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     A ledger append or ``on_record`` failure is kept on the record (``ledger_error`` / ``callback_error``),
     ends retries for that case and stops the batch; a stop-record write failure is returned as
     ``stop_record_error``. None of these raise, so finished outcomes are never lost."""
+    if type(max_attempts) is not int or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
     workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)

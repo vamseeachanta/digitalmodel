@@ -135,3 +135,46 @@ def test_cycle_finds_run_dirs_and_reports_totals(tmp_path):
     assert s2["deleted"] == 1 and s2["freed_bytes"] == len(b"SIMDATA") and s2["pending_bytes"] == 0
     assert s2["marked_pending_bytes"] == 0
     assert not sim.exists()
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_extraction_must_survive_window(tmp_path, missing):
+    run, sim = _run(tmp_path)
+    sr.mark(run, now=T0)
+    result = run / "results/C-1.json"
+    if missing:
+        result.unlink()
+    else:
+        result.write_text("{}")
+    summary = sr.cycle([run], now=T0 + dt.timedelta(hours=72))
+    assert sim.exists() and summary["deleted"] == 0
+    assert len(summary["blocked"]) == 1
+
+
+def test_required_iterator_applies_to_every_directory(tmp_path):
+    _run(tmp_path / "a")
+    _, sim = _run(tmp_path / "b", channels={})
+    report = sr.cycle([tmp_path], required=iter(["w5"]), window_h=0)
+    assert report["marked"] == report["deleted"] == 1
+    assert len(report["blocked"]) == 1 and sim.exists()
+
+
+@pytest.mark.parametrize("window", ["-1", "nan", "inf"])
+def test_invalid_retention_window(tmp_path, window):
+    run, sim = _run(tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        sr.main(["cycle", "--root", str(run), "--window-hours", window])
+    assert exc.value.code == 2 and sim.exists() and not _events(run)
+
+
+def test_required_iterator_applies_to_all_cases(tmp_path):
+    run, _ = _run(tmp_path)
+    record = sr.latest_ok(run)["C-1"]
+    content = b'{"channels": {}}'
+    (run / "results/B.json").write_bytes(content)
+    (run / "B.sim").write_bytes(b"SIMDATA")
+    record.update(case_id="B", results_path="results/B.json", sim_kept="B.sim", results_sha256=_sha(content))
+    with (run / "ledger.jsonl").open("a") as ledger:
+        ledger.write(json.dumps(record) + "\n")
+    assert [r["case_id"] for r in sr.check(run, required=iter(["w5"]))] == ["B"]
+    assert [r["case_id"] for r in sr.mark(run, required=iter(["w5"]))] == ["C-1"]

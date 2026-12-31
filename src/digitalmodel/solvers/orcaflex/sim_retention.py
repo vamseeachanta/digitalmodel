@@ -28,6 +28,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -91,13 +92,14 @@ def _reason(run_dir: Path, rec: dict, required: Iterable[str], *, hash_sim: bool
     if not rec.get("orcaflex_dll"):
         return "no solver version in the ledger"
     rp = rec.get("results_path")
-    if not rp or not (run_dir / rp).exists():
+    if not rp or not (run_dir / rp).is_file():
         return "results file missing"
-    if _sha256(run_dir / rp) != rec.get("results_sha256"):
-        return "results digest differs from the ledger"
     try:
-        ch = json.loads((run_dir / rp).read_text(encoding="utf-8")).get("channels", {})
-    except (json.JSONDecodeError, OSError) as exc:
+        content = (run_dir / rp).read_bytes()
+        if hashlib.sha256(content).hexdigest() != rec.get("results_sha256"):
+            return "results digest differs from the ledger"
+        ch = json.loads(content).get("channels", {})
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
         return f"results file unreadable: {exc}"
     miss = [k for k in required if k not in ch]
     if miss:
@@ -120,19 +122,28 @@ def check(run_dir: Path | str, *, required: Iterable[str] = DEFAULT_REQUIRED) ->
     """Kept .sim files that cannot be marked, with the reason."""
     run_dir = Path(run_dir)
     out = []
+    required = tuple(required)
     for cid, rec in _candidates(run_dir):
         why = _reason(run_dir, rec, required)
         if why:
             out.append({"case_id": cid, "sim": rec["sim_kept"], "reason": why})
+    for sim, ev in _state(run_dir).items():
+        if ev["event"] == "marked" and (run_dir / sim).exists():
+            why = _reason(run_dir, ev, (), hash_sim=False)
+            if why:
+                out.append({"case_id": ev["case_id"], "sim": sim, "reason": why})
     return out
 
 
 def mark(run_dir: Path | str, *, now: dt.datetime | None = None, window_h: float = DEFAULT_WINDOW_H,
          required: Iterable[str] = DEFAULT_REQUIRED) -> list[dict]:
     """Mark each verified, reproducible kept .sim for deletion after ``window_h`` hours; returns the new marks."""
+    if not math.isfinite(window_h) or window_h < 0:
+        raise ValueError("window_h must be finite and nonnegative")
     run_dir = Path(run_dir)
     now = now or dt.datetime.now(dt.timezone.utc)
     out = []
+    required = tuple(required)
     for cid, rec in _candidates(run_dir):
         if _reason(run_dir, rec, required):
             continue
@@ -160,6 +171,8 @@ def sweep(run_dir: Path | str, *, now: dt.datetime | None = None) -> list[dict]:
             continue
         if _sha256(p) != ev["sim_sha256"]:
             _append(run_dir, {**ev, "event": "kept_changed", "at_utc": _utc(now)})
+            continue
+        if _reason(run_dir, ev, (), hash_sim=False):
             continue
         size = p.stat().st_size
         p.unlink()
@@ -204,6 +217,7 @@ def cycle(roots: Iterable[Path | str], *, now: dt.datetime | None = None, window
           required: Iterable[str] = DEFAULT_REQUIRED) -> dict:
     """Mark, then sweep, every run directory below ``roots``; returns totals and the unmarkable files."""
     now = now or _now()
+    required = tuple(required)
     marked = deleted = freed = pend = mpend = 0
     blocked = []
     for d in run_dirs(roots):
@@ -227,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--interval-min", type=float, default=60.0)
     ap.add_argument("--until-empty", action="store_true")
     a = ap.parse_args(argv)
+    if not math.isfinite(a.window_hours) or a.window_hours < 0:
+        ap.error("--window-hours must be finite and nonnegative")
     req = tuple(k for k in a.required.split(",") if k)
     if a.command == "check":
         print(json.dumps([c for d in run_dirs(a.root) for c in check(d, required=req)], indent=1))

@@ -229,3 +229,12 @@ def test_loaded_simulation_in_a_stopped_state_is_returned(monkeypatch):
     )
 
     assert analysis.get_model_from_filename("x.yml") is stopped
+
+
+def test_paused_run_is_incomplete():
+    model = _model("SimulationStopped")
+    model.simulationComplete = False
+    with pytest.raises(run_state.SimulationStateError):
+        run_state.check_simulation(model)
+    model.simulationComplete = True
+    assert run_state.check_simulation(model) == "SimulationStopped"

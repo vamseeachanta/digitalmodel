@@ -20,6 +20,7 @@ def mock_orcfxapi():
     mock_model = MagicMock()
     mock_model.environment = MagicMock()
     mock_model.environment.WaterDepth = 100
+    mock_model.environment.UnitsConversionFactor.return_value = 1.0
     mock_module.Model.return_value = mock_model
 
     with patch.dict('sys.modules', {'OrcFxAPI': mock_module}):
@@ -507,3 +508,33 @@ class TestIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_repeated_includes_cannot_be_merged(tmp_path, sample_variation):
+    from digitalmodel.solvers.orcaflex.template_generator import TemplateGenerator
+
+    base = tmp_path / "base.yml"
+    base.write_text("IncludeFile: lines.yml\nIncludeFile: water.yml\n")
+    out = tmp_path / "out.yml"
+    result = TemplateGenerator().generate(base, sample_variation, out)
+    assert not result["success"] and not out.exists()
+
+
+@pytest.mark.parametrize("destination", ["base", "variation"])
+def test_merge_preserves_both_sources(sample_base_template, sample_variation, destination):
+    from digitalmodel.solvers.orcaflex.template_generator import TemplateGenerator
+
+    out = sample_base_template if destination == "base" else sample_variation
+    before = out.read_bytes()
+    result = TemplateGenerator().generate(sample_base_template, sample_variation, out)
+    assert not result["success"] and out.read_bytes() == before
+
+
+def test_water_depth_converted_to_metres(sample_base_template, mock_orcfxapi):
+    from digitalmodel.solvers.orcaflex.template_generator import ModelValidator
+
+    env = mock_orcfxapi.Model.return_value.environment
+    env.UnitsConversionFactor.return_value = 1 / 0.3048  # feet per metre
+    result = ModelValidator().validate_with_orcaflex(sample_base_template)
+    assert result["water_depth"] == pytest.approx(30.48)
+    env.UnitsConversionFactor.assert_called_once_with("LL")

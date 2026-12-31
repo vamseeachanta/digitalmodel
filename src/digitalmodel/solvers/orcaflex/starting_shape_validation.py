@@ -54,7 +54,12 @@ def _finite(value: Any) -> bool:
 
 
 def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
-    """Read combined YAML headers or parallel arrays, without broadcasting."""
+    """Read a YAML mapping by a tuple of required column names.
+
+    Accept one combined table or equal-length lists. Keep optional
+    segmentation columns even when the caller only needs Length.
+    Numeric domains depend on the columns and are checked by the caller.
+    """
     candidates = []
     for key, rows in mapping.items():
         if not isinstance(key, str) or "," not in key:
@@ -82,6 +87,7 @@ def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
         parsed = [dict(zip(required, values)) for values in zip(*arrays)]
         # Preserve optional segmentation and coordinate-frame columns.
         optional = {
+            ("Length",): ("NumberOfSegments", "TargetSegmentLength"),
             ("LineType", "Length"): ("NumberOfSegments", "TargetSegmentLength"),
             ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"):
                 ("ConnectionzRelativeTo",),
@@ -106,7 +112,9 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
         return False
     seen.add(id(value))
     if isinstance(value, dict):
-        if "BaseFile" in value or "includefile" in value:
+        # Orcina Restart analyses: RestartingFrom loads the parent and inherits its state.
+        if {"BaseFile", "BaseFileNoTracking", "IncludeFile", "includefile",
+                "RestartingFrom"}.intersection(value):
             return True
         value = value.values()
     return any(_has_dependencies(item, seen) for item in value)
@@ -137,7 +145,7 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
             ))
 
         if unresolved:
-            add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
+            add("table", "NOT_EVALUATED", "Unresolved BaseFile, include or restart dependencies")
             continue
         _validate_line(line, si, add)
     return findings

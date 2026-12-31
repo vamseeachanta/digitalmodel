@@ -110,3 +110,9 @@ def test_non_path_arguments_are_refused(tmp_path, monkeypatch, bad, argument):
 def test_cli_requires_both_options():
     with pytest.raises(SystemExit):
         main(["--campaign", str(CAMPAIGN)])
+
+
+def test_campaign_case_names_must_be_distinct_on_windows(tmp_path):
+    (tmp_path / "case-table.yml").write_text("cases: [{id: Lay}, {id: lay}]")
+    with pytest.raises(ValueError, match="duplicate"):
+        case_ids(tmp_path)

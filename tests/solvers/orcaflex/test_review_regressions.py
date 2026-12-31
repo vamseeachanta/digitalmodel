@@ -460,7 +460,8 @@ def test_failed_statics_make_the_model_invalid(monkeypatch, tmp_path):
     def diverge():
         raise RuntimeError("Statics calculation not converged")
 
-    model = SimpleNamespace(environment=SimpleNamespace(WaterDepth=100.0), CalculateStatics=diverge)
+    model = SimpleNamespace(environment=SimpleNamespace(WaterDepth=100.0, UnitsConversionFactor=lambda _: 1),
+                            CalculateStatics=diverge)
     monkeypatch.setitem(sys.modules, "OrcFxAPI", SimpleNamespace(Model=lambda path: model))
     validator = template_generator.ModelValidator()
     assert validator.validate_with_orcaflex(tmp_path / "m.yml")["valid"] is True
@@ -851,3 +852,18 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+def test_mixed_gdf_panel_records(tmp_path):
+    from digitalmodel.solvers.orcaflex.schematic_capture import gdf_to_mesh3d
+
+    # WAMIT 6.1. Two adjacent unit squares have area 2 m².
+    path = tmp_path / "pair.gdf"
+    path.write_text("pair\n1 9.81\n0 0\n2\n0 0 0 1 0 0 1 1 0 0 1 0\n1 0 0\n2 0 0\n2 1 0\n1 1 0\n")
+    mesh = gdf_to_mesh3d(path)
+    points = np.column_stack([mesh.x, mesh.y, mesh.z])
+    assert len(mesh.i) == 4
+    assert sum(np.linalg.norm(np.cross(points[j] - points[i], points[k] - points[i])) / 2
+               for i, j, k in zip(mesh.i, mesh.j, mesh.k)) == pytest.approx(2)
+    path.write_text(path.read_text().replace("0 0\n2\n", "0 0\n3\n"))
+    assert gdf_to_mesh3d(path) is None

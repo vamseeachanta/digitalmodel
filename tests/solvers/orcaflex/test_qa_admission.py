@@ -399,3 +399,15 @@ def test_existing_static_readback_rejects_unqualified_states(bad_state):
     api = SimpleNamespace(ModelState=SimpleNamespace(InStaticState="static"))
     with pytest.raises(RuntimeError):
         runner._verify(api, SimpleNamespace(state=bad_state), "statics")
+
+
+@pytest.mark.parametrize("gate", ["B5", "B6"])
+def test_signed_evidence_requires_nonempty_image_and_independent_reviewer(control, gate):
+    case, qa, record = control
+    if gate == "B5":
+        qa.requests["control"].images["static"].write_bytes(b"")
+        record["images"]["static"] = hashlib.sha256(b"").hexdigest()
+    else:
+        record["producer"] = record["signature"]["reviewer"] + " "
+    with pytest.raises(AdmissionRefused, match=gate):
+        admit(case, replace(qa, verify_signature=lambda *_: True))

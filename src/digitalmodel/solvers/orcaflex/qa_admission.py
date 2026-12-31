@@ -113,10 +113,10 @@ class AdmissionContext:
             if not _text(role) or not _digest(images.get(role)):
                 raise AdmissionRefused("B5", "required image digest is missing")
             try:
-                actual = hashlib.sha256(Path(request.images[role]).read_bytes()).hexdigest()
+                content = Path(request.images[role]).read_bytes()
             except (KeyError, OSError, TypeError, ValueError):
                 raise AdmissionRefused("B5", "required image is unavailable") from None
-            if actual != images[role]:
+            if not content or hashlib.sha256(content).hexdigest() != images[role]:
                 raise AdmissionRefused("B5", "required image differs from evidence")
 
         # Check content before signature verification so each isolated B condition
@@ -124,7 +124,7 @@ class AdmissionContext:
         signature = record.get("signature")
         if (not isinstance(signature, Mapping) or not _text(record.get("producer"))
                 or not _text(signature.get("reviewer"))
-                or signature["reviewer"] == record["producer"]):
+                or signature["reviewer"].strip() == record["producer"].strip()):
             raise AdmissionRefused("B6", "missing or non-independent signature")
 
         deviations = record.get("deviations")

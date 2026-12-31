@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 # Import optimized modules
 from digitalmodel.solvers.orcaflex.performance_monitor import (
     ResourceManager, 
+    PerformanceMonitor,
+    create_performance_dashboard,
     MemoryOptimizer,
     BatchOptimizer
 )
@@ -195,3 +197,51 @@ def test_production_files():
 
 if __name__ == "__main__":
     test_production_files()
+
+
+def test_report_preserves_previous_on_serialization_failure(tmp_path):
+    report = tmp_path / "report.json"
+    monitor = PerformanceMonitor()
+    monitor.record_metric("solve", Path("riser.sim"))
+    monitor.save_report(report)
+    assert json.loads(report.read_text())["metrics"][0]["file_path"] == "riser.sim"
+    previous = report.read_bytes()
+    monitor.record_metric(object())
+    with pytest.raises(TypeError):
+        monitor.save_report(report)
+    assert report.read_bytes() == previous
+
+
+def test_dashboard_ranks_intervals(tmp_path, monkeypatch, capsys):
+    from digitalmodel.solvers.orcaflex import performance_monitor as pm
+    from types import SimpleNamespace
+
+    monitor = PerformanceMonitor()
+    clock = iter([100, 110, 111, 111])
+    monkeypatch.setattr(pm, "time", SimpleNamespace(time=lambda: next(clock)))
+    monitor.start_monitoring()
+    monitor.record_metric("solve")
+    monitor.record_metric("export")
+    report = tmp_path / "report.json"
+    monitor.save_report(report)
+    create_performance_dashboard(report)
+    output = capsys.readouterr().out
+    assert "1. solve: 10.00s" in output and "2. export: 1.00s" in output
+
+
+def test_regenerated_sim_size(tmp_path):
+    manager = ResourceManager()
+    sim = tmp_path / "case.sim"
+    for size in (1000, 5000):
+        sim.write_bytes(bytes(size))
+        assert manager.analyze_file_sizes([sim])["total_size"] == size
+
+
+def test_empty_batch_threads():
+    assert ResourceManager().calculate_optimal_threads([]) == 0
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, float("nan"), 2.5])
+def test_invalid_thread_limit(limit):
+    with pytest.raises(ValueError, match="max_threads"):
+        ResourceManager().calculate_optimal_threads(["case.sim"], max_threads=limit)

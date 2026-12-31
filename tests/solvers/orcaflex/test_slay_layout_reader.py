@@ -151,3 +151,8 @@ def test_campaign_model_readback(case, seabed, end_b_x, supports):
     assert layout.vessel_length / 2 == pytest.approx(91.1, abs=1e-9)  # 182.2 / 2
     # roller centre 0.485 + 2.0 / 2 = 1.485 m below the pipe axis on the firing line
     assert layout.supports[0] == pytest.approx((-31.1, 0.0, -1.485), abs=1e-9)
+
+
+def test_us_layout_cannot_be_labelled_metres():
+    with pytest.raises(ValueError, match="UnitsSystem"):
+        layout_from_model({**model(), "General": {"UnitsSystem": "US"}})

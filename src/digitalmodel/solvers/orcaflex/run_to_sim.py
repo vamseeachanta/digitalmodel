@@ -205,6 +205,13 @@ class OrcaFlexModelRunner:
         if not model_list:
             raise ValueError("run_batch received no models to run")
         logger.info("=" * 80)
+        outputs = set()
+        for model in map(Path, model_list):
+            folder = model.parent if output_dir is None else Path(output_dir)
+            output = (folder / f"{model.stem}.sim").resolve()
+            if output in outputs:
+                raise ValueError(f"duplicate simulation output: {output}")
+            outputs.add(output)
         logger.info("Starting Parallel Batch Processing")
         logger.info(f"Total models: {len(model_list)}")
         logger.info(f"Parallel threads: {max_workers}")
@@ -351,7 +358,7 @@ def run_models(models: Optional[List[str]] = None,
     work_dir = Path(directory) if directory else Path.cwd()
     
     # Determine which models to run
-    if models:
+    if models is not None:
         # Run specific models
         model_list = [Path(m) if Path(m).is_absolute() else work_dir / m for m in models]
         logger.info(f"Running specified models: {len(model_list)} files")
