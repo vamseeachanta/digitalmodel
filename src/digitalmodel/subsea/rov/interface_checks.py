@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from math import dist, isfinite
+from numbers import Real
 
 from digitalmodel.common.limits import within_limit
 
@@ -65,7 +66,8 @@ class InterfaceResult:
 
 
 def _finite_nonnegative(values: tuple[float, ...]) -> None:
-    if any(not isfinite(value) or value < 0 for value in values):
+    if any(isinstance(value, bool) or not isinstance(value, Real)
+            or not isfinite(value) or value < 0 for value in values):
         raise ValueError("dimensions and limits must be finite and nonnegative")
 
 
@@ -107,7 +109,8 @@ def check_interface(
     _validate_interface(target)
     _finite_nonnegative((tool.required_approach_m, target.approach_clearance_m,
                          manipulator_reach_m))
-    if len(target.location_m) != 3 or not all(map(isfinite, target.location_m)):
+    if len(target.location_m) != 3 or not all(
+            isinstance(v, Real) and not isinstance(v, bool) and isfinite(v) for v in target.location_m):
         raise ValueError("location_m must have three finite coordinates")
     reasons = []
     if tool.kind != target.kind:
