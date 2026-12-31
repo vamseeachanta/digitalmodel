@@ -73,8 +73,9 @@ def test_original_map_round_trips_byte_for_byte(tmp_path):
         r"snapshot contains ([\d,]+) families and ([\d,]+) entries", page
     )
     assert counts, "missing snapshot totals"
+    # The page describes the live map, which main may edit after the split.
     families = yaml.load(
-        original, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        run(ROOT, "join"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     )["families"]
     assert int(counts[1]) == len(families)
     assert int(counts[2].replace(",", "")) == sum(
