@@ -144,7 +144,7 @@ SAND = {"type": "sand", "thickness_m": 10.0, "sigma_v_kpa": 100.0}
 
 
 @pytest.mark.parametrize("extra, message", [
-    ({}, "a sand layer needs either relative_density or sand_parameters"),  # read's repro
+    ({}, "a sand layer needs either relative_density or sand_parameters"),  # numbered since AF
     ({"sand_parameters": {}}, "sand_parameters needs exactly"),            # TypeError on main
     ({"sand_parameters": [0.3]}, "sand_parameters must be"),
     ({"sand_parameters": {"beta": 0.3, "limiting_friction_kpa": 25.0, "nq": 10.0,

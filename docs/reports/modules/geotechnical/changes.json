@@ -160,7 +160,7 @@
     "revision": "AF"
   },
   {
-    "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand parameters are missing or incomplete. Computed capacities are unchanged.",
+    "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand_parameters is empty, incomplete or not a mapping (a bare TypeError before); a missing set was already named in AF. Computed capacities are unchanged.",
     "date": "2026-12-30",
     "revision": "AG"
   }

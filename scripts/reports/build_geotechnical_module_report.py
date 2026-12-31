@@ -370,7 +370,9 @@ CHANGES = [{
         "F3 now requires an ordered sequence or a 1-D array of thickness, Su and "
         "effective vertical stress. This prevents a dict's keys or a set's iteration "
         "order from supplying soil values. F8 now names the 1-based layer when "
-        "sand parameters are missing or incomplete. Computed capacities are unchanged."
+        "sand_parameters is empty, incomplete or not a mapping (a bare TypeError "
+        "before); a missing set was already named in AF. Computed capacities are "
+        "unchanged."
     ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
@@ -2528,7 +2530,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F5, fixed (revision AA).</b> The result reported &alpha; and f of the tip layer only. It now carries <code>layers</code>, one <code>LayerFriction</code> per layer; for the synthetic {len(m["layers"])}-layer case the layer shafts are {', '.join(f"{x['skin_friction_kn']:.3f}" for x in m['layers'])} kN (&alpha; {', '.join(f"{x['alpha']:.4f}" for x in m['layers'])}), summing to {m['skin_friction_kn']:.3f} kN. <code>alpha</code> and <code>unit_skin_friction_kpa</code> keep the tip-layer values [S, T].</li>
 <li><b>F6, open.</b> The API RP 2GEO clause numbers are stated as the module docstrings give them; they are not checked against a publisher copy here [S].</li>
 <li><b>F7, fixed.</b> <code>tip_resistance(100, -1.0, 50, tip_condition="closed")</code> returned +78.540 kN; with q = -100 kPa it returned -78.540 kN; a NaN shaft friction returned the plugged value. Now: <code>{esc(pl['f7_negative_diameter'])}</code>; <code>{esc(pl['f7_negative_bearing'])}</code>; <code>{esc(pl['f7_nan_shaft'])}</code> [S, T].</li>
-<li><b>F8, fixed (revision Z).</b> <code>axial_capacity</code> read layer keys directly: a clay layer without <code>su_kpa</code> raised a bare <code>KeyError: 'su_kpa'</code> that did not name the layer. Every layer is now checked first for a mapping with <code>type</code>, <code>thickness_m</code> and <code>sigma_v_kpa</code>, and <code>su_kpa</code> for clay. Now, for a second clay layer without <code>su_kpa</code>: <code>{esc(pl['f8_clay_without_su'])}</code> [S, T]. Revision AG: a sand layer without usable parameters gave an unnumbered message, and empty <code>sand_parameters</code> a bare <code>TypeError</code>; both now name the layer: <code>{esc(pl['f8_sand_without_parameters'])}</code>; <code>{esc(pl['f8_empty_sand_parameters'])}</code> [S, T].</li>
+<li><b>F8, fixed (revision Z).</b> <code>axial_capacity</code> read layer keys directly: a clay layer without <code>su_kpa</code> raised a bare <code>KeyError: 'su_kpa'</code> that did not name the layer. Every layer is now checked first for a mapping with <code>type</code>, <code>thickness_m</code> and <code>sigma_v_kpa</code>, and <code>su_kpa</code> for clay. Now, for a second clay layer without <code>su_kpa</code>: <code>{esc(pl['f8_clay_without_su'])}</code> [S, T]. A sand layer with neither <code>relative_density</code> nor <code>sand_parameters</code> is named since revision AF: <code>{esc(pl['f8_sand_without_parameters'])}</code>. Revision AG: empty, incomplete or non-mapping <code>sand_parameters</code> raised a bare <code>TypeError</code> that did not name the layer; it now raises a <code>ValueError</code> that does: <code>{esc(pl['f8_empty_sand_parameters'])}</code> [S, T].</li>
 <li><b>F9, open.</b> The Table 1 sand values are for open-ended pipe piles driven unplugged in siliceous soil; the module applies them to closed-ended piles too and does not apply the higher &beta; the clause permits for full-displacement piles [S].</li>
 <li><b>F10, open.</b> The sand Table 1 values are as <code>piles.SAND_TABLE_1</code> records them, with the edition evidence named in its docstring; they are not re-checked against a publisher copy here [S].</li>
 <li><b>F11, fixed.</b> Every public entry point of <code>pile_resistance</code> raised <code>OverflowError: int too large to convert to float</code> for an integer input of 10<sup>400</sup>, so a caller that catches <code>ValueError</code> missed it. Now: <code>{esc(pr['f11_huge_integer'])}</code> [S, T].</li>
@@ -2653,9 +2655,10 @@ Revision AD works `gravity_base` by hand (rectangle, circle, outside load and th
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
 reflection and zero layer values. Revision AF refuses Decimal and
-out-of-range pile layer values naming the layer and caps alpha for a subnormal
+out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
 Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
-names the F8 layer when sand parameters are missing or incomplete. Computed
+names the F8 layer when `sand_parameters` is empty, incomplete or not a
+mapping (a missing set was already named in AF). Computed
 capacities are unchanged. The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
