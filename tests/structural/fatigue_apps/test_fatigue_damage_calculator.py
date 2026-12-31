@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
@@ -223,3 +224,29 @@ def test_visualization_driver_requires_explicit_curve_for_legacy_run(tmp_path):
     assert list(stresses) == [100]
     calculator = FatigueDamageCalculator(SNCurveParameters(**parameters))
     assert calculator.cycles_to_failure(100) == pytest.approx(14.79, abs=0.01)
+
+
+def test_histogram_bins_keep_labels_sums_and_empty_bins():
+    """Grouping by bin code: no Interval hashing warning, same labels and sums."""
+    import warnings
+
+    calc = FatigueDamageCalculator(CURVE)
+    calc.calculate_damage([100, 200], [100_000, 100_000])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        hist = calc.get_damage_histogram(np.int32(3))
+    assert [str(b) for b in hist.stress_bin] == [
+        "(99.9, 133.333]", "(133.333, 166.667]", "(166.667, 200.0]"]
+    assert isinstance(hist.stress_bin.dtype, pd.CategoricalDtype)
+    # 100,000 * 100^3 / 10^12 = 0.1; middle bin empty; 100,000 * 200^3 / 10^12 = 0.8
+    assert hist.damage.tolist() == pytest.approx([0.1, 0.0, 0.8])
+    assert hist.cycles.tolist() == [100_000.0, 0.0, 100_000.0]
+    assert hist.damage_percent.tolist() == pytest.approx([10.0, 0.0, 80.0])
+
+
+@pytest.mark.parametrize("bins", [np.timedelta64(2), np.datetime64("2026-01-01")])
+def test_histogram_refuses_time_bin_counts(bins):
+    calc = FatigueDamageCalculator(CURVE)
+    calc.calculate_damage([100, 200], [100_000, 100_000])
+    with pytest.raises((TypeError, ValueError), match="n_bins"):
+        calc.get_damage_histogram(bins)

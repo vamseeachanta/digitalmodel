@@ -1,1 +1,2 @@
 - Fatigue calculations preserve numeric S-N parameters and decimal inputs, reject missing life histories, invalid histogram data and excess configuration exposure, and refuse unrepresentable cycles and annual scaling.
+- The fatigue damage histogram groups by bin number, so pandas no longer raises a NumPy cast warning (an error under the test settings), and it refuses a NumPy time value as the bin count.

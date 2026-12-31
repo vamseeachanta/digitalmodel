@@ -353,28 +353,43 @@ class FatigueDamageCalculator:
         Get histogram of damage contributions
         
         Args:
-            n_bins: Number of histogram bins
+            n_bins: Number of histogram bins: a Python or NumPy integer >= 1.
+                Booleans, floats, text, None and np.timedelta64 are refused.
             
         Returns:
             DataFrame with damage histogram
         """
         if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
             raise ValueError("n_bins must be a positive integer")
+        # np.timedelta64 is a NumPy integer subclass; the shared check refuses it.
+        positive("n_bins", n_bins)
         if not self.damage_results:
             return pd.DataFrame()
         
         df = pd.DataFrame(self.damage_results)
         
-        # Create stress range bins
-        df['stress_bin'] = pd.cut(df['stress_range'], bins=n_bins)
-        
-        # Aggregate by bin
-        histogram = df.groupby('stress_bin', observed=False).agg({
-            'cycles': 'sum',
-            'damage': 'sum',
-            'damage_percent': 'sum'
-        }).reset_index()
-        
+        # Create stress range bins. Group by the integer bin code, not by the
+        # Interval categorical: grouping by Interval categories makes pandas
+        # hash them through a string cast that emits a NumPy RuntimeWarning on
+        # some machines, which the repository's warnings-as-errors turns into
+        # a crash. Empty bins are kept with zero sums.
+        binned = pd.cut(df['stress_range'], bins=n_bins)
+        codes = binned.cat.codes
+        intervals = binned.cat.categories
+        sums = (
+            df[['cycles', 'damage', 'damage_percent']]
+            .groupby(codes.to_numpy())
+            .sum()
+            .reindex(range(len(intervals)), fill_value=0.0)
+        )
+        histogram = pd.DataFrame({
+            'stress_bin': pd.Categorical.from_codes(
+                range(len(intervals)), categories=intervals, ordered=True),
+            'cycles': sums['cycles'].to_numpy(dtype=float),
+            'damage': sums['damage'].to_numpy(dtype=float),
+            'damage_percent': sums['damage_percent'].to_numpy(dtype=float),
+        })
+
         return histogram
     
     def export_results(self, filename: str):

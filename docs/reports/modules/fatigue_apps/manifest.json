@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "582f5b646addc7903b003387a3996c7ad7b3c5f83eb8d14612d473731b8295d0",
     "changes.json": "c20d4ad2fffe1349c8f99bb72e8d3177d348cd96febcfc3d94222944d59ea757",
-    "index.html": "22418517be73db3c42686b44e29901000ace2e83db61aba6548e7af6ff7cbbfa",
+    "index.html": "c3f5e64ebeb71fadfd113285ba3ed30d4f6efdb9c66b014e806ee17680b7b401",
     "results.json": "7b9027d54ff27ebd0a4d091130786da53e464dbd582d259b05837f734f382213"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -16,7 +16,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/fatigue_apps/docs/agent-pack.md": "39f481d984c2e1d591293389434e94b6192f31aebfffcb9596dac01c0e5145c9",
-    "src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py": "50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06",
+    "src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py": "4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6",
     "src/digitalmodel/structural/fatigue_apps/integrated_processor.py": "9f44f8f903dae3ea9b289b667dd1fe24ff71e2f996462f69b617a01498ea64b7",
     "src/digitalmodel/structural/fatigue_apps/load_scaling.py": "89c6111d609c611c97cf5ddb34770ddfee6a077dac8a81bbf619e058e06749c0",
     "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "db6ce1ae9ada6dfcf391376bb56f77d33c88da3d306d816d55c0a4691c6b7f72",

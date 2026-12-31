@@ -19975,7 +19975,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
   - path: *ab2bd70efce
     symbol: SNCurveParameters.a1
     line: 46
@@ -19984,7 +19984,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
     body_sha256: 42430d85b0401fa712669cbfdd39ae7b3e0916e0541feccb39442c88a6a04ebe
   - path: *ab2bd70efce
     symbol: SNCurveParameters.a2
@@ -19994,7 +19994,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
     body_sha256: adae2a724f181bf5f93e2490e2c4a5b0bf9caa6bc2f5b1c157acbe8c16bc36ed
   - path: *ab2bd70efce
     symbol: &a44f3099c11 FatigueDamageCalculator.cycles_to_failure
@@ -20004,7 +20004,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
     body_sha256: 192e1f4cc85bf69d87ab1fb27be77b9262b77c7457d6266648c4d28fc06f1100
   - path: *ab2bd70efce
     symbol: *af59c010717
@@ -20014,19 +20014,19 @@ families:
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
     delegates_to:
     - {path: *ab2bd70efce, symbol: *a44f3099c11}
     body_sha256: 1d15bdfd38ac83863e9223d34d22e881ed4bf98103cfcc293a31a331f50029b1
   - path: *ab2bd70efce
     symbol: FatigueDamageCalculator.export_results
-    line: 380
+    line: 395
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 50724dcca499cead81850c2b943a53f5ce7fcbe500ad1322244a2066711f9d06
+    file_sha256: 4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6
     body_sha256: aa5e99c62e3cc6653ef136e44f157768287740ba5f1621c7c069d215c35680bf
   - path: &a687c9d0a5c src/digitalmodel/structural/fatigue_apps/file_namer.py
     symbol: FatigueFileNamer.get_rainflow_filename
