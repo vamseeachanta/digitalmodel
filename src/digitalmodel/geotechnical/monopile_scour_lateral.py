@@ -25,6 +25,9 @@ from dataclasses import dataclass, replace
 import math
 import numbers
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.py_curves import Curve, solve_lateral_pile
 from digitalmodel.geotechnical.scour import post_scour_vertical_stress_kpa
@@ -105,9 +108,23 @@ _ZERO = Curve((0.0, 1.0), (0.0, 0.0), "kN/m", True)
 _GRID = (0.0,) + tuple(1e-5 * 10 ** (i / 20) for i in range(0, 121))  # 1e-5 m to 10 m
 
 
+def _intervals(case: MonopileScourCase) -> int:
+    try:
+        spacing = validate.positive("mesh_m", case.mesh_m)
+        validate.non_negative("head_above_mudline_m", case.head_above_mudline_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not 0 <= case.scour_depth_m < case.embedded_length_m:
+        raise ValueError("scour_depth_m must leave embedded soil below the surface")
+    count = round(case.length_m / spacing)
+    if count < 2:
+        raise ValueError("mesh_m must allow at least two intervals")
+    return count
+
+
 def equivalent_depths(case: MonopileScourCase) -> tuple[tuple[float, float], ...]:
     """Return (depth below head, equivalent depth) for each mesh node in soil."""
-    n = round(case.length_m / case.mesh_m)
+    n = _intervals(case)
     out = []
     for i in range(n + 1):
         z = i * case.length_m / n
@@ -126,9 +143,21 @@ def equivalent_depths(case: MonopileScourCase) -> tuple[tuple[float, float], ...
     return tuple(out)
 
 
-def build_curves(case: MonopileScourCase) -> tuple[tuple[float, ...], tuple[Curve, ...]]:
+@dataclass(frozen=True)
+class _Mesh:
+    case: MonopileScourCase
+    depths: tuple[float, ...]
+    curves: tuple[Curve, ...]
+
+    def __iter__(self):
+        # Keep depths, curves = build_curves(case) available to callers.
+        yield self.depths
+        yield self.curves
+
+
+def build_curves(case: MonopileScourCase) -> _Mesh:
     """Uniform mesh from the head and an API sand curve (kN/m) at each soil node."""
-    n = round(case.length_m / case.mesh_m)
+    n = _intervals(case)
     depths = tuple(i * case.length_m / n for i in range(n + 1))
     c1, c2, c3 = reese_sand_coefficients(case.friction_angle_deg, case.k0)
     equivalent = dict(equivalent_depths(case))
@@ -142,7 +171,7 @@ def build_curves(case: MonopileScourCase) -> tuple[tuple[float, ...], tuple[Curv
                           c1, c2, c3, case.subgrade_modulus_kn_m3 * 1000)
         p = tuple(sand_resistance_n_per_m(point, y, cyclic=False) / 1000 for y in _GRID)
         curves.append(Curve(_GRID, p, "kN/m", True))
-    return depths, tuple(curves)
+    return _Mesh(case, depths, tuple(curves))
 
 
 @dataclass(frozen=True)
@@ -159,19 +188,18 @@ class HeadLoadResult:
 
 
 def _rotation(depths, y, z):
-    """Rotation -dy/dz at node z: central difference inside, second-order one-sided at the ends."""
-    h = depths[1] - depths[0]
-    i = round(z / h)
-    if i == 0:
-        return (3 * y[0] - 4 * y[1] + y[2]) / (2 * h)
-    if i == len(y) - 1:
-        return -(3 * y[i] - 4 * y[i - 1] + y[i - 2]) / (2 * h)
-    return -(y[i + 1] - y[i - 1]) / (2 * h)
+    """Interpolate nodal rotations at the requested elevation."""
+    slopes = np.gradient(y, depths[1] - depths[0], edge_order=2)
+    return float(np.interp(z, depths, -slopes))
 
 
 def solve_head_load(case: MonopileScourCase, head_force_kn: float, *, mesh=None) -> HeadLoadResult:
     """Solve one static head load and extract the three checks."""
-    depths, curves = mesh or build_curves(case)
+    if mesh is None:
+        mesh = build_curves(case)
+    elif not isinstance(mesh, _Mesh) or mesh.case != case:
+        raise ValueError("mesh must be built for this pile, soil and scour case")
+    depths, curves = mesh
     for relaxation in (1.0, 0.5, 0.25):
         # Secant iteration can cycle on stiff backbones; damping is a
         # numerical control only and does not change the converged answer.
@@ -201,11 +229,10 @@ def solve_head_load(case: MonopileScourCase, head_force_kn: float, *, mesh=None)
     shear_all = [head_force_kn] + shear
     i_min = min(range(len(shear)), key=shear.__getitem__)
     y = result.displacements_m
-    top = round(case.soil_top_m / h)
     return HeadLoadResult(
         head_force_kn=head_force_kn,
         head_displacement_m=y[0],
-        soil_top_displacement_m=y[top],
+        soil_top_displacement_m=float(np.interp(case.soil_top_m, depths, y)),
         soil_top_rotation_rad=_rotation(depths, y, case.soil_top_m),
         original_mudline_rotation_rad=_rotation(depths, y, case.head_above_mudline_m),
         max_shear_kn=max(shear_all),

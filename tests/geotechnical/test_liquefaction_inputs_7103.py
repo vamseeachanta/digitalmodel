@@ -22,6 +22,7 @@ NaN sigma_v', "fail" for a NaN required factor, and TypeError or KeyError for a
 malformed layer list. Each is now ValueError.
 """
 
+from datetime import datetime, timedelta
 import math
 
 import numpy as np
@@ -148,3 +149,67 @@ def test_f35_layer_value_is_refused(key, bad):
 def test_f35_malformed_layers_are_refused(bad):
     with pytest.raises(ValueError, match="layer"):
         assess_liquefaction(0.25, 7.0, bad)
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(1, "ns"), np.timedelta64(1, "D"), np.timedelta64("NaT"),
+    np.datetime64("NaT"), np.datetime64("2026-01-01"), timedelta(days=1),
+    datetime(2026, 1, 1), True, np.bool_(True), np.ma.masked,
+    np.ma.array(7, mask=True), NAN, INF, None, 7 + 0j, np.complex128(7), "7x", "7",
+])
+def test_invalid_scalar_in_each_liquefaction_input(bad):
+    # A duration of one nanosecond used to give Mw 1 and a false pass at 6 m.
+    with pytest.raises(ValueError, match="magnitude"):
+        assess_liquefaction(0.25, bad, LAYERS[:1])
+    with pytest.raises(ValueError, match="magnitude"):
+        magnitude_scaling_factor(bad)
+    with pytest.raises(ValueError, match="depth_m"):
+        stress_reduction_factor(bad)
+    with pytest.raises(ValueError, match="n1_60cs"):
+        cyclic_resistance_ratio_75(bad)
+    stresses = dict(pga_g=0.25, sigma_v_kpa=110, sigma_v_eff_kpa=70, rd=0.9541)
+    for key in stresses:
+        with pytest.raises(ValueError, match=key):
+            cyclic_stress_ratio(**{**stresses, key: bad})
+    design = dict(pga_g=0.25, required_factor_of_safety=1.2, k_sigma=1.0)
+    for key in design:
+        with pytest.raises(ValueError, match=key):
+            assess_liquefaction(magnitude=7, layers=LAYERS, **{**design, key: bad})
+    for key in LAYERS[0]:
+        with pytest.raises(ValueError, match=key):
+            assess_liquefaction(0.25, 7, [LAYERS[0], {**LAYERS[1], key: bad}])
+
+
+@pytest.mark.parametrize("key", LAYERS[0])
+def test_missing_layer_column_is_refused(key):
+    layers = [{k: v for k, v in row.items() if k != key} for row in LAYERS]
+    with pytest.raises(ValueError, match=key):
+        assess_liquefaction(0.25, 7, layers)
+
+
+@pytest.mark.parametrize("kind", [np.int32, np.int64, np.uint64])
+def test_numpy_integer_profile_keeps_hand_result(kind):
+    layer = {key: kind(value) for key, value in LAYERS[0].items()}
+    result = assess_liquefaction(0.25, kind(7), [layer], kind(1), kind(1))
+    assert result.governing_factor_of_safety == pytest.approx(0.784571809265519, rel=1e-12)
+    assert result.screening_status == "fail"
+    assert cyclic_stress_ratio(kind(0), kind(110), kind(70), kind(1)) == 0.0
+
+
+@pytest.mark.parametrize("edge, expected", [(9.15, 0.929695), (23, 0.56), (30, 0.5)])
+def test_rd_just_above_cutoff_in_extended_precision(edge, expected):
+    # FHWA HI-99-012, Eq. 8-1, evaluated on the deeper side of each step.
+    z = np.nextafter(np.longdouble(edge), np.longdouble(31))
+    assert stress_reduction_factor(z) == pytest.approx(expected, rel=1e-12)
+    layer = dict(LAYERS[0], depth_m=z)
+    assert assess_liquefaction(0.25, 7, [layer]).layers[0].rd == pytest.approx(expected, rel=1e-12)
+
+
+def test_crr_just_below_cutoff_in_extended_precision():
+    # Youd Eq. 4 approaches 1/4 + 2/9 + 50/345² - 1/200 from below.
+    n = np.nextafter(np.longdouble(30), np.longdouble(0))
+    assert cyclic_resistance_ratio_75(n) == pytest.approx(0.467642302037387, rel=1e-12)
+    layer = dict(LAYERS[0], N1_60cs=n)
+    result = assess_liquefaction(0.25, 7, [layer], required_factor_of_safety=3)
+    assert result.layers[0].crr75 == pytest.approx(0.467642302037387, rel=1e-12)
+    assert result.screening_status == "fail"

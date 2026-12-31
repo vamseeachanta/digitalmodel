@@ -51,6 +51,14 @@ def _number(name: str, value: float, *, positive: bool) -> float:
     return float(value)
 
 
+def _snap_ratio(ratio: float) -> float:
+    # Preserve the lower branch at an exact velocity-ratio boundary.
+    for limit in (0.4, 0.7):
+        if abs(ratio - limit) <= 2 * math.ulp(limit):
+            return limit
+    return ratio
+
+
 def wave_factor(keulegan_carpenter: float, current_ratio: float) -> float:
     """Return F, the scour depth divided by its current-only value.
 
@@ -58,7 +66,7 @@ def wave_factor(keulegan_carpenter: float, current_ratio: float) -> float:
     0 for waves alone and 1 for current alone. F is 1 for m above 0.7.
     """
     kc = _number("keulegan_carpenter", keulegan_carpenter, positive=False)
-    m = _number("current_ratio", current_ratio, positive=False)
+    m = _snap_ratio(_number("current_ratio", current_ratio, positive=False))
     if m > 1:
         raise ValueError("current_ratio must not exceed 1")
     if m > 0.7:
@@ -103,7 +111,7 @@ def pipeline_equilibrium_scour(
     if not wave and not current:
         return PipelineScourDepth(0.0, 0.0, 0.0, 0.0, 0.0, True)
     kc = wave * wave_period_s / diameter if wave else 0.0
-    ratio = current / (current + wave)
+    ratio = _snap_ratio(current / (current + wave))
     factor = wave_factor(kc, ratio)
     low, high = KC_CHECKED_RANGE
     return PipelineScourDepth(
