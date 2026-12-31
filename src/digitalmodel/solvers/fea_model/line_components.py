@@ -112,7 +112,13 @@ class Line:
             "ContentsFlowRate": 0,
         }
 
-        self.update_property_group("get_contents_", contents, self.cfg["cfg"].get("contents", {}))
+        # A blank YAML "contents:" loads as None; treat it like an omitted section.
+        contents_cfg = self.cfg["cfg"].get("contents")
+        if contents_cfg is None:
+            contents_cfg = {}
+        elif not isinstance(contents_cfg, dict):
+            raise ValueError(f"contents must be a mapping, got {contents_cfg!r}")
+        self.update_property_group("get_contents_", contents, contents_cfg)
         return contents
 
     def get_statics(self):

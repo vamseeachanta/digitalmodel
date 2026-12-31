@@ -281,3 +281,34 @@ def test_unusable_solution(tmp_path, monkeypatch, output):
     assert not chain.solve()["success"]
     with pytest.raises(ValueError):
         chain.extract_results()
+
+
+def test_extraction_rechecks_mesh_coverage(tmp_path, monkeypatch):
+    """Review round 2, point 4: a reparsed partial table must not hide the peak."""
+    from types import SimpleNamespace
+    from digitalmodel.solvers.mystran import fem_chain
+
+    rows = [f"{g} 0 0 0 {9 if g == 8 else 1} 0 0 0" for g in range(1, 9)]
+    f06 = tmp_path / f"{MystranChain.JOB_NAME}.F06"
+
+    def write(n):
+        f06.write_text("D I S P L A C E M E N T S\n" + "\n".join(rows[:n]) + "\n")
+
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_hex_mesh(1, .1, .1, 1, 1, 1)
+    chain._bdf_path = tmp_path / "case.bdf"
+    monkeypatch.setattr(fem_chain, "find_mystran", lambda: "mystran")
+    monkeypatch.setattr(fem_chain.subprocess, "run", lambda *a, **k: (
+        write(8), SimpleNamespace(returncode=0, stdout="", stderr=""))[1])
+    assert chain.solve()["success"]
+    assert chain.extract_results()["max_displacement"]["t3"] == pytest.approx(9)
+    write(7)
+    with pytest.raises(ValueError, match="differ from the requested mesh"):
+        chain.extract_results()
+
+    fresh = MystranChain(tmp_path)
+    fresh.create_cantilever_hex_mesh(1, .1, .1, 1, 1, 1)
+    with pytest.raises(ValueError, match="differ from the requested mesh"):
+        fresh.extract_results()
+    with pytest.raises(ValueError, match="without a mesh"):
+        MystranChain(tmp_path).extract_results()

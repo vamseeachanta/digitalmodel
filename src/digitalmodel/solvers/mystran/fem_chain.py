@@ -315,13 +315,7 @@ class MystranChain:
         f06 = parser.find_output("F06")
         errors: list[str] = []
         if f06 is not None:
-            summary = parser.parse_f06()
-            errors = summary["errors"]
-            if not summary["displacements"]:
-                errors.append("F06 has no displacement rows")
-            elif self._nodes is not None and set(summary["displacements"]) != set(range(1, len(self._nodes) + 1)):
-                # The chain requests DISP = ALL. A partial table can hide the peak.
-                errors.append("F06 displacement grids differ from the requested mesh")
+            errors = self._result_errors(parser.parse_f06())
         # MYSTRAN exits 0 even on FATAL errors; inspect stdout and F06.
         success = (
             result.returncode == 0
@@ -342,15 +336,28 @@ class MystranChain:
     # Results
     # ------------------------------------------------------------------
 
+    def _result_errors(self, summary: dict) -> list[str]:
+        """Errors that make a parsed F06 unusable, checked on every parse."""
+        errors = list(summary["errors"])
+        if not summary["displacements"]:
+            errors.append("F06 has no displacement rows")
+        elif self._nodes is not None and set(summary["displacements"]) != set(range(1, len(self._nodes) + 1)):
+            # The chain requests DISP = ALL. A partial table can hide the peak.
+            errors.append("F06 displacement grids differ from the requested mesh")
+        return errors
+
     def extract_results(self, tip_component: str = "t3") -> dict:
         """Parse F06 and return a summary dict."""
         parser = MystranResultParser(self.JOB_NAME, self.work_dir)
         summary = parser.parse_f06()
-        if summary["errors"] or (self._last_run and not self._last_run["success"]):
+        if self._last_run and not self._last_run["success"]:
             raise ValueError("Cannot extract results from a failed MYSTRAN solve")
+        if self._nodes is None:
+            raise ValueError("Cannot check F06 displacement coverage without a mesh")
+        errors = self._result_errors(summary)
+        if errors:
+            raise ValueError("Cannot extract MYSTRAN results: " + "; ".join(errors))
         disp = summary["displacements"]
-        if not disp:
-            raise ValueError("F06 has no displacement rows")
         tip = None
         if "TIP_CENTER" in self._node_sets:
             gid = self._node_sets["TIP_CENTER"][0] + 1

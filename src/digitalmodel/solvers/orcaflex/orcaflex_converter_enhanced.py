@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -53,6 +54,47 @@ _FORMATS_FOR = {'yml': ('yml',), 'dat': ('dat',), 'both': ('yml', 'dat')}
 def _digest(path: Path) -> bytes:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").digest()
+
+
+# Text data files may pull in other files through IncludeFile and BaseFile,
+# at any depth and in block or flow style (Orcina, "Text data files").
+_DEPENDENCY = re.compile(r"""\b(?:IncludeFile|BaseFile)\s*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^,}\]#\n]+))""")
+_TEXT_SUFFIXES = {".yml", ".yaml"}
+
+
+def _model_digest(path: Path) -> Optional[bytes]:
+    """Digest of a model and every file it includes, or None if not established.
+
+    Domain: ``path`` is an existing file. Text data files (.yml, .yaml) are
+    read as UTF-8 and their IncludeFile and BaseFile references followed
+    transitively, relative to the referring file. Binary inputs (.dat, .sim)
+    are digested alone: they are assumed self-contained. A missing,
+    unreadable or undecodable dependency gives None, so the cache is not used.
+    """
+    digests = hashlib.sha256()
+    pending, seen = [path.resolve()], set()
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        try:
+            data = current.read_bytes()
+        except OSError:
+            return None
+        digests.update(str(current).encode() + b"\0" + hashlib.sha256(data).digest())
+        if current.suffix.lower() not in _TEXT_SUFFIXES:
+            continue
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+        for match in _DEPENDENCY.finditer(text):
+            name = next(group for group in match.groups() if group is not None).strip()
+            if not name:
+                return None
+            pending.append((current.parent / name).resolve())
+    return digests.digest()
 
 
 class OrcFxAPIUnavailableError(RuntimeError):
@@ -240,9 +282,10 @@ class OrcaFlexConverterEnhanced:
         # A pre-existing file alone cannot establish which input produced it.
         key = (input_path.resolve(), *(out.resolve() for out in outputs))
         try:
-            source = _digest(input_path)
+            # Covers IncludeFile and BaseFile dependencies, not just the top file.
+            source = _model_digest(input_path)
             existing = any(out.exists() for out in outputs)
-            verified = (key in self._verified
+            verified = (source is not None and key in self._verified
                         and all(out.is_file() and self._validate_file(out) for out in outputs)
                         and self._verified[key] == (source, *map(_digest, outputs)))
         except OSError as error:
@@ -287,7 +330,8 @@ class OrcaFlexConverterEnhanced:
                             input_path, f"Validation failed for {out.name}", attempts=attempt + 1,
                         )
 
-                self._verified[key] = (source, *map(_digest, outputs))
+                if source is not None:
+                    self._verified[key] = (source, *map(_digest, outputs))
                 self.stats['successful'] += 1
                 return True, outputs[0], None
 

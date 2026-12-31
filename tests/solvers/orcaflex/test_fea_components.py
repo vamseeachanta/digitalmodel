@@ -50,3 +50,54 @@ def test_constraint_coefficients():
 def test_contents_properties():
     cfg = dict(ContentsDensity=.85, ContentsPressure=5000, ContentsPressureRefZ=0)
     assert cfg.items() <= Line({"cfg": {"contents": cfg}}).get_contents().items()
+
+
+def test_small_buoy_keeps_precision():
+    """Review round 2, point 1: 20 kg, 0.4 m diameter, 0.3 m long solid cylinder."""
+    import pytest
+
+    cyl = dict(Mass=0.02, CylinderMassDiameter=0.4, CylinderLength=0.3,
+               CentreOfMass=[0, 0, -0.15], CylinderOuterDiameter=0.4,
+               DragAreaMoment="Calculated")
+    cfg = dict(MomentsOfInertia="Calculated", StackedBuoy=dict(Cylinders=[cyl]))
+    data = Buoy(cfg).get_orcaflex_properties()
+    # m(3r^2 + L^2)/12 = 0.02 * 0.21 / 12 and m r^2 / 2 = 0.02 * 0.04 / 2.
+    assert data["MomentsOfInertia"] == pytest.approx([0.00035, 0.00035, 0.0004], rel=1e-12)
+    # D L^4 / 32 = 0.4 * 0.0081 / 32.
+    assert data["Cylinders"][0]["DragAreaMoment"] == pytest.approx([0.00010125, 0], rel=1e-12)
+
+
+def test_buoy_inputs_refused():
+    import numpy as np
+    import pytest
+
+    def cylinder(**change):
+        cyl = dict(Mass=12, CylinderMassDiameter=2, CylinderLength=6, CentreOfMass=[0, 0, 3])
+        cyl.update(change)
+        return Buoy(dict(StackedBuoy=dict(Cylinders=[cyl]), MomentsOfInertia="Calculated"))
+
+    assert cylinder(Mass=np.int32(12)).get_inertia()["MomentsOfInertia"] == [39, 39, 6]
+    for change in (dict(Mass=float("nan")), dict(Mass=None), dict(Mass=True),
+                   dict(Mass=np.timedelta64(12)), dict(Mass=0), dict(Mass=1j),
+                   dict(Mass="12"), dict(CylinderLength=np.bool_(True)),
+                   dict(CentreOfMass=[0, 0, float("nan")]), dict(CentreOfMass=[0, 0])):
+        with pytest.raises((TypeError, ValueError)):
+            cylinder(**change).get_inertia()
+    with pytest.raises(ValueError):
+        Buoy(dict(StackedBuoy=dict(Cylinders=[]), MomentsOfInertia="Calculated")).get_inertia()
+    for cfg in (dict(CylinderOuterDiameter=float("nan")), dict(CylinderOuterDiameter=2, MarineGrowthThickness=-.1),
+                dict(CylinderOuterDiameter=2, CylinderLength=None, DragAreaMoment="Calculated")):
+        with pytest.raises((TypeError, ValueError)):
+            Buoy({}).get_cylinder(cfg)
+
+
+def test_null_contents_uses_defaults():
+    """Review round 2, point 5: a blank YAML "contents:" loads as None."""
+    import pytest
+
+    cfg = {"connectionData": {}, "sections": {}, "statics": {}}
+    omitted = Line({"cfg": dict(cfg)}).get_contents()
+    assert Line({"cfg": dict(cfg, contents=None)}).get_contents() == omitted
+    assert omitted["ContentsDensity"] == 1
+    with pytest.raises(ValueError):
+        Line({"cfg": dict(cfg, contents=[1])}).get_contents()
