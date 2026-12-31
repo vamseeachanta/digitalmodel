@@ -250,7 +250,7 @@ class SpanVIVResult:
     span_utilization: float   # span_length_m / allowable_span_m
     # Criterion that gives allowable_span_m. The ULS check (F105 Sec. 2.5) is not included.
     allowable_span_criterion: str = ""
-    # F105 (2006) Sec. 2.3.6: direct wave action needs its own fatigue analysis.
+    # F105 (2006) Sec. 2.3.6 (location assumed pending edition verification).
     wave_fatigue_check_required: bool = False
 
     # Origin of fn_IL / fn_CF. A plain class attribute, not a dataclass field,

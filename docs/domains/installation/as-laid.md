@@ -174,8 +174,8 @@ densities 7,850, 1,200 and 1,025 kg/m³ the submerged weight rounds from
 
 - Euler load π²EI/L² = 468.591 kN. The pinned frequency before sag correction
   is 9.87√[(EI/m)(1 − P/Pcr)]/(2πL²) = 0.789593 Hz with retention.
-  Vertical sag affects only cross-flow. Replace the axial factor inside the
-  radical by 1 − P/Pcr + 0.8(δ/D)² (PET Eq. 4.18), giving 0.795587 Hz.
+  The model assumes zero in-line contribution from vertical sag. For
+  cross-flow, replace the axial factor inside the radical by 1 − P/Pcr + 0.8(δ/D)² (PET Eq. 4.18), giving 0.795587 Hz.
   At or above Euler compression the span solver raises.
 - At 0.30 m/s steady current and no waves, reduced in-line velocities
   are 1.91953 and 1.26648. With total damping 0.015 and stability factor

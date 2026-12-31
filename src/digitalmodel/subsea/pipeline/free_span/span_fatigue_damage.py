@@ -4,7 +4,8 @@ DNV RP F105 Section 7.3 + DNV-RP-C203 — Fatigue damage accumulation.
 Uses the bilinear S-N curve from ``_bilinear_sn``, whose parameters come from
 ``digitalmodel.fatigue.c203_sn_tables``: DNV-RP-C203 (2011) Tables 2-1 (in air,
 knee at 1e7 cycles) and 2-2 (seawater with CP, knee at 1e6 cycles), 14 classes
-(#2165).
+(#2165). The C203 table and F105 clause locations are assumed pending
+verification against the cited editions.
 
 DNV-RP-C203 F class, for example:
     in air:           log a1 = 11.855, m1 = 3.0; log a2 = 15.091, m2 = 5.0

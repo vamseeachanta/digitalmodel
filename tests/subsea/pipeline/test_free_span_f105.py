@@ -181,7 +181,7 @@ class TestSpanNaturalFrequency:
     def test_sag_ratios_distinguish_il_and_cf_coefficients(self, ref_input):
         """Pinned span at sag/D = 0.1 with zero axial force (#4274 item 55).
 
-        PET Eq. 4.18, vertical sag adds 0.8 * 0.1**2 in CF only.
+        PET Eq. 4.18 gives the pinned sag term 0.8 * 0.1**2. Zero IL is assumed.
         """
         from dataclasses import replace
         base = SpanNaturalFrequency(ref_input)

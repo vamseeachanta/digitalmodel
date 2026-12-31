@@ -322,11 +322,17 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
     Every value is checked as in :func:`ttr_case`, so a spec edited or varied
     after it was written is checked again. The riser length is
     ``environment.water_depth_m + structure.top_elevation_m``. Only the wet
-    length displaces water. The uniform beam interpolates tension linearly
-    between the resulting end loads.
+    length displaces water. The immersed weight per metre must be positive
+    so tension increases from the wellhead through the waterline. The uniform
+    beam interpolates tension linearly between the resulting end loads.
     """
     c = _checked(case)
     common = _common(c)
+    wet_weight = submerged_weight_n_per_m(
+        outer_diameter_m=common["outer_diameter_m"],
+        wall_thickness_m=common["wall_thickness_m"], **_densities(c))
+    if wet_weight <= 0:
+        raise ValueError(f"submerged weight {wet_weight:.3f} N/m is not positive")
     # The uniform screen uses linear tension between the ends. Average
     # displacement over the length to preserve both end forces, including
     # for the gas spring. Report the actual immersed unit weight below.
@@ -342,9 +348,7 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
         r = screen_ttr(**common, tension_factor=c["tension_factor"])
     out = {
         "case_id": c["case_id"],
-        "submerged_weight_n_per_m": submerged_weight_n_per_m(
-            outer_diameter_m=common["outer_diameter_m"],
-            wall_thickness_m=common["wall_thickness_m"], **_densities(c)),
+        "submerged_weight_n_per_m": wet_weight,
         "top_tension_n": r.top_tension_n,
         "base_tension_n": r.base_tension_n,
         "tension_factor": r.tension_factor,

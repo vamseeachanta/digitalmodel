@@ -105,12 +105,26 @@ def submerged_weight_n_per_m(
     contents_density_kg_m3: float,
     seawater_density_kg_m3: float,
 ) -> float:
-    """Submerged weight per metre [N/m]; ``inner_strings`` holds (OD, wall) in m from outside in."""
+    """Return immersed weight [N/m] for concentric strings in any order.
+
+    Dimensions in metres and steel and seawater densities must be finite
+    and positive. Contents density may also be zero. Each wall is thinner
+    than half its OD. Inner strings are (OD, wall) pairs with clearance
+    inside the next larger bore, or an empty sequence.
+    """
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    pairs = validate.finite_values("inner_strings", inner_strings)
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
+        raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     outer_steel = _annulus_area(outer_diameter_m, wall_thickness_m)
     inner_steel = 0.0
     available = bore_d
-    for od, wall in inner_strings:
+    for od, wall in sorted(pairs.tolist(), reverse=True):
         if od >= available:
             raise ValueError(f"inner string OD {od} m does not fit the {available} m bore")
         inner_steel += _annulus_area(od, wall)

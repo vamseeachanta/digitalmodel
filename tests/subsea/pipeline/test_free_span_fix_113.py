@@ -26,7 +26,7 @@ def case(length, layers=(), gap=.5, depth=100):
 
 
 def test_half_precision_fatigue():
-    # C203 (2011) Table 2-2, F in seawater with CP.
+    # F in seawater with CP. C203 (2011) Table 2-2 assumed pending verification.
     fatigue = SpanFatigueDamage(pipe(), np.float16(1), np.float16(100))
     # NumPy weak scalar promotion otherwise keeps the calculation in float16.
     assert type(fatigue._fn) is float
@@ -50,7 +50,7 @@ def test_boolean_fatigue(fn, stress):
 
 
 def test_wave_waiver_boundary():
-    # F105 (2006) 2.3.6, Uc = 2 Uw.
+    # Uc = 2 Uw. F105 (2006) Sec. 2.3.6 assumed pending verification.
     inp = pipe(current_velocity_ms=.6, wave_velocity_ms=.3)
     modes = [SpanMode(4, direction, 60) for direction in ("IL", "CF")]
     assert modal_screening(inp, modes).wave_fatigue_check_required
@@ -80,7 +80,8 @@ def onset(inp, f):
 
 
 def test_vertical_sag_with_tension():
-    # PET Eq. 4.18, pinned, delta/D = 1 and Se/Pcr = .03.
+    # PET Eq. 4.18 adds the pinned sag term (C3 = .8) at delta/D = 1
+    # and Se/Pcr = .03. Zero in-line sag contribution is a model assumption.
     inp = pipe(sag_m=.30, effective_axial_force_N=9311.849, current_velocity_ms=.18)
     f = SpanNaturalFrequency(inp).compute()
     base = 9.87 / (2 * math.pi * 900) * math.sqrt(28304627 / 229.411)
@@ -104,7 +105,7 @@ def test_mutable_geometry():
     calc = SpanNaturalFrequency(inp)
     inp.seabed_gap_m, inp.span_length_m = .03, 31
     f = calc.compute()
-    # Added mass coefficient .68 + 1.6 / 1.5 (F105 2006 Sec. 6.9.1).
+    # Ca = .68 + 1.6 / 1.5. F105 (2006) Sec. 6.9.1 assumed pending verification.
     assert f.m_effective_kgm == pytest.approx(283.509, abs=.001)
     assert f.fn_CF_hz == pytest.approx(.516487, abs=1e-6)
     assert onset(inp, f).screening_flags().cf_viv_onset

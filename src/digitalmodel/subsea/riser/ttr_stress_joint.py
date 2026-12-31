@@ -70,16 +70,14 @@ TAPERED_JOINT_NOT_ESTABLISHED = (
 TAPERED_JOINT_AXIAL_NOT_ESTABLISHED = (
     TAPERED_JOINT_NOT_ESTABLISHED[0],
     "Stress concentration at the joint ends and an allowable stress in the joint are not established; "
-    "the combined stress is axial plus bending at the extreme fibre, without hoop or radial stress; "
-    "the water surface is taken at the riser top (no in-air length).",
+    "the combined stress is axial plus bending at the extreme fibre, without hoop or radial stress.",
 ) + TAPERED_JOINT_NOT_ESTABLISHED[2:]
 
 #: Gaps when hoop, radial and von Mises stress in the joint are reported.
 TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED = (
     TAPERED_JOINT_NOT_ESTABLISHED[0],
     "Stress concentration at the joint ends, an allowable stress in the joint and the von Mises "
-    "utilisation against it are not established; the water surface is taken at the riser top "
-    "(no in-air length).",
+    "utilisation against it are not established.",
 ) + TAPERED_JOINT_NOT_ESTABLISHED[3:]
 
 #: Gaps when the von Mises utilisation against a caller allowable is reported.
@@ -87,7 +85,7 @@ TAPERED_JOINT_UTILISATION_NOT_ESTABLISHED = (
     TAPERED_JOINT_NOT_ESTABLISHED[0],
     "The allowable stress and the stress concentration factors at the joint ends are caller inputs "
     "(assumed); the factors act on the axial and bending stress only, and without them the joint ends "
-    "carry the nominal stress; the water surface is taken at the riser top (no in-air length).",
+    "carry the nominal stress.",
 ) + TAPERED_JOINT_NOT_ESTABLISHED[3:]
 
 _MIN_INTERVALS = 400
@@ -306,7 +304,8 @@ def screen_ttr_tapered_stress_joint(
     ``seawater_density_kg_m3``, ``minimum_tension_factor``,
     ``stroke_capacity_m``, ``stress_joint_length_m`` (shorter than the riser)
     and ``stress_joint_base_wall_thickness_m`` (at least the riser wall) are
-    finite and positive; ``contents_density_kg_m3`` is finite and
+    finite and positive. Water depth ``water_depth_m`` is finite and positive
+    when supplied and defaults to the riser length. ``contents_density_kg_m3`` is finite and
     nonnegative; ``top_offset_m`` and ``current_load_n_per_m`` are finite and
     of either sign; exactly one of ``top_tension_n`` and ``tension_factor``
     is given, finite and positive; ``inner_strings`` is empty or (OD, wall)
@@ -347,7 +346,7 @@ def screen_ttr_tapered_stress_joint(
     if inner_strings is None or isinstance(inner_strings, (str, bytes)):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got {inner_strings!r}")
     pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     if (pairs <= 0).any():
         raise ValueError("inner_strings OD and wall must be finite and positive")
@@ -519,6 +518,10 @@ def screen_ttr_tapered_stress_joint(
             not_established=TAPERED_JOINT_PRESSURE_NOT_ESTABLISHED,
         )
         axial.update(extra)
+        axial["not_established"] += (
+            f"The water surface is {depth:g} m above the wellhead. "
+            "External gauge pressure is zero at and above the water surface.",
+        )
     for arr in (z, y, moment, joint_z, joint_od, joint_m, joint_s):
         arr.flags.writeable = False
     return TTRTaperedJointResult(

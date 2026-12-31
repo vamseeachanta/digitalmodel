@@ -1,7 +1,8 @@
 """
 Allowable free span length from the DNV-RP-F105 screening fatigue criteria.
 
-Edition: DNV-RP-F105, February 2006. Two screens are solved for the span length L:
+DNV-RP-F105, February 2006. Clause and table locations are assumed pending
+edition verification. Two screens are solved for the span length L:
 
 1. In-line VIV (Sec. 2.3.3):
        fn_IL / gamma_IL > Uc / (VR_onset_IL D) x (1 - (L/D)/250) / alpha

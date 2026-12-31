@@ -1,7 +1,8 @@
 """
-DNV RP F105 Section 6.8 — Free span natural frequency.
+Free span natural frequency. All F105 clause, table and page locations
+in this module are assumed pending verification against the cited editions.
 
-PET Eq. 4.18, using angular eigenvalues:
+DNV PET v4.1, Eq. 4.18 (PDF page 36), using angular eigenvalues here:
     f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Se/Pcr + Ce × (δ/D)²)
 
 C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
@@ -9,8 +10,9 @@ C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
     fixed-fixed    C1 = 22.4
     fixed-pinned   C1 = 15.42
 
-Vertical sag contributes only in cross-flow. The pinned coefficient is 0.8.
-The fixed and mixed CF coefficients remain model assumptions.
+PET gives the additive terms and pinned C3 = 0.8. This model assumes
+vertical sag acts only in cross-flow (zero in-line coefficient for all
+supports). The fixed and mixed cross-flow coefficients are also assumed.
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ _CA_GAP_LIMIT = 0.8  # e/D at and above which the seabed has no effect
 
 
 def _added_mass_coefficient(e_over_D: float) -> float:
-    """Added mass coefficient Ca at gap ratio e/D, DNV-RP-F105 (2006) Sec. 6.9.1.
+    """Added mass coefficient Ca at gap ratio e/D, DNV-RP-F105 (2006) Sec. 6.9.1 (assumed).
 
     Ca = 0.68 + 1.6 / (1 + 5 e/D) for e/D < 0.8
     Ca = 1 for e/D >= 0.8
