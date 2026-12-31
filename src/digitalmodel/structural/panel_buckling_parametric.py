@@ -125,19 +125,20 @@ def _validate_panel_axes(grades, profiles, **axes):
 
 
 def _build_panel(
-    cfg: PanelSweepConfig, thickness: float, spacing: float, profile: dict
+    plate_length: float, thickness: float, spacing: float, profile: dict
 ) -> StiffenedPanelGeometry:
+    # Widen table scalars before area and inertia products can wrap.
     stiff = StiffenerGeometry(
-        web_height=profile["web_height"],
-        web_thickness=profile["web_thickness"],
-        flange_width=profile["flange_width"],
-        flange_thickness=profile["flange_thickness"],
-        spacing=spacing,
+        web_height=float(profile["web_height"]),
+        web_thickness=float(profile["web_thickness"]),
+        flange_width=float(profile["flange_width"]),
+        flange_thickness=float(profile["flange_thickness"]),
+        spacing=positive("spacing", spacing),
         section_type="tee",
     )
     return StiffenedPanelGeometry(
-        plate_length=cfg.plate_length,
-        plate_thickness=thickness,
+        plate_length=positive("plate_length", plate_length),
+        plate_thickness=positive("plate_thickness", thickness),
         stiffener=stiff,
     )
 
@@ -167,7 +168,7 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
         fy = material.yield_strength
         sigma_x, tau = load
 
-        panel = _build_panel(cfg, thickness, spacing, profile)
+        panel = _build_panel(cfg.plate_length, thickness, spacing, profile)
         res = analyzer.check_panel(
             panel, sigma_x=sigma_x, sigma_y=0.0, tau=tau, gamma_m=cfg.gamma_m
         )
@@ -207,7 +208,7 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
 def utility_curves(
     cfg: PanelSweepConfig,
     ref_spacing: float = REFERENCE_SPACING,
-    ref_profile: str = REFERENCE_PROFILE,
+    ref_profile: str | None = None,
     ref_load: tuple[float, float] = REFERENCE_LOAD,
 ) -> dict:
     """Per-grade chart series at a reference spacing / profile / load.
@@ -215,14 +216,17 @@ def utility_curves(
     For each grade produces ordered series of total utilisation, the three
     component utilisations (plate / column / torsional) and governing mode vs
     plate thickness. Also returns the governing-mode split (counts) over the
-    full sweep.
+    full sweep. With no profile specified, prefer the reference tee and
+    otherwise use the first configured tee. An explicit name must match.
     """
     rows = run_sweep(cfg)
     sigma_x, tau = ref_load
-    profile = next(
-        (p for p in cfg.profiles if p["name"] == ref_profile), cfg.profiles[0]
-    )
-    ref_profile = profile["name"]
+    profiles = {p["name"]: p for p in cfg.profiles}
+    if ref_profile is None:
+        ref_profile = REFERENCE_PROFILE if REFERENCE_PROFILE in profiles else cfg.profiles[0]["name"]
+    if ref_profile not in profiles:
+        raise ValueError(f"unknown ref_profile: {ref_profile!r}")
+    profile = profiles[ref_profile]
 
     curves: dict[str, Any] = {
         "reference": {
@@ -250,7 +254,7 @@ def utility_curves(
         mode_series: list[str] = []
 
         for t in thicknesses:
-            panel = _build_panel(cfg, t, ref_spacing, profile)
+            panel = _build_panel(cfg.plate_length, t, ref_spacing, profile)
             res = analyzer.check_panel(
                 panel, sigma_x=sigma_x, sigma_y=0.0, tau=tau, gamma_m=cfg.gamma_m
             )

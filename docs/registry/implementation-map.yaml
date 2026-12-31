@@ -20085,48 +20085,48 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81
+    file_sha256: 2c101b79cb69b72a85a2fb0e71c5f30b12e634e14d5f1ab9dd8cc678124a0303
   - path: *ad21dec18f1
     symbol: *a8b42a3c232
-    line: 44
+    line: 46
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue_apps
-    file_sha256: 447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81
+    file_sha256: 2c101b79cb69b72a85a2fb0e71c5f30b12e634e14d5f1ab9dd8cc678124a0303
     delegates_to:
     - {path: *ad21dec18f1, symbol: &a28c1281d62 RainflowCounter._rainflow_algorithm}
-    body_sha256: 82c4648b6fd13364b15238dfb5ed6edb90e1248be0ddae8d4ecec78995a9ef5f
+    body_sha256: eea409c74b7e0948fb813597b1a7ded3c9494f17f790c2a471850040354b5fc1
   - path: *ad21dec18f1
     symbol: *a28c1281d62
-    line: 128
+    line: 138
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81
+    file_sha256: 2c101b79cb69b72a85a2fb0e71c5f30b12e634e14d5f1ab9dd8cc678124a0303
     body_sha256: 5effcd217de911a642b866f57c25bf674d283ec5377318ffbeaeed20d7736308
   - path: *ad21dec18f1
     symbol: &a070dafc36b RainflowCounter.export_results
-    line: 214
+    line: 227
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81
-    body_sha256: 6a854f32994a45f13d90b969f2d9e19b423bcb594d98d974d0865b27ef972b9f
+    file_sha256: 2c101b79cb69b72a85a2fb0e71c5f30b12e634e14d5f1ab9dd8cc678124a0303
+    body_sha256: a85e22237829709ff482233957f42c7509c8956d26284b4ae1856f545d31a49a
   - path: *ad21dec18f1
     symbol: rainflow_count
-    line: 247
+    line: 260
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81
+    file_sha256: 2c101b79cb69b72a85a2fb0e71c5f30b12e634e14d5f1ab9dd8cc678124a0303
     body_sha256: 78068d377f78eb276b250499276b88e61a3074e25d5a7e88aa4f30a49aba1a7b
   - path: &a944c46f5fb src/digitalmodel/structural/fatigue_apps/rainflow_counting.py
     symbol: RainflowCounter.process_time_series
@@ -33103,12 +33103,12 @@ rejected_candidates:
   families: *adde808aa94
 - path: *ad21dec18f1
   symbol: RainflowCounter.__init__
-  line: 34
+  line: 36
   reason: *a0957e52299
   families: *adde808aa94
 - path: *ad21dec18f1
   symbol: *a070dafc36b
-  line: 214
+  line: 227
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a944c46f5fb
@@ -50866,21 +50866,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad21dec18f1
   symbol: *a8b42a3c232
-  line: 44
+  line: 46
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad21dec18f1
   symbol: RainflowCounter._aggregate_cycles
-  line: 142
+  line: 152
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad21dec18f1
   symbol: RainflowCounter.get_cycle_statistics
-  line: 177
+  line: 187
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51545,7 +51545,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad21dec18f1
   symbol: RainflowCounter
-  line: 29
+  line: 31
   families:
   - *a71442a175b
   disposition: needs_review

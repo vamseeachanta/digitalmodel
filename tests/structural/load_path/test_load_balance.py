@@ -136,3 +136,39 @@ def test_gap_ranking_cannot_hide_exact_match_behind_nan():
     with pytest.raises(ValueError, match="candidate"):
         explain_gap(12, {"a": 8, "b": float("nan"), "c": 12}, 5)
     assert explain_gap(12, {"a": 8, "c": 12}, 5) == [("c", 0), ("a", 4)]
+
+
+@pytest.mark.parametrize("bad", [b"40", bytearray(b"40"), {40: 10, 60: 20}])
+def test_reaction_readings_are_not_character_codes_or_mapping_keys(bad):
+    # ASCII 52 + 48 and keys 40 + 60 both falsely balance 100.
+    assert not reaction_balance(-100, [40]).ok()
+    with pytest.raises((TypeError, ValueError), match="reactions"):
+        reaction_balance(-100, bad)
+    with pytest.raises((TypeError, ValueError), match="reaction_x"):
+        reaction_balance(-100, [50, 50], 50, bad)
+
+
+@pytest.mark.parametrize("bad", [b"40", {40: 10, 60: 20}])
+def test_strip_and_sling_readings_require_numeric_sequences(bad):
+    # A 40 kN reading against 100 kN leaves a 60 kN deficit.
+    assert load_sharing([40], [100]).a_minus_b == -60
+    with pytest.raises((TypeError, ValueError), match="level_a"):
+        load_sharing(bad, [100])
+    with pytest.raises((TypeError, ValueError), match="level_b"):
+        load_sharing([100], bad)
+    with pytest.raises((TypeError, ValueError), match="strip"):
+        strip_mass_summary([bad])
+
+
+def test_strip_keys_are_not_mass_and_position_pairs():
+    # Iterating the two keys invents 1 + 3 = 4 units of mass.
+    with pytest.raises(TypeError, match="strips"):
+        strip_mass_summary({(1, 2): 30, (3, 4): 70})
+
+
+def test_numeric_buffer_preserves_reaction_values():
+    from array import array
+
+    assert reaction_balance(-100, memoryview(array("d", [60, 40]))).ok()
+    with pytest.raises(TypeError, match="reactions"):
+        reaction_balance(-100, memoryview(b"40"))

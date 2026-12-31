@@ -41,9 +41,11 @@ from dataclasses import dataclass, field
 from math import fsum, isfinite
 from numbers import Real
 
+import numpy as np
+
 
 def _finite(value: float, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
         raise ValueError(f"{field} must be a finite real number")
     try:
         if not isfinite(value):
@@ -192,8 +194,6 @@ def centre_of_gravity_m(totals: MassTotals) -> tuple[float, float, float]:
     """
     if totals.mass_kg <= 0:
         raise ValueError("centre of gravity requires positive mass")
-    import numpy as np
-
     from digitalmodel.floating_wind.fowt_flexible_body import combine_mass_properties
 
     items = totals._items

@@ -56,7 +56,7 @@ class RainflowCounter:
             Tuple of (ranges, counts) arrays
         """
         gate = self.gate_value
-        if gate is not None and (not isinstance(gate, Real) or isinstance(gate, bool)
+        if gate is not None and (not isinstance(gate, Real) or isinstance(gate, (bool, np.timedelta64))
                                  or not np.isfinite(gate) or gate < 0):
             raise ValueError("gate_value must be finite and non-negative")
         if not pd.api.types.is_list_like(time_series) or pd.api.types.infer_dtype(
@@ -203,7 +203,10 @@ class RainflowCounter:
                 'min_mean': 0
             }
         
-        ranges = [c.range_value for c in self.cycles]
+        # Weight the distribution like the exported range histogram.
+        ranges = np.array([c.range_value for c in self.cycles])
+        weights = [c.count for c in self.cycles]
+        mean_range = np.average(ranges, weights=weights)
         means = [c.mean_value for c in self.cycles]
         full_cycles = sum(1 for c in self.cycles if c.count == 1.0)
         half_cycles = sum(1 for c in self.cycles if c.count == 0.5)
@@ -214,11 +217,11 @@ class RainflowCounter:
             'half_cycles': half_cycles,
             'max_range': max(ranges),
             'min_range': min(ranges),
-            'mean_range': np.mean(ranges),
-            'std_range': np.std(ranges),
+            'mean_range': mean_range,
+            'std_range': np.sqrt(np.average((ranges - mean_range) ** 2, weights=weights)),
             'max_mean': max(means),
             'min_mean': min(means),
-            'mean_mean': np.mean(means)
+            'mean_mean': np.average(means, weights=weights)
         }
     
     def export_results(self, filename: str, include_stats: bool = True):
