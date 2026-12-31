@@ -2,8 +2,8 @@
 
 The [module report](index.html) reviews `src/digitalmodel/subsea/vertical_riser`
 and works the joint properties of a synthetic riser joint, a buoyancy joint and
-two auxiliary lines by hand. It records two fixed defects (auxiliary-line bore
-area, unknown Weight Method) and six open findings. The stack-up tensions and
+two auxiliary lines by hand. It records checks on joint geometry, auxiliary contents,
+measured weights and extreme loading. The stack-up tensions and
 the solver model builders are not evaluated.
 
 Rebuild from the repository root:
