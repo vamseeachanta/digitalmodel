@@ -56,15 +56,17 @@ def test_phi_0p1_uses_published_drained_inclination():
     assert result.inclination_factors["iq"] == pytest.approx(0.999565, rel=1e-6)
     assert result.inclination_factors["ic"] == pytest.approx(0.951337, rel=1e-6)
     assert result.shape_factors["sc"] == pytest.approx(1.097683, rel=1e-6)
-    # dc here is dq - (1 - dq)/(Nc tan phi) = 1.038937, not 1 + 0.4 k: 0.06 % on V_ult.
-    assert result.vertical_capacity_kn == pytest.approx(482.148, abs=0.001)
-    assert result.vertical_capacity_kn == pytest.approx(PUBLISHED_PHI_0P1_KN, rel=1e-3)
+    assert result.depth_factors["dc"] == pytest.approx(1.04, rel=1e-12)
+    assert result.vertical_capacity_kn == pytest.approx(PUBLISHED_PHI_0P1_KN, abs=0.001)
 
 
 def test_drop_from_phi_zero_matches_published_method():
-    """The published method falls by 0.830 %; the module falls by 0.905 %."""
+    """The published method falls by 0.830 %; the module falls by 0.846 %.
+
+    The module applies 1 - i'c as a product at phi = 0 (0.02 % above the additive form).
+    """
     published_step = PUBLISHED_PHI_0P1_KN / PUBLISHED_PHI_0_KN - 1.0
     module_step = _drained(0.1).vertical_capacity_kn / _drained(0.0).vertical_capacity_kn - 1.0
     assert published_step == pytest.approx(-0.00830, abs=1e-5)
-    assert module_step == pytest.approx(-0.00905, abs=1e-5)
+    assert module_step == pytest.approx(-0.00846, abs=1e-5)
     assert module_step < 0.0 and published_step < 0.0

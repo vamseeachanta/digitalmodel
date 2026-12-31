@@ -893,27 +893,26 @@ cases:
     sliding = 1000 tan 30 = 577.350269 kN.
 
 - id: mudmat-drained-embedded-cohesion
-  assumed: true  # the drained depth factor dq is confirmed by one public source only
+  assumed: true  # dq is confirmed by one public source only; the dc = 1 + 0.4 k source is not confirmed (#6300)
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   kwargs: {width_b_m: 3.0, length_l_m: 12.0, embedment_depth_m: 1.5, condition: drained,
            friction_angle_deg: 35.0, effective_cohesion_kpa: 5.0, submerged_unit_weight_kn_m3: 10.0,
            vertical_load_kn: 3000.0}
   outputs: {q: q_ult_kpa, V: vertical_capacity_kn, H: sliding_capacity_kn, dq: depth_factors.dq, dc: depth_factors.dc}
-  expected: {q: 1427.498470440, V: 51389.94493580, H: 2280.622614630, dq: 1.127323677080, dc: 1.131266063640}
+  expected: {q: 1446.210467214, V: 52063.57681971, H: 2280.622614630, dq: 1.127323677080, dc: 1.2}
   tolerance: {rel: 1.0e-9}
   units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
           effective_cohesion_kpa: kPa, submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN,
           q: kPa, V: kN, H: kN, dq: "-", dc: "-"}
   source:
     type: textbook
-    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = dq - (1 - dq)/(Nc tan phi); De Beer shape factors (the module's stated set)
+    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = 1 + 0.4 k with k = D/B for D/B <= 1 (source not confirmed, assumed; #6300); De Beer shape factors (the module's stated set)
   hand_calculation: >-
     B/L = 0.25; sc = 1 + 0.25 x 33.296091/46.123599 = 1.180472; sq = 1 + 0.25 tan 35 = 1.175052; sgamma = 0.9;
-    D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; dc = dq - (1 - dq)/(46.123599 x
-    0.700208) = 1.131266. q = 5 x 46.123599 x
-    1.180472 x 1.131266 + 15 x 33.296091 x 1.175052 x 1.127324 + 0.5 x 10 x 3 x 33.920950 x 0.9 =
-    1427.498470 kPa; V = x 36 = 51389.944936 kN; sliding = 3000 tan 35 + 5 x 36 = 2280.622615 kN.
+    D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; k = 0.5, dc = 1 + 0.4 x 0.5 = 1.2.
+    q = 5 x 46.123599 x 1.180472 x 1.2 + 15 x 33.296091 x 1.175052 x 1.127324 + 0.5 x 10 x 3 x 33.920950 x 0.9
+    = 326.685729 + 661.591912 + 457.932826 = 1446.210467 kPa; V = x 36 = 52063.576820 kN; sliding = 3000 tan 35 + 5 x 36 = 2280.622615 kN.
 
 - id: mudmat-drained-horizontal
   assumed: true  # the drained inclination exponent 5 is confirmed by one public source only
@@ -1274,18 +1273,18 @@ cases:
   function: digitalmodel.geotechnical.py_curves:soft_clay_py
   call: digitalmodel.geotechnical.py_curves:soft_clay_py
   args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [5.0, 8.0, 0.02, 0.5]}]
-  kwargs: {depth_m: 2.0, diameter_m: 2.0, displacements_m: [0.0, 1.5], cyclic: true}
+  kwargs: {depth_m: 2.0, diameter_m: 2.0, displacements_m: [0.0, 1.5], cyclic: true, api_xr_minimum: false}
   outputs: {zr: transition_depth_m, p_15y50: curve.resistances.1}
   expected: {zr: 3.243243243243, p_15y50: 29.748}
   tolerance: {rel: 1.0e-9}
-  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", zr: m, p_15y50: kN/m}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", api_xr_minimum: "-", zr: m, p_15y50: kN/m}
   source:
     type: standard
-    ref: Matlock (1970) OTC 1204 as reproduced in BOEM report Gilbert et al. (2015), Design of Wind Turbine Monopiles for Lateral Loads; API RP 2A-WSD Sec. 6.8.2, Eq. 6.8.2-2 (no lower limit on XR). OpenPile matlock_1970 adds its own floor max(XR, 2.5 D)
+    ref: Matlock (1970) OTC 1204 as given in FHWA/RD-85/106 (March 1986) Eqs. 3.22-3.23 (no lower limit on XR), run with api_xr_minimum=false. API RP 2A-WSD Sec. 6.8.2 recommends a minimum XR of about 2.5 D, which soft_clay_py applies by default
   hand_calculation: >-
     XR = 6 x 2/(8 x 2/5 + 0.5) = 12/3.7 = 3.243243 m (< 2.5 D = 5 m). pu = (3 + 8 x 2/5 + 0.5 x 2/2)
     x 5 x 2 = (3 + 3.2 + 0.5) x 10 = 67 kN/m (< 9 c D = 90). y50 = 0.1 m; at y = 15 y50, p = 0.72 x 67 x
-    2/3.243243 = 29.748 kN/m. With XR raised to 5 m the value is 19.296 kN/m (35 % lower).
+    2/(12/3.7) = 29.748 kN/m. With XR raised to 5 m the value is 19.296 kN/m (35 % lower).
 
 - id: py-int64-depth
   function: digitalmodel.geotechnical.py_curves:soft_clay_py

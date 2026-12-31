@@ -40,13 +40,13 @@ HAND_CELLS = [
     ("H4 sand, H and M across B", "sand_loads_B",
      {"B": 5.0, "L_B": 2.0, "phi": 35.0, "V": 10000.0, "h": 0.1, "e": 0.25}, 27431.71),
     ("H5 c'-phi soil with H", "cphi_loads",
-     {"phi": 20.0, "c": 20.0, "B": 5.0, "V": 1000.0, "h": 0.1}, 20872.99),
+     {"phi": 20.0, "c": 20.0, "B": 5.0, "V": 1000.0, "h": 0.1}, 20917.07),
     ("H6 clay, base slides", "clay_loads_B",
      {"B": 1.0, "L_B": 1.0, "su": 5.0, "V": 100.0, "h": 0.1, "e": 0.0}, 0.0),
     ("H7 break: phi 0", "cphi_loads", {"phi": 0.0, "c": 1.0, "B": 5.0, "V": 100.0, "h": 0.05},
      486.5530),
     ("H7 break: phi 0.1", "cphi_loads", {"phi": 0.1, "c": 1.0, "B": 5.0, "V": 100.0, "h": 0.05},
-     482.1480),
+     482.4347),
 ]
 
 DECKHAND_PAIRS = {
@@ -153,7 +153,29 @@ def _k_held() -> bool:
     """True if the module still holds Hansen's k at 1 for D/B' > 1 (before #6073)."""
     from digitalmodel.geotechnical import mudmat
 
-    return mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+    return mudmat._depth_factors(0.0, 2.0, 1.0)["dc"] == 1.4
+
+
+def _dc_hansen() -> bool:
+    """True if the module's drained dc is 1 + 0.4 k for phi' > 0 (#6300)."""
+    from digitalmodel.geotechnical import mudmat
+
+    return mudmat._depth_factors(30.0, 1.0, 2.0)["dc"] == 1.2
+
+
+def recorded_dc_is_old(cell) -> bool:
+    """A recorded tool cell whose dc used dq - (1 - dq)/(Nc tan phi'): drained, phi' > 0, D > 0.
+
+    The tool outputs were recorded before #6300. Such a cell is compared without dc
+    while c' = 0 (dc then multiplies a zero term), and skipped when c' > 0.
+    """
+    spec = mb.SPECS[cell["table"]]
+    p = {**spec["fixed"], **cell["inputs"]}
+    return spec["condition"] == "drained" and p.get("phi", 0.0) > 0 and p.get("D", 0.0) > 0
+
+
+def recorded_cohesion(cell) -> float:
+    return {**mb.SPECS[cell["table"]]["fixed"], **cell["inputs"]}.get("c", 0.0)
 
 
 def _deckhand(tables_rows, k_held=None):
@@ -161,10 +183,13 @@ def _deckhand(tables_rows, k_held=None):
 
     The tool outputs were recorded while the tool held k = 1 for D/B' > 1. Once
     the module uses k = arctan(D/B') there (#6073), a cell with D >= B' is not
-    compared, and is listed under ``skipped`` with the reason.
+    compared, and is listed under ``skipped`` with the reason. They were also
+    recorded before #6300 changed the drained dc to 1 + 0.4 k: see
+    :func:`recorded_dc_is_old`.
     """
     if k_held is None:
         k_held = _k_held()
+    dc_new = _dc_hansen()
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
     out, skipped, worst = [], [], 0.0
     for c in doc["cells"]:
@@ -176,11 +201,21 @@ def _deckhand(tables_rows, k_held=None):
                             "reason": "D >= B': module uses k = arctan(D/B') (#6073), "
                                       "the recorded tool output holds k = 1"})
             continue
+        old_dc = dc_new and recorded_dc_is_old(c)
+        if old_dc and recorded_cohesion(c) > 0:
+            skipped.append({"table": c["table"], "inputs": c["inputs"],
+                            "tool_vcap_kn": c["vertical_capacity_kn"],
+                            "table_vcap_kn": row["vcap_kn"],
+                            "reason": "c' > 0: module uses dc = 1 + 0.4 k (#6300), "
+                                      "the recorded tool output uses dq - (1 - dq)/(Nc tan phi')"})
+            continue
         rel = 0.0
         for col, key in DECKHAND_PAIRS.items():
             t, v = row[col], c[key]
             rel = max(rel, abs(t - v) / abs(v) if v else abs(t - v))
         for col, key in FACTOR_PAIRS.items():
+            if old_dc and col == "dc":
+                continue
             t, v = row[col], c["factors"][key]
             rel = max(rel, abs(t - v) / abs(v) if v else abs(t - v))
         worst = max(worst, rel)

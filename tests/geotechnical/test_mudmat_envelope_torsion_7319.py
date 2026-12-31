@@ -119,4 +119,6 @@ def test_envelope_at_and_just_below_pure_torsion():
     # At exactly T_max any positive H is outside, even if the loss is sub-ulp.
     case = {"case_id": "pure", "method": "test", "geometry": BASE, "soil": CLAY,
             "load_case": dict(vertical_kn=1000, horizontal_kn=1e-6, moment_knm=0, torsion_knm=limit)}
-    assert evaluate_case(case)["status"] == "fail"
+    case["resistance_factors"] = {"sliding": 1.0, "bearing": 1.0, "source": "unity check"}
+    result = evaluate_case(case)
+    assert result["status"] == result["status_factored"] == "fail"
