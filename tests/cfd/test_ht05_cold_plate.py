@@ -124,3 +124,18 @@ def test_write_interval_from_yaml(tmp_path):
     ht05.build(tmp_path, CFG, "extra_fine")
     text = (tmp_path / "system/controlDict").read_text()
     assert f"writeInterval {CFG['write_interval']};" in text and "purgeWrite 1;" in text
+
+
+def test_stored_study_reproduces_from_the_grids():
+    """The stored grid study is htlib.gci on the three finest stored grids; HT-05 passes on them."""
+    rec = json.loads((ht05.DOC / "results.json").read_text(encoding="utf-8"))
+    names = ht05.study_grids(rec["grids"])
+    assert rec["study_grids"] == names == ["medium", "fine", "extra_fine"]
+    cells = [rec["grids"][g]["manifest"]["cells"] for g in names]
+    again = ht05.ht.gci(cells, [rec["grids"][g]["r_junction_to_inlet_k_w"] for g in names])
+    stored = rec["grid_study"]["r_junction_to_inlet"]
+    assert stored["status"] == again["status"] == "monotone"
+    assert stored["observed_order"] == pytest.approx(again["observed_order"], rel=1e-3)  # stored to six digits
+    assert stored["uncertainty_pct"] == pytest.approx(again["uncertainty_pct"], rel=1e-3)
+    assert stored["uncertainty_pct"] == pytest.approx(0.502, abs=0.001)  # limit 2 %
+    assert all(rec["checks_on_fine_grid"].values())

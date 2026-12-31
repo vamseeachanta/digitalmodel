@@ -37,8 +37,8 @@ The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah 
 
 ## 3. Conditions before running
 
-- **HT-05 passes on the fine grid.** It is the check of the resolved method against theory (runs/ht-05-gpu-cold-plate).
-- **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6 or 9 cells across a channel loses 12.9, 6.3 and 2.9 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). HT-06's resolved grids (4, 6, 8 across) carry the same deficit: −13.7, −7.2 and −4.4 % for its 0.3 mm channel. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
+- **HT-05 passes.** Met on 31 December 2026 on four grids: resistance grid uncertainty 0.50 %, pressure drop −2.1 % against Shah and London. It is the check of the resolved method against theory, not hardware (runs/ht-05-gpu-cold-plate).
+- **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6, 9 or 13 cells across a channel loses 12.9, 6.3, 2.9 and 1.4 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). HT-06's resolved grids (4, 6, 8 across) carry the same deficit: −13.7, −7.2 and −4.4 % for its 0.3 mm channel. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
 - **The measured accuracy is stated with the table.** On the one measured water case (HT-03), this method's thermocouple temperatures are 1 to 14 % high and its pressure drop 23 to 29 % high. Neither miss has an identified cause. Until a measured cold-plate curve is available, the table is a model-to-model product and carries that band.
 
 ## Continual improvement

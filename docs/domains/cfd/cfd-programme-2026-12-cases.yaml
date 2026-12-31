@@ -196,7 +196,7 @@ cases:
     solver: chtMultiRegionSimpleFoam
     model: laminar water, copper, interface layer, die
     kernel: steady_cht
-    cells_million: [0.24, 0.81, 2.7]
+    cells_million: [0.24, 0.81, 2.7, 8.1]
     iterations_or_steps: 4000
     memory_gb_largest: 6.8
     run_hours_all_grids_estimate:
@@ -207,9 +207,10 @@ cases:
     benchmark: Resistance network and Shah and London friction (draft PR 4745)
     pass_criterion: Grid uncertainty on junction-to-inlet resistance at most 2 %; pressure drop within 5 % of Shah
       and London with entrance loss (it is -17 % on the coarse grid); heat balance within 0.5 %
-    status: 'run 31 Dec 2026, three grids: not passed. Grid uncertainty on resistance 3.8 % (no observed order, limit 2 %);
-      pressure drop -4.2 % against Shah and London on the fine grid (the coarse -17 % is the grid: 4 cells across the channel);
-      heat balance 0.001 %; resistance 0.4 % below the hand network; see runs/ht-05-gpu-cold-plate'
+    status: 'run 31 Dec 2026, four grids: passed. Grid uncertainty on resistance 0.50 % on medium, fine and extra fine
+      (observed order 1.82, limit 2 %; 3.8 % with no order on the coarser three); pressure drop -2.1 % against Shah
+      and London on the extra-fine grid (limit 5 %); heat balance 0.001 %; resistance 0.01 % below the hand network;
+      see runs/ht-05-gpu-cold-plate'
     first_ten_order: 5
   - id: HT-06
     case_class: chip_cooling

@@ -73,7 +73,15 @@
    "fv_flow_over_exact": 1.0146491650572054,
    "developed_dp_error_pct": -1.4437665314965709,
    "expected_dp_pa": 549.0117881727436,
-   "expected_error_against_shah_london_pct": -1.2892415805852209
+   "expected_error_against_shah_london_pct": -1.2892415805852209,
+   "cfd_dp_pa": 544.631,
+   "developed_on_this_grid_pa": 489.48412624180224,
+   "entrance_part_pa": 55.14687375819773,
+   "entrance_part_over_k_inf_term": 0.9264075216354735,
+   "r_wetted_to_inlet_k_w": 0.0214947,
+   "r_wetted_to_inlet_corrected_k_w": 0.021688160956040765,
+   "r_total_k_w": 0.0726433,
+   "r_total_corrected_k_w": 0.07283676095604075
   }
  }
 }

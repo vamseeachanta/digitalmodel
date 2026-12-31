@@ -10,15 +10,15 @@
 
 Table 1. Fine grids, whole plate at 1000 W. Resistance is the mean heater temperature minus the inlet temperature, per watt. Details in [results.md](results.md).
 
-This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass, and neither has passed yet. No measured curve for this design was available for the comparison.
+This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass. HT-05 passed on 31 December 2026 (four grids); HT-03 has not passed. No measured curve for this design was available for the comparison.
 
 **What the resolved reference is worth (31 Dec 2026, after the HT-05 and HT-03 work).**
 
 | Quantity | Worth | Evidence |
 |---|---|---|
-| Resistance, resolved | Numerically converged. Its accuracy against hardware is not established better than the HT-03 band, where the method reads 1 to 14 % high | Resolved grid change 0.07 % or less (Section 2). HT-05: same solver and settings, fine grid 0.4 % from the hand network, but grid uncertainty 3.8 % against a 2 % limit, all of it in the convective part. HT-03: thermocouple rises 1 to 14 % above measurement, cause not identified, same miss as the paper's own model |
+| Resistance, resolved | Numerically converged. Its accuracy against hardware is not established better than the HT-03 band, where the method reads 1 to 14 % high | Resolved grid change 0.07 % or less (Section 2). HT-05: same solver and settings, passed: 0.01 % from the hand network on its finest grid, grid uncertainty 0.50 % against a 2 % limit once every direction was refined by one ratio. HT-03: thermocouple rises 1 to 14 % above measurement, cause not identified, same miss as the paper's own model |
 | Resistance, porous against resolved | Holds: within 0.72 % | A model-to-model comparison, unaffected by the points above |
-| Pressure drop, resolved fin block | Low by a known amount in its channel part: −4.4 % on the fine grid (8 cells across a 0.3 mm channel) | The closed form of `scripts/cfd/heat_transfer/ht05_closed_form.py` on HT-06's cells (4, 6, 8 across; 10, 15, 20 up) gives −13.7, −7.2 and −4.4 % developed friction. That predicts refinement steps of +7.6 and +3.0 %; the fin block shows +4.7 to +5.7 and +3.5 to +4.0 %. HT-05 shows the same deficit and recovers Shah and London to 1.7 % by extrapolation |
+| Pressure drop, resolved fin block | Low by a known amount in its channel part: −4.4 % on the fine grid (8 cells across a 0.3 mm channel) | The closed form of `scripts/cfd/heat_transfer/ht05_closed_form.py` on HT-06's cells (4, 6, 8 across; 10, 15, 20 up) gives −13.7, −7.2 and −4.4 % developed friction. That predicts refinement steps of +7.6 and +3.0 %; the fin block shows +4.7 to +5.7 and +3.5 to +4.0 %. HT-05 shows the same deficit and recovers Shah and London to 0.3 % by extrapolation over its three finest grids |
 | Pressure drop, against hardware | Not established | HT-03 reads 23 to 29 % above measurement. One change at a time, only a channel width some 5 % above the drawing, with a sharp-edged inlet loss, brings it within 10 %; that is not documented in the source |
 
 Table 1a. The resolved reference, quantity by quantity.

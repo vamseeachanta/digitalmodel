@@ -1,67 +1,85 @@
-# HT-05: GPU cold plate, 700 W, three-grid study
+# HT-05: GPU cold plate, 700 W, four-grid study
 
-**Answer. HT-05 does not pass yet. Pressure drop and heat balance meet their limits on the fine grid; grid uncertainty on the junction-to-inlet resistance does not.**
+**Answer. HT-05 passes. On the three finest grids the junction-to-inlet resistance converges at an observed order of 1.82, and its grid uncertainty is 0.50 % against the 2 % limit (it was 3.8 %, with no order, on the three coarser grids). On the finest grid the pressure drop is 2.1 % below Shah and London against a 5 % limit, and the heat balance closes to 0.001 % against 0.5 %.**
 
-| Criterion | Limit | Result |
-|---|---|---|
-| Grid uncertainty on junction-to-inlet resistance | 2 % | **not met**: 3.8 % (no observed order, so 3 × the 1.28 % spread of the three grids) |
-| Channel pressure drop against Shah and London with K(∞), fine grid | 5 % | met: −4.2 % (532.6 against 556.2 Pa) |
-| Heat balance, fine grid | 0.5 % | met: 0.001 % |
+| Criterion | Limit | Before: coarse, medium, fine (30 Dec) | Now: medium, fine, extra fine (31 Dec) |
+|---|---|---|---|
+| Grid uncertainty on junction-to-inlet resistance | 2 % | not met: 3.8 % (no observed order, 3 × spread) | **met: 0.50 %** (GCI, observed order 1.82) |
+| Channel pressure drop against Shah and London with K(∞), finest grid | 5 % | met: −4.2 % (532.6 against 556.2 Pa) | **met: −2.1 %** (544.6 against 556.2 Pa) |
+| Heat balance, finest grid | 0.5 % | met: 0.001 % | **met: 0.001 %** |
 
-Table 1. Programme limits (case list, HT-05) and the runs of 30 to 31 December 2026.
+Table 1. Programme limits (case list, HT-05), unchanged, and the runs of 30 and 31 December 2026. The pass criteria and the choice of grids were fixed before the fourth run (Section 7).
 
-- **The resistance is close to the hand network.** On the fine grid it is 0.07236 K/W, 0.4 % below the network value of 0.07265 K/W.
-- **The resistance limit fails on one part only.** The die and the interface layer give the same resistance to five digits on all three grids. Copper conduction scatters within 1.1 %. The wetted-wall-to-water part rises by 2.2 % and then 1.9 % with each refinement, so no order of convergence can be observed.
-- **The cause is the grid across the 0.6 mm channel.** On 4, 6 and 9 cells across, the same second-order stencil over-predicts the developed Nusselt number by 6.5, 3.7 and 1.8 % (closed form, Section 3). Corrected by those amounts, the three totals agree within 0.33 %: 0.07276, 0.07252 and 0.07275 K/W. The correction is an estimate, because the closed form heats four walls and the plate heats three, through fins. It is not used for the verdict.
-- **The coarse pressure drop was 17 % under Shah and London because of the grid alone.** 11.5 points come from too few cells across the channel. The developed-flow solution on the same 4 × 12 cells gives exactly that deficit. The remaining 5.4 points come from the entrance increment, of which the coarse grid resolves half. Both parts shrink as the grid is refined: −8.7 % on the medium grid and −4.2 % on the fine grid. The extrapolated value, 565.6 Pa, is 1.7 % above Shah and London.
-- **Next step, under way.** A fourth grid with 13 cells across a channel, the fine grid refined by 13/9 in every direction, should give an observable order on the resistance. Its set-up and the result it must show to pass are fixed in Section 7, before the run.
+- **The resistance agrees with the hand network.** On the extra-fine grid it is 0.07264 K/W, 0.01 % below the network value of 0.07265 K/W. Extrapolated to zero cell size it is 0.07294 K/W, 0.39 % above the network.
+- **The pressure drop agrees with theory.** The extrapolated value, 557.9 Pa, is 0.31 % above Shah and London (556.2 Pa). The 2.1 % deficit on the extra-fine grid is the grid: the closed form gives −1.3 % for the developed flow on 13 cells across, and the rest is the entrance increment, of which this grid resolves 93 %.
+- **Why the order appeared.** The extra-fine grid refines the fine grid by 13/9 in every direction. Each resistance step about halves: 0.84 % from medium to fine and 0.39 % from fine to extra fine. The wetted-wall-to-water part, which showed order 0.21 on the coarser three grids, now shows 1.88.
+- **No miss remains against a limit.** What is not shown here is accuracy against hardware: HT-05 checks the method against theory (Section 6).
 
 ## 1. Case
 
 Half of a skived-copper cold plate under a 26 × 31 mm die at 700 W (350 W in the half model). There are 40 channels, each 0.6 mm wide and 3 mm high, with fins 0.400 mm thick; the plate is 50 mm long, with a 2.000 mm base and a 0.100 mm interface layer at 5 W/(m K). Water enters at 30 °C and 1.5 L/min; the channel Reynolds number is 461 (laminar). The model is solved with `chtMultiRegionSimpleFoam` (OpenFOAM v2606, build `_481094f-20260618`), steady, with constant water properties. All inputs are in [case.yaml](case.yaml), and the case is built by `scripts/cfd/heat_transfer/ht05_cold_plate.py`.
 
-| Grid | Cells | Across a channel × up a fin | Along the flow | Solver time, 6 ranks |
-|---|---:|---|---:|---:|
-| Coarse | 240 180 | 4 × 12 | 100 | 0.36 h |
-| Medium | 809 490 | 6 × 18 | 150 | 1.20 h |
-| Fine | 2 644 065 | 9 × 27 | 225 | 3.07 h |
+| Grid | Cells | Across a channel × up a fin | Along the flow | Solver time, 6 ranks | In the grid study |
+|---|---:|---|---:|---:|---|
+| Coarse | 240 180 | 4 × 12 | 100 | 0.36 h | no |
+| Medium | 809 490 | 6 × 18 | 150 | 1.20 h | yes |
+| Fine | 2 644 065 | 9 × 27 | 225 | 3.07 h | yes |
+| Extra fine | 8 053 500 | 13 × 39 | 325 | 8.47 h | yes |
 
 Table 2. Grids. Each run went 4000 iterations from a uniform start.
 
-**Die edge (corrected).** On the earlier fine grid the die edge, 15.500 mm from the symmetry plane, fell in the middle of a cell of a 9-cell channel. The die was then 15.533 mm wide, 0.2 % too wide. The builder now puts a grid line on the edge, splitting that channel into 5 + 5 cells. The coarse and medium meshes are unchanged. The fine grid has one more column of cells, 2 644 065 instead of 2 634 840. The die resistance is now identical on all three grids.
+**Which three grids, and why.** The study uses the three finest grids: medium, fine and extra fine. This was fixed before the fourth run (Section 7) and is coded in `study_grids`. Three reasons:
+
+- The coarse grid lies outside the range where the error falls as a power of cell size. With 4 cells across a channel the stencil over-predicts the developed Nusselt number by 6.5 % and under-predicts the friction by 12.9 % (Section 3), and on coarse, medium and fine no order appears in the resistance.
+- The finer pair keeps the ratio the same in every direction (13/9), and the effective refinement ratios of the three grids are close: 1.484 and 1.450.
+- The finest grid is the one the checks are made on, so the uncertainty belongs to it.
+
+The coarse grid stays in the record and the figure. On coarse, medium and fine the result is unchanged from before: 3.8 % with no observed order.
+
+**Die edge.** The die edge, 15.500 mm from the symmetry plane, lies on a grid line on every grid. On the fine grid it splits a channel into 5 + 5 cells, and on the extra-fine grid into 7 + 7. The die resistance is the same to five digits on all four grids.
 
 ## 2. Results
 
-| Quantity | Coarse | Medium | Fine | Reference |
-|---|---:|---:|---:|---:|
-| Channel pressure drop (Pa) | 462.4 | 507.7 | 532.6 | 556.2 (Shah and London with K(∞)) |
-| Against the reference | −16.9 % | −8.7 % | −4.2 % | |
-| Wall friction over the channel section (Pa) | 445.2 | 483.4 | 504.1 | 496.7 (developed, no entrance) |
-| Junction-to-inlet resistance, mean (K/W) | 0.07143 | 0.07176 | 0.07236 | 0.07265 (hand network) |
-| Against the network | −1.7 % | −1.2 % | −0.4 % | |
-| Die | 0.00716 | 0.00716 | 0.00716 | |
-| Interface layer | 0.02481 | 0.02481 | 0.02481 | |
-| Copper base and fins | 0.01899 | 0.01887 | 0.01908 | |
-| Wetted wall to inlet water | 0.02048 | 0.02092 | 0.02131 | |
-| Junction maximum to inlet (K/W) | 0.07942 | 0.08084 | 0.08201 | |
-| Junction mean / maximum (°C) | 80.00 / 85.60 | 80.23 / 86.59 | 80.65 / 87.41 | |
-| Heat balance | 0.0005 % | 0.0006 % | 0.0009 % | |
+| Quantity | Coarse | Medium | Fine | Extra fine | Reference |
+|---|---:|---:|---:|---:|---:|
+| Channel pressure drop (Pa) | 462.4 | 507.7 | 532.6 | 544.6 | 556.2 (Shah and London with K(∞)) |
+| Against the reference | −16.9 % | −8.7 % | −4.2 % | −2.1 % | |
+| Wall friction over the channel section (Pa) | 445.2 | 483.4 | 504.1 | 514.2 | 496.7 (developed, no entrance) |
+| Junction-to-inlet resistance, mean (K/W) | 0.07143 | 0.07176 | 0.07236 | 0.07264 | 0.07265 (hand network) |
+| Against the network | −1.7 % | −1.2 % | −0.4 % | −0.01 % | |
+| Die | 0.00716 | 0.00716 | 0.00716 | 0.00716 | |
+| Interface layer | 0.02481 | 0.02481 | 0.02481 | 0.02481 | |
+| Copper base and fins | 0.01899 | 0.01887 | 0.01908 | 0.01918 | |
+| Wetted wall to inlet water | 0.02048 | 0.02092 | 0.02131 | 0.02149 | |
+| Junction maximum to inlet (K/W) | 0.07942 | 0.08084 | 0.08201 | 0.08252 | |
+| Junction mean / maximum (°C) | 80.00 / 85.60 | 80.23 / 86.59 | 80.65 / 87.41 | 80.85 / 87.77 | |
+| Heat balance | 0.0005 % | 0.0006 % | 0.0009 % | 0.0013 % | |
 
-Table 3. Settled values: the mean of the last 500 iterations. No monitor drifted over that window (largest drift 0.0 %), and every value had settled by iteration 500. The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
+Table 3. Settled values: the mean of the last 500 iterations. No monitor drifted over that window (largest drift 0.0 %, limit 0.1 %), and every value had settled by iteration 500. The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
 
-| Quantity | Behaviour | Observed order | Uncertainty, fine grid |
-|---|---|---:|---:|
-| Junction-to-inlet resistance | steps grow (0.45 %, then 0.84 %) | none | 3.8 % (3 × spread) |
-| Channel pressure drop | monotone | 1.43 | 7.7 % (GCI); extrapolated 565.6 Pa |
-| Junction maximum rise | monotone | 0.42 | 9.8 % (GCI) |
-| Wetted wall to inlet water | monotone | 0.21 | 26 % (GCI) |
-| Copper base and fins | oscillatory | | 3.3 % (3 × spread) |
+| Quantity | Coarse, medium, fine: order | Uncertainty | Medium, fine, extra fine: order | Uncertainty | Extrapolated |
+|---|---:|---:|---:|---:|---:|
+| Junction-to-inlet resistance | none | 3.8 % (3 × spread) | **1.82** | **0.50 %** (GCI) | 0.07294 K/W |
+| Channel pressure drop | 1.43 | 7.7 % (GCI) | 1.74 | 3.0 % (GCI) | 557.9 Pa |
+| Junction maximum rise | 0.42 | 9.8 % (GCI) | 2.01 | 0.70 % (GCI) | 0.08298 K/W |
+| Wetted wall to inlet water | 0.21 | 26 % (GCI) | 1.88 | 1.0 % (GCI) | 0.02167 K/W |
+| Copper base and fins | oscillatory | 3.3 % (3 × spread) | 1.73 | 0.73 % (GCI) | 0.01929 K/W |
 
-Table 4. Grid study. The routine is `htlib.gci`: GCI with factor 1.25 and the order capped at 2 for monotone data; three times the spread otherwise.
+Table 4. Grid study, before and now. The routine is `htlib.gci` as it stood before the run: GCI (Celik et al. 2008) with factor 1.25 and the order capped at 2 for monotone data; three times the spread otherwise. All five quantities are now monotone, with orders of 1.7 to 2.0, close to the formal order of 2.
 
 ![Grid study](grid_study.png)
 
-Figure 1. Channel pressure drop against Shah and London (left) and the resistance split against the hand network (right).
+Figure 1. Channel pressure drop against Shah and London (left) and the resistance split against the hand network (right), on all four grids.
+
+**Against theory and the network.**
+
+| Comparison | Extra-fine grid | Extrapolated | Reference |
+|---|---:|---:|---:|
+| Pressure drop against Shah and London with K(∞) | −2.1 % | +0.31 % | 556.2 Pa |
+| Resistance against the hand network | −0.01 % | +0.39 % | 0.07265 K/W |
+| Wetted-wall part, corrected by the closed form, against its extrapolated value | +0.06 % | | 0.02167 K/W |
+
+Table 5. The extrapolated values lie within 0.4 % of both references. The last row is an independent check: scaling the extra-fine wetted-wall part by the stencil's Nusselt error (+0.90 %, Section 3) gives 0.02169 K/W, the same as Richardson extrapolation of the three grids gives.
 
 ## 3. Closed form first
 
@@ -78,34 +96,44 @@ Figure 1. Channel pressure drop against Shah and London (left) and the resistanc
 | Coarse | −12.9 % | 432.5 | 29.9 | 0.50 | +6.5 % |
 | Medium | −6.3 % | 465.3 | 42.4 | 0.71 | +3.7 % |
 | Fine | −2.9 % | 482.0 | 50.6 | 0.85 | +1.8 % |
+| Extra fine | −1.4 % | 489.5 | 55.1 | 0.93 | +0.90 % |
 
-Table 5. What the grid alone does to developed laminar flow in a 0.6 × 3 mm channel.
+Table 6. What the grid alone does to developed laminar flow in a 0.6 × 3 mm channel.
 
-The coarse deficit of 94 Pa (−16.9 %) splits into 64 Pa from the developed length on too few cells and 30 Pa of entrance increment not resolved. Neither part is a modelling error: both shrink with the grid, as Table 5 shows. The same stencil explains why the convective resistance rises with refinement. A coarse grid overstates the heat-transfer coefficient, as it overstates the flow for a given pressure gradient.
+The closed form predicted the extra-fine developed errors before the run (−1.44 % friction, +0.90 % Nusselt number; Section 7). The computed pressure drop is 544.6 Pa: 489.5 Pa of developed flow on this grid and 55.1 Pa of entrance increment, 93 % of the K(∞) term. Both parts approach theory as the grid is refined. Corrected by each grid's Nusselt error, the four totals agree within 0.43 %: 0.07276, 0.07252, 0.07275 and 0.07284 K/W. The correction is an estimate, because the closed form heats four walls and the plate heats three, through fins. It is not used for the verdict.
 
 ## 4. Verification
 
-- **Mesh.** All four regions pass `checkMesh` on every grid: no non-orthogonality, maximum aspect ratio 3.3 (10 in the interface layer).
-- **Settling.** Every monitor was flat from iteration 500 to 4000. The residual and drift records are in `results.json`.
-- **Heat balance.** The water carries the 350 W of the half model to within 0.001 %.
-- **Grid refinement.** The refinement is not systematic in every direction: fin cells go 2/3/4, half-fin cells 1/2/2 and die cells 3/4/6, while most directions go up by 1.5. This is a likely reason why the resistance shows no clean order. A fourth grid should refine every direction by the same ratio.
+- **Mesh.** All four regions pass `checkMesh` on every grid: no non-orthogonality, maximum aspect ratio 3.7 (10 in the interface layer).
+- **Settling.** Every monitor was flat from iteration 500 to 4000 on all four grids (largest drift 0.0 % against the 0.1 % validity limit of Section 7). The residual and drift records are in `results.json`.
+- **Heat balance.** The water carries the 350 W of the half model to within 0.0013 %.
+- **Grid refinement.** Fine to extra fine is the same ratio, 13/9, in every direction. Medium to fine is not: fin cells go 3 to 4 and half-fin cells 2 to 2, while most directions go up by 1.5. The observed orders of 1.7 to 2.0 show that this did not spoil the study, but it is the reason the coarser three grids gave no order.
+- **Reproduction.** Recomputing `htlib.gci` from the stored per-grid values gives the stored study; `tests/cfd/test_ht05_cold_plate.py` checks this.
 
 ## 5. Run record
 
-- Hierarchical partition 6 × 1 × 1, 6 ranks per run, `nice 10`, at most 16 cores in use on the host. Solver times are 0.36, 1.20 and 3.07 h (1.3 to 1.0 µs per cell-iteration). The host was shared, so these are upper bounds.
+- Hierarchical partition 6 × 1 × 1, 6 ranks per run, `nice 10`. Solver times are 0.36, 1.20, 3.07 and 8.47 h (1.33 to 0.95 µs per cell-iteration). The extra-fine run took 8.47 h against the 9.4 to 11.9 h estimated before it. The host was shared, so these are upper bounds.
 - Runs are kept outside the repository: the mesh, fields and logs are not in Git. The manifest of each run is copied into `results.json`.
 
 ```sh
-python scripts/cfd/heat_transfer/ht05_cold_plate.py run --grid coarse medium fine   # needs OpenFOAM v2606
+python scripts/cfd/heat_transfer/ht05_cold_plate.py run --grid coarse medium fine extra_fine   # needs OpenFOAM v2606
 python scripts/cfd/heat_transfer/ht05_cold_plate.py reduce
 python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-05-gpu-cold-plate/closed_form.json
 ```
 
-## 6. Next step
+## 6. Limits
 
-Under way (Section 7). Add a fourth grid with about 13 cells across a channel, refined by the same ratio in every direction, including the fins, half fins and die. That is about 8 million cells and, scaled from the fine run, about 10 h on 6 ranks. Then use the three finest grids. The closed form expects the developed Nusselt error there to fall below 1 %, which leaves room under the 2 % limit if an order appears.
+- **Theory, not hardware.** HT-05 checks the method against a resistance network and Shah and London's duct correlations. It does not establish accuracy against a measured cold plate; on the one measured water case (HT-03) the same method reads 1 to 14 % high on temperature and 23 to 29 % high on pressure drop, without an identified cause.
+- **Constant water properties.** Viscosity and conductivity do not vary with temperature, so the resistance does not depend on heat flux here.
+- **Pressure-drop uncertainty.** The grid uncertainty on pressure drop is 3.0 %. It is not a programme criterion, but it means the extra-fine value is known to about ±3 %; the extrapolated value carries the comparison with theory.
+- **Half model and symmetry.** The plate is modelled in half, with the die centred; a die off centre needs the full model.
+- **Single operating point.** One flow (1.5 L/min) and one power (700 W). Other points need their own runs or HT-06's porous model.
 
 ## 7. Fourth grid: set-up and pass criteria (written before the run)
+
+This section is kept as written before the extra-fine run. The run met every condition it sets: 4000 iterations, `Mesh OK` on all four regions, no drift, 8 053 500 cells as counted by hand.
+
+### Set-up
 
 **Grid.** `extra_fine` in [case.yaml](case.yaml): every count of the fine grid times 13/9, to the nearest whole cell.
 
@@ -118,7 +146,7 @@ Under way (Section 7). Add a fourth grid with about 13 cells across a channel, r
 | Across a fin / half fin | 4 / 2 | 6 / 3 | 1.5 / 1.5 |
 | Up the die / interface layer | 6 / 4 | 9 / 6 | 1.5 / 1.5 |
 
-Table 6. Cells in each direction. Small counts cannot take 13/9 exactly; the nearest whole cell differs from it by 4 % at most.
+Table 7. Cells in each direction. Small counts cannot take 13/9 exactly; the nearest whole cell differs from it by 4 % at most.
 
 **Hand checks.**
 
@@ -130,15 +158,17 @@ Table 6. Cells in each direction. Small counts cannot take 13/9 exactly; the nea
 - **Run time.** At 1.05 to 1.33 µs per cell-iteration on 6 ranks (fine and medium runs), 4000 iterations take 9.4 to 11.9 h.
 - **Mesh.** `checkMesh` must report `Mesh OK` on all four regions; the builder stops otherwise.
 
-**What the result must show to pass.** The limits are those of the programme, unchanged. The study uses the three finest grids (medium, fine and extra fine) and `htlib.gci` as it stands; the checks are made on the extra-fine grid.
+### What the result must show to pass
 
-| Criterion | Limit | Passes when |
-|---|---|---|
-| Grid uncertainty on junction-to-inlet resistance | 2 % | `grid_study.r_junction_to_inlet.uncertainty_pct` ≤ 2.0. With an observed monotone order this is the GCI (factor 1.25, order capped at 2). Without one it is 3 × the spread of the three values, which is at least about 3 × 0.84 % = 2.5 % (the medium-to-fine step alone), so the case then fails. |
-| Channel pressure drop against Shah and London with K(∞) | 5 % | \|`pressure_drop_error_pct`\| ≤ 5.0 on the extra-fine grid |
-| Heat balance | 0.5 % | `heat_balance_pct` ≤ 0.5 on the extra-fine grid |
+The limits are those of the programme, unchanged. The study uses the three finest grids (medium, fine and extra fine) and `htlib.gci` as it stands; the checks are made on the extra-fine grid.
 
-Table 7. Pass criteria for the four-grid study.
+| Criterion | Limit | Passes when | Result |
+|---|---|---|---|
+| Grid uncertainty on junction-to-inlet resistance | 2 % | `grid_study.r_junction_to_inlet.uncertainty_pct` ≤ 2.0. With an observed monotone order this is the GCI (factor 1.25, order capped at 2). Without one it is 3 × the spread of the three values, which is at least about 3 × 0.84 % = 2.5 % (the medium-to-fine step alone), so the case then fails. | 0.50, monotone, order 1.82: passes |
+| Channel pressure drop against Shah and London with K(∞) | 5 % | \|`pressure_drop_error_pct`\| ≤ 5.0 on the extra-fine grid | 2.08: passes |
+| Heat balance | 0.5 % | `heat_balance_pct` ≤ 0.5 on the extra-fine grid | 0.0013: passes |
+
+Table 8. Pass criteria for the four-grid study, with the result added after the run.
 
 The run is valid only if it completes its 4000 iterations, all four regions pass `checkMesh`, and the settled values (mean of the last 500 iterations) drift by less than 0.1 % from the 500 before; otherwise it is reported as not settled, not as passed. No setting is changed to make the case pass. If a criterion fails, HT-05 is reported as failed, with the numbers.
 
@@ -149,5 +179,7 @@ The run is valid only if it completes its 4000 iterations, all four regions pass
 
 ## Continual improvement
 
-- Refine every direction by one ratio in each new grid family, so that an observed order exists for every quantity.
-- Run the stencil closed form before any cold-plate run, so that the expected grid deficit is known first.
+- Refine every direction by one ratio in each new grid family, so that an observed order exists for every quantity. HT-05 showed it: the same solver gave no order until the ratio was uniform.
+- Run the stencil closed form before any cold-plate run, so that the expected grid deficit is known first and the cells across a channel are chosen from it (about 13 across for a 1 to 2 % pressure-drop error).
+- Fix the study grids and pass criteria in writing before the deciding run, as Section 7 did.
+- Compare the resolved method with a measured cold-plate curve when one is available; theory agreement does not establish accuracy against hardware.

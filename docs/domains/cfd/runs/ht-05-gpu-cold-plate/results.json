@@ -258,79 +258,170 @@
         }
       },
       "largest_drift_pct": 0.0
+    },
+    "extra_fine": {
+      "manifest": {
+        "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "chtMultiRegionSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 8053500,
+        "iterations": 4000,
+        "solver_wall_s": 30487.4,
+        "us_per_cell_iteration": 0.9464
+      },
+      "mesh": {
+        "water": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 4.51027e-13,
+          "max_aspect_ratio": 3.58978,
+          "mesh_ok": true
+        },
+        "die": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 3.3827e-13,
+          "max_aspect_ratio": 3.58978,
+          "mesh_ok": true
+        },
+        "tim": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 3.23809e-13,
+          "max_aspect_ratio": 9.23082,
+          "mesh_ok": true
+        },
+        "copper": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 4.85713e-13,
+          "max_aspect_ratio": 3.58978,
+          "mesh_ok": true
+        }
+      },
+      "pressure_drop_pa": 544.631,
+      "pressure_drop_error_pct": -2.07689,
+      "wall_friction_pa": 514.188,
+      "junction_mean_c": 80.8503,
+      "junction_max_c": 87.7656,
+      "case_mean_c": 75.8398,
+      "water_out_c": 36.7354,
+      "r_junction_to_inlet_k_w": 0.0726433,
+      "r_junction_max_to_inlet_k_w": 0.0825223,
+      "r_error_against_network_pct": -0.00916134,
+      "resistance_parts_k_w": {
+        "die": 0.00715785,
+        "interface_layer": 0.0248139,
+        "copper_base_and_fins": 0.0191769,
+        "wetted_wall_to_inlet": 0.0214947
+      },
+      "heat_carried_by_water_w_half": 349.996,
+      "heat_balance_pct": 0.00128393,
+      "heat_flow_w_half": {
+        "water": {
+          "water_to_copper": 350.0
+        },
+        "die": {
+          "bottom": 350.0,
+          "die_to_tim": -350.0
+        },
+        "tim": {
+          "tim_to_die": 350.0,
+          "tim_to_copper": -350.0
+        },
+        "copper": {
+          "copper_to_water": -350.0,
+          "copper_to_tim": 350.0
+        }
+      },
+      "largest_drift_pct": 0.0
     }
   },
+  "study_grids": [
+    "medium",
+    "fine",
+    "extra_fine"
+  ],
   "grid_study": {
     "r_junction_to_inlet": {
       "values_fine_to_coarse": [
+        0.0726433,
         0.0723608,
-        0.0717554,
-        0.0714339
+        0.0717554
       ],
-      "spread_pct": 1.28094,
-      "status": "no order: no positive observed order for these spacings",
-      "uncertainty_pct": 3.84283,
-      "uncertainty_basis": "3 x spread of the three grids"
+      "spread_pct": 1.22231,
+      "observed_order": 1.82451,
+      "extrapolated": 0.072935,
+      "gci_fine_pct": 0.501929,
+      "status": "monotone",
+      "uncertainty_pct": 0.501929,
+      "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
     },
     "pressure_drop": {
       "values_fine_to_coarse": [
+        544.631,
         532.606,
-        507.679,
-        462.393
+        507.679
       ],
-      "spread_pct": 13.1829,
-      "observed_order": 1.42629,
-      "extrapolated": 565.6,
-      "gci_fine_pct": 7.74358,
+      "spread_pct": 6.78478,
+      "observed_order": 1.73901,
+      "extrapolated": 557.886,
+      "gci_fine_pct": 3.04226,
       "status": "monotone",
-      "uncertainty_pct": 7.74358,
+      "uncertainty_pct": 3.04226,
       "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
     },
     "junction_max_rise": {
       "values_fine_to_coarse": [
+        0.0825223,
         0.0820136,
-        0.0808444,
-        0.0794231
+        0.0808444
       ],
-      "spread_pct": 3.1586,
-      "observed_order": 0.422746,
-      "extrapolated": 0.0884551,
-      "gci_fine_pct": 9.81771,
+      "spread_pct": 2.03327,
+      "observed_order": 2.0069,
+      "extrapolated": 0.082982,
+      "gci_fine_pct": 0.696278,
       "status": "monotone",
-      "uncertainty_pct": 9.81771,
+      "uncertainty_pct": 0.699685,
       "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
     },
     "r_wetted_wall_to_inlet": {
       "values_fine_to_coarse": [
+        0.0214947,
         0.0213138,
-        0.0209186,
-        0.0204766
+        0.0209186
       ],
-      "spread_pct": 3.92805,
-      "observed_order": 0.214186,
-      "extrapolated": 0.0257959,
-      "gci_fine_pct": 26.2862,
+      "spread_pct": 2.68042,
+      "observed_order": 1.87519,
+      "extrapolated": 0.0216746,
+      "gci_fine_pct": 1.0457,
       "status": "monotone",
-      "uncertainty_pct": 26.2862,
+      "uncertainty_pct": 1.0457,
       "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
     },
     "r_copper": {
       "values_fine_to_coarse": [
+        0.0191769,
         0.0190752,
-        0.0188651,
-        0.0189855
+        0.0188651
       ],
-      "spread_pct": 1.10157,
-      "observed_order": 1.43478,
-      "extrapolated": 0.0193512,
-      "gci_fine_pct": 1.80849,
-      "status": "oscillatory",
-      "uncertainty_pct": 3.30472,
-      "uncertainty_basis": "3 x spread of the three grids"
+      "spread_pct": 1.62581,
+      "observed_order": 1.7317,
+      "extrapolated": 0.0192896,
+      "gci_fine_pct": 0.734573,
+      "status": "monotone",
+      "uncertainty_pct": 0.734573,
+      "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
     }
   },
   "checks_on_fine_grid": {
-    "grid_uncertainty_resistance": false,
+    "grid_uncertainty_resistance": true,
     "pressure_drop": true,
     "heat_balance": true
   }
