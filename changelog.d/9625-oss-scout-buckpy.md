@@ -1,0 +1,1 @@
+- Record the 30 Dec 2026 open-source scout for fatigue, pipelines and geotechnics: BuckPy probabilistic lateral buckling marked ADD as an external GPL program; geolysis, pyDIGGS and VIVyD on watch.

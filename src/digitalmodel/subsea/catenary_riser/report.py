@@ -53,6 +53,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from numbers import Real
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -124,6 +125,11 @@ class StrengthResult:
         return _status_of(self.utilisation, self.allowable)
 
 
+def _is_positive(value: object) -> bool:
+    return (isinstance(value, Real) and not isinstance(value, bool)
+            and math.isfinite(value) and value > 0)
+
+
 @dataclass
 class FatigueResult:
     """Fatigue summary at a named location (S-N based)."""
@@ -138,8 +144,7 @@ class FatigueResult:
 
     @property
     def fatigue_life_years(self) -> Optional[float]:
-        if (self.damage_per_year is None or not math.isfinite(self.damage_per_year)
-                or self.damage_per_year <= 0):
+        if not _is_positive(self.damage_per_year):
             return None
         return 1.0 / self.damage_per_year
 
@@ -148,9 +153,8 @@ class FatigueResult:
         life = self.fatigue_life_years
         factor = self.design_fatigue_factor
         if (life is None or not math.isfinite(life)
-                or self.design_life_years is None
-                or not math.isfinite(self.design_life_years) or self.design_life_years <= 0
-                or factor is None or not math.isfinite(factor) or factor < 1
+                or not _is_positive(self.design_life_years)
+                or not _is_positive(factor) or factor < 1
                 or not isinstance(self.design_fatigue_factor_basis, str)
                 or not self.design_fatigue_factor_basis.strip()):
             return "N/A"
@@ -448,10 +452,12 @@ def _try_import_builder():
     return None
 
 
-def _positive_text(value: Optional[float], precision: int, scientific: bool = False) -> str:
+def _positive_text(value: Optional[float], precision: int | None, scientific: bool = False) -> str:
     """Render positive finite inputs without rounding small damage to zero."""
-    if value is None or not math.isfinite(value) or value <= 0:
+    if not _is_positive(value):
         return "not evaluated"
+    if precision is None:
+        return str(int(value)) if float(value).is_integer() else str(value)
     notation = "e" if scientific else "f"
     return format(value, f".{precision}{notation}")
 
@@ -556,7 +562,7 @@ def _fatigue_table_html(rows: list[FatigueResult]) -> str:
             f"<tr><td>{_esc(r.location)}</td><td>{r.arc_length_m:.1f}</td>"
             f"<td>{_esc(r.sn_curve)}</td><td>{r.scf:.2f}</td>"
             f"<td>{_positive_text(r.damage_per_year, 3, scientific=True)}</td><td>{life_s}</td>"
-            f"<td>{_positive_text(r.design_life_years, 0)}</td>"
+            f"<td>{_positive_text(r.design_life_years, None)}</td>"
             f"<td>{_positive_text(r.design_fatigue_factor, 2)}</td><td>{_esc(r.design_fatigue_factor_basis)}</td>"
             f"<td>{_status_span(r.status)}</td></tr>"
         )
@@ -868,7 +874,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
             life_s = _life_text(r)
             lines.append(
                 f"| {r.location} | {r.arc_length_m:.1f} | {r.sn_curve} | {r.scf:.2f} "
-                f"| {_positive_text(r.damage_per_year, 3, scientific=True)} | {life_s} | {_positive_text(r.design_life_years, 0)} "
+                f"| {_positive_text(r.damage_per_year, 3, scientific=True)} | {life_s} | {_positive_text(r.design_life_years, None)} "
                 f"| {_positive_text(r.design_fatigue_factor, 2)} | {r.design_fatigue_factor_basis} "
                 f"| {_status_text(r.status)} |"
             )

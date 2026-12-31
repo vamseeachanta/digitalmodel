@@ -4,21 +4,18 @@
 """Module report reviewed revisions must be commits of main (#8557).
 
 A squash merge leaves the pull request branch commits out of main, so a report
-that names one fails in any checkout holding only main's history. Each report
-here must name an ancestor of ``refs/remotes/origin/main`` (skip if unavailable) that
-holds every reviewed package source (``src/``) byte for byte. Structural analysis
-records separate digests for the reviewed baseline and current sources (#8730).
-The builder and report test change when the revision is repinned, so only
-the package bytes are compared. When a change binds package bytes main
-does not hold yet, the test skips on that pull request and runs after merge.
-foam_system has its own test; technical_safety is repinned in its own change;
-tug joined in #8532.
-Kept out of the report tests because those files are bound sources.
+that names one fails in any checkout holding only main's history. The PR gate
+checks ancestry for every explicit pin, even when source bytes change.
+Additional checks compare selected package sources byte for byte. Structural
+analysis records separate digests for the reviewed baseline and current
+sources (#8730). The builder and report test change when the revision is
+repinned, so the package checks exclude them.
 """
 import hashlib
 import importlib.util
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -27,6 +24,64 @@ ROOT = Path(__file__).resolve().parents[2]
 MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
+
+
+def check_report_revisions(root):
+    """Walk main once. Every entry is a full commit ID, including the tip."""
+    history = subprocess.run(["git", "rev-list", MAIN], cwd=root, capture_output=True, text=True)
+    assert history.returncode == 0, "Fetch origin/main with its history before checking report revisions"
+    commits = set(history.stdout.splitlines())
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
+        cwd=root, text=True,
+    )
+    invalid = []
+    for path in paths.split("\0")[:-1]:
+        report = json.loads((root / path).read_text(encoding="utf-8"))
+        for field in ("reviewed_source_revision", "source_revision"):
+            if field in report:
+                revision = report[field]
+                if not isinstance(revision, str) or revision not in commits:
+                    invalid.append(f"{path} {field}={revision!r}")
+    assert not invalid, (
+        "A squash merge drops branch commits. Set the builder or config to the full SHA "
+        "of an origin/main commit holding the reviewed sources, or use source digests "
+        "where supported, then rebuild these reports. " + ", ".join(invalid)
+    )
+
+
+def test_report_revisions_survive_squash():
+    check_report_revisions(ROOT)
+
+
+def test_local_branch_commit_is_refused_even_when_present(tmp_path):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", *args], cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "-q", "-b", "main")
+    git("commit", "--allow-empty", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    git("switch", "-qc", "feature")
+    git("commit", "--allow-empty", "-qm", "branch only")
+    branch = git("rev-parse", "HEAD")
+    manifest = tmp_path / "docs/reports/modules/example/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"reviewed_source_revision": branch}))
+    git("add", ".")
+    with pytest.raises(AssertionError, match="Fetch origin/main"):
+        check_report_revisions(tmp_path)
+    git("update-ref", MAIN, base)
+    with pytest.raises(AssertionError, match="origin/main") as failure:
+        check_report_revisions(tmp_path)
+    for term in ("example", branch, "rebuild", "digest"):
+        assert term in str(failure.value)
+    manifest.write_text(json.dumps({"reviewed_source_revision": base}))
+    check_report_revisions(tmp_path)
+    manifest.write_text(json.dumps({"sources": {"input.py": "a" * 64}}))
+    check_report_revisions(tmp_path)
 
 
 def kit():
@@ -118,19 +173,109 @@ def test_reviewed_baseline_survives_squash(report):
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
     sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
     # Prove both the reviewed baseline and the exact bytes used for the build.
+    if report == "subsea_trees_connectors":
+        reviewed = manifest["reviewed_sources"]
+        assert reviewed.keys() == package_sources(manifest).keys()
+        for path, digest in reviewed.items():
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), path
+            sources[path] = digest
     if report in {"plate_capacity", "process_diagrams"}:
         changed = "src/digitalmodel/common/validate.py"
     elif report == "on_bottom_stability":
         changed = "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py"
+        # The public wrappers also changed when the F109 references were qualified.
+        # Check the build bytes first, then verify the reviewed bytes at the pin.
+        for name, reviewed_digest in {
+            "__init__.py": "42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff",
+            "simplified.py": "b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7",
+        }.items():
+            path = f"src/digitalmodel/subsea/on_bottom_stability/{name}"
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
+    if report == "pipelay":
+        # The new pin includes the updated weld-repair notes. Check the
+        # original review separately and keep the build digest for the new pin.
+        pack = "src/digitalmodel/installation/pipelay/docs/agent-pack.md"
+        assert sources[pack] == hashlib.sha256((ROOT / pack).read_bytes()).hexdigest()
+        original = "f9c91371aaf463b2d85d14b0747552e79b043dd2"
+        assert git("merge-base", "--is-ancestor", original, revision).returncode == 0
+        assert holds(git, original, {pack: "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"})
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
-    # The reviewed revision predates these three corrections. Keep the
-    # pre-correction digests independently of the rebuilt manifests.
+    # Pin the reviewed dependencies independently of the rebuilt manifests.
+    # Assessment, pipelay and the subsea squash (#9124) postdate the limits.py change in #8946.
     sources[changed] = {
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
-        "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
+        "src/digitalmodel/common/limits.py": (
+            "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+            if report in {"assessment", "pipelay", "subsea_trees_connectors"} else
+            "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+        ),
+        "src/digitalmodel/common/validate.py": (
+            "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835"
+            if report == "process_diagrams" else
+            "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62"
+        ),
         "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py":
             "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
     }[changed]
     assert holds(git, revision, sources)
+
+
+def test_replacement_commits_hold_pre_rebind_sources():
+    """Replay #9622 against the original manifests, independent of later rebuilds.
+
+    The parachute and passing-ship report tests and the passing-ship builder
+    embed the revision. Use their digests from before the pin was replaced.
+    """
+    git = kit()._git
+    before = "12a3f79f1d7d99b680d3f16165a4261b81b90a8c"
+    shared = "4ee637112ffa856e418b14085de19a95ab8ba9dd"
+    modules = {
+        "assessment": "9c76f392a75cf3994c3e07500991b6e51b0b48af",
+        "fatigue": "13233f892e8880f3adc4f145e8d87bb240929c11",
+        "fatigue_apps": "7a34822b678612844be986d2b438be186d7239b5",
+        "foam_system": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
+        "hull_library": "3c5c562bb424cc8023932c8d990c1c202c1e91a6",
+        "marine_analysis": "a78abfd0f108a2a527bbb3c65d3f9bb3a937fe6d",
+        "parachute": shared,
+        "parametric_hull_analysis": shared,
+        "passing_ship": shared,
+        "pipe_capacity": shared,
+        "pipelay": "fe4bb075bdc4083a4575e97f42841e3a53be3b15",
+        "technical_safety": "0eb09a54e4bf1487f5ed4da506405fb387fe5e71",
+    }
+    utility = "scripts/risers/analytical_riser_regression.py"
+    audit_name = Path(utility).stem.replace("_", "-")
+    audit_path = f"docs/audits/{audit_name}.json"
+    riser = "c1f5bccbe222afa7404f33655c406225089b464f"
+    assert git("merge-base", "--is-ancestor", before, MAIN).returncode == 0
+    for revision in {*modules.values(), riser}:
+        assert git("merge-base", "--is-ancestor", revision, before).returncode == 0, revision
+
+    for name, revision in modules.items():
+        path = f"docs/reports/modules/{name}/manifest.json"
+        sources = json.loads(git("show", f"{before}:{path}").stdout)["sources"]
+        assert sources and holds(git, revision, sources), name
+
+    audit = json.loads(git("show", f"{before}:{audit_path}").stdout)
+    inputs = {row["path"]: row["sha256"] for row in audit["sources"].values()}
+    inputs[utility] = audit["utility_sha256"]
+    assert holds(git, riser, inputs), audit_path
+
+
+def test_pipelay_limits_digest_changed_between_snapshot_and_review():
+    """The review snapshot predates the limits.py change in #8946."""
+    git = kit()._git
+    snapshot = "8a4a7892be9c59b5cead1edd0ec734897117bf3e"
+    change = "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf"
+    pipelay = "fe4bb075bdc4083a4575e97f42841e3a53be3b15"
+    path = "src/digitalmodel/common/limits.py"
+    old = "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+    new = "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+    assert git("merge-base", "--is-ancestor", snapshot, change).returncode == 0
+    assert git("merge-base", "--is-ancestor", change, pipelay).returncode == 0
+    for revision, expected in ((snapshot, old), (change + "^", old), (change, new), (pipelay, new)):
+        blob = git("show", f"{revision}:{path}")
+        assert blob.returncode == 0, revision
+        assert hashlib.sha256(blob.stdout).hexdigest() == expected, revision
