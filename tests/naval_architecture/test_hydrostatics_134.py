@@ -291,7 +291,12 @@ def test_flooding_preserves_existing_trim(lcg, end):
     mean = 8000 / (85 * 16)
     trim = 100 / (2.5 + 100**2 / (12 * 5) - 6.5)
     assert result.damaged_draft_m == pytest.approx(mean)
-    assert result.damaged_gm_m == pytest.approx(mean / 2 + 16**2 / (12 * mean) - 6.5)
+    # Integrate z over the two buoyant ends, each 42.5 m long.
+    moments = 0
+    for sign in (-1, 1):
+        a, b = mean + sign * trim / 2, mean + sign * trim * 7.5 / 100
+        moments += 42.5 * 16 * (a * a + a * b + b * b) / 6
+    assert result.damaged_gm_m == pytest.approx(moments / 8000 + 16**2 / (12 * mean) - 6.5)
     assert mean < 6 < mean + trim / 2
     assert result.screening_status == "fail"
     assert any(end in note and "6.18973" in note for note in result.notes)
@@ -456,6 +461,55 @@ def test_off_centre_flooding_conserves_displacement(x, immersion, status):
     assert result.damaged_draft_m == pytest.approx(4 + immersion / 4)
     assert result.screening_status == status
     assert any("forward draft" in note for note in result.notes) == (x == 90)
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_flooded_end_negative_gm(direction):
+    """USNA EN400 §2.9.5. Integrate the remaining 80 m trapezoid in either direction."""
+    hull = lc.BoxHull(100, 20, 10)
+    gm_l = 2 + 100**2 / (12 * 4) - 9.2
+    ship = lc.WeightItem("ship", 8000, 50 + direction * 2 * gm_l / 100, 9.2, 90)
+    case = lc.DamageCase("end", 20, np.int32(50 + direction * 40), 1)
+    eq = lc.solve_equilibrium(hull, [ship], 1)
+    result = lc.damage_stability(hull, eq, case, np.int32(1))
+    assert eq.trim_m == pytest.approx(direction * 2)
+    assert result.sinkage_m == pytest.approx(1.2)
+    a, b = 4.2, 5.8
+    kb = (a * a + a * b + b * b) / (3 * (a + b))
+    gm = kb + 80 * 20**3 / (12 * 8000) - 9.2
+    assert gm == pytest.approx(-0.012)
+    assert result.damaged_gm_m == pytest.approx(gm)
+    assert result.screening_status == "fail"
+    assert any("GM <= 0" in note for note in result.notes)
+
+    report = lc.run_loading_computer({
+        "hull": vars(hull),
+        "weight_items": [vars(ship)],
+        "damage_cases": [vars(case)],
+        "water_density_t_m3": np.int32(1),
+    })
+    (flooded,) = report["damage_stability"]
+    assert flooded["damaged_gm_m"] == pytest.approx(gm)
+    assert flooded["screening_status"] == report["screening_status"] == "fail"
+
+
+def test_partial_flooding_retains_buoyancy_in_trimmed_compartment():
+    hull = lc.BoxHull(100, 20, 10)
+    ship = lc.WeightItem("ship", 8000, 40517 / 750, 9.2, 90)
+    eq = lc.solve_equilibrium(hull, [ship], 1)
+    case = lc.DamageCase("forward", 20, 90, 0.5, np.int32(10))
+    # Sinkage 480 / 1900. Drafts at x = 0, 80, 100 are 309, 461, 499 over 95.
+    # Integrate the aft 80 m at 20 m beam and the last 20 m at 15 m effective beam.
+    kb = (
+        1600 * (309**2 + 309 * 461 + 461**2)
+        + 300 * (461**2 + 461 * 499 + 499**2)
+    ) / (6 * 95**2 * 8000)
+    bm = (100 * 20**3 - 0.5 * 20 * 10**3) / (12 * 8000)
+    result = lc.damage_stability(hull, eq, case, 1)
+    assert result.damaged_gm_m == pytest.approx(kb + bm - 9.2)
+    assert result.screening_status == "not_evaluated"
+    sealed = lc.damage_stability(hull, eq, replace(case, permeability=0), 1)
+    assert sealed.damaged_gm_m == pytest.approx(eq.gm_t_m)
 
 
 def test_null_damage_cases_match_omitted_list():

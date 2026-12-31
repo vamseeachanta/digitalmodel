@@ -472,13 +472,14 @@ def damage_stability(
 ) -> DamageStability:
     """Lost-buoyancy assessment for one flooded compartment.
 
-    Lost-buoyancy method (PNA Vol. I / Derrett & Barrass): the flooded
-    compartment is treated as open to the sea, so the volume of buoyancy it used
-    to provide is lost and must be regained by parallel sinkage over the remaining
-    waterplane. The compartment's waterplane no longer contributes to the
-    waterplane moment of inertia, so the transverse BM (and hence GM) drops::
+    Apply USNA EN400 (Summer 2020), sections 2.9.5 and 4.7.1. Parallel
+    sinkage over the remaining waterplane restores the lost buoyancy.
+    At the final waterline, subtract the permeable portion of the
+    compartment from both the vertical first moment and the transverse
+    waterplane inertia. A sealed compartment retains the intact KB::
 
         sinkage   = mu * v_compartment / (A_wp - mu*l*b)     (parallel rise)
+        KB'       = (M_hull - mu*M_compartment) / V           (flooded)
         I_lost    = mu * (l * b^3 / 12)                        (own-centroid)
         GM_damage = KB' + (I_T - I_lost)/V - KG
 
@@ -506,7 +507,9 @@ def damage_stability(
             f"outside the hull length [0, {hull.length_m:g}] m"
         )
 
-    a_wp = hull.length_m * hull.beam_m - damage.permeability * damage.length_m * breadth
+    hull_area = hull.length_m * hull.beam_m
+    lost_area = damage.permeability * damage.length_m * breadth
+    a_wp = hull_area - lost_area
     if a_wp <= 0:
         raise ValueError("flooding leaves no effective waterplane")
     # A linear waterline has its average height at the compartment centre.
@@ -522,7 +525,15 @@ def damage_stability(
     i_lost = damage.permeability * (damage.length_m * breadth**3 / 12.0)
     i_damaged = i_intact - i_lost
 
-    kb_damaged = damaged_draft / 2.0
+    # A sealed compartment retains the intact solution. For a flooded box,
+    # integrate depth² / 2 over each plan area at the same fixed trim.
+    # A linear depth has mean square = midpoint depth² + end difference² / 12.
+    kb_damaged = eq.kb_m
+    if lost_area:
+        local_trim = eq.trim_m * damage.length_m / hull.length_m
+        hull_moment = hull_area * (damaged_draft**2 + eq.trim_m**2 / 12) / 2
+        lost_moment = lost_area * ((local_draft + sinkage)**2 + local_trim**2 / 12) / 2
+        kb_damaged = (hull_moment - lost_moment) / eq.volume_m3
     bm_damaged = i_damaged / eq.volume_m3
     gm_damaged = kb_damaged + bm_damaged - eq.kg_m
     gm_reduction = eq.gm_t_m - gm_damaged

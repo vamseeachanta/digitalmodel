@@ -20,7 +20,7 @@ examples pass; the published resistance example is checked separately.
 | Key | Opened source and edition | Location used | Evidence class |
 | --- | --- | --- | --- |
 | H82 | [*An approximate power prediction method*, International Shipbuilding Progress 29 (335), 1982](https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf) | Pages 166–168 | Primary paper, open university copy |
-| S20 | [*Principles of Ship Performance*, Summer 2020 edition](https://www.usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes%2C_Summer_2020.pdf) | Section 1.7.7 and Appendix C, sections 3.3, 4.7.1, 5.3 and 6.2 | Public course text; hand examples below use its relations, not its worked input sets |
+| S20 | [*Principles of Ship Performance*, Summer 2020 edition](https://usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes%2C_Summer_2020.pdf) | Section 1.7.7 and Appendix C, sections 2.9.5, 3.3, 4.7.1, 5.3 and 6.2 | Hand examples apply the course relations to synthetic inputs |
 | IS08 | [IMO Resolution MSC.267(85), International Code on Intact Stability, 2008](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf) | Part A, section 2.2.4 | Public rule: initial GM criterion only |
 | E | [Element model](../../../src/digitalmodel/naval_architecture/hull_girder_smith.py) | `HullGirderElement.stress` docstring | Documented software model, not an independent physical validation |
 
@@ -156,6 +156,27 @@ lost volume. Holding trim fixed gives the following screening results.
 | --- | --- | --- | --- | --- | --- |
 | 10 m | 3.2 m | 1,280 m³ | 0.8 m | 5.8 m | Additional trim unknown, verdict withheld |
 | 90 m | 4.8 m | 1,920 m³ | 1.2 m | 6.2 m | Exceeds depth by 0.3 m, fail |
+
+### Residual GM after forward flooding
+
+The forward case fails on stability alone if the depth is increased to 10 m,
+KG is raised to 9.2 m and LCG is set to 50 + 2 × (2 + 100²/48 − 9.2)/100 m.
+These inputs preserve the 2 m trim and 1.2 m sinkage. The deepest hull draft
+is 6.2 m, but buoyancy ends at x = 80 m. Over the remaining length, draft
+increases from a = 4.2 m to b = 5.8 m.
+
+By S20 section 2.9.5, KB′ is the vertical first moment of the remaining
+buoyancy divided by its volume. Integrating the squared local draft divided
+by two over the remaining waterplane gives the following values.
+
+| Quantity | Calculation | Result |
+| --- | --- | --- |
+| KB′ | (a² + ab + b²) / [3(a + b)] | 2.521333 m |
+| BM′ | 80 × 20³ / (12 × 8,000) | 6.666667 m |
+| GM′ | KB′ + BM′ − 9.2 m | −0.012 m |
+
+GM′ falls 0.062 m below the model's 0.05 m screening floor. This failure
+stands even though additional trim and list remain unknown.
 
 ## Hull-girder examples
 
