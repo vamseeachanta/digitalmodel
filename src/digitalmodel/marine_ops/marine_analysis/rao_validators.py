@@ -27,8 +27,10 @@ from digitalmodel.common.units import length_in_metres
 # Standard gravity, m/s2 (NIST SP 811, Appendix B).
 _G_N = 9.80665
 _METRES_PER_UNIT = {"SI": 1.0, "US": length_in_metres(1.0, "ft")}
-# Marks an absent RAOPhaseConvention key, distinct from an explicit null.
-_ABSENT = object()
+_MOTIONS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
+_RAO_COLUMNS = ["RAOPeriodOrFrequency"] + [
+    f"RAO{motion.title()}{part}" for motion in _MOTIONS for part in ("Amp", "Phase")
+]
 
 
 @dataclass
@@ -726,16 +728,24 @@ class RAODataValidators:
         3. Default to Orcina
 
         Args:
-            source_file: Path to the source file.
-            rao_data: Optional RAO data dictionary to check for explicit convention.
+            source_file: Source path as text, or an empty string.
+            rao_data: Optional OrcaFlex dictionary with one vessel type.
+                Only that vessel's own declaration sets its phase sense.
 
         Returns:
             Detected phase convention.
         """
-        # Priority 1: Check for explicit RAOPhaseConvention in data
-        if rao_data:
-            declared = self._find_phase_convention_in_data(rao_data)
-            if declared is not _ABSENT:
+        if not isinstance(source_file, str):
+            raise TypeError("Expected a source path string")
+        if rao_data is not None:
+            vessels = rao_data["VesselTypes"]
+            if not isinstance(vessels, list) or len(vessels) != 1:
+                raise ValueError("Expected exactly one vessel type")
+            vessel = vessels[0]
+            if not isinstance(vessel, dict):
+                raise ValueError("Expected a vessel type mapping")
+            if "RAOPhaseConvention" in vessel:
+                declared = vessel["RAOPhaseConvention"]
                 # Orcina, Vessel types: Conventions. The phase sense reverses
                 # the reading, so an unreadable declaration is not a default.
                 sense = declared.lower().strip() if isinstance(declared, str) else None
@@ -776,50 +786,16 @@ class RAODataValidators:
         # Default to Orcina for unknown sources
         return PhaseConvention.ORCINA
 
-    def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Any:
-        """Recursively search for RAOPhaseConvention field in data.
-
-        Args:
-            data: Dictionary to search.
-
-        Returns:
-            The raw declared value (possibly None or another invalid value)
-            if the key is present, otherwise the module sentinel _ABSENT.
-        """
-        if not isinstance(data, dict):
-            return _ABSENT
-
-        # Check direct keys
-        if 'RAOPhaseConvention' in data:
-            return data['RAOPhaseConvention']
-
-        # Check VesselTypes
-        if 'VesselTypes' in data and isinstance(data['VesselTypes'], list):
-            for vessel_type in data['VesselTypes']:
-                if isinstance(vessel_type, dict) and 'RAOPhaseConvention' in vessel_type:
-                    return vessel_type['RAOPhaseConvention']
-
-        # Recurse into nested dictionaries
-        for key, value in data.items():
-            items = [value] if isinstance(value, dict) else value if isinstance(value, list) else []
-            for item in items:
-                if isinstance(item, dict):
-                    result = self._find_phase_convention_in_data(item)
-                    if result is not _ABSENT:
-                        return result
-
-        return _ABSENT
-
     def _extract_orcaflex_raos(
         self,
         rao_data: Dict[str, Any]
     ) -> Optional[Tuple[np.ndarray, np.ndarray, Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]]]:
         """Extract RAO arrays from OrcaFlex YAML structure.
 
-        Supports two OrcaFlex formats:
-        1. Standard format: RAODirection, RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, ...
-           where data rows are: [period, surge_amp, surge_phase, sway_amp, ...]
-        2. Alternative format: Direction, Period, Amplitude (nested), Phase (nested)
+        Accept a dictionary with exactly one vessel type and one draught.
+        Combined rows must name RAOPeriodOrFrequency (or RAOPeriodOrFreq)
+        and all six RAO motion Amp and Phase pairs exactly once, in any
+        order. The alternate layout uses Period, Amplitude and Phase.
 
         Each table must give RAODirection or Direction. Accept finite real
         headings in degrees, unique modulo 360, and
@@ -846,19 +822,19 @@ class RAODataValidators:
             {dof: {heading: (amplitude_array, phase_array)}}
         """
         try:
-            # Navigate to DisplacementRAOs
-            vessel_types = rao_data.get('VesselTypes', [])
-            if not vessel_types:
-                return None
-
-            draughts = vessel_types[0].get('Draughts', [])
-            if not draughts:
-                return None
-
-            disp_raos = draughts[0].get('DisplacementRAOs', {})
-            raos_list = disp_raos.get('RAOs', [])
-            if not raos_list:
-                return None
+            # Conventions belong to a vessel type and RAOs to one draught.
+            # A single report cannot describe a choice between several sets.
+            vessel_types = rao_data["VesselTypes"]
+            if not isinstance(vessel_types, list) or len(vessel_types) != 1:
+                raise ValueError("Expected exactly one vessel type")
+            vessel = vessel_types[0]
+            draughts = vessel["Draughts"]
+            if not isinstance(draughts, list) or len(draughts) != 1:
+                raise ValueError("Expected exactly one draught")
+            disp_raos = draughts[0]["DisplacementRAOs"]
+            raos_list = disp_raos["RAOs"]
+            if not isinstance(raos_list, list) or not raos_list:
+                raise ValueError("Expected displacement RAO tables")
 
             # Orcina, Vessel types: RAOs, RAO phase origin. The crest reaches
             # horizontally displaced origins at different times in general.
@@ -869,19 +845,14 @@ class RAODataValidators:
             if not np.array_equal(origin[:2], phase_origin[:2]):
                 raise ValueError("Horizontal offsets between RAOOrigin and PhaseOrigin are unsupported")
 
-            # DOF mapping (OrcaFlex order)
-            dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
-
             # Build RAO arrays by DOF and heading
             rao_arrays: Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]] = {
-                dof: {} for dof in dof_names
+                dof: {} for dof in _MOTIONS
             }
 
             # OrcaFlex vessel conventions apply to both table layouts. An absent
             # key keeps the earlier reading: rotations per unit maximum wave
             # slope, degrees, phases relative to the crest, Orcina positive axes.
-            vessel = vessel_types[0]
-
             def convention(key, default, allowed):
                 value = vessel.get(key, default)
                 if not isinstance(value, str) or value.strip() not in allowed:
@@ -903,9 +874,9 @@ class RAODataValidators:
             rotation_units = convention("RAOResponseUnits", "degrees", ("degrees", "radians"))
             # A trough reference or a reversed positive direction shifts the
             # phase by 180 degrees; zero-crossing references are not converted.
-            shift = {dof: 0.0 for dof in dof_names}
+            shift = {dof: 0.0 for dof in _MOTIONS}
             if convention("RAOPhaseRelativeToConvention", "crest", ("crest", "trough")) == "trough":
-                shift = {dof: 180.0 for dof in dof_names}
+                shift = {dof: 180.0 for dof in _MOTIONS}
             for key, dof, used, opposite in (
                 ("SurgePositive", "surge", "forward", "aft"),
                 ("SwayPositive", "sway", "port", "starboard"),
@@ -920,6 +891,8 @@ class RAODataValidators:
             periods = None
             headings = set()
             for entry in raos_list:
+                if not isinstance(entry, dict):
+                    raise ValueError("Expected a displacement RAO table mapping")
                 # Orcina, RAO quality checks: the long-wave limits depend on
                 # the wave direction, so a table without one is not checked.
                 if "RAODirection" in entry:
@@ -935,21 +908,33 @@ class RAODataValidators:
                 if heading in headings:
                     raise ValueError(f"Direction {heading:g} given twice")
                 headings.add(heading)
-                key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
-                if key:
-                    rows = validate.finite_values("displacement RAO rows", entry[key])
-                    if rows.ndim != 2 or rows.shape[1] < 13:
-                        raise ValueError("Incomplete displacement RAO row")
+                fields = entry.keys() - {"RAODirection", "Direction"}
+                if len(fields) == 1:
+                    # Orcina text data files assign columns in header order.
+                    (header,) = fields
+                    if not isinstance(header, str):
+                        raise ValueError("Expected a text displacement RAO header")
+                    columns = [name.strip() for name in header.split(",")]
+                    if "RAOPeriodOrFreq" in columns:
+                        columns[columns.index("RAOPeriodOrFreq")] = "RAOPeriodOrFrequency"
+                    if sorted(columns) != sorted(_RAO_COLUMNS):
+                        raise ValueError("Expected one wave coordinate and six RAO amplitude/phase pairs")
+                    rows = validate.finite_values("displacement RAO rows", entry[header])
+                    if rows.ndim != 2 or rows.shape[1] != len(columns):
+                        raise ValueError("Displacement RAO row does not match its header")
+                    rows = rows[:, [columns.index(name) for name in _RAO_COLUMNS]]
                     grid = rows[:, 0]
-                    amplitudes = validate.non_negative_values("RAO amplitudes", rows[:, 1:13:2].T)
-                    phases = rows[:, 2:13:2].T
-                    names = dof_names
-                else:
+                    amplitudes = validate.non_negative_values("RAO amplitudes", rows[:, 1::2].T)
+                    phases = rows[:, 2::2].T
+                    names = _MOTIONS
+                elif fields == {"Period", "Amplitude", "Phase"}:
                     grid = validate.finite_values("Period", entry["Period"])
                     amplitudes = validate.non_negative_values("Amplitude", entry["Amplitude"])
-                    names = ["heave"] if amplitudes.ndim == 1 else dof_names
+                    names = ["heave"] if amplitudes.ndim == 1 else _MOTIONS
                     amplitudes = np.atleast_2d(amplitudes)
                     phases = np.atleast_2d(validate.finite_values("Phase", entry["Phase"]))
+                else:
+                    raise ValueError("Expected a single displacement RAO table per direction")
 
                 if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
                         or amplitudes.shape != (len(names), grid.size)):

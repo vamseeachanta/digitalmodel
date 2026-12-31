@@ -27,6 +27,13 @@ from digitalmodel.marine_ops.marine_analysis.rao_validators import (
 from digitalmodel.marine_ops.marine_analysis.rao_quality_report import RAOQualityReportGenerator
 
 
+_HEADER = (
+    "RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, RAOSwayAmp, RAOSwayPhase, "
+    "RAOHeaveAmp, RAOHeavePhase, RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase, "
+    "RAOYawAmp, RAOYawPhase"
+)
+
+
 def create_synthetic_orcaflex_rao_data(
     vessel_type: str = "ship",
     n_periods: int = 20,
@@ -130,7 +137,7 @@ def create_synthetic_orcaflex_rao_data(
 
         raos_list.append({
             'RAODirection': heading,
-            'RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, RAOSwayAmp, RAOSwayPhase, RAOHeaveAmp, RAOHeavePhase, RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase, RAOYawAmp, RAOYawPhase': data_rows
+            _HEADER: data_rows
         })
 
     return {
@@ -513,7 +520,7 @@ def test_oblique_ship_yaw(angle, lag):
     # Orcina RAO quality checks, slender ship limit |sin(2 beta)| / 2.
     for amplitude, status in [(0, "FAIL"), (0.5, "PASS")]:
         row = [60] + [0, 0] * 5 + [amplitude, lag]
-        report = _ship_quality({"RAODirection": angle, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
+        report = _ship_quality({"RAODirection": angle, _HEADER: [row]})
         yaw = next(c for c in report.phase_checks if c.dof == "yaw")
         assert yaw.expected_amplitude == pytest.approx(0.5)
         assert yaw.expected_phase == lag
@@ -541,7 +548,7 @@ def test_frequency_peak_in_seconds(axis, scale):
 
 def test_radian_phase_in_degrees():
     row = [25] + [0, 0]*2 + [1, np.pi/2] + [0, 0]*3
-    report = _ship_quality({"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+    report = _ship_quality({"RAODirection": 0, _HEADER: [row]},
                            RAOPhaseUnitsConvention="radians")
     heave = next(c for c in report.phase_checks if c.dof == "heave")
     assert heave.actual_phase == pytest.approx(90)
@@ -551,7 +558,7 @@ def test_radian_phase_in_degrees():
 def _yaw_at_60s(lag, **units):
     # Ship at 45 deg, one 60 s row; only yaw nonzero besides heave.
     row = [60, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, 0.5, lag]
-    report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}, **units)
+    report = _ship_quality({"RAODirection": 45, _HEADER: [row]}, **units)
     return report, next((c for c in report.phase_checks if c.dof == "yaw"), None)
 
 
@@ -565,7 +572,7 @@ def test_dimensional_yaw_is_normalised_by_wave_slope():
     limit = 0.5 * (2 * np.pi / 60) ** 2 / 9.80665
     for units, value in [("degrees", np.rad2deg(limit)), ("radians", limit)]:
         row = [60, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, value, 180]
-        report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+        report = _ship_quality({"RAODirection": 45, _HEADER: [row]},
                                RAOWaveUnit="amplitude", RAOResponseUnits=units)
         yaw = next(c for c in report.phase_checks if c.dof == "yaw")
         assert yaw.actual_amplitude == pytest.approx(0.5)
@@ -596,7 +603,7 @@ def test_reversed_yaw_sign_or_phase_reference(units):
 
 def test_infinite_period_cannot_be_slope_normalised():
     row = [0, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, 0, 180]
-    report = _ship_quality({"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]},
+    report = _ship_quality({"RAODirection": 45, _HEADER: [row]},
                            WavesReferredToBy="frequency (rad/s)", RAOWaveUnit="amplitude")
     assert not report.validation.is_valid
 
@@ -649,7 +656,7 @@ def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
     # At 45 deg the long-wave surge, sway, roll and pitch are cos 45 = sin 45 = 0.70711.
     c = np.sqrt(0.5)
     row = [60, c, 90, c, 90, 1, 0, c * pitch, 90, c * pitch, -90, yaw, 180]
-    entry = {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    entry = {"RAODirection": 45, _HEADER: [row]}
     vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits=angle_unit,
                   Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
     data = {"General": {"UnitsSystem": "US"}, "VesselTypes": [vessel]}
@@ -671,7 +678,7 @@ def test_us_rotations_use_slope_per_foot(angle_unit, pitch, yaw):
                                     np.ma.masked, np.timedelta64(1), np.datetime64("2026-01-01"), 1j])
 def test_unsupported_length_units_are_refused(system):
     row = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.0640706593, -90, 0, 0]
-    entry = {"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    entry = {"RAODirection": 0, _HEADER: [row]}
     vessel = dict(RAOWaveUnit="amplitude", Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
     report = RAODataValidators().validate_displacement_rao_quality(
         {"General": {"UnitsSystem": system}, "VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
@@ -696,7 +703,7 @@ def test_cardinal_phases_relative_to_trough(heading, surge, sway, roll, pitch, s
     beam = 1 - along
     row = [60, along, sign * surge, beam, sign * sway, 1, 180,
            beam, sign * roll, along, sign * pitch, 0, 0]
-    entry = {"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    entry = {"RAODirection": heading, _HEADER: [row]}
     units = dict(RAOPhaseConvention=sense, RAOPhaseRelativeToConvention="trough")
     assert _ship_quality(entry, **units).overall_status == "FAIL"
     for index in (2, 4, 8, 10):
@@ -735,22 +742,22 @@ def _oblique_row(heading, amplitude=np.sqrt(0.5), sign=1):
 
 @pytest.mark.parametrize("heading", [45, 135, 225, 315])
 def test_oblique_heading_projects_long_wave_motions(heading):
-    entry = {"RAODirection": heading, "RAOPeriodOrFrequency, RAOSurgeAmp": [_oblique_row(heading)]}
+    entry = {"RAODirection": heading, _HEADER: [_oblique_row(heading)]}
     report = _ship_quality(entry)
     checks = {check.dof: check for check in report.phase_checks}
     for dof in ("surge", "sway", "roll", "pitch"):
         assert checks[dof].expected_amplitude == pytest.approx(0.70710678)
     assert report.overall_status == "PASS"
     # Cardinal (0 deg) values at 45 deg are 41.4 % or 100 % off the projection.
-    entry["RAOPeriodOrFrequency, RAOSurgeAmp"] = [_oblique_row(heading, 1)]
+    entry[_HEADER] = [_oblique_row(heading, 1)]
     assert _ship_quality(entry).overall_status == "FAIL"
-    entry["RAOPeriodOrFrequency, RAOSurgeAmp"] = [_oblique_row(heading, sign=-1)]
+    entry[_HEADER] = [_oblique_row(heading, sign=-1)]
     assert _ship_quality(entry).overall_status == "FAIL"
 
 
 def test_review_us_unit_example_at_45_degrees_fails():
     row = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.019528736945, -90, 0.009764368473, 180]
-    entry = {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}
+    entry = {"RAODirection": 45, _HEADER: [row]}
     vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits="degrees",
                   Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
     report = RAODataValidators().validate_displacement_rao_quality(
@@ -765,7 +772,7 @@ def test_review_us_unit_example_at_45_degrees_fails():
 def test_oblique_iso_leads_are_negated_lags():
     report = RAODataValidators().validate_displacement_rao_quality(
         {"VesselTypes": [dict(Draughts=[{"DisplacementRAOs": {"RAOs": [
-            {"RAODirection": 45, "RAOPeriodOrFrequency, RAOSurgeAmp": [_oblique_row(45, sign=-1)]}]}}])]},
+            {"RAODirection": 45, _HEADER: [_oblique_row(45, sign=-1)]}]}}])]},
         vessel_type=VesselType.SHIP, phase_convention=PhaseConvention.ISO_6954)
     assert report.overall_status == "PASS"
 
@@ -780,7 +787,7 @@ def test_near_cardinal_sway_and_roll(amplitude, lag, status, error_pct, phase_er
     # amplitude sin(5°) and lag +90°. Yaw has amplitude sin(10°) / 2.
     row = [60, 0.9961946981, 90, amplitude, lag, 1, 0,
            amplitude, lag, 0.9961946981, -90, 0.0868240888, 180]
-    report = _ship_quality({"RAODirection": np.int32(5), "RAOPeriodOrFrequency, RAOSurgeAmp": [row]})
+    report = _ship_quality({"RAODirection": np.int32(5), _HEADER: [row]})
     checks = {check.dof: check for check in report.phase_checks}
     assert report.overall_status == status
     for dof in ("sway", "roll"):
@@ -863,7 +870,7 @@ def test_displaced_phase_origin_cannot_pass_as_coincident():
     # gives 0.256282637075 degrees/m, so 100 m changes the lead by -25.628264°.
     row = [0.20943951023931953, 1, -90, 0, 0, 1, 0, 0, 0, 0.2562826370750292, 90, 0, 0]
     disp = dict(RAOOrigin=np.zeros(3, dtype=np.int32), PhaseOrigin=[-100, 0, 0],
-                RAOs=[{"RAODirection": 0, "RAOPeriodOrFrequency, RAOSurgeAmp": [row]}])
+                RAOs=[{"RAODirection": 0, _HEADER: [row]}])
     vessel = dict(RAOWaveUnit="amplitude", RAOResponseUnits="degrees",
                   WavesReferredToBy="frequency (rad/s)", RAOPhaseConvention="leads",
                   Draughts=[{"DisplacementRAOs": disp}])
@@ -901,7 +908,7 @@ _R7_ROW = [60, 1, 90, 0, 0, 1, 0, 0, 0, 0.06407065926875728, -90, 0, 0]
 
 
 def _r7_quality(entry_keys, **units):
-    entry = dict(entry_keys, **{"RAOPeriodOrFrequency, RAOSurgeAmp": [list(_R7_ROW)]})
+    entry = {**entry_keys, _HEADER: [list(_R7_ROW)]}
     return _ship_quality(entry, RAOWaveUnit="amplitude", **units)
 
 
@@ -951,7 +958,7 @@ def test_cli_fails_round7_invalid_files(tmp_path):
     for name, entry, sense in [("null", {"RAODirection": 0}, None),
                                ("unknown", {"RAODirection": 0}, "unknown"),
                                ("nodir", {}, "lags")]:
-        entry = dict(entry, **{"RAOPeriodOrFrequency, RAOSurgeAmp": [list(_R7_ROW)]})
+        entry = {**entry, _HEADER: [list(_R7_ROW)]}
         vessel = dict(RAOWaveUnit="amplitude", RAOPhaseConvention=sense,
                       Draughts=[{"DisplacementRAOs": {"RAOs": [entry]}}])
         path = tmp_path / f"{name}.yml"
@@ -963,3 +970,118 @@ def test_cli_fails_round7_invalid_files(tmp_path):
         capture_output=True, text=True, cwd=tmp_path, timeout=120)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "0/3 files passed" in result.stdout
+
+
+_PITCH_FIRST = _HEADER.replace(
+    "RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase",
+    "RAOPitchAmp, RAOPitchPhase, RAORollAmp, RAORollPhase",
+)
+_LEADS_ROW = [60, 1, -90, 0, 0, 1, 0, 0, 0, _R7_ROW[9], 90, 0, 0]
+
+
+def test_combined_table_uses_declared_motion_columns():
+    # Orcina, Text data files. The header assigns the slope to roll, not pitch.
+    entry = {"RAODirection": np.int32(0), _PITCH_FIRST: [_R7_ROW]}
+    report = _ship_quality(entry, RAOWaveUnit="amplitude")
+    checks = {c.dof: c for c in report.phase_checks}
+    assert report.overall_status == "FAIL"
+    assert checks["roll"].status == checks["pitch"].status == "FAIL"
+    assert checks["roll"].actual_amplitude == pytest.approx(1)
+    assert checks["pitch"].actual_amplitude == 0
+
+    # Moving the observations with their names preserves the original PASS.
+    entry[_PITCH_FIRST] = [_R7_ROW[:7] + _R7_ROW[9:11] + _R7_ROW[7:9] + _R7_ROW[11:]]
+    assert _ship_quality(entry, RAOWaveUnit="amplitude").overall_status == "PASS"
+
+
+@pytest.mark.parametrize("header", [
+    "RAOPeriodOrFrequency, RAOSurgeAmp",
+    _HEADER.replace(", RAOYawPhase", ""),
+    _HEADER.replace("RAOYawPhase", "RAOPitchPhase"),
+    _HEADER.replace("RAOYawPhase", "unknown"),
+    _HEADER + ", extra",
+], ids=["abbreviated", "missing", "duplicate", "unknown", "extra"])
+def test_invalid_combined_header_cannot_pass_with_full_row(header):
+    report = _ship_quality({"Direction": 0, header: [_R7_ROW]}, RAOWaveUnit="amplitude")
+    assert report.overall_status == "UNKNOWN"
+    assert not report.validation.is_valid and not report.phase_checks
+
+
+def test_combined_table_moves_coordinate_and_pairs_by_name():
+    # The short coordinate name occurs in FPSORAOs.yml.
+    columns = _HEADER.replace("RAOPeriodOrFrequency", "RAOPeriodOrFreq").split(", ")
+    entry = {"Direction": np.int32(0), ", ".join(reversed(columns)): [list(reversed(_R7_ROW))]}
+    assert _ship_quality(entry, RAOWaveUnit="amplitude").overall_status == "PASS"
+
+
+def test_combined_rows_cannot_hide_an_extra_column_or_table():
+    entry = {"Direction": 0, _HEADER: [_R7_ROW + [0]]}
+    assert _ship_quality(entry, RAOWaveUnit="amplitude").overall_status == "UNKNOWN"
+    entry[_HEADER] = [_R7_ROW]
+    entry[_PITCH_FIRST] = [_R7_ROW]
+    assert _ship_quality(entry, RAOWaveUnit="amplitude").overall_status == "UNKNOWN"
+
+
+def _draught(name, row, header=_HEADER):
+    entry = {"RAODirection": 0, header: [row]}
+    return {"Name": name, "DisplacementRAOs": {"RAOs": [entry]}}
+
+
+def test_second_vessel_cannot_supply_phase_sense():
+    first = dict(Name="A", RAOWaveUnit="amplitude", Draughts=[_draught("Low", _LEADS_ROW)])
+    second = dict(first, Name="B", RAOPhaseConvention="leads")
+    validate = RAODataValidators().validate_displacement_rao_quality
+    assert validate({"VesselTypes": [first]}, vessel_type=VesselType.SHIP).overall_status == "FAIL"
+    assert validate({"VesselTypes": [second]}, vessel_type=VesselType.SHIP).overall_status == "PASS"
+    for vessels in ([first, second], [second, first]):
+        report = validate({"VesselTypes": vessels}, vessel_type=VesselType.SHIP)
+        assert report.overall_status == "UNKNOWN"
+        assert not report.validation.is_valid and report.total_checks == 0
+        assert "vessel" in report.validation.errors[0].lower()
+
+
+def test_phase_sense_is_scoped_to_the_vessel():
+    vessel = dict(RAOWaveUnit="amplitude", Draughts=[_draught("Low", _LEADS_ROW)])
+    data = {"VesselTypes": [vessel], "Other": {"RAOPhaseConvention": "leads"}}
+    report = RAODataValidators().validate_displacement_rao_quality(data, vessel_type=VesselType.SHIP)
+    assert report.phase_convention == PhaseConvention.ORCINA
+    assert report.overall_status == "FAIL"
+
+
+def test_one_draught_cannot_pass_for_another():
+    low, high = _draught("Low", _R7_ROW), _draught("High", _LEADS_ROW)
+    for draughts, status in [([low], "PASS"), ([high], "FAIL"),
+                             ([low, high], "UNKNOWN"), ([high, low], "UNKNOWN")]:
+        vessel = dict(RAOWaveUnit="amplitude", RAOPhaseConvention="lags", Draughts=draughts)
+        report = RAODataValidators().validate_displacement_rao_quality(
+            {"VesselTypes": [vessel]}, vessel_type=VesselType.SHIP)
+        assert report.overall_status == status
+        if status == "UNKNOWN":
+            assert not report.validation.is_valid and report.total_checks == 0
+            assert "draught" in report.validation.errors[0].lower()
+
+
+def test_cli_fails_round8_files(tmp_path):
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "rao_quality_check.py"
+    ship = dict(RAOWaveUnit="amplitude", RAOPhaseConvention="lags")
+    first = dict(Name="A", RAOWaveUnit="amplitude", Draughts=[_draught("Low", _LEADS_ROW)])
+    cases = {
+        "columns": [dict(ship, Draughts=[_draught("Low", _R7_ROW, _PITCH_FIRST)])],
+        "vessels": [first, dict(first, Name="B", RAOPhaseConvention="leads")],
+        "draughts": [dict(ship, Draughts=[_draught("Low", _R7_ROW), _draught("High", _LEADS_ROW)])],
+    }
+    files = []
+    for name, vessels in cases.items():
+        path = tmp_path / f"{name}.yml"
+        path.write_text(yaml.safe_dump({"VesselTypes": vessels}))
+        files.append(str(path))
+    result = subprocess.run(
+        [sys.executable, str(script), *files, "--vessel-type", "ship",
+         "--fail-on-warning", "--no-report"],
+        capture_output=True, text=True, cwd=tmp_path, timeout=120)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "0/3 files passed" in result.stdout
+    assert result.stdout.count("NOT EVALUATED") == 2
