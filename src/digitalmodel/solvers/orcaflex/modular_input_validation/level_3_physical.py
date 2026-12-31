@@ -753,21 +753,27 @@ def _wave_period_events(file_path: Path) -> List[tuple]:
             elif key in _PERIOD_KEYS:
                 events.append((key, value, flat))
 
-    def root(content, path, top):
+    def sections(content, path, top):
+        """Yield Environment sections, base and includes, in reading order."""
         if not isinstance(content, _Pairs):
             return
-        flat = not any(
-            k == "Environment" and isinstance(v, _Pairs)
-            and any(ek == "WaveTrains" for ek, _ in v)
-            for k, v in content
-        )
         for key, value in content:
             if key == "Environment":
-                environment(value, flat)
+                yield value
             elif top and key == "includefile" and isinstance(value, str):
-                root(_load_pairs(resolve_include_path(path, value)), path, False)
+                yield from sections(
+                    _load_pairs(resolve_include_path(path, value)), path, False)
 
-    root(_load_pairs(file_path), file_path, True)
+    base = _load_pairs(file_path)
+    found = list(sections(base, file_path, True))
+    # Edit or train definition is a property of the whole model: only a
+    # model with no WaveTrains in any file is a flat (single-train) model.
+    flat = not any(
+        isinstance(env, _Pairs) and any(k == "WaveTrains" for k, _ in env)
+        for env in found
+    )
+    for env in found:
+        environment(env, flat)
     return events
 
 

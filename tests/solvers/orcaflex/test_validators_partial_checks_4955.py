@@ -296,8 +296,13 @@ def test_wave_period_edit_controls_both_tp_checks(tmp_path, included, restore):
         assert sum("WaveTz" in note for note in result.not_checked) == 2
 
 
-def _wave_edit_result(tmp_path, train, edits, reference_tp):
-    """Level 3 result for one train followed by Environment edits, in file order."""
+def _wave_edit_result(tmp_path, train, edits, reference_tp, layout="one"):
+    """Level 3 result for one train followed by Environment edits, in file order.
+
+    ``layout`` places the train and the edits in one file ("one"), the train
+    in an include read before the base edits ("train_included"), or the
+    edits in an include read after the base train ("edits_included").
+    """
     from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
         CALMBuoyReferenceData, ParameterRange,
     )
@@ -311,12 +316,23 @@ def _wave_edit_result(tmp_path, train, edits, reference_tp):
         {}, limits, {}, {"sea": {"hs": 2, "tp": reference_tp}}, {},
     )
     model = tmp_path / "model.yml"
-    model.write_text(
+    train_text = (
         "Environment:\n  WaveTrains:\n    - Name: Wave1\n"
         + "".join(f"      {line}\n" for line in train)
-        + "  WindSpeed: 10\n  SelectedWave: Wave1\n"
-        + "".join(f"  {line}\n" for line in edits)
     )
+    edit_lines = "".join(f"  {line}\n" for line in edits)
+    selected = "  WindSpeed: 10\n  SelectedWave: Wave1\n"
+    if layout == "one":
+        model.write_text(train_text + selected + edit_lines)
+    elif layout == "train_included":
+        (tmp_path / "part.yml").write_text(train_text)
+        model.write_text(
+            "includefile: part.yml\nEnvironment:\n" + selected + edit_lines)
+    elif layout == "edits_included":
+        (tmp_path / "part.yml").write_text("Environment:\n" + edit_lines)
+        model.write_text(train_text + selected + "includefile: part.yml\n")
+    else:
+        raise ValueError(layout)
     result = validator.validate(model)
     checks = {
         c.parameter: c.actual_value
@@ -332,14 +348,17 @@ _JONSWAP_14 = [
 ]
 
 
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
 @pytest.mark.parametrize("train, edits", [
     # Round 2, point 1: the second reader's model.  Orcina keeps Tz and
     # recomputes Tp when gamma changes, so the 11.5 s Tp no longer holds.
+    # Round 3, point 1: the same holds when the train and the edits are in
+    # different files; edit or definition is decided for the whole model.
     (_JONSWAP_14, ["WaveTz: 10", "WaveTp: 11.5", "WaveGamma: 1"]),
     (_JONSWAP_14[:-1] + ["WaveTp: 11.5"], ["WaveGamma: 1"]),
 ])
-def test_later_gamma_edit_withholds_both_tp_checks(tmp_path, train, edits):
-    result, checks = _wave_edit_result(tmp_path, train, edits, 11.5)
+def test_later_gamma_edit_withholds_both_tp_checks(tmp_path, train, edits, layout):
+    result, checks = _wave_edit_result(tmp_path, train, edits, 11.5, layout)
     assert result.status == ValidationStatus.INCOMPLETE
     assert "operating_tp" not in checks and "wave_tp_sea" not in checks
     assert sum("WaveGamma" in note for note in result.not_checked) == 2
@@ -394,18 +413,10 @@ def test_repeated_period_edits_follow_file_order(tmp_path):
 def test_repeated_period_edits_in_an_include_follow_file_order(tmp_path):
     (tmp_path / "part.yml").write_text(
         "Environment:\n  WaveTz: 10\n  WaveTp: 8\n  WaveTz: 11\n")
-    result, checks = _wave_edit_result(tmp_path, _ISSC_14, [], 8)
-    model = tmp_path / "model.yml"
-    model.write_text(model.read_text() + "includefile: part.yml\n")
-    result = Level3PhysicalValidator(_config(tmp_path))
-    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
-        CALMBuoyReferenceData, ParameterRange,
-    )
-    result.data_loader.load_all = lambda: CALMBuoyReferenceData(
-        {}, {"operating_tp": ParameterRange("tp", 5, 12, "synthetic", "")}, {},
-        {"sea": {"hs": 2, "tp": 8}}, {},
-    )
-    result = result.validate(model)
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["WaveTz: 10", "WaveTp: 8", "WaveTz: 11"], 8,
+        "edits_included")
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
     assert result.status == ValidationStatus.INCOMPLETE
     assert sum("WaveTz = 11" in note for note in result.not_checked) == 2
 
