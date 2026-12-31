@@ -560,3 +560,18 @@ def test_instant_lookup_preserves_force_direction(diameter, velocity, accel):
     inertia = RHO * math.pi / 4 * diameter**2 * accel
     assert result.trusted
     assert result.values == pytest.approx({"total_n_per_m": drag + inertia})
+
+
+def test_very_short_wave_uses_depth_panels():
+    # kd = 67,631 at T = 0.5 s, d = 4200 m. Deep-water Airy crest drag with
+    # Wheeler stretching is rho g D a^2 / 4 (1 + a/d) = 0.003141196318 N.
+    a, d, D = 0.005, 4200, 0.05
+    shear = RHO * G * D * a**2 / 4 * (1 + a / d)
+    assert shear == pytest.approx(0.003141196318, rel=1e-9)
+    pile = ml.pile_cell(2 * a, 0.5, d, D, cd=1, cm=0)
+    assert pile["member_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)
+    assert pile["drag_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)
+    # The published table fixes Cd = 1, Cm = 2; its drag-only column is the same case.
+    grid = dict(height_m=[2 * a], period_s=[0.5], depth_m=[d], diameter_m=[D])
+    row = ml.build_table("pile", grid, refine=False)[0]
+    assert row["drag_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)

@@ -274,18 +274,8 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
     return state
 
 
-def _depth_order(wave) -> int:
-    # Drag decays as exp(2kz). Gauss node spacing near the surface scales
-    # as d/n², so keep kd/n² <= 1/16 even for short waves in deep water.
-    kd = wave.k * wave.depth
-    if not 0 < kd <= 1024**2 / 16:
-        raise ValueError("wave period and depth exceed the 1024-point integration limit")
-    return max(64, math.ceil(4 * math.sqrt(kd)))
-
-
 def _peaks(state: dict, diameter: float, cd: float, cm: float) -> tuple[float, float]:
-    ld = morison_member_load(state["wave"], diameter, cd, cm, n_phase=N_PHASE,
-                             n_z=_depth_order(state["wave"]), **state["load_kw"])
+    ld = morison_member_load(state["wave"], diameter, cd, cm, n_phase=N_PHASE, **state["load_kw"])
     return validate.finite("base shear", ld.base_shear), validate.finite("moment", ld.overturning_moment)
 
 
@@ -413,7 +403,7 @@ def pile_cell(height_m: float, period_s: float, depth_m: float, diameter_m: floa
     dr = morison_pile_load(h, t, d, D, cd, 0.0, n_phase=PILE_PHASES)
     ine = morison_pile_load(h, t, d, D, 0.0, cm, n_phase=PILE_PHASES)
     wave = make_wave("airy", h, t, d)
-    m = morison_member_load(wave, D, cd, cm, n_phase=N_PHASE, n_z=_depth_order(wave))
+    m = morison_member_load(wave, D, cd, cm, n_phase=N_PHASE)
     loads = {
         "shear_kn": tot["base_shear_kn"], "moment_knm": tot["mudline_moment_knm"],
         "drag_shear_kn": dr["base_shear_kn"], "drag_moment_knm": dr["mudline_moment_knm"],
