@@ -1,0 +1,1 @@
+- OrcaFlex YAML specs can edit expansion factors while preserving the temperature and pressure grid (#2078).
