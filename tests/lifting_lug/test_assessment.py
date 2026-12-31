@@ -72,6 +72,11 @@ def test_resized_weld_at_exact_limit_and_rule_gaps():
     }
     assert all(c.status == "NOT_EVALUATED" for c in result.qualification_checks)
     assert "13.3.2.4" in result.qualification_checks[1].method_source
+    abs_reason = result.qualification_checks[0].reason
+    for text in ("superseded", "abs_lifting_appliance_allowables",
+                 "weld allowable", "current ABS edition", "2-3/9"):
+        assert text in abs_reason
+    assert "evidence is unavailable" not in abs_reason
 
 
 def test_absence_of_limits_preserves_demands_without_pass():
