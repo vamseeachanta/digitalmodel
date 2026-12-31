@@ -11185,17 +11185,17 @@ families:
     body_sha256: c9445ffcaee8c5482ed1a53eec924d9193481971b8d856503d1c9d1b6fad19f7
   - path: &ac38e8cfa4f src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
     symbol: AQWARunner._capture_lis_file
-    line: 937
+    line: 940
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *a37c5301771
-    file_sha256: 033d734723a60ddf920f4794d1e2ebce30f060c125ad22f2a955b9196166553c
+    file_sha256: ac46538ac79ce730fc6187d32fc5656fecdd61c6b705e2ef33a458beb2098102
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py:L937-L972'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py:L940-L975'
     body_sha256: 9e2cbe9489a31c0107595da1e30983047ab93661ac3ed8ac48942299d75e666e
   - path: &ae259dd3d76 src/digitalmodel/hydrodynamics/diffraction/cli.py
     symbol: convert_aqwa
@@ -13108,7 +13108,7 @@ families:
     signals: *a721041d87f
     relation: test_helper
     module: tests
-    file_sha256: 4093b8e52af1e79c75e5055a8d104ff683b0a78d3d40ae1b42ebc921b1d99cb5
+    file_sha256: 6435c37dee2d08e35347d5ee74468e40e2a372acc3788116dfd16ff5d219f1d8
     defects:
     - issue: 2107
       affected: not_checked
@@ -13694,55 +13694,55 @@ families:
     body_sha256: 68adb4277b0fab7e13084f33f83505b23cca4a2952d2fb36ea6006fe85e67ab9
   - path: &a9f9c0e6586 src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py
     symbol: _refuse_if_unreliable
-    line: 414
+    line: 461
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: 40821af0eb42dfaf710f2125fd96f72de6307476a7bf64e214343c9d5e775bdb
+    file_sha256: 457fa9fc6e724ff20d166b864e4572a4a6b2b18af00d661559bbcbae9c74b4da
     body_sha256: 3130df7f15fef81cc450581f4c915cfe8f2bdbb3c7cba3bc3e230b660f9bb7c1
   - path: *a9f9c0e6586
     symbol: repair_gdf_text
-    line: 498
+    line: 546
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: 40821af0eb42dfaf710f2125fd96f72de6307476a7bf64e214343c9d5e775bdb
+    file_sha256: 457fa9fc6e724ff20d166b864e4572a4a6b2b18af00d661559bbcbae9c74b4da
     delegates_to:
     - {path: *a9f9c0e6586, symbol: _refuse_if_unreliable}
     body_sha256: 76067a5e1e1018a3b7be0527694a2c0e221a2a2ec9db2a0081e890540acd325c
   - path: &a81c266e8ec src/digitalmodel/hydrodynamics/diffraction/mesh_packaging.py
     symbol: &ac23f89ccc3 _slot_passthrough_extensions
-    line: 63
+    line: 64
     kind: function
     what: *a1df6f6ab14
     signals: *af478a817c4
     relation: independent
     module: *a37c5301771
-    file_sha256: 2406df15e58d09d95687c315e873b2fbd3e232cbc3ec1026e78860840acc524a
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
     body_sha256: cab5849a4cf6c926cd3def00fbd48ea9de51102d8a72d6cec8362c5cb7174339
   - path: *a81c266e8ec
     symbol: _iter_mesh_slots
-    line: 70
+    line: 71
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: 2406df15e58d09d95687c315e873b2fbd3e232cbc3ec1026e78860840acc524a
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
     body_sha256: 04ba8fa70e186f87dcc929948a7de3e6dcd719b9dcf22f2d137f973e83ee186a
   - path: *a81c266e8ec
     symbol: _check_supported_formats
-    line: 129
+    line: 130
     kind: function
     what: *a1df6f6ab14
     signals: *af478a817c4
     relation: independent
     module: *a37c5301771
-    file_sha256: 2406df15e58d09d95687c315e873b2fbd3e232cbc3ec1026e78860840acc524a
+    file_sha256: 5f383ee972987895adbcbd0066cee81c62304f4e43dba3ac3e561790e56bda86
     delegates_to:
     - {path: *a81c266e8ec, symbol: _iter_mesh_slots}
     - {path: *a81c266e8ec, symbol: *ac23f89ccc3}
@@ -25861,7 +25861,7 @@ families:
     signals: *a53b704c3ea
     relation: test_helper
     module: tests
-    file_sha256: 4093b8e52af1e79c75e5055a8d104ff683b0a78d3d40ae1b42ebc921b1d99cb5
+    file_sha256: 6435c37dee2d08e35347d5ee74468e40e2a372acc3788116dfd16ff5d219f1d8
     body_sha256: 4eeebdc24ac7138c7ee5231fbe27a771fc56836f0ef37c9595b23db944833229
   - path: *aeb6d3cd099
     symbol: test_models_validate_and_reproduce
@@ -30539,22 +30539,22 @@ rejected_candidates:
   families: [*ada1ca9f368]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._invoke_solver
-  line: 811
+  line: 814
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._detect_aqwa_error
-  line: 880
+  line: 883
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner._derive_spec_name
-  line: 991
+  line: 994
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *ac38e8cfa4f
   symbol: run_aqwa
-  line: 1007
+  line: 1010
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: &a4a4243e3a0 src/digitalmodel/hydrodynamics/diffraction/batch_processor.py
@@ -44243,7 +44243,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac38e8cfa4f
   symbol: AQWARunner._validate_mesh_references
-  line: 782
+  line: 785
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44551,14 +44551,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkLid
-  line: 59
+  line: 63
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkInput.validate_grid
-  line: 90
+  line: 125
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -55037,7 +55037,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a81c266e8ec
   symbol: resolve_mesh_path
-  line: 121
+  line: 122
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -59391,14 +59391,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BuoyancyMismatchWarning
-  line: 55
+  line: 59
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: buoyancy_check
-  line: 129
+  line: 164
   families:
   - *a07dc977c19
   disposition: needs_review

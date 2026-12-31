@@ -43,5 +43,10 @@
     "change": "The fatigue life report rejects negative and nonfinite damage. Only zero damage gives infinite life in the worked model.",
     "date": "2026-12-27",
     "revision": "I"
+  },
+  {
+    "change": "Revision I named a branch commit that the squash merge of #9266 left off main. The reviewed revision is now main commit fcba79c8, which holds every bound source. The calculated results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "J"
   }
 ]
