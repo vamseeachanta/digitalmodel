@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "6c557e5d4bada8e10b3581a95cf49d2c1a2337edc89019bd8125868748eac3b4",
-    "index.html": "1f26857c75db82c8af321a91ae26f0789c51fbdddc094b94f4fa1a68a76f8cce",
+    "index.html": "d7633a165e06d1046f0c0392903a2f4324354e75d5cb2e59ec8dfa79ec31bbe7",
     "results.json": "21efd220b10651000137b295dac0455b0e14ca6b5b33760d8bdb41a3aede230d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,8 +13,8 @@
     "scripts/reports/build_code_sensitivity_module_report.py": "98738fefabdeb0a02d7b896b87fabcd9397f3a3f7a9e6cb106a03e16b5649852",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "bde23fbfcb985c11f6df9e97ea1991bd6f84bbe5001f93f8324673c181547f3d",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "b01af60b1eca76e86db544792c1c651dccacb0e4c24b13cf1fb7a5b02ba393ea",
-    "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "04160a1f9ac15763dd71be3357ab025760bc775a53f5278cba1e3c6d08fb689e",
-    "src/digitalmodel/cathodic_protection/f103_tables.py": "c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20",
+    "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "254928d67521941d2c468d14c4c50ca64d1377663a748009c9875c30e3f540b1",
+    "src/digitalmodel/cathodic_protection/f103_tables.py": "0bc7d05de9a7f757cbfd0c26110a86b3df29bdfe9aa3f4ffce72dd8b926225b4",
     "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
     "src/digitalmodel/code_sensitivity/berthing.py": "2cc2b7b0afc0fa08a6e32321da5c45d6d07339f7ad392f10c7c2d68565cc0292",
     "src/digitalmodel/code_sensitivity/bracelet_anode.py": "a80368dbb5e90cdb52e1100fd88b593081b141c266ec47a76ff7a5786ad1cc8a",

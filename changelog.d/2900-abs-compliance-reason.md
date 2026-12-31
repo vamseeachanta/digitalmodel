@@ -1,0 +1,1 @@
+- `lifting_lug` (#2900): the `abs_compliance` reason now names the 2014 ABS plate allowables and what is still not established (weld allowable, current edition, applicability to a padeye). The sample padeye report takes its plate allowables from that guide; the weld allowable stays illustrative.
