@@ -35,6 +35,14 @@ D_H = 4 * (2 * W_CH * H_CH) / (2 * (2 * W_CH + H_CH))
 # Inlet temperature (deg C): difference between the thermocouple readings (Fig. 7a) and rises (Fig. 6a)
 FLOWS = {226: 17.0, 890: 16.4, 1454: 14.6}
 Q_EFF = 100e4
+PITCH = 2 * (W_RIB + W_CH)
+
+
+def set_channel_width(width):
+    """Channel width in metres at the paper's pitch: the slot saw cuts wider, the rib gets thinner."""
+    global W_CH, W_RIB, D_H
+    W_CH, W_RIB = width / 2, PITCH / 2 - width / 2
+    D_H = 4 * (2 * W_CH * H_CH) / (2 * (2 * W_CH + H_CH))
 
 
 def mu(t):
@@ -95,10 +103,13 @@ def solid(kappa, rho, cp):
                         "thermodynamics": {"Hf": 0, "Cp": cp}, "equationOfState": {"rho": rho}}}
 
 
-def write(case, re, grid, end=None, np_=5, unheated=False):
+def write(case, re, grid, end=None, np_=5, unheated=False, t_in_c=None, const_props=False):
+    """Write one case. ``t_in_c`` overrides the inlet temperature (the flow follows from Re at that
+    temperature, as the paper defines Re); ``const_props`` fixes viscosity and conductivity at the inlet."""
     case = Path(case)
     end = end or {"coarse": 600, "medium": 600, "fine": 600}[grid]
-    t_in = FLOWS[re] + 273.15
+    t_in_c = FLOWS[re] if t_in_c is None else t_in_c
+    t_in = t_in_c + 273.15
     u_in = re * mu(t_in) / (RHO * D_H)
     power = 0.0 if unheated else Q_EFF * AREA_TOP
     area_bot = (2 * (W_RIB + W_CH)) * (L - 3 * SLOT)
@@ -109,6 +120,8 @@ def write(case, re, grid, end=None, np_=5, unheated=False):
     of.write(c / "regionProperties", {"regions": "(fluid (water) solid (copper cover))"})
     mu_c, mu_err = poly(mu, 6)
     k_c, k_err = poly(k_w, 2)
+    if const_props:
+        mu_c, k_c = (float(mu(t_in)),) + (0.0,) * 7, (float(k_w(t_in)),) + (0.0,) * 7
     of.write(c / "water/thermophysicalProperties", {
         "thermoType": dict(type="heRhoThermo", mixture="pureMixture", transport="polynomial", thermo="hPolynomial",
                            equationOfState="icoPolynomial", specie="specie", energy="sensibleEnthalpy"),
@@ -210,7 +223,8 @@ def write(case, re, grid, end=None, np_=5, unheated=False):
         "deltaT": 1, "writeControl": "timeStep", "writeInterval": end, "purgeWrite": 1, "writeFormat": "binary",
         "writePrecision": 10, "timePrecision": 8, "runTimeModifiable": True, "functions": fn})
     of.decompose_dicts(case, REGIONS, np_, {None: (np_, 1, 1)})
-    setup = dict(case="HT-03", Re=re, grid=grid, refinement=GRIDS[grid], T_in_C=FLOWS[re], u_in=u_in, d_h=D_H,
+    setup = dict(case="HT-03", Re=re, grid=grid, refinement=GRIDS[grid], T_in_C=t_in_c, u_in=u_in, d_h=D_H,
+                 channel_width_um=2 * W_CH * 1e6, constant_properties=const_props,
                  flow_ml_min=u_in * N_CH * 2 * W_CH * H_CH * 6e7, power_W=power, q_heater_W_m2=q_bot,
                  heat_half_cell_W=q_bot * area_bot / 2, cells=lat.counts(),
                  fit_error_pct=dict(viscosity=100 * mu_err, conductivity=100 * k_err))
@@ -228,8 +242,13 @@ def main():
     ap.add_argument("--end", type=int)
     ap.add_argument("--np", type=int, default=5)
     ap.add_argument("--run", action="store_true")
+    ap.add_argument("--t-in", type=float, help="inlet temperature, deg C (default: the value in FLOWS)")
+    ap.add_argument("--width-um", type=float, help="channel width at the paper's pitch (default 231)")
+    ap.add_argument("--const-props", action="store_true", help="viscosity and conductivity fixed at the inlet")
     a = ap.parse_args()
-    print(write(a.case, a.re, a.grid, a.end, a.np, a.unheated))
+    if a.width_um:
+        set_channel_width(a.width_um * 1e-6)
+    print(write(a.case, a.re, a.grid, a.end, a.np, a.unheated, a.t_in, a.const_props))
     if a.run:
         print(json.dumps(of.execute(a.case, REGIONS, a.np, "chtMultiRegionSimpleFoam",
                                     ["blockMesh", "splitMeshRegions -cellZones -overwrite"],

@@ -57,6 +57,22 @@ def strips(cfg: dict, n: dict) -> list[tuple[float, float, str, int]]:
         last = i == count - 1
         out.append((y0, y1, "channel", n["channel"]))
         out.append((y1, y1 + (half if last else 2 * half), "fin", n["half_fin"] if last else n["fin"]))
+    return split_at(out, g["die"][1] / 2)
+
+
+def split_at(parts: list[tuple[float, float, str, int]], edge: float) -> list[tuple[float, float, str, int]]:
+    """Put a grid line on ``edge``: the strip it cuts becomes two, each rounded up to whole cells.
+
+    Where the edge already lies on a grid line (coarse and medium) the mesh is unchanged; on the fine
+    grid the die edge cut a channel of 9 cells in the middle of a cell, which made the die 0.2 % too wide.
+    """
+    out = []
+    for y0, y1, kind, cells in parts:
+        if y0 + 1e-9 < edge < y1 - 1e-9:
+            share = (edge - y0) / (y1 - y0) * cells
+            out += [(y0, edge, kind, math.ceil(share - 1e-6)), (edge, y1, kind, math.ceil(cells - share - 1e-6))]
+        else:
+            out.append((y0, y1, kind, cells))
     return out
 
 

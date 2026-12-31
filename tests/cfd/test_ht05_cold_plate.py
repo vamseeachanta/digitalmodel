@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
 ht05 = importlib.import_module("ht05_cold_plate")
 CFG = ht05.load()
-MESHED = {"coarse": 240180, "medium": 809490, "fine": 2634840}  # cells counted by checkMesh, all regions
+MESHED = {"coarse": 240180, "medium": 809490, "fine": 2644065}  # cells counted by checkMesh, all regions
 
 
 def cell_count(grid: str) -> int:
     """Cells of all four regions, counted by hand from the geometry.
 
-    The builder opens its boxes by 1e-4 mm, so a cell centred on the die edge (fine grid) is inside.
+    The builder opens its boxes by 1e-4 mm; since the die edge lies on a grid line, no cell straddles it.
     """
     n, g = CFG["grids"][grid], CFG["geometry_mm"]
     strips, layers = ht05.strips(CFG, n), ht05.layers(CFG, n)
@@ -40,8 +40,17 @@ def test_cell_count_matches_checkmesh(grid):
 def test_half_plate_geometry():
     strips = ht05.strips(CFG, CFG["grids"]["coarse"])
     assert strips[0][0] == 0 and strips[-1][1] == pytest.approx(20.0)
-    assert sum(s[2] == "channel" for s in strips) == 20
+    # a channel cut by the die edge is two strips; count channels, not strips
+    assert sum(s[2] == "channel" and p[2] != "channel" for p, s in zip(strips, strips[1:])) == 20
     assert all(a[1] == pytest.approx(b[0]) for a, b in zip(strips, strips[1:]))
+
+
+@pytest.mark.parametrize("grid", list(CFG["grids"]))
+def test_die_edge_lies_on_a_grid_line(grid):
+    """The half die is 15.500 mm wide on every grid (the fine grid once cut a cell in half: 15.533 mm)."""
+    edge = CFG["geometry_mm"]["die"][1] / 2
+    lines = {round(y, 9) for s in ht05.strips(CFG, CFG["grids"][grid]) for y in s[:2]}
+    assert round(edge, 9) in lines
 
 
 def test_friction_against_textbook_values():
