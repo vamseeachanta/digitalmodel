@@ -9,8 +9,8 @@
       "label": "Operating",
       "event": "intact",
       "standards": [
-        {"code_id": "API-STD-2RD", "condition": "operating",
-         "factor_ids": ["api-std-2rd.design-case-factor.operating"]},
+        {"code_id": "API-RP-2RD", "condition": "operating",
+         "factor_ids": ["api-rp-2rd.design-case-factor.operating"]},
         {"code_id": "DNV-ST-F201", "condition": "ULS",
          "factor_ids": ["dnv-st-f201.load-effect-factor.functional.uls",
                         "dnv-st-f201.load-effect-factor.environmental.uls"]}
@@ -25,8 +25,8 @@
       "label": "Extreme",
       "event": "intact",
       "standards": [
-        {"code_id": "API-STD-2RD", "condition": "extreme",
-         "factor_ids": ["api-std-2rd.design-case-factor.extreme"]},
+        {"code_id": "API-RP-2RD", "condition": "extreme",
+         "factor_ids": ["api-rp-2rd.design-case-factor.extreme"]},
         {"code_id": "DNV-ST-F201", "condition": "ULS",
          "factor_ids": ["dnv-st-f201.load-effect-factor.functional.uls",
                         "dnv-st-f201.load-effect-factor.environmental.uls"]}
@@ -41,8 +41,8 @@
       "label": "Survival",
       "event": "intact",
       "standards": [
-        {"code_id": "API-STD-2RD", "condition": "survival",
-         "factor_ids": ["api-std-2rd.design-case-factor.survival"]},
+        {"code_id": "API-RP-2RD", "condition": "survival",
+         "factor_ids": ["api-rp-2rd.design-case-factor.survival"]},
         {"code_id": "DNV-ST-F201", "condition": "ALS",
          "factor_ids": ["dnv-st-f201.load-effect-factor.functional.als",
                         "dnv-st-f201.load-effect-factor.environmental.als"]}
@@ -57,22 +57,22 @@
       "label": "Accidental",
       "event": "one_component_lost",
       "standards": [
-        {"code_id": "API-STD-2RD", "condition": "accidental",
-         "factor_ids": ["api-std-2rd.design-case-factor.accidental"]},
+        {"code_id": "API-RP-2RD", "condition": "accidental",
+         "factor_ids": ["api-rp-2rd.design-case-factor.accidental"]},
         {"code_id": "DNV-ST-F201", "condition": "ALS",
          "factor_ids": ["dnv-st-f201.load-effect-factor.functional.als",
                         "dnv-st-f201.load-effect-factor.accidental.als"]}
       ],
       "metocean": {"waves": {"source": "wave_scatter", "rule": "hs_non_exceedance", "probability": 0.9},
                    "current": {"source": "configuration"}},
-      "mapping_status": "assumed; condition names are identifiers chosen by this catalogue and are to be confirmed against each standard by a reviewer"
+      "mapping_status": "assumed; condition names are identifiers chosen by this catalogue and are to be confirmed against each standard by a reviewer; API RP 2RD lists no accidental design case (BSEE 572 report, Table 8.1), so its accidental C_f identifier is assumed"
     }
   ],
   "factor_ids": {
-    "api-std-2rd.design-case-factor.operating": {"code_id": "API-STD-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
-    "api-std-2rd.design-case-factor.extreme": {"code_id": "API-STD-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
-    "api-std-2rd.design-case-factor.survival": {"code_id": "API-STD-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
-    "api-std-2rd.design-case-factor.accidental": {"code_id": "API-STD-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
+    "api-rp-2rd.design-case-factor.operating": {"code_id": "API-RP-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
+    "api-rp-2rd.design-case-factor.extreme": {"code_id": "API-RP-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
+    "api-rp-2rd.design-case-factor.survival": {"code_id": "API-RP-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y"},
+    "api-rp-2rd.design-case-factor.accidental": {"code_id": "API-RP-2RD", "symbol": "C_f", "use": "von Mises allowable C_f C_a sigma_y; assumed: API RP 2RD lists no accidental design case"},
     "dnv-st-f201.load-effect-factor.functional.uls": {"code_id": "DNV-ST-F201", "symbol": "gamma_F", "use": "not used by the static tier yet"},
     "dnv-st-f201.load-effect-factor.environmental.uls": {"code_id": "DNV-ST-F201", "symbol": "gamma_E", "use": "not used by the static tier yet"},
     "dnv-st-f201.load-effect-factor.functional.als": {"code_id": "DNV-ST-F201", "symbol": "gamma_F", "use": "not used by the static tier yet"},
@@ -88,5 +88,5 @@
       "citation_ids": ["ndbc-42002-stdmet-2019-2023", "api_2int_met_2007"]
     }
   ],
-  "not_established": "Factor values: no citation getter holds API STD 2RD or DNV-ST-F201 factors, so every factor value is supplied by the user; without one the utilisation is not computed. Return-period current profiles with depth (the regional row holds a surface value only, applied uniform over depth). Operating current (the configuration's own value is used). Wave and vortex fatigue sea-state lists."
+  "not_established": "Factor values: no citation getter holds API RP 2RD or DNV-ST-F201 factors, so every factor value is supplied by the user; without one the utilisation is not computed. Return-period current profiles with depth (the regional row holds a surface value only, applied uniform over depth). Operating current (the configuration's own value is used). Wave and vortex fatigue sea-state lists."
 }

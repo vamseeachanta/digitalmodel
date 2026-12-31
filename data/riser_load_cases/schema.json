@@ -28,7 +28,7 @@
               "additionalProperties": false,
               "required": ["code_id", "condition", "factor_ids"],
               "properties": {
-                "code_id": {"enum": ["API-STD-2RD", "DNV-ST-F201"]},
+                "code_id": {"enum": ["API-RP-2RD", "DNV-ST-F201"]},
                 "condition": {"type": "string", "minLength": 1},
                 "factor_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9.-]+$"}}
               }
@@ -54,7 +54,7 @@
         "additionalProperties": false,
         "required": ["code_id", "symbol", "use"],
         "properties": {
-          "code_id": {"enum": ["API-STD-2RD", "DNV-ST-F201"]},
+          "code_id": {"enum": ["API-RP-2RD", "DNV-ST-F201"]},
           "symbol": {"type": "string"},
           "use": {"type": "string"}
         }

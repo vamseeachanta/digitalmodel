@@ -109,8 +109,8 @@ riser_types:
   - 3945
   - 3946
   not_established: 'Riser frame J0, not computed: bending_moment_nm (axial string screen; bending is not
-    modelled); von_mises_utilisation (factor api-std-2rd.design-case-factor.operating not supplied; no
-    citation getter holds it); combined_utilisation (no strength check computed: factor api-std-2rd.design-case-factor.operating
+    modelled); von_mises_utilisation (factor api-rp-2rd.design-case-factor.operating not supplied; no
+    citation getter holds it); combined_utilisation (no strength check computed: factor api-rp-2rd.design-case-factor.operating
     not supplied; no citation getter holds it); angle_deg (axial string screen; no lateral model); clearance_m
     (no clearance model for the landing string); wave_fatigue_damage (wave fatigue: no landing-string
     or open-water riser wave fatigue module); viv_fatigue_damage (VIV fatigue: no landing-string VIV module).'
@@ -159,7 +159,7 @@ riser_types:
   - 3947
   - 3951
   - 3952
-  not_established: 'Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.operating
+  not_established: 'Riser frame J0, not computed: von_mises_utilisation (factor api-rp-2rd.design-case-factor.operating
     not supplied; no citation getter holds it); clearance_m (keel-joint and well-bay clearance are not
     modelled); wave_fatigue_damage (wave fatigue: no TTR wave fatigue module); viv_fatigue_damage (VIV
     fatigue: digitalmodel.viv_screening exists; adapter not wired at the J0 static tier).'
@@ -223,7 +223,7 @@ riser_types:
   - 810
   not_established: 'Dynamic response, touchdown soil interaction and compliance with a named code edition
     are not established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor
-    api-std-2rd.design-case-factor.operating not supplied; no citation getter holds it); clearance_m (a
+    api-rp-2rd.design-case-factor.operating not supplied; no citation getter holds it); clearance_m (a
     simple catenary has no hog bend); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown
     exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening
     exists; adapter not wired at the J0 static tier).'
@@ -280,7 +280,7 @@ riser_types:
   - 1947
   - 1948
   not_established: 'Dynamic response, buoyancy-module catalogue selection and touchdown fatigue are not
-    established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-std-2rd.design-case-factor.operating
+    established by the static screen. Riser frame J0, not computed: von_mises_utilisation (factor api-rp-2rd.design-case-factor.operating
     not supplied; no citation getter holds it); wave_fatigue_damage (wave fatigue: digitalmodel.riser_fatigue.touchdown
     exists; adapter not wired at the J0 static tier); viv_fatigue_damage (VIV fatigue: digitalmodel.viv_screening
     exists; adapter not wired at the J0 static tier).'

@@ -1,7 +1,7 @@
 """Riser load cases (operating, extreme, survival, accidental) and their sea states.
 
 The cases live in ``data/riser_load_cases/data.json``: names and factor
-identifiers in the sense of API STD 2RD and DNV-ST-F201, never factor values and
+identifiers in the sense of API RP 2RD and DNV-ST-F201, never factor values and
 never standard text. A factor value comes from the caller (no citation getter
 holds these factors at this revision); without one the frame reports the
 dependent utilisation as not computed.
@@ -153,8 +153,8 @@ def sea_state(case_id: str, site_id: str) -> SeaState:
 
 
 def design_case_factor_id(case_id: str) -> str:
-    """The API STD 2RD design case factor identifier of a load case."""
+    """The API RP 2RD design case factor identifier of a load case."""
     for standard in load_case(case_id)["standards"]:
-        if standard["code_id"] == "API-STD-2RD":
+        if standard["code_id"] == "API-RP-2RD":
             return standard["factor_ids"][0]
-    raise ValueError(f"load case {case_id} names no API STD 2RD factor")
+    raise ValueError(f"load case {case_id} names no API RP 2RD factor")

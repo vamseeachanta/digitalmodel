@@ -14,7 +14,7 @@ from digitalmodel.riser_frame.result_table import ADAPTER_FIELDS, FIELDS, NOT_CO
 ROOT = Path(__file__).resolve().parents[2]
 WORKED = ROOT / "docs/domains/risers/worked-configurations"
 G = 9.80665
-CF_OPERATING = "api-std-2rd.design-case-factor.operating"
+CF_OPERATING = "api-rp-2rd.design-case-factor.operating"
 
 
 @pytest.fixture(scope="module")
@@ -171,7 +171,7 @@ def test_tower_buoy_and_jumper_match_committed_results(rows):
 
 
 # --- review round 2: no result for loads not applied; solver validity; API stress basis --------------
-FACTORS = {f"api-std-2rd.design-case-factor.{c}": f for c, f in
+FACTORS = {f"api-rp-2rd.design-case-factor.{c}": f for c, f in
            (("operating", 1.0), ("extreme", 1.2), ("survival", 1.5), ("accidental", 1.5))}  # test inputs only
 
 
@@ -283,6 +283,26 @@ def test_line_von_mises_takes_numpy_scalars_and_refuses_a_missing_field():
         adapters._line_von_mises(pipe, conf, {**row, "top_tension_n": float("nan")})
 
 
+def test_line_von_mises_treats_a_rounding_residue_arc_as_zero():
+    from digitalmodel.riser_frame import adapters
+
+    settings, row, conf = _scr_row()
+    pipe = settings["pipe"]
+    first, *rest = row["shape"]
+    at_zero = {**row, "shape": [(0.0, *first[1:]), *rest]}
+    residue = {**row, "shape": [(-1.36e-12, *first[1:]), *rest]}
+    base = adapters._line_von_mises(pipe, conf, at_zero)
+    assert adapters._line_von_mises(pipe, conf, residue) == pytest.approx(base, rel=1e-12)
+    for bad in (-1e-3, float("nan"), None, True, np.timedelta64(1, "s")):
+        with pytest.raises((ValueError, TypeError)):
+            adapters._line_von_mises(pipe, conf, {**row, "shape": [(bad, *first[1:]), *rest]})
+
+
+def test_scr_operating_gives_three_stations():
+    stations = [r.station for r in runner.run(["scr"], ["operating"])]
+    assert stations == ["hang-off", "touchdown", "line maximum"]
+
+
 def _scr_row():
     from digitalmodel.riser_configuration_screen.workflow import screen
     from digitalmodel.riser_frame import adapters
@@ -392,3 +412,18 @@ def test_inventory_page_matches_the_yaml():
 
 def test_matrix_page_matches_the_runner(rows):
     assert runner.PAGE.read_text(encoding="utf-8") == runner.render(rows)
+
+
+def test_design_case_factor_is_filed_under_api_rp_2rd():
+    import yaml
+
+    data = json.loads((ROOT / "data/riser_load_cases/data.json").read_text(encoding="utf-8"))
+    cited = yaml.safe_load((ROOT / "data/riser_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
+    c_f = {k: v for k, v in data["factor_ids"].items() if v["symbol"] == "C_f"}
+    assert set(c_f) == {f"api-rp-2rd.design-case-factor.{c}" for c in ("operating", "extreme", "survival", "accidental")}
+    assert {v["code_id"] for v in c_f.values()} == {"API-RP-2RD"}
+    assert set(cited) == {"API-RP-2RD", "DNV-ST-F201"} and "572aa.pdf" in cited["API-RP-2RD"]["secondary_url"]
+    accidental = load_cases.load_case("accidental")
+    assert "no accidental design case" in accidental["mapping_status"]
+    assert "assumed" in c_f["api-rp-2rd.design-case-factor.accidental"]["use"]
+    assert load_cases.design_case_factor_id("operating") == "api-rp-2rd.design-case-factor.operating"

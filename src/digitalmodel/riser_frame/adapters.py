@@ -7,7 +7,7 @@ station: ``values``, ``reasons`` (one per field not computed), ``checks``
 (demand/capacity ratios against limits held in the configuration) and
 ``required`` (the checks a static pass needs).
 
-Von Mises stress of a steel pipe uses the API RP 2RD / STD 2RD terms of
+Von Mises stress of a steel pipe uses the API RP 2RD terms of
 :mod:`digitalmodel.riser.api_2rd_pipe_checks` (mean radial, hoop, mid-wall axial
 with the true wall tension), on the exact annulus area and second moment; the
 utilisation divides by ``C_f C_a sigma_y`` with ``C_f`` supplied by the caller.
@@ -292,6 +292,9 @@ def _configuration_screen(kind: str, ctx: SeaState, factors: dict, name: str) ->
     return [hang, tdp, line]
 
 
+ARC_ROUNDING_M = 1e-6  # m; rounding residue of a screen arc length read as zero
+
+
 def _line_von_mises(pipe: dict, configuration: dict, row: dict) -> float:
     """Largest API RP 2RD von Mises stress (Pa) over the sampled points of one screen shape.
 
@@ -301,6 +304,11 @@ def _line_von_mises(pipe: dict, configuration: dict, row: dict) -> float:
     ``hypot(H, V(s))``, curvature ``|w_local| H / T^2``. Stress uses
     :func:`steel_von_mises` (radial, hoop and mid-wall axial with the true wall
     tension) at the hang-off pressure pair the screen applies to the whole line.
+
+    Accepted inputs: pipe diameter, modulus, horizontal and top tension real, finite and
+    positive; wall in (0, OD/2); pressures finite and nonnegative; weight and buoyancy
+    factor finite; each shape arc finite and >= -ARC_ROUNDING_M (a smaller residue is
+    zero). Booleans, NaN, None, timedelta, datetime, complex and text are refused.
     """
     od = validate.positive("pipe outer_diameter_m", pipe["outer_diameter_m"])
     t = validate.in_range("pipe wall_thickness_m", pipe["wall_thickness_m"], 0.0, od / 2,
@@ -317,7 +325,12 @@ def _line_von_mises(pipe: dict, configuration: dict, row: dict) -> float:
     factor = validate.finite("buoyancy_factor", configuration["buoyancy_factor"]) if start is not None else 0.0
     worst = 0.0
     for arc, _, _ in row["shape"]:
-        arc = validate.non_negative("shape arc length", arc)
+        # The SCR shape gives the hang-off arc as ``arc - a sinh(x/a)``: zero only to rounding,
+        # about -1e-12 m at zero offset. A residue down to ARC_ROUNDING_M is read as zero.
+        arc = validate.finite("shape arc length", arc)
+        if arc < -ARC_ROUNDING_M:
+            raise ValueError(f"shape arc length must be nonnegative, got {arc!r}")
+        arc = max(0.0, arc)
         buoyed = 0.0 if start is None else min(length, max(0.0, arc - start))
         tension = math.hypot(horizontal, vertical - weight * arc + weight * factor * buoyed)
         local = weight * (1 - factor) if start is not None and start < arc < start + length else weight
