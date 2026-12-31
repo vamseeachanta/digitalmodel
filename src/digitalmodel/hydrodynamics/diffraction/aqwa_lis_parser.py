@@ -162,13 +162,26 @@ class AQWALISParser:
 
     @staticmethod
     def _listing_rows(table_text: str, *, rao: bool = False):
-        """Read positive T and omega, optional RAO heading and twelve finite fields."""
+        """Read positive T and omega, optional RAO heading and twelve finite fields.
+
+        A 14-field RAO row continues the previous direction only when its
+        DIRECTION column is blank. A field that overlaps the column of the
+        last printed direction is an occupied direction with one coefficient
+        missing, and is refused.
+        """
+        direction_span = None
         for line in table_text.splitlines():
             if not re.match(r"^\s*[+-]?(?:[\d.]+|nan|inf)\s+[+-]?(?:[\d.]+|nan|inf)\s+", line, re.I):
                 continue
             fields = line.split()
             if rao:
                 if len(fields) not in (14, 15):
+                    raise ValueError(f"Incomplete RAO row: {line!r}")
+                third = list(re.finditer(r"\S+", line))[2].span()
+                if len(fields) == 15:
+                    direction_span = third
+                elif direction_span is not None and (
+                        third[0] < direction_span[1] and third[1] > direction_span[0]):
                     raise ValueError(f"Incomplete RAO row: {line!r}")
             elif len(fields) != 14:
                 raise ValueError("Expected twelve coefficients on one AQWA row")
@@ -396,7 +409,7 @@ class AQWALISParser:
         names = re.findall(r"STRUCTURE NAME\s*[:=]\s*(.+)", self.content, re.I)
         if len(set(structures)) > 1 or len(set(names)) > 1:
             raise ValueError("Multiple structures in AQWA listing")
-        for units in re.findall(r"(?:UNIT SYSTEM|WATER DENSITY)\s*[:=](.*)", self.content, re.I):
+        for units in re.findall(r"(?:UNIT\s+SYSTEM|WATER\s+DENSITY)\s*[:=](.*)", self.content, re.I):
             if re.search(r"\b(?:tonnes?|tons?|t|lb[sf]?|ft|slug[s]?|kn|mm|cm)\b", units, re.I):
                 raise ValueError("Unsupported non-SI AQWA listing units")
 

@@ -550,3 +550,33 @@ def test_spaced_rao_declaration(tmp_path, quantity):
     path.write_text(text.replace(old, old.replace("DEGREES", "RADIANS")))
     with pytest.raises(ValueError, match=f"{quantity.lower()} units"):
         parse_listing_with_deck(path, deck)
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("WATER DENSITY = 1025.00 KG/M**3", "WATER  DENSITY = 1.025 TONNE/M**3"),
+    ("WATER DENSITY = 1025.00 KG/M**3", "UNIT  SYSTEM: TONNE, M, S"),
+])
+def test_spaced_non_si_declaration_is_refused(tmp_path, old, new):
+    path = _sample_listing(tmp_path)
+    path.write_text(path.read_text().replace(old, new, 1))
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    with pytest.raises(ValueError, match="non-SI"):
+        parse_listing_with_deck(path, deck)
+
+
+def test_truncated_direction_row_is_not_a_continuation(tmp_path):
+    path = _listing(tmp_path)
+    lines = path.read_text().splitlines()
+    row = next(i for i, line in enumerate(lines) if " 0.400 90.00 " in line)
+    lines[row] = lines[row].rsplit(" ", 1)[0]  # drop the yaw phase
+    assert len(lines[row].split()) == 14
+    path.write_text("\n".join(lines))
+    with pytest.raises(ValueError, match="Incomplete RAO row"):
+        parse_listing_with_deck(path, _deck(tmp_path))
+
+
+def test_blank_direction_continuation_rows_are_read(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    raos = AQWALISParser(SHIP_LIS).parse_rao_table()
+    assert raos[0.407, -180.0]["surge"] == (0.6665, -90.39)
