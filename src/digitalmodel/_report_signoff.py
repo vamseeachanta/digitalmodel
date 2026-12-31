@@ -76,7 +76,7 @@ def sign_off(
     claims = [metadata.get("status"), metadata.get("approved_by")]
     claims.extend(
         row.get("approved") for row in metadata.get("revision_history", [])
-        if row.get("rev") == metadata.get("revision")
+        if str(row.get("rev")).strip() == str(metadata.get("revision")).strip()
     )
     approved = approved or any(_line(value).casefold() == "approved" for value in claims)
     check = metadata.get("independent_check")

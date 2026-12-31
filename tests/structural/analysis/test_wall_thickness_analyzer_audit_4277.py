@@ -109,7 +109,10 @@ def test_item11_selected_reference(code, edition, reference):
 
 def test_item12_unsupported_fixed_edition():
     code = wt.DesignCode.DNV_ST_F201
-    assert audit_analyzer(code, 2021).perform_analysis().code_reference == "DNV-ST-F201 (2021)"
+    for year in (2020, 2021):
+        assert audit_analyzer(code, year).perform_analysis().code_reference == (
+            "DNV-ST-F201 (January 2020, amended October 2021)"
+        )
     with pytest.raises(ValueError, match="1800"):
         audit_analyzer(code, 1800).perform_analysis()
 
@@ -237,3 +240,16 @@ def test_signed_moment_and_tension_still_accepted():
     loads = wt.DesignLoads(internal_pressure=10e6, external_pressure=5e6,
                            bending_moment=-2e5, effective_tension=-1e6)
     assert loads.bending_moment == -2e5 and loads.effective_tension == -1e6
+
+
+def test_f201_clause_mapping_marked_assumed():
+    """The catalogue confirms the edition only; clause locators stay assumed."""
+    from pathlib import Path
+
+    import yaml
+
+    manifest = Path(wt.__file__).parent / "wall_thickness_codes" / "manifest.yaml"
+    entries = [e for e in yaml.safe_load(manifest.read_text(encoding="utf-8"))["functions"]
+               if e["name"].startswith("DnvStF201Strategy.")]
+    assert len(entries) == 2
+    assert all(e.get("clause_basis", "").startswith("assumed:") for e in entries)

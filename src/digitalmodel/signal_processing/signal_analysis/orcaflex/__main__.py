@@ -24,7 +24,7 @@ from typing import Optional
 import json
 
 from .config import ConfigurationManager
-from .analyzer import TimeSeriesAnalyzer
+from .analyzer import TimeSeriesAnalyzer, file_analysis_complete, file_errors
 from .batch import BatchProcessor
 from .reader import GenericTimeSeriesReader
 
@@ -163,7 +163,6 @@ Examples:
         '--output-directory', '--output', '-o',
         type=str,
         dest='output',
-        default='output/analysis',
         help='Output directory (default: output/analysis)'
     )
     output_group.add_argument(
@@ -324,6 +323,31 @@ def build_config_from_args(args):
     return config
 
 
+def requested_files(reader, args):
+    """Files a job asks for; the dry run and the real run share this discovery."""
+    if args.file:
+        return [Path(args.file)]
+    if args.file_list:
+        return [Path(f) for f in args.file_list]
+    return reader.discover_files(
+        pattern=args.pattern,
+        directory=(args.directory or '.') if args.pattern else args.directory,
+        recursive=args.recursive,
+    )
+
+
+def failed_files(files, results):
+    """Requested files that are absent from ``results`` or did not complete."""
+    failed = {}
+    for file in files:
+        result = results.get(str(Path(file)))
+        if result is None:
+            failed[str(file)] = ["Not processed"]
+        elif not file_analysis_complete(result):
+            failed[str(file)] = file_errors(result)
+    return failed
+
+
 def main():
     """Main CLI entry point"""
     parser = create_parser()
@@ -347,7 +371,23 @@ def main():
         logger.info(f"Loading configuration from {args.config}")
         config_mgr = ConfigurationManager(args.config)
         config = config_mgr.to_dict()
+        args.output = args.output or config["output"]["directory"]
+        if not any((args.file, args.pattern, args.directory, args.file_list)):
+            job = config["input"]
+            mode = job["mode"]
+            if mode == "single":
+                args.file = job.get("file_path")
+            elif mode == "list":
+                args.file_list = job.get("file_list")
+            elif mode == "pattern":
+                args.pattern = job.get("pattern")
+                if args.pattern:
+                    args.directory = job.get("directory", ".")
+            elif mode == "directory":
+                args.directory = job.get("directory")
+            args.recursive = args.recursive or job.get("recursive", False)
     else:
+        args.output = args.output or "output/analysis"
         config = build_config_from_args(args)
         config_mgr = ConfigurationManager()
         config_mgr.config = config
@@ -358,24 +398,14 @@ def main():
         logger.info(f"Configuration saved to {args.save_config}")
     
     # Validate input
-    if not any([args.file, args.pattern, args.directory, args.file_list, args.config]):
+    if not any([args.file, args.pattern, args.directory, args.file_list]):
         parser.error("No input specified. Use --file, --pattern, --directory, or --config")
     
     # Dry run mode
     if args.dry_run:
         reader = GenericTimeSeriesReader(config)
         
-        # Discover files
-        if args.file:
-            files = [Path(args.file)]
-        elif args.file_list:
-            files = [Path(f) for f in args.file_list]
-        else:
-            files = reader.discover_files(
-                pattern=args.pattern,
-                directory=args.directory,
-                recursive=args.recursive
-            )
+        files = requested_files(reader, args)
         
         print(f"Would process {len(files)} files:")
         for f in files[:10]:  # Show first 10
@@ -401,6 +431,12 @@ def main():
                 output_dir=args.output
             )
             
+            if not file_analysis_complete(results):
+                print("Analysis failed. Cycle count unavailable.", file=sys.stderr)
+                for error in file_errors(results):
+                    print(f"  {error}", file=sys.stderr)
+                return 1
+
             # Print summary
             print("\nAnalysis Complete:")
             for col_name, col_results in results.get('columns', {}).items():
@@ -409,25 +445,26 @@ def main():
                 print(f"\n  {col_name}:")
                 print(f"    Mean: {stats.get('mean', 0):.2f}")
                 print(f"    Std: {stats.get('std', 0):.2f}")
-                print(f"    Cycles: {rainflow.get('total_cycles', 0)}")
+                if "total_cycles" in rainflow:
+                    print(f"    Cycles: {rainflow['total_cycles']}")
                 
         elif args.pattern:
             # Pattern-based processing
             logger.info(f"Processing files matching pattern: {args.pattern}")
+            files = requested_files(analyzer.reader, args)
             results = analyzer.process_pattern(
                 pattern=args.pattern,
                 directory=args.directory or '.',
                 output_dir=args.output,
-                parallel=bool(args.parallel)
+                parallel=bool(args.parallel),
+                recursive=args.recursive
             )
-            
-            print(f"\nProcessed {len(results)} files successfully")
             
         elif args.directory:
             # Directory processing
             logger.info(f"Processing directory: {args.directory}")
             reader = GenericTimeSeriesReader(config)
-            files = reader.discover_files(directory=args.directory, recursive=args.recursive)
+            files = requested_files(reader, args)
             
             if args.parallel:
                 batch_processor = BatchProcessor(analyzer, config)
@@ -438,19 +475,19 @@ def main():
                 )
             else:
                 results = {}
+                inputs = frozenset(f.resolve() for f in files)
                 for file in files:
                     try:
-                        results[str(file)] = analyzer.process_file(file, output_dir=args.output)
+                        results[str(file)] = analyzer.process_file(file, output_dir=args.output, inputs=inputs)
                     except Exception as e:
                         logger.error(f"Failed to process {file}: {e}")
                         if not args.continue_on_error:
                             raise
             
-            print(f"\nProcessed {len(results)} files successfully")
-            
         elif args.file_list:
             # File list processing
             logger.info(f"Processing {len(args.file_list)} files")
+            files = requested_files(analyzer.reader, args)
             
             if args.parallel:
                 batch_processor = BatchProcessor(analyzer, config)
@@ -465,8 +502,19 @@ def main():
                     output_dir=args.output,
                     parallel=False
                 )
-            
-            print(f"\nProcessed {len(results)} files successfully")
+
+        if not args.file:
+            # Every requested file must meet the single-file success rule.
+            failed = failed_files(files, results)
+            if not files or failed:
+                print(f"Analysis failed for {len(failed)} of {len(files)} files.",
+                      file=sys.stderr)
+                if not files:
+                    print("  No input files were found.", file=sys.stderr)
+                for name, errors in failed.items():
+                    print(f"  {name}: {'; '.join(errors)}", file=sys.stderr)
+                return 1
+            print(f"\nProcessed {len(files)} files successfully")
         
         print(f"\nResults saved to: {args.output}")
         return 0

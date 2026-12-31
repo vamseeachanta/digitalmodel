@@ -11,9 +11,9 @@ import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
-from .curves import resolve_bilinear_parameters
+from .curves import SNCurve, resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -170,24 +170,16 @@ class FatigueDamageCalculator:
         sorted_cycles = cycles_df.sort_values('range', ascending=False).copy()
         
         total_damage = 0.0
-        damage_factor = 1.0  # Modification factor
         
         for _, cycle in sorted_cycles.iterrows():
             stress_range = cycle['range']
             n_cycles = cycle['count']
             
-            # Apply modification factor based on accumulated damage
-            if total_damage > 0.3:
-                damage_factor = 1.2  # Accelerated damage after 30%
-            
-            # Calculate allowable cycles
-            N_allowable = self._calculate_allowable_cycles(stress_range, sn_curve)
-            
-            # Accumulate damage with modification
-            if N_allowable > 0:
-                damage = damage_factor * n_cycles / N_allowable
-                total_damage += damage
-        
+            increment = n_cycles / self._calculate_allowable_cycles(stress_range, sn_curve)
+            # Only the part beyond 30% accumulates at the accelerated rate.
+            ordinary = min(increment, max(0.0, 0.3 - total_damage))
+            total_damage += ordinary + 1.2 * (increment - ordinary)
+
         return total_damage
     
     def _nonlinear_damage(self, cycles_df: pd.DataFrame, sn_curve: Dict) -> float:
@@ -206,7 +198,7 @@ class FatigueDamageCalculator:
         float
             Total damage
         """
-        # Implement Marco-Starkey or similar nonlinear model
+        reference = positive("fatigue_limit", sn_curve.get("fatigue_limit", 100))
         total_damage = 0.0
         
         # Sort by increasing stress range
@@ -224,7 +216,7 @@ class FatigueDamageCalculator:
                 damage_ratio = n_cycles / N_allowable
                 
                 # Marco-Starkey model: D = (n/N)^alpha
-                alpha = 0.4 * (stress_range / sn_curve.get('fatigue_limit', 100))
+                alpha = 0.4 * (stress_range / reference)
                 damage = damage_ratio ** alpha
                 
                 total_damage += damage
@@ -249,11 +241,15 @@ class FatigueDamageCalculator:
         """
         curve_type = sn_curve.get('type', 'power_law')
         
-        if sn_curve.get('curve_id') == 'BS7608:C:air':
-            from .curves import SNCurve
-
+        if curve_type == 'bilinear':
             params = {key: value for key, value in sn_curve.items() if key != "type"}
-            N = SNCurve(sn_curve.get("type", "bilinear"), **params).get_allowable_cycles(stress_range)
+            # Exported curves use A and m. Preserve the original A1/m1 input form.
+            if "A" not in params and "m" not in params:
+                params.update(A=params.get("A1", 1e12), m=params.get("m1", 3.0))
+                params.setdefault("N_transition", 1e6)
+                params.setdefault("A2", 1e15)
+                params.setdefault("a2_mode", "tabulated")
+            N = float(SNCurve("bilinear", **params).get_allowable_cycles(stress_range))
 
         elif curve_type == 'power_law':
             # N = A * S^(-m)
@@ -267,20 +263,6 @@ class FatigueDamageCalculator:
             
             N = A * (stress_range ** (-m))
             
-        elif curve_type == 'bilinear':
-            # Two-slope S-N curve
-            A1 = sn_curve.get('A1', 1e12)
-            m1 = sn_curve.get('m1', 3.0)
-            A2 = sn_curve.get('A2', 1e15)
-            m2 = sn_curve.get('m2', 5.0)
-            N_transition = sn_curve.get('N_transition', 1e6)
-            S_transition = (A1 / N_transition) ** (1 / m1)
-            
-            if stress_range > S_transition:
-                N = A1 * (stress_range ** (-m1))
-            else:
-                N = A2 * (stress_range ** (-m2))
-                
         elif curve_type == 'basquin':
             # Basquin's equation: S_a = sigma_f * (2N)^b, S_a = range / 2
             sigma_f = sn_curve.get('sigma_f', 1000)  # Fatigue strength coefficient
@@ -313,45 +295,21 @@ class FatigueDamageCalculator:
         pd.DataFrame
             Corrected cycles
         """
-        corrected_df = cycles_df.copy()
-        
-        # Material properties
-        S_ut = sn_curve.get('ultimate_strength', 1000)
-        S_y = sn_curve.get('yield_strength', 800)
-        
-        for idx, cycle in corrected_df.iterrows():
-            S_a = cycle['range'] / 2  # Alternating stress
-            S_m = cycle['mean']  # Mean stress
-            
-            if method == 'goodman':
-                # Modified Goodman: S_a_eq = S_a / (1 - S_m/S_ut)
-                if S_m < S_ut:
-                    S_a_eq = S_a / (1 - S_m / S_ut)
-                else:
-                    S_a_eq = float('inf')
-                    
-            elif method == 'soderberg':
-                # Soderberg: S_a_eq = S_a / (1 - S_m/S_y)
-                if S_m < S_y:
-                    S_a_eq = S_a / (1 - S_m / S_y)
-                else:
-                    S_a_eq = float('inf')
-                    
-            elif method == 'gerber':
-                # Gerber: S_a_eq = S_a / (1 - (S_m/S_ut)^2)
-                if S_m < S_ut:
-                    S_a_eq = S_a / (1 - (S_m / S_ut) ** 2)
-                else:
-                    S_a_eq = float('inf')
-                    
-            else:
-                raise ValueError(f"Unknown mean stress correction: {method}")
-            
-            # Update equivalent stress range
-            corrected_df.loc[idx, 'range'] = 2 * S_a_eq
-        
-        return corrected_df
-    
+        if method not in ("goodman", "soderberg", "gerber"):
+            raise ValueError(f"Unknown mean stress correction: {method}")
+        if cycles_df.empty:
+            return cycles_df.copy()
+        if method == "soderberg":
+            strength = positive("yield_strength", sn_curve.get("yield_strength", 800))
+        else:
+            strength = positive("ultimate_strength", sn_curve.get("ultimate_strength", 1000))
+        ratio = finite_values("mean stress", cycles_df["mean"]) / strength
+        denominator = 1 - (ratio**2 if method == "gerber" else ratio)
+        if np.any(denominator <= 0):
+            raise ValueError(f"Mean stress exceeds the valid range for {method}")
+        # Assign by position so repeated row labels remain independent.
+        return cycles_df.assign(range=cycles_df["range"].to_numpy(dtype=float) / denominator)
+
     def _estimate_cycles_to_failure(self, cycles_df: pd.DataFrame,
                                    sn_curve: Dict,
                                    current_damage: float) -> float:

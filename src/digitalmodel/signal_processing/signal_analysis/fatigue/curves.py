@@ -530,10 +530,26 @@ class SNCurve:
         dict
             Curve parameters
         """
+        params = dict(self.params)
+        if self.curve_type == 'bilinear':
+            # Write the defaults _bilinear uses, so that a reader of the
+            # exported dict (FatigueDamageCalculator) evaluates the same curve
+            # and does not fall back to its legacy A1/m1 defaults. Catalogue
+            # curves already carry every key, so setdefault leaves them as
+            # they are; a curve_id naming no record (None, a user label)
+            # must not suppress the defaults.
+            for key, value in self._BILINEAR_DEFAULTS.items():
+                params.setdefault(key, value)
         return {
             'type': self.curve_type,
-            **self.params
+            **params
         }
+
+    # Defaults of _bilinear and _second_segment.
+    _BILINEAR_DEFAULTS = {
+        'A': 1e12, 'm': 3.0, 'N_transition': 1e7, 'm2': 5.0,
+        'fatigue_limit': 0, 'a2_mode': 'continuity',
+    }
 
     @classmethod
     def from_test_data(cls, test_data: pd.DataFrame, 
@@ -562,18 +578,11 @@ class SNCurve:
         m = -coeffs[0]
         A = 10 ** coeffs[1]
 
-        # Estimate fatigue limit (if data available)
-        if len(test_data) > 10:
-            # Use 10% lowest stress as estimate
-            fatigue_limit = test_data['stress_range'].quantile(0.1)
-        else:
-            fatigue_limit = 0
-
-        params = {
-            'A': A,
-            'm': m,
-            'fatigue_limit': fatigue_limit
-        }
+        # Observed failures alone provide no evidence of an endurance limit.
+        params = {"A": A, "m": m, "fatigue_limit": 0}
+        if curve_type == "basquin":
+            # S/2 = sigma_f (2N)^b, with N = A / S^m.
+            params.update(b=-1 / m, sigma_f=(2 * A) ** (1 / m) / 2)
 
         logger.info(f"Fitted S-N curve: A={A:.2e}, m={m:.2f}")
 

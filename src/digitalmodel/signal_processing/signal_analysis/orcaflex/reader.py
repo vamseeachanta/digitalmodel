@@ -17,8 +17,66 @@ import numpy as np
 from pathlib import Path
 from typing import List, Dict, Union, Optional, Tuple
 import logging
+from datetime import date
+
+from digitalmodel.common.validate import finite_values, positive
+from digitalmodel.signal_processing.time_axis import elapsed_seconds as _elapsed_seconds
+from digitalmodel.signal_processing.time_axis import uniform_step
 
 logger = logging.getLogger(__name__)
+
+
+def elapsed_seconds(values: pd.Series, name: str) -> np.ndarray:
+    """Time column as float seconds, for rate and duration.
+
+    Accepted domain: that of ``digitalmodel.signal_processing.time_axis.
+    elapsed_seconds`` (real seconds, datetimes and dates as seconds after
+    the first sample, timedeltas as seconds). Real numbers are milliseconds
+    when the column name ends in ``(ms)``, ``[ms]`` or ``_ms``.
+    """
+    times = _elapsed_seconds(values, name)
+    clock = values.dtype.kind in "Mm" or (len(values) and all(
+        isinstance(item, (date, pd.Timestamp)) for item in values))
+    if not clock and re.search(r"(?:\(ms\)|\[ms\]|_ms)$", str(name), re.IGNORECASE):
+        times = times / 1000
+    return times
+
+
+def column_name(col_spec):
+    """DataFrame column named by one ``data_columns`` entry.
+
+    A text entry is the column itself. A dict entry names it by ``name``,
+    or by ``original_name`` when ``name`` is absent or None. Every reader
+    and analyser step resolves entries through this function, so that the
+    column checked by ``validate_mapping`` is the one validated and analysed.
+    """
+    if isinstance(col_spec, dict):
+        name = col_spec.get('name')
+        return col_spec.get('original_name') if name is None else name
+    return col_spec
+
+
+def column_required(col_spec) -> bool:
+    """False only for a dict entry marked ``optional``."""
+    return not (isinstance(col_spec, dict) and col_spec.get('optional'))
+
+
+def uniform_steps(times: np.ndarray) -> bool:
+    """True when every interval equals the mean interval.
+
+    Accepted domain: finite, strictly increasing real seconds with at least
+    two samples (``validate_data`` checks the order first). Entries are
+    checked by ``digitalmodel.common.validate.finite_values``, which refuses
+    NaN, infinities, None, booleans, complex values, text and masked
+    entries; fewer than two samples raise ``ValueError``. The tolerance is
+    a relative 1e-6 of the mean interval plus 1 µs, the resolution of
+    datetime values read from Excel. Decimal clocks may also differ by
+    one tick of the recorded precision (see ``uniform_step``).
+    """
+    times = finite_values("time", times)
+    if times.size < 2:
+        raise ValueError("time needs at least two samples")
+    return uniform_step(times, atol=1e-6) is not None
 
 
 class GenericTimeSeriesReader:
@@ -28,6 +86,7 @@ class GenericTimeSeriesReader:
     TIME_PATTERNS = [
         r'^time$', r'^Time$', r'^TIME$', r'^t$', r'^T$',
         r'^Time\s*\(s\)$', r'^Time\s*\[s\]$', r'^Time_s$',
+        r'^Time\s*(?:\(ms\)|\[ms\]|_ms)$',
         r'^Simulation\s*Time$', r'^elapsed[_\s]*time$',
         r'^timestamp$', r'^Timestamp$'
     ]
@@ -163,11 +222,11 @@ class GenericTimeSeriesReader:
                     mapping['time'] = col
                     logger.info(f"Auto-detected time column: {col}")
                     break
-            if mapping['time']:
+            if mapping['time'] is not None:
                 break
         
         # If no time column found, check if first column is numeric and monotonic
-        if not mapping['time'] and len(df.columns) > 0:
+        if mapping['time'] is None and len(df.columns) > 0:
             first_col = df.columns[0]
             if pd.api.types.is_numeric_dtype(df[first_col]):
                 if df[first_col].is_monotonic_increasing:
@@ -175,8 +234,6 @@ class GenericTimeSeriesReader:
                     logger.info(f"Using first column as time: {first_col}")
         
         # Detect data columns
-        data_patterns = self.config.get('data_patterns', ['.*'])
-        
         for col in df.columns:
             # Skip time column
             if col == mapping['time']:
@@ -198,17 +255,15 @@ class GenericTimeSeriesReader:
             if not pd.api.types.is_numeric_dtype(df[col]):
                 continue
             
-            # Check data patterns
+            # A measurement can match several categories (e.g. FX).
+            # Keep its first match in the declared pattern order.
             for pattern_type, patterns in self.DATA_PATTERNS.items():
-                for pattern in patterns:
-                    if re.match(pattern, col_str, re.IGNORECASE):
-                        mapping['data_columns'].append({
-                            'name': col,
-                            'type': pattern_type,
-                            'original_name': col
-                        })
-                        break
-        
+                if any(re.match(pattern, col_str, re.IGNORECASE) for pattern in patterns):
+                    mapping['data_columns'].append({
+                        'name': col, 'type': pattern_type, 'original_name': col
+                    })
+                    break
+
         # If no specific patterns matched, include all numeric columns
         if not mapping['data_columns']:
             for col in df.columns:
@@ -332,14 +387,15 @@ class GenericTimeSeriesReader:
         elif 'data_columns' in profile:
             for col_spec in profile['data_columns']:
                 if isinstance(col_spec, str):
-                    if col_spec in df.columns:
-                        mapping['data_columns'].append({
-                            'name': col_spec,
-                            'original_name': col_spec,
-                            'units': profile.get('units', '')
-                        })
+                    # A requested column is kept even when absent, so that
+                    # validation fails instead of dropping it silently.
+                    mapping['data_columns'].append({
+                        'name': col_spec,
+                        'original_name': col_spec,
+                        'units': profile.get('units', '')
+                    })
                 elif isinstance(col_spec, dict):
-                    if col_spec.get('name') in df.columns:
+                    if column_name(col_spec) in df.columns or column_required(col_spec):
                         mapping['data_columns'].append(col_spec)
         
         return mapping
@@ -356,7 +412,7 @@ class GenericTimeSeriesReader:
             True if valid, False otherwise
         """
         # Check time column
-        if mapping.get('time'):
+        if mapping.get('time') is not None:
             if mapping['time'] not in df.columns:
                 logger.error(f"Time column '{mapping['time']}' not found")
                 return False
@@ -367,14 +423,11 @@ class GenericTimeSeriesReader:
             return True  # Allow empty data columns
             
         for col_spec in mapping['data_columns']:
-            if isinstance(col_spec, dict):
-                col_name = col_spec.get('name') or col_spec.get('original_name')
-            else:
-                col_name = col_spec
-                
+            col_name = column_name(col_spec)
+
             if col_name not in df.columns:
                 # Check if optional
-                if isinstance(col_spec, dict) and col_spec.get('optional'):
+                if not column_required(col_spec):
                     continue
                 logger.error(f"Data column '{col_name}' not found")
                 return False
@@ -383,7 +436,10 @@ class GenericTimeSeriesReader:
     
     def validate_data(self, df: pd.DataFrame, mapping: Dict) -> Dict:
         """
-        Validate data integrity and quality
+        Validate mapped numeric measurements and an optional elapsed time axis.
+
+        Require increasing timestamps for a duration and uniform spacing
+        for a rate. Numeric gaps may be filled before signal analysis.
         
         Args:
             df: DataFrame to validate
@@ -399,36 +455,50 @@ class GenericTimeSeriesReader:
             'statistics': {}
         }
         
-        # Check for time column monotonicity
-        if mapping.get('time'):
-            time_col = df[mapping['time']]
-            
-            if not time_col.is_monotonic_increasing:
-                results['warnings'].append("Time column is not monotonic")
-                
-            # Check for gaps
-            if len(time_col) > 1:
-                dt = np.diff(time_col)
+        if mapping.get('time') is not None:
+            name = mapping['time']
+            try:
+                times = elapsed_seconds(df[name], str(name))
+            except (TypeError, ValueError):
+                times = np.array([np.nan])
+            dt = np.diff(times)
+            if not dt.size or not np.isfinite(dt).all() or np.any(dt <= 0):
+                results['valid'] = False
+                results['errors'].append("Time needs at least two finite, strictly increasing samples")
+                results['statistics']['sampling_rate'] = None
+            else:
                 dt_median = np.median(dt)
-                gaps = np.where(dt > 2 * dt_median)[0]
-                if len(gaps) > 0:
-                    results['warnings'].append(f"Found {len(gaps)} time gaps")
-                    
-            results['statistics']['sampling_rate'] = 1.0 / dt_median if dt_median > 0 else None
-            results['statistics']['duration'] = time_col.iloc[-1] - time_col.iloc[0]
-        
+                gaps = np.count_nonzero(dt > 2 * dt_median)
+                if gaps:
+                    results['warnings'].append(f"Found {gaps} time gaps")
+                step = uniform_step(times, atol=1e-6)
+                results['statistics']['sampling_rate'] = None if step is None else 1.0 / step
+                results['statistics']['duration'] = times[-1] - times[0]
+                # An ordinary FFT needs equal intervals; the analyser fails
+                # the file when the spectrum is requested and this is False.
+                results['statistics']['uniform_sampling'] = step is not None
+
         # Check data columns
         for col_spec in mapping.get('data_columns', []):
-            if isinstance(col_spec, dict):
-                col_name = col_spec.get('name')
-            else:
-                col_name = col_spec
-                
+            col_name = column_name(col_spec)
+
             if col_name not in df.columns:
+                if column_required(col_spec):
+                    results['valid'] = False
+                    results['errors'].append(f"Required column '{col_name}' not found")
                 continue
-                
+
             col_data = df[col_name]
             
+            try:
+                present = finite_values(str(col_name), col_data.dropna())
+                if col_data.dtype.kind not in "iuf" or not present.size:
+                    raise ValueError
+            except ValueError:
+                results['valid'] = False
+                results['errors'].append(f"Column '{col_name}' needs finite numeric measurements")
+                continue
+
             # Check for NaN values
             nan_count = col_data.isna().sum()
             if nan_count > 0:
@@ -463,44 +533,57 @@ class GenericTimeSeriesReader:
             
         Returns:
             Preprocessed DataFrame
+
+        A supplied clock must increase strictly in elapsed seconds.
+        Measurements are numeric and may contain gaps for interpolation.
+        Outlier removal takes a finite positive threshold in standard
+        deviations. Each mapped measurement is processed once.
         """
         df = df.copy()
-        
+        # Only real-valued measurement columns are filled; the time column,
+        # other columns (text, flags) and non-numeric measurements, which
+        # validate_data has already refused, are left as read.
+        names = dict.fromkeys(map(column_name, mapping.get('data_columns', [])))
+        columns = [name for name in names if name != mapping.get("time")
+                   and name in df.columns and df[name].dtype.kind in "iuf"]
+
+        # Interpolate by position only when there is no clock.
+        original_index = df.index
+        time_col = mapping.get("time")
+        interpolation = "linear"
+        if time_col is not None:
+            times = elapsed_seconds(df[time_col], str(time_col))
+            steps = finite_values("time intervals", np.diff(times))
+            if not steps.size or np.any(steps <= 0):
+                raise ValueError(f"{time_col} needs at least two strictly increasing timestamps")
+            df.index = pd.Index(times)
+            interpolation = "index"
+
         # Fill gaps
-        if fill_gaps:
+        if fill_gaps and columns:
             method = self.config.get('fill_na_method', 'interpolate')
             if method == 'interpolate':
-                df = df.interpolate(method='linear')
+                df[columns] = df[columns].interpolate(method=interpolation)
             elif method == 'forward':
-                df = df.fillna(method='ffill')
+                df[columns] = df[columns].ffill()
             elif method == 'backward':
-                df = df.fillna(method='bfill')
+                df[columns] = df[columns].bfill()
         
         # Remove outliers
         if remove_outliers:
-            threshold = self.config.get('outlier_threshold', 5)
-            for col_spec in mapping.get('data_columns', []):
-                if isinstance(col_spec, dict):
-                    col_name = col_spec.get('name')
-                else:
-                    col_name = col_spec
-                    
-                if col_name in df.columns:
-                    col_data = df[col_name]
-                    z_scores = np.abs((col_data - col_data.mean()) / col_data.std())
-                    df.loc[z_scores > threshold, col_name] = np.nan
-                    df[col_name] = df[col_name].interpolate(method='linear')
+            threshold = positive("outlier_threshold", self.config.get("outlier_threshold", 5))
+            for col_name in columns:
+                col_data = df[col_name].astype(float)
+                z_scores = np.abs((col_data - col_data.mean()) / col_data.std())
+                col_data[z_scores > threshold] = np.nan
+                df[col_name] = col_data.interpolate(method=interpolation)
         
+        df.index = original_index
+
         # Detrend
         if detrend:
             from scipy import signal
-            for col_spec in mapping.get('data_columns', []):
-                if isinstance(col_spec, dict):
-                    col_name = col_spec.get('name')
-                else:
-                    col_name = col_spec
-                    
-                if col_name in df.columns:
-                    df[col_name] = signal.detrend(df[col_name])
+            for col_name in columns:
+                df[col_name] = signal.detrend(df[col_name])
         
         return df

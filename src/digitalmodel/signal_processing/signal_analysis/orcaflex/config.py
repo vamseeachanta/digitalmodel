@@ -5,6 +5,7 @@ Handles YAML configuration loading, validation, and environment variables.
 """
 
 import os
+from copy import deepcopy
 import yaml
 import json
 from pathlib import Path
@@ -147,7 +148,7 @@ class ConfigurationManager:
             config_path: Path to configuration file
         """
         self.config_path = config_path
-        self.config = self.DEFAULT_CONFIG.copy()
+        self.config = deepcopy(self.DEFAULT_CONFIG)
         self.env_prefix = 'TIMESERIES_'
         
         # Load configuration if path provided
@@ -210,7 +211,7 @@ class ConfigurationManager:
         Returns:
             Merged configuration
         """
-        result = base.copy()
+        result = deepcopy(base)
         
         for key, value in override.items():
             if key in result and isinstance(result[key], dict) and isinstance(value, dict):
@@ -397,7 +398,7 @@ class ConfigurationManager:
         Returns:
             Configuration dictionary
         """
-        return self.config.copy()
+        return deepcopy(self.config)
     
     def __getitem__(self, key: str) -> Any:
         """Allow dictionary-style access"""

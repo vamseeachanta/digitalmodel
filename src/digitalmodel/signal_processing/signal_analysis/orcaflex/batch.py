@@ -7,7 +7,7 @@ Supports parallel processing, progress tracking, and result aggregation.
 import logging
 import time
 from pathlib import Path
-from typing import List, Dict, Optional, Union, Any, Callable
+from typing import Tuple, List, Dict, Optional, Union, Any, Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from datetime import datetime
 import pandas as pd
@@ -18,6 +18,8 @@ try:
 except ImportError:
     HAS_TQDM = False
     tqdm = lambda x, **kwargs: x
+
+from .analyzer import file_analysis_complete, file_errors, write_batch_report
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +75,9 @@ class BatchProcessor:
             Dictionary of results keyed by file path
         """
         files = [Path(f) for f in files]
+        self.inputs = frozenset(f.resolve() for f in files)
+        self.errors = {}
+        self.processing_times = {}
         total_files = len(files)
         
         logger.info(f"Starting batch processing of {total_files} files")
@@ -179,7 +184,9 @@ class BatchProcessor:
                     
                     if isinstance(file_or_chunk, list):
                         # Chunk result
-                        results.update(result)
+                        completed, failures = result
+                        results.update(completed)
+                        self.errors.update(failures)
                     else:
                         # Single file result
                         results[str(file_or_chunk)] = result
@@ -205,9 +212,10 @@ class BatchProcessor:
         
         return results
     
-    def _process_chunk(self, files: List[Path], output_dir: Optional[Path]) -> Dict:
-        """Process a chunk of files"""
+    def _process_chunk(self, files: List[Path], output_dir: Optional[Path]) -> Tuple[Dict, Dict]:
+        """Return successes and failures to the parent, including across processes."""
         results = {}
+        failures = {}
         
         for file in files:
             try:
@@ -215,11 +223,12 @@ class BatchProcessor:
                 results[str(file)] = result
             except Exception as e:
                 logger.error(f"Failed to process {file}: {e}")
+                failures[str(file)] = str(e)
                 if not self.continue_on_error:
                     raise
-        
-        return results
-    
+
+        return results, failures
+
     def _process_with_retry(self, file: Path, output_dir: Optional[Path]) -> Dict:
         """Process a file with retry logic"""
         last_error = None
@@ -229,7 +238,11 @@ class BatchProcessor:
                 if attempt > 0:
                     logger.info(f"Retry {attempt}/{self.max_retries} for {file}")
                 
-                result = self.analyzer.process_file(file, output_dir=output_dir)
+                result = self.analyzer.process_file(file, output_dir=output_dir, inputs=self.inputs)
+                # Same success rule as a single-file run: valid file data,
+                # at least one measured column, every column complete.
+                if not file_analysis_complete(result):
+                    raise ValueError("; ".join(file_errors(result)) or "Incomplete analysis")
                 return result
                 
             except Exception as e:
@@ -242,7 +255,7 @@ class BatchProcessor:
         raise last_error
     
     def _generate_batch_report(self, results: Dict, output_dir: Optional[Path]):
-        """Generate comprehensive batch processing report"""
+        """Report this run's completed file results in an optional output directory."""
         if not output_dir:
             return
         
@@ -287,34 +300,24 @@ class BatchProcessor:
                 
                 summary_data.append(col_summary)
         
-        # Create summary DataFrame
-        summary_df = pd.DataFrame(summary_data)
-        
-        # Save summary CSV
-        summary_csv = output_dir / 'batch_summary.csv'
-        summary_df.to_csv(summary_csv, index=False)
-        logger.info(f"Saved batch summary: {summary_csv}")
+        summary_df = pd.DataFrame(summary_data, columns=None if summary_data else ["file", "column"])
+        write_batch_report(output_dir / "batch_summary.csv", self.inputs, summary_df.to_csv(index=False))
         
         # Generate HTML report if configured
         if self.config.get('output', {}).get('summary', {}).get('format') == 'html':
             self._generate_html_report(summary_df, results, output_dir)
         
-        # Save error log
+        error_text = ""
         if self.errors:
-            error_log = output_dir / 'batch_errors.txt'
-            with open(error_log, 'w') as f:
-                f.write(f"Batch Processing Errors - {datetime.now().isoformat()}\n")
-                f.write("="*60 + "\n\n")
-                
-                for file_path, error in self.errors.items():
-                    f.write(f"File: {file_path}\n")
-                    f.write(f"Error: {error}\n")
-                    f.write("-"*40 + "\n")
-            
-            logger.info(f"Saved error log: {error_log}")
+            error_text = f"Batch Processing Errors - {datetime.now().isoformat()}\n" + "=" * 60 + "\n\n"
+            error_text += "".join(
+                f"File: {file_path}\nError: {error}\n" + "-" * 40 + "\n"
+                for file_path, error in self.errors.items()
+            )
+        write_batch_report(output_dir / "batch_errors.txt", self.inputs, error_text)
     
     def _generate_html_report(self, summary_df: pd.DataFrame, results: Dict, output_dir: Path):
-        """Generate HTML report with interactive tables and charts"""
+        """Render the current summary frame and completed results in the output directory."""
         html_content = f"""
         <!DOCTYPE html>
         <html>
@@ -396,9 +399,4 @@ class BatchProcessor:
         </html>
         """
         
-        # Save HTML report
-        html_report = output_dir / 'batch_report.html'
-        with open(html_report, 'w') as f:
-            f.write(html_content)
-        
-        logger.info(f"Saved HTML report: {html_report}")
+        write_batch_report(output_dir / "batch_report.html", self.inputs, html_content)

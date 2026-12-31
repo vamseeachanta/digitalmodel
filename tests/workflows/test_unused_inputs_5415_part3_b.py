@@ -52,10 +52,11 @@ def test_time_series_sample_signal_reads_the_fft_block(key, value, tmp_path):
     assert changed != baseline
 
 
-def test_time_series_example_values_are_unchanged(tmp_path):
+def test_time_series_example_includes_nyquist(tmp_path):
     # The example fft block holds the former defaults: 1000 samples at 0.02 s.
     rows = _fft_rows(_run(_example("time-series"), tmp_path))
-    assert len(rows) == 500
+    assert len(rows) == 501  # DC through N/2 inclusive
+    assert float(rows[-1]["fft_freq"]) == pytest.approx(25.0)
     assert float(rows[1]["fft_freq"]) == pytest.approx(1.0 / 20.0)
 
 

@@ -48,7 +48,7 @@
       "docs/domains/openfoam/calm-water-resistance-study.html": "c384dafce539fedd11b8f36cece1e231f09adc7a9babfeb067a91a3adbb0c427",
       "docs/reports/padeye-lift-point-analysis.html": "5b8d3f993aedfcc8f1e14aff56f372a406703ed7abc6e898ad94a8e09ed552a3",
       "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-      "docs/reports/pipeline-ffs-assessment.manifest.json": "1f9317ce85e95bb4edc9f943a154b4d8e177c7192c89b958457c84144fea8997",
+      "docs/reports/pipeline-ffs-assessment.manifest.json": "78c993cfab6281e66f23067ebff7ea82b0c716d0adefb229f7c266c2980497f0",
       "docs/subsea/cross_sections/offshore_cross_section_report.html": "2e1a8b71a26797d3a34414e79b6e216b010364d126da79048eadbafb1abfa79b",
       "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
       "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
@@ -68,7 +68,7 @@
     }
   },
   "observations": {
-    "observed_at": "2026-12-21T11:11:44+00:00",
+    "observed_at": "2026-12-30T20:47:46+00:00",
     "reports": [
       {
         "capability": "CFD calm-water resistance",
@@ -246,7 +246,7 @@
         "report_path": "docs/reports/pipeline-ffs-assessment.html",
         "source_digests": {
           "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-          "docs/reports/pipeline-ffs-assessment.manifest.json": "1f9317ce85e95bb4edc9f943a154b4d8e177c7192c89b958457c84144fea8997",
+          "docs/reports/pipeline-ffs-assessment.manifest.json": "78c993cfab6281e66f23067ebff7ea82b0c716d0adefb229f7c266c2980497f0",
           "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
           "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
           "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
@@ -322,6 +322,11 @@
         "change": "Add a padeye regression for integer load overflow. The synthetic report and its evidence status are unchanged.",
         "date": "2026-12-26",
         "revision": "FIX 065"
+      },
+      {
+        "change": "Refresh the pipeline assessment manifest after code register corrections. Assessment results and evidence status are unchanged.",
+        "date": "2026-12-27",
+        "revision": "FIX 068"
       }
     ],
     "scope_roots": [
@@ -330,7 +335,7 @@
       "docs/reports",
       "docs/subsea/cross_sections"
     ],
-    "source_revision": "fbffdef691728c1616fbec4a750a7ae5676b6375"
+    "source_revision": "ec52c1142fa32b6f5883735db7e1292750daaaea"
   },
   "reports": [
     {
@@ -509,7 +514,7 @@
       "report_path": "docs/reports/pipeline-ffs-assessment.html",
       "source_digests": {
         "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-        "docs/reports/pipeline-ffs-assessment.manifest.json": "1f9317ce85e95bb4edc9f943a154b4d8e177c7192c89b958457c84144fea8997",
+        "docs/reports/pipeline-ffs-assessment.manifest.json": "78c993cfab6281e66f23067ebff7ea82b0c716d0adefb229f7c266c2980497f0",
         "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
         "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
         "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
@@ -521,5 +526,5 @@
     }
   ],
   "schema_version": 2,
-  "source_revision": "fbffdef691728c1616fbec4a750a7ae5676b6375"
+  "source_revision": "ec52c1142fa32b6f5883735db7e1292750daaaea"
 }

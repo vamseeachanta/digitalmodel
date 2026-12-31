@@ -1,4 +1,8 @@
+import numpy as np
 import scipy.integrate
+
+from digitalmodel.common.validate import finite_values
+from digitalmodel.signal_processing.time_axis import elapsed_seconds
 
 _cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
@@ -131,6 +135,7 @@ class TimeSeriesComponents:
             self.fft_analysis_for_df(df, set_info)
 
     def fft_analysis_for_df(self, df, set_info):
+        import numpy as np
         import pandas as pd
 
         columns = df.columns
@@ -144,10 +149,12 @@ class TimeSeriesComponents:
                 fft_df, filtered_signal = self.fft_analysis(signal)
                 average_fft_df = self.fft_window_analysis(signal)
                 fft_filtered_signal_df[columns[col_index]] = filtered_signal
+                rms = np.sqrt(np.mean(np.square(signal.to_numpy(dtype=float))))
+                filtered_rms = np.sqrt(np.mean(np.square(filtered_signal)))
                 setattr(
                     self,
                     "output_rms_signal" + set_info["label"] + "_" + columns[col_index],
-                    signal.std(),
+                    rms,
                 )
                 print(
                     "output_rms_signal"
@@ -155,7 +162,7 @@ class TimeSeriesComponents:
                     + "_"
                     + columns[col_index]
                     + ":"
-                    + str(signal.std())
+                    + str(rms)
                 )
                 setattr(
                     self,
@@ -163,7 +170,7 @@ class TimeSeriesComponents:
                     + set_info["label"]
                     + "_"
                     + columns[col_index],
-                    filtered_signal.std(),
+                    filtered_rms,
                 )
                 print(
                     self,
@@ -172,7 +179,7 @@ class TimeSeriesComponents:
                     + "_"
                     + columns[col_index]
                     + ":"
-                    + str(filtered_signal.std()),
+                    + str(filtered_rms),
                 )
                 setattr(
                     self,
@@ -294,12 +301,12 @@ class TimeSeriesComponents:
         if time_step is None:
             time_step = cfg_fft["time_step"]
 
+        signal = np.asarray(signal)
+        if not np.isfinite(signal).all():
+            raise ValueError("FFT samples must be finite")
         sig_fft = scipy.fftpack.fft(signal)
         power = np.abs(sig_fft) ** 2
-        if type(signal) is list:
-            fft_freq = scipy.fftpack.fftfreq(len(signal), d=time_step)
-        else:
-            fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
+        fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
 
         filtered_sig_fft = sig_fft.copy()
         if (
@@ -495,22 +502,25 @@ class TimeSeriesComponents:
             self.integration_for_df(df, data_set_info)
 
     def integration_for_df(self, df, data_set_info):
-        cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
+        """Integrate finite real measurements against a strictly increasing clock.
 
-        columns = df.columns
-        for column_index in range(1, len(columns)):
-            dx = df[columns[0]].diff().min().microseconds / 1000000
-            column_name = columns[column_index]
-            y = df[column_name].to_list()
-            if cfg_integration["solver"] in ["trapz"]:
-                df["single_integration_" + column_name] = _cumtrapz(
-                    y, dx=dx, initial=0
-                )
-                if cfg_integration.__contains__("double"):
-                    y = df["single_integration_" + column_name].to_list()
-                    df["double_integration_" + column_name] = _cumtrapz(
-                        y, dx=dx, initial=0
-                    )
+        The first column holds seconds, dates, timestamps or durations as
+        accepted by elapsed_seconds. Intervals may differ. Validate every
+        column before adding either integral to the labelled data frame.
+        """
+        cfg_integration = self.cfg["default"]["analysis"]["integration"]
+        clock = df.columns[0]
+        seconds = elapsed_seconds(df[clock], str(clock))
+        intervals = finite_values("time intervals", np.diff(seconds))
+        if not intervals.size or np.any(intervals <= 0):
+            raise ValueError(f"{clock} needs at least two strictly increasing timestamps")
+        signals = {name: finite_values(name, df[name]) for name in df.columns[1:]}
+        if cfg_integration["solver"] == "trapz":
+            for name, values in signals.items():
+                first = _cumtrapz(values, x=seconds, initial=0)
+                df["single_integration_" + name] = first
+                if "double" in cfg_integration:
+                    df["double_integration_" + name] = _cumtrapz(first, x=seconds, initial=0)
 
         setattr(self, "output_integration_" + data_set_info["label"], df)
 

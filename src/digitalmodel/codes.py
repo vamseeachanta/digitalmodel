@@ -27,11 +27,13 @@ class CodeReference:
     standard: str
     edition: str = ""
     title: str = ""
+    companion: CodeReference | None = None
 
     @property
     def label(self) -> str:
         """Human-readable reference, e.g. ``"ASME B31G (2012)"``."""
-        return f"{self.standard} ({self.edition})" if self.edition else self.standard
+        label = f"{self.standard} ({self.edition})" if self.edition else self.standard
+        return f"{label} / {self.companion.label}" if self.companion else label
 
     def __str__(self) -> str:
         return self.label
@@ -71,9 +73,9 @@ API_RP_1111 = CodeReference(
     "API RP 1111", "2015",
     "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon "
     "Pipelines (Limit State Design)")
-API_RP_2RD = CodeReference("API RP 2RD", "2013", "Dynamic Risers for FPS")
+API_RP_2RD = CodeReference("API RP 2RD", "1998", "Dynamic Risers for FPS")
 API_STD_2RD = CodeReference("API STD 2RD", "2013", "Dynamic Risers for FPS")
-DNV_ST_F201 = CodeReference("DNV-ST-F201", "2021", "Dynamic Risers")
+DNV_ST_F201 = CodeReference("DNV-ST-F201", "January 2020, amended October 2021", "Dynamic Risers")
 # #1588: the pipeline factors were checked against the October 2013 edition
 # only; the 2021 edition was not checked. The constant keeps its name.
 DNV_ST_F101 = CodeReference("DNV-OS-F101", "2013", "Submarine Pipeline Systems")
@@ -87,7 +89,8 @@ ASME_B31_8 = CodeReference("ASME B31.8", "2020", "Gas Transmission Piping")
 # ---------------------------------------------------------------------------
 # Material standards
 # ---------------------------------------------------------------------------
-API_5L = CodeReference("API 5L / ISO 3183", "2018", "Line Pipe")
+ISO_3183 = CodeReference("ISO 3183", "2019", "Line Pipe")
+API_5L = CodeReference("API 5L", "2018", "Line Pipe", companion=ISO_3183)
 IACS_W11 = CodeReference(
     "IACS UR W11", "", "Normal & Higher Strength Hull Structural Steels")
 EN_10025_2 = CodeReference("EN 10025-2", "2019", "Hot rolled structural steel")
@@ -99,7 +102,7 @@ API_5CT = CodeReference("API 5CT", "2018", "Casing and Tubing")
 API_5C3 = CodeReference(
     "API 5C3 / API TR 5C3", "2018",
     "Calculating Performance Properties of Pipe Used as Casing or Tubing")
-API_11B = CodeReference("API 11B", "2018", "Sucker Rods")
+API_11B = CodeReference("API 11B", "", "Sucker Rods")
 
 # ---------------------------------------------------------------------------
 # Ship longitudinal strength & scantlings

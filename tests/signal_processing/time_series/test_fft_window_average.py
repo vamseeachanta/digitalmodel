@@ -61,13 +61,12 @@ def test_numpy_int32_window_size():
     assert amplitude == pytest.approx(256, rel=1e-12)
 
 
-def test_nan_sample_does_not_raise_and_propagates():
-    """A NaN in one window makes every bin NaN; the routine fills NaN with 0."""
+def test_nan_sample_refused_before_averaging():
     signal = _signal(1024)
     signal[5] = np.nan
     obj = TimeSeriesComponents(_cfg())
-    spectrum = obj.fft_window_analysis(None, signal, DT)
-    assert spectrum["power"].eq(0).all()
+    with pytest.raises(ValueError, match="finite"):
+        obj.fft_window_analysis(None, signal, DT)
 
 
 def test_signal_shorter_than_one_and_a_half_windows_raises():

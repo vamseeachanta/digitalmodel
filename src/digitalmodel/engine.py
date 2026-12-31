@@ -6,6 +6,7 @@
 import inspect
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
@@ -119,11 +120,20 @@ def _embedded_outputs(cfg_base, basename):
     result_folder = (cfg_base.get("Analysis") or {}).get("result_folder")
     if not isinstance(output, dict) or not result_folder:
         return cfg_base
+    destinations = set()
+    rebased = {}
     for key, value in output.items():
-        if not isinstance(value, str) or Path(value).is_absolute():
+        if not isinstance(value, str) or Path(value).name in ("", ".", ".."):
             continue
-        if Path(value).name not in ("", ".", ".."):
-            output[key] = str(Path(result_folder) / Path(value).name)
+        path = Path(value)
+        if not path.is_absolute():
+            path = Path(result_folder) / path.name
+            rebased[key] = str(path)
+        destination = path.resolve()
+        if destination in destinations:
+            raise ValueError(f"Duplicate embedded output destination for {key}")
+        destinations.add(destination)
+    output.update(rebased)
     return cfg_base
 
 
@@ -181,11 +191,9 @@ def engine(
             cfg["_config_dir_path"] = os.path.dirname(os.path.abspath(inputfile))
         logger.info(f"Engine set config dir: {cfg.get('_config_dir_path')}")
 
-    if "basename" in cfg:
-        basename = cfg["basename"]
-    elif "meta" in cfg:
-        basename = cfg["meta"]["basename"]
-    else:
+    meta = cfg.get("meta")
+    basename = cfg.get("basename", meta.get("basename") if isinstance(meta, Mapping) else None)
+    if not isinstance(basename, str) or not basename.strip():
         raise ValueError("basename not found in cfg")
 
     # Refuse a misspelled top-level or default key before it is merged with the
@@ -322,10 +330,14 @@ def engine(
         rigging = Rigging()
         cfg_base = rigging.get_rigging_groups(cfg_base)
     elif basename == "code_dnvrph103":
-        if cfg_base["inputs"]["shape"] == "rectangular":
+        inputs = cfg_base.get("inputs")
+        shape = inputs.get("shape") if isinstance(inputs, Mapping) else None
+        if shape == "rectangular":
             code_dnvrph103 = DNVRPH103_hydrodynamics_rectangular()
-        elif cfg_base["inputs"]["shape"] == "circular":
+        elif shape == "circular":
             code_dnvrph103 = DNVRPH103_hydrodynamics_circular()
+        else:
+            raise ValueError("inputs.shape must be rectangular or circular")
         cfg_base = code_dnvrph103.get_orcaflex_6dbuoy(cfg_base)
     elif basename == "rao_analysis":
         rao = RAOAnalysis()

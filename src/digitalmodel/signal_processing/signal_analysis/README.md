@@ -190,6 +190,25 @@ S-N curve implementations for fatigue analysis.
 - API RP 2A-WSD WJ (tubular joints) from `digitalmodel.fatigue.sn_library`; X and X' refuse to run as unconfirmed
 - BS (Classes B, C, D, E, F, F2, G, W)
 
+## Rerunning OrcaFlex batches
+
+Keep the output directory outside the input search. With summaries enabled,
+`TimeSeriesAnalyzer.process_pattern` and `BatchProcessor.process_files` refresh
+`batch_summary.csv` on each run. A pattern summary includes the file's
+`analysis_complete` status. An empty search writes only the header.
+`BatchProcessor` lists completed files in the CSV, updates `batch_report.html`
+when HTML is enabled, and clears a previous `batch_errors.txt` on success.
+Each report is replaced atomically. A requested input always keeps its name,
+even if missing. If that name is reserved, the report uses the first eligible
+suffix such as `batch_summary_2.csv` and reuses it on reruns.
+
+The default per-file layout refreshes that input's exports and retires obsolete
+ones. With `output.organization.by_file` set to `false`, flat CSV and plot
+exports **never replace previous files**. For example, `fft_Tension.csv` can
+belong to an earlier run and `fft_Tension_2.csv` to the current run. Read the
+current paths from `result["columns"][column]["exports"]` or give each flat
+run a fresh directory. A failed transform has no current FFT export.
+
 ## Migration from Legacy Code
 
 For existing code using TimeSeriesComponents:
@@ -243,3 +262,7 @@ Part of Digital Model - MIT License
 - DNV-RP-C203: Fatigue Design of Offshore Steel Structures
 - API RP 2A-WSD: Planning, Designing, and Constructing Fixed Offshore Platforms
 - BS 7910: Guide to Methods for Assessing the Acceptability of Flaws in Metallic Structures
+
+## Continual improvement
+
+Keep rerun tests for both layouts when adding batch output formats.
