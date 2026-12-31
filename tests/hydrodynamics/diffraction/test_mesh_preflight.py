@@ -61,6 +61,26 @@ def generate(backend, spec, tmp_path, mode="single"):
     return getattr(backend, f"generate_{mode}")(spec, tmp_path / "output", **kwargs)
 
 
+@pytest.mark.parametrize("top_x", [1.0, 0.75])
+def test_crossed_side_blocks_deck(tmp_path, top_x):
+    """WAMIT v7.4 §6.1. Cross the unit box side at y=0, keeping shared nodes."""
+    spec = box_spec(tmp_path)
+    fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    lines = fixture.read_text().splitlines()
+    for i in range(4, len(lines)):
+        x, y, z = map(float, lines[i].split())
+        if y == z == 0:
+            lines[i] = f"{top_x * (1 - x)} 0 0"
+    (tmp_path / "box.gdf").write_text("\n".join(lines) + "\n")
+    spec.vessel.geometry.buoyancy_relative_tolerance = 0.01
+    spec.environment.water_density = 1025
+    # Match the spurious fan integral (0.5 or 7/12 m³) so mass alone cannot reject it.
+    spec.vessel.inertia.mass = 1025 * (0.5 if top_x == 1 else 7 / 12)
+    with pytest.raises(ValueError, match="crossed"):
+        generate(OrcaWaveBackend(), spec, tmp_path)
+    assert not list((tmp_path / "output").glob("*"))
+
+
 @pytest.mark.parametrize("backend_type", [AQWABackend, OrcaWaveBackend])
 @pytest.mark.parametrize("mode", ["single", "modular"])
 @pytest.mark.parametrize(

@@ -737,8 +737,8 @@ class AQWARunner:
         ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
         distinct sources sharing a basename get deterministic ``_2``, ``_3``
         suffixes, and repeat references to the same source reuse its name.
-        A source that already sits in *output_dir* keeps its own name, so
-        no other body's mesh can be copied over it.
+        Reserve entries in the existing output directory, including links.
+        Claim in-directory sources first, even when another body has identical bytes.
 
         The AQWA deck carries the panel geometry inline (``AQWABackend``
         reads each mesh from its source path), so the copied files are
@@ -753,7 +753,7 @@ class AQWARunner:
             )
             sources.append((body.vessel.name, mesh_source))
 
-        names = _DestinationNames()
+        names = _DestinationNames(output_dir)
         deck = output_dir / self._backend._make_filename(spec)
         for _, source in sources:
             if source.name.casefold() == deck.name.casefold():
@@ -791,6 +791,8 @@ class AQWARunner:
             spec, output_dir, spec_dir=spec_dir
         ):
             if mesh_source.exists():
+                # Reuse the planner's byte-identical matches without writing.
+                # Exclusive creation also protects links added after planning.
                 if not (dest.is_file() and filecmp.cmp(mesh_source, dest, shallow=False)):
                     with mesh_source.open("rb") as source, dest.open("xb") as target:
                         shutil.copyfileobj(source, target)
@@ -798,7 +800,7 @@ class AQWARunner:
                 if dest.name != mesh_source.name:
                     logger.info(
                         "Mesh '%s' for body '%s' packaged as '%s' "
-                        "(basename shared with another body's mesh)",
+                        "(destination name already taken)",
                         mesh_source,
                         body_name,
                         dest.name,

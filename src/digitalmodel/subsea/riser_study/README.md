@@ -26,6 +26,14 @@ The identifiers below follow the supplied analysis list. Each size suffix is
 one of `08`, `10`, `12`. Figure tokens identify SVG files, table tokens identify
 Markdown files, and every artifact has a matching CSV and manifest rows.
 
+During replacement the report name is temporarily unavailable while the CSV
+changes. Read both files after the export completes. If a lock prevents
+rollback, the error names a `.<token>.csv.recovery` directory that blocks
+further exports of that token. Close readers, restore the saved CSV first
+if present, then restore the report. Clear the directory after verifying the
+pair. Recovery applies per artifact. The full study and its manifest can
+span multiple writes.
+
 | Identifier | Contents |
 | --- | --- |
 | FIG-STR-TEFF-08/10/12 | Static and dynamic minimum/maximum effective tension along arc, zero line |
