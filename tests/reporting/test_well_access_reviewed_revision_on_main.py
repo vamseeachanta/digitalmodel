@@ -59,5 +59,7 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     revision = manifest["reviewed_source_revision"]
+    # The kit checks SPEC.sources. The manifest also binds the report test and styles.
+    assert holds_bound_bytes(kit, revision, manifest), f"{revision} lacks a bound source"
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"

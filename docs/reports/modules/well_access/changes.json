@@ -58,5 +58,10 @@
     "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a missing calibration can no longer give a zero-demand capacity verdict. Ages and intervention types that the calibration does not cover still count as zero demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
     "date": "2026-12-27",
     "revision": "L"
+  },
+  {
+    "change": "The revision J merge (#9092) contains the wed_calibration.py fixes. The reviewed source now points to the revision L merge (#8898), which also contains the router, calibration and queue changes. All source files match the manifest. Calculated results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "M"
   }
 ]
