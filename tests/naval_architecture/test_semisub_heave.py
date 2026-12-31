@@ -471,3 +471,9 @@ def test_numpy_complex_coefficient_member_and_period_are_refused(make):
         Member(name="c", x_m=_COMPLEX[make](), y_m=0, z_bottom_m=-10, z_top_m=5, diameter_m=10)
     with pytest.raises(ValueError, match="period must be a number"):
         heave_screen(_four_column(damping_kn_s_m=500.0), periods_s=(10.0, _COMPLEX[make]()))
+
+
+@pytest.mark.parametrize("values", [[True, True], np.ma.array([1., 1.], mask=True)])
+def test_reference_requires_observed_amplitudes(values):
+    with pytest.raises(ValueError, match="rao_m_m"):
+        heave_screen(_four_column(), reference={"periods_s": [13, 17], "rao_m_m": values})

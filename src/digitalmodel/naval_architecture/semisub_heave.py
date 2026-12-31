@@ -50,6 +50,7 @@ from typing import Mapping, Optional, Sequence
 import numpy as np
 from scipy.special import j1
 
+from ..common.validate import finite_values
 from ..common.workflow_inputs import refuse_unknown_keys
 from ..hydrodynamics.diffraction.long_wave_limits import wavenumber
 
@@ -433,8 +434,8 @@ def heave_screen(inp: HeaveInput, periods_s: Sequence[float] = DEFAULT_PERIODS_S
 
 
 def _compare(inp, reference, tn, tc, stiffness, total_mass, periods) -> Comparison:
-    ref_t = np.asarray(reference.get("periods_s"), float)
-    ref_r = np.asarray(reference.get("rao_m_m"), float)
+    ref_t = finite_values("reference periods_s", reference.get("periods_s"))
+    ref_r = finite_values("reference rao_m_m", reference.get("rao_m_m"))
     if (ref_t.ndim != 1 or not ref_t.size or not np.all(np.isfinite(ref_t))
             or np.any(ref_t <= 0) or len(np.unique(ref_t)) != len(ref_t)):
         raise ValueError("reference periods_s must be a nonempty vector of distinct positive finite periods")

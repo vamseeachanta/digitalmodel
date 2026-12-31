@@ -42,9 +42,11 @@ import os
 from pathlib import Path
 from typing import List, Sequence, Tuple
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.appendage_submergence import Attitude
+from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
 from digitalmodel.naval_architecture.trim_hydrostatics import (
     FloatingCondition,
     HullFrame,
@@ -530,3 +532,202 @@ def test_real_hull_condition_matrix_is_physically_sane():
     assert deep.lwl_m > shallow.lwl_m
     assert deep.displaced_volume_m3 > shallow.displaced_volume_m3
     assert deep.draft_aft_m > deep.draft_fwd_m
+
+
+def test_tumblehome_waterline_excludes_keel():
+    hull = [tuple((x, y * (1 - .02 * z), z) for x, y, z in tri)
+            for tri in _box(0, 100, -10, 10, 0, 10)]
+    r = hydrostatics_at(hull, draft_m=5)
+    assert r.beam_wl_m == pytest.approx(18)
+    assert r.block_coefficient == pytest.approx(9500 / (100 * 18 * 5))
+
+
+def test_reversed_bottom_triangle_preserves_displacement():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    hull[0] = hull[0][::-1]
+    r = hydrostatics_at(hull, draft_m=5)
+    assert r.displaced_volume_m3 == pytest.approx(100 * 20 * 5)
+    assert r.displacement_t == pytest.approx(10250)
+
+
+def test_reversed_dry_deck_seed_preserves_both_pontoons():
+    hull = _box(0, 100, -15, -5, 0, 10) + _box(0, 100, 5, 15, 0, 10)
+    # Start the two connected components with opposite winding.
+    hull.insert(0, hull.pop(2)[::-1])
+    result = hydrostatics_at(hull, draft_m=5)
+    assert result.displacement_t == pytest.approx(2 * 100 * 10 * 5 * 1.025)
+
+
+def test_orientation_checks_coordinates_and_precision_before_rounding():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                  np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="quantise"):
+            orient_consistently(hull, quantise=value)
+        bad = np.array(hull, dtype=object)
+        bad[0, 0, 0] = value
+        with pytest.raises(ValueError, match="tris"):
+            orient_consistently(bad)
+    with pytest.raises(ValueError, match="tris"):
+        orient_consistently(np.asarray(hull)[:, :, :2])
+    masked = np.ma.array(hull, mask=False)
+    masked[:, :, 1] = np.ma.masked
+    with pytest.raises(ValueError, match="tris"):
+        orient_consistently(masked)
+    fixed = orient_consistently(np.array(hull, dtype=np.int32), quantise=np.int32(9))
+    assert hydrostatics_at(fixed, draft_m=np.int32(5)).displacement_t == pytest.approx(10250)
+
+
+def test_hydrostatics_checks_measurements_before_arithmetic():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    for key in ("draft_m", "trim_m", "reference_length_m", "water_density_t_m3"):
+        for value in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                      np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+            if key == "reference_length_m" and value is None:
+                continue  # Use the hull length.
+            with pytest.raises((TypeError, ValueError), match=key):
+                hydrostatics_at(hull, **{"draft_m": 5, key: value})
+    with pytest.raises((TypeError, ValueError), match="x_aft"):
+        hydrostatics_at(hull, draft_m=5, frame=HullFrame(0, False, 100))
+
+
+def test_nested_masked_vertex_cannot_supply_a_hidden_coordinate():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    hull[0] = (np.ma.array(a, mask=[False, True, False]), b, c)
+    with pytest.raises(ValueError, match="tris"):
+        hydrostatics_at(hull, draft_m=5)
+
+
+@pytest.mark.parametrize("start", [0, 1])
+def test_wedges_touching_along_one_edge_keep_both_volumes(start):
+    hull = [
+        tuple((x, y + offset, z) for x, y, z in tri)
+        for offset in (-5, 5)
+        for tri in _wedge(100, 10, 10)
+    ]
+    hull = hull[start:] + hull[:start]
+    # At half depth each triangular section has base 5 m and height 5 m.
+    expected = 2 * 100 * (5 * 5 / 2)
+    for flip in [None, *range(len(hull))]:
+        mesh = hull.copy()
+        if flip is not None:
+            mesh[flip] = mesh[flip][::-1]
+        result = hydrostatics_at(mesh, draft_m=np.int32(5))
+        assert result.displaced_volume_m3 == pytest.approx(expected)
+
+
+def test_unpaired_face_at_a_contact_edge_is_refused():
+    hull = _wedge(100, 10, 10)
+    a, b, _ = hull[0]
+    hull.append((a, b, (0, 10, 1)))
+    with pytest.raises(ValueError, match="non.manifold"):
+        hydrostatics_at(hull, draft_m=5)
+
+
+@pytest.mark.parametrize("seed", [None, 5, 6, 0])
+def test_refined_bottom_patch_keeps_the_displacement(seed):
+    # The four smaller triangles meet three unsplit edges. Start with
+    # either reversed dry-deck triangle or a reversed triangle in the patch.
+    h = _box(0, 100, -10, 10, 1, 11)
+    a, b, c = h[0]
+    m, n, p = (50, -10, 1), (100, 0, 1), (50, 0, 1)
+    mesh = [(a, m, p), (m, b, n), (n, c, p), (m, n, p)] + h[1:]
+    if seed is None:
+        mesh = [tri[::-1] for tri in mesh]
+    else:
+        mesh.insert(0, mesh.pop(seed)[::-1])
+    rows = hydrostatic_table(np.array(mesh, dtype=np.int32), [3, 5, 7])
+    # 100 m x 20 m x draft x 1.025 t/m3: 6,150, 10,250 and 14,350 t.
+    assert [r.displacement_t for r in rows] == pytest.approx([6150, 10250, 14350])
+
+
+@pytest.mark.parametrize("angle, fractions", [
+    (0, (1 / 3,)),
+    (0, (1 / 3, 2 / 3)),
+    (0, (1365 / 4096,)),  # Exactly representable before decimal rounding.
+    (5, (0.5,)),
+    (15, (0.5,)),
+    (45, (0.5,)),
+])
+def test_refined_oblique_diagonal_preserves_displacement(angle, fractions):
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    interior = [tuple(x + t * (y - x) for x, y in zip(a, c)) for t in fractions]
+    points = [a, *interior, c]
+    hull[:1] = [(p, b, q) for p, q in zip(points, points[1:])]
+    cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    mesh = [
+        tuple((cos * x - sin * y, sin * x + cos * y, z) for x, y, z in tri)
+        for tri in hull
+    ]
+    # Rotating about the vertical preserves the 100 m by 20 m waterplane.
+    result = hydrostatics_at(mesh, draft_m=np.int32(5))
+    assert result.displacement_t == pytest.approx(100 * 20 * 5 * 1.025)
+
+
+def test_refined_diagonal_beyond_rounding_error_is_open():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    # At x = 50 the diagonal has y = 0. A two-unit gap exceeds the
+    # one-unit y allowance plus the 20/100 unit from x uncertainty.
+    m = (50, 2e-9, 0)
+    hull[:1] = [(a, b, m), (m, b, c)]
+    with pytest.raises(ValueError, match="open edge"):
+        hydrostatics_at(hull, draft_m=5)
+
+
+def test_unmatched_bottom_edge_refuses_hydrostatics():
+    hull = _box(0, 100, -10, 10, 1, 11)
+    with pytest.raises(ValueError, match="open edge"):
+        hydrostatics_at(hull[1:], draft_m=5)
+
+
+def _touching_wedges() -> List[Tri]:
+    return [
+        tuple((x, y + offset, z) for x, y, z in tri)
+        for offset in (-5, 5)
+        for tri in _wedge(100, 10, 10)
+    ]
+
+
+def _split_at_contact(hull: List[Tri], k: int) -> None:
+    """Split face ``k`` at (50, 0, 10) on the contact edge y = 0, z = 10."""
+    face = hull[k]
+    i = next(j for j, p in enumerate(face)
+             if p[1:] == (0, 10) and face[(j + 1) % 3][1:] == (0, 10))
+    a, b, c = face[i], face[(i + 1) % 3], face[(i + 2) % 3]
+    m = (50, 0, 10)
+    hull[k:k + 1] = [(a, m, c), (m, b, c)]
+
+
+@pytest.mark.parametrize("split", [2, 5, 9, 12])
+@pytest.mark.parametrize("flip", [None, 0, 7])
+def test_refined_face_at_a_contact_edge_keeps_both_volumes(split, flip):
+    # Faces 2, 5, 9 and 12 of the two wedges meet at the contact edge
+    # (0, 0, 10)-(100, 0, 10). Split one of them at its midpoint (50, 0, 10).
+    hull = _touching_wedges()
+    _split_at_contact(hull, split)
+    if flip is not None:
+        hull[flip] = hull[flip][::-1]
+    # Splitting a face leaves the solid unchanged: 2 x 100 x 5 x 5 / 2 m3.
+    result = hydrostatics_at(hull, draft_m=np.int32(5))
+    assert result.displaced_volume_m3 == pytest.approx(2500)
+
+
+def test_refined_contact_face_with_an_unpaired_face_is_refused():
+    hull = _touching_wedges()
+    _split_at_contact(hull, 5)
+    # A duplicated half leaves five faces on its contact half-edge.
+    hull.append(hull[5])
+    with pytest.raises(ValueError, match="unpaired non-manifold"):
+        hydrostatics_at(hull, draft_m=5)
+
+
+def test_refined_contact_faces_on_both_hulls_keep_both_volumes():
+    # One face of each wedge is split at (50, 0, 10). The long edge keeps one
+    # face per hull and each half keeps the other two.
+    hull = _touching_wedges()
+    for k in (12, 5):  # Highest index first keeps the lower index valid.
+        _split_at_contact(hull, k)
+    assert hydrostatics_at(hull, draft_m=5).displaced_volume_m3 == pytest.approx(2500)

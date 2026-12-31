@@ -17,6 +17,8 @@ from typing import Any, Iterable
 
 import yaml
 
+from digitalmodel.common.validate import finite_values
+
 from digitalmodel.naval_architecture.depth_validity import turning_depth_warning
 
 from digitalmodel.naval_architecture.turning_circle_artifacts import (
@@ -110,10 +112,15 @@ def simulate_nomoto_turning_circle(
     if duration_s <= dt_s:
         raise ValueError("duration_s must be greater than dt_s")
 
+    # Resolve crossings on a finer grid (at most 0.1 s and 0.25 deg per step).
+    subdivisions = max(1, math.ceil(dt_s * max(10, abs(K_per_s * rudder_angle_deg) / .25)))
     rows = _integrate_nomoto(
-        case_id, speed_m_s, rudder_angle_deg, K_per_s, T_s, duration_s, dt_s
+        case_id, speed_m_s, rudder_angle_deg, K_per_s, T_s, duration_s, dt_s / subdivisions
     )
     metrics, warnings = _turning_metrics(rows, rudder_angle_deg)
+    history = rows[::subdivisions]
+    if history[-1] is not rows[-1]:
+        history.append(rows[-1])
     if depth_warning:
         warnings.append(depth_warning)
         metrics["metric_status"] = "warning"
@@ -132,7 +139,7 @@ def simulate_nomoto_turning_circle(
             "equation": "r_dot = (K * delta - r) / T",
         },
         "metrics": metrics,
-        "time_history": rows,
+        "time_history": history,
         "warnings": warnings,
     }
 
@@ -167,8 +174,12 @@ def _integrate_nomoto(
             yaw_rate_rad_s,
         )
     ]
-    while time_s < duration_s - 1e-12:
-        step_s = min(dt_s, duration_s - time_s)
+    steps = math.ceil(duration_s / dt_s)
+    for i in range(1, steps + 1):
+        end_s = duration_s if i == steps else i * dt_s
+        if end_s <= time_s:
+            break
+        step_s = end_s - time_s
         decay = math.exp(-step_s / T_s)
         next_yaw_rate = steady_yaw_rate + (yaw_rate_rad_s - steady_yaw_rate) * decay
         delta_heading = steady_yaw_rate * step_s + (
@@ -179,7 +190,7 @@ def _integrate_nomoto(
         y_m += speed_m_s * math.sin(midpoint_heading) * step_s
         heading_rad += delta_heading
         yaw_rate_rad_s = next_yaw_rate
-        time_s = round(time_s + step_s, 10)
+        time_s = end_s
         rows.append(
             _history_row(
                 case_id,
@@ -283,6 +294,13 @@ def load_packaged_turning_circle_yaml() -> TurningCircleInput:
         return validate_turning_circle_input(yaml.safe_load(stream))
 
 
+def _sweep_values(name, values):
+    numbers = finite_values(name, values)
+    if numbers.ndim != 1 or not numbers.size:
+        raise ValueError(f"sweep.{name} must contain at least one value in a sequence")
+    return numbers.tolist()
+
+
 def validate_turning_circle_input(payload: dict[str, Any]) -> TurningCircleInput:
     """Validate the documented turning-circle input contract."""
 
@@ -294,9 +312,8 @@ def validate_turning_circle_input(payload: dict[str, Any]) -> TurningCircleInput
         raise ValueError(f"missing required top-level sections: {missing}")
 
     speeds = payload["sweep"]["speeds"]
-    speed_values = [_positive("speed", value) for value in speeds["values"]]
-    if not speed_values:
-        raise ValueError("sweep.speeds.values must contain at least one value")
+    speed_values = _sweep_values("speeds", speeds["values"])
+    speed_values = [_positive("speed", value) for value in speed_values]
     if speeds.get("units") == "kn":
         speeds_kn = speed_values
         speeds_m_s = [value * KNOT_TO_M_PER_S for value in speed_values]
@@ -324,12 +341,7 @@ def validate_turning_circle_input(payload: dict[str, Any]) -> TurningCircleInput
     dt_s = _positive("simulation.dt_s", payload["simulation"]["dt_s"])
     if duration_s <= dt_s:
         raise ValueError("simulation.duration_s must be greater than simulation.dt_s")
-    rudder_angles_deg = [
-        _finite("rudder_angle_deg", value)
-        for value in payload["sweep"]["rudder_angles_deg"]
-    ]
-    if not rudder_angles_deg:
-        raise ValueError("sweep.rudder_angles_deg must contain at least one value")
+    rudder_angles_deg = _sweep_values("rudder_angles_deg", payload["sweep"]["rudder_angles_deg"])
 
     turning_depth_warning(
         (payload.get("environment") or {}).get("water_depth_m"),

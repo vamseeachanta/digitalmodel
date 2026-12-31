@@ -55,10 +55,16 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
+from operator import index, itemgetter
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
+
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values
 
 # --------------------------------------------------------------------------- #
 #  Published particulars - the independent check on the generated surface
@@ -302,61 +308,132 @@ def orient_consistently(
     reports that as "More than one normal orientation", and a mesher cannot
     decide inside from outside on such a surface.
 
-    The fix does not depend on any block's convention. On a closed manifold,
-    two triangles sharing an edge are consistently oriented exactly when they
-    traverse that shared edge in OPPOSITE directions, so orientation propagates
-    across the whole surface from a single seed. That fixes consistency; the
-    enclosed volume then fixes the global sense, since outward normals give a
-    positive volume.
+    Each closed component represents a separate solid. Across a shared edge
+    the two faces must traverse the edge in opposite directions. The seed
+    can point either way, so use each component's signed volume to choose
+    its outward direction independently. An edge with more than two incident
+    faces can join separate hulls. Follow only two-face edges and require each
+    hull to contribute one opposite pair at every contact it touches.
+    Match collinear subdivisions of every edge, contact edges included, at
+    the vertex precision before counting faces. Allow half a rounding unit
+    per coordinate on both the interpolated edge and the subdivision point.
+    Keep the original triangles. Refuse open, odd-count or inconsistent edges.
+
+    Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
+    ``quantise`` is the integer number of decimal places for matching vertices.
     """
-    if not tris:
+    finite("quantise", quantise)
+    quantise = index(quantise)
+    try:
+        coords = finite_values("tris", tris)
+    except np.ma.MaskError as exc:
+        raise ValueError("tris must contain no masked coordinates") from exc
+    if coords.shape == (0,):
         return []
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError("tris must have shape (n, 3, 3)")
+    oriented = [(tuple(a), tuple(b), tuple(c)) for a, b, c in coords.tolist()]
 
-    verts: Dict[Tuple[float, ...], int] = {}
+    # Store each incident face and whether it runs from the smaller endpoint
+    # to the larger. Subdividing an edge preserves this direction.
+    edges = defaultdict(list)
+    for n, tri in enumerate(oriented):
+        corners = [tuple(round(c, quantise) for c in p) for p in tri]
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            if a == b:
+                raise ValueError("tris have a collapsed edge at this precision")
+            edges[min(a, b), max(a, b)].append((n, a < b))
 
-    def vid(p: Vec3) -> int:
-        key = tuple(round(c, quantise) + 0.0 for c in p)
-        if key not in verts:
-            verts[key] = len(verts)
-        return verts[key]
+    # A rounded point on a diagonal need not lie exactly on the rounded
+    # line. Search the narrowest coordinate range of each edge for vertices
+    # in its bounding box. Rounding preserves the bounds along each axis.
+    vertices = {p for edge in edges for p in edge}
+    axes = []
+    for axis in range(3):
+        ordered = sorted(vertices, key=itemgetter(axis))
+        axes.append(([p[axis] for p in ordered], ordered))
 
-    faces = [tuple(vid(p) for p in tri) for tri in tris]
-    edge_map: Dict[Tuple[int, int], List[int]] = defaultdict(list)
-    for n, f in enumerate(faces):
-        for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
-            edge_map[(a, b) if a < b else (b, a)].append(n)
-
-    flipped = [False] * len(faces)
-    seen = [False] * len(faces)
-    for seed in range(len(faces)):
-        if seen[seed]:
+    unit = 10.0 ** -quantise
+    segments = defaultdict(list)
+    for (a, b), faces in edges.items():
+        bounds = [(min(x, y), max(x, y)) for x, y in zip(a, b)]
+        ranges = []
+        for axis, (low, high) in enumerate(bounds):
+            values, _ = axes[axis]
+            left, right = bisect_left(values, low), bisect_right(values, high)
+            ranges.append((right - left, axis, left, right))
+        _, axis, left, right = min(ranges)
+        _, ordered = axes[axis]
+        points = [a, b]
+        for p in ordered[left:right]:
+            if p == a or p == b or any(
+                x < low or x > high for x, (low, high) in zip(p, bounds)
+            ):
+                continue
+            # Each coordinate constrains the same fraction along the edge.
+            # The two half-unit rounding errors add to one unit.
+            start, stop = 0.0, 1.0
+            for x, y, z in zip(a, b, p):
+                if x != y:
+                    t = (z - x) / (y - x)
+                    error = unit / abs(y - x)
+                    start = max(start, t - error)
+                    stop = min(stop, t + error)
+            if start <= stop:
+                points.append(p)
+        if len(points) == 2:
+            segments[a, b].extend(faces)
             continue
-        seen[seed] = True
+        points.sort(key=lambda p: math.dist(a, p))
+        for p, q in zip(points, points[1:]):
+            segments[min(p, q), max(p, q)].extend(
+                (n, forward ^ (q < p)) for n, forward in faces
+            )
+
+    neighbours = [[] for _ in oriented]
+    contacts = defaultdict(list)
+    for edge, incident in segments.items():
+        if len(incident) == 1:
+            raise ValueError(f"tris have an open edge {edge}")
+        if len(incident) % 2:
+            raise ValueError(f"tris have an unpaired non-manifold edge {edge}")
+        if len(incident) > 2:
+            for n, forward in incident:
+                contacts[n].append((edge, forward))
+            continue
+        (n, first), (m, second) = incident
+        neighbours[n].append((m, first == second))
+        neighbours[m].append((n, first == second))
+
+    flipped = {}
+    for seed in range(len(oriented)):
+        if seed in flipped:
+            continue
+        flipped[seed] = False
+        component = []
+        directions = defaultdict(list)
         stack = [seed]
         while stack:
             n = stack.pop()
-            f = faces[n]
+            component.append(n)
             if flipped[n]:
-                f = (f[2], f[1], f[0])
-            directed = {(f[0], f[1]), (f[1], f[2]), (f[2], f[0])}
-            for a, b in list(directed):
-                key = (a, b) if a < b else (b, a)
-                for m in edge_map.get(key, ()):
-                    if m == n or seen[m]:
-                        continue
-                    g = faces[m]
-                    # Same direction on the shared edge => opposite orientation.
-                    if (a, b) in {(g[0], g[1]), (g[1], g[2]), (g[2], g[0])}:
-                        flipped[m] = True
-                    seen[m] = True
+                oriented[n] = oriented[n][::-1]
+            for edge, forward in contacts.get(n, ()):
+                directions[edge].append(forward ^ flipped[n])
+            for m, same_direction in neighbours[n]:
+                reverse = flipped[n] ^ same_direction
+                if m not in flipped:
+                    flipped[m] = reverse
                     stack.append(m)
+                elif flipped[m] != reverse:
+                    raise ValueError("tris have inconsistent winding")
 
-    oriented = [
-        (tri[2], tri[1], tri[0]) if flipped[n] else tri
-        for n, tri in enumerate(tris)
-    ]
-    if sum(_flux_z(tri, 0.0) for tri in oriented) < 0.0:
-        oriented = [(c, b, a) for a, b, c in oriented]
+        for edge, pair in directions.items():
+            if len(pair) != 2 or pair[0] == pair[1]:
+                raise ValueError(f"tris have an ambiguous non-manifold edge {edge}")
+        if math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
+            for n in component:
+                oriented[n] = oriented[n][::-1]
     return oriented
 
 

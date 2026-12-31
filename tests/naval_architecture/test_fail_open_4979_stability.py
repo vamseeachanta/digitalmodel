@@ -179,15 +179,23 @@ def test_na15_nothing_to_check_is_refused():
 # -- NA-16, NA-19: ship data --------------------------------------------------------
 
 
+@pytest.fixture
+def synthetic_table(monkeypatch):
+    from digitalmodel.naval_architecture import ship_data
+
+    monkeypatch.setitem(ship_data._CURVES_OF_FORM, "synthetic", {
+        "drafts_ft": [16., 22.], "displacement_lt": [4000, 6000]})
+
+
 @pytest.mark.parametrize("draft_ft", [5.0, 60.0, NAN, INF, 0.0, -3.0])
-def test_na16_draft_outside_the_table(draft_ft):
+def test_na16_draft_outside_the_table(draft_ft, synthetic_table):
     with pytest.raises(ValueError, match="draft_ft"):
-        curves_of_form.displacement_at_draft("DDG-51", draft_ft)
+        curves_of_form.displacement_at_draft("synthetic", draft_ft)
 
 
-def test_na16_table_ends_are_allowed():
-    assert curves_of_form.displacement_at_draft("DDG-51", 16.0) == 3992
-    assert curves_of_form.displacement_at_draft("DDG-51", 22.0) == 9100
+def test_na16_table_ends_are_allowed(synthetic_table):
+    assert curves_of_form.displacement_at_draft("synthetic", 16.0) == 4000
+    assert curves_of_form.displacement_at_draft("synthetic", 22.0) == 6000
 
 
 def _ship(monkeypatch, **record):

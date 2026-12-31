@@ -294,3 +294,12 @@ def test_transfer_explicit_opt_out_is_recorded():
     assert r.citations == []
     assert r.cited is False
     assert any("citation" in s.lower() for s in r.omitted_corrections)
+
+
+def test_prohaska_boolean_observation():
+    from digitalmodel.naval_architecture.prohaska import prohaska_form_factor
+
+    fn = [.10, .12, .14, .16, .18, .20]
+    assert prohaska_form_factor(fn, [.0036] * 6, [.003] * 6).k == pytest.approx(.2)
+    with pytest.raises(ValueError, match="cf"):
+        prohaska_form_factor(fn, [.0036] * 6, [.003] * 5 + [True])

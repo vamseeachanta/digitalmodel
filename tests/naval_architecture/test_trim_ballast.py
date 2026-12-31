@@ -351,3 +351,8 @@ def test_cited_results_reject_invalid_mct(tmp_path, name, options,
     with pytest.raises(ValueError, match="mct_t_m_per_cm"):
         _cited_helper(name)(**{**options, "mct_t_m_per_cm": bad_mct},
                             repo_root=tmp_path)
+
+
+def test_boolean_mct():
+    with pytest.raises(ValueError, match="mct_t_m_per_cm"):
+        even_keel_transfer_mass(initial_trim_m=-.2, lever_arm_m=50, mct_t_m_per_cm=True)

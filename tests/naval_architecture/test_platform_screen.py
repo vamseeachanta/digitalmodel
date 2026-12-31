@@ -254,3 +254,38 @@ def test_the_draft_sensitivity_moves_the_fairleads_and_the_tensioner_with_the_hu
     assert all(line["fairlead"][2] == pytest.approx(-16.0) for line in deeper["mooring"]["lines"])
     # The keel-relative heights stay fixed on the platform.
     assert deeper["hull"]["draft_m"] + deeper["riser"]["tensioner_elevation_m"] == pytest.approx(40.0)
+
+
+@pytest.mark.parametrize("key", ["mooring_sf_intact_min", "mooring_sf_line_lost_min"])
+@pytest.mark.parametrize("value", [0, 0.99, math.inf, math.nan])
+def test_breaking_load_is_a_lower_bound(key, value):
+    data = example_inputs()
+    data["criteria"][key] = value
+    with pytest.raises(ValueError, match=key):
+        platform_screen(data)
+
+
+def test_boolean_wave_height():
+    data = example_inputs()
+    data["sea_state"]["hs_m"] = True
+    with pytest.raises(ValueError, match="hs_m"):
+        platform_screen(data)
+
+
+def test_integer_line_names_preserve_loads():
+    data = example_inputs()
+    data["hull"].pop("compartments")
+    baseline = platform_screen(data, with_sensitivity=False)
+    for i, line in enumerate(data["mooring"]["lines"], 1):
+        line["name"] = i
+    result = platform_screen(data, with_sensitivity=False)
+    assert row(result, "mooring safety factor, intact")["value"] == pytest.approx(4.133221)
+    assert row(result, "GM, intact")["value"] == row(baseline, "GM, intact")["value"]
+
+
+def test_empty_fairlead_refuses_draft_sensitivity():
+    data = four_lines()
+    data["mooring"]["lines"][0]["fairlead"] = []
+    result = platform_screen(data)
+    assert result["overall_verdict"] == NOT_EVALUATED
+    assert "refused" in result["sensitivity"]["inputs"]["draft_m"]["up"]

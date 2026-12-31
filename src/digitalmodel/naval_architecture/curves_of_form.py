@@ -23,7 +23,8 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
     Supply the exact, nonblank vessel ID and a finite positive real draft.
     FFG-7 accepts only the two EN400 readings at 16.00 and 16.25 ft
     (relative tolerance 1e-9). Continuous tables use linear interpolation.
-    Without a table, the estimate holds the LOA-based block coefficient
+    DDG-51 has no verified table and no draft estimate. For other vessels
+    without a table, the estimate holds the LOA-based block coefficient
     constant. With a registered displacement this scales it by the ratio
     of requested draft to registered draft.
 
@@ -56,6 +57,8 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
             )
         return _interpolate(drafts, disps, draft_ft)
 
+    if vessel == "DDG-51":
+        raise NotImplementedError("DDG-51 displacement at draft is not established")
     ship = get_ship(vessel)
     if ship is not None:
         hydro = estimate_vessel_hydrostatics(ship)

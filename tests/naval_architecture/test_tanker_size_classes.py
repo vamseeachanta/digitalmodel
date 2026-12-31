@@ -571,3 +571,15 @@ class TestInputValidation:
         loaded = parse_tanker_size_classes(payload)
         with pytest.raises(ValueError, match="unknown scheme"):
             loaded.classes_for_dwt(100_000, scheme="afra")
+
+
+def test_incompatible_deadweight_units(raw_payload):
+    bad = copy.deepcopy(raw_payload)
+    bad["meta"]["units"]["dwt_t"] = "kg"
+    with pytest.raises(ValueError, match="dwt_t"):
+        parse_tanker_size_classes(bad)
+
+
+def test_text_cannot_authorize_assumptions(db):
+    with pytest.raises(ValueError, match="include_assumed"):
+        db.classes_for_dwt(100000, include_assumed="false")

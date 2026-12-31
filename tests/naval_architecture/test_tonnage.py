@@ -202,3 +202,10 @@ def test_delegates_to_existing_equations(monkeypatch):
     assert facade.tonnage(10000.0, 1000.0, 7.5, 10.0) is expected
     assert gross_calls == [10000.0]
     assert net_calls == [(10000.0, 1000.0, 7.5, 10.0, 0, 0)]
+
+
+def test_passenger_sum_is_not_limited_to_uint8():
+    import numpy as np
+
+    r = facade.tonnage(10000, 1000, 5, 10, np.uint8(200), np.uint8(60))
+    assert r.net_tonnage == pytest.approx(700 + 1.6 * (200 + 6))

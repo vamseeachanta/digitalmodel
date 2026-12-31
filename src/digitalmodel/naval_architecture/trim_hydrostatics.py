@@ -53,10 +53,12 @@ import math
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.naval_architecture.appendage_submergence import Attitude
 from digitalmodel.naval_architecture.kcs_geometry import (
     enclosed_volume,
+    orient_consistently,
     wetted_surface_area,
 )
 
@@ -218,19 +220,14 @@ def rotate_for_trim(
 def waterplane_extent(
     tris: Sequence[Tri], waterline_z: float
 ) -> Tuple[float, float]:
-    """``(length, beam)`` of the submerged geometry at ``waterline_z``.
-
-    Measured on the geometry CLIPPED at the waterline: vertices at or below it,
-    plus the interpolated crossing point of every straddling edge. The module
-    docstring records what the unclipped version costs.
-    """
+    """Length and beam from vertices and edge intersections on the waterplane."""
     xs: List[float] = []
     ys: List[float] = []
     for tri in tris:
         for i in range(3):
             p, q = tri[i], tri[(i + 1) % 3]
             p_in, q_in = p[2] <= waterline_z, q[2] <= waterline_z
-            if p_in:
+            if p[2] == waterline_z:
                 xs.append(p[0])
                 ys.append(p[1])
             if p_in != q_in:
@@ -330,16 +327,37 @@ def hydrostatics_at(
     was quoted between perpendiculars. The two differ by the overhangs, so the
     resulting angle differs, and which was used is recorded on the result.
     ``frame`` lets a sweep read the frame once instead of once per row.
+
+    Supply closed triangle meshes with finite real XYZ coordinates in metres.
+    Draft, density and reference length must be positive finite reals. Trim
+    and any supplied frame coordinates must be finite reals. The optional
+    name is a text label.
     """
-    positive(draft_m=draft_m, water_density_t_m3=water_density_t_m3)
-    finite(trim_m=trim_m)
-    frame = frame or HullFrame.from_triangles(tris)
-    length = frame.length_m if reference_length_m is None else reference_length_m
+    draft_m = validate.positive("draft_m", draft_m)
+    water_density_t_m3 = validate.positive("water_density_t_m3", water_density_t_m3)
+    trim_m = validate.finite("trim_m", trim_m)
+    if not isinstance(name, str):
+        raise TypeError("name must be a string")
+    oriented = orient_consistently(tris)
+    if frame is None:
+        frame = HullFrame.from_triangles(oriented)
+    elif isinstance(frame, HullFrame):
+        frame = HullFrame(
+            validate.finite("keel_z", frame.keel_z),
+            validate.finite("x_aft", frame.x_aft),
+            validate.finite("x_fwd", frame.x_fwd),
+        )
+    else:
+        raise TypeError("frame must be a HullFrame or None")
+    length = validate.positive(
+        "reference_length_m",
+        frame.length_m if reference_length_m is None else reference_length_m,
+    )
     angle = trim_angle_rad(trim_m, length)
     waterline = frame.keel_z + draft_m
 
     attitude_tris = rotate_for_trim(
-        tris, angle_rad=angle, x_pivot=frame.x_midship, z_pivot=waterline
+        oriented, angle_rad=angle, x_pivot=frame.x_midship, z_pivot=waterline
     )
     top_z = max(p[2] for tri in attitude_tris for p in tri)
     if top_z < waterline:

@@ -59,8 +59,11 @@ import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Real
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from .gyradius import CentroidalGyradiusResult, gyradius_from_mass_distribution
 from .mass_properties import BodyInput
@@ -181,7 +184,12 @@ class MarginPolicy:
     basis: str = ""
 
     def __post_init__(self) -> None:
-        margins = {WeightStatus.parse(k): v for k, v in dict(self.margins).items()}
+        margins = {}
+        for key, margin in self.margins.items():
+            status = WeightStatus.parse(key)
+            if status in margins:
+                raise ValueError(f"duplicate margin for {status.value}")
+            margins[status] = margin
         missing = [s.value for s in WeightStatus if s not in margins]
         if missing:
             raise ValueError(f"margin policy is missing statuses {missing}")
@@ -210,7 +218,7 @@ class MarginPolicy:
                 )
         return cls(
             {
-                WeightStatus.parse(k): StatusMargin(
+                k: StatusMargin(
                     float(v["weight_fraction"]),
                     float(v["vcg_allowance_m"]),
                 )
@@ -251,7 +259,9 @@ class RegisterItem:
     note: str = ""
 
     def __post_init__(self) -> None:
-        item_id = str(self.item_id).strip()
+        if not isinstance(self.removed, bool):
+            raise ValueError("removed must be boolean")
+        item_id = _identifier(self.item_id)
         if not item_id:
             raise ValueError("register item needs a non-empty item_id")
         object.__setattr__(self, "item_id", item_id)
@@ -269,7 +279,10 @@ class RegisterItem:
             "breadth_m",
             "height_m",
         ):
-            value = float(getattr(self, name))
+            raw = getattr(self, name)
+            if isinstance(raw, (bool, np.bool_)):
+                raise ValueError(f"item {item_id}: {name} must be numeric")
+            value = float(raw)
             if not math.isfinite(value):
                 raise ValueError(f"item {item_id}: {name} must be finite")
             object.__setattr__(self, name, value)
@@ -488,6 +501,7 @@ def growth_history(register: WeightRegister, policy: MarginPolicy) -> list[Growt
     for revision in register.revisions:
         items = register.items(revision)
         if not items:
+            previous = None
             continue
         total = rollup(register, policy, revision).total
         by_status = {
@@ -550,6 +564,8 @@ def compare_lightship(
     are allowances, not weight aboard. ``measured`` is an
     ``IncliningResult`` (its ``lightship`` is used) or a ``ShipCondition``.
     """
+    if not isinstance(include_margins, bool):
+        raise ValueError("include_margins must be boolean")
     ship = getattr(measured, "lightship", measured)
     total = result.total
     if include_margins:
@@ -734,6 +750,8 @@ def _parse_float(
         if default is None:
             raise ValueError(f"row {line}: {column} is required")
         return default
+    if isinstance(raw, (bool, np.bool_)):
+        raise ValueError(f"row {line}: {column} must be numeric")
     try:
         return float(raw)
     except (TypeError, ValueError) as exc:
@@ -759,6 +777,12 @@ def _text(raw: Any) -> str:
     return str(raw).strip()
 
 
+def _identifier(raw: Any) -> str:
+    if isinstance(raw, Real) and not math.isfinite(raw):
+        raise ValueError("item_id must be finite")
+    return _text(raw)
+
+
 def register_from_rows(
     rows: Iterable[Mapping[str, Any]],
     scheme: str,
@@ -777,7 +801,7 @@ def register_from_rows(
             raise ValueError(f"row {line}: missing {missing}")
         records.append(
             RegisterItem(
-                item_id=_text(row.get("item_id")),
+                item_id=_identifier(row.get("item_id")),
                 description=_text(row.get("description")),
                 group_code=_text(row.get("group_code")),
                 mass_t=_parse_float(row.get("mass_t"), "mass_t", line, 0.0)
@@ -807,11 +831,22 @@ def write_register_csv(register: WeightRegister, path: str | Path) -> Path:
     return path
 
 
+def _check_header(header):
+    seen = set()
+    for name in header:
+        if name in seen:
+            raise ValueError(f"duplicate register column {name!r}")
+        seen.add(name)
+
+
 def read_register_csv(
     path: str | Path, scheme: str, revisions: Sequence[str] = ()
 ) -> WeightRegister:
     with Path(path).open(newline="", encoding="utf-8-sig") as handle:
-        rows = list(csv.DictReader(handle))
+        reader = csv.DictReader(handle)
+        reader.fieldnames = [_text(h) for h in reader.fieldnames or []]
+        _check_header(reader.fieldnames)
+        rows = list(reader)
     return register_from_rows(rows, scheme, revisions)
 
 
@@ -871,6 +906,16 @@ def read_register_xlsx(
         book.close()
     if not values:
         raise ValueError(f"sheet {sheet!r} is empty")
+    # data_only makes an uncached formula indistinguishable from a blank.
+    formulas = load_workbook(Path(path), read_only=True, data_only=False)
+    try:
+        for cells, cached in zip(formulas[sheet].iter_rows(), values):
+            for cell, value in zip(cells, cached):
+                if cell.data_type == "f" and value is None:
+                    raise ValueError(f"{cell.coordinate}: formula has no cached result")
+    finally:
+        formulas.close()
     header = [_text(h) for h in values[0]]
+    _check_header(header)
     rows = [dict(zip(header, row)) for row in values[1:]]
     return register_from_rows(rows, scheme, revisions)

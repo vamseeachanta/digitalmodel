@@ -32,6 +32,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
+
 from digitalmodel.citations import Citation, validate_citation
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.naval_architecture.trim_hydrostatics import end_drafts
@@ -64,7 +66,7 @@ _SI_PREFIX_CITATION = Citation(
 
 def _require_finite(**values: float) -> None:
     for name, value in values.items():
-        if not math.isfinite(value):
+        if isinstance(value, (bool, np.bool_)) or not math.isfinite(value):
             raise ValueError(f"{name} must be finite")
 
 

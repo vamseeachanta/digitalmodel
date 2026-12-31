@@ -7,6 +7,8 @@ from typing import Sequence
 
 import numpy as np
 
+from ..common.validate import finite_values
+
 PROHASKA_FN_MIN = 0.10
 PROHASKA_FN_MAX = 0.20
 PROHASKA_MIN_POINTS = 6
@@ -79,16 +81,14 @@ def prohaska_form_factor(
 
 
 def _validated_inputs(fn, ct, cf):
-    fn_a = np.asarray(fn, dtype=float)
-    ct_a = np.asarray(ct, dtype=float)
-    cf_a = np.asarray(cf, dtype=float)
+    fn_a = finite_values("fn", fn)
+    ct_a = finite_values("ct", ct)
+    cf_a = finite_values("cf", cf)
     if not (fn_a.shape == ct_a.shape == cf_a.shape) or fn_a.ndim != 1:
         raise ValueError("fn, ct and cf must be 1-D sequences of equal length")
     n = fn_a.size
     if n < PROHASKA_MIN_POINTS:
         raise ValueError(f"Prohaska fit needs at least {PROHASKA_MIN_POINTS} points, got {n}")
-    if not (np.all(np.isfinite(fn_a)) and np.all(np.isfinite(ct_a)) and np.all(np.isfinite(cf_a))):
-        raise ValueError("Prohaska inputs must be finite")
     if np.any(ct_a <= 0) or np.any(cf_a <= 0):
         raise ValueError("C_T and C_F must be positive")
     outside = (fn_a < PROHASKA_FN_MIN - 1e-12) | (fn_a > PROHASKA_FN_MAX + 1e-12)
