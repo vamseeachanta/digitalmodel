@@ -106,3 +106,12 @@ def test_grouping_keeps_all_missing_cases(group):
     }
     assert proc.get_performance_metrics()["total_tasks"] == 4
     assert proc.get_performance_metrics()["failed_tasks"] == 3
+
+
+def test_audit597_every_task_missing():
+    proc, results = _run(_Stub(none_for={1, 2, 3}))
+    assert results == []
+    metrics = proc.get_performance_metrics()
+    # 2 struts x 3 conditions, none with a usable history.
+    assert metrics["total_tasks"] == metrics["failed_tasks"] == 6
+    assert metrics["successful_tasks"] == 0

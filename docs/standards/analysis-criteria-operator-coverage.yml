@@ -362,11 +362,14 @@ rows:
     class: gap
     follow_up: 8268
   - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
-    line: 770
+    line: 756
     operator: >-
-      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
-    class: gap
-    follow_up: 8272
+      Criterion(operator=relative_error, comparator=<=).evaluate(F, F_mf) in N for the force
+      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, zero)
+      in deg for the phase gate and Criterion(operator=relative_error, comparator=<=)
+      .evaluate(T_F, T) in s for the period gate, in cylinder_loading_gate; records returned
+      under gate.criteria (#8272)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
     line: 681
     operator: >-
