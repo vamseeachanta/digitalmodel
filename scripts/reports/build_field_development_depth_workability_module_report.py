@@ -23,6 +23,12 @@ CHANGES = [{
         "CAPEX and schedule envelope, all worked by hand. No code change and no published "
         "value change; three open findings are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-29",
+    "change": (
+        "Section 4 now distinguishes the 0.4 capacity exponent for subsea tiebacks "
+        "from the 0.6 exponent for floating hosts. The calculated values are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     f"{PACKAGE}/concept_selection.py",
@@ -179,7 +185,8 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Host type</th><th>Hard band [m]</th><th>Optimal band [m]</th></tr></thead><tbody>{band_rows}</tbody></table>
 <p class="caption">Table 2. Screening depth bands from concept_selection.py, both edges inclusive (generic GoM defaults, not sourced) [S].</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>A depth d is <i>outside</i> unless lo ≤ d ≤ hi on the hard band; inside it, <i>optimal</i> when it also lies in the optimal band, otherwise <i>marginal</i>. A depth within a relative 1e-9 of an edge counts as on it [S]. <code>uncovered_depths</code> keeps a depth when no listed host reaches <i>optimal</i> (or, with <code>need="inside"</code>, <i>optimal</i> or <i>marginal</i>) there [S]. The envelope calls <code>estimate_capex</code> and <code>estimate_schedule_weeks</code> for each in-band row only: CAPEX is the table value times (Q / 100,000)<sup>0.6</sup> times 1 + 0.00015 × max(0, d − 1500), and the schedule is 260 weeks × the host multiplier + 9 weeks per well, independent of depth [S].</p>
+<p>A depth d is <i>outside</i> unless lo ≤ d ≤ hi on the hard band; inside it, <i>optimal</i> when it also lies in the optimal band, otherwise <i>marginal</i>. A depth within a relative 1e-9 of an edge counts as on it [S]. <code>uncovered_depths</code> keeps a depth when no listed host reaches <i>optimal</i> (or, with <code>need="inside"</code>, <i>optimal</i> or <i>marginal</i>) there [S]. The envelope calls <code>estimate_capex</code> and <code>estimate_schedule_weeks</code> for each in-band row only [S].</p>
+<p>Floating hosts use the table CAPEX times (Q / 100,000)<sup>0.6</sup> times [1 + 0.00015 × max(0, d − 1500)]. Subsea tiebacks use the distance-dependent CAPEX times (Q / 100,000)<sup>0.4</sup> with no depth multiplier. Q is capacity in bopd and d is depth in metres. The schedule is 260 weeks × the host multiplier + 9 weeks per well, independent of depth [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Top-level public names of depth_workability.py.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -197,7 +204,7 @@ nav a {{ margin-right: 1em; }}
 <p><a href="results.json">results.json</a> keeps every map row with its feet value and bands, both gap lists, the edge case and the Markdown table from <code>depth_workability_table</code>.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, open.</b> The schedule of the envelope does not vary with depth, and a Subsea_Tieback CAPEX does not depend on depth either: a marginal row and an optimal row of the same host carry the same schedule. The docstring states this; a reader of the table may still take a marginal row as costed for its depth [S].</li>
+<li><b>F1, open.</b> A marginal row and an optimal row of the same host carry the same schedule. Subsea_Tieback CAPEX varies with distance and capacity (exponent 0.4) and is independent of depth. A reader of the table may still take a marginal row as costed for its depth [S].</li>
 <li><b>F2, open.</b> The relative 1e-9 edge tolerance applies to the band edges only. <code>_depth_score</code> in <code>concept_selection.py</code> still compares strictly, so the map and the concept score can disagree for a depth within 1e-9 of an edge; the module docstring records this [S].</li>
 <li><b>F3, open.</b> <code>depth_workability_table</code> formats the depth with <code>,g</code> (six significant figures), so two depths that differ below that resolution print the same header while the cells hold the unrounded statuses [S].</li>
 <li>NOT_EVALUATED: the band limits themselves (generic GoM screening defaults, not sourced); <code>depth_workability_figure</code> (drawing only).</li>

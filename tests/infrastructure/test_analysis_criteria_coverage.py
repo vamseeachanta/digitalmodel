@@ -197,6 +197,13 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 
+def test_fender_demand_sign_convention(register):
+    row = next(r for r in register["rows"] if r["module"].endswith("/fender_forces.py"))
+    reason = row["reason"].lower()
+    assert "positive compression" in reason
+    assert "convert signed" in reason
+
+
 ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
 ORCAFLEX_SMALL_SUB_PACKAGES = (
     "analysis", "browser", "core", "examples_integration", "format_converter",
@@ -223,7 +230,7 @@ VALIDATION_VERDICT_MODULES = {
     "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
     "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
-    "maccamy_fuchs.py": "within_force = ",
+    "maccamy_fuchs.py": "force = Criterion(",
     "referent_free_resistance.py": "if identity_residual <=",
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
     "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
@@ -353,7 +360,7 @@ OPENFOAM_TOP_LEVEL_ROWS = {
     "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
     "src/digitalmodel/solvers/openfoam/vent_runup.py": ("shared-operator", 'statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status'),
     "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("shared-operator", "passed = checks[i_max].status == PASS"),
-    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
+    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("shared-operator", 'if check.status == "FAIL":'),
     "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
 }
 

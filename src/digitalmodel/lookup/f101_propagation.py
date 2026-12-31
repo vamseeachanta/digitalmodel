@@ -101,7 +101,7 @@ def _is_bool(x) -> bool:
 
 
 def _finite_number(x) -> Optional[float]:
-    if isinstance(x, bool) or not isinstance(x, Real):
+    if isinstance(x, (bool, np.timedelta64)) or not isinstance(x, Real):
         return None
     try:
         value = float(x)
@@ -112,13 +112,18 @@ def _finite_number(x) -> Optional[float]:
 
 def _number(name, x) -> float:
     value = _finite_number(x)
-    if value is None:
+    if value is None or (value == 0 and x != 0):
         raise ValueError(f"{name} must be a finite real number")
+    if name == "alpha_fab" and value == 1 and x > 1:
+        raise ValueError("alpha_fab must be in (0, 1]")
+    # Preserve the open interval when a wider scalar rounds onto an endpoint.
+    if name == "D_t" and value in DT_RANGE and DT_RANGE[0] < x < DT_RANGE[1]:
+        return math.nextafter(value, sum(DT_RANGE) / 2)
     return value
 
 
 def _positive_integer(name, x):
-    if isinstance(x, bool) or not isinstance(x, Integral) or x < 1:
+    if isinstance(x, (bool, np.timedelta64)) or not isinstance(x, Integral) or x < 1:
         raise ValueError(f"{name} must be a positive integer")
     return int(x)
 
@@ -263,6 +268,8 @@ def build_table(
     grid = axes()
     for key, values in given.items():
         if values is not None:
+            if isinstance(values, (str, bytes, bytearray, memoryview)):
+                raise ValueError(f"{key} must be a sequence of numbers")
             try:
                 grid[key] = [_number(key, x) for x in values]
             except TypeError as exc:
@@ -320,6 +327,8 @@ def _rule_agree(name: str, a: str, b: str, only_seamless: bool = False) -> RowRu
 
 
 def _flags_agree(r) -> bool:
+    if not _is_bool(r["sub_arrestors_required"]):
+        return False
     if r["alpha_fab"] != 1.0:
         return True
     return r["dnv_arrestor_needed"] == r["sub_arrestors_required"]
@@ -356,6 +365,8 @@ def invariants(with_axes: bool = True) -> list:
         raise ValueError("with_axes must be boolean")
     out = [
         NoNaN(),
+        RowRule("DNV range flag matches D/t", lambda r: _is_bool(r["in_dnv_dt_range"])
+                and r["in_dnv_dt_range"] == (DT_RANGE[0] < r["D_t"] < DT_RANGE[1])),
         _below_collapse(PPR_BELOW_PC, "p_pr_mpa", "p_c_mpa"),
         _below_collapse(API_PP_BELOW_PC, "api_p_p_mpa", "api_p_c_mpa"),
         _rule_agree("p_pr agrees: code_checks and strategy", "p_pr_mpa", "p_pr_st_mpa"),

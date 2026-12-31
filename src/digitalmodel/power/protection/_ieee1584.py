@@ -7,6 +7,7 @@ assumed from that implementation. No licensed edition was consulted.
 """
 
 from math import log10, sqrt
+from sys import float_info
 from typing import NamedTuple
 
 from digitalmodel.common import validate
@@ -18,10 +19,23 @@ class _Point(NamedTuple):
     arc_flash_boundary_mm: float
 
 
+def _quantity(
+    name: str, value: float, low: float = float_info.min, high: float = float_info.max
+) -> float:
+    try:
+        return validate.in_range(name, value, low, high)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
 def enclosure_factor(
     voltage: float, width: float, height: float, depth: float
 ) -> float:
     """Equations (11)–(15). VCB adjusts wide boxes but retains actual height."""
+    voltage = _quantity("voltage", voltage, 0.208, 15)
+    width = _quantity("width", width, high=1244.6)
+    height = _quantity("height", height, high=1244.6)
+    depth = _quantity("depth", depth)
     shallow = voltage < 0.6 and max(width, height) < 508 and depth <= 203.2
     if shallow:
         size = 0.03937 * (width + height) / 2
@@ -70,6 +84,18 @@ def vcb_case(
     reduced: bool,
 ) -> dict[str, float]:
     """Evaluate one protective-device operating point without rounding."""
+    if not isinstance(reduced, bool):
+        raise ValueError("reduced must be a boolean")
+    voltage = _quantity("voltage", voltage, 0.208, 15)
+    if voltage <= 0.6:
+        fault = _quantity("fault", fault, 0.5, 106)
+        gap = _quantity("gap", gap, 6.35, 76.2)
+    else:
+        fault = _quantity("fault", fault, 0.2, 65)
+        gap = _quantity("gap", gap, 19.05, 254)
+    distance = _quantity("distance", distance, 305)
+    seconds = _quantity("seconds", seconds)
+    correction = _quantity("correction", correction, high=3)
     factor = _reduction(voltage) if reduced else 1.0
 
     # Eq. (1). The energy regression divides the reference arcing current
@@ -93,7 +119,10 @@ def vcb_case(
         arc *= factor
         # 12.552 J/cm² per 50 ms gives a prefactor of 251.04 per second.
         scale = (251.04 * seconds / correction) * 10**log_scale * arc**exponent
-        energy = scale / distance**decay
+        try:
+            energy = scale / distance**decay
+        except OverflowError as exc:
+            raise ValueError("working_distance_mm exceeds calculation range") from exc
         boundary = (scale / 5.0208) ** (1 / decay)
         return _Point(arc, energy, boundary)
 

@@ -559,7 +559,7 @@
     "refusals": {
       "duration given as True (F17)": "duration_hours must be a number, got True",
       "duration infinite (F17)": "duration_hours must be finite, got inf",
-      "static WHP -100 psi, FWHP 50 psi (F17)": "static_wellhead_pressure_psi must be positive, got -100.0",
+      "static WHP -100 psi, FWHP 50 psi, separator 10 psi (F17)": "static_wellhead_pressure_psi must be positive, got -100.0",
       "static WHP 0 psi (F16)": "static_wellhead_pressure_psi must be positive, got 0.0"
     }
   },

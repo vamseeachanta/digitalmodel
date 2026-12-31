@@ -566,7 +566,8 @@ def test_bracelet_utilisation_factor_2010_defers_to_b401_table_10_8():
     assert result.citation.code_id == "dnv-rp-b401"
     assert result.citation.revision == "2011"
     assert result.citation.section == "Table 10-8"
-    assert "defers to DNV-RP-B401 Table 10-8" in result.citation.note
+    # F103 (2010) §5.4.2 gives the same bracelet limit directly.
+    assert "assumed basis is DNV-RP-B401 Table 10-8" in result.citation.note
     assert "f103_edition=2010" in result.citation.note
     assert "f103_provenance=verified-2010-tables" in result.citation.note
     assert "edition=2010" in result.citation.note
@@ -620,10 +621,16 @@ def test_anode_values_2010_defer_to_b401_2010():
     pot = tbl.anode_closed_circuit_potential(AnodeMaterial.ZINC, AnodeEnvironment.SEAWATER, "2010")
     voltage = tbl.design_driving_voltage(AnodeMaterial.ALUMINIUM, "2010")
     assert (cap.value, pot.value, voltage.value) == (2000.0, -1.00, 0.25)
-    for cited in (cap, pot, voltage):
+    # B401 Table 10-6 is the model basis. The F103 §5.4.3 example
+    # for aluminium in sediments uses 1,600 Ah/kg instead.
+    # https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-04/RP-B401.pdf#page=31
+    # https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-10/RP-F103.pdf#page=10
+    sediment = tbl.anode_capacity(AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEDIMENT, "2010")
+    assert sediment.value == 1500
+    for cited in (cap, pot, voltage, sediment):
         assert cited.citation.code_id == "dnv-rp-b401"
         assert cited.citation.revision == "2011"
-        assert "defers to DNV-RP-B401 Table 10-6" in cited.citation.note
+        assert "assumed basis is DNV-RP-B401 Table 10-6" in cited.citation.note
     assert tbl.protection_potential("2010").citation.section.startswith("Sec. 5")
     assert tbl.protection_potential("2019").citation.section == "[6.7.11] (design protective potential)"
 

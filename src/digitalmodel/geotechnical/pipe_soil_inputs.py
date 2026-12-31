@@ -431,8 +431,11 @@ def case_embedment(
     seawater unit weight. Values come from the case's soil record only; a
     missing or not-established input gives ``status`` ``not established`` and
     ``missing`` names each input with its reason. A weight beyond the method
-    limit is also ``not established``. Touchdown load concentration and
-    dynamic lay effects are excluded (see ``pipe_embedment``).
+    limit is also ``not established``.
+
+    Only ``touchdown`` includes touchdown load concentration through the lay
+    factor. Both ``static`` and ``method1`` exclude it. All three methods
+    exclude dynamic lay effects (see ``pipe_embedment``).
     """
     from .pipe_embedment import (
         PipeEmbedmentError,
@@ -466,11 +469,14 @@ def case_embedment(
     got: dict[str, float] = {}
     missing: dict[str, str] = {}
     for key, factor in _EMBEDMENT_INPUTS[drainage]:
+        if key in gaps:
+            missing[key] = gaps[key] or NOT_ESTABLISHED
+            continue
         v = (values.get(key) or {}).get("value")
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             got[key] = float(v) * factor
         else:
-            missing[key] = ((values.get(key) or {}).get("reason") or gaps.get(key)
+            missing[key] = ((values.get(key) or {}).get("reason")
                             or "no row in the seabed record")
     lay: dict[str, float] = {}
     if method == "touchdown":
@@ -575,19 +581,48 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     return paths
 
 
-def _bounded(name: str, value: Any, low: float, high: float, *, open_low: bool = False) -> float:
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value > high
-            or (value <= low if open_low else value < low)):
-        lo = "(" if open_low else "["
-        raise PipeSoilInputError(f"{name} must be a finite number in {lo}{low:g}, {high:g}]")
-    return float(value)
-
-
 def _source(name: str, value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
         raise PipeSoilInputError(f"{name} must name where the value comes from")
     return value.strip()
+
+
+def _seabed_gaps(case: Mapping[str, Any]) -> set[str]:
+    """Recover unresolved inputs from a matrix case, including a stale gap list.
+
+    Soil values are finite reals or the explicit missing-value marker.
+    Method records may be implemented, computed or not established.
+    """
+    if (not isinstance(case, Mapping) or not isinstance(case.get("soil"), Mapping)
+            or not isinstance(case.get("pipe_soil"), Mapping) or not case["pipe_soil"]):
+        raise PipeSoilInputError("case is not a case from pipe_soil_case_matrix")
+    _case_file_name(case.get("case_id"))
+    soil = case["soil"]
+    _plain_name("seabed_id", soil.get("seabed_id"))
+    values = soil.get("values")
+    if (not isinstance(values, Mapping) or not values
+            or not isinstance(soil.get("not_established"), Mapping)):
+        raise PipeSoilInputError("soil needs values and a not_established mapping")
+    gaps = set(_names("gap", case.get("gaps")))
+    gaps.update(_names("soil gap", soil["not_established"].keys()))
+    for name, record in values.items():
+        if not isinstance(record, Mapping) or record.get("value") is None:
+            raise PipeSoilInputError(f"missing soil value for {name}")
+        value = record["value"]
+        if isinstance(value, str) and value == NOT_ESTABLISHED:
+            gaps.add(_plain_name("soil value", name))
+        else:
+            try:
+                validate.finite(f"soil value {name}", value)
+            except (TypeError, ValueError) as exc:
+                raise PipeSoilInputError(str(exc)) from None
+    for name, method in case["pipe_soil"].items():
+        status = method.get("status") if isinstance(method, Mapping) else None
+        if not isinstance(status, str) or status not in (NOT_ESTABLISHED, "implemented", "computed"):
+            raise PipeSoilInputError(f"invalid pipe_soil status for {name}")
+        if status == NOT_ESTABLISHED:
+            gaps.add(_plain_name("method", name))
+    return gaps
 
 
 def seabed_spec_from_case(
@@ -609,31 +644,39 @@ def seabed_spec_from_case(
     established`` here, so the caller gives both with a named source. The
     result is validated with the generator schema (``Seabed``) and keeps the
     case's soil values, their sources and its gaps.
+
+    Supply finite real values. Normal stiffness must be positive, shear
+    nonnegative, slope within ±45 degrees and friction in [0, 1.5] when
+    supplied. Positive friction requires positive shear stiffness.
     """
     from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import Seabed
 
-    if (not isinstance(case, Mapping) or not isinstance(case.get("soil"), Mapping)
-            or not isinstance(case.get("pipe_soil"), Mapping) or "gaps" not in case):
-        raise PipeSoilInputError("case is not a case from pipe_soil_case_matrix")
-    normal = _bounded("normal_stiffness_kn_per_m_per_m2", normal_stiffness_kn_per_m_per_m2,
-                      0.0, math.inf, open_low=True)
-    shear = _bounded("shear_stiffness_kn_per_m_per_m2", shear_stiffness_kn_per_m_per_m2,
-                     0.0, math.inf)
+    gaps = _seabed_gaps(case)
+    # OrcaFlex help, Environment, Seabed data (flat, elastic).
+    try:
+        normal = validate.positive(
+            "normal_stiffness_kn_per_m_per_m2", normal_stiffness_kn_per_m_per_m2)
+        shear = validate.non_negative(
+            "shear_stiffness_kn_per_m_per_m2", shear_stiffness_kn_per_m_per_m2)
+        slope = validate.in_range("slope_deg", slope_deg, -45.0, 45.0)
+        mu = None
+        if friction_coefficient is not None:
+            mu = validate.in_range("friction_coefficient", friction_coefficient, 0.0, 1.5)
+    except (TypeError, ValueError) as exc:
+        raise PipeSoilInputError(str(exc)) from None
     stiffness_from = _source("stiffness_source", stiffness_source)
-    slope = _bounded("slope_deg", slope_deg, -90.0, 90.0)
-    if friction_coefficient is None:
+    if mu is None:
         friction = {"value": NOT_ESTABLISHED,
                     "source": "not given: the generator keeps the line-type default"}
     else:
-        mu = _bounded("friction_coefficient", friction_coefficient, 0.0, 1.5)
+        if shear == 0 and mu > 0:
+            raise PipeSoilInputError("positive friction requires positive shear stiffness")
         friction = {"value": mu, "source": _source("friction_source", friction_source)}
-    seabed = Seabed(slope=slope, stiffness={"normal": normal, "shear": shear},
-                    friction_coefficient=None if friction_coefficient is None else mu)
-    gaps = set(case["gaps"])
-    if friction_coefficient is not None:
         gaps.discard("lateral_friction")
+    seabed = Seabed(slope=slope, stiffness={"normal": normal, "shear": shear},
+                    friction_coefficient=mu)
     return {
-        "case_id": case.get("case_id"),
+        "case_id": case["case_id"],
         "seabed": seabed.model_dump(),
         "provenance": {
             "soil": dict(case["soil"]),

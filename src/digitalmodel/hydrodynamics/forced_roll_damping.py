@@ -102,7 +102,8 @@ def forced_roll_coefficients(
     harmonic), which is the equal-energy linearisation for a harmonic roll.
     Time (s), roll (rad) and moment must be equal-length finite real vectors
     with at least 16 strictly increasing times. Omega is positive and
-    skip_cycles nonnegative, both finite real scalars.
+    skip_cycles nonnegative, both finite real scalars. The largest time
+    step overlapping the fit window must not exceed one sixteenth of a period.
     """
     t, roll, moment = _arrays(t, roll, moment)
     try:
@@ -119,6 +120,12 @@ def forced_roll_coefficients(
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")
     end = start + cycles * period
     end = min(end, t[-1])
+    # Resolve each cycle, including samples bracketing the window ends.
+    # A large gap can bias both first-harmonic projections despite a high
+    # total sample count. Require at least 16 intervals per cycle locally.
+    used = (t[:-1] < end) & (t[1:] > start)
+    if np.any(np.diff(t)[used] > period / 16 * (1 + 1e-9)):
+        raise ForcedRollDataError("time gap exceeds 1/16 of the roll period")
     # Fit the mean with the harmonic. Gaps make the constant, sine and
     # cosine columns non-orthogonal even over a whole number of periods.
     window = (t >= start) & (t <= end)
