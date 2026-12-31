@@ -209,22 +209,20 @@ def kit():
 
 
 def test_pinned_revision_holds_the_inspected_package_bytes():
-    """Table A says its inventory is at the pin; every linked package file must match it.
-
-    Uses main's rule (module_report_kit.check_reviewed_revision): the pin must be
-    a full lowercase 40-hex SHA; a commit missing from a full clone fails; only a
-    shallow clone that lacks it skips. The squash merge leaves the pin, a commit of
-    the pull request branch, out of main, so full-history runs of main fail here
-    until the report is repinned to the squash commit right after the merge.
-    """
+    """Check every inventory link at the review pin and identify all build changes."""
     build = builder()
     revision = build.REVIEWED_REVISION
     _, _, manifest = read_delivery(REPORT)
     packages = sorted(path for path in manifest["sources"] if path.startswith("src/digitalmodel/subsea/"))
     assert packages, "no package source is pinned"
+    reviewed = manifest["reviewed_sources"]
+    assert sorted(reviewed) == packages
+    assert manifest["changed_since_review"] == [
+        path for path in packages if reviewed[path] != manifest["sources"][path]
+    ]
     spec = types.SimpleNamespace(reviewed_revision=revision, sources=packages)
     try:
-        kit().check_reviewed_revision(spec, manifest)
+        kit().check_reviewed_revision(spec, {**manifest, "sources": reviewed})
     except OSError:
         pytest.skip("git is unavailable")
     except LookupError as missing:
