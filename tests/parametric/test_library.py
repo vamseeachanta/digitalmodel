@@ -140,3 +140,42 @@ def test_orcaflex_library_is_current_and_enforces_coverage():
     uncovered = _handle_value(atlas, {"case": "survival-hs12", "heading_deg": 60.0})
     assert uncovered["in_range"] is False
     assert "survival-hs12" in uncovered["reason"]
+
+
+def _recorded(grid=(5, 10), periods=(5, 10), values=(1, 4), response="heave"):
+    rows = [{"case": "A", "T": t, response: v} for t, v in zip(periods, values)]
+    return build_library_atlas(
+        basename="waves", key_axis="case", key_values=["A"],
+        continuous_axes=[Axis("T", grid=list(grid))],
+        records=rows, response=response, solver={"name": "STUB"}, coverage_note="synthetic")
+
+
+def test_descending_solver_axis():
+    with pytest.raises(ValueError):
+        _recorded(grid=[10, 5])
+
+
+@pytest.mark.parametrize("periods", [[5], [5, 5], [5, 15]])
+def test_solver_coverage_matches_cartesian_grid(periods):
+    with pytest.raises(ValueError):
+        _recorded(periods=periods)
+
+
+def test_numeric_solver_coordinates_sort_by_value():
+    atlas = _recorded(periods=["5", "10"])
+    assert atlas.predict({"case": "A", "T": 10}).value == 4
+    assert atlas.predict({"case": "A", "T": 7.5}).value == 2.5
+
+
+@pytest.mark.parametrize("value", [False, math.inf, math.nan])
+def test_invalid_solver_responses(value):
+    with pytest.raises((TypeError, ValueError)):
+        _recorded(values=[1, value])
+
+
+def test_solver_identity_tracks_channel_and_data(tmp_path):
+    first = _recorded()
+    assert first.atlas_id == _recorded(periods=["10", "5"], values=[4, 1]).atlas_id
+    paths = {a.save(tmp_path) for a in
+             (first, _recorded(values=[2, 8]), _recorded(response="pitch"))}
+    assert len(paths) == 3

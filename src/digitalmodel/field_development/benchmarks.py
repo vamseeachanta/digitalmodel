@@ -235,7 +235,8 @@ def subsea_architecture_stats(
     -------
     dict[str, dict[str, float]]
         Each key is a metric name.  The value dict contains:
-        ``count``, ``min``, ``max``, ``mean``.
+        ``count``, ``min``, ``max``, ``mean``; a metric with no data has
+        count 0 and min, max and mean None.
     """
     tieback_vals = [
         p.tieback_distance_km
@@ -621,10 +622,14 @@ def _classify_depth(depth_m: float) -> Optional[str]:
     return None
 
 
-def _describe(values: list) -> dict[str, float]:
-    """Return min/max/mean/count for a numeric list."""
+def _describe(values: list) -> dict[str, Optional[float]]:
+    """Return min/max/mean/count for a numeric list.
+
+    An empty list gives count 0 and min, max and mean None: no value is
+    established, which is not the same as a value of zero (F2, #7104).
+    """
     if not values:
-        return {"count": 0, "min": 0.0, "max": 0.0, "mean": 0.0}
+        return {"count": 0, "min": None, "max": None, "mean": None}
     return {
         "count": len(values),
         "min": min(values),

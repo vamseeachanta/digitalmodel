@@ -146,6 +146,8 @@ contracts:
         ("design_it_load_kw: 1350.0", "design_it_load_kw: 1_350", "ambiguous"),
         ("design_it_load_kw: 1350.0", "design_it_load_kw: 0x546", "ambiguous"),
         ("accept: [1]", "accept: [1:00]", "ambiguous"),
+        ("[-1, 1.5, null]", "[0o5]", "ambiguous"),
+        ("[-1, 1.5, null]", "[08]", "ambiguous"),
         ("n_plus_k: 1", "n_plus_k: !!int 0o1", "ambiguous"),
         ("topology: N+1", "topology: on", "ambiguous"),
         ("[-1, 1.5, null]", "[0o5]", "ambiguous"),
@@ -169,6 +171,53 @@ def test_bad_contract_fails_before_writing(tmp_path, old, new, message):
     assert message in result.stderr
     assert "Traceback" not in result.stderr
     assert not output.exists()
+
+
+def test_scientific_rejection_exercises_numeric_probability(tmp_path):
+    source = EXAMPLE.read_text().replace("[-1, 1.5, null]", "[-1, 1.5, null, 1e-3]")
+    code = generator.generate(source)
+    assert code == generator.generate(source.replace("1e-3", "0.001"))
+    output = tmp_path / "test_probability.py"
+    output.write_text(code)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", str(output), "-k", "reject-0.001"],
+        capture_output=True, text=True,
+    )
+    # Probability 0.001 is valid, so a contract requiring refusal must fail.
+    assert result.returncode == 1 and "DID NOT RAISE" in result.stdout
+
+
+@pytest.mark.parametrize(("accepted", "rejected"), [("5e-1", "+.5"), ("-5e-1", "-.5")])
+def test_signed_decimal_conflicts_with_equivalent_probability(accepted, rejected):
+    source = EXAMPLE.read_text(encoding="utf-8").replace(
+        "accept: [0, 1]", f"accept: [0, 1, {accepted}]"
+    ).replace("[-1, 1.5, null]", f"[{rejected}]")
+    with pytest.raises(ValueError, match=r"conflicting or automatic value at args\[1\]\[1\]"):
+        generator.generate(source)
+
+    quoted = source.replace(rejected, repr(rejected))
+    assert f"{rejected!r}, ValueError" in generator.generate(quoted)
+
+
+@pytest.mark.parametrize(
+    "rejected", ["+.000_001", "-.000_001", "+.1_0e-5", "-.1_0E+3", ".1_0e3"]
+)
+def test_underscored_leading_dot_rejection_requires_quotes(rejected):
+    source = EXAMPLE.read_text(encoding="utf-8").replace(
+        "accept: [0, 1]", "accept: [0, 1, 1e-6]"
+    ).replace("[-1, 1.5, null]", f"[{rejected}]")
+    with pytest.raises(ValueError, match="ambiguous float"):
+        generator.generate(source)
+
+    quoted = source.replace(rejected, repr(rejected))
+    assert f"{rejected!r}, ValueError" in generator.generate(quoted)
+
+
+def test_quoted_numbers_stay_text():
+    source = EXAMPLE.read_text().replace("[-1, 1.5, null]", "['1e-3', '0o5']")
+    code = generator.generate(source)
+    assert "'1e-3', ValueError" in code
+    assert "'0o5', ValueError" in code
 
 
 def test_missing_input_and_unrelated_output(tmp_path):

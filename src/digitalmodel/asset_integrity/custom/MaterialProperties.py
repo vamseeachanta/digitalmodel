@@ -2,6 +2,7 @@
 
 import logging
 import math
+import re
 from numbers import Real
 
 from digitalmodel.common import validate
@@ -87,6 +88,9 @@ class MaterialProperties():
                     continue  # Optional levels default to null.
                 if not isinstance(entry, dict) or not entry:
                     raise ValueError(f"design temperature {level} must map pipe names to degF")
+                unknown = entry.keys() - {"Outer_Pipe", "Inner_Pipe"}
+                if unknown:
+                    raise ValueError(f"design temperature {level} has unknown pipe keys {unknown}")
                 if pipe_flag in entry:
                     if entry[pipe_flag] is None:
                         raise ValueError(
@@ -108,11 +112,12 @@ class MaterialProperties():
 
     @staticmethod
     def _check_temperature(temperature):
-        if (isinstance(temperature, bool) or not isinstance(temperature, Real)
-                or not math.isfinite(temperature)):
-            raise ValueError(
-                f"design temperature {temperature!r} must be a finite number (degF)"
-            )
+        if not isinstance(temperature, Real):
+            raise ValueError("design temperature must be a finite number (degF)")
+        try:
+            validate.finite("design temperature (degF)", temperature)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
         if temperature < -459.67:
             raise ValueError("design temperature is below absolute zero (-459.67 degF)")
@@ -128,7 +133,7 @@ class MaterialProperties():
                 "former curve has no documented source; see DNV-OS-F101 (October 2013), "
                 "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
             )
-        if not any(family in code for family in ROUTED_FAMILIES):
+        if not any(re.search(rf"\b{re.escape(family)}\b", code) for family in ROUTED_FAMILIES):
             raise ValueError(f"no temperature de-rating route for Code {code!r}")
 
     def set_up_temperature_derating(self, pipe_flag):
@@ -187,6 +192,8 @@ class MaterialProperties():
         area = validate.positive('A', section['A'])
         bore = validate.positive('Ai', section['Ai'])
         outside = validate.positive('Ao', section['Ao'])
+        if not math.isclose(area, outside - bore):
+            raise ValueError("pipe wall area A must equal Ao - Ai")
         for design in self.cfg['Design']:
             internal = validate.non_negative('InternalFluid', design['InternalFluid'][pipe_flag])
             external = validate.non_negative('ExternalFluid', design['ExternalFluid'][pipe_flag])

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass, field as dataclass_field, fields
+from dataclasses import dataclass, field as dataclass_field, fields, replace
 from decimal import Decimal, InvalidOperation
 import hashlib
 from functools import lru_cache
@@ -370,23 +370,27 @@ def load_catalog(version: str = "v1") -> ReferenceCatalog:
     if manifest.get("catalog_version") != version:
         raise ValueError("catalog version mismatch")
     _verify_outputs(root, manifest)
-    rods, quarantined = [], {}
+    rods, rod_index, quarantined = [], {}, {}
     for row in _load_rods(root):
-        reason = rod_quarantine_reason(row.diameter_in, row.area_in2)
+        key = (_grade_key(row.grade), row.diameter_in)
+        # Different spellings with identical properties retain their source lineage.
+        if key in rod_index:
+            previous = rod_index[key]
+            if replace(row, grade=previous.grade, source_rows=previous.source_rows) != previous:
+                raise AmbiguousCatalogKeyError(f"conflicting normalized rod key {key}")
+        reason = rod_quarantine_reason(row.diameter_in, row.area_in2, key[0], row.unit_weight_lbf_ft)
         if reason:
-            quarantined[(_grade_key(row.grade), row.diameter_in)] = (row, reason)
+            quarantined[key] = (row, reason)
         else:
             rods.append(row)
-    rod_index = MappingProxyType({
-        (_grade_key(row.grade), row.diameter_in): row for row in rods
-    })
+            rod_index.setdefault(key, row)
     return ReferenceCatalog(
         version=version,
         rods=tuple(rods),
         couplings=_load_couplings(root),
         surface_units=_load_surfaces(root),
         manifest=_deep_freeze(manifest),
-        _rod_index=rod_index,
+        _rod_index=MappingProxyType(rod_index),
         quarantined_rods=MappingProxyType(quarantined),
     )
 
