@@ -11,7 +11,7 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
 from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
 from OCP.IGESControl import IGESControl_Writer
-from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+from OCP.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPControl_Writer
 
 
 def box(path):
@@ -103,17 +103,29 @@ def test_step_without_length_context_needs_caller(tmp_path):
     assert max(shape.points) == pytest.approx((10, 20, 30))
 
 
-@pytest.mark.parametrize("coordinates", ["$,0.,0.", "0.,0.,0.,3000."])
-def test_step_invalid_vertex_coordinates(tmp_path, coordinates):
+@pytest.fixture
+def forbid_transfer(monkeypatch):
+    # Keep malformed vertices away from the native transfer even on regression.
+    monkeypatch.setattr(
+        STEPControl_Reader,
+        "TransferRoots",
+        lambda self: pytest.fail("Reached transfer"),
+    )
+
+
+@pytest.mark.parametrize("units", [None, "mm"])
+@pytest.mark.parametrize(
+    "coordinates", ["$,0.,0.", "0.,0.", "0.,0.,0.,3000.", "1.E+999,0.,0."]
+)
+def test_step_invalid_vertex_coordinates(tmp_path, forbid_transfer, coordinates, units):
     path = box(tmp_path / "vertex.step")
     text = path.read_text()
     vertex = re.search(r"VERTEX_POINT\('',(#\d+)\)", text)[1]
     point = f"{vertex} = CARTESIAN_POINT('',"
     assert point + "(0.,0.,0.)" in text
     path.write_text(text.replace(point + "(0.,0.,0.)", f"{point}({coordinates})"))
-    # OCCT can fill in missing X or silently drop a fourth coordinate.
     with pytest.raises(CadReadError, match="coordinate"):
-        read_cad(path)
+        read_cad(path, units=units)
 
 
 def test_step_bad_prefix_is_not_metres(tmp_path):
@@ -148,6 +160,24 @@ INCH = f"""( CONVERSION_BASED_UNIT('INCH',#900) LENGTH_UNIT() NAMED_UNIT(#901) )
 #902 = {METRE_MM}"""
 
 
+@pytest.mark.parametrize(
+    "declaration,units",
+    [(METRE_MM, None), (METRE_MM, "mm"), (INCH, None), (INCH, "in")],
+    ids=["direct", "direct-mm", "target", "target-in"],
+)
+def test_step_si_length_requires_derived_dimensions(
+    tmp_path, forbid_transfer, declaration, units
+):
+    path = box(tmp_path / "explicit-dimensions.step")
+    # Only the SI metre carries time dimensions. The inch still has length
+    # dimensions and its original factor of 25.4 millimetres.
+    invalid = declaration.replace("NAMED_UNIT(*)", "NAMED_UNIT(#903)")
+    invalid += ";\n#903 = DIMENSIONAL_EXPONENTS(0.,0.,1.,0.,0.,0.,0.)"
+    path.write_text(path.read_text().replace(METRE_MM, invalid))
+    with pytest.raises(UnitsError, match="dimensions"):
+        read_cad(path, units=units)
+
+
 @pytest.mark.parametrize("units", [None, "in"])
 def test_step_angle_cannot_declare_length(tmp_path, units):
     path = box(tmp_path / "angle.step")
@@ -167,7 +197,6 @@ def test_step_angle_cannot_declare_length(tmp_path, units):
 
 def test_step_dimension_load_error_overrides_numeric_values(tmp_path):
     from OCP.StepBasic import StepBasic_DimensionalExponents
-    from OCP.STEPControl import STEPControl_Reader
 
     from digitalmodel.cad.exchange import _check_step_model
 

@@ -49,9 +49,11 @@ def _check_step_model(model) -> None:
     """Check a loaded OCCT STEP model before transfer.
 
     Cartesian points and dimensional exponents must load without errors.
-    Truncated point coordinates are refused even on a warning.
-    Each context permits at most one length unit. Direct SI lengths must
-    name the metre. Only length conversions may use a length measure.
+    A Cartesian vertex requires three finite real coordinates. Parameter
+    space points may be two-dimensional. Truncated coordinates are invalid.
+    Each context permits at most one length unit. SI lengths must name
+    the metre and derive their dimensions, including conversion targets.
+    Only length conversions may use a length measure.
     They require a metre reference (prefixes allowed), finite length
     dimensions and a positive finite scale matching the named unit.
     """
@@ -67,8 +69,9 @@ def _check_step_model(model) -> None:
     from OCP.STEPConstruct import STEPConstruct_UnitContext
     from OCP.StepGeom import StepGeom_CartesianPoint
     from OCP.StepRepr import StepRepr_RepresentationContext
+    from OCP.StepShape import StepShape_VertexPoint
 
-    from digitalmodel.common.validate import finite_values, positive
+    from digitalmodel.common.validate import finite_values, in_range, positive
 
     length_types = (
         StepBasic_SiUnitAndLengthUnit,
@@ -76,23 +79,41 @@ def _check_step_model(model) -> None:
     )
     for i in range(1, model.NbEntities() + 1):
         entity = model.Value(i)
-        if isinstance(entity, StepGeom_CartesianPoint):
-            # OCCT keeps three coordinates and only warns about the rest.
-            report = model.ReportEntity(i)
-            if report is None:
+        if isinstance(entity, StepShape_VertexPoint):
+            point = entity.VertexGeometry()
+            if not isinstance(point, StepGeom_CartesianPoint):
                 continue
-            check = report.Check()
-            if check.NbFails() or any(
-                "More than 3 coordinates" in check.CWarning(j)
-                for j in range(1, check.NbWarnings() + 1)
-            ):
-                raise CadReadError("Invalid STEP point coordinate")
+            # Transfer requires XYZ even when OCCT loaded XY without a report.
+            try:
+                in_range("STEP vertex coordinate count", point.NbCoordinates(), 3, 3)
+                finite_values(
+                    "STEP vertex coordinates",
+                    tuple(point.CoordinatesValue(j) for j in (1, 2, 3)),
+                )
+            except (TypeError, ValueError) as exc:
+                raise CadReadError(str(exc)) from exc
             continue
         if model.IsErrorEntity(i):
             if isinstance(entity, StepBasic_DimensionalExponents):
                 raise UnitsError("Invalid STEP dimensions")
             if isinstance(entity, length_types):
                 raise UnitsError("Invalid STEP unit declaration")
+        # OCCT only warns when it drops extra coordinates or ignores explicit
+        # SI dimensions. Inspect the SI entity once, however it is referenced.
+        if isinstance(entity, (StepGeom_CartesianPoint, StepBasic_SiUnitAndLengthUnit)):
+            report = model.ReportEntity(i)
+            if report is None:
+                continue
+            check = report.Check()
+            warnings = (check.CWarning(j) for j in range(1, check.NbWarnings() + 1))
+            if isinstance(entity, StepGeom_CartesianPoint):
+                if check.NbFails() or any(
+                    "More than 3 coordinates" in w for w in warnings
+                ):
+                    raise CadReadError("Invalid STEP point coordinate")
+            elif any("(dimensions) not Derived" in w for w in warnings):
+                raise UnitsError("STEP SI length dimensions must be derived")
+            continue
         if not isinstance(entity, StepRepr_RepresentationContext) or not hasattr(
             entity, "NbUnits"
         ):
