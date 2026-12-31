@@ -200,3 +200,52 @@ def test_numpy_int64_inputs_take_the_order_capped_path():
     assert result["ours"]["p"] == pytest.approx(1.584962501, abs=1e-9)
     assert result["governing_gci_fine_pct"] == pytest.approx(1.25)
     assert result["verdict"] == "FAIL"
+
+
+def test_dt_ratio_uses_shared_relative_error_with_mesh_ratio_reference():
+    """#8982: |r_dt - r_h| / |r_h| through analysis_criteria, exact on the decimals."""
+    from fractions import Fraction
+
+    from digitalmodel.solvers.openfoam.convergence_guard import (
+        DT_RATIO_CRITERION, DT_RATIO_TOL, dt_ratio_check,
+    )
+
+    assert Fraction(DT_RATIO_CRITERION.limit.value) == Fraction(str(DT_RATIO_TOL))
+    # r_h = 2, 2; r_dt = 2, 1.5: worst pair |1.5 - 2| / 2 = 1/4 exactly.
+    check = dt_ratio_check((1.0, 2.0, 4.0), (0.01, 0.02, 0.03))
+    assert check.status == "FAIL"
+    assert check.metric == Fraction(1, 4)
+    record = check.to_record()
+    assert record["criterion"]["operator"] == "relative_error"
+    assert record["criterion"]["comparator"] == "<="
+    assert record["value"] == {"value": "1.5", "unit": "1"}
+    assert record["reference"] == {"value": "2.0", "unit": "1"}
+
+
+def test_dt_ratio_limit_is_inclusive_and_reference_is_the_mesh_ratio():
+    """At exactly 2 % the pair passes; above the mesh ratio the old max() denominator hid a FAIL."""
+    from fractions import Fraction
+
+    from digitalmodel.solvers.openfoam.convergence_guard import dt_ratio_check
+
+    # r_dt = 2.04 against r_h = 2: |2.04 - 2| / 2 = 0.02 exactly, inclusive pass.
+    edge = dt_ratio_check((1.0, 2.0, 4.0), (1.0, 2.04, 4.1616))
+    assert edge.metric == Fraction(1, 50) and edge.status == "PASS"
+    # r_dt = 2.0404 against r_h = 2: 0.0404 / 2 = 0.0202 > 0.02, FAIL. The pre-#8982
+    # metric 0.0404 / 2.0404 = 0.0198 passed this pair.
+    above = dt_ratio_check((1.0, 2.0, 4.0), (1.0, 2.0404, 4.0))
+    assert above.metric == Fraction("0.0202") and above.status == "FAIL"
+    assert 0.0404 / 2.0404 < 0.02
+    t = dataclasses.replace(NPARC, dt=(1.0, 2.0404, 4.0))
+    result = guard(t, use_pygcs=False)
+    assert result["verdict"] == "FAIL"
+    assert result["dt_ratio_mismatch"] == pytest.approx(0.0202)
+    assert result["dt_ratio_criterion"]["status"] == "FAIL"
+
+
+def test_matched_time_step_ratio_passes_with_a_record():
+    t = dataclasses.replace(NPARC, dt=(0.005, 0.01, 0.02))
+    result = guard(t, use_pygcs=False)
+    assert result["dt_ratio_mismatch"] == 0.0
+    assert result["dt_ratio_criterion"]["status"] == "PASS"
+    assert result["verdict"] == "PASS"
