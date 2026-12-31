@@ -64,6 +64,21 @@ MOORING_CHAIN_FORMULAS = {
 }
 
 
+# Plausibility bounds for printed component data (catalogue policy, not design values).
+# Line pipe: printed plain-end mass over the steel ring pi (D - t) t must give a
+# density within 1.3 % of 7850 kg/m3, the carbon-steel density behind mill mass
+# tables; a unit slip (lb/ft against kg/m) or a mistyped wall falls outside.
+LINE_PIPE_DENSITY_BOUNDS_KG_M3 = (7750.0, 7950.0)
+# Flexible pipe: dry mass over the wall annulus. Steel (about 7850 kg/m3) is the
+# densest common layer; 500 kg/m3 is a floor below any solid polymer layer, so
+# a value outside points to a unit or ID/OD error, not to a real pipe.
+FLEXIBLE_WALL_DENSITY_BOUNDS_KG_M3 = (500.0, 8000.0)
+# Buoyancy: no ocean water reaches 1100 kg/m3 (surface seawater is about
+# 1025 kg/m3; pressure at full ocean depth adds about 5 %), so a buoyancy
+# element at or above it cannot float.
+BUOYANCY_WATER_DENSITY_CEILING_KG_M3 = 1100.0
+
+
 class CatalogueValidationError(ValueError):
     """Indicate invalid catalogue data, units, provenance or relationships."""
 
@@ -123,11 +138,14 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     if database == "line_pipe":
         if 2 * row["wt_m"] >= row["od_m"]:
             raise CatalogueValidationError("wall must be less than half the OD")
-        if row["smts_mpa"] < row["smys_mpa"]:
+        if (row["smts_mpa"] is not None and row["smys_mpa"] is not None
+                and row["smts_mpa"] < row["smys_mpa"]):
             raise CatalogueValidationError("SMTS must be at least SMYS")
+        _check_line_pipe_mass(row)
     elif database == "flexible_pipe":
         if row["id_m"] >= row["od_m"]:
             raise CatalogueValidationError("ID must be less than OD")
+        _check_flexible_pipe_mass(row)
     elif database == "structure_properties":
         if not math.isclose(
             row["dry_mass_kg_per_m"],
@@ -137,14 +155,17 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         ):
             raise CatalogueValidationError("dry mass must equal area times density")
     elif database == "riser_buoyancy":
-        if row["module_id_m"] >= row["module_od_m"]:
+        if row["module_id_m"] is not None and row["module_id_m"] >= row["module_od_m"]:
             raise CatalogueValidationError("ID must be less than OD")
-        _check_buoyancy_rating(row, citation)
+        if row["net_buoyancy_n"] is not None:
+            _check_buoyancy_rating(row, citation)
+        _check_buoyancy_volume(row)
     elif database == "riser_coatings":
         if row["drag_coefficient"] is not None or row["added_mass_coefficient"] is not None:
             _require_reynolds_range(citation)
     elif database == "riser_joints":
-        if 2 * row["wall_m"] >= min(row["od_top_m"], row["od_base_m"]):
+        ends = [row[k] for k in ("od_top_m", "od_base_m") if row[k] is not None]
+        if row["wall_m"] is not None and ends and 2 * row["wall_m"] >= min(ends):
             raise CatalogueValidationError("wall must be less than half the OD at both ends")
         if row["rotational_stiffness_nm_per_deg"] is not None:
             _require_joint_stiffness_conditions(citation)
@@ -522,6 +543,48 @@ def _require_reynolds_range(citation: dict[str, Any]) -> None:
     raise CatalogueValidationError("coefficients require a Reynolds range in page or table")
 
 
+def _annulus_area(outer: float, inner: float) -> float:
+    return math.pi * (outer**2 - inner**2) / 4
+
+
+def _check_line_pipe_mass(row: dict[str, Any]) -> None:
+    """Printed mass per metre against the steel ring pi (D - t) t."""
+    if row["mass_kg_per_m"] is None:
+        return
+    density = row["mass_kg_per_m"] / (math.pi * (row["od_m"] - row["wt_m"]) * row["wt_m"])
+    low, high = LINE_PIPE_DENSITY_BOUNDS_KG_M3
+    if not low <= density <= high:
+        raise CatalogueValidationError("line pipe mass disagrees with OD and wall for steel")
+
+
+def _check_flexible_pipe_mass(row: dict[str, Any]) -> None:
+    """Dry mass per metre against the wall annulus between ID and OD."""
+    if row["dry_mass_kg_per_m"] is None:
+        return
+    density = row["dry_mass_kg_per_m"] / _annulus_area(row["od_m"], row["id_m"])
+    low, high = FLEXIBLE_WALL_DENSITY_BOUNDS_KG_M3
+    if not low <= density <= high:
+        raise CatalogueValidationError("flexible pipe dry mass disagrees with its wall annulus")
+
+
+def _check_buoyancy_volume(row: dict[str, Any]) -> None:
+    """A buoyancy element must be lighter than the water it displaces.
+
+    Foam density and mass over the outer (or, with a bore, annular) volume
+    must stay below the water-density ceiling. Any solid volume is at most
+    the annular volume, so the mean density this gives is a lower bound.
+    """
+    ceiling = BUOYANCY_WATER_DENSITY_CEILING_KG_M3
+    foam = row["foam_density_kg_m3"]
+    if foam is not None and foam >= ceiling:
+        raise CatalogueValidationError("buoyancy foam must be lighter than water")
+    if row["mass_in_air_kg"] is None or row["length_m"] is None:
+        return
+    volume = _annulus_area(row["module_od_m"], row["module_id_m"] or 0.0) * row["length_m"]
+    if row["mass_in_air_kg"] / volume >= ceiling:
+        raise CatalogueValidationError("buoyancy element mass exceeds its displaced water")
+
+
 def _check_buoyancy_rating(row: dict[str, Any], citation: dict[str, Any]) -> None:
     """Use explicit water_density_kg_m3 and gravity_m_s2 in the rating locator."""
     locator = " ".join(filter(None, (citation["page"], citation["table"])))
@@ -533,9 +596,13 @@ def _check_buoyancy_rating(row: dict[str, Any], citation: dict[str, Any]) -> Non
             raise CatalogueValidationError(f"buoyancy rating requires one {field}")
         conditions.append(_catalogue_number(_v.positive, field, float(values[0])))
     density, gravity = conditions
+    if row["length_m"] is None:
+        raise CatalogueValidationError("net buoyancy requires the module length")
     # Archimedes' principle. Even a sealed bore displaces at most the outer cylinder.
+    # An unprinted mass in air is bounded below by zero.
     volume = math.pi * row["module_od_m"] ** 2 * row["length_m"] / 4
-    if row["net_buoyancy_n"] > (density * volume - row["mass_in_air_kg"]) * gravity:
+    mass = row["mass_in_air_kg"] or 0.0
+    if row["net_buoyancy_n"] > (density * volume - mass) * gravity:
         raise CatalogueValidationError("net buoyancy exceeds the external displacement bound")
 
 
@@ -859,6 +926,7 @@ def load_database(
         _validate(schema, data)
         if database == "line_pipe" and data["units"] != {
             "od_m": "m", "wt_m": "m", "smys_mpa": "MPa", "smts_mpa": "MPa",
+            "mass_kg_per_m": "kg/m",
         }:
             raise CatalogueValidationError("line pipe units must be m and MPa")
         _validate({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}, sources)

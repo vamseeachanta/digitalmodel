@@ -8,5 +8,174 @@
     "drag_coefficient": "1",
     "added_mass_coefficient": "1"
   },
-  "records": []
+  "records": [
+    {
+      "id": "borcoat-bb108e-02",
+      "status": "cited",
+      "citation_id": "borcoat-bb108e-p1",
+      "retrieved": "2026-12-31",
+      "kind": "three_layer_pp",
+      "thickness_m": null,
+      "density_kg_m3": 916,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "borcoat-bb127e-03",
+      "status": "cited",
+      "citation_id": "borcoat-bb127e-p1",
+      "retrieved": "2026-12-31",
+      "kind": "three_layer_pp",
+      "thickness_m": null,
+      "density_kg_m3": 900,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "borcoat-ea165e-04",
+      "status": "cited",
+      "citation_id": "borcoat-ea165e-p1",
+      "retrieved": "2026-12-31",
+      "kind": "insulation",
+      "thickness_m": null,
+      "density_kg_m3": 896,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "alseamar-htg180-06",
+      "status": "cited",
+      "citation_id": "alseamar-htg180-p1",
+      "retrieved": "2026-12-31",
+      "kind": "insulation",
+      "thickness_m": null,
+      "density_kg_m3": 690,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "alseamar-htg215-07",
+      "status": "cited",
+      "citation_id": "alseamar-htg215-p1",
+      "retrieved": "2026-12-31",
+      "kind": "insulation",
+      "thickness_m": null,
+      "density_kg_m3": 750,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "aspen-spaceloft-subsea-08",
+      "status": "cited",
+      "citation_id": "aspen-spaceloft-subsea-p2",
+      "retrieved": "2026-12-31",
+      "kind": "insulation",
+      "thickness_m": 0.005,
+      "density_kg_m3": 160,
+      "thermal_conductivity_w_m_k": 0.015,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "aspen-spaceloft-subsea-09",
+      "status": "cited",
+      "citation_id": "aspen-spaceloft-subsea-p2",
+      "retrieved": "2026-12-31",
+      "kind": "insulation",
+      "thickness_m": 0.01,
+      "density_kg_m3": 160,
+      "thermal_conductivity_w_m_k": 0.015,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "pipeclad2040-11",
+      "status": "cited",
+      "citation_id": "pipeclad2040-p1",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": null,
+      "density_kg_m3": 1590,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "napgard-2500-12",
+      "status": "cited",
+      "citation_id": "napgard-2500-p3",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": 0.00035,
+      "density_kg_m3": 1350,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "napgard-ext-13",
+      "status": "cited",
+      "citation_id": "napgard-ext-p3",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": 0.00035,
+      "density_kg_m3": null,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "napgard-ext-14",
+      "status": "cited",
+      "citation_id": "napgard-ext-p3",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": 0.00035,
+      "density_kg_m3": null,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "napgard-ext-15",
+      "status": "cited",
+      "citation_id": "napgard-ext-p3",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": 0.00045,
+      "density_kg_m3": null,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "jotun-lt1011-16",
+      "status": "cited",
+      "citation_id": "jotun-lt1011-p1",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": null,
+      "density_kg_m3": 1420,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    },
+    {
+      "id": "jotun-ht2004-17",
+      "status": "cited",
+      "citation_id": "jotun-ht2004-p1",
+      "retrieved": "2026-12-31",
+      "kind": "fbe",
+      "thickness_m": null,
+      "density_kg_m3": 1440,
+      "thermal_conductivity_w_m_k": null,
+      "drag_coefficient": null,
+      "added_mass_coefficient": null
+    }
+  ]
 }

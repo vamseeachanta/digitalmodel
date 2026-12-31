@@ -52,10 +52,12 @@ def test_yaml_counts_follow_edits_to_the_same_file(builder, tmp_path):
 def test_counts_and_provenance_match_independent_sources(builder):
     rows = builder.build_register()["rows"]
     by_path = {r["path"]: r for r in rows if r["path"]}
-    for name in ("riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners"):
+    # Cited rows from public data sheets and reference designs (riser line, job J3).
+    for name, expected in [("line_pipe", 15), ("flexible_pipe", 31), ("riser_buoyancy", 28),
+                           ("riser_coatings", 14), ("riser_joints", 16), ("riser_tensioners", 12)]:
         path = f"data/{name}/data.json"
-        assert by_path[path]["count"] == len(json.loads((ROOT / path).read_text())["records"]) == 0
-        assert by_path[path]["status"] == "empty"
+        assert by_path[path]["count"] == len(json.loads((ROOT / path).read_text())["records"]) == expected
+        assert by_path[path]["status"] == "populated"
     for name, expected in [("riser_stackup", 84), ("config_catalog", 42), ("rig_riser_interface", 10)]:
         path = f"data/riser_database/{name}.csv"
         with (ROOT / path).open(newline="", encoding="utf-8") as stream:
@@ -102,14 +104,14 @@ def test_paths_inventory_absences_and_deferred_scope(builder):
 
 
 def test_catalogue_population_and_missing_provenance(builder, inputs):
-    path = "data/line_pipe/data.json"
+    path = "data/riser_database/structure_properties/data.json"
     assert next(r for r in builder.build_register(inputs)["rows"] if r["path"] == path)["status"] == "empty"
     target = inputs / path
     data = json.loads(target.read_text())
     data["records"] = [{"status": "synthetic", "citation_id": "fixture"}]
     target.write_text(json.dumps(data))
     # A records row's citation_id must resolve in sources.yml (#7305).
-    sources_path = inputs / "data/line_pipe/sources.yml"
+    sources_path = inputs / "data/riser_database/structure_properties/sources.yml"
     sources = yaml.safe_load(sources_path.read_text(encoding="utf-8"))
     sources["citations"] = {"fixture": {"title": "test fixture"}}
     sources_path.write_text(yaml.safe_dump(sources), encoding="utf-8")

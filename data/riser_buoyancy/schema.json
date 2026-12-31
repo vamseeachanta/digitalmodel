@@ -43,7 +43,8 @@
           "depth_rating_m",
           "mass_in_air_kg",
           "net_buoyancy_n",
-          "application"
+          "application",
+          "retrieved"
         ],
         "properties": {
           "id": {
@@ -64,25 +65,51 @@
             "$ref": "#/$defs/positive"
           },
           "module_id_m": {
-            "type": "number",
-            "minimum": 0
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "length_m": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "foam_density_kg_m3": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "depth_rating_m": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "mass_in_air_kg": {
-            "type": "number",
-            "minimum": 0
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "net_buoyancy_n": {
-            "type": "number",
-            "description": "Signed force under the rating condition identified in the citation; no seawater density is assumed."
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Signed force under the rating condition identified in the citation; no seawater density is assumed. Null when the source does not print the force or its water density."
           },
           "application": {
             "enum": [
@@ -90,6 +117,11 @@
               "distributed_lazy_wave",
               "buoyancy_can"
             ]
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the cited document was opened and read for this row."
           }
         }
       }
@@ -191,6 +223,7 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },

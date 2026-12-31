@@ -5,5 +5,102 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  nov-riser-tensioners-p1:
+    title: 'Technical Marketing Sheet: Wireline Riser Tensioner (WRT) and N-Line Riser Tensioner (NRT)'
+    publisher: NOV
+    url: https://nov.com/media/nov/files/products/rig/rig-equipment/motion-compensation-systems/riser-tensioners.pdf
+    catalogue_number: null
+    revision: RigDoc 87360254 Rev 5
+    date: '2026-09-29'
+    page: PDF page 1
+    table: Wireline Riser Tensioner technical specifications; capacity is the printed dynamic capacity
+      of one tensioner; stroke is the printed wire travel
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved; for reference only. Facts only (numbers read from the document);
+      no text or drawing copied.
+  noble-sam-croft-p1:
+    title: Noble Sam Croft rig specification sheet
+    publisher: Noble Corporation
+    url: https://noblecorp.com/wp-content/uploads/2026/05/Rig-Details-Noble-Sam-Croft.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the PDF modification date
+    date: '2021-04-15'
+    page: PDF page 1
+    table: Equipment, riser tensioner / stroke; capacity is the printed rating of each tensioner; count
+      is the printed number of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  noble-valiant-p1:
+    title: Noble Valiant rig specification sheet
+    publisher: Noble Corporation
+    url: https://noblecorp.com/wp-content/uploads/2026/03/Noble-Valiant-Rig-Summary.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the PDF modification date
+    date: '2024-01-22'
+    page: PDF page 1
+    table: Equipment, riser tensioner / stroke; capacity is the printed rating of each tensioner; count
+      is the printed number of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  noble-viking-p1:
+    title: Noble Viking rig specification sheet
+    publisher: Noble Corporation
+    url: https://noblecorp.com/wp-content/uploads/2026/03/Noble-Viking-Rig-Summary.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the PDF modification date
+    date: '2024-01-22'
+    page: PDF page 1
+    table: Equipment, riser tensioner / stroke; capacity is the printed rating of each tensioner; count
+      is the printed number of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  stena-drillmax-p1:
+    title: Stena DrillMAX rig specification sheet
+    publisher: Stena Drilling
+    url: https://stenadrilling.b-cdn.net/Tech%20Spec/Technical%20Specification%20Sheet%20-%20Stena%20DrillMAX%20Rev%205Dec24.pdf
+    catalogue_number: null
+    revision: Printed Revision Date:27 November 2024
+    date: '2024-11-27'
+    page: PDF page 1
+    table: Riser tensioner; capacity is the printed rating of each tensioner; count is the printed number
+      of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  stena-icemax-p1:
+    title: Stena IceMAX rig specification sheet
+    publisher: Stena Drilling
+    url: https://stenadrilling.b-cdn.net/Tech%20Spec/Technical%20Specification%20Sheet%20-%20Stena%20IceMAX%20Rev%205Dec24.pdf
+    catalogue_number: null
+    revision: Printed Revision Date:05 Dec 2024
+    date: '2024-12-05'
+    page: PDF page 1
+    table: Riser tensioner; capacity is the printed rating of each tensioner; count is the printed number
+      of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  stena-forth-p1:
+    title: Stena Forth rig specification sheet
+    publisher: Stena Drilling
+    url: https://stenadrilling.b-cdn.net/Tech%20Spec/Technical%20Specification%20Sheet%20-%20Stena%20Forth%20Rev%205Dec24.pdf
+    catalogue_number: null
+    revision: 'Printed Revision Date: 05 Dec 2024'
+    date: '2024-12-05'
+    page: PDF page 1
+    table: Riser tensioner; capacity is the printed rating of each tensioner; count is the printed number
+      of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  stena-don-p1:
+    title: Stena Don (19.01.2021) rig specification sheet
+    publisher: Stena Drilling
+    url: https://stenadrilling.s3.eu-west-2.amazonaws.com/Tech+Spec+Sheets/Technical+Specification+Sheet+-+Stena+Don+(19.01.2021).pdf
+    catalogue_number: null
+    revision: 'Printed Revision Date: 13 April 2020 (file named 19.01.2021)'
+    date: '2020-04-13'
+    page: PDF page 1
+    table: Riser tensioner; capacity is the printed rating of each tensioner; count is the printed number
+      of tensioners on the rig
+    source_class: owner_specification_sheet
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.

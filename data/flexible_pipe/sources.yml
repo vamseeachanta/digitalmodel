@@ -5,5 +5,174 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  flexsteel-spec-2014-p2:
+    title: 'Pipe Specification Sheet: onshore pipe specifications (metric)'
+    publisher: FlexSteel Pipeline Technologies (data sheet filed in a Canada Energy Regulator record)
+    url: https://docs2.cer-rec.gc.ca/ll-eng/llisapi.dll/Open/2839629
+    catalogue_number: null
+    revision: Pipe Specification Sheet 07252014
+    date: '2014-07-25'
+    page: PDF page 2
+    table: ONSHORE PIPE SPECIFICATIONS - METRIC
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated; the sheet says the data are informational only. Facts only (numbers read
+      from the document); no text or drawing copied.
+  karegar-uis-2013-p39:
+    title: Flexible Riser Global Analysis for Very Shallow Water
+    publisher: University of Stavanger (master's thesis)
+    url: https://nva.sikt.no/registration/01990468f244-dd3f7725-eb88-4050-8f4b-904df95c7b4b
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2013-01-01'
+    page: PDF page 39
+    table: Table 6-1 Summary of Line Data for the Riser
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-fatigue-models-2013-p82:
+    title: 'Fatigue Analysis of Flexible Risers: a comparative study of different models for metal fatigue
+      in flexible risers'
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7af9915-234a5be8-5e21-4262-87e1-146a62df5730
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2013-01-01'
+    page: PDF page 82
+    table: 'Table 5.2: The characteristic properties of the pipe.'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bend-stiffener-response-2011-p70:
+    title: Response of Flexible Risers in Bend Stiffener Area
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7f3215d-cd79a1a0-f822-41ca-9508-f8c1987f0dfa
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2011-01-01'
+    page: PDF pages 70-71 (empty mass stated in the text on page 71)
+    table: Table 3.1 Pipe Data Sheet (Appendix A Flexible riser data)
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-damping-models-2014-p58:
+    title: Dynamic Response of Flexible Pipes Considering Different Damping Models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7a8db49-708a1f44-1d3c-486b-9968-4b72060a1cc4
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2014-01-01'
+    page: 'PDF page 58 (Table 2: ID, OD) and page 67 (Table 5: EA, GJ)'
+    table: Table 2 Properties of the pipe; Table 5 Riser properties (page 67)
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bend-stiffener-fatigue-2011-p65:
+    title: Fatigue of Flexible Riser in Bend Stiffner Area
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7a63ddf-82353eb1-bbc7-461f-9376-5c5892f65d49
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2011-01-01'
+    page: 'PDF pages 65 (Table 6.7) and 66 (Table 6.8: design pressure, temperature)'
+    table: 'Table 6.7: Mechanical properties; Table 6.8: Design properties (page 66)'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bflex-helix-2014-p128:
+    title: Comparing alternative flexible pipe fatigue stress models with focus on the Bflex helix models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7b933f8-887fac81-2072-41ed-b522-89d3ac7b9f1c
+    catalogue_number: null
+    revision: Master's thesis
+    date: '2014-06-10'
+    page: PDF page 128
+    table: 'Table B.1: The 6 inch pipe original data.'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bflex-helix-2014-p131:
+    title: Comparing alternative flexible pipe fatigue stress models with focus on the Bflex helix models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7b933f8-887fac81-2072-41ed-b522-89d3ac7b9f1c
+    catalogue_number: null
+    revision: Master's thesis
+    date: '2014-06-10'
+    page: PDF page 131
+    table: B.2.1 8 inch pipe original data (Table B.3)
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bflex-helix-2014-p135:
+    title: Comparing alternative flexible pipe fatigue stress models with focus on the Bflex helix models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7b933f8-887fac81-2072-41ed-b522-89d3ac7b9f1c
+    catalogue_number: null
+    revision: Master's thesis
+    date: '2014-06-10'
+    page: PDF page 135
+    table: 'Table B.5: The 16 inch pipe original data.'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bflex-helix-2014-p138:
+    title: Comparing alternative flexible pipe fatigue stress models with focus on the Bflex helix models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7b933f8-887fac81-2072-41ed-b522-89d3ac7b9f1c
+    catalogue_number: null
+    revision: Master's thesis
+    date: '2014-06-10'
+    page: PDF page 138
+    table: 'Table B.7 / Table B.8: The 7.5 inch 2 tensile layers pipe original / model input data.'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-bflex-helix-2014-p140:
+    title: Comparing alternative flexible pipe fatigue stress models with focus on the Bflex helix models
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7b933f8-887fac81-2072-41ed-b522-89d3ac7b9f1c
+    catalogue_number: null
+    revision: Master's thesis
+    date: '2014-06-10'
+    page: PDF pages 140-141 (Table B.9 layer table gives the outer diameter)
+    table: 'Table B.9 / Table B.10: The 7.5 inch 4 tensile layers pipe original / model input data.'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-cylindrical-fpso-2011-p167:
+    title: Coupled dynamic analysis of cylindrical FPSO, moorings and riser based on numerical simulation
+    publisher: University of Stavanger (master's thesis)
+    url: https://nva.sikt.no/registration/0199047b7751-aff6eb51-b618-41e0-9089-b4e57c89d407
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2011-01-01'
+    page: PDF page 167
+    table: 'Table 7. 2. : Physical Properties for Risers'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu-digital-twin-2025-p69:
+    title: 'Digital twin technology for flexible pipes: evaluation of monitored data'
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0199c38c1452-504da169-f0e5-42be-877c-b0f3e0d56696
+    catalogue_number: null
+    revision: Master's thesis; day not printed, the date field gives the month (thesis)
+    date: '2025-06-01'
+    page: PDF page 69
+    table: 'Table 4.1: Structural properties of the total cross-section of the riser'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-uncoupled-risers-2014-p81:
+    title: Comparison Study of Selected Uncoupled Riser Concepts in Deep Water and Harsh Environment
+    publisher: University of Stavanger (master's thesis)
+    url: https://nva.sikt.no/registration/0199046dc5ea-cf228210-6788-477c-934e-fb58634ba4cd
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
+    date: '2014-01-01'
+    page: PDF page 81
+    table: Table 6-6 Flexible Jumper Data
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.

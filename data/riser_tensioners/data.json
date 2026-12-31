@@ -6,5 +6,126 @@
     "stroke_m": "m",
     "count_typical": "1"
   },
-  "records": []
+  "records": [
+    {
+      "id": "nov-wrt-120",
+      "status": "cited",
+      "citation_id": "nov-riser-tensioners-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 533786.6,
+      "stroke_m": 15.24,
+      "count_typical": null
+    },
+    {
+      "id": "nov-wrt-200",
+      "status": "cited",
+      "citation_id": "nov-riser-tensioners-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 889644.3,
+      "stroke_m": 15.24,
+      "count_typical": null
+    },
+    {
+      "id": "nov-wrt-225",
+      "status": "cited",
+      "citation_id": "nov-riser-tensioners-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1000849.9,
+      "stroke_m": 15.24,
+      "count_typical": null
+    },
+    {
+      "id": "nov-wrt-250",
+      "status": "cited",
+      "citation_id": "nov-riser-tensioners-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1112055.4,
+      "stroke_m": 15.24,
+      "count_typical": null
+    },
+    {
+      "id": "nov-wrt-280",
+      "status": "cited",
+      "citation_id": "nov-riser-tensioners-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1245502.1,
+      "stroke_m": 15.24,
+      "count_typical": null
+    },
+    {
+      "id": "noble-sam-croft-tensioner",
+      "status": "cited",
+      "citation_id": "noble-sam-croft-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1112055.4,
+      "stroke_m": 15.24,
+      "count_typical": 14
+    },
+    {
+      "id": "noble-valiant-tensioner",
+      "status": "cited",
+      "citation_id": "noble-valiant-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1000849.9,
+      "stroke_m": 15.24,
+      "count_typical": 16
+    },
+    {
+      "id": "noble-viking-tensioner",
+      "status": "cited",
+      "citation_id": "noble-viking-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 1000849.9,
+      "stroke_m": 15.24,
+      "count_typical": 16
+    },
+    {
+      "id": "stena-drillmax-tensioner",
+      "status": "cited",
+      "citation_id": "stena-drillmax-p1",
+      "retrieved": "2026-12-31",
+      "kind": "direct_acting",
+      "capacity_n": 2668933.0,
+      "stroke_m": 14.7828,
+      "count_typical": 6
+    },
+    {
+      "id": "stena-icemax-tensioner",
+      "status": "cited",
+      "citation_id": "stena-icemax-p1",
+      "retrieved": "2026-12-31",
+      "kind": "direct_acting",
+      "capacity_n": 2668933.0,
+      "stroke_m": 14.7828,
+      "count_typical": 6
+    },
+    {
+      "id": "stena-forth-tensioner",
+      "status": "cited",
+      "citation_id": "stena-forth-p1",
+      "retrieved": "2026-12-31",
+      "kind": "direct_acting",
+      "capacity_n": 2668933.0,
+      "stroke_m": 14.7828,
+      "count_typical": 6
+    },
+    {
+      "id": "stena-don-tensioner",
+      "status": "cited",
+      "citation_id": "stena-don-p1",
+      "retrieved": "2026-12-31",
+      "kind": "wireline",
+      "capacity_n": 711715.5,
+      "stroke_m": 15.24,
+      "count_typical": 8
+    }
+  ]
 }

@@ -4,6 +4,7 @@
 
 import copy
 import json
+import math
 import shutil
 from pathlib import Path
 
@@ -19,9 +20,11 @@ UNITS = {
     "foam_density_kg_m3": "kg/m3", "depth_rating_m": "m",
     "mass_in_air_kg": "kg", "net_buoyancy_n": "N",
 }
+NULLABLE = {"module_id_m", "length_m", "foam_density_kg_m3", "depth_rating_m",
+            "mass_in_air_kg", "net_buoyancy_n"}
 ROW = {
     "id": "fixture-1", "status": "synthetic", "citation_id": "fixture-source",
-    "module_od_m": 0.8, "module_id_m": 0.4, "length_m": 2.0,
+    "retrieved": "2026-12-31", "module_od_m": 0.8, "module_id_m": 0.4, "length_m": 2.0,
     "foam_density_kg_m3": 300.0, "depth_rating_m": 100.0,
     "mass_in_air_kg": 200.0, "net_buoyancy_n": 1000.0,
     "application": "drilling_riser",
@@ -53,11 +56,14 @@ def save_and_load(catalogue, *, allow_synthetic=True):
     return catalogues.load_riser_buoyancy(directory, allow_synthetic=allow_synthetic)
 
 
-def test_empty_production_catalogue():
-    assert catalogues.load_riser_buoyancy(DIRECTORY) == []
+def test_production_catalogue_is_cited():
+    rows = catalogues.load_riser_buoyancy(DIRECTORY)
     data = json.loads((DIRECTORY / "data.json").read_text(encoding="utf-8"))
     assert data["units"] == UNITS
-    assert data["records"] == []
+    assert len(rows) == len(data["records"]) == 28
+    assert all(r["status"] == "cited" and r["citation"]["url"] for r in rows)
+    # No source printed a per-module force together with its water density.
+    assert all(r["net_buoyancy_n"] is None for r in rows)
 
 
 def test_synthetic_requires_opt_in_and_preserves_values(catalogue):
@@ -72,8 +78,36 @@ def test_synthetic_requires_opt_in_and_preserves_values(catalogue):
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), True, "1", None])
 def test_numbers_are_finite_and_typed(catalogue, field, value):
     catalogue[1]["records"][0][field] = value
-    with pytest.raises(catalogues.CatalogueValidationError):
+    if value is None and field in NULLABLE and field != "length_m":
+        assert save_and_load(catalogue)[0][field] is None
+    else:
+        with pytest.raises(catalogues.CatalogueValidationError):
+            save_and_load(catalogue)
+
+
+def test_net_buoyancy_needs_length_but_not_mass(catalogue):
+    """A printed force is checked against displacement; an unprinted mass counts as zero."""
+    row = catalogue[1]["records"][0]
+    row["mass_in_air_kg"] = None
+    assert save_and_load(catalogue)[0]["net_buoyancy_n"] == ROW["net_buoyancy_n"]
+    row["length_m"] = None
+    with pytest.raises(catalogues.CatalogueValidationError, match="module length"):
         save_and_load(catalogue)
+    row["net_buoyancy_n"] = None
+    assert save_and_load(catalogue)[0]["length_m"] is None
+
+
+@pytest.mark.parametrize("field,value,message", [
+    ("foam_density_kg_m3", 1100.0, "foam must be lighter"),
+    ("mass_in_air_kg", 1100.0 * math.pi * (0.8**2 - 0.4**2) / 4 * 2.0, "displaced water"),
+])
+def test_buoyancy_element_must_be_lighter_than_water(catalogue, field, value, message):
+    row = catalogue[1]["records"][0]
+    row.update({field: value, "net_buoyancy_n": None})
+    with pytest.raises(catalogues.CatalogueValidationError, match=message):
+        save_and_load(catalogue)
+    row[field] = value * 0.99
+    assert save_and_load(catalogue)[0][field] == value * 0.99
 
 
 @pytest.mark.parametrize("field", list(UNITS)[:-1])

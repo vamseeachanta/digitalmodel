@@ -5,5 +5,128 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  cej5125-p3:
+    title: A Novel Steel Lazy Wave Riser Configuration for Ultra-Deepwater
+    publisher: Civil Engineering Journal
+    url: https://www.civilejournal.org/index.php/cej/article/download/5125/pdf/14657
+    catalogue_number: null
+    revision: Vol. 11 No. 1; doi:10.28991/CEJ-2025-011-01-03
+    date: '2025-01-01'
+    page: PDF page 3
+    table: Table 2. Buoy Properties
+    source_class: public_paper
+    reuse_terms: CC BY 4.0
+  its4502-p2:
+    title: Lazy Wave Flexible Riser Dynamic Tension Analysis with Variation of Diameter and Buoyancy Module
+      Configuration in Extreme Condition
+    publisher: International Journal of Offshore and Coastal Engineering (Institut Teknologi Sepuluh Nopember)
+    url: https://journal.its.ac.id/index.php/ijoce/article/download/4502/3447/15234
+    catalogue_number: null
+    revision: Vol. 9 No. 1, pp. 7-14; day not printed, the date field gives the month (publication)
+    date: '2025-05-01'
+    page: PDF page 2
+    table: Table 4. Buoyancy Module Data; printed initial buoyancy 630 kg; water density not printed,
+      so net buoyancy is empty
+    source_class: public_paper
+    reuse_terms: CC BY 4.0
+  jsose10-1-p3:
+    title: Strength Analysis of Catenary Offshore Buoyancy Riser Assembly Riser due to Hydrodynamic Load
+    publisher: Journal of Subsea and Offshore Science and Engineering (ISOMASE)
+    url: https://isomase.org/JSOse/Vol.10%20Jun%202017/10-1.pdf
+    catalogue_number: null
+    revision: Vol. 10, June 2017
+    date: '2017-06-30'
+    page: PDF page 3
+    table: 'Table 5: Sub-surface Buoyancy Data'
+    source_class: public_paper
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  ntnu3150434-p107:
+    title: Steel lazy wave riser system in deep water and harsh environment
+    publisher: NTNU (master's thesis)
+    url: https://hdl.handle.net/11250/3150434
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2024-01-01'
+    page: PDF page 107
+    table: 'Table 22: Buoyancy module geometry cases; foam density printed as the total module density
+      including clamps'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  ntnu3150434-p85:
+    title: Steel lazy wave riser system in deep water and harsh environment
+    publisher: NTNU (master's thesis)
+    url: https://hdl.handle.net/11250/3150434
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2024-01-01'
+    page: PDF page 85
+    table: 'Table 11: Buoyancy module parameters; foam density printed as the total module density including
+      clamps'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-21vs16-p60:
+    title: A comparative analysis of 21 inch and 16 inch drilling riser for deepwater application
+    publisher: University of Stavanger (master's thesis)
+    url: https://hdl.handle.net/11250/182966
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2012-01-01'
+    page: PDF page 60
+    table: Table 11. Buoyancy module properties for 21 inch riser.; per 75 ft riser joint the thesis gives
+      net buoyancy after a 15 % loss; module length, mass and per-module buoyancy are not printed
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-21vs16-p65:
+    title: A comparative analysis of 21 inch and 16 inch drilling riser for deepwater application
+    publisher: University of Stavanger (master's thesis)
+    url: https://hdl.handle.net/11250/182966
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2012-01-01'
+    page: PDF page 65
+    table: Table 15. Buoyancy module properties for 16 inch riser.; per 75 ft riser joint the thesis gives
+      net buoyancy after a 15 % loss; module length, mass and per-module buoyancy are not printed
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-slwr-turret2014-p68:
+    title: Steel lazy wave risers from turret moored FPSO
+    publisher: University of Stavanger (master's thesis)
+    url: https://hdl.handle.net/11250/219653
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2014-01-01'
+    page: PDF page 68
+    table: Table 5.6 Buoyancy Module Properties
+    source_class: public_thesis
+    reuse_terms: CC BY 3.0
+  uis-knapstad2017-p44:
+    title: Optimisation of Steel Lazy Wave Risers
+    publisher: University of Stavanger (master's thesis)
+    url: https://hdl.handle.net/11250/2460841
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2017-01-01'
+    page: PDF page 44
+    table: 'Table 10: Properties of buoyancy elements'
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.
+  uis-lwr-opt2019-p61:
+    title: Optimization of Lazy Wave Riser Design
+    publisher: University of Stavanger (master's thesis)
+    url: https://hdl.handle.net/11250/2621077
+    catalogue_number: null
+    revision: Master's thesis; day and month not printed, the date field gives the year (publication)
+    date: '2019-01-01'
+    page: PDF page 61
+    table: Table 4.2 Buoyancy Module Properties (Felisita, 2017).; the thesis credits this table to an
+      earlier paper (Felisita et al., 2017)
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.

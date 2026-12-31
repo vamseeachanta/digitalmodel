@@ -231,6 +231,7 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },

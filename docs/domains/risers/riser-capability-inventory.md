@@ -102,15 +102,15 @@ Table 1. Capability status by riser type.
 | Category | Path | Records | Population | Provenance mechanism |
 | --- | --- | --- | --- | --- |
 | Line pipe and tubulars | `data/riser_database/config_catalog.csv` | 42 | populated | source_path column (repository file per row) |
-| Line pipe and tubulars | `data/line_pipe/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
+| Line pipe and tubulars | `data/line_pipe/data.json` | 15 | populated | citation_id per row resolved in sources.yml |
 | Drilling and completion stack-ups | `data/riser_database/riser_stackup.csv` | 84 | populated | wiki_path column |
 | Tensioners and rig interface | `data/riser_database/rig_riser_interface.csv` | 10 | populated | wiki_path column |
-| Flexible pipe | `data/flexible_pipe/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
+| Flexible pipe | `data/flexible_pipe/data.json` | 31 | populated | citation_id per row resolved in sources.yml |
 | Structural sections | `data/riser_database/structure_properties/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
-| Buoyancy modules | `data/riser_buoyancy/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
-| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
-| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
-| Tensioners | `data/riser_tensioners/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
+| Buoyancy modules | `data/riser_buoyancy/data.json` | 28 | populated | citation_id per row resolved in sources.yml |
+| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | 14 | populated | citation_id per row resolved in sources.yml |
+| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | 16 | populated | citation_id per row resolved in sources.yml |
+| Tensioners | `data/riser_tensioners/data.json` | 12 | populated | citation_id per row resolved in sources.yml |
 | Soil | `data/soil_stiffness/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Soil | `data/geotechnical/geotech_database.yaml` | - | format not counted | source_id, locator and licence per row |
 | S-N curves, stress concentration and design fatigue factors | `data/riser_database/material_sn_scf_dff.csv` | 3 | populated | code_id and wiki_path columns |

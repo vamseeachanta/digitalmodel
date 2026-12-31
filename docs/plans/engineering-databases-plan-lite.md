@@ -19,6 +19,7 @@ contracts; engineering values will require a later source and suitability review
 | 4 | 2026-11-16 | Add the empty tensioner catalogue with finite positive capacity and stroke, nullable count and shared citation validation (#3953). |
 | 5 | 2026-12-14 | Complete the riser component catalogues with coatings and joints. Require Reynolds ranges for hydrodynamic coefficients and positive bores at both joint ends (#3953). |
 | 6 | 2026-12-14 | Define minimum joint wall thickness and require cited conditions for scalar secant stiffness, so neither scalar is treated as a complete joint model (#3953). |
+| 7 | 2026-12-31 | Fill line pipe, flexible pipe, buoyancy, coatings, joints and tensioners with cited rows from public data sheets and reference designs (riser line J3). A value the source does not print is null; each row records its retrieval date; line pipe gains printed mass per metre; plausibility checks compare mass with geometry and buoyancy elements with displaced water. Rig specification sheets enter as `owner_specification_sheet`. Where no date is printed, the citation date gives the file's server or metadata date and the revision says so. |
 
 Table 1. Plan issue history.
 
@@ -75,7 +76,9 @@ Table 2. Mandatory citation metadata per referenced row.
 
 Permitted engineering source classes will be `mill_catalogue`,
 `manufacturer_catalogue`, `public_paper`, `public_thesis`,
-`public_agency_report` and `own_design_basis`. Standards will never be sources.
+`public_agency_report`, `owner_specification_sheet` (an equipment owner's
+published specification sheet, such as a drilling rig sheet) and `own_design_basis`.
+Standards will never be sources.
 A catalogue or paper that merely reproduces a standard table will not establish
 an independent clean source for that table. Public access alone will not establish
 redistribution permission. An internal design basis will be admitted only after

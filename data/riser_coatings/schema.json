@@ -3,10 +3,19 @@
   "title": "Riser coatings, insulation and VIV suppression catalogue",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "database", "units", "records"],
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "database": {"const": "riser_coatings"},
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "riser_coatings"
+    },
     "units": {
       "const": {
         "thickness_m": "m",
@@ -22,32 +31,89 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "id", "status", "citation_id",
+          "id",
+          "status",
+          "citation_id",
           "kind",
           "thickness_m",
           "density_kg_m3",
           "thermal_conductivity_w_m_k",
           "drag_coefficient",
-          "added_mass_coefficient"
+          "added_mass_coefficient",
+          "retrieved"
         ],
         "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "status": {"enum": ["cited", "synthetic"]},
-          "citation_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "kind": {"enum": ["fbe", "three_layer_pp", "insulation", "strake", "fairing"]},
-          "thickness_m": {"$ref": "#/$defs/positive"},
-          "density_kg_m3": {"$ref": "#/$defs/positive"},
-          "thermal_conductivity_w_m_k": {"type": ["number", "null"], "exclusiveMinimum": 0},
-          "drag_coefficient": {"$ref": "#/$defs/coefficient"},
-          "added_mass_coefficient": {"$ref": "#/$defs/coefficient"}
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "kind": {
+            "enum": [
+              "fbe",
+              "three_layer_pp",
+              "insulation",
+              "strake",
+              "fairing"
+            ]
+          },
+          "thickness_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "density_kg_m3": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "thermal_conductivity_w_m_k": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "drag_coefficient": {
+            "$ref": "#/$defs/coefficient"
+          },
+          "added_mass_coefficient": {
+            "$ref": "#/$defs/coefficient"
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the cited document was opened and read for this row."
+          }
         }
       }
     }
   },
   "$defs": {
-    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
     "coefficient": {
-      "type": ["number", "null"],
+      "type": [
+        "number",
+        "null"
+      ],
       "minimum": 0,
       "description": "A non-null value requires the Reynolds range in the cited page or table locator."
     },
@@ -67,19 +133,73 @@
         "reuse_terms"
       ],
       "properties": {
-        "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
-        "publisher": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "url": {
           "anyOf": [
-            {"type": "string", "format": "uri", "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"},
-            {"type": "null"}
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "catalogue_number": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
-        "revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
-        "date": {"type": "string", "format": "date"},
-        "page": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
-        "table": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "source_class": {
           "enum": [
             "mill_catalogue",
@@ -88,24 +208,59 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },
-        "reuse_terms": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
       },
       "allOf": [
         {
           "anyOf": [
-            {"properties": {"url": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
             {
-              "properties": {"catalogue_number": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
             }
           ]
         },
         {
           "anyOf": [
-            {"properties": {"page": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
-            {"properties": {"table": {"type": "string", "minLength": 1, "pattern": "\\S"}}}
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
           ]
         }
       ],
@@ -114,14 +269,27 @@
     "sources": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "citation_schema", "citations"],
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
       "properties": {
-        "schema_version": {"const": 1},
-        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
         "citations": {
           "type": "object",
-          "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "additionalProperties": {"$ref": "#/$defs/citation"}
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
         }
       }
     }

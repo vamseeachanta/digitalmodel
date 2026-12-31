@@ -45,7 +45,7 @@ LOADERS = {
 ROWS = {
     "line_pipe": {
         "od_m": 0.4, "wt_m": 0.02, "grade": "synthetic grade",
-        "smys_mpa": 200.0, "smts_mpa": 300.0,
+        "smys_mpa": 200.0, "smts_mpa": 300.0, "mass_kg_per_m": 187.43,
     },
     "flexible_pipe": {
         "id_m": 0.1, "od_m": 0.2, "axial_stiffness_n": 100000.0,
@@ -89,6 +89,10 @@ CITATION = {
     "reuse_terms": "Invented test data only; unsuitable for engineering use",
 }
 
+# Catalogues filled with cited rows (riser line, job J3); each row carries a retrieval date.
+CITED_CATALOGUES = ("line_pipe", "flexible_pipe", "riser_coatings", "riser_joints")
+# Committed cited rows; the other catalogues in DIRECTORIES stay empty.
+PRODUCTION_ROWS = {"line_pipe": 15, "flexible_pipe": 31, "riser_coatings": 14, "riser_joints": 16}
 JOINT_CONDITIONS = "angle_deg=2; temperature_deg_c=20; tension_n=1000"
 
 
@@ -100,6 +104,8 @@ def catalogue(request, tmp_path):
     shutil.copytree(DIRECTORIES[database], directory)
     data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
     row = dict(id="fixture-1", status="synthetic", citation_id="fixture-source")
+    if database in CITED_CATALOGUES:
+        row["retrieved"] = "2026-12-31"
     row.update(copy.deepcopy(ROWS[database]))
     data["records"] = [row]
     sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
@@ -118,15 +124,17 @@ def save_and_load(catalogue, **kwargs):
 
 
 @pytest.mark.parametrize("database", DIRECTORIES)
-def test_empty_catalogue_and_schema(database):
+def test_production_catalogue_and_schema(database):
     directory = DIRECTORIES[database]
     schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     reference = json.loads((DIRECTORIES["line_pipe"] / "schema.json").read_text(encoding="utf-8"))
     for name in ("citation", "sources"):
         assert schema["$defs"][name] == reference["$defs"][name]
-    assert LOADERS[database](directory) == []
-    assert json.loads((directory / "data.json").read_text(encoding="utf-8"))["records"] == []
+    rows = LOADERS[database](directory)
+    records = json.loads((directory / "data.json").read_text(encoding="utf-8"))["records"]
+    assert len(rows) == len(records) == PRODUCTION_ROWS.get(database, 0)
+    assert all(r["status"] == "cited" and r["retrieved"] and r["citation"]["url"] for r in rows)
 
 
 def test_synthetic_requires_explicit_opt_in(catalogue):
@@ -636,3 +644,48 @@ def test_audit_mixed_grid_citations(tmp_path):
     (directory / "data.json").write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError, match="citation"):
         engineering_databases.load_f109_peak_load_coefficients(directory)
+
+
+LINE_PIPE_RING = 3.14159265358979 * (0.4 - 0.02) * 0.02  # m2 for the fixture OD and wall
+
+
+@pytest.mark.parametrize("catalogue", ["line_pipe"], indirect=True)
+@pytest.mark.parametrize("density,ok", [(7750.5, True), (7949.5, True), (7700.0, False),
+                                        (8000.0, False), (7850 / 1.48816394, False)])
+def test_line_pipe_mass_must_match_steel_ring(catalogue, density, ok):
+    """Printed kg/m against pi (D - t) t; a lb/ft value read as kg/m falls outside."""
+    catalogue[2]["records"][0]["mass_kg_per_m"] = density * LINE_PIPE_RING
+    if ok:
+        assert save_and_load(catalogue, allow_synthetic=True)[0]["mass_kg_per_m"] > 0
+    else:
+        with pytest.raises(CatalogueValidationError, match="mass disagrees"):
+            save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["line_pipe"], indirect=True)
+def test_line_pipe_strengths_and_mass_may_be_empty(catalogue):
+    catalogue[2]["records"][0].update(smys_mpa=None, smts_mpa=None, mass_kg_per_m=None)
+    assert save_and_load(catalogue, allow_synthetic=True)[0]["smys_mpa"] is None
+
+
+@pytest.mark.parametrize("catalogue", ["flexible_pipe"], indirect=True)
+@pytest.mark.parametrize("density,ok", [(510.0, True), (7990.0, True), (490.0, False),
+                                        (8100.0, False)])
+def test_flexible_pipe_mass_must_fit_wall_annulus(catalogue, density, ok):
+    area = 3.14159265358979 * (0.2**2 - 0.1**2) / 4
+    catalogue[2]["records"][0]["dry_mass_kg_per_m"] = density * area
+    if ok:
+        assert save_and_load(catalogue, allow_synthetic=True)
+    else:
+        with pytest.raises(CatalogueValidationError, match="annulus"):
+            save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["riser_joints"], indirect=True)
+def test_joint_geometry_may_be_empty_but_checks_wall_when_given(catalogue):
+    row = catalogue[2]["records"][0]
+    row.update(length_m=None, od_top_m=None, od_base_m=None, wall_m=None, material_grade=None)
+    assert save_and_load(catalogue, allow_synthetic=True)[0]["wall_m"] is None
+    row.update(od_base_m=0.3, wall_m=0.15)
+    with pytest.raises(CatalogueValidationError, match="half the OD"):
+        save_and_load(catalogue, allow_synthetic=True)

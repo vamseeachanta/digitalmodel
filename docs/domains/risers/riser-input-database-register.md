@@ -73,24 +73,25 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
 | 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
 | 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |
+| 48 | 2026-12-31 | Count the cited line pipe, flexible pipe, buoyancy, coating, joint and tensioner rows (riser line J3). |
 
 Table 1. Register revision history.
 
 | Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Line pipe and tubulars | `data/line_pipe/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
+| Line pipe and tubulars | `data/line_pipe/data.json` | json | 15 | records | populated | citation_id per row resolved in sources.yml | none |
 | Line pipe and tubulars | `data/riser_database/config_catalog.csv` | csv | 42 | rows | populated | source_path | none |
 | Stack-ups and rig interface | `data/riser_database/riser_stackup.csv` | csv | 84 | rows | populated | wiki_path | none |
 | Stack-ups and rig interface | `data/riser_database/rig_riser_interface.csv` | csv | 10 | rows | populated | wiki_path | none |
 | Stack-ups and rig interface | `data/drilling_rigs/udw_rig_fleet_external.yml` | yml | 9 | rigs | populated | file-level sources list | none |
 | Stack-ups and rig interface | `data/drilling_rigs/udw_rig_fleet_external.yml` | yml | 18 | contracts | populated | source_keys | none |
 | Stack-ups and rig interface | `data/drilling_rigs/udw_rig_riser_systems.yml` | yml | 9 | rig riser systems | populated | source_key per rig resolved in the file's sources list | none |
-| Flexible pipe | `data/flexible_pipe/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
+| Flexible pipe | `data/flexible_pipe/data.json` | json | 31 | records | populated | citation_id per row resolved in sources.yml | none |
 | Structural sections | `data/riser_database/structure_properties/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
-| Buoyancy modules | `data/riser_buoyancy/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
-| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
-| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
-| Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
+| Buoyancy modules | `data/riser_buoyancy/data.json` | json | 28 | records | populated | citation_id per row resolved in sources.yml | none |
+| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | json | 14 | records | populated | citation_id per row resolved in sources.yml | none |
+| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 16 | records | populated | citation_id per row resolved in sources.yml | none |
+| Tensioners | `data/riser_tensioners/data.json` | json | 12 | records | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_design_bases/data.json` | json | 4 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
