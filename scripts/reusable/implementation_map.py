@@ -7,7 +7,7 @@ blocks back in document order, including aliases between different modules.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import groupby
 import os
 from pathlib import Path
@@ -290,8 +290,31 @@ def _by_section(blocks):
     return sections
 
 
+def _migration_rows(text: str) -> dict[tuple[str, str, int], str]:
+    """Index resolved inventory YAML text in document order, including repeated modules."""
+    doc = load(text)
+    rows = {}
+    counts = Counter()
+    # Compare resolved data, retaining scalar types (True and 1 compare equal
+    # in Python) and treating unchanged YAML NaN values as unchanged.
+    for module, pack in (doc.pop("agent_packs", None) or {}).items():
+        rows["agent_packs", module, 0] = repr(pack)
+    for family in doc["families"]:
+        for row in family.pop("implementations"):
+            key = family["id"], row["module"]
+            counts[key] += 1
+            rows[*key, counts[key]] = repr(row)
+    for row in doc.pop("rejected_candidates", None) or []:
+        module = "/".join(row["path"].removeprefix("src/digitalmodel/").split("/")[:2])
+        key = "rejected_candidates", module
+        counts[key] += 1
+        rows[*key, counts[key]] = repr(row)
+    rows[TEMPLATE, TEMPLATE, 0] = repr(doc)
+    return rows
+
+
 def migrate(root: Path, dry: bool) -> None:
-    """Resolve a legacy modify/delete conflict at a checkout Path, previewing if dry is True."""
+    """Resolve a modify/delete conflict at a checkout Path. A bool selects preview mode."""
     if not isinstance(root, Path):
         raise TypeError("root must be a checkout Path")
     if not isinstance(dry, bool):
@@ -314,11 +337,21 @@ def migrate(root: Path, dry: bool) -> None:
         "ls-files", "--others", "--", PARTS
     ):
         raise ValueError("resolve or stage pending module edits first")
-    base = split_map(git("show", f":1:{LEGACY}").decode().replace("\r\n", "\n"))
+    base_text = git("show", f":1:{LEGACY}").decode().replace("\r\n", "\n")
+    base = split_map(base_text)
     branch = split_map(original.decode())
     current = read_parts(root)
     if base[TEMPLATE] != branch[TEMPLATE]:
         raise ValueError("review shared metadata changes manually")
+    # Ignore additions and removals when comparing the relative order of
+    # surviving rows. The literal merge below retains main's run positions.
+    ancestor = _migration_rows(base_text)
+    incoming = _migration_rows(original.decode())
+    retained = (key for key in ancestor if key in incoming)
+    branch_order = (key for key in incoming if key in ancestor)
+    for old_key, new_key in zip(retained, branch_order, strict=True):
+        if old_key != new_key:
+            raise ValueError(f"review changed row order in {old_key[0]} manually")
     changes = {}
     for path in sorted((base.keys() | branch.keys()) - {TEMPLATE}):
         if base.get(path) == branch.get(path):
@@ -356,6 +389,20 @@ def migrate(root: Path, dry: bool) -> None:
         if blocks != original_blocks:
             changes[path] = _encode(blocks)
     expected = join_parts(current | changes)
+    # A change to an anchor can affect a row whose literal block never changed.
+    # Check the three inputs and the proposed result before any filesystem edits.
+    existing_rows = _migration_rows(join_parts(current))
+    planned = _migration_rows(expected)
+    keys = ancestor.keys() | incoming.keys() | existing_rows.keys() | planned.keys()
+    for key in sorted(keys):
+        prior = ancestor.get(key)
+        ours = incoming.get(key)
+        theirs = existing_rows.get(key)
+        section, module, _ = key
+        if ours != prior and theirs != prior and ours != theirs:
+            raise ValueError(f"competing resolved edits to {module} in {section}")
+        if planned.get(key) != (theirs if ours == prior else ours):
+            raise ValueError(f"review lost resolved edit to {module} in {section}")
     write_parts(root, changes, dry=dry)
     for path in sorted(changes):
         print(f"{PARTS}/{path}")

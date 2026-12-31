@@ -187,6 +187,55 @@ def test_migrate_refuses_competing_or_unsafe_edits(tmp_path, branch):
     assert run(tmp_path, "join") == main.encode()
 
 
+FORCE_ROW = """  - path: src/digitalmodel/pile/force.py
+    symbol: force
+    module: pile/force.py
+    what: *note
+"""
+
+
+@pytest.mark.parametrize("dry", [True, False])
+@pytest.mark.parametrize(
+    ("main", "branch", "error"),
+    [
+        (
+            SAMPLE.replace("what: *note", "what: Main"),
+            SAMPLE.replace("&note 'Load'", "&note 'Branch'"),
+            "competing.*pile/force",
+        ),
+        (
+            SAMPLE.replace("&note 'Load'", "&note 'Main'"),
+            SAMPLE.replace("what: *note", "what: Branch"),
+            "competing.*pile/force",
+        ),
+        (
+            SAMPLE.replace("what: *note", "what: Load"),
+            SAMPLE.replace("&note 'Load'", "&note 'Branch'"),
+            "resolved.*pile/force",
+        ),
+        (
+            SAMPLE,
+            SAMPLE.replace(FORCE_ROW, "").replace(
+                "  coverage:", FORCE_ROW + "  coverage:"
+            ),
+            "order.*scour",
+        ),
+    ],
+    ids=["branch-anchor", "main-anchor", "detached-alias", "reordered"],
+)
+def test_migrate_refuses_lost_edits(tmp_path, dry, main, branch, error):
+    from scripts.reusable import implementation_map as registry
+
+    merge_index(tmp_path, main, branch)
+    index = git(tmp_path, "ls-files", "-s")
+    before = registry.read_parts(tmp_path)
+    with pytest.raises(ValueError, match=error):
+        registry.migrate(tmp_path, dry)
+    assert git(tmp_path, "ls-files", "-s") == index
+    assert (tmp_path / OLD).read_text() == branch
+    assert registry.read_parts(tmp_path) == before
+
+
 @pytest.mark.parametrize("dry", [True, False])
 def test_migrate_refuses_removals_that_together_empty_a_family(tmp_path, dry):
     from scripts.reusable import implementation_map as registry

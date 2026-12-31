@@ -66,15 +66,17 @@ After checking the joined YAML, a live migration writes the changed files
 and joins them again from disk. It stages the resolution and removes the
 old map only if the two joined documents match.
 
-Migration transfers literal YAML blocks. If main replaced an alias with
-a literal, changing its former anchor on the branch leaves that literal
-intact. Check the joined values when editing anchors across modules.
+Both commands resolve YAML aliases in the merge base, the branch and
+main. If main replaces an alias with a literal and the branch changes
+its anchor, migration stops when the edits conflict or the planned join
+would lose either edit. Resolve the affected row and its anchor together.
 
-Main keeps the positions of existing module blocks. Moving a block alone
-does not move it in the joined map. New modules and extra runs appended
-to a module go after numbered blocks in module path order, even when a
-new module was inserted in the middle of the old file. Rows in each new
-block keep their relative order.
+Main keeps the positions of existing module blocks. If the branch changes
+the relative order of rows across modules, migration stops for manual
+review before writing or staging anything. New modules and extra runs
+appended to a module go after numbered blocks in module path order, even
+when a new module was inserted in the middle of the old file. Rows in
+each new block keep their relative order.
 
 Review competing changes to the same module section, changes to shared
 metadata and ambiguous changes to block boundaries by hand. Compare
