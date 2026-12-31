@@ -314,3 +314,35 @@ class TestModularToSingleConverter:
         # Master content still preserved in the merge
         data = ModularToSingleConverter().merge_to_dict(master)
         assert data["General"]["StageDuration"] == [8, 16]
+
+
+@pytest.mark.parametrize("target", ["single", "spec"])
+@pytest.mark.parametrize(("first", "second", "reason"), [
+    ("LineTypes: [{Name: A, OD: 0.30, ID: 0.20}, {Name: B, OD: 0.45, ID: 0.30}]",
+     "LineTypes: {A: {OD: 0.35}}", "LineTypes"),
+    ("Environment: {WaterDepth: 100, RefCurrentSpeed: 2}",
+     "Environment: {SeabedOriginDepth: 200}", "SeabedOriginDepth"),
+    ("General: {UnitsSystem: US}\nEnvironment: {WaterDepth: 100, RefCurrentSpeed: 2}",
+     "General: {UnitsSystem: SI}", "UnitsSystem"),
+    ("General:\n  StageDuration: [10, 100]\n  StageDuration[2]: 30",
+     "General: {StageDuration: [10, 200]}", "StageDuration"),
+    ("Environment:\n  WaterDepth: 100\n  RefCurrentSpeed: 2\n"
+     "  CurrentDepth, CurrentFactor, CurrentRotation: [[0, 1, 0], [100, 1, 0]]\n"
+     "  CurrentFactor[1]: 0.25",
+     "Environment:\n  CurrentDepth, CurrentFactor, CurrentRotation: [[0, 0.8, 0], [100, 0.8, 0]]",
+     "CurrentFactor"),
+])
+def test_conflicting_fragments_preserve_previous_model(tmp_path, target, first, second, reason):
+    from digitalmodel.solvers.orcaflex.format_converter.cli import main
+
+    master = tmp_path / "master.yml"
+    master.write_text("- includefile: first.yml\n- includefile: second.yml\n")
+    (tmp_path / "first.yml").write_text(first)
+    (tmp_path / "second.yml").write_text(second)
+    output = tmp_path / "previous.yml"
+    previous = "Environment: {WaterDepth: 250}\n"
+    output.write_text(previous)
+    assert main(["auto", str(master), "--to", target, "-o", str(output)]) == 1
+    assert output.read_text() == previous
+    with pytest.raises(ValueError, match=reason):
+        ModularToSingleConverter().merge_to_dict(master)

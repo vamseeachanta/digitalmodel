@@ -246,7 +246,15 @@ class Level3PhysicalValidator:
                     "its parameters were not checked"
                 )
             elif include_content:
-                merged = merge_include(merged, include_content)
+                try:
+                    merged = merge_include(merged, include_content)
+                except ValueError as exc:
+                    # The include cannot be merged without losing an
+                    # assignment; report it rather than raise (#4962).
+                    self.last_not_checked.append(
+                        f"include {include_file} could not be merged ({exc}); "
+                        "its parameters were not checked"
+                    )
 
         self._tp_withheld = _resolve_wave_period(merged, file_path)
         return merged
