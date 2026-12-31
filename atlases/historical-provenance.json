@@ -17043,8 +17043,8 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/free-span-f105.yaml": "33e47ed81a0a79fe16b02453be89af9744a00883a9ed33b3ea3b751611cd4db7",
-        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
-        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
+        "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
         "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "3dca02b6ce4600ddde9a75ab2cfb0f05e44f1c97f05d6858d1e578b4e30528cb",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "e11df51145e2c42de29b18cff11480f21cc0c38cde634bf9b4b190fb6e58647e",
@@ -17120,8 +17120,8 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/span-rectification.yaml": "bdbc2672e4b90f4bebd1a197ac3ef8978583125e7aebcf2820777bab4364ebee",
-        "src/digitalmodel/parametric/refresh.py": "a6b2a1a4a4a99ec42975c7da64db8349436f6f6f84a6c538b685385dc5b4ab57",
-        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
+        "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
         "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "e76e32122dd6f75f02664661a3b16d405555e8ee84bc45c47799c77845e10857",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "e11df51145e2c42de29b18cff11480f21cc0c38cde634bf9b4b190fb6e58647e",
