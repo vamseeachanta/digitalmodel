@@ -430,6 +430,35 @@ def locate(argv):
     return found
 
 
+def trail(path):
+    """Return every path (Path) met while resolving path (str or Path) one link at a time.
+
+    Accepts any path text. A component that cannot be read as a link is kept as
+    it is; after 40 links the rest is appended without following, as in a loop.
+    """
+    pending, current, met, hops = list((Path.cwd() / path).parts), None, [], 0
+    while pending:
+        part = pending.pop(0)
+        if current is None:
+            current = Path(part)
+        elif part == "..":
+            current = current.parent
+        else:
+            current = current / part
+        met.append(current)
+        if hops < 40 and current.is_symlink():
+            try:
+                link = os.readlink(current)
+            except OSError:
+                continue
+            hops += 1
+            # Windows may report an absolute link target with its \\?\ prefix.
+            link = Path(re.sub(r"^\\\\\?\\(UNC\\)?", lambda m: "\\\\" if m.group(1) else "", link))
+            pending[:0] = link.parts
+            current = None if link.is_absolute() else current.parent
+    return met
+
+
 def write_report(args, text):
     """Write UTF-8 text (str) to the compare namespace's report (Path).
 
@@ -458,13 +487,9 @@ def write_report(args, text):
 
     # Non-strict realpath keeps the unresolved suffix of a link loop.
     report = Path(os.path.realpath(args.report))
-    # A link can enter an evidence directory and a second link can lead out.
-    # Resolve each prefix before normalizing any ".." in the remaining path.
-    report_paths = {report}
-    if unlisted:
-        for parent in args.report.parents:
-            partial = Path(os.path.realpath(parent)) / args.report.relative_to(parent)
-            report_paths.add(Path(os.path.normpath(partial)))
+    # A link can enter an evidence directory and a later link can lead out,
+    # so every path met while following the links one at a time is checked.
+    report_paths = {report, *(trail(args.report) if unlisted else ())}
     exists = report.exists()
     linked = exists and report.stat().st_nlink != 1
     for path in inputs:

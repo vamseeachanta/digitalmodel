@@ -828,3 +828,34 @@ def test_invalid_path_syntax_keeps_hard_link_protection(tmp_path, monkeypatch):
             "--report", str(report), "--commit", SHA]
     assert verdict(args, monkeypatch, ["--mapping"]) == 2
     assert closure.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["consolidation", "removal"])
+@pytest.mark.parametrize("extra", [[], ["--mapping"]])
+@pytest.mark.parametrize("arrangement", ["file link", "directory link"])
+def test_unlisted_directory_protects_chained_links(tmp_path, monkeypatch, kind, extra, arrangement):
+    args = comparison(tmp_path, kind)
+    before = tmp_path / "before"
+    environment = (before / "py").rename(tmp_path / "archive")
+    (before / "py").symlink_to(environment, target_is_directory=True)
+    if arrangement == "file link":
+        report = tmp_path / "report.md"
+        report.symlink_to(before / "py/junit.xml")
+    else:
+        (tmp_path / "latest").symlink_to(before / "py", target_is_directory=True)
+        report = tmp_path / "latest/junit.xml"
+    evidence = environment / "junit.xml"
+    original = evidence.read_bytes()
+    deny_listing(monkeypatch, before)
+    assert verdict(args + ["--report", str(report)], monkeypatch, extra) == 2
+    assert evidence.read_bytes() == original
+
+
+def test_trail_follows_links_one_at_a_time(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "hop").symlink_to("evidence", target_is_directory=True)
+    (tmp_path / "loop").symlink_to("loop")
+    assert tmp_path / "evidence" in gate.trail("hop/x")
+    # The first visit plus 40 followed links, then the walk stops.
+    assert gate.trail("loop").count(tmp_path / "loop") == 41
