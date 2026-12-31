@@ -38,11 +38,12 @@ def _finite(name: str, value: float) -> float:
     return number
 
 
-def _positive(name: str, value: float, *, zero: bool = False) -> None:
+def _positive(name: str, value: float, *, zero: bool = False) -> float:
     value = _finite(name, value)
     if value < 0 if zero else value <= 0:
         qualifier = "nonnegative" if zero else "positive"
         raise ValueError(f"{name} must be finite and {qualifier}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -128,9 +129,10 @@ class Hammer:
 
     def __post_init__(self) -> None:
         """Validate the impact and elastic contact inputs."""
-        _positive("hammer mass", self.mass_kg)
-        _positive("delivered energy", self.energy_j, zero=True)
-        _positive("cushion stiffness", self.cushion_stiffness_n_m)
+        object.__setattr__(self, "mass_kg", _positive("hammer mass", self.mass_kg))
+        object.__setattr__(self, "energy_j", _positive("delivered energy", self.energy_j, zero=True))
+        object.__setattr__(self, "cushion_stiffness_n_m",
+                           _positive("cushion stiffness", self.cushion_stiffness_n_m))
 
 
 @dataclass(frozen=True)

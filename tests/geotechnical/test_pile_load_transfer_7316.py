@@ -1,10 +1,8 @@
 """Pile axial load-transfer curves, t-z and Q-z (#7316, slice 2).
 
-Ordinates: API RP 2GEO (2011) Sec. 8.4; the same values are in API RP 2A-WSD
-21st edition, Sec. 6.7.2 (t-z, Figure 6.7.2-1) and Sec. 6.7.3 (Q-z,
-Figure 6.7.3-1). Clay t-z: z/D 0.0016, 0.0031, 0.0057, 0.0080, 0.0100, 0.0200
+Ordinates from API RP 2GEO (2011) Sec. 8.4. Clay t-z: z/D 0.0016, 0.0031, 0.0057, 0.0080, 0.0100, 0.0200
 at t/tmax 0.30, 0.50, 0.75, 0.90, 1.00, then the residual 0.70 to 0.90. Sand
-t-z: t = tmax at z = 0.1 in (2.54 mm). Q-z: z/D 0.002, 0.013, 0.042, 0.073,
+t-z holds the peak at and beyond z/D = 0.01. Q-z: z/D 0.002, 0.013, 0.042, 0.073,
 0.100 at Q/Qp 0.25, 0.50, 0.75, 0.90, 1.00.
 """
 import math
@@ -15,7 +13,6 @@ import pytest
 from digitalmodel.geotechnical.pile_axial_cases import evaluate_case, expand_cases
 from digitalmodel.geotechnical.pile_load_transfer import (
     QZ_ORDINATES,
-    SAND_TZ_PEAK_DISPLACEMENT_M,
     TZ_CLAY_ORDINATES,
     case_load_transfer,
     mobilised,
@@ -35,7 +32,6 @@ def test_ordinates_match_api_rp_2geo_sec_8_4():
                                  (0.0057, 0.75), (0.0080, 0.90), (0.0100, 1.00))
     assert QZ_ORDINATES == ((0.0, 0.0), (0.002, 0.25), (0.013, 0.50),
                             (0.042, 0.75), (0.073, 0.90), (0.100, 1.00))
-    assert SAND_TZ_PEAK_DISPLACEMENT_M == pytest.approx(0.0254 * 0.1)
 
 
 def test_clay_tz_worked_example():
@@ -56,14 +52,13 @@ def test_clay_residual_has_no_default_and_is_bounded():
         tz_curve("clay", diameter_m=1.0, t_max_kpa=10.0, residual_ratio=1.0)
 
 
-def test_sand_tz_reaches_peak_at_2_54_mm_whatever_the_diameter():
+def test_sand_tz_scales_with_diameter():
     for diameter in (0.5, 3.0):
         curve = tz_curve("sand", diameter_m=diameter, t_max_kpa=80.0)
-        # pytest.approx compares flat sequences only, so each point is checked in turn.
-        assert len(curve) == 2
+        assert len(curve) == 6
         assert curve[0] == pytest.approx((0.0, 0.0))
-        assert curve[1] == pytest.approx((0.00254, 80.0))
-        assert mobilised(curve, 0.00127) == pytest.approx(40.0)
+        assert curve[-1] == pytest.approx((.01 * diameter, 80.0))
+        assert mobilised(curve, .0016 * diameter) == pytest.approx(24.0)
         assert mobilised(curve, 0.1) == pytest.approx(80.0)
 
 

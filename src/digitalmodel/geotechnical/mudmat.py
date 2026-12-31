@@ -345,8 +345,9 @@ def mudmat_bearing_capacity(
     if condition == "undrained":
         sliding_capacity = cohesion * area_eff
     else:
+        # Sliding can occur within the soil or at the interface (FHWA GEC 011).
         delta_deg = (
-            float(interface_friction_angle_deg)
+            min(float(interface_friction_angle_deg), phi_deg)
             if interface_friction_angle_deg is not None
             else phi_deg
         )

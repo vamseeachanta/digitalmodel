@@ -13,7 +13,8 @@ liquefaction triggering:
 with the depth stress-reduction factor rd (Liao & Whitman 1986), the magnitude
 scaling factor MSF (Idriss) = 174 / Mw^2.56, and the overburden factor K_sigma
 (taken 1.0 for screening). Clean sand with (N1)60cs >= 30 is treated as
-non-liquefiable. The layer liquefies when FS < the required factor of safety.
+non-liquefiable. Its capped FS is informational. Only susceptible layers
+are compared with the required factor of safety.
 
 References: Youd et al. (2001) "Liquefaction Resistance of Soils" (NCEER/NSF
 workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
@@ -106,6 +107,8 @@ def cyclic_stress_ratio(
     rd = _number("rd", rd, minimum=0.0, strict=True)
     sigma_v_kpa = _number("sigma_v_kpa", sigma_v_kpa, minimum=0.0, strict=True)
     sigma_v_eff_kpa = _number("sigma_v_eff_kpa", sigma_v_eff_kpa, minimum=0.0, strict=True)
+    if sigma_v_eff_kpa > sigma_v_kpa:
+        raise ValueError("sigma_v_eff_kpa cannot exceed sigma_v_kpa in saturated soil")
     return 0.65 * pga_g * (sigma_v_kpa / sigma_v_eff_kpa) * rd
 
 
@@ -141,6 +144,7 @@ def assess_liquefaction(
 
     msf = magnitude_scaling_factor(magnitude)
     results: list[LayerResult] = []
+    susceptible = []
     for index, layer in enumerate(layers):
         if not isinstance(layer, Mapping):
             raise ValueError(f"layer {index} must be a mapping, got {layer!r}")
@@ -169,11 +173,14 @@ def assess_liquefaction(
                 crr=crr,
                 msf=msf,
                 factor_of_safety=fos,
-                liquefies=not within_limit(required_factor_of_safety, fos),
+                liquefies=(n1_60cs < _N_NON_LIQUEFIABLE
+                           and not within_limit(required_factor_of_safety, fos)),
             )
         )
+        if n1_60cs < _N_NON_LIQUEFIABLE:
+            susceptible.append(results[-1])
 
-    governing = min(results, key=lambda r: r.factor_of_safety)
+    governing = min(susceptible or results, key=lambda r: r.factor_of_safety)
     passes = not any(r.liquefies for r in results)
     return LiquefactionResult(
         standard="Seed-Idriss simplified (Youd et al. 2001 / NCEER)",

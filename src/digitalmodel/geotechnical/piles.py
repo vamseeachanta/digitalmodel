@@ -22,6 +22,8 @@ import math
 import numbers
 from typing import Any
 
+from digitalmodel.common import validate
+
 
 STANDARD = "API RP 2GEO"
 DEFAULT_NC = 9.0
@@ -51,24 +53,28 @@ def validate_pile_inputs(
         ValueError: If any provided value is outside its valid range.
     """
     if pile_diameter_m is not None:
+        pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
         lo, hi = _RANGE_PILE_DIAMETER_M
         if not (lo <= pile_diameter_m <= hi):
             raise ValueError(
                 f"pile_diameter_m={pile_diameter_m} out of the typical range [{lo}, {hi}] m"
             )
     if pile_length_m is not None:
+        pile_length_m = _finite("pile_length_m", pile_length_m)
         lo, hi = _RANGE_PILE_LENGTH_M
         if not (lo <= pile_length_m <= hi):
             raise ValueError(
                 f"pile_length_m={pile_length_m} out of the typical range [{lo}, {hi}] m"
             )
     if su_kpa is not None:
+        su_kpa = _finite("su_kpa", su_kpa)
         lo, hi = _RANGE_SU_KPA
         if not (lo <= su_kpa <= hi):
             raise ValueError(
                 f"su_kpa={su_kpa} out of the typical range [{lo}, {hi}] kPa"
             )
     if sigma_v_kpa is not None:
+        sigma_v_kpa = _finite("sigma_v_kpa", sigma_v_kpa)
         lo, hi = _RANGE_SIGMA_V_KPA
         if not (lo <= sigma_v_kpa <= hi):
             raise ValueError(
@@ -86,17 +92,15 @@ class SkinFrictionClayResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
-    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
-    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
-    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
-            or dtype_kind not in "iuf"):
+    """Finite real scalar, positive by default or nonnegative when requested."""
+    # Keep the layer API's exclusion of Decimal. The shared validator also
+    # checks NumPy dtypes, including timedelta64, before converting to float.
+    if not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     try:
-        finite = math.isfinite(value)
-    except OverflowError:  # an int beyond the float range, e.g. 10**400 (#9586)
-        finite = False
-    if not finite:
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
+        value = validate.finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
     return float(value)
@@ -267,6 +271,8 @@ def skin_friction_sand(
             values with their source.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.beta * sigma_v
     limit = parameters.limiting_friction_kpa
     return SkinFrictionSandResult(
@@ -316,6 +322,8 @@ def end_bearing_sand(
         parameters: As for :func:`skin_friction_sand`.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.nq * sigma_v
     limit = parameters.limiting_bearing_kpa
     return EndBearingResult(unit_bearing_kpa=min(unlimited, limit), limited=unlimited > limit)
@@ -392,7 +400,10 @@ def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
         return sand_design_parameters(layer["relative_density"], layer.get("soil", "sand"))
     if isinstance(supplied, SandDesignParameters):
         return supplied
-    return SandDesignParameters(**supplied)
+    try:
+        return SandDesignParameters(**supplied)
+    except TypeError as exc:
+        raise ValueError("sand_parameters must supply beta, nq, both limits and source") from exc
 
 
 def _layer_error(index: int, layer: Mapping[str, Any], exc: ValueError) -> ValueError:
@@ -443,6 +454,10 @@ def axial_capacity(
 
     Q = Qf + Qp = sum(f_i * As_i) + q * Ap
 
+    Diameter, length and thicknesses are positive finite real scalars.
+    Layers form a nonempty list. Stress and strength are nonnegative
+    finite reals, with strictly positive effective stress in clay.
+
     Each layer dict must contain:
         type: "clay" or "sand"
         thickness_m: layer thickness (m); the layers must add up to pile_length_m
@@ -476,11 +491,11 @@ def axial_capacity(
                     layer has no usable parameters, if pile dimensions are invalid, or validate=True and
                     inputs are outside the typical ranges.
     """
-    if not layers:
-        raise ValueError("layers must not be empty")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("layers must be a nonempty list")
     layers = _check_layer_keys(layers)
-    _finite("pile_diameter_m", pile_diameter_m)
-    _finite("pile_length_m", pile_length_m)
+    pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
+    pile_length_m = _finite("pile_length_m", pile_length_m)
     total_thickness = math.fsum(layer["thickness_m"] for layer in layers)
     if not math.isclose(total_thickness, pile_length_m, rel_tol=1e-6):
         raise ValueError(
@@ -501,8 +516,8 @@ def axial_capacity(
     sand_parameters: dict[int, SandDesignParameters] = {}
 
     for index, layer in enumerate(layers, start=1):
-        layer_type = layer["type"]
         thickness = layer["thickness_m"]
+        layer_type = layer["type"]
 
         if layer_type == "clay":
             sf = skin_friction_clay(

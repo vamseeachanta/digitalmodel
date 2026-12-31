@@ -54,8 +54,10 @@ at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
-reflection and zero layer values. The other geotechnical modules are not
-worked yet.
+reflection and zero layer values. Revision AF checks extreme pile strengths
+and reports invalid values by layer. Revision AG checks both sides
+of the scour boundaries and distinguishes classified dense sand from layers
+subject to the triggering check.
 
 Rebuild from the repository root:
 
