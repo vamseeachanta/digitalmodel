@@ -49,6 +49,9 @@ The required PR check uses ``select --pr`` followed by ``run --enforce``.
               implementation-map families, the production and NDE agent packs,
               the riser input register and report revisions; ``pinned_nodes``)
               adds the test nodes that check that record (PRO-154);
+            * a change under a prefix of ``FOLDER_ROUTES`` adds every test
+              file of that test folder (a module report and the tests that
+              check its numbers, #9673);
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
@@ -630,6 +633,23 @@ def write_outputs(values: dict) -> None:
             handle.write(f"{key}={value}\n")
 
 
+# A test folder that a change under these prefixes selects whole, new files included.
+# tests/well_access holds the numbers the well_access module report publishes, and no
+# import points from the report to the tests (#9673).
+FOLDER_ROUTES = {
+    "tests/well_access/": ("src/digitalmodel/well_access/", "docs/reports/modules/well_access/"),
+}
+
+
+def folder_tests(changed: list[str], root: Path = ROOT) -> set[str]:
+    """Test files of each FOLDER_ROUTES folder that a changed path routes to."""
+    return {path.relative_to(root).as_posix()
+            for folder, prefixes in FOLDER_ROUTES.items()
+            if any(detector.normalize_root(raw).startswith(prefixes) for raw in changed)
+            for path in sorted((root / folder).rglob("*.py"))
+            if TEST_NAME.search(path.relative_to(root).as_posix())}
+
+
 def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
     """These checks read inputs outside their own package or test directory."""
     routes = {
@@ -687,7 +707,7 @@ def command_select(args: argparse.Namespace) -> int:
         named = named_tests(changed)
         result["selected"] = sorted(set(result["selected"]).union(*named.values()))
         runs = recorded_runs(changed)
-        publications = publication_tests(changed, runs["pages"])
+        publications = publication_tests(changed, runs["pages"]) | folder_tests(changed)
         always.extend(sorted(publications))
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
         # A reader deferred to nightly cannot cover a path on this pull request.
@@ -698,6 +718,12 @@ def command_select(args: argparse.Namespace) -> int:
                 reason = f"named by {len(readers)} test files"
                 result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                            if path in result["reasons"] else reason)
+        for path in map(detector.normalize_root, changed):
+            for folder, prefixes in FOLDER_ROUTES.items():
+                if path.startswith(prefixes):
+                    reason = f"folder route: every test file of {folder}"
+                    result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                               if path in result["reasons"] else reason)
         pinned = pinned_nodes(changed)
         nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
                  if node.partition("::")[0] not in result["selected"]]

@@ -207,6 +207,11 @@ class MonolithicExtractor:
             Dict compatible with the ``Environment`` Pydantic model.
         """
         env = self._raw.get("Environment", {})
+        for key in env:
+            if isinstance(key, str) and key.startswith(
+                ("CurrentDepth[", "CurrentFactor[", "CurrentRotation[")
+            ):
+                raise ValueError(f"Cannot preserve indexed current edit {key} in a spec")
 
         result: dict[str, Any] = {
             "water": self._extract_water(env),

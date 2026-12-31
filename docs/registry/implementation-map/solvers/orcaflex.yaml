@@ -219,93 +219,93 @@ effective-tension-riser-stack-up.27: |
 orcaflex-text-model-writers.24: |
   - path: &af8102aa2fc src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py
     symbol: load_csv
-    line: 250
+    line: 254
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 432709c4f47bfdbed51869c534c8cdcfb1eb131f140d8065c48cd1abb3507ee3
-    body_sha256: 5708473f3d20cee760d84b9d7f50b1452d3100ad222660adc66f77c0880d81aa
+    file_sha256: 2e3c29b8024387d6e5a47dd07a0ee62d7633656217cf65710fc025f29eae5887
+    body_sha256: 7470afb8f1d681c937429523e025f11907b9f7bac351797a1bb3bda4359e2971
   - path: *af8102aa2fc
     symbol: get_data
-    line: 356
+    line: 360
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 432709c4f47bfdbed51869c534c8cdcfb1eb131f140d8065c48cd1abb3507ee3
-    body_sha256: fd8edfe3d2a8a48faeff445da0a354a1b31435e9a3072be00005fa8a5ec38711
+    file_sha256: 2e3c29b8024387d6e5a47dd07a0ee62d7633656217cf65710fc025f29eae5887
+    body_sha256: 0e23e90ce865b1236597d34fb73e72cb7086a96ab9f10b9b9fbe212e1d32ea19
   - path: &abdb32932f3 src/digitalmodel/solvers/orcaflex/core/configuration.py
     symbol: OrcaFlexConfig.to_yaml
-    line: 407
+    line: 432
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 89a343aeef48831c408a95b9b456b522cda1e5f449a88bbbc4508ba46701f025
-    body_sha256: c56eb2dffd32a66b0ae48ea7f9e20159021a05d0301c79fcb15b53304c5ee949
+    file_sha256: 2d97aee981e3891adfdcee2516a86e62ee4badbeeb7f99d60e96603aad6c5858
+    body_sha256: 113a4fdeb4d9650ebb17a33a9a4e42f88ac86322da92f055a019b1978c56758b
   - path: &ac98a18a574 src/digitalmodel/solvers/orcaflex/core/model_interface.py
     symbol: OrcaFlexModelWrapper.save_simulation
-    line: 539
+    line: 557
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 623a089534f3fbfb35d943627479361cab97d2341c552e4594008149304b6daf
-    body_sha256: 08eb304292cea31487c79b2eef44c31f8c818beb8d262dd19510b5e4f2c77a99
+    file_sha256: 4edc4bfeefceb0c63f53da4e47d58160447410ee8ec7d8c09589bec6b62c2a67
+    body_sha256: df85b2bc63d9bb8e96470c6acba41528bea6a1e59da1553b607a1742b35bc53b
   - path: &ae5f697091d src/digitalmodel/solvers/orcaflex/examples_integration/analyzer.py
     symbol: FeatureAnalyzer.analyze_file
-    line: 76
+    line: 138
     kind: writer
     what: *ae08252f3a6
     signals: *a2663f1a1f2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 0f43b76138a6e229be46431947a200db2cb184e5c751786f95cc9f98700c084e
-    body_sha256: c2be19a2d575dcc357e4c502b3f92aaa044b9d670d325e78927e47c36a257c0c
+    file_sha256: 200b4f486c948bae98d37e50a48298d7903f4970bd22123a0a036dfd668abd8c
+    body_sha256: efe9c742246bf2e3acda48928b17d3662e663b7bce58a638e70d0a9cedde5d6a
   - path: *ae5f697091d
     symbol: FeatureAnalyzer.generate_summary
-    line: 169
+    line: 219
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 0f43b76138a6e229be46431947a200db2cb184e5c751786f95cc9f98700c084e
+    file_sha256: 200b4f486c948bae98d37e50a48298d7903f4970bd22123a0a036dfd668abd8c
     body_sha256: 70acfd80d2068e4dd15d3c6df8455be634025883f147787b666fa92c37fda0da
   - path: src/digitalmodel/solvers/orcaflex/examples_integration/converter.py
     symbol: YamlConverter.convert_batch
-    line: 47
+    line: 49
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 880f7345529dabbeea8fa374b91f90ca1c463edefedea221a2edfd812256cc69
-    body_sha256: 5ff4b889e81c48b8c887d599a9a92f843f39a9a251c135ab31bfc473a11ac88a
+    file_sha256: f908828d97c57fd547438a28ec93136bd8ac93a0dfef9d0e15728955c71b90f5
+    body_sha256: 6f18b37bba6d8c6342fef1f248ad5c65543e427fc3db942889e1d37a1b40404d
   - path: &aa26f2a00bb src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py
     symbol: KnowledgeIntegrator._extract_patterns
-    line: 83
+    line: 135
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: ad70dd032b272309e58e4a2b896dca80962370ddfd68ffaaa0fac7886d4fd57d
-    body_sha256: ce7515c16a92b99c0e32ebecc01b403fd14372a3ca86c82591098e16f4b8943c
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
+    body_sha256: e886bdd0862f9a70519ed9ca90f4903a65934ca2da6c55cc86a4f9039d41ad68
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator.build_searchable_index
-    line: 223
+    line: 271
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: ad70dd032b272309e58e4a2b896dca80962370ddfd68ffaaa0fac7886d4fd57d
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
     body_sha256: 64724aafc4d1e5d08b1c4b3acd89e0f195b409899aed475e30a0a7a399755467
   - path: src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py
     symbol: detect_format
@@ -873,25 +873,25 @@ orcaflex-text-model-writers.24: |
     body_sha256: a042725eb09336256a049b82ab44bef261b8c10cb74def531e944c7ad2e99b65
   - path: &a642b839bd4 src/digitalmodel/solvers/orcaflex/orcaflex_converter_enhanced.py
     symbol: OrcaFlexConverterEnhanced._real_convert
-    line: 306
+    line: 309
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: wrapper
     module: solvers/orcaflex
-    file_sha256: 144657068bee7bef499b283d6df9171639924c0090dd3b0f6dc4ce441e9e39a4
+    file_sha256: 8ae2c81bccab7957199092685020c0d72b3028b4d189d76effabddb052b16fa7
     delegates_to:
     - {path: *a642b839bd4, symbol: &a057e8137e3 OrcaFlexConverterEnhanced._mock_convert}
     body_sha256: b5a7b155d8e927a5d3490a050af49fd201ee4fb22da3eaa036216675b575e45c
   - path: *a642b839bd4
     symbol: *a057e8137e3
-    line: 349
+    line: 352
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 144657068bee7bef499b283d6df9171639924c0090dd3b0f6dc4ce441e9e39a4
+    file_sha256: 8ae2c81bccab7957199092685020c0d72b3028b4d189d76effabddb052b16fa7
     body_sha256: a4e9530e1155fe47d11b77b00581641ee354f964a15949c03a3a753bc54ad6cb
   - path: &ad29f394870 src/digitalmodel/solvers/orcaflex/orcaflex_custom_analysis.py
     symbol: &a10ea3d97f3 OrcaFlexCustomAnalysis.process_fea
@@ -1405,13 +1405,13 @@ orcaflex-text-model-writers.24: |
     body_sha256: 8aaab3515e82a1998ba57c124cf8cd587fe0a93d378d567bd51eb59a5a767dc8
   - path: src/digitalmodel/solvers/orcaflex/universal_cli.py
     symbol: create_config
-    line: 335
+    line: 334
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: a74c95b39bed7c6dab6e76e6684e8c794ff74334f7147fde7131172e188a5a2a
+    file_sha256: cbcd9d1875d0a4b24082d6022bbe51908a8f9dccb74d8288f4008718fa03e5bd
     body_sha256: b012dcb2627436d5c1de8e97dc2c1a3a4afa4998dd9aeb680925a1b5c2f75469
   - path: &ac017a4dcda src/digitalmodel/solvers/orcaflex/yaml_timestep_validation.py
     symbol: _mapping_issues
@@ -1437,43 +1437,43 @@ orcaflex-text-model-writers.24: |
     body_sha256: 18c186d4ed5ad7434ed70ffa30e6cd5ba3596964dfe4b31dd1be6b72e6f2f31f
   - path: *acc11279726
     symbol: orcaflex_dump
-    line: 86
+    line: 133
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: e59306cd9053987a529e61bf7e6e4057d2e44454ef00587089fbe20de2a63bee
-    body_sha256: 6f7d435c1def11af420e5ef45b8d27cf30a7cb394748b14b9994aedbbfbc1e89
+    file_sha256: e43603fc118cc8a04e29c7a874b81cab8a0ee20fe502b21e2d0d0d047cf6e0a8
+    body_sha256: 5b82edb99e5d7fffe709b4c4304c7262725654791a9124f3fec8d5c9635cd04b
   - path: *acc11279726
     symbol: orcaflex_load
-    line: 111
+    line: 160
     kind: writer
     what: *ae08252f3a6
     signals: *aa3ea9723a0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: e59306cd9053987a529e61bf7e6e4057d2e44454ef00587089fbe20de2a63bee
-    body_sha256: 56c3ef3b9f1f4aceb193eb1f587d1485752284f8fd447d2fa5150ce2651cc19f
+    file_sha256: e43603fc118cc8a04e29c7a874b81cab8a0ee20fe502b21e2d0d0d047cf6e0a8
+    body_sha256: e0a5b7d70285e477dbca6d9ee0442ca4d9a32ac8da4dfe6aed4754417b72a576
   - path: &a83a4b59805 src/digitalmodel/solvers/orcaflex/yaml_validator.py
     symbol: &a9f3972672d OrcaFlexYAMLValidator._detect_format
-    line: 319
+    line: 456
     kind: writer
     what: *ae08252f3a6
     signals: *a509c5dfbb2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 42bae4e76773548660d4a5d7a4ed7ceac777ba63b72a94daff96b16504ac545d
+    file_sha256: f045ba2d8aa2a8a38939007988ad3516911b650b57c147ac7c4ef25dabab3e99
     body_sha256: 1e3cd65b06b451a792d2d39c9a44367786720f64d7d56b34b796665491330673
   - path: *a83a4b59805
     symbol: &a59323f0dd2 OrcaFlexYAMLValidator._check_singular_section_keys
-    line: 790
+    line: 890
     kind: writer
     what: *ae08252f3a6
     signals: *a509c5dfbb2
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 42bae4e76773548660d4a5d7a4ed7ceac777ba63b72a94daff96b16504ac545d
+    file_sha256: f045ba2d8aa2a8a38939007988ad3516911b650b57c147ac7c4ef25dabab3e99
     body_sha256: d7924e8c5a3175eb8319129a8b161d1eb5015e4e94b227eccd201f11fc3f9a12
 rao-readers-and-orcaflex-converters.21: |
   - path: *aa05a420e72
@@ -1594,13 +1594,13 @@ wave-spectra.23: |
 wind-and-current-force-routes.21: |
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator._extract_configurations
-    line: 104
+    line: 156
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: solvers/orcaflex
-    file_sha256: ad70dd032b272309e58e4a2b896dca80962370ddfd68ffaaa0fac7886d4fd57d
+    file_sha256: 4d703a2e28006ffb67855cc34c2f5f73227e8a7846d68a2ca26e02dd9ad62b00
     body_sha256: c0ca0016d6848e94255ffba89351b6c1afac85b51d184ebdee61f670563fadb6
   - path: *ad661d9ce6f
     symbol: EnvironmentBuilder.build
@@ -1677,24 +1677,24 @@ api-5ct-5l-grade-tables.10: |
 external-solver-batch-run-stacks.8: |
   - path: *ac98a18a574
     symbol: &aa52a1ef721 OrcaFlexModelWrapper.run_static_analysis
-    line: 373
+    line: 380
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 623a089534f3fbfb35d943627479361cab97d2341c552e4594008149304b6daf
+    file_sha256: 4edc4bfeefceb0c63f53da4e47d58160447410ee8ec7d8c09589bec6b62c2a67
     body_sha256: b1d183885ace5ac363efdfc5014690053216e5eb84c451109844bb509af6e9a3
   - path: *ac98a18a574
     symbol: &a6162f576ef OrcaFlexModelWrapper.run_dynamic_simulation
-    line: 450
+    line: 457
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 623a089534f3fbfb35d943627479361cab97d2341c552e4594008149304b6daf
-    body_sha256: 2f71fd703169d00c1a8dbfa6f3db51ed3b6399ca2962a6bbbc70e778309ded5d
+    file_sha256: 4edc4bfeefceb0c63f53da4e47d58160447410ee8ec7d8c09589bec6b62c2a67
+    body_sha256: 701feaa204836fe030fa7b26ff02f0f0bca2d32cfddd198429ce5d8d6521e9b9
   - path: &a011011c5b6 src/digitalmodel/solvers/orcaflex/modular_generator/slay_execution.py
     symbol: write_queue
     line: 91
@@ -1877,13 +1877,13 @@ external-solver-batch-run-stacks.8: |
     body_sha256: f1c663ef3ff2af456955f56f44fe94568615655b5a2adaecd83cdf257f2ac0f6
   - path: src/digitalmodel/solvers/orcaflex/universal/batch_processor.py
     symbol: BatchProcessor._default_processor
-    line: 395
+    line: 397
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 6a386f0a735218026652cd463c3dda75cd010a05d3ca06b33359715e8485a7f3
+    file_sha256: 797318b9e0bda2fab21d69c96f902219c091e06fce04e03a618b13f9fce3c2a8
     body_sha256: 9fe73d5a9cc0bda7b6f9b97262050e69d12818572c0a62c2e7942e9e555ff633
   - path: *aff7592fb92
     symbol: *a29e70fba3d
@@ -1906,12 +1906,12 @@ rejected_candidates.143: |
     families: [*ada1ca9f368]
   - path: *abdb32932f3
     symbol: OrcaFlexConfig
-    line: 326
+    line: 351
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *abdb32932f3
     symbol: OrcaFlexConfig.from_yaml
-    line: 379
+    line: 404
     reason: *a3f2430ac9e
     families: [*a4a6997f7bf]
   - path: src/digitalmodel/solvers/orcaflex/core/exceptions.py
@@ -1931,42 +1931,42 @@ rejected_candidates.143: |
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper.__init__
-    line: 145
+    line: 147
     reason: *a0957e52299
     families: *ae21016381d
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper._check_license
-    line: 189
+    line: 193
     reason: *a0957e52299
     families: *ae21016381d
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper.load_file
-    line: 257
+    line: 261
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper.validate_model
-    line: 308
+    line: 315
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *ac98a18a574
     symbol: *aa52a1ef721
-    line: 373
+    line: 380
     reason: *a0957e52299
     families: [*a4a6997f7bf]
   - path: *ac98a18a574
     symbol: *a6162f576ef
-    line: 450
+    line: 457
     reason: *a0957e52299
     families: [*a4a6997f7bf]
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper.extract_results
-    line: 609
+    line: 629
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *ac98a18a574
     symbol: check_orcaflex_available
-    line: 720
+    line: 741
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: &a68cc72e33e src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py
@@ -2015,42 +2015,42 @@ rejected_candidates.143: |
     families: *af82562913d
   - path: *a22050140ba
     symbol: OrcaflexExampleDownloader.download_all_examples
-    line: 243
+    line: 248
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *a22050140ba
     symbol: OrcaflexExampleDownloader.verify_downloads
-    line: 284
+    line: 289
     reason: *a0957e52299
     families: [*a4a6997f7bf]
   - path: *a22050140ba
     symbol: OrcaflexExampleDownloader.generate_download_report
-    line: 327
+    line: 332
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: &a0dbe56f304 src/digitalmodel/solvers/orcaflex/examples_integration/enhanced_downloader.py
     symbol: EnhancedOrcaflexDownloader.load_manifest
-    line: 68
+    line: 69
     reason: *a0957e52299
     families: [*a4a6997f7bf]
   - path: *a0dbe56f304
     symbol: EnhancedOrcaflexDownloader.save_manifest
-    line: 72
+    line: 73
     reason: *a0957e52299
     families: *af82562913d
   - path: *a0dbe56f304
     symbol: EnhancedOrcaflexDownloader.download_zip_file
-    line: 154
+    line: 155
     reason: *a0957e52299
     families: [*a4a6997f7bf]
   - path: *a0dbe56f304
     symbol: &a014ce87955 EnhancedOrcaflexDownloader.extract_zip_file
-    line: 213
+    line: 214
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: *a0dbe56f304
     symbol: *a014ce87955
-    line: 213
+    line: 214
     reason: *a3f2430ac9e
     families: *af82562913d
   - path: *a0dbe56f304
@@ -2440,27 +2440,27 @@ rejected_candidates.143: |
     families: *abfd1fc8fc7
   - path: *a642b839bd4
     symbol: *a057e8137e3
-    line: 349
+    line: 352
     reason: *a0957e52299
     families: *abfd1fc8fc7
   - path: *a642b839bd4
     symbol: &a9819806c94 OrcaFlexConverterEnhanced._validate_file
-    line: 385
+    line: 388
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67]
   - path: *a642b839bd4
     symbol: *a9819806c94
-    line: 385
+    line: 388
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a642b839bd4
     symbol: OrcaFlexConverterEnhanced._convert_parallel
-    line: 582
+    line: 593
     reason: *a0957e52299
     families: *abfd1fc8fc7
   - path: *a642b839bd4
     symbol: OrcaFlexConverterEnhanced._generate_reports
-    line: 635
+    line: 646
     reason: *a0957e52299
     families: [*ada1ca9f368, *a4a6997f7bf]
   - path: *ad29f394870
@@ -2873,12 +2873,12 @@ rejected_candidates.143: |
     families: [*a4a6997f7bf]
   - path: *acc11279726
     symbol: orcaflex_dump
-    line: 86
+    line: 133
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: *acc11279726
     symbol: orcaflex_load
-    line: 111
+    line: 160
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: *a83a4b59805
@@ -2887,102 +2887,102 @@ rejected_candidates.143: |
     families: [wave-spectra]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator
-    line: 174
+    line: 294
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator.validate_file
-    line: 192
+    line: 312
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator.validate_directory
-    line: 282
+    line: 419
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: *a9f3972672d
-    line: 319
+    line: 450
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: &a37c572453f OrcaFlexYAMLValidator._validate_flat_format
-    line: 349
+    line: 486
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: *a37c572453f
-    line: 349
+    line: 480
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: &a22d7c7ae30 OrcaFlexYAMLValidator._validate_include_format
-    line: 407
+    line: 546
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: *a83a4b59805
     symbol: *a22d7c7ae30
-    line: 407
+    line: 540
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_fragment
-    line: 460
+    line: 599
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
   - path: *a83a4b59805
     symbol: &afb88b6823b OrcaFlexYAMLValidator._validate_environment
-    line: 502
+    line: 628
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: *afb88b6823b
-    line: 502
+    line: 622
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_general
-    line: 540
+    line: 658
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_vessels
-    line: 636
+    line: 754
     families: *af82562913d
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: &af3b75b29b0 OrcaFlexYAMLValidator._validate_line_types
-    line: 688
+    line: 800
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: *af3b75b29b0
-    line: 688
+    line: 794
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_lines
-    line: 716
+    line: 828
     families: [*a4a6997f7bf]
     reason: *aa4e066eaf8
   - path: *a83a4b59805
     symbol: *a59323f0dd2
-    line: 790
+    line: 884
     reason: *a0957e52299
     families: [*ada1ca9f368]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._check_invalid_properties
-    line: 806
+    line: 906
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._check_invalid_properties_recursive
-    line: 816
+    line: 916
     reason: *a0957e52299
     families: [*a7fa80f5c67]
   - path: *a83a4b59805
     symbol: validate_orcaflex_yaml
-    line: 827
+    line: 927
     reason: *a0957e52299
     families: [*ada1ca9f368, *a7fa80f5c67, *a4a6997f7bf]
 rejected_candidates.287: |
@@ -3067,28 +3067,28 @@ rejected_candidates.359: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper
-    line: 134
+    line: 136
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: MockOrcaFlexModel
-    line: 675
+    line: 695
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: MockOrcaFlexModel.SaveData
-    line: 708
+    line: 728
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: check_orcaflex_available
-    line: 720
+    line: 741
     families:
     - *a4a6997f7bf
     disposition: needs_review
@@ -3116,7 +3116,7 @@ rejected_candidates.359: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a0dbe56f304
     symbol: EnhancedOrcaflexDownloader
-    line: 33
+    line: 34
     families:
     - *a4a6997f7bf
     disposition: needs_review
@@ -3459,28 +3459,28 @@ rejected_candidates.359: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/windio_orcaflex.py
     symbol: to_orcaflex
-    line: 225
+    line: 226
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *acc11279726
     symbol: OrcaFlexLoader
-    line: 39
+    line: 40
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *acc11279726
     symbol: OrcaFlexDumper
-    line: 59
+    line: 95
     families:
     - *a4a6997f7bf
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator
-    line: 174
+    line: 294
     families:
     - *a4a6997f7bf
     disposition: needs_review
@@ -3503,49 +3503,49 @@ rejected_candidates.652: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/core/base_classes.py
     symbol: BaseAnalyzer.validate_inputs
-    line: 94
+    line: 98
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/core/base_classes.py
     symbol: BaseProcessor.validate
-    line: 137
+    line: 136
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/core/base_classes.py
     symbol: BaseExtractor.validate_source
-    line: 170
+    line: 169
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *abdb32932f3
     symbol: FileManagementConfig.validate_directory
-    line: 128
+    line: 153
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *abdb32932f3
     symbol: FileManagementConfig.validate_input_files
-    line: 135
+    line: 160
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *abdb32932f3
     symbol: AnalysisConfig.validate_analysis_consistency
-    line: 251
+    line: 276
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *abdb32932f3
     symbol: OrcaFlexConfig.validate_compatibility
-    line: 425
+    line: 450
     families:
     - *a7fa80f5c67
     disposition: needs_review
@@ -3608,7 +3608,7 @@ rejected_candidates.652: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/examples_integration/converter.py
     symbol: YamlConverter.validate_yaml
-    line: 82
+    line: 88
     families:
     - *a7fa80f5c67
     disposition: needs_review
@@ -4588,28 +4588,28 @@ rejected_candidates.652: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
     symbol: validate_starting_shapes
-    line: 115
+    line: 132
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
     symbol: _validate_line
-    line: 185
+    line: 219
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
     symbol: _validate_lengths
-    line: 225
+    line: 259
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/starting_shape_validation.py
     symbol: _validate_endpoints
-    line: 295
+    line: 336
     families:
     - *a7fa80f5c67
     disposition: needs_review
@@ -4700,49 +4700,49 @@ rejected_candidates.652: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: ValidationIssue
-    line: 30
+    line: 32
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: ValidationResult
-    line: 48
+    line: 50
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: *a22d7c7ae30
-    line: 407
+    line: 540
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_wave_trains
-    line: 563
+    line: 681
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_vessel_types
-    line: 589
+    line: 707
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_vessels
-    line: 636
+    line: 754
     families:
     - *a7fa80f5c67
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator._validate_lines
-    line: 716
+    line: 828
     families:
     - *a7fa80f5c67
     disposition: needs_review
@@ -4859,7 +4859,7 @@ rejected_candidates.931: |
 rejected_candidates.1132: |
   - path: *af8102aa2fc
     symbol: _resolve_subfolder
-    line: 33
+    line: 37
     families:
     - *ada1ca9f368
     disposition: needs_review
@@ -4887,28 +4887,28 @@ rejected_candidates.1132: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: OrcaFlexModelWrapper
-    line: 134
+    line: 136
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: MockOrcaFlexModel
-    line: 675
+    line: 695
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: MockOrcaFlexModel.CalculateStatics
-    line: 696
+    line: 716
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *ac98a18a574
     symbol: MockOrcaFlexModel.RunSimulation
-    line: 700
+    line: 720
     families:
     - *ada1ca9f368
     disposition: needs_review
@@ -4943,7 +4943,7 @@ rejected_candidates.1132: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a0dbe56f304
     symbol: EnhancedOrcaflexDownloader
-    line: 33
+    line: 34
     families:
     - *ada1ca9f368
     disposition: needs_review
@@ -5440,7 +5440,7 @@ rejected_candidates.1132: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/universal/batch_processor.py
     symbol: solve_model
-    line: 46
+    line: 47
     families:
     - *ada1ca9f368
     disposition: needs_review
@@ -5482,28 +5482,28 @@ rejected_candidates.1132: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/windio_orcaflex.py
     symbol: to_orcaflex
-    line: 225
+    line: 226
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *acc11279726
     symbol: OrcaFlexLoader
-    line: 39
+    line: 40
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *acc11279726
     symbol: OrcaFlexDumper
-    line: 59
+    line: 95
     families:
     - *ada1ca9f368
     disposition: needs_review
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: *a83a4b59805
     symbol: OrcaFlexYAMLValidator
-    line: 174
+    line: 294
     families:
     - *ada1ca9f368
     disposition: needs_review
@@ -5511,7 +5511,7 @@ rejected_candidates.1132: |
 rejected_candidates.1320: |
   - path: src/digitalmodel/solvers/orcaflex/analysis/comparative.py
     symbol: MooringComparativeAnalysis.analyze_fender_forces
-    line: 298
+    line: 306
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review
@@ -5525,7 +5525,7 @@ rejected_candidates.1320: |
     reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
   - path: src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py
     symbol: get_max_strut_force_config
-    line: 792
+    line: 794
     families:
     - dnv-rp-e305-on-bottom-stability
     disposition: needs_review

@@ -121,8 +121,10 @@ def test_caller_supplied_parameters_need_all_four_and_a_source():
     assert result.skin_friction_kn == pytest.approx(math.pi * 10 * 25)
     assert result.end_bearing_kn == pytest.approx(800 * math.pi / 4)
     assert result.sand_sources == ["site CPT report"]
-    with pytest.raises(TypeError):
-        axial_capacity(1.0, 10.0, [{**layer, "sand_parameters": {"beta": 0.3, "source": "x"}}])
+    # #7103 F8 after-merge read: a numbered ValueError, no longer a bare TypeError.
+    with pytest.raises(ValueError, match=r"layer 1 \(sand\): sand_parameters needs exactly"):
+        axial_capacity(1.0, 10.0, [{**layer, "sand_parameters": {"beta": 0.3, "source": "x"}}],
+                       tip_condition="closed")
     with pytest.raises(ValueError, match="source"):
         SandDesignParameters(0.3, 25.0, 10.0, 800.0, source=" ")
     with pytest.raises(ValueError, match="nq"):

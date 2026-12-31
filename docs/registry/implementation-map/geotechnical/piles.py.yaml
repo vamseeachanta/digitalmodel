@@ -1,65 +1,65 @@
 geotechnics.0: |
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 204
+    line: 208
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ca6a1757c64d28518a6e2472ed4c8a711055eb4b1dec5aef1731ec51bdf3d41b
+    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
     body_sha256: b0217ba130012b38d6ea52763daaba8b14517eefaafa66e8c96d199dd6cb2e7b
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 258
+    line: 262
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ca6a1757c64d28518a6e2472ed4c8a711055eb4b1dec5aef1731ec51bdf3d41b
+    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 281
+    line: 285
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ca6a1757c64d28518a6e2472ed4c8a711055eb4b1dec5aef1731ec51bdf3d41b
+    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 308
+    line: 312
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ca6a1757c64d28518a6e2472ed4c8a711055eb4b1dec5aef1731ec51bdf3d41b
+    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 436
+    line: 458
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ca6a1757c64d28518a6e2472ed4c8a711055eb4b1dec5aef1731ec51bdf3d41b
-    body_sha256: 61b5e0ad7b09d256661bf5253b8009ab3d68b54110af85e7f687ad076b7a78d7
+    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
+    body_sha256: c72234b5aeaecc13db73cb273ce9972b882297132e97db03997c706fe4135af8
     signals: []
 rejected_candidates.259: |
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: validate_pile_inputs
-    line: 38
+    line: 42
     families:
     - geotechnics
     reason: Input range check; no pile capacity is calculated.
 rejected_candidates.562: |
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: validate_pile_inputs
-    line: 38
+    line: 42
     families:
     - irregular-frequency-treatment
     disposition: needs_review
