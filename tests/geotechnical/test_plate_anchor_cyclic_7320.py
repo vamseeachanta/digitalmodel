@@ -13,6 +13,7 @@ import pytest
 from digitalmodel.geotechnical.plate_anchor_cyclic import (
     PARTIAL_FACTORS,
     characteristic_cyclic_loading_factor,
+    cyclic_loading_factor_roots,
     cyclic_loading_factor,
     design_line_tension,
     drammen_coefficients,
@@ -182,7 +183,46 @@ def test_g_negative_at_both_ends_is_not_called_rootless():
     assert g(0.0) == pytest.approx(-0.033670, abs=1e-6)
     assert g(0.4) == pytest.approx(0.016998, abs=1e-6)
     assert g(1.0) == pytest.approx(-0.014290, abs=1e-6)
-    with pytest.raises(ValueError, match="no root or more than one") as caught:
+    with pytest.raises(ValueError, match="more than one") as caught:
         characteristic_cyclic_loading_factor(
             design_mean_tension_kn=1100.0, design_tension_kn=1115.0, **inputs)
     assert "not established" in str(caught.value)
+
+
+def test_three_roots_are_refused_not_resolved_to_the_passing_one():
+    # Follow-up on aceengineer-website#660 (#7320, 30 Dec 2026): Td,mean 1,100 kN, Td 1,250 kN,
+    # Neqv 5, Ucy0 0.07, OCR 29. x = 0.88 Ucy(x) has three roots in [0, 1]; for Rs 2,000 kN
+    # and gamma_m 1.40 they give Rd 207.776, 678.798 and 1,455.710 kN, of which only the
+    # highest passes Rd - Td >= 0. A converged fixed point must not hide the other two.
+    ratio = 1100.0 / 1250.0
+    roots = cyclic_loading_factor_roots(
+        design_mean_tension_kn=1100.0, design_tension_kn=1250.0, neqv=5.0, ucy0=0.07, ocr=29.0)
+    assert roots == pytest.approx([0.127990, 0.418140, 0.896717], abs=1e-6)
+    rd = [2000.0 * (x / ratio) / 1.40 for x in roots]
+    assert rd == pytest.approx([207.776, 678.798, 1455.710], abs=1e-3)
+    with pytest.raises(ValueError, match="more than one") as caught:
+        characteristic_cyclic_loading_factor(
+            design_mean_tension_kn=1100.0, design_tension_kn=1250.0, neqv=5.0, ucy0=0.07,
+            ocr=29.0)
+    assert "not established" in str(caught.value)
+
+
+def test_two_close_crossings_missed_by_a_uniform_grid_are_found():
+    # At Ucy0 = 0.092775534 the first two crossings lie inside (0.267, 0.268); a uniform
+    # grid of 1,000 steps misses both. The check must still see three roots and refuse.
+    kwargs = dict(design_mean_tension_kn=1100.0, design_tension_kn=1250.0, neqv=5.0, ocr=29.0)
+    roots = cyclic_loading_factor_roots(ucy0=0.092775534, **kwargs)
+    assert len(roots) == 3
+    assert 0.267 < roots[0] < roots[1] < 0.268
+    with pytest.raises(ValueError, match="more than one"):
+        characteristic_cyclic_loading_factor(ucy0=0.092775534, **kwargs)
+
+
+def test_single_root_is_accepted_after_the_uniqueness_check():
+    # At Ucy0 = 0.092775554 the close pair has gone: the single root is near 0.900421714.
+    kwargs = dict(design_mean_tension_kn=1100.0, design_tension_kn=1250.0, neqv=5.0, ocr=29.0)
+    assert cyclic_loading_factor_roots(ucy0=0.092775554, **kwargs) == pytest.approx(
+        [0.900421714], abs=1e-8)
+    result = characteristic_cyclic_loading_factor(ucy0=0.092775554, **kwargs)
+    assert result.tau_ratio == pytest.approx(0.900421714, abs=1e-8)
+    assert "unique" in result.uniqueness
