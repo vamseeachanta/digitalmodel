@@ -14,12 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/structural/fatigue"
+REVIEWED_REVISION = "13233f892e8880f3adc4f145e8d87bb240929c11"
 SPEC = kit.ReportSpec(
     slug="fatigue",
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="13233f892e8880f3adc4f145e8d87bb240929c11",
+    reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -104,7 +105,8 @@ SPEC = kit.ReportSpec(
               "Record main commit 108c064c81 for revision O after the squash merge of #8738. "
               "The bound package and worked results are unchanged."},
              {"revision": "Q", "date": "2026-12-29", "change":
-              "Reviewed source revision 00f7863b5f includes audit 036. Rainflow "
+              "Branch commit 00f7863b5f includes audit 036. It was merged at "
+              f"https://github.com/vamseeachanta/digitalmodel/commit/{REVIEWED_REVISION}. Rainflow "
               "rejects masked samples and warns when omitting floating NaN or "
               "infinity, including in object histories. Histograms retain single "
               "ranges and clear prior counts. Mean stress extraction applies the "

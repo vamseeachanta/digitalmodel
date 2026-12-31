@@ -6,7 +6,7 @@ containing equipment) is procured against a discrete **rated working pressure**
 (P-T) rating envelope.  Before a tree can be installed on a well its rating must
 *contain* the well's design conditions: the maximum sustained pressure it will
 see at the wellhead (typically the shut-in tubing-head pressure, SITHP, including
-any specified design margin) and the maximum/minimum flowing temperatures.
+any specified design margin) and the full equipment exposure range, including ambient conditions.
 
 This module provides the deterministic envelope check (no solver, no proprietary
 data): given a tree's API 6A rating and the well design conditions, decide whether
@@ -27,13 +27,13 @@ ranges):
     S: [  0, 140]   T: [  0, 180]   U: [  0, 250]   V: [ 35, 250]
     X: [  0, 350]   Y: [  0, 650]                                        (2)
 
-Within its rated temperature class the equipment is qualified to hold its full
-RWP (API 6A does not derate the RWP inside the rated class; instead a higher
-temperature requires selecting a higher temperature class).  The tree is
-**pressure-adequate** when the well design pressure (with margin already applied
-by the caller) does not exceed the RWP:
+Temperature class alone does not establish pressure capacity at elevated
+temperature. For X and Y require an equipment-specific qualified pressure
+over the exposure range. Use the lower of that pressure and the nominal RWP
+as the pressure limit. Other classes use nominal RWP unless a lower qualified
+pressure is supplied.
 
-    p_design <= RWP                                            (PRESSURE OK)  (3)
+    p_design <= limit                                            (PRESSURE OK)  (3)
 
 The tree is **temperature-adequate** when the well's design temperature range is
 contained within the class envelope:
@@ -43,8 +43,8 @@ contained within the class envelope:
 The tree **passes** the API 17D envelope check when both (3) and (4) hold.  The
 pressure margin and utilisation are:
 
-    margin      = RWP - p_design                                          (5)
-    utilisation = p_design / RWP                                          (6)
+    margin      = limit - p_design                                          (5)
+    utilisation = p_design / limit                                          (6)
 
 A full FEA / material-qualification (API 6A PSL/PR levels, load-case combination
 with bending and external pressure) is deferred (see package docstring); this is
@@ -99,13 +99,13 @@ class TreeRatingResult:
     t_class_min, t_class_max:
         Operating-temperature envelope of the class (deg F).
     pressure_ok:
-        ``True`` when ``p_design <= rwp`` (eq. 3).
+        ``True`` when ``p_design <= limit`` (eq. 3).
     temperature_ok:
         ``True`` when the well temperature range is contained (eq. 4).
     margin:
-        Spare pressure ``rwp - p_design`` (psi); negative => under-rated (eq. 5).
+        Spare pressure ``limit - p_design`` (psi); negative => under-rated (eq. 5).
     utilisation:
-        ``p_design / rwp`` (<= 1.0 means pressure-adequate) (eq. 6).
+        ``p_design / limit`` (<= 1.0 means pressure-adequate) (eq. 6).
     passed:
         ``True`` only when both ``pressure_ok`` and ``temperature_ok``.
     """
@@ -132,6 +132,7 @@ def select_rated_working_pressure(p_design: float) -> int:
     ValueError
         If ``p_design`` is negative or exceeds the highest API 6A rating.
     """
+    p_design = _v.finite("p_design", p_design)
     if p_design < 0.0:
         raise ValueError(f"p_design must be >= 0, got {p_design!r}")
     for rwp in API_6A_RATED_WORKING_PRESSURES_PSI:
@@ -149,6 +150,8 @@ def tree_rating_check(
     temperature_class: str,
     t_well_min: float,
     t_well_max: float,
+    *,
+    qualified_pressure_psi: float | None = None,
 ) -> TreeRatingResult:
     """Check a subsea tree's API 6A / 17D P-T rating against well conditions.
 
@@ -164,8 +167,10 @@ def tree_rating_check(
         API 6A temperature-class designator (one key of
         :data:`API_6A_TEMPERATURE_CLASSES_F`), case-insensitive.
     t_well_min, t_well_max:
-        Minimum and maximum well design temperatures (deg F); ``t_well_min``
-        must not exceed ``t_well_max``.
+        Minimum and maximum credible equipment exposures (deg F), including
+        ambient, shutdown and flowing temperatures.
+    qualified_pressure_psi:
+        Qualified pressure over those exposures (psi), required for X and Y.
 
     Returns
     -------
@@ -178,9 +183,10 @@ def tree_rating_check(
         On a negative ``p_design``, an RWP not in the API 6A list, an unknown
         temperature class, or ``t_well_min > t_well_max``.
     """
-    _v.finite("p_design", p_design)
-    _v.finite("t_well_min", t_well_min)
-    _v.finite("t_well_max", t_well_max)
+    t_well_min = _v.finite("t_well_min", t_well_min)
+    t_well_max = _v.finite("t_well_max", t_well_max)
+    rwp = _v.finite("rwp", rwp)
+    p_design = _v.finite("p_design", p_design)
     if p_design < 0.0:
         raise ValueError(f"p_design must be >= 0, got {p_design!r}")
     if rwp not in API_6A_RATED_WORKING_PRESSURES_PSI:
@@ -188,6 +194,8 @@ def tree_rating_check(
             f"rwp {rwp!r} is not an API 6A rated working pressure "
             f"{API_6A_RATED_WORKING_PRESSURES_PSI}"
         )
+    if not isinstance(temperature_class, str):
+        raise ValueError("temperature class must be a string")
     cls = temperature_class.upper()
     if cls not in API_6A_TEMPERATURE_CLASSES_F:
         raise ValueError(
@@ -201,16 +209,21 @@ def tree_rating_check(
 
     t_class_min, t_class_max = API_6A_TEMPERATURE_CLASSES_F[cls]
 
-    pressure_ok = within_limit(p_design, rwp)                                  # eq. (3)
+    if cls in ("X", "Y") and qualified_pressure_psi is None:
+        raise ValueError("qualified_pressure_psi is required for X and Y equipment")
+    limit = rwp
+    if qualified_pressure_psi is not None:
+        limit = min(rwp, _v.positive("qualified_pressure_psi", qualified_pressure_psi))
+    pressure_ok = within_limit(p_design, limit)                                  # eq. (3)
     temperature_ok = (within_limit(t_class_min, t_well_min)) and (
         within_limit(t_well_max, t_class_max)
     )                                                              # eq. (4)
-    margin = rwp - p_design                                        # eq. (5)
-    utilisation = p_design / rwp if rwp else float("inf")          # eq. (6)
+    margin = limit - p_design                                        # eq. (5)
+    utilisation = p_design / limit                                   # eq. (6)
     passed = pressure_ok and temperature_ok
 
     return TreeRatingResult(
-        rwp=rwp,
+        rwp=int(rwp),
         temperature_class=cls,
         t_class_min=t_class_min,
         t_class_max=t_class_max,
