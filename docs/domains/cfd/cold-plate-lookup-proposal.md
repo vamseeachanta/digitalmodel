@@ -1,0 +1,47 @@
+# Proposal: cold-plate lookup table from HT-05 and HT-06
+
+**Answer.** A table of cold-plate thermal resistance and pressure drop against flow, fin pitch and heat flux needs about 98 runs and about 25 solver-hours on 4 ranks. 75 of the runs are porous-model runs, and 23 are resolved runs that anchor and check them. This is a proposal: no run has been made. It should start only after two conditions are met. First, HT-05 meets its limits on the fine grid. Second, the resolved pressure-drop grid study of HT-06 has enough cells across a channel (Section 3).
+
+## 1. What the table gives
+
+| Axis | Values | Count |
+|---|---|---:|
+| Flow | 0.5, 1.0, 1.5, 2.0, 3.0 L/min | 5 |
+| Fin pitch (channel : fin = 3 : 2, as HT-06) | 0.4, 0.5, 0.6, 0.8, 1.0 mm | 5 |
+| Heat flux over the die footprint | 50, 100, 150 W/cm² | 3 |
+
+Table 1. Axes. Fin height 3.000 mm, base 2.000 mm, fin block 40 mm long, manifold and die footprint as in HT-06.
+
+Outputs at each point:
+- mean and maximum heater-to-inlet resistance (K/W);
+- port-to-port pressure drop and fin-block pressure drop (Pa);
+- busiest-channel flow share;
+- heat balance.
+
+The table is delivered as a CSV file with a linear interpolation function, and a held-out check states the interpolation error.
+
+**Heat flux only matters with temperature-dependent water.** HT-05 and HT-06 use constant water properties. With constant properties, resistance and pressure drop do not depend on heat flux, so the third axis would add no information. The table should use the viscosity and conductivity fits of HT-03. In HT-03, fixing them at the inlet temperature raised the channel pressure drop by 28 to 97 % (HT-03 README, Table 5a).
+
+## 2. Runs and hours
+
+| Block | Runs | Basis for the hours | Solver-hours |
+|---|---:|---|---:|
+| Porous sweep: every pitch, flow and heat flux | 75 | HT-06 porous fine grid: 0.29 million cells, 1500 iterations at 0.45 µs per cell-iteration, about 0.05 h a run | 4 |
+| Resolved anchors: pitches 0.4, 0.6 and 1.0 mm at 0.5 and 3.0 L/min, 100 W/cm², three grids each | 18 | three grids of about 1.1, 2.5 and 5 million cells, 1000 iterations each from the next coarser grid, at 1.0 µs per cell-iteration (HT-06 resolved: 0.6 to 1.2) | 14 |
+| Held-out resolved checks at off-grid points, fine grid only | 5 | about 1.4 h each | 7 |
+| **Total** | **98** | | **25** |
+
+Table 2. Run plan, 4 ranks per run. The hours are estimates scaled from the measured HT-06 rates, not measurements.
+
+The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah and London friction and K(∞), Stephan heat transfer). None is fitted to the resolved runs. A pitch passes when the porous model is within 5 % of its resolved anchor on resistance and pressure drop at both flows.
+
+## 3. Conditions before running
+
+- **HT-05 passes on the fine grid.** It is the check of the resolved method against theory (runs/ht-05-gpu-cold-plate).
+- **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6 or 9 cells across a channel loses 12.9, 6.3 and 2.9 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). HT-06's resolved grids (4, 6, 8 across) carry the same deficit: −13.7, −7.2 and −4.4 % for its 0.3 mm channel. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
+- **The measured accuracy is stated with the table.** On the one measured water case (HT-03), this method's thermocouple temperatures are 1 to 14 % high and its pressure drop 23 to 29 % high. Neither miss has an identified cause. Until a measured cold-plate curve is available, the table is a model-to-model product and carries that band.
+
+## Continual improvement
+
+- Replace the resolved anchors with a vendor or laboratory flow-resistance curve as soon as one is public in usable form; the table then becomes a validated product.
+- Add a fourth axis, the fin height, only after the first table is used and a design question needs it.

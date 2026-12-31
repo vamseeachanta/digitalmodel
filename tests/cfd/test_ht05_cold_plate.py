@@ -65,3 +65,21 @@ def test_heat_enters_the_die_only(tmp_path):
     assert "Q constant 350.0;" in (tmp_path / "0.orig/die/T").read_text()
     for region in ("tim", "copper", "water"):
         assert "Q constant" not in (tmp_path / "0.orig" / region / "T").read_text()
+
+
+cf = importlib.import_module("ht05_closed_form")
+
+
+def test_closed_form_matches_shah_and_london():
+    """The series and the converged FV stencil reproduce the textbook duct values (aspect ratio 0.2)."""
+    assert cf.series_f_re(0.2) == pytest.approx(19.07, abs=0.01)
+    assert cf.fv_nu_h1(0.6, 3.0, 20, 100) == pytest.approx(cf.nu_h1_polynomial(0.2), rel=4e-3)
+    assert cf.fv_ratio(0.6, 3.0, 20, 100) == pytest.approx(1.0, abs=6e-3)
+
+
+def test_coarse_grid_deficit_is_the_stencil():
+    """Four cells across the channel: friction 12.9 % low and Nusselt number 6.5 % high, developed flow."""
+    n = CFG["grids"]["coarse"]
+    assert 100 * (1 / cf.fv_ratio(0.6, 3.0, n["channel"], n["height"]) - 1) == pytest.approx(-12.92, abs=0.01)
+    nu = cf.fv_nu_h1(0.6, 3.0, n["channel"], n["height"])
+    assert 100 * (nu / cf.nu_h1_polynomial(0.2) - 1) == pytest.approx(6.48, abs=0.01)
