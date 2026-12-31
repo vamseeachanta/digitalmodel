@@ -4,7 +4,8 @@
 
 Equations read from FHWA-SA-91-048, COM624P Laterally Loaded Pile Analysis
 Program for the Microcomputer, Version 2.0 (Federal Highway Administration,
-August 1993; public domain), "Response of Stiff Clay below the Water
+August 1993, via ROSA P,
+reproduction subject to approval per p. 2), "Response of Stiff Clay below the Water
 Surface", pp. 328-333, which cites Reese, Cox and Koop (1975), OTC 2312.
 OTC 2312 itself was not read; its equation numbers are not established.
 
@@ -92,6 +93,8 @@ def reese_1975_stiff_clay_static_py(
     gamma = _number(soil.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3")
     eps50 = _number(soil.eps50, "eps50", positive=True)
     a_s = _number(soil.a_s, "a_s", positive=True)
+    if a_s > 1.0:
+        raise ValueError("a_s must not exceed 1 (FHWA-SA-91-048, Fig. 3.7)")
     k = _number(soil.k_kn_m3, "k_kn_m3", positive=True)
     ca = _number(su if average_su_kpa is None else average_su_kpa, "average_su_kpa",
                  positive=True)

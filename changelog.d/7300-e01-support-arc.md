@@ -1,0 +1,1 @@
+- Derive the E01 explicit support circle from seven centreline stations and carry the original S-lay roller pitch and heading into generated vessel supports (#7300).

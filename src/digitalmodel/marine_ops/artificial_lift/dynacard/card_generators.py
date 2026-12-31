@@ -1034,6 +1034,7 @@ def surface_card_from_pump_card(
         MIN_CARD_SAMPLES,
         build_coefficients,
         build_simulation,
+        stroke_turns,
     )
 
     pump_position_m = np.asarray(pump_card.position, dtype=np.float64) * U.IN2M
@@ -1073,11 +1074,7 @@ def surface_card_from_pump_card(
         viscosity=viscosity_cp * 1.0e-3,
     )
 
-    # The grid depends on the surface card only through the index at which the
-    # stroke turns around, which selects upstroke from downstroke damping. Seed
-    # that with the pump card and iterate to a fixed point: the card is
-    # self-consistent once the turnaround read off the card we produced is the
-    # one that was used to produce it.
+    # Iterate until both surface reversals match the damping used in the march.
     guess_position, guess_load = pump_position_m, pump_load_n
     surface_position = surface_load = None
 
@@ -1119,12 +1116,7 @@ def surface_card_from_pump_card(
             np.all(np.isfinite(surface_position)) and np.all(np.isfinite(surface_load))
         ):
             raise ValueError("forward march produced a nonfinite surface card")
-        # Match build_simulation's exact discrete turnaround convention,
-        # including a plateau maximum. No fitted tolerance is involved.
-        turnaround = int(np.mean(np.flatnonzero(
-            surface_position == np.max(surface_position)
-        )))
-        if turnaround == sim.up_dn:
+        if stroke_turns(surface_position) == (sim.up_dn, sim.dn_up):
             break
         guess_position, guess_load = surface_position, surface_load
     else:

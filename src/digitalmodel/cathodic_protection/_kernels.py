@@ -76,14 +76,14 @@ COUNT_RELATIVE_TOLERANCE: Final = 1e-12
 
 def _require_positive(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not > 0."""
-    if not math.isfinite(value) or value <= 0.0:
+    if validate.finite(name, value) <= 0.0:
         raise ValueError(f"{name} must be a positive finite number, got {value!r}")
     return value
 
 
 def _require_non_negative(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not >= 0."""
-    if not math.isfinite(value) or value < 0.0:
+    if validate.finite(name, value) < 0.0:
         raise ValueError(
             f"{name} must be a non-negative finite number, got {value!r}"
         )
@@ -92,7 +92,7 @@ def _require_non_negative(name: str, value: float) -> float:
 
 def _require_fraction(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not in (0, 1]."""
-    if not math.isfinite(value) or value <= 0.0 or value > 1.0:
+    if validate.finite(name, value) <= 0.0 or value > 1.0:
         raise ValueError(f"{name} must be in (0, 1], got {value!r}")
     return value
 
@@ -137,7 +137,9 @@ def anode_mass(
     capacity_Ah_kg: float,
     utilisation: float,
 ) -> float:
-    """Net anode mass ``M_a = I_cm * t_f * 8760 / (u * epsilon)`` (B401 Eq. 2).
+    """Net anode mass ``M_a = I_cm * t_f * 8760 / (u * epsilon)`` (assumed B401 Eq. 2).
+
+    All inputs must be finite real scalars.
 
     Parameters
     ----------
@@ -155,13 +157,11 @@ def anode_mass(
     float
         Required net anode mass [kg].
     """
-    _require_non_negative("I_mean_A", I_mean_A)
-    _require_positive("life_years", life_years)
-    _require_positive("capacity_Ah_kg", capacity_Ah_kg)
-    _require_fraction("utilisation", utilisation)
-    return anode_mass_from_current_years(
-        I_mean_A * life_years, capacity_Ah_kg, utilisation
-    )
+    current = validate.non_negative("I_mean_A", I_mean_A)
+    life = validate.positive("life_years", life_years)
+    capacity = validate.positive("capacity_Ah_kg", capacity_Ah_kg)
+    fraction = validate.in_range("utilisation", utilisation, 0, 1, low_inclusive=False)
+    return anode_mass_from_current_years(current * life, capacity, fraction)
 
 
 def anode_mass_from_current_years(
@@ -184,14 +184,17 @@ def anode_mass_from_current_years(
 def mass_consumed(I_mean_A: float, elapsed_years: float, capacity_Ah_kg: float) -> float:
     """Metal consumed ``I * t * 8760 / epsilon`` [kg] at a mean current.
 
+    Finite real inputs require nonnegative current [A] and elapsed time
+    [years] and positive capacity [Ah/kg].
+
     This is the alloy actually dissolved (Faraday), *not* the design mass
     requirement: the utilisation factor bounds the usable fraction
     ``M * u`` of the installed mass and must not divide the consumption.
     """
-    _require_non_negative("I_mean_A", I_mean_A)
-    _require_non_negative("elapsed_years", elapsed_years)
-    _require_positive("capacity_Ah_kg", capacity_Ah_kg)
-    return I_mean_A * elapsed_years * HOURS_PER_YEAR / capacity_Ah_kg
+    current = validate.non_negative("I_mean_A", I_mean_A)
+    elapsed = validate.non_negative("elapsed_years", elapsed_years)
+    capacity = validate.positive("capacity_Ah_kg", capacity_Ah_kg)
+    return current * elapsed * HOURS_PER_YEAR / capacity
 
 
 def coating_breakdown_linear(a: float, b: float, t_years: float) -> float:
@@ -372,10 +375,14 @@ def parallel_resistance(branch_resistances_ohm: list[float]) -> float:
 def conservative_metallic_drop(
     resistance_per_m_ohm: float, demand_per_m_A: float, length_m: float
 ) -> float:
-    """Conservative F103 Eq. (15) drop ``R' * q * L**2`` [V]."""
-    resistance = _require_non_negative("resistance_per_m_ohm", resistance_per_m_ohm)
-    demand = _require_non_negative("demand_per_m_A", demand_per_m_A)
-    length = _require_non_negative("length_m", length_m)
+    """Metallic drop ``R' * q * L**2`` [V] (assumed F103 Eq. (15)).
+
+    Resistance [ohm/m], demand [A/m] and length [m] must be finite,
+    nonnegative real scalars.
+    """
+    resistance = validate.non_negative("resistance_per_m_ohm", resistance_per_m_ohm)
+    demand = validate.non_negative("demand_per_m_A", demand_per_m_A)
+    length = validate.non_negative("length_m", length_m)
     return resistance * demand * length**2
 
 

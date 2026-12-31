@@ -72,6 +72,7 @@ never raises: the run completes so the report can show the failing design.
 from __future__ import annotations
 
 import math
+import operator
 import warnings
 from collections.abc import Collection, Iterator, Mapping
 from datetime import date
@@ -81,6 +82,7 @@ from loguru import logger
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import (
+    ASSUMED_LOCATOR,
     DEFAULT_EDITION,
     DEFAULT_F103_EDITION,
     Edition,
@@ -145,6 +147,7 @@ from digitalmodel.cathodic_protection.pipeline_anode_bank import (
     design_anode_bank_cp,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 KEY_B401: Final = "DNV_RP_B401_offshore"
@@ -219,6 +222,7 @@ _ZONE_BY_NAME: Final[dict[str, ExposureZone]] = {
 
 _BARE_COATING: Final = "bare"
 _DEFAULT_COATING: Final = "III"
+DEFAULT_B401_SEAWATER_TEMPERATURE_C: Final = 10.0
 
 _MATERIAL_BY_NAME: Final[dict[str, AnodeMaterial]] = {
     "aluminium": AnodeMaterial.ALUMINIUM,
@@ -285,10 +289,15 @@ def _require(section: Mapping[str, Any], key: str, where: str) -> Any:
 
 
 def _positive(value: Any, name: str) -> float:
-    val = _number(value, name)
-    if val <= 0.0:
-        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
-    return val
+    """Require a finite positive real quantity, including NumPy real scalars.
+
+    A wrong type (boolean, None, text, complex, timedelta) is reported as the
+    ValueError every other project-input check raises.
+    """
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _lookup(table: Mapping[str, Any], raw: Any, what: str) -> Any:
@@ -339,7 +348,7 @@ def _set_status(
 def _b401_zones(
     structure: Mapping[str, Any],
 ) -> list[tuple[str, str, str, StructuralZone]]:
-    """``(zone_id, base_zone, coating_category, StructuralZone)`` per YAML zone."""
+    """Read zones with finite positive steel areas and nonnegative depths."""
     raw_zones = structure.get("zones") or []
     if not raw_zones:
         raise ValueError("inputs.structure.zones is required and must not be empty")
@@ -359,21 +368,21 @@ def _b401_zones(
         if exposure is ExposureZone.CONCRETE_EMBEDDED:
             area_kwargs = {
                 "surface_area_m2": z.get("area_m2"),
-                "reinforcement_area_m2": _number(
-                    _require(z, "reinforcement_area_m2", f"structure.zones[{zone_id}]"), "reinforcement_area_m2"
+                "reinforcement_area_m2": validate.positive(
+                    "reinforcement_area_m2", _require(z, "reinforcement_area_m2", f"structure.zones[{zone_id}]")
                 )
             }
         else:
             area_kwargs = {
-                "surface_area_m2": _number(
-                    _require(z, "area_m2", f"structure.zones[{zone_id}]"), "area_m2"
+                "surface_area_m2": validate.positive(
+                    "area_m2", _require(z, "area_m2", f"structure.zones[{zone_id}]")
                 ),
                 "reinforcement_area_m2": z.get("reinforcement_area_m2"),
             }
         zone = StructuralZone(
             zone_name=zone_id,
             exposure_zone=exposure,
-            depth_m=_number(z.get("depth_m", 0.0), "depth_m"),
+            depth_m=validate.non_negative("depth_m", z.get("depth_m", 0.0)),
             anode_family=z.get("anode_family"),
             **area_kwargs,
         )
@@ -474,7 +483,7 @@ def _published_densities(
     breakdown: dict[str, Any],
     draws_cp_current: bool = True,
 ) -> dict[str, str] | None:
-    """Apply cited effective phase densities without a second coating factor."""
+    """Apply three finite nonnegative cited densities to bare zones."""
     values = raw.get("effective_current_density_A_m2")
     if values is None:
         return None
@@ -484,12 +493,7 @@ def _published_densities(
     if raw.get("coating_category") != "bare":
         raise ValueError("published effective density requires unity coating breakdown")
     for phase in ("initial", "mean", "final"):
-        value = values[phase]
-        if isinstance(value, bool):
-            raise ValueError("published density must be a finite non-negative number")
-        number = float(value)
-        if not math.isfinite(number) or number < 0:
-            raise ValueError("published density must be a finite non-negative number")
+        number = validate.non_negative(f"published {phase} density", values[phase])
         if number > 0 and not draws_cp_current:
             raise ValueError(
                 f"zone {raw.get('zone')!r} draws no CP current (B401 gives no design "
@@ -552,7 +556,7 @@ def _b401_zone_rows(
 def _connected_allowances(
     structure: Mapping[str, Any], family_names: Collection[str] = ()
 ) -> tuple[float, dict[str, float], list[dict[str, Any]]]:
-    """Sum cited connected-item allowances with one declared phase interpretation."""
+    """Sum cited loads with positive integer counts and positive finite amperes per item."""
     raw = structure.get("connected_current_allowances", [])
     if not isinstance(raw, list):
         raise ValueError("connected current allowances must be a list")
@@ -563,9 +567,11 @@ def _connected_allowances(
         if not isinstance(item, Mapping):
             raise ValueError("connected current allowance must be a mapping")
         source = _public_input_source(item.get("source"))
-        count = item.get("count")
-        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
-            raise ValueError("connected allowance count must be a positive integer")
+        try:
+            validate.positive("connected allowance count", item.get("count"))
+            count = operator.index(item["count"])
+        except TypeError as exc:
+            raise ValueError("connected allowance count must be a positive integer") from exc
         current_each = item.get("current_A_each")
         if isinstance(current_each, bool):
             raise ValueError("connected current allowance current_A_each must be a number, not a boolean")
@@ -778,6 +784,12 @@ def _b401_anode_geometry(
 
 
 def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Route B401 inputs and evaluate the single-family design.
+
+    Life, resistivity, anode dimensions, mass and density are positive finite
+    reals. Temperature is finite, utilisation is in (0, 1) and an installed
+    count is a positive integer. An omitted count uses the mass requirement.
+    """
     inputs = _section(cfg, "inputs")
     if (
         inputs.get("components") is not None
@@ -827,7 +839,10 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     design_life = _positive(
         design_data.get("design_life", 25.0), "design_data.design_life"
     )
-    temp_c = _number(environment.get("seawater_temperature_C", 10.0), "seawater_temperature_C")
+    temp_c = validate.finite(
+        "inputs.environment.seawater_temperature_C",
+        environment.get("seawater_temperature_C", DEFAULT_B401_SEAWATER_TEMPERATURE_C),
+    )
     rho = _positive(
         environment.get(
             "seawater_resistivity_ohm_m", DEFAULT_SEAWATER_RESISTIVITY_OHM_M
@@ -881,7 +896,11 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(
             "inputs.anode.utilization_factor must be a number, not a boolean"
         )
-    geometry = _b401_anode_geometry(anode, None if u_in is None else float(u_in), edition)
+    if "utilization_factor" in anode:
+        u_in = validate.in_range(
+            "inputs.anode.utilization_factor", u_in, 0, 1, low_inclusive=False, high_inclusive=False
+        )
+    geometry = _b401_anode_geometry(anode, u_in, edition)
     u, u_source, u_cv = geometry.utilization
     if u_cv is not None:
         req_cited.append(u_cv)
@@ -890,7 +909,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     total_mass = kernel.anode_mass(total_mean, design_life, capacity.value, u)
     n_mass = kernel.anode_count(total_mass, m_a)
 
-    # Sec. 7.8 current-output checks: fresh anode -> N_initial, depleted -> N_final
+    # Current-output checks: fresh anode -> N_initial, depleted -> N_final
     delta_E = design_driving_voltage(material, edition)
     _cite(citations, delta_E)
     R_initial, R_final = geometry.resistances(rho)
@@ -902,15 +921,14 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     governing = governing_case(n_mass, n_initial, n_final)
 
     # The count verified: the installed count when given, else the mass count
-    count_in = anode.get("count")
-    if count_in is None:
+    if "count" not in anode:
         n_verified = n_mass
         count_source = "mass"
     else:
-        count = _positive(count_in, "inputs.anode.count")
-        if not count.is_integer():
-            raise ValueError("inputs.anode.count must be an integer")
-        n_verified = int(count)
+        count_in = _positive(anode["count"], "inputs.anode.count")
+        if not count_in.is_integer():
+            raise ValueError("inputs.anode.count must be a positive integer")
+        n_verified = int(count_in)
         count_source = "input"
     initial_ok = within_limit(total_initial, n_verified * I_a_initial)
     final_ok = within_limit(total_final, n_verified * I_a_final)
@@ -920,7 +938,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     anode_req = {
         "total_mass_kg": round(total_mass, 3),
         "anode_count": n_mass,
-        "individual_mass_kg": round(m_a, 2),
+        "individual_mass_kg": m_a,
         "anode_material": material_name,
         "anode_type": type_name,
         "electrochemical_capacity_Ah_kg": capacity.value,
@@ -989,8 +1007,8 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
 
     if adequate:
         reason = (
-            f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) meet the "
-            f"mass requirement ({total_mass:.0f} kg) and the initial "
+            f"{n_verified} x {m_a:.12g} kg {type_name} anodes ({count_source}) meet the "
+            f"mass requirement ({round(total_mass, 3):.12g} kg) and the initial "
             f"({total_initial:.1f} A) and final ({total_final:.1f} A) current demands"
         )
     else:
@@ -1003,11 +1021,12 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
             )
             if not ok
         ]
+        output_clause = f"4.8 {ASSUMED_LOCATOR}" if edition == "2021" else "7.8"
         reason = (
-            f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) fail the "
+            f"{n_verified} x {m_a:.12g} kg {type_name} anodes ({count_source}) fail the "
             f"{', '.join(failing)} check(s); the {governing} case governs: "
             f"N_mass={n_mass}, N_initial={n_initial}, N_final={n_final}; "
-            f"install {recommended} anodes (B401 Sec. 7.8)"
+            f"install {recommended} anodes (B401 Sec. {output_clause})"
         )
     _set_status(
         cfg,
@@ -1032,19 +1051,21 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
 def _f103_field_joint_coating(
     fj_name: Any, infill: Any, edition: F103Edition
 ) -> FieldJointCoating | FieldJointCoating2019:
-    """Map ``pipeline.field_joint_coating`` (+ ``field_joint_infill``) for the edition.
+    """Resolve text identifiers for the selected edition.
 
-    The edition is resolved first: 2010 uses the Table A.2 ids of
-    :class:`FieldJointCoating`; 2019 uses the DNVGL-RP-F102 (2011) ids of the
-    Table A-2 (:func:`resolve_field_joint_coating_2019`), where an id whose
-    row splits by infill (3A FBE) requires ``field_joint_infill``. No
-    ``field_joint_coating`` keeps the bare-steel ``none`` row of either edition.
+    Omitted coating means uncoated steel. For 2010, Table A.2 has one
+    uncoated row for several infills, so the input retains the infill.
+    For 2019, the resolved coating member already identifies the infill.
     """
-    if fj_name is None:
-        return FieldJointCoating.NONE
-    name = str(fj_name)
+    name = "none" if fj_name is None else fj_name
+    if not isinstance(name, str) or (infill is not None and not isinstance(infill, str)):
+        raise ValueError("field_joint_coating and field_joint_infill must be text")
+    if name.strip().lower() == "none":
+        name = "none"
+        if infill is None or infill == "none":
+            return FieldJointCoating.NONE
     if edition == "2019":
-        return resolve_field_joint_coating_2019(name, None if infill is None else str(infill))
+        return resolve_field_joint_coating_2019(name, infill)
     try:
         return FieldJointCoating(name)
     except ValueError:
@@ -1057,15 +1078,12 @@ def _f103_field_joint_coating(
 
 def _number(value: Any, path: str) -> float:
     """Read a finite project input without interpreting a boolean as a number."""
-    if isinstance(value, bool):
-        raise ValueError(f"{path} must be a number, not a boolean")
     try:
-        number = float(value)
-        if math.isfinite(number):
-            return number
-    except (TypeError, ValueError, OverflowError):
-        pass
-    raise ValueError(f"{path} must be a finite number, got {value!r}")
+        return validate.finite(path, value)
+    except TypeError as exc:
+        if isinstance(value, bool):
+            raise ValueError(f"{path} must be a number, not a boolean") from exc
+        raise ValueError(str(exc)) from exc
 
 
 def _f103_input(
@@ -1105,16 +1123,24 @@ def _f103_input(
     material_name = str(anode.get("material", "aluminium"))
 
     if "seawater_resistivity_ohm_m" in environment:
-        rho = _number(environment["seawater_resistivity_ohm_m"], "seawater_resistivity_ohm_m")
+        rho = validate.positive(
+            "seawater_resistivity_ohm_m", environment["seawater_resistivity_ohm_m"]
+        )
     elif "seawater_resistivity_ohm_cm" in environment:
-        rho = _number(environment["seawater_resistivity_ohm_cm"], "seawater_resistivity_ohm_cm") / _OHM_CM_PER_OHM_M
+        rho = validate.positive(
+            "seawater_resistivity_ohm_cm", environment["seawater_resistivity_ohm_cm"]
+        ) / _OHM_CM_PER_OHM_M
     else:
         rho = DEFAULT_SEAWATER_RESISTIVITY_OHM_M
 
-    fjc = _f103_field_joint_coating(
-        pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
-    )
+    for key in ("field_joint_coating", "field_joint_infill"):
+        if key in pipeline and pipeline[key] is None:
+            raise ValueError(f"inputs.pipeline.{key} must be text")
+    infill = pipeline.get("field_joint_infill")
+    fjc = _f103_field_joint_coating(pipeline.get("field_joint_coating"), infill, edition)
     kwargs: dict[str, Any] = {}
+    if edition == "2010":
+        kwargs["field_joint_infill"] = infill
     for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
         if key in anode:
             temperature = _number(anode[key], f"inputs.anode.{key}")
@@ -1142,16 +1168,17 @@ def _f103_input(
         "field_joint_count",
         "field_joint_length_m",
     ):
-        if pipeline.get(key) is not None:
-            if key != "concrete_weight_coating" and isinstance(pipeline[key], bool):
+        if key in pipeline:
+            value = _require(pipeline, key, "pipeline")
+            if key != "concrete_weight_coating" and isinstance(value, bool):
                 raise ValueError(f"{key} must be numeric")
-            kwargs[key] = pipeline[key]
+            kwargs[key] = value
     for src, dst in (
         ("thickness_m", "bracelet_thickness_m"),
         ("exposed_area_m2", "bracelet_exposed_area_m2"),
     ):
-        if anode.get(src) is not None:
-            kwargs[dst] = _number(anode[src], src)
+        if src in anode:
+            kwargs[dst] = _number(_require(anode, src, "anode"), src)
 
     inp = BraceletDesignInput(
         outer_diameter_m=_number(_require(pipeline, "outer_diameter_m", "pipeline"), "outer_diameter_m"),
@@ -1196,8 +1223,12 @@ def _f103_results(
     names: Mapping[str, str],
     u_source: str,
 ) -> dict[str, Any]:
-    _, fj_row = field_joint_coating_row(inp.field_joint_coating, res.edition_used)
-    fj_a, fj_b = field_joint_coating_constants(inp.field_joint_coating, res.edition_used)
+    if inp.bare_field_joint:
+        infill, a, b = "none", 1.0, 0.0
+    else:
+        _, fj_row = field_joint_coating_row(inp.field_joint_coating, res.edition_used)
+        fj_a, fj_b = field_joint_coating_constants(inp.field_joint_coating, res.edition_used)
+        infill, a, b = inp.field_joint_infill or fj_row.infill, fj_a.value, fj_b.value
     return {
         "standard": res.standard,
         "edition": res.edition_used,
@@ -1216,9 +1247,9 @@ def _f103_results(
             "linepipe_coating": names["coating_type"],
             "concrete_weight_coating": inp.concrete_weight_coating,
             "field_joint_coating": inp.field_joint_coating.value,
-            "field_joint_infill": fj_row.infill,
-            "field_joint_a": fj_a.value,
-            "field_joint_b_per_yr": fj_b.value,
+            "field_joint_infill": infill,
+            "field_joint_a": a,
+            "field_joint_b_per_yr": b,
             "design_life_years": inp.design_life_years,
             "mean_factor": round(res.f_cm_linepipe, 6),
             "final_factor": round(res.f_cf_linepipe, 6),

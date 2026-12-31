@@ -55,5 +55,6 @@ def test_unknown_k_basis_is_refused():
 
 @pytest.mark.parametrize("k,basis", [(True, None), ({"a": True}, "a"), ({"a": True, "b": 0.45}, None)])
 def test_boolean_factor(k, basis):
-    with pytest.raises(ValueError, match="factor k"):
+    # validate.positive reports a wrong type (a boolean) as TypeError.
+    with pytest.raises((TypeError, ValueError), match=r"\bk\b"):
         _burst(_cfg(k, basis))

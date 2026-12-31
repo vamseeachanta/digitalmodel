@@ -18,6 +18,8 @@ Engineering values use realistic pipe dimensions (e.g., 12.75" OD, X65 steel).
 """
 
 import math
+
+import numpy as np
 import pytest
 import numpy as np
 
@@ -121,6 +123,93 @@ class TestResolvePressureValue:
     def test_dict_with_zero_column(self):
         value = {"fluid_density": 0.4433, "fluid_column": 0.0}
         assert _resolve_pressure_value(value) == 0.0
+
+    # #4349: a numeric string ("1000" gave 1,000 psi), a NumPy Boolean
+    # (np.True_ gave 1 psi), complex, timedelta and datetime values are not
+    # pressures, whether given directly or as either fluid-column field.
+    NOT_REAL = [
+        "1000", "abc", "", np.True_, np.bool_(False), 1 + 0j,
+        np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+        np.ma.masked, [1000.0],
+    ]
+
+    @pytest.mark.parametrize("value", NOT_REAL, ids=repr)
+    def test_non_real_pressure_is_rejected(self, value):
+        with pytest.raises(ValueError, match="pressure"):
+            _resolve_pressure_value(value)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", NOT_REAL + [True, None], ids=repr)
+    def test_non_real_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="fluid_"):
+            _resolve_pressure_value(column)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), -1.0])
+    def test_nonfinite_or_negative_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="finite"):
+            _resolve_pressure_value(column)
+
+    def test_missing_fluid_column_field_is_rejected(self):
+        with pytest.raises(ValueError, match="fluid_column"):
+            _resolve_pressure_value({"fluid_density": 0.4433})
+
+    @pytest.mark.parametrize(
+        "value", [np.int32(1500), np.int64(1500), np.float32(1500.0), np.array(1500.0)],
+        ids=repr,
+    )
+    def test_numpy_real_pressure_is_accepted(self, value):
+        assert _resolve_pressure_value(value) == 1500.0
+
+    def test_numpy_fluid_column_fields_are_accepted(self):
+        # 0.5 psi/in * 100 ft * 12 in/ft = 600 psi.
+        column = {"fluid_density": np.float64(0.5), "fluid_column": np.int32(100)}
+        assert _resolve_pressure_value(column) == 600.0
+
+    def test_zero_and_negative_plain_pressure_keep_their_value(self):
+        # The resolver keeps a finite plain pressure unchanged; only the
+        # API STD 2RD collapse and API RP 1111 propagation sizings refuse a
+        # negative external pressure (TestNegativeExternalPressureCallers).
+        assert _resolve_pressure_value(0) == 0.0
+        assert _resolve_pressure_value(-14.7) == -14.7
+
+
+class TestNegativeExternalPressureCallers:
+    """API STD 2RD collapse and API RP 1111 propagation reject -1 psi external pressure."""
+
+    @pytest.mark.parametrize("engine", ["common", "custom"])
+    def test_api_std_2rd_collapse_sizing_refuses_negative(self, engine):
+        from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
+            PipeCapacity as CommonCapacity,
+        )
+        from .test_pipe_capacity_common import make_api_std_2rd_cfg
+
+        cls = CommonCapacity if engine == "common" else PipeCapacity
+        cfg = make_api_std_2rd_cfg(load_condition="external_pressure", nominal_od=12.0,
+                                   design_wt=0.7, fd=0.7)
+        cfg["Material"]["Carbon Steel"]["E"] = 30e6
+        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = -1.0
+        with pytest.raises(ValueError, match="nonnegative"):
+            cls(cfg).evaluate_collapse_minimum_thickness_API_STD_2RD(
+                "Outer_Pipe", "API STD 2RD-2013", 0
+            )
+
+    @pytest.mark.parametrize("engine", ["common", "custom"])
+    def test_api_rp_1111_propagation_sizing_refuses_negative(self, engine):
+        from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
+            PipeCapacity as CommonCapacity,
+        )
+        from .test_pipe_capacity_common import make_collapse_propagation_cfg
+
+        cls = CommonCapacity if engine == "common" else PipeCapacity
+        cfg = make_collapse_propagation_cfg()
+        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = -1.0
+        with pytest.raises(ValueError, match="nonnegative"):
+            cls(cfg).evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
+                "Outer_Pipe", "API RP 1111-2009", 0
+            )
 
 
 class TestIsDnvF101:
@@ -723,6 +812,85 @@ class TestPipeCapacityCollapsePropagationDNV:
 
 
 class TestPipeCapacityEvaluateLoadConditions:
+
+    @pytest.mark.parametrize(
+        "condition, allowance, differential_limits, required_walls",
+        [
+            ("collapse_propagation", 0.125, (31.71744107, 11.50985875), (0.33542583, 0.44988345)),
+            ("external_pressure", 0.1875, (102.60987057, 13.03501912), (0.23008976, 0.29440821)),
+        ],
+    )
+    def test_vacuum_sweep_preserves_pressure_reference(
+        self, condition, allowance, differential_limits, required_walls
+    ):
+        # Synthetic model checks in psi and inches. Solve for 24 and 50 psi
+        # using 35 fy (t/D)^2.5 or the lowest positive collapse cubic root,
+        # each divided by 1.15 * 1.046, with fy = 0.96 * 65000 psi.
+        tags = ("Zero Corrosion Allowance", "With Corrosion Allowance")
+        for offset in (0.0, 14.7):  # gauge, then absolute
+            cfg = _make_pipe_capacity_cfg_dnv(
+                load_condition=condition, od=30, wt=0.375, corrosion=allowance,
+                p_internal=offset, p_external=10 + offset, p_min_internal=-14 + offset,
+            )
+            cfg["Design"] += _make_pipe_capacity_cfg_dnv(
+                load_condition=condition, p_internal=offset,
+                p_external=50 + offset, p_min_internal=offset,
+            )["Design"]
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"][condition]["DNV-OS-F101-2013"]
+            assert result["governing_load_index"] == dict.fromkeys(tags, 1)
+            assert set(result["by_load_index"]) == {0, 1}
+            for i, minimum in enumerate((-14 + offset, offset)):
+                row = result["by_load_index"][i]
+                for tag, loss, limit in zip(tags, (0, allowance), differential_limits):
+                    assert row["thickness"][tag] == 0.375 - loss
+                    assert row["minimum_thickness"][tag] == pytest.approx(
+                        required_walls[i] + loss, abs=1e-8
+                    )
+                    assert row["Design_WT_Max_Pressure"][tag] == pytest.approx(
+                        minimum + limit, abs=1e-8
+                    )
+
+    @pytest.mark.parametrize("allowance", [0.250, 0.249])
+    def test_vacuum_burst_sweep_retains_signed_limit_and_governing_wall(self, allowance):
+        # Synthetic DNV defaults. Solve delta_p = K t / (D - t) for each load.
+        strength = min(65000, 77000 / 1.15) * 0.96
+        k = 4 * strength / (math.sqrt(3) * 1.15 * 1.046)
+        tags = ("Zero Corrosion Allowance", "With Corrosion Allowance")
+        for offset in (0, 14.7):
+            cfg = _make_pipe_capacity_cfg_dnv(
+                wt=0.250, corrosion=allowance, p_internal=offset,
+                p_external=-14 + offset, p_min_internal=offset,
+            )
+            cfg["Design"] += _make_pipe_capacity_cfg_dnv(
+                p_internal=1000 + offset, p_external=offset, p_min_internal=offset,
+            )["Design"]
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"]["internal_pressure"]["DNV-OS-F101-2013"]
+            assert result["governing_load_index"] == dict.fromkeys(tags, 1)
+            for i, demand in enumerate((14, 1000)):
+                row = result["by_load_index"][i]
+                for tag, loss in zip(tags, (0, allowance)):
+                    wall = 0.250 - loss
+                    external = offset - 14 if i == 0 else offset
+                    assert row["Design_WT_Max_Pressure"][tag] == pytest.approx(
+                        external + k * wall / (12.75 - wall)
+                    )
+                    assert row["minimum_thickness"][tag] == pytest.approx(
+                        12.75 * demand / (k + demand) + loss
+                    )
+
+    def test_consumed_wall_collapse_keeps_zero_on_both_pressure_bases(self):
+        for offset in (0, 14.7):
+            cfg = _make_pipe_capacity_cfg_dnv(
+                load_condition="external_pressure", od=30, wt=0.375, corrosion=0.375,
+                p_internal=offset, p_external=10 + offset, p_min_internal=-14 + offset,
+            )
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"]["external_pressure"]["DNV-OS-F101-2013"]
+            limits = result["by_load_index"][0]["Design_WT_Max_Pressure"]
+            assert limits["Zero Corrosion Allowance"] == pytest.approx(88.60987057 + offset)
+            assert limits["With Corrosion Allowance"] == 0
 
     def test_evaluate_load_conditions_dispatches_internal_pressure(self):
         cfg = _make_pipe_capacity_cfg_dnv(load_condition="internal_pressure")
@@ -1753,10 +1921,13 @@ class TestPipeCapacityF201:
         assert p > 0.0
 
 
-def test_ovality_domain():
+@pytest.mark.parametrize("ovality", [
+    -0.005, float("nan"), None, True, np.bool_(False), np.timedelta64(1), 0.005j, "0.005",
+])
+def test_ovality_domain(ovality):
     dnv = DNVWallThickness(_make_dnv_cfg(od=10, wt=0.5), "Outer_Pipe", 0, "DNV-OS-F101-2013")
-    dnv.design_factors["external_pressure"]["ovality"] = -0.005
-    with pytest.raises(ValueError, match="ovality"):
+    dnv.design_factors["external_pressure"]["ovality"] = ovality
+    with pytest.raises((TypeError, ValueError), match="ovality"):
         dnv.get_collapse_pressure(0.5)
 
 

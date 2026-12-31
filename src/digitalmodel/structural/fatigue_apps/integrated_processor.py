@@ -17,6 +17,8 @@ from datetime import datetime
 # Add parent directory to path to import modules
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
+from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+
 # Import existing modules
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.structural.fatigue_apps._reference_inputs import elapsed_seconds
@@ -150,7 +152,7 @@ class ProductionDataHandler:
             return np.array([]), np.array([])
         
         try:
-            df = pd.read_csv(file_path, encoding='latin-1')
+            df = read_unique_csv(file_path, encoding='latin-1')
             
             # Find vessel end tension column
             vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
@@ -172,6 +174,8 @@ class ProductionDataHandler:
             
             return time_data, tension_data
             
+        except RepeatedHeaderError:
+            raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
@@ -207,7 +211,7 @@ class IntegratedFatigueProcessor:
         if not fatigue_file.exists():
             return self.create_sample_fatigue_conditions()
         
-        df = pd.read_csv(fatigue_file)
+        df = read_unique_csv(fatigue_file)
         conditions = []
         
         for _, row in df.iterrows():
@@ -266,7 +270,7 @@ class IntegratedFatigueProcessor:
         best_score = float('inf')
         
         for ref_dir, params in typed_refs:
-            dir_diff = abs(params['direction'] - direction)
+            dir_diff = abs(params['direction'] - direction) % 360
             if dir_diff > 180:
                 dir_diff = 360 - dir_diff
             

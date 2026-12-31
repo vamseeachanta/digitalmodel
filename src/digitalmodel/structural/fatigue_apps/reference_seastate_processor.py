@@ -23,11 +23,13 @@ import logging
 from datetime import datetime
 
 from digitalmodel.structural.fatigue_apps._reference_inputs import (
-    TimestampError, condition_rows, elapsed_seconds, read_unique_csv, time_column,
+    TimestampError, condition_rows, elapsed_seconds, time_column,
 )
 import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+
+from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
 
 # Import existing modules
 from .rainflow_counter import RainflowCounter
@@ -341,7 +343,7 @@ class ReferenceSeaStateProcessor:
                 logger.error(f"No vessel end tension column found in {file_path}")
                 return np.array([]), np.array([])
                 
-        except TimestampError:
+        except (TimestampError, RepeatedHeaderError):
             raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")

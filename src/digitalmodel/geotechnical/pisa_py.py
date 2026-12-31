@@ -22,14 +22,15 @@ held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
 Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
 every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
 5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
-refused here. The Bothkennar calibration is still cited through OpenPile only. This module is written
-from the equations; no OpenPile code is copied.
+refused here. The Bothkennar coefficients match Burd et al. (2020),
+doi:10.1680/jgeot.20.PISA.009, Table 12, p. 1081. No OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
-(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four; the
-calibrations are read through OpenPile, and published field-test benchmarks
-are not compared here.
+(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four. The Dunkirk
+sand tests compare C1 and C4 with the marine sand paper's 1D model (Table 7)
+and C1 with the layered soils paper's homogeneous 3D baselines (Table 2).
+Field-test agreement is not established.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
@@ -50,7 +51,9 @@ CALIBRATION_SOURCES: dict[str, str] = {
     "cowden_clay": ("Byrne et al. (2020), Geotechnique 70(11), 1030-1047, "
                     "doi:10.1680/jgeot.18.P.255, Table 4, second-stage calibration, p. 1040 "
                     "(read first-hand; matches OpenPile 1.0.3 cowden_clay)"),
-    "bothkennar_clay": "Burd et al. (2020) as cited by OpenPile 1.0.3 bothkennar_clay",
+    "bothkennar_clay": ("Burd et al. (2020), Geotechnique 70(11), 1067-1082, "
+                        "doi:10.1680/jgeot.20.PISA.009, Table 12, p. 1081 "
+                        "(Bothkennar clay, matches OpenPile 1.0.3 bothkennar_clay)"),
     "dunkirk_sand": ("Burd et al. (2020), Geotechnique 70(11), 1048-1066, "
                      "doi:10.1680/jgeot.18.P.277, Table 6, GDSM relative density functions, p. 1060, "
                      "calibrated for 2 <= L/D <= 6, 5 <= h/D <= 15, 45% <= DR <= 90% "
@@ -69,8 +72,8 @@ COWDEN_CLAY: dict[str, float] = {
     "p_u_decay": -0.3085,
 }
 
-# Bothkennar clay (soft, normally consolidated), Burd et al. (2020) as cited
-# by OpenPile 1.0.3 bothkennar_clay. Same form as Cowden: k, n linear in z/D;
+# Bothkennar clay (soft, normally consolidated), Burd et al. (2020) Table 12.
+# Same form as Cowden with k, n linear in z/D and
 # p_u = p_u1 + p_u2 exp(p_u_decay z/D).
 BOTHKENNAR_CLAY: dict[str, float] = {
     "v_pu": 173.8,
@@ -179,6 +182,8 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
         )
     if x >= x_u:
         return y_u
+    if math.isclose(k, y_u / x_u, rel_tol=1e-12):
+        return y_u * (x / x_u)
     a = 1.0 - 2.0 * n
     b = 2.0 * n * x / x_u - (1.0 - n) * (1.0 + x * k / y_u)
     c = x * (k / y_u) * (1.0 - n) - n * (x / x_u) ** 2
@@ -271,8 +276,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
     g0 = _positive(g0_kpa, "g0_kpa")
     d = _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
-    if z > length:
-        raise ValueError("depth_m is below the embedded length")
+    z = _depth(z, length)
     dr = relative_density
     if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
         raise ValueError("relative_density must be a fraction in [0, 1]")
@@ -326,6 +330,9 @@ def _spring(component: str, x_u: float, n: float, k: float, y_u: float,
             f"not established: {component} calibration gives x_u={x_u:.4g}, n={n:.4g}, "
             f"k={k:.4g}, y_u={y_u:.4g} at {where}"
         )
+    # The constant tail starts at ultimate deformation, even on a partial grid.
+    if fractions[-1] < 1.0:
+        fractions += (1.0,)
     xs = [0.0] + [f * x_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=x_u, n=n, k=k, y_u=y_u) for x in xs[1:]]
     x_unit, y_unit = _COMPONENTS[component]
@@ -338,7 +345,10 @@ def _depth(depth_m: float, length_m: float | None = None) -> float:
     if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
         raise ValueError("depth_m must be a finite number >= 0")
     if length_m is not None and z > length_m:
-        raise ValueError("depth_m is below the embedded length")
+        # A depth built from decimal steps (0.1 * 3 * L / 0.3) lands on the base, not below it.
+        if not math.isclose(z, length_m, rel_tol=1e-9):
+            raise ValueError("depth_m is below the embedded length")
+        z = length_m
     return float(z)
 
 
@@ -448,7 +458,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     Normalisation: psi = theta G0 / sigma'_v, m_bar = m / (|p| D), where
     ``p_kn_per_m`` is the distributed lateral load acting at the same depth
     (from the p-y spring). The moment spring therefore changes with the
-    lateral load; a solver must update it in each iteration.
+    lateral load. A solver must update it in each iteration. Zero load gives zero moment.
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
@@ -456,7 +466,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     dr = _fraction(relative_density)
     if isinstance(p_kn_per_m, bool) or not isinstance(p_kn_per_m, (int, float)):
         raise ValueError("p_kn_per_m must be a finite number")
-    p = _positive(abs(p_kn_per_m), "p_kn_per_m")
+    p = abs(validate.finite("p_kn_per_m", p_kn_per_m))
     c = DUNKIRK_SAND_MT
     k = c["k_m1"] + c["k_m2"] * z / d
     m_u = c["m_u1"] + (c["m_u2_0"] + c["m_u2_dr"] * dr) * z / length

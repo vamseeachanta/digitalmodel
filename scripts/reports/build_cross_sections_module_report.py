@@ -24,6 +24,11 @@ CHANGES = [{
         "different units (F2: 100 mm + 2 x 0.01 m was added as 100.02 mm) and "
         "a boolean value (F3: True was read as 1.0)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Compare redundant dimensions relative to wall thickness. Identify the "
+              "missing fixture properties and packed-component model in F4. "
+              "The worked example is unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -43,7 +48,8 @@ INVENTORY = {
     ),
     "RadialLayer": (
         "Name, role, material; two or three of inner diameter, outer diameter, thickness [mm, m or inch]; density [kg/m^3]; provenance.",
-        "Validated layer with derived inner and outer diameter in the given unit.",
+        "Validated layer with derived diameters. When all three dimensions are given, "
+        "the wall inferred from the diameters must match the stated thickness within 1e-6 relative.",
     ),
     "PackedComponent": (
         "Name, type, service role, material, count; diameter and wall [length]; pressure [bar, MPa]; voltage [kV, V].",
@@ -199,20 +205,20 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Layer</th><th>Area [m²]</th><th>Mass [kg/m]</th><th>E A [N]</th></tr></thead><tbody>{layer_rows}</tbody></table>
 <p class="caption">Table 4. Worked-example layers from the public API.</p>
 <table><thead><tr><th>Fixture</th><th>Family</th><th>Radial layers</th><th>Packed components</th><th>Validation</th></tr></thead><tbody>{fixture_rows}</tbody></table>
-<p class="caption">Table 5. Bundled fixtures through <code>validate_cross_section</code>. The fixtures are in millimetres; the calculation functions refuse them until converted (finding F4).</p>
+<p class="caption">Table 5. Fixture validation checks geometry and metadata. Mass and EA for complete fixtures remain NOT_EVALUATED (F4).</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> A layer given by outer diameter and thickness accepted a wall thicker than the radius: OD 10 mm with a 6 mm wall derived a −2 mm bore, and <code>validate_cross_section</code> reported the definition valid. The schema now requires the derived inner diameter to be non-negative; a wall of exactly D / 2 is a solid core [S, T].</li>
 <li><b>F2, fixed.</b> With only two dimensions the unit check was skipped: an inner diameter of 100 mm and a thickness of 0.01 m derived an outer diameter of 100.02 mm instead of 120 mm. All given dimensions of a layer must now share one unit [S, T].</li>
 <li><b>F3, fixed.</b> <code>UnitValue</code> read <code>True</code> as 1.0. A boolean is now refused [S, T].</li>
-<li><b>F4, open.</b> The bundled fixtures are in millimetres, while the calculation functions accept metres only; no converter exists, so fixture mass and EA are NOT_EVALUATED [S].</li>
+<li><b>F4, open.</b> After conversion to metres, 11 of 12 radial layers still lack density and none supplies Young’s modulus. Only the concrete coating gives a mass per length, 3040π(0.430² − 0.330²)/4 = 181.4584 kg/m. Both umbilicals contain packed components and no radial layers [S, T].</li>
 <li><b>F5, open.</b> Text such as "1e2" is accepted as a number by Pydantic's lax mode [S]. YAML fixtures give numbers, so no fixture is affected; strict mode is left for a decision.</li>
 <li><b>F6, open.</b> The contiguity tolerance is a fixed 1e-6 in the layer's own unit, so it is 25.4 times wider in inches than in millimetres [S].</li>
 <li>NOT_EVALUATED: submerged weight, bending stiffness, packed-bundle geometry, armour and unbonded-layer behaviour, thermal and electrical ratings, and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 is recommended next: a length conversion to metres at the calculation boundary would let each fixture report mass and EA. F5 and F6 need a decision on intended behaviour before results change. Submerged weight should reuse this module's layer areas rather than recompute them.</p>
+<p>For F4, convert radial dimensions to metres and supply each layer’s density for mass. For EA, supply Young’s modulus for each layer and verify that the bonding supports equal axial strain. The umbilicals require a separate packed-component model for mass and load sharing. F5 and F6 need a decision on intended behaviour before results change.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

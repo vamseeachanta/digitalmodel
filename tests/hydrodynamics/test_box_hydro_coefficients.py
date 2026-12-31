@@ -122,6 +122,18 @@ def test_rotation_threshold_override_is_distinct_from_workbook_formula():
     assert "workbook formula r < 1.6" in assumptions and "label r < 1/6" in assumptions
 
 
+def test_offset_inertia_uses_assumed_centroidal_reference():
+    result = box_hydro_coefficients(**dict(
+        _kwargs(1), length_m=3, width_m=2, height_m=1, zg_m=0.15,
+    ))
+    inertia = result["mass_inertia"]
+    # Parallel-axis theorem (OpenStax University Physics 1, section 10.5).
+    assert inertia["I_centre"]["x"] == 6 * (2**2 + 1**2) / 12
+    assert inertia["I_bottom"]["x"] == pytest.approx(2.5 + 6 * 0.65**2)
+    assert inertia["I_cog"] == inertia["I_bottom"]
+    assert "I_centre is the assumed centroidal inertia" in " ".join(result["assumptions"])
+
+
 def test_bottom_face_inertia_includes_parallel_axis_shift():
     result = box_hydro_coefficients(**dict(_kwargs(1), zg_m=0.0))
     inertia = result["mass_inertia"]

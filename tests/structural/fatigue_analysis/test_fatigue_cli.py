@@ -518,6 +518,55 @@ def test_analysis_refuses_implicit_table(tmp_path, monkeypatch, options):
         run.assert_not_called()
 
 
+@pytest.mark.parametrize("source", ["wind", "wave"])
+def test_equivalent_signed_headings_give_same_life(tmp_path, monkeypatch, source):
+    monkeypatch.chdir(tmp_path)
+    for kind in ("wind", "wave"):
+        for heading, peak in [(0, 400), (270, 400), (315, 200)]:
+            folder = tmp_path / "fsts_l015" / f"{kind}_{heading:03d}deg"
+            folder.mkdir(parents=True)
+            (folder / "Strut1.csv").write_text(
+                f"time,Vessel End Effective\n0,0\n0.1,{peak if kind == source else 0}\n0.2,0\n",
+                encoding="utf-8")
+    Path("table.csv").write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n400,100\n",
+                                 encoding="utf-8")
+    Path("conditions.csv").write_text(
+        "Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Wave Dir (°),Occurrence (%),Note\n"
+        '1,10,-90,0.5,-90,0.1,"signed, degrees"\n2,10,270,0.5,270,0.1,unsigned\n',
+        encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [
+        "prog", "-d", ".", "--configs", "fsts_l015", "--struts", "1",
+        "--stress-table", "table.csv", "--conditions", "conditions.csv",
+    ])
+    assert run_analysis(parse_arguments())
+    rows = pd.read_csv("output/fatigue_analysis_results.csv")
+    # ABS E in air at 100 MPa gives 1.04e12 / 100**3 cycles.
+    # One cycle per 0.3 s at 0.1% occurrence for each heading.
+    life = 1_040_000 * 0.3 / (31_557_600 * 0.001)
+    assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
+    assert rows.fatigue_life_years.tolist() == pytest.approx([life, life])
+
+
+@pytest.mark.parametrize("option,header,row", [
+    ("--conditions", "condition_id,wind_speed,occurrence_pct", "1,10,5,0"),
+    ("--conditions", "Row,Wind Speed (m/s),Occurrence (%)", "1,10,5,0"),
+    ("--conditions", "Row,Wind Speed (m/s),Occurrence (%)", "1,10"),
+    ("--weights", "configuration,weight_pct", "1,fsts_l015,0"),
+    ("--weights", "configuration,weight_pct", "fsts_l015"),
+    (None, "Row,Wind Speed (m/s),Occurrence (%)", "1,10,5,0"),
+])
+def test_reject_shifted_fatigue_csv(tmp_path, monkeypatch, caplog, option, header, row):
+    monkeypatch.chdir(tmp_path)
+    path = Path("case.csv" if option else "input/fatigue_conditions.csv")
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+    options = [option, str(path)] if option else []
+    monkeypatch.setattr(sys, "argv", ["prog", "-d", ".", "--dry-run", *options])
+    assert not run_analysis(parse_arguments())
+    assert path.name in caplog.text and "fields" in caplog.text
+    assert not Path("output").exists()
+
+
 def test_preview_without_table(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["prog", "-d", ".", "--dry-run"])

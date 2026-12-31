@@ -49,7 +49,7 @@ midpoints on all axes except EA. A change in flag brackets the boundary between 
 
 `fairlead_tension_kn`, `vertical_tension_kn` (w s), `arc_length_m` (s), `span_m` (x, touchdown to
 fairlead), `anchor_offset_m` (X = L − s + x), `grounded_length_m`, `grounded_fraction`,
-`fairlead_angle_deg`, `k_geometric_kn_m`, `k_elastic_kn_m` (EA/s), `k_horizontal_kn_m` (series),
+`fairlead_angle_deg`, `k_geometric_kn_m`, `k_elastic_kn_m` (EA/L), `k_horizontal_kn_m` (series),
 `k_vertical_kn_m`, `status` (`ok` or `lift-off`) and the two flags. A lift-off cell keeps NaN
 outputs. The module's model is an inextensible grounded catenary with a horizontal tangent at
 touchdown. EA enters only the series horizontal stiffness, not the geometry.
@@ -63,7 +63,7 @@ touchdown. EA enters only the series horizontal stiffness, not the geometry.
    s = sqrt(z² + 2 z H / w) is non-increasing: 32,391 pairs each. The issue's wording (arc
    longer) holds in 0 pairs.
 4. **Elastic never stiffer than inextensible.** The series stiffness
-   1 / (1/k_geom + s/EA) is not above k_geom nor above EA/s. Checked on 35,208 grounded cells.
+   1 / (1/k_geom + L/EA) is not above k_geom nor above EA/L. Checked on 35,208 grounded cells.
 
 The status and output checks cover all 57,915 rows. A grounded result needs finite physical
 values with grounded length ≥ 0 and span ≤ arc. A refusal needs NaN outputs. The 5 % flag
@@ -78,25 +78,25 @@ working uses w = m · 9.81 / 1000 kN/m and a = H/w, then:
 * x = a acosh(1 + z/a);
 * T = sqrt(H² + (ws)²);
 * k_geom = w / (acosh(1 + z/a) − 2z/s);
-* k_h = 1 / (1/k_geom + s/EA).
+* k_h = 1 / (1/k_geom + L/EA).
 
 The fairlead tension also equals H + wz. The independent check uses the grounded equations
 in [MoorPy 1.3.0](https://pypi.org/project/MoorPy/1.3.0/), `Catenary.py`, `eval_func_cat`
 (lines 1207–1217) in the inextensible limit. With V = ws, invert the derivative of (X, z)
 with respect to (H, V) to obtain the two inextensible stiffnesses. The suspended length
-decreases as weight increases because ds/dw = −zH/(w²s). The series compliance s/EA is
-a model assumption. Agreement with a fully elastic line is not established.
+decreases as weight increases because ds/dw = −zH/(w²s). The series compliance L/EA includes the grounded length because the bed
+is frictionless. Agreement with a fully elastic line is not established.
 
 Across all grounded cells the largest relative difference for the 12 outputs was
 2.19e-12 or less. Screening result. Verify with a qualified engineer before use.
 
 | m, EA, z, H, L | s, m | T, kN (= H + wz) | X, m | k_h, kN/m |
 |---|---|---|---|---|
-| 100, 5e5, 100, 1,000, 1,000 | 462.4647 | 1,098.1 | 985.446908 | 125.076467 |
-| 300, 5e5, 300, 316.227766, 2,000 | 393.027343 | 1,199.127766 | 1,822.752816 | 6.082112 |
-| 10, 5e5, 2,000, 100, 4,000 | 2,842.089367 | 296.2 | 2,941.004873 | 0.2865423 |
-| 700, 5e5, 50, 10,000, 500 | 384.868807 | 10,343.35 | 495.654796 | 1,015.445778 |
-| 30, 5e5, 1,000, 3,162.277660, 6,000 | 4,742.379591 | 3,456.57766 | 5,858.149054 | 31.939907 |
+| 100, 5e5, 100, 1,000, 1,000 | 462.4647 | 1,098.1 | 985.446908 | 110.251399 |
+| 300, 5e5, 300, 316.227766, 2,000 | 393.027343 | 1,199.127766 | 1,822.752816 | 5.965500 |
+| 10, 5e5, 2,000, 100, 4,000 | 2,842.089367 | 296.2 | 2,941.004873 | 0.2863523 |
+| 700, 5e5, 50, 10,000, 500 | 384.868807 | 10,343.35 | 495.654796 | 823.010349 |
+| 30, 5e5, 1,000, 3,162.277660, 6,000 | 4,742.379591 | 3,456.57766 | 5,858.149054 | 29.564775 |
 
 Table 2: Five cells against the hand formulas. The module's cells agree to 1e-12 relative on
 every output (`test_spot_cells_match_hand_calculation`).

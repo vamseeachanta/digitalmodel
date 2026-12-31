@@ -121,3 +121,39 @@ def test_one_panel_on_the_edge_counts():
     out = orcawave_body_domain(_yml(), _gdf(), 'box.gdf')
     assert out['stated_panels'] == 1 and out['cells'] == [[0, 1, 2, 3]]
     assert out['generated'] == [] and out['unit'] == 'm'
+
+
+def test_file_extraction_binds_native_pair_to_original_bytes():
+    import hashlib
+    from digitalmodel.hydrodynamics.diffraction.orcawave_composition_evidence import (
+        orcawave_body_domain_from_files,
+    )
+    out = orcawave_body_domain_from_files(BASE, GDF, 'test01.gdf')
+    expected = orcawave_body_domain(BASE.read_text(encoding='utf-8'), GDF.read_text(), 'test01.gdf')
+    assert {k: v for k, v in out.items() if k != 'artifacts'} == expected
+    records = []
+    for role, path in (('yml', BASE), ('gdf', GDF)):
+        raw = path.read_bytes()
+        records.append({'role': role, 'path': str(path), 'bytes': len(raw),
+                        'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()})
+    assert out['artifacts'] == records
+
+
+def test_file_extraction_digest_ignores_line_endings_and_refuses_bad_input(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_composition_evidence import (
+        orcawave_body_domain_from_files,
+    )
+    yml, gdf, crlf = tmp_path / 'box.yml', tmp_path / 'box.gdf', tmp_path / 'crlf.gdf'
+    yml.write_text(_yml())
+    gdf.write_bytes(_gdf().encode())
+    crlf.write_bytes(_gdf().replace('\n', '\r\n').encode())
+    lf_out = orcawave_body_domain_from_files(yml, gdf, 'box.gdf')
+    crlf_out = orcawave_body_domain_from_files(yml, crlf, 'box.gdf')
+    assert lf_out['artifacts'][1]['sha256'] == crlf_out['artifacts'][1]['sha256']
+    assert lf_out['nodes'] == crlf_out['nodes']
+    bad = tmp_path / 'bad.gdf'
+    bad.write_bytes(b'\xff' + _gdf().encode())
+    for args in ((yml, tmp_path / 'absent.gdf', 'box.gdf'), (yml, bad, 'box.gdf'),
+                 (b'box.yml', gdf, 'box.gdf'), (yml, gdf, 'other.gdf'), ('', gdf, 'box.gdf')):
+        with pytest.raises(ValueError):
+            orcawave_body_domain_from_files(*args)

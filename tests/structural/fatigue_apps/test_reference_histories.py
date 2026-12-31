@@ -175,7 +175,9 @@ def test_repeated_time_header(tmp_path):
         path = tmp_path / CONFIG / name / "Strut2.csv"
         path.parent.mkdir(parents=True)
         path.write_text("time,time,Effective Vessel End\n0,5,0\n1,6,400\n2,7,0\n")
-    assert _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2) is None
+    # An ambiguous history is refused outright, never read as a missing one.
+    with pytest.raises(ValueError, match="Repeated CSV columns"):
+        _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
 
 
 @pytest.mark.parametrize("processor", ["reference", "strut"])
@@ -203,3 +205,4 @@ def test_output_cannot_overwrite_input(tmp_path):
     with pytest.raises(ValueError, match="overwrite"):
         RainflowCounter(output_dir=tmp_path).process_batch(tmp_path, "unit*")
     assert history.read_bytes() == before
+

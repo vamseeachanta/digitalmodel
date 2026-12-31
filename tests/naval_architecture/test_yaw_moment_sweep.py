@@ -6,7 +6,9 @@ import json
 import math
 import zipfile
 from importlib import resources
+from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -115,7 +117,7 @@ def test_yaw_moment_uses_keyword_call_to_rudder_normal_force(monkeypatch):
     )
 
     assert captured == BASE_RUDDER_KWARGS
-    assert result.yaw_moment_Nm == pytest.approx(-135.0)
+    assert result.yaw_moment_Nm == pytest.approx(-135.0 * math.cos(math.radians(10)))
 
 
 def test_load_packaged_typical_ship_yaml_with_importlib_resources():
@@ -250,3 +252,80 @@ def test_invalid_inputs_rejected(field, value):
     kwargs[field] = value
     with pytest.raises(ValueError):
         rudder_yaw_moment(**kwargs)
+
+
+def test_yaw_uses_transverse_projection():
+    from digitalmodel.naval_architecture.yaw_moment import rudder_yaw_moment
+
+    # Pollalis et al. (2016), section 2.3, normal force projected onto y.
+    result = rudder_yaw_moment(
+        **{**BASE_RUDDER_KWARGS, "rudder_angle_deg": 30}, x_rudder_from_cg_m=-45
+    )
+    assert result.yaw_moment_Nm == pytest.approx(-45 * 280502.232 * math.cos(math.pi / 6))
+
+
+def test_published_yaw_example_matches_projected_load():
+    from digitalmodel.naval_architecture.yaw_moment import rudder_yaw_moment
+
+    result = rudder_yaw_moment(**BASE_RUDDER_KWARGS, x_rudder_from_cg_m=np.int32(-45))
+    # AR = 5²/20. Use sin(2δ)/2 for the transverse part of the lift law.
+    force = 0.5 * 1025 * 5**2 * 20 * (6.13 * 1.25 / 3.5) * math.sin(math.pi / 9) / 2
+    assert result.transverse_force_N == pytest.approx(force, abs=1e-8)
+    assert result.yaw_moment_Nm == pytest.approx(-45 * force, abs=1e-7)
+
+    page = Path(__file__).resolve().parents[2] / "docs/domains/marine-engineering/yaw-moment-sweep.md"
+    sample = page.read_text(encoding="utf-8").split("## Sample working example")[1].split("## ")[0]
+    assert f"= {result.scalar_normal_force_N:.3f} N" in sample
+    assert f"= {result.transverse_force_N:.3f} N" in sample
+    assert f"= {result.yaw_moment_Nm:.3f} N*m" in sample
+    assert f"= {result.yaw_moment_Nm / 1000:.3f} kN*m" in sample
+
+
+@pytest.mark.parametrize("field", [
+    "velocity_m_s", "rho_kg_m3", "rudder_area_m2", "rudder_span_m",
+    "rudder_angle_deg", "x_rudder_from_cg_m",
+])
+def test_yaw_refuses_coerced_scalars(field):
+    from digitalmodel.naval_architecture.yaw_moment import rudder_yaw_moment
+
+    kwargs = dict(BASE_RUDDER_KWARGS, x_rudder_from_cg_m=-45.0)
+    for value in (True, np.bool_(True), np.ma.masked, math.nan, None,
+                  np.timedelta64(1, "ns"), np.datetime64("2020-01-01"),
+                  np.complex128(1j), "5", "bad"):
+        with pytest.raises((TypeError, ValueError), match=field):
+            rudder_yaw_moment(**{**kwargs, field: value})
+
+
+@pytest.mark.parametrize("value", ["false", 1, np.bool_(False), None])
+def test_yaw_requires_explicit_boolean_flag(value):
+    from digitalmodel.naval_architecture.yaw_moment import rudder_yaw_moment
+
+    with pytest.raises(ValueError, match="behind_hull"):
+        rudder_yaw_moment(**dict(BASE_RUDDER_KWARGS, behind_hull=value), x_rudder_from_cg_m=-45)
+
+
+@pytest.mark.parametrize("section,field", [
+    ("rudder", "area_m2"), ("rudder", "span_m"), ("rudder", "x_from_cg_m"),
+    ("environment", "rho_kg_m3"),
+])
+def test_yaw_sweep_refuses_boolean_dimensions(section, field):
+    from digitalmodel.naval_architecture import yaw_moment as yaw
+
+    payload = yaw.load_packaged_typical_ship_yaml().raw
+    payload[section][field] = True
+    with pytest.raises((TypeError, ValueError), match=field):
+        yaw.validate_yaw_moment_input(payload)
+
+
+@pytest.mark.parametrize("values", ["10", [], [True], ["10"]])
+@pytest.mark.parametrize("field", ["speeds", "rudder_angles_deg"])
+def test_yaw_numeric_sweep(field, values):
+    from digitalmodel.naval_architecture import yaw_moment as yaw
+
+    payload = yaw.load_packaged_typical_ship_yaml().raw
+    if field == "speeds":
+        payload["sweep"][field]["values"] = values
+    else:
+        payload["sweep"][field] = values
+    with pytest.raises(ValueError):
+        yaw.validate_yaw_moment_input(payload)

@@ -29,6 +29,9 @@ from digitalmodel.tug import ufc_beam_coefficients as ufc
 A_LV = 2239.0
 LPP, B, D = 124.36, 11.58, 4.389
 LOA = 135.6  # generic overall length for the yaw arm
+# Eq. 4-2 geometry multiplier for the Figure 4-5 windage (Cyw / C), hr = 10 m:
+# (0.5 (23.9 + 6.43) / 10)^(2/7) 1203 + (0.5 x 6.43 / 10)^(2/7) 1036.1, over 2239.
+EQ_4_2_DDG = 0.93978723
 
 
 def _beam(**kw):
@@ -110,21 +113,28 @@ def test_yaw_stays_about_cg_without_cg_position_and_says_so():
     assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
 
 
-def _ufc_beam(offset):
+def _ufc_beam(offset, wind_ship_type="typical"):
+    # An unknown offset is omitted so the wind origin stays at the centre of gravity.
+    # "typical" (C = 0.92) on destroyer windage is an assumed hybrid; the
+    # published destroyer case of Table 4-2 is "extensive_superstructure" (C = 1.02).
+    cg = {} if offset is None else {"cg_forward_of_midships_m": offset}
     return ufc.beam_coefficients(
-        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure",
+        wind_ship_type=wind_ship_type, wind_yaw_row="others_midships_superstructure",
         current_hull="ffg", water_depth_m=1e6,
         superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
         hull_area_m2=1036.1, longitudinal_area_m2=A_LV,
         waterline_length_m=LPP, beam_m=B, draft_m=D, midship_coefficient=0.78,
-        displaced_volume_m3=3555.7, cg_forward_of_midships_m=offset)
+        displaced_volume_m3=3555.7, **cg)
 
 
 def test_rom_versus_ufc_spread_same_ship():
     rom_beam = _beam(cg_forward_of_midships_m=0.0)
     ufc_beam = _ufc_beam(0.0)
     spread = rom.spread_against_ufc(rom_beam, ufc_beam)
-    # Wind, same area: 1.3 against 0.92 x 0.940 (UFC destroyer, Eq. 4-2).
+    # Wind, same area: 1.3 against 0.92 x 0.940 (Eq. 4-2). This is an assumed
+    # hybrid: destroyer windage (Figure 4-5) with the Table 4-2 C for typical
+    # ships. Ratio 1.3 / 0.864604 = 1.504; the published destroyer case is below.
+    assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(0.92 * EQ_4_2_DDG, rel=1e-8)
     assert spread["wind_lateral_force_ratio"] == pytest.approx(
         1.3 / ufc_beam["wind"]["lateral_coefficient"])
     assert 1.45 < spread["wind_lateral_force_ratio"] < 1.55
@@ -137,6 +147,22 @@ def test_rom_versus_ufc_spread_same_ship():
     assert spread["wind_yaw_moment_ratio"] is None
     assert spread["density_ratio"]["air"] == pytest.approx(1.225 / 1.221)
     assert spread["density_ratio"]["water"] == pytest.approx(1030.0 / 1026.0)
+
+
+def test_rom_versus_ufc_published_destroyer_case():
+    # UFC 4-159-03 Table 4-2 and the Figure 4-5 example give a destroyer C = 1.02
+    # ("extensive_superstructure"), so Cyw = 1.02 x 0.939787 = 0.958583 and the
+    # ROM/UFC wind ratio is 1.3 / 0.958583 = 1.356, not the hybrid's 1.504.
+    rom_beam = _beam(cg_forward_of_midships_m=0.0)
+    ufc_beam = _ufc_beam(0.0, wind_ship_type="extensive_superstructure")
+    assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(1.02 * EQ_4_2_DDG, rel=1e-8)
+    assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(0.958583, abs=1e-6)
+    spread = rom.spread_against_ufc(rom_beam, ufc_beam)
+    assert spread["wind_lateral_force_ratio"] == pytest.approx(1.356168, abs=1e-6)
+    # Only the wind C changes: the current ratio equals the hybrid's.
+    hybrid = rom.spread_against_ufc(rom_beam, _ufc_beam(0.0))
+    assert spread["current_lateral_force_ratio"] == hybrid["current_lateral_force_ratio"]
+    assert hybrid["wind_lateral_force_ratio"] == pytest.approx(1.503578, abs=1e-6)
 
 
 def test_rom_inputs_run_through_tug_push_alongside():

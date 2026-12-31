@@ -1,12 +1,12 @@
 """Shared CSV and time basis for the reference-load processors."""
 
-import csv
 import re
 
 import numpy as np
 import pandas as pd
 
 from digitalmodel.common.validate import finite_values
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 
 # A time header in seconds: "time", "Time (s)", "time [s]", "time_s", "Time s".
 _TIME_HEADER = re.compile(r"time(?:\s*\(s\)|\s*\[s\]|[\s_]s)?", re.IGNORECASE)
@@ -14,21 +14,6 @@ _TIME_HEADER = re.compile(r"time(?:\s*\(s\)|\s*\[s\]|[\s_]s)?", re.IGNORECASE)
 
 class TimestampError(ValueError):
     """A history whose timestamps cannot fix its duration; never read as missing."""
-
-
-def read_unique_csv(path, encoding=None):
-    """Read a CSV after refusing repeated header names.
-
-    pandas renames a repeated header (``x`` and ``x.1``) before any check on the
-    frame can see it, so the raw header row is compared first.
-    """
-    with open(path, newline="", encoding=encoding) as handle:
-        header = next(csv.reader(handle), [])
-    names = [name.strip() for name in header]
-    repeated = sorted({name for name in names if names.count(name) > 1})
-    if repeated:
-        raise ValueError(f"Repeated CSV column headers {repeated} in {path}")
-    return pd.read_csv(path, encoding=encoding)
 
 
 def time_column(frame, path=""):
