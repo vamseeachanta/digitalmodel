@@ -27,7 +27,7 @@ sources:
   weight:
     title: Static top-tensioned riser screen
     path: src/digitalmodel/subsea/riser/ttr_screening.py
-    sha256: 1d059e3afb098f6753053541596f0869414ebd8bf15ef9fd203050fe095586f5
+    sha256: b891610a65296bcc172f9bf76766cf82629cff4efc8e54f10f67f3df4abe0317
     locator: screen_ttr, submerged_weight_n_per_m, STANDARD_GRAVITY
   beam:
     title: Static pinned beam under linearly varying tension
