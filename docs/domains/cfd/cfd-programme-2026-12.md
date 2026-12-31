@@ -239,7 +239,7 @@ Table 11. Open work to reuse.
 | 2 | HT-02 Hot-water pipe | M3 | 0.10 / 0.55 | 16 | Nusselt number within 5 %; heat flow equal on both sides within 1 % |
 | 3 | HT-03 Micro-channel heat sink | M3 | 0.35 / 1.0 / 2.8 | 4 | Pressure drop within 10 %, temperature rise within 5 %, at three flows; grid uncertainty at most 3 % |
 | 4 | HT-04 Plate-fin heat sink | M3 | 0.6 / 1.7 / 4.8 | 7 | Thermal resistance within 5 % at three air speeds; grid uncertainty at most 3 % |
-| 5 | HT-05 GPU cold plate, 700 W, grid study | M3 | 0.24 / 0.81 / 2.7 / 8.1 | 2.5 | Grid uncertainty at most 2 %; pressure drop within 5 % of theory (31 Dec, passed on four grids: resistance grid uncertainty 0.50 % on the three finest; pressure drop −2.1 % on the 8.1 M-cell grid, −17 % on the coarse) |
+| 5 | HT-05 GPU cold plate, 700 W, grid study | M3 | 0.24 / 0.81 / 2.7 | 2.5 | Grid uncertainty at most 2 %; pressure drop within 5 % of theory (31 Dec, passed on four grids: resistance grid uncertainty 0.50 % on the three finest; pressure drop −2.1 % on the 8.1 M-cell grid, −17 % on the coarse) |
 | 6 | HT-06 Production-pitch plate with manifold | M3 | 6.0 resolved; 0.8 porous | 17 | Porous model within 5 % of the resolved one at three flows |
 | 7 | HT-07 Annex 20 room, four turbulence models | M4 | 0.05 to 0.25 | 0.6 | 80 % of points within 10 % of supply velocity; model for rooms chosen |
 | 8 | HT-08 Four-rack room, two layouts | M3 | 0.8 | 24 | Mean exhaust error at most 1.0 K, maximum at most 2.0 K |

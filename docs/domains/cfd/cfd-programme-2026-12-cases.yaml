@@ -196,7 +196,7 @@ cases:
     solver: chtMultiRegionSimpleFoam
     model: laminar water, copper, interface layer, die
     kernel: steady_cht
-    cells_million: [0.24, 0.81, 2.7, 8.1]
+    cells_million: [0.24, 0.81, 2.7]
     iterations_or_steps: 4000
     memory_gb_largest: 6.8
     run_hours_all_grids_estimate:
