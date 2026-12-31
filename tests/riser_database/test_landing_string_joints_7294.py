@@ -249,3 +249,19 @@ def test_stationary_bottom_bore_governs(rows):
 def test_equivalent_section_requires_positive_steel_and_length(key, value):
     with pytest.raises(ValueError, match=key):
         lsj.equivalent_section({**lsj.load_joints()[0], key: value})
+
+
+@pytest.mark.parametrize("payload", [10000, 200000])
+def test_local_wall_compression_invalidates_stretch_bound(rows, payload):
+    # Linear wall force integrated over the tube-only section, including
+    # a tensile net extension with compression at the bottom.
+    rid = rows["DP-6.625-04"]["id"]
+    inputs = dict(INPUTS, payload_n=payload, inside_fluid_density_kg_m3=1.2,
+                  outside_fluid_density_kg_m3=2100)
+    result = lsj.tension_screen([(rid, 100)], **inputs)
+    length = 100 * 31.89 * FT
+    area = math.pi / 4 * (6.625**2 - 5.375**2) * IN**2
+    estimate = -0.06241445 + (payload - 10000) * length / (area * 207e9)
+    assert result["axial_stretch_upper_bound_m"] is None
+    assert result["axial_stretch_estimate_m"] == pytest.approx(estimate, abs=1e-8)
+    assert any("compression" in gap for gap in result["not_established"])

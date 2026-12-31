@@ -115,5 +115,6 @@ def test_dirlik_matches_time_domain_rainflow(tmp_path):
     baseline, standard_error = _time_domain_annual_damage()
     assert standard_error / baseline < 0.01  # sampling noise well inside the criterion
     assert dirlik == pytest.approx(baseline, rel=0.05)
-    # Recorded at this commit: Dirlik 0.42061 /yr, time domain 0.42372 /yr.
-    assert dirlik == pytest.approx(0.42061, rel=1e-4)
+    # Continuous JONSWAP integrated on each smooth panel. The 400-point
+    # wave grid fixes the normalisation. The time-domain mean is 0.42372 /yr.
+    assert dirlik == pytest.approx(0.420526206, rel=1e-8)

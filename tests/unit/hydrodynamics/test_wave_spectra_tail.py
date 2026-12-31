@@ -225,20 +225,17 @@ def test_parametric_fatigue_legacy_grid_golden():
 
 def test_rao_spectral_fatigue_response_grid_golden():
     from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
-    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments, dirlik_damage
+    from digitalmodel.fatigue.spectral_fatigue import dirlik_damage
 
-    freq, psd, _ = _stress_psd_from_rao(
+    moments, _ = _stress_psd_from_rao(
         [0, 0.05, 0.1, 0.2, 0.3], [5, 20, 10, 2, 0],
         {"type": "jonswap", "Hs": 3.5, "Tp": 6.0, "gamma": 3.3}, "synthetic")
-    damage = dirlik_damage(compute_spectral_moments(np.array(freq), np.array(psd)),
-                           sn_slope=3.0, sn_intercept=12.164, duration=1.0)
-    # Response grid 8 rad/s, 400 points (#4094, PRO-93). Integrating
-    # H(omega/(2*pi))**2 * omega**j * S_omega d(omega) on that grid gives
-    # (m0,m1,m2,m4)=(13.146042223009955,13.06026098164578,
-    #               13.188881888997818,14.13925333436819).
-    # Dirlik as in test_benasciutti_tovo.py:42-53, Eqs. (8),(9); on the legacy
-    # 2.0 rad/s grid the damage was 0.0053349137986636284 (renormalised band).
-    assert damage.damage_per_year == pytest.approx(0.0048730255899607725, rel=1e-9)
+    # Integrate H(omega/(2*pi))² omega**j S_omega across the knots and
+    # peak. The generator sets Hs on the 400-point grid from 0.02 to 8 rad/s.
+    assert (moments.m0, moments.m1, moments.m2, moments.m4) == pytest.approx(
+        (13.14592468751, 13.06016792396, 13.18881913274, 14.13928080021), rel=1e-10)
+    damage = dirlik_damage(moments, sn_slope=3.0, sn_intercept=12.164, duration=1.0)
+    assert damage.damage_per_year == pytest.approx(0.00487296840029, rel=1e-9)
 
 
 def test_catalog_response_grid_golden(monkeypatch):
@@ -312,9 +309,9 @@ def test_rao_grid_check_uses_the_configured_estimator():
     with the cutoff), but narrow-band damage, which uses m0 and m2 only, by
     less than 1 %. The check must follow the method the report uses.
     """
-    from digitalmodel.rao_spectral_fatigue.workflow import _grid_doubling_change
+    from digitalmodel.rao_spectral_fatigue.workflow import _checked_response
 
     args = ([0.0, 0.1, 0.2, 0.4], [18.0] * 4,
             {"type": "jonswap", "Hs": 3.5, "Tp": 10.0, "gamma": 3.3}, "constant", 3.0)
-    assert _grid_doubling_change(*args, method="dirlik") > 0.01
-    assert _grid_doubling_change(*args, method="narrow_band") < 0.01
+    assert _checked_response(*args, method="dirlik")[-1] > 0.01
+    assert _checked_response(*args, method="narrow_band")[-1] < 0.01

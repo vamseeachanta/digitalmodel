@@ -14865,18 +14865,18 @@ families:
     body_sha256: a853bfd218e1811291cc6a40b549fbe37c0d49cbaef826ef7d04268b63e48611
   - path: &aa14d8977f7 src/digitalmodel/rao_spectral_fatigue/workflow.py
     symbol: _stress_psd_from_rao
-    line: 108
+    line: 130
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: &a1a85d7c360 rao_spectral_fatigue/workflow.py
-    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    file_sha256: 3351b7310ebc3c09d653bf8c788ddf2a298f4ee69a4e3890cf18f941d3916b2e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L108-L177'
-    body_sha256: ecf683d3fb2e80f3ccf7c103561b75f740782901dcc96986d022d84600f7740a
+      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L130-L216'
+    body_sha256: 222ff5e6d823f582fc5efdc5d67270024f914e735ea5720227d6a6ce94edfabb
   - path: *ac11b72e9b0
     symbol: run_orcaflex
     line: 67
@@ -15003,18 +15003,18 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &a781c430e02 src/digitalmodel/spectral_fatigue/workflow.py
     symbol: _evaluate_location
-    line: 83
+    line: 89
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: &a25325f7b89 spectral_fatigue/workflow.py
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: ab968bc2340da24882e0663ebe676966b43b9cbdb628b5317c5667b6baf17578
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L83-L130'
-    body_sha256: 80a351e09c60fef50f3bc0952ebc35e7b46744aa827f58d89508931e85728be0
+      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L89-L151'
+    body_sha256: ed2cde0a809f1d5b5f3518dac9bc008fbe2d48143db7026361175d6c28d3ca38
   - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
     symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
     line: 511
@@ -18882,16 +18882,16 @@ families:
     file_sha256: aefa1248de2ff215ecba5c9ea232a66b112c471c4b7b76ded847c87d6abf221c
   - path: *aa14d8977f7
     symbol: router
-    line: 34
+    line: 39
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: *a1a85d7c360
-    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    file_sha256: 3351b7310ebc3c09d653bf8c788ddf2a298f4ee69a4e3890cf18f941d3916b2e
     delegates_to:
     - *a98516755c9
-    body_sha256: dc658bb8eebeaf1d6cbf82eb1e25e74cc428394cba918d8fa8a1ebf7219a574e
+    body_sha256: 946d56bb30373f14b62e38cce4523e395ed79c0a2cea20b840371e5b30880ad6
   - path: &a9c6c2cf683 src/digitalmodel/riser_fatigue/touchdown.py
     symbol: assess_touchdown_fatigue
     line: 176
@@ -19242,25 +19242,25 @@ families:
     body_sha256: b238f55272d2444208a6f2728daf008ab1d7db1844b1e4dd05299971311e10a1
   - path: *a781c430e02
     symbol: router
-    line: 41
+    line: 43
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: ab968bc2340da24882e0663ebe676966b43b9cbdb628b5317c5667b6baf17578
     delegates_to:
     - {path: *a781c430e02, symbol: _sn_curve}
-    body_sha256: 48f7f6be39a9c2b8a6ee34f459b8a7929534d29aeb1b0d4675a32436be4a05fb
+    body_sha256: 24bdb5c520f7a1589a48987e05813bf79cc3c61735368851077bb416f99fdc5f
   - path: *a781c430e02
     symbol: _sn_curve
-    line: 142
+    line: 163
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: ab968bc2340da24882e0663ebe676966b43b9cbdb628b5317c5667b6baf17578
     body_sha256: 97b811e9066c32b85869ad5694bce818356163bda8d3a094a3e09773a7586ceb
   - path: &acf157cdd64 src/digitalmodel/structural/fatigue/__init__.py
     symbol: quick_fatigue_analysis
@@ -31728,7 +31728,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aa14d8977f7
   symbol: _wave_spectrum
-  line: 275
+  line: 325
   reason: *a0957e52299
   families: [wave-spectra]
 - path: src/digitalmodel/riser_database/loader.py

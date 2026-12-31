@@ -17,10 +17,10 @@ Method:
    with ``K_inf = sqrt(E I(z_N) T)`` (semi-infinite beam under tension; the
    slope decays as ``exp(-z/l)``, ``l = sqrt(E I / T)``). A warning is given
    when ``z_N < 2 l``, where that end condition is poor.
-3. ``dM/dz = T sin(phi)`` and ``dphi/dz = M / (E I)`` are marched from
+3. ``dM/dz = -T sin(phi)`` and ``dphi/dz = -M / (E I)`` are marched from
    ``z_N`` back to ``0`` with the predictor-corrector
    :func:`~digitalmodel.riser.flex_joint_fatigue.tensioned_pipe_step`.
-4. ``phi_N`` is found by a secant solve so that
+4. ``phi_N`` is found by a secant solve with bracketed fallback so that
    ``phi_0 + M_0 / k_fj = theta`` to ``|residual| < 1e-9 deg``.
 
 For a non-linear joint, :func:`static_dynamic_joint_rotation` corrects the
@@ -40,13 +40,16 @@ workbook to a design manual that is not public.
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from dataclasses import dataclass
 from typing import Sequence
 
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.riser.flex_joint_fatigue import (
     interpolate_clamped,
     rotation_correction_factor,
+    stress_joint_taper_limit,
     stress_joint_wall_thickness,
     tensioned_beam_rotational_stiffness,
     tensioned_pipe_step,
@@ -63,6 +66,13 @@ __all__ = [
 
 DEFAULT_COUNTS = (80, 121, 104)
 _CLOSURE_TOL = 1e-9 * math.pi / 180.0  # 1e-9 deg in rad
+# Bisection fallback: the smallest normal double as the absolute tolerance, so
+# brentq's relative tolerance (4 eps) governs. Halving a bracket of at most
+# pi rad down to that double takes about log2(pi * 2**1022) = 1024 steps, and
+# the relative tolerance usually stops it far sooner; 2000 leaves room for
+# Brent's interpolation steps.
+_FALLBACK_XTOL = sys.float_info.min
+_FALLBACK_MAXITER = 2000
 _PRE_RUN_ROTATION = 10.0 * math.pi / 180.0
 
 
@@ -160,9 +170,26 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
     ``k`` parabolic taper coefficient (1/m, 0 = linear), ``E`` Young's
     modulus, ``T`` effective tension, ``theta`` total top rotation. A very
     large ``k_fj`` models a stress joint built in at the support.
+
+    Accepted domain: ``D``, ``t``, ``t_top``, ``L1``, ``L``, ``E``, ``T``,
+    ``k_fj`` and each step are finite and positive, with ``t < D/2`` and
+    ``L1 < L``; ``k`` and ``theta`` are finite. Python and NumPy real scalars
+    (including int32) are accepted; booleans, None, NaN, infinities, complex,
+    datetime and timedelta values and text raise ``ValueError``.
     """
-    if min(D, t, t_top, E, T, k_fj) <= 0.0 or t >= D / 2.0:
+    try:
+        D, t, t_top, L1, L, E, T, k_fj = (
+            positive(name, value) for name, value in (
+                ("D", D), ("t", t), ("t_top", t_top), ("L1", L1), ("L", L), ("E", E),
+                ("T", T), ("k_fj", k_fj)))
+        k, theta = finite("k", k), finite("theta", theta)
+        steps = [positive("steps", step) for step in steps]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if t >= D / 2.0:
         raise ValueError("D, t, t_top, E, T and k_fj must be positive, with t < D/2")
+    if not abs(k) <= stress_joint_taper_limit(t_top, t, L1, L):
+        raise ValueError("k exceeds the monotone stress joint taper limit")
     z = march_grid(L1, L, steps, counts)
     ei = [_section_stiffness(zi, D, t, t_top, L1, L, k, E) for zi in z]
     k_inf = tensioned_beam_rotational_stiffness(ei[-1], T)
@@ -183,11 +210,33 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
         x0, x1, f0 = x1, x1 - f1 * (x1 - x0) / (f1 - f0), f1
         f1 = residual(x1)
     if not abs(f1) < _CLOSURE_TOL:
+        # The physical far-end rotation lies between zero and the imposed rotation.
+        # It can be many orders below theta (8.1e-13 rad on a 114 mm pipe at
+        # 750 kN), so no absolute tolerance is set: the bracket closes to
+        # machine relative precision, about 2 eps |x|, and the closure test
+        # below decides.
+        from scipy.optimize import brentq
+
+        x1 = brentq(residual, min(0.0, theta), max(0.0, theta), xtol=_FALLBACK_XTOL,
+                    maxiter=_FALLBACK_MAXITER)
+        f1 = residual(x1)
+    if not abs(f1) < _CLOSURE_TOL:
         raise RuntimeError(f"far-end rotation did not converge (residual {f1:.3e} rad)")
     m, phi = _march(x1, z, ei, T, k_inf)
+    if theta == 0.0:
+        # Propagate the tangent M/phi with sin(phi) linearized at zero.
+        # Normalize to unit rotation at each step to avoid a 0/0 secant.
+        stiffness = k_inf
+        for i in range(len(z) - 2, -1, -1):
+            dz = z[i + 1] - z[i]
+            ei_m = (ei[i] + ei[i + 1]) / 2
+            moment = stiffness + T * dz * (1 + stiffness * dz / (2 * ei_m))
+            stiffness = moment / (1 + (stiffness + moment) * dz / (2 * ei_m))
+    else:
+        stiffness = m[0] / phi[0]
     i_l = z.index(L)
     return StressJointProfile(
-        stress_joint_stiffness=m[0] / phi[0],
+        stress_joint_stiffness=stiffness,
         far_end_stiffness=k_inf,
         joint_rotation=theta - phi[0],
         top_rotation=phi[0],
@@ -238,13 +287,17 @@ def static_dynamic_joint_rotation(D: float, t: float, t_top: float, L1: float, L
     """
     if len(rotations) != len(stiffnesses) or len(rotations) < 2:
         raise ValueError("the stiffness table needs at least two matching points")
+    if not all(math.isfinite(s) and s > 0 for s in stiffnesses):
+        raise ValueError("supplier stiffnesses must be finite and positive")
+    if not math.isfinite(k_0) or k_0 < 0:
+        raise ValueError("k_0 must be finite and nonnegative")
     if any(b <= a for a, b in zip(rotations, rotations[1:])):
         raise ValueError("table rotations must be strictly ascending")
     geom = dict(D=D, t=t, t_top=t_top, L1=L1, L=L, k=k, E=E, T=T, steps=steps, counts=counts)
     big_k = riser_stiffness
     if big_k is None:
         k_pre = k_0 if pre_run_joint_stiffness is None else pre_run_joint_stiffness
-        if not k_pre > 0.0:
+        if not math.isfinite(k_pre) or k_pre <= 0.0:
             raise ValueError("pre_run_joint_stiffness must be positive")
         big_k = stress_joint_profile(**geom, k_fj=k_pre,
                                      theta=_PRE_RUN_ROTATION).stress_joint_stiffness
@@ -265,7 +318,8 @@ def static_dynamic_joint_rotation(D: float, t: float, t_top: float, L1: float, L
     k_d = _table_stiffness(th_d, rotations, stiffnesses)
     m_fj = k_s * th_s + k_d * th_d
     th_fj = th_s + th_d
-    k_sec = m_fj / th_fj
+    # At rest use the supplier's zero-amplitude stiffness.
+    k_sec = k_d if th_s == th_d == 0 else m_fj / th_fj
     pipe = m_fj / big_k
     total = th_fj + pipe
     profile = stress_joint_profile(**geom, k_fj=k_sec, theta=total)

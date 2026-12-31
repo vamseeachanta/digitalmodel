@@ -58,17 +58,24 @@ RAO_S = [1.2, 3.3, 7.4, 9.0, 6.7, 2.9, 0.8, 0.2]  # MPa/m
 
 
 def rao_fatigue(tp: float, continuation: str = "constant_endpoint") -> float:
-    """Annual Dirlik damage with the example riser-splash-zone stress RAO."""
-    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments, dirlik_damage
+    """Use positive finite Tp in seconds and constant_endpoint or zero continuation."""
+    from digitalmodel.common.validate import positive
+    from digitalmodel.fatigue.spectral_fatigue import dirlik_damage
+    from digitalmodel.hydrodynamics import wave_spectra
     from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
 
-    f, psd, _ = _stress_psd_from_rao(
-        RAO_F, RAO_S, {"type": "jonswap", "Hs": HS, "Tp": tp, "gamma": 3.3}, "study"
-    )
-    f, psd = np.asarray(f), np.asarray(psd)
+    tp = positive("Tp", tp)
+    if continuation not in ("constant_endpoint", "zero"):
+        raise ValueError("continuation must be constant_endpoint or zero")
+    freq, gain = RAO_F, RAO_S
     if continuation == "zero":
-        psd = np.where(f <= RAO_F[-1], psd, 0.0)
-    moments = compute_spectral_moments(f, psd)
+        # Drop the endpoint gain immediately outside the measured band.
+        freq = [*freq, math.nextafter(freq[-1], math.inf)]
+        gain = [*gain, 0.0]
+    moments, _ = _stress_psd_from_rao(
+        freq, gain, {"type": "jonswap", "Hs": HS, "Tp": tp, "gamma": 3.3}, "study",
+        freq_max=wave_spectra.RESPONSE_FREQ_MAX, n_points=wave_spectra.RESPONSE_N_POINTS,
+    )
     return dirlik_damage(moments, sn_slope=3.0, sn_intercept=12.164).damage_per_year
 
 
