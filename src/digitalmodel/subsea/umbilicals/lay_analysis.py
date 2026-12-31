@@ -33,6 +33,7 @@ analysis for installation qualification. Only positive net weight is supported.
 from __future__ import annotations
 
 import math
+from numbers import Real
 from dataclasses import dataclass
 from typing import Literal
 
@@ -93,7 +94,8 @@ def _validate(case: LayCase) -> float:
     _number("vertical_drop", case.vertical_drop)
     weight = case.submerged_weight
     if case.configuration == "bundled":
-        if case.companion_weight is None or not math.isfinite(case.companion_weight):
+        if (isinstance(case.companion_weight, bool) or not isinstance(case.companion_weight, Real)
+                or not math.isfinite(case.companion_weight)):
             raise ValueError("bundled configuration requires finite companion_weight")
         weight += case.companion_weight
     elif case.companion_weight is not None:

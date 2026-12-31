@@ -188,6 +188,8 @@ class CalculationParameters(BaseModel):
     density_of_steel: float = DENSITY_OF_STEEL_SI_KG_PER_M3  # kg/m^3 or 490 lbs/ft^3
     coulomb_friction_coefficient: float = 0.0
     num_finite_difference_nodes: int = DEFAULT_FD_NUM_NODES
+    # One cycle for the single undamped finite-difference rod only.
+    fd_sampling: Literal["endpoint_exclusive", "endpoint_inclusive"] = "endpoint_exclusive"
     remove_jump_value: bool = True
     use_si_units: bool = False  # False = oilfield units
     efficiency_prime_mover: float = DEFAULT_PRIME_MOVER_EFFICIENCY
