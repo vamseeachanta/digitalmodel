@@ -12,6 +12,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import positive
+
 from .exceptions import ExecutableNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -59,6 +61,25 @@ def get_runner() -> "BEMRosettaRunner":
         _runner_instance = BEMRosettaRunner()
 
     return _runner_instance
+
+
+def _run_inputs(args: object, cwd: object, timeout: object) -> tuple:
+    """Return ``(args, cwd, timeout)`` checked for ``BEMRosettaRunner.run``."""
+    name = "BEMRosettaRunner.run"
+    if type(args) is not list:
+        raise TypeError(f"{name} args must be a list of str")
+    for item in args:
+        if not isinstance(item, str):
+            raise TypeError(f"{name} args must be a list of str")
+        if "\0" in item:
+            raise ValueError(f"{name} args must not contain NUL")
+    if cwd is not None:
+        text = os.fspath(cwd) if isinstance(cwd, (str, os.PathLike)) else None
+        if not isinstance(text, str):
+            raise TypeError(f"{name} cwd must be None, str or a text path")
+        if not text or "\0" in text:
+            raise ValueError(f"{name} cwd must be non-empty and free of NUL")
+    return list(args), cwd, positive(f"{name} timeout", timeout)
 
 
 class BEMRosettaRunner:
@@ -112,9 +133,16 @@ class BEMRosettaRunner:
         self,
         args: list[str],
         cwd: Path | str | None = None,
-        timeout: int = 300,
+        timeout: float = 300,
     ) -> subprocess.CompletedProcess:
         """Execute BEMRosetta with given arguments.
+
+        Domain (issue 3040), checked before launch: ``args`` is a ``list`` of
+        text items (``str``) without NUL characters; ``cwd`` is ``None``
+        (inherit) or a non-empty ``str`` or ``os.PathLike`` text path without
+        NUL; ``timeout`` in seconds is a finite real > 0 (Python or NumPy),
+        passed on as a float. Anything else raises ``TypeError`` or
+        ``ValueError`` and nothing is launched.
 
         Args:
             args: Command-line arguments.
@@ -128,7 +156,9 @@ class BEMRosettaRunner:
             ExecutableNotFoundError: If executable is not available.
             subprocess.TimeoutExpired: If execution times out.
             subprocess.SubprocessError: If execution fails.
+            TypeError, ValueError: If an input is outside its domain.
         """
+        args, cwd, timeout = _run_inputs(args, cwd, timeout)
         if not self.is_available():
             raise ExecutableNotFoundError(
                 "BEMRosetta executable not available",
