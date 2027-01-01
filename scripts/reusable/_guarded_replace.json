@@ -1,0 +1,9 @@
+{
+  "name": "_guarded_replace",
+  "need": "Publish a prepared file while preserving concurrent saves during replacement and rollback.",
+  "replaces": "Separate file comparison, recovery and exclusive installation in report and merge tools.",
+  "input": "Destination Path, expected bytes or None for a new file, and replacement bytes.",
+  "output": "Installed file and the kept displaced file in a .recovery-* directory (late saves through open handles land there), or a conflict naming the recovery location (the displaced file is kept there whether or not restoration succeeded).",
+  "example": "from scripts.reusable._guarded_replace import guarded_replace",
+  "minutes_saved_per_use": 0
+}

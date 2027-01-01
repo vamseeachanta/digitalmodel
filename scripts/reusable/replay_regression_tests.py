@@ -22,7 +22,8 @@ contradicts the recorded outcomes. Base failures are evidence. Each test phase
 
 -o replaces only an unedited report from this script, identified by a first
 line that holds the SHA-256 of the rest, and refuses to write if the file
-appeared or changed while tests ran.
+appeared or changed while tests ran. The replaced report is kept in a
+.recovery-* directory beside it; remove it after closing editors.
 """
 
 import argparse
@@ -238,6 +239,8 @@ def check(name, code, data):
     if not isinstance(data, dict) or set(data) != {"nodes", "selected", "finished"}:
         raise ValueError(f"{name} pytest result is malformed")
     nodes = data["nodes"]
+    if len(set(data["selected"])) != len(data["selected"]):
+        raise ValueError(f"{name} pytest selected duplicate node IDs")
     finished = set(data["finished"])
     missing = [node for node in data["selected"] if node not in finished]
     if missing:
@@ -365,24 +368,15 @@ def state(out):
 
 def write(out, text, before):
     """Write text to out only if out is still in the state seen before replay."""
+    from scripts.reusable._guarded_replace import guarded_replace
+
     if state(out) != before:
         raise ValueError(
             f"refusing to replace {out}: it appeared or changed during replay"
         )
-    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
-        pending = Path(temp) / "report.md"
-        pending.write_text(text, encoding="utf-8")
-        if before is None:
-            try:
-                os.link(
-                    pending, out
-                )  # fails instead of replacing a file created meanwhile
-            except FileExistsError as exc:
-                raise ValueError(
-                    f"refusing to replace {out}: it appeared during replay"
-                ) from exc
-        else:
-            pending.replace(out)
+    kept = guarded_replace(out, before[3] if before else None, text.encode("utf-8"), "replay")
+    if kept:
+        print(f"Previous {out.name} kept at {kept}", file=sys.stderr)
 
 
 def main():
@@ -432,4 +426,5 @@ def main():
 if __name__ == "__main__":
     if sys.flags.no_site and sys.argv[1:2] == ["--worker"]:
         sys.exit(worker(*sys.argv[2:]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     sys.exit(main())

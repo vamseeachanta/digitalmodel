@@ -298,8 +298,11 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    output = parser.parse_args().output_dir
+    if not output.strip():
+        parser.error("--output-dir cannot be empty")
+    build(Path(output))
 
 
 if __name__ == "__main__":

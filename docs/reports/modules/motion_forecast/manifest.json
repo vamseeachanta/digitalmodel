@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7e7d9cf06abe2ddc93ba7843a48ce319e4887d9210142d392718b8a53c37de22",
     "changes.json": "0a8d6a3c971ef7d88fdc71b1232f949070fa10588396bbc1bf4e90ef209eda62",
-    "index.html": "f7fd27759b91099e97bd45086dcca739b7e168be5f03f8391d3eb127f4c345b7",
+    "index.html": "0888827ba8d4b9500c9b83990b21d1a418974f2846916972388f363a1edb5a7a",
     "results.json": "f8c30a5743182ec508f26dd21cd39e5dabd64a8d715a1c858368922aadeea9c4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "f618dfe3097d978f029582222db3d0809d23661c22f1ad2fa2ab30562a180f71",
+    "scripts/reports/build_motion_forecast_module_report.py": "2f5dadb7cda81e463668d670a173631f9ffabd44c6daf7f82d13a9365b715c6b",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -28,7 +28,7 @@
     "src/digitalmodel/motion_forecast/measured_source.py": "3ee6eb240ad31de837cbf0edd4d09ca351b90f73dcbca39a6e075739ae86073e",
     "src/digitalmodel/motion_forecast/models.py": "0ae42b5c383b1855c0412acb7c375386eeed1a53e0159729d6d891bbd618adbd",
     "src/digitalmodel/motion_forecast/rao_adapter.py": "951f4e1ac9039dfe0e787d9c3dbdc859d8cd23477324e433042d56dcdfd9886d",
-    "src/digitalmodel/motion_forecast/recalibrate.py": "f9fab95100ee568c46c9811dbc85c76ef6016fe03a048a4bb71ba9c0b99d3300",
+    "src/digitalmodel/motion_forecast/recalibrate.py": "a65f8b38d52799ae60646710350a9c6f2811c8b2be8aaaf3b94410d26feb8dd4",
     "src/digitalmodel/motion_forecast/reconcile.py": "2fc3350a8e434b1537b277ef5b73243dcf50a56b5a464b5e3d516eb1ad6d6767",
     "src/digitalmodel/motion_forecast/reconstruct.py": "2232045b94f3222ff80ff8c23d76cf8146891c94f5bb3f55f5c1c11af0ff3a4a",
     "src/digitalmodel/motion_forecast/reference_compare.py": "0c861ec540cee87539108ed060d22f9a2eda02b5202bea758cd49860776477d6",
@@ -46,7 +46,7 @@
     "tests/motion_forecast/test_measured_inputs_7107.py": "cd733a8e47962267b916f6c7ca91ab4604d2f6497c6a139fc27344c0e30a3f66",
     "tests/motion_forecast/test_rao_file.py": "baff92902b71543dfb145a6bdc4fd50e73b958dc8ee623fd16b6703bb86dd5e7",
     "tests/motion_forecast/test_rao_mirror_7107.py": "4c987be440f7fa796efac7cb0ce997d577a9ae1162bab43952072b1cafac3e8a",
-    "tests/motion_forecast/test_recalibrate_inputs_7107.py": "8a449ad623955dc90d163622cf0768645a6b2c6d5a9c0dfd6f0236e480b43ad9",
+    "tests/motion_forecast/test_recalibrate_inputs_7107.py": "c81318fcc35bb5857dfce593669dfbe9af1b15393ee99f6c473735468c5867c4",
     "tests/motion_forecast/test_reconcile_inputs_7107.py": "9ba2f52b99b4d156bc20febd51d1d97319be72e2fbf422410dddedd0a8b0c29a",
     "tests/motion_forecast/test_reconstruct.py": "f460554a2f8c7dc9902fa424ae03d15d4a89e8708b1fa1ae91c74de204c29c12",
     "tests/motion_forecast/test_reference_compare_inputs_7107.py": "b3d41b0bbbf4cfa816964da37feeec04383edaa0ba7193fb3247b4d44a5a9a17",

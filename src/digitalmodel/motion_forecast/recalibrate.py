@@ -4,10 +4,9 @@ Fits a per-DOF affine correction ``x_corr = gain*x + bias`` (least squares of
 forecast -> measured over pooled overlaps) that reduces systematic amplitude
 scaling + DC bias.
 
-CAVEAT (by construction): an affine correction is **invariant in correlation**
-(a positive-gain scale + shift does not change ``corrcoef``), so it cannot fix
-the **phase decorrelation** that dominates lead-time skill decay. RMSE going
-down is therefore NOT evidence of a better forecast — a shrinking ``gain``
+For fixed pairs, positive gain preserves a defined Pearson correlation,
+negative gain reverses its sign and zero gain makes it undefined. Lower
+RMSE alone does not establish better forecast skill. A shrinking gain
 regresses toward the mean. ``holdout_report`` reports correlation alongside RMSE
 so this is visible. This is an OUTPUT-space correction, explicitly not an
 RAO-model (hydrodynamic-coefficient) recalibration (deferred).

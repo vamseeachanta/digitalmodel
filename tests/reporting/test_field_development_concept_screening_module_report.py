@@ -119,3 +119,16 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_empty_output_dir_preserves_working_files(tmp_path, monkeypatch):
+    import sys
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--output-dir", ""])
+    for name in ARTIFACTS:
+        (tmp_path / name).write_bytes(b"existing notes")
+    with pytest.raises(SystemExit) as stop:
+        builder().main()
+    assert stop.value.code == 2
+    assert all((tmp_path / name).read_bytes() == b"existing notes" for name in ARTIFACTS)

@@ -115,7 +115,8 @@ def test_missing_checkout(repo):
     assert "missing repository" in run(repo / "missing", code=2)
 
 
-def test_regenerate_from_reviewed_observations(repo):
+@pytest.fixture
+def observations(repo):
     (repo / "reports").mkdir()
     (repo / "reports/extra.html").write_bytes(b"<p>Unreviewed</p>")
     git(repo, "add", "reports/extra.html")
@@ -142,6 +143,10 @@ def test_regenerate_from_reviewed_observations(repo):
             }
         ],
     }
+    return observations
+
+
+def test_regenerate_from_reviewed_observations(repo, observations):
     expected = builder.build_inventory(repo, observations)
     assert any(gap["kind"] == "coverage" for gap in expected["gaps"])
     versions = []
@@ -191,3 +196,67 @@ def test_builder_cannot_drop_register_rows(repo, monkeypatch):
     assert merge.resolve(repo, dry=False) == 1
     assert (repo / name).read_bytes() == original
     assert git(repo, "ls-files", "-u")
+
+
+def test_multiline_action_conflict(repo, observations):
+    pages = []
+    for action in ("original", "wave loads", "fatigue"):
+        observations["reports"][0]["next_action"] = f"Check evidence:\nCheck {action}"
+        view = builder.committed_view(builder.build_inventory(repo, observations))
+        pages.append(builder.render_html(view).encode())
+        if action == "wave loads":
+            ours = json.dumps(view).encode()
+    conflict(repo, merge.INVENTORY + ".html", *pages)
+    (repo / (merge.INVENTORY + ".json")).write_bytes(ours)
+    assert "theirs rows missing" in run(repo, code=1)
+    assert git(repo, "ls-files", "-u")
+
+
+@pytest.mark.parametrize("during", ["hash-object", "update-index"])
+def test_stage_preserves_concurrent_resolution(repo, monkeypatch, during):
+    conflict(repo, README, table("a"), table("a", "c"), table("a", "b"))
+    path = repo / README
+    original = path.read_bytes()
+    real_git = merge.git
+
+    def save(root, command, *args, **kwargs):
+        if command == during:
+            path.write_bytes(b"manual resolution")
+            if command == "update-index":
+                raise ValueError("index locked")
+        return real_git(root, command, *args, **kwargs)
+
+    monkeypatch.setattr(merge, "git", save)
+    assert merge.resolve(repo, dry=False) == 1
+    assert path.read_bytes() == b"manual resolution"
+    assert git(repo, "ls-files", "-u")
+    if during == "update-index":
+        assert any(p.read_bytes() == original for p in path.parent.rglob("*") if p.is_file())
+
+
+def test_real_git_merge_conflict_resolves_and_commits(repo):
+    """A conflict made by `git merge` itself, not by hand-built index stages."""
+    ident = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    (repo / "docs").mkdir()
+    (repo / README).write_bytes(table("a"))
+    git(repo, "add", README)
+    git(repo, *ident, "commit", "-qm", "base")
+    git(repo, "checkout", "-qb", "theirs")
+    (repo / README).write_bytes(table("a", "c"))
+    git(repo, *ident, "commit", "-qam", "theirs adds c")
+    git(repo, "checkout", "-q", "-")
+    (repo / README).write_bytes(table("a", "b"))
+    git(repo, *ident, "commit", "-qam", "ours adds b")
+    merged = subprocess.run(["git", *ident, "merge", "-q", "theirs"], cwd=repo, capture_output=True)
+    assert merged.returncode == 1
+    assert git(repo, "ls-files", "-u").count(README.encode()) == 3
+
+    assert "staged " in run(repo)
+    assert not git(repo, "ls-files", "-u")
+    git(repo, *ident, "commit", "-q", "--no-edit")
+    assert git(repo, "show", "HEAD:" + README) == table("a", "b", "c")
+    assert len(git(repo, "rev-list", "--parents", "-n1", "HEAD").split()) == 3
+    # Only the kept pre-resolution copy (gitignored in this repository) is left over.
+    (kept,) = (repo / "docs").glob(".recovery-*/README.md")
+    assert b"<<<<<<<" in kept.read_bytes()
+    assert git(repo, "status", "--porcelain") == f"?? docs/{kept.parent.name}/\n".encode()

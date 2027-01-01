@@ -12,10 +12,16 @@ Omit --dry to run the repository builder and update docs/reports/modules/<slug>.
 Run in the project test environment after editing the calculations and report
 content. Supply approved text only. An identical request checks the delivery
 again without advancing it, and refuses it as stale when the builder, the kit
-or any calculation source bound by manifest.json has changed since the build.
+or any calculation source bound by manifest.json has changed since the build,
+or when manifest.json omits a source that a fresh build of the builder binds.
+The fresh build must also bind the same source digests and compute the same
+results.json, and the delivered files and sources are read again after it,
+so an edit made while the check runs fails the check.
 results.json must be a non-empty JSON object with finite numbers. A file that
 another writer edits during the advance is kept, never overwritten or rolled
-back, and the run fails with a conflict.
+back, and the run fails with a conflict. Each replaced file is kept in a
+.recovery-* directory beside it, because an editor's open handle can still
+save into it; remove those directories after closing editors.
 """
 
 import argparse
@@ -41,10 +47,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 from digitalmodel.common import validate  # noqa: E402
 from scripts.reports.module_report_kit import ARTIFACTS, json_text  # noqa: E402
-
-
-class Conflict(ValueError):
-    """Another writer changed a file this run was about to replace or restore."""
+from scripts.reusable._guarded_replace import Conflict, LateSave, guarded_replace  # noqa: E402
 
 
 def read_request(path):
@@ -169,25 +172,43 @@ def check_results(data):
     return results
 
 
-def bound_sources(manifest):
-    """Return the path to SHA-256 map the manifest binds, inside the checkout."""
+def unique_bindings(pairs):
     bound = {}
+    for name, value in pairs:
+        if name in bound and bound[name] != value:
+            raise ValueError(f"conflicting manifest bindings for {name}")
+        bound[name] = value
+    return bound
+
+
+def bound_sources(manifest, require_kit=False):
+    """Validate source maps and paired path/digest fields without shadowing."""
+    pairs = []
     for key in ("sources", "sources_at_build"):
-        part = manifest.get(key, {})
-        if not isinstance(part, dict):
-            raise ValueError("invalid report manifest")
-        bound.update(part)
-    if manifest.get("kit") is not None:
-        bound[manifest["kit"]] = manifest.get("kit_sha256")
-    for name, value in bound.items():
-        path = (ROOT / str(name)).resolve()
+        if key in manifest:
+            part = manifest[key]
+            if not isinstance(part, dict) or not part:
+                raise ValueError(f"invalid report manifest {key}")
+            pairs.extend(part.items())
+    if not pairs:
+        raise ValueError("missing manifest sources")
+    if require_kit and (
+        "sources" not in manifest
+        or "generator" not in manifest
+        or manifest.get("kit") != "scripts/reports/module_report_kit.py"
+    ):
+        raise ValueError("missing or invalid manifest kit bindings")
+    for key in ("kit", "generator"):
+        if key in manifest or key + "_sha256" in manifest:
+            pairs.append((manifest.get(key), manifest.get(key + "_sha256")))
+    for name, value in pairs:
         if (
             not isinstance(name, str)
             or not isinstance(value, str)
-            or (ROOT not in path.parents)
+            or ROOT not in (ROOT / name).resolve().parents
         ):
             raise ValueError(f"invalid manifest source entry {name!r}")
-    return bound
+    return unique_bindings(pairs)
 
 
 def check_bundle(folder, expected, builder=None):
@@ -216,19 +237,22 @@ def check_bundle(folder, expected, builder=None):
     )
     if embedded and json.loads(embedded[1]) != expected:
         raise ValueError("embedded history differs from builder history")
-    manifest = json.loads((folder / "manifest.json").read_bytes())
+    manifest = json.loads(
+        (folder / "manifest.json").read_bytes(), object_pairs_hook=unique_bindings
+    )
     if not isinstance(manifest, dict):
         raise ValueError("invalid report manifest")
-    bound_files = bound_sources(manifest)
+    uses_kit = builder and any(
+        isinstance(node, ast.alias) and node.name.endswith("module_report_kit")
+        for node in ast.walk(ast.parse(builder.read_bytes()))
+    )
+    bound_files = bound_sources(manifest, uses_kit)
     hashes = {n: digest(folder / n) for n in ARTIFACTS if n != "manifest.json"}
     if manifest.get("artifacts", manifest.get("files")) != hashes:
         raise ValueError("manifest does not match report files")
     if builder:
         name = builder.relative_to(ROOT).as_posix()
-        bound = manifest.get("sources", {}).get(name)
-        if manifest.get("generator") == name:
-            bound = manifest.get("generator_sha256")
-        if bound != digest(builder):
+        if bound_files.get(name) != digest(builder):
             raise ValueError("manifest does not match the revised builder")
         for source, recorded in bound_files.items():
             path = ROOT / source
@@ -237,59 +261,147 @@ def check_bundle(folder, expected, builder=None):
                     f"stale delivery: {source} changed since the report was built;"
                     " advance the revision to rebuild it"
                 )
-
-
-def replace(path, data):
-    """Replace one file atomically, retaining its permissions."""
-    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        staged = Path(temp) / path.name
-        staged.write_bytes(data)
-        staged.chmod(path.stat().st_mode)
-        staged.replace(path)
+    return bound_files
 
 
 def swap(path, expected, data):
-    """Replace ``path`` with ``data`` only while it still holds ``expected``.
-
-    A file another writer changed is left as it is and reported, so saved
-    work is never overwritten by the advance or by its rollback.
-    """
-    if path.read_bytes() != expected:
-        raise Conflict(f"{path.relative_to(ROOT)} changed during the advance; kept it")
-    replace(path, data)
+    """Replace an existing report or builder path given its old and new bytes."""
+    try:
+        kept = guarded_replace(path, expected, data, "the advance")
+    except LateSave as exc:
+        # The caller only registers rollback once swap returns. Undo this
+        # install too, provided the new file has not itself been edited.
+        conflicts = []
+        restore(path, data, expected, conflicts)
+        if conflicts:
+            raise Conflict(f"{exc}. {conflicts[0]}") from exc
+        raise
+    if kept:
+        print(f"Previous {path.name} kept at {kept}", file=sys.stderr)
 
 
 def restore(path, written, original, conflicts):
+    """Restore original bytes over written bytes at path, appending conflicts to a list."""
     try:
-        swap(path, written, original)
-    except Conflict as exc:
+        kept = guarded_replace(path, written, original, "the advance")
+        if kept:
+            print(f"Previous {path.name} kept at {kept}", file=sys.stderr)
+    except (Conflict, OSError) as exc:
         conflicts.append(str(exc))
 
 
-def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered):
+def source_state(path):
+    info = path.stat()
+    return digest(path), info.st_ino, info.st_mtime_ns, info.st_ctime_ns
+
+
+def run_builder(builder, temp, name, needs_scratch):
+    """Build the bundle into temp/name and return its folder."""
+    output = temp / name
+    command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
+    if needs_scratch:
+        command.extend(["--scratch", str(temp / f"{name}-scratch")])
+    subprocess.run(
+        command,
+        cwd=ROOT,
+        check=True,
+        stdout=sys.stderr,
+        timeout=60,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(ROOT / "src"),
+            "PYTHONPYCACHEPREFIX": str(temp / "cache"),
+        },
+    )
+    if {p.name for p in output.iterdir()} != set(ARTIFACTS):
+        raise ValueError("builder must deliver the five module report files")
+    return output
+
+
+def verify_repeat(builder, folder, history, needs_scratch, delivered, inputs):
+    """Rebuild the current builder and require that it reproduces the delivery.
+
+    Accept builder and bundle paths, validated revision history, a Boolean
+    scratch flag, the five delivered files as bytes keyed by name, and the
+    manifest's source map. Both results must pass check_results. JSON numbers
+    compare by value, but a Boolean can only match the same Boolean.
+
+    The expected source set and digests come from a fresh build, never from
+    the delivered manifest, so deleting an entry cannot hide a change. After
+    the build, the delivered files and every bound source are read again, so
+    an edit made while the builder ran is refused instead of passed.
+    """
+    watched = {n: ROOT / n for n in inputs} | {"builder": builder}
+    before = {n: source_state(p) for n, p in watched.items() if p.is_file()}
+    with tempfile.TemporaryDirectory() as temp:
+        output = run_builder(builder, Path(temp), "expected", needs_scratch)
+        manifest = json.loads(
+            (output / "manifest.json").read_bytes(), object_pairs_hook=unique_bindings
+        )
+        if not isinstance(manifest, dict):
+            raise ValueError("builder wrote an invalid report manifest")
+        expected = bound_sources(manifest)
+        fresh = check_results((output / "results.json").read_bytes())
+    missing = sorted(expected.keys() - inputs.keys())
+    if missing:
+        raise ValueError(
+            "stale delivery: manifest omits " + ", ".join(missing)
+            + "; advance the revision to rebuild it"
+        )
+    for name, value in sorted(expected.items()):
+        if inputs[name] != value:
+            raise ValueError(
+                f"stale delivery: the fresh build read a different {name};"
+                " advance the revision to rebuild it"
+            )
+    for name, path in watched.items():
+        if (source_state(path) if path.is_file() else None) != before.get(name):
+            raise Conflict(f"{path.relative_to(ROOT)} changed during the check")
+    # Python container equality silently equates false with 0 and true with 1.
+    pending = [(fresh, check_results(delivered["results.json"]))]
+    while pending:
+        left, right = pending.pop()
+        if isinstance(left, dict) and isinstance(right, dict) and left.keys() == right.keys():
+            pending.extend((left[key], right[key]) for key in left)
+        elif isinstance(left, list) and isinstance(right, list) and len(left) == len(right):
+            pending.extend(zip(left, right))
+        elif isinstance(left, bool) != isinstance(right, bool) or left != right:
+            raise ValueError(
+                "stale delivery: a fresh calculation differs from results.json;"
+                " advance the revision to rebuild it"
+            )
+    check_bundle(folder, history, builder)
+    for name in ARTIFACTS:
+        if (folder / name).read_bytes() != delivered[name]:
+            raise Conflict(f"{name} changed during the check")
+
+
+def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered, inputs):
     # Builders hash their own source at its canonical path. Restore it and any
     # replaced artifacts if the build, validation or publication fails, but
     # only where this run's bytes are still on disk.
     conflicts = []
     try:
         with tempfile.TemporaryDirectory() as temp, ExitStack() as rollback:
-            output = Path(temp) / "bundle"
-            command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
-            if needs_scratch:
-                command.extend(["--scratch", str(Path(temp) / "scratch")])
             swap(builder, source, updated)
             rollback.callback(restore, builder, updated, source, conflicts)
-            subprocess.run(
-                command,
-                cwd=ROOT,
-                check=True,
-                stdout=sys.stderr,
-                timeout=60,
-                env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
-            )
-            if {p.name for p in output.iterdir()} != set(ARTIFACTS):
-                raise ValueError("builder must deliver the five module report files")
-            check_bundle(output, expected, builder)
+            # A revised builder can add sources. In that case use its first
+            # manifest for discovery and calculate again with all inputs pinned.
+            for attempt in range(2):
+                before = {
+                    name: source_state(ROOT / name)
+                    for name in inputs
+                    if (ROOT / name).is_file()
+                }
+                output = run_builder(builder, Path(temp), f"bundle-{attempt}", needs_scratch)
+                inputs = check_bundle(output, expected, builder)
+                for name in before.keys() & inputs.keys():
+                    if source_state(ROOT / name) != before[name]:
+                        raise Conflict(f"{name} changed during the build")
+                if inputs.keys() <= before.keys():
+                    break
+            else:
+                raise Conflict("manifest sources changed during both builds")
             if builder.read_bytes() != updated:
                 raise Conflict(f"{builder.relative_to(ROOT)} changed during the build")
             for name in ARTIFACTS:
@@ -297,6 +409,12 @@ def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered
                 new = (output / name).read_bytes()
                 swap(path, delivered[name], new)
                 rollback.callback(restore, path, new, delivered[name], conflicts)
+            check_bundle(folder, expected, builder)
+            if builder.read_bytes() != updated or any(
+                (folder / name).read_bytes() != (output / name).read_bytes()
+                for name in ARTIFACTS
+            ):
+                raise Conflict("report or builder changed during publication")
             rollback.pop_all()
     except Exception as exc:
         if conflicts:
@@ -317,8 +435,9 @@ def advance(path, dry):
     current = history[-1]
     repeat = all(current[k] == v for k, v in request.items())
     delivered = {name: (folder / name).read_bytes() for name in ARTIFACTS}
-    check_bundle(folder, history, builder if repeat else None)
+    inputs = check_bundle(folder, history, builder if repeat else None)
     if repeat:
+        verify_repeat(builder, folder, history, needs_scratch, delivered, inputs)
         status, revision = "unchanged", current["revision"]
     else:
         if request["date"] < current["date"]:
@@ -338,6 +457,7 @@ def advance(path, dry):
                 [*history, row],
                 needs_scratch,
                 delivered,
+                inputs,
             )
     return {
         "slug": slug,
