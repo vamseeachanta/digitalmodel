@@ -1,6 +1,6 @@
 # HT-05: GPU cold plate, 700 W, four-grid study
 
-**Answer. HT-05 passes. On the three finest grids the junction-to-inlet resistance converges at an observed order of 1.82, and its grid uncertainty is 0.50 % against the 2 % limit (it was 3.8 %, with no order, on the three coarser grids). On the finest grid the pressure drop is 2.1 % below the duct reference against a 5 % limit, and the heat balance closes to 0.001 % against 0.5 %.**
+**The recorded HT-05 results meet the numerical limits. On the three finest grids the junction-to-inlet resistance converges at an observed order of 1.82, and its grid uncertainty is 0.50 % against the 2 % limit (it was 3.8 %, with no order, on the three coarser grids). On the finest grid the pressure drop is 2.1 % below the duct reference against a 5 % limit, and the heat balance closes to 0.001 % against 0.5 %.**
 
 | Criterion | Limit | Before: coarse, medium, fine (30 Dec) | Now: medium, fine, extra fine (31 Dec) |
 |---|---|---|---|
@@ -55,7 +55,7 @@ The coarse grid stays in the record and the figure. On coarse, medium and fine t
 | Junction mean / maximum (°C) | 80.00 / 85.60 | 80.23 / 86.59 | 80.65 / 87.41 | 80.85 / 87.77 | |
 | Heat balance | 0.0005 % | 0.0006 % | 0.0009 % | 0.0013 % | |
 
-Table 3. Settled values: the mean of the last 500 iterations. The largest recorded drift between the last two 500-iteration means was 0.0 % (limit 0.1 %). The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
+Table 3. Reported means over the last 500 iterations. The largest recorded drift between the last two 500-iteration means was 0.0 % (limit 0.1 %). The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
 
 | Quantity | Coarse, medium, fine: order | Uncertainty | Medium, fine, extra fine: order | Uncertainty | Extrapolated |
 |---|---:|---:|---:|---:|---:|
@@ -110,7 +110,7 @@ The closed form predicted the extra-fine developed errors before the run (−1.4
 ## 4. Verification
 
 - **Mesh.** All four regions pass `checkMesh` on every grid with zero non-orthogonality. Outside the interface layer the maximum aspect ratio is 3.70372 in fine-grid water, die and copper. The split channel gives (50/225 mm)/(0.300/5 mm) ≈ 3.70370. The interface layer reaches 10.
-- **Settling.** The final two windows meet the 0.1 % drift limit on every grid. The stored summaries contain no monitor histories or residual logs, so the iteration at which settling began is not established.
+- **Settling.** The original reducer reported zero drift but omitted wall heat flows from its maximum. The summaries retain only the final heat means. Without the original setups and monitor histories, matching operating conditions and settling on every wall remain unverified.
 - **Heat balance.** The water carries the 350 W of the half model to within 0.0013 %.
 - **Grid refinement.** Fine to extra fine targets 13/9 before rounding (Table 7). From medium to fine, fin cells go 3 to 4 and half-fin cells 2 to 2, while most directions go up by 1.5. The three finest grids show orders of 1.7 to 2.0. The reason for the missing resistance order on the coarser grids is not established.
 - **Reproduction.** The stored resistance uncertainty is 0.501929 %. Applying `htlib.gci` to the rounded per-grid values gives 0.50154 %. Both round to 0.50 %, as checked in `tests/cfd/test_ht05_cold_plate.py`.
@@ -136,7 +136,7 @@ python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-
 
 ## 7. Fourth grid: set-up and pass criteria (written before the run)
 
-The criteria below were set before the extra-fine run. The run met every condition it sets: 4000 iterations, `Mesh OK` on all four regions, no drift, 8 053 500 cells as counted by hand.
+The criteria below were set before the extra-fine run. The record shows 4000 iterations, `Mesh OK` on all four regions and 8 053 500 cells as counted by hand. Section 4 describes the limits of the settling evidence.
 
 ### Set-up
 
@@ -175,9 +175,11 @@ The limits are those of the programme, unchanged. The study uses the three fines
 
 Table 8. Pass criteria for the four-grid study, with the result added after the run.
 
-Each deciding grid must complete 4000 iterations, pass `checkMesh` in water, die, interface layer and copper, and show less than 0.1 % drift between the final two 500-iteration means of every monitor and of the pressure drop (inlet mean minus outlet mean in each window). The stored drift of exactly 0.0 on every monitor (the record keeps six significant figures) leaves both pressure means unchanged, so the pressure-drop drift is also 0.0. Each case's `case_setup.json` must name its directory's grid with that grid's configured cell counts, and each manifest's cell count must equal the hand count for its configured grid (240 180, 809 490, 2 644 065, 8 053 500); a renamed case stops the reduction. The reducer checks the manifest and the end of each pressure, temperature, mass-flow and drag history. It requires a sample every 10 iterations in both windows. The stored summaries support the original verdict. Checking the original sampling sequence would require the raw histories.
+Every case must record its own grid name and cell counts in `case_setup.json`. Its solver, heater power, flow, inlet temperature, geometry, water properties and solid properties must match [case.yaml](case.yaml) before reduction. Counts for other grids and reporting settings may differ. Each manifest must match the hand count for its grid (240 180, 809 490, 2 644 065 or 8 053 500 cells).
 
-The registry requires the declared triplet, `study_status` of `valid` and the numerical checks in Table 8. A short run, failed mesh check or excessive drift gives `not settled`. A different set of grids gives `diagnostic`. Neither status can pass. With fewer than three grids the reducer omits the grid study and verdict flags. With no manifests, a case whose setup or cell count does not match its grid, malformed monitor data or invalid plot values, reduction stops before replacing the reports.
+Each deciding grid must complete 4000 iterations and pass `checkMesh` in all four regions. Pressure, temperature, mass flow, drag and wall heat flow each need a finite sample every 10 iterations in the final two 500-iteration windows. The reducer checks the heater (`bottom` on the die) and both sides of the die–interface, interface–copper and copper–water contacts. It tracks the heat integral and drag separately on `water_to_copper`. Every monitor and the pressure drop (inlet mean minus outlet mean in each window) must drift by less than 0.1 % relative to the final mean.
+
+The registry requires the declared triplet, `study_status` of `valid` and the numerical checks in Table 8. A complete pair of windows ending early, a short run, a failed mesh check or excessive drift gives `not settled`. A different set of grids gives `diagnostic`. Neither status can pass. With fewer than three grids the reducer omits the grid study and verdict flags. With no manifests, a mismatched setup or cell count, a missing heat patch, gaps in the windows, malformed monitor data or invalid plot values, reduction stops before replacing the reports.
 
 ## References
 

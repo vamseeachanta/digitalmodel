@@ -28,6 +28,12 @@ from digitalmodel.common.validate import finite, finite_values, non_negative, no
 DOC = ht.RUNS_DOC / "ht-05-gpu-cold-plate"
 SOLIDS = ("die", "tim", "copper")
 REGIONS = ("water", *SOLIDS)
+HEAT_PATCHES = {
+    "water": ("water_to_copper",),
+    "die": ("bottom", "die_to_tim"),
+    "tim": ("tim_to_die", "tim_to_copper"),
+    "copper": ("copper_to_tim", "copper_to_water"),
+}
 DECIDING_GRIDS = ("medium", "fine", "extra_fine")
 MONITOR_INTERVAL = 10
 MM = 1e-3
@@ -316,52 +322,93 @@ def run(root: Path, grid: str) -> None:
 
 
 def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.dat") -> dict:
-    """Read a scalar or force monitor in a case region over two complete positive integer windows.
+    """Read a named scalar, force or heat patch from a case region over two positive integer windows.
 
-    Each sample needs a finite time and scalar or first three-component force vector.
+    Require finite time and scalar, first force vector or wall min, max and integral.
+    Heat flow is signed in W, positive into the region.
     """
     positive("window", window)
     window = operator.index(window)
-    path = ht.latest(case, f"{region}/{name}", pattern)
+    if not isinstance(case, Path) or not isinstance(region, str) or region not in REGIONS:
+        raise ValueError("expected an HT-05 case path and region")
+    if not isinstance(name, str) or not name.isidentifier():
+        raise ValueError("expected a monitor name")
+    if not isinstance(pattern, str) or pattern not in ("*.dat", "force.dat", "wallHeatFlux.dat"):
+        raise ValueError("unsupported monitor file pattern")
+    wall = pattern == "wallHeatFlux.dat"
+    if wall and name not in HEAT_PATCHES[region]:
+        raise ValueError(f"unknown heat patch {region}/{name}")
+    function = f"heat_{region}" if wall else name
+    path = ht.latest(case, f"{region}/{function}", pattern)
     history = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        # The generic table reader drops text fields, which can shift a force component.
-        fields = line.split(")", 1)[0].replace("(", " ").split()
-        if len(fields) != (4 if pattern == "force.dat" else 2):
-            raise ValueError(f"{path}: incomplete or malformed monitor row")
-        sample = finite_values(name, [float(field) for field in fields])
-        history.append((float(sample[0]), float(sample[1])))
+        if wall:
+            fields = line.split()
+            if len(fields) != 5:
+                raise ValueError(f"{path}: expected time, patch, min, max and integral")
+            if fields.pop(1) != name:
+                continue
+        else:
+            # The generic table reader drops text fields, which can shift a force component.
+            fields = line.split(")", 1)[0].replace("(", " ").split()
+            if len(fields) != (4 if pattern == "force.dat" else 2):
+                raise ValueError(f"{path}: incomplete or malformed monitor row")
+        try:
+            sample = finite_values(name, [float(field) for field in fields])
+        except ValueError as exc:
+            raise ValueError(f"{path}: invalid numeric sample for {name}") from exc
+        history.append((float(sample[0]), float(sample[-1 if wall else 1])))
     if not history:
-        raise ValueError(f"{path}: empty monitor")
+        raise ValueError(f"{path}: empty monitor {name}")
     end = history[-1][0]
     times = [t for t, _ in history if t > end - 2 * window]
     if times != [end - step for step in reversed(range(0, 2 * window, MONITOR_INTERVAL))]:
-        raise ValueError(f"{path}: incomplete monitor windows")
+        raise ValueError(f"{path}: incomplete monitor windows for {name}")
     previous = [v for t, v in history if end - 2 * window < t <= end - window]
     return ht.settled(history, window) | {"previous_mean": sum(previous) / len(previous), "last_iteration": end}
 
 
-def heat(case: Path, region: str, window: int) -> dict[str, dict]:
-    """Settled heat flow in W through each wall of a region (positive into the region)."""
-    out: dict[str, list] = {}
-    path = sorted((case / "postProcessing" / region / f"heat_{region}").glob("*/wallHeatFlux.dat"))[-1]
-    for line in path.read_text().splitlines():
-        if line.strip() and not line.startswith("#"):
-            t, patch, _, _, total = line.split()[:5]
-            out.setdefault(patch, []).append((float(t), float(total)))
-    return {p: ht.settled(h, window) for p, h in out.items() if abs(h[-1][1]) > 1e-9}
-
-
 def reduce_case(case: Path, cfg: dict) -> dict:
-    """Reduce a case directory with two monitor windows and a positive-power HT-05 setup.
+    """Reduce a configured HT-05 case directory with matching recorded physics and grid.
 
-    Require finite inlet and monitor values, nonnegative drift, positive water
-    heat capacity and reference resistance, and the geometry and flow of friction().
-    The case's case_setup.json must name its directory's grid with that grid's configured
-    cells. Drift covers each monitor and the pressure drop between the two window means.
+    Require positive dimensions, material properties, power, flow and reference resistance,
+    finite inlet temperature, positive integer counts, iterations and window, finite
+    monitor samples and nonnegative drift. Only this grid's counts affect its identity.
     """
+    if not isinstance(case, Path) or not isinstance(cfg, dict) or case.name not in cfg["grids"]:
+        raise ValueError("expected a configured HT-05 case directory")
+    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    recorded = setup.get("config") if isinstance(setup, dict) else None
+    if not isinstance(recorded, dict) or setup.get("grid") != case.name:
+        raise ValueError(f"{case}: case_setup.json must record grid {case.name!r}")
+    # A previous run need not know about grids added later or changes to reporting.
+    physics = ("solver", "power_w", "flow_l_min", "inlet_c", "geometry_mm", "water", "solids")
+    for key in physics:
+        if recorded.get(key) != cfg[key]:
+            raise ValueError(f"{case}: case_setup.json disagrees with configured {key}")
+    counts = cfg["grids"][case.name]
+    if not isinstance(recorded.get("grids"), dict) or recorded["grids"].get(case.name) != counts:
+        raise ValueError(f"{case}: case_setup.json disagrees with configured grid counts")
+    positive("recorded power_w", recorded["power_w"])
+    positive("recorded flow_l_min", recorded["flow_l_min"])
+    finite("recorded inlet_c", recorded["inlet_c"])
+    for config in (cfg, recorded):
+        for key, count in config["grids"][case.name].items():
+            positive(key, count)
+            operator.index(count)
+        geometry = config["geometry_mm"]
+        for key, dimension in geometry.items():
+            if key != "die":
+                positive(key, dimension)
+        operator.index(geometry["channels"])
+        for key, prop in config["water"].items():
+            positive(key, prop)
+        for key, values in (("die dimensions", geometry["die"]), *config["solids"].items()):
+            vector = finite_values(key, values)
+            if vector.shape != (3,) or (vector <= 0).any():
+                raise ValueError(f"{key} requires three positive values")
     win = cfg["monitor_window"]
     positive("iterations", cfg["iterations"])
     iterations = operator.index(cfg["iterations"])
@@ -371,12 +418,10 @@ def reduce_case(case: Path, cfg: dict) -> dict:
     m = {n: monitor(case, r, n, win) for r, n in (
         ("water", "pIn"), ("water", "pOut"), ("water", "tOut"), ("water", "massOut"), ("die", "dieBottom"),
         ("die", "dieTop"), ("die", "dieMax"), ("copper", "timTop"), ("copper", "wetted"))}
-    drag = {w: monitor(case, "water", f"drag_{w}", win, "force.dat") for w in ("water_to_copper", "lid")}
-    flows = {r: heat(case, r, win) for r in REGIONS}
-    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
-    if setup.get("grid") != case.name or setup.get("config", {}).get("grids", {}).get(case.name) != cfg["grids"].get(case.name):
-        raise ValueError(f"{case}: case_setup.json records grid {setup.get('grid')!r}, not the configured {case.name!r}")
-    signals = {**m, **drag}
+    drag = {n: monitor(case, "water", n, win, "force.dat") for n in ("drag_water_to_copper", "drag_lid")}
+    heat = {patch: monitor(case, region, patch, win, "wallHeatFlux.dat")
+            for region, patches in HEAT_PATCHES.items() for patch in patches}
+    signals = {**m, **drag, **heat}
     # The pass decision rests on the pressure difference, so settle that, not only each absolute pressure.
     dp_last, dp_prev = m["pIn"]["mean"] - m["pOut"]["mean"], m["pIn"]["previous_mean"] - m["pOut"]["previous_mean"]
     dp_drift = 100 * abs(dp_last - dp_prev) / abs(dp_last) if dp_last else math.nan
@@ -401,7 +446,7 @@ def reduce_case(case: Path, cfg: dict) -> dict:
             "r_error_against_network_pct": 100 * (total / reference - 1),
             "resistance_parts_k_w": parts, "heat_carried_by_water_w_half": carried,
             "heat_balance_pct": 100 * abs(carried - half) / half,
-            "heat_flow_w_half": {r: {p: v["mean"] for p, v in f.items()} for r, f in flows.items()},
+            "heat_flow_w_half": {r: {p: value[p] for p in patches} for r, patches in HEAT_PATCHES.items()},
             "largest_drift_pct": float(max(drift)),
             **({"incomplete_monitors": incomplete} if incomplete else {})}
 

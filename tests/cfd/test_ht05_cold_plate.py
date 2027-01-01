@@ -312,13 +312,15 @@ def write_cases(root, signal=lambda name, field, t, value: value, last=lambda na
         case = root / "ht-05" / name
         case.mkdir(parents=True)
         (case / "manifest.json").write_text(json.dumps(run["manifest"]))
-        (case / "case_setup.json").write_text(json.dumps({"grid": setup(name), "config": {"grids": {
-            name: CFG["grids"][setup(name)]}}}))
+        (case / "case_setup.json").write_text(json.dumps({"grid": setup(name), "config": CFG}))
         for region in ht05.REGIONS:
             (case / f"log.checkMesh.{region}").write_text("Mesh OK.\n")
             path = case / "postProcessing" / region / f"heat_{region}/0/wallHeatFlux.dat"
             path.parent.mkdir(parents=True)
-            path.write_text("3010 patch 0 0 350\n4000 patch 0 0 350\n")
+            walls = run["heat_flow_w_half"][region]
+            path.write_text("# Time patch min max integral\n" + "".join(
+                f"{t} {patch} 0 0 {signal(name, patch, t, watts)}\n"
+                for t in range(3010, 4001, 10) for patch, watts in walls.items()))
         power = CFG["power_w"]
         water = {"pIn": 1e5 + run["pressure_drop_pa"], "pOut": 1e5, "massOut": 0.01,
                  "tOut": 303.15 + 350 / (0.01 * 4178), "drag_lid": "(1 0 0)", "drag_water_to_copper": "(1 0 0)"}
@@ -365,6 +367,118 @@ def test_pressure_drop_must_settle(tmp_path):
     ht05.reduce(tmp_path, tmp_path / "out")
     out = json.loads((tmp_path / "out/results.json").read_text())
     assert out["grids"]["extra_fine"]["largest_drift_pct"] == pytest.approx(100 * 50 / 544.631)
+    assert out["study_status"] == "not settled"
+    assert not any(out["checks_on_fine_grid"].values())
+
+
+def test_mixed_heater_powers_cannot_pass(tmp_path):
+    """At 650 W the same medium resistance gives a rise of 46.64101 K."""
+    def scale(name, field, t, value):
+        if name != "medium":
+            return value
+        if field in ("dieBottom", "dieTop", "dieMax", "timTop", "wetted", "tOut"):
+            return 303.15 + (value - 303.15) * 650 / 700
+        if field == "bottom" or (not field.startswith("drag") and "_to_" in field):
+            return value * 650 / 700
+        return value
+
+    write_cases(tmp_path, signal=scale)
+    setup = tmp_path / "ht-05/medium/case_setup.json"
+    data = json.loads(setup.read_text())
+    data["config"]["power_w"] = 650
+    setup.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="case_setup"):
+        ht05.reduce(tmp_path, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_recorded_physics_must_match(tmp_path):
+    write_cases(tmp_path)
+    case = tmp_path / "ht-05/fine"
+    setup = case / "case_setup.json"
+    for group, field, value in (
+        (None, "flow_l_min", 2), (None, "inlet_c", 25), (None, "solver", "other"),
+        ("water", "k", 1), ("geometry_mm", "die", [26, 31, 1]),
+        ("solids", "tim", [4, 2500, 1000]), (None, "power_w", None),
+    ):
+        recorded = ht05.load()
+        target = recorded[group] if group else recorded
+        if value is None:
+            del target[field]
+        else:
+            target[field] = value
+        setup.write_text(json.dumps({"grid": "fine", "config": recorded}))
+        with pytest.raises(ValueError, match="case_setup"):
+            ht05.reduce_case(case, CFG)
+
+
+def test_physical_input_domain(tmp_path):
+    write_cases(tmp_path)
+    case = tmp_path / "ht-05/medium"
+    cfg = ht05.load()
+    cfg["monitor_window"] = np.int32(500)
+    cfg["power_w"] = np.int32(700)
+    cfg["grids"]["medium"]["fin"] = np.int32(3)
+    assert ht05.reduce_case(case, cfg)["heat_flow_w_half"]["water"] == {"water_to_copper": 350}
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(5, "s"),
+                np.datetime64("2026-01-01"), 5+0j, "5"):
+        cfg["solids"]["tim"][0] = bad
+        with pytest.raises((ValueError, TypeError)):
+            ht05.reduce_case(case, cfg)
+
+
+def test_wall_heat_and_drag_are_independent(tmp_path):
+    def step(name, field, t, value):
+        return "(2 0 0)" if field == "drag_water_to_copper" and t <= 3500 else value
+
+    write_cases(tmp_path, signal=step)
+    run = ht05.reduce_case(tmp_path / "ht-05/medium", CFG)
+    assert run["largest_drift_pct"] == pytest.approx(100)
+    # Two 1 N forces over 20 channels of 0.6 by 3 mm.
+    assert run["wall_friction_pa"] == pytest.approx(2 / (20 * 0.6e-3 * 3e-3))
+    assert run["heat_flow_w_half"]["water"]["water_to_copper"] == 350
+
+
+def test_wall_heat_must_settle(tmp_path):
+    def step(name, field, t, value):
+        return 340 if name == "extra_fine" and field == "water_to_copper" and t <= 3500 else value
+
+    write_cases(tmp_path, signal=step)
+    ht05.reduce(tmp_path, tmp_path / "out")
+    out = json.loads((tmp_path / "out/results.json").read_text())
+    assert out["grids"]["extra_fine"]["largest_drift_pct"] == pytest.approx(100 * 10 / 350, abs=5e-6)  # six significant figures
+    assert out["study_status"] == "not settled"
+    assert not any(out["checks_on_fine_grid"].values())
+
+
+@pytest.mark.parametrize("problem", ["missing patch", "missing column", "gap", "short", "NaN", "text", "zero"])
+def test_bad_wall_history_preserves_reports(tmp_path, problem):
+    write_cases(tmp_path)
+    path = tmp_path / "ht-05/extra_fine/postProcessing/water/heat_water/0/wallHeatFlux.dat"
+    rows = []
+    for t in range(3010, 4001, 10):
+        rows.append(f"{t} lid 0 0 0")
+        if problem == "missing patch" or (problem == "gap" and t == 3500) or (problem == "short" and t > 3800):
+            continue
+        total = "0" if problem == "zero" else "350"
+        if t == 4000 and problem in ("NaN", "text"):
+            total = problem
+        rows.append(f"{t} water_to_copper 0 0 " + ("" if problem == "missing column" else total))
+    path.write_text("\n".join(rows))
+    report = tmp_path / "results.json"
+    report.write_text("previous")
+    with pytest.raises(ValueError, match="wallHeatFlux|drift_pct"):
+        ht05.reduce(tmp_path, tmp_path)
+    assert report.read_text() == "previous"
+
+
+def test_short_complete_wall_windows_cannot_pass(tmp_path):
+    write_cases(tmp_path)
+    path = tmp_path / "ht-05/medium/postProcessing/die/heat_die/0/wallHeatFlux.dat"
+    path.write_text("".join(f"{t} bottom 0 0 350\n{t} die_to_tim 0 0 -350\n" for t in range(2810, 3801, 10)))
+    ht05.reduce(tmp_path, tmp_path / "out")
+    out = json.loads((tmp_path / "out/results.json").read_text())
+    assert out["grids"]["medium"]["incomplete_monitors"] == {"bottom": 3800, "die_to_tim": 3800}
     assert out["study_status"] == "not settled"
     assert not any(out["checks_on_fine_grid"].values())
 
