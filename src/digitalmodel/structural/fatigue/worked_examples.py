@@ -46,7 +46,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative_values, positive
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
@@ -456,7 +456,7 @@ def _compute_example(
     if histogram.empty:
         raise ValueError("histogram must contain load cycles")
     eff = histogram.copy()
-    eff["range"] = histogram["range"] * scf
+    eff["range"] = non_negative_values("range", histogram["range"]) * scf
 
     accumulator = LinearDamageAccumulation()
     raw = accumulator.calculate_damage(eff, sn_curve)
