@@ -186,6 +186,43 @@ def test_cumulative_loss_decides_whether_torque_reaches_bottom(name, sign, exces
     assert res["torque_at_bottom_n_m"] == pytest.approx(sign * max(excess, 0.0), abs=1e-11)
 
 
+def test_reversing_sections_in_a_build_changes_whether_torque_reaches_bottom():
+    a, b = _ids()
+    contact = dict(STEEP, build_rate_deg_per_30m=1.1, inclined_axial_ledger=True)
+    stack = [(a, 100), (b, 50)]
+    # At build rate b, T = T_bottom + W (sin(theta_bottom) - sin(theta)) / b.
+    # Integrating mu r |W sin(theta) - b T| dtheta / b for each section gives
+    # 10017.119696 N m in this order and 9901.927386 N m in reverse.
+    forward = lsj.tension_screen(stack, **INPUTS, wall_contact=contact, surface_torque_n_m=10000)
+    reverse = lsj.tension_screen(stack[::-1], **INPUTS, wall_contact=contact, surface_torque_n_m=10000)
+    assert forward["wall_contact"]["torque_reaches_bottom"] is False
+    assert forward["torque_at_bottom_n_m"] == 0.0
+    assert reverse["wall_contact"]["torque_reaches_bottom"] is True
+    assert reverse["torque_at_bottom_n_m"] == pytest.approx(10000 - 9901.927386, abs=1e-6)
+
+
+def test_splitting_a_fixed_loss_changes_the_roundoff_allowance():
+    # The same exact sum has an allowance of 8 ulps or 12 ulps.
+    excess = 10 * math.ulp(1.0)
+    assert lsj._torque_left(1.0 + excess, [0.5, 0.5]) == excess
+    assert lsj._torque_left(1.0 + excess, [0.25, 0.25, 0.5]) == 0.0
+
+
+def test_each_section_loss_is_processed_once(monkeypatch):
+    stack = _stacks()["04 split"]
+    checked = []
+    validate_losses = lsj.validate.non_negative_values
+
+    def record_losses(name, values):
+        if name == "torque losses":
+            checked.extend(values)
+        return validate_losses(name, values)
+
+    monkeypatch.setattr(lsj.validate, "non_negative_values", record_losses)
+    lsj.tension_screen(stack, **INPUTS, wall_contact=STEEP, surface_torque_n_m=CUTOFF)
+    assert len(checked) == len(stack)
+
+
 def test_torque_left_sums_the_losses_exactly_in_any_order():
     # 0.1 + 0.2 + 0.3 sums to 0.6000000000000001 left to right in floats.
     assert lsj._torque_left(0.6000000000000001, [0.1, 0.2, 0.3]) == 0.0
