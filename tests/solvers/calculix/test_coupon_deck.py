@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.solvers.calculix.coupon_deck import write_coupon_deck
+from digitalmodel.solvers.calculix.plasticity import plastic_table_from_engineering
 from digitalmodel.solvers.calculix.result_parser import CalculiXResultParser
 from digitalmodel.solvers.calculix.tensile_bar import read_force_history
 
@@ -51,6 +52,84 @@ def test_deck_has_sets_elements_and_material(tmp_path):
     assert "*STEP, NLGEOM" in text
     assert "XEND, 1, 1, 1.0" in text
     assert "*NODE PRINT, NSET=XZERO, TOTALS=ONLY" in text
+
+
+def test_converted_plastic_curve_fits_calculix_fields(tmp_path):
+    rows = plastic_table_from_engineering(
+        [0.002, 0.0021, 0.15], [400, 401, 570], 200000, 400
+    ).rows
+    text = _deck(tmp_path / "plastic.inp", plastic_rows=rows).read_text()
+    lines = text.split("*PLASTIC\n")[1].split("*")[0].splitlines()
+    fields = [[v.strip() for v in line.split(",")] for line in lines]
+    # plastics.f reads only the first 20 characters of each stress and strain.
+    read = np.array([[float(v[:20]) for v in pair] for pair in fields])
+    assert 0 == read[0, 1] < read[1, 1] < read[2, 1]
+    np.testing.assert_allclose(read, rows, rtol=5e-13, atol=0)
+    assert all(len(v) <= 20 for pair in fields for v in pair)
+
+
+def test_fractional_increment_fits_calculix_fields(tmp_path):
+    text = _deck(tmp_path / "step.inp", increment=1 / 150).read_text()
+    line = text.split("*STATIC\n")[1].splitlines()[0]
+    fields = [v.strip() for v in line.split(",")]
+    # statics.f reads initial, total, minimum and maximum time in F20.0.
+    assert [float(v[:20]) for v in fields] == pytest.approx(
+        [1 / 150, 1, 1 / 15000, 1 / 150], rel=5e-13, abs=0
+    )
+    assert all(len(v) <= 20 for v in fields)
+
+
+def test_refuses_strains_that_round_to_the_same_field(tmp_path):
+    strain = 1 / 15000
+    rows = [(300, 0), (400, strain), (401, math.nextafter(strain, math.inf))]
+    with pytest.raises(ValueError, match="strain"):
+        _deck(tmp_path / "rounded.inp", plastic_rows=rows)
+
+
+def test_increment_count_fits_calculix_integer(tmp_path):
+    # INC = int(10 / increment) + 100. A signed 32-bit build rejects 2**31.
+    limit = 2**31 - 1
+    text = _deck(tmp_path / "limit.inp", increment=10 / (limit - 100)).read_text()
+    assert f"INC={limit}\n" in text
+    with pytest.raises(ValueError, match="increment"):
+        _deck(tmp_path / "overflow.inp", increment=10 / (limit + 1 - 100))
+
+
+def test_material_section_and_displacement_fit_calculix_fields(tmp_path):
+    value = 1 / 15000
+    text = _deck(tmp_path / "fields.inp", youngs_modulus=value, poissons_ratio=value,
+                 plastic_rows=[(value, 0)], thickness=value, end_displacement=value).read_text()
+    fields = text.split("*ELASTIC\n")[1].splitlines()[0].split(",")
+    fields.append(text.split("*PLASTIC\n")[1].split(",")[0])
+    fields.append(text.split("MATERIAL=COUPON\n")[1].splitlines()[0])
+    fields.append(text.split("XEND, 1, 1, ")[1].splitlines()[0])
+    for field in fields:
+        assert len(field.strip()) <= 20, field
+        assert float(field) == pytest.approx(value, rel=5e-13, abs=0)
+
+
+def test_metric_quarter_gauge_coordinates_fit_calculix_fields(tmp_path):
+    # A 20 by 5 mm rectangle in metres, with y varying fastest.
+    nodes = [(x, y) for x in np.linspace(0, 0.020, 25) for y in np.linspace(0, 0.005, 7)]
+    quads = [(i, i + 7, i + 8, i + 1) for i in range(24 * 7) if i % 7 < 6]
+    text = _deck(tmp_path / "metric.inp", nodes=nodes, quads=np.int32(quads),
+                 thickness=0.004, end_displacement=0.001).read_text()
+    lines = text.split("*NODE\n")[1].split("*ELEMENT")[0].splitlines()
+    assert len(lines) == len(nodes)
+    for line, xy in zip(lines, nodes):
+        _, x, y = line.split(",")
+        assert max(len(x.strip()), len(y.strip())) <= 20, line
+        assert (float(x), float(y)) == pytest.approx(xy, rel=5e-13, abs=0)
+
+
+@pytest.mark.parametrize("first", [
+    [0, True, 4, 3],
+    [0, np.bool_(True), 4, 3],
+    np.ma.array([0, 1, 4, 3], mask=[False, True, False, False]),
+])
+def test_refuses_hidden_quad_entries(tmp_path, first):
+    with pytest.raises(ValueError, match="quads"):
+        _deck(tmp_path / "mixed.inp", quads=[first, [1, 2, 5, 4]])
 
 
 def test_plane_tolerance_edge(tmp_path):
