@@ -1308,8 +1308,10 @@ def test_collection_calls_assigned_helper(tmp_path, binding):
 
 
 @pytest.mark.parametrize("definition", [
-    "NAME = 'factory'\n@pytest.fixture(name=NAME)",
-    "PUBLIC = 'factory'\nNAME: str = PUBLIC\n@pytest.fixture(name=NAME)",
+    "NAME = 'factory'\n"
+    "@pytest.fixture(name=NAME)",
+    "PUBLIC = 'factory'\nNAME: str = PUBLIC\n"
+    "@pytest.fixture(name=NAME)",
     "NAME = 'factory'\nfx = pytest.fixture(name=NAME)\nNAME = 'unused'\n@fx",
 ])
 def test_fixture_name_bound_to_string(tmp_path, definition):
