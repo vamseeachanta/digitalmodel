@@ -126,3 +126,94 @@ def test_mirror_refuses_grids_outside_0_to_180(headings):
 def test_mirror_refuses_a_single_heading_grid():
     with pytest.raises(ValueError, match="0 to 180"):
         GridRAO(_Rao([90.0]), RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
+
+
+class _SwayRao:
+    """One-frequency grid (0.5 rad/s): sway as given, roll and yaw zero, zero phases."""
+
+    def __init__(self, headings, sway, info=None):
+        self.frequencies = np.array([0.5])
+        self.headings = np.asarray(headings, dtype=float)
+        self._sway = np.asarray([sway], dtype=float)
+        self.metadata = SimpleNamespace(additional_info=dict(info or {}))
+
+    def get_dof_data(self, dof):
+        amp = self._sway if dof == "sway" else np.zeros_like(self._sway)
+        if dof in ("surge", "heave", "pitch"):
+            amp = np.ones_like(self._sway)
+        return SimpleNamespace(amplitude=amp, phase=np.zeros_like(amp))
+
+
+@pytest.mark.parametrize("headings, sway", [
+    # Without the check: +0.158333 at 15 deg against -0.150000 at 345 deg.
+    ([0.0, 0.0, 90.0, 180.0], [0.0, 0.01, 0.9, 0.0]),
+    # Without the check: 0.01 at 180 deg against 0 at -180 deg.
+    ([0.0, 90.0, 180.0, 180.0], [0.0, 0.9, 0.01, 0.0]),
+    ([0.0, 90.0, 90.0, 180.0], [0.0, 0.9, 0.8, 0.0]),
+    ([0.0, -0.0, 90.0, 180.0], [0.0, 0.0, 0.9, 0.0]),
+])
+def test_mirror_refuses_repeated_headings(headings, sway):
+    with pytest.raises(ValueError, match="repeated"):
+        GridRAO(_SwayRao(headings, sway), RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
+
+
+def test_repeated_headings_still_accepted_without_mirror():
+    g = GridRAO(_SwayRao([0.0, 0.0, 90.0, 180.0], [0.0, 0.01, 0.9, 0.0]), RAOSource.ORCAFLEX)
+    assert g.H("sway", 0.5, 90.0) == pytest.approx(0.9)
+
+
+def _unified(container_info, displacement_info=None):
+    disp = _SwayRao([0.0, 90.0, 180.0], [0.0, 0.9, 0.0], displacement_info)
+    return SimpleNamespace(displacement=disp, has_displacement=lambda: True,
+                           metadata=SimpleNamespace(additional_info=container_info))
+
+
+@pytest.mark.parametrize("container, displacement, override", [
+    # Off-axis container PhaseOrigin: a 50 m beam wave shifts the reference phase by
+    # 360 * 2 * 6.25 / 50 = 90 deg, which the mirror would omit.
+    ({"PhaseOrigin": [0, 6.25, 0]}, {}, {"phase_origin_y_m": 0}),
+    ({"RAOOrigin": [0, 6.25, 0]}, {"PhaseOrigin": [0, 0, 0]}, {}),
+    ({"PhaseOrigin": [0, "6.25", 0]}, {}, {"phase_origin_y_m": 0}),
+    ({"PhaseOrigin": [0, np.nan, 0]}, {}, {"phase_origin_y_m": 0}),
+    ({"PhaseOrigin": [0, 0]}, {}, {"phase_origin_y_m": 0}),
+])
+def test_from_unified_refuses_off_axis_container_origin(container, displacement, override):
+    with pytest.raises(ValueError, match="Origin"):
+        GridRAO.from_unified(_unified(container, displacement), RAOSource.ORCAFLEX,
+                             mirror_xz=True, **override)
+
+
+@pytest.mark.parametrize("key", ["RAOOrigin", "PhaseOrigin"])
+def test_from_unified_refuses_conflicting_centreline_origins(key):
+    with pytest.raises(ValueError, match=f"conflicting {key}"):
+        GridRAO.from_unified(_unified({key: [5, 0, 0]}, {key: [1, 0, 0]}),
+                             RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
+
+
+def test_from_unified_container_phase_origin_counts_as_declaration():
+    g = GridRAO.from_unified(_unified({"PhaseOrigin": [1, 0, 0]}, {"RAOOrigin": [0, 0, 0]}),
+                             RAOSource.ORCAFLEX, mirror_xz=True)
+    assert g.H("sway", 0.5, 270.0) == pytest.approx(-0.9)
+
+
+def test_from_unified_accepts_equal_origins_in_both_records():
+    info = {"RAOOrigin": [0, 0, 0], "PhaseOrigin": [np.int32(1), -0.0, 0]}
+    g = GridRAO.from_unified(_unified(info, dict(info)), RAOSource.ORCAFLEX, mirror_xz=True)
+    assert g.H("sway", 0.5, 270.0) == pytest.approx(-0.9)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), None, np.nan, np.timedelta64(1, "s"),
+                                 1j, "1.0", np.ma.masked])
+@pytest.mark.parametrize("axis", [0, 2])
+def test_mirror_refuses_malformed_origin_x_or_z(bad, axis):
+    origin = [0, 0, 0]
+    origin[axis] = bad
+    rao = _SwayRao([0.0, 90.0, 180.0], [0.0, 0.9, 0.0], {"PhaseOrigin": origin})
+    with pytest.raises(ValueError, match="PhaseOrigin must be finite"):
+        GridRAO(rao, RAOSource.ORCAFLEX, mirror_xz=True, phase_origin_y_m=0)
+
+
+def test_mirror_accepts_int32_headings_and_origin():
+    rao = _SwayRao(np.array([0, 90, 180], dtype=np.int32), [0.0, 0.9, 0.0],
+                   {"PhaseOrigin": [np.int32(2), np.int32(0), np.int32(0)]})
+    assert GridRAO(rao, RAOSource.ORCAFLEX, mirror_xz=True).H("sway", 0.5, 270.0) == pytest.approx(-0.9)

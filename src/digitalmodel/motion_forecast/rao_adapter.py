@@ -63,7 +63,8 @@ class GridRAO:
     """Complex transfer built from a parsed ``DisplacementRAO`` grid."""
 
     def __init__(self, displacement_rao, source: RAOSource, *, mirror_xz: bool = False,
-                 phase_origin_y_m: Optional[float] = None):
+                 phase_origin_y_m: Optional[float] = None,
+                 container_metadata: object = None):
         """Wrap a ``DisplacementRAO``.
 
         Headings are assumed to be in the *going-to* convention consistent with
@@ -86,6 +87,14 @@ class GridRAO:
         covers -180 to 180 deg without a gap; 180 to 360 deg is then reached by
         the 360 deg shift of :meth:`H`. The symmetry itself is the caller's
         statement about the hull and is not checked.
+
+        Accepted input domain with ``mirror_xz=True``: headings finite, distinct
+        (no repeated heading, -0 and 0 count as one) and running from 0 to 180 deg;
+        each ``RAOOrigin`` and ``PhaseOrigin`` a 3-vector of finite reals with
+        y = 0 m, in the displacement metadata and in ``container_metadata``
+        (the ``UnifiedRAOData`` metadata, passed by :meth:`from_unified`); the
+        same key in both records must give the same point. Booleans, text,
+        NaN and None are refused.
         """
         if not isinstance(mirror_xz, bool):
             raise ValueError(f"mirror_xz must be True or False, got {mirror_xz!r}")
@@ -108,15 +117,18 @@ class GridRAO:
             self._H[dof] = grid[np.ix_(fo, ho)]
         self.mirror_xz = mirror_xz
         if mirror_xz:
-            info = getattr(getattr(rao, "metadata", None), "additional_info", {})
-            if "PhaseOrigin" not in info and phase_origin_y_m is None:
+            records = [_origin_info(getattr(rao, "metadata", None))]
+            if container_metadata is not None:
+                records.append(_origin_info(container_metadata))
+            if (not any("PhaseOrigin" in info for info in records)
+                    and phase_origin_y_m is None):
                 raise ValueError("mirror_xz requires phase_origin_y_m=0 or a centreline PhaseOrigin")
             for key in ("RAOOrigin", "PhaseOrigin"):
-                if key in info:
-                    origin = info[key]
-                    if not isinstance(origin, (list, tuple)) or len(origin) != 3:
-                        raise ValueError(f"{key} must contain three coordinates")
-                    _require_centreline(key, origin[1])
+                points = [_centreline_origin(key, info[key]) for info in records if key in info]
+                if any(not np.array_equal(points[0], q) for q in points[1:]):
+                    raise ValueError(
+                        f"mirror_xz refuses conflicting {key} records: "
+                        + " and ".join(str(q.tolist()) for q in points))
             if phase_origin_y_m is not None:
                 _require_centreline("phase_origin_y_m", phase_origin_y_m)
             self._mirror()
@@ -129,6 +141,10 @@ class GridRAO:
             raise ValueError(
                 "mirror_xz needs a heading grid from 0 to 180 deg, ends included; "
                 f"got [{h[0]:.6g}, {h[-1]:.6g}] deg with {h.size} headings")
+        if np.any(np.diff(h) <= 1e-9):
+            raise ValueError(
+                "mirror_xz refuses repeated headings: the zero-motion check and the "
+                "reflection use one column per heading")
         h[0], h[-1] = 0.0, 180.0
         port = np.flatnonzero(h > 1e-9)[::-1]
         self.headings = np.concatenate([-h[port], h])
@@ -143,7 +159,9 @@ class GridRAO:
                      mirror_xz: bool = False, phase_origin_y_m: Optional[float] = None) -> "GridRAO":
         if not unified.has_displacement():
             raise ValueError("UnifiedRAOData has no displacement RAO")
-        return cls(unified.displacement, source, mirror_xz=mirror_xz, phase_origin_y_m=phase_origin_y_m)
+        return cls(unified.displacement, source, mirror_xz=mirror_xz,
+                   phase_origin_y_m=phase_origin_y_m,
+                   container_metadata=getattr(unified, "metadata", None))
 
     @classmethod
     def from_file(cls, file_path: str, source: RAOSource, *,
@@ -187,6 +205,28 @@ class GridRAO:
 
 #: DOFs that change sign under the reflection y -> -y (#7107 F7).
 _XZ_ODD_DOFS = frozenset({"sway", "roll", "yaw"})
+
+
+def _origin_info(metadata: object) -> dict:
+    """The ``additional_info`` mapping of a metadata record; empty when absent."""
+    info = getattr(metadata, "additional_info", None)
+    if info is None:
+        return {}
+    if not isinstance(info, dict):
+        raise ValueError(f"RAO metadata additional_info must be a mapping, got {info!r}")
+    return info
+
+
+def _centreline_origin(key: str, origin: object) -> np.ndarray:
+    """Return a centreline origin as three finite floats, or raise ValueError."""
+    if not isinstance(origin, (list, tuple)) or len(origin) != 3:
+        raise ValueError(f"{key} must contain three coordinates")
+    try:
+        point = finite_values(key, list(origin))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    _require_centreline(key, origin[1])
+    return point + 0.0                                   # -0.0 -> 0.0
 
 
 def _require_centreline(name: str, y: object) -> None:
