@@ -345,20 +345,23 @@ def test_mudmat_installation_without_configuration(tmp_path):
 
 @pytest.mark.parametrize("route", ["file", "dict"])
 def test_mudmat_installation_python_without_argv(route, tmp_path):
-    """Exercise the ordinary application manager outside pytest's argv handling."""
+    """Run a standalone script with only the checkout's src on PYTHONPATH."""
     path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
     env = os.environ.copy()
     env.pop("PYTEST_CURRENT_TEST", None)
-    env["PYTHONPATH"] = os.pathsep.join(map(str, [REPO_ROOT / "src", REPO_ROOT]))
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
     env["MUDMAT_ROUTE"] = route
-    script = """
+    script = tmp_path / "check_mudmat.py"
+    script.write_text("""
 import os
 import sys
 from pathlib import Path
 import yaml
 from digitalmodel.engine import engine
 
-assert sys.argv == ["-c"] and "pytest" not in sys.modules
+assert len(sys.argv) == 1 and "pytest" not in sys.modules
+before = sys.path.copy()
+assert Path(os.environ["PYTHONPATH"]).parent not in map(Path, before)
 path = Path("examples/workflows/mudmat-installation/input.yml")
 if os.environ["MUDMAT_ROUTE"] == "file":
     result = engine(inputfile=str(path))
@@ -366,8 +369,9 @@ else:
     result = engine(cfg=yaml.safe_load(path.read_text()))
 assert result["mudmat_installation"] == {"sweep": "baseline"}
 assert result["screening_status"] == "warning"
-"""
-    subprocess.run([sys.executable, "-c", script], env=env, cwd=tmp_path, check=True)
+assert sys.path == before
+""", encoding="utf-8")
+    subprocess.run([sys.executable, script], env=env, cwd=tmp_path, check=True)
     results = (path.parent if route == "file" else tmp_path) / "results"
     summary = results / "mudmat_installation_summary.json"
     assert json.loads(summary.read_text(encoding="utf-8"))["screening_status"] == "warning"

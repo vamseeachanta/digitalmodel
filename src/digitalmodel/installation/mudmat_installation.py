@@ -78,15 +78,18 @@ class _RunInput(MudmatInput):
 
 
 def _load_demo():
-    """Keep the demo and its imports from creating bytecode under examples/."""
+    """Load the fixed demo and its siblings from this checkout without writing bytecode."""
+    demo_dir = str(Path(__file__).resolve().parents[3] / "examples" / "demos" / "gtm")
     with _IMPORT_LOCK:
         previous = sys.dont_write_bytecode
+        sys.path.insert(0, demo_dir)
         try:
             sys.dont_write_bytecode = True
-            from examples.demos.gtm import demo_03_deepwater_mudmat_installation as demo
-            from examples.demos.gtm.sweep_config_demo03 import load_demo03_config
+            import demo_03_deepwater_mudmat_installation as demo
+            from sweep_config_demo03 import load_demo03_config
         finally:
             sys.dont_write_bytecode = previous
+            sys.path.remove(demo_dir)
     return demo, load_demo03_config
 
 

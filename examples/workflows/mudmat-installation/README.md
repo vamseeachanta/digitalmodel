@@ -9,6 +9,8 @@ uv run python -m digitalmodel examples/workflows/mudmat-installation/input.yml
 Only `sweep: baseline` is supported. The workflow reruns the public
 [demo configuration](../../demos/gtm/inputs/demo_03_mudmat.yml) and its
 vessel and mudmat catalogues offline. It leaves the demo's own results alone.
+Python callers can use an editable checkout with only `src` on `PYTHONPATH`.
+The adapter locates the bundled demo relative to its own file.
 
 The YAML input and `run_workflow` reject engineering overrides at any depth.
 This includes `hs_m`, `default.Constants.daf_splash` and
