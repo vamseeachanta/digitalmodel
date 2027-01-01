@@ -67,8 +67,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L66-L79] |
 | `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L82-L103] |
 | `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L130-L212] |
-| `paz_response` | Frequencies (Hz), zeros and poles as (real, imaginary) rad/s rows, a0 and sensitivity to the complex response | [src/digitalmodel/seismic/instrument_response.py:L46-L72] |
-| `remove_response` | Uniform record in counts, poles and zeros, a0, sensitivity and water level (dB) to ground motion | [src/digitalmodel/seismic/instrument_response.py:L75-L107] |
+| `paz_response` | Frequencies (Hz), zeros and poles as (real, imaginary) rad/s rows, a0 and sensitivity to the complex response | [src/digitalmodel/seismic/instrument_response.py:L53-L80] |
+| `remove_response` | Sample interval (s), uniform record in counts, zeros and poles, a0, sensitivity and water level (dB) to ground motion | [src/digitalmodel/seismic/instrument_response.py:L83-L121] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.
@@ -86,8 +86,12 @@ and is iterated on G/Gmax and damping curves for equivalent-linear properties.
 tapered FFT amplitudes smoothed with the Konno and Ohmachi (1998) window, the
 horizontals combined by geometric or quadratic mean, and lognormal window
 statistics of the curve and of f0 (Cox et al., 2020, GJI 221(3), 2170-2183).
-`instrument_response.py` evaluates the SEED poles-and-zeros response (Laplace, rad/s)
-and divides a record's FFT by it, with an ObsPy-style water level below the peak |H| (SEED v2.4 Appendix C, eq. 6).
+`instrument_response.py` evaluates the SEED type A poles-and-zeros response
+(rad/s, SEED v2.4 Appendix C, eq. 6). Each root needs both coordinates.
+Use `[]` or an array of shape `(0, 2)` for no roots. At DC and at Nyquist
+for even records, NumPy's `irfft` retains only the real gain. Response
+removal uses that signed gain before applying the ObsPy `invert_spectrum`
+water level. The last bin of an odd record keeps its complex response.
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.

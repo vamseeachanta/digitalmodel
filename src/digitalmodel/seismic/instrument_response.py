@@ -10,16 +10,20 @@ transfer function type A, scaled by the blockette 58 sensitivity):
 
 with ``sensitivity`` in recorded units (counts) per ground-motion unit and
 ``a0`` the normalization factor of the poles and zeros. Poles and zeros are
-passed as rows of (real, imaginary) in rad/s, so every input is a real array.
+passed as rows of (real, imaginary) in rad/s.
 
-``remove_response`` divides the record's FFT by H(f) on the FFT frequencies.
-A water level keeps the division bounded where |H| is small, following the
-ObsPy ``obspy.signal.invsim.invert_spectrum`` convention: each nonzero |H|
-below max|H| * 10**(-dB/20) is raised to that level with its phase kept, and
-a line where |H| is exactly zero gets an inverse of zero (the line is removed). The record is not detrended, tapered, padded or pre-filtered here; the
-FFT treats it as periodic, so the caller should remove the mean and taper it
-first. Reading StationXML or miniSEED metadata (the optional obspy extra) is
-not done here and stays open in #1186.
+``remove_response`` divides the record's FFT by the sampled response. At DC
+and, for even lengths, at Nyquist, the forward ``numpy.fft.irfft`` retains
+only the real part of H. Use that signed real gain before computing the
+water level. For odd lengths the last bin retains its complex response.
+
+Following ObsPy's ``obspy.signal.invsim.invert_spectrum``, raise nonzero
+magnitudes below max|H| * 10**(-dB/20) to that floor, preserving phase.
+A zero gain removes the line. If all gains vanish, recovery is impossible.
+The FFT treats the record as periodic. The caller should remove the mean
+and taper first. No padding or pre-filtering is applied. StationXML and
+miniSEED metadata support via a planned optional obspy extra remains open
+in #1186.
 """
 
 from __future__ import annotations
@@ -30,9 +34,12 @@ from digitalmodel.common.validate import finite_values, positive
 
 
 def _roots(name: str, values: object) -> np.ndarray:
-    """Rows of (real, imaginary) in rad/s as complex roots; an empty list is none."""
+    """Read the named roots as pairs of finite real coordinates in rad/s.
+
+    Roots must be real or conjugate pairs. Empty inputs have shape (0,) or (0, 2).
+    """
     rows = finite_values(name, values)
-    if rows.size == 0:
+    if rows.shape == (0,):
         return np.empty(0, dtype=complex)
     if rows.ndim != 2 or rows.shape[1] != 2:
         raise ValueError(f"{name} must be rows of (real, imaginary) in rad/s")
@@ -53,10 +60,11 @@ def paz_response(
 ) -> np.ndarray:
     """Complex response H(f) in recorded units per ground-motion unit.
 
-    frequency_hz: finite, >= 0, 1-D. zeros: finite rows (real, imag) rad/s.
-    poles: finite rows with real part < 0 (a stable instrument). Complex
-    zeros and poles must come in conjugate pairs. a0 and
-    sensitivity: finite and positive.
+    frequency_hz is a 1-D array of finite nonnegative real frequencies.
+    zeros and poles are finite real coordinate pairs (real, imaginary) in
+    rad/s. Either may be empty, as [] or an array of shape (0, 2). Complex
+    roots must occur in conjugate pairs and poles must have negative real
+    parts. a0 and sensitivity are finite positive real scalars.
     """
     frequency = finite_values("frequency_hz", frequency_hz)
     if frequency.ndim != 1 or (frequency < 0.0).any():
@@ -82,10 +90,12 @@ def remove_response(
     sensitivity: float,
     water_level_db: float,
 ) -> np.ndarray:
-    """Ground motion from a uniformly sampled record; see the module docstring.
+    """Recover ground motion from a uniformly sampled record in counts.
 
-    record: finite, 1-D, at least two samples. water_level_db: finite, > 0.
-    Other inputs as ``paz_response``.
+    record is a 1-D array of at least two finite real samples. time_step_s
+    and water_level_db are finite positive real scalars. The calibration
+    inputs follow ``paz_response``. At least one FFT bin must have nonzero
+    gain after accounting for the real endpoints.
     """
     dt = positive("time_step_s", time_step_s)
     values = finite_values("record", record)
@@ -94,6 +104,10 @@ def remove_response(
     level_db = positive("water_level_db", water_level_db)
     frequency = np.fft.rfftfreq(values.size, dt)
     response = paz_response(frequency, zeros, poles, a0=a0, sensitivity=sensitivity)
+    # At real-only bins the forward irfft applies Re(H), so invert that gain.
+    response[0] = response[0].real
+    if values.size % 2 == 0:
+        response[-1] = response[-1].real
     magnitude = np.abs(response)
     floor = float(magnitude.max()) * 10.0 ** (-level_db / 20.0)
     if floor <= 0.0:

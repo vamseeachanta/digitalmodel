@@ -44,6 +44,45 @@ def test_round_trip_recovers_ground_motion():
     np.testing.assert_allclose(recovered, ground, atol=1e-9)
 
 
+@pytest.mark.parametrize("n", [2, 100])
+def test_nyquist_round_trip(n):
+    # At 50 Hz, H = 1/(1+i). NumPy irfft keeps only its real gain of 1/2.
+    dt = 0.01
+    a = TWO_PI * 50
+    ground = np.tile([2.0, -2.0], n // 2)
+    poles = [[-a, 0.0]]
+    response = paz_response(np.fft.rfftfreq(n, dt), [], poles, a0=a, sensitivity=1)
+    counts = np.fft.irfft(np.fft.rfft(ground) * response, n=n)
+    np.testing.assert_allclose(counts, ground / 2, rtol=0, atol=1e-12)
+    out = remove_response(dt, counts, [], poles, a0=a, sensitivity=1, water_level_db=60)
+    np.testing.assert_allclose(out, ground, rtol=0, atol=1e-12)
+
+
+def test_odd_last_bin_keeps_phase():
+    # With 101 samples the last bin is below Nyquist and has a conjugate partner.
+    n = 101
+    angle = TWO_PI * (n // 2) * np.arange(n) / n
+    # A pole at the corner gives H = (1-i)/2, so a cosine produces (cos+sin)/2.
+    counts = (np.cos(angle) + np.sin(angle)) / 2
+    a = TWO_PI * (n // 2)
+    out = remove_response(1 / n, counts, [], [[-a, 0]], a0=a, sensitivity=1, water_level_db=60)
+    np.testing.assert_allclose(out, np.cos(angle), rtol=0, atol=1e-12)
+
+
+def test_nyquist_water_level_preserves_sign():
+    # At 1 Hz, H = 1/(1+i)^3 = (-1-i)/4. The floor raises |-1/4| to 1/2.
+    poles = [[-TWO_PI, 0]] * 3
+    out = remove_response(0.5, [1, -1], [], poles, a0=TWO_PI**3, sensitivity=1,
+                          water_level_db=20 * math.log10(2))
+    np.testing.assert_allclose(out, [-2, 2], rtol=0, atol=1e-12)
+
+
+def test_no_observable_response_at_either_endpoint():
+    # H = s vanishes at DC and is purely imaginary at Nyquist.
+    with pytest.raises(ValueError, match="zero at every FFT frequency"):
+        remove_response(0.5, [1, -1], [[0, 0]], [], a0=1, sensitivity=1, water_level_db=60)
+
+
 def test_water_level_raises_small_response_keeping_phase():
     # Single pole at 1 Hz with a0 = a: |H(0)| = 1 is the max; 6.0206 dB = 2x down.
     # Floor 0.5. At f = 2 Hz |H| = 1/sqrt(5) = 0.4472 < 0.5, so divide by 0.5 e^(i*arg H).
@@ -78,7 +117,22 @@ def test_numpy_integer_inputs_accepted():
     out = remove_response(np.int32(1), np.array([1, -1, 2, 0], dtype=np.int32),
                           np.zeros((0, 2), dtype=np.int32), np.array([[-6, 0]], dtype=np.int32),
                           a0=np.int32(6), sensitivity=np.int64(1), water_level_db=np.int32(60))
-    assert out.shape == (4,) and np.isfinite(out).all()
+    # FFT = [2, -1+i, 4]. The inverse gains are 1, 1+i*pi/12 and 1+(pi/6)^2.
+    shift = math.pi / 24
+    nyquist = (math.pi / 6) ** 2
+    expected = [1 - shift + nyquist, -1 + shift - nyquist, 2 + shift + nyquist, -shift - nyquist]
+    np.testing.assert_allclose(out, expected, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("name", ["zeros", "poles"])
+@pytest.mark.parametrize("rows", [[[]], np.empty((2, 0)), np.empty((0, 3))])
+def test_malformed_empty_roots_refused(name, rows):
+    roots = {"zeros": [], "poles": []}
+    roots[name] = rows
+    with pytest.raises(ValueError, match=name):
+        paz_response([0, 1], **roots, a0=1, sensitivity=1)
+    with pytest.raises(ValueError, match=name):
+        remove_response(0.01, [1, -1], **roots, a0=1, sensitivity=1, water_level_db=60)
 
 
 BAD_VALUES = [float("nan"), True, np.bool_(True), None, 1 + 2j, "1.0",
