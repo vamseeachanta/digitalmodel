@@ -1002,6 +1002,44 @@ def test_interior_section_defers_when_one_placement_passes():
     assert result["sections"].status == "NOT_EVALUATED"
 
 
+def test_omitted_counts_still_require_a_feasible_split(tmp_path):
+    data = edited()
+    line = data["Lines"][0]
+    line[SHAPE] = [[x, 0, 0] for x in (0, 5, 7, 12)]
+    line[CONNECTIONS][1] = ["Fixed", 12, 0, 0]
+    del line[SECTIONS]
+    line["LineType, Length"] = [["pipe", 6], ["pipe", 16]]
+    # Both 5 + 7 and 7 + 5 give a 1 m error per 6 m section (C06).
+    valid, checks = validate_edits(tmp_path, data, "Length[2]: 6")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert checks["sections"].actual == pytest.approx(1 / 6)
+    assert checks["sections"].limit == 0.001
+
+    for first, last in ((5, 7), (7, 5)):
+        valid, checks = validate_edits(tmp_path, data, f"Length: [{first}, {last}]")
+        assert valid and checks["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("sections, expected", [
+    # After the first chord, the middle section can span 2 or 7 m.
+    ([["pipe", 5, np.int32(1)], ["pipe", 4], ["pipe", 5]], (4 - 2) / 4),
+    # Neither 5 nor 7 m fits the first section. An unreachable middle
+    # section cannot replace that discrepancy with its own.
+    ([["pipe", 6], ["pipe", 3, np.int32(1)], ["pipe", 5]], (6 - 5) / 6),
+])
+def test_sparse_count_reports_the_first_impossible_split(sections, expected):
+    data = edited()
+    line = data["Lines"][0]
+    line[SHAPE] = [[x, 0, 0] for x in (0, 5, 7, 12, 14)]
+    line[CONNECTIONS][1] = ["Fixed", 14, 0, 0]
+    line[SECTIONS] = sections
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+    assert result["sections"].actual == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("targets", [True, False])
 def test_adjacent_sections_need_one_common_placement(tmp_path, targets):
     # Chords 5, 2, 5, 2, 5 sum to 19 m. No adjacent pair measures 2, 2.

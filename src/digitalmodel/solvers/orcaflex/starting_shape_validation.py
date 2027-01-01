@@ -457,8 +457,10 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     of finite nonnegative metres. The polyline total is finite and nonnegative.
     Explicit sections require line type names, positive finite YAML lengths,
     and positive finite targets or positive integer active counts when given.
-    Null and "~" select the count. An omitted count leaves at least one
-    chord per section. The input line contains one-based effective columns.
+    Null and "~" targets select the count. An omitted count permits any
+    positive number of chords that satisfies the section length and leaves
+    a feasible split for the remaining sections. The input line contains
+    one-based effective columns.
     """
     chords = non_negative_values("chords", chords)
     chord_roundoff = non_negative_values("chord_roundoff", chord_roundoff)
@@ -542,16 +544,7 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
         maximum -= high
         earliest = len(chords) - maximum
         latest = len(chords) - minimum
-        if source == "missing":
-            # A missing count can bridge any positive span. Compare its
-            # length only if both boundaries are forced by the other rows.
-            first = max(min(starts) + 1, earliest)
-            if len(starts) > 1 or first < latest:
-                starts = range(first, latest + 1)
-                continue
-
         ends = set()
-        failed = set()
         best_error = float("inf")
         expected = section["Length"]
         for begin in starts:
@@ -563,19 +556,22 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
                     length, fsum(chord_roundoff[span]) + ulp(length), expected, ulp(expected),
                 )
                 if status == "FAIL" or not isfinite(error):
-                    failed.add(end)
                     best_error = min(best_error, error)
                 else:
                     ends.add(end)
                     unresolved_precision |= status == "NOT_EVALUATED"
         if not ends:
-            # Keep checking after a mismatch. Overflow is a data error and
-            # cannot be waived as a finite starting-guess discrepancy.
             if not isfinite(best_error):
                 add("sections", "FAIL", "Section relative error exceeds finite range")
                 return
             first_error.setdefault(source, best_error)
-        starts = ends or failed
+            # No placement survives. Only a fixed suffix can still provide
+            # independent diagnostics (explicit discrepancies or overflow).
+            if earliest != latest:
+                break
+            starts = {latest}
+        else:
+            starts = ends
 
     if first_error:
         # Keep the explicit discrepancy when a target span also fails.
