@@ -18,7 +18,17 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/parachute"
-REVIEWED_REVISION = "7e1f2c4cf384501592edba4be227ce5207991e46"
+REVIEWED_REVISION = "73baf2d8f1b39183e9d14e9a9a35770139d5b745"
+# Record the main baseline separately from the current source hashes so
+# the revision remains available after a squash merge.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/structural/parachute/docs/worked-synthetic-canopy-drag.md": "6abc67a40f9add1a0ef2dff82eb0700f3e682fbe92a5ccb135925f63db1e0b38",
+    "src/digitalmodel/structural/parachute/frame_geometry_3d.py": "53a3050803a00fe26c4f4c7532c04c713be03c1d39d2f0aa1e10aa12e801a540",
+    "src/digitalmodel/structural/parachute/frame_model.py": "2a161d4b9ee8651d0fdcbbd37dbdb41a152a114ee36330be1e75b668a7f2a7fd",
+    "src/digitalmodel/structural/parachute/frame_solver.py": "38ee9c8f269e28d5d0eea2202e3afafe4b2c1c24a5221cca36c07f938bc5ef1f",
+    "src/digitalmodel/structural/parachute/member_check.py": "ce333f7f42dd39aa6586abb25ddad2e1e4778fe44730a68632cc581c6d09ffda",
+    "src/digitalmodel/structural/parachute/parachute_drag.py": "090a724c21264a1d99c33832344868cd41b704888c259dab0eef1d56e4456534"
+}
 WORKED = f"{PACKAGE}/docs/worked-synthetic-canopy-drag.md"
 FRAME_TEST = "tests/structural/parachute/test_frame_solver.py"
 REVIEWED_MODULES = ["parachute_drag", "frame_model", "frame_geometry_3d", "frame_solver", "member_check"]
@@ -171,7 +181,7 @@ def render(data):
 <p>The existing drag law and linear frame solver reproduce independent arithmetic for the synthetic inputs below. The computed force and signed displacement/reaction tables come from normal public API calls [D, S]. This is an existing-method inventory, not equipment qualification. Physical response and transient deployment are NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. Source digests below and the manifest identify the exact reviewed files and delivery bytes. Public drag, geometry, linear solver and member-check interfaces are inventoried from source. Only the drag and synthetic elastic cantilever cases are executed. Geometry factories, member acceptance policies, adjacent sizing/assessment utilities, CAD and viewers are not exercised; no product selection or deployment recommendation follows.</p>
+<p>The reviewed baseline is <code>{REVIEWED_REVISION}</code>. The manifest lists changes since review and binds the current sources and delivery bytes. Public drag, geometry, linear solver and member-check interfaces are inventoried from source. Only the drag and synthetic elastic cantilever cases are executed. Geometry factories, member acceptance policies, adjacent sizing/assessment utilities, CAD and viewers are not exercised; no product selection or deployment recommendation follows.</p>
 <table><thead><tr><th>Source</th><th>Public records, functions and methods (parameter names)</th><th>Input → output contract and units</th></tr></thead><tbody>{inventory()}</tbody></table>
 <p>Generated dataclass constructors follow the record fields in the cited source. Node identifiers and connectivity are bookkeeping, not dimensional inputs. Geometry records describe coordinates and connectivity; they do not make the planar solver a spatial solver. The public frame solver returns displacements ordered by sorted node identifiers, restrained-node reactions and local member-end forces [S].</p>
 <h2 id="s3">3. Input basis</h2>
@@ -288,6 +298,10 @@ def build(scratch, output_dir):
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
     }
+    manifest["reviewed_sources"] = REVIEWED_SOURCES
+    manifest["changed_since_review"] = sorted(
+        path for path, digest in REVIEWED_SOURCES.items() if manifest["sources"][path] != digest
+    )
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
 
 

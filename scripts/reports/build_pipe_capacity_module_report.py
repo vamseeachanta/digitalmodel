@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="7e1f2c4cf384501592edba4be227ce5207991e46",
+    reviewed_revision="73baf2d8f1b39183e9d14e9a9a35770139d5b745",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -168,7 +168,7 @@ def sections(data):
     ])
     return [
         f"<p>The regime-aware burst functions of <code>structural/pipe_capacity</code> reproduce independent hand values for a synthetic 300 mm pipe: the factored API RP 1111 product f_d × P_b, {burst['15']:.3f} MPa at 15 mm (thin form) and {burst['25']:.3f} MPa at 25 mm (ln form), which is 0.9 times the unfactored minimum burst pressure P_b in the draft comparison [R2, H1]; the required walls for the synthetic targets f_d × P_b = 30 MPa and 60 MPa, {walls['30']:.3f} mm and {walls['60']:.3f} mm, return their target [H2]; modified Barlow gives {data['barlow_burst_MPa']:.3f} MPa and a {data['barlow_required_wall_mm']:.3f} mm wall [H3]. The collapse-wall inverse recovers the closed-form wall {data['collapse_inverse_wall_mm']:.3f} mm of a probe model [H4]. Fix F1: both burst functions now refuse a wall outside 0 < t < OD/2. The API STD 2RD collapse formula itself, ASME and DNV routes and standard conformance are NOT_EVALUATED.</p>",
-        f"<p>The source revision is <code>{SPEC.reviewed_revision}</code>. "
+        f"<p>The reviewed baseline is <code>{SPEC.reviewed_revision}</code>. The manifest records the current source digests. "
         "The common and custom structural engines share the burst calculations in [B] and the inverses in [I]. "
         "The asset integrity engine shares the regime selector and collapse inverse (F2). "
         "<code>tests/structural/test_duplicate_engines_pipe_pressure.py</code> compares the implementations.</p>"
