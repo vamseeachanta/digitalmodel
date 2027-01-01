@@ -42872,35 +42872,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_strength
-  line: 470
+  line: 474
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 476
+  line: 480
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_flaw_length
-  line: 485
+  line: 489
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_geometry
-  line: 493
+  line: 497
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate
-  line: 503
+  line: 507
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -58685,7 +58685,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 476
+  line: 480
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

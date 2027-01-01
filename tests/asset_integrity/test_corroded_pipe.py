@@ -121,6 +121,31 @@ def test_longer_defect_lowers_failure_pressure():
 
 
 # --- RSTRENG effective area ------------------------------------------------
+@pytest.mark.parametrize("field", ["positions_in", "depths_in"])
+@pytest.mark.parametrize("index, dtype, imaginary", [
+    (0, np.complex128, np.nan),
+    (1, np.complex64, 1.0),
+    (2, np.complex128, 0.0),
+])
+def test_rstreng_rejects_complex_profile_measurements(field, index, dtype, imaginary):
+    # The real parts alone form a valid profile. Test RSTRENG independently of B31G.
+    profile = {"positions_in": [0, 2.5, 5], "depths_in": [0.1, 0.1, 0.1]}
+    readings = profile[field]
+    readings[index] = dtype(complex(readings[index], imaginary))
+    with pytest.raises(ValueError, match=field):
+        rstreng_effective_area(20, 0.5, **profile, smys_psi=52000, maop_psi=1000)
+
+
+@pytest.mark.parametrize("field", ["positions_in", "depths_in"])
+@pytest.mark.parametrize("dtype", ["datetime64[ns]", "timedelta64[ns]"])
+def test_rstreng_rejects_time_vectors_before_conversion(field, dtype):
+    # Casting nanosecond arrays to object would turn these times into valid inches.
+    profile = {"positions_in": [0, 5], "depths_in": [0, 0]}
+    profile[field] = np.array(profile[field], dtype=dtype)
+    with pytest.raises(ValueError, match=field):
+        rstreng_effective_area(20, 0.5, **profile, smys_psi=52000, maop_psi=1000)
+
+
 def test_rstreng_rectangular_more_conservative_than_modified():
     # Uniform-depth profile -> effective A/A0 = d/t (0.40) > 0.85*d/t (0.34),
     # so RSTRENG predicts a lower failure pressure than Modified B31G.
