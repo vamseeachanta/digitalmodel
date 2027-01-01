@@ -2,16 +2,20 @@
 # ABOUTME: Builds the curves for one solver-neutral case spec from pile_axial_cases.
 """Axial load-transfer curves for driven piles, API RP 2GEO (2011) Sec. 8.4.
 
-The curve ordinates are those of API RP 2GEO (2011) Sec. 8.4; the same numbers
-are in API RP 2A-WSD 21st edition, Sec. 6.7.2 and Figure 6.7.2-1 (t-z) and
-Sec. 6.7.3 and Figure 6.7.3-1 (Q-z). Only values are held here, no text.
+The clay t-z and the Q-z ordinates are those of API RP 2GEO (2011) Sec. 8.4;
+the same numbers are in API RP 2A-WSD 21st edition, Sec. 6.7.2 and Figure
+6.7.2-1 (t-z) and Sec. 6.7.3 and Figure 6.7.3-1 (Q-z). The sand t-z curve is
+NOT the RP 2GEO one: it is the older linear RP 2A-WSD 21st edition curve
+(``SAND_TZ_SOURCE``). RP 2GEO (2011) replaced it with a nonlinear sand curve,
+which is not built here. Only values are held here, no text.
 
 - Clay t-z: t/tmax 0.30, 0.50, 0.75, 0.90 and 1.00 at z/D 0.0016, 0.0031,
   0.0057, 0.0080 and 0.0100; after the peak, t falls to the residual
   t_res/tmax at z/D 0.0200 and stays there. The standard gives the residual
   as a range, 0.70 to 0.90; the caller chooses, there is no default.
-- Sand t-z: t rises linearly to tmax at z = 0.1 in (2.54 mm), whatever the
-  diameter, and stays at tmax.
+- Sand t-z (API RP 2A-WSD 21st ed. Sec. 6.7.2, not RP 2GEO): t rises
+  linearly to tmax at z = 0.1 in (2.54 mm), whatever the diameter, and stays
+  at tmax.
 - Q-z: Q/Qp 0.25, 0.50, 0.75, 0.90 and 1.00 at z/D 0.002, 0.013, 0.042, 0.073
   and 0.100; Q stays at Qp beyond.
 
@@ -58,7 +62,12 @@ from digitalmodel.geotechnical.piles import (
 )
 
 SOURCE = ("API RP 2GEO (2011) Sec. 8.4; values also in API RP 2A-WSD 21st ed. "
-          "Sec. 6.7.2, Figure 6.7.2-1 and Sec. 6.7.3, Figure 6.7.3-1")
+          "Sec. 6.7.2, Figure 6.7.2-1 and Sec. 6.7.3, Figure 6.7.3-1; "
+          "sand t-z from RP 2A-WSD 21st ed. only, not RP 2GEO")
+# The linear sand curve is the older RP 2A-WSD one; RP 2GEO (2011) Sec. 8.4
+# gives a nonlinear sand t-z curve instead, which is not implemented here.
+SAND_TZ_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.7.2, Figure 6.7.2-1 (linear to "
+                  "tmax at z = 0.1 in); not the nonlinear API RP 2GEO (2011) sand curve")
 
 # (z/D, t/tmax) up to the peak; API RP 2GEO (2011) Sec. 8.4.
 TZ_CLAY_ORDINATES = ((0.0, 0.0), (0.0016, 0.30), (0.0031, 0.50),
@@ -67,7 +76,7 @@ TZ_CLAY_ORDINATES = ((0.0, 0.0), (0.0016, 0.30), (0.0031, 0.50),
 TZ_CLAY_RESIDUAL_Z_OVER_D = 0.0200
 # Range of t_res/tmax that the standard gives.
 TZ_CLAY_RESIDUAL_RANGE = (0.70, 0.90)
-# Displacement at tmax in sand: 0.1 in.
+# Displacement at tmax in sand: 0.1 in (SAND_TZ_SOURCE).
 SAND_TZ_PEAK_DISPLACEMENT_M = 0.00254
 # (z/D, Q/Qp); API RP 2GEO (2011) Sec. 8.4.
 QZ_ORDINATES = ((0.0, 0.0), (0.002, 0.25), (0.013, 0.50),

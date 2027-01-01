@@ -93,3 +93,13 @@ def test_explicit_clay_grid_retains_every_requested_knot(spring, ultimate):
     assert fixed.displacements_m == pytest.approx(
         [0.0, *(ultimate * 50 * 6 / 50000 * f for f in fractions)])
     assert spring(**args).displacements_m[1] < fixed.displacements_m[1]
+
+
+def test_neqv_screening_limit_attribution_is_assumed():
+    # Second reader round 3, point 3: 25 is kept as a screening limit, and its
+    # link to DNV-RP-E302 Figure 3-4 is marked assumed (figure not verified).
+    assert anchor.drammen_coefficients(25)
+    with pytest.raises(ValueError, match="neqv"):
+        anchor.drammen_coefficients(26)
+    assert "assumed" in anchor.NEQV_LIMIT_SOURCE
+    assert "assumed" in anchor.characteristic_cyclic_loading_factor.__doc__

@@ -4,7 +4,8 @@ Ordinates: API RP 2GEO (2011) Sec. 8.4; the same values are in API RP 2A-WSD
 21st edition, Sec. 6.7.2 (t-z, Figure 6.7.2-1) and Sec. 6.7.3 (Q-z,
 Figure 6.7.3-1). Clay t-z: z/D 0.0016, 0.0031, 0.0057, 0.0080, 0.0100, 0.0200
 at t/tmax 0.30, 0.50, 0.75, 0.90, 1.00, then the residual 0.70 to 0.90. Sand
-t-z: t = tmax at z = 0.1 in (2.54 mm). Q-z: z/D 0.002, 0.013, 0.042, 0.073,
+t-z: t = tmax at z = 0.1 in (2.54 mm), the older linear RP 2A-WSD 21st ed.
+curve, not the nonlinear RP 2GEO (2011) sand curve. Q-z: z/D 0.002, 0.013, 0.042, 0.073,
 0.100 at Q/Qp 0.25, 0.50, 0.75, 0.90, 1.00.
 """
 import math

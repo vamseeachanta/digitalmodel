@@ -131,9 +131,12 @@ def test_documented_alpha_cap():
 
 
 def test_sand_rising_branch():
-    # API RP 2GEO Sec. 8.4 (and RP 2A-WSD Fig. 6.7.2-1): sand t rises linearly to
-    # tmax at z = 0.1 in = 2.54 mm, whatever the diameter, then stays at tmax.
+    # API RP 2A-WSD 21st ed. Fig. 6.7.2-1 (the older linear curve, not the
+    # nonlinear API RP 2GEO 2011 sand curve): sand t rises linearly to tmax at
+    # z = 0.1 in = 2.54 mm, whatever the diameter, then stays at tmax.
     # The combined PR keeps this curve; #9131 had moved the peak to 0.01 D.
+    assert "2A-WSD" in transfer.SAND_TZ_SOURCE and "not" in transfer.SAND_TZ_SOURCE
+    assert "not RP 2GEO" in transfer.SOURCE
     curve = transfer.tz_curve("sand", 1, 100)
     assert transfer.mobilised(curve, .00127) == pytest.approx(50)
     assert transfer.mobilised(curve, .02) == 100

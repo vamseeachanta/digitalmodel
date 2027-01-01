@@ -38,8 +38,13 @@ from digitalmodel.common.validate import finite, in_range, non_negative, positiv
 SOURCE = "DNV-RP-E302 (December 2002)"
 # Eq. (3.13): (slope on ln Neqv, intercept) for a0, a1, a2, a3.
 DRAMMEN_COEFFICIENTS = ((-0.1401, 1.2415), (0.0995, 1.0588), (-0.5795, 0.3426), (0.6170, -1.6048))
-# Figure 3-4 plots Neqv = 3, 6, 10 and 25.
+# Figure 3-4 plots Neqv = 3, 6, 10 and 25 (assumed: the figure was not checked
+# against the published RP; see NEQV_LIMIT_SOURCE).
 NEQV_PLOTTED = (3.0, 25.0)
+# The upper limit Neqv <= 25 is a screening limit of this module, not a rule of
+# the RP. Its link to Figure 3-4 is assumed pending a check of that figure.
+NEQV_LIMIT_SOURCE = ("screening limit Neqv <= 25, the largest count taken as plotted in "
+                     "DNV-RP-E302 (December 2002) Figure 3-4 (assumed, figure not verified)")
 OCR_EXPONENT_GUIDANCE = 0.82
 # Table 3-1: (gamma_mean, gamma_dyn, gamma_m) by (limit state, consequence class).
 PARTIAL_FACTORS = {
@@ -69,7 +74,8 @@ def _at_least_one(name: str, value: float) -> float:
 
 
 def _neqv(neqv: float) -> float:
-    # Limit extrapolation to the largest plotted count (Fig. 3-4).
+    # Screening limit: the largest count taken as plotted in Fig. 3-4 (assumed,
+    # NEQV_LIMIT_SOURCE).
     # Beyond it the reference a0 tends to zero and the correction diverges.
     return in_range("neqv", neqv, 1.0, NEQV_PLOTTED[1])
 
@@ -273,7 +279,9 @@ def characteristic_cyclic_loading_factor(
 
     Finite real inputs require 0 <= Td,mean <= Td, Td > 0 (kN),
     1 <= Neqv <= 25, Ucy0 > 0 and OCR >= 1. The upper cycle count is a
-    screening limit to avoid extrapolation beyond the plotted range.
+    screening limit of this module to avoid extrapolation beyond the plotted
+    range; that 25 is the largest count plotted in Figure 3-4 is assumed (the
+    figure was not verified; ``NEQV_LIMIT_SOURCE``).
     The roots of g(x) = x - (Td,mean / Td) Ucy(x) on [0, 1] (where Eq. (3.11) is fitted)
     are isolated first by ``cyclic_loading_factor_roots``. Raises ValueError when [0, 1]
     holds no root or more than one, or their number is not established: the RP gives no
@@ -342,7 +350,7 @@ def characteristic_cyclic_loading_factor(
                          f"{roots[0]:.9f}: Ucy is not established")
     notes = []
     if not (NEQV_PLOTTED[0] <= neqv_value <= NEQV_PLOTTED[1]):
-        notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25)")
+        notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25, assumed)")
     notes.append("Eq. (3.11) is fitted to Drammen clay; Ucy0 sets the clay in question (Eq. (3.19))")
     return CyclicLoadingFactor(
         ucy=ucy, tau_ratio=x, ucy_drammen=ucy_drammen(neqv_value, x),

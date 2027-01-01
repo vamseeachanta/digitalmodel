@@ -10,4 +10,5 @@
   PISA Dunkirk springs refuse density and L/D outside the calibration; clean
   sand with (N1)60cs >= 30 is excluded from liquefaction triggering; layered pile
   and liquefaction inputs are refused naming the layer. The sand t-z peak stays
-  at 0.1 in (2.54 mm), API RP 2GEO Sec. 8.4.
+  at 0.1 in (2.54 mm): this is the older linear API RP 2A-WSD 21st edition
+  curve, not the nonlinear API RP 2GEO (2011) sand curve, which is not built.

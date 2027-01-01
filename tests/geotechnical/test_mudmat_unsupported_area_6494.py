@@ -83,6 +83,24 @@ def test_drained_sliding_and_inclination_use_supported_area():
     assert r.vertical_capacity_kn == pytest.approx(r.q_ult_kpa * 9.6)
 
 
+def test_drained_zero_cohesion_pressure_unchanged_by_fraction():
+    # Second reader round 3, point 2. c' = 0: the inclination denominator is
+    # V + A_s c' cot(phi') = V, so iq = (1 - 0.5 H / V) ** 5 whatever A_s is.
+    # q_ult 72.694634 kPa at share 0 and 0.20; capacity 72.694634 * 12 =
+    # 872.335603 kN and 72.694634 * 9.6 = 697.868482 kN.
+    rows = [calculate(condition="drained", friction_angle_deg=30.0,
+                      horizontal_load_kn=120.0, unsupported_area_fraction=u)
+            for u in (0.0, 0.20)]
+    assert rows[0].q_ult_kpa == pytest.approx(72.694634, abs=1e-6)
+    assert rows[1].q_ult_kpa == rows[0].q_ult_kpa
+    assert rows[0].vertical_capacity_kn == pytest.approx(872.335603, abs=1e-6)
+    assert rows[1].vertical_capacity_kn == pytest.approx(697.868482, abs=1e-6)
+    # The docstring says q_ult *can* fall, not that it always falls.
+    doc = mudmat_bearing_capacity.__doc__
+    assert "q_ult can fall" in doc and "q_ult falls under" not in doc
+    assert "c' = 0" in doc
+
+
 def test_fraction_applies_after_eccentricity():
     # e = 300 / 800 = 0.375 m, B' = 3 - 0.75 = 2.25, A' = 9.0, A_s = 7.2 m2.
     r = calculate(moment_knm=300.0, unsupported_area_fraction=0.20)

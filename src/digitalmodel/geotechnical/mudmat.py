@@ -46,8 +46,13 @@ the load: it sets the vertical capacity q_ult * A_s, the adhesion or cohesion
 term of the sliding resistance and the area in the inclination factors.
 The effective dimensions B' and L', and so the shape and depth factors, are
 not changed. The inclination factors use A_s, so under a horizontal load the
-bearing pressure q_ult is lower than with the full area; at H = 0 it is not
-changed. Example: B = 3 m, L = 4 m, D = 0, su = 25 kPa, V = 800 kN,
+bearing pressure q_ult can be lower than with the full area: it falls only
+when the area term A_s su (undrained) or A_s c' cot(phi') (drained) is in the
+inclination denominator. Drained with c' = 0 the denominator is V alone, so
+q_ult does not change and only the capacity q_ult * A_s falls (B = 3 m,
+L = 4 m, D = 0, gamma' = 8 kN/m3, phi' = 30 deg, V = 800 kN, H = 120 kN:
+q_ult 72.695 kPa at share 0 and 0.20, capacity 872.336 to 697.868 kN). At
+H = 0 q_ult is not changed. Clay example: B = 3 m, L = 4 m, D = 0, su = 25 kPa, V = 800 kN,
 H = 120 kN: q_ult falls from 131.161 kPa (share 0) to 126.173 kPa (share
 0.20), as ic falls from 0.5 + 0.5*sqrt(0.6) to 0.5 + 0.5*sqrt(0.5).
 ABS Requirements for Data Centers for Marine and Offshore Applications
@@ -301,8 +306,10 @@ def mudmat_bearing_capacity(
     ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for an ABS
     data-centre barge on a broad mat type support, 2/22 (assumed: clause text
     not read). B', L' and the shape and depth factors are not changed; the
-    inclination factors use the supported area, so q_ult falls under a
-    horizontal load. ``effective_area_m2``
+    inclination factors use the supported area, so q_ult can fall under a
+    horizontal load: it does in clay and in drained soil with c' > 0, but not
+    in drained soil with c' = 0, where the inclination factors do not depend
+    on the area and only the capacity q_ult * A_s falls. ``effective_area_m2``
     stays A'; ``supported_area_m2`` is (1 - fraction) * A'. Taking the share of
     A' rather than of B * L is an interpretation: ABS does not say how 2/22
     combines with the effective area.
