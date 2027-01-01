@@ -511,3 +511,36 @@ def test_committed_unit_box_hydrostatics_are_physical():
     assert r.waterplane_area > 0.0
     k33 = rho * g * r.waterplane_area
     assert k33 == pytest.approx(10051.81625, rel=1e-9)
+
+
+def test_dat_padding_is_not_a_corner():
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import panel_vector_areas
+    vertices = np.array([[0, 0, -1], [1, 0, -1], [1, 1, -1], [0, 1, -1]])
+    areas, _ = panel_vector_areas(vertices, [[0, 2, 1, -1], [0, 3, 2, -1]])
+    np.testing.assert_allclose(areas, [[0, 0, -0.5]] * 2)
+
+
+def test_collinear_wetted_panel_refused():
+    # Split one side at the midpoint of its vertical edge. A collinear
+    # triangle closes the connectivity to the unsplit neighbouring side.
+    panels = _box_panels()
+    a, b, c, d = panels[1]
+    m = (a + d) / 2
+    mesh = _mesh_from_quads(np.array([
+        panels[0], [a, b, m, m], [m, b, c, d], [a, m, d, d], *panels[2:],
+    ]))
+    with pytest.raises(UnreliableOrientation, match="zero-area"):
+        orientation_report(mesh)
+
+
+def test_rewind_dat_padding():
+    mesh = _mesh_from_quads(_box_panels())
+    a, b, c, d = mesh.panels[0]
+    mesh.panels = np.array([[a, c, b, -1], [a, c, d, -1], *mesh.panels[1:]])
+    fixed, flipped = orient_outward(mesh)
+    assert flipped == (0,)
+    corners = fixed.panels[0].tolist()
+    assert corners[3] == -1
+    # Any cyclic rotation of (a, b, c) has the same outward winding.
+    assert corners[:3] in ([a, b, c], [b, c, a], [c, a, b])
+    assert orientation_report(fixed).volume == pytest.approx(1)

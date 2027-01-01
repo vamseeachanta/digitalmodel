@@ -1,0 +1,1 @@
+- Check all four mooring lines, both minimum safety factors, stiffness and unrounded force balance in the marine engineering report. Correct the grounded catenary reference and round each result once.

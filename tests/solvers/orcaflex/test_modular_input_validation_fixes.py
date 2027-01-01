@@ -287,3 +287,64 @@ class TestNoOrcaflexFlag:
         config = create_config_from_args(args)
         assert config.enable_orcaflex is True
         assert config.should_run_level(2) is True
+
+
+# ---------------------------------------------------------------------------
+# Level 3: an include that merge_include refuses (#4962, PR 9493 review r2)
+# ---------------------------------------------------------------------------
+
+
+CONFLICTING_INCLUDES = [
+    ("Environment:\n  WaterDepth: 100\n", "Environment:\n  SeabedOriginDepth: 200\n",
+     "Conflicting WaterDepth and SeabedOriginDepth"),
+    ("General:\n  UnitsSystem: SI\n", "General:\n  UnitsSystem: US\n",
+     "change of UnitsSystem"),
+    ("General:\n  StageDuration: [10, 100]\n", "General:\n  StageDuration[2]: 30\n",
+     "Cannot preserve StageDuration[2]"),
+]
+
+
+def _conflicting_model(tmp_path: Path, base: str, include: str) -> Path:
+    (tmp_path / "inc.yml").write_text(include)
+    master = tmp_path / "base.yml"
+    master.write_text(base + "includefile: inc.yml\n")
+    return master
+
+
+@pytest.mark.parametrize("base, include, reason", CONFLICTING_INCLUDES)
+def test_refused_include_gives_incomplete_not_an_exception(tmp_path, base, include, reason):
+    master = _conflicting_model(tmp_path, base, include)
+    config = ValidationConfig(
+        skip_levels=[2],
+        generate_reports=False,
+        reports_dir=tmp_path / "reports",
+        results_dir=tmp_path / "results",
+        calm_buoy_data_dir=tmp_path / "data",
+    )
+
+    level_3 = Level3PhysicalValidator(config).validate(master)
+    assert level_3.status == ValidationStatus.INCOMPLETE
+    assert any(reason in note and "inc.yml" in note for note in level_3.not_checked)
+
+    result = ModularInputValidator(config).validate_file(master)
+    assert result.overall_status == ValidationStatus.INCOMPLETE
+
+
+def test_refused_include_does_not_stop_a_batch(tmp_path):
+    first = tmp_path / "a"
+    second = tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    _conflicting_model(first, *CONFLICTING_INCLUDES[0][:2])
+    _conflicting_model(second, *CONFLICTING_INCLUDES[1][:2])
+    config = ValidationConfig(
+        skip_levels=[2],
+        generate_reports=False,
+        reports_dir=tmp_path / "reports",
+        results_dir=tmp_path / "results",
+        calm_buoy_data_dir=tmp_path / "data",
+    )
+    results = ModularInputValidator(config).validate_files(
+        [first / "base.yml", second / "base.yml"]
+    )
+    assert [r.overall_status for r in results] == [ValidationStatus.INCOMPLETE] * 2
