@@ -284,7 +284,12 @@ def iec(power: float) -> dict:
 
 
 def reduce_case(case: Path, expected_steps: int) -> dict:
-    """Reduce a run folder at a positive whole step count, with finite physical inputs."""
+    """Reduce a finished run directory at a positive whole step count.
+
+    Require finite final-window readings and positive finite power, exterior
+    coefficients, ambient and mean surface temperatures (K). The roof
+    recommendation is optional when its Rayleigh number is out of range.
+    """
     expected_steps = _whole(expected_steps)
     if expected_steps is None or expected_steps <= 0:
         raise ValueError("expected_steps must be a positive integer")
@@ -303,8 +308,8 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     out["air_mean_rise_K"] = settled(case, "airMean", end, offset=ta)
     out["bars_mean_rise_K"] = settled(case, "bars_volAverage", end, offset=ta)
     out["bars_max_rise_K"] = settled(case, "bars_max", end, offset=ta)
-    t_w = settled(case, "T_walls", end)["mean"]
-    t_r = settled(case, "T_roof", end)["mean"]
+    t_w = validate.positive("T_walls", settled(case, "T_walls", end)["mean"])
+    t_r = validate.positive("T_roof", settled(case, "T_roof", end)["mean"])
     eps = mc.CFG["enclosure_m"]["emissivity_outside"]
 
     def loss(t, h, a):
@@ -312,19 +317,25 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
 
     a_w, a_r = 2 * (mc.W + mc.D) * mc.H, mc.W * mc.D
     q_w, q_r = loss(t_w, setup["h_out_wall"], a_w), loss(t_r, setup["h_out_roof"], a_r)
+    estimate = q_w + q_r
+    radiated = estimate - setup["h_out_wall"] * a_w * (t_w - ta) - setup["h_out_roof"] * a_r * (t_r - ta)
     out["outside"] = {"wall_rise_K": t_w - ta, "roof_rise_K": t_r - ta, "loss_walls_W": q_w, "loss_roof_W": q_r,
-                      "h_wall_suggested": mc.h_vertical(t_w), "h_roof_suggested": mc.h_roof(t_r),
+                      "h_wall_suggested": mc.h_vertical(t_w),
                       "h_wall_used": setup["h_out_wall"], "h_roof_used": setup["h_out_roof"],
-                      "radiative_part_of_loss": (q_w + q_r - setup["h_out_wall"] * a_w * (t_w - ta)
-                                                 - setup["h_out_roof"] * a_r * (t_r - ta)) / (q_w + q_r)}
+                      "radiative_part_of_loss": radiated / estimate if estimate else None}
+    try:
+        out["outside"]["h_roof_suggested"] = mc.h_roof(t_r)
+    except mc.RoofCorrelationOutOfRange as exc:
+        out["outside"]["h_roof_suggested"] = None
+        out["outside"]["h_roof_suggested_reason"] = str(exc)
     try:
         loss = exterior_loss(case, end)
         hb = {"power_W": p, "outer_surfaces_W": loss["mean"], "error_pct": 100 * (loss["mean"] / p - 1),
               "outer_half_range_W": loss["half_range"], "basis": BASIS_INTEGRATED}
     except FileNotFoundError:
         hb = {"power_W": p, "outer_surfaces_W": None, "error_pct": None, "basis": None}
-    hb["estimate_from_patch_means_W"] = q_w + q_r
-    hb["estimate_from_patch_means_pct"] = 100 * ((q_w + q_r) / p - 1)
+    hb["estimate_from_patch_means_W"] = estimate
+    hb["estimate_from_patch_means_pct"] = 100 * (estimate / p - 1)
     hb["estimate_note"] = NOTE_ESTIMATE
     hb["bars_solid_side_W"] = -settled(case, "q_bars", end, 3)["mean"]
     out["heat_balance"] = hb

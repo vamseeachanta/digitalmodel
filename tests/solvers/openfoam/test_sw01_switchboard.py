@@ -329,6 +329,100 @@ def test_roof_correlation_at_the_transition_and_odd_inputs():
         mc.nu_roof(1.7e9)                                                 # above the assumed 1.6e9 bound
 
 
+def test_roof_scalar_domains():
+    import datetime
+
+    mc = load("make_case")
+    for bad in (True, np.bool_(True), np.ma.masked, np.ma.array(309, mask=True), np.nan, np.inf, None,
+                np.timedelta64(309, "D"), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
+                datetime.datetime(2026, 1, 1), 309 + 0j, "invalid", np.array([22_000])):
+        with pytest.raises((ValueError, TypeError)):
+            mc.h_roof(bad)
+        with pytest.raises((ValueError, TypeError)):
+            mc.nu_roof(bad)
+    # case.yaml air properties at 308.575 K give Ra = 225475.72 for a 309 K roof.
+    assert mc.h_roof(np.int32(309)) == pytest.approx(2.16566644)
+    lo, _, hi = mc.ROOF_RA
+    assert mc.nu_roof(lo) == pytest.approx(0.54 * lo**0.25)
+    assert mc.nu_roof(hi) == pytest.approx(0.15 * hi**(1 / 3))
+    for ra in (lo - 1, hi + 1):
+        with pytest.raises(mc.RoofCorrelationOutOfRange):
+            mc.nu_roof(ra)
+
+
+def test_invalid_surface_history_is_not_an_unavailable_suggestion(tmp_path):
+    r = load("reduce")
+    case = fake_run(tmp_path)
+    for name in ("T_roof", "T_walls"):
+        column = case / f"postProcessing/air/{name}/0/surfaceFieldValue.dat"
+        for bad in ("nan", "", "invalid", "-1", "0"):
+            _dat(column, [f"{t} {bad}" for t in r.window_times(3000)])
+            with pytest.raises((r.IncompleteRun, ValueError), match=name):
+                r.reduce_case(case, np.int32(3000))
+        _dat(column, [f"{t} 309" for t in r.window_times(3000)])
+    outside = r.reduce_case(case, np.int32(3000))["outside"]
+    assert outside["h_roof_suggested"] == pytest.approx(2.16566644)
+    assert "h_roof_suggested_reason" not in outside
+
+
+def test_ambient_surfaces_keep_the_integrated_balance(tmp_path):
+    r = load("reduce")
+    case = fake_run(tmp_path, wall_flux_w=0)
+    for name in ("T_walls", "T_roof"):
+        _dat(case / f"postProcessing/air/{name}/0/surfaceFieldValue.dat",
+             [f"{t} {TA}" for t in r.window_times(3000)])
+    rec = r.reduce_case(case, 3000)
+    assert rec["outside"]["h_roof_suggested"] is None
+    assert rec["outside"]["radiative_part_of_loss"] is None
+    assert rec["heat_balance"]["outer_surfaces_W"] == 0
+    assert rec["heat_balance"]["error_pct"] == -100
+
+
+def test_light_load_reduces_three_generated_grids(tmp_path):
+    """At 100 A and 308.20 K roof temperature, Ra = 13314.99 is below the 22000 limit."""
+    import subprocess
+
+    pytest.importorskip("matplotlib")
+    mc = load("make_case")
+    mc.CFG["busbars"]["current_a"] = 100
+    runs, dest = tmp_path / "runs", _minimal_out(tmp_path)
+    # R = rho_20 (1 + alpha * 50) L/A from case.yaml. Uniform roof loss includes radiation.
+    power = 3 * 100**2 * 0.00003094328475
+    roof = 0.36 * (3.81 * 0.05 + 0.9 * SIGMA * (308.20**4 - TA**4))
+    times = range(2510, 3001, 10)
+    for grid in mc.GRIDS:
+        case = runs / grid
+        setup = mc.write(case, grid, 2.61, 3.81, 3000, 4)
+        assert setup["power"]["total_w"] == pytest.approx(power)
+        manifest = dict(steps=3000, finished=True, cells_total=sum(setup["cells"].values()), wall_s={"solver": 1})
+        (case / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        pp = case / "postProcessing"
+        for name in ("Tz0250", "Tz0500", "Tz0750", "Tz0900", "Tz0975", "airMean", "bars_volAverage", "bars_max",
+                     "T_walls", "T_roof"):
+            value = {"T_walls": 308.186510, "T_roof": 308.20}.get(name, TA + 0.25)
+            _dat(pp / f"air/{name}/0/surfaceFieldValue.dat", [f"{t} {value}" for t in times])
+        _dat(pp / "bars/q_bars/0/wallHeatFlux.dat", [f"{t} bars_to_air -1 -1 {-power}" for t in times])
+        _dat(pp / "air/q_air/0/wallHeatFlux.dat",
+             [f"{t} {patch} -1 -1 {-q}" for t in times for patch, q in (("walls", power - roof), ("roof", roof))])
+    _cut(runs / "fine")
+    proc = subprocess.run([sys.executable, CASE / "reduce.py", runs, dest], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads((dest / "results.json").read_text(encoding="utf-8"))
+    for grid in mc.GRIDS:
+        record = out["grids"][grid]
+        outside = record["outside"]
+        assert outside["h_roof_suggested"] is None
+        assert "outside the Lloyd and Moran range 22000" in outside["h_roof_suggested_reason"]
+        assert outside["h_roof_used"] == 3.81 and outside["h_wall_used"] == 2.61
+        assert outside["roof_rise_K"] == pytest.approx(0.05)
+        assert outside["wall_rise_K"] == pytest.approx(0.036510)
+        assert outside["loss_roof_W"] == pytest.approx(roof)
+        assert record["heat_balance"]["outer_surfaces_W"] == pytest.approx(power, abs=1e-12)
+    checks = out["checks_on_fine_grid"]
+    assert checks["runs_complete"] is True and checks["heat_balance_within_limit"] is True
+    assert checks["mid_height_rise_within_limit"] is True and checks["numerical_uncertainty_within_limit"] is True
+
+
 # --------------------------------------------------------------------------- round 4, point 1
 CELLS = (100776, 211640, 402948)                  # the published lattice totals
 

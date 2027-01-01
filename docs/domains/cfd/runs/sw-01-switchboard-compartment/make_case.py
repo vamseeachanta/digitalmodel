@@ -107,17 +107,26 @@ ROOF_RA = (2.2e4, 8e6, 1.6e9)  # Lloyd and Moran (1974), J. Heat Transfer 96:443
 # not say which branch holds at exactly 8e6: the upper one is taken (30.000 against 28.719 for the lower).
 
 
+class RoofCorrelationOutOfRange(ValueError):
+    """A finite Rayleigh number lies outside the Lloyd and Moran correlation."""
+
+
 def nu_roof(ra: float) -> float:
-    """Hot plate facing up, L = area / perimeter (Lloyd and Moran 1974): 0.54 Ra^1/4 for 2.2e4 <= Ra < 8e6,
-    0.15 Ra^1/3 for 8e6 <= Ra <= 1.6e9. Outside these ranges the source gives nothing: ValueError."""
+    """Hot plate facing up, L = area / perimeter (Lloyd and Moran 1974).
+
+    Accept finite real Ra only. Use 0.54 Ra^1/4 for 2.2e4 <= Ra < 8e6 and
+    0.15 Ra^1/3 for 8e6 <= Ra <= 1.6e9. Refuse extrapolation.
+    """
+    ra = validate.finite("Ra", ra)
     lo, mid, hi = ROOF_RA
     if not lo <= ra <= hi:
-        raise ValueError(f"Ra = {ra:.3g} is outside the Lloyd and Moran range {lo:g} to {hi:g}")
+        raise RoofCorrelationOutOfRange(f"Ra = {ra:.3g} is outside the Lloyd and Moran range {lo:g} to {hi:g}")
     return 0.54 * ra**0.25 if ra < mid else 0.15 * ra ** (1 / 3)
 
 
 def h_roof(t_wall: float) -> float:
-    """Outside coefficient of the roof at the roof temperature, from nu_roof."""
+    """Roof coefficient for a positive finite temperature in kelvin within the range of nu_roof."""
+    t_wall = validate.positive("T_roof", t_wall)
     length = W * D / (2 * (W + D))
     p = air_props(0.5 * (t_wall + T_AMB))
     ra = 9.81 * p["beta"] * abs(t_wall - T_AMB) * length**3 / (p["nu"] * p["alpha"])
