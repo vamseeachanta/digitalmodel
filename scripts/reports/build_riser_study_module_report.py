@@ -9,6 +9,7 @@ from copy import deepcopy
 import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 import tempfile
@@ -349,11 +350,26 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
-    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
-        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
-    data = calculate()
+    """Write to a nonblank text path (str or PathLike) distinct from the working directory.
+
+    Existing components must be directories and each `..` must have an existing parent.
+    """
+    # Keep the path as given. Non-strict resolve() can erase a missing
+    # component before ".." and redirect writes through a broken link.
     output_dir = Path(output_dir)
+    if not str(output_dir).strip() or "\0" in str(output_dir):
+        raise ValueError("--output-dir must be a nonblank directory path without NUL")
+    for part in (output_dir, *output_dir.parents):
+        if part.name == ".." and not part.parent.is_dir():
+            raise ValueError("--output-dir cannot traverse an unresolved directory")
+        if os.path.lexists(part) and not part.is_dir():
+            raise ValueError("--output-dir contains a broken link or a non-directory")
+    # samefile() alone misses a link that reports its own file ID (seen on a
+    # mounted-VHD Windows profile); strict resolve() of an existing path does not.
+    if output_dir.exists() and (output_dir.samefile(".")
+                                or output_dir.resolve(strict=True) == Path.cwd().resolve(strict=True)):
+        raise ValueError("--output-dir cannot be the working directory")
+    data = calculate()
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
