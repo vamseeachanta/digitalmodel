@@ -80,11 +80,6 @@ def _agents_test_command() -> str:
     return match.group(1)
 
 
-def _docstring_commands(path: Path) -> list[str]:
-    """Collect candidate invocations from a Path to a UTF-8 source or document."""
-    return _shell_commands(path.read_text(encoding="utf-8"))
-
-
 def _workflow_commands(path: Path) -> list[str]:
     """Each ``uv run ... --no-project`` command of each ``run:`` value of a workflow.
 
@@ -127,10 +122,16 @@ def _shell_commands(text: str) -> list[str]:
 
 
 def _file_commands(path: Path) -> list[str]:
-    """YAML files (the workflows) are read through YAML; every other file line by line."""
+    """Read a Path to a UTF-8 workflow, default-tab Makefile, source or document."""
+    if not isinstance(path, Path):
+        raise TypeError("path must be a pathlib.Path")
     if path.suffix in (".yml", ".yaml"):
         return _workflow_commands(path)
-    return _docstring_commands(path)
+    text = path.read_text(encoding="utf-8")
+    if path.name == "Makefile":
+        # GNU Make §5.1.1 removes just the recipe tab before the shell joins lines.
+        text = text.replace("\\\n\t", "\\\n")
+    return _shell_commands(text)
 
 
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
@@ -343,7 +344,7 @@ REORDERED = [
 def test_reordered_unpinned_command_is_collected_and_fails(tmp_path, command):
     readme = tmp_path / "README.md"
     readme.write_text(f"Run:\n\n```bash\n{command}\n```\n", encoding="utf-8")
-    assert _docstring_commands(readme) == [command]
+    assert _file_commands(readme) == [command]
     assert _installs_assetutilities(command) is True
     assert _pins_locked_wkhtmltopdf(command, "0.2") is False
     flag = next(flag for flag in NO_PROJECT_SPELLINGS if flag in command)
@@ -426,7 +427,7 @@ def test_docstring_parser_joins_continued_lines(tmp_path):
     source = tmp_path / "pilot.py"
     source.write_text('"""\n    uv run --no-project \\\n        --with x==1 \\\n        python a.py\n"""\n',
                       encoding="utf-8")
-    assert _docstring_commands(source) == ["uv run --no-project --with x==1 python a.py"]
+    assert _file_commands(source) == ["uv run --no-project --with x==1 python a.py"]
 
 
 def test_continued_requirement_list_keeps_both_pins(tmp_path):
@@ -439,6 +440,40 @@ def test_continued_requirement_list_keeps_both_pins(tmp_path):
     command, = [cmd for cmd in _file_commands(readme) if _selected(cmd)]
     assert not _pins_locked_wkhtmltopdf(command, "0.2")
     assert _wkhtmltopdf_pins(command) == ["wkhtmltopdf==0.2", "wkhtmltopdf==0.1"]
+
+
+def test_file_commands_requires_a_path():
+    with pytest.raises(TypeError):
+        _file_commands(float("nan"))
+
+
+def test_make_recipe_continuation_exposes_conflicting_pin(tmp_path):
+    makefile = tmp_path / "Makefile"
+    makefile.write_text(
+        "fast-check:\n"
+        "\tuv run --no-project --with . --with wkhtmltopdf==0.2,\\\n"
+        "\twkhtmltopdf==0.1 python -m pytest\n"
+        "\tuv run --no-project --with . --with wkhtmltopdf==0.2 python -V\n",
+        encoding="utf-8",
+    )
+    commands = [cmd for cmd in _file_commands(makefile) if _selected(cmd)]
+    assert [_pins_locked_wkhtmltopdf(cmd, "0.2") for cmd in commands] == [False, True]
+    assert _wkhtmltopdf_pins(commands[0]) == ["wkhtmltopdf==0.2", "wkhtmltopdf==0.1"]
+
+
+@pytest.mark.parametrize("separator", [" ", "\t"])
+def test_make_recipe_continuation_preserves_extra_whitespace(tmp_path, separator):
+    makefile = tmp_path / "Makefile"
+    makefile.write_text(
+        "fast-check:\n"
+        "\tuv run --no-project --with .\\\n"
+        f"\t{separator}--with wkhtmltopdf==0.\\\n"
+        "\t2 python -V\n",
+        encoding="utf-8",
+    )
+    command, = _file_commands(makefile)
+    assert _installs_assetutilities(command)
+    assert _pins_locked_wkhtmltopdf(command, "0.2")
 
 
 # Review round 2 of #9702, point 1: uv keeps a comma that comes before a version operator
