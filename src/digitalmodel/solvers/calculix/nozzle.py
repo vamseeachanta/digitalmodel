@@ -29,6 +29,8 @@ def pressure_cards(faces):
 
 
 def boundary_cards(fixed):
+    if not np.isin(fixed, (0, 1)).all():
+        raise ValueError("Restraints must be Boolean or binary")
     yield "*BOUNDARY"
     for i, dof in np.argwhere(fixed):
         yield f"{i + 1},{dof + 1},{dof + 1}"
