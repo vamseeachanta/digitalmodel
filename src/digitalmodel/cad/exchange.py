@@ -78,9 +78,10 @@ def _check_step_points(model) -> None:
     Each Cartesian point must have two or three finite real coordinates.
     Required point references must resolve. Placement locations and transform
     origins must match their declared dimension. Vertices, polygon loops,
-    B-spline surface poles, edge curves and swept profiles require XYZ.
-    Parameter-space curves require XY. A curve replica must resolve to a
-    transformation of the same dimension as its use. Numeric trim parameters
+    B-spline surface poles and swept profiles require XYZ. An edge may use
+    a 3D curve or a pcurve whose parameter-space geometry requires XY.
+    Curve replicas require a transformation matching their use. Surface
+    replicas require a resolved 3D transformation. Numeric trim parameters
     must be finite reals.
     """
     from OCP.StepGeom import (
@@ -101,6 +102,7 @@ def _check_step_points(model) -> None:
         StepGeom_Pcurve,
         StepGeom_Polyline,
         StepGeom_SurfaceCurve,
+        StepGeom_SurfaceReplica,
         StepGeom_SweptSurface,
         StepGeom_TrimmedCurve,
     )
@@ -158,6 +160,11 @@ def _check_step_points(model) -> None:
                 count(entity.LocalOrigin(), 3)
             elif isinstance(entity, StepGeom_CartesianTransformationOperator2d):
                 count(entity.LocalOrigin(), 2)
+            elif isinstance(entity, StepGeom_SurfaceReplica):
+                if not isinstance(
+                    entity.Transformation(), StepGeom_CartesianTransformationOperator3d
+                ):
+                    raise ValueError("Expected a 3D STEP surface replica transformation")
             elif isinstance(entity, StepShape_VertexPoint):
                 count(entity.VertexGeometry(), 3)
             elif isinstance(entity, StepShape_PolyLoop):
@@ -195,7 +202,11 @@ def _check_step_points(model) -> None:
             elif isinstance(entity, StepGeom_SurfaceCurve):
                 pending.append((entity.Curve3d(), 3))
             elif isinstance(entity, StepShape_EdgeCurve):
-                pending.append((entity.EdgeGeometry(), 3))
+                geometry = entity.EdgeGeometry()
+                # A direct pcurve supplies the edge on its surface. Its
+                # parameter-space representation is checked above.
+                if not isinstance(geometry, StepGeom_Pcurve):
+                    pending.append((geometry, 3))
             elif isinstance(entity, StepGeom_TrimmedCurve):
                 if model.IsErrorEntity(i) or entity.BasisCurve() is None:
                     raise ValueError("Unreadable STEP trimmed curve")

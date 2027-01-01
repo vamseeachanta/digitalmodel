@@ -245,6 +245,17 @@ def test_step_2d_trim_cannot_supply_3d_curve(tmp_path, forbid_transfer):
         read_cad(path)
 
 
+def test_step_pcurve_cannot_supply_surface_curve_3d(tmp_path, forbid_transfer):
+    import re
+
+    path = box(tmp_path / "surface-curve.step")
+    text = path.read_text()
+    pcurve = re.search(r"(#\d+) = PCURVE\(", text)[1]
+    path.write_text(re.sub(r"(?<=SURFACE_CURVE\('',)#\d+", pcurve, text, count=1))
+    with pytest.raises(CadReadError, match="3D curve cannot be a pcurve"):
+        read_cad(path)
+
+
 @pytest.mark.parametrize("start", ["$", "PARAMETER_VALUE(1.E+999)"])
 def test_step_invalid_trim_select(tmp_path, forbid_transfer, start):
     path = _trimmed_box(tmp_path / "select.step", LINE3D)
@@ -455,28 +466,31 @@ def test_step_replica_requires_matching_origin(
         read_cad(path)
 
 
-@pytest.mark.parametrize("kind", ["extrusion", "pcurve"])
+@pytest.mark.parametrize("kind", ["extrusion", "pcurve", "surface"])
 @pytest.mark.parametrize(
     "transformation", ["#907", "$"], ids=["wrong-dimension", "missing"]
 )
-def test_step_curve_replica_requires_matching_transform(
+def test_step_replica_requires_matching_transform(
     tmp_path, forbid_transfer, kind, transformation
 ):
     # Both operators have valid origins. Only the replica's use is invalid.
-    if kind == "extrusion":
-        other = "CARTESIAN_TRANSFORMATION_OPERATOR_2D('','','',$,$,#905,1.);"
-    else:
+    if kind == "pcurve":
         other = "CARTESIAN_TRANSFORMATION_OPERATOR_3D('','','',$,$,#906,1.,$);"
-    origin = "#906" if kind == "extrusion" else "#905"
+    else:
+        other = "CARTESIAN_TRANSFORMATION_OPERATOR_2D('','','',$,$,#905,1.);"
+    origin = "#905" if kind == "pcurve" else "#906"
     path = _replica_box(tmp_path / "replica.step", kind, origin)
     text = path.read_text()
     assert text.count(",#902);") == 1
     path.write_text(text.replace(",#902);", f",{transformation});\n#907 = {other}"))
-    with pytest.raises(CadReadError, match="curve replica transformation"):
+    replica = "surface" if kind == "surface" else "curve"
+    with pytest.raises(CadReadError, match=f"{replica} replica transformation"):
         read_cad(path)
 
 
-@pytest.mark.parametrize("case", ["polygon", "surface", "extrusion", "pcurve", "short"])
+@pytest.mark.parametrize(
+    "case", ["polygon", "surface", "extrusion", "pcurve", "pcurve-edge", "short"]
+)
 def test_step_valid_point_references(tmp_path, case):
     path = tmp_path / "valid.step"
     if case == "polygon":
@@ -484,6 +498,14 @@ def test_step_valid_point_references(tmp_path, case):
     elif case == "short":
         text = box(path).read_text()
         path.write_text(text.replace("CARTESIAN_POINT(", "CRTPNT("))
+    elif case == "pcurve-edge":
+        import re
+
+        text = box(path).read_text()
+        edge = re.search(r"EDGE_CURVE\('',#\d+,#\d+,(#\d+),", text)
+        pcurve = re.search(rf"{edge[1]} = SURFACE_CURVE\('',#\d+,\((#\d+),", text)[1]
+        start, end = edge.span(1)
+        path.write_text(text[:start] + pcurve + text[end:])
     else:
         _replica_box(path, case, "#905" if case == "pcurve" else "#906")
     shape = read_cad(path)
