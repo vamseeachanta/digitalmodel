@@ -97,7 +97,27 @@ def _wall_row(row):
 
 
 def build_wt_html(df: pd.DataFrame, title: str) -> str:
-    """Return a self-contained HTML page for wall-thickness sweep results."""
+    """Render a wall sweep DataFrame with a nonblank title.
+
+    Display and util_* columns must be unique. PASS requires a boolean True
+    and finite nonnegative summary and check ratios within the limit. Supplied
+    pressures must be finite and nonnegative, dimensions finite and positive,
+    and the bore positive when both dimensions are present.
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("df must be a pandas DataFrame")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("title must be nonblank text")
+
+    # A record can hold only one value per name. Ignore unrelated metadata.
+    df = df.loc[:, [
+        isinstance(name, str) and (name in _WT_DISPLAY_COLUMNS or name.startswith("util_"))
+        for name in df.columns
+    ]]
+    if not df.columns.is_unique:
+        duplicate = df.columns[df.columns.duplicated()][0]
+        raise ValueError(f"Duplicate wall column {duplicate!r}")
+
     table_html = ""
     if not df.empty:
         cols = [c for c in _WT_DISPLAY_COLUMNS if c in df.columns]

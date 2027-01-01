@@ -505,3 +505,37 @@ def test_wall_report_shows_governing_check_above_summary():
                governing_check="burst", is_safe=True)
     html = build_wt_html(pd.DataFrame([row]), "Wall")
     assert "1.3000" in html and "collapse" in html and "FAIL" in html
+
+
+@pytest.mark.parametrize("column,first,last", [
+    ("util_collapse", 1.3, 0.9),
+    ("util_collapse", 0.9, 1.3),
+    ("is_safe", False, True),
+    ("max_utilisation", 1.3, 0.8),
+    ("wall_thickness_mm", 0, 10),
+    ("external_pressure_MPa", float("nan"), 0),
+])
+def test_wall_report_rejects_duplicate_columns(column, first, last):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    # A later cell must never hide an overload, failed verdict or invalid input.
+    row = {"max_utilisation": 0.8, "is_safe": True}
+    row.pop(column, None)
+    data = pd.DataFrame([[*row.values(), first, last]], columns=[*row, column, column])
+    with pytest.raises(ValueError, match=f"Duplicate wall column.*{column}"):
+        build_wt_html(data, "Wall")
+
+
+@pytest.mark.parametrize("title", [None, True, "  "])
+def test_wall_report_requires_a_title(title):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    with pytest.raises(ValueError, match="title"):
+        build_wt_html(pd.DataFrame(), title)
+
+
+def test_wall_report_requires_a_dataframe():
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    with pytest.raises(TypeError, match="DataFrame"):
+        build_wt_html(None, "Wall")
