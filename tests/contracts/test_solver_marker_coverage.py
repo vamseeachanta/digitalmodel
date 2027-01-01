@@ -698,7 +698,8 @@ def test_collection_calls_reaching_helper_before_deselection(tmp_path):
 def test_marked_test_called_during_collection(tmp_path):
     body = (
         "@pytest.mark.solver\ndef test_model(): return OrcFxAPI.Model()\n"
-        "@pytest.mark.solver\n@pytest.mark.parametrize('model', [test_model()])\n"
+        "@pytest.mark.solver\n"
+        "@pytest.mark.parametrize('model', [test_model()])\n"
         "def test_again(model): pass\n"
     )
     assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
