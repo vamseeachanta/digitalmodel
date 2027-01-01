@@ -340,3 +340,15 @@ def test_get_library_yaml_file_reads_local_file_when_present(tmp_path: Path) -> 
     yml.write_text("x: 10\n")
     data = ww.get_library_yaml_file({"filename": str(yml)})
     assert data["x"] == 10
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_library_rejects_ambiguous_design_pressure(tmp_path, monkeypatch, local):
+    data = b"design: {pressure: 2000, pressure: 1000}\n"
+    path = tmp_path / "design.yml"
+    if local:
+        path.write_bytes(data)
+    else:
+        monkeypatch.setattr(yu.pkgutil, "get_data", lambda *_: data)
+    with pytest.raises(ValueError, match="pressure"):
+        yu.WorkingWithYAML().get_library_yaml_file({"filename": str(path)})
