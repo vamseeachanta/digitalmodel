@@ -667,6 +667,12 @@ def assess_pitting_level2_equivalent_lta(
     Part 5 Level 2 engine (Folias factor / RSF). Strength requires a
     positive remaining ligament at the deepest pit after FCA.
 
+    Inputs are a characterized field with matching nominal wall and finite
+    real scalars. OD and both walls are positive inches, FCA is nonnegative
+    and both ratio limits lie in (0, 1]. For a populated LTA the cutoff is
+    in (0, nominal wall], and length equals positive integer rows times
+    positive pitch. The engine requires OD greater than twice either wall.
+
     The mean-wall representation is not established when the deepest net
     ligament ratio is below ``rt_min`` (``pitting.deep_ligament``) or the pit
     depths are nonuniform (``pitting.nonuniform_depth``), and the
@@ -680,13 +686,18 @@ def assess_pitting_level2_equivalent_lta(
         The Level 2 result dict (same keys as
         :meth:`Level2Engine.evaluate` for LML) with
         ``assessment_type='PITTING'``, an ``assessment_basis`` note, an
-        ``equivalent_lta`` sub-dict describing the bounding region, and
+        ``equivalent_lta`` sub-dict describing the bounding region and the
+        gross wall cutoff used to select its cells, and
         ``pit_couples`` (:func:`pit_couple_data`, reported beside the result).
     """
     c = characterization
+    nominal_od_in = _v.positive("nominal_od_in", nominal_od_in)
+    t_min_in = _v.positive("t_min_in", t_min_in)
+    rsf_a = _v.in_range("rsf_a", rsf_a, 0.0, 1.0, low_inclusive=False)
     rt_min = _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
     nominal_wt_in = _v.positive("nominal_wt_in", nominal_wt_in)
-    if not math.isclose(c.nominal_wt_in, nominal_wt_in, rel_tol=1e-9):
+    nominal = _v.positive("characterization.nominal_wt_in", c.nominal_wt_in)
+    if not math.isclose(nominal, nominal_wt_in, rel_tol=1e-9):
         raise ValueError("nominal_wt_in must match the characterized wall")
     net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0 or net_min <= 0:
@@ -713,9 +724,14 @@ def assess_pitting_level2_equivalent_lta(
             "applicability": applicability,
         }
 
-    n_rows = c.pitted_region_row_count
-    if isinstance(n_rows, bool) or not isinstance(n_rows, Integral) or n_rows < 1:
+    cutoff = _v.in_range("pit_threshold_in", c.pit_threshold_in, 0.0, nominal, low_inclusive=False)
+    try:
+        _v.positive("pitted_region_row_count", c.pitted_region_row_count)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not isinstance(c.pitted_region_row_count, Integral):
         raise ValueError("pitted_region_row_count must be a positive integer")
+    n_rows = int(c.pitted_region_row_count)
     pitch = _v.positive("row_spacing_in", c.row_spacing_in)
     length = _v.positive("pitted_region_length_in", c.pitted_region_length_in)
     if not math.isclose(length, n_rows * pitch, rel_tol=1e-9):
@@ -725,7 +741,7 @@ def assess_pitting_level2_equivalent_lta(
     # extent without inferring geometry from a one-index grid.
     eq_grid = pd.DataFrame(
         np.full((n_rows, 1), net_avg),
-        index=np.arange(n_rows, dtype=float) * c.row_spacing_in,
+        index=np.arange(n_rows, dtype=float) * pitch,
     )
 
     # The characterized extent is passed as the flaw length: the engine's own
@@ -737,8 +753,8 @@ def assess_pitting_level2_equivalent_lta(
         nominal_wt_in=nominal_wt_in,
         t_min_in=t_min_in,
         rsf_a=rsf_a,
-        row_spacing_in=c.row_spacing_in,
-        flaw_length_in=c.pitted_region_length_in,
+        row_spacing_in=pitch,
+        flaw_length_in=length,
     )
     result = engine.evaluate(eq_grid)
 
@@ -771,11 +787,12 @@ def assess_pitting_level2_equivalent_lta(
     result["assessment_type"] = "PITTING"
     result["assessment_basis"] = _ASSESSMENT_BASIS
     result["equivalent_lta"] = {
+        "pit_threshold_in": cutoff,
         "effective_thickness_in": net_avg,
         "effective_depth_in": c.avg_pit_depth_in + fca_in,
-        "axial_extent_in": c.pitted_region_length_in,
+        "axial_extent_in": length,
         "axial_rows": n_rows,
-        "row_spacing_in": c.row_spacing_in,
+        "row_spacing_in": pitch,
         "row_spacing_source": c.row_spacing_source,
         "source_pit_count": c.pit_count,
     }

@@ -634,3 +634,177 @@ def test_lml_coordinator_explicit_pitch_establishes_physical_coordinates(pitch):
 def test_pit_summary_cannot_claim_a_fractional_reading():
     with pytest.raises(ValueError, match="total_valid_cells"):
         pitting.screen_pitting_level1(replace(_one_pit(), total_valid_cells=1.5), t_min_in=0.1)
+
+
+def test_lml_same_minimum_mean_and_span_cannot_hide_a_changed_remote_wall():
+    old = pd.DataFrame(np.full((7, 7), 0.46), index=np.arange(1, 8, dtype=np.int32))
+    old.iloc[1:6, 1:6] = 0.44
+    old.iat[3, 3] = 0.40
+    current = pd.DataFrame(np.full((7, 7), 0.50), index=old.index)
+    current.iloc[1:6, 1:6] = 0.40
+    engine = Level2Engine("LML", **GEOMETRY)
+    stale, fresh = engine.evaluate(old), engine.evaluate(current)
+
+    # Both sums are 24 x (0.460 + 0.440) + 0.400 = 24 x 0.500 + 25 x 0.400.
+    # M = sqrt(1 + 0.48 (1.285 x 5)^2 / (11.4 x 0.300)), Rt = 0.400 / t_rd.
+    # RSF = Rt / (1 - (1 - Rt) / M) crosses the 0.900 allowable.
+    for record in (stale, fresh):
+        assert record["t_am_in"] == pytest.approx(22 / 49)
+        assert (record["t_mm_in"], record["flaw_length_in"]) == (0.40, 5)
+    assert [r["t_rd_in"] for r in (stale, fresh)] == pytest.approx([0.46, 0.50])
+    assert [r["rsf"] for r in (stale, fresh)] == pytest.approx([0.915372641, 0.866486971])
+    assert field(old, "LML", level2=stale).status == "SUFFICIENT"
+    assert field(current, "LML", level2=fresh).status == "ESCALATE"
+    result = field(current, "LML", level2=stale)
+    assert result.status == "ESCALATE"
+    assert "remote" in " ".join(result.reasons).lower()
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(1, "ns"),
+    np.datetime64("2026-01-01"), 1+0j, "0.5", 0, -1,
+])
+def test_lml_reported_remote_wall_requires_positive_inches(bad):
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    record = Level2Engine("LML", **GEOMETRY).evaluate(grid)
+    with pytest.raises(ValueError, match="t_rd_in"):
+        field(grid, "LML", level2=dict(record, t_rd_in=bad))
+
+
+def test_lml_remote_wall_uses_gross_readings_and_requires_the_same_population():
+    grid = pd.DataFrame(np.full((5, 5), 0.45), index=np.arange(1, 6))
+    grid.iloc[1:4, 1:4] = 0.4
+    engine = Level2Engine("LML", **GEOMETRY, fca_in=0.02)
+    # The outer 16 cells are at the 0.450 in cutoff before FCA. The net
+    # minimum is 0.400 - 0.020 = 0.380 in, with a 0.080 in margin.
+    first = dict(verdict="ACCEPT", t_min_in=0.3, fca_in=0.02, margin_in=0.08)
+    record = engine.evaluate(grid)
+    assert record["t_rd_in"] == pytest.approx(0.45)
+    assert record["verdict"] == "ACCEPT"
+    missing = record.copy()
+    del missing["t_rd_in"]
+    for second, expected in [(record, "SUFFICIENT"), (missing, "ESCALATE"),
+                             (dict(record, t_rd_in=None), "ESCALATE"),
+                             (dict(record, t_rd_in=0.43), "ESCALATE")]:
+        result = MeasurementSufficiency().evaluate(
+            grid, nominal_wt_in=0.5, assessment_type="LML",
+            level1_result=first, level2_result=second,
+        )
+        assert result.status == expected
+
+
+def test_stale_equivalent_wall_cannot_clear_nonuniform_pits_at_the_same_minimum():
+    old = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8))
+    old.iloc[3, 2:5] = 0.40
+    current = old.copy()
+    current.iat[3, 3] = 0.44
+    stale = pitting.assess_pitting(old, **GEOMETRY, row_spacing_in=1.0)["level2"]
+    fresh = pitting.assess_pitting(current, **GEOMETRY, row_spacing_in=1.0)["level2"]
+
+    # Three cells still span one pitch. Their mean has changed from the
+    # minimum to (0.400 + 0.440 + 0.400) / 3 in.
+    assert stale["flaw_length_in"] == fresh["flaw_length_in"] == 1.0
+    assert stale["t_mm_in"] == pytest.approx(0.4)
+    assert fresh["t_mm_in"] == pytest.approx(1.24 / 3)
+    assert fresh["verdict"] == "NOT_EVALUATED"
+    assert "pitting.nonuniform_depth" in fresh["applicability"].flags
+    assert field(old, "PITTING", level2=stale).status == "SUFFICIENT"
+    assert field(current, "PITTING", level2=fresh).status == "ESCALATE"
+    result = field(current, "PITTING", level2=stale)
+    assert result.status == "ESCALATE"
+    assert "pit" in " ".join(result.reasons).lower()
+
+
+def test_pit_wall_check_preserves_the_characterized_cutoff_and_deducts_fca_once():
+    grid = pd.DataFrame(np.full((5, 5), 0.50))
+    grid.iloc[2, 1:4] = 0.40
+    first = dict(verdict="ACCEPT", t_min_in=0.3, fca_in=0.02, margin_in=0.08)
+    # Gross 0.400 in gives net 0.380 in. A replacement 0.450 in cell is
+    # outside the default population but inside the 0.95 x 0.500 in cutoff.
+    current = grid.copy()
+    current.iat[2, 2] = 0.45
+    for fraction, expected in [(0.9, "SUFFICIENT"), (0.95, "ESCALATE")]:
+        record = pitting.assess_pitting(
+            grid, **GEOMETRY, row_spacing_in=1.0, fca_in=0.02, pit_threshold_fraction=fraction,
+        )["level2"]
+        assert record["equivalent_lta"]["effective_thickness_in"] == pytest.approx(0.38)
+        result = MeasurementSufficiency().evaluate(
+            current, nominal_wt_in=0.5, assessment_type="PITTING",
+            level1_result=first, level2_result=record,
+        )
+        assert result.status == expected
+
+
+@pytest.mark.parametrize("key", ["effective_thickness_in", "pit_threshold_in"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "ns"),
+    np.datetime64("2026-01-01"), 1+0j, "0.4", 0, -1,
+])
+def test_pit_wall_evidence_requires_positive_inches(key, bad):
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    grid.iat[2, 2] = 0.4
+    record = pitting.assess_pitting(grid, **GEOMETRY, row_spacing_in=1.0)["level2"]
+    record["equivalent_lta"][key] = bad
+    with pytest.raises(ValueError, match=key):
+        field(grid, "PITTING", level2=record)
+
+
+def test_pit_minimum_alone_cannot_replace_equivalent_wall_evidence():
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    grid.iat[2, 2] = 0.4
+    record = pitting.assess_pitting(grid, **GEOMETRY, row_spacing_in=1.0)["level2"]
+    wrong = dict(record["equivalent_lta"], effective_thickness_in=0.44)
+    for evidence in (wrong, None, {}):
+        stale = dict(record, equivalent_lta=evidence)
+        assert field(grid, "PITTING", level2=stale).status == "ESCALATE"
+
+
+def test_pit_engine_accepts_integer_dimensions_and_rejects_duration_counts():
+    char = replace(_one_pit(), pitted_region_row_count=np.int32(1))
+    geometry = dict(GEOMETRY, nominal_od_in=np.int32(12), rsf_a=np.int32(1))
+    result = pitting.assess_pitting_level2_equivalent_lta(char, **geometry)
+    assert result["flaw_length_in"] == 5  # one row at 5 in pitch
+    with pytest.raises(ValueError, match="pitted_region_row_count"):
+        pitting.assess_pitting_level2_equivalent_lta(
+            replace(char, pitted_region_row_count=np.timedelta64(1, "ns")), **geometry,
+        )
+
+
+@pytest.mark.parametrize("key", ["nominal_od_in", "t_min_in", "rsf_a"])
+def test_no_pits_do_not_turn_a_duration_into_a_strength_input(key):
+    char = pitting.characterize_pit_field(pd.DataFrame([[0.5]]), 0.5)
+    geometry = {**GEOMETRY, key: np.timedelta64(1, "ns")}
+    with pytest.raises((TypeError, ValueError), match=key):
+        pitting.assess_pitting_level2_equivalent_lta(char, **geometry)
+
+
+def test_lml_remote_wall_requires_the_same_allowance_even_when_net_minima_match():
+    old = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8))
+    current = old.copy()
+    old.iloc[1:5, 2:5] = 0.42
+    current.iloc[1:5, 2:5] = 0.40
+    stale = Level2Engine("LML", **GEOMETRY, fca_in=0.02).evaluate(old)
+    fresh = Level2Engine("LML", **GEOMETRY).evaluate(current)
+    # Equal 0.400 in net minimum, equal 0.500 in gross remote wall. Four
+    # pitches give M = 2.169796. Rt changes from 0.400 / 0.480 to 0.400 / 0.500.
+    assert [r["rsf"] for r in (stale, fresh)] == pytest.approx([0.902669295, 0.881226692])
+    assert field(current, "LML", level2=stale).status == "ESCALATE"
+
+
+@pytest.mark.parametrize("key,bad", [
+    ("flaw_length_in", np.nan), ("t_rd_in", np.ma.masked),
+    ("fca_in", np.timedelta64(0, "ns")), ("fca_in", None),
+])
+def test_supplied_lml_dimensions_are_checked_before_requests_for_more_readings(key, bad):
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    record = Level2Engine("LML", **GEOMETRY).evaluate(grid)
+    grid[0] = np.nan
+    grid.iat[2, 2] = 0.4
+    # One cell only resolves part of the profile. That field action must
+    # not turn malformed dimensions into a usable Level 2 record.
+    with pytest.raises(ValueError, match=key):
+        MeasurementSufficiency().evaluate(
+            grid, nominal_wt_in=0.5, assessment_type="LML",
+            level1_result=dict(verdict="ACCEPT", t_min_in=0.3, margin_in=0.1),
+            level2_result={**record, key: bad},
+        )

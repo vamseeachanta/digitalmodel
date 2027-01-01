@@ -45,7 +45,7 @@ import pandas as pd
 from digitalmodel.common import validate
 from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
-from .ffs_router import below_wall_cutoff
+from .ffs_router import below_threshold, below_wall_cutoff
 from .grid_parser import GridParser
 from .level2_engine import Level2Engine, _FLAW_THRESHOLD_RATIO
 from .screening_report import numeric_grid
@@ -139,14 +139,23 @@ class MeasurementSufficiency:
                 Optional t_mm_in is nonnegative; before SUFFICIENT is granted
                 it must equal the grid minimum less the Level 1 fca_in (the
                 coordinator's FCA, also applied by the pitting equivalent
-                LTA). Ratio-only results need neither minimum nor length.
+                LTA). Ratio-only results contain just rsf, rsf_a and an
+                optional verdict.
                 GML and LML engine records require a complete grid for
-                clearance. LML engine records require a minimum and a finite
-                positive flaw_length_in. On a nonuniform grid the length must
+                clearance. LML engine records require a minimum, the same
+                nonnegative fca_in as Level 1, a finite positive
+                flaw_length_in and t_rd_in, the finite positive
+                mean wall outside the flaw before FCA (None only when no
+                remote cells exist). On a nonuniform grid the length must
                 match the full span of degraded rows (one pitch if none).
                 Pitch requires finite, uniformly increasing physical DataFrame
                 row coordinates in inches. Unverifiable geometry withholds
                 clearance. A uniform wall passing Level 1 is length-independent.
+                PITTING engine records require t_mm_in and an equivalent_lta
+                mapping with finite pit_threshold_in in (0, nominal_wt_in]
+                and positive finite effective_thickness_in. The pit mean
+                must match the minimum before FCA and the equivalent wall
+                after FCA. Missing evidence prevents clearance.
                 Nonfinite rsf means strength was not evaluated and escalates
                 without requiring a margin.
 
@@ -173,11 +182,34 @@ class MeasurementSufficiency:
             )
             rsf = validate.real("level2_result['rsf']", level2_result.get("rsf"))
             margin_in = level1_result.get("margin_in")
-            level2_min = flaw_length = None
-            if atype == "LML" and "flaw_length_in" in level2_result:
-                flaw_length = validate.positive(
-                    "level2_result['flaw_length_in']", level2_result["flaw_length_in"]
-                )
+            level2_min = None
+            flaw_length = remote_wall = allowance = None
+            cutoff = effective = None
+            if atype == "LML":
+                if "flaw_length_in" in level2_result:
+                    flaw_length = validate.positive(
+                        "level2_result['flaw_length_in']", level2_result["flaw_length_in"]
+                    )
+                if "fca_in" in level2_result:
+                    allowance = validate.non_negative(
+                        "level2_result['fca_in']", level2_result["fca_in"]
+                    )
+                if level2_result.get("t_rd_in") is not None:
+                    remote_wall = validate.positive(
+                        "level2_result['t_rd_in']", level2_result["t_rd_in"]
+                    )
+            elif atype == "PITTING":
+                lta = level2_result.get("equivalent_lta")
+                if isinstance(lta, Mapping):
+                    if "pit_threshold_in" in lta:
+                        cutoff = validate.in_range(
+                            "equivalent_lta['pit_threshold_in']", lta["pit_threshold_in"],
+                            0.0, nominal_wt_in, low_inclusive=False,
+                        )
+                    if "effective_thickness_in" in lta:
+                        effective = validate.positive(
+                            "equivalent_lta['effective_thickness_in']", lta["effective_thickness_in"]
+                        )
             if math.isfinite(rsf):
                 validate.in_range("level2_result['rsf']", rsf, 0.0, 1.0)
                 if "t_mm_in" in level2_result:
@@ -360,27 +392,53 @@ class MeasurementSufficiency:
                     )
                 if atype in {"GML", "LML"} and metrics["n_readings"] < arr.size:
                     return unevaluated_strength()
-            if atype == "LML" and (level2_min is None) != (flaw_length is None):
-                reasons.append("The Level 2 record needs both minimum wall and axial length.")
-                return unevaluated_strength()
-            # With a uniform passing wall, Rt is one on both engine bases.
-            if flaw_length is not None and np.any(arr != measured):
-                if not isinstance(grid_df, pd.DataFrame) or GridParser.axial_labels_generated(grid_df):
-                    reasons.append("The grid lacks physical axial coordinates.")
+            ratio_only = level2_result.keys() <= {"rsf", "rsf_a", "verdict"}
+            if atype == "LML" and not ratio_only:
+                if None in (level2_min, flaw_length, allowance) or "t_rd_in" not in level2_result:
+                    reasons.append("Level 2 needs minimum and remote walls, FCA and axial length.")
                     return unevaluated_strength()
-                try:
-                    coordinates = validate.finite_values("axial coordinates", grid_df.index)
-                    pitch = Level2Engine._infer_spacing(coordinates)
-                except ValueError:
-                    reasons.append("The grid does not establish a uniform axial pitch.")
-                    return unevaluated_strength()
-                # Match the engine's gross-wall mask before FCA. Include sound
-                # rows between the first and last flawed rows in the span.
+                # One gross-wall mask defines both the remote population and
+                # the axial extent. The engine deducts FCA after averaging.
                 flaw = below_wall_cutoff(arr, nominal_wt_in, _FLAW_THRESHOLD_RATIO)
-                rows = np.flatnonzero(flaw.any(axis=1))
-                span = int(rows[-1] - rows[0] + 1) if rows.size else 1
-                if not math.isclose(flaw_length, span * pitch, rel_tol=LIMIT_REL_TOL):
-                    reasons.append("The Level 2 axial flaw length disagrees with the grid.")
+                remote = arr[~flaw]
+                remote_matches = remote_wall is None
+                if remote.size:
+                    remote_matches = remote_wall is not None and math.isclose(
+                        remote_wall, remote.mean(), rel_tol=LIMIT_REL_TOL
+                    )
+                if not remote_matches or not math.isclose(allowance, fca, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The Level 2 remote wall or its FCA disagrees with this assessment.")
+                    return unevaluated_strength()
+                # With a uniform passing wall, Rt is one on both engine bases.
+                if np.any(arr != measured):
+                    if not isinstance(grid_df, pd.DataFrame) or GridParser.axial_labels_generated(grid_df):
+                        reasons.append("The grid lacks physical axial coordinates.")
+                        return unevaluated_strength()
+                    try:
+                        coordinates = validate.finite_values("axial coordinates", grid_df.index)
+                        pitch = Level2Engine._infer_spacing(coordinates)
+                    except ValueError:
+                        reasons.append("The grid does not establish a uniform axial pitch.")
+                        return unevaluated_strength()
+                    # Include sound rows between the first and last flawed rows.
+                    rows = np.flatnonzero(flaw.any(axis=1))
+                    span = int(rows[-1] - rows[0] + 1) if rows.size else 1
+                    if not math.isclose(flaw_length, span * pitch, rel_tol=LIMIT_REL_TOL):
+                        reasons.append("The Level 2 axial flaw length disagrees with the grid.")
+                        return unevaluated_strength()
+            elif atype == "PITTING" and not ratio_only:
+                if None in (level2_min, cutoff, effective):
+                    reasons.append("Level 2 lacks the pit cutoff or equivalent wall evidence.")
+                    return unevaluated_strength()
+                # Classify gross readings. Only a uniform population can be
+                # represented by the mean wall used in the equivalent LTA.
+                pits = arr[below_threshold(arr, cutoff)]
+                mean_wall = float(pits.mean()) if pits.size else None
+                if mean_wall is None or not math.isclose(mean_wall, measured, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The current grid does not establish uniform pit depths.")
+                    return unevaluated_strength()
+                if not math.isclose(effective, max(mean_wall, measured) - fca, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The equivalent wall disagrees with the net pit wall.")
                     return unevaluated_strength()
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
