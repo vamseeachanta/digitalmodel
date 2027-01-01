@@ -17,7 +17,7 @@ option1: &option1
   model: option1
   source: BS 7910, Guide to methods for assessing the acceptability of flaws in metallic structures
   source_version: 2013+A1:2015
-  source_section: Clause 7.3.2, Option 1, continuous yielding
+  source_section: Clause 7.3.3, Option 1, continuous yielding
   formula: >-
     For E = 200000, yield = 500 and ultimate = 600 MPa, mu = 0.4 and N = 0.05.
     f(x) = (0.3 + 0.7 exp(-0.4 x^6)) / sqrt(1 + x^2/2) up to 1,

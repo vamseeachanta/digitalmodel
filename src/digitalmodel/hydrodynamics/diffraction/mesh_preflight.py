@@ -195,6 +195,8 @@ def validate_symmetry(flags, declared, vertices=None, panels=None):
                     f"spec symmetry {declared!r}: panels occupy both sides "
                     f"of the declared {'xy'[axis]}=0 cut"
                 )
+            if np.any(coordinates < -tolerance):
+                raise ValueError(f"GDF symmetry requires the positive {'xy'[axis]} sector")
 
 
 def expand_sector(mesh):
@@ -212,7 +214,7 @@ def expand_sector(mesh):
         if flag:
             reflected = vertices.copy()
             reflected[:, axis] *= -1
-            panels = np.concatenate([panels, panels[:, ::-1] + len(vertices)])
+            panels = np.concatenate([panels, panels[:, [0, 3, 2, 1]] + len(vertices)])
             vertices = np.concatenate([vertices, reflected])
     # Cut nodes were snapped by validate_symmetry before exact welding.
     vertices, inverse = np.unique(vertices, axis=0, return_inverse=True)
