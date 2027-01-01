@@ -1,7 +1,9 @@
 """Synthetic station histograms through the touchdown workflow."""
 
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from threading import Event
 
 import numpy as np
 import pandas as pd
@@ -193,6 +195,73 @@ def test_distinct_runs_keep_their_own_exports(tmp_path, settings, mode):
             assert all(p.read_bytes() == content for p, content in saved.items())
             assert saved.keys().isdisjoint([record, *paths])
             assert all(p.name.startswith(name + "_") for p in paths)
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_custom_exports_create_record_under_fresh_root(tmp_path, settings, overwrite):
+    root = tmp_path / "analysis"
+    settings.update(stations=settings["stations"][:1], output_dir="exports", report={"html": True})
+    path = tmp_path / "case.yml"
+    path.write_text(yaml.safe_dump({NAME: settings}), encoding="utf-8")
+    cfg = {"basename": NAME, NAME: settings, "_config_file_path": str(path),
+           "Analysis": dict(analysis_root_folder=root, file_name="run"),
+           "default": {"config": {"overwrite": {"output": overwrite}}}}
+
+    result = engine(cfg=cfg, config_flag=False)[NAME]
+
+    record = yaml.safe_load((root / "results/run.yml").read_text(encoding="utf-8"))
+    assert record[NAME] == result
+    assert result["screening_status"] == "fail"
+    for key in ("results_csv", "profile_csv", "summary_csv", "report_html"):
+        output = Path(result[key])
+        assert output.parent == tmp_path / "exports" and output.is_file()
+
+
+def test_concurrent_embed_reserves_record_before_first_csv(tmp_path, settings, monkeypatch):
+    from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
+
+    # Fix only the run name so crossing a minute boundary cannot hide the race.
+    configure = ConfigureApplicationInputs.configure_embed
+
+    def same_name(*args, **kwargs):
+        cfg = configure(*args, **kwargs)
+        cfg["Analysis"]["file_name"] = "shared"
+        return cfg
+
+    monkeypatch.setattr(ConfigureApplicationInputs, "configure_embed", same_name)
+
+    def run(folder, stress):
+        tdp = settings["stations"][0]
+        station = dict(tdp, wave=dict(tdp["wave"], stress_ranges_mpa=[stress]))
+        cfg = {"basename": NAME, NAME: dict(settings, stations=[station], output_dir=folder),
+               "default": {"log_level": "INFO", "config": {"overwrite": {"output": False}}}}
+        return engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)[NAME]
+
+    # Hold the first run inside its first write until the second run finishes.
+    exporting, resume = Event(), Event()
+    to_csv = pd.DataFrame.to_csv
+
+    def overlapping_write(frame, path, **kwargs):
+        if path == tmp_path / "first" / f"shared_{NAME}.csv":
+            exporting.set()
+            assert resume.wait(timeout=10)
+        return to_csv(frame, path, **kwargs)
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", overlapping_write)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(run, "first", 60)
+        try:
+            assert exporting.wait(timeout=10)
+            with pytest.raises(FileExistsError, match=r"shared\.yml"):
+                run("second", 40)
+        finally:
+            resume.set()
+        first = pending.result()
+    record = yaml.safe_load((tmp_path / "results/shared.yml").read_text(encoding="utf-8"))
+    assert record[NAME] == first
+    assert first["screening_status"] == "fail"
+    assert pd.read_csv(first["summary_csv"]).iloc[-1]["pass_fail"] == "FAIL"
+    assert not list((tmp_path / "second").glob("*.csv"))
 
 
 @pytest.mark.parametrize("existing", [

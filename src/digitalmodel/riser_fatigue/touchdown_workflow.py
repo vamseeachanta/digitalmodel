@@ -8,6 +8,8 @@ from os.path import lexists
 from pathlib import Path
 
 import pandas as pd
+import yaml
+from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
 
 from digitalmodel import __version__
 from digitalmodel.common import validate
@@ -30,8 +32,12 @@ def router(cfg: dict) -> dict:
     at least one (round up within 1e-9 relative). HTML requires an input file.
 
     Analysis supplies a nonempty root folder (str or Path) and a plain file_name.
+    A nonempty output_dir string selects the export directory (relative to the
+    configuration directory or absolute). The YAML record stays under results
+    at the analysis root. The configuration must be YAML serializable after
+    the engine's path and NumPy conversions.
     Both report.html and default.config.overwrite.output require booleans.
-    Unless overwrite is enabled, refuse any existing run record or export.
+    Unless overwrite is enabled, exclusively create the record before exporting.
     """
     settings = cfg.get(NAME) if isinstance(cfg, dict) else None
     if not isinstance(settings, dict) or not isinstance(settings.get("stations"), list):
@@ -113,10 +119,9 @@ def router(cfg: dict) -> dict:
              "summary": folder / f"{stem}_summary.csv"}
     if report["html"]:
         paths["report"] = folder / f"{stem}_report.html"
+    record = Path(root) / "results" / f"{name}.yml"
     if not overwrite:
-        # The engine saves the YAML record here even with a custom output_dir.
-        record = Path(root) / "results" / f"{name}.yml"
-        for path in (*paths.values(), record):
+        for path in paths.values():
             if lexists(path):
                 raise FileExistsError(f"Run output already exists: {path}")
     mode = "w" if overwrite else "x"
@@ -125,28 +130,33 @@ def router(cfg: dict) -> dict:
     if report["html"]:
         path = Path(evidence_text(cfg.get("_config_file_path"), "input path"))
         provenance.add("spec", path.name, digest="sha256:" + sha256(path.read_bytes()).hexdigest())
+    record.parent.mkdir(exist_ok=True, parents=True)
     folder.mkdir(exist_ok=True, parents=True)
-    for key, frame in frames.items():
-        frame["scf_source"] = frame.station_id.map(sources)
-        path = paths[key]
-        frame.to_csv(path, index=False, mode=mode)
-        result[f"{key}_csv"] = str(path)
+    # Different export folders can share a run name. Claim it once and keep
+    # the same file open through the last export, including the optional HTML.
+    with record.open(mode, encoding="utf-8") as run_record:
+        for key, frame in frames.items():
+            frame["scf_source"] = frame.station_id.map(sources)
+            path = paths[key]
+            frame.to_csv(path, index=False, mode=mode)
+            result[f"{key}_csv"] = str(path)
+            if report["html"]:
+                provenance.add("file", path.name, digest="sha256:" + sha256(path.read_bytes()).hexdigest())
         if report["html"]:
-            provenance.add("file", path.name, digest="sha256:" + sha256(path.read_bytes()).hexdigest())
-    if report["html"]:
-        title = f"{kind.upper()} touchdown fatigue screening"
-        body = (f"<h1>{title}</h1><h2>Executive summary</h2><p>{critical.result.pass_fail} at "
-                f"{escape(critical.station_id)} ({critical.arc_position_m} m). "
-                f"Usage {critical.result.usage_factor} against a limit of 1.</p>"
-                f"<p>Supplied wave histograms only. Design life {life} years. DFF {dff}. "
-                f"S-N basis {escape(curve['basis'])}. Standard references are assumed.</p>")
-        for key, heading in (("profile", "Results at assessed stations"), ("summary", "Critical-location findings")):
-            body += f"<h2>{heading}</h2>" + frames[key].to_html(index=False, float_format=str)
-        section = ReportSection("screen", title, SectionMode.ALWAYS, lambda data, **_: data, reads=["spec", "file"])
-        page = assemble_report(title, provenance=provenance, sections=[section], data=body,
-            css="body{font:1em sans-serif}table{display:block;overflow:auto}td,th{padding:.4em}")
-        with paths["report"].open(mode, encoding="utf-8") as stream:
-            stream.write(page)
-        result["report_html"] = str(paths["report"])
-    cfg[NAME] = result
+            title = f"{kind.upper()} touchdown fatigue screening"
+            body = (f"<h1>{title}</h1><h2>Executive summary</h2><p>{critical.result.pass_fail} at "
+                    f"{escape(critical.station_id)} ({critical.arc_position_m} m). "
+                    f"Usage {critical.result.usage_factor} against a limit of 1.</p>"
+                    f"<p>Supplied wave histograms only. Design life {life} years. DFF {dff}. "
+                    f"S-N basis {escape(curve['basis'])}. Standard references are assumed.</p>")
+            for key, heading in (("profile", "Results at assessed stations"), ("summary", "Critical-location findings")):
+                body += f"<h2>{heading}</h2>" + frames[key].to_html(index=False, float_format=str)
+            section = ReportSection("screen", title, SectionMode.ALWAYS, lambda data, **_: data, reads=["spec", "file"])
+            page = assemble_report(title, provenance=provenance, sections=[section], data=body,
+                css="body{font:1em sans-serif}table{display:block;overflow:auto}td,th{padding:.4em}")
+            with paths["report"].open(mode, encoding="utf-8") as stream:
+                stream.write(page)
+            result["report_html"] = str(paths["report"])
+        cfg[NAME] = result
+        yaml.safe_dump(ConfigureApplicationInputs().standardize_yml_data(cfg), run_record, sort_keys=False)
     return cfg
