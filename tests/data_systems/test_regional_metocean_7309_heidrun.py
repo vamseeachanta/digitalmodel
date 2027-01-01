@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.regional_metocean import (
     NOT_ESTABLISHED,
@@ -96,7 +97,7 @@ def test_stored_statistics_equal_a_recomputation(catalogue, wind):
     assert check_wind_resources(catalogue) == []
 
 
-def test_script_reads_fm15_reports_only():
+def test_script_reads_fm15_reports_only(tmp_path):
     spec = importlib.util.spec_from_file_location(
         "wind_isd_011025", ROOT / "scripts" / "data" / "wind_isd_011025_hourly.py")
     mod = importlib.util.module_from_spec(spec)
@@ -116,6 +117,33 @@ def test_script_reads_fm15_reports_only():
     assert builder.parse_line(line("202101010220", "FM-15", "2401N99999")) is None  # missing
     assert builder.parse_line(line("202101010250", "FM-15", "2401N00511", lat="+65500")) is None
 
+    # The previous year fails completeness but supplies the nearer midnight record.
+    for stamp, speed in [("201512312350", "0201"), ("201601010020", "0185")]:
+        with gzip.open(tmp_path / f"{builder.STATION}-{stamp[:4]}.gz", "wt") as out:
+            out.write(line(stamp, "FM-15", f"2401N{speed}1") + "\n")
+    builder.MIN_COMPLETENESS = 1 / 8784
+    rows, summary = builder.build(tmp_path)
+    assert [s[1] for s in summary] == [0, 1]
+    assert rows == [("2016-01-01T00:00:00Z", "20.1", "240", "", "")]
+
+
+def test_metar_unit_exceptions_are_disclosed(wind):
+    source = yaml.safe_load((SERIES.parent / "sources.yml").read_text(encoding="utf-8"))
+    for note in (source["sources"]["isd_011025_heidrun"]["note"], wind["not_established"]):
+        assert "Five retained METAR reports lack a wind-unit" in note
+        assert "assumed" not in note and "assumption" not in note
+        assert "original units are not established" in note
+
+
+def test_isd_distribution_terms():
+    source = yaml.safe_load((SERIES.parent / "sources.yml").read_text(encoding="utf-8"))
+    licence = source["sources"]["isd_011025_heidrun"]["licence"]
+    builder = (ROOT / "scripts/data/wind_isd_011025_hourly.py").read_text(encoding="utf-8")
+    for text in (licence, builder):
+        assert "https://registry.opendata.aws/noaa-isd/" in text
+        assert "https://www.noaa.gov/big-data-project-frequently-asked-questions" in text
+        assert "Government work" not in text
+
 
 def test_region_holds_no_extremes_scatter_or_height_and_says_why(catalogue, wind):
     region = catalogue.regions[REGION]
@@ -129,3 +157,27 @@ def test_region_holds_no_extremes_scatter_or_height_and_says_why(catalogue, wind
     assert wind["averaging"].startswith(NOT_ESTABLISHED)
     for gap in ("waves", "current profiles", "water depth"):
         assert gap in region["not_established"]
+
+
+# Rebuilt 1 Jan 2027 from the NOAA annual files 2013 to 2025 with
+# scripts/data/wind_isd_011025_hourly.py (cross-year midnight selection).
+SERIES_SHA256 = "8d920ffb7296ec02dab60a9a7b238deb69ced89f49ffb30a1637d544a4084ec4"
+# Midnight hours whose nearest record lies in the previous year's file.
+MIDNIGHT = {"2014": ("11.8", "230"), "2016": ("20.1", "190"), "2017": ("17.5", "10"),
+            "2019": ("9.8", "280"), "2020": ("24.2", "260"), "2021": ("6.7", "160"),
+            "2023": ("16.5", "290")}
+# Retained hours chosen from a METAR report with no wind-unit suffix (original units unknown).
+NO_UNIT_SUFFIX = {"2015-05-27T19:00:00Z": "12.0", "2016-05-25T01:00:00Z": "9.0",
+                  "2019-11-16T02:00:00Z": "4.0", "2019-11-18T00:00:00Z": "7.0",
+                  "2019-12-21T11:00:00Z": "24.0"}
+
+
+def test_held_series_is_the_cross_year_rebuild():
+    import hashlib
+    assert hashlib.sha256(SERIES.read_bytes()).hexdigest() == SERIES_SHA256
+    by_time = {r["time_utc"]: r for r in _rows()}
+    for year, (speed, direction) in MIDNIGHT.items():
+        row = by_time[f"{year}-01-01T00:00:00Z"]
+        assert (row["wspd_ms"], row["wdir_deg"]) == (speed, direction)
+    assert "2013-01-01T00:00:00Z" not in by_time  # the 2012 file is not read
+    assert {t: by_time[t]["wspd_ms"] for t in NO_UNIT_SUFFIX} == NO_UNIT_SUFFIX

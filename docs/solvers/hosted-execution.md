@@ -155,7 +155,7 @@ contract exists, and a hosted caller must refuse it.
 | `hydrodynamics/bemrosetta/core/runner.py` | `subprocess.run` of an executable found from an environment variable, `PATH` or install folders | Discovery by search order | Operator-supplied executable and digest; no discovery on hosted runs |
 | `hydrodynamics/diffraction/aqwa_runner.py` | `subprocess.run` of `aqwa` from config, `AQWA_PATH` or `PATH` | Windows executable by pathname | Windows executable evidence; output under a validated destination |
 | `hydrodynamics/diffraction/orcawave_runner.py` | OrcFxAPI `Diffraction` in process, or `subprocess.run` of an executable | Windows API and executable by pathname | As OrcaFlex batch for the API path; as AQWA for the subprocess path |
-| `solvers/orcawave/diffraction/orchestrator.py` | `subprocess.run(..., shell=True)` of a `.bat` script; `sys.executable` helper scripts | Shell interpreter and script are unwitnessed | Refuse on hosted runs; a shell launch cannot be witnessed by this module |
+| `solvers/orcawave/diffraction/orchestrator.py` | `subprocess.run` of a `.bat` script without `shell=True` (on Windows `cmd.exe` still runs it); `sys.executable` helper scripts | Command interpreter and script are unwitnessed | Refuse on hosted runs; a shell launch cannot be witnessed by this module |
 
 `orcaflex_run_batch.resolve_workers` accepts `None` (host default) or a Python or
 NumPy integer of at least 1. Booleans, floats (including `2.0`), text, NaN,
@@ -178,6 +178,13 @@ link is removed, never followed, so a dangling link cannot redirect solver
 output. A directory in any slot raises `IsADirectoryError` before anything is
 removed. The executable is not digest-witnessed. Both adapters remain
 **NOT_ENROLLED**.
+`bemrosetta.BEMRosettaRunner.run(args, cwd, timeout)` checks its inputs before
+launch: `args` is a `list` of `str` without NUL, `cwd` is `None` or a non-empty
+text path without NUL, and `timeout` is a finite real number of seconds greater
+than 0 (Python or NumPy), passed on as a float. Tuples, bare text, bytes, paths
+in `args`, booleans, NaN, infinity, masked, complex and time values raise
+`TypeError` or `ValueError` and nothing starts. Executable discovery is
+unchanged, so the adapter remains **NOT_ENROLLED**.
 
 `require_hosted_enrollment(adapter)` is the hosted refusal check. Its registry
 `HOSTED_ADAPTER_STATUS` holds the eight paths above (relative to
@@ -213,6 +220,8 @@ use real filesystem descriptors. Production checks have no such exclusion.
 solver starts, and check that refused values launch nothing and remove no output.
 `tests/solvers/mystran/test_stale_output_removal.py` uses synthetic links
 and directories in the output slots; no solver starts.
+`tests/hydrodynamics/bemrosetta/test_run_inputs.py` replaces `subprocess.run`
+and checks that refused values launch nothing.
 `tests/workflows/test_hosted_enrollment.py` checks the registry against the
 classification table, refusal of each adapter, unknown and malformed names and
 non-text values.
