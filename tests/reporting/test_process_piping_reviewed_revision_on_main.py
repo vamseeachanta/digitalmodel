@@ -50,9 +50,13 @@ def main_ref(kit):
     return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
 
 
-def holds_bound_bytes(kit, ref, manifest):
-    """True when every source the manifest binds has the bound bytes at ``ref``."""
-    for path, digest in manifest["sources"].items():
+def holds_bound_bytes(kit, ref, manifest, field="sources"):
+    """True when every digest in ``manifest[field]`` matches the file at ``ref``.
+
+    ``field`` is "sources" for the bytes this build binds, or "reviewed_sources"
+    for the bytes at the reviewed revision (#8748).
+    """
+    for path, digest in manifest[field].items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False
@@ -86,7 +90,8 @@ def test_reviewed_revision_holds_every_manifest_source():
     assert f"Reviewed source revision: <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:
-        kit.check_reviewed_revision(replace(module.SPEC, sources=sources), manifest)
+        kit.check_reviewed_revision(replace(module.SPEC, sources=sources),
+                                    dict(manifest, sources=manifest["reviewed_sources"]))
     except LookupError as error:
         pytest.skip(str(error))
 
@@ -102,7 +107,7 @@ def test_reviewed_revision_is_an_ancestor_of_main():
         pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
                     "ancestry is checked after the merge, in the Main after merge run")
     check_revision_on_main(kit, manifest, ref)
-    kit.check_reviewed_revision(module.SPEC, manifest)
+    kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=manifest["reviewed_sources"]))
 
 
 def test_9633_merged_sources_on_main():
@@ -117,7 +122,11 @@ def test_9633_merged_sources_on_main():
     if main_ref(kit) != MAIN:
         pytest.skip("origin/main is unavailable")
     check_revision_on_main(kit, manifest, MAIN)
-    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
+    assert holds_bound_bytes(kit, revision, manifest, "reviewed_sources"), \
+        f"{revision} differs from the manifest's reviewed_sources"
+    assert manifest["changed_since_review"] == sorted(
+        path for path, digest in manifest["sources"].items()
+        if manifest["reviewed_sources"][path] != digest)
 
 
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",

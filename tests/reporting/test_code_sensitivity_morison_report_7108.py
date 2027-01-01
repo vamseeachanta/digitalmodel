@@ -126,3 +126,13 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_report_records_morison_limits_and_steady_drag_option():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_q,) = [row for row in changes if row["revision"] == "R"]
+    assert "U > 0.4 u_m" in rev_q["change"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "smooth at or above 1e-2" in page and "rough at or below 1e-4" in page
+    assert "long-crested limit" in page and "caller-supplied" in page
+    assert f"{0.4 * U_M:.6f} m/s" in page

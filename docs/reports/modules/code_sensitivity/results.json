@@ -1050,7 +1050,7 @@
     "chosen_code": "DNV-RP-C205 (2010)",
     "codes": [
       {
-        "basis": "DNV-RP-C205 (October 2010). dnv.cd.steady_smooth: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta < 1e-4 [confirmed]; dnv.cd.steady_rough: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta > 1e-2 [confirmed]; dnv.cd.wake_amplification: Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image) [to verify]; dnv.cm.kc: Sec. 6.9.1.1-6.9.1.2 and Figure 6-8, p. 57: added mass coefficient C_A against KC (C_A = 1.0 for KC < 3); C_M = 1 + C_A (6.1.3, p. 52). Sec. 6.7.3 is wall interaction [to verify]; dnv.kinematics_factor: Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition [to verify]; current blockage: no DNV-RP-C205 rule held, none applied (not established); safety format: Cd and Cm by roughness and KC; F_k 1.0; no blockage",
+        "basis": "DNV-RP-C205 (October 2010). dnv.cd.steady_smooth: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta < 1e-4 [confirmed]; dnv.cd.steady_rough: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta > 1e-2 [confirmed]; dnv.cd.wake_amplification: Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image) [to verify]; dnv.cm.kc: Sec. 6.9.1.1-6.9.1.2 and Figure 6-8, p. 57: added mass coefficient C_A against KC (C_A = 1.0 for KC < 3); C_M = 1 + C_A (6.1.3, p. 52). Sec. 6.7.3 is wall interaction [to verify]; dnv.kinematics_factor: Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition [to verify]; current blockage: no DNV-RP-C205 rule held, none applied (not established); safety format: Cd and Cm by roughness and KC; F_k 1.0 (long-crested limit); no blockage",
         "blockage": 1.0,
         "cd": 1.415287004223545,
         "cm": 1.6558416363253716,
@@ -1066,7 +1066,7 @@
         "value": 118253.7768981
       },
       {
-        "basis": "API RP 2A-WSD (21st ed.). api2a.cd.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.cm.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.kinematics_factor: Sec. 2.3.1b(3) Wave kinematics factor applied to horizontal velocities and accelerations from 2D regular wave theory [to verify]; api2a.current.blockage: Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0 [to verify]; KC adjustment of Cd and Cm (commentary) not held: not established; safety format: storm Cd and Cm by surface; F_k by storm type; blockage by structure",
+        "basis": "API RP 2A-WSD (21st ed.). api2a.cd.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.cm.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.kinematics_factor: Sec. 2.3.1b(3) Wave kinematics factor applied to horizontal velocities and accelerations from 2D regular wave theory [to verify]; api2a.current.blockage: Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0 [to verify]; KC adjustment of Cd and Cm (commentary) not held: not established; safety format: storm Cd and Cm by surface; F_k from API storm range; API blockage by structure",
         "blockage": 0.8,
         "cd": 1.05,
         "cm": 1.2,
@@ -1082,7 +1082,7 @@
         "value": 73062.51607235
       },
       {
-        "basis": "ISO 19902 and ISO 19901-1 (editions not recorded). iso19902.cd_cm: Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify) [to verify]; iso19901.kinematics_factor: Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it [confirmed]; iso19902.current.rule: Clause 9.5 actions from waves and currents (sub-clauses to verify) [to verify]; safety format: storm Cd and Cm by surface; F_k by storm type; blockage by structure",
+        "basis": "ISO 19902 and ISO 19901-1. iso19902.cd_cm: Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify) [to verify]; iso19901.kinematics_factor: Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it [confirmed]; iso19902.current.rule: Clause 9.5 actions from waves and currents (sub-clauses to verify) [to verify]; safety format: storm Cd and Cm by surface; F_k from caller-supplied ISO spreading factor; API blockage by structure",
         "blockage": 0.8,
         "cd": 1.05,
         "cm": 1.2,
@@ -1127,7 +1127,7 @@
       },
       {
         "code": "DNV-RP-C205 psi at KC >= 12",
-        "reason": "read from a figure the register does not hold; the DNV row needs psi_high_kc as an input there"
+        "reason": "read from a figure the register does not hold; the DNV row needs psi_high_kc unless the steady Cd option applies"
       },
       {
         "code": "NORSOK N-003",
@@ -1140,7 +1140,7 @@
     ],
     "refusals": {
       "kinematics_factor": "kinematics_factor 1.2 outside api2a.kinematics_factor range 0.95-1.0 for a extratropical storm",
-      "surface": "surface 'smooth' with k/D = 0.0133 > 1e-2: DNV-RP-C205 treats it as fully rough"
+      "surface": "surface 'smooth' with k/D = 0.0133 >= 1e-2: DNV-RP-C205 treats it as fully rough"
     },
     "spread_ratio": 1.618528669079
   },

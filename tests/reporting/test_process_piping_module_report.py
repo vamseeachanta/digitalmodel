@@ -373,13 +373,39 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
 
 
+def reviewed_manifest(manifest):
+    """The manifest as of its reviewed revision: reviewed_sources replace sources.
+
+    reviewed_sources must cover every bound source, and changed_since_review must
+    list exactly the files whose bound digest differs from the reviewed one.
+    """
+    reviewed, sources = manifest["reviewed_sources"], manifest["sources"]
+    assert reviewed.keys() == sources.keys(), "review must cover every bound source"
+    changed = sorted(path for path in sources if sources[path] != reviewed[path])
+    assert manifest["changed_since_review"] == changed, "changed_since_review is wrong"
+    return dict(manifest, sources=reviewed)
+
+
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    assert "src/digitalmodel/process_piping/floater_screen.py" in manifest["changed_since_review"]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, reviewed_manifest(manifest))
     except LookupError as error:
         pytest.skip(str(error))
+
+
+@pytest.mark.parametrize("field", ["changed_since_review", "reviewed_sources"])
+def test_unlisted_change_since_review_is_refused(field):
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = copy.deepcopy(manifest)
+    if field == "changed_since_review":
+        manifest[field] = manifest[field][1:]
+    else:
+        manifest[field].pop(next(iter(manifest[field])))
+    with pytest.raises(AssertionError):
+        reviewed_manifest(manifest)
 
 
 def test_not_evaluated_list_does_not_contradict_the_net1_check():

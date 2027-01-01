@@ -36,7 +36,7 @@ def test_keulegan_carpenter_refuses_non_finite_bool_and_text(args):
         keulegan_carpenter(*args)
 
 
-@pytest.mark.parametrize("psi", [-2.0, 0.0, math.nan, math.inf])
+@pytest.mark.parametrize("psi", [-2.0, 0.0, math.nan, math.inf, math.nextafter(2.0, math.inf)])
 def test_wake_amplification_refuses_bad_high_kc_psi(psi):
     with pytest.raises(ValueError, match="psi_high_kc"):
         dnv_wake_amplification(15.0, 0.65, psi)

@@ -35,6 +35,28 @@ def _pipes(spec, **kw):
     return [{"from": a, "to": b, "length_m": length, **kw} for a, b, length in spec]
 
 
+def test_fixed_head_aliases_are_not_additive():
+    with pytest.raises(ValueError, match="supply_heads_m.*duplicate"):
+        ring_main_mesh(pipes=_pipes(TWO_LOOPS), supply_node="0", offtakes_m3_h={"2": 200, "4": 160},
+                       supply_heads_m={3: 0.05, "3": 0.05}, **PIPE)
+
+
+def test_equal_heads_split_symmetric_ring_demand():
+    pipes = _pipes([("0", "1", 50), ("1", "2", 50), ("2", "0", 50)])
+    result = ring_main_mesh(pipes=pipes, supply_node="0", offtakes_m3_h={"1": 4},
+                            supply_heads_m={"2": 0}, **PIPE)
+    # Identical paths from equal heads split the demand and the tie carries no flow.
+    assert [p["flow_m3_h"] for p in result["pipes"]] == pytest.approx([2, -2, 0], abs=1e-8)
+    assert result["fixed_head_residual_m"] <= 1e-9
+
+
+def test_local_supplies_balance_at_zero_pipe_flow():
+    result = ring_main_mesh(pipes=_pipes([("0", "1", 50), ("1", "2", 50)]), supply_node="0",
+                            offtakes_m3_h={"1": 10, "2": 10}, supply_heads_m={"1": 0, "2": 0}, **PIPE)
+    assert [p["flow_m3_h"] for p in result["pipes"]] == pytest.approx([0, 0], abs=1e-6)
+    assert [n["supply_m3_h"] for n in result["nodes"]] == pytest.approx([0, 10, 10], abs=1e-6)
+
+
 def _laminar_fixed_heads(spec, offtakes, fixed, d, nu):
     """Flows and fixed-head supplies of a laminar network with known heads at ``fixed``."""
     nodes = sorted({n for a, b, _ in spec for n in (a, b)})

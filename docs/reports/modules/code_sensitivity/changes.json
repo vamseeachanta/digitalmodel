@@ -83,5 +83,10 @@
     "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
     "date": "2026-12-31",
     "revision": "Q"
+  },
+  {
+    "change": "The Morison comparison uses steady Cd for U > 0.4 u_m (assumed option). It interpolates wake factors between smooth and rough surfaces, rejects conflicting surface labels at both endpoints and limits supplied psi to (0, 2]. The number of depth points per panel grows with the square root of kd above a minimum of 64. The worked case retains its peak shears.",
+    "date": "2026-12-30",
+    "revision": "R"
   }
 ]
