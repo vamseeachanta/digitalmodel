@@ -58,3 +58,13 @@ def test_voltage_on_the_limit_is_within_limits():
     result = solve_power_flow(_two_bus(3.0, v_min_pu=0.9 ** 0.5 - 1e-12), tol=1e-12)
     assert result.bus_results[1]["v_status"] == "ok"
     assert result.voltage_violations == []
+
+
+@pytest.mark.parametrize("limit,value", [("v_min_pu", 0.95), ("v_max_pu", 0.94)])
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), None])
+def test_invalid_updated_limit_cannot_clear_violation(limit, value, invalid):
+    net = _two_bus(3.0, **{limit: value})
+    assert solve_power_flow(net).voltage_violations == [2]
+    setattr(net.buses[1], limit, invalid)
+    with pytest.raises(ValueError, match=limit):
+        solve_power_flow(net)

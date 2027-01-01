@@ -83,5 +83,10 @@
     "change": "Differentiate each wave component at strictly increasing sample times. Require complete velocity histories and finite, ordered thresholds on direct criterion construction.",
     "date": "2026-12-28",
     "revision": "Q"
+  },
+  {
+    "change": "Bound the upstream horizon by the fastest significant group. Preserve uniform spreading at 180 degrees and reject zero-energy bands for positive Hs.",
+    "date": "2026-12-28",
+    "revision": "R"
   }
 ]

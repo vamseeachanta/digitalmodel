@@ -1,26 +1,38 @@
 {
   "artifacts": {
     "README.md": "54b75ef238fb939a8cc5c994934865de9f5ff613d68a6b420d066d6f997e612c",
-    "changes.json": "829ff788d8fc4184ff3921fffa1928fb673098de01712d457d2ce5f6fc22b92e",
-    "index.html": "9437e855be0ebbe60ec36956497180f9a768c4c4189ac6ddd8df125753aeac05",
+    "changes.json": "f32936f2163fd1cebfca4c6897a18dedc10b54f9b01b9941c7a0ef01d7bf473a",
+    "index.html": "a6883cac5aaff0d23aa7637726ab512842fe2c565a9392065fdf4e07e7410a32",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
+  "changed_since_review": [
+    "src/digitalmodel/structural/fatigue/damage_accumulation.py",
+    "src/digitalmodel/structural/fatigue/sn_curves.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "25ff1ad4d2833f43729620cdfc109f6d9e6806987246467888e0fdc796c9b0a3",
+  "generator_sha256": "1b1fe11739fffc8a8298356a13a7fab2a494f88488734338884bc7838dd19c5c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "00f7863b5f561712dd77160b3bd02c83a3ed1810",
-  "schema_version": 1,
-  "sources": {
-    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
-    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+  "reviewed_source_revision": "13233f892e8880f3adc4f145e8d87bb240929c11",
+  "reviewed_sources": {
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
     "src/digitalmodel/structural/fatigue/damage_accumulation.py": "5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5",
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178",
     "src/digitalmodel/structural/fatigue/rainflow.py": "fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c",
-    "src/digitalmodel/structural/fatigue/sn_curves.py": "56398df94cebcbe9d1611db48226eb6e12c46481d49fc683306b1557b20fdc37",
-    "tests/reporting/test_fatigue_module_report.py": "90aeeb03896f0a00c32339b02f745a91451d5debafc24fcd6145e61fcf45bf41"
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "56398df94cebcbe9d1611db48226eb6e12c46481d49fc683306b1557b20fdc37"
+  },
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
+    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "55953edcf807ed37dd4af4f91fdbb1a14d0bec8878d7d4cfb2bc85687ba77c9d",
+    "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
+    "src/digitalmodel/structural/fatigue/frequency_domain.py": "c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178",
+    "src/digitalmodel/structural/fatigue/rainflow.py": "fcce9e4fa23e2ac303d7cfbff30e5fc30034daecce3ce6f7938b7f3b0e24419c",
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "797f38ea47596bd88e38333e4c23d22d3531f279a01545faf9e6a85ce4a8a578",
+    "tests/reporting/test_fatigue_module_report.py": "567731e87291dcf75c872e2d57d8a5d0aae75830397f90d468937ee6b154aa80"
   }
 }

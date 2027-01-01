@@ -94,10 +94,15 @@ def _phase_family(cfg: dict[str, Any], source: str, target: str) -> None:
     _equal(cfg, f"{row}/mean_current_A", _at(cfg, f"{demand}/mean_current_A"))
     for phase in ("initial", "final"):
         check = f"{row}/output_checks/{phase}_output"
-        _numbers(cfg, check, ("demand_A", "output_A", "ratio"))
+        _numbers(cfg, check, ("demand_A", "output_A"))
         _equal(cfg, f"{check}/demand_A", _at(cfg, f"{demand}/{phase}_current_A"))
         if _at(cfg, f"{check}/result") not in ("PASS", "FAIL"):
             raise ValueError("mode coverage invalid phase output disposition")
+        # A spent family reports no finite ratio: null ratio, no output, FAIL.
+        node = _at(cfg, check)
+        if not (node.get("ratio") is None and node.get("output_available") is False
+                and node["output_A"] == 0 and node["result"] == "FAIL"):
+            _numbers(cfg, check, ("ratio",))
 
 
 def _phases(case: str, cfg: dict[str, Any]) -> None:

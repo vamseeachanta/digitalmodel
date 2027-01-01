@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "e9940a6ca80596ea92591facde4668793635a1f0c6dafa18e66b51eb899753a0",
     "changes.json": "9d505661f1ee074321e33ae2a401fedb84df07f93b88284c263b750f024a6369",
-    "index.html": "eebf67d3cc69dada4025cb0f6b27559657cd4da91a84f6a021f8894a6b05a46a",
+    "index.html": "036df4e6caeeb5ceda9dea3c9930cf8a722f5df2d90c89670e8a981e97b76286",
     "results.json": "d8b6ad314572eb06cc0345d43ed9e3890cfe5377fe2fd25cad609c7682b7f583"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_plate_capacity_module_report.py",
-  "generator_sha256": "d7ae5ab6fcdd5832d88432ae880885652b5d321e4c8235b1342f5d9d6134886e",
+  "generator_sha256": "e01022591fa3e44c8d4483185378dde2ce137ce4dd779c88296ac236b21c43c7",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
@@ -23,7 +23,7 @@
     "src/digitalmodel/structural/plate_capacity/elastic_buckling.py": "ddb81f2f552075e927dd0e26d57ccd26b12adf8ac4f0303ca0eb0a7b0a5c3a46",
     "src/digitalmodel/structural/plate_capacity/perry_robertson.py": "f8d518bee3092375ad8dcf3146af652b9972565532ec4f5e36f891ad04b1abf3",
     "src/digitalmodel/structural/plate_capacity/stress_curve_212.py": "c433a65f66c3a578c33309cd3c811e95cb55d6196dda00c6521c32900a745374",
-    "tests/reporting/test_plate_capacity_module_report.py": "fd02de3f28d27900bcccc5d11dbc6087d01a0329a32cfa69d2de94916d737c90",
+    "tests/reporting/test_plate_capacity_module_report.py": "91e246ef630fe790eedd564380ad45a3bdc2e6f25bde341d13e7783424f71561",
     "tests/structural/mesh_machine/test_supported_square.py": "f947c123fb7dcf45ec74ef90eb29cd65b508c20ccf9105f9306eafa2e0259b41",
     "tests/structural/plate_capacity/test_classical_elastic_buckling.py": "a9312dff7010c43b0f4a38126d68ef4d751f6502a3d05c70818bb654d3502754",
     "tests/structural/plate_capacity/test_elastic_buckling.py": "f5842aebd445bae773f96c09f84c3ead53a6618a568bd10395e5be42311a2339",

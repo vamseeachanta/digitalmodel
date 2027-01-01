@@ -32,11 +32,22 @@ class Weibull:
     def pdf(self, u):
         u = np.asarray(u, dtype=float)
         x = np.clip(u, 0.0, None) / self.A
-        return (self.k / self.A) * x ** (self.k - 1.0) * np.exp(-(x**self.k))
+        # Beyond x**k = 1000 the tail is negligible. Avoid forming either
+        # power there, even for very concentrated measured distributions.
+        with np.errstate(divide="ignore"):
+            log_x = np.log(x)
+        tail = self.k * log_x > np.log(1000.0)
+        log_x = np.where(tail, 0.0, log_x)
+        log_power = 0.0 if self.k == 1 else (self.k - 1.0) * log_x
+        density = (self.k / self.A) * np.exp(log_power - np.exp(self.k * log_x))
+        return np.where(tail, 0.0, density)
 
     def cdf(self, u):
         u = np.asarray(u, dtype=float)
-        return 1.0 - np.exp(-((np.clip(u, 0.0, None) / self.A) ** self.k))
+        # Once (u/A)**k reaches 40, the CDF rounds to one in float64.
+        with np.errstate(divide="ignore"):
+            log_power = self.k * np.log(np.clip(u, 0.0, None) / self.A)
+        return -np.expm1(-np.exp(np.minimum(log_power, np.log(40.0))))
 
     def scaled(self, factor: float) -> "Weibull":
         """Same shape, scale multiplied (a power law shear factor)."""
@@ -63,11 +74,13 @@ def _rows(speeds) -> np.ndarray:
 def _clean(speeds) -> np.ndarray:
     """Flatten real speeds in m/s from sequences, NumPy arrays or pandas objects.
 
-    Missing records (None or NaN) and infinities do not enter the fit.
-    At least two finite observations must remain.
+    Accept real observations, including NumPy integers, with None or NaN
+    marking missing entries. At least two finite speeds must remain.
+    Reject masked entries, booleans, time values, text, complex numbers
+    and infinities. An array with no masked entries is ordinary data.
     """
     u = _rows(speeds)
-    u = _v.finite_values("speeds", u[np.isfinite(u)])
+    u = _v.finite_values("speeds", u[~np.isnan(u)])
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -76,6 +89,9 @@ def _clean(speeds) -> np.ndarray:
 def fit_weibull_moments(speeds) -> Weibull:
     """Method of moments: match the mean and standard deviation exactly."""
     u = _clean(speeds)
+    # A rounded sample mean can give identical readings a nonzero std.
+    if u.min() == u.max():
+        raise ValueError("identical wind speeds have no finite Weibull shape factor")
     cv = u.std(ddof=0) / u.mean()
     lo, hi = 0.2, 20.0
 
@@ -93,21 +109,43 @@ def fit_weibull_moments(speeds) -> Weibull:
 
 
 def fit_weibull_mle(speeds) -> Weibull:
-    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
-    u = _clean(speeds)
+    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped.
+
+    Accept non-negative speeds in m/s as described by :func:`_clean`.
+    At least two distinct positive speeds must remain. For identical
+    positive speeds the shape equation reduces to g(k) = -1/k, which has no
+    finite root, so such a record raises ValueError.
+
+    For a record with at least two different positive speeds the shape
+    equation has exactly one root on k > 0: g tends to -inf as k -> 0+, tends
+    to ln(max u) - mean(ln u) > 0 as k -> inf, and its slope (a weighted
+    variance of ln u plus 1/k**2) is positive. A Newton step that would reach
+    k <= 0 is halved until k stays positive, so a wide record cannot settle
+    on the negative root (#9094). Powers are taken of ``u / max(u)``, which
+    leaves the ratios s1/s0 and s2/s0 unchanged and bounds the powers by one.
+    """
+    u = _v.non_negative_values("speeds", _clean(speeds))
     u = u[u > 0.0]
-    lnu = np.log(u)
+    if u.size < 2:
+        raise ValueError("need at least two positive wind speeds")
+    if np.all(u == u[0]):
+        raise ValueError("identical wind speeds have no finite Weibull shape factor")
     k = fit_weibull_moments(u).k
+    u_max = u.max()
+    x = u / u_max
+    lnu = np.log(u)
     for _ in range(100):
-        uk = u**k
-        s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
+        xk = x**k
+        s0, s1, s2 = xk.sum(), (xk * lnu).sum(), (xk * lnu**2).sum()
         g = s1 / s0 - 1.0 / k - lnu.mean()
         dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
         step = g / dg
+        while k - step <= 0.0:
+            step *= 0.5
         k -= step
         if abs(step) < 1e-10:
             break
-    A = ((u**k).mean()) ** (1.0 / k)
+    A = u_max * ((x**k).mean()) ** (1.0 / k)
     return Weibull(k=k, A=A)
 
 

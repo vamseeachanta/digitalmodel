@@ -1,21 +1,21 @@
 {
   "artifacts": {
-    "README.md": "323e2246117b372b72a471a1a8b13305fe0fc7324ac682c090e872de98dd3c06",
-    "changes.json": "a57dc69fbf6c7a8baccc7561f0701f9128efb667654e3b5825e35cb0c85a821a",
-    "index.html": "586c7980c9c0dc4fa9e4e4197a56c6f0bf126a0eb05e4abce8ef1a5c0147fc70",
-    "results.json": "cac931fb1aa83a99df671e2599c9967fcaa8d7fc68d25ff02b92e34ce4f31297"
+    "README.md": "7744225410be4bd88b892e92b34698983f218f16e629a84a849cc9c9760edba0",
+    "changes.json": "3363e1ba5bf458234e5c06411d9b102538dcf640d05701667c65bdb68706646b",
+    "index.html": "ce0cab0d0be042c3050d00fefd935fca7a98545356430d0e6e9a8c71cd59b86c",
+    "results.json": "ee913ce31536f5ba34cd8f2dabe2ebf2a97432a09265ae7978efd625bf11926a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_field_development_rig_capability_module_report.py": "65825585ae8ed0accefe2f996ded2ff889d7f1d2646366dd9852a69043d2c85c",
+    "scripts/reports/build_field_development_rig_capability_module_report.py": "51490cba502671dcd77badf4fb1e29d5d43a1ee5e8fe5eabe0b4716fee0efa35",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "f77bf47a17c929cf017e020c1ac54cd9db45e59de8a24b6dd1c31db76a61a5bf",
-    "src/digitalmodel/field_development/rig_capability.py": "c0b28a36c5b95eadca63d70fa76f72c5df573c7f5b3721a8489503a2f4dc908f",
-    "tests/field_development/test_rig_capability_inputs_7104.py": "a4fa863a26add59703d277f7b2a712a333dd650f633d1ebb232487f4921c5bc0",
+    "src/digitalmodel/field_development/rig_capability.py": "7c82562a79deb980ec04b3d2c326b2fd89495f5d9983cedc4c75d80793e02748",
+    "tests/field_development/test_rig_capability_inputs_7104.py": "6179977e61b24046c45e8c17b390e3101928df17ac51f698b0a318dd7cc5eb8d",
     "tests/field_development/test_rig_capability_scoring_7104.py": "ff85d5b51ab27987a9ec7e178343185743c49ba5495814de6c88c8e3d31f9bb8",
-    "tests/reporting/test_field_development_rig_capability_module_report.py": "c9ab00b2570583e91323c757765eb60eb1a1a484d99173379c3c4297633269d0"
+    "tests/reporting/test_field_development_rig_capability_module_report.py": "bf2fb85749b03320c82147a23d7f7cba79329ed1d59baafb9910a34ddedc7ef7"
   }
 }

@@ -96,14 +96,22 @@ class TestParametricHull:
         np.testing.assert_allclose(mid_section, 15.0, rtol=0.01)
 
     def test_semisub_hull(self):
-        hull = generate_parametric_hull("SemiSubmersible", 110.0, 80.0, 22.0)
-        assert hull.vessel_type == "SemiSubmersible"
-        # Pontoon width should be narrower than full beam
-        offsets = np.array(hull.waterline_offsets)
-        max_half_breadth = offsets[:, 1].max()
-        assert max_half_breadth < 80.0 / 2.0
+        # Two 20 m pontoons need four boundaries for 4400 m².
+        with pytest.raises(ValueError, match="pontoon"):
+            generate_parametric_hull("SemiSubmersible", 110.0, 80.0, 22.0)
 
     def test_custom_sections(self):
         hull = generate_parametric_hull("FPSO", 200.0, 40.0, 14.0, n_sections=50)
         assert hull.n_waterline_sections == 50
         assert len(hull.waterline_offsets) == 50
+
+
+@pytest.mark.parametrize("by_type", [True, False])
+def test_vessel_periods_are_independent(by_type):
+    name = "Barge_Generic_100m"
+    vessel = get_vessels_by_type("Barge")[0] if by_type else get_vessel(name)
+    try:
+        vessel.natural_periods["heave_s"] = 12
+        assert get_vessel(name).natural_periods["heave_s"] == 6
+    finally:
+        vessel.natural_periods["heave_s"] = 6

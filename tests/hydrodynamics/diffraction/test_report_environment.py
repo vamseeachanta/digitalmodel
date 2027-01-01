@@ -2,12 +2,14 @@
 
 Basis: OrcaWave WebHelp, Results: Hydrostatics, Hydrostatic stiffness matrix
 (online edition accessed 2026-10-19): for a free-floating displacement body,
-C44 = rho*g*V*GM_T and C55 = rho*g*V*GM_L.
+GM uses rotational stiffness at constant displacement. The native fixture
+has heave coupling. Its effective roll and pitch terms in N m/rad are
+600000 - 2000²/100000 = 599960 and 900000 - 3000²/100000 = 899910.
 https://www.orcina.com/webhelp/OrcaWave/Content/html/Results,Hydrostatics.htm
 
 All dimensional inputs below are synthetic required inputs, not environmental
 defaults or acceptance criteria. Choose V=10 m3, C44=600000 N m/rad and
-C55=900000 N m/rad. Direct division gives the following hand calculations:
+C55=900000 N m/rad. The uncoupled cases below use direct division.
 rho=1000 kg/m3, g=10 m/s2: denominator=100000 N, GM_T=6 m, GM_L=9 m;
 rho=1200 kg/m3, g=10 m/s2: denominator=120000 N, GM_T=5 m, GM_L=7.5 m;
 rho=1000 kg/m3, g=20 m/s2: denominator=200000 N, GM_T=3 m, GM_L=4.5 m.
@@ -105,9 +107,9 @@ def test_producer_normalizes_every_restoring_block(native_hydrostatic_results):
 
 @pytest.mark.parametrize(
     "density,gravity,transverse,longitudinal",
-    [(1000.0, 10.0, "6.0000", "9.0000"),
-     (1200.0, 10.0, "5.0000", "7.5000"),
-     (1000.0, 20.0, "3.0000", "4.5000")],
+    [(1000.0, 10.0, "5.9996", "8.9991"),
+     (1200.0, 10.0, "4.9997", "7.4992"),
+     (1000.0, 20.0, "2.9998", "4.4996")],
 )
 def test_native_producer_json_public_report_gm(
     tmp_path, native_hydrostatic_results, density, gravity, transverse, longitudinal
