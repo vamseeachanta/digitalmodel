@@ -1,11 +1,11 @@
 {
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
-    "changes.json": "82fa536765fbf72d9586bd11ecc1c0b3ba6e054be94588660bd799c436593075",
-    "index.html": "34c2f9d7f9cd58d71a9a23dc51dcd203abd36b80f63c2156f245998a8026ee49",
-    "results.json": "d61fb61bdcfbc44e3f98756db1874fcade4cef7f4241388c4a0446880c4835cc"
+    "changes.json": "b664939e71d4e835d3813a8d3c39c0b63f7ba91eb9f0c76b511083dea5c7d581",
+    "index.html": "fca6dc04f6c1b444f1a7ca53a35f028ee5abc6f3a284aa049c1ec0e2f5151f3b",
+    "results.json": "54a7c876023c91f769575978d9b41d9f392bc6ae765aa38af9285911fc19a028"
   },
-  "config_sha256": "a83af3f062212ad70f9d54582aa94801940b63fd1ba85302fe2a84a07046cca8",
+  "config_sha256": "bfe1c7d375d018cb992bc529354b7d373758548da75695f4327d16d329f492bd",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
   "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
@@ -17,7 +17,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reusable/report_functions/drilling.py": "baeafcdac24a7f80b5b91a5d6dde2ab62dd24dd1862669ae0e74903842bc3936",
+    "scripts/reusable/report_functions/drilling.py": "57f4e4677de4f78669cf0e733b77c0c86112e69a1191d36718e49637473a83dd",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/well/completion/pump_down/transients.py": "53fccffdb13a28061757d97912e87c0726b421c9f22faf29d455639957b29143",
@@ -30,7 +30,7 @@
     "src/digitalmodel/well/drilling/pore_pressure.py": "4e1204f9393903823a02710b85d4d1929b2d94d3f14ed6fddbeda309f3da33b6",
     "src/digitalmodel/well/drilling/rig_calcs.py": "a4495dfc7f7efe171bffefb8d6b4b3ba5a09d29f1d21d2ca44221abacb01ad53",
     "src/digitalmodel/well/drilling/swab_surge.py": "780aba9fde4adff4faa3415b69d89b3bc22e1957c26d7f256acc1fcb8cc19a04",
-    "tests/reporting/test_drilling_module_report.py": "69cedb2c1c2183bce9958b9dcdb4e29b21908919183e19f4620ce2597cee618d",
+    "tests/reporting/test_drilling_module_report.py": "d3021529c12d23449effc113e60cfcfbf3243e87e2ae8b0072ddec9b1ba6c5e0",
     "tests/well/drilling/test_annular_flow_length_7856.py": "1de443f4180bc1fcef458646f7c3ee47a51001f1982a55747efa028a5359021f",
     "tests/well/drilling/test_annular_friction_5434.py": "91a18586b342f4c81a6684a15e80db0377b8116c1d7fa899991850f178d29ae4",
     "tests/well/drilling/test_casing_seats.py": "bbbc8c73994a5e3a6d108711e9aec0f77fc24eb67a140f36a2e8c96fd4eb39a3",

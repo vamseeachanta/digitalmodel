@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H13 of the report, section 5,
+Expected values are the hand calculations H1 to H14 of the report, section 5,
 never builder output.
 """
 import copy
@@ -62,6 +62,35 @@ def assert_hand_values(data):
     assert_swab_surge_values(data)
     assert_cementing_values(data)
     assert_pore_values(data)
+    assert_window_values(data)
+
+
+def assert_window_values(case):
+    # H14: safe mud-weight window and calibration from normal P10/P90 (z = 1.2815515594), assumed inputs.
+    z = 1.2815515594
+    pp_p90 = 13.5 + z * 0.5
+    fg_p10 = 16.0 - z * 0.4
+    low, high = pp_p90 + 0.3, fg_p10 - 0.2
+    assert round(low, 6) == 14.440776 and round(high, 6) == 15.287379
+    assert case["sw_static_low_ppg"] == pytest.approx(low, **EXACT)
+    assert case["sw_static_high_ppg"] == pytest.approx(high, **EXACT)
+    assert case["sw_dynamic_high_ppg"] == pytest.approx(high - 0.4, **EXACT)
+    assert case["sw_dynamic_width_ppg"] == pytest.approx(high - 0.4 - low, **EXACT)
+    assert round(high - 0.4 - low, 6) == 0.446604
+    assert case["sw_recommended_ppg"] == pytest.approx(0.5 * (low + high - 0.4), **EXACT)
+    assert case["sw_nominal_low_ppg"] == pytest.approx(13.5, **EXACT)
+    assert case["sw_nominal_high_ppg"] == pytest.approx(16.0, **EXACT)
+    # An ECD rise of 1.0 ppg closes the circulating window: no recommended mud weight.
+    assert high - 1.0 < low
+    assert case["sw_ecd_closed_feasible"] is False
+    assert case["sw_ecd_closed_recommended"] == "None"
+    # Calibration to a measured 13.8 ppg: shift keeps sigma; scale multiplies P50 and sigma by 13.8 / 13.5.
+    assert case["cal_shift_p90_ppg"] == pytest.approx(13.8 + z * 0.5, **EXACT)
+    assert case["cal_shift_delta_ppg"] == pytest.approx(0.3, **EXACT)
+    factor = 13.8 / 13.5
+    assert case["cal_scale_factor"] == pytest.approx(factor, **EXACT)
+    assert case["cal_scale_p90_ppg"] == pytest.approx(13.8 + z * 0.5 * factor, **EXACT)
+    assert round(13.8 + z * 0.5 * factor, 6) == 14.455015
 
 
 def assert_pore_values(case):
@@ -288,7 +317,7 @@ def test_delivered_results_match_hand_values():
 
 
 @pytest.mark.parametrize("error", [
-    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement", "eaton"])
+    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement", "eaton", "window"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -309,6 +338,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "cement":
             # Excess applied to the shoe track as well as the annulus.
             data["cem_total_slurry_bbl"] += 0.2 * data["cem_shoe_track_bbl"]
+        elif error == "window":
+            # Kick floor on the P50 pore pressure instead of the P90.
+            data["sw_static_low_ppg"] = 13.5 + 0.3
         elif error == "eaton":
             # Sonic ratio not inverted: (dt_obs / dt_n)^3.
             data["pp_eaton_sonic_ppg"] = 19.0 - 10.4 * 1.25**3
@@ -357,6 +389,7 @@ def test_rendered_hand_steps_match_independent_values():
         "= 166.483 bbl", "= 309.613 bbl", "= 17 000 ft", "= 14 945.455 psi",
         "margin of 1 677.922 psi", "= 390.026 psi",
         "= 14.473137 ppg", "= 13.6752 ppg", "= 3 391.746 psi", "= 12.477412 ppg",
+        "= 14.440776 ppg", "= 15.287379 ppg", "= 0.446604 ppg", "= 14.455015 ppg",
     ):
         assert text in section, text
 
