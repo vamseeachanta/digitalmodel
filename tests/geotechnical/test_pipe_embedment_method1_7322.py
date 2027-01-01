@@ -256,13 +256,23 @@ def test_method1_fit_boundary_case_refuses_non_values(bad):
         static_embedment_method1(submerged_weight_kn_per_m=bad, **_edge_soil(0.85, 0.04))
 
 
-def test_method1_load_at_the_deep_edge_of_the_stretch_is_refused():
-    # Deep edge of the x > 10 stretch of _SOFT (x falls through 10 at z 0.1594 m):
-    # with F up to 1.847 the stretch could carry the load, so it is refused.
-    w = undrained_method1_resistance_kn_per_m(penetration_m=0.1594, **_SOFT)[
-        "resistance_kn_per_m"]
-    with pytest.raises(PipeEmbedmentError, match="could reach"):
-        static_embedment_method1(submerged_weight_kn_per_m=w, **_SOFT)
+def test_method1_refuses_loads_just_below_and_at_the_deep_fit_boundary():
+    # At x = 10 on the deep side, 0.6 B = z + D/2 (sqrt(2) - 1) + su_m / rho.
+    # Use the first float back inside the fit, not the rounded depth.
+    z = 0.15937513902460687
+    edge = undrained_method1_resistance_kn_per_m(penetration_m=z, **_SOFT)
+    assert edge["strength_group"] == 10.0
+    with pytest.raises(PipeEmbedmentError, match="outside the fit range"):
+        undrained_method1_resistance_kn_per_m(
+            penetration_m=math.nextafter(z, 0.0), **_SOFT)
+
+    # The smaller load puts the lower-bound root just outside the fit.
+    # Even at equality, F up to 1.847 allows a shallower crossing.
+    below = 1.115270976324
+    assert below < edge["resistance_kn_per_m"]
+    for w in (below, edge["resistance_kn_per_m"]):
+        with pytest.raises(PipeEmbedmentError, match="could reach"):
+            static_embedment_method1(submerged_weight_kn_per_m=w, **_SOFT)
 
 
 def test_method1_refuses_former_root_with_a_missed_stretch():

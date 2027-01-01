@@ -570,15 +570,21 @@ def static_embedment_method1(
     x > 10 is refused.
 
     When the final bracket straddles x = 10, the solver compares W with Qv
-    at that boundary. At the shallow crossing, W <= Qv gives a root on the
-    x <= 10 side and W > Qv is refused. At the deep crossing, W < Qv puts
-    the lower-bound root in the x > 10 stretch. Even a root at or beyond
-    the deep crossing is refused if Qv could reach W earlier in that stretch.
-    The solver checks this using the assumed upper bound F = 1.847 (the
-    rough fit's limit) at the deep crossing.
+    at that boundary. At the shallow crossing, x rises through 10 as depth
+    increases. W <= Qv gives a root on the x <= 10 side and W > Qv is refused.
+    At the deep crossing, x falls through 10, so W < Qv puts the lower-bound
+    root on the x > 10 side.
 
-    Accepted domain: as :func:`undrained_method1_resistance_kn_per_m`, with
-    the submerged weight positive (``validate.positive``).
+    For a root at or beyond the deep crossing, the solver checks the upper
+    resistance at the deep crossing using the assumed upper bound F = 1.847
+    (the rough fit's limit). If this resistance is at least W, the solver
+    refuses the load because a shallower crossing where x > 10 is possible.
+
+    Accepted domain: finite real Python or NumPy scalars. Diameter, submerged
+    weight, mudline strength and bearing capacity factor must be positive
+    (``validate.positive``). Strength gradient and submerged unit weight must
+    be non-negative (``validate.non_negative``). Roughness must lie in [0, 1]
+    (``validate.in_range``).
     """
     d, su_m, rho, g, nc, r = _method1_inputs(
         diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, gamma_submerged_kn_per_m3,
