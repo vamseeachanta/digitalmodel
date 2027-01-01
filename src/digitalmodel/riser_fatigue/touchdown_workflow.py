@@ -19,7 +19,6 @@ from digitalmodel.reporting import Provenance, ReportSection, SectionMode, assem
 from .arc_profile import ArcStation, assess_arc_profile
 from .touchdown import RiserSection, TouchdownFatigueInput
 from .validation import evidence_text
-from .workflow import _output_dir
 
 NAME = "riser_touchdown_fatigue"
 
@@ -34,10 +33,12 @@ def router(cfg: dict, *, base_config: str | Path | None = None) -> dict:
     one (round up within 1e-9 relative). HTML requires a readable input file.
 
     Analysis supplies a nonempty root folder (str or Path) and a plain file_name.
-    A nonempty output_dir string selects the export directory (relative to the
-    configuration directory or absolute). The YAML record stays under results
-    at the analysis root. The configuration must be YAML serializable after
-    the engine's path and NumPy conversions.
+    The optional output_dir is a nonempty string and defaults to "results".
+    Resolve relative exports against _config_dir_path (nonempty str or Path),
+    then the parent of _config_file_path or Analysis.CustomInputFile, then
+    the analysis root for in-memory cases. Absolute paths stand as given.
+    The YAML record stays under results at the analysis root. The configuration
+    must be YAML serializable after the engine's path and NumPy conversions.
     Both report.html and default.config.overwrite.output require booleans.
     Input paths are nonempty strings or Paths. The engine supplies base_config
     when it loads an application YAML. Analysis.CustomInputFile and
@@ -105,13 +106,12 @@ def router(cfg: dict, *, base_config: str | Path | None = None) -> dict:
     frames = {"results": pd.DataFrame([dict(station_id=s.station_id, **asdict(b))
                                       for s in profile.stations for b in s.result.bins]),
               "profile": profile.profile_frame(), "summary": profile.summary_frame()}
-    evidence_text(settings.get("output_dir", "results"), "output_dir")
+    output_dir = settings.get("output_dir", "results")
+    evidence_text(output_dir, "output_dir")
     analysis = cfg.get("Analysis")
     if not isinstance(analysis, dict):
         raise ValueError("Analysis requires a root folder and file_name")
     root = analysis.get("analysis_root_folder")
-    if not isinstance(root, (str, Path)) or not str(root).strip() or "\0" in str(root):
-        raise ValueError("Analysis.analysis_root_folder requires a directory path")
     name = evidence_text(analysis.get("file_name"), "Analysis.file_name")
     if name != analysis["file_name"] or name in (".", "..") or any(c in name for c in "/\\:\0\r\n"):
         raise ValueError("Analysis.file_name must be a plain filename")
@@ -133,13 +133,18 @@ def router(cfg: dict, *, base_config: str | Path | None = None) -> dict:
             case = yaml.safe_load(Path(inputs["CustomInputFile"]).read_text(encoding="utf-8"))
     if case.get("default_yaml") is not None:
         inputs["default_yaml"] = case["default_yaml"]
+    source = cfg.get("_config_file_path", inputs.get("CustomInputFile"))
     if "_config_file_path" in cfg or report["html"]:
-        inputs["_config_file_path"] = cfg.get("_config_file_path", inputs.get("CustomInputFile"))
-    for key, value in inputs.items():
+        inputs["_config_file_path"] = source
+    path_fields = {"Analysis.analysis_root_folder": root, **inputs}
+    if "_config_dir_path" in cfg:
+        path_fields["_config_dir_path"] = cfg["_config_dir_path"]
+    for key, value in path_fields.items():
         if not isinstance(value, (str, Path)) or not str(value).strip() or "\0" in str(value):
-            raise ValueError(f"{key} requires an input file path")
+            raise ValueError(f"{key} requires a nonempty path")
 
-    folder = _output_dir(cfg, settings)
+    case_dir = Path(source).parent if source is not None else root
+    folder = Path(cfg.get("_config_dir_path", case_dir)) / output_dir
     stem = f"{name}_{NAME}"
     paths = {"results": folder / f"{stem}.csv", "profile": folder / f"{stem}_profile.csv",
              "summary": folder / f"{stem}_summary.csv"}
@@ -163,7 +168,7 @@ def router(cfg: dict, *, base_config: str | Path | None = None) -> dict:
     provenance = Provenance(code_edition=f"digitalmodel {__version__}", validated_path="screening",
                             units_system="m, mm, MPa, years")
     if report["html"]:
-        source = Path(inputs["_config_file_path"])
+        source = Path(source)
         provenance.add("spec", source.name, digest="sha256:" + sha256(source.read_bytes()).hexdigest())
     record.parent.mkdir(exist_ok=True, parents=True)
     folder.mkdir(exist_ok=True, parents=True)

@@ -197,6 +197,64 @@ def test_distinct_runs_keep_their_own_exports(tmp_path, settings, mode):
             assert all(p.name.startswith(name + "_") for p in paths)
 
 
+@pytest.mark.parametrize("mode", ["combined", "separate_root", "in_memory"])
+@pytest.mark.parametrize("output_dir", [None, "exports"])
+def test_same_name_in_separate_folders_preserves_exports(tmp_path, monkeypatch, settings, mode, output_dir):
+    monkeypatch.chdir(tmp_path)
+    tdp = settings["stations"][0]
+    settings.update(stations=[tdp], report={"html": mode == "combined"})
+    if output_dir is not None:
+        settings["output_dir"] = output_dir
+    saved = {}
+    exports = {}
+    for label, stress, verdict in [("A", 60, "FAIL"), ("B", 40, "PASS")]:
+        folder = tmp_path / label
+        folder.mkdir()
+        tdp["wave"]["stress_ranges_mpa"] = [stress]
+        root = folder / "analysis" if mode == "separate_root" else folder
+        if mode == "in_memory":
+            cfg = {"basename": NAME, NAME: settings,
+                   "Analysis": dict(analysis_root_folder=root, file_name="case"),
+                   "default": {"config": {"overwrite": {"output": True}}}}
+            engine(cfg=cfg, config_flag=False)
+        else:
+            path = folder / "case.yml"
+            path.write_text(yaml.safe_dump({"basename": NAME, NAME: settings}), encoding="utf-8")
+            engine(inputfile=str(path), cfg={"basename": NAME},
+                   root_folder=str(root) if mode == "separate_root" else None)
+
+        record = root / "results/case.yml"
+        result = yaml.safe_load(record.read_text(encoding="utf-8"))[NAME]
+        assert result["screening_status"] == verdict.lower()
+        assert pd.read_csv(result["summary_csv"]).iloc[-1]["pass_fail"] == verdict
+        paths = [Path(result[key]) for key in ("results_csv", "profile_csv", "summary_csv")]
+        if mode == "combined":
+            paths.append(Path(result["report_html"]))
+            assert verdict in paths[-1].read_text(encoding="utf-8")
+        exports[folder] = paths
+        if label == "A":
+            saved = {p: p.read_bytes() for p in [record, *paths]}
+
+    for path, content in saved.items():
+        assert path.read_bytes() == content, path.name
+    for folder, paths in exports.items():
+        assert all(p.parent == folder / (output_dir or "results") for p in paths)
+
+
+@pytest.mark.parametrize("bad", [
+    None, " ", "dir\0name", True, np.bool_(False), np.nan, np.ma.masked, 1j,
+    np.int32(1), np.timedelta64(1, "D"), np.datetime64("2026-01-01"),
+])
+def test_invalid_config_directory_refused_before_export(tmp_path, monkeypatch, settings, bad):
+    monkeypatch.chdir(tmp_path)
+    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": bad,
+           "Analysis": dict(analysis_root_folder=tmp_path, file_name="case")}
+    with pytest.raises(ValueError, match="_config_dir_path"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.rglob("*.csv"))
+    assert not (tmp_path / "results/case.yml").exists()
+
+
 @pytest.mark.parametrize("overwrite", [False, True])
 def test_custom_exports_create_record_under_fresh_root(tmp_path, settings, overwrite):
     root = tmp_path / "analysis"
