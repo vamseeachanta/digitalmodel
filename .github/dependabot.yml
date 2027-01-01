@@ -74,6 +74,24 @@ updates:
           - "psycopg*"
           - "asyncpg"
 
+  # Node tools of the docs workflow (#9815): lock file updates only after 7 days,
+  # so a release minutes old is never taken in.
+  - package-ecosystem: "npm"
+    directory: "/config/docs-node"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    labels:
+      - "dependencies"
+    open-pull-requests-limit: 2
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"

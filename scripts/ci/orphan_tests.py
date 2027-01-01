@@ -27,7 +27,9 @@ OPAQUE_STEPS = {
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "0af977b47e8a9060459b",
+    # #9815: npm ci from config/docs-node/package-lock.json and the locked
+    # markdown-link-check binary replace npx; neither runs a test.
+    "docs": "6665f23bfa8648eed2a6",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
