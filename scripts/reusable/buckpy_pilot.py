@@ -96,6 +96,74 @@ def m01_workbook(n_sim):
     return book
 
 
+def m01_single_buckle_workbook(n_sim):
+    """Return the M01 workbook changed so that its mean-input pass forms one buckle.
+
+    n_sim is checked as in :func:`m01_workbook`. The route is split into 5 m
+    straight segments. Those from KP 490 to 510 m have HOOS mean 1, the others
+    3, so only the middle can buckle. The operating temperature rise is 15 K.
+    Residual buckle force is 400 kN, over a length of 0 m. Friction bounds are
+    0.4999, 0.5 and 0.5001, so the fitted mean friction is 0.5 to within 1e-6.
+    BuckPy's first pass uses the means, which is the zero-variance case.
+    """
+    book = m01_workbook(n_sim)
+    route = book["Route"]
+    header, start, leg, end = route.values
+    route.delete_rows(2, route.max_row)
+    route.append(start)
+    for i in range(200):
+        row = list(leg)
+        row[5:9] = [f"P{i + 1}", f"P{i + 2}", 5 * i, 5 * (i + 1)]
+        row[15] = 1 if 490 <= 5 * i < 510 else 3
+        row[18:22] = [400_000, 0, 400_000, 0]
+        route.append(row)
+    route.append([*end[:5], "P201", *end[6:]])
+    for row in book["Operating"].iter_rows(min_row=2):
+        row[8].value = 15
+    soils = book["Soils"]
+    for column in range(3, 15, 4):
+        for offset, value in enumerate((0.4999, 0.5, 0.5001)):
+            soils.cell(2, column + offset, value)
+    return book
+
+
+def m01_single_buckle_reference():
+    """Repository values for :func:`m01_single_buckle_workbook` [N, m].
+
+    The buckle force is the DNV-RP-F110 step 1b Hobbs capacity with lateral
+    resistance 0.5 W, scaled by 2.26/2.29 because BuckPy 0.1.4 uses 2.26 in
+    place of 2.29 (buckpy_preprocessing, SChar). VAS is the repository's
+    2 (S_fr - P_b) / f_a. BuckPy measures VAS between element edges, so its
+    value is compared within two 5 m elements.
+    """
+    from digitalmodel.subsea.pipeline.global_buckling import PipeSection, effective_driving_force
+    from digitalmodel.subsea.pipeline.global_buckling.axial_profile import (
+        friction_force_per_length, virtual_anchor_spacing,
+    )
+    from digitalmodel.subsea.pipeline.global_buckling.f110_step1b import hobbs_infinite_capacity
+    from digitalmodel.subsea.pipeline.global_buckling.m01_example_inputs import (
+        m01_pipe, read_m01_inputs,
+    )
+
+    model = read_m01_inputs("lateral_buckling")
+    pipe = m01_pipe(model, gravity_m_s2=9.81)
+    material = model["material"]
+    section = PipeSection.from_dimensions(
+        e_modulus_pa=material["e_modulus_pa"], od_m=pipe["od_m"], wt_m=pipe["wt_m"],
+        submerged_weight_N_m=pipe["submerged_weight_n_per_m"],
+        thermal_expansion_per_K=material["thermal_expansion_per_K"])
+    friction = friction_force_per_length(section.submerged_weight_N_m, 0.5)
+    capacity = hobbs_infinite_capacity(
+        bending_stiffness_nm2=section.EI, e_modulus_pa=section.e_modulus_pa,
+        steel_area_m2=section.area_m2, lateral_resistance_lb_n_per_m=friction)["capacity_n"]
+    restrained = effective_driving_force(section, temperature_rise_K=15, internal_pressure_pa=1e6,
+                                         poisson_ratio=material["poisson_ratio"])
+    return dict(hobbs_capacity_n=capacity, buckle_force_n=capacity * 2.26 / 2.29,
+                restrained_force_n=restrained,
+                vas_m=virtual_anchor_spacing(restrained, 400_000, friction),
+                kp_range_m=(490, 510), vas_tolerance_m=10)
+
+
 if __name__ == "__main__":
     worker = Path(__file__).resolve().parents[1] / "oss_pilots/buckpy_gpl_worker.py"
     python = os.environ.get("DIGITALMODEL_BUCKPY_PYTHON")

@@ -138,3 +138,48 @@ def test_m01_simulation_count():
             m01_workbook(bad)
     for count in (1, 10**15 - 1):
         assert m01_workbook(count)["Scenario"]["E2"].value == count
+
+
+def test_m01_single_buckle_matches_repository(tmp_path):
+    from openpyxl import load_workbook
+
+    from scripts.reusable.buckpy_pilot import m01_single_buckle_reference, m01_single_buckle_workbook
+
+    # Hand values: S_inf = 2.29 (EI)^0.25 (EA)^0.25 (0.5 W)^0.5, BuckPy uses 2.26 instead.
+    # S_fr = EA alpha 15 K + 1 MPa A_i (1 - 2 nu); VAS = 2 (S_fr - 400 kN) / (0.5 W).
+    ref = m01_single_buckle_reference()
+    assert ref["hobbs_capacity_n"] == pytest.approx(429_454.8, abs=0.1)
+    assert ref["buckle_force_n"] == pytest.approx(429_454.8 * 2.26 / 2.29, abs=0.1)
+    assert ref["restrained_force_n"] == pytest.approx(431_483.0, abs=0.1)
+    assert ref["vas_m"] == pytest.approx(424.2, abs=0.05)
+    assert (ref["kp_range_m"], ref["vas_tolerance_m"]) == ((490, 510), 10)
+
+    path = tmp_path / "single.xlsx"
+    m01_single_buckle_workbook(np.int32(2)).save(path)
+    book = load_workbook(path, data_only=True)
+    header, *rows = book["Route"].values
+    route = [dict(zip(header, row)) for row in rows]
+    legs = [r for r in route if r["Route Type"] == "Straight"]
+    assert [r["KP From"] for r in legs] == [5 * i for i in range(200)]
+    assert legs[-1]["KP To"] == 1000 == route[-1]["KP From"]
+    weak = [(r["KP From"], r["KP To"]) for r in legs if r["HOOS Mean"] == 1]
+    assert (weak[0][0], weak[-1][1], len(weak)) == (490, 510, 4)
+    assert {r["HOOS Mean"] for r in legs} == {1, 3}
+    assert all(r["Residual Buckle Length Operation"] == 0 for r in legs)
+    assert all(r["Residual Buckle Force Operation"] == 400_000 for r in legs)
+    header, soil = book["Soils"].values
+    soil = dict(zip(header, soil))
+    assert [soil[f"Axial {k}"] for k in ("LE", "BE", "HE")] == [0.4999, 0.5, 0.5001]
+    header, *rows = book["Operating"].values
+    assert {dict(zip(header, row))["Temperature Operation"] for row in rows} == {15}
+
+    if python := os.environ.get("DIGITALMODEL_BUCKPY_PYTHON"):
+        request = {"op": "run", "args": {"workbook": str(path), "seed": 1}}
+        process = subprocess.run([python, str(WORKER)], input=json.dumps(request),
+                                 capture_output=True, text=True, check=True)
+        reply = json.loads(process.stdout)
+        assert reply["ok"], reply
+        (kp, force, vas), = reply["result"]["deterministic"]
+        assert ref["kp_range_m"][0] < kp < ref["kp_range_m"][1]
+        assert force == pytest.approx(ref["buckle_force_n"], rel=1e-6)
+        assert abs(vas - ref["vas_m"]) <= ref["vas_tolerance_m"]
