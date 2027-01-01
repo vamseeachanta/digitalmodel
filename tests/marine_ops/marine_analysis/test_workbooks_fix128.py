@@ -303,3 +303,56 @@ def test_ocimf_numeric_domains():
                 ws.cell(row, col)._value = bad
                 with pytest.raises((TypeError, ValueError)):
                     extract(ws)
+
+
+@pytest.mark.parametrize("padded", [True, False])
+def test_ocimf_export_round_trips_through_interpolator(padded):
+    from digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf import OCIMFDatabase
+
+    ws = coefficients()
+    if padded:
+        for r in (60, 110, 149):
+            ws.cell(r - 1, 2).value = " Loaded Tanker "
+            ws.cell(r, 3).value = None
+            ws.cell(r + 1, 1).value = None
+    ws.parent.save("loads.xlsx")
+    result = ocimf.extract_ocimf_database("loads.xlsx", "loads.csv")
+    database = OCIMFDatabase("loads.csv")
+    assert database.data.displacement.tolist() == [306000]
+    c = database.get_coefficients(45, 306000, "Loaded Tanker")
+    assert (c.CXc, c.CYc, c.CMc) == pytest.approx((.12, 1.2, .03))
+    if not padded:
+        assert set(result.heading) == {45, 50}
+        assert set(result.vessel_type) == {"Loaded Tanker", "Ballasted Tanker"}
+
+
+@pytest.mark.parametrize("case", ["unmatched", "split", "overflow", "partial port"])
+def test_unusable_join_preserves_database(case):
+    ws = coefficients()
+    if case == "unmatched":
+        for r in (60, 110, 149):
+            ws.cell(r - 1, 2).value = "Other vessel"
+    elif case == "split":
+        # CMc exists, but only at a different heading or for another vessel.
+        ws.cell(149, 2).value = None
+    elif case == "overflow":
+        for r in (5, 23, 42):
+            ws.cell(r - 1, 2).value = 1e305
+    else:
+        for r in (5, 23, 42, 60, 110, 149):
+            ws.cell(r, 1).value = 210
+    ws.parent.save("loads.xlsx")
+    previous = Path("loads.csv")
+    previous.write_bytes(b"previous")
+    with pytest.raises(ValueError):
+        ocimf.extract_ocimf_database("loads.xlsx", previous)
+    assert previous.read_bytes() == b"previous"
+
+
+def test_current_vessel_label_domain():
+    ws = coefficients()
+    for bad in ("  ", True, np.bool_(False), np.ma.masked, np.nan, np.int32(1),
+                np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1j):
+        ws.cell(59, 2)._value = bad
+        with pytest.raises(ValueError, match="vessel"):
+            ocimf.extract_current_coefficients(ws)

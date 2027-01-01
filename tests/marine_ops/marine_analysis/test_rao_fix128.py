@@ -273,3 +273,32 @@ def test_repeated_direction_cannot_hide_a_peak():
         report = quality(*entries)
         assert not report.validation.is_valid
         assert not report.peak_checks and not report.phase_checks
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_duplicate_wave_period_cannot_hide_bad_heave(reverse):
+    end = [(np.int32(25), .5, 90), (25, 1, 0)]
+    if reverse:
+        end.reverse()
+    following = rows(0, *(
+        [t, 1, 90, 0, 0, amp, phase, 0, 0, 1, -90, 0, 0]
+        for t, amp, phase in [(5, .2, 0), (10, 1.6, 0), *end]
+    ))
+    beam = rows(90, *(
+        [t, 0, 0, 1, 90, amp, 0, 1, 90, 0, 0, 0, 0]
+        for t, amp in [(5, .2), (10, 1.6), (25, 1)]
+    ))
+    report = quality(following, beam)
+    assert not report.validation.is_valid
+    assert not report.phase_checks and not report.peak_checks
+
+
+def test_duplicate_wave_coordinates_in_nested_arrays():
+    check = RAODataValidators().validate_displacement_rao_quality
+    for unit, grid in (("period (s)", [5, 10, 25, 10]),
+                       ("frequency (Hz)", [0, .1, .2, 0]),
+                       ("frequency (rad/s)", [1, 2, 1, 3])):
+        entry = heave(0, grid, (1, 1, 1, 1))
+        report = check(data(entry, WavesReferredToBy=unit), vessel_type=VesselType.SHIP)
+        assert not report.validation.is_valid, unit
+        assert not report.phase_checks and not report.peak_checks

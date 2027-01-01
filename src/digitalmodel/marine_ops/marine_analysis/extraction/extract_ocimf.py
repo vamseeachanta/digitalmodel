@@ -1,8 +1,7 @@
 """
 OCIMF Database Extraction from Excel File.
 
-This script extracts the complete OCIMF coefficient database from the Excel file
-and creates a structured CSV database with all wind and current coefficients.
+Return all workbook observations and export complete wind and current rows.
 
 Excel Structure (ACTUAL):
 - Wind CXw: Rows 5-17 (13 angles)
@@ -13,9 +12,11 @@ Excel Structure (ACTUAL):
 - Current CMc: Rows 149-184 (36 angles, labeled "CxYw")
 """
 
+from io import StringIO
+from pathlib import Path
+
 import openpyxl
 import pandas as pd
-from pathlib import Path
 
 from digitalmodel.common import validate
 
@@ -55,87 +56,69 @@ def extract_wind_coefficients(ws) -> pd.DataFrame:
 
 
 def extract_current_coefficients(ws) -> pd.DataFrame:
-    """Read finite headings and current coefficients for each named vessel."""
+    """Read finite real headings and coefficients under nonblank vessel names.
+
+    Blank headings and empty coefficient cells supply no observation.
+    """
     keys = ["vessel_type", "heading"]
     sections = []
     for field, start, end in (("CXc", 60, 108), ("CYc", 110, 145), ("CMc", 149, 184)):
         observations = []
         for col in range(2, 7):
             vessel = ws.cell(start - 1, col).value
-            if vessel is None:
-                continue
             for row in range(start, end + 1):
                 heading = ws.cell(row, 1).value
                 value = ws.cell(row, col).value
                 if heading is None or value is None:
                     continue
-                observations.append((str(vessel), validate.finite("heading", heading),
+                if not isinstance(vessel, str) or not vessel.strip():
+                    raise ValueError(f"Expected a vessel name in {field} column {col}")
+                observations.append((vessel.strip(), validate.finite("heading", heading),
                                      validate.finite(field, value)))
         sections.append(pd.DataFrame(observations, columns=[*keys, field]))
     cx, cy, cm = sections
     return cx.merge(cy, on=keys, how="outer").merge(cm, on=keys, how="outer")
 
 
-def extract_ocimf_database(excel_path: str, output_csv: str) -> pd.DataFrame:
-    """Export a workbook to CSV only when every wind and current section has data."""
-    print(f"Loading Excel file: {excel_path}")
-    wb = openpyxl.load_workbook(excel_path, data_only=True)
-    ws = wb['OCIMF (raw)']
+def extract_ocimf_database(excel_path: str | Path, output_csv: str | Path) -> pd.DataFrame:
+    """Read a local workbook and write complete observations to a local CSV.
 
-    print(f"Sheet dimensions: {ws.max_row} rows × {ws.max_column} columns")
+    Require finite headings and coefficients and positive displacement ratios.
+    Assume a reference displacement of 300,000 tonnes at a ratio of one.
+    Join on trimmed vessel name and heading. Return unmatched observations
+    alongside the exported rows so callers can inspect gaps in the workbook.
+    """
+    from digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf import (
+        OCIMFDatabase,
+    )
 
-    # Extract wind coefficients
-    print("\nExtracting wind coefficients...")
-    df_wind = extract_wind_coefficients(ws)
-    print(f"  Wind coefficients: {len(df_wind)} entries")
-    print(f"  Unique vessels: {df_wind['vessel_type'].nunique()}")
-    print(f"  Displacement ratios: {sorted(df_wind['displacement_ratio'].unique())}")
-
-    # Extract current coefficients
-    print("\nExtracting current coefficients...")
-    df_current = extract_current_coefficients(ws)
-    print(f"  Current coefficients: {len(df_current)} entries")
-    print(f"  Unique vessels: {df_current['vessel_type'].nunique()}")
-
-    # Combine wind and current data
-    df_merged = df_wind.merge(df_current, on=['vessel_type', 'heading'], how='outer')
-
-    if df_merged.empty:
-        raise ValueError("No OCIMF observations in workbook")
+    destination = Path(output_csv)
+    wb = openpyxl.load_workbook(Path(excel_path), data_only=True)
+    ws = wb["OCIMF (raw)"]
+    wind = extract_wind_coefficients(ws)
+    current = extract_current_coefficients(ws)
+    observations = wind.merge(current, on=["vessel_type", "heading"], how="outer")
+    # Current-only rows have no displacement ratio. Keep them for inspection.
+    observations["displacement"] = observations["displacement_ratio"].map(
+        lambda ratio: validate.positive("displacement", ratio * 300000), na_action="ignore"
+    )
+    observations = observations.sort_values(["vessel_type", "displacement", "heading"])
 
     fields = ["CXw", "CYw", "CMw", "CXc", "CYc", "CMc"]
-    missing = [field for field in fields if df_merged[field].isna().all()]
-    if missing:
-        raise ValueError(f"No OCIMF observations for {', '.join(missing)}")
+    complete = observations.dropna(subset=["displacement", *fields])
+    if complete.empty:
+        missing = [field for field in fields if observations[field].isna().all()]
+        if missing:
+            raise ValueError(f"No OCIMF observations for {', '.join(missing)}")
+        raise ValueError("No OCIMF observations with displacement and all six coefficients")
 
-    # Add displacement column (estimate based on displacement ratio)
-    # Assume typical VLCC displacement of ~300,000 tonnes for ratio = 1.0
-    df_merged['displacement'] = df_merged['displacement_ratio'] * 300000
-
-    # Sort by vessel type, displacement, and heading
-    df_merged = df_merged.sort_values(['vessel_type', 'displacement', 'heading'])
-
-    # Save to CSV
-    Path(output_csv).parent.mkdir(parents=True, exist_ok=True)
-    df_merged.to_csv(output_csv, index=False)
-
-    print(f"\n[SUCCESS] Database saved to: {output_csv}")
-    print(f"  Total entries: {len(df_merged)}")
-    print(f"  Columns: {list(df_merged.columns)}")
-
-    # Data quality check
-    print("\nData Quality Check:")
-    for col in fields:
-        count, total = df_merged[col].count(), len(df_merged)
-        print(f"  {col}: {count}/{total} values ({100 * count / total:.1f}% complete)")
-
-    print("\nCoefficient Statistics:")
-    for col in fields:
-        values = df_merged[col].dropna()
-        print(f"  {col}: min={values.min():.3f}, max={values.max():.3f}, "
-              f"mean={values.mean():.3f}, std={values.std():.3f}")
-
-    return df_merged
+    # Validate the serialized table with the consumer before touching the destination.
+    csv = complete.to_csv(index=False)
+    OCIMFDatabase(StringIO(csv))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(csv, encoding="utf-8", newline="")
+    print(f"Exported {len(complete)} of {len(observations)} OCIMF rows to {destination}")
+    return observations
 
 
 if __name__ == "__main__":

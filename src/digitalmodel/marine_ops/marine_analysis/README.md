@@ -19,7 +19,8 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 
 ## Displacement RAO inputs
 
-The quality check sorts each heading separately and rejects repeated headings.
+The quality check sorts each heading separately. It rejects repeated headings
+and repeated periods or frequencies within a heading, even for identical rows.
 An omitted heading defaults to zero degrees. Use positive periods in seconds
 or nonnegative frequencies in Hz or rad/s. Zero frequency denotes the
 long-wave limit. Supply a finite heading in degrees, a finite nonnegative
@@ -97,8 +98,7 @@ print(results.summary())
 
 # Extract OCIMF data
 from digitalmodel.marine_ops.marine_analysis.extraction import extract_ocimf
-extractor = extract_ocimf.OCIMFExtractor()
-data = extractor.extract_vessel('tanker_vlcc')
+data = extract_ocimf.extract_ocimf_database("database.xlsx", "ocimf_database.csv")
 
 # Run validation
 from digitalmodel.marine_ops.marine_analysis.validation import validate_phase2
@@ -238,9 +238,12 @@ Options:
 
 ```
 
-OCIMF needs at least one finite observation in each wind and current
-section before replacing `<output>/ocimf_database.csv`. The outer join
-retains unmatched headings and vessel types with gaps.
+OCIMF trims vessel names and matches wind and current by vessel and heading.
+The CSV includes only rows with a positive displacement and all six finite
+coefficients. Displacement assumes 300,000 tonnes at a ratio of one.
+The extractor leaves `<output>/ocimf_database.csv` intact if no complete
+row exists or the database reader rejects the table. The Python return
+value also includes unmatched observations for inspection.
 
 Hydro requires positive frequencies and complete finite coefficient pairs.
 Measured CSVs go to `<output>`, charts to `docs/charts/phase2/` and the HTML

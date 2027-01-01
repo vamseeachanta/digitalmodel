@@ -722,7 +722,8 @@ class RAODataValidators:
         Headings and phases are finite real angles. Amplitudes are finite
         and nonnegative. Periods are positive seconds, or the declared
         frequencies are nonnegative Hz or rad/s (zero means infinite period).
-        Each heading occurs once (omitted means zero). Rotations require
+        Each heading occurs once (omitted means zero) with distinct wave
+        coordinates within that heading. Rotations require
         maximum wave slope normalization, assumed if the unit is absent.
 
         Supports two OrcaFlex formats:
@@ -801,7 +802,10 @@ class RAODataValidators:
                     raise ValueError("Expected positive wave periods")
 
                 order = np.argsort(grid)
-                periods[heading] = grid[order]
+                sorted_grid = grid[order]
+                if (sorted_grid[1:] == sorted_grid[:-1]).any():
+                    raise ValueError(f"Repeated wave coordinate at direction {heading}")
+                periods[heading] = sorted_grid
                 for dof, amp, phase in zip(names, amps, phases):
                     rao_arrays[dof][heading] = amp[order], phase[order]
 
