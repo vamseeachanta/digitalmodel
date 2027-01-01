@@ -1,4 +1,4 @@
-atlas_id: cb22bb7e2e82
+atlas_id: b726cb25d414
 basename: span_rectification
 physics: utilization_threshold
 response: governing_utilisation
@@ -26,12 +26,12 @@ validation:
   passes: true
 provenance:
   basename: span_rectification
-  code_version: 192520e31b
+  code_version: c39d9f3248
   standards:
   - id: DNV-RP-F105
     edition: 2006-02
   response_kwargs: {}
   workflow_id: span-rectification
-  content_fingerprint: cb22bb7e2e82f848a969bf26299a78d1a51a35d55554a1b255e4dcc0ce04ee45
+  content_fingerprint: b726cb25d414c85c17c11fa7f45348a5762386f9c4edc95507ce13020f5391b5
   input_template_sha256: 4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770
   content_fingerprint_scheme: ast-v2
