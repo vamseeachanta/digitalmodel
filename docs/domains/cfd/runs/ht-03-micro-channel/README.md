@@ -107,7 +107,7 @@ Each run below changes one input of the coarse-grid baseline at the same Reynold
 | Reading of the data | inlet 15 °C (paper's text) instead of 17.0 / 16.4 / 14.6 °C from the figures | 226 | +11.0 % | −1.7 to −2.5 % | +35.2 % |
 | | | 890 | +7.5 % | −0.8 to −1.0 % | +38.1 % |
 | | | 1454 | −2.1 % | +0.2 to +0.3 % | +22.8 % |
-| Channel size | width 243 µm (+5 %) at the same pitch, rib 106 instead of 118 µm | 226 | −11.7 % | +1.0 to +1.7 % | +8.0 %; +5.5 % with sharp edge |
+| Channel size | width 243 µm (+5 %) at the same pitch, half-rib 112 instead of 118 µm (pitch 231 + 2 × 118 = 467 µm) | 226 | −11.7 % | +1.0 to +1.7 % | +8.0 %; +5.5 % with sharp edge |
 | | | 890 | −11.2 % | +1.5 to +1.7 % | +15.1 %; +9.1 % with sharp edge |
 | | | 1454 | −10.9 % | +1.4 to +1.7 % | +12.9 %; +5.3 % with sharp edge |
 

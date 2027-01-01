@@ -1,1 +1,1 @@
-- Require the declared, settled HT-05 grids for a pass, correct the cold-plate pressure and entrance references, verify HT-03 sensitivity settings and protect existing cases and reports from invalid input.
+- Require the declared, settled HT-05 grids, each matching its recorded setup and cell count and with a settled pressure drop, for a pass, correct the cold-plate pressure and entrance references, verify HT-03 sensitivity settings and protect existing cases and reports from invalid input.

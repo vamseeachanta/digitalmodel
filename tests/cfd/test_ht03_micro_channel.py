@@ -63,6 +63,9 @@ def test_one_change_switches(tmp_path):
         wide = m.write(tmp_path / "w243", 890, "coarse")
         assert wide["channel_width_um"] == pytest.approx(243.0)
         assert 2 * (m.W_RIB + m.W_CH) == pytest.approx(pitch)
+        # README Table 5a: half-rib (467 - 243) / 2 = 112 um
+        assert m.W_RIB == pytest.approx(112e-6)
+        assert "half-rib 112 instead of 118 µm" in (CASE / "README.md").read_text(encoding="utf-8")
         assert wide["d_h"] == pytest.approx(2 * 243e-6 * 713e-6 / (243e-6 + 713e-6))
     finally:
         m.set_channel_width(231e-6)

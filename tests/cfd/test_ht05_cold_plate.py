@@ -20,24 +20,9 @@ MESHED = {"coarse": 240180, "medium": 809490, "fine": 2644065,  # cells counted 
           "extra_fine": 8053500}
 
 
-def cell_count(grid: str) -> int:
-    """Cells of all four regions, counted by hand from the geometry.
-
-    The builder opens its boxes by 1e-4 mm; since the die edge lies on a grid line, no cell straddles it.
-    """
-    n, g = CFG["grids"][grid], CFG["geometry_mm"]
-    strips, layers = ht05.strips(CFG, n), ht05.layers(CFG, n)
-    full = n["x"] * sum(s[3] for s in strips) * (n["base"] + n["height"])
-    dx = g["length"] / n["x"]
-    x0, x1 = (g["length"] - g["die"][0]) / 2, (g["length"] + g["die"][0]) / 2
-    along = sum(x0 < (i + 0.5) * dx < x1 for i in range(n["x"]))
-    across = sum(y0 + (j + 0.5) * (y1 - y0) / c < g["die"][1] / 2 + 1e-4 for y0, y1, _, c in strips for j in range(c))
-    return full + along * across * (layers[0][2] + layers[1][2])
-
-
 @pytest.mark.parametrize("grid", list(CFG["grids"]))
 def test_cell_count_matches_checkmesh(grid):
-    assert cell_count(grid) == MESHED[grid]
+    assert ht05.expected_cells(CFG, grid) == MESHED[grid]
 
 
 def test_half_plate_geometry():
@@ -315,20 +300,25 @@ def test_monitor_history_requires_complete_numeric_windows(tmp_path):
             ht05.monitor(tmp_path, "water", "drag_lid", bad, "force.dat")
 
 
-def test_short_monitor_overrides_configured_manifest(tmp_path):
-    """A nominal 4000-step manifest cannot certify a monitor ending at step 3000."""
+def write_cases(root, signal=lambda name, field, t, value: value, last=lambda name, field: 4000,
+                setup=lambda name: name):
+    """Cases for medium, fine and extra_fine from synthetic monitors with the stored pressure and resistance values.
+
+    ``signal`` may change a sample, ``last`` end a monitor early and ``setup`` name the grid the case records.
+    """
     recorded = json.loads((ht05.DOC / "results.json").read_text())["grids"]
     for name in ("medium", "fine", "extra_fine"):
         run = recorded[name]
-        case = tmp_path / "ht-05" / name
+        case = root / "ht-05" / name
         case.mkdir(parents=True)
         (case / "manifest.json").write_text(json.dumps(run["manifest"]))
+        (case / "case_setup.json").write_text(json.dumps({"grid": setup(name), "config": {"grids": {
+            name: CFG["grids"][setup(name)]}}}))
         for region in ht05.REGIONS:
             (case / f"log.checkMesh.{region}").write_text("Mesh OK.\n")
             path = case / "postProcessing" / region / f"heat_{region}/0/wallHeatFlux.dat"
             path.parent.mkdir(parents=True)
             path.write_text("3010 patch 0 0 350\n4000 patch 0 0 350\n")
-        # Synthetic signals with the stored pressure and resistance changes.
         power = CFG["power_w"]
         water = {"pIn": 1e5 + run["pressure_drop_pa"], "pOut": 1e5, "massOut": 0.01,
                  "tOut": 303.15 + 350 / (0.01 * 4178), "drag_lid": "(1 0 0)", "drag_water_to_copper": "(1 0 0)"}
@@ -339,15 +329,76 @@ def test_short_monitor_overrides_configured_manifest(tmp_path):
         copper = {"wetted": wetted, "timTop": wetted + power * parts["copper_base_and_fins"]}
         for region, fields in (("water", water), ("die", die), ("copper", copper)):
             for field, value in fields.items():
-                end = 3000 if name == "extra_fine" and field == "pIn" else 4000
+                end = last(name, field)
                 file = "force.dat" if field.startswith("drag") else "surfaceFieldValue.dat"
                 path = case / "postProcessing" / region / field / "0" / file
                 path.parent.mkdir(parents=True)
-                path.write_text("".join(f"{t} {value}\n" for t in range(end - 990, end + 1, 10)))
+                path.write_text("".join(f"{t} {signal(name, field, t, value)}\n" for t in range(end - 990, end + 1, 10)))
+
+
+def test_synthetic_cases_pass(tmp_path):
+    """The stored values, settled and on the configured grids, pass; the tests below change one thing each."""
+    write_cases(tmp_path)
+    ht05.reduce(tmp_path, tmp_path / "out")
+    out = json.loads((tmp_path / "out/results.json").read_text())
+    assert out["study_status"] == "valid" and all(out["checks_on_fine_grid"].values())
+
+
+def test_short_monitor_overrides_configured_manifest(tmp_path):
+    """A nominal 4000-step manifest cannot certify a monitor ending at step 3000."""
+    write_cases(tmp_path, last=lambda name, field: 3000 if name == "extra_fine" and field == "pIn" else 4000)
     ht05.reduce(tmp_path, tmp_path / "out")
     out = json.loads((tmp_path / "out/results.json").read_text())
     assert not any(out["checks_on_fine_grid"].values())
     assert out["grids"]["extra_fine"]["incomplete_monitors"] == {"pIn": 3000}
+
+
+def test_pressure_drop_must_settle(tmp_path):
+    """Inlet 100,594.631 Pa then 100,544.631 Pa over the two windows, outlet 100,000 Pa.
+
+    Each pressure drifts 50 / 100,544.631 = 0.0497 %, the drop 50 / 544.631 = 9.18 %.
+    """
+    def step(name, field, t, value):
+        return (100594.631 if t <= 3500 else 100544.631) if name == "extra_fine" and field == "pIn" else value
+
+    write_cases(tmp_path, signal=step)
+    ht05.reduce(tmp_path, tmp_path / "out")
+    out = json.loads((tmp_path / "out/results.json").read_text())
+    assert out["grids"]["extra_fine"]["largest_drift_pct"] == pytest.approx(100 * 50 / 544.631)
+    assert out["study_status"] == "not settled"
+    assert not any(out["checks_on_fine_grid"].values())
+
+
+def test_case_must_record_its_grid(tmp_path):
+    """A case whose setup records another grid cannot stand in for the directory's grid."""
+    write_cases(tmp_path, setup=lambda name: "coarse" if name == "medium" else name)
+    with pytest.raises(ValueError, match="case_setup"):
+        ht05.reduce(tmp_path, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_renamed_record_is_refused(study):
+    """The coarse record renamed medium has 240,180 cells, not the medium grid's 809,490."""
+    runs, dest, replay = study
+    runs["medium"] = runs.pop("coarse")
+    with pytest.raises(ValueError, match="809490"):
+        replay()
+    assert not dest.exists()
+
+
+def test_expected_cells_domain():
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(3, "s"),
+                np.datetime64("2026-01-01"), 1j, "3", 0, -1, 2.5):
+        cfg = json.loads(json.dumps(CFG))
+        cfg["grids"]["medium"]["die"] = bad
+        with pytest.raises((TypeError, ValueError)):
+            ht05.expected_cells(cfg, "medium")
+    cfg = json.loads(json.dumps(CFG))
+    cfg["grids"]["medium"]["die"] = np.int32(4)
+    assert ht05.expected_cells(cfg, "medium") == MESHED["medium"]
+    for grid in ("missing", "medium/", None, 1):
+        with pytest.raises(ValueError):
+            ht05.expected_cells(CFG, grid)
 
 
 def test_verdict_rejects_invalid_numeric_inputs(study, monkeypatch):

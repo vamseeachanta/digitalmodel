@@ -339,7 +339,8 @@ def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.d
     times = [t for t, _ in history if t > end - 2 * window]
     if times != [end - step for step in reversed(range(0, 2 * window, MONITOR_INTERVAL))]:
         raise ValueError(f"{path}: incomplete monitor windows")
-    return ht.settled(history, window) | {"last_iteration": end}
+    previous = [v for t, v in history if end - 2 * window < t <= end - window]
+    return ht.settled(history, window) | {"previous_mean": sum(previous) / len(previous), "last_iteration": end}
 
 
 def heat(case: Path, region: str, window: int) -> dict[str, dict]:
@@ -358,6 +359,8 @@ def reduce_case(case: Path, cfg: dict) -> dict:
 
     Require finite inlet and monitor values, nonnegative drift, positive water
     heat capacity and reference resistance, and the geometry and flow of friction().
+    The case's case_setup.json must name its directory's grid with that grid's configured
+    cells. Drift covers each monitor and the pressure drop between the two window means.
     """
     win = cfg["monitor_window"]
     positive("iterations", cfg["iterations"])
@@ -370,8 +373,14 @@ def reduce_case(case: Path, cfg: dict) -> dict:
         ("die", "dieTop"), ("die", "dieMax"), ("copper", "timTop"), ("copper", "wetted"))}
     drag = {w: monitor(case, "water", f"drag_{w}", win, "force.dat") for w in ("water_to_copper", "lid")}
     flows = {r: heat(case, r, win) for r in REGIONS}
+    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    if setup.get("grid") != case.name or setup.get("config", {}).get("grids", {}).get(case.name) != cfg["grids"].get(case.name):
+        raise ValueError(f"{case}: case_setup.json records grid {setup.get('grid')!r}, not the configured {case.name!r}")
     signals = {**m, **drag}
-    drift = non_negative_values("drift_pct", [v["drift_pct"] for v in signals.values()])
+    # The pass decision rests on the pressure difference, so settle that, not only each absolute pressure.
+    dp_last, dp_prev = m["pIn"]["mean"] - m["pOut"]["mean"], m["pIn"]["previous_mean"] - m["pOut"]["previous_mean"]
+    dp_drift = 100 * abs(dp_last - dp_prev) / abs(dp_last) if dp_last else math.nan
+    drift = non_negative_values("drift_pct", [v["drift_pct"] for v in signals.values()] + [dp_drift])
     incomplete = {k: v["last_iteration"] for k, v in signals.items() if v["last_iteration"] != iterations}
     value = {k: finite(k, v["mean"]) for k, v in signals.items()}
     tin = finite("inlet_c", cfg["inlet_c"]) + 273.15
@@ -397,6 +406,30 @@ def reduce_case(case: Path, cfg: dict) -> dict:
             **({"incomplete_monitors": incomplete} if incomplete else {})}
 
 
+def expected_cells(cfg: dict, grid: str) -> int:
+    """Cells of all four regions of a configured grid, counted from the geometry as the builder cuts it.
+
+    Require an exact configured grid name, positive integer cell counts and a positive length.
+
+    Fluid and copper fill every column over the base and fins; die and interface layer only the cells
+    whose centres lie inside the die footprint (the builder opens its boxes by 1e-4 mm).
+    """
+    if not isinstance(grid, str) or grid not in cfg["grids"]:
+        raise ValueError(f"unknown HT-05 grid: {grid!r}")
+    n, g = dict(cfg["grids"][grid]), cfg["geometry_mm"]
+    for key, count in n.items():
+        positive(key, count)
+        n[key] = operator.index(count)
+    positive("length", g["length"])
+    parts, stack = strips(cfg, n), layers(cfg, n)
+    full = n["x"] * sum(s[3] for s in parts) * (n["base"] + n["height"])
+    dx = g["length"] / n["x"]
+    x0, x1 = (g["length"] - g["die"][0]) / 2, (g["length"] + g["die"][0]) / 2
+    along = sum(x0 < (i + 0.5) * dx < x1 for i in range(n["x"]))
+    across = sum(y0 + (j + 0.5) * (y1 - y0) / c < g["die"][1] / 2 + 1e-4 for y0, y1, _, c in parts for j in range(c))
+    return full + along * across * (stack[0][2] + stack[1][2])
+
+
 def study_grids(runs: dict) -> list[str]:
     """Select up to three finest grids by positive integer cell count, coarsest first."""
     counts = {}
@@ -412,6 +445,7 @@ def reduce(root: Path, dest: Path = DOC) -> None:
 
     Require positive integer counts, nonnegative times, drift, heat imbalance
     and resistance components, positive study values and finite signed errors.
+    Each manifest's cell count must equal the configured grid's count.
     Only the declared, completed and settled triplet can pass.
     """
     cfg = load()
@@ -429,6 +463,9 @@ def reduce(root: Path, dest: Path = DOC) -> None:
         positive("iterations", manifest["iterations"])
         manifest["iterations"] = operator.index(manifest["iterations"])
         manifest["cells"] = operator.index(manifest["cells"])
+        if manifest["cells"] != expected_cells(cfg, grid):
+            raise ValueError(f"{grid}: manifest records {manifest['cells']} cells, the configured grid has "
+                             f"{expected_cells(cfg, grid)}")
         drift = non_negative("largest_drift_pct", run["largest_drift_pct"])
         settled[grid] = (
             manifest["iterations"] == iterations
