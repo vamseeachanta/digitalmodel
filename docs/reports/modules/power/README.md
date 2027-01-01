@@ -104,6 +104,11 @@ flows -100, 60 and 60 USD million give a mid-year NPV of 3.939928 at 10 %,
 an IRR of 0.130662 and a payback of 2.667 years, all worked by hand. F26 is
 open: a cash history that is never negative gets no payback instead of 0.
 
+Revision W reviews `cash_flows` and `breakeven_revenue` of `datacenter/campus_economics` for
+one synthetic 10 MW block: the yearly capital, revenue, power, other cost and
+tax (-17.6, -9.4, 5.224 and 4.024 USD million) and a break-even revenue of
+10.206476 USD million per MW a year at 10 %, all worked by hand.
+
 Rebuild from the repository root:
 
 ```sh
