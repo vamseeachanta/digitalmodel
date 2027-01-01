@@ -42,7 +42,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 from .ffs_router import below_wall_cutoff
 from .screening_report import numeric_grid
@@ -123,22 +124,22 @@ class MeasurementSufficiency:
         """Return a :class:`SufficiencyResult` for the given grid and results.
 
         Args:
-            grid_df: Normalised wall-thickness grid (inches), rows x cols.
-            nominal_wt_in: Nominal wall thickness (inches).
+            grid_df: Rectangular wall grid in inches. Readings are finite,
+                real and nonnegative. NaN, None and pd.NA are unmeasured.
+            nominal_wt_in: Positive finite nominal wall in inches.
             assessment_type: ``'GML'``, ``'LML'`` or ``'PITTING'`` (from FFSRouter).
-            level1_result: dict from ``Level1Screener.evaluate`` (needs
-                ``verdict``, ``t_min_in``, ``margin_in``).
-            level2_result: dict from ``Level2Engine.evaluate`` (needs ``rsf``,
-                ``rsf_a``, ``t_mm_in``).
+            level1_result: Mapping with verdict and finite margin_in. ACCEPT
+                requires positive t_min_in and a margin equal to the measured
+                minimum less nonnegative fca_in (default zero) and t_min_in.
+                Optional t_measured_min_in and t_mm_in give the measured and
+                net minima respectively. All thicknesses are in inches.
+            level2_result: Mapping with rsf in [0, 1] and rsf_a in (0, 1].
+                Optional t_mm_in is nonnegative. Nonfinite rsf means strength
+                was not evaluated and escalates without requiring a margin.
 
         Raises:
-            ValueError: if a measured reading is infinite or negative,
-                ``nominal_wt_in`` is not finite and positive, the Level 1
-                ``margin_in`` is missing or non-finite while strength was
-                evaluated, a Level 1 ``ACCEPT`` carries a negative
-                ``margin_in``, or ``rsf_a`` is not finite and positive
-                (#3279 A17).  A NaN ``rsf`` (strength not evaluated) returns
-                ``ESCALATE`` before the margin is required.
+            ValueError: For invalid measurements, scalar domains or a Level 1
+                ACCEPT inconsistent with the grid or required wall.
         """
         atype = assessment_type.upper().strip() if isinstance(assessment_type, str) else ""
         if atype not in {"GML", "LML", "PITTING"}:
@@ -148,23 +149,29 @@ class MeasurementSufficiency:
         if not isinstance(level2_result, Mapping):
             raise ValueError("level2_result must be a mapping")
         arr = numeric_grid(grid_df)
-        readings = arr[~np.isnan(arr)]
-        if not np.isfinite(readings).all() or (readings < 0).any():
-            raise ValueError("Thickness readings must be finite and nonnegative.")
-        # A NaN nominal wall disables the degraded-cell count (#3279 A17).
-        nominal_wt_in = _positive_real(nominal_wt_in, "nominal_wt_in")
-        rsf_a = _positive_real(level2_result.get("rsf_a"), "level2_result['rsf_a']")
-        rsf_value = level2_result.get("rsf")
-        if isinstance(rsf_value, bool) or not isinstance(rsf_value, Real):
-            raise ValueError("level2_result['rsf'] must be a number (NaN when not evaluated)")
-        rsf = float(rsf_value)
-        if rsf_a > 1.0:
-            raise ValueError("rsf_a must be in (0, 1]")
-        if math.isfinite(rsf) and not 0.0 <= rsf <= 1.0:
-            raise ValueError("rsf must be in [0, 1]")
-        metrics = self._metrics(arr, nominal_wt_in, level1_result, level2_result)
-        l1_pass = level1_result.get("verdict") == "ACCEPT"
+        validate.non_negative_values("grid readings", arr[~np.isnan(arr)])
+        verdict = level1_result.get("verdict")
+        l1_pass = isinstance(verdict, str) and verdict == "ACCEPT"
+        try:
+            nominal_wt_in = validate.positive("nominal_wt_in", nominal_wt_in)
+            rsf_a = validate.in_range(
+                "level2_result['rsf_a']", level2_result.get("rsf_a"), 0.0, 1.0,
+                low_inclusive=False,
+            )
+            rsf = validate.real("level2_result['rsf']", level2_result.get("rsf"))
+            margin_in = level1_result.get("margin_in")
+            if math.isfinite(rsf):
+                validate.in_range("level2_result['rsf']", rsf, 0.0, 1.0)
+                if "t_mm_in" in level2_result:
+                    validate.non_negative("level2_result['t_mm_in']", level2_result["t_mm_in"])
+                margin_in = validate.finite("level1_result['margin_in']", margin_in)
+            elif margin_in is not None:
+                margin_in = validate.real("level1_result['margin_in']", margin_in)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
+        metrics = self._metrics(arr, nominal_wt_in)
+        metrics.update(t_margin_in=margin_in, rsf=rsf, rsf_a=rsf_a)
         reasons: list = []
         actions: list = []
 
@@ -185,26 +192,36 @@ class MeasurementSufficiency:
 
         if not math.isfinite(rsf):
             return unevaluated_strength()
-        # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
-        margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
-        # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
-        # is contradictory and cannot support sufficiency (#3279 A17).
-        # Rounding of a wall exactly at t_min is not a contradiction.
-        at_limit = False
         if l1_pass:
-            for key in ("t_mm_in", "t_min_in"):
-                if key in level1_result:
-                    _positive_real(level1_result[key], f"level1_result['{key}']")
-            if "t_mm_in" in level1_result and "t_min_in" in level1_result:
-                t_mm, t_min = level1_result["t_mm_in"], level1_result["t_min_in"]
-                at_limit = math.isclose(t_min, t_mm, rel_tol=1e-9)
-                if not math.isclose(t_mm, t_min + margin_in, rel_tol=1e-9):
-                    raise ValueError("level1_result margin_in must equal t_mm_in minus t_min_in")
-        if l1_pass and margin_in < 0.0 and not at_limit:
-            raise ValueError(
-                "level1_result verdict ACCEPT contradicts margin_in="
-                f"{margin_in!r} < 0 (t_mm below t_min)"
-            )
+            # The coordinator screens the measured minimum after deducting FCA.
+            # Compare walls so equality tolerates roundoff even at zero margin.
+            measured = metrics["min_thickness_in"]
+            if "t_min_in" not in level1_result:
+                raise ValueError("level1_result needs t_min_in to verify margin_in")
+            try:
+                fca = validate.non_negative(
+                    "level1_result['fca_in']", level1_result.get("fca_in", 0.0)
+                )
+                required = validate.positive("level1_result['t_min_in']", level1_result["t_min_in"])
+                net = None if measured is None else measured - fca
+                for key, expected in (("t_measured_min_in", measured), ("t_mm_in", net)):
+                    if key not in level1_result:
+                        continue
+                    reported = validate.positive(f"level1_result['{key}']", level1_result[key])
+                    if expected is not None and not math.isclose(
+                        reported, expected, rel_tol=LIMIT_REL_TOL
+                    ):
+                        raise ValueError(f"level1_result {key} disagrees with the grid minimum and FCA")
+                    if key == "t_mm_in" and net is None:
+                        net = reported  # Check the record even if no grid cell was measured.
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+            if net is not None and not math.isclose(net, required + margin_in, rel_tol=LIMIT_REL_TOL):
+                raise ValueError(
+                    "level1_result margin_in must equal the grid minimum minus fca_in and t_min_in"
+                )
+            if margin_in < 0 and (net is None or not math.isclose(net, required, rel_tol=LIMIT_REL_TOL)):
+                raise ValueError("level1_result verdict ACCEPT contradicts negative margin_in")
 
         # --- Precedence 1: severe loss → escalate (data won't change need) ---
         if rsf < _SEVERE_RSF_FLOOR:
@@ -304,10 +321,11 @@ class MeasurementSufficiency:
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
         # A finite reference RSF cannot authorize demobilisation. Preserve
         # any specific TAKE_MORE actions above when field data are incomplete.
-        if level2_result.get("verdict") == "NOT_EVALUATED":
+        level2_verdict = level2_result.get("verdict", "ACCEPT")
+        if isinstance(level2_verdict, str) and level2_verdict == "NOT_EVALUATED":
             return unevaluated_strength()
         if l1_pass and within_limit(rsf_a, rsf):
-            if level2_result.get("verdict", "ACCEPT") != "ACCEPT":
+            if not isinstance(level2_verdict, str) or level2_verdict != "ACCEPT":
                 return SufficiencyResult(
                     status="ESCALATE", confidence="low", metrics=metrics,
                     reasons=["Level 2 verdict does not confirm the passing RSF."],
@@ -357,10 +375,8 @@ class MeasurementSufficiency:
         self,
         arr: np.ndarray,
         nominal_wt_in: float,
-        level1_result: dict,
-        level2_result: dict,
     ) -> dict:
-        """Compute grid-adequacy and margin metrics."""
+        """Summarise validated nonnegative readings, gaps and positive nominal wall."""
         n = int(np.count_nonzero(~np.isnan(arr)))
         mean = float(np.nanmean(arr)) if n else 0.0
         std = float(np.nanstd(arr)) if n else 0.0  # population std (ddof=0)
@@ -388,11 +404,6 @@ class MeasurementSufficiency:
             min_location = None
             min_degraded = False
 
-        # Pass margin in thickness terms (Level 1).
-        t_margin_in = level1_result.get("margin_in")
-        if t_margin_in is not None:
-            t_margin_in = float(t_margin_in)
-
         return {
             "n_readings": n,
             "cov": cov,
@@ -401,9 +412,6 @@ class MeasurementSufficiency:
             "min_on_edge": on_edge,
             "min_degraded": min_degraded,
             "profile_cells": profile_cells,
-            "t_margin_in": t_margin_in,
-            "rsf": float(level2_result.get("rsf", 0.0)),
-            "rsf_a": float(level2_result.get("rsf_a", 0.0)),
         }
 
 

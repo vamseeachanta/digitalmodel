@@ -3,25 +3,47 @@ from __future__ import annotations
 
 import html
 import math
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
+from digitalmodel.common import validate
+
 
 def numeric_grid(grid):
-    """Check reading types before a mixed grid can promote True to 1.0."""
+    """Read nonnegative wall measurements from a frame, array or sequence of rows.
+
+    NaN, None and pd.NA mark unmeasured cells. Empty grids retain their shape.
+    A wholly unobserved field retains its nonfinite markers for the caller.
+    """
     import numpy as np
     import pandas as pd
 
-    if np.ma.isMaskedArray(grid) and np.ma.is_masked(grid):
-        raise ValueError("grid must not contain masked readings")
-    raw = grid.to_numpy() if isinstance(grid, pd.DataFrame) else np.asarray(grid, dtype=object)
-    if pd.api.types.infer_dtype(raw.ravel(), skipna=True) not in {
-        "integer", "floating", "mixed-integer-float", "decimal", "empty",
-    }:
-        raise ValueError("grid readings must be numeric measurements, not strings or booleans")
-    if isinstance(grid, pd.DataFrame):
-        return grid.to_numpy(dtype=float, na_value=np.nan)
-    return np.where(pd.isna(raw), np.nan, raw).astype(float, copy=False)
+    # Even an object cast can discard a row's mask or turn time into ticks.
+    if not isinstance(grid, (np.ndarray, pd.DataFrame, Sequence)):
+        raise ValueError("grid must be a frame, array or sequence of rows")
+    sequence = isinstance(grid, Sequence)
+    rows = grid if sequence else (grid,)
+    for row in rows:
+        if np.ma.is_masked(row):
+            raise ValueError("grid must not contain masked readings")
+        if isinstance(row, np.ndarray) and row.dtype.kind not in "iufO":
+            raise ValueError("grid readings must be real numbers")
+    raw = np.asarray(grid, dtype=object if sequence else None)
+    if raw.ndim != 2 and raw.shape != (0,):
+        raise ValueError("grid must be a rectangular array of readings")
+    if raw.dtype == object:
+        # Only normalise explicit nulls. pd.isna would also hide NaT and complex NaN.
+        raw = raw.copy()
+        for i, cell in enumerate(raw.flat):
+            if cell is None or cell is pd.NA:
+                raw.flat[i] = np.nan
+    values = validate.real_values("grid readings", raw)
+    # Characterization reports zero observations for a wholly nonfinite field.
+    # A partially measured field may contain gaps, but never infinite readings.
+    if np.isfinite(values).any():
+        validate.non_negative_values("grid readings", values[~np.isnan(values)])
+    return values
 
 
 def finite_number(block: dict, key: str, *, default=None, positive=True) -> float:

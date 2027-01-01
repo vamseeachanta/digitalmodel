@@ -1,1 +1,1 @@
-- Asset integrity screening rejects masked readings and inconsistent pit geometry, withholds pit strength based on Boolean row labels, and checks wall margins and Level 2 verdicts before field clearance.
+- Asset integrity screening rejects masked readings even in lists of rows, rejects inconsistent pit geometry, and withholds pit strength based on Boolean row labels. Field clearance checks the Level 1 margin against the measured minimum after the future corrosion allowance and requires any explicit Level 2 verdict to confirm acceptance.
