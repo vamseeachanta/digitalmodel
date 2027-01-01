@@ -135,13 +135,34 @@ def test_render_structured_report_complete_when_all_slots_filled(tmp_path):
 
     sk = diffraction_report_skeleton("ship")
     extra = {k: f"<p>{k}</p>" for k in sk.required_block_keys()}
+    from digitalmodel.hydrodynamics.diffraction.report_data_models import MeshQualityData
+
+    data = _report_data()
+    data.mesh_quality = MeshQualityData(panel_count=120, min_area=1, mean_area=1,
+                                        max_area=1, area_ratio=1)
     out_path = tmp_path / "ship_report.html"
     out, status = render_structured_report(
         "ship",
-        _report_data(),
+        data,
         provenance=Provenance(code_edition="test", units_system="SI", validated_path="screening").add("spec", "s.yml"),
         extra_blocks=extra,
         output_path=out_path,
     )
     assert out == out_path and out_path.exists()
     assert status.complete and status.missing_blocks == []
+
+
+def test_spar_requires_mesh_and_both_periods():
+    from digitalmodel.hydrodynamics.diffraction.report_catalog import render_structured_report
+
+    data = _report_data()
+    data.natural_periods = {"heave": None, "pitch": None}
+    keys = diffraction_report_skeleton("spar").required_block_keys()
+    _, status = render_structured_report(
+        "spar", data,
+        provenance=Provenance(code_edition="test", units_system="SI",
+                              validated_path="screening").add("spec", "s.yml"),
+        extra_blocks={k: "<p>supplied</p>" for k in keys
+                      if k not in ("mesh_quality", "natural_periods")},
+    )
+    assert set(status.missing_blocks) == {"mesh_quality", "natural_periods"}

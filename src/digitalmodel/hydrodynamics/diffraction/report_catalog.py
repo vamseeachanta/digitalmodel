@@ -293,7 +293,16 @@ def render_structured_report(
         include_plotlyjs=include_plotlyjs,
         extra_blocks=extra_blocks,
     )
-    status = skeleton.completeness(content, provenance=provenance)
+    # Descriptive HTML alone cannot establish a required engineering result.
+    from .report_builders_header import _finite
+
+    evidence = content.copy()
+    if report_data.mesh_quality is None:
+        evidence.pop("mesh_quality", None)
+    periods = report_data.natural_periods or {}
+    if not all(_finite(periods.get(key)) and periods[key] > 0 for key in ("heave", "pitch")):
+        evidence.pop("natural_periods", None)
+    status = skeleton.completeness(evidence, provenance=provenance)
     sections = skeleton.to_backbone().sections
     reads = ([report_data.source_file] if report_data.source_file
              else [source.identifier for source in provenance.sources])

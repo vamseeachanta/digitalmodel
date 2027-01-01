@@ -99,7 +99,10 @@ def _with_overwrite_default(cfg):
 
 # Routers that resolve relative ``output:`` paths against the working folder or
 # the checkout root rather than the embed root (#1142).
-_EMBED_OUTPUT_ROUTERS = frozenset({"fowt_mooring", "fpso_mooring", "fpso_mooring_full"})
+_EMBED_OUTPUT_ROUTERS = frozenset({
+    "fowt_mooring", "fpso_mooring", "fpso_mooring_full",
+    "floating_wind_economics", "floating_wind_sizing",
+})
 
 
 def _embedded_outputs(cfg_base, basename):

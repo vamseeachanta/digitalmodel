@@ -23,6 +23,7 @@ from digitalmodel.hydrodynamics.diffraction.report_data_models import (
     DiffractionReportData,
 )
 from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
+    _finite,
     _get_hull_type_note,
 )
 
@@ -66,7 +67,7 @@ def _build_stability_html(data: DiffractionReportData) -> str:
     stab_rows = []
     if data.gm_transverse is not None:
         gmt = data.gm_transverse
-        if not gmt == gmt or gmt in (float("inf"), float("-inf")):  # #5438: NaN is not OK
+        if not _finite(gmt):
             s, c = "NOT EVALUATED", "#7f8c8d"
         elif gmt <= 0:
             s, c = "UNSTABLE", "#e74c3c"
@@ -101,7 +102,7 @@ def _build_stability_html(data: DiffractionReportData) -> str:
     # Cross-check: GM_T approx KB + BM_T - KG
     crosscheck_html = ""
     if (data.kb is not None and data.bm_transverse is not None
-            and data.gm_transverse is not None and len(hs.centre_of_mass) >= 3):
+            and _finite(data.gm_transverse) and len(hs.centre_of_mass) >= 3):
         kg = hs.centre_of_mass[2]
         gm_check = data.kb + data.bm_transverse - kg
         diff = abs(gm_check - data.gm_transverse)
@@ -213,9 +214,9 @@ def _build_natural_periods_html(data: DiffractionReportData) -> str:
     rows = []
     for dof in DOF_NAMES:
         tn = np_data.get(dof)
-        if tn is not None:
-            fn = 1.0 / tn if tn > 0 else 0
-            wn = period_s_to_rad_per_s(tn) if tn > 0 else 0
+        if _finite(tn) and tn > 0:
+            fn = 1.0 / tn
+            wn = period_s_to_rad_per_s(tn)
             rows.append(
                 f"<tr><td>{dof.capitalize()}</td>"
                 f"<td>{tn:.3f}</td><td>{fn:.4f}</td><td>{wn:.4f}</td></tr>"
@@ -224,7 +225,9 @@ def _build_natural_periods_html(data: DiffractionReportData) -> str:
             rows.append(
                 f"<tr><td>{dof.capitalize()}</td>"
                 "<td colspan='3' style='text-align:center;color:#999;'>"
-                "Depends on mooring stiffness</td></tr>"
+                + ("Depends on mooring stiffness" if dof in ("surge", "sway", "yaw")
+                   else "Not evaluated (no valid period established)")
+                + "</td></tr>"
             )
 
     hull_note = _get_hull_type_note(data.hull_type, "natural_periods")

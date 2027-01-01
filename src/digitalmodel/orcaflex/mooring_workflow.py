@@ -23,6 +23,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from digitalmodel.common.validate import non_negative
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.mooring_design import MooringLineDesign, MooringLineSegment
 
@@ -31,6 +32,7 @@ class MooringMBLWorkflow:
     """Engine adapter for the mooring MBL pilot (NEW basename ``mooring_mbl``)."""
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
+        """Read a mooring design mapping with finite nonnegative dynamic tension in kN."""
         mbl_cfg = cfg.get("mooring_mbl_design")
         if not mbl_cfg:
             raise KeyError(
@@ -47,7 +49,7 @@ class MooringMBLWorkflow:
                             set(MooringLineSegment.model_fields))
         design = MooringLineDesign(**design_cfg)
         out = design.check_mbl_with_safety_factor(
-            float(mbl_cfg["max_tension_kn"]),
+            non_negative("max_tension_kn", mbl_cfg["max_tension_kn"]),
             condition=mbl_cfg.get("condition", "intact"),
             repo_root=_resolve_repo_root(mbl_cfg.get("repo_root")),
         )

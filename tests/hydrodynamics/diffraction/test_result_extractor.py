@@ -129,3 +129,28 @@ class TestExtractErrorCases:
 
         assert result.success is False
         assert "OrcFxAPI error" in result.error_message
+
+
+@pytest.mark.parametrize("status", [RunStatus.CANCELLED, RunStatus.COMPLETED])
+def test_stale_file_never_supersedes_run(tmp_path, status):
+    (tmp_path / "old.sim").touch()
+    current = tmp_path / "current_data.dat"
+    current.touch()
+    run = RunResult(status=status, output_dir=tmp_path, data_file=current, water_depth=50)
+    with patch("digitalmodel.hydrodynamics.diffraction.result_extractor.OrcaWaveConverter") as convert:
+        result = ResultExtractor().extract(run)
+        if status == RunStatus.CANCELLED:
+            assert not result.success
+            convert.assert_not_called()
+        else:
+            assert result.success and result.model_file == current
+            current.unlink()
+            assert not ResultExtractor().extract(run).success
+
+
+def test_completed_run_prefers_recorded_results(tmp_path, mock_diffraction_results):
+    (tmp_path / "old.sim").touch()
+    run = RunResult(status=RunStatus.COMPLETED, output_dir=tmp_path,
+                    diffraction_results=mock_diffraction_results)
+    result = ResultExtractor().extract(run)
+    assert result.success and result.results is mock_diffraction_results

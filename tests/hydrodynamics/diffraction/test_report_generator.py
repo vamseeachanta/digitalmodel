@@ -555,3 +555,212 @@ class TestValidationSanitySection:
                 self._data(), out, validation_report=validation_report
             )
         mock_validator.assert_not_called()
+
+
+def test_boolean_gm_cannot_approve_stability():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
+        _build_executive_summary_html,
+    )
+    from digitalmodel.hydrodynamics.diffraction.report_builders_hydrostatics import (
+        _build_stability_html,
+    )
+
+    with pytest.raises(ValueError, match="gm_transverse"):
+        DiffractionReportData(vessel_name="Box", gm_transverse=True)
+    data = DiffractionReportData(vessel_name="Box", hydrostatics=_make_hydrostatics())
+    data.gm_transverse = True
+    for build in (_build_executive_summary_html, _build_stability_html):
+        assert "NOT EVALUATED" in build(data)
+
+
+def test_mesh_ratio_derived_from_areas():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
+        _build_executive_summary_html,
+    )
+
+    mesh = MeshQualityData(panel_count=120, min_area=0.05, mean_area=0.5,
+                           max_area=1, area_ratio=1)
+    html = _build_executive_summary_html(DiffractionReportData(vessel_name="Box", mesh_quality=mesh))
+    assert "ratio 20.0" in html and "WARN" in html
+
+
+@pytest.mark.parametrize("minimum", [0, math.nan, -1])
+def test_invalid_panel_area(minimum):
+    with pytest.raises(ValueError, match="min_area"):
+        MeshQualityData(panel_count=200, min_area=minimum, mean_area=2, max_area=10, area_ratio=0)
+
+
+@pytest.mark.parametrize("period", [0, -1, math.nan, math.inf, None])
+def test_unresolved_roll_period(period):
+    from digitalmodel.hydrodynamics.diffraction.report_builders_hydrostatics import (
+        _build_natural_periods_html,
+    )
+
+    data = DiffractionReportData(vessel_name="Box", natural_periods={"roll": period})
+    row = _build_natural_periods_html(data).split("<td>Roll</td>")[1].split("</tr>")[0]
+    assert "not evaluated" in row.lower()
+    assert "mooring" not in row.lower() and "0.0000" not in row
+
+
+def test_cylinder_coupling_depends_on_origin():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import _get_hull_type_note
+
+    # Newman, JFM (2022), eq. 2.12, doi:10.1017/jfm.2022.709
+    note = _get_hull_type_note("cylinder", "coefficients")
+    assert "surge–pitch" in note and "sway–roll" in note and "origin" in note
+
+
+@pytest.mark.parametrize(("peak", "expected"), [(8, "1.000000 %"), (9, "not evaluated")])
+def test_optional_peak_damping(peak, expected):
+    from digitalmodel.hydrodynamics.diffraction.report_builders_responses import (
+        _build_roll_damping_html,
+    )
+
+    # B44 / (2 sqrt((I44+A44) C44)) = 200/20000 = 1%.
+    rd = RollDampingData(frequencies_rad_s=[math.pi / 4], periods_s=[8],
+                         roll_damping_percent_critical=[1], B_44=[200], A_44=[1000],
+                         C_44=10000, I_44=9000, peak_roll_rao_period=peak)
+    assert expected in _build_roll_damping_html(rd, "cdn")
+    warnings = generate_executive_warnings(DiffractionReportData(vessel_name="Box", roll_damping=rd))
+    assert any("damping" in warning.lower() for warning in warnings)
+
+
+@pytest.mark.parametrize("peak", [
+    math.inf, 0.0, -8.0, math.nan, True, np.bool_(True), None, np.ma.masked,
+    np.ma.array(1, mask=True), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid", np.full((2, 1), np.nan),
+])
+def test_invalid_peak_period_infers_no_resonance_damping(tmp_path, peak):
+    # Include the one-second sample that a boolean would select after a float cast.
+    first = peak if isinstance(peak, float) and not math.isnan(peak) else 1.0
+    rd = RollDampingData(frequencies_rad_s=[math.tau if first == 1 else 0, math.pi / 4],
+                         periods_s=[first, 8.0],
+                         roll_damping_percent_critical=[3.0, 1.0], B_44=[600.0, 200.0],
+                         A_44=[1000.0, 1000.0], C_44=10000.0, I_44=9000.0,
+                         peak_roll_rao_period=peak)
+    assert rd.peak_index is None and rd.peak_damping is None
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert "3.00% critical" not in row and ">OK<" not in row
+    assert "NOT EVALUATED" in row
+
+
+def test_integer_peak_selects_one_second_sample():
+    # 100 * 600 / (2 * sqrt((9000 + 1000) * 10000)) = 3% critical.
+    rd = RollDampingData(frequencies_rad_s=[math.tau, math.pi / 4], periods_s=[1, 8],
+                         roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                         A_44=[1000, 1000], C_44=10000, I_44=9000,
+                         peak_roll_rao_period=np.int32(1))
+    assert rd.peak_index == 0 and rd.peak_damping == 3
+
+
+def test_unvalidated_peak_update_cannot_select_sample():
+    rd = RollDampingData(frequencies_rad_s=[math.tau], periods_s=[1],
+                         roll_damping_percent_critical=[3], B_44=[600],
+                         A_44=[1000], C_44=10000, I_44=9000)
+    # Pydantic copies with updates skip field validation.
+    updated = rd.model_copy(update={"peak_roll_rao_period": True})
+    assert updated.peak_damping is None
+
+
+@pytest.mark.parametrize("period", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), None, np.nan,
+    np.inf, 0, -1, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid",
+])
+def test_invalid_sample_period_cannot_certify_damping(tmp_path, period):
+    # The actual samples are at two and eight seconds. Neither is at one second.
+    rd = RollDampingData(frequencies_rad_s=[math.pi, math.pi / 4], periods_s=[period, np.int32(8)],
+                         roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                         A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=1)
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert "NOT EVALUATED" in row and "3.00% critical" not in row
+    assert rd.peak_index is None and rd.peak_damping is None
+    # A missing sample must not shift the index of the valid 200/20000 = 1% sample.
+    assert rd.model_copy(update={"peak_roll_rao_period": 8}).peak_damping == 1
+    assert rd.model_copy(update={"periods_s": [period, 8]}).peak_index is None
+
+
+@pytest.mark.parametrize("periods", [{1: 2, 8: 8}, "18", None, True])
+def test_roll_sample_column_requires_a_sequence(periods):
+    with pytest.raises(ValueError, match="periods_s"):
+        RollDampingData(frequencies_rad_s=[math.pi, math.pi / 4], periods_s=periods,
+                        roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+                        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=1)
+
+
+@pytest.mark.parametrize(("frequencies", "periods", "expected"), [
+    ([math.pi, math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([math.pi, math.pi / 4], [8, 8], "NOT EVALUATED"),
+    ([math.pi / 4, math.pi / 4], [8, 8], "NOT EVALUATED"),
+    ([math.pi / 4, math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([math.pi / 4], [8, 2], "NOT EVALUATED"),
+    ([], [8, 2], "NOT EVALUATED"),
+    ([math.pi, math.pi / 4], [2, np.int32(8)], "LOW"),
+])
+def test_roll_verdict_needs_unique_paired_sample(tmp_path, frequencies, periods, expected):
+    # Synthetic critical damping = 2 * sqrt((9000 + 1000) * 10000) = 20000.
+    # At T = 8 s, omega = 2*pi/8 rad/s and B44 = 200, hence 1% critical.
+    rd = RollDampingData(
+        frequencies_rad_s=frequencies, periods_s=periods,
+        roll_damping_percent_critical=[3, 1], B_44=[600, 200],
+        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=np.int32(8),
+    )
+    html = generate_diffraction_report(
+        DiffractionReportData(vessel_name="Box", roll_damping=rd), tmp_path / "r.html"
+    ).read_text(encoding="utf-8")
+    row = html.split("Roll Damping at Resonance")[1].split("</tr>")[0]
+    assert f">{expected}<" in row
+    if expected == "LOW":
+        assert "1.00% critical" in row and rd.peak_index == 1
+    else:
+        assert rd.peak_index is None and rd.peak_damping is None
+        assert "3.000000 %" not in html
+
+
+@pytest.mark.parametrize("frequency", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), None,
+    np.nan, np.inf, 0, -1, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    1 + 0j, "1", "invalid",
+])
+def test_invalid_frequency_cannot_select_one_radian_sample(frequency):
+    rd = RollDampingData(
+        frequencies_rad_s=[frequency], periods_s=[math.tau],
+        roll_damping_percent_critical=[3], B_44=[600], A_44=[1000],
+        C_44=10000, I_44=9000, peak_roll_rao_period=math.tau,
+    )
+    assert rd.peak_damping is None
+    assert rd.model_copy(update={"frequencies_rad_s": [frequency]}).peak_index is None
+    assert rd.model_copy(update={"frequencies_rad_s": [np.int32(1)]}).peak_damping == 3
+
+
+@pytest.mark.parametrize("damping", [
+    [3], [True, 1], [np.bool_(True), 1], [np.ma.masked, 1], [None, 1],
+    [np.nan, 1], [np.inf, 1], [np.timedelta64(3, "s"), 1],
+    [np.datetime64("2026-01-01"), 1], [3 + 0j, 1], ["3", 1], ["invalid", 1],
+])
+def test_roll_inference_requires_aligned_finite_damping(damping):
+    rd = RollDampingData(
+        frequencies_rad_s=[math.pi, math.pi / 4], periods_s=[2, 8],
+        roll_damping_percent_critical=damping, B_44=[600, 200],
+        A_44=[1000, 1000], C_44=10000, I_44=9000, peak_roll_rao_period=2,
+    )
+    assert rd.peak_damping is None
+    assert rd.model_copy(update={"roll_damping_percent_critical": damping}).peak_damping is None
+
+
+@pytest.mark.parametrize("supplied", [True, np.bool_(True), np.ma.masked, np.nan,
+                                      np.timedelta64(3, "s"), np.datetime64("2026-01-01"),
+                                      3 + 0j, "3", "invalid"])
+def test_invalid_supplied_damping_cannot_fall_back_to_inference(supplied):
+    rd = RollDampingData(
+        frequencies_rad_s=[math.pi], periods_s=[2],
+        roll_damping_percent_critical=[3], B_44=[600], A_44=[1000],
+        C_44=10000, I_44=9000, peak_roll_rao_period=2, zeta_at_peak=supplied,
+    )
+    assert rd.peak_damping is None

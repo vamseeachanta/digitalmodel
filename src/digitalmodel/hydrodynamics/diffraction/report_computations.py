@@ -169,28 +169,35 @@ def _bracketed_natural_frequency(
 ) -> Optional[float]:
     """Return the lowest omega in the grid range with omega^2 (M+A) = C.
 
-    The residual r(omega) = omega^2 - C / (M + A(omega)) is evaluated with
-    A(omega) linearly interpolated; a root is accepted only where r changes
-    sign (or is zero) within the grid. Returns None otherwise.
+    Split each cubic residual at its positive stationary point so two
+    crossings within one sample interval cannot hide the first root.
     """
     if not (np.all(np.isfinite(freq)) and np.all(np.isfinite(a_ii))):
         return None
     order = np.argsort(freq)
     w, a = freq[order], a_ii[order]
-    # A zero-frequency sample is valid: r(0) = -C / (M + A(0)). Only a
-    # negative frequency is refused.
+    # A zero-frequency sample is valid, with residual -C.
     if w[0] < 0 or np.any(m_ii + a <= 0):
         return None
 
     def residual(omega: float) -> float:
-        return omega ** 2 - c_ii / (m_ii + float(np.interp(omega, w, a)))
+        return omega ** 2 * (m_ii + float(np.interp(omega, w, a))) - c_ii
 
-    r = np.array([residual(float(x)) for x in w])
-    for k in range(len(w)):
-        if r[k] == 0.0:
-            return float(w[k])
-        if k + 1 < len(w) and r[k] * r[k + 1] < 0.0:
-            lo, hi = float(w[k]), float(w[k + 1])
+    # With M+A = b + slope*w, the derivative is w*(2*b + 3*slope*w).
+    nodes = [float(w[0])]
+    for left, right, a0, a1 in zip(w, w[1:], a, a[1:]):
+        if right > left and a1 < a0:
+            slope = (a1 - a0) / (right - left)
+            turning = (2 / 3) * (left - (m_ii + a0) / slope)
+            if left < turning < right:
+                nodes.append(float(turning))
+        nodes.append(float(right))
+    r = [residual(x) for x in nodes]
+    for k, node in enumerate(nodes):
+        if abs(r[k]) <= 8 * math.ulp(c_ii):
+            return node
+        if k + 1 < len(nodes) and r[k] * r[k + 1] < 0.0:
+            lo, hi = node, nodes[k + 1]
             r_lo = r[k]
             for _ in range(100):
                 mid = 0.5 * (lo + hi)
@@ -260,33 +267,16 @@ def compute_coupling_significance(
     """
     result: Dict[str, float] = {}
 
-    if added_mass_full is None:
-        return result
-
-    # added_mass_full shape: (nfreq, 6, 6)
-    for i in range(6):
-        for j in range(6):
-            if i == j:
-                continue
-            off_diag = np.abs(added_mass_full[:, i, j])
-            diag_i = np.abs(added_mass_full[:, i, i])
-            diag_j = np.abs(added_mass_full[:, j, j])
-            denominator = np.maximum(diag_i, diag_j)
-            denominator = np.where(denominator < 1e-30, 1e-30, denominator)
-            ratio = off_diag / denominator
-            max_ratio = float(np.max(ratio))
-            if max_ratio > 0.05:
-                key = f"A_{i+1}{j+1}"
-                result[key] = round(max_ratio, 4)
-
-    if damping_full is not None:
+    for prefix, matrix in (("A", added_mass_full), ("B", damping_full)):
+        if matrix is None:
+            continue
         for i in range(6):
             for j in range(6):
                 if i == j:
                     continue
-                off_diag = np.abs(damping_full[:, i, j])
-                diag_i = np.abs(damping_full[:, i, i])
-                diag_j = np.abs(damping_full[:, j, j])
+                off_diag = np.abs(matrix[:, i, j])
+                diag_i = np.abs(matrix[:, i, i])
+                diag_j = np.abs(matrix[:, j, j])
                 denominator = np.maximum(diag_i, diag_j)
                 denominator = np.where(
                     denominator < 1e-30, 1e-30, denominator
@@ -294,7 +284,7 @@ def compute_coupling_significance(
                 ratio = off_diag / denominator
                 max_ratio = float(np.max(ratio))
                 if max_ratio > 0.05:
-                    key = f"B_{i+1}{j+1}"
+                    key = f"{prefix}_{i+1}{j+1}"
                     result[key] = round(max_ratio, 4)
 
     return result
@@ -312,7 +302,7 @@ def generate_executive_warnings(
     # GM check. A missing or non-finite GM_T is reported as not evaluated
     # rather than silently skipping the stability warnings (D2-08).
     gm_t = report_data.gm_transverse
-    if gm_t is None or not math.isfinite(gm_t):
+    if gm_t is None or isinstance(gm_t, bool) or not math.isfinite(gm_t):
         warnings.append(
             f"NOT_EVALUATED: GM_T is not established (value {gm_t!r}); "
             "the static roll stability check was not performed."
@@ -351,10 +341,11 @@ def generate_executive_warnings(
     # Roll damping
     if (
         report_data.roll_damping
-        and report_data.roll_damping.zeta_at_peak is not None
+        and (report_data.roll_damping.zeta_at_peak is not None
+             or report_data.roll_damping.peak_roll_rao_period is not None)
     ):
-        zeta = report_data.roll_damping.zeta_at_peak
-        if not math.isfinite(zeta):
+        zeta = report_data.roll_damping.peak_damping
+        if zeta is None or not math.isfinite(zeta):
             warnings.append(
                 f"NOT_EVALUATED: radiation roll damping at resonance is not "
                 f"established (zeta = {zeta!r}); the low-damping check was "

@@ -22,7 +22,7 @@ from digitalmodel.hydrodynamics.diffraction.report_data_models import (
     RollDampingData,
 )
 from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
-    _find_closest_idx,
+    _finite,
 )
 
 
@@ -143,7 +143,8 @@ def _build_roll_damping_html(rd: RollDampingData, include_plotlyjs: str) -> str:
     ))
 
     # Annotate peak roll RAO period
-    if rd.peak_roll_rao_period and rd.zeta_at_peak is not None:
+    zeta = rd.peak_damping
+    if rd.peak_roll_rao_period and _finite(zeta):
         fig.add_vline(
             x=rd.peak_roll_rao_period,
             line_dash="dash",
@@ -151,7 +152,7 @@ def _build_roll_damping_html(rd: RollDampingData, include_plotlyjs: str) -> str:
             line_width=2,
             annotation_text=(
                 f"Peak Roll RAO: T={rd.peak_roll_rao_period:.2f}s"
-                f"\nζ={rd.zeta_at_peak:.4f}%"
+                f"\nζ={zeta:.4f}%"
             ),
             annotation_position="top right",
             annotation_font_size=11,
@@ -176,7 +177,13 @@ def _build_roll_damping_html(rd: RollDampingData, include_plotlyjs: str) -> str:
     # Key values table
     peak_row = ""
     if rd.peak_roll_rao_period:
-        peak_idx = _find_closest_idx(rd.periods_s, rd.peak_roll_rao_period)
+        def sampled(values):
+            idx = rd.peak_index
+            if idx is None or idx >= len(values) or not _finite(values[idx]):
+                return "not evaluated"
+            return f"{values[idx]:.6f}"
+
+        damping = f"{zeta:.6f} %" if _finite(zeta) else "not evaluated"
         peak_row = f"""\
       <tr class="highlight">
         <td>Peak Roll RAO Period (T_peak)</td>
@@ -184,15 +191,15 @@ def _build_roll_damping_html(rd: RollDampingData, include_plotlyjs: str) -> str:
       </tr>
       <tr class="highlight">
         <td>ζ at T_peak</td>
-        <td>{rd.zeta_at_peak:.6f} %</td>
+        <td>{damping}</td>
       </tr>
       <tr>
         <td>B_44 at T_peak</td>
-        <td>{rd.B_44[peak_idx]:.6f}</td>
+        <td>{sampled(rd.B_44)}</td>
       </tr>
       <tr>
         <td>A_44 at T_peak</td>
-        <td>{rd.A_44[peak_idx]:.6f}</td>
+        <td>{sampled(rd.A_44)}</td>
       </tr>"""
 
     return f"""\

@@ -38,7 +38,9 @@ def execution(tmp_path, monkeypatch):
     module.engine = engine
     monkeypatch.setitem(sys.modules, "digitalmodel.engine", module)
     monkeypatch.setattr(runner.tempfile, "mkdtemp", lambda **kwargs: str(root))
-    monkeypatch.setattr(runner, "extract_result", lambda *args: ({"value": "fixture"}, []))
+    output = {"basename": "partial.txt", "sha256": hashlib.sha256(b"partial evidence").hexdigest()}
+    payload = {"kind": "files", "outputs": [output]}
+    monkeypatch.setattr(runner, "extract_result", lambda *args: (payload, []))
     return root, cfg, module
 
 
@@ -81,7 +83,7 @@ def test_failure_preserves_original_exception_inputs_and_partial_files(execution
 def test_success_removes_temporary_evidence_root(execution):
     root, cfg, _ = execution
     payload, warnings, digest = runner._run_once(cfg, ResultLocator())
-    assert payload == {"value": "fixture"}
+    assert payload["outputs"][0]["basename"] == "partial.txt"
     assert warnings == []
     assert digest
     assert not root.exists()
@@ -225,3 +227,23 @@ def test_failure_digest_binds_saved_bytes_without_reserializing(execution, monke
     assert envelope.provenance["input_hash"] == record["input_hash"] == hashlib.sha256(saved).hexdigest()
     assert json.loads(saved) == {"basename": "synthetic", "setting": "fixture"}
     assert serializations == ["fixture"]
+
+
+def test_absent_declared_result_fails_before_hashing(execution, monkeypatch):
+    root, cfg, _ = execution
+    monkeypatch.setattr(runner, "extract_result",
+                        lambda *args: ({"kind": "in_memory", "value": None}, []))
+    with pytest.raises(ValueError, match="mooring_mbl"):
+        runner._run_once(cfg, ResultLocator(kind="in_memory", key="mooring_mbl"))
+    assert (root / ".workflow-evidence" / "failure.json").exists()
+
+
+@pytest.mark.parametrize("payload", [{"kind": "files", "outputs": []}, {"kind": "files"}])
+def test_missing_file_results_fail_before_hashing(execution, monkeypatch, payload):
+    root, cfg, _ = execution
+    monkeypatch.setattr(runner, "extract_result", lambda *args: (payload, []))
+    monkeypatch.setattr(runner, "result_hash", lambda _: pytest.fail("hashed missing files"))
+    with pytest.raises(ValueError, match="file"):
+        runner._run_once(cfg, ResultLocator())
+    record = json.loads((root / ".workflow-evidence" / "failure.json").read_text())
+    assert record["phase"] == "extraction"

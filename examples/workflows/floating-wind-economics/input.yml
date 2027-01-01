@@ -5,6 +5,8 @@
 #
 # Public references only (Wood/Whooley 2021, NREL 2019, ORE Catapult); no client data.
 basename: floating_wind_economics
+default:
+  log_level: INFO
 
 floating_wind_economics:
   project:

@@ -13,11 +13,14 @@ only and does not change validation or serialization behaviour.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from functools import partial
+from typing import Annotated, Any, Dict, List, Optional
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field, StrictFloat, model_validator
 
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.reporting import ReportDataModel
 
 DOF_NAMES = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
@@ -48,24 +51,79 @@ class HydrostaticData(ReportDataModel):
         arbitrary_types_allowed = True
 
 
+def validate_roll_sample(value: object, *, damping: bool = False) -> Optional[float]:
+    """Keep finite real percentages or positive seconds and rad/s at their row."""
+    try:
+        if damping:
+            return finite("roll damping percent", value)
+        return positive("roll period or angular frequency", value)
+    except (TypeError, ValueError):
+        # A supplied invalid percentage must not look like an omitted peak.
+        return math.nan if damping else None
+
+
+# Validate each sample before float coercion, preserving its damping index.
+_RollCoordinate = Annotated[Optional[float], BeforeValidator(validate_roll_sample)]
+_RollPercent = Annotated[
+    float, BeforeValidator(partial(validate_roll_sample, damping=True))
+]
+
+
 class RollDampingData(ReportDataModel):
     """Roll critical damping analysis data."""
 
-    frequencies_rad_s: List[float]
-    periods_s: List[float]
-    roll_damping_percent_critical: List[float] = Field(
+    frequencies_rad_s: List[_RollCoordinate]
+    periods_s: List[_RollCoordinate]
+    roll_damping_percent_critical: List[_RollPercent] = Field(
         description="B_44 as % of critical damping vs frequency"
     )
     B_44: List[float] = Field(description="Roll radiation damping vs frequency")
     A_44: List[float] = Field(description="Roll added mass vs frequency")
     C_44: float = Field(description="Hydrostatic restoring C(4,4)")
     I_44: float = Field(description="Roll moment of inertia I(4,4)")
-    peak_roll_rao_period: Optional[float] = Field(
+    peak_roll_rao_period: _RollCoordinate = Field(
         None, description="Period of peak roll RAO (s)"
     )
-    zeta_at_peak: Optional[float] = Field(
+    zeta_at_peak: Optional[_RollPercent] = Field(
         None, description="Critical damping ratio at peak roll RAO period"
     )
+
+    @property
+    def peak_index(self) -> Optional[int]:
+        """Require one positive, finite peak pair with omega * T = 2*pi."""
+        # model_copy(update=...) can bypass the field validators.
+        peak = validate_roll_sample(self.peak_roll_rao_period)
+        if peak is None or len(self.periods_s) != len(self.frequencies_rad_s):
+            return None
+        match = None
+        for index, (sample, omega) in enumerate(zip(self.periods_s, self.frequencies_rad_s)):
+            period = validate_roll_sample(sample)
+            frequency = validate_roll_sample(omega)
+            if period is not None and frequency is not None:
+                if not math.isclose(period * frequency, math.tau):
+                    return None
+            at_period = period is not None and math.isclose(period, peak)
+            at_frequency = frequency is not None and math.isclose(frequency * peak, math.tau)
+            if at_period != at_frequency or (at_period and match is not None):
+                return None
+            if at_period:
+                match = index
+        return match
+
+    @property
+    def peak_damping(self) -> Optional[float]:
+        """Use a finite supplied percentage or a uniquely aligned finite sample."""
+        value = self.zeta_at_peak
+        if value is None:
+            index = self.peak_index
+            samples = self.roll_damping_percent_critical
+            if index is None or len(samples) != len(self.periods_s):
+                return None
+            value = samples[index]
+        try:
+            return finite("peak roll damping percent", value)
+        except (TypeError, ValueError):
+            return None
 
     class Config:
         arbitrary_types_allowed = True
@@ -92,12 +150,19 @@ class LoadRAOData(ReportDataModel):
 class MeshQualityData(ReportDataModel):
     """Panel mesh quality summary."""
 
-    panel_count: int
-    mean_area: float
-    min_area: float
-    max_area: float
+    panel_count: int = Field(gt=0)
+    mean_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
+    min_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
+    max_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
     area_ratio: float = Field(description="max_area / min_area")
     vertex_count: Optional[int] = None
+
+    @model_validator(mode="after")
+    def derive_area_ratio(self) -> "MeshQualityData":
+        if self.min_area > self.max_area:
+            raise ValueError("min_area exceeds max_area")
+        self.area_ratio = self.max_area / self.min_area
+        return self
 
     class Config:
         arbitrary_types_allowed = True
@@ -139,8 +204,8 @@ class DiffractionReportData(ReportDataModel):
     infinite_freq_added_mass: Optional[List[List[float]]] = None
 
     # Stability (computed from hydrostatics)
-    gm_transverse: Optional[float] = None       # metres
-    gm_longitudinal: Optional[float] = None     # metres
+    gm_transverse: Optional[StrictFloat] = None       # metres
+    gm_longitudinal: Optional[StrictFloat] = None     # metres
     bm_transverse: Optional[float] = None       # metres
     bm_longitudinal: Optional[float] = None     # metres
     kb: Optional[float] = None                  # metres
@@ -148,7 +213,7 @@ class DiffractionReportData(ReportDataModel):
     radii_of_gyration: Optional[Dict[str, Optional[float]]] = None
 
     # Natural periods (computed from restoring + inertia + added mass)
-    natural_periods: Optional[Dict[str, Optional[float]]] = None
+    natural_periods: Optional[Dict[str, Optional[StrictFloat]]] = None
 
     # Peak responses (from RAO scan)
     peak_responses: Optional[Dict[str, Dict[str, Any]]] = None

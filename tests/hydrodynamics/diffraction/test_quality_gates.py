@@ -149,6 +149,8 @@ class TestGateVerdicts:
         ("text", "message"),
         [
             ("not a panel mesh\n", "fewer than 4 lines"),
+            (_zone(rinner="inf"), "line 2"),
+            (_zone(record="0 0 nan 0 1 1 0 1"), "non-finite"),
             (_zone(rinner="x"), "line 2 must be 'RINNER'"),
             (_zone(counts="1 x"), "line 3 must be 'NPF NTCL'"),
             (SAMPLE_GDF.read_text(), "line 4 must be 'NAL DELR NCIRE NGSP'"),
