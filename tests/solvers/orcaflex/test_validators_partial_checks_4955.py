@@ -6,9 +6,11 @@ No licensed solver is used; OrcFxAPI is replaced by stand-in objects.
 from __future__ import annotations
 
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from loguru import logger
 
@@ -309,6 +311,8 @@ def _wave_edit_result(tmp_path, train, edits, reference_tp, layout="one", *, suf
 
     validator = Level3PhysicalValidator(_config(tmp_path))
     limits = {
+        "operating_hs": ParameterRange("hs", 1, 3, "synthetic", ""),
+        "operating_surface_current": ParameterRange("current", 0, 2, "synthetic", ""),
         "operating_tp": ParameterRange("tp", 5, 12, "synthetic", ""),
         "operating_wind_speed": ParameterRange("wind", 0, 20, "synthetic", ""),
     }
@@ -346,6 +350,139 @@ _JONSWAP_14 = [
     "WaveType: JONSWAP", "WaveJONSWAPParameters: Partially specified",
     "WaveGamma: 3.3", "WaveHs: 2", "WaveTp: 14",
 ]
+
+
+def test_invalid_wind_without_tp_reference_is_still_incomplete(tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import (
+        CALMBuoyReferenceData, ParameterRange,
+    )
+
+    validator = Level3PhysicalValidator(_config(tmp_path))
+    validator.data_loader.load_all = lambda: CALMBuoyReferenceData(
+        {"buoy_diameter": ParameterRange("diameter", 1, 3, "synthetic", "")},
+        {"operating_wind_speed": ParameterRange("wind", 0, 20, "synthetic", "")},
+        {}, {}, {},
+    )
+    model = tmp_path / "base.yml"
+    model.write_text("Buoy: {OuterDiameter: 2}\nEnvironment: {WindSpeed: .nan}\n")
+    result = validator.validate(model)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert len(result.hull_geometry_checks) == 1
+    assert not result.metocean_checks
+    assert any("WindSpeed" in note for note in result.not_checked)
+
+
+def test_environment_requires_a_model_mapping(tmp_path):
+    model = tmp_path / "base.yml"
+    model.write_text("- Environment: {WaveHs: 6, WaveTp: 8}\n")
+    assert Level3PhysicalValidator(_config(tmp_path)).validate(model).status == ValidationStatus.FAIL
+
+
+@pytest.mark.parametrize("train", [_ISSC_14, _JONSWAP_14])
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
+def test_height_and_period_use_the_same_train_edits(tmp_path, train, layout):
+    result, checks = _wave_edit_result(
+        tmp_path, train, ["WaveHs: 6", "WaveTp: 8"], 8, layout)
+    assert result.status == ValidationStatus.WARN
+    assert checks["operating_hs"] == "6.00"
+    assert checks["operating_tp"] == "8.00"
+    assert not result.project_comparison_checks
+    assert not result.not_checked
+
+
+def test_one_train_accepts_numpy_integers_without_inventing_missing_height(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex.modular_input_validation import level_3_physical as physical
+
+    read = physical._load_pairs
+
+    def with_edits(path):
+        pairs = read(path)
+        pairs[0][1].extend([
+            ("NumberOfWaveTrains", np.int32(1)), ("SelectedWaveIndex", np.int32(1)),
+            ("WindSpeed", np.int32(0)), ("WaveTp", np.int32(8)),
+        ])
+        return pairs
+
+    monkeypatch.setattr(physical, "_load_pairs", with_edits)
+    result, checks = _wave_edit_result(tmp_path, ["WaveType: ISSC", "WaveTp: 14"], [], 8)
+    assert checks == {"operating_wind_speed": "0.00", "operating_tp": "8.00"}
+    assert not result.project_comparison_checks
+
+
+@pytest.mark.parametrize("at_root", [False, True])
+@pytest.mark.parametrize("edit, parameter, expected", [
+    ("WaveHs: 6", "operating_hs", "6.00"),
+    ("WindSpeed: 30", "operating_wind_speed", "30.00"),
+    ("RefCurrentSpeed: 3", "operating_surface_current", "3.00"),
+])
+def test_direct_include_updates_environment_with_tp(tmp_path, at_root, edit, parameter, expected):
+    part = f"{edit}\nWaveTp: 8\n"
+    if at_root:
+        part = f"Environment:\n  {edit}\n  WaveTp: 8\n"
+    (tmp_path / "last.yml").write_text(part)
+    indent = "" if at_root else "  "
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, [], 8, suffix=f"{indent}IncludeFile: last.yml\n")
+    assert result.status == ValidationStatus.WARN
+    assert checks[parameter] == expected
+    assert checks["operating_tp"] == "8.00"
+    assert ("wave_tp_sea" in checks) == (parameter != "operating_hs")
+
+
+@pytest.mark.parametrize("selection", [
+    ["NumberOfWaveTrains: 2", "WaveName[2]: Swell", "SelectedWave: Swell"],
+    ["NumberOfWaveTrains: 2"],  # the new train is automatically selected
+    ["WaveName[2]: Swell"],
+    ["SelectedWaveIndex: 2"],
+    ["SelectedWave: Swell"],
+])
+def test_ambiguous_wave_target_cannot_overwrite_first_train(tmp_path, selection):
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, selection + ["WaveType: ISSC", "WaveHs: 2", "WaveTp: 8"], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert any(selection[0].split(":")[0] in note for note in result.not_checked)
+
+
+@pytest.mark.parametrize("train", [_ISSC_14, _JONSWAP_14])
+@pytest.mark.parametrize("key", ["WaveFm", "Wavefm"])
+def test_frequency_supersedes_tp_until_next_explicit_peak(tmp_path, train, key):
+    # The assumed peak frequency implies 1 / 0.0625 = 16 s, above 12 s.
+    edits = ["WaveTp: 8", f"{key}: 0.0625"]
+    result, checks = _wave_edit_result(tmp_path, train, edits, 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum(key in note for note in result.not_checked) == 2
+
+    result, checks = _wave_edit_result(
+        tmp_path, train, edits + ["WaveTp: 9"], 9, "edits_included")
+    assert result.status == ValidationStatus.PASS
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "9.00"
+
+
+@pytest.mark.parametrize("key", [
+    "WaveHs", "WindSpeed", "RefCurrentSpeed", "SurfaceCurrentSpeed", "WaveFm",
+    "NumberOfWaveTrains", "SelectedWaveIndex",
+])
+def test_environment_rejects_invalid_scalars(tmp_path, monkeypatch, key):
+    from digitalmodel.solvers.orcaflex.modular_input_validation import level_3_physical as physical
+
+    # Inject scalar types that the safe YAML loader cannot produce by itself.
+    read = physical._load_pairs
+
+    def with_edit(path):
+        pairs = read(path)
+        pairs[0][1].append((key, value))
+        return pairs
+
+    monkeypatch.setattr(physical, "_load_pairs", with_edit)
+    for value in (np.nan, None, True, np.bool_(True), np.ma.masked, np.timedelta64(1, "s"),
+                  np.datetime64("2026-01-01"), timedelta(seconds=1), datetime(2026, 1, 1),
+                  1 + 0j, "bad", -1):
+        result, checks = _wave_edit_result(tmp_path, _ISSC_14, ["WaveTp: 8"], 8)
+        assert result.status == ValidationStatus.INCOMPLETE, (key, value)
+        assert not result.project_comparison_checks
+        assert any(key in note for note in result.not_checked)
 
 
 @pytest.mark.parametrize("at_root", [False, True])

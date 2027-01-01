@@ -110,7 +110,7 @@ class Level3PhysicalValidator:
         # Checks that could not run in the last validate() call, with the
         # reason (#4955).  Copied to Level3Result.not_checked.
         self.last_not_checked: List[str] = []
-        # Why the last period edit withholds both Tp checks, if it does.
+        # Why the environment assignments withhold both Tp checks, if they do.
         self._tp_withheld: Optional[str] = None
 
     def validate(self, file_path: Path) -> Level3Result:
@@ -118,7 +118,7 @@ class Level3PhysicalValidator:
         Run Level 3 physical consistency validation.
 
         Args:
-            file_path: Path to YAML file
+            file_path: Path to a nonempty YAML model mapping
 
         Returns:
             Level3Result with validation findings
@@ -149,7 +149,10 @@ class Level3PhysicalValidator:
         )
         result.hull_geometry_checks.extend(hull_checks)
 
-        # Validate metocean parameters
+        # Both comparisons must see the same ordered environment inputs.
+        merged_content["Environment"], self._tp_withheld = _comparison_environment(
+            file_path, merged_content
+        )
         metocean_checks = self._validate_metocean(
             merged_content,
             reference_data.metocean
@@ -188,6 +191,9 @@ class Level3PhysicalValidator:
             elif check.severity == Severity.WARNING:
                 result.warnings += 1
 
+        # A missing Tp reference must not hide an invalid environment edit.
+        if self._tp_withheld and not merged_content["Environment"] and not self.last_not_checked:
+            self.last_not_checked.append(f"Environment incomplete: {self._tp_withheld}")
         result.not_checked = list(self.last_not_checked)
 
         # Determine overall status.  Content that could not be read, or a
@@ -207,18 +213,13 @@ class Level3PhysicalValidator:
         return result
 
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
-        """
-        Load YAML file and merge all includefiles.
+        """Load a nonempty YAML mapping from the supplied path.
 
-        Args:
-            file_path: Path to base YAML file
-
-        Returns:
-            Merged YAML content dictionary
+        Merge direct includes for physical checks. Environment comparisons
+        read the ordered assignments separately, including repeated keys.
         """
-        # Load base file
         valid, base_content, error = load_yaml_file(file_path)
-        if not valid or not base_content:
+        if not valid or not isinstance(base_content, dict) or not base_content:
             return None
 
         includefiles = extract_includefiles(base_content)
@@ -256,7 +257,6 @@ class Level3PhysicalValidator:
                         "its parameters were not checked"
                     )
 
-        self._tp_withheld = _resolve_wave_period(merged, file_path)
         return merged
 
     def _validate_hull_geometry(
@@ -727,11 +727,11 @@ def _load_pairs(path: Path) -> Any:
         return None
 
 
-def _wave_period_events(file_path: Path) -> List[tuple]:
-    """Read one YAML model's wave fields in order, preserving repeated keys.
+def _environment_events(file_path: Path) -> List[tuple]:
+    """Read Environment assignments from a YAML path in order, preserving repeats.
 
     A direct include supplies a mapping at the point where it appears.
-    Refuse unresolved or nested includes instead of guessing the final Tp.
+    Refuse unresolved or nested includes and ambiguous wave train lists.
     """
     def items(mapping, included=False):
         if not isinstance(mapping, _Pairs):
@@ -741,7 +741,7 @@ def _wave_period_events(file_path: Path) -> List[tuple]:
                 yield key, value, included
                 continue
             if included or not isinstance(value, str) or not value.strip():
-                raise ValueError("cannot establish wave period order through IncludeFile")
+                raise ValueError("cannot establish environment inputs through IncludeFile")
             part = _load_pairs(resolve_include_path(file_path, value))
             if not isinstance(part, _Pairs):
                 raise ValueError(f"cannot read IncludeFile {value} as a mapping")
@@ -752,64 +752,70 @@ def _wave_period_events(file_path: Path) -> List[tuple]:
         if section != "Environment":
             continue
         for key, value, in_part in items(content, included):
+            events.append((key, value))
             if key == "WaveTrains":
-                events.clear()
-                if (type(value) is list and len(value) == 1
-                        and isinstance(value[0], _Pairs)):
-                    events.extend((k, v) for k, v, _ in items(value[0], in_part))
-            else:
-                events.append((key, value))
+                if type(value) is not list or len(value) != 1 or not isinstance(value[0], _Pairs):
+                    raise ValueError("cannot identify a single train in WaveTrains")
+                events.extend((k, v) for k, v, _ in items(value[0], in_part))
     return events
 
 
-def _resolve_wave_period(merged: Dict, file_path: Path) -> Optional[str]:
-    """Resolve the peak period in a merged single-train YAML model.
+def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Optional[str]]:
+    """Project one YAML model into the inputs for both environment comparisons.
 
-    Periods and gamma must be finite positive real scalars. A later Tz
-    supersedes Tp. Only partially specified JONSWAP keeps Tz and updates
-    Tp on a gamma edit. Fully specified JONSWAP takes Tp as an input.
+    Keep the existing first-train lookup for explicit multi-train lists. For a
+    flat or single-train model, all checked inputs come from the ordered file.
+    Heights and speeds are nonnegative, periods, frequency and gamma positive.
+    Count and index must equal one. A named selection must match the train.
+    Names, wave type and parameter mode must be nonempty text.
     """
-    env = _extract_path(merged, "Environment")
-    if not isinstance(env, dict):
-        return None
-    trains = env.get("WaveTrains", [env])
-    if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
-        return None
-    train = trains[0]
+    env = merged.get("Environment")
+    trains = env.get("WaveTrains") if isinstance(env, dict) else None
+    if isinstance(trains, list) and len(trains) > 1:
+        return env, None
 
-    wave_type = mode = last = None
+    inputs = {}
+    wave = {}
+    reason = None
     try:
-        for key, value in _wave_period_events(file_path):
-            if key == "WaveType":
-                wave_type = value
-            elif key == "WaveJONSWAPParameters":
-                mode = value
-            elif key in ("WaveTp", "WaveTz"):
-                last = key, value
-            elif key == "WaveGamma":
+        for key, value in _environment_events(file_path):
+            if key == "WaveTrains":
+                # A new list replaces wave data, leaving wind and current alone.
+                wave.clear()
+                reason = None
+            elif key in ("NumberOfWaveTrains", "SelectedWaveIndex"):
+                validate.in_range(key, value, 1, 1)
+            elif key in ("Name", "WaveType", "WaveJONSWAPParameters"):
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{key} must be nonempty text")
+                wave[key] = value
+            elif key == "SelectedWave":
+                if not isinstance(value, str) or value != wave.get("Name"):
+                    raise ValueError("SelectedWave does not identify the single train")
+            elif isinstance(key, str) and key.startswith("WaveName["):
+                raise ValueError(f"cannot establish the single train after {key}")
+            elif key in ("WindSpeed", "RefCurrentSpeed", "SurfaceCurrentSpeed"):
+                field = "RefCurrentSpeed" if key == "SurfaceCurrentSpeed" else key
+                inputs[field] = validate.non_negative(key, value)
+            elif key == "WaveHs":
+                wave[key] = validate.non_negative(key, value)
+            elif key == "WaveTp":
+                wave[key] = validate.positive(key, value)
+                reason = None
+            elif key in ("WaveTz", "WaveFm", "Wavefm", "WaveGamma"):
+                # Only an explicit peak can restore comparisons after a linked edit.
                 validate.positive(key, value)
-                if wave_type == "JONSWAP" and mode == "Partially specified":
-                    last = key, value
-
-        if last is None:
-            return None
-        key, value = last
-        if key == "WaveGamma":
-            reason = "a partially specified JONSWAP WaveGamma edit keeps Tz and recalculates Tp"
-        else:
-            period = validate.positive(key, value)
-            if key == "WaveTp":
-                env.pop("WaveTp", None)
-                train["WaveTp"] = period
-                return None
-            reason = (
-                f"the model gives WaveTz = {value} s, a zero-crossing period, "
-                "and the reference is a peak period Tp"
-            )
+                if key == "WaveGamma":
+                    if (wave.get("WaveType") != "JONSWAP"
+                            or wave.get("WaveJONSWAPParameters") != "Partially specified"):
+                        continue
+                    reason = "a partially specified JONSWAP WaveGamma edit recalculates Tp"
+                elif key == "WaveTz":
+                    reason = f"the model gives WaveTz = {value} s, a zero-crossing period, not Tp"
+                else:
+                    reason = f"{key} sets peak frequency and supersedes WaveTp"
+                wave.pop("WaveTp", None)
     except (TypeError, ValueError, OSError, RuntimeError) as exc:
-        reason = str(exc)
-
-    # Neither comparison may fall back to an earlier peak.
-    env.pop("WaveTp", None)
-    train.pop("WaveTp", None)
-    return reason
+        # Never fall back to values from the unordered merge after a failed edit.
+        return {}, str(exc)
+    return inputs | wave, reason

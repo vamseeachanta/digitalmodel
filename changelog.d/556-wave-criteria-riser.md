@@ -1,1 +1,1 @@
-- Check single-train wave edits and direct includes in file order. Withhold stale peak periods after a zero-crossing period or a partially specified JONSWAP gamma edit. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
+- Check single-train wave height, period, wind and current edits in file order across direct includes. Withhold checks for uncertain train selections and stale peak periods. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
