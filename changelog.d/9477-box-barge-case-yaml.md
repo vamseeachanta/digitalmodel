@@ -1,0 +1,1 @@
+- Box barge: one YAML case (`naval_architecture.box_barge_case`) feeds the slice 1 shear and bending and the slice 2 shell model, and `scripts/reusable/write_box_barge_decks.py` writes the CalculiX and MYSTRAN decks and the slice 1 reference for the still, hogging and sagging cases and each mesh (#9477).
