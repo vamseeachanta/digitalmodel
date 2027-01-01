@@ -2,8 +2,8 @@
 revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
 revision G swab and surge case with the F7 probe, the revision I primary
-cementing case with the F8 probe and the revision L pore-pressure case with
-the F10 probe (#7856)."""
+cementing case with the F8 probe, the revision L pore-pressure case with
+the F10 probe and the revision M safe-window and calibration case (#7856)."""
 
 from dataclasses import asdict
 
@@ -20,9 +20,12 @@ from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradien
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
 from digitalmodel.well.drilling.pore_pressure import (
+    PorePressureDistribution,
     bowers_pore_pressure,
+    calibrate,
     combine_methods,
     eaton_pore_pressure,
+    safe_drilling_window,
 )
 from digitalmodel.well.drilling.rig_calcs import (
     annular_capacity,
@@ -80,6 +83,14 @@ UNITS = {
     "A_bw": "-",
     "B_bw": "-",
     "sigma_m": "ppg",
+    "PP50": "ppg",
+    "PP_sig": "ppg",
+    "FG50": "ppg",
+    "FG_sig": "ppg",
+    "m_kick": "ppg",
+    "m_loss": "ppg",
+    "dECD": "ppg",
+    "PP_meas": "ppg",
 }
 
 
@@ -327,6 +338,54 @@ def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw,
     }
 
 
+def safe_window_case(PP50, PP_sig, FG50, FG_sig, m_kick, m_loss, dECD, PP_meas):
+    """Safe mud-weight window between the P90 pore pressure plus a kick margin and
+    the P10 fracture gradient less a loss margin, the circulating ceiling lowered by
+    the ECD rise, a larger ECD rise that closes it, and calibration of the pore
+    distribution to one measured value by shift and by scale. All inputs are assumed."""
+    pore = PorePressureDistribution(p50=PP50, sigma=PP_sig)
+    frac = PorePressureDistribution(p50=FG50, sigma=FG_sig)
+    margins = {"kick_margin_ppg": m_kick, "loss_margin_ppg": m_loss}
+    w = safe_drilling_window(pore, frac, ecd_delta_ppg=dECD, **margins)
+    closed = safe_drilling_window(pore, frac, ecd_delta_ppg=1.0, **margins)
+    shift = calibrate(pore, measured_emw_ppg=PP_meas, mode="shift")
+    scale = calibrate(pore, measured_emw_ppg=PP_meas, mode="scale")
+    return {
+        "sw_static_low_ppg": w.static_low_emw_ppg,
+        "sw_static_high_ppg": w.static_high_emw_ppg,
+        "sw_static_width_ppg": w.static_width_ppg,
+        "sw_dynamic_high_ppg": w.dynamic_high_emw_ppg,
+        "sw_dynamic_width_ppg": w.dynamic_width_ppg,
+        "sw_recommended_ppg": w.recommended_mud_weight_ppg(),
+        "sw_nominal_low_ppg": w.nominal_low_emw_ppg,
+        "sw_nominal_high_ppg": w.nominal_high_emw_ppg,
+        "sw_ecd_closed_feasible": closed.dynamic_feasible,
+        "sw_ecd_closed_recommended": str(closed.recommended_mud_weight_ppg()),
+        "cal_shift_delta_ppg": shift.calibration["delta_ppg"],
+        "cal_shift_p90_ppg": shift.p90,
+        "cal_scale_factor": scale.calibration["factor"],
+        "cal_scale_p90_ppg": scale.p90,
+    }
+
+
+WINDOW_UNITS = {
+    "sw_static_low_ppg": "ppg",
+    "sw_static_high_ppg": "ppg",
+    "sw_static_width_ppg": "ppg",
+    "sw_dynamic_high_ppg": "ppg",
+    "sw_dynamic_width_ppg": "ppg",
+    "sw_recommended_ppg": "ppg",
+    "sw_nominal_low_ppg": "ppg",
+    "sw_nominal_high_ppg": "ppg",
+    "sw_ecd_closed_feasible": "flag",
+    "sw_ecd_closed_recommended": "decision",
+    "cal_shift_delta_ppg": "ppg",
+    "cal_shift_p90_ppg": "ppg",
+    "cal_scale_factor": "ratio",
+    "cal_scale_p90_ppg": "ppg",
+}
+
+
 PORE_UNITS = {
     "pp_eaton_resistivity_ppg": "ppg",
     "pp_eaton_sonic_ppg": "ppg",
@@ -436,6 +495,7 @@ RESULT_UNITS = {
     **SWAB_SURGE_UNITS,
     **CEMENTING_UNITS,
     **PORE_UNITS,
+    **WINDOW_UNITS,
 }
 
 FUNCTIONS = {
@@ -450,4 +510,5 @@ FUNCTIONS = {
     "swab_surge_case": swab_surge_case,
     "cementing_case": cementing_case,
     "pore_pressure_case": pore_pressure_case,
+    "safe_window_case": safe_window_case,
 }

@@ -24,8 +24,30 @@
    "description": "The six structure input files: pipeline, multi_component_riser, published_jacket_84m, reference_jacket_60m_members, monopile, manifold",
    "source": "digitalmodel repository",
    "url": "https://github.com/vamseeachanta/digitalmodel/tree/b2704cad826de0548830d83239d5c409014f8172/tests/fixtures/cathodic_protection/workflow_inputs",
-   "licence": "MIT",
+   "licence": "MIT for repository contributions. The 60 m jacket incorporates the two sources listed separately below.",
    "version_or_date": "b2704cad826de0548830d83239d5c409014f8172",
+   "updates": "never",
+   "supplied_by": "repository",
+   "required": true
+  },
+  {
+   "id": "jacket_60m_geometry",
+   "description": "Published geometry in reference_jacket_60m_members.yml",
+   "source": "Wind Energy Science 8, 807–817, DOI 10.5194/wes-8-807-2023",
+   "url": "https://wes.copernicus.org/articles/8/807/2023/wes-8-807-2023.pdf",
+   "licence": "CC BY 4.0",
+   "version_or_date": "2023",
+   "updates": "never",
+   "supplied_by": "repository",
+   "required": true
+  },
+  {
+   "id": "jacket_60m_model",
+   "description": "Reference model data in reference_jacket_60m_members.yml",
+   "source": "IEA-15-240-RWT 60 m jacket model",
+   "url": "https://raw.githubusercontent.com/mmrocze2/IEA-15-240-RWT/da77a393569b6c5ddf7aa424e5b0a92d37eba833/LICENSE",
+   "licence": "Apache License 2.0",
+   "version_or_date": "da77a393569b6c5ddf7aa424e5b0a92d37eba833",
    "updates": "never",
    "supplied_by": "repository",
    "required": true
@@ -90,7 +112,7 @@
  "cannot_do": [
   "Check the edition values against the DNV documents (paid).",
   "Rebuild the exact Figure 4 counts from today's BSEE file: the file changes daily.",
-  "Judge an installed CP system: status.result in the library output judges the installed count of the input file, not the recommended count.",
+  "Establish installed adequacy from the recommended count alone. F103 checks spacing and final current output for the calculated bracelets. B401 checks the installed count if supplied, otherwise the mass-derived count.",
   "Give a design for a real structure: each structure is one modelled case."
  ],
  "eval": {
