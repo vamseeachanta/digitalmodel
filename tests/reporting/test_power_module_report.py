@@ -608,7 +608,56 @@ def test_npv_at_year_end_fails_oracle():
 
 def test_report_records_revision_v():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "V" and "campus_economics" in changes[-1]["change"]
+    (rev_v,) = [c for c in changes if c["revision"] == "V"]
+    assert "campus_economics" in rev_v["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H26]" in text and "Table 5k." in text and "<b>F26, open.</b>" in text
     assert "Revision V reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_campus_flows_oracle(cf):
+    """H27: yearly flows and break-even revenue of a one-block campus by hand (revision W)."""
+    # 10 MW: facility 10 x 10 = 100 in index 0; IT 5 x 10 = 50 paid in index 1, the year before power (index 2).
+    assert cf["facility_capex_mm"] == pytest.approx([100.0, 0.0, 0.0, 0.0], abs=1e-12)
+    assert cf["it_capex_mm"] == pytest.approx([0.0, 50.0, 0.0, 0.0], abs=1e-12)
+    # Revenue 4 x 10 = 40 a year over the 2-year IT life; power 10 x 1.25 x 8760 x 0.8 x 50 / 1e6 = 4.38.
+    assert cf["revenue_mm"] == pytest.approx([0.0, 0.0, 40.0, 40.0], abs=1e-12)
+    assert cf["power_mm"] == pytest.approx([0.0, 0.0, 4.38, 4.38], abs=1e-12)
+    assert cf["other_opex_mm"] == pytest.approx([0.0, 0.0, 5.0, 5.0], abs=1e-12)
+    # Deductions: 85 % at once; 15 % over 5 years, the part past index 3 taken in index 3.
+    # 100: 85 + 3 | 3 | 3 | 3 + 3; 50: 42.5 + 1.5 | 1.5 | 1.5 + 1.5 + 1.5.
+    deductions = [85.0 + 3.0, 42.5 + 3.0 + 1.5, 3.0 + 1.5, 6.0 + 4.5]
+    assert deductions == pytest.approx([88.0, 47.0, 4.5, 10.5])
+    hand_tax = [0.2 * (r - p - o - d) for r, p, o, d in zip([0, 0, 40, 40], [0, 0, 4.38, 4.38], [0, 0, 5, 5], deductions)]
+    assert hand_tax == pytest.approx([-17.6, -9.4, 5.224, 4.024], abs=1e-12)
+    assert cf["tax_mm"] == pytest.approx(hand_tax, abs=1e-12)
+    assert cf["net_mm"] == pytest.approx([-82.4, -40.6, 25.396, 26.596], abs=1e-12)
+    # Break-even: each USD million per MW a year adds 10 x (1 - 0.2) = 8 to indices 2 and 3 after tax.
+    net0 = [-82.4, -40.6, -9.38 - 0.2 * (-9.38 - 4.5), -9.38 - 0.2 * (-9.38 - 10.5)]
+    npv0 = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(net0))
+    hand_be = -npv0 / (8 * (1.1**-2.5 + 1.1**-3.5))
+    assert hand_be == pytest.approx(10.206476, abs=5e-7)
+    assert cf["breakeven_revenue_10pct"] == pytest.approx(hand_be, rel=1e-9)
+    assert cf["npv_at_breakeven_mm"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_campus_flows_oracle_on_committed_and_replayed_results():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_campus_flows_oracle(data["campus_cash_flows"])
+    assert_campus_flows_oracle(builder().calculate()["campus_cash_flows"])
+
+
+def test_amortisation_tail_spread_past_the_end_fails_oracle():
+    case = builder().calculate()["campus_cash_flows"]
+    # Dropping the part of the 5-year amortisation past index 3, instead of taking it in index 3.
+    case["tax_mm"] = [-17.6, -9.4, 5.224, 0.2 * (40 - 4.38 - 5 - 4.5)]
+    with pytest.raises(AssertionError):
+        assert_campus_flows_oracle(case)
+
+
+def test_report_records_revision_w():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "W" and "breakeven_revenue" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H27]" in text and "Table 5m." in text
+    assert "Revision W reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
