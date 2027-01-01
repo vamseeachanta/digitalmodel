@@ -84,6 +84,15 @@ def read_declared_json(
     invalid digests and invalid JSON raise ``ContractError``. The source is
     opened read-only, once, with at most ``MAX_JSON_BYTES + 1`` bytes requested.
     """
+    identifier = source.identifier
+    if (
+        not identifier
+        or PureWindowsPath(identifier).drive
+        or any(char in identifier for char in '\\<>:"|?*')
+        or any(ord(char) < 32 for char in identifier)
+        or any(part in ("", ".", "..") for part in identifier.split("/"))
+    ):
+        raise ContractError("Source identifier must be a portable relative path.")
     provenance.require()
     if not provenance.units_system or not provenance.units_system.strip():
         raise ContractError("Strict JSON reads require nonblank units_system.")
@@ -102,19 +111,10 @@ def read_declared_json(
         raise ContractError("Every named assumption must match a field in the ledger.")
     if source not in provenance.sources:
         raise ContractError("Source must be an exact member of provenance.sources.")
-    identifier = source.identifier
     if identifier not in (section.reads or []):
         raise ContractError(
             f"Section {section.key!r} requires an exactly declared source identifier."
         )
-    if (
-        not identifier
-        or PureWindowsPath(identifier).drive
-        or any(char in identifier for char in '\\<>:"|?*')
-        or any(ord(char) < 32 for char in identifier)
-        or any(part in ("", ".", "..") for part in identifier.split("/"))
-    ):
-        raise ContractError("Source identifier must be a portable relative path.")
     if not source.digest or not _DIGEST.fullmatch(source.digest):
         raise ContractError(
             "Source digest must be sha256: plus 64 lowercase hex digits."

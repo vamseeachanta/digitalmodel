@@ -33,6 +33,7 @@ N_FREQ, N_HEAD = 3, 2
 
 def _native_diffraction() -> MagicMock:
     d = MagicMock()
+    d.UnitsSystem = "SI"
     d.frequencies = np.array([0.20, 0.10, 0.05])
     d.headings = np.array([0.0, 90.0])
     restoring = np.zeros((6, 6))
@@ -78,6 +79,19 @@ def test_gm_uses_input_environment_and_native_kn(tmp_path, rho, g, gm_t, gm_l):
     assert data.gm_transverse == pytest.approx(gm_t, abs=1e-12)
     assert data.gm_longitudinal == pytest.approx(gm_l, abs=1e-12)
     assert GM_NOT_EVALUATED_WARNING not in data.executive_warnings
+
+
+@pytest.mark.parametrize("units", ["US", "User defined", None])
+def test_native_report_requires_verified_si_units(tmp_path, units):
+    # OrcaWave Data, Model, Units. In US units 100 ft³ is 2.8316846592 m³.
+    native = _native_diffraction()
+    native.hydrostaticResults[0]["volume"] = 100.0
+    if units is None:
+        del native.UnitsSystem
+    else:
+        native.UnitsSystem = units
+    with pytest.raises(ValueError, match="UnitsSystem"):
+        _extract(tmp_path, native=native)
 
 
 def test_non_default_density_changes_reported_gm(tmp_path):
