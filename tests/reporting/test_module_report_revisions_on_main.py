@@ -10,7 +10,8 @@ checks the builder inputs against both the delivery and the named revision.
 Package checks cover src/ while exact checks include scenarios, tests and style
 files. Only reports with a separate review contract can list later changes.
 The builder or its config must name the same revision. An intervening rebuild
-on main is usable only if the PR left its manifest and bound inputs untouched.
+on main is usable only if the PR leaves its manifest and bound inputs untouched
+and adds no new files selected by the builder.
 """
 import hashlib
 import importlib.util
@@ -134,7 +135,11 @@ def declared_inputs(tree, names):
 
 
 def main_declared_inputs(root, names):
-    """Read byte-checked report names from the fetched main tree of a checkout path."""
+    """Run main's builders with the paths added by the PR visible for discovery.
+
+    Accept a Git checkout directory Path with fetched main and a set, frozenset,
+    list or tuple of byte-checked report names.
+    """
     assert isinstance(root, Path) and root.is_dir(), "expected a checkout directory"
     assert isinstance(names, (set, frozenset, list, tuple)) and all(
         isinstance(name, str) and name in BYTE_CHECKED for name in names
@@ -142,7 +147,12 @@ def main_declared_inputs(root, names):
     if not names:
         return {}
     listed = subprocess.check_output(
-        ["git", "ls-tree", "-r", "--name-only", MAIN, "--", "tests", "docs"], cwd=root, text=True)
+        ["git", "ls-tree", "-rz", "--name-only", MAIN, "--", "tests", "docs"], cwd=root, text=True)
+    # A new glob match cannot appear in main's manifest yet. Let the builder
+    # decide which additions count, including the destination of a rename.
+    added = subprocess.check_output(
+        ["git", "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", "--merge-base", MAIN],
+        cwd=root, text=True)
     # The uninstalled package obtains its version from pyproject.toml.
     parts = ("pyproject.toml", "src/digitalmodel", "scripts/reports", "scripts/reusable", "examples/reporting")
     present = [part for part in parts
@@ -153,7 +163,7 @@ def main_declared_inputs(root, names):
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(scratch, filter="data")
         # Only paths matter here. The delivery check reads the real bytes from Git.
-        for name in listed.splitlines():
+        for name in (listed + added).split("\0")[:-1]:
             placeholder = Path(scratch, name)
             placeholder.parent.mkdir(parents=True, exist_ok=True)
             placeholder.touch()
@@ -420,6 +430,28 @@ def test_intervening_rebuild_cannot_hide_pr_input(tmp_path, history):
         check_report_revisions(tmp_path)
     file.write_bytes(original)
     check_report_revisions(tmp_path)
+
+
+def test_intervening_rebuild_cannot_hide_new_package_source(tmp_path, history):
+    """Replay #9126 with a new file selected by the builder on main."""
+    git = history
+    base = "30a1afe0c554"
+    path = "docs/reports/modules/subsea_trees_connectors/manifest.json"
+    git("update-ref", "HEAD", base)
+    git("update-ref", MAIN, "b4f4d19761b6")
+    manifest = json.loads(git("show", f"{base}:{path}"))
+    git("checkout", base, "--", path, *manifest["sources"], *manifest["dependencies"])
+    package = "src/digitalmodel/subsea/trees"
+    notes = f"{package}/actuator.txt"
+    (tmp_path / notes).touch()
+    git("add", notes)
+    check_report_revisions(tmp_path)
+
+    source = f"{package}/actuator.py"
+    (tmp_path / source).touch()
+    git("add", source)
+    with pytest.raises(AssertionError, match=re.escape(source)):
+        check_report_revisions(tmp_path)
 
 
 def test_manifest_only_rebind_keeps_stale_builder(replay):
