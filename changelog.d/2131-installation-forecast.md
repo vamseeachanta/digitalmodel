@@ -1,0 +1,1 @@
+- Installation load forecasts (#2131) read only history through NOW and use the requested future window for scoring. Loads equal to the limit within roundoff no longer trigger an exceedance, and an alert fires at the probability cutoff.
