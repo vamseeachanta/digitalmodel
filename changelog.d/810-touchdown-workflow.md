@@ -1,0 +1,1 @@
+- `riser_touchdown_fatigue` exports supplied SCR and SLWR wave histograms as bin, arc profile and critical station CSVs with optional HTML screening reports (#810).

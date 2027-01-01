@@ -1,0 +1,3 @@
+basename: riser_touchdown_fatigue
+riser_touchdown_fatigue: {}
+default: {log_level: INFO, config: {overwrite: {output: true}}}

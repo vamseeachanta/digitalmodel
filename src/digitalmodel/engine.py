@@ -390,6 +390,10 @@ def engine(
         from digitalmodel.mooring_fatigue.workflow import router as mooring_fatigue
 
         cfg_base = mooring_fatigue(cfg_base)
+    elif basename == "riser_touchdown_fatigue":
+        from digitalmodel.riser_fatigue.touchdown_workflow import router as touchdown
+
+        cfg_base = touchdown(cfg_base)
     elif basename == "riser_fatigue":
         from digitalmodel.riser_fatigue.input_keys import refuse_and_list
         from digitalmodel.riser_fatigue.workflow import router as riser_fatigue
