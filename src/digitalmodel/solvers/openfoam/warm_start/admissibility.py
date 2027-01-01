@@ -177,7 +177,8 @@ def mesh_digest(case: Path) -> str:
     for name in ("points", "faces", "owner", "neighbour", "boundary"):
         path = mesh / name
         if path.exists():
-            digest.update(name.encode()); digest.update(path.read_bytes())
+            digest.update(name.encode())
+            digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
