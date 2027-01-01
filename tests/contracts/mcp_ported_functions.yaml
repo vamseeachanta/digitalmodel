@@ -742,6 +742,7 @@ functions:
     expected: 10920.0
     source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
 
+  # Nested result: the reference call returns the best_thrust row, so output names its key.
   - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
     tool: wind_assist_thrust_and_heel
     tool_file: mcp-server/tools/wind-assist-thrust-and-heel.js
