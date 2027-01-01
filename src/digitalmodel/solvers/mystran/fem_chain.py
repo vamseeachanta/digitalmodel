@@ -270,7 +270,12 @@ class MystranChain:
         for ld in loads:
             ids = self._set(ld["node_set"])
             mag = float(ld["magnitude"])
-            if ld.get("distribute", False):
+            distribute = ld.get("distribute", False)
+            if not isinstance(distribute, (bool, np.bool_)):
+                raise ValueError("distribute must be Boolean")
+            if not ids:
+                raise ValueError("Load node set cannot be empty")
+            if distribute:
                 mag = mag / len(ids)
             writer.add_force(ids, mag, ld.get("direction", (0.0, 0.0, 1.0)))
 
@@ -283,6 +288,9 @@ class MystranChain:
 
     def solve(self, timeout: float = 300.0) -> dict:
         """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``.
+
+        Malformed F06 output fails the run and records the parser diagnostic
+        in ``errors``, even when MYSTRAN exits with code zero.
 
         Domain (issue 3040): ``timeout`` in seconds is a finite real > 0
         (Python or NumPy), checked before stale outputs are removed. Booleans,
@@ -310,7 +318,12 @@ class MystranChain:
         f06 = parser.find_output("F06")
         errors: list[str] = []
         if f06 is not None:
-            errors = parser.parse_f06()["errors"]
+            try:
+                summary = parser.parse_f06()
+            except ValueError as exc:
+                errors.append(str(exc))
+            else:
+                errors = self._result_errors(summary)
         # MYSTRAN exits 0 even on FATAL errors; inspect stdout and F06.
         success = (
             result.returncode == 0
@@ -331,10 +344,27 @@ class MystranChain:
     # Results
     # ------------------------------------------------------------------
 
+    def _result_errors(self, summary: dict) -> list[str]:
+        """Errors that make a parsed F06 unusable, checked on every parse."""
+        errors = list(summary["errors"])
+        if not summary["displacements"]:
+            errors.append("F06 has no displacement rows")
+        elif self._nodes is not None and set(summary["displacements"]) != set(range(1, len(self._nodes) + 1)):
+            # The chain requests DISP = ALL. A partial table can hide the peak.
+            errors.append("F06 displacement grids differ from the requested mesh")
+        return errors
+
     def extract_results(self, tip_component: str = "t3") -> dict:
         """Parse F06 and return a summary dict."""
         parser = MystranResultParser(self.JOB_NAME, self.work_dir)
         summary = parser.parse_f06()
+        if self._last_run and not self._last_run["success"]:
+            raise ValueError("Cannot extract results from a failed MYSTRAN solve")
+        if self._nodes is None:
+            raise ValueError("Cannot check F06 displacement coverage without a mesh")
+        errors = self._result_errors(summary)
+        if errors:
+            raise ValueError("Cannot extract MYSTRAN results: " + "; ".join(errors))
         disp = summary["displacements"]
         tip = None
         if "TIP_CENTER" in self._node_sets:
@@ -391,6 +421,8 @@ class MystranChain:
         orientation; see ``docs/cantilever-bar-example.md`` for the hand
         calculation, sources and native-validation requirement.
         """
+        if P == 0:
+            raise ValueError("Percentage error requires a nonzero load")
         A = b * h
         # MYSTRAN User Manual (2026-07-01), sections 6.2.2.4 and 11.51:
         # v=(0,1,0) sets local y; I1 is about z, I2 about y (z deflection).
@@ -423,7 +455,7 @@ class MystranChain:
         return {
             **res, **stats,
             "exact": exact,
-            "error_pct": abs(res["tip_displacement"] - exact) / exact * 100.0,
+            "error_pct": abs(res["tip_displacement"] - exact) / abs(exact) * 100.0,
         }
 
     def run_cantilever_hex_validation(
@@ -439,6 +471,8 @@ class MystranChain:
         P: float = 1000.0,
     ) -> dict:
         """CHEXA8 cantilever, tip load in z distributed over the tip face."""
+        if P == 0:
+            raise ValueError("Percentage error requires a nonzero load")
         stats = self.create_cantilever_hex_mesh(L, b, h, nx, ny, nz)
         self.setup_analysis(
             material={"name": "STEEL", "E": E, "nu": nu},
@@ -460,7 +494,7 @@ class MystranChain:
         return {
             **res, **stats,
             "exact": exact,
-            "error_pct": abs(tip - exact) / exact * 100.0,
+            "error_pct": abs(tip - exact) / abs(exact) * 100.0,
         }
 
     def run_mesh_convergence(

@@ -14,18 +14,30 @@ No unit or axis conversion is done. State the units and frame the results are in
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from numbers import Integral
 from typing import Any
+
+import numpy as np
 
 from digitalmodel.structural.result_comparison import (
     ComparisonReport,
     ResultKey,
     ResultValue,
+    _UNITS,
     _finite,
+    _text,
 )
 
 Table = dict[ResultKey, ResultValue]
 
 _AXES = ("x", "y", "z")
+
+
+def _solver_number(number: int) -> int:
+    # True and 1 compare equal as dictionary keys.
+    if isinstance(number, (bool, np.timedelta64)) or not isinstance(number, Integral):
+        raise ValueError("solver node and member numbers must be integers")
+    return int(number)
 
 
 def _unique(mapping: Mapping[Any, str], label: str) -> None:
@@ -75,10 +87,12 @@ def frame_tables(
         ValueError: A node or member is unknown, or an identifier is repeated.
     """
     _unique(nodes, "nodes")
-    order = {number: index for index, number in enumerate(sorted(solver_nodes))}
+    if not isinstance(rotational, (bool, np.bool_)):
+        raise ValueError("rotational must be boolean")
+    order = {number: index for index, number in enumerate(sorted(map(_solver_number, solver_nodes)))}
     if len(order) != len(solver_nodes) or 3 * len(order) != len(result.displacements):
         raise ValueError("solver_nodes must list every solver node once")
-    unknown = sorted(set(nodes) - set(order))
+    unknown = sorted(set(map(_solver_number, nodes)) - set(order))
     if unknown:
         raise ValueError(f"unknown solver nodes: {unknown}")
     moment_unit = f"{force_unit}*{length_unit}"
@@ -107,11 +121,11 @@ def frame_tables(
         _unique(members, "members")
         rows = {}
         for row in result.member_forces:
-            if row["id"] in rows:
+            if _solver_number(row["id"]) in rows:
                 raise ValueError(f"duplicate solver member: {row['id']}")
             rows[row["id"]] = row
         for number, name in members.items():
-            if number not in rows:
+            if _solver_number(number) not in rows:
                 raise ValueError(f"unknown solver member: {number}")
             for end in ("i", "j"):
                 for label in ("axial", "shear"):
@@ -140,12 +154,12 @@ def calculix_displacements(
     _unique(nodes, "nodes")
     table: Table = {}
     for number, name in nodes.items():
-        row = parsed["displacements"].get(number)
+        row = parsed["displacements"].get(_solver_number(number))
         if row is None:
             raise ValueError(f"no displacement for CalculiX node {number}")
         for axis in _axes(axes):
             table[ResultKey(name, "translation", f"u{axis}", "node")] = ResultValue(
-                row[f"d{axis}"], length_unit, frame)
+                _finite(row[f"d{axis}"], f"d{axis}"), length_unit, frame)
     return table
 
 
@@ -171,7 +185,7 @@ def calculix_reactions(
         raise ValueError(f"no total force for sets: {missing}")
     return {
         ResultKey(name, "force", f"f{axis}", "node"): ResultValue(
-            found[set_name][f"f{axis}"], force_unit, frame)
+            _finite(found[set_name][f"f{axis}"], f"f{axis}"), force_unit, frame)
         for set_name, name in sets.items() for axis in _axes(axes)
     }
 
@@ -188,6 +202,9 @@ def dynamic_amplification(
     factors: dict[ResultKey, float | None] = {}
     for key, base in static.items():
         other = peak[key]
+        _text(base.coordinate_frame, "coordinate frame")
+        if base.unit not in _UNITS.get(key.quantity, ()):
+            raise ValueError("static and peak units must match the result quantity")
         if (base.unit, base.coordinate_frame) != (other.unit, other.coordinate_frame):
             raise ValueError("static and peak units and frames must match")
         denominator = _finite(base.value, "static result")
