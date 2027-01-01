@@ -59,7 +59,7 @@ def assert_corroded_pipe_oracle(cp):
     v = {r["code"]: r["verdict"] for r in cp["maop_11_4"]["codes"]}
     assert v == {ORIG: True, MOD: True, F101: False}
     assert cp["maop_11_4"]["verdict_changes"] is True
-    # d/t 0.82: past the B31G limit 0.80 both B31G verdicts are withheld; DNV (limit 0.85) judges.
+    # At 5 MPa both numerical passes are withheld at d/t 0.82. DNV still judges.
     deep = {r["code"]: r for r in cp["deep_defect"]["codes"]}
     assert deep[ORIG]["verdict"] is None and deep[MOD]["verdict"] is None
     assert any("validity limit 0.80" in n for n in deep[ORIG]["notes"])
@@ -101,3 +101,14 @@ def test_report_shows_revision_k():
     (rev_k,) = [c for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
                 if c["revision"] == "K"]
     assert "corroded_pipe" in rev_k["change"]
+
+
+def test_deep_b31g_screen_retains_failures():
+    report = builder()
+    for maop, expected in [(5.0, (None, None)), (7.0, (None, False)), (8.0, (False, False))]:
+        report.CORRODED["deep_maop_mpa"] = maop
+        rows = report.calculate_corroded_pipe()["deep_defect"]["codes"]
+        verdicts = {row["code"]: row["verdict"] for row in rows}
+        assert (verdicts[ORIG], verdicts[MOD]) == expected
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Above d/t 0.80, B31G withholds numerical passes and retains failures" in page

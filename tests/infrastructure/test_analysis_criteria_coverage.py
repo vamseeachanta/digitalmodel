@@ -349,7 +349,7 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
     excluded = {
         "utils.py": (93, "diff_percent <= tolerance_percent"),
         "config.py": (59, "0 < self.tolerance_percent <= 100"),
-        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+        "level_3_physical.py": (680, "abs(mbl_diff) < 5.0"),
     }
     for module, (line, text) in excluded.items():
         assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
@@ -393,6 +393,20 @@ def test_openfoam_near_wall_and_audit_modules_have_rows(register):
         assert row["class"] == cls, row
         line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (module, line)
+
+
+def test_openfoam_warm_start_admissibility_is_a_shared_operator_row(register):
+    """admissibility.py's A1, A6 and A7 comparisons use the shared relative_error (#7056)."""
+    module = "src/digitalmodel/solvers/openfoam/warm_start/admissibility.py"
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    assert "return FIT_CYCLE_AGREEMENT.evaluate(" in lines[row["line"] - 1]
+    assert "speed_hop_criterion(hop, max_du).evaluate(" in lines[96 - 1]
+    assert "return CELL_COUNT_MATCH.evaluate(" in lines[102 - 1]
+    text = "\n".join(lines)
+    for local in ("max(abs(cycle), 1e-9)", "abs(u2-u1)/u1", "/ target_cells <= .10"):
+        assert local not in text, local
 
 
 def test_openfoam_grid_convergence_is_read_with_no_row(register):
