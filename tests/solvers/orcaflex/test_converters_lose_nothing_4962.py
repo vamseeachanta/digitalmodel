@@ -186,3 +186,56 @@ def test_inertia_coefficient_is_one_plus_added_mass(columns):
 def test_impossible_or_conflicting_coefficients_are_refused(columns, message):
     with pytest.raises(ValueError, match=message):
         csv_row_to_buoy_type({**BUOY, **columns})
+
+
+def test_duplicate_members_preserve_models(tmp_path):
+    path = tmp_path / "A01.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("calm/case.yml", "WaveHeight: 0")
+        archive.writestr("storm/case.yml", "WaveHeight: 6")
+    downloader = EnhancedOrcaflexDownloader(tmp_path)
+    assert not downloader.extract_zip_file(path, ZIP_INFO)
+    assert not list(tmp_path.rglob("case.yml"))
+    assert not downloader.manifest["examples"]
+
+
+@pytest.mark.parametrize("mode", ["download_all_examples", "download_smallest_example"])
+def test_empty_archive(tmp_path, monkeypatch, mode):
+    from digitalmodel.solvers.orcaflex.examples_integration import download_all_examples as cli
+
+    path = tmp_path / "A01.zip"
+    with zipfile.ZipFile(path, "w"):
+        pass
+    downloader = EnhancedOrcaflexDownloader(tmp_path)
+    downloader.parse_examples_page = lambda: [ZIP_INFO]
+    downloader.download_zip_file = lambda info: path
+    monkeypatch.setattr(cli, "EnhancedOrcaflexDownloader", lambda: downloader)
+    assert getattr(cli, mode)() is False
+
+
+def test_crc_failure(tmp_path):
+    path = tmp_path / "A01.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("first.dat", "good")
+        archive.writestr("last.dat", "original")
+    path.write_bytes(path.read_bytes().replace(b"original", b"modified"))
+    downloader = EnhancedOrcaflexDownloader(tmp_path)
+    downloader.parse_examples_page = lambda: [ZIP_INFO]
+    downloader.download_zip_file = lambda info: path
+    assert downloader.download_all_examples() == (0, 1)
+    assert not list(tmp_path.rglob("last.dat"))
+
+
+def test_empty_download_retry(tmp_path):
+    downloader = OrcaflexExampleDownloader(tmp_path)
+    example = {"url": "https://example.org/case.dat", "category": "A01"}
+    response = SimpleNamespace(content=b"")
+    downloader._download_with_retry = lambda url: response
+    assert not downloader.download_example(example)
+    path = tmp_path / "raw/A01/case.dat"
+    path.touch()
+    manifests.record_example(downloader.manifest, tmp_path, path, category="A01")
+    assert downloader.verify_downloads()["corrupted"] == ["A01/case.dat"]
+    response.content = b"model"
+    assert downloader.download_example(example)
+    assert path.read_bytes() == b"model"

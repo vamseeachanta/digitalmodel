@@ -90,7 +90,8 @@ class CatenaryAnalyzer:
             vertical_height: Vertical span (m). If None, uses water_depth.
 
         Returns:
-            CatenaryResult with geometry and tensions
+            CatenaryResult with geometry and tensions. horizontal_distance is
+            the suspended projection. Add grounded_length for anchor reach.
 
         Raises:
             ValueError: If horizontal tension is too low for catenary solution
@@ -216,7 +217,8 @@ class CatenaryAnalyzer:
         Calculate horizontal and vertical stiffness of mooring line.
 
         Horizontal stiffness combines geometric and elastic components in
-        series. Vertical stiffness is the exact inextensible dV/dz at fixed
+        series on a frictionless bed using EA over the full length.
+        Vertical stiffness is the exact inextensible dV/dz at fixed
         anchor reach and total line length; it excludes elastic coupling.
         Both derivatives assume a grounded line, including the lift-off limit.
         A relative arc-length allowance of 1e-12 covers roundoff at lift-off.
@@ -268,9 +270,8 @@ class CatenaryAnalyzer:
         # z is the vertical span; the horizontal coordinate never enters as z.
         k_geom = w / _grounded_reach_derivative(z / a)
 
-        # Elastic stiffness (due to material stretch)
-        # k_elastic = EA / s
-        k_elastic = line.ea / s
+        # On a frictionless bed H stretches the grounded length as well.
+        k_elastic = line.ea / line.length
 
         # Combined horizontal stiffness (series combination)
         # 1/k_total = 1/k_geom + 1/k_elastic

@@ -79,6 +79,11 @@
       "change": "The simplified catenary solver now checks both supplied angles against the force solution (#7846). The five static lines use force, weight and depth alone. Their results and criteria are unchanged. The run used Python 3.12.14.",
       "date": "2026-12-29",
       "revision": "R16"
+    },
+    {
+      "change": "The simplified catenary wrappers retain the angle datum and identify missing inputs. The five static solutions are unchanged. The run used Python 3.12.15.",
+      "date": "2026-12-30",
+      "revision": "R17"
     }
   ]
 }

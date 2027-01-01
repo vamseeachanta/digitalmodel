@@ -33,7 +33,11 @@ class GEBCOSubset:
 
     @property
     def depth_m(self) -> np.ndarray:
-        """Positive underwater depth; land/zero stay zero, missing stays NaN."""
+        """Negative elevation clipped at zero, with missing cells preserved as NaN.
+
+        Interpreting this as water depth assumes submerged terrain and a
+        suitable vertical datum. Dry land below sea level also gives positive values.
+        """
         return np.where(self.valid_mask, np.maximum(-self.elevation_m, 0), np.nan)
 
 

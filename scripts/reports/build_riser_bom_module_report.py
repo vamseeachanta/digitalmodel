@@ -28,6 +28,12 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "The adapter resolves joint boundaries from higher precision catenary lengths. Boolean geometry, malformed decimal rates and non-text citation notes are refused.",
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": (
+        "Installed length and cost now use independent decimal contexts. "
+        "A caller's exponent limit could reduce the joint count or the total."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "adapters.py", "costing.py", "loader.py")
@@ -38,6 +44,7 @@ SOURCES = [
     "scripts/reports/build_riser_bom_module_report.py",
     "tests/reporting/test_riser_bom_module_report.py",
     "tests/riser_bom/test_costing.py",
+    "tests/riser_bom/test_adapter.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]

@@ -118,3 +118,24 @@ def test_legacy_geometry_matching_neither_datum_requires_explicit_axis():
     # within the documented 0.0005 m, so the wrapper refuses to guess.
     with pytest.raises(ValueError, match="angle_from_vertical_deg"):
         calculate_forces_dict(_legacy_record(0))
+
+
+def test_force_route_keeps_vertical_datum_for_force_recovery():
+    # MIT Mooring Dynamics II, p. 3. F - H = wd and H/F = sin(q).
+    force = 50000 / (1 - math.sin(math.radians(60)))
+    record = solve_catenary_dict({"F": force, "w": 500, "d": 100, "q": 60,
+                                  "weightPerUnitLength": 500})
+    loads = calculate_forces_dict(record)
+    assert (loads["F"], loads["Fh"]) == pytest.approx((force, force - 50000))
+
+
+@pytest.mark.parametrize("function, data, field", [
+    (solve_catenary_dict, {"F": 100000, "d": 100}, "w"),
+    (solve_catenary_dict, {"q": 30}, "d"),
+    (calculate_forces_dict, {"q": 30, "weightPerUnitLength": 500}, "S"),
+    (calculate_forces_dict, {"q": 30, "S": 100}, "weightPerUnitLength"),
+    (calculate_forces_dict, {"S": 100, "weightPerUnitLength": 500}, "q"),
+])
+def test_required_field_error(function, data, field):
+    with pytest.raises(ValueError, match=f"Missing required field: {field}"):
+        function(data)
