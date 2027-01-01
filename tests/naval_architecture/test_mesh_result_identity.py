@@ -85,16 +85,24 @@ def test_result_conventions_distinguish_missing_entries():
     assert missing != recorded
 
 
-@pytest.mark.parametrize("left, right", [
-    (np.ma.array([2.0], mask=True), np.ma.array([3.0], mask=True)),
-    (np.array([2.0]), np.array([[2.0]])),
-    (np.array([2.0]), np.array([2], dtype=np.int32)),
-], ids=["hidden-value", "shape", "dtype"])
-def test_object_array_conventions_compare_inner_arrays_exactly(left, right):
-    a = HydrostaticsResult({}, "h", {"axis": np.array([left, None], dtype=object)})
-    b = HydrostaticsResult({}, "h", {"axis": np.array([right, None], dtype=object)})
-    assert a != b
-    assert b != a
+@pytest.mark.parametrize("left, right, equal", [
+    (np.ma.array([2.0], mask=True), np.ma.array([3.0], mask=True), False),
+    (np.ma.array([2.0], mask=True), np.array([2.0]), False),
+    (2.0, np.array([2.0]), False),
+    (np.array([2], dtype=np.int32), np.array([2.0]), False),
+    (np.array([1.0, 2.0]), np.array([1.0, 2.0]), True),
+    (np.array([2.0]), np.array([2.0, 2.0]), False),
+    (np.array([2.0]), np.array([[2.0]]), False),
+], ids=["hidden-value", "mask", "scalar", "dtype", "equal-vectors", "length", "rank"])
+def test_object_array_conventions_compare_inner_arrays_exactly(left, right, equal):
+    # Assign each cell directly so NumPy cannot expand a nested array into an axis.
+    a_axis = np.empty(2, dtype=object)
+    b_axis = np.empty(2, dtype=object)
+    a_axis[0], b_axis[0] = left, right
+    a = HydrostaticsResult({}, "h", {"axis": a_axis})
+    b = HydrostaticsResult({}, "h", {"axis": b_axis})
+    assert (a == b) is equal
+    assert (b == a) is equal
 
 
 def test_object_array_conventions_compare_columns_with_missing_values():
