@@ -169,6 +169,16 @@ tests/orcaflex/test_mooring_design.py text eol=lf
 # The mooring comparison binds raw-byte digests of these two inputs (#3888).
 docs/domains/orcaflex/library/templates/mooring_buoy/spec.yml text eol=lf
 "docs/domains/orcaflex/examples/yml/C07/C07 Metocean buoy in deep water.yml" text eol=lf
+# Keep the mooring qualification contract, wrapper and probe bytes stable (#2093).
+docs/benchmarks/mooring_buoy/qualification.yml text eol=lf
+docs/plans/evidence/issue-2082-native.ps1 text eol=lf
+scripts/orcaflex_native_model_probe.py text eol=lf
+scripts/prepare_mooring_qualification.py text eol=lf
+src/digitalmodel/solvers/smoke/model_data_readback.py text eol=lf
+src/digitalmodel/solvers/smoke/model_manifest.py text eol=lf
+src/digitalmodel/solvers/smoke/model_probe.py text eol=lf
+src/digitalmodel/solvers/smoke/model_proof.py text eol=lf
+src/digitalmodel/solvers/smoke/model_results.py text eol=lf
 # GEBCO 2025 subset fixture: subset.asc bytes are bound by SHA-256 in provenance.json.
 tests/data_systems/fixtures/gebco_2025/* text eol=lf
 

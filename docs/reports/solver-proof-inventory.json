@@ -49,7 +49,7 @@
     {
       "path": "docs/plans/evidence/issue-2082-native.ps1",
       "source_role": "Native parent harness: run_model:273 and run_smoke:300 declare sources and bind retained proof.",
-      "required_inputs": "hashes:220-222 filters files, but run_model:274-276 and run_smoke:304-305 reject missing mandatory sources before hashing/launch. Read failures propagate. model_sources:233-240 includes six mandatory paths plus two present optional helpers.",
+      "required_inputs": "Model mode requires an explicit per-phase timeout. hashes:220-222 filters files, but run_model:274-276 and run_smoke:304-305 reject missing mandatory sources before hashing/launch. Read failures propagate. model_sources:233-240 includes six mandatory paths plus two present optional helpers.",
       "optional_outputs": "main:343 enumerates scratch files for diagnostic hashes, not required-input coverage. Optional model_results.py/model_contract.py inclusion is presence-based; no broader required-file policy is established here.",
       "consumer": "run_model rechecks source/manifest bytes around both phases; model_phase compares stdout/results, validates arrays and checks actual loaded-export/simulation hashes.",
       "child_success": "main begins ok=False; sets true only after the parent path returns; exceptions retain error type/stage and a diagnostic log with exit failure.",
@@ -68,7 +68,7 @@
         "The 10-second drain deadline, millisecond conversion and sample/file-size thresholds are existing operational assumptions, not new acceptance criteria."
       ],
       "status": "reviewed-with-evidence",
-      "sha256": "98a1bb2ee2ec2106d27b1fae52af1987ac908ae556f9444a0fcbeeed999d33dc"
+      "sha256": "9ea8f831d8832448dc825350fda2d434d57e845939fc6d77f2c9955c2b153aa7"
     },
     {
       "path": "src/digitalmodel/solvers/ghs/_windows_job.py",
