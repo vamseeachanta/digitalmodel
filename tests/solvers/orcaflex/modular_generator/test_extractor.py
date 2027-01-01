@@ -718,3 +718,18 @@ class TestFullRoundTrip:
         assert spec.is_generic() is True
         assert spec.generic.line_types == []
         assert spec.generic.vessels == []
+
+
+@pytest.mark.parametrize("index", [1, 2])
+def test_reject_unapplied_indexed_current_edit(tmp_path, index):
+    path = tmp_path / "model.yml"
+    # Repeat depth and reference speed so both documents stand alone.
+    # Ignoring the indexed assignment regenerates 2 m/s instead of 0.5 m/s.
+    path.write_text(
+        "Environment:\n  WaterDepth: 100\n  RefCurrentSpeed: 2\n"
+        "  CurrentDepth, CurrentFactor, CurrentRotation: [[0, 1, 0], [100, 1, 0]]\n"
+        "---\nEnvironment:\n  WaterDepth: 100\n  RefCurrentSpeed: 2\n"
+        f"  CurrentFactor[{index}]: 0.25\n"
+    )
+    with pytest.raises(ValueError, match="CurrentFactor"):
+        MonolithicExtractor(path).extract()
