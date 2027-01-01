@@ -86,6 +86,24 @@ updates:
       - "dependencies"
     open-pull-requests-limit: 2
 
+  # Source-locator Markdown formatter (#9815): same cooldown as the docs tools.
+  # Keep prettier equal to the mirrors-prettier rev in .pre-commit-config.yaml.
+  - package-ecosystem: "npm"
+    directory: "/config/source-locators-node"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    labels:
+      - "dependencies"
+    open-pull-requests-limit: 2
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
