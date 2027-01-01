@@ -204,6 +204,8 @@ def test_without_nameplate_kva_no_count_and_no_dip():
     assert r["units_running"] is None and r["units_total"] is None
     assert r["voltage_dip_pct"] is None
     assert r["required_rated_kw"] == pytest.approx(2048.364153, rel=1e-9)
+    # the required kVA on the load power factor is still reported: 2048.364 / 0.8
+    assert r["required_rated_kva"] == pytest.approx(2560.455192, rel=1e-9)
     assert any("not established" in w and "unit_rating_kva" in w for w in r["warnings"])
 
 
