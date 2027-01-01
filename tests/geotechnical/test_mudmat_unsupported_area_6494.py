@@ -1,8 +1,9 @@
 """Unsupported bottom-area fraction for a bottom-founded barge (issue #6494, group D).
 
 The 20 % unsupported share and its attribution to ABS 2/22 are assumed.
-The clause text could not be verified. These synthetic cases apply the
-share to the effective area after accounting for eccentricity.
+Pending verification of the clause, these synthetic cases follow the
+calculator's assumption that the share applies to the effective area
+after the eccentricity correction.
 """
 
 import datetime
@@ -33,6 +34,7 @@ def calculate(**overrides):
 def test_assumed_unsupported_fraction():
     assert ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION == 0.20
     doc = " ".join(mudmat_bearing_capacity.__doc__.split())
+    assert "ABS 2/22 is assumed" in doc
     assert "calculator assumes the share applies to the effective area" in doc
 
 
@@ -50,7 +52,7 @@ def test_undrained_capacity_on_supported_area_by_hand():
     assert r.vertical_capacity_kn == pytest.approx(q_ult * 9.6)
     assert r.vertical_capacity_kn == pytest.approx(1419.08, abs=0.01)
     assert r.sliding_capacity_kn == pytest.approx(240.0)
-    assert any("2/22" in note for note in r.notes)
+    assert any("2/22" in note and "assumed" in note for note in r.notes)
 
 
 def test_default_fraction_leaves_results_unchanged():

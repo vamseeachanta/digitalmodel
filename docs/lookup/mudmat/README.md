@@ -10,8 +10,9 @@ the module uses Brinch Hansen's k = arctan(D/B') above D/B' = 1, so k falls from
 stays below 1 up to D/B' = tan 1 = 1.557 (#6027). No other invariant breaks: capacity never falls as
 the footprint or the strength rises, never rises with more horizontal load or moment, and
 utilisation never falls as the loads rise. Seven hand-calculated cells, at eight points, agree with
-the table to within the rounding of the hand figures. Ten outputs of the Deckhand tool
-`mudmat_bearing_capacity` agree with the table nodes to 4.6e-16, relative. Four are left out: two
+the table to within the rounding of the hand figures. Across ten comparable Deckhand
+`mudmat_bearing_capacity` nodes, the largest relative difference is 1.94e-15 for the bearing
+factor Nγ (`summary.json`, `deckhand.max_rel_diff`). Four nodes are excluded. Two
 have D > B', where the tool still holds k at 1 (capacities 2.97 % and 1.26 % apart), and two are
 drained with c' > 0 and D > 0, where the tool still uses the dc that #6300 replaced (0.21 % and
 0.27 % apart).
@@ -226,8 +227,11 @@ The Deckhand MCP tool `mudmat_bearing_capacity` (server commit c6f946f9, a JavaS
 `mudmat_bearing_capacity`) was called at 14 table nodes, in all seven tables. The calls cover the
 smallest and largest footprint and strength, phi' 1 and 45, a base that slides, moment across B and
 along L, D > B' (two cells), and c' > 0 with H. At the ten cells with D < B' and no drained c' > 0,
-capacity, sliding resistance, q_ult and the effective dimensions agree to 4.6e-16, relative; all
-eleven factors agree at seven of them, and at the other three dc is not compared (see below). One call through the chat connector gave the same numbers as the captured
+the largest relative difference across capacity, sliding resistance, q_ult and the effective
+dimensions is 1.88e-15. Including the bearing factors raises the maximum to 1.94e-15 for Nγ
+at the sand footprint with B = L = 0.5 m, D = 0 and phi' = 1 deg. The comparison covers all
+eleven factors at seven cells and omits dc at the other three (see below).
+One call through the chat connector gave the same numbers as the captured
 endpoint response. The tool still holds k at 1 above D/B' = 1, and the module has used
 k = arctan(D/B') there since #6073, so the two D > B' cells differ: clay B 1, L/B 3, D 2, su 50 gives
 1,187.717 kN from the tool and 1,222.975 kN from the table (2.97 % above the tool), and sand B 10, L/B 5, D 20,
