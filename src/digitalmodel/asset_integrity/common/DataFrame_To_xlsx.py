@@ -11,7 +11,7 @@ from io import BufferedIOBase, RawIOBase
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import in_range, positive
 
 # Excel and XlsxWriter refuse these characters in a worksheet title.
 _FORBIDDEN_TITLE_CHARACTERS = set('[]:*?/\\')
@@ -46,13 +46,15 @@ def _sheet_title(name):
 def _single_sheet(df, data):
     """Check the table and title before any workbook is opened.
 
-    ``df`` must be a DataFrame or Series holding at least one non-missing
-    cell. The ``data`` mapping supplies FileName and a valid SheetName.
+    ``df`` must be a DataFrame or Series with at least one reading.
+    Missing values and empty strings are gaps. Zero counts as a reading.
+    The ``data`` mapping supplies FileName and a valid SheetName.
     """
     if not isinstance(df, (pd.DataFrame, pd.Series)):
         raise ValueError("df must contain a table")
-    if df.size == 0 or bool(df.isna().to_numpy().all()):
-        raise ValueError("df must contain at least one reading")
+    # pandas counts an empty string as present, but Excel writes a blank cell.
+    readings = df.notna() & df.ne("")
+    positive("df reading count", readings.to_numpy(dtype=bool).sum())
     if not isinstance(data, Mapping):
         raise ValueError("data must map FileName and SheetName")
     return _sheet_title(data.get('SheetName'))
@@ -124,8 +126,9 @@ https://xlsxwriter.readthedocs.io/working_with_pandas.html
 def DataFrame_To_xlsx_xlsxwriter(df, data):
     """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``.
 
-    Accept a DataFrame or Series with at least one non-missing cell and
-    a valid worksheet title. FileName must be a local .xlsx path or an
+    Supply a DataFrame or Series and a mapping with a valid worksheet
+    title and destination. At least one cell must be neither missing nor
+    an empty string. FileName must be a local .xlsx path or an
     empty, writable, seekable binary stream at offset zero. Named streams
     also require .xlsx. A successful save replaces the entire local file.
     """
@@ -142,8 +145,9 @@ https://stackoverflow.com/questions/36814050/openpyxl-get-sheet-by-name
 def DataFrame_To_xlsx_openpyxl(df, data):
     """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
-    Accept a DataFrame or Series with at least one non-missing cell and
-    a valid worksheet title. FileName must be a local .xlsx path or an
+    Supply a DataFrame or Series and a mapping with a valid worksheet
+    title and destination. At least one cell must be neither missing nor
+    an empty string. FileName must be a local .xlsx path or an
     empty, writable, seekable binary stream at offset zero. Named streams
     also require .xlsx. Existing files keep their other sheets and are
     replaced only after a successful save.

@@ -4,7 +4,7 @@ import json
 import os
 import stat
 from contextlib import nullcontext
-from io import BytesIO
+from io import BytesIO, StringIO
 from zipfile import ZipFile
 
 import numpy as np
@@ -166,8 +166,16 @@ def _populated_survey(path):
         pd.DataFrame({"kN": [np.nan, None]}),
         pd.DataFrame({"kN": pd.Series([pd.NA], dtype="Int32")}),
         pd.Series([], dtype="float64"),
+        pd.read_csv(
+            StringIO('kN\n""\n'), dtype=str, keep_default_na=False, index_col=False
+        ),
+        pd.Series([""], dtype="string"),
+        pd.DataFrame({"kN": [None, ""]}),
     ],
-    ids=["no-rows", "all-nan", "all-na-int32", "empty-series"],
+    ids=[
+        "no-rows", "all-nan", "all-na-int32", "empty-series",
+        "blank-csv", "blank-series", "blank-and-null",
+    ],
 )
 def test_empty_survey_cannot_replace_readings(tmp_path, api, engine, table):
     path = tmp_path / "survey.xlsx"
@@ -178,6 +186,20 @@ def test_empty_survey_cannot_replace_readings(tmp_path, api, engine, table):
         )
     assert path.read_bytes() == before
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("values", [[np.int32(0)], ["0"], ["7", "", "9"]])
+def test_zero_and_partial_surveys_keep_their_cells(tmp_path, api, engine, values):
+    path = tmp_path / "survey.xlsx"
+    frame = pd.DataFrame({"kN": values, "missing": np.nan})
+    getattr(api, "DataFrame_To_xlsx_" + engine)(
+        frame, dict(FileName=path, SheetName="UT")
+    )
+    back = pd.read_excel(path, index_col=0, dtype=object, keep_default_na=False)
+    assert back["kN"].tolist() == values
+    assert back["missing"].tolist() == [""] * len(values)
 
 
 @pytest.mark.parametrize("api", [writers, SaveData()])
