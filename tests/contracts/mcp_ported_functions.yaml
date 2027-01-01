@@ -741,3 +741,12 @@ functions:
     output: masp_psi
     expected: 10920.0
     source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
+
+  # Nested result: the reference call returns the best_thrust row, so output names its key.
+  - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
+    tool: wind_assist_thrust_and_heel
+    tool_file: mcp-server/tools/wind-assist-thrust-and-heel.js
+    parameters: [rig_type, area_m2, count, heel_lever_m, table, table_source, table_locator, ship_speed_mps, wind_reference, wind_speed_mps, wind_angle_deg, z_ref_m, rho, displacement_t, gm_m]
+    output: thrust_n
+    expected: 245000.00000000003
+    source: 'website parity, wind_assist_thrust_and_heel "two rotors in a 10 m/s beam apparent wind (the tool example)" (aceengineer-website#968, tests/parity/mcp-parity/wind_assist_thrust_and_heel.json first case, digitalmodel b5d22a69); the pinned value is best_thrust.thrust_n, the reference call returns the best_thrust row; two rotors of 250 m2, CL 2, 8 and 7 and CD 0.5, 2 and 6 at spin ratios 1, 2 and 3 (made-up table); by hand, q A = 0.5 x 1.225 x 10^2 x 500 = 30625 N and in a beam wind thrust = L, so spin ratio 2 gives 8 x 30625 = 245000 N; the call also checks the worst heel at spin ratio 3, 6 x 30625 x 15 = 2756250 N m (synthetic case, no rig data; aceengineer-website#901)'
