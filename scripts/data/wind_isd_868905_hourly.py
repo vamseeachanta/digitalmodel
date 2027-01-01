@@ -26,13 +26,14 @@ import gzip
 import importlib.util
 import io
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 STATION = "868905-99999"
 LAT, LON, POS_TOL = -22.100, -39.917, 0.1
 QC_KEEP = {"1", "9"}
 MIN_COMPLETENESS = 0.70
+CROSS_YEAR = False
 
 
 def _base():
@@ -65,14 +66,18 @@ def parse_line(line: str):
 def build(src_dir: Path):
     hourly = _base().hourly
     rows, summary = [], []
-    for f in sorted(src_dir.glob(f"{STATION}-*.gz")):
+    files = sorted(src_dir.glob(f"{STATION}-*.gz"))
+    by_year = {int(f.name[-7:-3]): [] for f in files}
+    for f in files:
         year = int(f.name[-7:-3])
-        recs = []
         with gzip.open(f, "rt") as fh:
             for line in fh:
                 p = parse_line(line)
                 if p is not None and p[0].year in (year, year - 1, year + 1):
-                    recs.append(p)
+                    target = (p[0] + timedelta(minutes=30)).year if CROSS_YEAR else year
+                    if target in by_year:
+                        by_year[target].append(p)
+    for year, recs in by_year.items():
         hrs = {h: v for h, v in hourly(recs).items() if h.year == year}
         n_hours = (366 if calendar.isleap(year) else 365) * 24
         frac = len(hrs) / n_hours

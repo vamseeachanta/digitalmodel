@@ -30,8 +30,9 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 20 | 2026-12-27 | Add `alpha_factor.py` (wave alpha factor table selection, #2769); correct the stated total to 25 files and 163 definitions. |
 | 21 | 2026-12-30 | Add the `operation_envelope.py` helpers `_select_alpha`, `_alpha_source` and `_qualification` (the envelope calls the DNV-OS-H101 alpha selector, #6760) and the moved envelope lines; refresh the three `batch_envelope.py` lines that had drifted by one on main; correct the stated total to 166 definitions. |
 | 22 | 2026-12-30 | Refresh definition lines after the marine screening and monitoring corrections. |
-| 23 | 2026-12-31 | Add the `floating_hosts.py` helper `_rows` (row checks for `expand_cases`) and the moved `floating_hosts.py` lines (after-merge read of #7433: full-digit case ids, shared input checks, refusal of a row with unknown draft); correct the stated total to 167 definitions. |
-| 24 | 2026-12-31 | Refresh the definition lines in `batch_envelope.py` and `operation_envelope.py` after the spectrum convention comments in #9228. The definitions and their classifications are unchanged. |
+| 23 | 2026-12-31 | Add the `dp_capability_table.py` run manifest `run_manifest`, its writer `write_run_manifest` and helpers `_version` and `_file_record` (#3929), and the moved table lines; correct the stated total to 170 definitions. The writer refuses a path that is a recorded output and validates the redundancy groups before it opens the path. |
+| 24 | 2026-12-31 | Add `_rows` and refresh the definition lines in `floating_hosts.py` after #7433. Case generation preserves depth digits, uses shared input checks and refuses hosts with unknown draft. The inventory now contains 171 definitions. |
+| 25 | 2026-12-31 | Refresh the definition lines in `batch_envelope.py` and `operation_envelope.py` after the spectrum convention comments in #9228. The definitions and their classifications are unchanged. |
 
 ## Evidence and search scope
 
@@ -92,7 +93,7 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability.py` | 10 |
 | `dp_capability_number.py` | 8 |
 | `dp_capability_plot.py` | 2 |
-| `dp_capability_table.py` | 3 |
+| `dp_capability_table.py` | 7 |
 | `dp_environment_loads.py` | 5 |
 | `dp_thrust_allocation.py` | 4 |
 | `envelope_numerics.py` | 9 |
@@ -108,7 +109,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 25 direct files and 167 explicit definitions.
+Total: 25 direct files and 171 explicit definitions.
 
 ## Direct definitions
 
@@ -164,9 +165,13 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
 | `dp_capability_plot.py` | `polar_curves` | 37 | DP capability polar | independent | not mapped |
 | `dp_capability_plot.py` | `plot_capability_polar` | 74 | DP capability polar | wrapper | not mapped |
-| `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
-| `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
-| `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
+| `dp_capability_table.py` | `_ratio` | 51 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `polar_rows` | 60 | DP capability polar | independent | not mapped |
+| `dp_capability_table.py` | `write_polar_csv` | 110 | DP capability polar | wrapper | not mapped |
+| `dp_capability_table.py` | `_version` | 127 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `_file_record` | 134 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `run_manifest` | 145 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `write_run_manifest` | 225 | DP capability polar | wrapper | not mapped |
 | `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
 | `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
