@@ -282,3 +282,62 @@ def test_cli_exit_codes(tmp_path, capsys):
     assert out.is_file()
     assert main([str(FIX / "good"), "--spec", str(spec), "--exit-code"]) == 0
     assert main([str(FIX / "drifting"), "--spec", str(spec)]) == 0
+
+
+# ------------------------------------------------------------ shared operator (#8984)
+
+
+def _flat_mass(case: Path, inlet: str, outlet: str) -> None:
+    """Write every row of the fixture's mass tables with one inlet and one outlet value."""
+    for term, value in (("inletMass", inlet), ("outletMass", outlet)):
+        f = case / f"postProcessing/{term}/coolant/0/surfaceFieldValue.dat"
+        f.write_text("\n".join(ln if ln.startswith("#") else f"{ln.split()[0]}\t{value}"
+                               for ln in f.read_text().splitlines()) + "\n")
+
+
+def _mass_spec(tolerance_pct):
+    mass = dict(SPEC["balances"][1], tolerance_pct=tolerance_pct)
+    return dict(SPEC, balances=[SPEC["balances"][0], mass])
+
+
+def test_balance_closure_is_the_shared_relative_error_criterion(tmp_path):
+    """|net| / incoming is relative_error(outgoing, incoming); its record is returned."""
+    report = monitor_run(FIX / "good", SPEC)
+    heat = _check(report, "heat")
+    record = heat.detail["criterion"]
+    assert record["status"] == "PASS"
+    assert record["criterion"]["operator"] == "relative_error"
+    assert record["criterion"]["comparator"] == "<="
+    assert record["criterion"]["limit"] == {"value": "1/100", "unit": "1"}
+    assert record["criterion"]["source"] == THRESHOLD_SOURCES["heat_balance_pct"]
+    # incoming is the sum of the positive signed terms, outgoing the magnitude of
+    # the negative ones, so |incoming - outgoing| / incoming = |net| / incoming.
+    metric = record["metric"]
+    assert int(metric["numerator"]) / int(metric["denominator"]) == pytest.approx(
+        heat.detail["imbalance_pct_last_window_max"] / 100)
+
+
+def test_balance_at_exactly_the_tolerance_passes_in_exact_arithmetic(tmp_path):
+    """inlet 101, outlet 99.99: |net| / incoming is exactly 1/100.
+
+    Binary floats give 100 * (101 - 99.99) / 101 = 1.000000000000005 %, which the
+    old ``last <= tol`` comparison failed; the shared operator compares the
+    decimal values as written in the table, exactly (DLMF eq. 3.1.9).
+    """
+    case = _copy(tmp_path, "good")
+    _flat_mass(case, "1.010000e+02", "9.999000e+01")
+    report = monitor_run(case, _mass_spec(1))
+    mass = _check(report, "mass")
+    assert mass.status == "pass", mass
+    metric = mass.detail["criterion"]["metric"]
+    assert (metric["numerator"], metric["denominator"]) == ("1", "100")
+    assert mass.detail["criterion"]["criterion"]["source"] == "input"
+
+
+def test_balance_just_outside_the_tolerance_fails(tmp_path):
+    case = _copy(tmp_path, "good")
+    _flat_mass(case, "1.010000e+02", "9.998990e+01")  # 1.0101 / 101 = 1.0001 %
+    report = monitor_run(case, _mass_spec(1))
+    mass = _check(report, "mass")
+    assert mass.status == "fail"
+    assert mass.detail["criterion"]["status"] == "FAIL"
