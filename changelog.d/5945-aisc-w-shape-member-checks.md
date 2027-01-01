@@ -1,1 +1,1 @@
-- AISC 360-22 W-shape member checks (Chapters E, F and H) for the plan-appraisal runner (part of #5945).
+- AISC 360-22 W-shape member checks: compression (Secs. E3, E4), strong- and weak-axis flexure (Secs. F2, F3, F6) and the H1-1 interaction in `structural.aisc_360_w_shape`, run by the plan-appraisal runner for code `AISC-360-22` (part of #5945).
