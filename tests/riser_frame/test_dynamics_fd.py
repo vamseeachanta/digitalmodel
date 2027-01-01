@@ -740,9 +740,9 @@ def test_r2_2_lazy_wave_mesh_keeps_every_segment_or_refuses():
     for n in (12, 10, np.int32(12), 15):
         with pytest.raises(ValueError, match=">= 16"):
             fd.build_model_from_adapter("slwr", ctx, n_elements=n)
-    for bad in (True, 16.0, float("nan"), None, np.timedelta64(16, "s"), "16"):
+    for bad in (True, 16.0, float("nan"), np.timedelta64(16, "s"), "16"):
         with pytest.raises((ValueError, TypeError)):
-            fd.build_model_from_adapter("slwr", ctx, n_elements=bad if bad is not None else "x")
+            fd.build_model_from_adapter("slwr", ctx, n_elements=bad)
 
 
 def _vertical_pinned_beam():
@@ -770,7 +770,7 @@ def test_r2_3_regular_wave_frequency_does_not_depend_on_other_frequencies():
     assert float(np.max(np.abs(res.moment_rao_nm_per_m[-1]))) > 3000.0
     with pytest.raises(ValueError):
         fd.solve_frequency_domain(model, sweep[::-1], regular_wave_amplitude_m=1.0)
-    for bad in (float("nan"), True, -1.0, None if False else complex(1, 0)):
+    for bad in (float("nan"), True, -1.0, complex(1, 0), np.timedelta64(1, "s")):
         with pytest.raises((ValueError, TypeError)):
             fd.solve_frequency_domain(model, sweep, regular_wave_amplitude_m=bad)
 
