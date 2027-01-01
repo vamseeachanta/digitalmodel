@@ -103,6 +103,86 @@ def test_step_without_length_context_needs_caller(tmp_path):
     assert max(shape.points) == pytest.approx((10, 20, 30))
 
 
+@pytest.fixture
+def forbid_transfer(monkeypatch):
+    from OCP.STEPControl import STEPControl_Reader
+
+    # An infinite line point crashes the native transfer, so never reach it.
+    monkeypatch.setattr(
+        STEPControl_Reader,
+        "TransferRoots",
+        lambda self: pytest.fail("Reached transfer"),
+    )
+
+
+def _replace_point(path, owner, coordinates):
+    """Rewrite the location point of the first entity matching ``owner``."""
+    import re
+
+    text = path.read_text()
+    point = re.search(owner, text)[1]
+    old = re.search(rf"^{point} = CARTESIAN_POINT\('',\([^)]*\)\);", text, re.M)[0]
+    path.write_text(
+        text.replace(old, f"{point} = CARTESIAN_POINT('',({coordinates}));")
+    )
+
+
+# First PLANE placement location; first LINE (3D edge) point;
+# first VERTEX_POINT geometry; first pcurve LINE in a DEFINITIONAL_REPRESENTATION.
+PLANE = r"= PLANE\('',#\d+\);\s*#\d+ = AXIS2_PLACEMENT_3D\('',(#\d+),"
+LINE3D = r"SURFACE_CURVE\('',#\d+,.*\n#\d+ = LINE\('',(#\d+),"
+VERTEX = r"VERTEX_POINT\('',(#\d+)\)"
+PCURVE = r"DEFINITIONAL_REPRESENTATION\('',\(#\d+\),#\d+\);\s*#\d+ = LINE\('',(#\d+),"
+
+
+@pytest.mark.parametrize("units", [None, "mm"])
+@pytest.mark.parametrize(
+    "owner,coordinates",
+    [
+        (PLANE, "0.,0."),  # repro 1: one face was dropped silently
+        (PLANE, "1.E+999,0."),
+        (PLANE, "$,0.,0."),  # unset coordinate
+        (LINE3D, "1.E+999,0.,0."),  # repro 2: native access violation
+        (LINE3D, "-1.E+999,0.,0."),
+        (LINE3D, "0.,0."),  # 3D direction, 2D point
+        (VERTEX, "0.,0."),
+        (PCURVE, "0.,1.E+999"),  # parameter-space points must be finite too
+        (PCURVE, "0.,0.,0."),  # 2D direction, 3D point
+    ],
+    ids=[
+        "plane-xy",
+        "plane-inf",
+        "plane-unset",
+        "line-inf",
+        "line-neg-inf",
+        "line-xy",
+        "vertex-xy",
+        "pcurve-inf",
+        "pcurve-xyz",
+    ],
+)
+def test_step_rejects_invalid_cartesian_points(
+    tmp_path, forbid_transfer, owner, coordinates, units
+):
+    path = box(tmp_path / "point.step")
+    _replace_point(path, owner, coordinates)
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path, units=units)
+
+
+@pytest.mark.parametrize(
+    "owner", [PLANE, LINE3D, VERTEX, PCURVE], ids=["plane", "line", "vertex", "pcurve"]
+)
+def test_step_finite_points_still_read(tmp_path, owner):
+    # Control: the same rewrite with a valid point reads the full box.
+    path = box(tmp_path / "finite.step")
+    value = "0.,0." if owner == PCURVE else "0.,0.,0."
+    _replace_point(path, owner, value)
+    shape = read_cad(path)
+    assert len(shape.entities) == 12  # 6 faces x 2 triangles
+    assert tuple(map(max, zip(*shape.points))) == pytest.approx((1, 2, 3))
+
+
 def test_iges_name_must_agree_with_flag(tmp_path):
     path = surface(tmp_path / "conflict.igs")
     path.write_text(path.read_text().replace(",1.,2,2HMM,", ",1.,1,2HMM,"))

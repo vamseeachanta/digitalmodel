@@ -44,6 +44,60 @@ def _unit(name: str) -> LengthUnit | None:
     return _NAMES[key]
 
 
+def _check_step_points(model) -> None:
+    """Refuse STEP Cartesian points that OCCT would transfer wrongly or crash on.
+
+    Every CARTESIAN_POINT shall load without error and have finite
+    coordinates (an infinite line point crashes the native transfer).
+    AXIS2_PLACEMENT_3D and AXIS1_PLACEMENT locations and VERTEX_POINT
+    geometry shall have three coordinates (a two-coordinate plane location
+    silently drops the face). A LINE point shall have as many coordinates as
+    its direction, so parameter-space pcurve lines keep two.
+    """
+    from OCP.StepGeom import (
+        StepGeom_Axis1Placement,
+        StepGeom_Axis2Placement3d,
+        StepGeom_CartesianPoint,
+        StepGeom_Line,
+    )
+    from OCP.StepShape import StepShape_VertexPoint
+
+    from digitalmodel.common.validate import finite_values, in_range
+
+    def count(point, low: int, high: int) -> None:
+        if isinstance(point, StepGeom_CartesianPoint):
+            in_range("STEP point coordinate count", point.NbCoordinates(), low, high)
+
+    try:
+        for i in range(1, model.NbEntities() + 1):
+            entity = model.Value(i)
+            if isinstance(entity, StepGeom_CartesianPoint):
+                if model.IsErrorEntity(i):
+                    raise ValueError("STEP point coordinates could not be read")
+                finite_values(
+                    "STEP point coordinates",
+                    [
+                        entity.CoordinatesValue(j)
+                        for j in range(1, entity.NbCoordinates() + 1)
+                    ],
+                )
+            elif isinstance(
+                entity, (StepGeom_Axis2Placement3d, StepGeom_Axis1Placement)
+            ):
+                count(entity.Location(), 3, 3)
+            elif isinstance(entity, StepShape_VertexPoint):
+                count(entity.VertexGeometry(), 3, 3)
+            elif isinstance(entity, StepGeom_Line):
+                vector = entity.Dir()
+                direction = vector.Orientation() if vector else None
+                if direction is None:
+                    raise ValueError("STEP line has no direction")
+                size = direction.NbDirectionRatios()
+                count(entity.Pnt(), size, size)
+    except (TypeError, ValueError) as exc:
+        raise CadReadError(f"Invalid STEP point coordinate: {exc}") from exc
+
+
 def _step_units(reader, supplied: LengthUnit | None) -> tuple[UnitDecision, float]:
     from OCP.TColStd import TColStd_SequenceOfAsciiString as Strings
 
@@ -179,6 +233,8 @@ def read_exchange(path: Path, units: LengthUnit | None) -> CadGeometry:
         reader = STEPControl_Reader() if fmt == "step" else IGESControl_Reader()
         if reader.ReadFile(str(path)) != IFSelect_RetDone:
             raise CadReadError("Invalid exchange file")
+        if fmt == "step":
+            _check_step_points(reader.StepModel())
         decision, scale = (
             _step_units(reader, units)
             if fmt == "step"

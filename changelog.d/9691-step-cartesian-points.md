@@ -1,0 +1,1 @@
+- The STEP reader refuses any Cartesian point with an unreadable or non-finite coordinate, a two-coordinate 3D placement or vertex point, and a line point whose coordinate count differs from its direction, before transfer (#9691).
