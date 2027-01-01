@@ -11,6 +11,7 @@ import ast
 import json
 import re
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,12 @@ NUMBER_WORDS = {"no": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
 # A closer is "slice 2" to "slice 4" or an issue "#N", standing alone: not
 # "reslice 2", "PR#1", "slice 2.5", "slice 21" or "#154a" (#7630 read, note 3).
 CLOSER = re.compile(r"(?<![\w#])(?:slice [2-4]|#\d+)(?!\w|\.\d)")
-GATE_TEXT = re.compile(r"`CYLINDER_RE100_CD` = (\d\.\d+) \(Henderson")
+# Locate assignments independently of the value, citation and Markdown quoting.
+GATE_ASSIGNMENT = re.compile(r"`?\bCYLINDER_RE100_CD\b`?\s*=")
+GATE_TEXT = re.compile(
+    r"`CYLINDER_RE100_CD`\s*=\s*([0-9]+(?:\.[0-9]+)?)\s+"
+    r"\(Henderson 1995(?:, quoted secondhand)?\)"
+)
 RUN_RECORD = ROOT / "docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json"
 
 
@@ -72,20 +78,19 @@ def _node_function(node):
     Accepted domain: ``path::function`` or ``path::Class::function`` with a
     relative path to an existing .py file inside the repository. The function
     must sit at module level (one name) or directly in the body of the named
-    top-level class (two names). As pytest collects only those (pytest.ini
-    ``python_functions = test_*``, ``python_classes = Test*``), the function name
-    must start with ``test`` and the class name with ``Test``. Absolute paths,
-    paths leaving the repository, more than two names, empty names and helper
-    names such as ``_load`` are refused (None). The input is ledger text, not a
-    number, so digitalmodel.common.validate does not apply.
+    top-level class (two names). Following pytest.ini, the function name
+    must start with ``test_`` and the class name with ``Test``. Non-text inputs,
+    absolute paths, paths leaving the repository, empty names and helper
+    names such as ``testing_block`` are refused (None).
     """
     if not isinstance(node, str):
         return None
     path, *names = node.split("::")
     if not path or not names or len(names) > 2 or not all(names):
         return None
-    if not names[-1].startswith("test") or (len(names) == 2
-                                            and not names[0].startswith("Test")):
+    if not names[-1].startswith("test_"):
+        return None
+    if len(names) == 2 and not names[0].startswith("Test"):
         return None
     rel = Path(path)
     if rel.is_absolute() or path.startswith(("/", "\\")) or ".." in rel.parts:
@@ -131,9 +136,11 @@ def test_cited_test_nodes_exist(rows):
     # helpers pytest never collects (#7630 read, note 2)
     "tests/solvers/openfoam/validation/test_cylinder_re100_run_record.py::_load",
     "tests/solvers/openfoam/test_issue_154_ledger.py::_node_function",
+    "tests/contracts/test_test_environment_docs.py::testing_block",
 ], ids=["wrong-class", "three-names", "absolute-path", "dotdot-path", "no-name",
         "empty-name", "empty-function", "missing-file", "missing-function",
-        "missing-class", "not-text", "helper-load", "helper-node-function"])
+        "missing-class", "not-text", "helper-load", "helper-node-function",
+        "helper-testing-block"])
 def test_node_check_refuses_false_nodes(node):
     assert _node_function(node) is None
 
@@ -159,26 +166,32 @@ def test_intro_status_counts_match_the_table(rows):
 def _check_cylinder_numbers(evidence, record):
     """Assert the met cylinder row's numbers equal the run record and the gate.
 
-    Accepted domain: ``evidence`` is the row's evidence text; ``record`` is the
-    parsed results.json. The record's fine-grid Cd and Qu et al. D9 Cd must be
-    finite positive reals (digitalmodel.common.validate.positive refuses NaN,
-    None, booleans, text, complex, timedelta and datetime values). Every
-    "`CYLINDER_RE100_CD` = x (Henderson" statement in the text must give the
-    package constant, which must itself be finite and positive; a text with no
-    such statement is refused.
+    ``record`` is the parsed results.json with finite positive real Cd values
+    for the fine grid and Qu et al. D9. ``evidence`` is ledger text giving both
+    Cd values, their percentage difference and at least one gate assignment.
+    Each assignment must use the backticked name, a positive decimal equal
+    to the package constant and the Henderson 1995 citation. Trailing zeros
+    and the ledger's "quoted secondhand" qualifier are optional.
     """
     cd = validate.positive("fine Cd_mean", record["runs"]["fine"]["Cd_mean"])
     qu = validate.positive("qu2013_D9 Cd_mean", next(
         r for r in record["references"] if r["id"] == "qu2013_D9")["values"]["Cd_mean"])
-    gate = validate.positive("CYLINDER_RE100_CD", CYLINDER_RE100_CD)
+    gate = Decimal(str(validate.positive("CYLINDER_RE100_CD", CYLINDER_RE100_CD)))
     m = re.search(r"mean Cd = (\d\.\d{3}) against (\d\.\d{3}).*?\+(\d\.\d) %", evidence)
     assert m, evidence
-    assert float(m.group(1)) == round(cd, 3)
-    assert float(m.group(2)) == qu
-    assert float(m.group(3)) == round((cd / qu - 1) * 100, 1)
-    stated = [validate.positive("ledger gate", float(v)) for v in GATE_TEXT.findall(evidence)]
-    assert stated, "row does not state `CYLINDER_RE100_CD` = x (Henderson ...)"
-    assert all(v == gate for v in stated), f"ledger gate {stated}, package {gate}"
+    assert validate.positive("ledger fine Cd", float(m[1])) == round(cd, 3)
+    assert validate.positive("ledger D9 Cd", float(m[2])) == qu
+    difference = validate.non_negative("ledger difference (%)", float(m[3]))
+    assert difference == round((cd / qu - 1) * 100, 1)
+    assignments = list(GATE_ASSIGNMENT.finditer(evidence))
+    assert assignments, "row does not state `CYLINDER_RE100_CD`"
+    for assignment in assignments:
+        match = GATE_TEXT.match(evidence, assignment.start())
+        assert match, f"invalid gate value or citation: {evidence[assignment.start():]}"
+        # A float conversion can round a distinct decimal onto the gate.
+        stated = Decimal(match[1])
+        validate.positive("ledger gate", stated)
+        assert stated == gate, f"ledger gate {stated}, package {gate}"
 
 
 def test_met_cylinder_row_cites_the_run_record_and_its_numbers(rows):
@@ -223,6 +236,29 @@ def test_cylinder_row_refuses_a_wrong_gate_statement(old, new):
     assert old in evidence
     with pytest.raises((AssertionError, ValueError)):
         _check_cylinder_numbers(evidence.replace(old, new), record)
+
+
+@pytest.mark.parametrize("statement", [
+    "`CYLINDER_RE100_CD` = 0 (Henderson 1995)",
+    "`CYLINDER_RE100_CD` = 1.37 (Williamson 1996)",
+    "`CYLINDER_RE100_CD` = 1.35 (Williamson 1996)",
+    "`CYLINDER_RE100_CD` = 1.35 (Henderson 1996)",
+    "`CYLINDER_RE100_CD` = 1.35",
+    "`CYLINDER_RE100_CD`=NaN (Henderson 1995)",
+    "CYLINDER_RE100_CD = 1.37 (Henderson 1995)",
+    "`CYLINDER_RE100_CD` = 1.35000000000000001 (Henderson 1995)",
+], ids=["integer-zero", "wrong-value-and-source", "wrong-source", "wrong-year",
+        "missing-source", "nan-no-spaces", "bare-name", "rounded-to-gate"])
+def test_cylinder_row_refuses_invalid_second_gate(statement):
+    evidence, record = _cylinder_case()
+    with pytest.raises((AssertionError, ValueError)):
+        _check_cylinder_numbers(f"{evidence} Elsewhere {statement}.", record)
+
+
+def test_cylinder_row_accepts_consistent_gate_assignments():
+    evidence, record = _cylinder_case()
+    _check_cylinder_numbers(evidence + " Elsewhere `CYLINDER_RE100_CD`=1.350 (Henderson 1995).",
+                            record)
 
 
 def test_cylinder_row_accepts_the_same_gate_written_to_3_dp():
