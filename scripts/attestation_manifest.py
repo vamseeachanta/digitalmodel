@@ -37,6 +37,7 @@ SPEC_ROOTS = (
     "passing_ship",
 )
 STATES = {"PASS", "FAIL", "NOT_ATTEMPTED", "NOT_EVALUATED"}
+COMPLETE_OUTCOMES = {("PASS", "PASS"), ("PASS", "FAIL"), ("FAIL", "NOT_ATTEMPTED")}
 
 
 def relative_path(value: str) -> Path:
@@ -513,6 +514,12 @@ def _argument_parser() -> argparse.ArgumentParser:
         "--launcher-inputs", type=Path, help="export verified generation passes as JSON"
     )
     parser.add_argument(
+        "--require-complete-batch",
+        type=Path,
+        metavar="LAUNCHER_JSON",
+        help="require recorded outcomes for the exact exported launcher inputs",
+    )
+    parser.add_argument(
         "--results", type=Path, help="JSON list of stored native records"
     )
     parser.add_argument("--evidence-root", type=Path)
@@ -525,7 +532,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Accept CLI text arguments or use process arguments when argv is None.
 
     Launcher export requires a saved generation manifest, its generated root
-    and the same solver version. It never schedules or executes a solver.
+    and the same solver version. A complete batch requires the exported JSON
+    and stored results for every eligible case. No solver is scheduled or run.
     """
     parser = _argument_parser()
     if argv is not None and (
@@ -541,6 +549,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--input-manifest requires --generated-root")
     if args.launcher_inputs and (not args.input_manifest or args.results):
         parser.error("--launcher-inputs requires --input-manifest without --results")
+    if args.require_complete_batch and not (args.input_manifest and args.results):
+        parser.error("--require-complete-batch requires --input-manifest and --results")
     if args.results and (
         not (args.generate or args.input_manifest) or not args.evidence_root
     ):
@@ -557,10 +567,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ValueError("output destinations must differ")
         if any(p.exists() or p.is_symlink() for p in destinations):
             raise ValueError("output destination already exists")
-        if args.launcher_inputs:
+        if args.launcher_inputs or args.require_complete_batch:
             generated = args.generated_root.resolve(strict=True)
             if any(p.resolve().is_relative_to(generated) for p in destinations):
-                raise ValueError("write launcher outputs outside the generated root")
+                raise ValueError("write batch outputs outside the generated root")
         if args.input_manifest:
             manifest = json.loads(args.input_manifest.read_text(encoding="utf-8"))
             if manifest["solver_version"] != args.solver_version:
@@ -576,18 +586,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             manifest = reconcile_results(
                 manifest, json.loads(args.results.read_text()), args.evidence_root
             )
-        if args.launcher_inputs:
+        if args.launcher_inputs or args.require_complete_batch:
             cases = []
+            incomplete = False
             for case in manifest["cases"]:
                 status = case["generation"]["status"]
                 if status not in STATES:
                     raise ValueError("unknown generation status")
-                if status == "PASS":
-                    keys = ("case_id", "master", "source_sha256", "files")
-                    cases.append({key: case[key] for key in keys})
+                if status != "PASS":
+                    continue
+                keys = ("case_id", "master", "source_sha256", "files")
+                cases.append({key: case[key] for key in keys})
+                outcome = (case["load"]["status"], case["statics"]["status"])
+                if args.require_complete_batch and outcome not in COMPLETE_OUTCOMES:
+                    incomplete = True
             if not cases:
                 raise ValueError("no generated cases to launch")
             batch = {"solver_version": manifest["solver_version"], "cases": cases}
+            if args.require_complete_batch:
+                saved = args.require_complete_batch.read_text(encoding="utf-8")
+                if json.loads(saved) != batch:
+                    parser.exit(1, "Attestation failed: launcher batch mismatch\n")
+                if incomplete:
+                    parser.exit(1, "Attestation failed: incomplete native batch\n")
         with args.manifest.open("x", encoding="utf-8") as stream:
             stream.write(dumps(manifest))
         if json.loads(args.manifest.read_text(encoding="utf-8")) != manifest:

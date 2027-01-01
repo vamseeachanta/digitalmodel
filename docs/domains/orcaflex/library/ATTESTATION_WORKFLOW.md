@@ -135,6 +135,17 @@ PYTHONPATH=src uv run python scripts/attestation_manifest.py \
   --report-date 2026-10-20
 ```
 
+For a final batch check, add
+`--require-complete-batch "$TMPDIR/launcher-inputs.json"` to the reconciliation
+command. The saved launcher JSON must match the verified generation passes in
+manifest order, including the solver version, case identities, masters and
+digests. Results may arrive in any order. Each launched case needs a recorded
+load PASS or FAIL. A passing load requires statics PASS or FAIL. A failed load
+requires statics NOT_ATTEMPTED. A recorded failure counts toward coverage and
+retains its failure status. A mismatch or incomplete batch stops the command
+before it writes the manifest or summary. Keep both outside the generated root.
+Omit the option to review partial results.
+
 Readback checks cover current source bytes, complete generated bundle bytes and
 native evidence digests. A digest mismatch stops ingestion. The manifest is read
 back after saving. Reports escape supplied text, distinguish recorded outcomes
