@@ -21,6 +21,10 @@ class BDFWriter:
     insertion order.
 
     Element blocks use gmsh type names as keys, e.g. ``"Hexahedron 8"``.
+    A key may carry a label after a colon, e.g. ``"Quadrilateral 4:DECK"``,
+    so one element type can sit in several blocks, each with its own
+    property. A block may give ``"element_ids"`` (0-based, one per row, written
+    1-based); then every block must give them and no id may repeat.
     """
 
     # gmsh element name -> (Nastran card, nodes per element)
@@ -221,14 +225,17 @@ class BDFWriter:
         lines.append("$ --- elements ---")
         eid = 1
         for etype, block in self.elements.items():
-            card, npn = self.ELEMENT_MAP[etype]
+            card, npn = self.ELEMENT_MAP[_base_type(etype)]
             pid = self._properties[etype]
             conn = np.asarray(block["connectivity"], dtype=int)
             if conn.ndim != 2 or conn.shape[1] != npn:
                 raise ValueError(
                     f"{etype}: expected {npn} nodes per element, got shape {conn.shape}"
                 )
-            for row in conn:
+            given = block.get("element_ids")
+            for k, row in enumerate(conn):
+                if given is not None:
+                    eid = int(given[k]) + 1
                 gids = [str(int(g) + 1) for g in row]
                 if card in self._BAR_CARDS:
                     ox, oy, oz = self._orientation[etype]
@@ -275,12 +282,13 @@ class BDFWriter:
     # ------------------------------------------------------------------
 
     def _card_for(self, element_type: str) -> str:
-        if element_type not in self.ELEMENT_MAP:
+        base = _base_type(element_type)
+        if base not in self.ELEMENT_MAP:
             raise ValueError(
                 f"Unsupported element type {element_type!r}; "
                 f"supported: {sorted(self.ELEMENT_MAP)}"
             )
-        return self.ELEMENT_MAP[element_type][0]
+        return self.ELEMENT_MAP[base][0]
 
     def _new_pid(self, element_type: str) -> int:
         if element_type in self._properties:
@@ -303,6 +311,7 @@ class BDFWriter:
                 raise ValueError(
                     f"No section/property defined for element type {etype!r}"
                 )
+        self._validate_element_ids()
         n = len(self.nodes)
         for _, ids, _ in self._spcs:
             _check_ids(ids, n, "SPC")
@@ -310,9 +319,31 @@ class BDFWriter:
             _check_ids(ids, n, "load")
 
 
+    def _validate_element_ids(self) -> None:
+        given = [("element_ids" in block) for block in self.elements.values()]
+        if not any(given):
+            return
+        if not all(given):
+            raise ValueError("element_ids must be given for every block or for none")
+        seen: set[int] = set()
+        for etype, block in self.elements.items():
+            ids = [int(i) for i in block["element_ids"]]
+            if len(ids) != len(block["connectivity"]):
+                raise ValueError(f"{etype}: element_ids must have one id per row")
+            for i in ids:
+                if i < 0 or i in seen:
+                    raise ValueError(f"{etype}: element id {i} is negative or repeated")
+                seen.add(i)
+
+
 # ----------------------------------------------------------------------
 # Module helpers
 # ----------------------------------------------------------------------
+
+def _base_type(element_type: str) -> str:
+    """gmsh type name of a block key, without any ``:label``."""
+    return element_type.split(":", 1)[0]
+
 
 def _f(x: float) -> str:
     """Format a float for free-field bulk data (MYSTRAN accepts long tokens)."""
