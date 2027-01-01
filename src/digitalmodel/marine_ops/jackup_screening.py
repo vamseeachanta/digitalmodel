@@ -49,32 +49,15 @@ class StaticScreen:
             ('sliding', self.sliding_ok)) if not ok)
 
 
-def screen_three_leg_unit(
-    *, vertical_load_kn: float, supports_m: Sequence[tuple[float, float]],
-    moment_x_knm: float, moment_y_knm: float, horizontal_force_kn: float,
-    preload_per_leg_kn: float, sliding_resistance_kn: float,
-) -> StaticScreen:
-    """Solve force and moment equilibrium for three noncollinear supports.
+def three_leg_equilibrium(
+    vertical_load_kn: float, supports_m: Sequence[tuple[float, float]],
+    moment_x_knm: float, moment_y_knm: float,
+) -> tuple[tuple[float, float, float], bool]:
+    """Signed vertical reactions in support order and compressive contact flag.
 
-    Upward reactions Ri obey sum(Ri)=V, sum(xi Ri)=My and sum(yi Ri)=-Mx.
-    Applied moments are external, about the same origin as support coordinates.
-    Include any eccentric gravity moment in the supplied external moments.
-    Zero or negative reaction fails contact. Sliding resistance is supplied,
-    independently qualified by the caller; preload is a load-history comparator.
-
-    G 5.3.1-5.3.3; RP 3.1.2, 8.3.1.1-8.3.1.4: the raw reaction/preload
-    comparison does not implement factored Vd <= 0.90 P or horizontal limits.
-    RP 5.2-5.7, 7.1-7.3, 8.1.3-8.1.6, 8.5: concurrent input moments and
-    force only; provenance, dynamics, second order and member/holding checks OPEN.
-    RP 8.2.1-8.2.3: loss of contact only; axis checks, displaced restoring
-    geometry, 0.95 resistance and evidenced soil-moment credit remain OPEN.
-    RP 6.3.3-6.3.5, 8.3.1.5-8.3.4: concurrent horizontal-demand comparison
-    only; drained/undrained factors and combined-load interactions remain OPEN.
+    Sum(R) = V, sum(x R) = My and sum(y R) = -Mx about a common origin.
     """
     finite('vertical load', vertical_load_kn, strict=True)
-    finite('preload', preload_per_leg_kn, strict=True)
-    finite('horizontal force', horizontal_force_kn)
-    finite('sliding resistance', sliding_resistance_kn)
     _signed_finite('moment x', moment_x_knm)
     _signed_finite('moment y', moment_y_knm)
     if len(supports_m) != 3 or any(len(point) != 2 for point in supports_m):
@@ -97,9 +80,39 @@ def screen_three_leg_unit(
     reactions = (r0, r1, vertical_load_kn - r0 - r1)
     for value in reactions:
         _signed_finite('reaction', value)
-    # The 1e-10 contact margin resolves floating-point zero relative to V.
+    # Resolve floating-point zero relative to the total load.
+    return reactions, min(reactions) > 1e-10 * vertical_load_kn
+
+
+def screen_three_leg_unit(
+    *, vertical_load_kn: float, supports_m: Sequence[tuple[float, float]],
+    moment_x_knm: float, moment_y_knm: float, horizontal_force_kn: float,
+    preload_per_leg_kn: float, sliding_resistance_kn: float,
+) -> StaticScreen:
+    """Solve force and moment equilibrium for three noncollinear supports.
+
+    Upward reactions Ri obey sum(Ri)=V, sum(xi Ri)=My and sum(yi Ri)=-Mx.
+    Applied moments are external, about the same origin as support coordinates.
+    Include any eccentric gravity moment in the supplied external moments.
+    Zero or negative reaction fails contact. Sliding resistance is supplied,
+    independently qualified by the caller; preload is a load-history comparator.
+
+    G 5.3.1-5.3.3; RP 3.1.2, 8.3.1.1-8.3.1.4: the raw reaction/preload
+    comparison does not implement factored Vd <= 0.90 P or horizontal limits.
+    RP 5.2-5.7, 7.1-7.3, 8.1.3-8.1.6, 8.5: concurrent input moments and
+    force only; provenance, dynamics, second order and member/holding checks OPEN.
+    RP 8.2.1-8.2.3: loss of contact only; axis checks, displaced restoring
+    geometry, 0.95 resistance and evidenced soil-moment credit remain OPEN.
+    RP 6.3.3-6.3.5, 8.3.1.5-8.3.4: concurrent horizontal-demand comparison
+    only; drained/undrained factors and combined-load interactions remain OPEN.
+    """
+    finite('preload', preload_per_leg_kn, strict=True)
+    finite('horizontal force', horizontal_force_kn)
+    finite('sliding resistance', sliding_resistance_kn)
+    reactions, contact = three_leg_equilibrium(
+        vertical_load_kn, supports_m, moment_x_knm, moment_y_knm)
     return StaticScreen(
-        reactions, min(reactions) > 1e-10 * vertical_load_kn,
+        reactions, contact,
         max(reactions) <= preload_per_leg_kn,
         within_limit(horizontal_force_kn, sliding_resistance_kn),
         max(reactions) / preload_per_leg_kn,

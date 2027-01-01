@@ -1,0 +1,231 @@
+"""Exact unit identities and one published datum check, never a composite field case."""
+
+import json
+import math
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.geotechnical.spudcan import LayeredProfile, SoilLayer
+from digitalmodel.marine_ops.jackup_rig_move import (
+    Leg,
+    Rack,
+    Weight,
+    hull_elevation_cd_m,
+    jackup_rig_move,
+    rack_phase,
+)
+from digitalmodel.marine_ops.preload_tide import HarmonicTide, JackMove, preload_window
+from scripts.reusable.jackup_move_sheet import calculate, method, render
+
+
+# Normalise to unit area, strength, effective unit weight and tip offset.
+# Hu et al., PDF p. 4, eq. 5 at zero gradient (source in the generated note).
+Q = 6.34
+AXES = ((0, 0), (1, 0), (0, 1))
+FLAT = Rack([(x, y, 0) for x, y in AXES], 1, None)
+
+
+def inputs():
+    """Unit simplex. No assumed project geometry, operating limits or site record."""
+    clay = LayeredProfile((SoilLayer("clay", 0, Q + 3, 1, su_kpa=1),))
+    legs = [
+        Leg(
+            name,
+            xy,
+            depth_cd_m=2,
+            contact_tide_cd_m=1,
+            current_mark_m=1,
+            mark_at_bearing_flush_m=1,
+            tip_to_bearing_m=1,
+            draft_tip_m=1,
+            zero_gap_tip_m=1 if name == "O" else 2,
+            final_tip_m="retain_preload",
+            diameter_m=2 / math.sqrt(math.pi),
+            profile=clay,
+            rack=FLAT,
+        )
+        for name, xy in zip("OXY", AXES, strict=True)
+    ]
+    return dict(
+        legs=legs,
+        operating=Weight(4 * Q, 1 / 4, 1 / 2),
+        ballast=[Weight(1, 1, 0), Weight(1, 0, 1)],
+        draft_m=1,
+        draft_tide_cd_m=0,
+        zero_gap_tide_cd_m=-1,
+        preload_hull_cd_m=1,
+        tide=[(0, 0), (1, 1)],
+        min_gap_m=0,
+        max_gap_m=1,
+        final_tide_cd_m=1,
+        final_gap_m=1,
+    )
+
+
+def test_culzean_datum_and_generated_note():
+    # Hunt et al., New lessons learned from North Sea jack-up drilling
+    # operations, PDF p. 4. LAT is the datum, not instantaneous sea level.
+    assert hull_elevation_cd_m(40, 10) == 30
+    assert Path("docs/domains/marine_ops/jackup-rig-move.md").read_text() == method() + "\n"
+
+
+def test_reactions_and_curve_depths():
+    sheet = jackup_rig_move(**inputs())
+    # Moments about the axes fix X = W/4 and Y = W/2. O takes the balance.
+    # Each unit ballast sits over its own leg. Pressure = Q + bearing depth.
+    assert sheet.preload_contact and sheet.still_water_contact
+    assert [r.still_water_kn for r in sheet.legs] == pytest.approx([Q, Q, 2 * Q])
+    assert [r.preload_kn for r in sheet.legs] == pytest.approx([Q, Q + 1, 2 * Q + 1])
+    assert [r.still_water_margin_kn for r in sheet.legs] == pytest.approx([0, 1, 1])
+    assert [r.stages["preload"].penetration_m for r in sheet.legs] == pytest.approx([1, 2, Q + 2])
+    assert all(r.punch_through is False and r.support_gap is None for r in sheet.legs)
+
+
+def test_five_stages_and_marks():
+    case = inputs()
+    # Change the calibration independently of the tip datum on X.
+    case["legs"][1] = replace(case["legs"][1], mark_at_bearing_flush_m=0)
+    case["legs"][2] = replace(case["legs"][2], depth_cd_m=3, final_tip_m=Q + 3)
+    sheet = jackup_rig_move(**case)
+    assert [r.lowering_to_contact_m for r in sheet.legs] == [1, 0, 2]
+    stages = sheet.legs[1].stages
+    assert list(stages) == ["contact", "draft", "zero gap", "preload", "final"]
+    # Mudline at -2. Tip at -2, -3, -4, -4, -4. Mark is one unit shorter.
+    assert [s.hull_cd_m for s in stages.values()] == [0, -1, -1, 1, 2]
+    assert [s.gap_m for s in stages.values()] == [-1, -1, 0, 1, 1]
+    assert [s.below_hull_to_tip_m for s in stages.values()] == pytest.approx([2, 2, 3, 5, 6])
+    assert [s.mark_m for s in stages.values()] == pytest.approx([1, 1, 2, 4, 5])
+    assert sheet.legs[2].stages["final"].below_hull_to_tip_m == pytest.approx(Q + 8)
+
+
+def test_first_contact_needs_bracketed_history():
+    case = inputs()
+    # Mark rises from 1 to 2 while the contact mark falls from 2 to 1.
+    # Clearances +1 and -1 put first contact halfway through the hour.
+    leg = replace(
+        case["legs"][0], contact_tide_cd_m=None, lowering_history=[(0, 1, 1), (1, 0, 2), (2, 1, 2)]
+    )
+    case["legs"][0] = leg
+    timed, untimed, _ = jackup_rig_move(**case).legs
+    assert timed.contact_hour == 1 / 2
+    assert timed.lowering_to_contact_m == 1 / 2
+    assert timed.stages["contact"].tide_cd_m == 1 / 2
+    assert untimed.contact_hour is None
+    case["legs"][0] = replace(leg, lowering_history=[(0, 1, 1), (1, 1, 1)])
+    with pytest.raises(ValueError, match="not established"):
+        jackup_rig_move(**case)
+
+
+def test_capacity_loss_and_unresolved_support():
+    case = inputs()
+    # A unit crust over half-strength support, with no overburden
+    # gain. At the interface the pressure drops to Q/2 and cannot recover.
+    profile = LayeredProfile(
+        (SoilLayer("clay", 0, 1, 0, su_kpa=1), SoilLayer("clay", 1, 2, 0, su_kpa=1 / 2))
+    )
+    case["legs"][2] = replace(case["legs"][2], profile=profile)
+    sheet = jackup_rig_move(**case)
+    leg = sheet.legs[2]
+    assert leg.punch_through and leg.support_gap
+    assert leg.stages["preload"].penetration_m is None
+    assert leg.stages["final"].mark_m is None
+    assert "Dynamic arrest is not established" in render(sheet)
+    # A deeper observed tip cannot be replaced by the shallow first crossing.
+    case["legs"][0] = replace(case["legs"][0], zero_gap_tip_m=2)
+    row = jackup_rig_move(**case).legs[0]
+    assert "shallower" in row.support_gap
+    assert row.stages["preload"].mark_m is None
+
+
+def test_uplift_invalidates_tripod():
+    case = inputs()
+    # Ballast over (1,1) adds its weight at each axis and subtracts it at O.
+    case["ballast"] = [Weight(2 * Q, 1, 1)]
+    sheet = jackup_rig_move(**case)
+    assert sheet.still_water_contact and not sheet.preload_contact
+    assert sheet.legs[0].still_water_margin_kn == pytest.approx(-2 * Q)
+    assert all(r.punch_through is None and r.stages["preload"].mark_m is None for r in sheet.legs)
+    assert "Preload loses contact" in render(sheet)
+
+
+def test_rack_plane_and_manual_boundary():
+    # Unit x and y gradients in mm/m. The plane diagonal is steeper than
+    # either chord pair. Set the comparison exactly at the mathematical range.
+    rack = Rack([(0, 0, -1), (1, 0, 0), (0, 1, 0)], 2, 1)
+    result = rack_phase(rack)
+    assert result.difference_mm == 1
+    assert result.inclination_deg == pytest.approx(math.degrees(math.atan(math.sqrt(2) / 1000)))
+    assert result.guide_offset_mm == pytest.approx(math.sqrt(8))
+    assert result.margin_mm == 0
+    assert rack_phase(replace(rack, manual_limit_mm=1 / 2)).margin_mm == -1 / 2
+    assert rack_phase(FLAT).margin_mm is None
+    assert rack_phase(FLAT).inclination_deg == 0
+
+
+def test_linear_windows_and_cumulative_jacking():
+    # On the rising unit ramp the gap 1-t reaches 1/2 halfway up.
+    # Tracking ends at 3/2, then holds until falling water reaches 1/2.
+    result = preload_window([(0, 0), (1, 1), (2, 0)], 1, 1 / 2, 1)
+    assert result.fixed_windows_h == ((0, 1 / 2), (3 / 2, 2))
+    assert result.moves == (JackMove(1 / 2, 1, 1 / 2, 3 / 2), JackMove(3 / 2, 2, -1 / 2, 1))
+    assert (result.min_gap_m, result.max_gap_m) == (0, 1)
+
+
+def test_flat_spans_point_windows_and_empty_band():
+    table = [(0, -1), (1, 0), (2, 0), (3, 1), (4, 0)]
+    # An exact unit clearance occurs only at zero tide.
+    result = preload_window(table, 1, 1, 1)
+    assert result.fixed_windows_h == ((1, 2), (4, 4))
+    assert result.moves[0] == JackMove(0, 0, -1, 0)
+    assert preload_window(table, 1, 0, 2).fixed_windows_h == ((0, 4),)
+    assert preload_window(table, 3, 0, 1).fixed_windows_h == ()
+
+
+def test_cosine_extrema_and_inverse():
+    # Unit period. cos(2 pi t) = 1/2 at 1/6 and 5/6, not at 1/8 and 7/8.
+    wave = HarmonicTide(0, 1, 1, 0, 0, 2)
+    result = preload_window(wave, 1, 1 / 2, 2)
+    assert len(result.fixed_windows_h) == 2
+    assert result.fixed_windows_h[0] == pytest.approx((1 / 6, 5 / 6))
+    assert result.fixed_windows_h[1] == pytest.approx((7 / 6, 11 / 6))
+    assert result.moves[1].start_h == pytest.approx(1 / 3)
+    assert result.moves[1].travel_m == -1 / 2
+    assert preload_window(wave, 1, 2, 2).fixed_windows_h == ((1 / 2, 1 / 2), (3 / 2, 3 / 2))
+    shifted = replace(wave, high_water_h=1 / 4, end_h=1)
+    assert preload_window(shifted, 1, 1 / 2, 2).fixed_windows_h[1] == pytest.approx((5 / 12, 1))
+    assert preload_window(shifted, 1, 1, 1).fixed_windows_h == ((0, 0), (1 / 2, 1 / 2), (1, 1))
+
+
+def test_invalid_inputs():
+    with pytest.raises(ValueError, match="increasing"):
+        preload_window([(0, 0), (0, 1)], 1, 0, 1)
+    with pytest.raises(ValueError, match="maximum"):
+        preload_window([(0, 0), (1, 1)], 1, 1, 0)
+    with pytest.raises(ValueError, match="period"):
+        preload_window(HarmonicTide(0, 1, 0, 0, 0, 1), 1, 0, 1)
+    with pytest.raises(ValueError, match="too many"):
+        preload_window(HarmonicTide(0, 1, 1e-20, 0, 0, 1), 1, 0, 1)
+    with pytest.raises(ValueError, match="noncollinear"):
+        rack_phase(Rack([(0, 0, 0)] * 3, 1, None))
+    with pytest.raises(ValueError, match="manual"):
+        rack_phase(replace(FLAT, manual_limit_mm=True))
+    with pytest.raises(ValueError, match="finite"):
+        jackup_rig_move(**{**inputs(), "draft_m": math.nan})
+    case = inputs()
+    case["legs"][0] = case["legs"][1]
+    with pytest.raises(ValueError, match="distinct"):
+        jackup_rig_move(**case)
+
+
+def test_json_to_sheet():
+    case = inputs()
+    case["tide"] = HarmonicTide(0, 1, 1, 0, 0, 1)
+    data = json.loads(json.dumps(case, default=asdict))
+    sheet = calculate(data)
+    assert sheet == jackup_rig_move(**case)
+    report = render(sheet)
+    assert "manual limit missing" in report
+    assert "| X | preload | 1 | 1 | 0 | 2 | 5 | 5 |" in report
+    assert "| 0.25 | 0.5 | -1 | 0 |" in report
