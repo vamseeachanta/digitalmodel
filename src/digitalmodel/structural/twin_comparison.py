@@ -26,10 +26,8 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from math import isfinite
-from numbers import Real
 
-from digitalmodel.common._screening import at_limit, decimal_fraction
+from digitalmodel.common._screening import at_limit, decimal_fraction, require_finite
 
 # Source: project acceptance criteria of issue #6800 (owner-set; no standard).
 TOLERANCES = {
@@ -54,12 +52,7 @@ def _value(value: object, label: str) -> float | None:
     """Return a finite float, None for a missing value; refuse anything else."""
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{label} must be a finite real number or None, got {value!r}")
-    number = float(value)
-    if not isfinite(number):
-        raise ValueError(f"{label} must be finite, got {value!r}")
-    return number
+    return require_finite(label, value)
 
 
 @dataclass(frozen=True)
@@ -195,7 +188,10 @@ def compare_twins(
     for name in reference:
         if name not in names:
             raise ValueError(f"reference check {name!r} not declared in the plan")
+    columns = {column for _, column in declared}
     for column, values in twins.items():
+        if column not in columns:
+            raise ValueError(f"twin column {column!r} not declared in the plan")
         if not isinstance(values, Mapping):
             raise ValueError(f"twin column {column!r} must map check names to values")
         for name in values:

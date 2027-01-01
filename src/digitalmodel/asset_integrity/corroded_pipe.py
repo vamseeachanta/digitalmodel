@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Optional, Sequence
 
 import numpy as np
@@ -44,6 +45,7 @@ from digitalmodel.asset_integrity.applicability import (
 from digitalmodel.codes import ASME_B31G
 from digitalmodel.materials import legacy_smys_psi_dict
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
 # Flow-stress adder for Modified B31G / RSTRENG: SMYS + 10 ksi (= 68.95 MPa).
 _FLOW_ADDER_PSI = 10_000.0
@@ -228,6 +230,11 @@ def b31g_original(
     flow = _capped_flow(1.1 * smys_psi, smys_psi, smts_psi)
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
+    # The pressure jumps at 20. Resolve decimal equality without admitting
+    # longer flaws just because their ratios are close to the boundary.
+    if math.isclose(z, 20.0, rel_tol=1e-15):
+        if Fraction(str(L)) ** 2 == 20 * Fraction(str(D)) * Fraction(str(t)):
+            z = 20.0
     M = folias_original(z)
     if M is None:  # infinitely long flaw
         ar = d / t
@@ -282,31 +289,34 @@ def rstreng_effective_area(
 ) -> CorrodedPipeResult:
     """RSTRENG effective-area method from a river-bottom metal-loss profile.
 
-    Args:
-        positions_in: axial positions of the profile points (in), increasing.
-        depths_in: metal-loss DEPTH at each position (in); 0 = full wall.
+    Measurements must be finite and real. Diameter D and wall thickness t
+    (in) satisfy 0 < 2t < D. The two vectors have equal length of at least
+    two, with strictly increasing positions_in (in) and metal-loss depths_in
+    in [0, t] (in). Yield strength smys_psi and optional pressure maop_psi
+    are positive (psi). Omit MAOP for no pressure check. The safety_factor
+    is at least one.
+
     The governing sub-segment (lowest predicted failure pressure) is returned.
     """
-    D, t = _validate_geometry(D, t)
+    try:
+        D, t = _validate_geometry(positive("D", D), positive("t", t))
+        smys_psi = positive("smys_psi", smys_psi)
+        safety_factor = positive("safety_factor", safety_factor)
+        if maop_psi is not None:
+            maop_psi = positive("maop_psi", maop_psi)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    _validate_demand(maop_psi, safety_factor)
 
-    # Check before NumPy can turn a flag, text or a masked reading into a depth.
-    def profile(values, name):
-        raw = np.asarray(values, dtype=object)
-        if (raw.ndim != 1 or np.ma.is_masked(values)
-                or not all(_is_finite_number(v) for v in raw)):
-            raise ValueError(f"{name} must be a vector of finite measurements.")
-        return raw.astype(float)
-
-    x = profile(positions_in, "positions_in")
-    d = profile(depths_in, "depths_in")
-    if x.shape != d.shape or x.size < 2:
-        raise ValueError("positions_in and depths_in must be equal-length (>=2).")
+    # Validate the original dtype before a cast can discard imaginary parts or time units.
+    x = finite_values("positions_in", positions_in)
+    d = non_negative_values("depths_in", depths_in)
+    if x.ndim != 1 or x.shape != d.shape or x.size < 2:
+        raise ValueError("positions_in and depths_in must be equal-length vectors (>=2).")
     if np.any(np.diff(x) <= 0):
         raise ValueError("positions_in must be strictly increasing.")
-    if np.any(d < 0) or np.any(d > t):
-        raise ValueError("depths must be within [0, t].")
-    _validate_strength(smys_psi)
-    _validate_demand(maop_psi, safety_factor)
+    if np.any(d > t):
+        raise ValueError("depths_in must be within [0, t].")
 
     flow = smys_psi + _FLOW_ADDER_PSI
     intact = 2.0 * flow * t / D
@@ -384,12 +394,12 @@ def allowable_flaw_length_checked(
 
     # Zero denotes no admissible positive length if even the intact pipe fails.
     lo, hi = 0.0, max_length_in
-    if safe(hi) >= design_pressure_psi:
+    if within_limit(design_pressure_psi, safe(hi)):
         length = max_length_in
     else:
         for _ in range(80):
             mid = 0.5 * (lo + hi)
-            if safe(mid) >= design_pressure_psi:
+            if within_limit(design_pressure_psi, safe(mid)):
                 lo = mid
             else:
                 hi = mid
@@ -455,7 +465,9 @@ def b31g_original_allowable_length(D: float, t: float, d: float) -> float:
 
 # ---------------------------------------------------------------------------
 def _is_finite_number(value) -> bool:
-    return (not isinstance(value, bool) and isinstance(value, (int, float, np.number))
+    if isinstance(value, np.generic):
+        return value.dtype.kind in "iuf" and math.isfinite(value)
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
             and math.isfinite(value))
 
 

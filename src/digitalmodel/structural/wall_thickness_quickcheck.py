@@ -87,8 +87,8 @@ def _validate_cache(payload: dict[str, Any], quick_check: Any) -> None:
     MPa, every sweep point must carry exactly the engine checks of every code,
     every number must be a finite real (``digitalmodel.common.validate``; no
     Booleans, None, NaN or text), each published minimum must agree with the
-    pass/fail pattern of the sweep, and the arrestor sizing must replay and give
-    a crossover pressure at least the external pressure.
+    sweep and be minimal at 0.001 mm precision, and the arrestor sizing must
+    replay and give a crossover pressure at least the external pressure.
     """
     try:
         case = payload["case"]
@@ -111,11 +111,15 @@ def _validate_cache(payload: dict[str, Any], quick_check: Any) -> None:
             raise ValueError(f"unsupported design codes {codes!r}")
         if not payload["sweep"]:
             raise ValueError("cached sweep is empty")
+        if payload["standard_walls"] != quick_check.asme_b36_10_standard_walls():
+            raise ValueError("cached standard wall series differs from the example")
         for point in payload["sweep"]:
             mm = validate.positive("wall_thickness_mm", point["wall_thickness_mm"])
             inches = validate.positive("wall_thickness_in", point["wall_thickness_in"])
             if round(mm / quick_check.INCH_TO_MM, 4) != inches:
                 raise ValueError("wall_thickness_in disagrees with wall_thickness_mm")
+            if point["standard_labels"] != quick_check.standard_labels_for_wall(mm):
+                raise ValueError("standard wall label disagrees with wall_thickness_mm")
             if [code["code_label"] for code in point["codes"]] != codes:
                 raise ValueError(f"cached wall {mm} mm does not cover codes {codes!r}")
             for code in point["codes"]:
@@ -139,6 +143,11 @@ def _validate_cache(payload: dict[str, Any], quick_check: Any) -> None:
                         f"{branch} minimum {minimum} mm is contradicted by the "
                         f"cached wall {wall} mm"
                     )
+            # The sweep alone cannot locate the threshold between two points.
+            if (minimum != round(minimum, 3)
+                    or not quick_check.engine_wall_passes(minimum, propagation)
+                    or quick_check.engine_wall_passes(round(minimum - 0.001, 3), propagation)):
+                raise ValueError(f"{branch} minimum {minimum} mm disagrees with the engine")
             expected = quick_check.select_standard_wall(
                 payload, include_propagation=propagation, nonstandard_minimum_mm=minimum,
             )
