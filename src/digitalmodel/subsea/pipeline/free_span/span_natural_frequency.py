@@ -1,15 +1,20 @@
 """
-DNV RP F105 Section 6.8 — Free span natural frequency.
+DNV-RP-F105 (February 2006) Sec. 6.7.2 — free span fundamental natural frequency.
 
-Formula (F105 Eq 6.8-1):
+Formula (Sec. 6.7.2, fundamental mode):
     f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Ce × (δ/D)²)
+
+Sec. 6.8 covers higher order modes of isolated single spans and is not used
+here. The added mass coefficient Ca is Sec. 6.9.1. Sec. 6.7.1: the approximate
+formulae apply for L/Ds below 140; this module does not check that limit.
+Clause numbers are assumed (not yet checked against the DNV copy).
 
 C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
     pinned-pinned  C1 = π²   ≈ 9.87
     fixed-fixed    C1 = 22.4
     fixed-pinned   C1 = 15.42
 
-Ce static-deflection correction (commentary Sec 6.8):
+Ce static-deflection correction (the (δ/D)² term of Sec. 6.7.2):
     pinned-pinned  Ce_IL = 0.4,  Ce_CF = 0.2
     fixed-fixed    Ce_IL = 0.2,  Ce_CF = 0.1
     fixed-pinned   Ce_IL = 0.3,  Ce_CF = 0.15
@@ -136,7 +141,7 @@ _EULER_FACTORS = {
 
 
 class SpanNaturalFrequency:
-    """Calculates in-line and cross-flow natural frequencies per F105 Sec 6.8.
+    """Calculates in-line and cross-flow natural frequencies per F105 (2006) Sec. 6.7.2.
 
     Usage::
 
@@ -208,7 +213,7 @@ class SpanNaturalFrequency:
     def _fn(self, ce: float) -> float:
         """f_n [Hz] for a given Ce sag-correction factor.
 
-        F105 Eq 6.8-1 (complete form):
+        F105 (2006) Sec. 6.7.2 (complete form):
             f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
 
         Se = effective axial force (positive = tension, raises fn)
@@ -227,7 +232,7 @@ class SpanNaturalFrequency:
         # Sec. 6.7.2 (p. 32) and the Sec. 1.14 symbol list (p. 11).
         sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
-        # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
+        # Axial force correction — F105 (2006) Sec. 6.7.2 term √(1 + Se/Pcr)
         Pcr = self.critical_compressive_load_N
         axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
         # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
@@ -241,11 +246,11 @@ class SpanNaturalFrequency:
     # ------------------------------------------------------------------
 
     def fn_IL(self) -> float:
-        """In-line natural frequency [Hz] (F105 Sec 6.8.3)."""
+        """In-line natural frequency [Hz] (F105 (2006) Sec. 6.7.2)."""
         return self._fn(_CE_IL[self._inp.bc])
 
     def fn_CF(self) -> float:
-        """Cross-flow natural frequency [Hz] (F105 Sec 6.8.3).
+        """Cross-flow natural frequency [Hz] (F105 (2006) Sec. 6.7.2).
 
         CF uses a smaller Ce than IL; for δ=0 fn_CF equals fn_IL.
         """
