@@ -75,11 +75,11 @@
 # modules are not yet enumerated.
 # orcaflex modular_input_validation has no row: it checks model inputs, not a response.
 # Its hits compare model inputs with project data at a +/- tolerance_percent
-# (modular_input_validation/utils.py:93, called at level_3_physical.py:595, :596 for
-# wave Hs and Tp and :667 for line MBL), grade an input difference by severity
-# (modular_input_validation/level_3_physical.py:672) and check the tolerance input
+# (modular_input_validation/utils.py:93, called at level_3_physical.py:603, :604 for
+# wave Hs and Tp and :675 for line MBL), grade an input difference by severity
+# (modular_input_validation/level_3_physical.py:680) and check the tolerance input
 # (modular_input_validation/config.py:59); the is_within_range calls
-# (level_3_physical.py:309, :400, :484) compare inputs with CALM buoy reference ranges.
+# (level_3_physical.py:317, :408, :492) compare inputs with CALM buoy reference ranges.
 # All are input validation, which the header excludes.
 schema_version: 1
 search_command: >-
@@ -261,15 +261,20 @@ rows:
     class: gap
     follow_up: 7055
   - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
-    line: 270
-    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
-    class: gap
-    follow_up: 7056
+    line: 75
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): FIT_CYCLE_AGREEMENT for A1
+      (fit against cycle total, 1e-9 N floor, line 75), speed_hop_criterion for A6
+      (target against source speed, no floor, line 96) and CELL_COUNT_MATCH for the
+      A7 cell-count fallback (source against target cells, no floor, line 102) (#7056)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 496
-    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
-    class: gap
-    follow_up: 7057
+    line: 497
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): ALPHA_VOLUME_MATCH for A8
+      (resharpened water volume against the expected volume, 0.5 %, no floor: a zero
+      or non-finite volume refuses) (#7057)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
     line: 54
     operator: >-
@@ -362,11 +367,14 @@ rows:
     class: gap
     follow_up: 8268
   - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
-    line: 770
+    line: 756
     operator: >-
-      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
-    class: gap
-    follow_up: 8272
+      Criterion(operator=relative_error, comparator=<=).evaluate(F, F_mf) in N for the force
+      gate, Criterion(operator=absolute_residual, comparator=<=).evaluate(wrapped lead error, zero)
+      in deg for the phase gate and Criterion(operator=relative_error, comparator=<=)
+      .evaluate(T_F, T) in s for the period gate, in cylinder_loading_gate; records returned
+      under gate.criteria (#8272)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
     line: 681
     operator: >-

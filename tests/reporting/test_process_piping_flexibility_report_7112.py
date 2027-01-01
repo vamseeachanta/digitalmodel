@@ -112,3 +112,15 @@ def test_report_names_revisions_r_and_s_and_h18():
     # Later revisions (U: after-merge read of #7623) may follow T.
     assert revisions[revisions.index("R"):revisions.index("R") + 3] == ["R", "S", "T"]
     assert "F17 (fixed)" in html and "(open)" not in html
+
+
+def test_h18_leg_calculation_has_force_units_and_grouped_stress():
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    length = hand_h18()["required_leg_length_m"]
+    assert "4.725864 × 10⁹ N;" in html
+    assert f"√[4.725864 × 10⁹ / (205 × 10⁶)] = {length:.6f} m" in html
+
+
+def test_h18_growth_row_names_temperature_rise():
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Free thermal growth, 30 m at ΔT = 130 °C" in html
