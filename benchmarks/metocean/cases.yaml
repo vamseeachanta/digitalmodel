@@ -524,18 +524,6 @@ cases:
   source: {type: hand_calculation, ref: "the documented minimum of three annual maxima"}
   hand_calculation: "The three consecutive integers starting at 3 meet the minimum sample size. Only n = 3 is scored because a three-point fit is unstable."
 
-- id: extreme-gev-fit-three-maxima-ridge
-  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
-  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
-  args: [[3.0, 4.0, 6.0]]
-  expected: {raises: ValueError}
-  units: {raises: "-"}
-  source: {type: hand_calculation, ref: "SciPy 1.15.3 genextreme Notes, lower-endpoint likelihood derivation in extreme_value (#9766)"}
-  hand_calculation: >-
-    One of three values equals the minimum. As scale tends to zero at that
-    location, the log-likelihood grows without bound for xi > (3 - 1) / 1 = 2.
-    SciPy fits xi = -c about 7.784, so fit_gev must refuse the result.
-
 - id: extreme-gev-fit-two-maxima
   function: digitalmodel.hydrodynamics.extreme_value:fit_gev
   call: digitalmodel.hydrodynamics.extreme_value:fit_gev
@@ -1460,3 +1448,15 @@ cases:
   hand_calculation: >-
     On the edge r = 0 h no exceedance is merged into a cluster, so the peaks are not
     declustered. The adapter refuses r <= 0; the backend itself returns levels for it.
+
+- id: extreme-gev-fit-three-maxima-ridge
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, 4.0, 6.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "SciPy 1.15.3 genextreme Notes, lower-endpoint likelihood derivation in extreme_value (#9766)"}
+  hand_calculation: >-
+    One of three values equals the minimum. As scale tends to zero at that
+    location, the log-likelihood grows without bound for xi > (3 - 1) / 1 = 2.
+    SciPy fits xi = -c about 7.784, so fit_gev must refuse the result.
