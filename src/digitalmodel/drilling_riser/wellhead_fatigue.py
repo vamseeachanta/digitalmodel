@@ -31,11 +31,11 @@ from digitalmodel.fatigue.sn_curves import get_sn_curve
 
 @dataclass(frozen=True)
 class SectionFatigue:
-    """Fatigue at one section: depth below mudline [m], moment per unit shear
+    """Fatigue at one section: depth below mudline [m], lever arm (moment per unit shear)
     [m], stress ranges [MPa], annual Miner damage and life [years] after DFF."""
 
     depth_m: float
-    moment_per_unit_shear_m: float
+    lever_arm_m: float
     stress_ranges_mpa: np.ndarray
     annual_damage: float
     life_years: float

@@ -51,9 +51,9 @@ def test_datum_and_critical_section_match_hand_values():
         shear_ranges_n=[100.0e3], cycles_per_year=[1.0e3], **_BASE)
     x_peak, m_peak = _hand_peak_per_unit_shear()
     assert r.datum.depth_m == 0.0
-    assert math.isclose(r.datum.moment_per_unit_shear_m, _H, rel_tol=1e-12)
+    assert math.isclose(r.datum.lever_arm_m, _H, rel_tol=1e-12)
     assert math.isclose(r.critical.depth_m, x_peak, rel_tol=1e-12)
-    assert math.isclose(r.critical.moment_per_unit_shear_m, m_peak, rel_tol=1e-12)
+    assert math.isclose(r.critical.lever_arm_m, m_peak, rel_tol=1e-12)
     assert m_peak > _H  # moment keeps rising below the mudline
     assert math.isclose(r.datum.life_years, _hand_life(100.0e3 * _H, 1.0e3), rel_tol=1e-9)
     assert math.isclose(r.critical.life_years, _hand_life(100.0e3 * m_peak, 1.0e3), rel_tol=1e-9)
