@@ -39,25 +39,32 @@ cell size is the missing evidence.
 
 ## Sizing route 1
 
-With the #2032 spec and a 0.328 m level-0 hull cell, the rudder's ratio
-(3.58) needs level 2, a 0.082 m cell: 0.328 / 2^2 = 0.082 m. Route 1 in the
-issue reaches it with extra `topoSet` + `refineMesh` stages around the hull,
-leaving snappy's hull level at 0.
+Matching the rudder's 0.082 m in-plane spacing from 0.328 m takes two
+extra `topoSet` + `refineMesh` stages around the hull (stages seven and
+eight). This assumes the level-0 hull in #2032. For the sizing function,
+use the unrounded rudder ratio `0.082 / stack.final_layer_thickness` as
+the limit. The table rounds the ratios for display.
 
 Each stage runs `refineMesh` once (`runner.py`, one call per
 `topoSetDict.<i>`), and `templates/hull_resistance/system/refineMeshDict`
 selects only `tan1 tan2`, that is x and y. So one pass halves the in-plane
 size once:
 
-| extra passes | in-plane cell (m) | cell : final |
+| extra passes | in-plane cell (m) | in-plane cell : final |
 |---|---|---|
 | 0 | 0.328 | 14.34 |
 | 1 | 0.164 | 7.17 |
 | 2 | 0.082 | 3.58 |
 
-Reaching 0.082 m therefore takes two extra in-plane passes (a seventh and an
-eighth stage), not one. Those passes leave the z size at 0.328 m, so on faces
-whose normal is mostly z (the flat bottom) the cell outside the stack is not
-made smaller by them; whether two in-plane passes are enough there is not
-known. The route is untested: the stages, and hull coverage above 80 % at a
-stated y+, are not yet built or measured.
+Both passes leave the vertical spacing set by `blockMesh` unchanged.
+For a flat bottom with a vertical normal, use the local vertical spacing
+as the outer cell size. In a double-body case, `double_body_divisions`
+in `hull_double_body_domain.py` sets the near-field vertical count
+independently of the in-plane counts. The flat-bottom cell-to-final-layer
+ratio therefore stays the same through both passes.
+
+## Continual improvement
+
+Route 1 remains untested. A controlled mesh run should hold the layer
+specification fixed, report flat-bottom coverage separately and check
+whether hull coverage exceeds 80 % at a stated y+.
