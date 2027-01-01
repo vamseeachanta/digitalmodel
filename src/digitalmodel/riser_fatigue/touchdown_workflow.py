@@ -24,13 +24,14 @@ from .workflow import _output_dir
 NAME = "riser_touchdown_fatigue"
 
 
-def router(cfg: dict) -> dict:
+def router(cfg: dict, *, base_config: str | Path | None = None) -> dict:
     """Screen a workflow mapping with scr/slwr stations and optional report.html.
 
     Require finite inputs, positive life and period (years), S-N and histogram
     evidence, station id, location, nonnegative arc (m), positive dimensions (mm)
-    and paired nonnegative ranges (MPa) and counts. DFF and sourced SCF must be
-    at least one (round up within 1e-9 relative). HTML requires an input file.
+    and paired nonnegative ranges (MPa) and counts with a loaded bin. Diameter
+    must exceed twice the wall thickness. DFF and sourced SCF must be at least
+    one (round up within 1e-9 relative). HTML requires a readable input file.
 
     Analysis supplies a nonempty root folder (str or Path) and a plain file_name.
     A nonempty output_dir string selects the export directory (relative to the
@@ -38,8 +39,12 @@ def router(cfg: dict) -> dict:
     at the analysis root. The configuration must be YAML serializable after
     the engine's path and NumPy conversions.
     Both report.html and default.config.overwrite.output require booleans.
-    If supplied, _config_file_path must be a nonempty string or Path. The
-    input and all outputs must identify distinct files even with overwrite.
+    Input paths are nonempty strings or Paths. The engine supplies base_config
+    when it loads an application YAML. Analysis.CustomInputFile and
+    Analysis.DefaultInputFile are None when unused. Protect the case's original
+    default_yaml too. HTML reads _config_file_path or the engine's custom file.
+    Outputs must be distinct from each other and from every input even with
+    overwrite. Inputs may name the same file.
     Unless overwrite is enabled, exclusively create the record before exporting.
     """
     settings = cfg.get(NAME) if isinstance(cfg, dict) else None
@@ -101,12 +106,6 @@ def router(cfg: dict) -> dict:
                                       for s in profile.stations for b in s.result.bins]),
               "profile": profile.profile_frame(), "summary": profile.summary_frame()}
     evidence_text(settings.get("output_dir", "results"), "output_dir")
-    source = cfg.get("_config_file_path")
-    if "_config_file_path" in cfg or report["html"]:
-        if not isinstance(source, (str, Path)) or not str(source).strip() or "\0" in str(source):
-            raise ValueError("_config_file_path requires an input file path")
-        source = Path(source)
-    folder = _output_dir(cfg, settings)
     analysis = cfg.get("Analysis")
     if not isinstance(analysis, dict):
         raise ValueError("Analysis requires a root folder and file_name")
@@ -122,17 +121,40 @@ def router(cfg: dict) -> dict:
         overwrite = False
     if type(overwrite) is not bool:
         raise ValueError("default.config.overwrite.output must be a boolean")
+
+    inputs = {key: analysis[key] for key in ("CustomInputFile", "DefaultInputFile")
+              if analysis.get(key) is not None}
+    case = cfg
+    if base_config is not None:
+        inputs["base_config"] = base_config
+        # The loader merges defaults last. Read the case's original path
+        # because the defaults can overwrite their own name in Analysis.
+        if "CustomInputFile" in inputs:
+            case = yaml.safe_load(Path(inputs["CustomInputFile"]).read_text(encoding="utf-8"))
+    if case.get("default_yaml") is not None:
+        inputs["default_yaml"] = case["default_yaml"]
+    if "_config_file_path" in cfg or report["html"]:
+        inputs["_config_file_path"] = cfg.get("_config_file_path", inputs.get("CustomInputFile"))
+    for key, value in inputs.items():
+        if not isinstance(value, (str, Path)) or not str(value).strip() or "\0" in str(value):
+            raise ValueError(f"{key} requires an input file path")
+
+    folder = _output_dir(cfg, settings)
     stem = f"{name}_{NAME}"
     paths = {"results": folder / f"{stem}.csv", "profile": folder / f"{stem}_profile.csv",
              "summary": folder / f"{stem}_summary.csv"}
     if report["html"]:
         paths["report"] = folder / f"{stem}_report.html"
     record = Path(root) / "results" / f"{name}.yml"
-    if source is not None:
-        try:
-            validate_output_paths(source, record, *paths.values())
-        except ValueError as exc:
-            raise ValueError("Touchdown input file and outputs must be distinct") from exc
+    outputs = (record, *paths.values())
+    try:
+        validate_output_paths(*outputs)
+        # Several engine fields can point to the same input. Compare each
+        # input only with the outputs, never with the other inputs.
+        for path in {Path(value) for value in inputs.values()}:
+            validate_output_paths(path, *outputs)
+    except ValueError as exc:
+        raise ValueError("Touchdown input file and outputs must be distinct") from exc
     if not overwrite:
         for path in paths.values():
             if lexists(path):
@@ -141,6 +163,7 @@ def router(cfg: dict) -> dict:
     provenance = Provenance(code_edition=f"digitalmodel {__version__}", validated_path="screening",
                             units_system="m, mm, MPa, years")
     if report["html"]:
+        source = Path(inputs["_config_file_path"])
         provenance.add("spec", source.name, digest="sha256:" + sha256(source.read_bytes()).hexdigest())
     record.parent.mkdir(exist_ok=True, parents=True)
     folder.mkdir(exist_ok=True, parents=True)

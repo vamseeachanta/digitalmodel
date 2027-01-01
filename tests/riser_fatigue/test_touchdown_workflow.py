@@ -305,6 +305,124 @@ def test_output_link_to_input_refused_before_any_write(tmp_path, settings, desti
     assert [p for p in target.parent.rglob("*") if p.is_file()] == [target]
 
 
+@pytest.mark.parametrize("html", [False, True])
+@pytest.mark.parametrize("with_cfg", [False, True])
+@pytest.mark.parametrize("shadow", [False, True])
+def test_record_preserves_both_yaml_inputs(tmp_path, settings, html, with_cfg, shadow, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    settings.update(stations=settings["stations"][:1], report={"html": html})
+    defaults = tmp_path / "results/case.yml"
+    defaults.parent.mkdir()
+    data = {NAME: settings}
+    if shadow:
+        # A key from the defaults can replace the original path in Analysis.
+        data["default_yaml"] = "other.yml"
+    defaults.write_text(yaml.safe_dump(data), encoding="utf-8")
+    case = tmp_path / "case.yml"
+    case.write_text(yaml.safe_dump({"basename": NAME, "default_yaml": str(defaults)}), encoding="utf-8")
+    original = {p: p.read_bytes() for p in (case, defaults)}
+    cfg = {"basename": NAME} if with_cfg else None
+
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        engine(inputfile=str(case), cfg=cfg)
+
+    assert {p: p.read_bytes() for p in original} == original
+    assert not list(tmp_path.rglob("*.csv"))
+    assert not list(tmp_path.rglob("*.html"))
+
+
+def test_html_can_read_engine_case_without_config_path(tmp_path, settings):
+    settings.update(output_dir=str(tmp_path / "exports"), report={"html": True})
+    case = tmp_path / "case.yml"
+    case.write_text(yaml.safe_dump({"basename": NAME, NAME: settings}), encoding="utf-8")
+    original = case.read_bytes()
+
+    result = engine(inputfile=str(case), cfg={"basename": NAME})[NAME]
+
+    assert case.read_bytes() == original
+    assert sha256(original).hexdigest() in Path(result["report_html"]).read_text(encoding="utf-8")
+
+
+def test_preconfigured_record_preserves_declared_defaults(tmp_path, settings):
+    defaults = tmp_path / "results/run.yml"
+    defaults.parent.mkdir()
+    original = yaml.safe_dump({NAME: settings}).encode()
+    defaults.write_bytes(original)
+    cfg = {"basename": NAME, **yaml.safe_load(original), "default_yaml": defaults,
+           "_config_dir_path": str(tmp_path),
+           "Analysis": dict(analysis_root_folder=tmp_path, file_name="run"),
+           "default": {"config": {"overwrite": {"output": True}}}}
+
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        engine(cfg=cfg, config_flag=False)
+
+    assert defaults.read_bytes() == original
+    assert list(defaults.parent.iterdir()) == [defaults]
+
+
+@pytest.mark.parametrize("source", ["case", "defaults"])
+@pytest.mark.parametrize("suffix", [".csv", "_profile.csv", "_summary.csv", "_report.html"])
+def test_export_preserves_engine_inputs(tmp_path, settings, source, suffix):
+    folder = tmp_path / "exports"
+    folder.mkdir()
+    settings.update(output_dir=str(folder), report={"html": suffix == "_report.html"})
+    defaults = tmp_path / "settings.yml"
+    defaults.write_text(yaml.safe_dump({NAME: settings}), encoding="utf-8")
+    case = tmp_path / "case.yml"
+    case.write_text(yaml.safe_dump({"basename": NAME, "default_yaml": str(defaults)}), encoding="utf-8")
+    target = folder / f"case_{NAME}{suffix}"
+    target.hardlink_to(case if source == "case" else defaults)
+    original = {p: p.read_bytes() for p in (case, defaults, target)}
+
+    # With both arguments the engine reports the case as Analysis.CustomInputFile.
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        engine(inputfile=str(case), cfg={"basename": NAME})
+
+    assert {p: p.read_bytes() for p in original} == original
+    assert list(folder.iterdir()) == [target]
+    assert not (tmp_path / "results/case.yml").exists()
+
+
+@pytest.mark.parametrize("alias", [f"run_{NAME}_summary.csv", "run.yml"])
+def test_in_memory_output_alias_refused_before_any_write(tmp_path, settings, alias):
+    folder = tmp_path / "results"
+    folder.mkdir()
+    profile = folder / f"run_{NAME}_profile.csv"
+    profile.write_bytes(b"previous profile")
+    other = folder / alias
+    other.hardlink_to(profile)
+    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": str(tmp_path),
+           "Analysis": dict(analysis_root_folder=tmp_path, file_name="run"),
+           "default": {"config": {"overwrite": {"output": True}}}}
+
+    with pytest.raises(ValueError, match="outputs must be distinct"):
+        engine(cfg=cfg, config_flag=False)
+
+    assert set(folder.iterdir()) == {profile, other}
+    assert profile.read_bytes() == other.read_bytes() == b"previous profile"
+
+
+def test_record_preserves_application_yaml(tmp_path, settings, monkeypatch):
+    # The engine loads this local base configuration in place of the packaged one.
+    monkeypatch.chdir(tmp_path)
+    base = tmp_path / f"src/digitalmodel/tests/test_data/{NAME}.yml"
+    base.parent.mkdir(parents=True)
+    original = yaml.safe_dump({NAME: settings, "default": {
+        "log_level": "INFO", "config": {"overwrite": {"output": True}}}}).encode()
+    base.write_bytes(original)
+    case = tmp_path / "case.yml"
+    case.write_text(f"basename: {NAME}\n", encoding="utf-8")
+    record = tmp_path / "results/case.yml"
+    record.parent.mkdir()
+    record.hardlink_to(base)
+
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        engine(inputfile=str(case))
+
+    assert base.read_bytes() == record.read_bytes() == original
+    assert not list(tmp_path.rglob("*.csv"))
+
+
 @pytest.mark.parametrize("existing", [
     f"run_{NAME}.csv", f"run_{NAME}_profile.csv", f"run_{NAME}_summary.csv",
     f"run_{NAME}_report.html", "run.yml",
@@ -331,6 +449,8 @@ def test_collision_refused_before_any_export(tmp_path, settings, existing):
     ("file_name", "../run"), ("file_name", r"..\run"), ("file_name", " "),
     ("file_name", None), ("file_name", np.nan), ("file_name", np.timedelta64(1)),
     ("analysis_root_folder", None), ("analysis_root_folder", " "),
+    ("DefaultInputFile", " "), ("CustomInputFile", "case\0.yml"),
+    ("DefaultInputFile", np.nan), ("CustomInputFile", np.timedelta64(1)),
 ])
 def test_invalid_export_settings_refused(tmp_path, settings, field, bad):
     from digitalmodel.riser_fatigue.touchdown_workflow import router

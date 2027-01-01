@@ -162,6 +162,8 @@ def engine(
     For riser_touchdown_fatigue, supply a YAML path or a workflow mapping
     accepted by touchdown_workflow.router. With config_flag=False and no
     embedding, the mapping must include the analysis root and run name.
+    The run record and exports must be distinct from one another and from
+    the case, default and application YAML files.
     """
     cfg_argv_dict = {}
     if cfg is None:
@@ -397,7 +399,12 @@ def engine(
     elif basename == "riser_touchdown_fatigue":
         from digitalmodel.riser_fatigue.touchdown_workflow import router as touchdown
 
-        cfg_base = touchdown(cfg_base)
+        # The loader records the case and defaults in Analysis, but keeps
+        # the application YAML as an absolute path or a package resource.
+        base_config = None
+        if config_flag and not embed:
+            base_config = Path(__file__).parent / app_manager.ApplicationInputFile
+        cfg_base = touchdown(cfg_base, base_config=base_config)
     elif basename == "riser_fatigue":
         from digitalmodel.riser_fatigue.input_keys import refuse_and_list
         from digitalmodel.riser_fatigue.workflow import router as riser_fatigue
