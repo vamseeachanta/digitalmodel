@@ -155,7 +155,7 @@
     "revision": "AE"
   },
   {
-    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs from baseline 57a051936f. The manifest records both the baseline and the source used for this build. The worked results are unchanged.",
+    "change": "Records the floater input checks for pump supply categories, node elevations and malformed ring or pump inputs. The manifest lists the changes to floater_screen.py and the report test since the reviewed revision. The worked results are unchanged.",
     "date": "2027-01-01",
     "revision": "AF"
   }

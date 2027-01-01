@@ -13,6 +13,7 @@ import copy
 import importlib.util
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -379,15 +380,36 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     reviewed = manifest["reviewed_sources"]
-    assert set(reviewed) == set(module.SPEC.sources)
-    changed = [p for p in reviewed if reviewed[p] != manifest["sources"][p]]
-    assert changed == manifest["changed_since_review"] == [
+    sources = module.kit.all_sources(module.SPEC)
+    assert set(reviewed) == set(sources)
+    assert manifest["changed_since_review"] == [
         "src/digitalmodel/process_piping/floater_screen.py",
+        module.SPEC.report_test,
     ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
+        module.kit.check_reviewed_revision(
+            replace(module.SPEC, sources=sources), dict(manifest, sources=reviewed)
+        )
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_missing_reviewed_revision_stops_before_delivery(tmp_path, monkeypatch):
+    module = builder()
+    monkeypatch.setattr(module, "SPEC", replace(module.SPEC, reviewed_revision="0" * 40))
+    output = tmp_path / "report"
+    with pytest.raises(RuntimeError, match="Cannot read reviewed source"):
+        module.build(tmp_path / "scratch", output)
+    assert not output.exists()
+
+
+def test_revision_af_follows_h18_correction():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert [row["revision"] for row in changes[-2:]] == ["AE", "AF"]
+    assert "H18" in changes[-2]["change"]
+    assert "floater" in changes[-1]["change"]
+    for name in ("README.md", "index.html"):
+        assert "Revision AF" in (REPORT / name).read_text(encoding="utf-8")
 
 
 def test_not_evaluated_list_does_not_contradict_the_net1_check():

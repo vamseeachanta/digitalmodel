@@ -12,17 +12,12 @@ step fetches; when that ref is absent (a checkout with no origin remote) HEAD is
 used. A local clone should fetch main first: a stale origin/main can make the
 test skip or fail there.
 
-Limit, by design: when a change binds source bytes that main does not hold yet,
-no main commit can hold them before the merge, so the test skips on that pull
-request and detects the fault after the merge: in the "Main after merge" run
-(main-after-merge.yml), which reruns the merge commit's fast-gate selection on
-every push to main and fetches main's history for it, and in the nightly Full
-Matrix Sweep (full-matrix-sweep.yml). A change that binds bytes main already
-holds is checked before the merge.
+The reviewed hashes belong to the pinned commit. The delivery test checks the
+current hashes against the checkout. A change to current files therefore does
+not prevent checking the pin on a pull request.
 
-The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
-history for its shard. Kept out of the report test because that file is a bound
-source: editing it would change the digest the revision must hold.
+The test calls check_reviewed_revision so fast_gate.needs_history fetches the
+history for its shard.
 """
 import hashlib
 import importlib.util
@@ -50,9 +45,9 @@ def main_ref(kit):
     return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
 
 
-def holds_bound_bytes(kit, ref, manifest):
-    """True when every source the manifest binds has the bound bytes at ``ref``."""
-    for path, digest in manifest["sources"].items():
+def holds_bound_bytes(kit, ref, manifest, field):
+    """Compare the manifest's sources or reviewed_sources with a Git revision."""
+    for path, digest in manifest[field].items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False
@@ -80,13 +75,15 @@ def test_reviewed_revision_holds_every_manifest_source():
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     sources = kit.all_sources(module.SPEC)
-    assert set(manifest["sources"]) == set(sources)
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(manifest["sources"]) == set(sources)
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
     page = MANIFEST.with_name("index.html").read_text(encoding="utf-8")
     assert f"Reviewed source revision: <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:
-        kit.check_reviewed_revision(replace(module.SPEC, sources=sources), manifest)
+        kit.check_reviewed_revision(replace(module.SPEC, sources=sources),
+                                    dict(manifest, sources=reviewed))
     except LookupError as error:
         pytest.skip(str(error))
 
@@ -97,12 +94,8 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
-    ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
-                    "ancestry is checked after the merge, in the Main after merge run")
-    check_revision_on_main(kit, manifest, ref)
-    kit.check_reviewed_revision(module.SPEC, manifest)
+    check_revision_on_main(kit, manifest, main_ref(kit))
+    kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=manifest["reviewed_sources"]))
 
 
 def test_9633_merged_sources_on_main():
@@ -111,13 +104,18 @@ def test_9633_merged_sources_on_main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     revision = "57a051936feb79f0002e276e265b0e1eae996193"
     assert manifest["reviewed_source_revision"] == revision
-    assert len(manifest["sources"]) == 16
+    assert len(manifest["reviewed_sources"]) == len(manifest["sources"]) == 16
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     if main_ref(kit) != MAIN:
         pytest.skip("origin/main is unavailable")
     check_revision_on_main(kit, manifest, MAIN)
-    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
+    assert holds_bound_bytes(kit, revision, manifest, "reviewed_sources"), \
+        f"{revision} differs from the manifest's reviewed_sources"
+    assert manifest["changed_since_review"] == sorted(
+        path for path, digest in manifest["sources"].items()
+        if manifest["reviewed_sources"][path] != digest
+    )
 
 
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
