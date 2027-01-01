@@ -139,18 +139,19 @@ def _retain_failed(case: Path, snapshot: Path | None, lock: Path) -> Path | None
     failed; if the rename fails it stays under its ``.run-`` name. Nothing is
     deleted, and the caller re-raises the original error.
     """
-    kept = None
-    if snapshot is not None and snapshot.exists():
+    try:
+        if snapshot is None or not snapshot.exists():
+            return None
         suffix = snapshot.name.removeprefix(f".{case.name}.run-")
         kept = snapshot.with_name(f".{case.name}.failed-run-{suffix}")
-        try:
-            if kept.exists():
-                raise FileExistsError(kept)
-            os.rename(snapshot, kept)
-        except OSError:
-            kept = snapshot
-    lock.unlink(missing_ok=True)
-    return kept
+        if kept.exists():
+            return snapshot
+        os.rename(snapshot, kept)
+        return kept
+    except OSError:
+        return snapshot
+    finally:
+        lock.unlink(missing_ok=True)
 
 
 def _acquire_lock(lock: Path) -> None:
