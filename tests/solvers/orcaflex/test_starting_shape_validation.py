@@ -527,3 +527,167 @@ def test_units_selectors_unsupported_fail(model, bad):
     assert result["units"].status == "FAIL"
     assert result["arc_length"].status == "NOT_EVALUATED"
     assert result["table"].status == "PASS"
+
+
+# Indexed, end-property and mixed-case line edits (issue #9693). Orcina, Text
+# data files: assignments apply in file order and row indices are one-based;
+# case-insensitive data names are assumed (not stated on these pages)
+# (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm,
+# https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles%2CExamplesofsettingdata.htm).
+# Dict order stands for file order.
+
+
+def edited(**edits):
+    line = {
+        "Name": "L", "StaticsStep1": "User specified",
+        SHAPE: [[0, 0, 0], [3, 4, 0], [6, 8, 0]],
+        SECTIONS: [["pipe", 5, 1], ["pipe", 5, 1]],
+        CONNECTIONS: [["Fixed", 0, 0, 0], ["Fixed", 6, 8, 0]],
+    }
+    line.update(edits)
+    return {"General": {"UnitsSystem": "SI"}, "Lines": [line]}
+
+
+def statuses(data):
+    return {f.check: f.status for f in validate_starting_shapes(data)}
+
+
+@pytest.mark.parametrize("edit, check", [
+    ({"Length[2]": 55}, "arc_length"),
+    ({"length[2]": 55}, "sections"),
+    ({"StartingShapeX[2]": 30}, "arc_length"),
+    ({"startingshapey[3]": 18}, "end_b"),
+    ({"ConnectionX[2]": 60}, "end_b"),
+    ({"connectionx[1]": 1}, "end_a"),
+    ({"EndBX": 60}, "end_b"),
+    ({"endAY": 1}, "end_a"),
+    ({"numberOfSegments[1]": 2}, "sections"),
+    ({"EndBConnection": "Free"}, "end_b"),
+])
+def test_edit_changes_the_checked_cell(edit, check):
+    """Each edit moves a passing cell; the check no longer passes."""
+    assert statuses(edited(**edit))[check] != "PASS"
+
+
+def test_edit_that_restores_the_geometry_passes():
+    data = edited(**{"Length[2]": 5, "EndBX": 60, "endbx": 6})
+    data["Lines"][0][SECTIONS][1][1] = 55
+    data["Lines"][0][CONNECTIONS][1][1] = 60
+    result = statuses(data)
+    assert all(result[c] == "PASS" for c in ("arc_length", "sections", "end_a", "end_b"))
+
+
+def test_later_table_replaces_earlier_edit():
+    data = edited(**{"Length[2]": 99,
+                    "linetype, length, numberofsegments": [["pipe", 5, 1]] * 2})
+    data["Lines"][0][SECTIONS][1][1] = 55
+    assert statuses(data)["arc_length"] == "PASS"
+
+
+def test_edit_before_any_table_fails():
+    data = edited()
+    line = data["Lines"][0]
+    line["Length[2]"] = 5
+    line[SECTIONS] = line.pop(SECTIONS)
+    assert statuses(data)["table"] == "FAIL"
+
+
+def test_mixed_case_parallel_columns_and_controls_are_read():
+    line = {
+        "name": "L", "staticsStep1": "User specified",
+        "startingShapeX": [0, 3, 6], "STARTINGSHAPEY": [0, 4, 8],
+        "StartingShapez": [0, 0, 0],
+        "lineType": ["pipe", "pipe"], "length": [5, 5], "numberOfSegments": [1, 2],
+    }
+    result = {f.check: f for f in validate_starting_shapes(
+        {"General": {"UnitsSystem": "SI"}, "Lines": [line]})}
+    assert result["arc_length"].status == "PASS" and result["arc_length"].line == "L"
+    assert result["sections"].status == "FAIL"
+
+
+@pytest.mark.parametrize("key", ["Length[3]", "Length[0]", "ConnectionX[3]"])
+def test_edit_outside_the_table_fails(key):
+    assert statuses(edited(**{key: 5}))["table"] == "FAIL"
+
+
+@pytest.mark.parametrize("value", [
+    float("nan"), True, np.bool_(True), None, "5", 1 + 0j, np.timedelta64(1, "s"),
+    np.int32(5),  # Refused like a NumPy value in the base table.
+])
+def test_edited_length_must_be_finite_number(value):
+    assert statuses(edited(**{"Length[1]": value}))["sections"] == "FAIL"
+
+
+def test_edit_to_unrelated_column_is_ignored():
+    result = statuses(edited(**{"OD[1]": 0.3, "Length[2]": 55}))
+    assert result["table"] == "PASS" and result["arc_length"] == "FAIL"
+
+
+def test_line_edits_keep_main_geometry_failures():
+    """Cells no edit touches keep the failures they establish (round-8 cases)."""
+    zero = edited(**{"Length[1]": 5})
+    zero["Lines"][0][SECTIONS][1][2] = 0
+    assert statuses(zero)["sections"] == "FAIL"
+    bad_length = edited(**{"Length[2]": 5})
+    bad_length["Lines"][0][SECTIONS][0][1] = -5
+    assert statuses(bad_length)["sections"] == "FAIL"
+    for edit in ({"StartingShapeY[2]": 1}, {"Length[2]": 55}):
+        counts = edited(**edit)
+        counts["Lines"][0][SECTIONS][0][2] = 2  # 2 + 1 = 3 chords against 2.
+        assert statuses(counts)["sections"] == "FAIL"
+    for edit in ({"ConnectionY[2]": 8}, {"EndBY": 8}, {"StartingShapeY[3]": 8}):
+        moved = edited(**edit)
+        moved["Lines"][0][CONNECTIONS][1][1] = 16  # 10 m from the last node.
+        end_b = {f.check: f for f in validate_starting_shapes(moved)}["end_b"]
+        assert end_b.status == "FAIL" and end_b.actual == pytest.approx(10)
+    repeated = edited(**{"staticsstep1": "User specified",
+                        "LengthAndEndOrientations": "Explicit",
+                        "lengthAndEndOrientations": "Explicit", "Length[2]": 55})
+    assert statuses(repeated)["arc_length"] == "FAIL"
+
+
+def test_target_length_precedence_is_per_section():
+    data = edited()
+    line = data["Lines"][0]
+    line[SECTIONS + ", TargetSegmentLength"] = [["pipe", 5, 1, 5], ["pipe", 5, 0, None]]
+    del line[SECTIONS]
+    # Row 1's count is inactive; row 2 has no target, so its zero count fails.
+    assert statuses(data)["sections"] == "FAIL"
+
+
+@pytest.mark.parametrize("key", ["basefile", "BASEFILE", "IncludeFile", "INCLUDEFILE"])
+def test_mixed_case_dependencies_defer_geometry(key):
+    data = edited()
+    data[key] = "base.yml"
+    assert statuses(data)["table"] == "NOT_EVALUATED"
+
+
+def test_yaml_file_applies_edits_in_file_order(tmp_path):
+    data = edited(**{"Length[2]": 55})
+    path = tmp_path / "edit.yml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    result = OrcaFlexYAMLValidator().validate_file(path)
+    shape = {f.check: f.status for f in result.starting_shapes}
+    assert shape["arc_length"] == "FAIL" and not result.valid
+
+
+def test_end_reference_without_a_column_is_not_accepted():
+    result = statuses(edited(EndBzRelativeTo="Seabed"))
+    assert result["table"] == "FAIL" and "end_b" not in result
+
+
+def test_end_property_without_connection_table_stays_unevaluated():
+    data = edited(EndBX=6, **{"Length[2]": 55})
+    del data["Lines"][0][CONNECTIONS]
+    result = statuses(data)
+    assert result["end_b"] == "NOT_EVALUATED" and result["arc_length"] == "FAIL"
+
+
+@pytest.mark.parametrize("key", ["ConnectionX[2]", "EndBX"])
+@pytest.mark.parametrize("offset, status", [(0.01, "PASS"), (0.0101, "FAIL")])
+def test_edited_end_on_the_inclusive_limit(key, offset, status):
+    # 6 + 0.01 as a caller builds it; ENDPOINT_LIMIT_M = 0.01 is inclusive.
+    data = edited(**{key: 6 + offset})
+    # The base cell fails the PASS case and passes the FAIL case unedited.
+    data["Lines"][0][CONNECTIONS][1][1] = 99 if status == "PASS" else 6
+    assert statuses(data)["end_b"] == status

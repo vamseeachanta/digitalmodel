@@ -24,6 +24,7 @@ units and coordinate frames remain explicitly NOT_EVALUATED.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from math import dist, fsum, isfinite, ulp
 from typing import Any, Literal
@@ -106,10 +107,96 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
         return False
     seen.add(id(value))
     if isinstance(value, dict):
-        if "BaseFile" in value or "includefile" in value:
+        # Data names are read case-insensitively (assumed, as for UnitsSystem).
+        if any(isinstance(k, str) and k.strip().casefold() in ("basefile", "includefile")
+               for k in value):
             return True
         value = value.values()
     return any(_has_dependencies(item, seen) for item in value)
+
+
+# Line data names read by this screen. Orcina, Text data files: assignments
+# apply in file order and row indices in Name[i] are one-based. Reading names
+# case-insensitively is assumed; the Orcina pages do not state it.
+_LINE_NAMES = {name.casefold(): name for name in (
+    "Name", "StaticsStep1", "LengthAndEndOrientations",
+    "StartingShapeX", "StartingShapeY", "StartingShapeZ",
+    "LineType", "Length", "NumberOfSegments", "TargetSegmentLength",
+    "Connection", "ConnectionX", "ConnectionY", "ConnectionZ", "ConnectionzRelativeTo",
+)}
+_TABLE_COLUMNS = set(_LINE_NAMES.values()) - {
+    "Name", "StaticsStep1", "LengthAndEndOrientations"}
+_INDEXED = re.compile(r"\s*(\w+)\s*\[\s*(\d+)\s*\]\s*", re.ASCII)
+# End properties address the first (A) or last (B) connection row.
+_END_PROPERTY = re.compile(r"\s*end([ab])(connection|x|y|z|zrelativeto)\s*",
+                           re.ASCII | re.IGNORECASE)
+
+
+def _canonical(name: str) -> str:
+    return _LINE_NAMES.get(name.strip().casefold(), name)
+
+
+def _set_cell(line: dict, column: str, row: int | None, value: Any) -> None:
+    """Set one cell of the table holding ``column``; row None is the last row."""
+    holders = []
+    for key, rows in line.items():
+        if key == column and isinstance(rows, list):
+            holders.append((key, None))
+        elif isinstance(key, str) and "," in key and isinstance(rows, list):
+            columns = [c.strip() for c in key.split(",")]
+            if column in columns:
+                holders.append((key, columns.index(column)))
+    if len(holders) != 1:
+        raise ValueError(f"No single table holds {column}")
+    key, position = holders[0]
+    rows = list(line[key])
+    index = len(rows) - 1 if row is None else row
+    if not 0 <= index < len(rows):
+        raise ValueError(f"{column} row {index + 1} is outside the table")
+    if position is None:
+        rows[index] = value
+    elif isinstance(rows[index], list) and position < len(rows[index]):
+        rows[index] = list(rows[index])
+        rows[index][position] = value
+    else:
+        raise ValueError(f"{column} row {index + 1} has no such column")
+    line[key] = rows
+
+
+def _effective_line(line: dict) -> tuple[dict, str | None]:
+    """Apply line assignments in mapping (file) order with canonical names.
+
+    A whole-column or table assignment replaces earlier ones. An indexed
+    edit (``Length[2]``) or end property (``EndBX``) changes one cell of the
+    current table. Returns the line and the first edit that could not be
+    applied. End properties are skipped only when no connection table exists.
+    """
+    effective: dict = {}
+    error = None
+    for key, value in line.items():
+        if not isinstance(key, str):
+            effective[key] = value
+            continue
+        indexed, end = _INDEXED.fullmatch(key), _END_PROPERTY.fullmatch(key)
+        try:
+            if indexed and _canonical(indexed[1]) in _TABLE_COLUMNS:
+                _set_cell(effective, _canonical(indexed[1]), int(indexed[2]) - 1, value)
+                continue
+            if end:
+                column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
+                # Without a connection table the end checks stay NOT_EVALUATED.
+                if any("Connection" in [c.strip() for c in k.split(",")]
+                       for k in effective if isinstance(k, str)):
+                    _set_cell(effective, column, 0 if end[1] in "aA" else None, value)
+                continue
+        except ValueError as exc:
+            error = error or f"Edit {key.strip()}: {exc}"
+            continue
+        name = (", ".join(_canonical(c) for c in key.split(",")) if "," in key
+                else _canonical(key))
+        effective.pop(name, None)
+        effective[name] = value
+    return effective, error
 
 
 # Spellings of General UnitsSystem in this repository's OrcaFlex files
@@ -138,6 +225,11 @@ def validate_starting_shapes(
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
 
+    Line data names are read case-insensitively and applied in mapping order:
+    indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
+    change one table cell. An edit outside the current table fails ``table``.
+    ``BaseFile`` and ``includefile`` in any letter case defer geometry.
+
     ``units_selectors`` lists every General UnitsSystem value in source
     assignment order; a file reader supplies it because building a dict keeps
     a replaced key at its first position. The last value applies. Accepted
@@ -158,7 +250,10 @@ def validate_starting_shapes(
     unsupported = bool(units_selectors) and units is None
     unresolved = _has_dependencies(model)
     for index, line in enumerate(lines):
-        if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":
+        if not isinstance(line, dict):
+            continue
+        line, edit_error = _effective_line(line)
+        if line.get("StaticsStep1") != "User specified":
             continue
         name = str(line.get("Name", f"Lines[{index}]"))
 
@@ -172,6 +267,9 @@ def validate_starting_shapes(
                 "expected SI, US or User")
         if unresolved:
             add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
+            continue
+        if edit_error:
+            add("table", "FAIL", f"Malformed line edit: {edit_error}")
             continue
         _validate_line(line, units == "SI", add)
     return findings
@@ -289,16 +387,17 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
                "Polyline length compared with owning line's unstretched section sum")
     add("arc_length", status, message, error, ARC_LENGTH_RELATIVE_LIMIT)
 
-    # Orcina Structure: target length takes precedence over NumberOfSegments.
-    # Rounding and automatic segmentation are deliberately deferred.
-    counts = [s.get("NumberOfSegments") for s in sections]
-    if any(s.get("TargetSegmentLength") not in (None, "~") for s in sections) or any(
-        n is None for n in counts
-    ):
-        add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
-        return
-    if any(not isinstance(n, int) or isinstance(n, bool) or n <= 0 for n in counts):
+    # Orcina Structure: in each section a target length takes precedence over
+    # NumberOfSegments. Rounding and automatic segmentation are deferred, but
+    # an invalid active count in another section still fails.
+    counts = [None if s.get("TargetSegmentLength") not in (None, "~")
+              else s.get("NumberOfSegments") for s in sections]
+    if any(n is not None and (not isinstance(n, int) or isinstance(n, bool) or n <= 0)
+           for n in counts):
         add("sections", "FAIL", "Segment counts must be positive integers")
+        return
+    if any(n is None for n in counts):
+        add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
         return
     # Consecutive sections share a boundary node: N nodes = sum(nsegments) + 1.
     # Compare chord counts instead, avoiding any tolerance on this exact count.
