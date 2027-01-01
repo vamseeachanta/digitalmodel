@@ -1,0 +1,1 @@
+- The PR gate checks report source hashes at the named main revision, including reports rebuilt on main since the PR checkout. Drilling, jacket and topside, subsea pipeline, umbilicals and well access now name matching revisions. All five sets of results are unchanged.

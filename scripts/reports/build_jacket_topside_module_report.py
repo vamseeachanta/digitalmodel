@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
-REVIEWED_REVISION = "3bf22882c8eca0153300680b09f1d3da557e6412"
+REVIEWED_REVISION = "9ad87344bcc8a71591a5a9f86344291d9e6e870e"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["member_checks", "joint_checks"]
 INVENTORIED_MODULES = ["hydrostatic_checks", "dented_axial_screen", "damaged_member_screen", "workflow"]

@@ -7,8 +7,8 @@ Revisions B to D left the reviewed revision at revision A's commit afb48bc5
 while their fixes changed the bound sources, so the manifest digests named
 bytes that commit does not hold. The revision must be an ancestor of
 ``refs/remotes/origin/main`` (skip if unavailable) and hold every bound source
-byte for byte. When a change binds bytes main does not hold yet, the test skips
-on that pull request and is checked after the merge. Kept out of the report
+byte for byte. Check the named revision even if the PR also changes an input
+that main does not hold yet (#7331). Kept out of the report
 test because that file is a bound source.
 """
 import hashlib
@@ -50,8 +50,6 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet")
     try:
         kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -61,3 +59,4 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
+    assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"

@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/pipeline"
-REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
+REVIEWED_REVISION = "79cc3a0bbf2eb245244e2a11a49d98a46d999d0b"
 REVIEWED = {
     "simplified_checks": f"{PACKAGE}/simplified_checks.py",
     "span_natural_frequency": f"{PACKAGE}/free_span/span_natural_frequency.py",

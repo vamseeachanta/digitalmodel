@@ -5,8 +5,8 @@
 
 A squash merge leaves the pull request branch commits out of main, so a report
 that names one fails in any checkout holding only main's history. The PR gate
-checks ancestry for every explicit pin, even when source bytes change.
-Additional checks compare selected package sources byte for byte. Structural
+checks ancestry for every explicit pin. For reports with byte checks it
+verifies the reviewed inputs even when a PR changes them. Structural
 analysis records separate digests for the reviewed baseline and current
 sources (#8730). The builder and report test change when the revision is
 repinned, so the package checks exclude them.
@@ -24,25 +24,65 @@ ROOT = Path(__file__).resolve().parents[2]
 MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
+# These reports bind the entire input set at one revision, including scenarios
+# and tests. Historical reviews with documented corrections have separate checks.
+EXACT_REPORTS = {
+    "drilling", "foam_system", "jacket_topside", "marine_engineering", "process_diagrams",
+    "process_piping", "subsea_pipeline", "technical_safety", "umbilicals", "well_access",
+}
+
+
+def report_manifests(root):
+    """Read PR edits and pick up intervening rebuilds on main for untouched reports."""
+    def paths(*args):
+        names = subprocess.check_output(
+            ["git", *args, "-z", "--", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
+            cwd=root, text=True,
+        )
+        return set(names.split("\0")[:-1])
+
+    # Even a fresh run can check out an old PR merge ref (#9509, #9607).
+    base = subprocess.check_output(["git", "merge-base", "HEAD", MAIN], cwd=root, text=True).strip()
+    diff = ("diff", "--name-only", "--no-renames")
+    crossed = paths(*diff, "--diff-filter=AM", base, MAIN)
+    if crossed:
+        crossed -= paths(*diff, base)
+    for path in sorted(paths("ls-files") | crossed):
+        if path in crossed:
+            data = subprocess.check_output(["git", "show", f"{MAIN}:{path}"], cwd=root)
+        else:
+            data = (root / path).read_bytes()
+        yield path, json.loads(data)
 
 
 def check_report_revisions(root):
-    """Walk main once. Every entry is a full commit ID, including the tip."""
+    """Check main membership and the reviewed inputs in the PR gate's pinned test."""
     history = subprocess.run(["git", "rev-list", MAIN], cwd=root, capture_output=True, text=True)
     assert history.returncode == 0, "Fetch origin/main with its history before checking report revisions"
     commits = set(history.stdout.splitlines())
-    paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
-        cwd=root, text=True,
-    )
     invalid = []
-    for path in paths.split("\0")[:-1]:
-        report = json.loads((root / path).read_text(encoding="utf-8"))
+    for path, report in report_manifests(root):
         for field in ("reviewed_source_revision", "source_revision"):
             if field in report:
                 revision = report[field]
                 if not isinstance(revision, str) or revision not in commits:
                     invalid.append(f"{path} {field}={revision!r}")
+
+        revision = report.get("reviewed_source_revision")
+        if not isinstance(revision, str) or revision not in commits:
+            continue
+        name = Path(path).parent.name
+        if name in EXACT_REPORTS:
+            sources = report["sources"]
+        elif name in REPORTS:
+            sources = report.get("reviewed_sources", package_sources(report))
+        else:
+            continue
+        assert sources, f"{path} binds no reviewed sources"
+        for source, digest in sources.items():
+            blob = subprocess.run(["git", "cat-file", "blob", f"{revision}:{source}"], cwd=root, capture_output=True)
+            if blob.returncode or hashlib.sha256(blob.stdout).hexdigest() != digest:
+                invalid.append(f"{path} {revision} does not hold {source} at SHA-256 {digest}")
     assert not invalid, (
         "A squash merge drops branch commits. Set the builder or config to the full SHA "
         "of an origin/main commit holding the reviewed sources, or use source digests "
@@ -81,6 +121,47 @@ def test_local_branch_commit_is_refused_even_when_present(tmp_path):
     manifest.write_text(json.dumps({"reviewed_source_revision": base}))
     check_report_revisions(tmp_path)
     manifest.write_text(json.dumps({"sources": {"input.py": "a" * 64}}))
+    check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("base,after,report,crossed,source", [
+    pytest.param("b9777ddac2", "9ad87344bc", "jacket_topside", False, "damaged_member_screen.py",
+                 id="originating-5953"),
+    pytest.param("df8ab8163c", "4c616d7bc3", "jacket_topside", True, "damaged_member_screen.py",
+                 id="53042318954-9509"),
+    pytest.param("4c95d8bf3d", "e4c792a66a", "well_access", False, "intervention_rates.py",
+                 id="53056544491-7331"),
+    pytest.param("4c95d8bf3d", "e867b19475", "jacket_topside", True, "damaged_member_screen.py",
+                 id="53068591274-9607"),
+])
+def test_stale_review_in_pr_gate(tmp_path, monkeypatch, base, after, report, crossed, source):
+    """Replay the checked PR base and the main tip just before each squash."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path).strip()
+
+    # Share the historical blobs read-only. Only the one manifest needs a checkout.
+    objects = subprocess.check_output(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=ROOT, text=True,
+    ).strip()
+    git("init", "-q")
+    monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects)
+    git("update-ref", "HEAD", base)
+    git("update-ref", MAIN, after + "^")
+    path = f"docs/reports/modules/{report}/manifest.json"
+    # #5953 and #7331 changed the report themselves. The crossing PRs
+    # still had the jacket manifest from before #5953 in their checkouts.
+    git("checkout", base if crossed else after, "--", path)
+    with pytest.raises(AssertionError, match=source) as failure:
+        check_report_revisions(tmp_path)
+    if report == "well_access":
+        assert "intervention_demand_scenario.yml" in str(failure.value)
+
+    # Once the changed sources are on main a matching pin must pass.
+    git("update-ref", MAIN, after)
+    git("checkout", after, "--", path)
+    manifest = json.loads((tmp_path / path).read_bytes())
+    manifest["reviewed_source_revision"] = git("rev-parse", after).decode()
+    (tmp_path / path).write_text(json.dumps(manifest), encoding="utf-8")
     check_report_revisions(tmp_path)
 
 
@@ -125,11 +206,8 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
         pytest.skip("shallow checkout cannot prove ancestry")
     if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
         pytest.skip("origin/main is unavailable, cannot prove ancestry")
-    ref = MAIN
-    if not holds(git, ref, sources):
-        pytest.skip(f"this change binds package bytes {ref} does not hold yet")
-    assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
-        f"{revision} is not an ancestor of {ref}"
+    assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, \
+        f"{revision} is not an ancestor of {MAIN}"
     reviewed = manifest.get("reviewed_sources", sources)
     assert reviewed.keys() == sources.keys(), "review must cover every package source"
     changed = {path for path in sources if sources[path] != reviewed[path]}
@@ -204,11 +282,11 @@ def test_reviewed_baseline_survives_squash(report):
         assert holds(git, original, {pack: "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"})
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
-    # Assessment, pipelay and the subsea squash (#9124) postdate the limits.py change in #8946.
+    # The four newer revisions, including jacket (#5953), postdate the limits.py change in #8946.
     sources[changed] = {
         "src/digitalmodel/common/limits.py": (
             "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
-            if report in {"assessment", "pipelay", "subsea_trees_connectors"} else
+            if report in {"assessment", "jacket_topside", "pipelay", "subsea_trees_connectors"} else
             "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
         ),
         "src/digitalmodel/common/validate.py": (
