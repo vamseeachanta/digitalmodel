@@ -157,17 +157,17 @@ def parse_hydrodyn_members(text: str) -> dict[str, Any]:
                         "joint_1": int(row[column["MJointID1"]]),
                         "joint_2": int(row[column["MJointID2"]]),
                         "coefficient_model": "simple"})
-    start = _count_line(lines, "NFillGroups")
     filled = []
-    for i in range(int(lines[start].split()[0])):
-        row = lines[start + 3 + i].split()
+    for i, row in enumerate(_hydro_rows(lines, "NFillGroups")):
         count = int(row[0])
         if len(row) != count + 3:
             raise ValueError(f"fill group {i + 1}: FillNumM {count} disagrees with its list")
         filled.append({"members": [int(v) for v in row[1:count + 1]],
                        "free_surface_z_m": float(row[count + 1]),
                        "fill_density_kg_m3": float(row[count + 2])})
-    growth = _table_float(lines, "NMGDepths", 3)
+    growth = _hydro_rows(lines, "NMGDepths")
+    if any(len(row) < 3 for row in growth):
+        raise ValueError("NMGDepths: expected depth, thickness and density")
     return {
         "joints": [{"id": int(r[0]), "x_m": float(r[1]), "y_m": float(r[2]),
                     "z_m": float(r[3])} for r in joints],
@@ -178,23 +178,24 @@ def parse_hydrodyn_members(text: str) -> dict[str, Any]:
                                 "cp": float(r[3])} for r in axial],
         "members": members,
         "filled_members": filled,
-        "marine_growth": [{"z_m": r[0], "thickness_m": r[1], "density_kg_m3": r[2]}
+        "marine_growth": [{"z_m": float(r[0]), "thickness_m": float(r[1]), "density_kg_m3": float(r[2])}
                           for r in growth],
     }
 
 
-def _table_float(lines: list[str], keyword: str, columns: int) -> list[list[float]]:
+def _hydro_rows(lines: list[str], keyword: str) -> list[list[str]]:
+    """Read the fill or growth section up to the next HydroDyn section divider."""
     start = _count_line(lines, keyword)
     count = int(lines[start].split()[0])
-    rows = [lines[start + 3 + i].split()[:columns] for i in range(count)
-            if start + 3 + i < len(lines)]
-    try:
-        values = [[float(v) for v in row] for row in rows]
-    except ValueError:
-        values = []
-    if len(values) != count or any(len(row) != columns for row in values):
-        raise ValueError(f"{keyword}: table has fewer rows than its count {count}")
-    return values
+    rows = []
+    for line in lines[start + 3:]:  # skip count, column names and units
+        if line.lstrip().startswith("---"):
+            break
+        if line.strip():
+            rows.append(line.split())
+    if len(rows) != count:
+        raise ValueError(f"{keyword}: expected {count} rows, found {len(rows)}")
+    return rows
 
 
 def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,

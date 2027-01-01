@@ -110,6 +110,17 @@ def test_parser_refuses_fill_count_mismatch():
         parse_hydrodyn_members(MINI_HYDRODYN.replace("    1   1     0.00", "    2   1     0.00"))
 
 
+@pytest.mark.parametrize(("keyword", "actual", "declared"), [
+    ("NFillGroups", 1, 0),
+    ("NFillGroups", 1, 2),
+    ("NMGDepths", 2, 1),
+])
+def test_parser_refuses_inconsistent_hydrodynamic_row_counts(keyword, actual, declared):
+    text = MINI_HYDRODYN.replace(f"{actual}   {keyword}", f"{declared}   {keyword}")
+    with pytest.raises(ValueError, match=keyword):
+        parse_hydrodyn_members(text)
+
+
 def test_oc4_hydrodynamics_spot_values(oc4):
     hydro = oc4["hydrodynamics"]
     assert hydro["citation"]["source_class"] == "public_dataset"
