@@ -1,25 +1,35 @@
-# Line pipe wall table: runbook
+# Line pipe wall table runbook
 
-1. Work from the digitalmodel repository root with the project environment.
-2. Edit only `scripts/capabilities/line_pipe_table.yaml` (sizes, grades, load grids, tolerance).
-3. Run one command: `PYTHONPATH=src:. python scripts/capabilities/build_line_pipe_table.py`
-4. It builds `src/digitalmodel/structural/analysis/data/line_pipe_table.json.gz` and then runs the grid test.
-5. It uses free cores at low priority (about 3.5 min on 8 workers; `--workers N` overrides).
-6. The printed JSON lists sizes, walls, grades, grid points, errors, run time and bytes.
-7. Exit status 1 means the grid test failed: a largest error above `tolerance`, or an answer where the direct calculation has none.
-8. Then lower `max_ratio` for that load in the YAML and run step 3 again.
-9. Check that `bytes_gz` is below 1,000,000.
-10. Test: `PYTHONPATH=src:. python -m pytest tests/capabilities/test_line_pipe_table.py -q` (about 1 min).
-11. Ask: `from digitalmodel.structural.analysis.line_pipe_table import lookup`
-12. `lookup("X65", 15, 500, nps=12)` gives `status` "listed": the direct results to 1e-7 mm.
-13. `lookup("X65", 15, 500, od_mm=300)` gives "interpolated" and a `direct` command to run.
-14. Loads, sizes or grades beyond the table give "outside the table" and no value.
-15. Run the named direct command for a confirmed non-standard answer:
-    `python scripts/capabilities/build_line_pipe_table.py --direct --od-mm 300 --grade 'X65' --pressure-mpa 15 --depth-m 500`
-16. A `None` required wall has a reason: unsupported (validity limit), failed (no wall in the
-    0.1 mm to D/2 search), or no result or a crossed D/t limit between grid points.
-17. Wall utilisations at listed sizes are `load x k` and exact at any load in range.
-18. The grid result in this build: pressure 1 to 50 MPa (21 points) and depth 10 to 3000 m
-    (28 points), step ratio 1.25. Largest grid-test error 0.39 %; at ratio 1.6 it was 1.13 %.
-19. The calculation and its basis are `build_line_pipe_sweep.py` and `line-pipe-sweep-basis.md`.
-20. Do not edit the `.json.gz` by hand. Commit it with the YAML that built it.
+Use `lookup` for catalogue sizes and interpolated estimates. Confirm an interpolated result with the supplied direct command. The table covers NPS 2 to 48, pressures from 1 to 50 MPa and depths from 10 to 3000 m.
+
+## Build and verify
+
+1. From the repository root in the project environment, set the sizes, grades, load grids and tolerance in `scripts/capabilities/line_pipe_table.yaml`.
+2. Run `python scripts/capabilities/build_line_pipe_table.py`. The builder sets its import paths, writes `src/digitalmodel/structural/analysis/data/line_pipe_table.json.gz` and includes a grid test by default.
+3. Use `--workers N` to set the process count. Without a load average the default is one worker. Workers keep normal priority on systems without `os.nice`.
+4. Check the printed JSON. The compressed file should be below 1,000,000 bytes. Exit status 1 from the grid test means an error above `tolerance` or an answer where the direct calculation has none. Reduce the corresponding `max_ratio` and rebuild.
+5. Run `python -m pytest tests/capabilities/test_line_pipe_table.py -q` with the project installed.
+6. Review the decompressed JSON before updating its digest with `python scripts/legal/check_identifiers.py --update-baseline src/digitalmodel/structural/analysis/data/line_pipe_table.json.gz`. Keep only the relevant digest change. Commit the reviewed table with its configuration. Worker count and elapsed times vary between builds.
+
+The supplied grid uses a target step ratio of 1.25 with 21 pressures and 28 depths. The largest relative error among the 163,800 grid probes was 0.39%. The build records 24 pressure cases where the search could not bracket a required wall. Those entries have no wall result.
+
+## Interpret a result
+
+Import `lookup` from `digitalmodel.structural.analysis.line_pipe_table`. Give a nonblank grade, finite real pressure and depth, and either a positive NPS or a positive outside diameter in mm.
+
+- `lookup("X65", 15, 500, nps=12)` returns `listed`. Required walls are stored to 1e-7 mm. For a catalogue size, wall utilisations equal load times the stored coefficient at any in-range load.
+- `lookup("X65", 15, 500, od_mm=300)` returns `interpolated` with the direct command below. Direct calculation accepts a configured grade and positive finite OD, pressure and depth, including values beyond the grid.
+- Unknown grades, unlisted NPS values and out-of-range loads or diameters return `outside the table`. The lower-level `interpolate_load` raises `ValueError` for a load outside its closed grid.
+- A missing wall has a reason. The equation may be unsupported, the search from 0.1 mm to D/2 minus 0.1 mm may have failed, or interpolation may lack a neighbouring result or cross a D/t limit.
+
+```text
+python scripts/capabilities/build_line_pipe_table.py --direct --od-mm 300 --grade "X65" --pressure-mpa 15 --depth-m 500
+```
+
+For both ASME codes, collapse and propagation use API proxies. Each direct row identifies this with `api_proxy`. Lookup retains the comparison indices in `governing_by_code` and lists any governing proxy indices in `governing_api_proxies`. In this example API propagation at 13.463 mm governs both ASME comparisons. The overall `governing` and `governing_supported` results exclude proxies.
+
+See [the sweep basis](line-pipe-sweep-basis.md) and `scripts/capabilities/build_line_pipe_sweep.py` for the calculation.
+
+## Continual improvement
+
+Repeat the direct comparison when the catalogue, load grid or calculation strategy changes.

@@ -3,6 +3,10 @@
 import copy as copy_module
 import math
 import random
+import shlex
+from datetime import datetime, timedelta
+
+import numpy as np
 
 import pytest
 
@@ -214,4 +218,138 @@ def test_listed_size_between_grid_loads_has_exact_wall_utilisations(table):
     for check, values in zip(sweep.CHECKS, got["utilisation"], strict=True):
         load = 17.3 if check["state"] == "pressure" else 812.0
         _, direct, _, _ = sweep.evaluate(pipe, steel, check, load)
-        assert values == pytest.approx(direct, rel=1e-12)
+        for actual, expected in zip(values, direct, strict=True):
+            if expected is None:
+                assert actual is None
+            else:
+                assert actual == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("load", [5, 3001, math.nan, math.inf, -math.inf])
+def test_interpolation_rejects_invalid_load_before_indexing(table, load):
+    with pytest.raises(ValueError, match="load"):
+        lpt.interpolate_load(
+            table["depths_m"], table["required"][1][9][6], load, 1e7, 323.85, []
+        )
+
+
+INVALID = (
+    True,
+    np.bool_(True),
+    np.ma.masked,
+    np.ma.array(1, mask=True),
+    None,
+    math.nan,
+    math.inf,
+    timedelta(days=1),
+    datetime(2020, 1, 1),
+    np.timedelta64(1, "D"),
+    np.datetime64("2020-01-01"),
+    1 + 0j,
+    "1",
+    "bad",
+)
+
+
+@pytest.mark.parametrize(
+    "field", ["nodes", "codes", "load", "scale", "od_mm", "boundaries"]
+)
+def test_interpolation_checks_every_input(field):
+    args = dict(nodes=[1, 2], codes=[1, 2], load=1, scale=1, od_mm=30, boundaries=[])
+    for bad in INVALID:
+        args[field] = [bad, 2] if field in ("nodes", "codes", "boundaries") else bad
+        with pytest.raises((TypeError, ValueError)):
+            lpt.interpolate_load(**args)
+
+
+@pytest.mark.parametrize(
+    "nodes,codes",
+    [
+        ([], []),
+        ([1, 1], [1, 2]),
+        ([2, 1], [1, 2]),
+        ([0, 2], [1, 2]),
+        ([1, 2], []),
+        ([1, 2], [None, None]),
+        ([1, 2], [1, 0]),
+        ([1, 2], [1, -3]),
+    ],
+)
+def test_interpolation_refuses_invalid_series(nodes, codes):
+    with pytest.raises(ValueError):
+        lpt.interpolate_load(nodes, codes, 1, 1, 30, [])
+
+
+@pytest.mark.parametrize("field", ["pressure_mpa", "depth_m", "od_mm", "nps"])
+def test_measurements_are_checked_before_formatting_or_solving(field):
+    args = dict(grade="X65", pressure_mpa=15, depth_m=500)
+    if field != "nps":
+        args["od_mm"] = 300
+    for bad in INVALID:
+        args[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            lpt.lookup(**args)
+        if field != "nps":
+            with pytest.raises((TypeError, ValueError), match=field):
+                build.direct(**args)
+
+
+def test_numpy_integer_inputs_and_grid_endpoints():
+    nodes = np.array([10, 20], dtype=np.int32)
+    for load in nodes:
+        assert lpt.interpolate_load(
+            nodes, nodes, load, np.int32(2), np.int32(300), []
+        ) == (load / 2, None, False)
+    got = lpt.lookup("X65", np.int32(15), np.int32(500), nps=np.int32(12))
+    assert got["status"] == "listed"
+    rows = build.direct(np.int32(300), "X65", np.int32(15), np.int32(500))
+    assert rows[2]["required_mm"] == pytest.approx(13.462996, abs=1e-6)
+
+
+def test_workers_without_load_average(monkeypatch):
+    monkeypatch.delattr(build.os, "getloadavg", raising=False)
+    assert build.workers_default() == 1
+
+
+def test_worker_without_nice(monkeypatch):
+    monkeypatch.delattr(build.os, "nice", raising=False)
+    build._nice()
+
+
+@pytest.mark.parametrize("grade", ["X65", sweep.EXAMPLE])
+def test_direct_command_quotes_grade_for_both_shells(grade, capsys):
+    command = lpt.lookup(grade, 15, 500, od_mm=300)["direct"]
+    assert f'--grade "{grade}"' in command
+    assert build.main(shlex.split(command)[2:]) == 0
+    assert len(capsys.readouterr().out.splitlines()) == len(sweep.CHECKS)
+
+
+def test_direct_marks_api_proxies():
+    rows = build.direct(300, "X65", 15, 500)
+    assert [i for i, row in enumerate(rows) if row["api_proxy"]] == [7, 8, 10, 11]
+    # Invert the API strategy's design pressure for propagation at 500 m.
+    wall = 300 * (1025 * 9.81 * 500 / 1e6 / (0.8 * 24 * 450)) ** (1 / 2.4)
+    for i in (2, 8, 11):
+        assert rows[i]["required_mm"] == pytest.approx(wall, abs=1e-7)
+
+
+def test_governing_api_proxies_are_identified():
+    got = lpt.lookup("X65", 15, 500, od_mm=300)
+    assert got["governing_api_proxies"] == {"ASME-B31.4": [8], "ASME-B31.8": [11]}
+    assert got["governing"] == [5]
+    assert lpt.lookup("X65", 30, 10, nps=12)["governing_api_proxies"] == {}
+
+
+def test_invalid_grade_and_options():
+    for bad in (*INVALID, "", "   "):
+        if not isinstance(bad, str) or not bad.strip():
+            with pytest.raises((TypeError, ValueError), match="grade"):
+                lpt.lookup(bad, 15, 500, nps=12)
+        with pytest.raises((TypeError, ValueError), match="grade"):
+            build.direct(300, bad, 15, 500)
+    with pytest.raises(TypeError, match="named_only"):
+        lpt.lookup("X65", 15, 500, nps=12, named_only="false")
+    with pytest.raises(TypeError, match="table"):
+        lpt.lookup("X65", 15, 500, nps=12, table=False)
+    with pytest.raises(TypeError, match="config"):
+        build.direct(300, "X65", 15, 500, config=False)

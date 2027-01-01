@@ -42,8 +42,8 @@ CODES = (
     DesignCode.ASME_B31_8,
 )
 STATES = ("pressure", "collapse", "propagation")
-# API RP 1111 collapse factor f_o for seamless or ERW pipe. The strategy
-# engine default (0.80) is replaced by rescaling its design resistance.
+# API RP 1111 collapse factor f_o for seamless or ERW pipe. This matches
+# the strategy default for seamless pipe.
 API_COLLAPSE_FACTOR = 0.70
 # DNV-ST-F101 material strength factor alpha_U without supplementary
 # requirement U: characteristic yield f_y = alpha_U * SMYS (no de-rating).
@@ -127,8 +127,8 @@ def evaluate(pipe, steel, check, load):
         else:
             loads = DesignLoads(external_pressure=api_water_pressure(load) * 1e6)
         geometry = PipeGeometry(pipe["od_mm"] / 1000, mm / 1000)
-        # DNV-OS-F101 (October 2013), Sec. 5 D401/D501 and Eq. 5.4:
-        # the strategy applies t1 and alpha_U; do not reduce either twice.
+        # DNV-OS-F101 (October 2013), assumed Sec. 5 D401/D501 and Eq. 5.4.
+        # The strategy applies t1 and alpha_U once.
         result = WallThicknessAnalyzer(geometry, steel, loads, DesignFactors(), code)
         analysis = result.perform_analysis()
         value = analysis.checks[check["key"]]

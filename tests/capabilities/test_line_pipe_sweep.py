@@ -101,8 +101,9 @@ def _row(table, nps, grade, pressure, depth):
     )
 
 
-# Independent restatements: DNV-OS-F101 (October 2013), Sec. 5 D401/D501,
-# Eqs. 5.10-5.16; Table 5-3 uses gamma_SC=1.14 for other limit states.
+# Independent equations use gamma_SC=1.14 for other limit states. Assumed
+# DNV-OS-F101 (October 2013) locations are Sec. 5 D401/D501, Eqs. 5.10-5.16
+# and Table 5-3. The exact numbering remains unverified.
 # SI, MPa and mm. See docs/domains/line-pipe-sweep-basis.md for hand checks.
 def _api_collapse(D, t, smys, p_e, E=207e3, nu=0.3, f_o=0.70):
     p_el = 2 * E * (t / D) ** 3 / (1 - nu**2)

@@ -11,7 +11,7 @@ wall, the utilisation per unit load. The builder confirms that utilisation is
 linear in load to 1e-12, which makes ``load * k`` exact. The grid test solves
 each interval directly at its quarter, half and three-quarter points and
 reports the largest error of :func:`line_pipe_table.interpolate_load`.
-Workers run at low priority and leave cores free (``--workers`` overrides).
+Workers use low priority where supported. Use ``--workers`` to set their count.
 """
 
 from __future__ import annotations
@@ -35,6 +35,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 
 from digitalmodel import materials as catalog  # noqa: E402
+from digitalmodel.common import validate  # noqa: E402
+from digitalmodel.code_checks.dnv_os_f101 import PropagationValidityWarning  # noqa: E402
 from digitalmodel.structural.analysis import line_pipe_table as lpt  # noqa: E402
 from digitalmodel.structural.analysis.wall_thickness import PipeMaterial  # noqa: E402
 from scripts.capabilities import build_line_pipe_sweep as sweep  # noqa: E402
@@ -137,12 +139,20 @@ def series(task):
 
 
 def _nice():
-    os.nice(10)
+    """Lower worker priority where the OS permits it."""
+    try:
+        os.nice(10)
+    except (AttributeError, OSError):
+        pass
 
 
 def workers_default():
+    """Reserve two cores when load is known, otherwise use one worker."""
+    try:
+        busy = math.ceil(os.getloadavg()[0])
+    except (AttributeError, OSError):
+        return 1
     cpus = os.cpu_count() or 2
-    busy = math.ceil(os.getloadavg()[0])
     return max(1, min(cpus - 2, cpus - busy - 2))
 
 
@@ -283,19 +293,36 @@ def grid_test(table, workers):
 
 
 def direct(od_mm, grade, pressure_mpa, depth_m, config=None):
-    """Run the twelve checks directly for one outside diameter (no walls)."""
-    warnings.simplefilter("ignore")
-    config = config or yaml.safe_load(INPUT.read_text())
-    strengths = profiles(config)[grade]
+    """Solve for positive finite real OD, pressure and depth without grid limits.
+
+    Grade must name a profile in the optional builder configuration dictionary
+    or the default YAML. Each row identifies whether its check is an API proxy.
+    """
+    od_mm = validate.positive("od_mm", od_mm)
+    pressure_mpa = validate.positive("pressure_mpa", pressure_mpa)
+    depth_m = validate.positive("depth_m", depth_m)
+    if config is None:
+        config = yaml.safe_load(INPUT.read_text())
+    elif not isinstance(config, dict):
+        raise TypeError("config must be a builder configuration dictionary")
+    available = profiles(config)
+    if not isinstance(grade, str) or grade not in available:
+        raise ValueError("grade must name a configured material profile")
+    strengths = available[grade]
     steel, pipe = _steel(grade, strengths), {"od_mm": od_mm, "walls": []}
     out = []
     for check in sweep.CHECKS:
         load = pressure_mpa if check["state"] == "pressure" else depth_m
-        required, _, failed, outside = sweep.evaluate(pipe, steel, check, load)
+        # Bisection probes outside the propagation limits. The sweep checks
+        # the solved wall and reports an unsupported result where applicable.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", PropagationValidityWarning)
+            required, _, failed, outside = sweep.evaluate(pipe, steel, check, load)
         out.append(
             {
                 "code": check["code"],
                 "state": check["state"],
+                "api_proxy": check["api_proxy"],
                 "required_mm": required,
                 "reason": None
                 if required is not None

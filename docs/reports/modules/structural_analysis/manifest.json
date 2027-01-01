@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "e76ad91760a18c4c7c997b47610c611efc9aa6a84ac80f21ab5a3de4ca410173",
-    "index.html": "05c2223f7875a2ceb87cc470a8317bee3692f0106223000c33bfe8cab9e597a0",
+    "index.html": "84804886e093048071596d4499f8e5b2c352f6bc19074506c4c2bf48cd20a53f",
     "results.json": "9c97a7db64296773047738b4fdf863ba053f30236d30c3fa10045bd36b3c7fc6"
   },
   "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The files listed under sources, hashed at the commit that carries this manifest, are the current calculation source; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision, reviewed_sources holds the package digests at the reviewed revision and changed_since_review lists the package files that differ.",
@@ -24,7 +24,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "de00f286785086b0acd1c47be35c214f9b6556e1ba38fe4171080e90f95fe8a1",
+    "scripts/reports/build_structural_analysis_module_report.py": "a1d4030c09e9774b85b612a6f0305ff20e19ede70f78dc6ae58dc8fb15656cf8",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
     "src/digitalmodel/structural/analysis/wall_thickness.py": "edeb4011562164b691bc088759c224a32249b2ef369e6b5d1d635c51436321fa",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",

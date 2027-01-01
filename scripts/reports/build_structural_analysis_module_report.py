@@ -116,6 +116,7 @@ EVALUATED_CODES = ("DNV-ST-F101", "API-RP-1111")
 # Other package modules are inventoried only; nothing in them is evaluated here.
 OTHER_MODULES = {
     "cli.py": "Command-line entry for single checks, sweeps, phases and grade listing.",
+    "line_pipe_table.py": "Listed and interpolated line pipe wall requirements and catalogue wall utilisations.",
     "wall_thickness_compare_workflow.py": "Workflow wrapper that writes a comparison calculation note.",
     "wall_thickness_comparison.py": "Runs one pipe through several codes and renders a comparison.",
     "wall_thickness_interactive_report.py": "Interactive multi-code HTML report builder.",

@@ -24,7 +24,6 @@ catalogue size from NPS 2 to 48, every grade and each check:
 No interpolation crosses a formula switch or validity limit (the API RP 1111
 burst branch at D/t = 15 and the DNV propagation range 15 < D/t2 < 45), and no
 interpolated value is given where a neighbouring grid point has no result.
-Standard library only, so a web page port is direct.
 """
 
 from __future__ import annotations
@@ -37,11 +36,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common import validate
+
 TABLE_PATH = Path(__file__).with_name("data") / "line_pipe_table.json.gz"
 UNSUPPORTED, FAILED = -1, -2
 DIRECT = (
     "python scripts/capabilities/build_line_pipe_table.py --direct "
-    "--od-mm {od_mm:g} --grade {grade!r} --pressure-mpa {pressure:g} --depth-m {depth:g}"
+    '--od-mm {od_mm} --grade "{grade}" --pressure-mpa {pressure} --depth-m {depth}'
 )
 _OD_TOL_MM = 1e-6
 
@@ -82,12 +83,37 @@ def _crossed(boundaries, ratios):
 def interpolate_load(nodes, codes, load, scale, od_mm, boundaries):
     """Required wall at ``load`` from one series of grid results.
 
+    Nodes are a nonempty, strictly increasing vector of positive loads.
+    The matching codes are positive scaled walls or the -1/-2 sentinels.
+    Load must lie within the closed grid. Scale, OD and any D/t boundaries
+    must be positive. All inputs must be finite real numbers.
+
     Returns ``(wall_mm or None, reason or None, interpolated)``. Log-log
     linear between the two neighbouring nodes; an exact node is returned as is.
     """
+    nodes = validate.finite_values("nodes", nodes)
+    if (
+        nodes.ndim != 1
+        or not nodes.size
+        or nodes[0] <= 0
+        or (nodes[1:] <= nodes[:-1]).any()
+    ):
+        raise ValueError("nodes must be a strictly increasing positive grid")
+    load = validate.in_range("load", load, nodes[0], nodes[-1])
+    scale = validate.positive("scale", scale)
+    od_mm = validate.positive("od_mm", od_mm)
+    codes = validate.finite_values("codes", codes)
+    if (
+        codes.shape != nodes.shape
+        or ((codes <= 0) & (codes != UNSUPPORTED) & (codes != FAILED)).any()
+    ):
+        raise ValueError("codes must give a positive wall or -1/-2 for each node")
+    boundaries = validate.finite_values("boundaries", boundaries)
+    if boundaries.ndim != 1 or (boundaries <= 0).any():
+        raise ValueError("boundaries must be a vector of positive D/t ratios")
     i = bisect.bisect_left(nodes, load)
-    if i < len(nodes) and nodes[i] == load:
-        value, reason = _decode(codes[i], scale)
+    if nodes[i] == load:
+        value, reason = _decode(float(codes[i]), scale)
         return value, reason, False
     a, b = i - 1, i
     ta, ra = _decode(codes[a], scale)
@@ -126,39 +152,50 @@ def lookup(
 ) -> dict:
     """Answer all twelve checks for one size, grade, design pressure and depth.
 
-    Give either ``nps`` (a table size) or ``od_mm`` (any outside diameter).
-    ``named_only`` restricts the wall list to walls with a schedule or weight
-    class. See the module docstring for the three statuses.
+    Give a nonblank grade, finite real loads and either a positive NPS or
+    positive OD. Unknown grades and out-of-grid loads return outside status.
+    The boolean ``named_only`` restricts walls to named schedules or classes.
+    An optional table must be a dictionary produced by the table builder.
+    ``governing_api_proxies`` identifies the indices in ``governing_by_code``
+    that use API resistance in place of an ASME check.
     """
-    table = table or load_table()
+    if not isinstance(grade, str) or not grade.strip():
+        raise ValueError("grade must be a nonblank name")
+    pressure_mpa = validate.finite("pressure_mpa", pressure_mpa)
+    depth_m = validate.finite("depth_m", depth_m)
+    if not isinstance(named_only, bool):
+        raise TypeError("named_only must be boolean")
+    if table is None:
+        table = load_table()
+    elif not isinstance(table, dict):
+        raise TypeError("table must be a table dictionary")
     if (nps is None) == (od_mm is None):
         raise ValueError("give exactly one of nps and od_mm")
     sizes = table["sizes"]
     ods = [s["od_mm"] for s in sizes]
     if nps is not None:
+        nps = validate.positive("nps", nps)
         match = [k for k, s in enumerate(sizes) if s["nps"] == nps]
         if not match:
             return _outside(f"NPS {nps:g} is not a table size", nps=nps)
         od_mm = ods[match[0]]
-    od_mm = float(od_mm)
+    od_mm = validate.positive("od_mm", od_mm)
     context = {
         "od_mm": od_mm,
         "grade": grade,
         "pressure_mpa": pressure_mpa,
         "depth_m": depth_m,
     }
+    if grade not in table["grades"]:
+        return _outside(f"grade {grade!r} is not in the table", **context)
     direct = DIRECT.format(
         od_mm=od_mm, grade=grade, pressure=pressure_mpa, depth=depth_m
     )
-    if grade not in table["grades"]:
-        return _outside(f"grade {grade!r} is not in the table", **context)
     loads = {
         "pressure_mpa": (table["pressures_mpa"], pressure_mpa),
         "depth_m": (table["depths_m"], depth_m),
     }
     for name, (nodes, value) in loads.items():
-        if not (isinstance(value, (int, float)) and math.isfinite(value)):
-            raise ValueError(f"{name} must be a finite number")
         if not nodes[0] <= value <= nodes[-1]:
             return _outside(
                 f"{name} {value:g} outside {nodes[0]:g} to {nodes[-1]:g}",
@@ -232,6 +269,11 @@ def lookup(
             for code in dict.fromkeys(ch["code"] for ch in checks)
         },
     }
+    answer["governing_api_proxies"] = {}
+    for code, indices in answer["governing_by_code"].items():
+        proxies = [i for i in indices or [] if checks[i]["api_proxy"]]
+        if proxies:
+            answer["governing_api_proxies"][code] = proxies
     independent = [i for i, ch in enumerate(checks) if not ch["api_proxy"]]
     answer["governing"] = _governing(required, independent)
     answer["governing_supported"] = _governing(required, independent, partial=True)
