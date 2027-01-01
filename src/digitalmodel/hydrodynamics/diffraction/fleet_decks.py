@@ -24,8 +24,11 @@ from typing import Optional
 
 import yaml
 
+from digitalmodel.common.validate import finite_values, positive, real
+from digitalmodel.hydrodynamics.diffraction.input_schemas import EnvironmentSpec
 from digitalmodel.hydrodynamics.diffraction.vessel_deck_builder import (
     DeckResult,
+    InertiaTriangleError,
     build_deck,
 )
 from digitalmodel.marine_ops.vessel_db.loader import Record, datasets, iter_records
@@ -89,22 +92,50 @@ def generate_fleet_decks(
 ) -> FleetResult:
     """Build an OrcaWave diffraction deck for every fleet vessel with usable dims.
 
-    Vessels missing principal dimensions (LOA/beam/draft) are recorded in
-    ``skipped`` rather than failing the run.
+    Supply an output directory and optionally a list of dataset scope names.
+    Periods (positive seconds) and headings (degrees) are nonempty finite
+    vectors or None for the defaults. Water depth is positive metres or deep
+    water as defined by EnvironmentSpec. The panel count is a positive integer.
+
+    The result and index record vessels with missing dimensions or impossible
+    principal moments in ``skipped``. Other build errors propagate.
     """
+    if scopes is not None and (
+        not isinstance(scopes, list)
+        or any(not isinstance(scope, str) or not scope.strip() for scope in scopes)
+    ):
+        raise ValueError("scopes must be a list of nonempty dataset names")
+    if periods is not None:
+        values = finite_values("periods", periods)
+        if values.ndim != 1 or not values.size or (values <= 0).any():
+            raise ValueError("periods must be a nonempty vector of positive seconds")
+    if headings is not None:
+        values = finite_values("headings", headings)
+        if values.ndim != 1 or not values.size:
+            raise ValueError("headings must be a nonempty vector of degrees")
+    if not isinstance(water_depth, str):
+        water_depth = real("water_depth", water_depth)
+    water_depth = EnvironmentSpec(water_depth=water_depth).water_depth
+    if not positive("target_panels", target_panels).is_integer():
+        raise ValueError("target_panels must be a positive integer")
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     result = FleetResult(out_dir=out)
 
     for record in iter_fleet_records(scopes):
-        deck = build_deck(
-            record,
-            out,
-            periods=periods,
-            headings=headings,
-            water_depth=water_depth,
-            target_panels=target_panels,
-        )
+        try:
+            deck = build_deck(
+                record,
+                out,
+                periods=periods,
+                headings=headings,
+                water_depth=water_depth,
+                target_panels=target_panels,
+            )
+        except InertiaTriangleError as exc:
+            result.skipped.append((record.name, str(exc)))
+            continue
         if deck is None:
             result.skipped.append((record.name, "insufficient principal dimensions"))
             continue

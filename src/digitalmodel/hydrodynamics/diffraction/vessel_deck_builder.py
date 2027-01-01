@@ -24,12 +24,13 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, positive, real
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import FLAGS, read_gdf_panels
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
@@ -173,6 +174,10 @@ class DeckResult:
 _GYRADII = ("kxx_roll", "kyy_pitch", "kzz_yaw")
 
 
+class InertiaTriangleError(ValueError):
+    """A principal moment exceeds the sum of the other two moments."""
+
+
 def _estimated_radius(estimates: dict, name: str, record: Record) -> float:
     """Return an estimated radius of gyration (m), or raise when there is none."""
     if name not in estimates:
@@ -262,8 +267,17 @@ def build_deck(
 ) -> Optional[DeckResult]:
     """Prepare one OrcaWave diffraction deck for a vessel record.
 
-    Returns None if the record lacks the principal dimensions needed to build a
-    mesh/spec. Writes ``<out_dir>/<vessel_id>/{hull.gdf, spec.yml, <name>.yml,
+    The record needs finite positive length, beam and draft in metres. Missing
+    or unusable dimensions return None. Supplied radii must be finite and
+    positive in metres. Missing radii and database gap or estimate markers
+    allow estimates. Impossible principal moments raise InertiaTriangleError
+    before creating the vessel directory.
+
+    Periods (positive seconds) and headings (degrees) are nonempty, finite
+    vectors or None for the defaults. Water depth is positive metres or deep
+    water as defined by EnvironmentSpec. The panel count is a positive integer.
+
+    Writes ``<out_dir>/<vessel_id>/{hull.gdf, spec.yml, <name>.yml,
     manifest.json}`` (``spec.yml`` = canonical DiffractionSpec, ``<name>.yml`` =
     OrcaWave-native deck).
 
@@ -272,19 +286,51 @@ def build_deck(
     for compatibility; ``mesh_kind`` and the manifest identify current output.
     Existing files at that destination are preserved.
     """
+    period_values = finite_values("periods", DEFAULT_PERIODS if periods is None else periods)
+    if period_values.ndim != 1 or not period_values.size or (period_values <= 0).any():
+        raise ValueError("periods must be a nonempty vector of positive seconds")
+    heading_values = finite_values("headings", DEFAULT_HEADINGS if headings is None else headings)
+    if heading_values.ndim != 1 or not heading_values.size:
+        raise ValueError("headings must be a nonempty vector of degrees")
+    periods, headings = period_values.tolist(), heading_values.tolist()
+    if not isinstance(water_depth, str):
+        water_depth = real("water_depth", water_depth)
+    environment = EnvironmentSpec(water_depth=water_depth)
+    panels = positive("target_panels", target_panels)
+    if not panels.is_integer():
+        raise ValueError("target_panels must be a positive integer")
+    target_panels = int(panels)
+
+    # Record parses native numbers and unit-bearing strings. Preserve NumPy
+    # numeric scalars as numbers for both dimension and mass-property reads.
+    numeric_fields = {
+        key: real(key, value)
+        for key, value in record.raw_fields.items()
+        if isinstance(value, np.generic) and value.dtype.kind in "iuf"
+    }
+    if numeric_fields:
+        record = replace(record, raw_fields=record.raw_fields | numeric_fields)
     dims = record.canonical_dimensions()
-    loa = dims.get("loa") or dims.get("lbp")
-    beam = dims.get("beam")
-    draft = dims.get("draft")
-    if not all(v and math.isfinite(v) and v > 0 for v in (loa, beam, draft)):
+    try:
+        loa = positive("loa", dims.get("loa", dims.get("lbp")))
+        beam = positive("beam", dims.get("beam"))
+        draft = positive("draft", dims.get("draft"))
+    except (TypeError, ValueError):
         return None
     depth = dims.get("depth") or round(draft * 1.6, 2)
+
+    for axis in ("kxx", "kyy", "kzz"):
+        radius, marker, _ = record.dimension(axis)
+        if marker not in ("missing", "gap", "estimated"):
+            positive(axis, radius)
 
     inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
     # I = m k². The common positive mass cancels even in free-floating mode.
     a, b, c = sorted(k * k for k in inertia.radii_of_gyration)
     if c > a + b and not math.isclose(c, a + b, rel_tol=1e-14):
-        raise ValueError("radii of gyration violate the principal inertia triangle inequality")
+        raise InertiaTriangleError(
+            "radii of gyration violate the principal inertia triangle inequality"
+        )
 
     form = select_form(record)
     vid = record.vessel_id()
@@ -354,12 +400,12 @@ def build_deck(
             geometry=VesselGeometry(mesh_file=mesh_file, symmetry=mesh_symmetry),
             inertia=inertia,
         ),
-        environment=EnvironmentSpec(water_depth=water_depth),
+        environment=environment,
         frequencies=FrequencySpec(
             input_type=FrequencyInputType.PERIOD,
-            values=periods or DEFAULT_PERIODS,
+            values=periods,
         ),
-        wave_headings=WaveHeadingSpec(values=headings or DEFAULT_HEADINGS),
+        wave_headings=WaveHeadingSpec(values=headings),
     )
     # Canonical spec on disk: this is what the batch runner / licensed-run lane
     # consumes (DiffractionSpec.from_yaml); the OrcaWave-native deck alongside
@@ -395,9 +441,9 @@ def build_deck(
         },
         "particulars": {"loa": loa, "beam": beam, "draft": draft, "depth": depth},
         "mass_basis": mass_basis,
-        "water_depth": water_depth,
-        "periods_s": periods or DEFAULT_PERIODS,
-        "headings_deg": headings or DEFAULT_HEADINGS,
+        "water_depth": environment.water_depth,
+        "periods_s": periods,
+        "headings_deg": headings,
         "deck": None if mesh_kind == "placeholder" else deck_path.name,
         "spec": spec_path.name,
         "notes": notes,

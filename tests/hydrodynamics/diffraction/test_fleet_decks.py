@@ -8,8 +8,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path, PureWindowsPath
 
+import numpy as np
 import pytest
 import yaml
 
@@ -32,9 +34,11 @@ def _record(name: str, vessel_type: str, **dims) -> Record:
 
 
 def _fleet_records() -> list[Record]:
+    # Synthetic yaw radii leave kxx² + kyy² - kzz² = 194.46 and 358.25 m².
     return [
         _record(
-            "Test FPSO", "FPSO", loa_m=258, beam_m=46, draft_m=14, displacement_t=160000
+            "Test FPSO", "FPSO", loa_m=258, beam_m=46, draft_m=14,
+            displacement_t=160000, kzz_m=65,
         ),
         _record(
             "Test VLCC",
@@ -43,6 +47,7 @@ def _fleet_records() -> list[Record]:
             beam_m=60,
             draft_m=22,
             displacement_t=320000,
+            kzz_m=83,
         ),
         _record("Test Semi", "semisubmersible", loa_m=120, beam_m=78, draft_m=20),
         _record("Synthetic spar", "spar", loa_m=80, beam_m=30, draft_m=20),
@@ -92,6 +97,90 @@ def test_generate_fleet_decks_builds_and_skips(built_fleet):
     for entry, deck in zip(index["decks"], result.decks):
         expected = None if deck.mesh_kind == "placeholder" else deck.deck_path.name
         assert entry["deck"] == expected
+
+
+@pytest.mark.parametrize("mass", [{}, {"displacement_t": 160000}])
+def test_fleet_skips_impossible_inertia_and_indexes_later_decks(tmp_path, monkeypatch, mass):
+    # 67.08² - 16.1² - 64.5² = 80.2664 m², independent of mass.
+    rejected = _record("Invalid", "spar", loa_m=258, beam_m=46, draft_m=14, **mass)
+    records = [
+        _record("First", "spar", loa_m=80, beam_m=30, draft_m=20),
+        rejected,
+        _record("Last", "spar", loa_m=80, beam_m=30, draft_m=20),
+    ]
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: records)
+
+    fleet = fleet_decks.generate_fleet_decks(tmp_path)
+
+    assert [deck.vessel for deck in fleet.decks] == ["First", "Last"]
+    assert not (tmp_path / rejected.vessel_id()).exists()
+    [(name, reason)] = fleet.skipped
+    assert name == rejected.name
+    assert "principal inertia triangle" in reason
+    index = json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))
+    assert index["n_built"] == index["n_placeholder"] == 2
+    assert [row["vessel"] for row in index["decks"]] == ["First", "Last"]
+    assert index["n_skipped"] == 1
+    assert index["skipped"] == [{"vessel": name, "reason": reason}]
+
+
+def test_fleet_propagates_other_builder_errors(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise ValueError("unexpected export error")
+
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: _fleet_records())
+    monkeypatch.setattr(fleet_decks, "build_deck", fail)
+    with pytest.raises(ValueError, match="unexpected export error"):
+        fleet_decks.generate_fleet_decks(tmp_path)
+
+
+def test_fleet_accepts_numpy_integers_and_skips_missing_dimensions(tmp_path, monkeypatch):
+    records = [
+        _record("No beam", "spar", loa_m=80, draft_m=20),
+        _record("NaN beam", "spar", loa_m=80, beam_m=np.nan, draft_m=20),
+        _record("Valid", "spar", loa_m=np.int32(80), beam_m=30, draft_m=20),
+    ]
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: records)
+    fleet = fleet_decks.generate_fleet_decks(
+        tmp_path, periods=[np.int32(10)], headings=[np.int32(0)],
+        water_depth=np.int32(100), target_panels=np.int32(120),
+    )
+    index = json.loads(fleet.index_path.read_text(encoding="utf-8"))
+    assert index["water_depth"] == 100
+    assert [row["vessel"] for row in index["skipped"]] == ["No beam", "NaN beam"]
+    [deck] = fleet.decks
+    spec = DiffractionSpec.from_yaml(deck.spec_path)
+    assert spec.vessel.name == "Valid"
+    assert spec.frequencies.values == [10]
+    assert spec.wave_headings.values == [0]
+
+
+BAD_NUMBERS = (
+    True, np.bool_(True), np.ma.masked, np.nan, None, timedelta(days=1), datetime.min,
+    np.timedelta64(1, "s"), np.datetime64("NaT"), 1j, "bad",
+)
+
+
+@pytest.mark.parametrize("bad", BAD_NUMBERS)
+def test_fleet_refuses_malformed_radius_instead_of_estimating_it(tmp_path, monkeypatch, bad):
+    record = _record(
+        "Malformed", "spar", loa_m=80, beam_m=30, draft_m=20,
+        displacement_t=160000, kzz_m=bad,
+    )
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: [record])
+    with pytest.raises((TypeError, ValueError), match="kzz"):
+        fleet_decks.generate_fleet_decks(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("key", ["periods", "headings", "water_depth", "target_panels"])
+@pytest.mark.parametrize("bad", BAD_NUMBERS)
+def test_fleet_rejects_invalid_settings_even_without_vessels(tmp_path, monkeypatch, key, bad):
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: [])
+    value = [bad] if key in ("periods", "headings") else bad
+    with pytest.raises((TypeError, ValueError), match=key):
+        fleet_decks.generate_fleet_decks(tmp_path, **{key: value})
+    assert not (tmp_path / "index.json").exists()
 
 
 @pytest.mark.parametrize("stale_deck", [False, True])
