@@ -264,6 +264,47 @@ def test_concurrent_embed_reserves_record_before_first_csv(tmp_path, settings, m
     assert not list((tmp_path / "second").glob("*.csv"))
 
 
+@pytest.mark.parametrize("html", [False, True])
+@pytest.mark.parametrize("configured", [False, True])
+def test_record_cannot_replace_input(tmp_path, settings, html, configured):
+    settings.update(stations=settings["stations"][:1], report={"html": html})
+    path = tmp_path / "results/case.yml"
+    path.parent.mkdir()
+    cfg = {"basename": NAME, NAME: settings}
+    original = yaml.safe_dump(cfg).encode("utf-8")
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        if configured:
+            cfg["_config_file_path"] = str(path)
+            cfg["Analysis"] = dict(analysis_root_folder=tmp_path, file_name="case")
+            cfg["default"] = {"config": {"overwrite": {"output": True}}}
+            engine(cfg=cfg, config_flag=False)
+        else:
+            engine(inputfile=str(path), root_folder=str(tmp_path))
+
+    assert path.read_bytes() == original
+    assert not list(tmp_path.rglob("*.csv"))
+    assert not list(tmp_path.rglob("*.html"))
+
+
+@pytest.mark.parametrize("destination", ["case.yml", f"case_{NAME}.csv", f"case_{NAME}_report.html"])
+def test_output_link_to_input_refused_before_any_write(tmp_path, settings, destination):
+    settings["report"] = {"html": True}
+    path = tmp_path / "case.yml"
+    original = yaml.safe_dump({"basename": NAME, NAME: settings}).encode("utf-8")
+    path.write_bytes(original)
+    target = tmp_path / "results" / destination
+    target.parent.mkdir()
+    target.hardlink_to(path)
+
+    with pytest.raises(ValueError, match="input file and outputs must be distinct"):
+        engine(inputfile=str(path), root_folder=str(tmp_path))
+
+    assert path.read_bytes() == original
+    assert [p for p in target.parent.rglob("*") if p.is_file()] == [target]
+
+
 @pytest.mark.parametrize("existing", [
     f"run_{NAME}.csv", f"run_{NAME}_profile.csv", f"run_{NAME}_summary.csv",
     f"run_{NAME}_report.html", "run.yml",

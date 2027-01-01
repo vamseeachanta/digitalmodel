@@ -12,6 +12,7 @@ import yaml
 from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
 
 from digitalmodel import __version__
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.common import validate
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.reporting import Provenance, ReportSection, SectionMode, assemble_report
@@ -37,6 +38,8 @@ def router(cfg: dict) -> dict:
     at the analysis root. The configuration must be YAML serializable after
     the engine's path and NumPy conversions.
     Both report.html and default.config.overwrite.output require booleans.
+    If supplied, _config_file_path must be a nonempty string or Path. The
+    input and all outputs must identify distinct files even with overwrite.
     Unless overwrite is enabled, exclusively create the record before exporting.
     """
     settings = cfg.get(NAME) if isinstance(cfg, dict) else None
@@ -98,6 +101,11 @@ def router(cfg: dict) -> dict:
                                       for s in profile.stations for b in s.result.bins]),
               "profile": profile.profile_frame(), "summary": profile.summary_frame()}
     evidence_text(settings.get("output_dir", "results"), "output_dir")
+    source = cfg.get("_config_file_path")
+    if "_config_file_path" in cfg or report["html"]:
+        if not isinstance(source, (str, Path)) or not str(source).strip() or "\0" in str(source):
+            raise ValueError("_config_file_path requires an input file path")
+        source = Path(source)
     folder = _output_dir(cfg, settings)
     analysis = cfg.get("Analysis")
     if not isinstance(analysis, dict):
@@ -120,6 +128,11 @@ def router(cfg: dict) -> dict:
     if report["html"]:
         paths["report"] = folder / f"{stem}_report.html"
     record = Path(root) / "results" / f"{name}.yml"
+    if source is not None:
+        try:
+            validate_output_paths(source, record, *paths.values())
+        except ValueError as exc:
+            raise ValueError("Touchdown input file and outputs must be distinct") from exc
     if not overwrite:
         for path in paths.values():
             if lexists(path):
@@ -128,8 +141,7 @@ def router(cfg: dict) -> dict:
     provenance = Provenance(code_edition=f"digitalmodel {__version__}", validated_path="screening",
                             units_system="m, mm, MPa, years")
     if report["html"]:
-        path = Path(evidence_text(cfg.get("_config_file_path"), "input path"))
-        provenance.add("spec", path.name, digest="sha256:" + sha256(path.read_bytes()).hexdigest())
+        provenance.add("spec", source.name, digest="sha256:" + sha256(source.read_bytes()).hexdigest())
     record.parent.mkdir(exist_ok=True, parents=True)
     folder.mkdir(exist_ok=True, parents=True)
     # Different export folders can share a run name. Claim it once and keep
