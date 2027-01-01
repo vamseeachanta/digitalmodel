@@ -20,17 +20,18 @@ collection, cannot be deselected and is reported on its own, marker or not.
 
 The scan matches helpers by name and fixtures by parameter name, autouse
 and usefixtures. A fixture decorator is ``fixture`` or ``yield_fixture`` imported
-or assigned from pytest. The scan follows ``from`` re-exports inside the test
-tree, partials with literal options and wrappers returning
-fixtures by expression or local name. Literal ``usefixtures`` names follow
-callable and configured marks, including list unpacking and concatenation.
+or assigned from pytest. Local imports and qualified references resolve within
+the indexed test tree. Fixture names may be string literals or names bound to
+them, including in partials and local wrappers. Literal ``usefixtures`` names
+follow callable and configured marks, including unpacked arguments, combined
+lists and uncertain subscripts. Imports replace earlier bindings.
 Only a literal integer index into a known, unstarred sequence can select a
 solver mark. Class and module ``pytestmark`` bindings are read after import.
 Straight-line list writes, augmented assignments and deletions invalidate solver credit
 through all aliases and retain possible fixture requests from either side of
 the edit. Unpacked names lose their previous credit. Mutating
 method calls and conditional edits are not tracked. Collection calls include
-bare decorators, helpers and methods on directly named module classes,
+bare decorators, simple aliases of helpers and methods on named module classes,
 including calls through other helpers and calls to test names.
 Tests reaching the solver only through ``src`` helpers are marked by hand.
 ``scripts/ci/orcfxapi_reach_audit.py``
@@ -43,7 +44,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import pytest
 
@@ -64,78 +65,119 @@ def _is_api_call(node: ast.AST) -> bool:
     return name in DYNAMIC_IMPORTS and isinstance(first, ast.Constant) and first.value == API
 
 
-# Freeze the meaning of each element when its list is created. Never look up
-# the original expression again (it may now refer to the list itself).
-Mark = bool | frozenset[str] | Literal["usefixtures"]
+class FixtureOptions(NamedTuple):
+    name: str | None = None
+    autouse: bool = False
 
 
 @dataclass
 class _MarkList:
     """Shared list binding. Edits discard positions but keep possible requests."""
 
-    items: list[Mark] | None
+    items: list[Binding] | None
     requests: frozenset[str]
 
 
-Marks = Mark | _MarkList
+# One value per Python name. Keep literal AST nodes distinct from solver
+# credit (True) and the two recognized callables, even for lookalike literals.
+Binding = (bool | frozenset[str] | Literal["usefixtures", "partial"] | _MarkList
+           | FixtureOptions | ast.Constant | dict[str, "Binding"])
+Bindings = dict[str, Binding]
+FIXTURE_DECORATORS: Bindings = dict.fromkeys(("fixture", "yield_fixture"), FixtureOptions())
 
 
-def _requests(value: Marks) -> frozenset[str]:
+def _requests(value: Binding) -> frozenset[str]:
     """Literal fixture names in a resolved mark or mark sequence."""
     if isinstance(value, _MarkList):
         return value.requests
     return value if isinstance(value, frozenset) else frozenset()
 
 
-def _mark_value(node: ast.expr, bindings: dict[str, Marks]) -> Marks:
-    """Resolve a Python expression AST against the visible mark bindings."""
+def _fixture_names(args: list[ast.expr], bindings: Bindings):
+    """Read string arguments and starred list or tuple literals from usefixtures."""
+    for arg in args:
+        if isinstance(arg, ast.Starred) and isinstance(arg.value, (ast.List, ast.Tuple)):
+            yield from _fixture_names(arg.value.elts, bindings)
+        else:
+            value = _resolve(arg, bindings)
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                yield value.value
+
+
+def _call_value(node: ast.Call, bindings: Bindings) -> Binding:
+    """Resolve a call AST using the names visible at the call site."""
+    target = _resolve(node.func, bindings)
+    if target is True:
+        return True
+    if target == "partial" and node.args:
+        target = _resolve(node.args[0], bindings)
+    if isinstance(target, FixtureOptions):
+        name, autouse = target
+        for kw in node.keywords:
+            value = _resolve(kw.value, bindings)
+            if isinstance(value, ast.Constant):
+                if kw.arg == "name" and isinstance(value.value, str):
+                    name = value.value
+                elif kw.arg == "autouse":
+                    autouse = bool(value.value)
+        return FixtureOptions(name, autouse)
+    # A parametrized case can request a fixture without giving its siblings
+    # credit for any solver mark on that case.
+    return frozenset(
+        name for call in ast.walk(node)
+        if isinstance(call, ast.Call) and isinstance(call.func, (ast.Name, ast.Attribute))
+        and _resolve(call.func, bindings) == "usefixtures"
+        for name in _fixture_names(call.args, bindings)
+    )
+
+
+def _resolve(node: ast.expr, bindings: Bindings) -> Binding:
+    """Resolve a Python expression AST against its visible names without executing it."""
     if isinstance(node, ast.Name):
         return bindings.get(node.id, False)
-    if isinstance(node, ast.Attribute) and node.attr == "usefixtures":
-        return "usefixtures"
-    if isinstance(node, ast.Call):
-        if _mark_value(node.func, bindings) is True:
+    if isinstance(node, ast.Constant):
+        return node
+    if isinstance(node, ast.Attribute):
+        if node.attr == "solver" and isinstance(node.value, ast.Attribute) and node.value.attr == "mark":
             return True
-        # Include usefixtures nested in a parametrized case, without giving
-        # its siblings credit for any solver mark on that case.
-        return frozenset(
-            arg.value for call in ast.walk(node)
-            if isinstance(call, ast.Call) and isinstance(call.func, (ast.Name, ast.Attribute))
-            and _mark_value(call.func, bindings) == "usefixtures"
-            for arg in call.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-        )
+        if node.attr in ("usefixtures", "partial"):
+            return node.attr
+        if isinstance(node.value, (ast.Name, ast.Attribute)):
+            module = _resolve(node.value, bindings)
+            if isinstance(module, dict) and node.attr in module:
+                return module[node.attr]
+        return FIXTURE_DECORATORS.get(node.attr, False)
+    if isinstance(node, ast.Call):
+        return _call_value(node, bindings)
     if isinstance(node, ast.Starred):
-        return _mark_value(node.value, bindings)
+        return _resolve(node.value, bindings)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _mark_value(node.left, bindings)
-        right = _mark_value(node.right, bindings)
+        left = _resolve(node.left, bindings)
+        right = _resolve(node.right, bindings)
         return _MarkList(None, _requests(left) | _requests(right))
     if isinstance(node, (ast.List, ast.Tuple)):
-        items = [_mark_value(item, bindings) for item in node.elts]
+        items = [_resolve(item, bindings) for item in node.elts]
         requests = frozenset().union(*map(_requests, items))
         # The position of a starred expression is not its expanded length.
         if any(isinstance(item, ast.Starred) for item in node.elts):
             return _MarkList(None, requests)
         return _MarkList([False if isinstance(m, _MarkList) else m for m in items], requests)
     if isinstance(node, ast.Subscript):
-        sequence = _mark_value(node.value, bindings)
+        sequence = _resolve(node.value, bindings)
         if not isinstance(sequence, _MarkList):
             return False
         marks = sequence.items
-        if marks is None:
-            return sequence.requests
+        if isinstance(node.slice, ast.Slice):
+            return _MarkList(None, sequence.requests)
         index = node.slice
         negative = isinstance(index, ast.UnaryOp) and isinstance(index.op, ast.USub)
         if negative:
             index = index.operand
-        if not isinstance(index, ast.Constant) or type(index.value) is not int:
-            return False
+        if marks is None or not isinstance(index, ast.Constant) or type(index.value) is not int:
+            return sequence.requests
         i = -index.value if negative else index.value
         return -len(marks) <= i < len(marks) and marks[i]
-    return (
-        isinstance(node, ast.Attribute) and node.attr == "solver"
-        and isinstance(node.value, ast.Attribute) and node.value.attr == "mark"
-    )
+    return False
 
 
 def _api_names(tree: ast.Module) -> set[str]:
@@ -193,34 +235,6 @@ def _params(fn: ast.AST) -> set[str]:
 
 # Cannot collide with a Python argument name.
 _AUTOUSE = "<autouse>"
-
-
-FixtureOptions = tuple[str | None, bool]
-# Pytest also exposes the deprecated alias ``yield_fixture``.
-FIXTURE_DECORATORS: dict[str, FixtureOptions] = dict.fromkeys(("fixture", "yield_fixture"), (None, False))
-
-
-def _fixture_options(expr: ast.expr, aliases: dict[str, FixtureOptions],
-                     partials: set[str]) -> FixtureOptions | None:
-    """Resolve a decorator AST using visible fixture aliases and partial imports."""
-    if isinstance(expr, ast.Name):
-        return aliases.get(expr.id)
-    if isinstance(expr, ast.Attribute) and expr.attr in FIXTURE_DECORATORS:
-        return None, False
-    if not isinstance(expr, ast.Call):
-        return None
-    target = expr.func
-    if expr.args and (
-        isinstance(target, ast.Name) and target.id in partials
-        or isinstance(target, ast.Attribute) and target.attr == "partial"
-    ):
-        target = expr.args[0]
-    options = _fixture_options(target, aliases, partials)
-    if options is None:
-        return None
-    keywords = {kw.arg: kw.value.value for kw in expr.keywords if isinstance(kw.value, ast.Constant)}
-    name, autouse = options
-    return keywords.get("name", name), bool(keywords.get("autouse", autouse))
 
 
 def _close(defs: dict[str, ast.AST], api: set[str], helpers: set[str], fixtures: set[str],
@@ -350,11 +364,11 @@ class Module:
     api: set[str]
     root: Path
     modules: dict[Path, Module | None] = field(repr=False, compare=False)
-    aliases: dict[str, FixtureOptions] = field(default_factory=FIXTURE_DECORATORS.copy)
+    bindings: Bindings = field(default_factory=FIXTURE_DECORATORS.copy, repr=False)
     marked: set[ast.AST] = field(default_factory=set)
     fixture_defs: dict[ast.AST, FixtureOptions] = field(default_factory=dict)
     requested: dict[ast.AST, set[str]] = field(default_factory=dict)
-    pytestmarks: dict[ast.AST, Marks] = field(default_factory=dict)
+    pytestmarks: dict[ast.AST, Binding] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, path: Path, root: Path, modules: dict[Path, Module | None]) -> Module:
@@ -364,39 +378,65 @@ class Module:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         mod = cls(path, tree, _api_names(tree), root, modules)
         modules[path] = mod  # Circular imports see only names bound so far.
-        mod._bind(tree, {}, mod.aliases, set())
+        mod._bind(tree, mod.bindings)
         for scope, value in mod.pytestmarks.items():
             mod._apply(scope, value)
         return mod
 
-    def _fixture_imports(self, node: ast.ImportFrom) -> dict[str, FixtureOptions]:
-        """Find fixture aliases for a from-import within the indexed test tree."""
-        parts = (node.module or "").split(".")
-        if not node.level and parts[0] in {"pytest", "_pytest"}:
-            return FIXTURE_DECORATORS
-        if node.level:
-            bases = self.path.parents[node.level - 1:node.level]
+    def _exports(self, module: str, node: ast.ImportFrom | ast.Import) -> Bindings:
+        """Look up a dotted module name relative to its import statement."""
+        level = node.level if isinstance(node, ast.ImportFrom) else 0
+        parts = module.split(".")
+        if not level and parts[0] in {"pytest", "_pytest"}:
+            return FIXTURE_DECORATORS.copy()
+        if not level and module == "functools":
+            return {"partial": "partial"}
+        if level:
+            bases = self.path.parents[level - 1:level]
         else:
             bases = (self.path.parent, self.root, self.root.parent)
         for base in bases:
             stem = base.joinpath(*parts)
             for path in (stem.with_suffix(".py"), stem / "__init__.py"):
                 if path in self.modules:
-                    return self.parse(path, self.root, self.modules).aliases
+                    return self.parse(path, self.root, self.modules).bindings
         return {}
 
-    def _apply(self, node: ast.AST, value: Marks) -> None:
+    def _imports(self, node: ast.Import | ast.ImportFrom, bindings: Bindings) -> None:
+        """Replace each imported name in the current scope, even for unknown modules."""
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            exports = self._exports(module, node)
+            for alias in node.names:
+                # A package can expose a submodule without naming it in __init__.
+                submodule = f"{module}.{alias.name}" if module else alias.name
+                bindings[alias.asname or alias.name] = (
+                    exports[alias.name] if alias.name in exports else self._exports(submodule, node)
+                )
+            return
+        for alias in node.names:
+            exports = self._exports(alias.name, node)
+            # "import a.b" binds a, while "import a.b as c" binds c directly.
+            *parents, name = (alias.asname or alias.name).split(".")
+            namespace = bindings
+            for parent in parents:
+                child = namespace.get(parent)
+                if not isinstance(child, dict):
+                    child = namespace[parent] = {}
+                namespace = child
+            namespace[name] = exports
+
+    def _apply(self, node: ast.AST, value: Binding) -> None:
         """Record resolved marks on a module, class or function definition."""
         if value is True or (isinstance(value, _MarkList) and value.items and True in value.items):
             self.marked.add(node)
         if names := _requests(value):
             self.requested.setdefault(node, set()).update(names)
 
-    def _bind(self, scope: ast.Module | ast.ClassDef | ast.FunctionDef, marks: dict[str, Marks],
-              aliases: dict[str, FixtureOptions], partials: set[str]) -> FixtureOptions | None:
+    def _bind(self, scope: ast.Module | ast.ClassDef | ast.FunctionDef,
+              bindings: Bindings) -> FixtureOptions | None:
         """Evaluate straight-line bindings in a module, class or local fixture wrapper.
 
-        Each scope receives its visible mark, fixture and partial bindings.
         Decorators run at definition time. Pytest reads the final pytestmark of
         each scope after import, including marks assigned after the tests.
         A wrapper has its own locals and exports only the returned fixture options.
@@ -404,71 +444,61 @@ class Module:
         wrapper = isinstance(scope, ast.FunctionDef)
         if wrapper:
             for name in _params(scope):
-                aliases.pop(name, None)
-                partials.discard(name)
+                bindings.pop(name, None)
         for node in scope.body:
             if isinstance(node, ast.Return):
-                return _fixture_options(node.value, aliases, partials) if node.value else None
-            if isinstance(node, ast.ImportFrom):
-                imported = self._fixture_imports(node)
-                for alias in node.names:
-                    if node.module == "functools" and alias.name == "partial":
-                        partials.add(alias.asname or alias.name)
-                    elif alias.name in imported:
-                        aliases[alias.asname or alias.name] = imported[alias.name]
+                value = _resolve(node.value, bindings) if node.value else None
+                return value if isinstance(value, FixtureOptions) else None
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                self._imports(node, bindings)
             elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete)):
                 targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
                 rhs = None if isinstance(node, ast.Delete) else node.value
                 if isinstance(node, ast.AnnAssign) and rhs is None:
                     continue  # An annotation alone leaves the binding intact.
-                value = _mark_value(rhs, marks) if rhs is not None else False
-                options = _fixture_options(rhs, aliases, partials) if rhs is not None else None
+                value = _resolve(rhs, bindings) if rhs is not None else False
                 for target in targets:
                     # Never simulate a list edit. Invalidate the shared object
                     # before dropping a name that may have mutated it in place.
                     for part in ast.walk(target):
                         match part:
                             case ast.Name(id=name, ctx=ast.Store() | ast.Del()):
-                                previous = marks.pop(name, None)
-                                aliases.pop(name, None)
-                                partials.discard(name)
+                                previous = bindings.pop(name, None)
                                 if not isinstance(node, ast.AugAssign):
                                     continue
                             case ast.Subscript(value=ast.Name(id=name), ctx=ast.Store() | ast.Del()):
-                                previous = marks.get(name)
+                                previous = bindings.get(name)
                             case _:
                                 continue
                         if isinstance(previous, _MarkList):
                             previous.items = None
                             previous.requests |= _requests(value)
                             if isinstance(part, ast.Name):
-                                marks[name] = previous
+                                bindings[name] = previous
                     if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(target, ast.Name):
-                        marks[target.id] = value
-                        if options is not None:
-                            aliases[target.id] = options
+                        bindings[target.id] = value
             elif isinstance(node, (*FUNCS, ast.ClassDef)):
                 for decorator in node.decorator_list:
-                    self._apply(node, _mark_value(decorator, marks))
-                    options = _fixture_options(decorator, aliases, partials)
-                    if options is not None:
-                        self.fixture_defs[node] = options
+                    value = _resolve(decorator, bindings)
+                    self._apply(node, value)
+                    if isinstance(value, FixtureOptions):
+                        self.fixture_defs[node] = value
                 if isinstance(node, ast.ClassDef):
-                    local = marks.copy()
+                    local = bindings.copy()
                     local.pop("pytestmark", None)
-                    self._bind(node, local, aliases.copy(), partials.copy())
-                marks.pop(node.name, None)
-                aliases.pop(node.name, None)
-                partials.discard(node.name)
+                    self._bind(node, local)
+                bindings.pop(node.name, None)
                 if node in self.fixture_defs:
                     if wrapper:
-                        aliases[node.name] = self.fixture_defs[node]
+                        bindings[node.name] = self.fixture_defs[node]
                 elif isinstance(node, ast.FunctionDef) and any(isinstance(s, ast.Return) for s in node.body):
-                    options = self._bind(node, {}, aliases.copy(), partials.copy())
+                    # Inspecting a wrapper must not mutate module-level marker lists.
+                    local = {k: v for k, v in bindings.items() if not isinstance(v, _MarkList)}
+                    options = self._bind(node, local)
                     if options is not None:
-                        aliases[node.name] = options
-        if not wrapper and "pytestmark" in marks:
-            self.pytestmarks[scope] = marks["pytestmark"]
+                        bindings[node.name] = options
+        if not wrapper and "pytestmark" in bindings:
+            self.pytestmarks[scope] = bindings["pytestmark"]
         return None
 
     def _close(self, defs, helpers, fixtures):
@@ -491,6 +521,46 @@ class Module:
     def reaching_fixtures(self, outer: set[str]) -> set[str]:
         return self._close(self._module_defs(), set(), outer)[1]
 
+    def _collection_lines(self, helpers: set[str], fixtures: set[str]) -> set[int]:
+        """Find calls using the reachable helper and fixture names visible during import."""
+        # Reuse the dependency search for indirect calls through a live alias.
+        # Keep these aliases separate from the indexed function definitions.
+        scopes: dict[ast.ClassDef | None, set[str]] = {None: helpers}
+        aliases: dict[ast.ClassDef | None, set[str]] = {}
+        lines = set()
+        for node, scope in _import_time(self.tree.body):
+            active = aliases.setdefault(scope, set())
+            if None not in scopes:
+                scopes[None], _ = self._close(self._module_defs(), aliases[None], fixtures)
+            if scope is not None and scope not in scopes:
+                defs = self._defs(scope.body)
+                inherited = scopes[None] - defs.keys()
+                scopes[scope], _ = self._close(defs, inherited | active, fixtures)
+            visible = scopes[scope]
+            for sub in _executed(node):
+                if isinstance(sub, ast.Call) and (
+                    _direct_reach(sub.func, self.api) or _callee(sub.func) in visible
+                ):
+                    lines.add(sub.lineno)
+            # Evaluate the right side before replacing a name. A reference
+            # alone does not call the helper.
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                names = {t.id for t in targets if isinstance(t, ast.Name)}
+                reaches = _callee(node.value) in visible
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = {a.asname or a.name.split(".")[0] for a in node.names}
+                reaches = False
+            else:
+                continue
+            if reaches or active & names:
+                if reaches:
+                    active.update(names)
+                else:
+                    active.difference_update(names)
+                del scopes[scope]
+        return lines
+
     def violations(self, outer: set[str], base: Path) -> list[str]:
         """Report reaches given inherited fixture names and the repository base path.
 
@@ -500,27 +570,7 @@ class Module:
         """
         rel = self.path.relative_to(base).as_posix()
         helpers, fixtures = self._close(self._module_defs(), set(), outer)
-        methods: dict[ast.ClassDef, set[str]] = {}
-
-        def reaching_methods(cls: ast.ClassDef) -> set[str]:
-            """Return only methods defined on this class that reach the API."""
-            if cls not in methods:
-                defs = self._defs(cls.body)
-                reached, _ = self._close(defs, helpers - defs.keys(), fixtures)
-                methods[cls] = reached & defs.keys()
-            return methods[cls]
-
-        lines = {
-            sub.lineno
-            for node, scope in _import_time(self.tree.body)
-            for sub in _executed(node)
-            if isinstance(sub, ast.Call) and (
-                _direct_reach(sub.func, self.api)
-                or _callee(sub.func) in helpers
-                or (scope is not None and isinstance(sub.func, ast.Name)
-                    and sub.func.id in reaching_methods(scope))
-            )
-        }
+        lines = self._collection_lines(helpers, fixtures)
         found = [f"{rel}:{line} calls OrcFxAPI at import time" for line in sorted(lines)]
         if self.tree in self.marked:
             return found
@@ -1141,6 +1191,10 @@ def test_wrapper_returns_nested_fixture(tmp_path, options, argument):
 
 
 @pytest.mark.parametrize("source, decorator, argument", [
+    ("import shared", "shared.module_fixture", "factory"),
+    ("from tests import shared", "shared.module_fixture", "factory"),
+    ("import shared as s", "s.module_fixture(name='model')", "model"),
+    ("import tests.shared", "tests.shared.module_fixture(autouse=True)", ""),
     ("from shared import module_fixture", "module_fixture", "factory"),
     ("from shared import module_fixture as fx", "fx(name='model')", "model"),
     ("from tests.shared import module_fixture as fx", "fx(autouse=True)", ""),
@@ -1197,4 +1251,95 @@ def test_bare_helper_decorator_runs_at_collection(tmp_path, target):
     )
     assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
         "tests/test_m.py:11 calls OrcFxAPI at import time"
+    ]
+
+
+@pytest.mark.parametrize("application", [
+    "marks = [pytest.mark.usefixtures('factory'), pytest.mark.solver]\npytestmark = marks[:1]",
+    "marks = [pytest.mark.usefixtures('factory')]\ni = 0\n@marks[i]",
+    "marks = [pytest.mark.usefixtures('factory')]\nsubset = marks[:]\n@subset[0]",
+    "@pytest.mark.usefixtures(*['factory'])",
+    "use = pytest.mark.usefixtures\n@use(*('other', 'factory'))",
+    "@pytest.mark.usefixtures(*['other', *('factory',)])",
+])
+def test_indirect_fixture_requests(tmp_path, application):
+    assert _scan_text(tmp_path, {
+        "tests/conftest.py": GATED + "@pytest.fixture\ndef factory(): return OrcFxAPI.Model()\n",
+        "tests/test_m.py": f"import pytest\n{application}\ndef test_free(): pass\n",
+    }) == ["test_free"]
+
+
+@pytest.mark.parametrize("statement", [
+    "from shared import flag",
+    "from shared import slow as flag",
+    "from shared import flag as pytestmark",
+])
+def test_import_replaces_solver_mark(tmp_path, statement):
+    name = "pytestmark" if statement.endswith("pytestmark") else "flag"
+    decorator = "" if name == "pytestmark" else "@flag\n"
+    assert _scan_text(tmp_path, {
+        "tests/shared.py": "import pytest\nflag = slow = pytest.mark.slow\n",
+        "tests/test_m.py": GATED + (
+            f"{name} = pytest.mark.solver\n{statement}\n"
+            f"{decorator}def test_free(): OrcFxAPI.Model()\n"
+        ),
+    }) == ["test_free"]
+
+
+@pytest.mark.parametrize("binding", [
+    "factory = make",
+    "first = make\nfactory = first",
+    "make = None\ndef make(): return OrcFxAPI.Model()\nfactory = make",
+    "class Helpers:\n    @staticmethod\n    def create(): return make()\nfactory = Helpers.create",
+])
+def test_collection_calls_assigned_helper(tmp_path, binding):
+    body = (
+        "def make(): return OrcFxAPI.Model()\n"
+        f"{binding}\n"
+        "@pytest.mark.solver\n"
+        "@pytest.mark.parametrize('obj', [factory()])\n"
+        "def test_free(obj): pass\n"
+        "factory = str\nunused = factory()\n"
+    )
+    line = (GATED + body).splitlines().index("@pytest.mark.parametrize('obj', [factory()])") + 1
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
+        f"tests/test_m.py:{line} calls OrcFxAPI at import time"
+    ]
+
+
+@pytest.mark.parametrize("definition", [
+    "NAME = 'factory'\n@pytest.fixture(name=NAME)",
+    "PUBLIC = 'factory'\nNAME: str = PUBLIC\n@pytest.fixture(name=NAME)",
+    "NAME = 'factory'\nfx = pytest.fixture(name=NAME)\nNAME = 'unused'\n@fx",
+])
+def test_fixture_name_bound_to_string(tmp_path, definition):
+    assert _scan_text(tmp_path, {
+        "tests/conftest.py": GATED + f"{definition}\ndef make(): return OrcFxAPI.Model()\n",
+        "tests/test_m.py": "def test_free(factory): pass\ndef test_other(unused): pass\n",
+    }) == ["test_free"]
+
+
+def test_collection_follows_helper_alias_until_import_rebinds_it(tmp_path):
+    body = (
+        "def make(): return OrcFxAPI.Model()\n"
+        "factory = make\n"
+        "def indirect(): return factory()\n"
+        "indirect()\n"
+        "from builtins import str as factory\n"
+        "factory()\nindirect()\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
+        "tests/test_m.py:10 calls OrcFxAPI at import time"
+    ]
+
+
+def test_class_collection_inherits_module_helper_alias(tmp_path):
+    body = (
+        "def make(): return OrcFxAPI.Model()\n"
+        "factory = make\n"
+        "class TestGroup:\n"
+        "    value = factory()\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
+        "tests/test_m.py:10 calls OrcFxAPI at import time"
     ]
