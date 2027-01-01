@@ -356,7 +356,10 @@ class AQWARunner:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         spec_name = self._derive_spec_name(spec)
-        spec_dir = Path(spec_path).parent if spec_path else None
+        spec_dir = Path(spec_path).parent if spec_path is not None else spec._source_dir
+        if spec_path is not None and spec._source_path is None:
+            spec = spec.model_copy()
+            spec._source_path = Path(spec_path).resolve()
 
         # Retain water depth from the spec for the .LIS/.AH1 extractor.
         self._water_depth = self._spec_water_depth(spec)
@@ -732,7 +735,10 @@ class AQWARunner:
     ) -> list[tuple[str, Path, Path]]:
         """Plan a collision-free output path for every body mesh (#5004).
 
-        Returns ``(body_name, source, destination)`` per body, in body order.
+        Accept a validated spec, an output directory and an optional base
+        directory for relative mesh paths. Existing entries are never
+        written, so a link to another job's mesh keeps its bytes.
+        Return ``(body_name, source, destination)`` per body, in body order.
         Destination names are claimed through the shared
         ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
         distinct sources sharing a basename get deterministic ``_2``, ``_3``

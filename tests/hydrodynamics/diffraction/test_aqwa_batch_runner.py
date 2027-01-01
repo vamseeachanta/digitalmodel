@@ -410,3 +410,63 @@ def test_prepare_error_is_local(ship_raos_spec_path, tmp_path):
     jobs = [AQWABatchJobConfig(spec_path=p, dry_run=True) for p in (bad, ship_raos_spec_path)]
     report = AQWABatchRunner(AQWABatchConfig(jobs=jobs, base_output_dir=tmp_path)).run()
     assert [r.status for r in report.job_results] == ["error", "dry_run"]
+
+
+# ---------------------------------------------------------------------------
+# Mesh packaging across jobs
+# ---------------------------------------------------------------------------
+
+BOX = Path(__file__).parents[1] / "bemrosetta" / "fixtures" / "sample_box.gdf"
+
+
+def _deck_volume(deck: Path) -> float:
+    """Displaced volume of the unit-plan box: deck draft (m) times 1 m² plan."""
+    depths = [
+        float(parts[4])
+        for parts in (line.split() for line in deck.read_text(encoding="utf-8").splitlines())
+        if len(parts) == 5 and parts[0] == "1" and parts[1].isdigit()
+    ]
+    assert len(depths) == 8
+    return -min(depths) * 1.0
+
+
+@pytest.mark.parametrize("mode", list(AQWAExecutionMode))
+def test_batch_keeps_other_jobs_hull(tmp_path, ship_raos_spec_path, mode):
+    """A hard-linked hull is reused; another job's hull_2.gdf keeps its bytes."""
+    one_m = BOX.read_bytes()
+    two_m = one_m.replace(b"-1.000000", b"-2.000000")
+    assert two_m != one_m
+    hull = tmp_path / "hull.gdf"
+    hull.write_bytes(one_m)
+    out, out2 = tmp_path / "out", tmp_path / "out2"
+    out.mkdir()
+    (out / "hull.gdf").hardlink_to(hull)
+    (out / "hull_2.gdf").write_bytes(two_m)
+
+    specs = []
+    for name, mesh in (("first", hull), ("second", out / "hull_2.gdf")):
+        data = yaml.safe_load(ship_raos_spec_path.read_text())
+        data["vessel"]["geometry"]["mesh_file"] = str(mesh)
+        data["vessel"]["geometry"]["mesh_format"] = "gdf"
+        path = tmp_path / f"{name}.yml"
+        path.write_text(yaml.safe_dump(data))
+        specs.append(path)
+    jobs = [
+        AQWABatchJobConfig(spec_path=specs[0], output_dir=out, dry_run=True),
+        AQWABatchJobConfig(spec_path=specs[1], output_dir=out2, dry_run=True),
+    ]
+    config = AQWABatchConfig(
+        jobs=jobs, execution_mode=mode,
+        run_config=AQWARunConfig(output_dir=tmp_path / "unused", dry_run=True),
+    )
+    results = AQWABatchRunner(config).run().job_results
+    by_name = {r.run_result.output_dir: r for r in results}
+
+    assert [r.status for r in results] == ["dry_run", "dry_run"]
+    assert (out / "hull_2.gdf").read_bytes() == two_m
+    assert by_name[out].run_result.mesh_files == [out / "hull.gdf"]
+    assert by_name[out2].run_result.mesh_files == [out2 / "hull_2.gdf"]
+    assert (out2 / "hull_2.gdf").read_bytes() == two_m
+    # Draft 2 m on a 1 m x 1 m plan is 2 m³; draft 1 m is 1 m³.
+    assert _deck_volume(by_name[out2].run_result.input_file) == pytest.approx(2.0)
+    assert _deck_volume(by_name[out].run_result.input_file) == pytest.approx(1.0)

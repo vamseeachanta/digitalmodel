@@ -1,0 +1,1 @@
+- Well barrier tests check that a bond index just below the minimum breaks both adjacent segments and stays unbonded even when the sample table rounds it to the minimum.
