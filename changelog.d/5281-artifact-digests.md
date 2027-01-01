@@ -1,0 +1,1 @@
+- Verification composition (#5281): the AQWA DAT and LIS, OrcaWave YAML and GDF, and OrcaFlex YAML extractors gain `*_from_file(s)` forms that read each file once and return its path, byte count and line-ending-stable SHA-256 with the result, as the ANSYS MAPDL shape-log extractor already did; the shared reader is `common.source_digest.read_text_artifact`.

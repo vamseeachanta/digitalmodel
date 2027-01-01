@@ -15,6 +15,8 @@ from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
 
+from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
@@ -225,7 +227,7 @@ class ProductionDataHandler:
         
         try:
             # Read CSV with proper encoding
-            df = pd.read_csv(file_path, encoding='latin-1')
+            df = read_unique_csv(file_path, encoding='latin-1')
             
             # Find the correct column for effective tension at FST vessel end
             vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
@@ -251,6 +253,8 @@ class ProductionDataHandler:
             
             return time_data, tension_data
             
+        except RepeatedHeaderError:
+            raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
@@ -275,7 +279,7 @@ class LoadScaler:
             # Create sample fatigue conditions for testing
             return self.create_sample_fatigue_conditions()
         
-        df = pd.read_csv(fatigue_file)
+        df = read_unique_csv(fatigue_file)
         conditions = []
         
         for _, row in df.iterrows():

@@ -1,0 +1,1 @@
+- Reject keyed annual observations and peak dates without an explicit day in metocean benchmarks.

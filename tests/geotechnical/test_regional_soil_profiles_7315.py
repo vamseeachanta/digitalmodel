@@ -152,12 +152,17 @@ def test_gulf_of_mexico_attribution_of_s03_fig3_is_marked_assumed(catalogue):
     gom = catalogue.profiles["gom_generic_nc_clay"]
     assert "Fig. 3 names no region (Gulf of Mexico assumed)" in gom.description
     assert "Gulf of Mexico attribution is assumed" in catalogue.regions["gulf_of_mexico"]["not_established"]
+    # MMS Project 362, pp. 2-4. Tables 1 and 2 also include North Sea sites.
+    region = catalogue.regions["gulf_of_mexico"]["not_established"]
+    assert "Fig. 1 shows Gulf of Mexico sites" in region
+    assert "Fig. 1 shows Gulf of Mexico sites" in gom.description
     # The numbers are unchanged: 80 psf = 3.830 kPa and 10 psf/ft = 1.571 kPa/m.
     assert gom.values["su_mudline_kpa"].value == pytest.approx(3.8304207, rel=1e-7)
     assert gom.values["su_gradient_kpa_per_m"].value == pytest.approx(1.5708746, rel=1e-7)
     root = DATA_DIR.parents[1]
     for dataset in ("mudmat_soil", "pipe_soil", "pile_axial_soil"):
         text = (root / "data" / dataset / "data.json").read_text(encoding="utf-8")
+        assert "Fig. 1 shows Gulf of Mexico sites" in text, dataset
         assert "deepwater clay profile, Gulf of Mexico" not in text, dataset
         assert "Fig. 3 names no region (Gulf of Mexico assumed)" in text, dataset
     changelog = (root / "changelog.d" / "7315-regional-soil-profiles.md").read_text(encoding="utf-8")
@@ -197,3 +202,11 @@ def test_onsoy_strength_extends_below_unit_ii(catalogue):
     description = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].description
     assert "below Unit II" in description
     assert "5 < z <= 20 m" in description
+
+
+def test_case_ids_preserve_distinct_water_depths():
+    depths = [1500.296, 1500.304]
+    cases = expand_soil_cases(["gom_generic_nc_clay"], water_depths_m=depths, estimates=["lower"])
+    assert [float(c["case_id"].split("-wd")[-1]) for c in cases] == depths
+    with pytest.raises(RegionalSoilError, match="case_id"):
+        expand_soil_cases(["gom_generic_nc_clay"] * 2, water_depths_m=depths)

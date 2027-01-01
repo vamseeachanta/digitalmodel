@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import ast
-from copy import deepcopy
+from copy import copy, deepcopy
 import keyword
 import math
 import operator
@@ -50,7 +50,10 @@ def mutated_copy(result, path, operation, operand):
         else:
             raise ValueError(f"missing result path at {path[: index + 1]!r}")
         if index < len(path) - 1:
-            parent = old
+            # deepcopy preserves aliases. Detach each container along this path
+            # so a second reference cannot give the assertion false credit.
+            parent[key] = copy(old)
+            parent = parent[key]
 
     if operation == "replace":
         if type(old) is float and not math.isfinite(old):

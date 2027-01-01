@@ -2,6 +2,7 @@
 # ABOUTME: Provides common patterns for context management and validation.
 
 from abc import ABC, abstractmethod
+from math import isfinite
 from typing import Generic, TypeVar, Optional
 from .models import DynacardAnalysisContext
 from .exceptions import (
@@ -12,6 +13,11 @@ from .exceptions import (
     invalid_value_error,
     array_length_mismatch_error,
 )
+
+
+def _finite_card(card):
+    return all(map(isfinite, card.position)) and all(map(isfinite, card.load))
+
 
 # Generic type for analysis result
 T = TypeVar('T')
@@ -105,6 +111,8 @@ class BaseCalculator(ABC, Generic[T]):
         load_len = len(self.ctx.surface_card.load)
         if pos_len != load_len:
             raise array_length_mismatch_error("position", pos_len, "load", load_len)
+        if not _finite_card(self.ctx.surface_card):
+            raise ValidationError("Nonfinite card measurement", field="surface_card")
 
     def validate_surface_unit(self) -> None:
         """
@@ -127,7 +135,7 @@ class BaseCalculator(ABC, Generic[T]):
         self.validate_surface_unit()
         su = self.ctx.surface_unit
 
-        if su.dimensional_k <= 0 or su.dimensional_i <= 0:
+        if not all(isfinite(x) and x > 0 for x in (su.dimensional_k, su.dimensional_i)):
             raise ConfigurationError(
                 "Missing K or I dimensions",
                 parameter="dimensional_k_i",
@@ -141,7 +149,7 @@ class BaseCalculator(ABC, Generic[T]):
                 details={"k": su.dimensional_k, "i": su.dimensional_i}
             )
 
-        if su.dimensional_a <= 0 or su.dimensional_c <= 0:
+        if not all(isfinite(x) and x > 0 for x in (su.dimensional_a, su.dimensional_c)):
             raise ConfigurationError(
                 "Missing A or C dimensions",
                 parameter="dimensional_a_c",
@@ -158,7 +166,7 @@ class BaseCalculator(ABC, Generic[T]):
         if self.ctx.pump is None:
             raise missing_data_error("pump")
 
-        if self.ctx.pump.diameter <= 0:
+        if not isfinite(self.ctx.pump.diameter) or self.ctx.pump.diameter <= 0:
             raise invalid_value_error(
                 "pump.diameter",
                 self.ctx.pump.diameter,
@@ -182,7 +190,7 @@ class BaseCalculator(ABC, Generic[T]):
         Raises:
             ValidationError: If SPM is not positive.
         """
-        if self.ctx.spm <= 0:
+        if not isfinite(self.ctx.spm) or self.ctx.spm <= 0:
             raise invalid_value_error("spm", self.ctx.spm, "must be positive")
 
     def validate_common(self) -> None:
@@ -251,6 +259,8 @@ class BaseCalculator(ABC, Generic[T]):
 
         if len(self.ctx.surface_card.position) != len(self.ctx.surface_card.load):
             return "position and load arrays have different lengths"
+        if not _finite_card(self.ctx.surface_card):
+            return "nonfinite card measurement"
 
         return None
 
@@ -265,7 +275,7 @@ class BaseCalculator(ABC, Generic[T]):
         if self.ctx.pump is None:
             return "pump data missing"
 
-        if self.ctx.pump.diameter <= 0:
+        if not isfinite(self.ctx.pump.diameter) or self.ctx.pump.diameter <= 0:
             return "pump diameter must be positive"
 
         return None
@@ -278,7 +288,7 @@ class BaseCalculator(ABC, Generic[T]):
 
     def _validate_spm(self) -> Optional[str]:
         """Validate strokes per minute is positive."""
-        if self.ctx.spm <= 0:
+        if not isfinite(self.ctx.spm) or self.ctx.spm <= 0:
             return "strokes per minute must be positive"
         return None
 
