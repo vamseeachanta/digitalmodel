@@ -131,3 +131,23 @@ def test_rc_count(count):
 def test_route_station(x, length):
     with pytest.raises(ValueError):
         rc.straight_pipe_axial_force(np.array([x]), rc.RCPipe(), rc.Seabed(), rc.OperatingLoads(), length)
+
+
+@pytest.mark.parametrize("x", [np.ma.array([0., 50., 100.], mask=[False, True, False]),
+                               np.ma.masked_all(3), [0, True], np.array([1], "m8[s]"),
+                               np.array([1 + 0j]), ["1"]])
+def test_hidden_station(x):
+    with pytest.raises(ValueError, match="x_m"):
+        rc.straight_pipe_axial_force(x, rc.RCPipe(), rc.Seabed(), rc.OperatingLoads(), 100)
+
+
+@pytest.mark.parametrize("length", [True, np.timedelta64(100), None])
+def test_route_length_type(length):
+    with pytest.raises(TypeError, match="route_length_m"):
+        rc.straight_pipe_axial_force([0.], rc.RCPipe(), rc.Seabed(), rc.OperatingLoads(), length)
+
+
+def test_int32_stations():
+    x = np.array([0, 50, 100], dtype=np.int32)
+    force = rc.straight_pipe_axial_force(x, rc.RCPipe(), rc.Seabed(), rc.OperatingLoads(), np.int32(100))
+    assert force == pytest.approx([50000, 34000, 50000])

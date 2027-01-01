@@ -93,6 +93,8 @@ from scipy.linalg import cholesky_banded
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
+from digitalmodel.common import validate
+
 __all__ = [
     "RCPipe",
     "Seabed",
@@ -583,12 +585,16 @@ def straight_pipe_axial_force(
     restrained value; the end force is the lay tension ``H``.
 
         S(x) = max(S_fr, H - f_a * min(x, L_route - x))
+
+    Accepted domain: ``route_length_m`` a finite positive real scalar, and
+    ``x_m`` an array of finite real stations in [0, route_length_m].
+    Masked entries (a missing survey station), booleans, time values,
+    complex values and text are refused, because a cast would read a value
+    that the input does not give.
     """
-    _check_positive("route_length_m", route_length_m)
-    x_m = np.asarray(x_m)
-    if x_m.dtype.kind not in "iuf" or not np.all(
-        np.isfinite(x_m) & (x_m >= 0) & (x_m <= route_length_m)
-    ):
+    route_length_m = validate.positive("route_length_m", route_length_m)
+    x_m = validate.finite_values("x_m", x_m)
+    if not np.all((x_m >= 0) & (x_m <= route_length_m)):
         raise ValueError("x_m must be finite and within the route")
     f_a = seabed.axial_friction * pipe.submerged_weight_N_m
     s_fr = fully_restrained_force(pipe, loads)

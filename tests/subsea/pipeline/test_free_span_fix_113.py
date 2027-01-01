@@ -128,3 +128,24 @@ def test_invalid_stability(response):
 def test_reversed_exceedance():
     with pytest.raises(ValueError):
         extrapolate_current([.1, .9], [.5, 1], .01)
+
+
+def test_screen_follows_changed_input():
+    from digitalmodel.subsea.pipeline.free_span.span_allowable_length import SpanAllowableLength
+    inp = pipe(seabed_gap_m=.5, current_velocity_ms=.8)
+    screen = SpanAllowableLength(inp, 1000)
+    assert not screen.meets_frequency_screens()
+    inp.span_length_m, inp.seabed_gap_m = 12, 0
+    # Ca(e/D = 0) = .68 + 1.6 = 2.28. F105 (2006) Sec. 6.9.1 assumed pending verification.
+    m_e = (7850 * math.pi / 4 * (.3**2 - .27**2) + 900 * math.pi / 4 * .27**2
+           + 2.28 * 1025 * math.pi / 4 * .3**2)
+    assert m_e == pytest.approx(322.151, abs=.001)
+    ei = 207e9 * math.pi / 64 * (.3**4 - .27**4)
+    # Pinned C1 = 9.87 (F105 (2006) Table 6-1, assumed pending verification).
+    f = 9.87 / (2 * math.pi * 12**2) * math.sqrt(ei / m_e)
+    assert f / 1.4 == pytest.approx(2.30965, abs=1e-5)
+    # In-line demand .8 x 1.1 / .3 x (1 - 12/75) = 2.464 Hz exceeds 2.30965 Hz.
+    assert not screen.meets_frequency_screens()
+    inp.span_length_m = True
+    with pytest.raises(TypeError, match="span_length_m"):
+        screen.meets_frequency_screens()

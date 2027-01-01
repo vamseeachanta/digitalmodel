@@ -36,6 +36,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
+from digitalmodel.common import validate
+
 from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
@@ -193,10 +195,13 @@ class SpanAllowableLength:
     submerged_weight_N_m Submerged weight of pipe + contents + coating [N/m],
                          used only by ``expected_scour_span_m``
     m_e                  Effective mass [kg/m]; if None it is estimated from inp
+                         at each call, so a later change to inp is followed
     EI                   Bending stiffness [N·m²]; if None computed from inp
+                         at each call; supplied values are used as given
     external_frequencies (fn_IL, fn_CF) [Hz] of the span of inp.span_length_m
                          from a modal analysis. They are scaled with 1/L² in
-                         place of the straight-beam frequency.
+                         place of the straight-beam frequency, from the span
+                         length at construction.
     """
 
     def __init__(
@@ -218,11 +223,27 @@ class SpanAllowableLength:
             )
         self._inp = inp
         self._W_sub = submerged_weight_N_m
-        self._EI = EI if EI is not None else self._compute_EI()
-        self._m_e = m_e if m_e is not None else self._compute_m_e()
+        self._EI_supplied = EI
+        self._m_e_supplied = m_e
         self._external = external_frequencies
+        # Span of the modal analysis that gave external_frequencies [m].
+        self._external_length = inp.span_length_m
         _validate_finite("EI", self._EI, strictly_positive=True)
         _validate_finite("m_e", self._m_e, strictly_positive=True)
+        validate.positive("EI", self._EI)
+        validate.positive("m_e", self._m_e)
+
+    # EI and m_e not supplied are derived from the input as it is now, so a
+    # change to the geometry, gap or contents after construction is not
+    # screened with the properties of the old input.
+
+    @property
+    def _EI(self) -> float:
+        return self._EI_supplied if self._EI_supplied is not None else self._compute_EI()
+
+    @property
+    def _m_e(self) -> float:
+        return self._m_e_supplied if self._m_e_supplied is not None else self._compute_m_e()
 
     # ------------------------------------------------------------------
     # Fallback geometry helpers (used when EI/m_e not supplied)
@@ -259,7 +280,7 @@ class SpanAllowableLength:
         term, which raises the frequency and belongs to the surveyed span.
         """
         if self._external is not None:
-            return self._external[mode] * (self._inp.span_length_m / length) ** 2
+            return self._external[mode] * (self._external_length / length) ** 2
         stiffening = 1.0 + self._inp.concrete_stiffness_factor  # F105 (2006) Sec. 6.7.2
         axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
             _EULER_FACTORS[self._inp.bc] * self._EI * stiffening
@@ -274,8 +295,33 @@ class SpanAllowableLength:
         return self._inp.current_velocity_ms + (self._inp.wave_velocity_ms or 0.0)
 
     def meets_frequency_screens(self) -> bool:
-        """Apply both strict frequency comparisons at the submitted length."""
+        """Apply both strict frequency comparisons at the submitted length.
+
+        The input is read as it is at the call: it is validated again, and EI
+        and m_e that were not supplied are derived from it. Accepted domain:
+        every PipeSpanInput field as ``_validate_span_input`` states it, with
+        each consumed number a real finite scalar (booleans, NumPy booleans,
+        time values, complex values, None where a number is required and text
+        are refused): positive for the diameters, wall, span, modulus,
+        densities of steel and water, and safety factors; non-negative for the
+        content density, coating mass, stiffness factor, gap and velocities;
+        any finite value for the effective axial force.
+        """
         inp = self._inp
+        _validate_span_input(inp)
+        for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa", "steel_density_kgm3",
+                     "water_density_kgm3", "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF"):
+            validate.positive(name, getattr(inp, name))
+        for name in ("content_density_kgm3", "coating_mass_kgm", "concrete_stiffness_factor",
+                     "seabed_gap_m", "current_velocity_ms"):
+            validate.non_negative(name, getattr(inp, name))
+        validate.finite("effective_axial_force_N", inp.effective_axial_force_N)
+        if inp.hydrodynamic_od_m is not None:
+            validate.positive("hydrodynamic_od_m", inp.hydrodynamic_od_m)
+        if inp.wave_velocity_ms is not None:
+            validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+        _validate_finite("EI", self._EI, strictly_positive=True)
+        _validate_finite("m_e", self._m_e, strictly_positive=True)
         length = inp.span_length_m
         velocity = self._flow_velocity()
         factor = 1.0 - length / (_LD_DIVISOR * hydrodynamic_diameter(inp))
