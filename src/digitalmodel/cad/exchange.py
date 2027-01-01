@@ -276,7 +276,6 @@ def _triangulate(
 ) -> CadGeometry:
     from OCP.BRep import BRep_Tool
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
-    from OCP.IMeshTools import IMeshTools_Parameters
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopLoc import TopLoc_Location
@@ -288,10 +287,13 @@ def _triangulate(
         scale = positive("exchange scale", scale)
     except (ValueError, TypeError) as exc:
         raise UnitsError(str(exc)) from exc
-    if (
-        shape.IsNull()
-        or not BRepMesh_IncrementalMesh(shape, IMeshTools_Parameters()).IsDone()
-    ):
+    if shape.IsNull():
+        raise CadReadError("Exchange surface meshing failed")
+    # Keep OCCT's default parameters even on OCP 7.7, which omits IMeshTools.
+    mesher = BRepMesh_IncrementalMesh()
+    mesher.SetShape(shape)
+    mesher.Perform()
+    if not mesher.IsDone():
         raise CadReadError("Exchange surface meshing failed")
     points: list[Point3D] = []
     entities: list[GeometryEntity] = []
