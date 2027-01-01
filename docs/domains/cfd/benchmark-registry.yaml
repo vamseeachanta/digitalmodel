@@ -140,7 +140,8 @@ entries:
     quantities: [junction-to-inlet resistance, pressure drop]
     reference:
       - {quantity: pressure drop, value: Shah and London friction plus Steinke and Kandlikar entrance loss, uncertainty: not stated in the record}
-    pass_criterion: Each deciding grid must reach 4000 iterations with four successful mesh checks and drift below 0.1 %.
+    pass_criterion: Each deciding grid must record 4000 iterations, four successful mesh checks and drift below 0.1 %
+      on the original pressure, temperature, mass flow and drag monitors.
       Resistance uncertainty must be at most 2 %, pressure drop within 5 % and heat imbalance at most 0.5 %.
     status: passed
     last_run:
@@ -150,15 +151,39 @@ entries:
       machine_class: C
       recorded: '2026-12-31'
       result: grid uncertainty on resistance 0.50 % on the three finest grids (observed order 1.82; limit 2 %); pressure drop -2.1 % against the combined channel reference on the finest grid; heat balance 0.001 %; resistance 0.01 % below the hand network
-      record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json
+      record: &ht05_record docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json
     evidence:
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: study_grids, equals: [medium, fine, extra_fine]}
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: study_status, equals: valid}
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [grid_study, r_junction_to_inlet, uncertainty_pct], max: 2.0}
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, pressure_drop], equals: true}
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, heat_balance], equals: true}
-      - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, grid_uncertainty_resistance], equals: true}
-    note: Study on medium, fine and extra fine (fine x 13/9 rounded to whole cells), chosen before the run. On coarse, medium and fine the resistance showed no order (3.8 %). A check against theory, not hardware.
+      - {record: *ht05_record, select: study_grids, equals: [medium, fine, extra_fine]}
+      # htlib.write_json stores six significant digits. The largest stored value below 0.1 is 0.0999999.
+      - {record: *ht05_record, select: grids.medium.manifest.iterations, equals: 4000}
+      - {record: *ht05_record, select: grids.medium.mesh.water.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.medium.mesh.die.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.medium.mesh.tim.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.medium.mesh.copper.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.medium.largest_drift_pct, min: 0.0}
+      - {record: *ht05_record, select: grids.medium.largest_drift_pct, max: 0.0999999}
+      - {record: *ht05_record, select: grids.fine.manifest.iterations, equals: 4000}
+      - {record: *ht05_record, select: grids.fine.mesh.water.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.fine.mesh.die.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.fine.mesh.tim.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.fine.mesh.copper.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.fine.largest_drift_pct, min: 0.0}
+      - {record: *ht05_record, select: grids.fine.largest_drift_pct, max: 0.0999999}
+      - {record: *ht05_record, select: grids.extra_fine.manifest.iterations, equals: 4000}
+      - {record: *ht05_record, select: grids.extra_fine.mesh.water.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.extra_fine.mesh.die.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.extra_fine.mesh.tim.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.extra_fine.mesh.copper.mesh_ok, equals: true}
+      - {record: *ht05_record, select: grids.extra_fine.largest_drift_pct, min: 0.0}
+      - {record: *ht05_record, select: grids.extra_fine.largest_drift_pct, max: 0.0999999}
+      - {record: *ht05_record, select: [grid_study, r_junction_to_inlet, uncertainty_pct], max: 2.0}
+      - {record: *ht05_record, select: [checks_on_fine_grid, pressure_drop], equals: true}
+      - {record: *ht05_record, select: [checks_on_fine_grid, heat_balance], equals: true}
+      - {record: *ht05_record, select: [checks_on_fine_grid, grid_uncertainty_resistance], equals: true}
+    note: The pass covers the pre-run criteria on medium, fine and extra fine against theory only.
+      The original reducer reported zero drift on its monitors. Wall heat histories, pressure-drop drift
+      and agreement of recorded operating conditions across grids were not checked. The later reducer
+      has not been run on these cases. On coarse, medium and fine the resistance showed no order (3.8 %).
 
   - id: HT-06
     case_class: chip_cooling

@@ -11,7 +11,7 @@
 - **The solver is not the cause.** An unheated run gives the laminar friction of duct theory (Section 4). Heat balances to within 0.6 %.
 - **The paper's own model misses the same limits.** Its temperatures are within 4.4 % of this work and it, too, reads above the thermocouples. The 5 % limit is tighter than the source achieved.
 - **Pressure drop is the open question.** The computed channel alone, with no inlet or outlet loss, already reaches the measured total at Re 890. See Section 3.
-- **One change at a time (Section 3.1, 31 Dec 2026).** Twelve coarse-grid runs tested the set-up items one by one. No single item explains either miss. Widening the channel from 231 to 243 µm was the only tested set-up change that reduced total pressure-drop error by more than 10 percentage points at all three flows. With both loss coefficients at 1, the reductions were 13.76, 13.43 and 12.49 points at Re 226, 890 and 1454 respectively. Channel pressure drop fell by 11 to 12 %. Together with a sharp-edged inlet loss, all three flows come within 10 % (5.5, 9.1 and 5.3 %). Neither the 5 % width nor the sharp-edged coefficient is documented in the paper, so this is not established. The temperature miss stays a miss: no item brings T2 at Re 890 and 1454 below +12 %, and the wider channel makes it about 2 points worse.
+- **One change at a time (Section 3.1, 31 Dec 2026).** At each of three flows, one coarse-grid baseline was compared with three runs that each changed one input. No single item explains either miss. Widening the channel from 231 to 243 µm was the only tested set-up change that reduced total pressure-drop error by more than 10 percentage points at all three flows. With both loss coefficients at 1, the reductions were 13.76, 13.43 and 12.49 points at Re 226, 890 and 1454 respectively. Channel pressure drop fell by 11 to 12 %. Together with a sharp-edged inlet loss, all three flows come within 10 % (5.5, 9.1 and 5.3 %). Neither the 5 % width nor the sharp-edged coefficient is documented in the paper, so this is not established. The temperature miss stays a miss: no item brings T2 at Re 890 and 1454 below +12 %, and the wider channel makes it about 2 points worse.
 - **Use.** Temperatures from this method are 1 to 14 % high on this benchmark. No correction is recommended until the pressure gap is explained, because both depend on the true channel size and flow.
 
 ## 1. Case
@@ -103,7 +103,7 @@ Each run below changes one input of the coarse-grid baseline at the same Reynold
 | Property variation | viscosity and conductivity fixed at the inlet temperature | 226 | +97.0 % | +5.2 to +7.0 % | +129.2 % |
 | | | 890 | +37.8 % | +5.2 to +5.9 % | +67.3 % |
 | | | 1454 | +27.7 % | +4.4 to +5.9 % | +51.0 % |
-| Developing flow | already resolved: uniform inlet velocity, solver within 1.2 % of Shah and London's apparent friction (Table 6) | 226 / 890 / 1454 | developing part 2.6 / 9.5 / 14.4 % of the channel Δp | | removing it is not physical for a channel fed from a plenum |
+| Developing flow | already resolved: uniform inlet velocity, coarse-grid solver within 1.2 % of Shah and London's apparent friction (Table 6) | 226 / 890 / 1454 | developing part 2.6 / 9.5 / 14.4 % of the channel Δp | | removing it is not physical for a channel fed from a plenum |
 | Reading of the data | inlet 15 °C (paper's text) instead of 17.0 / 16.4 / 14.6 °C from the figures | 226 | +11.0 % | −1.7 to −2.5 % | +35.2 % |
 | | | 890 | +7.5 % | −0.8 to −1.0 % | +38.1 % |
 | | | 1454 | −2.1 % | +0.2 to +0.3 % | +22.8 % |
