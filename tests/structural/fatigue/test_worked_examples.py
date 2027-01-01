@@ -450,6 +450,15 @@ def test_missing_history_cannot_pass():
         _compute_example("test", "", empty, _chain_seawater_cp(), 1, 1, 25, [], [])
 
 
+@pytest.mark.parametrize("bad", [True, False, "100"])
+def test_histogram_range_checked_before_scf(bad):
+    from digitalmodel.structural.fatigue.worked_examples import _compute_example
+
+    history = pd.DataFrame({"range": [bad], "count": [120_000]})
+    with pytest.raises(ValueError, match="range"):
+        _compute_example("test", "", history, _chain_seawater_cp(), 1, 1, 25, [], [])
+
+
 def test_compute_refuses_negative_life_with_supplied_history():
     from digitalmodel.structural.fatigue.worked_examples import _compute_example
 

@@ -513,3 +513,65 @@ def test_uniform_order_warning_is_not_trusted():
         assert result.flags["order_warning"] and not result.flag_boundary
         assert math.isfinite(result.values["drag_shear_kn"])
         assert not result.trusted
+
+
+@pytest.mark.parametrize("bad", [{0: 2}, b"2", bytearray(b"2"), memoryview(b"2"), None, True, 0, np.array(2)])
+def test_velocity_axis_container(bad):
+    grid = dict(diameter_m=[1], acceleration_m_s2=[0], cd=[1], cm=[0], cl=[0])
+    with pytest.raises(ValueError, match="velocity_m_s"):
+        ml.build_table("instant", dict(grid, velocity_m_s=bad), refine=False)
+    row = ml.build_table("instant", dict(grid, velocity_m_s=[2]), refine=False)[0]
+    assert row["drag_n_per_m"] == 0.5 * RHO * 2**2
+
+
+@pytest.mark.parametrize("case", [None, True, "", "unknown", []])
+def test_unknown_coefficient_case(case):
+    with pytest.raises(ValueError, match="case"):
+        ml.coeff_cell(1, 1, 1, case=case)
+
+
+def test_deep_water_slab():
+    # Uniform current. For kd >> 1, omega = sigma + U sigma^2/g.
+    state = ml.wave_state(0.008, 1, 2000, 1)
+    assert state["v_i"] == pytest.approx(1)
+    assert state["t_app"] == pytest.approx((1 + math.sqrt(1 + 8 * math.pi / G)) / 2)
+
+
+def test_short_wave_depth_integration():
+    # Airy at kd > 300. Integral of exp(2kz) is 1/(2k) to machine precision.
+    # At the crest Wheeler stretching multiplies the integral by (d+a)/d.
+    a, d = 0.015, 2000
+    shear = RHO * G * a**2 / 4 * (1 + a / d) / 1000
+    member = ml.member_cell(2 * a, 2, d)
+    pile = ml.pile_cell(2 * a, 2, d, 0.5, cd=1, cm=0)
+    assert member["drag_shear_kn"] == pytest.approx(shear, rel=1e-8)
+    assert pile["member_shear_kn"] == pytest.approx(0.5 * shear, rel=1e-8)
+
+
+@pytest.mark.parametrize("diameter, velocity, accel", [(1, 0.3, -0.08), (0.8, 0.1, -0.00925)])
+def test_instant_lookup_preserves_force_direction(diameter, velocity, accel):
+    grid = dict(diameter_m=[0.6, 1], velocity_m_s=[0.1, 0.5], acceleration_m_s2=[-0.1, 0],
+                cd=[1.2], cm=[1], cl=[0.9])
+    table = ml.build_table("instant", grid, refine=False)
+    point = dict(diameter_m=diameter, velocity_m_s=velocity, acceleration_m_s2=accel,
+                 cd=1.2, cm=1, cl=0.9)
+    result = ml.lookup_load(table, ["total_n_per_m"], **point)
+    drag = 0.5 * RHO * 1.2 * diameter * velocity * abs(velocity)
+    inertia = RHO * math.pi / 4 * diameter**2 * accel
+    assert result.trusted
+    assert result.values == pytest.approx({"total_n_per_m": drag + inertia})
+
+
+def test_very_short_wave_uses_depth_panels():
+    # kd = 67,631 at T = 0.5 s, d = 4200 m. Deep-water Airy crest drag with
+    # Wheeler stretching is rho g D a^2 / 4 (1 + a/d) = 0.003141196318 N.
+    a, d, D = 0.005, 4200, 0.05
+    shear = RHO * G * D * a**2 / 4 * (1 + a / d)
+    assert shear == pytest.approx(0.003141196318, rel=1e-9)
+    pile = ml.pile_cell(2 * a, 0.5, d, D, cd=1, cm=0)
+    assert pile["member_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)
+    assert pile["drag_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)
+    # The published table fixes Cd = 1, Cm = 2; its drag-only column is the same case.
+    grid = dict(height_m=[2 * a], period_s=[0.5], depth_m=[d], diameter_m=[D])
+    row = ml.build_table("pile", grid, refine=False)[0]
+    assert row["drag_shear_kn"] * 1000 == pytest.approx(shear, rel=1e-8)
