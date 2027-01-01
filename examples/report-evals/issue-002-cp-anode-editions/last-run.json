@@ -2,34 +2,34 @@
  "schema_version": "1.0",
  "report_id": "issue-002-cp-anode-editions",
  "mode": "rebuild",
- "started_utc": "2026-12-19T16:11:36Z",
- "finished_utc": "2026-12-19T16:11:36Z",
- "grade": "PARTIAL",
+ "started_utc": "2027-01-01T01:36:02Z",
+ "finished_utc": "2027-01-01T01:36:03Z",
+ "grade": "FAIL",
  "pinned_commit": "b2704cad826de0548830d83239d5c409014f8172",
  "artifacts": {
-  "results.json": "4f8a3ad6478744abaf6a9c78cb436827621b486ac0ae7e5e7330a3769ed0e483",
-  "eval.py": "6386fbc4fcbadc9b1926404521c174218ffca902f2d35048b080b24f1627ceef",
-  "../evalkit.py": "e52cd0ff12cd869c4e2f55ee6a5777800a4278828d28d8fc546cc7b69efe2eb3"
+  "results.json": "4ce1e3ff7cfc0c004fb8a377a936d08ce651e082035e4bba6e819c4b7059ac85",
+  "eval.py": "ad420235a93cf41a2a5171224b00022909889eec6c107f95de26ad3518f2878e",
+  "../evalkit.py": "209d0b17a1487b351685e6a8cb677b8828f7bed7c5d93dabd58cca25c07cbfd9"
  },
- "python": "3.12.3",
+ "python": "3.12.14",
  "platform": "Linux",
  "context": {
   "revision": "candidate",
   "repo_root": "digitalmodel",
-  "repo_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
+  "repo_head": "a935e76d1d65e1ae40f4d772a65fa092bc4f51ea",
   "digitalmodel_file": "src/digitalmodel/__init__.py",
-  "digitalmodel_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
+  "digitalmodel_head": "a935e76d1d65e1ae40f4d772a65fa092bc4f51ea",
   "pipeline_mass_kg": {
    "2010": 218.111,
    "2019": 846.119
   },
   "fig4_csv": {
    "url": "https://www.aceengineer.com/assets/data/newsletter/issue-002/energy-fig4-platforms-standing.csv",
-   "path": "<tmp>/report-evals-cache/2026-12-19/energy-fig4-platforms-standing.csv",
+   "path": "<tmp>/report-evals-cache/2027-01-01/energy-fig4-platforms-standing.csv",
    "sha256": "a4990f5575243391497d49cd427d0ed3412d28844eb094d6358e39601d3f6ffd",
    "retrieved_utc": "cached"
   },
-  "artifacts_repo_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
+  "artifacts_repo_head": "a935e76d1d65e1ae40f4d772a65fa092bc4f51ea",
   "artifacts_dirty": false,
   "code_mode": "candidate"
  },
@@ -68,21 +68,21 @@
   {
    "id": "riser_b401_2005_2010_2017_anodes",
    "expected": 26,
-   "got": 26,
+   "got": 51,
    "unit": "anodes",
    "basis": "fixed",
-   "status": "MATCH",
-   "difference": "+0 (+0 %)",
+   "status": "MISMATCH",
+   "difference": "+25 (+96.2 %)",
    "note": ""
   },
   {
    "id": "riser_b401_2021_anodes",
    "expected": 25,
-   "got": 25,
+   "got": 50,
    "unit": "anodes",
    "basis": "fixed",
-   "status": "MATCH",
-   "difference": "+0 (+0 %)",
+   "status": "MISMATCH",
+   "difference": "+25 (+100 %)",
    "note": ""
   },
   {
@@ -833,7 +833,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   },
   {
    "id": "fig4_today_fixed",
@@ -843,7 +843,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   },
   {
    "id": "fig4_today_before_1993",
@@ -853,7 +853,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   },
   {
    "id": "fig4_today_before_2005",
@@ -863,7 +863,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   },
   {
    "id": "fig4_today_median_year",
@@ -873,7 +873,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   },
   {
    "id": "bsee_structures_today",
@@ -883,7 +883,7 @@
    "basis": "live",
    "status": "NOT_EVALUATED",
    "difference": "",
-   "note": "--skip-live"
+   "note": "source unavailable: URLError: <urlopen error Tunnel connection failed: 403 Forbidden>"
   }
  ]
 }
