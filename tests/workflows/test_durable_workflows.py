@@ -227,6 +227,40 @@ def test_mudmat_installation_registered_offline():
     assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
 
 
+@pytest.mark.usefixtures("unchanged_examples")
+def test_mudmat_installation_inline_api_without_defaults():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"}}
+    run = run_workflow(cfg=cfg, verify_reproducible=True)
+    assert run.status == "ok", run.warnings
+    assert run.determinism["result_hash"]
+    assert run.determinism["reproducible"]
+    assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
+
+
+def test_mudmat_installation_embedded_without_defaults(tmp_path):
+    label = "A-b_" * 16
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "meta": {"label": label, "title": "Port / starboard"}}
+    result = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)
+    assert "default" not in cfg
+    assert result["default"]["log_level"] == "INFO"
+    assert result["screening_status"] == "warning"
+    assert result["Analysis"]["file_name_for_overwrite"] == f"mudmat_installation_{label}"
+    assert (tmp_path / "results" / "mudmat_installation_summary.json").is_file()
+    assert not (tmp_path / "logs").exists()
+
+
+@pytest.mark.parametrize("embed, label", [(False, "A/B"), (True, "Port / starboard")])
+def test_mudmat_installation_refuses_filename_before_writing(embed, label, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "default": {"log_level": "INFO"}, "meta": {"label": label}}
+    with pytest.raises(ValueError, match=r"meta\.label"):
+        engine(cfg=cfg, embed=embed, root_folder=str(tmp_path), log_to_file=not embed)
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("key, value", [
     ("hs_m", 4.0), ("hs_m", None), ("hs_m", float("nan")),
     ("depth_m", 500), ("vessel", "Medium CSV"),
@@ -263,6 +297,10 @@ def test_mudmat_installation_refuses_yaml_overrides(height, tmp_path, monkeypatc
     ("Analysis.hs_m", float("nan")),
     ("Analysis.result_folder", {"hs_m": 4.0}),
     ("meta.daf_splash", 1.50),
+    ("meta.label", "A/B"),
+    ("meta.label", r"Port\starboard"),
+    ("meta.label", "A\x00B"),
+    pytest.param("meta.label", "x" * 65, id="meta.label-too-long"),
     ("notes", [{"hs_m": 4.0}]),
     ("file_management", {"flag": False, "hs_m": 4.0}),
 ])

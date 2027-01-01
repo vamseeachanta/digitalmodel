@@ -16,14 +16,24 @@ This includes `hs_m`, `default.Constants.daf_splash` and
 the API returns `status="error"` with no result hash. Neither writes a new
 screening summary.
 
-Use `default.log_level` for logging and `default.config.overwrite.output` for
-the engine's output naming. For configured runs leave `Analysis` to the engine.
-Descriptive fields such as `title` and `notes` take nonblank text at the top level or under
-`meta`. The `tags` and `references` fields also accept lists of nonblank text.
+The `default` block is optional. File, dictionary and embedded runs use
+`INFO` when `default.log_level` is omitted. Use `default.config.overwrite.output`
+to control output naming. For configured runs leave `Analysis` to the engine.
+
+The engine appends `meta.label` to log and YAML filenames. Use 1 to 64 ASCII
+letters, digits, hyphens or underscores, for example `port_starboard`.
+An invalid label stops the run before the engine creates output folders.
+Put descriptive text such as `Port / starboard` in `title` or `notes` at the
+top level or under `meta`. These fields take nonblank text. The `tags` and
+`references` fields also accept lists of nonblank text.
 
 Read `results/mudmat_installation_summary.json` beside the input for case
 counts, governing phases and phase details. Any NO_GO yields `fail`.
 Otherwise any MARGINAL yields `warning` and all GO yields `pass`.
+These decisions cover the five installation phases only. Check vessel
+weather limits separately. The catalogue values and lift factors are demo
+assumptions.
+
 An incomplete sweep raises an error. With the example settings the engine
 also writes `results/input.yml`.
 
@@ -32,8 +42,24 @@ uses the same input and output paths as the CLI. Passing the example mapping
 to `engine(cfg=...)` writes under `results/` in the working directory unless
 you set `root_folder`.
 
+For an inline API run, the same baseline needs only the selector and basename.
+
+```python
+from digitalmodel.workflow_api.runner import run_workflow
+
+run = run_workflow(cfg={
+    "basename": "mudmat_installation",
+    "mudmat_installation": {"sweep": "baseline"},
+})
+```
+
 For `engine(cfg=..., config_flag=False)`, set `Analysis.result_folder` to an
 existing directory using a nonblank path string or a `Path`. This direct call
 writes only the JSON summary. It accepts no other `Analysis` fields.
 
 Screening result. Verify with a qualified engineer before use.
+
+## Continual improvement
+
+Keep filename restrictions in sync with the configuration manager when its
+output naming rules change.

@@ -160,7 +160,9 @@ def engine(
       embeddable run path #3285's digitalmodel-bound ``run_workflow`` consumes.
 
     Mudmat installation accepts only the baseline sweep, descriptive metadata
-    and supported engine settings. With config_flag=False and embed=False,
+    and supported engine settings. The optional meta.label accepts 1 to 64 ASCII
+    letters, digits, underscores or hyphens. Logging defaults to INFO.
+    With config_flag=False and embed=False,
     supply Analysis.result_folder as a nonblank string or Path to an existing
     directory. This direct route writes only the screening summary.
     """
@@ -209,9 +211,11 @@ def engine(
                 MudmatInput.model_validate({**cfg, **cfg_argv_dict})
             if inputfile is None and not embed:
                 # configure() reloads the module defaults and drops in-memory inputs.
-                cfg = {**cfg, "default": validated.default.model_dump()}
                 root_folder = os.getcwd() if root_folder is None else root_folder
                 embed = True
+            if embed:
+                # configure_embed reads the log level even without file logging.
+                cfg = {**cfg, "default": validated.default.model_dump()}
 
     if embed:
         # ---- EMBEDDABLE RUN PATH (workspace-hub#3307; mirrors #3297) ----

@@ -28,6 +28,12 @@ _Metadata = create_model(
 )
 
 
+class _NestedMetadata(_Metadata):
+    """Only the nested label becomes part of the log and YAML filenames."""
+
+    label: str = Field(default=None, pattern=r"^[A-Za-z0-9_-]+$", max_length=64)
+
+
 class _Overwrite(BaseModel, extra="forbid", strict=True):
     output: bool = False
 
@@ -60,7 +66,7 @@ class MudmatInput(_Metadata):
     mudmat_installation: _Baseline
     Analysis: _EngineAnalysis = Field(default_factory=_EngineAnalysis)
     default: _Default = Field(default_factory=_Default)
-    meta: _Metadata = Field(default_factory=_Metadata)
+    meta: _NestedMetadata = Field(default_factory=_NestedMetadata)
     quiet: bool = False
     verbose: bool = False
     config_file: _Text = Field(default="", alias="_config_file_path")
