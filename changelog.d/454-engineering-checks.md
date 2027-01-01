@@ -1,0 +1,1 @@
+- Explicit Gmsh skin exports retain shell elements. Survey yaw checks reject incomplete coverage, uneven ping spacing and exposed crests. Flaw sweeps keep valid lengths when a length is missing. Panel stress exports reset the shell layer, require selected elements and validate direct rows before averaging.

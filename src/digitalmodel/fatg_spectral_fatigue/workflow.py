@@ -15,22 +15,22 @@ validated legacy tool.
 The screen requires the spectral peak inside the supplied band for each
 exposed state. A refined integration with shape-preserving cubic (PCHIP)
 RAO interpolation checks grid sensitivity: it starts at 16 subdivisions per
-interval and doubles up to 1024 until the summed absolute change of the
-sea-state damage contributions between two successive grids is within 0.1%
-of the annual damage. Summing absolute per-state changes stops errors of
-opposite sign in different sea states from cancelling in the total. The
-supplied ordinates are kept exactly. A legacy pass is withheld ("not
-established") if the refinement does not converge, if the legacy annual
-damage differs from the converged one by more than 1%, or if the converged
-life falls below the requirement. Neither grid establishes
+interval and doubles up to 1024. For each exposed state, the previous grid
+and a logarithmically spaced grid must both agree with the finer linear
+grid to within 0.1% of its damage. Both grids keep the supplied ordinates
+exactly. Both decisions must then hold for every annual damage within
+0.1% of the converged one. A legacy pass becomes "not established" if
+refinement does not converge, if legacy annual damage can differ from
+the converged one by more than 1%, or if converged life can fall below
+the requirement. The screen does not establish
 response outside the supplied band.
 
-Accepted inputs: every number must be real and finite (booleans, NumPy
-booleans, None, NaN, infinity, complex, datetime/timedelta and text are
-refused by ``digitalmodel.common.validate``); design life, DFF factor, Hs,
-Tz and a custom S-N intercept and slope positive; spreading weights and RAO
-ordinates non-negative; RAO frequencies strictly increasing and covering the
-spectral peak of every exposed sea state.
+All numeric inputs must be finite real values without masked entries.
+Design life, Hs, Tz and custom S-N parameters must be positive, with DFF
+at least one. Occurrences lie in [0, 1] with a positive total up to 1.001.
+Spreading weights are non-negative and sum to one within 0.001. Supply
+matching lists of at least two non-negative RAO ordinates and strictly
+increasing positive frequencies covering every exposed spectral peak.
 
 Config schema (YAML basename ``fatg_spectral_fatigue``)::
 
@@ -70,7 +70,6 @@ from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
     fatg_annual_damage,
-    validate_occurrence,
     validate_occurrences,
     validate_spreading,
 )
@@ -80,6 +79,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def router(cfg: dict) -> dict:
+    """Screen a configuration mapping with the numeric domains stated above."""
     settings = cfg.get("fatg_spectral_fatigue") or {}
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
@@ -102,14 +102,15 @@ def router(cfg: dict) -> dict:
         )
 
     result = integrate(omega, stress_rao)
-    refined, refined_converged = _converged_refinement(integrate, omega, stress_rao)
-    grid_agrees = abs(result.annual_damage / refined.annual_damage - 1) <= GRID_TOLERANCE
     fatigue_life_years = result.fatigue_life_years
     margin = fatigue_life_years / required_years
     screening_status = "pass" if within_limit(1.0, margin) else "fail"
-    if screening_status == "pass" and (
-        not refined_converged or not grid_agrees or not within_limit(required_years, refined.fatigue_life_years)
-    ):
+
+    refined, refined_converged = _converged_refinement(integrate, omega, stress_rao)
+    grid_agrees, life_clears = _refined_decisions(
+        result.annual_damage, refined.annual_damage, required_years
+    )
+    if screening_status == "pass" and (not refined_converged or not grid_agrees or not life_clears):
         screening_status = "not established"
 
     rows = [
@@ -161,24 +162,38 @@ def router(cfg: dict) -> dict:
 
 
 GRID_TOLERANCE = 0.01  # coarse against converged refined annual damage
-CONVERGENCE_TOLERANCE = 0.001  # successive halvings of the refined step
+CONVERGENCE_TOLERANCE = 0.001  # relative damage difference per exposed state
 MIN_SUBDIVISIONS = 16
 MAX_SUBDIVISIONS = 1024
 
 
 def _refined_response(
-    omega: list[float], stress_rao: list[float], subdivisions: int
+    omega: list[float], stress_rao: list[float], subdivisions: int, *, spacing: str = "linear"
 ) -> tuple[list[float], list[float]]:
     """Grid with ``subdivisions`` steps per RAO interval and its PCHIP response.
+
+    Accept matching finite vectors of at least two strictly increasing positive
+    frequencies and non-negative stresses, a positive whole subdivision count
+    and either linear or logarithmic spacing in frequency.
 
     The supplied ordinates are kept exactly at the supplied frequencies. PCHIP
     is monotone on each interval, so every interpolated ordinate is clipped to
     the interval's supplied end values; this only removes rounding (for
     example ``-4.5e-14`` beside a supplied zero).
     """
-    x = np.asarray(omega, dtype=float)
-    y = np.asarray(stress_rao, dtype=float)
-    grid = np.linspace(x[:-1], x[1:], subdivisions, endpoint=False, axis=1)
+    x = _v.finite_values("omega", omega)
+    y = _v.non_negative_values("stress_rao", stress_rao)
+    if x.ndim != 1 or x.size < 2 or x.shape != y.shape:
+        raise ValueError("omega and stress_rao must be matching vectors of length >= 2")
+    if x[0] <= 0 or np.any(x[1:] <= x[:-1]):
+        raise ValueError("omega must be positive and strictly increasing")
+    count = _v.positive("subdivisions", subdivisions)
+    if not count.is_integer():
+        raise ValueError("subdivisions must be a whole number")
+    if not isinstance(spacing, str) or spacing not in ("linear", "logarithmic"):
+        raise ValueError("spacing must be linear or logarithmic")
+    sample = np.linspace if spacing == "linear" else np.geomspace
+    grid = sample(x[:-1], x[1:], int(count), endpoint=False, axis=1)
     values = PchipInterpolator(x, y)(grid)
     values = np.clip(values, np.minimum(y[:-1], y[1:])[:, None],
                      np.maximum(y[:-1], y[1:])[:, None])
@@ -189,39 +204,64 @@ def _refined_response(
 
 
 def _contribution_change(trial, reference) -> float:
-    """Summed absolute change of sea-state damages, relative to ``reference``.
-
-    ``sum_i |d_i(trial) - d_i(reference)| / D(reference)``. A total-only
-    comparison lets errors of opposite sign in two sea states cancel; this
-    measure bounds every state's change and is never below the relative
-    change of the total. Both results come from the same sea-state list, so
-    the contributions pair by index; ``D(reference)`` is positive because
-    ``fatg_annual_damage`` refuses a zero total.
-    """
-    change = math.fsum(
-        abs(a.damage_per_year - b.damage_per_year)
-        for a, b in zip(trial.sea_states, reference.sea_states, strict=True)
-    )
-    return change / reference.annual_damage
+    """Largest relative damage change across exposed states on successive grids."""
+    largest = 0.0
+    for a, b in zip(trial.sea_states, reference.sea_states, strict=True):
+        if not b.occurrence:
+            continue
+        if b.damage_per_year == 0:
+            return math.inf
+        change = abs(a.damage_per_year - b.damage_per_year) / b.damage_per_year
+        if not math.isfinite(change):
+            return math.inf
+        largest = max(largest, change)
+    return largest
 
 
 def _converged_refinement(integrate, omega, stress_rao):
-    """Refined integration halved until every sea-state damage settles.
+    """Refine until every exposed state's damage settles on both grids.
 
-    Starts at 16 subdivisions per RAO interval and doubles up to 1024. Returns
-    the finest result and the subdivision count at which two successive
-    results agreed within 0.1% by :func:`_contribution_change`, or 0 when
-    they never did.
+    The callable integrates matching vectors of increasing positive frequencies
+    and non-negative stresses (at least two finite real pairs) for a fixed
+    scatter table. Return the finest linear result and its subdivision count,
+    or zero for an unresolved count.
     """
     subdivisions = MIN_SUBDIVISIONS
-    previous = integrate(*_refined_response(omega, stress_rao, subdivisions))
+    current = integrate(*_refined_response(omega, stress_rao, subdivisions))
     while subdivisions < MAX_SUBDIVISIONS:
+        previous = current
         subdivisions *= 2
         current = integrate(*_refined_response(omega, stress_rao, subdivisions))
-        if _contribution_change(previous, current) <= CONVERGENCE_TOLERANCE:
+        if _contribution_change(previous, current) > CONVERGENCE_TOLERANCE:
+            continue
+        # Nested grids can miss the same narrow peak. Geometric spacing
+        # samples the low-frequency end of wide intervals more densely.
+        check = integrate(
+            *_refined_response(omega, stress_rao, subdivisions, spacing="logarithmic")
+        )
+        if _contribution_change(check, current) <= CONVERGENCE_TOLERANCE:
             return current, subdivisions
-        previous = current
-    return previous, 0
+    return current, 0
+
+
+def _refined_decisions(legacy_damage, refined_damage, required_years) -> tuple[bool, bool]:
+    """Decide legacy agreement and life over the refined damage's accuracy band.
+
+    Accept a finite non-negative legacy annual damage, a finite positive refined
+    annual damage and a finite positive required life. Convergence settles each
+    state's damage to ``CONVERGENCE_TOLERANCE``; observed grid changes do not
+    bound the true error, so both decisions must hold for every damage in
+    ``refined_damage * (1 +/- CONVERGENCE_TOLERANCE)``. Return
+    ``(legacy damage within GRID_TOLERANCE, life reaches the requirement)``.
+    """
+    legacy = _v.non_negative("legacy_damage", legacy_damage)
+    refined = _v.positive("refined_damage", refined_damage)
+    required = _v.positive("required_years", required_years)
+    band = (refined * (1 - CONVERGENCE_TOLERANCE), refined * (1 + CONVERGENCE_TOLERANCE))
+    # |legacy / d - 1| is monotone on each side of d = legacy, so the band
+    # edges give its largest value.
+    agrees = all(within_limit(abs(legacy / d - 1), GRID_TOLERANCE) for d in band)
+    return agrees, within_limit(required, 1 / band[1])
 
 
 def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float]:
@@ -297,17 +337,23 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
 
 
 def _occurrence_fraction(item: dict[str, Any], label: str, n_states: int) -> float:
-    """Fraction of the year in one sea state under the FATG exposure cap.
+    """Read a finite fraction in [0, 1] from a labelled sea-state mapping.
 
-    An omitted fraction means a full year and is allowed only for a single
-    sea state; a multi-state table needs every fraction stated.
+    The number of states is a positive integer. Only a single-state table
+    may omit the fraction, in which case it means a full year.
     """
+    n_states = _v.positive("n_states", n_states)
+    if not n_states.is_integer():
+        raise ValueError("n_states must be a whole number")
     name = f"fatg_spectral_fatigue {label}.occurrence_fraction"
     if "occurrence_fraction" not in item:
         if n_states == 1:
             return 1.0
         raise ValueError(f"{name} is required when there is more than one sea state")
-    return validate_occurrence(item["occurrence_fraction"], name)
+    try:
+        return _v.in_range(name, item["occurrence_fraction"], 0, 1)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _positive_float(

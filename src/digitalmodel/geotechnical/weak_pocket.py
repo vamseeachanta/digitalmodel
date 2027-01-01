@@ -150,27 +150,37 @@ def _curve(layers, area, pocket, factor):
     return tuple(points)
 
 
+def _same_load(a, b):
+    """Allow roundoff in strength interpolation, reduction and area scaling."""
+    return math.isclose(a, b, rel_tol=1e-14)
+
+
 def _equilibrium(curve, load, start=0):
     """First upward intersection, following a descending peak at exact equality.
 
     A vertical strength recovery crosses the load at its boundary depth. None
     means no support within the supplied profile; extrapolation is prohibited.
     """
-    if start == 0 and load < curve[0].load_kn:
+    def reaction(index):
+        value = curve[index].load_kn
+        return load if _same_load(value, load) else value
+
+    if start == 0 and load < reaction(0):
         return curve[0].depth_m
 
     def descends_after(index):
-        while index + 1 < len(curve) and curve[index + 1].load_kn == load:
+        while index + 1 < len(curve) and reaction(index + 1) == load:
             index += 1
-        return index + 1 < len(curve) and curve[index + 1].load_kn < load
+        return index + 1 < len(curve) and reaction(index + 1) < load
 
     for index in range(start, len(curve) - 1):
         a, b = curve[index:index + 2]
-        if b.load_kn > a.load_kn and a.load_kn <= load <= b.load_kn:
-            if load == b.load_kn and descends_after(index + 1):
+        low, high = reaction(index), reaction(index + 1)
+        if high > low and low <= load <= high:
+            if load == high and descends_after(index + 1):
                 continue
-            return a.depth_m + (b.depth_m - a.depth_m) * (load - a.load_kn) / (b.load_kn - a.load_kn)
-        if load == a.load_kn == b.load_kn and not descends_after(index + 1):
+            return a.depth_m + (b.depth_m - a.depth_m) * (load - low) / (high - low)
+        if load == low == high and not descends_after(index + 1):
             return a.depth_m
     return None
 
@@ -179,7 +189,7 @@ def _reaction(name, load, baseline, curve, drops, rate):
     """Compare static intersections and indicate the first reachable drop."""
     original = _equilibrium(baseline, load)
     reduced = _equilibrium(curve, load)
-    reachable = [i for i in drops if load >= curve[i].load_kn
+    reachable = [i for i in drops if (load >= curve[i].load_kn or _same_load(load, curve[i].load_kn))
                  and (reduced is None or reduced >= curve[i].depth_m)]
     indication = None
     if reachable:
@@ -234,7 +244,8 @@ def weak_pocket_sensitivity(
     cases = []
     for factor in pocket.strength_factors:
         curve = _curve(layers, area_m2, pocket, factor)
-        drops = [i for i, (a, b) in enumerate(zip(curve, curve[1:])) if b.load_kn < a.load_kn]
+        drops = [i for i, (a, b) in enumerate(zip(curve, curve[1:]))
+                 if b.load_kn < a.load_kn and not _same_load(a.load_kn, b.load_kn)]
         reactions = tuple(_reaction(name, load, baseline, curve, drops, assumed_settlement_rate_m_s)
                           for name, load in (('preload', preload_kn), ('storm', storm_kn)))
         cases.append(PocketCase(factor, bool(drops), curve, reactions))

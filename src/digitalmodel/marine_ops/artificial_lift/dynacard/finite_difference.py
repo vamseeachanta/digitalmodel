@@ -1,28 +1,28 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-# ABOUTME: Time-domain finite difference solver for sucker rod wave equation.
+# ABOUTME: Finite difference solver for the sucker rod wave equation.
 # ABOUTME: Provides comparison against Gibbs analytical solver for validation.
 
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
+from digitalmodel.common import validate
+from .exceptions import PhysicsError
 from .solver_guards import annotate_results, validate_stroke
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
-    RodSection
 )
 
 
 class FiniteDifferenceSolver:
     """
-    Time-domain finite difference solver for the sucker rod wave equation.
+    Finite difference solver for the sucker rod wave equation.
     Ported from the legacy implementation in an operator's well-management system.
 
-    Solves: rho * A * u_tt = E * A * u_xx - c * u_t + F_gravity + F_friction
-
-    Uses explicit finite difference scheme marching from surface (x=0)
-    to pump (x=L) at each time step.
+    For one undamped section, march in space for each sampled harmonic.
+    Aliased frequencies and peaks between samples remain unresolved.
+    Other cases retain the legacy time stencil.
     """
 
     def __init__(self, context: DynacardAnalysisContext):
@@ -40,17 +40,149 @@ class FiniteDifferenceSolver:
         self.fluid_damping: Optional[Tuple[float, float]] = None  # (upstroke, downstroke)
         self.remove_jumps: bool = True
         self.include_gravity: bool = True
-        self.savgol_window: int = 21
+        self.savgol_window: Optional[int] = None
         self.savgol_polyorder: int = 5
 
     def solve(self) -> AnalysisResults:
         """
-        Execute the finite difference solution.
-        Returns downhole card position and load.
+        Return downhole position and load for paired finite real measurements
+        (inches and lbf). Section damping and the optional up/down damping pair
+        must be finite and nonnegative. A single undamped rod uses one uniformly
+        sampled cycle. Damped or tapered rods retain the legacy 21-point filter.
         """
-        # Extract surface card data
-        u_surf = np.array(self.ctx.surface_card.position)
-        f_surf = np.array(self.ctx.surface_card.load)
+        self.results = AnalysisResults()
+        u_surf = self.ctx.surface_card.position
+        f_surf = self.ctx.surface_card.load
+        damping = [
+            validate.non_negative("damping_factor", rod.damping_factor)
+            for rod in self.ctx.rod_string
+        ]
+        fluid = self.fluid_damping
+        if fluid is not None:
+            fluid = validate.non_negative_values("fluid_damping", fluid)
+            if fluid.shape != (2,):
+                raise ValueError("fluid_damping needs an upstroke and a downstroke value")
+        uniform = (
+            len(damping) == 1 and damping[0] == 0
+            and (fluid is None or not fluid.any())
+        )
+        if uniform:
+            U_dh, F_dh = self._uniform_card(u_surf, f_surf)
+        else:
+            u_surf = validate.finite_values("position", u_surf)
+            f_surf = validate.finite_values("load", f_surf)
+            validate_stroke(u_surf, u_surf, f_surf, "finite_difference")
+            U_dh, F_dh = self._legacy_card(u_surf, f_surf)
+            self.results.buckling_detected = bool(np.min(F_dh) < -500)
+
+        # Normalize position to start at 0
+        U_dh = U_dh - np.min(U_dh)
+
+        validate_stroke(u_surf, U_dh, F_dh, "finite_difference")
+
+        # Store results
+        self.results.downhole_card = CardData(
+            position=U_dh.tolist(),
+            load=F_dh.tolist()
+        )
+        self.results.peak_polished_rod_load = float(np.max(f_surf))
+        self.results.minimum_polished_rod_load = float(np.min(f_surf))
+        self.results.ctx = self.ctx
+        self.results.solver_method = "finite_difference"
+
+        return annotate_results(self.results, self.ctx, "finite_difference")
+
+    def _uniform_card(self, position, load):
+        """March one undamped bar over at least three paired finite samples.
+
+        Position (in) and load (lbf) are equal-length, one-dimensional
+        arrays spanning one uniformly sampled period. With fd_sampling set
+        to endpoint_exclusive (default), every pair is a distinct phase.
+        With endpoint_inclusive, the final pair repeats the first phase.
+        At least three pairs must remain after excluding that endpoint.
+        Stroke rate, rod properties and dry line weight must be positive,
+        fluid density nonnegative and node count integral and at least two.
+        A nonzero filter window and its smaller polynomial order must be
+        nonnegative integers. None or zero disables the window.
+        """
+        position = validate.finite_values("position", position)
+        load = validate.finite_values("load", load)
+        validate_stroke(position, position, load, "finite_difference")
+        # Equal measurements can occur at distinct phases. Only the
+        # acquisition convention tells us whether the final phase repeats.
+        sampling = self.ctx.calc_params.fd_sampling
+        if not isinstance(sampling, str) or sampling not in (
+            "endpoint_exclusive", "endpoint_inclusive"
+        ):
+            raise ValueError("fd_sampling must be endpoint_exclusive or endpoint_inclusive")
+        closed = sampling == "endpoint_inclusive"
+        if closed:
+            position, load = position[:-1], load[:-1]
+            validate_stroke(position, position, load, "finite_difference")
+
+        rod = self.ctx.rod_string[0]
+        spm = validate.positive("spm", self.ctx.spm)
+        modulus = validate.positive("modulus_of_elasticity", rod.modulus_of_elasticity)
+        density = validate.positive("density", rod.density)
+        diameter = validate.positive("diameter", rod.diameter)
+        length = validate.positive("length", rod.length)
+        weight = validate.positive("weight_per_foot", rod.weight_per_foot)
+        fluid_density = validate.non_negative("fluid_density", self.ctx.fluid_density)
+        area = np.pi * diameter**2 / 4
+        ea = modulus * area
+        if self.include_gravity:
+            load = load - length * (weight - fluid_density * area / 144)
+
+        nodes = validate.positive("num_nodes", self.num_nodes)
+        if not nodes.is_integer():
+            raise ValueError("num_nodes must be an integer")
+        if nodes < 2:
+            raise PhysicsError("num_nodes must be at least two", solver="finite_difference")
+        dx = length * 12 / (nodes - 1)
+        # Bower, Applied Mechanics of Solids §4.3.3. Convert lb/ft³ to
+        # lbf s²/in⁴ for c² = E/rho. Keep the supported grid range k dx < 2.
+        speed = np.sqrt(modulus * 1728 * 386.088 / density)
+        omega = 2 * np.pi * np.fft.rfftfreq(len(load), d=60 / spm / len(load))
+        k = omega / speed
+        phase = k * dx
+        if phase[-1] >= 2:
+            raise PhysicsError(
+                "Increase num_nodes to resolve the highest frequency",
+                solver="finite_difference",
+                details={"num_nodes": int(nodes), "max_k_dx": float(phase[-1])},
+            )
+
+        # Fit the centered differences to u'' = -k²u and F = EA u'.
+        # Splitting the force update across the two ends of a cell gives
+        # u[j+1] + u[j-1] = 2 cos(phase) u[j], since
+        # sin(phase) tan(phase/2) = 1 - cos(phase). The DC limits are
+        # zero force change and compliance dx/EA. March force explicitly
+        # to avoid subtracting nearly equal displacements on fine grids.
+        half_stiffness = ea * k * np.tan(phase / 2)
+        compliance = dx * np.sinc(phase / np.pi) / ea
+        u = -np.fft.rfft(position)
+        f = np.fft.rfft(load)
+        for _ in range(int(nodes) - 1):
+            f -= half_stiffness * u
+            u += compliance * f
+            f -= half_stiffness * u
+        travel = -np.fft.irfft(u, n=len(load))
+        force = np.fft.irfft(f, n=len(load))
+
+        buckling = bool(np.min(force) < -500)
+        if self.savgol_window is not None:
+            window = validate.non_negative("savgol_window", self.savgol_window)
+            order = validate.non_negative("savgol_polyorder", self.savgol_polyorder)
+            if not window.is_integer() or not order.is_integer() or (window and order >= window):
+                raise ValueError("savgol_window and savgol_polyorder need integers with order < window")
+            if window:
+                force = savgol_filter(force, int(window), int(order), mode="wrap")
+        self.results.buckling_detected = buckling
+        if closed:
+            return np.append(travel, travel[0]), np.append(force, force[0])
+        return travel, force
+
+    def _legacy_card(self, u_surf, f_surf):
         Nt = len(u_surf)
 
         # Rod string properties
@@ -155,30 +287,14 @@ class FiniteDifferenceSolver:
         buoyant_at_pump = buoyant_weight_total
         F_dh = F_dh + buoyant_at_pump
 
-        # Apply smoothing filter
-        if self.savgol_window > 0 and Nt > self.savgol_window:
-            F_dh = savgol_filter(F_dh, self.savgol_window, self.savgol_polyorder)
+        # Preserve the original smoothing default for tapered or damped rods.
+        window = 21 if self.savgol_window is None else self.savgol_window
+        if window > 0 and Nt > window:
+            F_dh = savgol_filter(F_dh, window, self.savgol_polyorder)
 
-        # Ensure continuity (periodic)
         F_dh[Nt - 1] = F_dh[0]
         U_dh[Nt - 1] = U_dh[0]
-
-        # Normalize position to start at 0
-        U_dh = U_dh - np.min(U_dh)
-
-        validate_stroke(u_surf, U_dh, F_dh, "finite_difference")
-
-        # Store results
-        self.results.downhole_card = CardData(
-            position=U_dh.tolist(),
-            load=F_dh.tolist()
-        )
-        self.results.peak_polished_rod_load = float(np.max(f_surf))
-        self.results.minimum_polished_rod_load = float(np.min(f_surf))
-        self.results.ctx = self.ctx
-        self.results.solver_method = "finite_difference"
-
-        return annotate_results(self.results, self.ctx, "finite_difference")
+        return U_dh, F_dh
 
     def _build_rod_properties(self, x: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """
@@ -213,12 +329,7 @@ class FiniteDifferenceSolver:
         return E, A, rho, c
 
     def detect_buckling(self) -> bool:
-        """Detect rod buckling from downhole card."""
-        if self.results.downhole_card is None:
-            return False
-        loads = np.array(self.results.downhole_card.load)
-        if np.min(loads) < -500:
-            self.results.buckling_detected = True
+        """Return the latest compression screen, independent of display filtering on uniform rods."""
         return self.results.buckling_detected
 
 

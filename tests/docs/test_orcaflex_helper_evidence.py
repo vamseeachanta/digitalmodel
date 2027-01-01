@@ -760,7 +760,27 @@ def _module_names(source, package, here):
     return _imported_modules(source, package) | named, missed
 
 
-def _test_status(modules, start, read=None):
+REPOSITORY_ROOTS = ("tests", "scripts")
+
+
+def _repository_files(parts, read, is_dir):
+    """Repository files that importing the dotted name parts runs: each parent
+    package __init__.py and the first module file reached (deeper parts are
+    attributes). None when the name reaches neither a module file nor, in full,
+    a directory (a package or namespace package)."""
+    files, exists = [], (lambda p: read is not None and read(p) is not None)
+    for k in range(1, len(parts) + 1):
+        stem = "/".join(parts[:k])
+        if exists(f"{stem}/__init__.py"):
+            files.append(f"path:{stem}/__init__.py")
+        if exists(f"{stem}.py"):
+            return files + [f"path:{stem}.py"]
+        if not (is_dir and is_dir(stem)) and not exists(f"{stem}/__init__.py"):
+            return None
+    return files
+
+
+def _test_status(modules, start, read=None, is_dir=None):
     """Statuses of a test module from its whole import chain: static imports
     and by-name or by-path loads with a resolvable name, followed through every
     digitalmodel module, parent package and loaded file. 'interface-dependent'
@@ -771,7 +791,9 @@ def _test_status(modules, start, read=None):
     path that cannot be read; else 'offline'. Unresolvable loads inside package
     modules (lazy __getattr__ registries) are not traced. A 'path:<p>' module
     missing from modules is read with read(p); any other name missing from
-    modules raises KeyError."""
+    modules raises KeyError. A tests.* or scripts.* name is followed to its
+    repository files (_repository_files, directories tested with is_dir) and is
+    'untraced' when it matches none."""
     found, seen, stack, untraced = set(), set(), [start], False
     while stack:
         current = stack.pop()
@@ -806,6 +828,10 @@ def _test_status(modules, start, read=None):
             elif parts[0] == "digitalmodel":
                 prefixes = (".".join(parts[:k]) for k in range(1, len(parts) + 1))
                 stack.extend(p for p in prefixes if p in modules)
+            elif parts[0] in REPOSITORY_ROOTS and len(parts) > 1:
+                files = _repository_files(parts, read, is_dir)
+                untraced |= files is None
+                stack.extend(files or ())
     order = ("interface-dependent", "external-service-dependent")
     return " ".join(s for s in order if s in found) or ("untraced" if untraced else "offline")
 
@@ -909,6 +935,31 @@ def test_test_file_by_name_and_path_cases(source, files, expected):
     assert _test_status(modules, "path:tests/t.py", files.get) == expected
 
 
+@pytest.mark.parametrize(
+    ("source", "files", "expected"),
+    [
+        ("from tests.h import f\n", {"tests/h.py": "import OrcFxAPI\n"}, "interface-dependent"),
+        ("from tests.pkg import helper\n",
+         {"tests/pkg/__init__.py": "", "tests/pkg/helper.py": f"from {GATE_MODULE} import x\n"},
+         "interface-dependent"),
+        ("import tests.pkg.m\n", {"tests/pkg/__init__.py": "import OrcFxAPI\n", "tests/pkg/m.py": ""},
+         "interface-dependent"),
+        ("from scripts.s import v\n", {"scripts/s.py": "import requests\n"}, "external-service-dependent"),
+        ("from tests.ns import conftest\n", {"tests/ns/conftest.py": ""}, "offline"),
+        ("from tests.ns.conftest import DATA\n", {"tests/ns/conftest.py": "DATA = 1\n"}, "offline"),
+        ("import tests.missing\n", {}, "untraced"),
+        ("import testsuite\nimport scriptsx\n", {}, "offline"),
+    ],
+)
+def test_test_file_repository_import_cases(source, files, expected):
+    """Hand-traced synthetic chains through repository modules imported as
+    tests.* or scripts.*: the file, each parent package __init__ and a namespace
+    directory are followed; a name that matches no file or directory is untraced."""
+    modules = {**BY_NAME_PACKAGE, "path:tests/t.py": (source, False)}
+    is_dir = lambda p: any(k.startswith(p + "/") for k in files)  # noqa: E731
+    assert _test_status(modules, "path:tests/t.py", files.get, is_dir) == expected
+
+
 def test_test_file_status_matches_source():
     """Each top-level OrcaFlex test file is listed once with its recomputed status."""
     page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
@@ -923,15 +974,60 @@ def test_test_file_status_matches_source():
     actual = {}
     for path in sorted(TESTS.glob("test_*.py")):
         key = f"path:{path.relative_to(ROOT).as_posix()}"
-        actual[path.name] = _test_status({**modules, key: (path.read_text(encoding="utf-8"), False)}, key, read)
+        actual[path.name] = _test_status({**modules, key: (path.read_text(encoding="utf-8"), False)}, key, read,
+                                         _is_repository_dir)
     assert actual and dict(rows) == actual
     for conftest in ("tests/conftest.py", "tests/solvers/orcaflex/conftest.py"):
         key = f"path:{conftest}"
-        status = _test_status({**modules, key: ((ROOT / conftest).read_text(encoding="utf-8"), False)}, key, read)
+        status = _test_status({**modules, key: ((ROOT / conftest).read_text(encoding="utf-8"), False)}, key, read,
+                              _is_repository_dir)
         assert status == "offline", conftest
     words = " ".join(actual.values()).split()
     counts = [words.count(s) for s in ("offline", "untraced", "interface-dependent", "external-service-dependent")]
     summary = re.search(r"Test file counts: (\d+) files; (\d+) offline, (\d+) untraced,\s+(\d+) "
+                        r"interface-dependent, (\d+) external-service-dependent", page)
+    assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
+
+
+def _is_repository_dir(relative):
+    return (ROOT / relative).is_dir()
+
+
+def _read_repository(relative):
+    path = ROOT / relative
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+SUBDIRECTORY_EXCLUDED = ("modular_generator",)  # Its 93 files are a separate slice.
+
+
+def test_subdirectory_test_file_status_matches_source():
+    """Each test file in an OrcaFlex test subdirectory, outside the excluded
+    folders, is listed once with its recomputed status and counts; every conftest
+    file pytest loads for them stays offline."""
+    page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-sub-test-file="([^"]+)" data-test-status="([^"]+)"', page)
+    assert len(rows) == len({name for name, _ in rows})
+    modules = _package_modules(ROOT / "src")
+
+    def status(path):
+        key = f"path:{path.relative_to(ROOT).as_posix()}"
+        return _test_status({**modules, key: (path.read_text(encoding="utf-8"), False)}, key,
+                            _read_repository, _is_repository_dir)
+
+    actual, conftests = {}, set()
+    for path in sorted(TESTS.glob("*/**/test_*.py")):
+        relative = path.relative_to(TESTS)
+        if relative.parts[0] in SUBDIRECTORY_EXCLUDED:
+            continue
+        actual[relative.as_posix()] = status(path)
+        for parent in list(path.parents)[: len(relative.parts) - 1]:
+            conftests.update(parent.glob("conftest.py"))
+    assert actual and dict(rows) == actual
+    assert conftests and all(status(c) == "offline" for c in conftests)
+    words = " ".join(actual.values()).split()
+    counts = [words.count(s) for s in ("offline", "untraced", "interface-dependent", "external-service-dependent")]
+    summary = re.search(r"Subdirectory test file counts: (\d+) files; (\d+) offline, (\d+) untraced,\s+(\d+) "
                         r"interface-dependent, (\d+) external-service-dependent", page)
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
 

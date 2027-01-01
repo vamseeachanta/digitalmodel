@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength, square-plate bending and legacy stress curves",
     package=PACKAGE,
-    reviewed_revision="6154b3f8a9e6c11762e4c471678d3afa28cbd1ec",
+    reviewed_revision="a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
             + [f"tests/structural/plate_capacity/{name}.py" for name in
                ("test_elastic_buckling", "test_classical_elastic_buckling", "test_perry_robertson",
                 "test_plate_capacity_bool_inputs", "test_plate_buckling_212_rigidity")]
-            + ["src/digitalmodel/common/validate.py", "tests/structural/mesh_machine/test_supported_square.py"],
+            + ["tests/structural/mesh_machine/test_supported_square.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7844: API inventory of the closed-form core "
               "(elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel "
@@ -60,7 +60,9 @@ SPEC = kit.ReportSpec(
               "stresses outside the assumed compression range. The linear ordinate "
               "exceeds yield. Design capacity remains NOT_EVALUATED."},
              {"revision": "F", "date": "2026-12-27", "change":
-              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."}],
+              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."},
+             {"revision": "G", "date": "2026-12-28", "change":
+              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
@@ -265,8 +267,26 @@ def _refuses_bool(function):
     return True
 
 
+def require_f1_refused(data):
+    """Refuse to report F1 as fixed unless the probe in ``calculate`` passed.
+
+    Accepted domain: a mapping whose ``f1_boolean_aspect_refused`` entry is
+    exactly the Python ``True`` returned by ``_refuses_bool``. A missing entry,
+    ``False``, ``None``, NaN, ``1``, NumPy booleans and text are refused, so a
+    package that accepts a boolean aspect ratio cannot produce a report that
+    says it refuses one.
+    """
+    value = data.get("f1_boolean_aspect_refused") if hasattr(data, "get") else None
+    if value is not True:
+        raise ValueError(
+            "f1_boolean_aspect_refused must be True: the package on the import path "
+            f"accepted a boolean aspect ratio (probe result {value!r}); no report is written"
+        )
+
+
 def sections(data):
     """The ten section bodies."""
+    require_f1_refused(data)
     ss, cl = data["bending_simply_supported"], data["bending_clamped"]
     curve = data["curve_212"]
     if curve["capacity_status"] != "NOT_EVALUATED":
@@ -415,7 +435,10 @@ def sections(data):
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
-    kit.build(SPEC, data, sections(data), output_dir)
+    require_f1_refused(data)  # before any artifact is written
+    # The shared validator is a build dependency outside the reviewed package.
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
+    kit.build(build_spec, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ from __future__ import annotations
 import bisect
 import csv
 import math
+import re
 from functools import lru_cache
 from numbers import Integral
 from pathlib import Path
@@ -173,8 +174,15 @@ def _axis(name: str, value) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def _sequence(name, values):
+    if (isinstance(values, (str, bytes, bytearray)) or not hasattr(values, "__iter__")
+            or isinstance(values, np.ndarray) and values.ndim == 0):
+        raise ValueError(f"{name} needs a numeric sequence")
+    return values
+
+
 def _edges(name, values):
-    edges = [_axis(name, v) for v in values]
+    edges = [_axis(name, v) for v in _sequence(name, values)]
     if not edges or any(a >= b for a, b in zip(edges, edges[1:])):
         raise ValueError(f"{name} must be nonempty and strictly increasing")
     return edges
@@ -189,21 +197,64 @@ def _reading(name, value):
 # ---------------------------------------------------------------------------
 # Data
 # ---------------------------------------------------------------------------
-@lru_cache(maxsize=4)
-def load_series(path: Optional[str] = None) -> tuple:
-    """(time strings, Hs list, Tp list) of the hourly CSV; a missing reading is NaN."""
-    if path is not None and (not isinstance(path, (str, Path)) or not path):
+@lru_cache(maxsize=1)
+def _default_series():
+    return _read_series(SERIES_CSV)
+
+
+def load_series(path: str | Path | None = None) -> tuple:
+    """Return times, Hs and Tp from the bundled series or a CSV path. Blanks become NaN."""
+    if path is None:
+        return _default_series()
+    return _read_series(path)
+
+
+def _read_series(path: str | Path) -> tuple:
+    """Read an hourly ASCII CSV from a nonempty string or Path.
+
+    Require one column each for time_utc, hs_m and tp_s and at least one row.
+    ISO timestamps must be consecutive UTC hours. Hs and Tp must be positive
+    finite numbers or empty fields for missing readings.
+    """
+    if not isinstance(path, (str, Path)) or not path:
         raise ValueError("path must name an hourly CSV")
-    p = SERIES_CSV if path is None else Path(path)
+    with open(path, newline="", encoding="ascii") as fh:
+        try:
+            return _parse_series(csv.DictReader(fh, strict=True))
+        except csv.Error as exc:
+            # strict parsing stops an unterminated quote from eating later hours.
+            raise ValueError(f"hourly CSV is malformed: {exc}") from exc
+
+
+def _parse_series(reader) -> tuple:
     times, hs, tp = [], [], []
-    with open(p, newline="", encoding="ascii") as fh:
-        for row in csv.DictReader(fh):
-            times.append(row["time_utc"])
-            for name, values in (("hs_m", hs), ("tp_s", tp)):
-                raw = row[name]
-                values.append(math.nan if raw == "" else _axis(name, float(raw)))
+    # DictReader keeps only the last value for a repeated column name.
+    headers = reader.fieldnames or []
+    for name in ("time_utc", "hs_m", "tp_s"):
+        if headers.count(name) != 1:
+            raise ValueError(f"hourly CSV requires exactly one {name} column")
+    for row in reader:
+        # DictReader files surplus fields under None, e.g. an unquoted "1,8".
+        if None in row:
+            raise ValueError("hourly CSV row has more fields than the header")
+        stamp = row.get("time_utc")
+        # A parser can supply today's date or midnight for an incomplete stamp.
+        if not stamp or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?"
+            r"(?:Z|[+-]\d{2}:?[0-5]\d)?", stamp
+        ):
+            raise ValueError("time_utc requires an explicit date and time")
+        times.append(stamp)
+        for name, values in (("hs_m", hs), ("tp_s", tp)):
+            raw = row.get(name)
+            if raw is None:
+                raise ValueError(f"hourly CSV lacks {name}")
+            values.append(math.nan if raw == "" else _axis(name, float(raw)))
     if not times:
         raise ValueError("hourly CSV has no readings")
+    stamps = pd.to_datetime(times, utc=True, format="ISO8601", errors="coerce")
+    if stamps.hasnans or not (stamps[1:] - stamps[:-1] == pd.Timedelta(hours=1)).all():
+        raise ValueError("time_utc must give consecutive hourly timestamps")
     return tuple(times), tuple(hs), tuple(tp)
 
 
@@ -217,6 +268,7 @@ def scatter_from_series(hs: Sequence[float], tp: Sequence[float],
     """
     hs_edges = _edges("hs_edges", hs_edges)
     tp_edges = _edges("tp_edges", tp_edges)
+    hs, tp = _sequence("hs", hs), _sequence("tp", tp)
     if not len(hs) or len(hs) != len(tp):
         raise ValueError("hs and tp need equal, nonzero lengths")
     counts = [[0.0] * len(tp_edges) for _ in hs_edges]
@@ -415,7 +467,8 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     out = {}
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
-        out[axis] = [_axis(axis, x) for x in over.pop(axis, AXES[key])]
+        values = _sequence(axis, over.pop(axis, AXES[key]))
+        out[axis] = [_axis(axis, x) for x in values]
     if over:
         raise ValueError(f"unknown grid axes for {name}: {list(over)}")
     return out
@@ -771,26 +824,47 @@ def range_probes() -> list:
 # Lookup
 # ---------------------------------------------------------------------------
 def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **point: float) -> LookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses booleans and non-finite or negative inputs.
+    """Look up named columns (all by default) in a weather table.
 
-    Limits, durations and alpha must be positive; contingency may be zero.
-    NumPy scalars are accepted. The scatter tables are step functions of the
-    limits: read them at a node (a bin edge) rather than between nodes.
+    Coordinates are finite real scalars, including NumPy numbers. Limits and
+    durations are positive, contingency is nonnegative and 0 < alpha <= 1.
+    Read scatter tables at bin edges. Use the direct cell for window counts
+    between weather limits, for mean window length between height limits
+    and whenever result.trusted is false.
     """
+    if not isinstance(table, Table):
+        raise ValueError("lookup_weather needs a weather table")
+    if outputs is not None and (
+        not isinstance(outputs, Sequence) or isinstance(outputs, (str, bytes, bytearray))
+        or any(not isinstance(col, str) or not col for col in outputs)
+    ):
+        raise ValueError("outputs must be a sequence of column names")
     clean = dict(point)  # lookup also checks unknown and fixed inputs
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         clean[a] = _axis(a, point[a])
     result = lookup(table, clean, outputs)
-    # Linear interpolation across a bin step can invent a percentage even
-    # when both corners have the same 80% target flag.
-    if "scatter_name" in table.fixed and result.trusted:
-        exact = [a for a in table.inputs if clean[a] in table.axes[a]]
+    # A common pass flag does not guarantee a common start or window count.
+    # At fixed weather limits, workable hours also step with task length.
+    if result.trusted:
+        exact = {a for a in table.inputs if clean[a] in table.axes[a]}
+        # Relaxing a limit can join runs or create new ones. Neither their
+        # count nor their mean length is monotone as the height limit rises.
+        nonmonotone = {"num_viable_windows", "num_windows", "usable_window_count",
+                       "window_count", "mean_window_h"}
+        steps = nonmonotone | {"first_window_start_h", "first_window_start_strict_h",
+                               "longest_window_h", "mean_wait_h"}
+        fixed_limits = set(table.inputs) - exact <= {"duration_h", "contingency_h", "task_h"}
+        if fixed_limits:
+            steps.update(("workability_pct", "usable_window_pct"))
+        if "scatter_name" in table.fixed:
+            steps.update(c for c in result.values if c.startswith("op_") or c == "td_valid_pct")
         rows = [table[table.index[table.key(c)]] for c in result.cell
                 if all(c[a] == clean[a] for a in exact)]
         for col in result.values:
-            if col.startswith("op_") or col == "td_valid_pct":
-                if len({r[col] for r in rows}) > 1:
-                    result.flag_boundary.append(col)
+            if (col in nonmonotone and not fixed_limits) or (
+                col in steps and len({r[col] for r in rows}) > 1
+            ):
+                result.flag_boundary.append(col)
     return result

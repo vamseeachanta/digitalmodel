@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions that need no BEM solve run here; Capytaine itself
 is not imported, and native BEM results are NOT_EVALUATED.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -22,7 +23,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="4590f7e00ec1faea2282085787bf22b86edd9250",
+    reviewed_revision="ba85b4ddf9061487e6171899ac099076a17f5086",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -44,11 +45,19 @@ SPEC = kit.ReportSpec(
               "Distinguish four band edges from two centres and pair flags by natural period "
               "after JSON reload. Correct property access and check tolerances. Reject malformed "
               "synthetic inputs and invalid results. Computed values are unchanged."},
-             {"revision": "E", "date": "2026-12-27", "change":
-              "Refresh the reviewed source after corrections to motion units, "
+             {"revision": "E", "date": "2026-12-30", "change":
+              "Reviewed revision rebound from the pre-squash branch commit 8d7cb738, which "
+              "is not a commit of main, to its squash commit ba85b4dd on main (#9588). "
+              "All 17 bound sources have the same bytes at both commits; no computed "
+              "value changed."},
+             {"revision": "F", "date": "2027-01-01", "change":
+              "Correct the knowledge pack's mesh loader description and the checks cited "
+              "for damping, lid elevation and table headings. Computed results are unchanged."},
+             {"revision": "G", "date": "2027-01-01", "change":
+              "Record source changes since review for motion units, "
               "coefficient ordering, lid area, wave inputs and screening checks. "
               "The worked cases retain their previous values."},
-             {"revision": "F", "date": "2026-12-28", "change":
+             {"revision": "H", "date": "2027-01-01", "change":
               "Wave validation checks for masked observations before converting "
               "periods, angular frequencies or headings. The worked results are unchanged."}],
     readme_intro=("inventories the public API of\n"
@@ -243,7 +252,8 @@ def sections(data):
         "own edges for a 6 s natural period, is fixed on main by #6845; the flags cover all four band edges and both centres. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package wraps the "
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. The knowledge pack [A] and package code "
+        "changed since review. The manifest records both versions by digest. The package wraps the "
         "open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and "
         "diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into "
         "<code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the "
@@ -343,6 +353,32 @@ def build(scratch, output_dir):
         raise ValueError("Specify an output directory other than the checkout root")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the main review reproducible after squash, as in the fatigue report.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    # Bind the reviewed bytes even in shallow checkouts without the baseline commit.
+    reviewed = {
+        f"{PACKAGE}/__init__.py": "03901c2bc43967bb4e974e1c81bb316d1e1a64d91039a6cd1c683464be146266",
+        f"{PACKAGE}/cylinder_benchmark.py": "1e463366c9f2f80c93df57a7f0a638692095bae01dc2b392657225aa851e3d67",
+        f"{PACKAGE}/cylinder_benchmark_report.py": "570358ea53af303d854ce97a93c71d1dca9534cd000a19e4d9094f3ffdddfcea",
+        f"{PACKAGE}/docs/agent-pack.md": "6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea",
+        f"{PACKAGE}/lid.py": "1f78851ce9724df8ca3b34a5ce2241e6ca449581644f8d40486fcc79c060bd26",
+        f"{PACKAGE}/manifest.yaml": "ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32",
+        f"{PACKAGE}/mean_drift.py": "c08cffd550e61ef5949dba47beb90bc8c50c9aa73f3e8d7359cfcb8f7ba67101",
+        f"{PACKAGE}/mesh_adapter.py": "6ceaac973392ec0a971e4b01994d6ad913fc65db9fc2001c31c1c18cd9015c57",
+        f"{PACKAGE}/models.py": "4c2aaf06f74f17fc24535c3bd901121d3200986a5c56fa378eea2ce660b3d329",
+        f"{PACKAGE}/rao.py": "0b1c047b1d4ba4141b575e5fea98748b75159dd0ce2dc8360bb891bc1cbad664",
+        f"{PACKAGE}/results.py": "31f2c2c9ec70b9058da541b5432cd1e929aecf9944d49280f4aa416479b92547",
+        f"{PACKAGE}/screening.py": "83d15d785f610cbe3b17586077fdf955f62275a50d8cc5d1dc15e3177b870c2e",
+        f"{PACKAGE}/screening_io.py": "f8492653967b42894093051d4e8b8481894e13e3edb43b1abf9e9d2f8a816316",
+        f"{PACKAGE}/solver.py": "14e72dba3a6f20d34264b722c526e42eda5d7fa1488d3235d0ca2ea66b4994e3",
+    }
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

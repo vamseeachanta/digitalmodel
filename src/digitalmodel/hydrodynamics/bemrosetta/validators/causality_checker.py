@@ -35,6 +35,7 @@ from typing import Optional
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction import (
     DiffractionResults,
     AddedMassSet,
@@ -203,8 +204,12 @@ class CausalityChecker(ValidatorInterface):
                 "grids do not match"
             )
             return report
-        if any(not np.isfinite(m.matrix).all() for m in am_matrices + dp_matrices):
-            report.add_error("Causality not evaluated: non-finite coefficients (NaN/Inf)")
+        # A short grid warrants a warning only if its coefficients are usable.
+        try:
+            for sample in am_matrices + dp_matrices:
+                finite_values("coefficients", sample.matrix)
+        except ValueError as exc:
+            report.add_error(f"Causality not evaluated: {exc}")
             return report
         if len(am_freqs) < MIN_KK_FREQUENCIES:
             report.add_warning(
