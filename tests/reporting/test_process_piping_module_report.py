@@ -10,6 +10,7 @@ revision E adds H14 (b31_wall_thickness.py); revision F adds H15
 (flange_rating.py) and H16 (bolting.py).
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -376,8 +377,20 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.kit.all_sources(module.SPEC))
+    current = manifest["sources"]
+    assert manifest["changed_since_review"] == [
+        "src/digitalmodel/process_piping/hydraulics.py",
+        "tests/reporting/test_process_piping_module_report.py",
+    ]
+    assert sorted(p for p in reviewed if reviewed[p] != current[p]) == manifest["changed_since_review"]
+    assert current["src/digitalmodel/process_piping/hydraulics.py"] == (
+        "1332d608d825a4db7138ceb5b740f3a2b1607726bb59a13a074999ec31f06887")
+    for path, digest in current.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, {**manifest, "sources": reviewed})
     except LookupError as error:
         pytest.skip(str(error))
 

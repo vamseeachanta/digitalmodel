@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs; no licensed text is used.
 """
+import json
 import math
 from pathlib import Path
 import sys
@@ -14,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "73710d58fa0697ae1a0b87db1e5836a78ae0955e"
+REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -146,7 +147,7 @@ def sections(data):
     ])
     return [
         f"<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives {bp['ahead_t']:.3f} t ahead [H1], the DNV 2020 utility factor at that pull is {tl['dnv_factor']:.3f} and the required towline MBL {tl['dnv_required_mbl_t']:.3f} t [H4], and a 10 000 t vessel at 0.2 m/s needs {berth['energy_kj']:.3f} kJ of fender energy [H6]. The code review found one defect class, fixed here (F1, section 8): <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Open findings F2 and F3 change no value.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The build uses updated bollard pull and fendering code. The manifest records the reviewed and current package digests separately. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Tug", "3000 kW, ASD (factor 0.0145 t/kW, astern 0.95, transverse 1.00 from constants)", "Synthetic power; module constants"),
@@ -184,6 +185,20 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    # Keep the reviewed main revision separate from this build's source bytes.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = {path: sources[path] for path in SPEC.sources}
+    reviewed.update({
+        "src/digitalmodel/tug/bollard_pull.py":
+            "cffb7e7c952d0dc61777bb53fcb3ed356bd21b977f28fd047c21ba5d5cf6942a",
+        "src/digitalmodel/tug/fendering.py":
+            "c8484a3e308d891179cbf2461b259a40debc2c867639d7ad870729bc01809415",
+    })
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(p for p in reviewed if reviewed[p] != sources[p])
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
