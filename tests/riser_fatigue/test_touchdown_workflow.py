@@ -73,3 +73,49 @@ def test_bad_counts_refused_then_knee_at_usage_limit(tmp_path, settings):
     settings["dff"] = top["scf"] = np.cumsum([0.1] * 10)[-1]
     top["wave"]["cycles"] = [np.int32(40000)]
     assert engine(cfg=cfg, config_flag=False)[NAME]["screening_status"] == "pass"
+
+
+@pytest.mark.parametrize("key, value, cycles, dff", [
+    # Corrected stress 48 MPa would give usage 0.938598 PASS against 2.712650 FAIL at SCF 1.
+    ("scf", 0.8, 10000, 10),
+    # Usage 0.868048 PASS despite a fatigue life of 23.0402 years against 25.
+    ("dff", 0.8, 40000, 1),
+    ("scf", 0.999999998, 10000, 10),
+    ("dff", 0.999999998, 40000, 1),
+])
+def test_factor_below_one_refused(tmp_path, settings, key, value, cycles, dff):
+    tdp = settings["stations"][0]
+    settings.update(stations=[tdp], dff=dff)
+    tdp["wave"]["cycles"] = [cycles]
+    (tdp if key == "scf" else settings)[key] = value
+    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": str(tmp_path),
+           "Analysis": dict(analysis_root_folder=str(tmp_path), file_name="low")}
+    with pytest.raises(ValueError, match=f"{key} must be at least 1, got"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.rglob("*.csv"))
+
+
+@pytest.mark.parametrize("key", ["scf", "dff"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.nan, None, np.ma.masked, 1 + 0j, "1",
+                                 np.timedelta64(1, "D"), np.datetime64("2026-01-01")])
+def test_factor_type_refused(tmp_path, settings, key, bad):
+    settings["stations"] = settings["stations"][:1]
+    (settings["stations"][0] if key == "scf" else settings)[key] = bad
+    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": str(tmp_path),
+           "Analysis": dict(analysis_root_folder=str(tmp_path), file_name="bad")}
+    with pytest.raises((TypeError, ValueError), match=key):
+        engine(cfg=cfg, config_flag=False)
+
+
+def test_factor_at_one_within_tolerance(tmp_path, settings):
+    tdp = settings["stations"][0]
+    settings.update(stations=[tdp], dff=0.999999999)
+    tdp.update(scf=np.float32(1))
+    tdp["wave"]["cycles"] = [np.int32(10000)]
+    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": str(tmp_path),
+           "Analysis": dict(analysis_root_folder=str(tmp_path), file_name="one")}
+    result = engine(cfg=cfg, config_flag=False)[NAME]
+    assert result["dff"] == 1.0
+    critical = pd.read_csv(result["summary_csv"]).iloc[-1]
+    # Same station at DFF 1: 25 * 10000 * 60**3 / 10**11.299 = 0.271265.
+    assert float(critical["usage_factor"]) == pytest.approx(25 * 10000 * 60**3 / 10**11.299, rel=1e-6)

@@ -44,7 +44,9 @@ def router(cfg: dict) -> dict:
         raise ValueError("sn_curve requires curve, environment and basis")
     life = validate.positive("design_life_years", settings.get("design_life_years"))
     dff = validate.positive("dff", settings.get("dff"))
-    dff = 1.0 if isclose(dff, 1, rel_tol=1e-9) and dff < 1 else dff
+    if dff < 1 and not isclose(dff, 1, rel_tol=1e-9):
+        raise ValueError(f"dff must be at least 1, got {dff!r}")
+    dff = 1.0 if dff < 1 else dff
     stations, sources = [], {}
     for row in settings["stations"]:
         if not isinstance(row, dict) or not isinstance(row.get("wave"), dict):
@@ -63,7 +65,9 @@ def router(cfg: dict) -> dict:
         if not isclose(recorded, period, rel_tol=1e-9):
             raise ValueError("histogram_basis period must match histogram_period_years")
         scf = validate.positive("scf", row.get("scf"))
-        scf = 1.0 if isclose(scf, 1, rel_tol=1e-9) and scf < 1 else scf
+        if scf < 1 and not isclose(scf, 1, rel_tol=1e-9):
+            raise ValueError(f"scf must be at least 1, got {scf!r}")
+        scf = 1.0 if scf < 1 else scf
         inp = TouchdownFatigueInput(
             section=RiserSection(validate.positive("outer_diameter_mm", row.get("outer_diameter_mm")),
                                  validate.positive("wall_thickness_mm", row.get("wall_thickness_mm"))),
