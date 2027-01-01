@@ -294,6 +294,7 @@ def test_duplicate_wave_period_cannot_hide_bad_heave(reverse):
 
     end = (good, bad) if reverse else (bad, good)
     report = quality(rows(0, first, peak, *end), beam)
+    assert report.overall_status == "UNKNOWN"
     assert not report.validation.is_valid
     assert any("Repeated wave coordinate" in error for error in report.validation.errors)
     assert not report.phase_checks and not report.peak_checks

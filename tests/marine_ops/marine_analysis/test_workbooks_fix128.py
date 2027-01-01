@@ -315,14 +315,23 @@ def test_ocimf_export_round_trips_through_interpolator(padded):
             ws.cell(r - 1, 2).value = "Loaded Tanker "
             ws.cell(r, 3).value = None
             ws.cell(r + 1, 1).value = None
+    else:
+        # This heading has displacement and all three wind readings but no current.
+        for r in (5, 23, 42):
+            ws.cell(r + 1, 1, 60)
+            ws.cell(r + 1, 2, .2)
     ws.parent.save("loads.xlsx")
     result = ocimf.extract_ocimf_database("loads.xlsx", "loads.csv")
     database = OCIMFDatabase("loads.csv")
     displacement = 1.02 * 300_000  # Assumed reference displacement in tonnes.
     c = database.get_coefficients(45, displacement, "Loaded Tanker")
     assert (c.CXc, c.CYc, c.CMc) == pytest.approx((.12, 1.2, .03))
+    assert database.data.heading.tolist() == [45]
     assert database.data.displacement.tolist() == [displacement]
     if not padded:
+        wind_only = result[result.heading == 60]
+        assert wind_only.displacement.tolist() == [displacement]
+        assert wind_only[["CXc", "CYc", "CMc"]].isna().all().all()
         unmatched = result[result.displacement.isna()]
         assert unmatched.set_index(["vessel_type", "heading"]).CYc.to_dict() == pytest.approx({
             ("Ballasted Tanker", 45): .4, ("Ballasted Tanker", 50): .4, ("Loaded Tanker", 50): 1.2,

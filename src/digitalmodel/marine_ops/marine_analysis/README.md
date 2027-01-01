@@ -21,6 +21,9 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 
 The quality check sorts each heading separately. It rejects repeated headings
 and repeated periods or frequencies within a heading, even for identical rows.
+Different headings can share a period. A duplicate within one heading makes
+`report.validation.is_valid` false and `report.overall_status` `UNKNOWN`.
+The report lists the input error and skips all phase and peak checks.
 An omitted heading defaults to zero degrees. Use positive periods in seconds
 or nonnegative frequencies in Hz or rad/s. Zero frequency denotes the
 long-wave limit. Supply a finite heading in degrees, a finite nonnegative
@@ -242,8 +245,10 @@ OCIMF trims vessel names and matches wind and current by vessel and heading.
 The CSV includes only rows with a positive displacement and all six finite
 coefficients. Displacement assumes 300,000 tonnes at a ratio of one.
 The extractor leaves `<output>/ocimf_database.csv` intact if no complete
-row exists or the database reader rejects the table. The Python return
-value also includes unmatched observations for inspection.
+row exists or the database reader rejects the table. The returned DataFrame
+also includes unmatched observations for inspection. A wind row without
+current readings stays out of the CSV even when it has a displacement.
+A current row without a matching wind row has no displacement.
 
 Hydro requires positive frequencies and complete finite coefficient pairs.
 Measured CSVs go to `<output>`, charts to `docs/charts/phase2/` and the HTML
