@@ -44,6 +44,15 @@ CHANGES = [{
         "column. The buckling rows refuse a workflow load that is not a finite "
         "positive real number. No stored or displayed number changes."
     ),
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Require an explicit static section, reject rigid modes and infer K = 2 for a cantilever. Correct the mode limit and round the Euler error bounds upward.",
+}, {
+    "revision": "E", "date": "2026-12-28",
+    "change": "Scale the stiffness rank check for uneven element lengths. Use the same restrained degrees of freedom for the solve and the Euler default.",
+}, {
+    "revision": "F", "date": "2026-12-29",
+    "change": "Check restraints on each beam and build the elastic stiffness from element factors, so a short element anywhere on a graded mesh keeps its accuracy. Accept YAML scientific notation for beam quantities.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -57,6 +66,7 @@ SOURCES = [
     "scripts/reports/build_structural_fe_module_report.py",
     "tests/reporting/test_structural_fe_module_report.py",
     "tests/structural/fe/test_fe_hand_calculations.py",
+    "tests/structural/fe/test_elastic_buckling_workflow.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -71,7 +81,7 @@ INVENTORY = {
     },
     "von_mises_workflow.py": {
         "router": (
-            "cfg['von_mises']: beam model; loads 'y' (transverse force [N]) or 'moment' [N·m]; fixed_nodes only.",
+            "cfg['von_mises']: beam model with section=solid_rectangle on each element; loads 'y' (transverse force [N]) or 'moment' [N·m]; fixed_nodes only.",
             "Linear static solve; max bending stress [Pa], min yield ratio sigma_y / stress [-], overstressed count, max nodal coordinate, element CSV.",
         ),
     },
@@ -149,6 +159,8 @@ def calculate():
     def vm(n, loads):
         with tempfile.TemporaryDirectory() as out:
             cfg = {"basename": "report", "von_mises": _block(n, loads, {"fixed_nodes": [0]}, out)}
+            for element in cfg["von_mises"]["elements"]:
+                element["section"] = "solid_rectangle"
             s = von_mises_workflow.router(cfg)["von_mises"]
         return _sig({k: s[k] for k in keep_vm})
 
@@ -246,8 +258,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Findings</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 2.0 m steel cantilever (solid 60 × 100 mm, E = 200 GPa) under a 1.000 kN tip force, the static workflow returns a root bending stress of {f['max_stress'] / 1e6:.3f} MPa and a tip deflection of {f['max_displacement'] * 1e3:.4f} mm. Both equal the closed-form values P L c / I = 20.000 MPa and P L³ / (3 E I) = 2.6667 mm to a relative tolerance of 1e-9 [H, T]. The yield ratio 355 / 20 = {f['min_safety_factor']:.3f} is a stress ratio, not a code utilization.</p>
-<p>The buckling workflow returns the Euler load of the fixed-free column within {100 * data['fixed_free'][-1]['euler_relative_error']:.4f} % with eight elements and of the pinned-pinned column within {100 * data['pinned_pinned'][-1]['euler_relative_error']:.4f} % [H, T].</p>
-<p>The code review found three defects in the static path, now fixed (F1 to F3). Before the fix the same workflow reported {b['stress_x_load_pa'] / 1e6:,.0f} MPa where the hand value is {b['stress_hand_pa'] / 1e6:.0f} MPa, applied a load labelled <code>y</code> as a moment, and returned a wrong deflection for an inclined member [P]. Five findings remain open (section 8).</p>
+<p>The buckling workflow returns the Euler load of the fixed-free column within {math.ceil(1e7 * data['fixed_free'][-1]['euler_relative_error']) / 1e5:.5f} % with eight elements and of the pinned-pinned column within {math.ceil(1e7 * data['pinned_pinned'][-1]['euler_relative_error']) / 1e5:.5f} % [H, T].</p>
+<p>The code review found three defects in the static path, now fixed (F1 to F3). Before the fix the same workflow reported {b['stress_x_load_pa'] / 1e6:,.0f} MPa where the hand value is {b['stress_hand_pa'] / 1e6:.0f} MPa, applied a load labelled <code>y</code> as a moment, and returned a wrong deflection for an inclined member [P]. Section 8 records the remaining limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -278,6 +290,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Euler column: fixed-free, P_cr = π² E I / (2 L)² = {pcr_ff / 1e3:.2f} kN; pinned-pinned, P_cr = π² E I / L² = {pcr_pp / 1e3:.2f} kN [H, R].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/structural/fe/test_fe_hand_calculations.py</code> asserts the worked values from closed-form expressions written out with numbers, the mesh independence of the root stress, the fixed-free Euler load and the refusals of F2 and F3. <code>tests/reporting/test_structural_fe_module_report.py</code> repeats the oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form for every value; no other solver was run.</p>
+<p>The graded cantilever test checks the first load and nodal displacements with the short element at either end. Releasing the rotation at the clamp leaves a mechanism in both cases. <code>tests/structural/fe/test_elastic_buckling_workflow.py</code> loads the base YAML with scientific notation in coordinates, density, load magnitude, axial force, mode count and Euler inputs. The same finite, sign and integer limits apply after parsing [T].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Elements</th><th>Root stress [MPa]</th><th>Tip deflection [mm]</th></tr></thead><tbody>{mesh_rows}</tbody></table>
 <p class="caption">Table 4. Cantilever under the 1 kN tip force against mesh. Hand values 20.000 MPa and 2.6667 mm.</p>
@@ -290,27 +303,30 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F1, fixed.</b> <code>BeamElement.compute_element_stresses</code> took an "axial stress" as E v1 / L, a transverse displacement divided by length, and bending from the element-mean curvature. On main f45d6ff4 a 2 m cantilever (I = 1e-6 m⁴, A = 1.2e-3 m²) under 1 kN reported {b['stress_x_load_pa'] / 1e6:,.0f} MPa; the hand value is {b['stress_hand_pa'] / 1e6:.0f} MPa [P]. Axial stress is now zero and bending uses the end moments.</li>
 <li><b>F2, fixed.</b> The solver's per-node coordinates are transverse displacement and rotation, but they were addressed as <code>x</code> and <code>y</code>. A <code>y</code> load acted as a moment: tip deflection {b['tip_y_load_m'] * 1e3:.2f} mm where a force gives {b['tip_hand_m'] * 1e3:.2f} mm [P]. The workflow now takes <code>y</code> as a transverse force and <code>moment</code> as a nodal moment, and refuses <code>x</code>. Inputs that used <code>x</code> for a transverse force are refused rather than reinterpreted.</li>
 <li><b>F3, fixed.</b> The coordinate change rotates (v, θ) as if they were (ux, uy), so an inclined member was wrong: a vertical cantilever returned {b['vertical_tip_m'] * 1e3:.2f} mm against {b['tip_hand_m'] * 1e3:.2f} mm [P]. Elements must now run along +x. <code>pinned_nodes</code> and <code>fixed_dofs</code>, which the static solver ignored, are refused by the static workflow.</li>
-<li><b>F4, open.</b> The extreme fibre 0.5 √(12 I / A) is exact only for a solid rectangle. For a tube or an I-section it is wrong; the input has no field for c or the section modulus [S].</li>
-<li><b>F5, open.</b> The Euler reference defaults to K = 1 whatever the boundary conditions; a fixed-free column with <code>euler_tolerance</code> set and no <code>effective_length_factor</code> is refused although the solver is right [S].</li>
+<li><b>F4, fixed.</b> The static workflow requires <code>section: solid_rectangle</code> on each element for the extreme fibre 0.5 √(12 I / A). Other sections are outside its scope [S].</li>
+<li><b>F5, fixed.</b> The Euler reference defaults to K = 2 when the only restrained degrees of freedom are transverse displacement and rotation at one end [E]. A <code>fixed_nodes</code> clamp, equivalent <code>fixed_dofs</code>, or a pin with rotation restrained give the same result. Other cases default to K = 1. An explicit positive <code>effective_length_factor</code> takes precedence. Reference length and factor must be finite and positive. A supplied relative tolerance must be finite and nonnegative. Each connected beam needs transverse restraint at two distinct positions or a transverse restraint and a rotation restraint. A lone pin leaves a rigid rotation. The solver writes each element stiffness as M<sub>e</sub><sup>T</sup>M<sub>e</sub> on the end rotations relative to the chord, factors the stacked rows by QR with column pivoting and solves the symmetric problem for 1/λ. A pivot at or below n·ε of the largest is refused as a singular stiffness. The assembled stiffness is not used in the solve, so a short element does not cancel against its neighbours. It returns mode shapes in nodal coordinates [S, T].</li>
 <li><b>F6, open.</b> The static workflow labels its result "von Mises" and "safety factor". With no axial or shear stress it is the bending stress and the ratio σy / σ; it is not a code utilization and carries no load or material factor [S].</li>
 <li><b>F7, open.</b> <code>max_displacement</code> is the largest nodal coordinate, so it mixes metres and radians [S].</li>
-<li><b>F8, open.</b> Only nodal loads are applied; there is no distributed load, self weight (rho is not read) or axial load path. Repeated buckling modes of a symmetric model are refused by the distinct-mode check [S].</li>
+<li><b>F8, open.</b> Only nodal loads are applied; there is no distributed load, self weight (rho is not read) or axial load path. The second computed load, when present, must strictly exceed the first. Nearly equal modes can pass because the comparison has no tolerance [S].</li>
 <li>NOT_EVALUATED: frames and inclined members, shear deformation, plastic or nonlinear behaviour, lateral-torsional and local buckling, and any code check (for example API RP 2A, AISC 360 or Eurocode 3).</li>
 </ul>
 <p>Probe for the [P] values: check out f45d6ff4 and run the cantilever of F1 with 4 elements, <code>fixed_nodes: [0]</code> and a tip load in <code>x</code> (stress), in <code>y</code> (deflection), and on nodes along the y axis (inclined member).</p>
 <h2 id="s9">9. Way forward</h2>
-<p>An extreme-fibre or section-modulus input (F4) is recommended before the stress output is used for anything other than a solid rectangle. A 3-DOF frame element would remove the +x restriction of F3. F5 and F7 are small changes that need a decision on the output names.</p>
+<p>An extreme-fibre or section-modulus input (F4) is recommended before the stress output is used for anything other than a solid rectangle. A 3-DOF frame element would remove the +x restriction of F3. F7 requires separate translation and rotation outputs.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the hand derivations in section 5.</li>
-<li>[R] S. P. Timoshenko and J. M. Gere, <i>Theory of Elastic Stability</i>, 2nd ed., McGraw-Hill, 1961, §2.1 to §2.2 (Euler column, effective length); the Euler-Bernoulli beam stiffness and cantilever deflections are standard strength-of-materials results.</li>
+<li>[E] California State University, Northridge, <a href="https://www.csun.edu/sites/default/files/EXP5.pdf#page=3">AM 317, Experiment 5, Column Behavior, p. 3</a> (fixed-free effective length 2L).</li>
+<li>[R] S. P. Timoshenko and J. M. Gere, <i>Theory of Elastic Stability</i>, 2nd ed., McGraw-Hill, 1961, §2.1 to §2.2 (section references assumed for the Euler column and effective length). The Euler-Bernoulli beam stiffness and cantilever deflections are standard strength-of-materials results.</li>
 <li>[P] Observation on <code>origin/main</code> f45d6ff4 before this change, by the probe stated in section 8.</li>
 <li>[S] Module and solver source; digests below.</li>
-<li>[T] The two test files named in section 6.</li>
+<li>[T] The tests named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">stored results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Extend the mesh checks to columns with varying flexural rigidity and independent reference solutions.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -320,8 +336,8 @@ README = """# Structural FE module report
 
 The [module report](index.html) reviews `src/digitalmodel/structural/fe`, works a
 synthetic cantilever and two Euler columns by hand and sweeps the mesh. It
-records three fixed defects (bending stress, load direction, inclined members)
-and five open findings. It is a verification report, not a code check.
+records the required solid rectangle declaration and the fixed-free Euler
+reference. Section 8 lists the remaining limits.
 
 Rebuild from the repository root:
 
@@ -333,6 +349,11 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_structural_fe_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Extend the mesh checks to columns with varying flexural rigidity and independent
+reference solutions.
 """
 
 

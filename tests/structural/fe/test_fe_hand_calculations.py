@@ -39,7 +39,8 @@ def _beam(tmp_path, loads, *, bcs=None, n=N_ELEMENTS, nodes=None):
         "von_mises": {
             "nodes": nodes,
             "elements": [
-                {"id": k, "node1": k, "node2": k + 1, "I": I, "A": A} for k in range(n)
+                {"id": k, "node1": k, "node2": k + 1, "I": I, "A": A, "section": "solid_rectangle"}
+                for k in range(n)
             ],
             "boundary_conditions": bcs or {"fixed_nodes": [0]},
             "loads": loads,

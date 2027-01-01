@@ -428,7 +428,7 @@ class GrillageBucklingAnalyzer:
         # there (documented simplification).
         trans_panel = self.transverse_panel(g)
         trans_col_res = self.panel_analyzer.column_buckling(
-            trans_panel, sigma_y, gamma_m=gamma_m
+            trans_panel, max(0.0, sigma_y), gamma_m=gamma_m
         )
         trans_col = trans_col_res.utilization
         trans_tors = 0.0

@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
     ElasticBucklingSolver,
 )
@@ -15,6 +16,7 @@ from digitalmodel.structural.fe.model_builder import (
     BEAM_MODEL_KEYS,
     MATERIAL_NOT_USED,
     BeamModel,
+    _required_float,
     build_beam_model,
     display_path,
     results_csv_path,
@@ -22,6 +24,11 @@ from digitalmodel.structural.fe.model_builder import (
 
 
 def router(cfg: dict) -> dict:
+    """Solve a straight beam under positive finite reference compression.
+
+    Supply 1 to 100 modes and, optionally, a finite nonnegative relative
+    tolerance on the Euler load. Finite real values may use YAML exponent notation.
+    """
     settings = cfg.get("elastic_buckling") or {}
     refuse_unknown_keys(
         "elastic_buckling", settings, (*BEAM_MODEL_KEYS, "axial_force", "num_modes", "reference")
@@ -36,7 +43,11 @@ def router(cfg: dict) -> dict:
         element.axial_force = axial_force
 
     solver = ElasticBucklingSolver()
-    solver.set_num_modes(int(settings.get("num_modes", 5)))
+    modes = _required_float("num_modes", settings.get("num_modes", 5))
+    modes = validate.in_range("num_modes", modes, 1, 100)
+    if not modes.is_integer():
+        raise ValueError("num_modes must be an integer")
+    solver.set_num_modes(int(modes))
     solver.set_nodes(model.nodes)
     solver.set_elements(model.elements)
     solver.set_boundary_conditions(model.boundary_conditions)
@@ -52,8 +63,10 @@ def router(cfg: dict) -> dict:
 
     euler_reference = _euler_reference_load(settings, model)
     relative_error = abs(critical_loads[0] - euler_reference) / euler_reference
-    tolerance = settings.get("reference", {}).get("euler_tolerance")
-    if tolerance is not None and relative_error > float(tolerance):
+    reference = settings.get("reference", {})
+    if "euler_tolerance" in reference and relative_error > _required_float(
+        "euler_tolerance", reference["euler_tolerance"], validate.non_negative
+    ):
         raise ValueError(
             "elastic_buckling first critical load "
             f"{critical_loads[0]:.6g} differs from Euler reference "
@@ -106,10 +119,8 @@ def _buckling_inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _reference_axial_force(settings: dict[str, Any]) -> float:
-    axial_force = float(settings.get("axial_force", 0.0))
-    if axial_force <= 0.0:
-        raise ValueError("elastic_buckling axial_force must be positive compression")
-    return axial_force
+    """Return the finite positive compression magnitude in newtons."""
+    return _required_float("elastic_buckling axial_force", settings.get("axial_force"))
 
 
 def _validate_distinct_modes(critical_loads: list[float]) -> None:
@@ -120,14 +131,34 @@ def _validate_distinct_modes(critical_loads: list[float]) -> None:
 
 
 def _euler_reference_load(settings: dict[str, Any], model: BeamModel) -> float:
+    """Euler load for positive finite E, I, length (m) and effective length factor."""
     reference = settings.get("reference", {})
-    length = float(reference.get("length", sum(element.L for element in model.elements)))
-    effective_length_factor = float(reference.get("effective_length_factor", 1.0))
-    if length <= 0.0 or effective_length_factor <= 0.0:
-        raise ValueError("Euler reference length and effective length factor must be positive")
+    if not isinstance(reference, dict):
+        raise TypeError("Euler reference must be a mapping")
+    if "length" in reference:
+        length = _required_float("Euler length", reference["length"])
+    else:
+        length = sum(validate.positive("element length", e.L) for e in model.elements)
+    if "effective_length_factor" in reference:
+        factor = _required_float("effective_length_factor", reference["effective_length_factor"])
+    else:
+        factor = _default_euler_factor(model)
 
     element = model.elements[0]
-    return math.pi**2 * element.E * element.I / (effective_length_factor * length) ** 2
+    rigidity = validate.positive("E", element.E) * validate.positive("I", element.I)
+    return math.pi**2 * rigidity / (factor * length) ** 2
+
+
+def _default_euler_factor(model: BeamModel) -> float:
+    """Infer K for a straight beam with finite coordinates and valid restraints."""
+    constrained = ElasticBucklingSolver.constrained_dof_indices(
+        model.boundary_conditions, 2 * len(model.nodes)
+    )
+    positions = {node: validate.finite("node x", xy[0]) for node, xy in model.nodes.items()}
+    for end in (min(positions, key=positions.get), max(positions, key=positions.get)):
+        if constrained == {2 * end, 2 * end + 1}:
+            return 2.0
+    return 1.0
 
 
 def _write_mode_results_csv(

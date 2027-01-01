@@ -186,3 +186,238 @@ def test_buckling_rows_accept_numpy_and_integer_loads(monkeypatch, cast):
     assert row["first_critical_load"] == 616860.0
     # |616860 - 616850.2751| / 616850.2751 = 9.7249 / 616850.2751 = 1.5765414060e-05
     assert row["euler_relative_error"] == 1.576541406e-05
+
+
+def test_one_pin_has_zero_rigid_rotation_energy(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 4, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(4, loads, {"pinned_nodes": [0]}, tmp_path)
+    block.update(axial_force=1.0, reference={"euler_tolerance": 0.01})
+    with pytest.raises(ValueError, match="rigid"):
+        elastic_buckling_workflow.router({"elastic_buckling": block})
+
+
+def test_cantilever_euler_default(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 4, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+    block.update(axial_force=1.0)
+    result = elastic_buckling_workflow.router({"elastic_buckling": block})["elastic_buckling"]
+    assert result["euler_reference_load"] == pytest.approx(math.pi**2 * EI / (2 * 2)**2)
+
+
+def test_undeclared_section_cannot_receive_rectangle_credit(tmp_path):
+    from digitalmodel.structural.fe import von_mises_workflow
+
+    loads = [{"node": 4, "direction": "y", "magnitude": -18000}]
+    block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+    for item in block["elements"]:
+        item.update(A=math.pi * 0.05**2, I=math.pi * 0.05**4 / 4)
+        item.pop("section", None)
+    # Mc/I = 366.69 MPa > 355 MPa for the 100 mm diameter solid circle.
+    with pytest.raises(ValueError, match="section"):
+        von_mises_workflow.router({"von_mises": block})
+
+
+def test_near_repeated_modes_match_report():
+    from digitalmodel.structural.fe.elastic_buckling_workflow import _validate_distinct_modes
+
+    _validate_distinct_modes([2468664.756410295, 2468664.756410299])
+    assert "Nearly equal modes can pass" in (REPORT / "index.html").read_text()
+
+
+def test_fixed_free_upper_bound():
+    page = (REPORT / "index.html").read_text()
+    bound = float(page.split("fixed-free column within ")[1].split()[0])
+    assert 100 * (616851.5459 / 616850.2751 - 1) <= bound <= 0.00021
+
+
+GRADED = {"short at x = 0": [0, *np.linspace(0.01, 100, 100)],
+          "short at x = 100": [*np.linspace(0, 99.99, 100), 100]}
+
+
+@pytest.mark.parametrize("mesh", GRADED)
+@pytest.mark.parametrize("clamp", [{"fixed_nodes": [0]}, {"fixed_nodes": [100]},
+                                   {"fixed_dofs": [{"node": 0, "dofs": ["y", "theta"]}]}])
+def test_graded_cantilever_retains_first_mode(tmp_path, clamp, mesh, monkeypatch):
+    """CSUN AM 317, experiment 5, p. 3. Fixed-free effective length is 2L."""
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    solver = elastic_buckling_workflow.ElasticBucklingSolver()
+    monkeypatch.setattr(elastic_buckling_workflow, "ElasticBucklingSolver", lambda: solver)
+    clamp_node = (clamp.get("fixed_nodes") or [0])[0]
+    loads = [{"node": 100 - clamp_node, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(100, loads, clamp, tmp_path)
+    for node, x in zip(block["nodes"], GRADED[mesh]):
+        node["x"] = x
+    for element in block["elements"]:
+        element.update(I=0.001, A=0.04)
+    block.update(axial_force=1, reference={"effective_length_factor": 2})
+    result = elastic_buckling_workflow.router({"elastic_buckling": block})["elastic_buckling"]
+    euler = math.pi**2 * 200e9 * 0.001 / (2 * 100)**2
+    assert result["euler_reference_load"] == pytest.approx(euler)
+    assert result["first_critical_load"] == pytest.approx(euler, rel=1e-4)
+
+    # The mode returned to the caller is a nodal displacement, v ~ 1 - cos(pi*x/2L).
+    v = solver.get_mode_shape(0)[::2]
+    x = np.array([node["x"] for node in block["nodes"]])
+    distance = np.abs(x - x[clamp_node])
+    np.testing.assert_allclose(v / v[100 - clamp_node], 1 - np.cos(np.pi * distance / 200),
+                               atol=1e-4)
+
+    # Releasing only the rotation leaves a mechanism at either end.
+    block["boundary_conditions"] = {"pinned_nodes": [clamp_node]}
+    with pytest.raises(ValueError, match="rigid"):
+        elastic_buckling_workflow.router({"elastic_buckling": block})
+
+
+# Imani, Mosqueda and Bruneau, MCEER-14-0008, Eq. (7.87) with L1 = 0.
+# For a fixed-pinned column, tan(kL) = kL. Bisection on (π, 3π/2)
+# gives the first positive root kL = 4.493409457909064.
+TWO_PIN_FACTORS = {"pinned-pinned": math.pi**2, "fixed-pinned": 4.493409457909064**2,
+                   "fixed-fixed": 4 * math.pi**2}
+
+
+@pytest.mark.parametrize("h", [1e-3, 1e-4, np.float32(1e-6)])
+@pytest.mark.parametrize("case,supports", [
+    ("pinned-pinned", {"pinned_nodes": [0, 100]}),
+    ("pinned-pinned", {"pinned_nodes": [np.int32(100), np.int32(0)]}),
+    ("fixed-pinned", {"fixed_nodes": [0], "pinned_nodes": [100]}),
+    ("fixed-fixed", {"fixed_nodes": [0, 100]}),
+])
+def test_short_element_at_second_pin(tmp_path, h, case, supports):
+    """A 1 mm to 1 um element next to the last restraint keeps the Euler load."""
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 100, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(100, loads, supports, tmp_path)
+    for node, x in zip(block["nodes"], [*np.linspace(0, 100 - float(h), 100), 100]):
+        node["x"] = x
+    for element in block["elements"]:
+        element.update(I=0.001, A=0.04)
+    block.update(axial_force=1, reference={"effective_length_factor": 1, "euler_tolerance": 5})
+    result = elastic_buckling_workflow.router({"elastic_buckling": block})["elastic_buckling"]
+    reference = TWO_PIN_FACTORS[case] * 200e9 * 0.001 / 100**2
+    assert result["first_critical_load"] == pytest.approx(reference, rel=1e-6)
+
+
+def test_eigenproblem_symmetry_is_relative_to_scale():
+    """Round-off far below the largest entry is not asymmetry; a real skew is."""
+    from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
+        ElasticBucklingSolver,
+    )
+
+    solve = ElasticBucklingSolver()._solve_eigenvalue_problem
+    K = np.array([[2.4e15, 1e-3], [0.0, 2.4e9]])
+    assert solve(K, np.eye(2))[0].tolist() == pytest.approx([2.4e9, 2.4e15])
+    with pytest.raises(ValueError, match="symmetric"):
+        solve(np.array([[2.4e15, 1e5], [0.0, 2.4e9]]), np.eye(2))
+    with pytest.raises(ValueError, match="geometric stiffness must be symmetric"):
+        solve(np.eye(2), np.array([[1.0, 0.5], [0.0, 1.0]]))
+
+
+def test_stiffness_factor_inputs():
+    """A factor M with M.T @ M = K replaces K; bad or rank-deficient factors are refused."""
+    from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
+        ElasticBucklingSolver,
+    )
+
+    solve = ElasticBucklingSolver()._solve_eigenvalue_problem
+    K = np.array([[4.0, 2.0], [2.0, 5.0]])
+    factor = np.array([[2, 1], [0, 2]], dtype=np.int32)
+    expected = solve(K, np.eye(2))[0]
+    np.testing.assert_allclose(solve(K, np.eye(2), factor=factor)[0], expected, rtol=1e-14)
+    for bad in ([[2, np.nan], [0, 2]], [[2, True], [0, 2]], np.ones((2, 3)),
+                np.array([[2, 1], [0, 2]], dtype="timedelta64[s]")):
+        with pytest.raises((TypeError, ValueError)):
+            solve(K, np.eye(2), factor=bad)
+    with pytest.raises(ValueError, match="Singular"):
+        solve(K, np.eye(2), factor=[[2.0, 0.0], [1.0, 0.0]])
+    with pytest.raises(ValueError, match="No finite positive"):
+        solve(K, -np.eye(2), factor=factor)
+
+
+def test_equivalent_end_clamps(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    for end in (np.int32(0), np.int32(4)):
+        loads = [{"node": 4 - end, "direction": "x", "magnitude": -1.0}]
+        for supports in (
+            {"fixed_nodes": [end]},
+            {"fixed_dofs": [{"node": end, "dofs": ["y", "theta"]}]},
+            {"pinned_nodes": [end], "fixed_dofs": [{"node": end, "dofs": ["RZ"]}]},
+        ):
+            block = builder()._block(4, loads, supports, tmp_path)
+            block.update(axial_force=np.int32(1), reference={"euler_tolerance": 0.01})
+            result = elastic_buckling_workflow.router({"elastic_buckling": block})["elastic_buckling"]
+            assert result["euler_reference_load"] == pytest.approx(math.pi**2 * EI / (2 * 2)**2)
+            assert result["euler_relative_error"] < 0.01
+
+
+def test_buckling_matrices_require_finite_real_entries():
+    from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
+        ElasticBucklingSolver,
+    )
+
+    solve = ElasticBucklingSolver()._solve_eigenvalue_problem
+    eye = np.eye(2, dtype=np.int32)
+    for bad in (np.ma.array(eye, mask=[[0, 1], [0, 0]]), eye.astype(bool),
+                eye.astype(complex), eye.astype("timedelta64[s]"), eye.astype("datetime64[D]"),
+                [[1, np.nan], [0, 1]], [[1, None], [0, 1]], [[1, "bad"], [0, 1]],
+                np.ones((2, 1)), np.empty((0, 0))):
+        for pair in ((bad, eye), (eye, bad)):
+            with pytest.raises((TypeError, ValueError)):
+                solve(*pair)
+    for unstable in ([[1, 1], [1, 1]], [[1, 2], [2, 1]], [[1, 2], [0, 1]]):
+        with pytest.raises(ValueError, match="elastic stiffness"):
+            solve(unstable, eye)
+    assert solve(eye, eye)[0].tolist() == [1.0, 1.0]
+
+
+def test_buckling_inputs_reject_lossy_conversions(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 4, "direction": "x", "magnitude": -1}]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        for field in ("length", "effective_length_factor", "euler_tolerance",
+                      "axial_force", "num_modes", "fixed_nodes", "fixed_dofs"):
+            block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+            block.update(axial_force=1)
+            if field in ("axial_force", "num_modes"):
+                block[field] = bad
+            elif field == "fixed_nodes":
+                block["boundary_conditions"] = {field: [bad]}
+            elif field == "fixed_dofs":
+                block["boundary_conditions"] = {field: [{"node": bad, "dofs": ["y", "theta"]}]}
+            else:
+                block["reference"] = {field: bad}
+            with pytest.raises((TypeError, ValueError)):
+                elastic_buckling_workflow.router({"elastic_buckling": block})
+
+
+def test_beam_inputs_validated_before_assembly(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    block = builder()._block(4, [{"node": 4, "direction": "x", "magnitude": -1}],
+                             {"fixed_nodes": [0]}, tmp_path)
+    block.update(axial_force=1)
+    for element in block["elements"]:
+        del element["I"]
+    with pytest.raises(ValueError, match="I"):
+        elastic_buckling_workflow.router({"elastic_buckling": block})
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        for group, fields in (("nodes", ("id", "x", "y")), ("elements", ("id", "node1", "node2", "E", "I", "A")),
+                              ("loads", ("node", "magnitude")), ("material", ("E", "nu", "rho", "sigma_y"))):
+            for field in fields:
+                loads = [{"node": 4, "direction": "x", "magnitude": -1}]
+                block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+                block.update(axial_force=1)
+                record = block[group] if group == "material" else block[group][0]
+                record[field] = bad
+                with pytest.raises((ValueError, TypeError)):
+                    elastic_buckling_workflow.router({"elastic_buckling": block})

@@ -2,8 +2,8 @@
 
 The [module report](index.html) reviews `src/digitalmodel/structural/fe`, works a
 synthetic cantilever and two Euler columns by hand and sweeps the mesh. It
-records three fixed defects (bending stress, load direction, inclined members)
-and five open findings. It is a verification report, not a code check.
+records the required solid rectangle declaration and the fixed-free Euler
+reference. Section 8 lists the remaining limits.
 
 Rebuild from the repository root:
 
@@ -15,3 +15,8 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_structural_fe_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Extend the mesh checks to columns with varying flexural rigidity and independent
+reference solutions.

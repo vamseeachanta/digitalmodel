@@ -282,8 +282,15 @@ def test_combined_inventory_and_axial_limit():
 def test_report_revision_matches_reviewed_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    changed = sorted(p for p in reviewed if reviewed[p] != manifest["sources"][p])
+    assert changed == manifest["changed_since_review"] == [
+        "src/digitalmodel/structural/structural_analysis/buckling.py",
+        "src/digitalmodel/structural/structural_analysis/grillage_buckling.py",
+    ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
 
@@ -339,3 +346,42 @@ def test_evidence_identifies_secondary_checks():
     assert "ANYbuckling" in evidence and "Metku" in evidence
     assert "assumed" in evidence and "not established" in evidence
     assert "“" not in evidence and "”" not in evidence
+
+
+def test_column_compression_magnitude():
+    from digitalmodel.structural.structural_analysis import ColumnBucklingAnalyzer, STEEL_S355
+
+    check = ColumnBucklingAnalyzer(STEEL_S355).check_column_buckling
+    assert check(1.2e6, 6000, 2e7, 5000).utilization == pytest.approx(1200 / 1098.113)
+    with pytest.raises(ValueError, match="axial_force"):
+        check(-1.2e6, 6000, 2e7, 5000)
+
+
+def test_column_cap_in_equation():
+    from digitalmodel.structural.structural_analysis import ColumnBucklingAnalyzer, STEEL_S355
+
+    column = ColumnBucklingAnalyzer(STEEL_S355).check_column_buckling(2180e3, 6000, 2e7, 440)
+    assert column.utilization == pytest.approx(2180 / 2130)
+    assert "χ = min(1, 1/(Φ + √(Φ² − λ̄²)))" in (REPORT / "index.html").read_text()
+
+
+def test_factored_linear_screen():
+    from digitalmodel.structural.structural_analysis import MemberCapacityChecker, STEEL_S355
+
+    result = MemberCapacityChecker(STEEL_S355).check_combined_loading(
+        500e3, -125e6, 0, 6000, 5e5, 2e5, 5e6, 4e6, gamma_m1=1.10,
+    )
+    assert result.utilization == pytest.approx(1.10 * (500 / 2130 + 125 / 177.5))
+    assert "γ_M1 [N/(χ N_Rk) + |M_y|/M_y,Rk + |M_z|/M_z,Rk]" in (REPORT / "index.html").read_text()
+
+
+def test_short_plate_equation():
+    from digitalmodel.structural.structural_analysis import (
+        PlateBucklingAnalyzer, PlateGeometry, STEEL_S355,
+    )
+
+    result = PlateBucklingAnalyzer(STEEL_S355).check_plate_buckling(
+        PlateGeometry(length=400, width=800, thickness=6), 0, tau=140, gamma_m=1.15,
+    )
+    assert result.utilization == pytest.approx(0.938737)
+    assert "4 + 5.34(b/a)² for a &lt; b" in (REPORT / "index.html").read_text()

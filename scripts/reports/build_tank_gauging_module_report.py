@@ -27,6 +27,10 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Separate level and offset gauge masses. Preserve zero depth under "
               "decimal corrections and protect existing output files.",
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Read padded YAML 1.2 integers as decimal. Refuse ambiguous padded integers, "
+              "NumPy boolean quantities and temperatures below absolute zero.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -55,7 +59,7 @@ INVENTORY = {
         "Centre sounding h_c = h_g − x tan(trim) − y tan(list) [m].",
     ),
     "density_at_temperature": (
-        "Reference density [kg/m³]; reference and measured temperature [°C]; volumetric coefficient β [1/°C].",
+        "Reference density [kg/m³]; reference and measured temperatures ≥ −273.15 °C; volumetric coefficient β [1/°C].",
         "ρ = ρ_ref / (1 + β (T − T_ref)) [kg/m³].",
     ),
     "liquid_mass_kg": ("Volume [m³]; density at the same condition [kg/m³].", "Mass m = ρ V [kg]."),

@@ -4126,13 +4126,13 @@ families:
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: src/digitalmodel/structural/analysis/wall_thickness.py
     symbol: WallThicknessAnalyzer.check_combined_loading
-    line: 576
+    line: 577
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: edeb4011562164b691bc088759c224a32249b2ef369e6b5d1d635c51436321fa
+    file_sha256: 2fa25d2ed57a3d222ace90d16c622aa49be88bddde42cdacaeecdffc8370a9a3
     body_sha256: dcc070d1b666b872a46c264dca2ff2234e9a6c36a613f993c5351da1f1cd03dc
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
@@ -38497,7 +38497,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.net_internal_pressure
-  line: 334
+  line: 335
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -45126,7 +45126,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver.validate_inputs
-  line: 64
+  line: 66
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -48535,7 +48535,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.validate
-  line: 324
+  line: 325
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -48724,7 +48724,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
   symbol: _validate_distinct_modes
-  line: 115
+  line: 126
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -55696,28 +55696,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver
-  line: 16
+  line: 18
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver.solve
-  line: 100
+  line: 102
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver._solve_eigenvalue_problem
-  line: 333
+  line: 370
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver.get_solver_metadata
-  line: 411
+  line: 465
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -57621,7 +57621,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: WallThicknessAnalyzer._solve_collapse_pressure
-  line: 526
+  line: 527
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57684,7 +57684,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fe/von_mises_workflow.py
   symbol: _solver_loads
-  line: 73
+  line: 78
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59749,7 +59749,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver._estimate_element_axial_force
-  line: 204
+  line: 209
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -61037,7 +61037,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
   symbol: _reference_axial_force
-  line: 108
+  line: 121
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

@@ -7,6 +7,11 @@ import yaml
 
 from digitalmodel.engine import engine
 
+BASE_BEAM = (
+    Path(__file__).resolve().parents[3]
+    / "src/digitalmodel/base_configs/modules/elastic_buckling/elastic_buckling.yml"
+)
+
 
 def test_elastic_buckling_workflow_matches_euler_column(tmp_path):
     length = 3.0
@@ -86,3 +91,62 @@ def test_elastic_buckling_workflow_matches_euler_column(tmp_path):
         mode_results["critical_load"].iloc[0],
         mode_results["critical_load"].iloc[1],
     )
+
+
+@pytest.mark.parametrize(("field", "literal"), [
+    ("axial_force", "1.0e6"),
+    ("magnitude", "-1.0e3"),
+    ("euler_tolerance", "1e-3"),
+    ("length", "3E0"),
+    ("effective_length_factor", "1e0"),
+    ("rho", "7.85e3"),
+    ("x", "0e0"),
+    ("y", "0e0"),
+    ("num_modes", "3e0"),
+])
+def test_scientific_yaml_beam_inputs(tmp_path, field, literal):
+    from digitalmodel.infrastructure.config.framework import ConfigLoader
+    from digitalmodel.structural.fe.elastic_buckling_workflow import router
+
+    source = BASE_BEAM.read_text()
+    key = f"{field}: "
+    original = next(line.strip() for line in source.splitlines() if line.strip().startswith(key))
+    case = tmp_path / "beam.yml"
+    case.write_text(source.replace(original, key + literal, 1))
+    cfg = ConfigLoader().load(case)
+    cfg["elastic_buckling"]["output_dir"] = str(tmp_path)
+    result = router(cfg)["elastic_buckling"]
+    # Pinned column, eight elements. Compare with Euler and check load scaling.
+    euler = math.pi**2 * 210e9 * 8.1e-6 / 3**2
+    assert result["first_critical_load"] == pytest.approx(euler, rel=1e-4)
+    reference = 1e6 if field == "axial_force" else 1.0
+    assert result["axial_reference_load"] == reference
+    assert result["first_load_factor"] == pytest.approx(euler / reference, rel=1e-4)
+    assert result["num_modes"] == 3
+
+
+def test_scientific_notation_keeps_beam_input_limits(tmp_path):
+    from digitalmodel.infrastructure.config.framework import ConfigLoader
+    from digitalmodel.structural.fe.elastic_buckling_workflow import router
+
+    cfg = ConfigLoader().load(BASE_BEAM)
+    beam = cfg["elastic_buckling"]
+    beam["output_dir"] = str(tmp_path)
+    for record, field, literal in (
+        (beam, "axial_force", "-1e3"),
+        (beam, "num_modes", "1.5e0"),
+        (beam, "num_modes", "101e0"),
+        (beam["reference"], "length", "0e0"),
+        (beam["reference"], "effective_length_factor", "1e999"),
+        (beam["reference"], "euler_tolerance", "-1e-3"),
+        (beam["loads"][0], "magnitude", "1e999"),
+        (beam["loads"][0], "magnitude", "1e+"),
+        (beam["material"], "rho", "1e2 kg"),
+        (beam["elements"][0], "I", "-1e-6"),
+        (beam["nodes"][0], "x", "1e999"),
+    ):
+        original = record[field]
+        record[field] = literal
+        with pytest.raises((TypeError, ValueError)):
+            router(cfg)
+        record[field] = original

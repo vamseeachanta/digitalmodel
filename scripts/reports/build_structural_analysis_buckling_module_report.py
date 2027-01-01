@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import json
 from numbers import Integral
 from pathlib import Path
 import sys
@@ -67,7 +68,10 @@ SPEC = kit.ReportSpec(
               "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked "
               "(#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial "
               "results after revision D. Section 10 records the source checks and their limits. "
-              "The worked results are unchanged."}],
+              "The worked results are unchanged."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Reject negative column compression. Show the column cap, the linear screen "
+              "factor and both shear branches. The worked results are unchanged."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
@@ -163,7 +167,7 @@ def sections(data):
     ])
     return [
         f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Section 8 covers F3 (transverse plate stress, {kit_issue(6739)}) and F4 (combined loading, {kit_issue(6740)}). Revision D adds the optional Annex B interaction for members with χ_LT = 1. The worked example uses the default screen. Clause conformance is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. <code>buckling.py</code> and <code>grillage_buckling.py</code> changed since that review. The manifest records both the reviewed and current source digests. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
         "<p>Keyword-only arguments for <code>check_combined_loading</code> are "
         "<code>buckling_curve_y</code>, <code>buckling_curve_z</code>, <code>interaction</code>, "
         "<code>section</code>, <code>C_my</code>, <code>C_mz</code> and <code>gamma_m0</code>.</p>",
@@ -176,7 +180,7 @@ def sections(data):
             ("Tension member", "N 1500 kN, A_gross 6000 mm², A_net 5000 mm², γ_M0 1.0, γ_M2 1.25", "Synthetic"),
             ("Combined member", "N 500 kN, M_y −100 kN·m, W_pl,y 5 × 10⁵ mm³, W_pl,z 2 × 10⁵ mm³, N_cr 5000 and 4000 kN", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[M] von Mises √(½[(σx − σy)² + (σy − σz)² + (σz − σx)²] + 3τ²); maximum shear (σ1 − σ3)/2. [B] Plate: σ_e = k π² E/(12(1 − ν²)) (t/b)², k = 4 for a/b ≥ 1; Johnson-Ostenfeld σ_cr = σ_e for σ_e ≤ f_y/2, else f_y(1 − f_y/(4σ_e)); shear k_τ = 5.34 + 4(b/a)² against τ_y = f_y/√3; utilization σ_x/(σ_cr/γ_M) + (τ/(τ_cr/γ_M))². Column: EN 1993-1-1 6.3.1.2, λ̄ = (L/i)/(π√(E/f_y)), Φ = ½[1 + α(λ̄ − 0.2) + λ̄²], χ = 1/(Φ + √(Φ² − λ̄²)), α = 0.34 for curve b. [C] Tension: min(A f_y/γ_M0, 0.9 A_net f_u/γ_M2); combined: N/(χ N_Rk) + |M_y|/M_y,Rk + |M_z|/M_z,Rk, a linear screening sum.</p>",
+        "<p>[M] von Mises √(½[(σx − σy)² + (σy − σz)² + (σz − σx)²] + 3τ²); maximum shear (σ1 − σ3)/2. [B] Plate: σ_e = k π² E/(12(1 − ν²)) (t/b)², k = 4 for a/b ≥ 1; Johnson-Ostenfeld σ_cr = σ_e for σ_e ≤ f_y/2, else f_y(1 − f_y/(4σ_e)); shear k_τ = 5.34 + 4(b/a)² for a ≥ b and 4 + 5.34(b/a)² for a &lt; b [W] against τ_y = f_y/√3; utilization σ_x/(σ_cr/γ_M) + (τ/(τ_cr/γ_M))². Column: EN 1993-1-1 6.3.1.2, λ̄ = (L/i)/(π√(E/f_y)), Φ = ½[1 + α(λ̄ − 0.2) + λ̄²], χ = min(1, 1/(Φ + √(Φ² − λ̄²))), α = 0.34 for curve b. [C] Tension: min(A f_y/γ_M0, 0.9 A_net f_u/γ_M2); combined: γ_M1 [N/(χ N_Rk) + |M_y|/M_y,Rk + |M_z|/M_z,Rk], a linear screening sum with γ_M1 = 1 in H5.</p>",
         "<p>[H1] √(½(150² + 50² + 100²) + 3 × 30²) = √20 200 = 142.127 MPa. Principal stresses in the x-y plane: 25 ± √(75² + 30²) = 105.777 and −55.777 MPa, σ3 = −55.777, so maximum shear 80.777 MPa.</p>"
         "<p>[H2] σ_e = 4π² × 210 000/(12 × 0.91) × (12/800)² = 170.820 MPa ≤ 177.5 MPa, so σ_cr = σ_e. k_τ = 5.34 + 4/9; τ_e = (k_τ/4) σ_e = 247.025 MPa; τ_y = 204.959 MPa; τ_cr = τ_y(1 − τ_y/(4τ_e)) = 162.445 MPa. Utilization 100 × 1.15/170.820 + (30 × 1.15/162.445)² = 0.673223 + 0.045105 = 0.718328.</p>"
         "<p>[H3] i = √(2 × 10⁷/6000) = 57.735 mm; λ̄ = 86.603/76.409 = 1.13341; Φ = ½[1 + 0.34(λ̄ − 0.2) + λ̄²] = 1.30098; χ = 0.51555; χ f_y = 183.019 MPa; utilization 10⁶/(6000 × 355 × χ) = 0.91065.</p>"
@@ -247,6 +251,22 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the reviewed main baseline separate from the current source digests.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/buckling.py"] = (
+        "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af"
+    )
+    reviewed[f"{PACKAGE}/grillage_buckling.py"] = (
+        "62280c3226cd8641aaf1ed61d5111d7594908b9db282b65680e5ac1386c0fbb1"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

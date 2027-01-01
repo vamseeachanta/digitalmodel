@@ -221,6 +221,7 @@ class PipeGeometry:
 
     def validate_remaining_wall(self) -> None:
         """Require a load-bearing section before evaluating pressure capacity."""
+        self.validate()
         if self.corrosion_allowance >= self.wall_thickness:
             raise ValueError("Remaining wall thickness must be positive")
 

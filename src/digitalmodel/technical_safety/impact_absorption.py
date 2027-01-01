@@ -244,14 +244,15 @@ def dent_depth_for_energy(
         )
     p = inp.c2 + 1.0
     scale = inp.k * inp.c1 * inp.characteristic_resistance_n * inp.diameter_m / p
-    ratio = (e / scale) ** (1.0 / p)
-    if ratio > inp.curve.dent_ratio_max:
-        capacity = scale * inp.curve.dent_ratio_max**p
+    limit = inp.curve.dent_ratio_max
+    capacity = dent_energy_j(inp, limit * inp.diameter_m)
+    if e > capacity + math.ulp(capacity):
         raise ValueError(
             f"energy {e:.6g} J exceeds the dent energy {capacity:.6g} J at "
             f"w_d/D={inp.curve.dent_ratio_max:g}, the end of the plotted "
             f"curve ({inp.curve.citation})"
         )
+    ratio = limit if e >= capacity else min(limit, (e / scale) ** (1.0 / p))
     w = ratio * inp.diameter_m
     return DentForEnergyResult(
         dent_depth_m=w,
@@ -352,7 +353,11 @@ def fender_response(
     for i in range(1, len(x)):
         dx = x[i] - x[i - 1]
         seg = 0.5 * (f[i - 1] + f[i]) * dx
-        if cumulative + seg >= e:
+        end = cumulative + seg
+        # Avoid a spurious overload or residual reaction at the last vertex.
+        if i == len(x) - 1 and seg > 0 and abs(end - e) <= math.ulp(end):
+            return FenderResult(deflection_m=x[i], reaction_n=f[i], energy_j=e, capacity_j=end)
+        if end >= e:
             # Solve 0.5 * (2 f0 + s u) u = e_rem on this segment, s = slope.
             # The root is u = 2 e_rem / (f0 + sqrt(f0^2 + 2 s e_rem)): this
             # form has no cancellation on a near-flat segment (#7117 F1), and
