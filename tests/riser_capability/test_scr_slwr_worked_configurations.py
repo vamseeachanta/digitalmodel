@@ -533,3 +533,19 @@ def test_half_point_rounding_ignores_floating_point_noise(builder):
     assert expected == 54.7687
     for noisy in (math.nextafter(value, 0.0), value, math.nextafter(value, math.inf)):
         assert builder.round_values(noisy) == expected
+
+
+def test_export_precision_distinguishes_diagnostics_from_coordinates():
+    data = json.loads((OUTPUT / "scr-slwr-results.json").read_text())
+    case = next(c for c in data["cases"] if c["case_id"] == "slwr-2500m-12in")
+    near, zero = case["offset_results"][:2]
+    # Reconstructing the span from the published six-digit values loses 1 cm.
+    residual = (near["horizontal_span_m"] + near["grounded_length_m"] - near["offset_m"]
+                - zero["horizontal_span_m"] - zero["grounded_length_m"])
+    assert residual == pytest.approx(0.01)
+    precision = data["diagnostic_serialization"]
+    assert precision["pre_export_geometry_step_m"] == 1e-8
+    assert precision["json_significant_figures"] == 6
+    assert "geometry_resolution_m" not in precision
+    report = (OUTPUT / "scr-slwr-worked-configurations.md").read_text()
+    assert "before six-significant-figure JSON rounding" in report
