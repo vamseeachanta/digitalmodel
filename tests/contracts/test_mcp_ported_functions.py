@@ -1289,7 +1289,6 @@ ASSUMED_ATTRIBUTIONS = {
     ],
     "digitalmodel.structural.equipment_support.equipment_support_load_screen": [
         "ASCE 7-16 Eq. 13.3-3, assumed pending confirmation",
-        "per beam, by 12.4.2.3 (5) (assumed pending confirmation)",
     ],
     "digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed": [
         "99.7 % at zero speed and 92.1 % at 25 % speed (readings assumed pending confirmation)",
@@ -1310,6 +1309,14 @@ def test_unconfirmed_source_readings_are_marked_assumed(path):
     assert len(sources) == 1, f"{path} must appear once in the table"
     missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
     assert missing == [], f"{path} source note lacks the assumed marking: {missing}"
+
+
+@pytest.mark.contracts
+def test_beam_example_cites_governing_seismic_combination():
+    # California HCAI OPM-0747, p. 4, ASCE 7-16 ASD combination with positive Ev.
+    entry = next(e for e in ENTRIES if e["tool"] == "equipment_support_load_screen")
+    assert "ASCE 7-16 2.4.5 (8)" in entry["source"]
+    assert "12.4.2.3" not in entry["source"]
 
 
 # After-merge read of #8394: the pad row's clause locator and its lateral input.

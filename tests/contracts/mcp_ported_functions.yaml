@@ -401,7 +401,7 @@ functions:
     parameters: [equipment_weight_kn, footprint_m, span_m, sds, importance_factor, wind_speed_ms, attachment_height_ratio, ap, rp, cg_height_m, catalog_path, kz, kd, cf, projected_area_m2, kzt, ke, gust_factor, fy_ksi, shortlist_count]
     output: beam_moment_knm
     expected: 53.25
-    source: hand, the tool example; 100 kN skid with a 2 m x 1.5 m footprint on two 4 m beams, SDS 1.0 g, ap 1.0, Rp 2.5, Ip 1.0 at grade, CG 1 m. Fp = max(0.4 x 100 / 2.5, 0.3 x 100) = 30 kN (ASCE 7-16 Eq. 13.3-3, assumed pending confirmation); per beam, by 12.4.2.3 (5) (assumed pending confirmation), P = 1.14 x 100 / 2 + 0.7 x 30 x 1 / 1.5 = 71 kN, M = P (2 L - a) / 8 = 71 x 6 / 8 = 53.25 kN m (the governing entry of the result; aceengineer-website#666, digitalmodel#8061)
+    source: hand, the tool example; 100 kN skid with a 2 m x 1.5 m footprint on two 4 m beams, SDS 1.0 g, ap 1.0, Rp 2.5, Ip 1.0 at grade, CG 1 m. Fp = max(0.4 x 100 / 2.5, 0.3 x 100) = 30 kN (ASCE 7-16 Eq. 13.3-3, assumed pending confirmation); per beam, by ASCE 7-16 2.4.5 (8) (California HCAI OPM-0747, p. 4), P = 1.14 x 100 / 2 + 0.7 x 30 x 1 / 1.5 = 71 kN, M = P (2 L - a) / 8 = 71 x 6 / 8 = 53.25 kN m (the governing entry of the result; aceengineer-website#666, digitalmodel#8061)
 
   - path: digitalmodel.power.generator_sizing.generator_sizing_screen
     tool: generator_sizing_screen
