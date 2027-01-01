@@ -300,6 +300,117 @@ def test_step_valid_trim_or_spline(tmp_path, case):
     }
 
 
+@pytest.mark.parametrize(
+    "profile",
+    [
+        "LINE('',#901,#902);\n#902 = VECTOR('',#903,1.);\n#903 = DIRECTION('',(0.,1.));",
+        "B_SPLINE_CURVE_WITH_KNOTS('',1,(#904,#901),.UNSPECIFIED.,.F.,.F.,"
+        "(2,2),(0.,2000.),.UNSPECIFIED.);",
+        "POLYLINE('',(#901,#904));",
+        "POLYLINE('',(#904,$));",
+        "COMPOSITE_CURVE('',(#902),.F.);\n"
+        "#902 = COMPOSITE_CURVE_SEGMENT(.CONTINUOUS.,.T.,#903);\n"
+        "#903 = POLYLINE('',(#904,#901));",
+        "TRIMMED_CURVE('',#902,(PARAMETER_VALUE(0.)),(PARAMETER_VALUE(2000.)),"
+        ".T.,.PARAMETER.);\n#902 = POLYLINE('',(#904,#901));",
+        "CIRCLE('',#902,1.);\n#902 = AXIS2_PLACEMENT_2D('',#901,$);",
+    ],
+    ids=["line", "spline", "polyline", "missing", "composite", "trimmed", "circle"],
+)
+@pytest.mark.parametrize("sweep", ["linear", "revolution"])
+def test_step_swept_profile_requires_xyz(tmp_path, forbid_transfer, profile, sweep):
+    import re
+
+    path = box(tmp_path / "swept.step")
+    text = path.read_text()
+    plane = re.search(r"PLANE\('',#\d+\);", text)[0]
+    if sweep == "linear":
+        vector = re.search(r"LINE\('',#\d+,(#\d+)\);", text)[1]
+        surface = f"SURFACE_OF_LINEAR_EXTRUSION('',#900,{vector});"
+    else:
+        surface = (
+            "SURFACE_OF_REVOLUTION('',#900,#905);\n"
+            "#905 = AXIS1_PLACEMENT('',#904,#906);\n"
+            "#906 = DIRECTION('',(0.,0.,1.));"
+        )
+    path.write_text(
+        text.replace(
+            plane,
+            f"""{surface}
+#900 = {profile}
+#901 = CARTESIAN_POINT('',(0.,0.));
+#904 = CARTESIAN_POINT('',(0.,2000.,0.));""",
+            1,
+        )
+    )
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def test_step_valid_swept_profile_and_named_pcurve(tmp_path):
+    import re
+
+    path = box(tmp_path / "extrusion.step")
+    text = path.read_text()
+    plane = re.search(r"PLANE\('',#\d+\);", text)[0]
+    # Preserve the first plane's U (+Z) and V (-Y) axes.
+    extrusion = """SURFACE_OF_LINEAR_EXTRUSION('',#900,#905);
+#900 = LINE('',#901,#902);
+#901 = CARTESIAN_POINT('',(0.,0.,0.));
+#902 = VECTOR('',#903,1.);
+#903 = DIRECTION('',(0.,0.,1.));
+#905 = VECTOR('',#906,1.);
+#906 = DIRECTION('',(0.,-1.,0.));"""
+    text = text.replace(plane, extrusion, 1)
+    point = re.search(PCURVE, text)[1]
+    # Neither quoted labels nor comments define points or delimit coordinates.
+    original = f"{point} = CARTESIAN_POINT('',(0.,0.));"
+    assert original in text
+    path.write_text(
+        text.replace(
+            original,
+            f"""{point} = CARTESIAN_POINT(
+'it''s CARTESIAN_POINT(x,(0.))', (0., /* CARTESIAN_POINT('',(0.)) */ 0.));""",
+        )
+    )
+    shape = read_cad(path)
+    assert len(shape.entities) == 12
+    assert set(shape.points) == {
+        (x, y, z) for x in (0, 1) for y in (0, 2) for z in (0, 3)
+    }
+
+
+@pytest.mark.parametrize(
+    "coordinates", ["0.", "0. /* , -2.E+03 */", "0.,1.E+", "0.,NaN"]
+)
+def test_step_invalid_source_pcurve(tmp_path, forbid_transfer, coordinates):
+    path = box(tmp_path / "short.step")
+    text = path.read_text()
+    original = "CARTESIAN_POINT('',(0.,-2.E+03));"
+    assert original in text
+    path.write_text(
+        text.replace(original, f"CARTESIAN_POINT('',(\n{coordinates}));", 1)
+    )
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def test_step_truncated_xyz_point(tmp_path, forbid_transfer):
+    from OCP.STEPControl import STEPControl_Reader
+
+    from digitalmodel.cad.exchange import _check_step_points
+
+    path = box(tmp_path / "truncated.step")
+    _replace_point(path, PLANE, "0.,0.,0.,1.")
+    # Also check the native warning independently of source-list validation.
+    reader = STEPControl_Reader()
+    reader.ReadFile(str(path))
+    with pytest.raises(CadReadError, match="coordinate"):
+        _check_step_points(reader.StepModel())
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
 def test_iges_name_must_agree_with_flag(tmp_path):
     path = surface(tmp_path / "conflict.igs")
     path.write_text(path.read_text().replace(",1.,2,2HMM,", ",1.,1,2HMM,"))

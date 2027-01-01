@@ -1,5 +1,6 @@
 """Triangulate STEP and IGES faces through the existing optional OCCT binding."""
 
+from io import BytesIO
 from pathlib import Path
 import re
 
@@ -44,24 +45,58 @@ def _unit(name: str) -> LengthUnit | None:
     return _NAMES[key]
 
 
+# OCCT pads a single ordinate with zero without recording a warning. Check
+# the STEP list syntax on the same bytes passed to the kernel. A complex
+# instance can supply the inherited point name in another component.
+_STEP_NUMBER = rb"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
+_STEP_POINT_ARGS = re.compile(
+    rb"\s*\(\s*(?:(?:''|\$|\*)\s*,\s*)?\(\s*"
+    rb"%s(?:\s*,\s*%s){1,2}\s*\)\s*\)" % (_STEP_NUMBER, _STEP_NUMBER)
+)
+
+
+def _check_step_point_lists(data: bytes) -> None:
+    """Require two or three numeric fields per Cartesian point in STEP bytes."""
+    if not isinstance(data, bytes) or not data:
+        raise CadReadError("Expected nonempty STEP file bytes")
+    # Mask strings and comments together so neither can start the other.
+    # STEP escapes a quote within a string by doubling it.
+    records = re.sub(
+        rb"'[^']*(?:''[^']*)*'|/\*.*?\*/",
+        lambda token: b"''" if token[0].startswith(b"'") else b" ",
+        data,
+        flags=re.S,
+    )
+    for point in re.finditer(rb"\bCARTESIAN_POINT\b", records, re.I):
+        if not _STEP_POINT_ARGS.match(records, point.end()):
+            raise CadReadError("Invalid STEP Cartesian point coordinate list")
+
+
 def _check_step_points(model) -> None:
     """Validate a parsed STEP model before transfer.
 
-    Cartesian coordinates must be finite reals. Required point references
-    must resolve. Placements and vertices in 3D and all B-spline surface
-    poles require XYZ. Lines and Cartesian trims follow their curve dimension
-    (XY in parameter space). Numeric trim parameters must be finite.
+    Each Cartesian point must have two or three finite real coordinates.
+    Required point references must resolve. 3D placements, vertices, B-spline
+    surface poles, edge curves and swept profiles require XYZ. Parameter-space
+    curves require XY. Numeric trim parameters must be finite reals.
     """
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
         StepGeom_Axis2Placement2d,
         StepGeom_Axis2Placement3d,
+        StepGeom_BSplineCurve,
         StepGeom_BSplineSurface,
         StepGeom_CartesianPoint,
+        StepGeom_CompositeCurve,
         StepGeom_Conic,
+        StepGeom_Curve,
+        StepGeom_CurveReplica,
         StepGeom_Line,
+        StepGeom_OffsetCurve3d,
         StepGeom_Pcurve,
+        StepGeom_Polyline,
         StepGeom_SurfaceCurve,
+        StepGeom_SweptSurface,
         StepGeom_TrimmedCurve,
     )
     from OCP.StepShape import StepShape_EdgeCurve, StepShape_VertexPoint
@@ -83,8 +118,7 @@ def _check_step_points(model) -> None:
 
     try:
         trims = []
-        pcurves = set()
-        trims_3d = set()
+        pending = []
         total = model.NbEntities()
         non_negative("STEP entity count", total)
         for i in range(1, total + 1):
@@ -92,8 +126,14 @@ def _check_step_points(model) -> None:
             if isinstance(entity, StepGeom_CartesianPoint):
                 if model.IsErrorEntity(i):
                     raise ValueError("STEP point coordinates could not be read")
+                check = model.Check(i, True)
+                if any(
+                    "More than 3 coordinates" in check.CWarning(j)
+                    for j in range(1, check.NbWarnings() + 1)
+                ):
+                    raise ValueError("STEP point coordinates were truncated")
                 size = entity.NbCoordinates()
-                in_range("STEP point coordinate count", size, 1, 3)
+                in_range("STEP point coordinate count", size, 2, 3)
                 finite_values(
                     "STEP point coordinates",
                     [entity.CoordinatesValue(j) for j in range(1, size + 1)],
@@ -124,37 +164,78 @@ def _check_step_points(model) -> None:
             elif isinstance(entity, StepGeom_Pcurve):
                 representation = entity.ReferenceToCurve()
                 if representation is not None and representation.Items() is not None:
-                    pcurves.update(
-                        item
+                    pending.extend(
+                        (item, 2)
                         for item in representation.Items()
-                        if isinstance(item, StepGeom_TrimmedCurve)
+                        if isinstance(item, StepGeom_Curve)
                     )
-            elif isinstance(entity, (StepGeom_SurfaceCurve, StepShape_EdgeCurve)):
-                curve = (
-                    entity.Curve3d()
-                    if isinstance(entity, StepGeom_SurfaceCurve)
-                    else entity.EdgeGeometry()
-                )
-                if isinstance(curve, StepGeom_TrimmedCurve):
-                    trims_3d.add(curve)
+            elif isinstance(entity, StepGeom_SweptSurface):
+                pending.append((entity.SweptCurve(), 3))
+            elif isinstance(entity, StepGeom_SurfaceCurve):
+                pending.append((entity.Curve3d(), 3))
+            elif isinstance(entity, StepShape_EdgeCurve):
+                pending.append((entity.EdgeGeometry(), 3))
             elif isinstance(entity, StepGeom_TrimmedCurve):
                 if model.IsErrorEntity(i) or entity.BasisCurve() is None:
                     raise ValueError("Unreadable STEP trimmed curve")
                 trims.append(entity)
 
-        # A PCURVE may follow its trimmed curve in the file. Resolve the
-        # dimension only after checking every line and collecting pcurves.
+        # Propagate the dimension from each use through curve wrappers. A
+        # consistent XY line is still invalid as the profile of a 3D sweep.
+        dimensions = {}
+        while pending:
+            curve, dimension = pending.pop()
+            if curve is None:
+                raise ValueError("Missing required STEP curve")
+            if curve in dimensions:
+                if dimensions[curve] != dimension:
+                    raise ValueError("STEP curve shared between 2D and 3D")
+                continue
+            dimensions[curve] = dimension
+            if isinstance(curve, StepGeom_Line):
+                count(curve.Pnt(), dimension)
+            elif isinstance(curve, StepGeom_Conic):
+                position = curve.Position()
+                placement = (
+                    position.Axis2Placement2d()
+                    if dimension == 2
+                    else position.Axis2Placement3d()
+                )
+                if placement is None:
+                    raise ValueError("Wrong STEP conic dimension")
+            elif isinstance(curve, (StepGeom_BSplineCurve, StepGeom_Polyline)):
+                points = (
+                    curve.Points()
+                    if isinstance(curve, StepGeom_Polyline)
+                    else curve.ControlPointsList()
+                )
+                if points is None or not points.Length():
+                    raise ValueError("Missing STEP curve points")
+                for point in points:
+                    count(point, dimension)
+            elif isinstance(curve, (StepGeom_TrimmedCurve, StepGeom_OffsetCurve3d)):
+                pending.append((curve.BasisCurve(), dimension))
+            elif isinstance(curve, StepGeom_CurveReplica):
+                pending.append((curve.ParentCurve(), dimension))
+            elif isinstance(curve, StepGeom_CompositeCurve):
+                for segment in curve.Segments():
+                    pending.append((segment.ParentCurve(), dimension))
+            elif isinstance(curve, StepGeom_Pcurve) and dimension == 3:
+                raise ValueError("STEP 3D curve cannot be a pcurve")
+
         for curve in trims:
             basis = curve.BasisCurve()
-            dimension = 2 if curve in pcurves else 3
-            if isinstance(basis, StepGeom_Line):
-                dimension = basis.Pnt().NbCoordinates()
-            elif isinstance(basis, StepGeom_Conic):
-                dimension = 2 if basis.Position().Axis2Placement2d() else 3
-            if curve in pcurves and dimension != 2:
-                raise ValueError("STEP pcurve has a 3D basis")
-            if curve in trims_3d and dimension != 3:
-                raise ValueError("STEP 3D edge has a 2D trim")
+            dimension = dimensions.get(curve)
+            if dimension is None:
+                # A trim may be unreferenced. Retain its basis dimension.
+                dimension = 3
+                if isinstance(basis, StepGeom_Line):
+                    dimension = basis.Pnt().NbCoordinates()
+                elif (
+                    isinstance(basis, StepGeom_Conic)
+                    and basis.Position().Axis2Placement2d()
+                ):
+                    dimension = 2
             for endpoint in (curve.Trim1(), curve.Trim2()):
                 if endpoint is None or not endpoint.Length():
                     raise ValueError("Missing STEP trim endpoint")
@@ -163,7 +244,7 @@ def _check_step_points(model) -> None:
                         finite("STEP trim parameter", selection.ParameterValue())
                     else:
                         count(selection.CartesianPoint(), dimension)
-    except (TypeError, ValueError) as exc:
+    except (AttributeError, TypeError, ValueError) as exc:
         raise CadReadError(f"Invalid STEP point coordinate: {exc}") from exc
 
 
@@ -287,7 +368,12 @@ def _triangulate(
 
 
 def read_exchange(path: Path, units: LengthUnit | None) -> CadGeometry:
-    """Transfer every root and preserve world placement and face orientation."""
+    """Read a nonempty STEP or IGES path with optional m, mm, cm, in or ft units.
+
+    Transfer every root and preserve world placement and face orientation.
+    """
+    if not isinstance(path, Path):
+        raise TypeError("Exchange path must be a Path")
     if not path.stat().st_size:
         raise CadReadError("Exchange input is empty")
     try:
@@ -300,7 +386,13 @@ def read_exchange(path: Path, units: LengthUnit | None) -> CadGeometry:
     fmt: CadFormat = "step" if path.suffix.lower() in {".step", ".stp"} else "iges"
     try:
         reader = STEPControl_Reader() if fmt == "step" else IGESControl_Reader()
-        if reader.ReadFile(str(path)) != IFSelect_RetDone:
+        if fmt == "step":
+            data = path.read_bytes()
+            _check_step_point_lists(data)
+            status = reader.ReadStream(str(path), BytesIO(data))
+        else:
+            status = reader.ReadFile(str(path))
+        if status != IFSelect_RetDone:
             raise CadReadError("Invalid exchange file")
         if fmt == "step":
             _check_step_points(reader.StepModel())
