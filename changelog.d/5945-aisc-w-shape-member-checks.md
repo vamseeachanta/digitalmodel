@@ -1,0 +1,1 @@
+- AISC 360-22 W-shape member checks (Chapters E, F and H) for the plan-appraisal runner (part of #5945).
