@@ -233,7 +233,7 @@ class TestCatenaryAnalyzer:
         a = 1000.0 / w
         s = math.sqrt(100.0**2 + 2.0 * a * 100.0)
         k_geom = w / (math.acosh(1.0 + 100.0 / a) - 2.0 * 100.0 / s)
-        k_elastic = 850000.0 / s
+        k_elastic = 850000.0 / chain_segment.length
         assert stiffness.geometric_stiffness == pytest.approx(k_geom, rel=1e-9)
         assert stiffness.elastic_stiffness == pytest.approx(k_elastic, rel=1e-9)
         assert stiffness.horizontal_stiffness == pytest.approx(

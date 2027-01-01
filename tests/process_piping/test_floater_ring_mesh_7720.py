@@ -12,6 +12,7 @@ Comparators are written here without the code under test:
 This is a check of the network equations; it is not physical validation.
 """
 
+import datetime
 import json
 import math
 
@@ -19,6 +20,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.process_piping.floater_screen import (
+    _LineBasis,
     fire_water_demand,
     ring_main_mesh,
     ring_main_network,
@@ -130,6 +132,58 @@ def test_closed_cross_connection_gives_the_network_without_it():
         [p["flow_m3_h"] for p in b["pipes"]], rel=1e-9)
     assert a["pipes"][-1]["status"] == "closed" and a["pipes"][-1]["flow_m3_h"] == 0.0
     assert a["loop_count"] == 1
+
+
+def test_four_loop_mesh_withholds_only_the_unresolved_cross_pipe_verdict():
+    # Swapping 1 and 2 leaves both pairs of supply pipes and the discharge
+    # paths unchanged. The cross pipe has zero physical flow by symmetry.
+    rows = [(0, 1, 50, 0.1), (0, 2, 50, 0.1), (2, 3, 5, 0.3), (1, 3, 5, 0.3),
+            (0, 2, 250, 0.15), (0, 1, 250, 0.15), (1, 2, 10, 0.075)]
+    pipes = [{"from": str(a), "to": str(b), "length_m": length,
+              "inner_diameter_m": d, "service": "general_water"} for a, b, length, d in rows]
+    mesh = dict(PIPE, pipes=pipes, supply_node="0")
+    result = ring_main_mesh(**mesh, offtakes_m3_h={"3": 5})
+    cross = result["pipes"][6]
+    assert result["loop_count"] == 7 - 4 + 1
+    assert result["loop_head_residual_m"] <= 1e-10
+    assert cross["head_loss_m"] <= 4 * 1e-10
+    assert cross["velocity_check"] == {"status": "not established", "gap": "no flow"}
+    assert all(p["velocity_check"]["status"] == "within" for p in result["pipes"][:6])
+
+    # Drawing water at 2 breaks the symmetry. Even a small resolved flow counts.
+    flowing = ring_main_mesh(**mesh, offtakes_m3_h={"3": 5, "2": 1})["pipes"][6]
+    assert flowing["flow_m3_h"] > 0
+    assert flowing["head_loss_m"] > 4 * 1e-10
+    assert flowing["velocity_check"]["status"] == "within"
+
+
+def test_mesh_accepts_numpy_integers_and_refuses_missing_lengths():
+    pipes = _pipes([("0", "1", np.int32(50)), ("0", "1", np.int32(50))],
+                   fittings={"globe_open": np.int32(1)}, service="general_water")
+    mesh = dict(PIPE, pipes=pipes, supply_node=np.int32(0), offtakes_m3_h={1: np.int32(100)})
+    result = ring_main_mesh(**mesh)
+    for pipe in result["pipes"]:
+        assert pipe["flow_m3_h"] == pytest.approx(50)
+        assert pipe["minor_loss_k"] == 10
+    for pipe in pipes:
+        del pipe["length_m"]
+    with pytest.raises(ValueError, match="length_m"):
+        ring_main_mesh(**mesh)
+
+
+def test_mesh_rejects_invalid_hydraulic_values_and_speeds():
+    basis = _LineBasis.parse({"service": "general_water"}, "pipe")
+    with pytest.raises(ValueError, match="stagnant"):
+        basis.check(1.0, stagnant=math.nan)
+    for bad in (math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                np.ma.array(5, mask=True), np.timedelta64(5, "s"), np.datetime64("2026-01-01"),
+                datetime.timedelta(seconds=5), datetime.datetime(2026, 1, 1), 5 + 0j, "5m", -1):
+        with pytest.raises(ValueError, match="velocity_m_s"):
+            basis.check(bad)
+        for field, value in (("length_m", bad), ("fittings", {"gate_open": bad})):
+            pipes = _pipes([("0", "1", 50)], **{field: value})
+            with pytest.raises(ValueError, match=field):
+                ring_main_mesh(**PIPE, pipes=pipes, supply_node="0", offtakes_m3_h={1: 10})
 
 
 def test_node_cut_off_by_closed_valves_is_isolated_and_its_offtake_refused():

@@ -14,7 +14,9 @@ from digitalmodel.marine_ops.installation.crane_tip_motion import (
     _jonswap_spectrum,
     crane_tip_raos,
     crane_tip_significant_motion,
+    crane_tip_significant_acceleration,
     crane_tip_significant_velocity,
+    response_statistics,
 )
 from digitalmodel.marine_ops.installation.models import (
     CraneTipConfig,
@@ -422,3 +424,61 @@ class TestCraneTipRAOInputs:
         # w = 0.5 rad/s: velocity 0.5 * 1 m/m, acceleration 0.25 * 1 m/m.
         assert result["heave"]["velocity_amplitude"][0, 0] == pytest.approx(0.5)
         assert result["heave"]["acceleration_amplitude"][0, 0] == pytest.approx(0.25)
+
+
+_W3 = np.array([0.4, 0.8, 1.2])
+_SIGNIFICANT = (
+    crane_tip_significant_motion,
+    crane_tip_significant_velocity,
+    crane_tip_significant_acceleration,
+)
+
+
+class TestSignificantResponseInputDomain:
+    """Amplitudes: finite, >= 0; frequencies: finite, >= 0, increasing; Hs >= 0; Tp, gamma > 0."""
+
+    @pytest.mark.parametrize("func", _SIGNIFICANT)
+    @pytest.mark.parametrize("amplitude", [
+        np.ma.array([1.0, 0.0, 1.0], mask=[0, 1, 0]),   # hidden RAO
+        np.ma.array([0.0, 0.0, 0.0], mask=[1, 1, 1]),   # fully masked
+        np.array([1.0, np.nan, 1.0]),
+        [1.0, True, 1.0],
+        np.array([1, 1, 1], dtype="m8[s]"),
+        np.array([1 + 0j, 0, 1]),
+        ["1", "0", "1"],
+    ])
+    def test_hidden_or_non_real_amplitude_refused(self, func, amplitude):
+        with pytest.raises((TypeError, ValueError)):
+            func(amplitude, 2.0, 8.0, _W3, "pm")
+
+    @pytest.mark.parametrize("func", _SIGNIFICANT)
+    def test_masked_frequency_refused(self, func):
+        with pytest.raises((TypeError, ValueError)):
+            func([1.0, 0.0, 1.0], 2.0, 8.0, np.ma.array(_W3, mask=[0, 1, 0]), "pm")
+
+    @pytest.mark.parametrize("func", _SIGNIFICANT)
+    @pytest.mark.parametrize("hs", [True, np.timedelta64(2, "s"), None, np.nan, 2 + 0j, "2"])
+    def test_bad_hs_refused(self, func, hs):
+        with pytest.raises((TypeError, ValueError)):
+            func([1.0, 0.0, 1.0], hs, 8.0, _W3, "pm")
+
+    @pytest.mark.parametrize("func", _SIGNIFICANT)
+    def test_int32_and_unmasked_masked_array_match_float(self, func):
+        expected = func(np.array([1.0, 0.0, 1.0]), 2.0, 8.0, _W3, "pm")
+        assert expected > 0
+        assert func(np.array([1, 0, 1], dtype=np.int32), np.int32(2), np.int32(8),
+                    _W3, "pm") == pytest.approx(expected, rel=1e-12)
+        assert func(np.ma.array([1.0, 0.0, 1.0]), 2.0, 8.0, _W3, "pm") == expected
+
+    def test_response_statistics_refuses_masked_complex_rao(self):
+        with pytest.raises((TypeError, ValueError)):
+            response_statistics(np.ma.array([1 + 0j, 0, 1j], mask=[0, 1, 0]), _W3, [1.0, 1.0, 1.0])
+
+    def test_response_statistics_uses_complex_modulus(self):
+        """|1|, |0|, |1j| = 1, 0, 1; m0 = trapezoid(1,0,1 over 0.4 steps) = 0.4."""
+        out = response_statistics(np.array([1 + 0j, 0, 1j]), _W3, [1.0, 1.0, 1.0])
+        assert out["moments"]["m0"] == pytest.approx(0.4)
+
+    def test_response_statistics_refuses_masked_spectrum(self):
+        with pytest.raises((TypeError, ValueError)):
+            response_statistics([1.0, 0.0, 1.0], _W3, np.ma.array([1.0, 1.0, 1.0], mask=[0, 1, 0]))

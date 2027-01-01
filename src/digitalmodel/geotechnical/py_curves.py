@@ -22,8 +22,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 import math
 import numbers
-from typing import Any, Mapping, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
@@ -233,7 +234,7 @@ def soft_clay_py(
 
 def _normalized_points(points: Sequence[tuple[float, float]]) -> tuple[tuple[float, ...], tuple[float, ...]]:
     try:
-        x, p = zip(*points)
+        x, p = zip(*points, strict=True)
     except (ValueError, TypeError) as error:
         raise ValueError("normalized table needs pairs") from error
     checked = Curve(tuple(x), tuple(p), "kPa", True)
@@ -486,6 +487,14 @@ class LateralPileResult:
     base_shear_kn: float = 0.0
     base_moment_kn_m: float = 0.0
     distributed_moment_kn_m_per_m: tuple[float, ...] = ()
+    element_rotation_rad: tuple[float, ...] = ()
+
+
+def _check_spring(spring: Any, component: str, deformation: str, resistance: str) -> None:
+    if (getattr(spring, "component", None) != component
+            or getattr(spring, "deformation_unit", None) != deformation
+            or getattr(spring, "resistance_unit", None) != resistance):
+        raise ValueError(f"{component} spring requires {deformation} and {resistance}")
 
 
 def _initial_slope(spring: Any) -> float:
@@ -536,8 +545,16 @@ def solve_lateral_pile(
     moment_scales_with_reaction: bool = False,
     base_shear_spring: Any | None = None,
     base_moment_spring: Any | None = None,
+    shear_rigidity_kn: float | Literal["rigid"] = "rigid",
 ) -> LateralPileResult:
-    """Solve a free-head, free-toe Euler beam with lateral backbone springs.
+    """Solve a free-head, free-toe beam with symmetric lateral backbone springs.
+
+    Use >=5 uniform depths from zero, positive EI and tolerances, finite loads,
+    positive integer max_iterations and relaxation in (0, 1]. By default shear
+    is rigid (Euler-Bernoulli). Positive finite shear_rigidity_kn = kappa*G*A
+    selects Timoshenko. Independent midpoint rotations replace all slopes below.
+    With r = h*theta, shear energy is kappa*G*A*(delta y-r)^2/(2h) per element
+    and bending energy is EI*(delta r)^2/(2h^3) per interior node.
 
     Basis: MIT Structural Mechanics (2013), lecture 5, beam equilibrium;
     Beams on Elastic Foundation (1946), equation 19a is the independent check.
@@ -569,33 +586,43 @@ def solve_lateral_pile(
     All three keep the system pentadiagonal. Force balance adds H_b; moment
     balance about the mudline adds h * sum(m_i), L * H_b and M_b.
     """
-    depths, curves = tuple(depths_m), tuple(curves)
+    grid = validate.non_negative_values("depths_m", depths_m)
+    if grid.ndim != 1:
+        raise ValueError("depths_m must be one-dimensional")
+    depths, curves = tuple(grid.tolist()), _sequence(curves, "curves")
     n = len(depths)
-    ei = _number(ei_kn_m2, "ei_kn_m2", positive=True)
-    shear = _signed(head_shear_kn, "head_shear_kn")
-    moment = _signed(head_moment_kn_m, "head_moment_kn_m")
-    y_tol = _number(displacement_tolerance_m, "displacement_tolerance_m", positive=True)
-    f_tol = _number(force_tolerance_kn, "force_tolerance_kn", positive=True)
-    relax = _number(relaxation, "relaxation", positive=True)
-    if (not isinstance(max_iterations, int) or isinstance(max_iterations, bool)
-            or max_iterations < 1 or relax > 1):
-        raise ValueError("require integer max_iterations>=1 and 0<relaxation<=1")
+    ei = validate.positive("ei_kn_m2", ei_kn_m2)
+    shear = validate.finite("head_shear_kn", head_shear_kn)
+    moment = validate.finite("head_moment_kn_m", head_moment_kn_m)
+    y_tol = validate.positive("displacement_tolerance_m", displacement_tolerance_m)
+    f_tol = validate.positive("force_tolerance_kn", force_tolerance_kn)
+    relax = validate.in_range("relaxation", relaxation, 0, 1, low_inclusive=False)
+    validate.positive("max_iterations", max_iterations)
+    if not isinstance(max_iterations, numbers.Integral):
+        raise ValueError("max_iterations must be an integer")
+    max_iterations = int(max_iterations)
     if n < 5 or len(curves) != n or depths[0] != 0:
         raise ValueError("matching depths and curves need at least five nodes from mudline")
-    for depth in depths:
-        _number(depth, "depth_m")
-    h = _number(depths[-1] / (n - 1), "mesh spacing", positive=True)
+    h = validate.positive("mesh spacing", depths[-1] / (n - 1))
     # Mesh tolerance is floating-point bookkeeping, not a geotechnical limit.
     if any(not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
            for i, z in enumerate(depths)):
         raise ValueError("solver requires a uniform increasing depth grid")
-    if any(c.resistance_unit != "kN/m" or not c.symmetric for c in curves):
+    if any(getattr(c, "resistance_unit", None) != "kN/m" or not c.symmetric for c in curves):
         raise ValueError("solver requires symmetric lateral curves in kN/m")
     if sum(c.resistances[1] > 0 for c in curves) < 2:
         raise ValueError("foundation requires positive initial support at two depths")
+    if isinstance(moment_springs, (str, bytes)):
+        raise ValueError("moment_springs must be a sequence of springs")
     moment_springs = tuple(moment_springs) if moment_springs is not None else ()
     if moment_springs and len(moment_springs) != n - 1:
         raise ValueError("moment_springs needs one moment spring per element (nodes - 1)")
+    for spring in moment_springs:
+        _check_spring(spring, "distributed_moment", "rad", "kN*m/m")
+    if base_shear_spring is not None:
+        _check_spring(base_shear_spring, "base_shear", "m", "kN")
+    if base_moment_spring is not None:
+        _check_spring(base_moment_spring, "base_moment", "rad", "kN*m")
     if not isinstance(moment_scales_with_reaction, bool):
         raise ValueError("moment_scales_with_reaction must be a boolean")
     weights = [h] * n
@@ -613,6 +640,17 @@ def solve_lateral_pile(
     loads = [0.0] * n
     loads[0] = shear - moment / h
     loads[1] = moment / h
+    timoshenko = not (isinstance(shear_rigidity_kn, str) and shear_rigidity_kn == "rigid")
+    if timoshenko:
+        # Interleave y0, r0, y1, r1, ..., y_toe. All rows have units of kN.
+        k = validate.positive("shear_rigidity_kn", shear_rigidity_kn) / h
+        diagonal = [k, k + c] + [2 * k, k + 2 * c] * (n - 3) + [2 * k, k + c, k]
+        first = [0.0] + [k, -k] * (n - 1)
+        second = [0.0, 0.0, -k] + [-c, -k] * (n - 2)
+        loads = [shear, moment / h] + [0.0] * (2 * n - 3)
+    stride = 2 if timoshenko else 1
+    state = [0.0] * len(loads)
+    theta = [0.0] * (n - 1)
     y = [0.0] * n
     reaction = [0.0] * n
 
@@ -625,30 +663,52 @@ def solve_lateral_pile(
         secants = [curve.resistance_at(yi) / yi if yi else
                    curve.resistances[1] / curve.displacements_m[1]
                    for curve, yi in zip(curves, y)]
-        diag = [d + w * k for d, w, k in zip(diagonal, weights, secants)]
+        diag = list(diagonal)
+        for i, (width, secant) in enumerate(zip(weights, secants)):
+            diag[i * stride] += width * secant
         off = list(first)
         if moment_springs:
             scales = element_scales(reaction)
             for i, (spring, scale) in enumerate(zip(moment_springs, scales)):
-                km = _secant(spring, (y[i + 1] - y[i]) / h, scale) / h
+                km = _secant(spring, theta[i], scale) / h
+                if timoshenko:
+                    diag[2 * i + 1] += km
+                    continue
                 diag[i] += km
                 diag[i + 1] += km
                 off[i + 1] -= km
         if base_shear_spring is not None:
             diag[-1] += _secant(base_shear_spring, y[-1])
         if base_moment_spring is not None:
-            kb = _secant(base_moment_spring, (y[-1] - y[-2]) / h) / h**2
+            kb = _secant(base_moment_spring, theta[-1]) / h**2
             diag[-2] += kb
-            diag[-1] += kb
-            off[-1] -= kb
+            if not timoshenko:
+                diag[-1] += kb
+                off[-1] -= kb
         candidate = _band_solve(diag, off, second, loads)
-        updated = [old + relax * (new - old) for old, new in zip(y, candidate)]
-        increment = max(abs(a - b) for a, b in zip(updated, y))
-        y = updated
+        updated = [old + relax * (new - old) for old, new in zip(state, candidate)]
+        increment = max(abs(a - b) for a, b in zip(updated, state))
+        state, y = updated, updated[::2] if timoshenko else updated
+        if timoshenko:
+            theta = [r / h for r in state[1::2]]
+        elif moment_springs or base_moment_spring is not None:
+            theta = [(b - a) / h for a, b in zip(y, y[1:])]
         reaction = [curve.resistance_at(yi) for curve, yi in zip(curves, y)]
         # Evaluate bending forces through curvature differences to reduce cancellation.
-        bending = [0.0] * n
+        bending = [0.0] * len(loads)
+        if timoshenko:
+            for j in range(1, len(state), 2):
+                v = k * (state[j + 1] - state[j - 1] - state[j])
+                bending[j - 1] -= v
+                bending[j] -= v
+                bending[j + 1] += v
         for i in range(1, n - 1):
+            if timoshenko:
+                j = 2 * i
+                force = c * (state[j + 1] - state[j - 1])
+                bending[j - 1] -= force
+                bending[j + 1] += force
+                continue
             force = c * (y[i - 1] - 2 * y[i] + y[i + 1])
             bending[i - 1] += force
             bending[i] -= 2 * force
@@ -657,18 +717,22 @@ def solve_lateral_pile(
         soil_moments = [0.0] * (n - 1)
         if moment_springs:
             for i, (spring, scale) in enumerate(zip(moment_springs, element_scales(reaction))):
-                soil_moments[i] = scale * spring.resistance_at((y[i + 1] - y[i]) / h)
+                soil_moments[i] = scale * spring.resistance_at(theta[i])
+                if timoshenko:
+                    bending[2 * i + 1] += soil_moments[i]
+                    continue
                 bending[i] -= soil_moments[i]
                 bending[i + 1] += soil_moments[i]
         base_shear = (base_shear_spring.resistance_at(y[-1])
                       if base_shear_spring is not None else 0.0)
-        base_moment = (base_moment_spring.resistance_at((y[-1] - y[-2]) / h)
+        base_moment = (base_moment_spring.resistance_at(theta[-1])
                        if base_moment_spring is not None else 0.0)
-        bending[-1] += base_shear + base_moment / h
-        bending[-2] -= base_moment / h
-        residual = max(abs(b + w * p - f) for b, w, p, f in
-                       zip(bending, weights, reaction, loads))
+        bending[-1] += base_shear + (0 if timoshenko else base_moment / h)
+        bending[-2] += (1 if timoshenko else -1) * base_moment / h
         forces = [w * p for w, p in zip(weights, reaction)]
+        for i, force in enumerate(forces):
+            bending[i * stride] += force
+        residual = max(abs(b - f) for b, f in zip(bending, loads))
         force_balance = math.fsum(forces) + base_shear - shear
         moment_balance = (math.fsum(z * f for z, f in zip(depths, forces))
                           + h * math.fsum(soil_moments) + depths[-1] * base_shear
@@ -679,5 +743,6 @@ def solve_lateral_pile(
                 depths, tuple(y), tuple(reaction), iteration, residual,
                 force_balance, moment_balance, base_shear, base_moment,
                 tuple(soil_moments) if moment_springs else (),
+                tuple(theta) if timoshenko else (),
             )
     raise RuntimeError(f"lateral pile did not converge after {max_iterations} iterations")

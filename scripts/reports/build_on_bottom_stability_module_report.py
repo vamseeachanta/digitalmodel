@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Submerged weight, diameter-mean current, peak loads and the no-slip lateral and "
               "uplift checks with caller-supplied factors; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="22a5b91e31f1713ed9f62757eaa24e1a3e46bba4",
+    reviewed_revision="3bf22882c8eca0153300680b09f1d3da557e6412",
     builder="scripts/reports/build_on_bottom_stability_module_report.py",
     report_test="tests/reporting/test_on_bottom_stability_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "dnv_rp_f109", "simplified")]
@@ -33,9 +33,15 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7858: public API inventory, a synthetic concrete-coated "
               "pipe checked by hand through submerged weight, diameter-mean current, peak loads, "
               "the no-slip check and the required weight, a concrete thickness sweep, fix F1 "
-              "(text, None and containers raise ValueError, not TypeError) and open findings "
+              "(text and None raise ValueError, not TypeError) and open findings "
               "F2 to F5."},
-             {"revision": "B", "date": "2026-12-27", "change":
+             {"revision": "B", "date": "2026-12-26", "change":
+              "The manifest binds the correction to the reviewed main baseline. Reject NumPy arrays "
+              "as scalar demands (F1). Correct the sweep description "
+              "because the velocities and their ratio stay fixed (F2)."},
+             {"revision": "C", "date": "2026-12-27", "change":
+              "Require positive submerged weight before either utilisation check."},
+             {"revision": "D", "date": "2026-12-27", "change":
               "Current, weight and stability checks use validated real scalars converted "
               "to Python floats before arithmetic. The worked example is unchanged."}],
     readme_intro=("reviews the absolute static check of\n"
@@ -158,7 +164,7 @@ def sections(data):
           "[(1 + 1/x) ln(1 + x) − 1] / ln(1 + z<sub>r</sub>/z<sub>0</sub>), x = D<sub>c</sub>/z<sub>0</sub>. "
           "Peak loads: q = ½ ρ<sub>w</sub> D<sub>c</sub> (U + V)², F<sub>H</sub> = r<sub>H</sub> "
           "C<sub>H</sub> q, F<sub>Z</sub> = r<sub>Z</sub> C<sub>Z</sub> q, KC = U T / D<sub>c</sub>. "
-          "No-slip check: η<sub>h</sub> = γ (F<sub>H</sub> + μ F<sub>Z</sub>) / (μ w + F<sub>R</sub>) "
+          "Require w &gt; 0 before computing either utilisation. A pipe with w ≤ 0 fails for lack of support. η<sub>h</sub> = γ (F<sub>H</sub> + μ F<sub>Z</sub>) / (μ w + F<sub>R</sub>) "
           "and η<sub>z</sub> = γ F<sub>Z</sub> / w, both ≤ 1. Required weight = max((γ(F<sub>H</sub> + "
           "μ F<sub>Z</sub>) − F<sub>R</sub>)/μ, γ F<sub>Z</sub>) [S]. Equation numbers are those "
           "cited in the module docstrings; no standard text is reproduced.</p>"
@@ -198,13 +204,14 @@ def sections(data):
                     "loads through D_c; coefficients held fixed.")
           + "<p>Displayed values are rounded; results.json keeps 13 significant digits.</p>")
     s8 = ("<ul>"
-          "<li><b>F1, fixed.</b> <code>_finite</code> refused booleans but passed text, None and "
-          "containers to <code>math.isfinite</code>, which raised TypeError. Every public function "
-          "now raises ValueError for them; refused in this run: "
+          "<li><b>F1, fixed.</b> <code>_finite</code> now raises ValueError for text, None "
+          "and NumPy arrays. A singleton Boolean array could previously give zero horizontal "
+          "demand and a false pass. Refused weights in this run: "
           f"{html.escape(', '.join(data['f1_refused_weights']))} [S, T].</li>"
-          "<li><b>F2, open.</b> The sweep holds C<sub>H</sub> and C<sub>Z</sub> fixed although KC "
-          "and the current ratio change with D<sub>c</sub>; the coefficients are lookups the caller "
-          "must redo per diameter. The module does not warn when the coordinates move.</li>"
+          "<li><b>F2, open.</b> The sweep holds C<sub>H</sub> and C<sub>Z</sub> fixed. "
+          "KC falls from 25 to 16.6667 as coated diameter rises from 0.4 to 0.6 m. "
+          "M = V/U stays at 0.5 because both velocities are fixed. The caller must check "
+          "the coefficients at each KC. The module gives no warning when KC changes.</li>"
           "<li><b>F3, open.</b> <code>submerged_weight_per_meter</code> takes one coating layer; "
           "multilayer coatings (corrosion coat plus concrete) and concrete water absorption are "
           "NOT_EVALUATED.</li>"

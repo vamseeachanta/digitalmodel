@@ -56,6 +56,9 @@ CHANGES = [{
     ),
 }, {
     "revision": "F", "date": "2026-12-27",
+    "change": "Use the full frictionless line in the elastic term, distinguish suspended projection from anchor reach and reject simultaneous tension options.",
+}, {
+    "revision": "G", "date": "2026-12-27",
     "change": (
         "The material library uses submerged mass estimates for free-flooding polyester. "
         "The load case validates the condition and the line checks each segment strength. "
@@ -82,7 +85,7 @@ LIBRETEXTS = "https://phys.libretexts.org/@go/page/92208"
 INVENTORY = {
     "CatenaryAnalyzer.solve_catenary": (
         "MooringLineProperties (length [m], submerged mass [kg/m]); horizontal tension H [kN]; optional vertical span z [m], else water depth.",
-        "CatenaryResult: H, fairlead and touchdown tension [kN], suspended arc, reach and grounded length [m], fairlead angle [deg], a = H/w [m]. Evaluated.",
+        "CatenaryResult: H, fairlead and touchdown tension [kN], suspended arc, suspended projection (horizontal_distance) and grounded length [m]. Anchor reach = horizontal_distance + grounded_length, fairlead angle [deg], a = H/w [m]. Evaluated.",
     ),
     "CatenaryAnalyzer.solve_for_horizontal_tension": (
         "Line; target fairlead tension [kN]; optional span [m]. Iteration arguments are unused.",
@@ -90,7 +93,7 @@ INVENTORY = {
     ),
     "CatenaryAnalyzer.calculate_stiffness": (
         "Line (EA [kN], length [m]); CatenaryResult.",
-        "StiffnessResult [kN/m]: geometric dH/dX, elastic EA/s, series horizontal, inextensible vertical dV/dz. Evaluated; elastic term is finding F2.",
+        "StiffnessResult [kN/m]: geometric dH/dX, elastic EA/L, series horizontal, inextensible vertical dV/dz. Evaluated; elastic term is finding F2.",
     ),
     "CatenaryAnalyzer.check_touchdown": (
         "Line; anchor-to-fairlead horizontal distance [m]; span is the analyzer water depth.",
@@ -360,7 +363,7 @@ def render(data):
         ("H from target fairlead tension", f'{data["inverse_horizontal_tension_kn"]:.3f}', "kN", "1079.1 − 98.1", "[H]"),
         ("Geometric stiffness dH/dX", f'{k["geometric_stiffness"]:.3f}', "kN/m", "w / (acosh(1.1) − 2z/s)", "[H]"),
         ("Same, finite difference of reach", f'{data["fd_geometric_stiffness_kn_m"]:.3f}', "kN/m", "central difference, ΔH = ±0.0981 kN", "[T]"),
-        ("Elastic stiffness (implemented)", f'{k["elastic_stiffness"]:.3f}', "kN/m", "EA/s = 500000 / s", "[H, S]"),
+        ("Elastic stiffness (implemented)", f'{k["elastic_stiffness"]:.3f}', "kN/m", "EA/L = 500000 / L", "[H, S]"),
         ("Series horizontal stiffness", f'{k["horizontal_stiffness"]:.3f}', "kN/m", "1/(1/k_g + 1/k_e)", "[H, S]"),
         ("Vertical stiffness", f'{k["vertical_stiffness"]:.3f}', "kN/m", "w(z + a)/s + k_g(z/s)²", "[H]"),
         ("Lift-off H", f'{td["liftoff_horizontal_tension"]:.3f}', "kN", "w(L² − z²)/(2z)", "[H]"),
@@ -405,10 +408,10 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic line with w = {w:.3f} kN/m, span 100 m, length 600 m and H = 981 kN, the public catenary solver returns a fairlead tension of {c["fairlead_tension"]:.3f} kN, a suspended arc of {c["arc_length"]:.3f} m and a geometric stiffness of {k["geometric_stiffness"]:.3f} kN/m. Each value matches the closed-form hand derivation in section 5 [H, L, S]; the geometric stiffness also matches a finite difference of the solver's own reach to {abs(data["fd_geometric_stiffness_kn_m"] / k["geometric_stiffness"] - 1):.1e} relative [T].</p>
-<p>One correctness defect was fixed: the <code>design</code> command assigned its line length onto the shared material catalog record, so later in-process callers saw a length they never set (F1). One modelling finding is recorded without a change: the elastic stiffness uses the suspended length s, not the full line length (F2); for this fixture the series stiffness is {f2["ratio_reported_to_full"] - 1:.1%} above the full-length value. The module does not implement DNV-OS-E301; the scalar factors are quoted only as implemented [S], and no standards conformance is claimed. The DYNMOOR port is inventoried, not evaluated.</p>
+<p>One correctness defect was fixed: the <code>design</code> command assigned its line length onto the shared material catalog record, so later in-process callers saw a length they never set (F1). The frictionless model now includes the grounded section in the elastic compliance (F2). The module does not implement DNV-OS-E301; the scalar factors are quoted only as implemented [S], and no standards conformance is claimed. The DYNMOOR port is inventoried, not evaluated.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). Reviewed base revision: <code>{REVIEWED_REVISION}</code> [S]; the manifest binds the exact file bytes after the F1 fix.</p>
+<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). Reviewed base revision: <code>{REVIEWED_REVISION}</code> [S]; the manifest binds the exact file bytes after the corrections in the revision history.</p>
 <p>Scope: the four reviewed files above. The legacy DYNMOOR port (<code>dynmoor.py</code>) and the OrcaFlex, MoorPy, endpoint-geometry and FPSO workflow files are listed by public name in section 4 and are NOT_EVALUATED here. All inputs are synthetic arithmetic fixtures, not a material, site, vessel or design basis.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every numerical input below as a synthetic arithmetic value. The mass 100 kg/m with the implemented g = {data["implemented_g_m_s2"]} m/s² [S] gives w = 0.981 kN/m, so H = 981 kN gives a = 1000 m exactly. The implemented g is a code convention, not standard gravity.</p>
@@ -423,13 +426,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <pre>{escape(json_text(i))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>[L] gives the catenary y = a(cosh(x/a) − 1) with a = H/w and arc length s = a·sinh(x/a), measured from the horizontal tangent. Eliminating x: (y + a)² − a² = a² sinh² = s², so s² = z² + 2az at the fairlead height z, and x = a·acosh(1 + z/a). The vertical force at the fairlead is the weight of the suspended arc, V = ws, so T = √(H² + V²) and, since cosh = 1 + z/a, T = H cosh(x/a) = H + wz [H]. The grounded model places the tangent point on the seabed; the reach from the anchor is X = L − s + x, valid while s ≤ L [S].</p>
-<p>Stiffness [H]: at fixed z and L, dX/da = acosh(1 + z/a) − 2z/s, and with H = wa the geometric stiffness is k_g = dH/dX = w/(acosh(1 + z/a) − 2z/s). The implementation adds an elastic stiffness k_e = EA/s in series, and gives the inextensible vertical stiffness dV/dz = w(z + a)/s + k_g(z/s)² at fixed X. Lift-off occurs when s = L, giving a_c = (L² − z²)/(2z) [H, S].</p>
+<p>Stiffness [H]: at fixed z and L, dX/da = acosh(1 + z/a) − 2z/s, and with H = wa the geometric stiffness is k_g = dH/dX = w/(acosh(1 + z/a) − 2z/s). The implementation adds an elastic stiffness k_e = EA/L in series, and gives the inextensible vertical stiffness dV/dz = w(z + a)/s + k_g(z/s)² at fixed X. Lift-off occurs when s = L, giving a_c = (L² − z²)/(2z) [H, S].</p>
 <p>Line-strength screen [S]: tension T_max = T_fairlead × dynamic factor (damaged case: × n/(n − 1) for the remaining lines); ratio MBL/T_max is compared with an implemented scalar factor ({data["screens"][0]["required_factor"]:.2f} intact, {data["screens"][1]["required_factor"]:.2f} damaged, as implemented [S]). The unit dynamic factor of this fixture selects the quasi-static row; a larger factor selects the lower dynamic factors 1.67 and 1.25, and the module does not check that such a factor covers the line dynamics [S]. The source attributes these values to an ABS guide row for spread and turret systems and leaves CALM/SALM unattributed; this report reproduces no standard text and makes no conformance claim. Wave drift: F = ρgHs²BR²/16 with ρ = 1025 kg/m³ and g = 9.81 m/s² as implemented [S].</p>
 <table><thead><tr><th>Public callable / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Files outside the review (public names only):</p><ul>{other_inventory()}</ul>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H] w = 100 × 9.81/1000 = 0.981 kN/m; a = 981/0.981 = 1000 m. s = √(100 × 2100) = √210000 = 458.258 m. x = 1000 × acosh(1.1) = 1000 × ln(1.1 + √0.21) = 443.568 m. T = 981 + 0.981 × 100 = 1079.100 kN; angle = atan(458.258/1000) = 24.620°. Grounded length = 600 − 458.258 = 141.742 m; reach X = 141.742 + 443.568 = 585.311 m.</p>
-<p>[H] k_g = 0.981/(0.443568 − 200/458.258) = 0.981/0.007132 = 137.54 kN/m. k_e = 500000/458.258 = 1091.09 kN/m; series 122.14 kN/m. Vertical: 0.981 × 1100/458.258 + 137.54 × (100/458.258)² = 2.355 + 6.549 = 8.904 kN/m. Lift-off: a_c = (360000 − 10000)/200 = 1750 m, H = 1716.750 kN, reach 1750 × acosh(1.0571429) = 588.826 m, so the 585 m check reach keeps touchdown with a 3.826 m margin.</p>
+<p>[H] k_g = 0.981/(0.443568 − 200/458.258) = 0.981/0.007132 = 137.54 kN/m. k_e = 500000/600 = 833.33 kN/m and series stiffness 118.06 kN/m. Vertical: 0.981 × 1100/458.258 + 137.54 × (100/458.258)² = 2.355 + 6.549 = 8.904 kN/m. Lift-off: a_c = (360000 − 10000)/200 = 1750 m, H = 1716.750 kN, reach 1750 × acosh(1.0571429) = 588.826 m, so the 585 m check reach keeps touchdown with a 3.826 m margin.</p>
 <p>[H] Screen with four lines at the 585.311 m reach and unit dynamic factor: intact T = 1079.1 kN; damaged T = 1079.1 × 4/3 = 1438.8 kN. MBL 3000 kN gives 2.780 and 2.085 against 2.00 and 1.43 [S]: both pass. MBL 1700 kN gives 1.575 and 1.182: both fail. Drift: 1025 × 9.81 × 16 × 40/16/1000 = 402.210 kN.</p>
 <figure>{figure}<figcaption>Generated profile of the computed grounded catenary, to scale; anchor at left, fairlead at right [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
@@ -442,19 +445,19 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Table 7.2 Scalar line-strength screen on the synthetic four-line system [H, S]. The pass flag is the API comparison only; it does not establish design adequacy.</p>
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <ul><li>F1 (fixed): <code>design</code> wrote <code>length</code> onto the shared catalog object returned by <code>get_material</code>. The command now copies the record. <code>get_material</code> itself still returns the shared object; callers that assign fields on it share the change (the README example does this) [S].</li>
-<li>F2 (finding, not changed): the elastic term EA/s ignores stretch of the grounded length, which on a frictionless bed carries tension H. The full-length series value is {f2["series_full_length_kn_m"]:.3f} kN/m against {k["horizontal_stiffness"]:.3f} kN/m reported [H]. Choosing between EA/s and EA/L depends on the seabed-friction assumption and is an owner decision; existing tests pin EA/s.</li>
+<li>F2 (fixed). On a frictionless bed the grounded section carries H. The elastic compliance is L/EA and the series stiffness is {f2["series_full_length_kn_m"]:.3f} kN/m [H].</li>
 <li>F3: the damaged case scales intact tensions by n/(n − 1); it does not re-solve vessel equilibrium after line loss. The design command checks lines at zero offset, so the environmental resultant is reported but does not load the lines [S].</li>
-<li>F4: when both <code>--fairlead-tension</code> and <code>--horizontal-tension</code> are given, the catenary command uses the fairlead tension and ignores the other without a message, and treats the water depth as the fairlead span; the design command builds bearings with π ≈ 3.14159 (anchor and fairlead share each bearing, so the reach is unaffected) [S].</li>
+<li>F4. The catenary command rejects simultaneous <code>--fairlead-tension</code> and <code>--horizontal-tension</code> options. It treats the water depth as the fairlead span; the design command builds bearings with π ≈ 3.14159 (anchor and fairlead share each bearing, so the reach is unaffected) [S].</li>
 <li>The catenary is inextensible, single-segment and uniform-weight, with no current drag on the line, no seabed friction and no anchor uplift. Two-point suspended lines and multi-segment lines are outside the solver [S].</li>
 <li>Environmental loads use fixed drag coefficients, lateral area L × T for current from any heading, and the full-reflection drift bound; no diffraction or wind coefficients are qualified. Catalog MBL, mass and EA values are not traced to a source here.</li>
 <li>DNV-OS-E301 conformance, line strength qualification, fatigue, dynamic response and the DYNMOOR, OrcaFlex, MoorPy and FPSO workflow routes are NOT_EVALUATED. No licensed clause text or table is reproduced.</li></ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Decide F2 (seabed-friction assumption for the elastic term) and update the pinned tests with that decision. A copy-returning <code>get_material</code> is recommended so that the README pattern stops mutating the catalog. A damaged-case equilibrium solve and a source trace for the catalog values are required before any design use. Independent review of the strength-factor basis is required before any standards claim.</p>
+<p>A copy-returning <code>get_material</code> is recommended so that the README pattern stops mutating the catalog. A damaged-case equilibrium solve and a source trace for the catalog values are required before any design use. Independent review of the strength-factor basis is required before any standards claim.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]["change"])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in sections 4 and 5; every synthetic input is in section 3 and is pinned in the report test.</li>
 <li>[L] <a href="{LIBRETEXTS}">LibreTexts, General Physics I: Classical Mechanics, section 19.3 The Catenary</a>: y = a cosh(x/a) − a with a = H/w, and s = a sinh(x/a); consulted 2026-12-18.</li>
-<li>[S] Package source at base revision <code>{REVIEWED_REVISION}</code> with the F1 change; digests below. Docstrings describe code; they are not evidence of standards qualification.</li>
+<li>[S] Package source at base revision <code>{REVIEWED_REVISION}</code> with the corrections in the revision history; digests below. Docstrings describe code; they are not evidence of standards qualification.</li>
 <li>[T] <code>tests/reporting/test_mooring_analysis_module_report.py</code> and <code>tests/subsea/mooring_analysis/test_cli_catalog_isolation.py</code>. Running the builder does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest; digests are SHA-256 over exact UTF-8 bytes with LF line endings. No timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>

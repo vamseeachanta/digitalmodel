@@ -278,6 +278,17 @@ def test_report_records_revision_f():
     assert "<td>F</td>" in text and "[H13]" in text and "F16, open" in text
 
 
+def test_barge_summary_qualifies_box_assumptions():
+    # A centred flooded opening changes displacement but preserves KB and the waterplane.
+    volume = 60 * 50 * 10 - 10 * 50 * 3
+    barge = hand_barge(cb=volume / (60 * 50 * 10))
+    assert barge["KB_m"] == (30000 * 5 - 1500 * 5) / volume
+    assert barge["BM_m"] * volume == pytest.approx(625000)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    summary = page.split("Revision F adds the barge.")[1].split("</p>")[0]
+    assert "exact for a box" in summary and "assumptions for other hulls" in summary
+
+
 def assert_revision_g(data):
     """Revision G: two sweep rows worked by hand (H14) and the F17-F19 refusals."""
     base = hand_lcoe(0.05)
@@ -530,6 +541,17 @@ def test_report_records_revision_k():
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
+
+
+@pytest.mark.parametrize("artifact", ["results.json", "index.html"])
+def test_revision_m_cost_confidence_description(artifact):
+    text = (REPORT / artifact).read_text(encoding="utf-8")
+    if artifact == "index.html":
+        text = text.split('<script id="calculation" type="application/json">', 1)[1]
+        text = text.split("</script>", 1)[0]
+    criteria = json.loads(text)["qualification"]["criteria"]["criteria"]
+    cost = next(c for c in criteria if c["key"] == "cost_confidence")
+    assert cost["description"] == "Confidence in the cost basis used to calculate LCOE"
 
 
 def assert_revision_n(data):
@@ -1198,8 +1220,8 @@ def assert_revision_ai(data):
 def test_committed_revision_ai_barge_tlp_member_drag():
     assert_revision_ai(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AI"
-    assert changes[-1]["change"].startswith("Adds the ITI barge and MIT/NREL TLP builders")
+    ai = changes[[c["revision"] for c in changes].index("AI")]
+    assert ai["change"].startswith("Adds the ITI barge and MIT/NREL TLP builders")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AI</td>" in text and "[H32]" in text
     assert "1,480.4346 kN&middot;m/(rad/s)<sup>2</sup>" in text
@@ -1217,6 +1239,63 @@ def test_wrong_revision_ai_drag_fails_oracle():
     data["barge_tlp_specs"]["mit_nrel_tlp"]["member_drag"][4] *= 1.0 + 1e-9
     with pytest.raises(AssertionError):
         assert_revision_ai(data)
+
+
+# H33: the four OC4 components held in fowt-oc4/basis.yml (mass kg, centre m,
+# principal inertia kg m^2 about the component centre): Robertson et al. (2014)
+# Table 3-3 platform with ballast; ElastoDyn tower, nacelle and rotor.
+OC4_COMPONENTS = (
+    (13473000.0, (0.0, -13.46), (6827000000.0, 6827000000.0, 12260000000.0)),
+    (249718.00279999996, (0.0, 43.23885702850096), (121693146.71091993, 121693146.71091993, 0.0)),
+    (240000.0, (1.9, 89.35), (1741490.0, 1741490.0, 1741490.0)),
+    (109606.48991791577, (-5.460899345352782, 90.04032678537449),
+     (38478043.84292657, 19239021.921463285, 19239021.921463285)),
+)
+
+
+def assert_revision_aj(data):
+    """Revision AJ: OC4 whole-system mass, centre and inertia by hand (H33)."""
+    row = data["oc4_spec_mass"]
+    mass = sum(m for m, _, _ in OC4_COMPONENTS)
+    x = sum(m * c[0] for m, c, _ in OC4_COMPONENTS) / mass
+    z = sum(m * c[1] for m, c, _ in OC4_COMPONENTS) / mass
+    ixx = sum(i[0] + m * (c[1] - z) ** 2 for m, c, i in OC4_COMPONENTS)
+    iyy = sum(i[1] + m * ((c[0] - x) ** 2 + (c[1] - z) ** 2) for m, c, i in OC4_COMPONENTS)
+    izz = sum(i[2] + m * (c[0] - x) ** 2 for m, c, i in OC4_COMPONENTS)
+    ixz = -sum(m * (c[0] - x) * (c[1] - z) for m, c, i in OC4_COMPONENTS)
+    assert mass == pytest.approx(14072324.4927, rel=1e-11)
+    # The spec writes tonnes and t m^2.
+    assert row["mass_te"] == pytest.approx(mass / 1000.0, rel=1e-12, abs=0.0)
+    assert row["centre_of_mass_m"] == pytest.approx([x, 0.0, z], rel=1e-12, abs=1e-15)
+    tensor = [[ixx, 0.0, ixz], [0.0, iyy, 0.0], [ixz, 0.0, izz]]
+    for got, want in zip(row["inertia_te_m2"], tensor):
+        assert got == pytest.approx([v / 1000.0 for v in want], rel=1e-9, abs=1e-9)
+    # The rotor overhang upwind outweighs the nacelle offset downwind: the centre is upwind.
+    assert row["centre_of_mass_m"][0] < 0.0 and row["inertia_te_m2"][0][2] > 0.0
+    assert row["components"] == 4
+
+
+def test_committed_revision_aj_oc4_mass():
+    assert_revision_aj(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AJ"
+    assert changes[-1]["change"].startswith("Adds the OC4-DeepCwind builder")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AJ</td>" in text and "[H33]" in text
+    assert "14,072.324493 t" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AJ adds the OC4-DeepCwind builder" in readme
+
+
+def test_api_replay_revision_aj():
+    assert_revision_aj(builder().calculate())
+
+
+def test_wrong_revision_aj_inertia_fails_oracle():
+    data = builder().calculate()
+    data["oc4_spec_mass"]["inertia_te_m2"][0][2] *= -1.0
+    with pytest.raises(AssertionError):
+        assert_revision_aj(data)
 
 
 OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}

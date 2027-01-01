@@ -155,9 +155,17 @@ def test_missing_units_must_not_drop_first_day(tmp_path):
         summarise_daily_wind_file(path)
 
 
+def test_wide_wind_record_has_a_finite_positive_weibull_fit():
+    # The MLE scales speeds before raising them to a power (#9094).
+    result = _wind_statistics([1, 2, 1e40], [0, 360], {1900}, 1, hours_per_sample=1)
+    fit = result["weibull_mle_non_calm"]
+    for value in (fit["k"], fit["scale_m_s"]):
+        assert math.isfinite(value) and value > 0
+
+
 @pytest.mark.parametrize(("field", "bad"), [
     ("speeds", [1e-5, 3e-5]), ("speeds", [1, 1.01, 1.02]),
-    ("speeds", [True, 2, 3]), ("speeds", [2, 2, 2]), ("speeds", [1, 2, 1e40]),
+    ("speeds", [True, 2, 3]), ("speeds", [2, 2, 2]), ("speeds", [1, 2, 1e200]),
     ("directions", []), ("directions", [None, 0]), ("directions", [True, 0]),
     ("directions", [-1]), ("directions", [361]), ("directions", [float("nan")]),
     ("years", set()), ("years", {1899}), ("years", {10000}), ("years", {"2006"}),

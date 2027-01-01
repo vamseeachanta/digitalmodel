@@ -1,10 +1,13 @@
 """Golden cases for the slack-tank free-surface screen (digitalmodel #9269)."""
 
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.free_surface_screen import (
+    _loss_one_more_bulkhead,
     slack_tank_free_surface_screen,
 )
 from digitalmodel.naval_architecture.semisub_stability import (
@@ -71,6 +74,31 @@ def test_tanks_ranked_by_loss_and_summed():
     assert out["total_gm_loss_m"] == pytest.approx(LOSS_ONE * (1 + 1 / 8))
 
 
+@pytest.mark.parametrize("count, heights", [
+    (1, {"km_m": 8.3, "kg_m": 8.0}),
+    (3, {"solid_gm_m": 0.9}),
+])
+def test_neutral_gm_is_not_positive_after_rounding(count, heights):
+    # EN400 §4.8.3.1. Each tank costs 0.9 * 12 * 10**3 / (12 * 3000) = 0.3 m.
+    tank = dict(TANK, length_m=12, breadth_m=10, liquid_density_t_m3=0.9, compartments=1)
+    out = slack_tank_free_surface_screen(
+        tanks=[tank] * count, displacement_t=3000, **heights)
+    assert out["total_gm_loss_m"] == (0.3 if count == 1 else 0.9)
+    assert out["effective_gm_m"] == 0.0
+    assert out["gm_effective_positive"] is False
+    assert out["warnings"]
+
+
+def test_single_precision_heights_at_neutral_gm():
+    import numpy as np
+
+    tank = dict(TANK, length_m=12, breadth_m=10, liquid_density_t_m3=0.9, compartments=1)
+    for heights in (dict(km_m=np.float32(8.3), kg_m=8), dict(solid_gm_m=np.float32(0.3))):
+        out = slack_tank_free_surface_screen(tanks=[tank], displacement_t=3000, **heights)
+        assert out["effective_gm_m"] == 0
+        assert out["gm_effective_positive"] is False
+
+
 def test_km_kg_and_displacement_mass_route_agree():
     out = slack_tank_free_surface_screen(
         tanks=[TANK], displacement_t=20_500.0, km_m=9.0, kg_m=8.0)
@@ -83,6 +111,17 @@ def test_zero_or_negative_effective_gm_is_said_plainly():
         tanks=[TANK], **{**SHIP, "solid_gm_m": 0.2})
     assert out["gm_effective_positive"] is False
     assert any("zero or negative" in w for w in out["warnings"])
+
+
+def test_limits_cite_is_code_part_b_3_1_opened_and_checked():
+    # 2008 IS Code free-surface paragraph is Part B, 3.1 (IMO copy of
+    # MSC.267(85), annex p. 38); Part B, 3.3 is the loading conditions.
+    limits = " ".join(slack_tank_free_surface_screen(
+        tanks=[TANK], **SHIP)["limits"])
+    assert "MSC.267(85)) Part B, 3.1 " in limits
+    assert "3.1.2" in limits and "3.1.8" in limits
+    assert "Part B, 3.3" not in limits
+    assert "paragraph assumed" not in limits
 
 
 def test_matches_semisub_stability_transverse_correction():
@@ -109,6 +148,12 @@ def test_missing_or_double_inputs_are_refused(bad):
     kwargs = {k: v for k, v in kwargs.items() if v is not None}
     with pytest.raises(ValueError):
         slack_tank_free_surface_screen(tanks=[TANK], **kwargs)
+
+
+@pytest.mark.parametrize("tanks", [None, True])
+def test_invalid_tank_collection_names_the_input(tanks):
+    with pytest.raises(ValueError, match="tanks"):
+        slack_tank_free_surface_screen(tanks=tanks, **SHIP)
 
 
 def test_tank_inputs_are_checked():
@@ -141,6 +186,26 @@ def test_one_more_bulkhead_bisects_one_existing_compartment(n, fraction):
     assert option["gm_regained_m"] == pytest.approx(
         LOSS_ONE / n**2 - LOSS_ONE * fraction, rel=1e-12)
     assert option["compartments"] == n + 1
+
+
+def test_bulkhead_density_conversion_for_both_compartment_widths():
+    # Synthetic tank, length 12 m. Widths 2, 1, 1 m give 8 + 1 + 1 m^4.
+    # 0.85 t/m³ gives 850 kg/m³, hence 8500 kg m / 10000 kg = 0.85 m.
+    loss = _loss_one_more_bulkhead(
+        12, 4, Decimal("0.85"), "slack", np.int32(2), 10_000)
+    assert loss == pytest.approx(0.85)
+
+
+def test_bulkhead_rejects_invalid_inputs_before_arithmetic():
+    inputs = dict(length=12, breadth=4, density_t_m3=0.85, fill_state="slack",
+                  compartments=2, displacement_kg=10_000)
+    for name in inputs:
+        for bad in (np.bool_(True), True, np.ma.masked, math.nan, math.inf, None,
+                    np.timedelta64(1, "D"), np.datetime64("NaT"), 1j, "bad", 0, -1):
+            with pytest.raises((TypeError, ValueError), match=name):
+                _loss_one_more_bulkhead(**{**inputs, name: bad})
+    with pytest.raises(ValueError, match="compartments"):
+        _loss_one_more_bulkhead(**{**inputs, "compartments": 1.5})
 
 
 # Large-angle mode (#9269 item "heel-dependent moment with the filling").

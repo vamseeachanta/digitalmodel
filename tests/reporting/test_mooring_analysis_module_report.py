@@ -51,7 +51,7 @@ def hand():
     s = math.sqrt(Z * (Z + 2 * A))  # = sqrt(210000)
     x = A * math.log(1 + Z / A + math.sqrt((1 + Z / A) ** 2 - 1))  # acosh(1.1)
     k_g = W / (math.log(1.1 + math.sqrt(0.21)) - 2 * Z / s)
-    k_e = EA / s
+    k_e = EA / L
     a_c = (L**2 - Z**2) / (2 * Z)  # = 1750 m
     t_top = H + W * Z  # = 1079.1 kN
     return {
@@ -236,3 +236,10 @@ def test_report_links_sections_and_worked_text():
 def test_scratch_must_be_external(tmp_path):
     with pytest.raises(ValueError, match="outside"):
         builder().build(ROOT / "scratch", tmp_path / "output")
+
+
+def test_inventory_distinguishes_projection_from_anchor_reach():
+    page = (REPORT / "index.html").read_text()
+    inventory = page.split("CatenaryResult:", 1)[1].split("</td>", 1)[0]
+    assert "suspended projection" in inventory
+    assert "horizontal_distance + grounded_length" in inventory

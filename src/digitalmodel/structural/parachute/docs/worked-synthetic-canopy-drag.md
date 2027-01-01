@@ -90,14 +90,11 @@ units give `(slug/ft³)*(ft²/s²)*ft² = slug ft/s² = lbf`.
 | 60.0 | 1069.5 | 240.4 | 1069.5 | 240.4 |
 
 Table values are derived from the equations and assumptions above and displayed
-to one decimal place; assertions use unrounded arithmetic. The module currently
-uses `4.44822 N/lbf` in
-[`parachute_drag.py`](../parachute_drag.py), a rounded version of the exact NIST
-factor. The SI relative tolerance is `5e-7`: it exceeds
-`abs(4.44822/4.4482216152605 - 1)` while remaining below `1e-6`.
-The lbf and speed-ratio checks use relative tolerance `1e-12` for floating-point
-roundoff only. These are numerical consistency tolerances, not physical accuracy
-or coefficient uncertainty claims; absolute tolerance is zero.
+to one decimal place. Assertions use unrounded arithmetic.
+[parachute_drag.py](../parachute_drag.py) uses the exact conversion
+4.4482216152605 N/lbf. The force and speed-ratio checks allow a relative
+tolerance of 1e-12 for floating-point roundoff and zero absolute tolerance.
+Physical accuracy and coefficient uncertainty remain unverified.
 
 ## Executable example
 
@@ -154,7 +151,7 @@ for speed_mph in speeds_mph:
         result.force_lbs, independent_n / newtons_per_lbf,
         rel_tol=1e-12, abs_tol=0.0,
     )
-    assert math.isclose(result.force_n, independent_n, rel_tol=5e-7, abs_tol=0.0)
+    assert math.isclose(result.force_n, independent_n, rel_tol=1e-12, abs_tol=0.0)
     rows.append({
         "speed_mph": speed_mph,
         "force_lbs": result.force_lbs,

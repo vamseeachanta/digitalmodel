@@ -3,9 +3,9 @@
 
 """Compatibility surfaces for on-bottom stability arithmetic.
 
-Lateral and upward checks use clause 3.6.2 Eqs. (3.38)-(3.39) of the
-supplied F109 clause-map basis, with explicit factors selected by the caller
-under clause 3.6.3 Tables 3-5 through 3-8. Inputs are extreme-cycle peak
+The F109 references are assumed. The supplied map assigns lateral and uplift
+checks to 3.6.2 Eqs. (3.38)-(3.39) and caller-selected factors to
+3.6.3 Tables 3-5 through 3-8. Inputs are extreme-cycle peak
 magnitudes in SI or kN/m as named. The lateral wrapper uses no passive
 resistance and reports the greater of lateral and uplift utilisation.
 Instantaneous load helpers do not establish clause 3.6.4 peaks. Generalised
@@ -261,7 +261,7 @@ def lateral_stability_check(
     friction_coefficient: float,
     safety_factor: float,
 ) -> StabilityResult:
-    """Clause 3.6.2 Eqs. (3.38)-(3.39), friction-only peak checks in N/m.
+    """Friction-only peak checks in N/m using assumed 3.6.2 Eqs. (3.38)-(3.39).
 
     The clause 3.6.1 no-slip criterion requires nonnegative extreme-cycle
     peaks, never signed instantaneous samples. Select the explicit factor
@@ -303,7 +303,7 @@ def check_lateral_stability(
     friction_coeff: float,
     safety_factor: float,
 ) -> StabilityResult:
-    """Clause 3.6.2 Eqs. (3.38)-(3.39) with kN/m peak inputs.
+    """Peak checks in kN/m using assumed 3.6.2 Eqs. (3.38)-(3.39).
 
     Convenience wrapper around :func:`lateral_stability_check` that
     accepts forces in kN/m instead of N/m.
@@ -336,7 +336,7 @@ def check_vertical_stability(
     lift_load_per_meter_kn: float,
     safety_factor: float,
 ) -> VerticalStabilityResult:
-    """Clause 3.6.2 Eq. (3.39): upward peak acceptance with kN/m inputs.
+    """Upward peak acceptance in kN/m using assumed 3.6.2 Eq. (3.39).
 
     The explicit factor follows clause 3.6.3 Tables 3-5 through 3-8.
     Weight must be positive; lift is a nonnegative peak. This is distinct

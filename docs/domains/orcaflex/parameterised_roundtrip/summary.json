@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "3a69da8f5e5fc10ebc5ed04ad0eeefd4666436a215eed4108c65886a5fe47f9c",
+  "table_sha256": "0f0867d5e98c309ea2b23716be3ace725fbf91f212ed87e1458c716f05360dd7",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -198,6 +198,16 @@
         "Wavefm2": 4,
         "WaveDirectionSpreadingExponent": 3,
         "WaveNumberOfComponentsPerDirection": 3
+      }
+    },
+    "ExpansionTables": {
+      "objects": 6,
+      "keys": 18,
+      "keys_in_spec": 6,
+      "fraction": 0.3333,
+      "residual": {
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTablePressure": 6,
+        "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor :: ExpansionTableTemperature": 6
       }
     },
     "LineTypes": {
@@ -4144,6 +4154,20 @@
         "WakeModel[9]": 1
       }
     },
+    "MorisonElementTypes": {
+      "objects": 26,
+      "keys": 203,
+      "keys_in_spec": 52,
+      "fraction": 0.2562,
+      "residual": {
+        "AxialDragDiameter": 26,
+        "AxialHydrodynamicDiameter": 26,
+        "Ca": 26,
+        "Cd": 26,
+        "Cm": 26,
+        "Pen": 21
+      }
+    },
     "Vessels": {
       "objects": 466,
       "keys": 9622,
@@ -4226,6 +4250,38 @@
         "SuperimposedTimeHistoryTimeOrigin": 1,
         "SuperimposedTimeHistoryYawColumn": 1
       }
+    },
+    "WingTypes": {
+      "objects": 433,
+      "keys": 7349,
+      "keys_in_spec": 1732,
+      "fraction": 0.2357,
+      "residual": {
+        "UAEnabled": 433,
+        "UAA1": 270,
+        "UAA2": 270,
+        "UAA5": 270,
+        "UAAlpha0": 270,
+        "UACd0": 270,
+        "UACm0": 270,
+        "UACn1": 270,
+        "UACn2": 270,
+        "UACnAlpha": 270,
+        "UACutout": 270,
+        "UAFilterCutoff": 270,
+        "UAStrouhalNumber": 270,
+        "UATV0": 270,
+        "UATVL": 270,
+        "UATf0": 270,
+        "UATp": 270,
+        "UAb1": 270,
+        "UAb2": 270,
+        "UAb5": 270,
+        "ShadedDrawingMirrorInPlane": 24,
+        "ShadedDrawingOrientation": 24,
+        "PenMode": 3,
+        "ShadedDrawingCullingMode": 3
+      }
     }
   },
   "out_of_scope_objects": {
@@ -4234,7 +4290,6 @@
     "Links": 619,
     "General": 492,
     "VesselTypes": 491,
-    "WingTypes": 433,
     "Groups": 384,
     "VariableData": 320,
     "ClumpTypes": 318,
@@ -4246,11 +4301,9 @@
     "P-yModels": 42,
     "RayleighDampingCoefficients": 36,
     "LineContactData": 31,
-    "MorisonElementTypes": 26,
     "CodeChecks": 20,
     "Turbines": 14,
     "MultibodyGroups": 7,
-    "ExpansionTables": 6,
     "SHEAR7Data": 4,
     "DragChainTypes": 1
   }

@@ -3,7 +3,7 @@
 
 """Absolute static checks on the supplied F109 clause-map basis.
 
-Locators refer to clauses 3.4 and 3.6 of the supplied reference basis.
+All locators are assumed from the supplied map. Edition verification is open.
 The formerly claimed later edition is unqualified. No lookup data is supplied.
 Factors, peak coefficients and figure-derived multipliers require explicit,
 edition-matched user inputs. Generalised displacement and dynamic methods
@@ -29,7 +29,7 @@ class StabilityResult(NamedTuple):
 
 
 class AbsoluteStabilityMargin(NamedTuple):
-    """Weight boundary from Eqs. (3.38)-(3.39), forces in N/m.
+    """Weight boundary in N/m using the assumed mapping to Eqs. (3.38)-(3.39).
 
     Ratio is supplied / required, or None for zero demand. Both utilisations
     and the separate weight boundaries are retained. A positive reserve
@@ -79,6 +79,8 @@ def _finite(name: str, value: float, *, minimum: float | None = None,
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite number, not a boolean")
+    if isinstance(value, np.ndarray):
+        raise ValueError(f"{name} must be a finite scalar")
     if isinstance(value, np.timedelta64) or not isinstance(value, (int, float, np.integer, np.floating)):
         raise ValueError(f"{name} must be a finite real scalar")
     try:
@@ -284,21 +286,23 @@ def absolute_stability_check(
     gamma_SC: float, *, F_R_N_m: float = 0.0,
     passive_resistance_basis: str | None = None,
 ) -> StabilityResult:
-    """Clauses 3.6.1-3.6.5, Eqs. (3.38)-(3.39): no-slip acceptance.
+    """No-slip acceptance with assumed F109 clause and equation references.
 
+    The supplied map assigns the lateral and uplift checks to 3.6.2
+    Eqs. (3.38)-(3.39). Edition-specific verification remains open.
     eta_h = gamma*(h + mu*z)/(mu*w + p); eta_z = gamma*z/w.
     Both must be <= 1. Forces are N/m; h and z are finite nonnegative
     extreme-cycle PEAK demands, never unspecified signed time samples.
-    Friction and gamma must be positive. Select gamma explicitly from
-    clause 3.6.3 Tables 3-5 through 3-8 for the environment, region, soil
-    and consequence class; no universal default is qualified.
+    Friction and gamma must be positive. The caller selects gamma for the
+    environment, region, soil and consequence class (assumed reference
+    3.6.3 Tables 3-5 through 3-8). No universal default is qualified.
 
     Nonzero p requires an explicit initial_penetration or prior_loading
-    basis under clause 3.6.5. This records caller qualification, not a soil
-    calculation: motion-generated resistance is ineligible under 3.6.1;
-    rock passive resistance must be zero. Phase and soil evidence remain
-    caller responsibilities. Passing means no lateral slip for the supplied
-    extreme cycle only; no travel, structural or flotation claim follows.
+    basis (assumed references 3.6.1 and 3.6.5). This screen excludes
+    motion-generated resistance and passive resistance on rock.
+    The caller supplies phase and soil evidence. Passing means no lateral
+    slip for the supplied extreme cycle only. Travel, structural integrity
+    and flotation remain unevaluated.
     Nonpositive weight returns an unsupported failure. Invalid inputs raise.
     """
     W_s_N_m = _finite("W_s_N_m", W_s_N_m)
@@ -334,7 +338,10 @@ def absolute_stability_check(
         "required_lateral_weight_N_m": required_h, "required_vertical_weight_N_m": required_z,
         "governing_check": governing, "no_lateral_slip": stable,
         "load_basis": "extreme_cycle_peaks",
-        "acceptance_basis": "3.6.1; 3.6.2 Eqs. (3.38)-(3.39)",
+        "acceptance_basis": (
+            "Assumed F109 references for acceptance (3.6.2 Eqs. (3.38)-(3.39)) "
+            "and passive resistance (3.6.1 and 3.6.5)"
+        ),
     })
 
 
@@ -343,7 +350,7 @@ def absolute_stability_margin(
     gamma_SC: float, *, F_R_N_m: float = 0.0,
     passive_resistance_basis: str | None = None,
 ) -> AbsoluteStabilityMargin:
-    """Invert clause 3.6.2 Eqs. (3.38)-(3.39) for required submerged weight.
+    """Required submerged weight using assumed 3.6.2 Eqs. (3.38)-(3.39).
 
     Required weight is max(0, (gamma*(h+mu*z)-p)/mu, gamma*z).
     The separate uplift boundary cannot be reduced by passive resistance.
@@ -378,7 +385,7 @@ def generalized_stability_check(
     W_s_N_m: float, F_H_N_m: float, F_L_N_m: float, mu_soil: float,
     F_R_N_m: float, gamma_SC: float, *, passive_resistance_basis: str | None = None,
 ) -> StabilityResult:
-    """Deprecated STATIC compatibility alias for clause 3.6.2 checks.
+    """Deprecated STATIC compatibility alias for the assumed 3.6.2 checks.
 
     This name never implemented clause 3.5 Eq. (3.32) displacement response.
     It now uses Eqs. (3.38)-(3.39), including factored lift and independent

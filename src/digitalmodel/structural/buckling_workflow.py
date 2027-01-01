@@ -57,6 +57,9 @@ def _build_sweep(sweep_cfg: dict[str, Any]) -> BucklingSweepConfig:
     """Build a sweep config from cfg, defaulting to the full ship-plate sweep."""
     if not isinstance(sweep_cfg, dict):
         raise ValueError("buckling_parametric must be a mapping")
+    misplaced = sweep_cfg.keys() & BucklingSweepConfig.__annotations__.keys()
+    if misplaced:
+        raise ValueError(f"put {sorted(misplaced)} inside buckling_parametric.sweep")
     if "sweep" not in sweep_cfg:
         return DEFAULT_SHIP_PLATE_SWEEP
     sweep = sweep_cfg["sweep"]

@@ -4,7 +4,7 @@
 
 Comparators are worked by hand with ``math``:
 
-* riser-top travel down relative to the host ``d = (sqrt(L^2 + X^2) - L) - s_d``
+* riser-top travel down relative to the host ``d = (L - sqrt(L^2 - X^2)) - s_d``
   (geometric stroke component less the host set-down ``s_d``);
 * tensioner tension ``T(d) = T0 (V0 / (V0 - A d))^n`` with ``A = T0 / p0``
   and ``T0 = TF_nominal w L``.
@@ -49,7 +49,7 @@ def _w() -> float:
 def _hand(tf: float, set_down: float, n: float = 1.0) -> tuple[float, float]:
     t0 = tf * _w() * L
     area = t0 / TENSIONER["nominal_gas_pressure_pa"]
-    d = (math.hypot(L, X) - L) - set_down
+    d = (L - math.sqrt(L**2 - X**2)) - set_down
     return d, t0 * (2.0 / (2.0 - area * d)) ** n
 
 
@@ -159,3 +159,16 @@ def test_worked_matrix_with_tensioner_has_twelve_cases():
     # At zero offset the set-down alone lifts the riser: stroke -0.5 m, tension below nominal.
     assert all(r["tensioner_stroke_m"] == pytest.approx(-0.5) for r in zero)
     assert all(r["tension_factor"] < r["nominal_tension_factor"] for r in zero)
+
+
+def test_vertical_shortening_exceeds_two_metre_capacity():
+    result = _screen(length_m=1000, top_offset_m=100, host_set_down_m=3,
+                     stroke_capacity_m=2, nominal_gas_pressure_pa=20e6)
+    assert result.tensioner_stroke_m == pytest.approx(997 - math.sqrt(1000**2 - 100**2))
+    assert not result.tensioner_stroke_within_capacity
+
+
+@pytest.mark.parametrize("arrangement, motion", [("push_up", "extend"), ("pull_up", "retract")])
+def test_relative_rise_reverses_rod_motion(arrangement, motion):
+    assert _screen(top_offset_m=0, host_set_down_m=1, arrangement=arrangement).rod_motion == motion
+    assert _screen(top_offset_m=0, arrangement=arrangement).rod_motion == "stationary"
