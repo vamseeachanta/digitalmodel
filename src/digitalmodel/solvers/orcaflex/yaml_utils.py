@@ -9,6 +9,7 @@ Replaces duplicate implementations in:
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,41 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
 OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
+class _Loader12(OrcaFlexLoader):
+    """Use YAML 1.2 number syntax only for documents that declare it.
+
+    YAML 1.2.2 section 10.3.2 (core schema) resolves integers as decimal,
+    ``0o`` octal or ``0x`` hexadecimal, and floats without sexagesimal
+    (``12:00:00.0``) or underscore forms; those tokens are text. Booleans keep
+    the YAML 1.1 forms because OrcaFlex writes ``Yes`` and ``No``.
+    """
+
+
+_INT = "tag:yaml.org,2002:int"
+_FLOAT = "tag:yaml.org,2002:float"
+_RESOLVERS12 = {
+    key: [(tag, pattern) for tag, pattern in entries if tag not in (_INT, _FLOAT)]
+    for key, entries in OrcaFlexLoader.yaml_implicit_resolvers.items()
+}
+_PATTERNS12 = [
+    (_INT, re.compile(r"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$"), "+-0123456789"),
+    (_FLOAT, re.compile(r"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
+                        r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$"), "+-.0123456789"),
+]
+for _tag, _pattern, _first in _PATTERNS12:
+    for _char in _first:
+        _RESOLVERS12.setdefault(_char, []).append((_tag, _pattern))
+_Loader12.yaml_implicit_resolvers = _RESOLVERS12
+
+
+def _integer12(loader, node):
+    token = loader.construct_scalar(node)
+    return int(token, 0 if token.startswith(("0o", "0x")) else 10)
+
+
+_Loader12.add_constructor(_INT, _integer12)
+
+
 class OrcaFlexDumper(NoAliasSafeDumper):
     """Custom YAML dumper for OrcaFlex format.
 
@@ -83,6 +119,17 @@ OrcaFlexDumper.add_representer(type(None), _represent_none)
 OrcaFlexDumper.add_representer(bool, _represent_bool)
 
 
+class _Dumper12(OrcaFlexDumper):
+    """Quote text that the YAML 1.2 loader would read as a number (``"008"``)."""
+
+
+_Dumper12.yaml_implicit_resolvers = _RESOLVERS12
+
+
+def _declares_yaml12(lines) -> bool:
+    return any(line.split()[:2] == ["%YAML", "1.2"] for line in lines)
+
+
 def orcaflex_dump(data: dict, path: Path, header: str | None = None) -> None:
     """Dump data to an OrcaFlex-format YAML file.
 
@@ -92,9 +139,11 @@ def orcaflex_dump(data: dict, path: Path, header: str | None = None) -> None:
         header: Optional header text (lines starting with # or %YAML).
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    # The dumper must resolve plain scalars as the reader of this header will.
+    version12 = bool(header) and _declares_yaml12(header.splitlines())
     content = yaml.dump(
         data,
-        Dumper=OrcaFlexDumper,
+        Dumper=_Dumper12 if version12 else OrcaFlexDumper,
         default_flow_style=False,
         allow_unicode=True,
         sort_keys=False,
@@ -125,18 +174,18 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
         for line in f:
             stripped = line.rstrip('\n')
             if in_header:
-                if stripped.startswith(('%YAML', '#', '---')) or stripped == '':
+                if stripped.startswith('%YAML') or not stripped.partition('#')[0].strip():
                     header_lines.append(stripped)
-                    if stripped == '---':
-                        in_header = False
                     continue
-                else:
-                    in_header = False
+                if re.match(r'^---(?:\s|$)', stripped):
+                    header_lines.append('---')
+                in_header = False
             yaml_lines.append(line)
 
     # The lines keep their newlines; joining with another one would add blank
     # lines inside block scalars.
-    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    version12 = _declares_yaml12(header_lines)
+    data = yaml.load(''.join(yaml_lines), Loader=_Loader12 if version12 else OrcaFlexLoader) or {}
     return data, header_lines
 
 
