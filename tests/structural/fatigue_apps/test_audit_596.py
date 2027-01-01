@@ -88,6 +88,10 @@ def test_tension_must_be_numeric(processors, tmp_path, values):
     "Vessel End Effective Tension kN / 1000",
     "Vessel End Effective Tension kN / End A (MN)",
     "Vessel End Effective Tension kN / klbf",
+    "Vessel End Effective Tension kN / m Vessel End",
+    "Vessel End Effective Tension kN / Pa",
+    "Vessel End Effective Tension kN / Mid",
+    "Vessel End Effective Tension kN / Mid Deck (MN)",
 ])
 def test_incompatible_unit_anywhere_in_selected_header(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
@@ -158,6 +162,11 @@ def test_valid_csv_one_cycle(processors, tmp_path, header):
     "Effective Tension kN / Vessel End",
     "Vessel End Effective Tension kN / End A",
     "Vessel End Effective Tension kN / Strut 1",
+    # Pint reads Mid, A and B as units; the whole phrase is a location.
+    "Vessel End Effective Tension kN / Mid Deck",
+    "Vessel End Effective Tension kN / A End",
+    "Vessel End Effective Tension kN / B End",
+    "Vessel End Effective Tension kN / Mid Ship",
 ])
 def test_slash_separates_batch_label(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"

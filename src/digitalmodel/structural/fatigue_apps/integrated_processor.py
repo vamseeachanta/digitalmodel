@@ -49,6 +49,7 @@ _FORCE_UNIT = re.compile(
     r"|ton(?:ne)?s?|(?:pound|kilogram)s?[ -]force|(?:mega)?newtons?))\b"
     r"(?:/|\s*[·*^])?"
 )
+_LOCATION = re.compile(r"[A-Z][^\W\d_]*(?:\s+(?:[A-Z][^\W\d_]*|\d+))+")
 
 
 @dataclass
@@ -188,8 +189,9 @@ class ProductionDataHandler:
         Supply nonblank directory names without NUL characters and a Boolean
         sampling flag. Time and tension samples must be finite real numbers.
         Accept the symbol kN or the case-insensitive words kilonewton and
-        kilonewtons. A spaced slash may introduce a location or component
-        description. Reject compound units and other force declarations.
+        kilonewtons. A spaced slash may introduce a location: a word that
+        is not a unit, or two or more capitalized words or numbers such as
+        "A End". Reject compound units and other force declarations.
         Legacy headers assume kN unless a single bracketed token is ambiguous.
         """
         for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
@@ -239,9 +241,16 @@ class ProductionDataHandler:
         units = _FORCE_UNIT.findall(header)
         # A slash separated from kN can introduce a label or a denominator.
         # Check unit names without maintaining a list of component names.
-        denominators = re.findall(r"\bkN\s+/\s*(\d+|[^\W\d_]+)", header)
-        compound = any(token.isdecimal() or token in get_application_registry()
-                       for token in denominators)
+        # A capitalized phrase of two or more words, such as "A End" or
+        # "Mid Deck", is a location even when its first word names a unit.
+        compound = False
+        for text in re.findall(r"\bkN\s+/\s*([^()\[\],]*)", header):
+            text = text.strip()
+            token = re.match(r"\d+|[^\W\d_]+", text)
+            if not token or _LOCATION.fullmatch(text):
+                continue
+            token = token.group()
+            compound |= token.isdecimal() or token in get_application_registry()
         # Without a force declaration, a lone symbol such as (unknown)
         # could be an unsupported unit. With kN, other labels describe the load.
         ambiguous = not units and re.search(r"[(\[]\s*[^()\[\]\s]+\s*[)\]]", header)
