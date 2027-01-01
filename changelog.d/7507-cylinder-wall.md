@@ -1,0 +1,1 @@
+- Subtract supplemental thickness before rounding the remaining cylinder wall for longitudinal pressure and stress calculations.

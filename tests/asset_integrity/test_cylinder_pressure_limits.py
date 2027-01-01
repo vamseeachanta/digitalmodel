@@ -3,7 +3,9 @@
 import math
 from dataclasses import FrozenInstanceError, replace
 from decimal import Decimal
+from fractions import Fraction
 
+import numpy as np
 import pytest
 
 from digitalmodel.ansys.pressure_vessel import ASMEThicknessCalc
@@ -183,3 +185,66 @@ def test_decimal_transitions_select_rational_at_equality():
 def test_missing_cylinder_inputs(calculate):
     with pytest.raises(ValueError, match="inputs"):
         calculate(None)
+
+
+@pytest.mark.parametrize("wall, supplement, radius", [
+    (2**53 + 3, 2**53 + 2, 4),
+    (np.array(2**53 + 1, dtype=np.uint64), np.int64(2**53), 4),
+    (Decimal("1.000000000000000001"), Decimal("1"), 4e-18),
+    (np.int32(1), Fraction(10**18 - 1, 10**18), 4e-18),
+])
+def test_longitudinal_limits_subtract_before_rounding(wall, supplement, radius):
+    # Synthetic inputs give h/r = 1/4, k = 1/2 and E = 1.
+    x = illustrative_inputs(
+        wall_thickness_m=wall, supplemental_thickness_m=supplement,
+        inner_radius_m=radius, longitudinal_pressure_coefficient_ratio=0.5,
+        allowable_stress_pa=56, joint_efficiency_ratio=1,
+    )
+    result = longitudinal_pressure_limits(replace(x, pressure_pa=9))
+    # Pressure/stress is 2/(4 - 1/2) or (5/4)**2 - 1, respectively.
+    assert result.rational_pressure_limit_pa == pytest.approx(32)
+    assert result.thick_pressure_limit_pa == pytest.approx(31.5)
+    assert result.rational_required_allowable_stress_pa == pytest.approx(15.75)
+    assert result.thick_required_allowable_stress_pa == pytest.approx(16)
+
+
+def test_positive_longitudinal_wall_below_float_range():
+    with pytest.raises(ValueError, match="below the float range"):
+        illustrative_inputs(wall_thickness_m=Decimal("1." + "0" * 323 + "1"),
+                            supplemental_thickness_m=1)
+
+
+def test_longitudinal_denominator_at_decimal_boundary():
+    x = illustrative_inputs(inner_radius_m=sum([0.1] * 3), wall_thickness_m=1,
+                            supplemental_thickness_m=0)
+    with pytest.raises(ValueError, match="denominator"):
+        longitudinal_pressure_limits(x)
+
+
+@pytest.mark.parametrize("radius, efficiency, error", [
+    (4, 1, "wall ratio"),
+    (1, 0.1, "stress denominator"),
+])
+def test_longitudinal_underflow_after_subtraction(radius, efficiency, error):
+    with pytest.raises(ValueError, match=error):
+        longitudinal_pressure_limits(illustrative_inputs(
+            wall_thickness_m=Decimal("1." + "0" * 323 + "5"),
+            supplemental_thickness_m=1, inner_radius_m=radius,
+            joint_efficiency_ratio=efficiency,
+        ))
+
+
+@pytest.mark.parametrize("supplement", [Decimal("-1e-400"), Decimal("1e-20001")])
+def test_invalid_supplement_cannot_round_to_zero(supplement):
+    with pytest.raises(ValueError, match="supplemental_thickness_m"):
+        illustrative_inputs(supplemental_thickness_m=supplement)
+
+
+def test_select_pressure_limits_keeps_full_wall_for_hoop():
+    x = illustrative_inputs(wall_thickness_m=2**53 + 1, supplemental_thickness_m=2**53,
+                            inner_radius_m=4, longitudinal_pressure_coefficient_ratio=0.5)
+    selected = select_pressure_limits(x, hoop_transition_ratio=0.0625,
+                                      longitudinal_transition_ratio=0.0625)
+    full_wall = replace(x, wall_thickness_m=float(2**53), supplemental_thickness_m=0)
+    assert selected.hoop_pressure_limit_pa == hoop_pressure_limits(full_wall).rational_pressure_limit_pa
+    assert selected.longitudinal_pressure_limit_pa == pytest.approx(256e6 / 3.5)

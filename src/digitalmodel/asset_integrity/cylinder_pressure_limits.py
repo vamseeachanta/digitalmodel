@@ -44,6 +44,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
 
 from digitalmodel.ansys.pressure_vessel import ASMEThicknessCalc
 from digitalmodel.common.validate import real
@@ -62,26 +66,56 @@ def _finite(name: str, value: float, *, positive: bool) -> float:
 
 @dataclass(frozen=True)
 class CylinderPressureInputs:
-    """Available wall and actual pressure demand; inputs are SI and explicit."""
+    """Finite real SI scalars, positive except for nonnegative pressure and supplement.
+
+    Efficiency is at most one. The supplement must leave a positive wall
+    representable as a float. Thicknesses must supply an integer ratio
+    (int, float, Decimal, Fraction, NumPy integer or float, or numeric
+    zero-dimensional array). Both are stored as fractions if either loses
+    precision as a float. Nonzero Decimal thicknesses must be at least
+    1e-20000 m in magnitude to bound expansion of tiny exponents.
+    """
 
     inner_radius_m: float
-    wall_thickness_m: float
+    wall_thickness_m: float | Fraction
     pressure_pa: float
     allowable_stress_pa: float
     joint_efficiency_ratio: float
-    supplemental_thickness_m: float
+    supplemental_thickness_m: float | Fraction
     longitudinal_pressure_coefficient_ratio: float
 
     def __post_init__(self) -> None:
-        for name in ('inner_radius_m', 'wall_thickness_m', 'allowable_stress_pa',
+        for name in ('inner_radius_m', 'allowable_stress_pa',
                      'joint_efficiency_ratio', 'longitudinal_pressure_coefficient_ratio'):
             object.__setattr__(self, name, _finite(name, getattr(self, name), positive=True))
-        for name in ('pressure_pa', 'supplemental_thickness_m'):
-            object.__setattr__(self, name, _finite(name, getattr(self, name), positive=False))
+        object.__setattr__(self, 'pressure_pa', _finite('pressure_pa', self.pressure_pa, positive=False))
         if self.joint_efficiency_ratio > 1:
             raise ValueError('joint_efficiency_ratio must not exceed 1')
-        if self.supplemental_thickness_m >= self.wall_thickness_m:
+
+        # Keep both operands exact across dataclasses.replace, even when only
+        # one loses precision. Mixing a Fraction with a float rounds too soon.
+        thicknesses = []
+        for name in ('wall_thickness_m', 'supplemental_thickness_m'):
+            value = getattr(self, name)
+            number = _finite(name, value, positive=name == 'wall_thickness_m')
+            if isinstance(value, Decimal) and value and value.adjusted() < -20_000:
+                raise ValueError(f'{name} is below the supported decimal range')
+            scalar = value.item() if isinstance(value, (np.generic, np.ndarray)) else value
+            if not hasattr(scalar, 'as_integer_ratio'):
+                raise ValueError(f'{name} must have an exact integer ratio')
+            numerator, denominator = scalar.as_integer_ratio()
+            thicknesses.append(Fraction(int(numerator), int(denominator)))
+            object.__setattr__(self, name, number)
+        wall, supplement = thicknesses
+        if supplement < 0:
+            raise ValueError('supplemental_thickness_m must be nonnegative')
+        if supplement >= wall:
             raise ValueError('supplemental thickness consumes the available wall')
+        if float(wall - supplement) == 0:
+            raise ValueError('remaining wall is below the float range')
+        if wall != self.wall_thickness_m or supplement != self.supplemental_thickness_m:
+            object.__setattr__(self, 'wall_thickness_m', wall)
+            object.__setattr__(self, 'supplemental_thickness_m', supplement)
         if self.allowable_stress_pa * self.joint_efficiency_ratio == 0:
             raise ValueError('factored allowable stress underflows to zero')
 
@@ -113,6 +147,7 @@ class SelectedPressureLimits:
 def hoop_pressure_limits(inputs: CylinderPressureInputs) -> PressureEquationResult:
     """Calculate the hoop family, API 579 ``Eqn 2C.9``–``Eqn 2C.14``.
 
+    Use the full wall of validated cylinder inputs, rounded to float.
     Rational thickness/capacity delegate to ASMEThicknessCalc. The required
     stress scales S by p/capacity because capacity is linear in S. Logarithmic
     thickness is r*expm1(p/(S*E)); stress is p/(E*log1p(t/r)).
@@ -125,7 +160,8 @@ def hoop_pressure_limits(inputs: CylinderPressureInputs) -> PressureEquationResu
     if factored_stress <= 0.6 * x.pressure_pa:
         raise ValueError('nonpositive rational hoop denominator')
     r_mm = ureg.Quantity(x.inner_radius_m, 'm').to('mm').magnitude
-    t_mm = ureg.Quantity(x.wall_thickness_m, 'm').to('mm').magnitude
+    wall = float(x.wall_thickness_m)
+    t_mm = ureg.Quantity(wall, 'm').to('mm').magnitude
     p_mpa = ureg.Quantity(x.pressure_pa, 'Pa').to('MPa').magnitude
     s_mpa = ureg.Quantity(x.allowable_stress_pa, 'Pa').to('MPa').magnitude
     calc = ASMEThicknessCalc()
@@ -140,7 +176,7 @@ def hoop_pressure_limits(inputs: CylinderPressureInputs) -> PressureEquationResu
         raise ValueError('nonpositive rational hoop denominator')
     capacity_mpa = calc.calculate_mawp(t_mm, r_mm, s_mpa, x.joint_efficiency_ratio, 0.0)
     capacity_pa = ureg.Quantity(capacity_mpa, 'MPa').to('Pa').magnitude
-    logarithm = math.log1p(x.wall_thickness_m / x.inner_radius_m)
+    logarithm = math.log1p(wall / x.inner_radius_m)
     return PressureEquationResult(
         rational_required_thickness_m=ureg.Quantity(thickness_mm, 'mm').to('m').magnitude,
         rational_pressure_limit_pa=capacity_pa,
@@ -157,27 +193,37 @@ def longitudinal_pressure_limits(inputs: CylinderPressureInputs) -> PressureEqua
     Eqn 2C.16 is inverted to t = p*r/(2*S*E+k*p)+u. This resolves the
     inconsistent numerator reference in the source thickness expression.
     The thick inverse uses q/(sqrt(1+q)+1) to retain small-pressure accuracy.
+    For validated cylinder inputs, round the remaining wall once after
+    subtraction. Its radius ratio must remain positive and r must exceed
+    k*h beyond a relative tolerance of 1e-9. Both stress denominators
+    must remain positive after rounding.
     """
     if not isinstance(inputs, CylinderPressureInputs):
         raise ValueError('inputs must be CylinderPressureInputs')
     x = inputs
     r = x.inner_radius_m
-    h = x.wall_thickness_m - x.supplemental_thickness_m
+    h = float(x.wall_thickness_m - x.supplemental_thickness_m)
     k = x.longitudinal_pressure_coefficient_ratio
     denominator = r - k * h
-    if denominator <= 0:
+    if math.isclose(r, k * h, rel_tol=1e-9) or denominator <= 0:
         raise ValueError('nonpositive rational longitudinal denominator')
     se = x.allowable_stress_pa * x.joint_efficiency_ratio
     q = x.pressure_pa / se
     thickness_ratio = h / r
+    if thickness_ratio == 0:
+        raise ValueError('longitudinal wall ratio is below the float range')
     thick_factor = thickness_ratio * (2 + thickness_ratio)
+    rational_divisor = 2 * x.joint_efficiency_ratio * h
+    thick_divisor = x.joint_efficiency_ratio * thick_factor
+    if rational_divisor == 0 or thick_divisor == 0:
+        raise ValueError('longitudinal stress denominator underflows to zero')
     return PressureEquationResult(
         rational_required_thickness_m=x.pressure_pa * r / (2 * se + k * x.pressure_pa) + x.supplemental_thickness_m,
         rational_pressure_limit_pa=2 * se * h / denominator,
-        rational_required_allowable_stress_pa=x.pressure_pa * denominator / (2 * x.joint_efficiency_ratio * h),
+        rational_required_allowable_stress_pa=x.pressure_pa * denominator / rational_divisor,
         thick_required_thickness_m=r * q / (math.sqrt(1 + q) + 1) + x.supplemental_thickness_m,
         thick_pressure_limit_pa=se * thick_factor,
-        thick_required_allowable_stress_pa=x.pressure_pa / (x.joint_efficiency_ratio * thick_factor),
+        thick_required_allowable_stress_pa=x.pressure_pa / thick_divisor,
     )
 
 
