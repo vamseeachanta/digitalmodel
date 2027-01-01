@@ -1,0 +1,1 @@
+- `box_barge_wave_load_strips` refuses a single piece (undetermined trim) and wave cases with fewer than 20 pieces per wave length (follow-up to #9762, part of #9477).
