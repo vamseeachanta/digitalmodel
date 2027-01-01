@@ -4,7 +4,8 @@ DNV RP F105 Section 7.3 + DNV-RP-C203 — Fatigue damage accumulation.
 Uses the bilinear S-N curve from ``_bilinear_sn``, whose parameters come from
 ``digitalmodel.fatigue.c203_sn_tables``: DNV-RP-C203 (2011) Tables 2-1 (in air,
 knee at 1e7 cycles) and 2-2 (seawater with CP, knee at 1e6 cycles), 14 classes
-(#2165).
+(#2165). The C203 table and F105 clause locations are assumed pending
+verification against the cited editions.
 
 DNV-RP-C203 F class, for example:
     in air:           log a1 = 11.855, m1 = 3.0; log a2 = 15.091, m2 = 5.0
@@ -33,6 +34,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate
+
 from .models import EnvironmentType, PipeSpanInput
 
 # seconds per year (365.25 days)
@@ -55,11 +58,9 @@ class SpanFatigueDamage:
         fn: float,
         stress_mpa: float,
     ) -> None:
-        if not math.isfinite(fn) or fn < 0.0:
-            raise ValueError("frequency must be finite and nonnegative")
         self._inp = inp
-        self._fn = fn
-        self._stress_mpa = stress_mpa
+        self._fn = validate.non_negative("frequency", fn)
+        self._stress_mpa = validate.non_negative("stress range", stress_mpa)
         self._curve = self._load_sn_curve()
         # Screening cut-off: the selected curve's own fatigue limit (in air
         # the tabulated limit; seawater with CP has none).
@@ -145,9 +146,10 @@ class SpanFatigueDamage:
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
         """
-        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
-            raise ValueError("stress range must be finite and nonnegative")
-        return self._curve.get_allowable_cycles(stress_mpa)
+        stress = validate.non_negative("stress range", stress_mpa)
+        if stress <= self._fatigue_limit_mpa:
+            return math.inf
+        return validate.positive("allowable cycles", self._curve.get_allowable_cycles(stress))
 
     # ------------------------------------------------------------------
     # Annual damage and life
@@ -159,7 +161,7 @@ class SpanFatigueDamage:
         Returns 0.0 at or below the screening cut-off (in air only).
         """
         N = self.allowable_cycles(self._stress_mpa)
-        if not math.isfinite(N) or N <= 0.0:
+        if N == math.inf:
             return 0.0
         cycles_per_year = self._fn * _SECONDS_PER_YEAR
         return cycles_per_year / N
