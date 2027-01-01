@@ -16,7 +16,8 @@ the ship poised on a trochoidal or cosine wave of its own length). No
 classification-rule wave height or coefficient is built in. Not covered:
 Smith correction for orbital pressure, dynamic and slamming loads, a hull
 that is not wall-sided, and a waterline that reaches the deck edge or uncovers
-the bottom, which are refused. Kept apart from ``hull_girder_screening`` so
+the bottom, which are refused. ``box_barge_wave_load_strips`` gives the same
+case as uniform ``LoadStrip`` pieces for the shell model. Kept apart from ``hull_girder_screening`` so
 the reports that pin that file's digest stay reproducible.
 """
 
@@ -29,6 +30,7 @@ from math import isfinite, pi
 import numpy as np
 
 from digitalmodel.naval_architecture.hull_girder_screening import (
+    LoadStrip,
     StillWaterResult,
     _cumtrapz,
     _linear_closure,
@@ -170,4 +172,92 @@ def box_barge_wave_bending(
             "min_draft_m": float(np.min(draft)),
             "max_draft_m": float(np.max(draft)),
         },
+    )
+
+
+def box_barge_wave_load_strips(
+    strips: Sequence[WeightStrip],
+    *,
+    breadth_m: float,
+    depth_m: float,
+    water_density_t_m3: float,
+    wave_height_m: float,
+    wave_length_m: float,
+    case: str,
+    pieces_per_strip: int = 20,
+) -> tuple[LoadStrip, ...]:
+    """Uniform weight and buoyancy pieces of a box barge poised on the wave.
+
+    For the shell model of slice 2 (``BoxBargeShellInput.strips``), which
+    takes piecewise-uniform loads. Each weight strip is cut into
+    ``pieces_per_strip`` equal pieces. A piece's buoyancy is
+    ``rho * B * (T + theta * u_mean + eta_mean)``, where ``u_mean`` and
+    ``eta_mean`` are the exact means of ``x - L / 2`` and of the cosine wave
+    surface over the piece. Mean draft ``T`` and trim slope ``theta`` are
+    solved on these pieces, so weight and buoyancy balance in force and moment
+    to rounding and pass ``still_water_from_strips``. The stepped buoyancy
+    converges to ``box_barge_wave_bending`` as the pieces get shorter; it is a
+    representation of that balance, not a second method. The bottom and deck
+    checks use the continuous waterline of the solved ``T`` and ``theta``.
+    """
+    if case not in _CASE_SIGN:
+        raise ValueError("case must be 'still', 'hogging' or 'sagging'")
+    for name, value in (("breadth_m", breadth_m), ("depth_m", depth_m),
+                        ("water_density_t_m3", water_density_t_m3),
+                        ("wave_length_m", wave_length_m)):
+        _positive(name, value)
+    if not isfinite(wave_height_m) or wave_height_m < 0:
+        raise ValueError("wave_height_m must be finite and non-negative")
+    if type(pieces_per_strip) is not int or pieces_per_strip < 1:
+        raise ValueError("pieces_per_strip must be a positive integer")
+    if not strips:
+        raise ValueError("at least one weight strip is required")
+
+    x0s: list[float] = []
+    x1s: list[float] = []
+    ws: list[float] = []
+    start = 0.0
+    for strip in strips:
+        end, w = strip.x_end_m, strip.weight_t_per_m
+        if not isfinite(end) or end <= start:
+            raise ValueError("strip ends must be finite and strictly increasing from 0")
+        if not isfinite(w) or w < 0:
+            raise ValueError("weight per metre must be finite and non-negative")
+        cuts = np.linspace(start, end, pieces_per_strip + 1)
+        cuts[-1] = end  # keep the caller's strip end exactly
+        x0s.extend(cuts[:-1])
+        x1s.extend(cuts[1:])
+        ws.extend([float(w)] * pieces_per_strip)
+        start = end
+    x0, x1, weight = np.asarray(x0s), np.asarray(x1s), np.asarray(ws)
+    if not np.any(weight > 0):
+        raise ValueError("weight strips must give positive displacement")
+
+    length = float(x1[-1])
+    mid = 0.5 * length
+    dx = x1 - x0
+    u_mean = 0.5 * (x0 + x1) - mid
+    amplitude = _CASE_SIGN[case] * 0.5 * wave_height_m
+    k = 2.0 * pi / wave_length_m
+    eta_mean = amplitude * (np.sin(k * (x1 - mid)) - np.sin(k * (x0 - mid))) / (k * dx)
+
+    # Force and moment about midlength of the pieces, solved for T and theta.
+    rho_b = water_density_t_m3 * breadth_m
+    matrix = rho_b * np.array([[dx.sum(), (dx * u_mean).sum()],
+                               [(dx * u_mean).sum(), (dx * u_mean**2).sum()]])
+    rhs = np.array([
+        (weight * dx).sum() - rho_b * (eta_mean * dx).sum(),
+        (weight * dx * u_mean).sum() - rho_b * (eta_mean * dx * u_mean).sum(),
+    ])
+    mean_draft, trim_slope = (float(v) for v in np.linalg.solve(matrix, rhs))
+
+    draft = _draft_extrema(mean_draft, trim_slope, amplitude, k, mid)
+    if float(np.min(draft)) <= 0.0:
+        raise ValueError("the waterline uncovers the bottom; a box on a wave is not valid here")
+    if float(np.max(draft)) > depth_m:
+        raise ValueError("the waterline reaches the deck edge; deck immersion is not modelled")
+
+    buoyancy = rho_b * (mean_draft + trim_slope * u_mean + eta_mean)
+    return tuple(
+        LoadStrip(float(e), float(w), float(b)) for e, w, b in zip(x1, weight, buoyancy)
     )
