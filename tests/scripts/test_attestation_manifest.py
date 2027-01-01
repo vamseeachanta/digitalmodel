@@ -778,3 +778,82 @@ def test_failed_load_requires_statics_not_attempted(stored):
     record["statics"].update(status="NOT_EVALUATED", converged=None)
     with pytest.raises(ValueError, match="NOT_ATTEMPTED"):
         am.reconcile_results(manifest, [record], native)
+
+
+@pytest.fixture
+def launcher(domain, tmp_path):
+    extra = domain / "passing_ship" / "synthetic"
+    extra.mkdir()
+    (extra / "spec.yml").write_text("abc")
+    generated = tmp_path / "out"
+    manifest = am.generate_cases(
+        am.build_manifest(domain, "test-version"),
+        domain,
+        generated,
+        fake_generate,
+    )
+    saved = tmp_path / "saved.json"
+    destination = tmp_path / "inputs.json"
+    args = {
+        "--root": domain,
+        "--solver-version": "test-version",
+        "--input-manifest": saved,
+        "--generated-root": generated,
+        "--manifest": tmp_path / "checked.json",
+        "--launcher-inputs": destination,
+    }
+
+    def export():
+        saved.write_text(am.dumps(manifest))
+        return am.main([str(arg) for pair in args.items() for arg in pair])
+
+    return manifest, args, export
+
+
+@pytest.mark.parametrize("status", ["FAIL", "NOT_ATTEMPTED", "NOT_EVALUATED"])
+def test_launcher_exports_only_verified_passes(launcher, status):
+    manifest, args, export = launcher
+    first, middle, last = manifest["cases"]
+    middle.update(generation={"status": status}, files={})
+    first["statics"] = {"status": "PASS", "converged": True}
+    assert export() == 0
+    assert json.loads(args["--launcher-inputs"].read_text()) == {
+        "solver_version": "test-version",
+        "cases": [
+            {key: case[key] for key in ("case_id", "master", "source_sha256", "files")}
+            for case in (first, last)
+        ],
+    }
+    checked = json.loads(args["--manifest"].read_text())
+    assert checked["cases"][1] == middle
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["tamper", "version", "collision", "inside", "empty", "missing", "nan", "typo"],
+)
+def test_launcher_refuses_invalid_batch_before_writing(launcher, fault):
+    manifest, args, export = launcher
+    first = manifest["cases"][0]
+    master = args["--generated-root"] / first["master"]
+    if fault == "tamper":
+        master.write_text("changed")
+    elif fault == "version":
+        manifest["solver_version"] = "other"
+    elif fault == "collision":
+        args["--launcher-inputs"] = args["--manifest"]
+    elif fault == "inside":
+        args["--launcher-inputs"] = master.parent / "inputs.json"
+    elif fault == "empty":
+        for case in manifest["cases"]:
+            case.update(generation={"status": "FAIL"}, files={})
+    elif fault == "missing":
+        for case in manifest["cases"]:
+            case.pop("files")
+    else:
+        first["generation"]["status"] = float("nan") if fault == "nan" else "PAS"
+    with pytest.raises(SystemExit) as error:
+        export()
+    assert error.value.code == 1
+    assert not args["--launcher-inputs"].exists()
+    assert not args["--manifest"].exists()

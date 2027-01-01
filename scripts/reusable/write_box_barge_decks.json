@@ -1,0 +1,9 @@
+{
+  "name": "write_box_barge_decks",
+  "need": "Write box barge CalculiX and MYSTRAN shell model decks and the slice 1 reference from one YAML case.",
+  "replaces": "Building the slice 1 call and the slice 2 shell model input by hand from separate inputs.",
+  "input": "A box barge case YAML (dimensions, plates, steel, members, weight strips, water, wave) and one or more meshes.",
+  "output": "One .inp and .bdf per case and mesh, and one slice 1 reference JSON per case (still, hogging, sagging).",
+  "example": "python scripts/reusable/write_box_barge_decks.py barge.yaml --out decks --mesh 20,4,2 --mesh 40,8,4",
+  "minutes_saved_per_use": 15
+}

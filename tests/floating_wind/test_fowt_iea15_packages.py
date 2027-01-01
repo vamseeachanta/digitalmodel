@@ -46,6 +46,13 @@ def test_load_case_matrix(sources):
     for spec in cases.values():
         # Validate a copy: the Waves validator moves flat keys into 'trains' in place.
         ProjectInputSpec(**copy.deepcopy(spec))
+    statics = ProjectInputSpec(**copy.deepcopy(cases["LC0_statics"])).fowt.hull
+    assert list(statics.initial_position) == [0.0, 0.0, 0.0]
+    assert statics.included_in_statics == "6 DOF"
+    readme = ROOT / "docs/domains/orcaflex/examples/fowt/iea15-volturnus-s/README.md"
+    text = " ".join(readme.read_text(encoding="utf-8").split())
+    assert "LC0 starts at zero heave" in text
+    assert "LC1 to LC3 starting positions" in text
     surge = cases["LC1_surge_decay"]["fowt"]["hull"]
     assert surge["included_in_statics"] == "None"
     assert surge["initial_position"] == pytest.approx([EQ["surge"] + 10.0, 0.0, EQ["heave"]])

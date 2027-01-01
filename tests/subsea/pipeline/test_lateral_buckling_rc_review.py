@@ -236,7 +236,9 @@ def test_first_lay_step_of_straight_fixed_pipe_has_no_compression():
     # H / 5 = 10 kN tension, so compressive strain and index are zero.
     res = solve_rc_buckling(layout=RCLayout(rc_length_m=0.0), criterion=StrainLimit(),
                             settings=SolverSettings(material="elastic"))
-    assert res.converged
+    # The straight state balances the loads but is laterally unstable at full load.
+    assert res.static_residual_N < res.tol_force_N
+    assert not res.converged
     assert res.state_peak_index[0] == pytest.approx(0.0, abs=1e-12)
     # Final state: S_fr = 50 kN - 15e6*0.068488*0.4 - 2.87910e9*1.17e-5*120
     #   = 50,000 - 410,930 - 4,042,260 = -4,403,190 N; wall force adds
@@ -326,7 +328,9 @@ def test_equal_internal_and_external_pressure_act_on_the_wall():
                              as_laid_internal_pressure_pa=15e6,
                              external_pressure_pa=15e6),
         criterion=DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=15e6, alpha_gw=0.6))
-    assert res.converged
+    # The wall quantities below describe the unstable straight equilibrium.
+    assert res.static_residual_N < res.tol_force_N
+    assert not res.converged
     assert res.allowable_strain == pytest.approx(0.00142171, rel=1e-5)
     assert float(res.strain.max()) == pytest.approx(0.0014427449, rel=1e-6)
     assert res.peak_index == pytest.approx(1.01480, rel=1e-5)
