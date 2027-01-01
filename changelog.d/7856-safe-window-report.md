@@ -1,0 +1,1 @@
+- Drilling module report revision M (#7856): `safe_drilling_window` and `calibrate` of `well/drilling/pore_pressure` worked by hand for assumed normal distributions (static window 14.440776 to 15.287379 ppg, circulating width 0.446604 ppg with a 0.4 ppg ECD rise, closed at 1.0 ppg; scale calibration to 13.8 ppg gives P90 14.455015 ppg). No module change.
