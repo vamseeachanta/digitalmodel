@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.aqwa.aqwa_dat_files import AqwaDATFiles
-from digitalmodel.hydrodynamics.aqwa.dat_frequency import record_values
+from digitalmodel.hydrodynamics.aqwa.dat_frequency import parse_frequency_grids, record_values
 from digitalmodel.hydrodynamics.aqwa.viscous_damping_determination import ViscousDampingDetermination
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -122,3 +122,18 @@ def test_invalid_previous_count_is_rejected(previous):
 def test_unknown_record_cannot_supply_frequency_values():
     with pytest.raises(ValueError, match="Unknown deck-6 card"):
         record_values("      XXXX    1    1       0.3", np.int32(0))
+
+
+@pytest.mark.parametrize("card,limit", [("DIRN", 41), ("FREQ", 100)])
+def test_terminal_index_counts_previous_cards(card, limit):
+    previous = np.int32(limit - 2)
+    assert record_values(f"      {card}    0{limit:5}         1         2", previous) == [1, 2]
+    with pytest.raises(ValueError, match=f"{card}.*{limit}"):
+        record_values(f"      {card}    0{limit + 1:5}         1         3", previous)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, None, float("nan"),
+                                 np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j])
+def test_grid_records_must_be_text(bad):
+    with pytest.raises(TypeError, match="Deck-6"):
+        parse_frequency_grids([bad])

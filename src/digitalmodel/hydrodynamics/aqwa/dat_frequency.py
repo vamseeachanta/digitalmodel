@@ -19,12 +19,20 @@ def parse_frequency_records(
 
 
 def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], list[float]]]:
-    """Read Deck 6 text records with independent indices for each FDRn block."""
+    """Read an iterable of Deck 6 text lines, with independent FDRn grids.
+
+    Each grid accepts up to 100 positive frequencies in increasing rad/s
+    and 41 strictly increasing directions in [-180, 180] degrees.
+    """
+    if isinstance(lines, (str, bytes)):
+        raise TypeError("Deck-6 records must be an iterable of text lines")
     grids: dict[int, tuple[list[float], list[float]]] = {}
     structure = 1
     frequencies: list[float] = []
     directions: list[float] = []
     for line in lines:
+        if not isinstance(line, str):
+            raise TypeError("Deck-6 card must be text")
         stripped = line.strip()
         if not stripped or stripped.startswith("*") or stripped == "END":
             continue
@@ -42,12 +50,12 @@ def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], 
             continue
         target = directions if card == "DIRN" else frequencies
         values = record_values(line, len(target))
-        if card == "DIRN":
-            if any(abs(v) > 180 for v in values):
-                raise ValueError("DIRN directions must be in [-180, 180] degrees")
-            directions.extend(values)
-            continue
         for value in values:
+            if card == "DIRN":
+                if directions and value <= directions[-1]:
+                    raise ValueError("DIRN directions must be strictly increasing")
+                directions.append(value)
+                continue
             omega = value * 2*math.pi if card == "HRTZ" else value
             if card == "PERD":
                 omega = 2*math.pi / value
@@ -62,6 +70,8 @@ def record_values(line: str, previous_count: int) -> list[float]:
 
     I5 indices select one to six consecutive finite F10 values, or two
     endpoints for a generated range. Frequencies and periods must be positive.
+    Directions must lie in [-180, 180] degrees. The terminal index includes
+    prior cards and is at most 41 for directions or 100 for frequencies.
     """
     previous = validate.non_negative("previous_count", previous_count)
     if not previous.is_integer():
@@ -82,10 +92,14 @@ def record_values(line: str, previous_count: int) -> list[float]:
     count = last - int(previous)
     if count <= 0 or (first != 0 and (first != previous + 1 or count > 6)):
         raise ValueError("Deck-6 card indices must be contiguous and match value count")
+    # With contiguous one-based indices, last is the expanded grid size
+    # (AQWA 2025 R1 sections 10.3(d) and 10.4(f)), even across cards.
+    limit = 41 if card == "DIRN" else 100
+    if last > limit:
+        raise ValueError(f"Deck-6 card {card} exceeds the grid limit of {limit}")
 
     # Section 10.3 assigns each index a field. Never shift a later value
     # into a blank or parse padding beyond the final required field.
-    check = validate.finite if card == "DIRN" else validate.positive
     required = 2 if first == 0 else count
     values = []
     for start in range(20, 20 + 10 * required, 10):
@@ -97,7 +111,10 @@ def record_values(line: str, previous_count: int) -> list[float]:
         except ValueError as exc:
             raise ValueError(f"Deck-6 card requires a {card} value in columns "
                              f"{start + 1}-{start + 10}") from exc
-        values.append(check(f"Deck-6 card {card}", value))
+        if card == "DIRN":
+            values.append(validate.in_range("Deck-6 card DIRN", value, -180, 180))
+        else:
+            values.append(validate.positive(f"Deck-6 card {card}", value))
     if first == 0:
         return np.linspace(values[0], values[1], count).tolist()
     return values

@@ -348,9 +348,10 @@ def read_aqwa_basis(
 
     Deck 6 blocks (``FDRn`` or ``FDnn``) supply the grid. The block number
     selects the structure regardless of the user identifier in columns 5-6.
-    The shared parser checks every required field, expands generated ranges
-    and requires positive HRTZ, FREQ and PERD values and finite DIRN headings
-    in [-180, 180] degrees. Deck 7 cross-checks do not add grid values.
+    The shared parser expands generated ranges and accepts up to 100 positive
+    frequencies (HRTZ, FREQ or PERD) in increasing angular frequency order.
+    Up to 41 finite DIRN headings must increase strictly in [-180, 180]
+    degrees. Deck 7 cross-checks do not add grid values.
     """
     path = Path(path)
     text = path.read_text(errors="replace")
@@ -544,7 +545,7 @@ def read_aqwa_basis(
         water_depth=depth, water_density=density, gravity=gravity,
         waterline_z=waterline,
         frequencies_rad_s=tuple(sorted(set(round(f, 9) for f in freqs))),
-        headings_deg=tuple(sorted(set(headings))),
+        headings_deg=tuple(headings),
         additional_damping=_matrix_from_cards(damping_cards) if damping_cards else None,
         additional_stiffness=_matrix_from_cards(stiffness_cards) if stiffness_cards else None,
         unit_system=unit_system, options=tuple(options), panel_count=panels,
