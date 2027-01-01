@@ -463,3 +463,113 @@ def test_condition_csv_cannot_coerce_boolean_wind(tmp_path, monkeypatch):
                     "occurrence_pct\n7,True,90,0.5,2.7,90,100\n")
     with pytest.raises(ValueError, match="condition"):
         strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+
+SEA_FIELDS = ["Wind Speed (m/s)", "Wind Dir (°)", "Hs (m)", "Tp (s)", "Wave Dir (°)", "Occurrence (%)"]
+
+
+@pytest.mark.parametrize("field", SEA_FIELDS)
+def test_sea_state_requires_physical_columns(tmp_path, monkeypatch, field):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/sea_states.csv"
+    path.parent.mkdir()
+    pd.DataFrame([[10, 0, 0.5, 2.7, 0, 100]], columns=SEA_FIELDS).drop(columns=field).to_csv(
+        path, index=False
+    )
+    with pytest.raises(ValueError, match="Missing"):
+        strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+
+@pytest.mark.parametrize("header,value", [
+    ("Occurrence (%), Occurrence (%) ", "0,100"),
+    ("Occurrence (%)", ""), ("Occurrence (%)", "NaN"), ("Occurrence (%)", "True"),
+    ("Occurrence (%)", "101"), ("Occurrence (%)", "1j"), ("Occurrence (%)", "2026-01-01"),
+])
+def test_unusable_sea_state_occurrence(tmp_path, monkeypatch, header, value):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/sea_states.csv"
+    path.parent.mkdir()
+    path.write_text("\n" + ",".join(SEA_FIELDS[:-1]) + f",{header}\n10,0,0.5,2.7,0,{value}\n")
+    with pytest.raises((TypeError, ValueError), match="Occurrence|occurrence"):
+        strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+
+@pytest.mark.parametrize("units", [("MN", "kN"), ("kN", "MN"), ("MN",), ("kN/m",), ("kN", "[kN]")])
+def test_ambiguous_or_wrong_tension_units(tmp_path, named, units):
+    for name, peak in [("WIND", 400), ("WAVE", 0)]:
+        data = {"time": [0, 1, 2]}
+        for unit in units:
+            label = unit if unit.startswith("[") else f"({unit})"
+            data[f"Effective Vessel End {label}"] = [0, peak / 1000 if unit == "MN" else peak, 0]
+        pd.DataFrame(data).to_csv(tmp_path / f"{CONFIG}_mwl_REF_{name}01_Strut2.csv", index=False)
+    with pytest.raises(ValueError, match="kN"):
+        named.process_single_sea_state(CONFIG, SEA, np.int32(2))
+    assert not named.namers[CONFIG].get_combined_filename(SEA.id, 2).exists()
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad", 1.5, 0,
+])
+def test_history_loader_rejects_invalid_strut(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError), match="strut_num"):
+        strut.ProductionDataHandler(tmp_path).load_strut_data(CONFIG, "REF_WIND01", bad)
+
+
+@pytest.mark.parametrize("occurrence", [50, 0])
+@pytest.mark.parametrize("sea", [True, False])
+def test_partial_strut_withholds_life(tmp_path, named, occurrence, sea):
+    _reference_pair(tmp_path, [0, 1, 2], 40)
+    case = SEA if sea else CONDITION
+    run = named.process_configuration_with_sea_states if sea else named.process_configuration
+    cases = [replace(case, occurrence=np.int32(occurrence)),
+             replace(case, id="SS002" if sea else 8, wind_speed=0, occurrence=100 - occurrence)]
+    results, summary = run(CONFIG, [np.int32(2)], cases)
+    assert len(results) == 1
+    assert results[0]["annual_damage"] == pytest.approx(365.25 * 86400 / 2 * 10**3 / 10**12 * occurrence / 100)
+    assert summary["missing_contributions"]
+    assert summary["min_fatigue_life"] is None
+    assert summary["critical_strut"] is None
+    assert "Strut2" not in summary["strut_lives"]
+    row = pd.read_csv(named.namers[CONFIG].get_summary_filename()).iloc[0]
+    assert row["missing_contributions"] == 1
+    assert pd.isna(row["annual_damage"]) and pd.isna(row["fatigue_life_years"])
+
+
+def test_sea_state_csv_all_rows_and_complete_strut(tmp_path, named):
+    path = tmp_path / "input/sea_states.csv"
+    path.parent.mkdir()
+    path.write_text(",".join(SEA_FIELDS) + "\n" + "10,0,0.5,2.7,0,20\n" * 4 + "0,0,0.5,2.7,0,20\n")
+    named.sea_states = named.load_scaler.load_sea_states()
+    for number, wind, wave in [(1, 0, 400), (2, 400, 0)]:
+        for name, peak in [("WIND", wind), ("WAVE", wave)]:
+            pd.DataFrame({"time": [0, 1, 2], "Effective Vessel End (kN)": [0, peak, 0]}).to_csv(
+                tmp_path / f"{CONFIG}_mwl_REF_{name}01_Strut{number}.csv", index=False
+            )
+    _, summary = named.process_configuration_with_sea_states(CONFIG, [1, 2])
+    annual = 365.25 * 86400 / 2 * 100**3 / 10**12
+    assert summary["missing_contributions"] == [f"{CONFIG} SS005 Strut2"]
+    assert summary["min_fatigue_life"] is None
+    assert summary["strut_lives"] == {"Strut1": pytest.approx(1 / annual)}
+    rows = pd.read_csv(named.namers[CONFIG].get_summary_filename()).set_index("strut")
+    assert rows.loc[1, "annual_damage"] == pytest.approx(annual)
+    assert pd.isna(rows.loc[2, "fatigue_life_years"])
+
+
+def test_flat_rerun_cannot_leave_previous_life(tmp_path, named):
+    _reference_pair(tmp_path, [0, 1, 2], 400)
+    run = named.process_configuration_with_sea_states
+    run(CONFIG, [2], [SEA])
+    path = named.namers[CONFIG].get_summary_filename()
+    assert pd.read_csv(path).loc[0, "annual_damage"] == pytest.approx(365.25 * 86400 / (2 * 10**6))
+    _reference_pair(tmp_path, [0, 1, 2], 0)
+    assert run(CONFIG, [2], [SEA]) == ([], {})
+    assert pd.read_csv(path)["fatigue_life_years"].isna().all()
+
+
+def test_reference_row_must_match_header(tmp_path):
+    history = tmp_path / f"{CONFIG}_mwl_REF_WIND01_Strut2.csv"
+    # A surplus leading field would make pandas silently shift time and tension.
+    history.write_text("time,Effective Vessel End (kN)\n0,0,0\n1,400,0\n2,500,0\n")
+    with pytest.raises(ValueError, match="header"):
+        strut.ProductionDataHandler(tmp_path).load_strut_data(CONFIG, "REF_WIND01", np.int32(2))

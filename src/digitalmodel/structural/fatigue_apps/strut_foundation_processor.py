@@ -6,6 +6,7 @@ Use up to 1000 samples by default and measure exposure from their timestamps.
 """
 
 import os
+import re
 import pandas as pd
 import numpy as np
 from numbers import Integral
@@ -15,9 +16,9 @@ from dataclasses import dataclass
 import logging
 
 from digitalmodel.common.validate import finite, finite_values, positive
-from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 from digitalmodel.structural.fatigue_apps._reference_inputs import (
-    TimestampError, _validate_condition, condition_rows, elapsed_seconds, time_column,
+    _validate_condition, condition_rows, elapsed_seconds, time_column,
 )
 
 # Set up logging
@@ -56,6 +57,16 @@ class SeaState:
     wave_dir: float    # degrees
     occurrence: float  # percentage
     description: str = ""
+
+# Bare labels are the original kN schema. Require a complete match so a
+# compound or conflicting unit anywhere in the header cannot be discarded.
+_LEGACY_KN = {"Effective Vessel End", "Effective Tension at Vessel End"}
+_TENSION_HEADERS = _LEGACY_KN | {
+    f"{name} {unit}"
+    for name in _LEGACY_KN | {"Vessel End Effective Tension", "Effective Tension (FST Vessel End)"}
+    for unit in ("(kN)", "[kN]")
+}
+
 
 class ProductionDataHandler:
     """Handles production data loading and processing"""
@@ -212,56 +223,41 @@ class ProductionDataHandler:
     
     def load_strut_data(self, config_name: str, ref_name: str, strut_num: int,
                        use_sample: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+        """Read finite seconds and signed kN for one positive integer strut.
+
+        Names are nonblank filename components. The sampling flag is Boolean.
+        Require one vessel-end column. The two bare legacy names denote kN.
         """
-        Load effective tension data for a specific strut
-        
-        Production format: {config}_mwl_{reference}_Strut{#}.csv
-        
-        Returns:
-            Tuple of (time_array, tension_array)
-        """
-        # Build filename according to production pattern
-        filename = f"{config_name}_mwl_{ref_name}_Strut{strut_num}.csv"
-        file_path = self.base_path / filename
-        
+        for name, value in (("config_name", config_name), ("ref_name", ref_name)):
+            if (not isinstance(value, str) or not value.strip()
+                    or re.search(r'[\\/:*?"<>|\x00-\x1f]', value)):
+                raise ValueError(f"{name} must be a filename component")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
+        if not isinstance(use_sample, (bool, np.bool_)):
+            raise TypeError("use_sample must be a Boolean")
+
+        file_path = self.base_path / f"{config_name}_mwl_{ref_name}_Strut{strut_num}.csv"
         if not file_path.exists():
             logger.warning(f"File does not exist: {file_path}")
             return np.array([]), np.array([])
-        
-        try:
-            # Read CSV with proper encoding
-            df = read_unique_csv(file_path, encoding='latin-1')
-            
-            # Find the correct column for effective tension at FST vessel end
-            vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
-            
-            if not vessel_end_columns:
-                # Try alternative column names
-                vessel_end_columns = [col for col in df.columns if 'FST' in col and 'Vessel' in col]
-            
-            if vessel_end_columns:
-                tension_col = vessel_end_columns[0]
-            else:
-                logger.warning(f"Could not find vessel end tension column in {file_path}")
-                return np.array([]), np.array([])
-            
-            # Get time and tension data
-            # The named time column, never the first column (a CSV index is not time).
-            time_data = df[time_column(df, file_path)].values
-            tension_data = df[tension_col].values
-            
-            # Use sample if requested
-            if use_sample and len(time_data) > self.sample_timesteps:
-                time_data = time_data[:self.sample_timesteps]
-                tension_data = tension_data[:self.sample_timesteps]
-            
-            return time_data, tension_data
-            
-        except (TimestampError, RepeatedHeaderError):
-            raise
-        except Exception as e:
-            logger.error(f"Error loading {file_path}: {e}")
-            return np.array([]), np.array([])
+
+        df = read_unique_csv(file_path, encoding="latin-1")
+        if not isinstance(df.index, pd.RangeIndex):
+            raise ValueError(f"{file_path}: expected rows matching the CSV header")
+        columns = [
+            col for col in df
+            if ("Vessel End" in col and "Effective" in col)
+            or ("FST" in col and "Vessel" in col)
+        ]
+        if len(columns) != 1 or columns[0].strip() not in _TENSION_HEADERS:
+            raise ValueError(f"{file_path}: expected one vessel-end tension in kN, got {columns}")
+        if use_sample:
+            df = df.iloc[:self.sample_timesteps]
+        return (finite_values("time", df[time_column(df, file_path)]),
+                finite_values("tension", df[columns[0]]))
+
 
 class LoadScaler:
     """Handles load scaling and combination"""
@@ -286,30 +282,36 @@ class LoadScaler:
         return [FatigueCondition(*row) for row in condition_rows(fatigue_file)]
 
     def load_sea_states(self) -> List[SeaState]:
-        """Load sea states using new SS naming convention"""
-        sea_state_file = Path("input/sea_states.csv")
-        
-        if not sea_state_file.exists():
-            # Create sample sea states for testing based on verification framework
+        """Read nonempty sea states, using samples only when the file is absent.
+
+        Require finite directions, nonnegative wind and wave height, positive
+        period for waves (otherwise nonnegative) and occurrence in [0, 100]%.
+        Sea_State_ID is optional nonblank text. Description is optional.
+        """
+        path = Path("input/sea_states.csv")
+        if not path.exists():
             return self.create_sample_sea_states()
-        
-        df = pd.read_csv(sea_state_file)
+
+        df = read_unique_csv(path)
+        fields = ("Wind Speed (m/s)", "Wind Dir (°)", "Hs (m)", "Tp (s)",
+                  "Wave Dir (°)", "Occurrence (%)")
+        missing = [field for field in fields if field not in df]
+        if missing:
+            raise ValueError(f"Missing required sea-state columns: {', '.join(missing)}")
+        if df.empty or not isinstance(df.index, pd.RangeIndex):
+            raise ValueError("Expected sea-state rows matching the CSV header")
+
         sea_states = []
-        
-        for _, row in df.iterrows():
-            sea_states.append(SeaState(
-                id=str(row.get('Sea_State_ID', f'SS{len(sea_states)+1:03d}')),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0)),
-                description=str(row.get('Description', ''))
-            ))
-        
+        for number, row in enumerate(df.to_dict("records"), 1):
+            state_id = row.get("Sea_State_ID", f"SS{number:03d}")
+            if not isinstance(state_id, str) or not state_id.strip() or "\0" in state_id:
+                raise ValueError("Expected a nonblank Sea_State_ID without NUL")
+            values = [finite(field, row[field]) for field in fields]
+            state = SeaState(state_id, *values, description=str(row.get("Description", "")))
+            _validate_condition(state)
+            sea_states.append(state)
         return sea_states
-    
+
     def create_sample_sea_states(self) -> List[SeaState]:
         """Create sample sea states based on verification framework mapping"""
         sea_states = [
