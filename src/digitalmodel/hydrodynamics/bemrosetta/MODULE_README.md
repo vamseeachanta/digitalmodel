@@ -84,7 +84,7 @@ bemrosetta status
 
 | Parser | Extensions | Description |
 |--------|------------|-------------|
-| `AQWAParser` | .LIS, .DAT | AQWA diffraction analysis output |
+| `AQWAParser` | .LIS | AQWA diffraction analysis output |
 | `QTFParser` | .QTF | Second-order wave forces (sum/difference frequency) |
 
 ### Converters
@@ -92,6 +92,28 @@ bemrosetta status
 | Converter | Output | Description |
 |-----------|--------|-------------|
 | `OrcaFlexConverter` | YAML, CSV | OrcaFlex vessel type and coefficient files |
+
+The LIS reader requires a unique frequency and heading for each observation.
+Page banners and dashed underlines are skipped. Each data row supplies a
+positive period and six finite amplitude and phase pairs.
+A continuation can omit the heading only if its column is blank. The accepted
+frequency interval is (0.01, 100) rad/s and the heading range is −180° to 360°.
+
+Both export paths check QTF data before opening any output file, including
+when the CLI skips coefficient checks with `--no-validate`. Every heading needs
+all six motions on the same nonnegative frequency grid. Each matrix contains
+finite amplitudes and phases, with amplitudes at least zero. Following
+[Orcina’s QTF conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CWavedriftandsumfrequencyQTFs.htm),
+sum terms are symmetric and difference terms are conjugate symmetric.
+Only difference terms can enable wave drift. Sum terms use `_sum_qtf.csv`.
+
+Frequency records start on their own line. A title such as
+`DIFFERENCE FREQUENCY QTF` can precede a shared `FREQUENCIES` record.
+If the heading list is absent, the reader takes distinct headings from
+the motion blocks. A declared `NHEADING` must match that count even when
+the list is absent. `NFREQ1` and `NFREQ2` must match their respective
+frequency grids. A shared `NFREQ` applies to both. Counts are positive
+integers and all axis entries must be finite.
 
 ### Mesh Handlers
 
@@ -419,9 +441,9 @@ R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY
 ### GDF Mesh File Structure
 
 ```
-# Comment line (optional)
-ULEN GRAV           # Unit length and gravity
-ISX ISY             # Symmetry flags (0=none, 1=xz symmetry)
+Title line
+ULEN GRAV           # Reference length and gravity
+ISX ISY             # Reflection flags for x=0 and y=0
 NPAN                # Number of panels
 X1 Y1 Z1            # Panel 1, vertex 1
 X2 Y2 Z2            # Panel 1, vertex 2
@@ -430,7 +452,28 @@ X4 Y4 Z4            # Panel 1, vertex 4
 ...                 # More panels
 ```
 
-### DAT Mesh File Structure (NEMOH format)
+GDF round trips retain the file coordinates, reference length and gravity.
+For DAT and STL export, [WAMIT §6.1](https://www.wamit.com/manual7.x/html/wamit_v75manualch6.html)
+identifies metres by `GRAV = 9.80665` and feet by `GRAV = 32.174`.
+The writer's rounded default of 9.81 also denotes metres here. Other
+gravity values leave the unit uncertain and stop export before writing.
+`ULEN` does not multiply vertex coordinates.
+
+The [NIST foot conversion](https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors)
+gives exactly 0.3048 m per foot. Reflecting a 10 ft square across both
+coordinate planes gives a side of 20 × 0.3048 = 6.096 m and an area of
+37.161216 m². The CLI reports the converted area as 37.16 m². For a
+GDF file the CLI reports the stored area in squared file units. DAT and
+STL files without unit metadata are assumed to use metres.
+
+### DAT mesh files
+
+The writer uses the [Nemoh solver layout](https://lheea.gitlab.io/Nemoh/input-output.html)
+with a symmetry flag, numbered vertices and separate node and panel terminators.
+The writer repeats the last node of each triangle. The reader restores a
+triangle when one edge collapses, including the closing edge. It also accepts
+coarse geometry with counts on separate lines and the legacy single-line
+count layout below.
 
 ```
 NVERT NPAN          # Number of vertices and panels
@@ -441,6 +484,14 @@ V1 V2 V3 V4         # Panel 1 (1-based vertex indices)
 ...                 # More panels
 0 0 0 0             # Terminator
 ```
+
+Expansion of GDF symmetry keeps the first-to-third corner diagonal used to
+triangulate each quadrilateral. The orientation check uses each connected
+surface's own vertices to scale the enclosed-volume tolerance. Open patches
+that share rim vertices are checked together, so a moonpool wall and lid can
+join a hull with different edge spacing. Unmatched edges still count against
+`--check-watertight`. If they prevent a volume check, the report warns that
+outward orientation is unverified.
 
 ## Version History
 

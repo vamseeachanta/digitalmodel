@@ -13,6 +13,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from .base import BaseParser
 from ..core.exceptions import ParserError
 from ..models import BEMSolverMetadata
@@ -108,7 +110,6 @@ class AQWAParser(BaseParser):
         # Extract data
         try:
             frequencies, periods = self._extract_frequencies_and_periods(content)
-            headings = self._extract_headings(content)
             added_mass = self._extract_added_mass(content)
             damping = self._extract_damping(content)
             raos = self._extract_raos(content)
@@ -129,9 +130,7 @@ class AQWAParser(BaseParser):
                 file_path=str(file_path),
             )
 
-        # Derive headings from RAO data if not found elsewhere
-        if not headings and raos:
-            headings = sorted(set(h for f, h in raos.keys()))
+        headings = sorted({h for _, h in raos})
 
         result = AQWAParseResult(
             frequencies=frequencies,
@@ -212,12 +211,12 @@ class AQWAParser(BaseParser):
 
         # Look for water depth
         depth_match = re.search(
-            r"WATER\s+DEPTH\s*[=:]\s*([\d.]+|INFINITE)", content, re.IGNORECASE
+            r"WATER\s+DEPTH\s*[=:]\s*([+-]?[\d.]+(?:[EeDd][+-]?\d+)?|INFINITE)(?=\s|$)", content, re.IGNORECASE
         )
         if depth_match:
             depth_str = depth_match.group(1)
             water_depth = (
-                float("inf") if depth_str.upper() == "INFINITE" else float(depth_str)
+                float("inf") if depth_str.upper() == "INFINITE" else float(depth_str.upper().replace("D", "E"))
             )
         else:
             water_depth = None
@@ -317,35 +316,6 @@ class AQWAParser(BaseParser):
             )
 
         return frequencies, periods
-
-    def _extract_headings(self, content: str) -> List[float]:
-        """Extract wave headings from AQWA output.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            List of headings in degrees.
-        """
-        # Find RAO section
-        section_marker = "R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY"
-        pos = content.find(section_marker)
-
-        if pos == -1:
-            return []
-
-        table_text = content[pos : pos + 10000]
-
-        # Find direction values in RAO rows
-        pattern = r"\s+[\d.]+\s+[\d.]+\s+([-\d.]+)\s+[\d.]+"
-
-        headings = set()
-        for match in re.finditer(pattern, table_text):
-            heading = float(match.group(1))
-            if -180 <= heading <= 360:
-                headings.add(heading)
-
-        return sorted(headings)
 
     def _extract_added_mass(self, content: str) -> Dict[float, np.ndarray]:
         """Extract added mass matrices from AQWA output.
@@ -479,7 +449,10 @@ class AQWAParser(BaseParser):
     def _extract_raos(
         self, content: str
     ) -> Dict[Tuple[float, float], Dict[str, Tuple[float, float]]]:
-        """Extract RAO data from AQWA output.
+        """Read unique displacement observations with six finite amplitude/phase pairs.
+
+        Periods must be positive, frequencies in (0.01, 100) rad/s and headings
+        in [-180, 360] degrees. Only a blank heading column may carry forward.
 
         Args:
             content: File content string.
@@ -532,77 +505,59 @@ class AQWAParser(BaseParser):
 
         table_text = "\n".join(all_table_text)
 
-        # Pattern for row WITH direction
-        pattern_with_dir = (
-            r"\s+([\d.]+)\s+([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)"
-        )
-
-        # Pattern for row WITHOUT direction (uses current heading)
-        pattern_no_dir = (
-            r"\s+([\d.]+)\s+([\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)"
-        )
-
+        dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
         rao_dict = {}
         current_heading = None
+        heading_column = None
 
         lines = table_text.split("\n")
 
         for line in lines:
             stripped = line.strip()
-            if not stripped or "---" in line or "PERIOD" in line or "SECS" in line:
+            if section_marker in line:
+                heading_column = None
+            # AQWA repeats a star banner and a spaced underline between pages.
+            # Keep data-shaped lines for validation even if the period is NaN.
+            if not stripped.strip("- \t") or stripped.startswith("* * * *"):
+                continue
+            if "PERIOD" in line or "SECS" in line:
                 continue
 
             if stripped.isdigit() and len(stripped) <= 3:
                 continue
 
-            # Try pattern WITH direction first
-            match = re.match(pattern_with_dir, line)
-            if match:
-                freq = float(match.group(2))
-                heading = float(match.group(3))
-
-                if not (0.01 < freq < 100 and -180 <= heading <= 360):
-                    continue
-
-                current_heading = heading
-
-                rao_dict[(freq, current_heading)] = {
-                    "surge": (float(match.group(4)), float(match.group(5))),
-                    "sway": (float(match.group(6)), float(match.group(7))),
-                    "heave": (float(match.group(8)), float(match.group(9))),
-                    "roll": (float(match.group(10)), float(match.group(11))),
-                    "pitch": (float(match.group(12)), float(match.group(13))),
-                    "yaw": (float(match.group(14)), float(match.group(15))),
-                }
+            # Splitting on whitespace alone cannot distinguish an omitted
+            # heading from a truncated row starting a new heading.
+            fields = list(re.finditer(r"\S+", line.expandtabs()))
+            if len(fields) < 14 and not re.match(r"[+\-.\d]", stripped):
+                continue
+            if len(fields) == 15:
+                heading_column = fields[2].span()
+            elif len(fields) == 14:
+                if (
+                    heading_column is None or fields[1].end() > heading_column[0]
+                    or fields[2].start() <= heading_column[1]
+                ):
+                    raise ValueError("Ambiguous RAO continuation without a blank heading column")
             else:
-                # Try pattern WITHOUT direction
-                match = re.match(pattern_no_dir, line)
-                if match and current_heading is not None:
-                    freq = float(match.group(2))
-
-                    if not (0.01 < freq < 100):
-                        continue
-
-                    rao_dict[(freq, current_heading)] = {
-                        "surge": (float(match.group(3)), float(match.group(4))),
-                        "sway": (float(match.group(5)), float(match.group(6))),
-                        "heave": (float(match.group(7)), float(match.group(8))),
-                        "roll": (float(match.group(9)), float(match.group(10))),
-                        "pitch": (float(match.group(11)), float(match.group(12))),
-                        "yaw": (float(match.group(13)), float(match.group(14))),
-                    }
+                raise ValueError("Incomplete RAO row")
+            try:
+                values = validate.finite_values(
+                    "RAO row", [float(x.group().upper().replace("D", "E")) for x in fields]
+                )
+            except ValueError as exc:
+                raise ValueError(f"Invalid RAO row: {exc}") from exc
+            validate.positive("RAO period", values[0])
+            freq = validate.in_range(
+                "RAO frequency", values[1], 0.01, 100, low_inclusive=False, high_inclusive=False
+            )
+            if len(values) == 15:
+                current_heading = validate.in_range("RAO heading", values[2], -180, 360)
+            if (freq, current_heading) in rao_dict:
+                raise ValueError(f"Duplicate RAO frequency {freq} and heading {current_heading}")
+            rao_dict[(freq, current_heading)] = dict(
+                zip(dofs, zip(values[-12::2], values[-11::2]))
+            )
 
         if rao_dict:
             logger.info(

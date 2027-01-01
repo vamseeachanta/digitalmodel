@@ -168,7 +168,15 @@ class PanelMesh:
             if len(valid_indices) < 3:
                 centers.append(np.array([0.0, 0.0, 0.0]))
                 continue
-            center = np.mean(self.vertices[valid_indices], axis=0)
+            points = self.vertices[valid_indices]
+            center = np.mean(points, axis=0)
+            if len(points) == 4:
+                # Use the same diagonal as _compute_areas.
+                a, b, c, d = points
+                w1 = np.linalg.norm(_cross3(b - a, c - a))
+                w2 = np.linalg.norm(_cross3(c - a, d - a))
+                if w1 + w2 > 0:
+                    center = (a + c + (w1 * b + w2 * d) / (w1 + w2)) / 3
             centers.append(center)
 
         self.panel_centers = np.array(centers, dtype=np.float64)

@@ -34,7 +34,7 @@ dominated by the neighbourhood of that edge and converges slowly in the mode
 count. Integrability of that singularity does not by itself establish that the
 integrated force is immune to truncation, and no such immunity is claimed here;
 what is measured is that the damping moves by less than 0.1% and the added mass
-by less than 0.5% between 40 and 120 modes for the geometries under test.
+by less than 0.5% between 40 and 120 modes at 1 rad/s for radius 1 m, draft 2 m and depth 10 m.
 
 Against OrcaWave 11.6c on a uniformly refined mesh of the same cylinder
 (96, 384 and 1536 panels), Richardson extrapolation of the damping lands within
@@ -296,19 +296,29 @@ def heave_added_mass_damping(
     geometry: CylinderGeometry,
     water_density: float = 1025.0,
     gravity: float = STANDARD_GRAVITY,
-    modes: int = 60,
+    modes: int | None = None,
 ) -> HeaveCoefficients:
     """Heave added mass and radiation damping at a single frequency.
 
-    ``modes`` truncates both eigenfunction series. The damping is converged to
-    better than 0.1% by roughly 40 modes; the added mass converges more slowly
-    because of the edge singularity and drifts by about 0.25% between 20 and
-    120 modes.
+    By default double the order from 60 up to 960 until both coefficients
+    change by at most 0.5% between successive truncations. Raise ArithmeticError
+    if this check fails. This measures refinement sensitivity for the supplied
+    geometry, not absolute accuracy. An explicit mode count selects a single
+    truncation for convergence studies.
 
     Raises ValueError unless ``omega``, ``water_density`` and ``gravity`` are
     finite and positive.
     """
     _require_positive(omega=omega, water_density=water_density, gravity=gravity)
+    if modes is None:
+        previous = heave_added_mass_damping(omega, geometry, water_density, gravity, 60)
+        for order in (120, 240, 480, 960):
+            current = heave_added_mass_damping(omega, geometry, water_density, gravity, order)
+            if (math.isclose(previous.added_mass, current.added_mass, rel_tol=0.005)
+                    and math.isclose(previous.damping, current.damping, rel_tol=0.005)):
+                return current
+            previous = current
+        raise ArithmeticError("Cylinder heave coefficients did not converge at 960 modes")
     s = _solve(omega, geometry, gravity, modes)
     a, d, h = geometry.radius, geometry.draft, geometry.water_depth
     gap, order, lam = s["gap"], s["order"], s["lam"]

@@ -30,7 +30,7 @@ import struct
 import numpy as np
 from loguru import logger
 
-from .mesh_handler import BaseMeshHandler
+from .mesh_handler import BaseMeshHandler, _expanded_mesh_in_metres
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshFormat
 
@@ -116,11 +116,16 @@ class STLHandler(BaseMeshHandler):
         panels = []
         vertex_map = {}
         current_panel = []
+        in_facet = False
 
         for number, line in enumerate(lines, 1):
             line = line.strip().lower()
 
-            if line.startswith('vertex'):
+            if line.startswith("facet"):
+                if in_facet:
+                    raise MeshError(f"Unfinished STL facet before line {number}")
+                in_facet = True
+            elif line.startswith('vertex'):
                 try:
                     x, y, z = (float(v) for v in line.split()[1:4])
                 except ValueError as e:
@@ -151,8 +156,11 @@ class STLHandler(BaseMeshHandler):
                     )
                 # STL is triangular, pad to quad format with -1
                 panels.append(current_panel + [-1])
+                in_facet = False
                 current_panel = []
 
+        if in_facet or current_panel:
+            raise MeshError("Unfinished ASCII STL facet", mesh_file=str(file_path))
         if not vertices or not panels:
             raise MeshError(
                 "No valid triangles found in ASCII STL file",
@@ -182,14 +190,17 @@ class STLHandler(BaseMeshHandler):
             f.read(80)
 
             # Read number of triangles
-            n_triangles = struct.unpack('I', f.read(4))[0]
+            count = f.read(4)
+            if len(count) != 4:
+                raise MeshError("Incomplete binary STL header")
+            n_triangles = struct.unpack('<I', count)[0]
 
             vertices = []
             panels = []
             vertex_map = {}
 
             held = (file_path.stat().st_size - 84) // 50
-            if held < n_triangles:
+            if file_path.stat().st_size != 84 + 50 * n_triangles:
                 raise MeshError(
                     f"Binary STL file declares {n_triangles} triangles but "
                     f"holds {held}",
@@ -239,10 +250,10 @@ class STLHandler(BaseMeshHandler):
         )
 
     def write(self, mesh: PanelMesh, file_path: Path, binary: bool = False) -> Path:
-        """Write mesh to STL format.
+        """Write finite triangle or quad coordinates in metres as STL facets.
 
         Args:
-            mesh: PanelMesh to write.
+            mesh: Metric mesh or GDF with positive ULEN and recognised GRAV.
             file_path: Output file path.
             binary: If True, write binary STL. Otherwise write ASCII.
 
@@ -251,6 +262,10 @@ class STLHandler(BaseMeshHandler):
         """
         file_path = Path(file_path)
 
+        if mesh.format_origin is MeshFormat.GDF or mesh.symmetry_plane is not None:
+            mesh = _expanded_mesh_in_metres(mesh)
+        elif reason := self._unusable_reason(mesh):
+            raise MeshError(reason)
         if binary:
             return self._write_binary_stl(mesh, file_path)
         else:

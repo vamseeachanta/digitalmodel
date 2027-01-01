@@ -28,5 +28,15 @@
     "change": "Correct the knowledge pack's mesh loader description and the checks cited for damping, lid elevation and table headings. Computed results are unchanged.",
     "date": "2027-01-01",
     "revision": "F"
+  },
+  {
+    "change": "Record source changes since review for motion units, coefficient ordering, lid area, wave inputs and screening checks. The worked cases retain their previous values.",
+    "date": "2027-01-01",
+    "revision": "G"
+  },
+  {
+    "change": "Wave validation checks for masked observations before converting periods, angular frequencies or headings. The worked results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "H"
   }
 ]

@@ -590,8 +590,8 @@ def sample_qtf_data_model(sample_frequencies, sample_headings):
                     qtf_type=QTFType.DIFFERENCE_FREQUENCY,
                     frequencies_1=sample_frequencies,
                     frequencies_2=sample_frequencies,
-                    amplitude=np.random.rand(n_freq, n_freq) * 100,
-                    phase=np.random.rand(n_freq, n_freq) * 2 * np.pi,
+                    amplitude=np.ones((n_freq, n_freq)) * 100,
+                    phase=np.subtract.outer(sample_frequencies, sample_frequencies),
                 )
             )
 

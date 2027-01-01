@@ -516,13 +516,16 @@ cases:
 - id: extreme-gev-fit-three-maxima-accepted
   function: digitalmodel.hydrodynamics.extreme_value:fit_gev
   call: digitalmodel.hydrodynamics.extreme_value:fit_gev
-  args: [[3.0, 4.0, 6.0]]
+  args: [[3.0, 4.0, 5.6]]
   outputs: {n: n}
   expected: {n: 3}
   tolerance: {abs: 0}
   units: {n: "-"}
   source: {type: hand_calculation, ref: "the documented minimum of three annual maxima"}
-  hand_calculation: "n = 3 is exactly the limit, so it is fitted, not refused; only the count is scored (a three-point MLE is unstable)."
+  hand_calculation: >-
+    These three synthetic maxima meet the minimum sample size and give a fit
+    off the lower-endpoint likelihood ridge. Only the count n = 3 is scored
+    because a three-point fit is unstable.
 
 - id: extreme-gev-fit-two-maxima
   function: digitalmodel.hydrodynamics.extreme_value:fit_gev

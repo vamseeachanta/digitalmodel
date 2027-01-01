@@ -32,12 +32,13 @@ def normalised_difference(computed: np.ndarray, held: np.ndarray) -> np.ndarray:
     Returns:
         Percent differences, or NaN where the held maximum is zero.
     """
-    computed = np.asarray(computed, dtype=float)
-    held = np.asarray(held, dtype=float)
+    dtype = complex if np.iscomplexobj(computed) or np.iscomplexobj(held) else float
+    computed = np.asarray(computed, dtype=dtype)
+    held = np.asarray(held, dtype=dtype)
     if computed.shape != held.shape or held.ndim == 0:
         raise ValueError("Comparison arrays must have matching period dimensions")
     scale = np.max(np.abs(held), axis=0)
-    result = np.full(held.shape, np.nan)
+    result = np.full(held.shape, np.nan, dtype=dtype)
     np.divide(100.0 * (computed - held), scale, out=result, where=scale > 0.0)
     return result
 
@@ -64,6 +65,12 @@ def rigid_body_mass_matrix(mass: float, cog: np.ndarray, inertia_at_cog: np.ndar
         raise ValueError("Mass, centre of mass and inertia tensor have invalid dimensions")
     if not np.all(np.isfinite(r)) or not np.all(np.isfinite(inertia)):
         raise ValueError("Mass properties must be finite")
+    if not np.allclose(inertia, inertia.T, rtol=1e-12, atol=0):
+        raise ValueError("Inertia tensor must be symmetric")
+    # Each principal moment integrates the squared distances along two axes.
+    i, j, k = np.linalg.eigvalsh(inertia)
+    if i < 0 or k > (i + j) * (1 + 1e-12):
+        raise ValueError("Principal moments must be nonnegative and satisfy triangle inequalities")
     x, y, z = r
     cross = np.array([[0.0, -z, y], [z, 0.0, -x], [-y, x, 0.0]])
     transform = np.block([[np.eye(3), -cross], [np.zeros((3, 3)), np.eye(3)]])

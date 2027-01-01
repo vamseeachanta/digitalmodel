@@ -11,9 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 
 class MeshFormat(str, Enum):
@@ -104,26 +106,41 @@ class WaveConditions:
     g: float = 9.81  # m/s^2
 
     def __post_init__(self):
-        """Require one frequency specification and normalise headings."""
+        """Require one period or frequency vector and normalise finite radian headings.
+
+        Preserve invalid inputs for the solver's aggregated validation errors.
+        """
         if self.periods is not None and self.omegas is not None:
             raise ValueError("Specify either periods or omegas, not both")
         if self.periods is None and self.omegas is None:
             raise ValueError("Must specify either periods or omegas")
-        self.headings = np.atleast_1d(np.asarray(self.headings, dtype=float))
+        try:
+            self.headings = np.atleast_1d(validate.finite_values("headings", self.headings))
+        except ValueError:
+            # In particular, don't strip a mask and expose its backing values.
+            pass
 
     @property
     def omega_array(self) -> np.ndarray:
-        """Return angular frequencies in rad/s."""
-        if self.omegas is not None:
-            return np.asarray(self.omegas, dtype=float)
-        return 2.0 * np.pi / np.asarray(self.periods, dtype=float)
+        """Return rad/s for a nonempty finite positive frequency or period vector."""
+        if self.periods is not None:
+            with np.errstate(over="ignore"):
+                return validate.finite_values("omegas", 2.0 * np.pi / self.period_array)
+        values = validate.finite_values("omegas", self.omegas)
+        if values.ndim != 1 or not values.size or np.any(values <= 0):
+            raise ValueError("omegas must be a nonempty positive vector")
+        return values
 
     @property
     def period_array(self) -> np.ndarray:
-        """Return wave periods in seconds."""
-        if self.periods is not None:
-            return np.asarray(self.periods, dtype=float)
-        return 2.0 * np.pi / np.asarray(self.omegas, dtype=float)
+        """Return seconds for a nonempty finite positive period or frequency vector."""
+        if self.periods is None:
+            with np.errstate(over="ignore"):
+                return validate.finite_values("periods", 2.0 * np.pi / self.omega_array)
+        values = validate.finite_values("periods", self.periods)
+        if values.ndim != 1 or not values.size or np.any(values <= 0):
+            raise ValueError("periods must be a nonempty positive vector")
+        return values
 
     @classmethod
     def from_period_range(

@@ -103,11 +103,9 @@ class TestCoefficientValidator:
         # Create damping matrices (symmetric, non-negative diagonal)
         damping_matrices = []
         for freq in frequencies:
-            # Create symmetric non-negative matrix
-            base = np.random.rand(6, 6) * 100
-            symmetric = (base + base.T) / 2
-            # Ensure non-negative diagonal
-            np.fill_diagonal(symmetric, np.abs(np.diag(symmetric)) + 10)
+            # A Gram matrix dissipates non-negative power for every velocity.
+            base = np.random.rand(6, 6) * 10
+            symmetric = base @ base.T
             damping_matrices.append(
                 HydrodynamicMatrix(
                     matrix=symmetric,

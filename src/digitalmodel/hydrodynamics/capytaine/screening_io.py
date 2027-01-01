@@ -98,19 +98,24 @@ def diffraction_results(bem: Any, response: np.ndarray,
     frequencies = FrequencyData(bem.omegas, None, 0, 0, 0)
     headings = HeadingData(np.rad2deg(bem.headings), 0, 0, 0)
     components: dict[str, RAOComponent] = {}
-    for i, name in enumerate(bem.dof_names):
-        magnitude = np.abs(response[:, :, i]) * (1 if i < 3 else 180 / np.pi)
+    names = [name.upper() for name in bem.dof_names]
+    if sorted(names) != sorted(DOF.__members__):
+        raise ValueError("Expected each of the six rigid-body DOFs once")
+    order = [names.index(dof.name) for dof in DOF]
+    for dof, i in zip(DOF, order):
+        name = dof.name
+        magnitude = np.abs(response[:, :, i]) * (1 if dof.value <= 3 else 180 / np.pi)
         components[name.lower()] = RAOComponent(
-            DOF[name.upper()], magnitude, np.rad2deg(np.angle(response[:, :, i])),
+            dof, magnitude, np.rad2deg(np.angle(response[:, :, i])),
             frequencies, headings, '',
         )
     metadata: dict[str, Any] = dict(vessel_name=bem.body_name, analysis_tool='Capytaine',
                                     water_depth=bem.water_depth, created_date=created_date)
     added = AddedMassSet(**metadata, frequencies=frequencies, matrices=_matrix_records(
-        bem.added_mass, bem.omegas, 'added_mass', ADDED_MASS_UNITS,
+        bem.added_mass[:, order][:, :, order], bem.omegas, 'added_mass', ADDED_MASS_UNITS,
     ))
     damping = DampingSet(**metadata, frequencies=frequencies, matrices=_matrix_records(
-        bem.radiation_damping, bem.omegas, 'damping', DAMPING_UNITS,
+        bem.radiation_damping[:, order][:, :, order], bem.omegas, 'damping', DAMPING_UNITS,
     ))
     return DiffractionResults(
         **metadata, raos=RAOSet(**metadata, surge=components['surge'],

@@ -11,9 +11,16 @@ from typing import List
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from ..core.interfaces import MeshHandlerInterface
 from ..core.exceptions import MeshError
-from ..models import PanelMesh, MeshQualityReport
+from ..models import MeshFormat, PanelMesh, MeshQualityReport
+
+
+# WAMIT 7.5 §6.1 gives GRAV for metres and feet. The GDF writer rounds
+# metric gravity to 9.81 by default. NIST defines the foot as 0.3048 m.
+_GDF_METRES_PER_UNIT = {9.80665: 1.0, 9.81: 1.0, 32.174: 0.3048}
 
 
 class BaseMeshHandler(MeshHandlerInterface):
@@ -47,7 +54,7 @@ class BaseMeshHandler(MeshHandlerInterface):
     def write(self, mesh: PanelMesh, file_path: Path) -> Path:
         """Write mesh data to file."""
 
-    def validate_mesh(self, mesh: PanelMesh) -> MeshQualityReport:
+    def validate_mesh(self, mesh: PanelMesh, *, check_watertight: bool = False) -> MeshQualityReport:
         """Validate mesh quality and return report.
 
         The report is invalid (``is_valid`` False, reason in ``errors``) for a
@@ -57,11 +64,15 @@ class BaseMeshHandler(MeshHandlerInterface):
         cannot be established; that is a warning, not a pass of the check.
 
         Args:
-            mesh: PanelMesh to validate.
+            mesh: Triangle or quad mesh with finite real XYZ coordinates and
+                normals, integer indices and nonnegative finite panel areas.
+            check_watertight: Python bool requiring two uses of each edge when true.
 
         Returns:
             MeshQualityReport with quality metrics, errors and warnings.
         """
+        if not isinstance(check_watertight, bool):
+            raise TypeError("check_watertight must be a bool")
         unusable = self._unusable_reason(mesh)
         if unusable:
             report = MeshQualityReport(
@@ -90,7 +101,7 @@ class BaseMeshHandler(MeshHandlerInterface):
             warnings.append(f"High aspect ratio panels: {aspect_ratio_max:.1f}")
 
         # Check normal consistency
-        has_consistent_normals, normal_errors, normal_warnings = self._check_orientation(mesh)
+        has_consistent_normals, normal_errors, normal_warnings = self._check_orientation(mesh, check_watertight)
         errors.extend(normal_errors)
         warnings.extend(normal_warnings)
         if not has_consistent_normals:
@@ -123,17 +134,39 @@ class BaseMeshHandler(MeshHandlerInterface):
 
     @staticmethod
     def _unusable_reason(mesh: PanelMesh) -> str | None:
-        """Return why no quality metric can be computed, or None."""
+        """Require finite XYZ vertices and normals, nonnegative areas and valid indices."""
         if mesh.n_panels == 0:
             return "mesh has no panels"
-        n_bad = int(np.sum(~np.all(np.isfinite(mesh.vertices), axis=1)))
-        if n_bad:
-            return f"{n_bad} vertices have non-finite coordinates"
+        try:
+            vertices = validate.finite_values("vertices", mesh.vertices)
+            panels = validate.finite_values("panel indices", mesh.panels)
+            areas = validate.non_negative_values("panel areas", mesh.panel_areas)
+            normals = validate.finite_values("panel normals", mesh.normals)
+        except ValueError as exc:
+            raw = np.asarray(mesh.vertices)
+            if raw.dtype.kind == "f" and raw.ndim == 2:
+                n_bad = int(np.sum(~np.all(np.isfinite(raw), axis=1)))
+                if n_bad:
+                    return f"{n_bad} vertices have non-finite coordinates"
+            return str(exc)
+        if vertices.shape != (mesh.n_vertices, 3) or normals.shape != (mesh.n_panels, 3):
+            return "vertices and panel normals require three coordinates"
+        if areas.shape != (mesh.n_panels,):
+            return "expected one area per panel"
+        if (
+            panels.ndim != 2 or panels.shape[1] not in (3, 4)
+            or mesh.panels.dtype.kind not in "iu" or np.any(panels[:, :3] < 0)
+            or np.any(panels < -1) or np.any(panels >= mesh.n_vertices)
+        ):
+            return "invalid triangle or quadrilateral vertex indices"
+        if np.any((np.linalg.norm(normals, axis=1) == 0) & (areas >= 1e-10)):
+            return "zero-length panel normal"
         return None
 
-    def _check_orientation(self, mesh: PanelMesh) -> tuple[bool, list[str], list[str]]:
+    def _check_orientation(self, mesh: PanelMesh, check_watertight: bool) -> tuple[bool, list[str], list[str]]:
         """Return (consistent, errors, warnings) for the panel orientation.
 
+        Takes a checked mesh and a Boolean watertightness flag.
         The winding and the sign of the enclosed volume decide, through
         ``GeometryQualityChecker.check_normals``. Coincident vertices are merged
         first, so that a mesh stored panel by panel still shares its edges.
@@ -159,14 +192,47 @@ class BaseMeshHandler(MeshHandlerInterface):
         if not panels:
             return False, ["no panel has a normal; orientation not evaluated"], []
 
-        consistent, issues = GeometryQualityChecker().check_normals(nodes, panels)
-        errors: list[str] = []
-        warnings: list[str] = []
-        if not consistent:
-            errors.extend(issues)
-        elif issues:
-            warnings.extend(issues)
-            consistent = self._check_normal_consistency(mesh)
+        # Count actual edge uses even when two patches subdivide a rim differently.
+        edges = {}
+        for i, panel in enumerate(panels):
+            for a, b in zip(panel, np.roll(panel, 1)):
+                edges.setdefault(tuple(sorted((a, b))), []).append(i)
+        errors = []
+        warnings = []
+        if check_watertight:
+            count = sum(len(faces) != 2 for faces in edges.values())
+            if count:
+                errors.append(f"{count} open edges or non-manifold edges (not watertight)")
+
+        neighbors = [set() for _ in panels]
+        # A moonpool wall and hull can share rim vertices but no complete
+        # edge. Join their open boundaries for orientation only. Closed
+        # bodies touching at a point still get separate volume checks.
+        boundary_faces = {}
+        for edge, (first, *others) in edges.items():
+            if not others:
+                others = [boundary_faces.setdefault(v, first) for v in edge]
+            neighbors[first].update(others)
+            for other in others:
+                neighbors[other].add(first)
+        checker = GeometryQualityChecker()
+        unseen = set(range(len(panels)))
+        while unseen:
+            pending = [unseen.pop()]
+            surface = []
+            while pending:
+                i = pending.pop()
+                new = neighbors[i] & unseen
+                unseen.difference_update(new)
+                pending.extend(new)
+                face = panels[i]
+                # The geometry checker represents triangles as collapsed quads.
+                surface.append(np.append(face, face[-1]) if len(face) == 3 else face)
+            # Scale volume and boundary tolerances to this surface only.
+            referenced, inverse = np.unique(surface, return_inverse=True)
+            ok, issues = checker.check_normals(nodes[referenced], inverse.reshape(-1, 4))
+            (warnings if ok else errors).extend(issues)
+        consistent = not errors and (not warnings or self._check_normal_consistency(mesh))
 
         opposed = self._count_opposed_normals(mesh)
         if opposed:
@@ -329,7 +395,9 @@ def convert_mesh(
     input_format: str | None = None,
     output_format: str | None = None
 ) -> Path:
-    """Convert mesh between formats.
+    """Convert a GDF, DAT or STL mesh, using metres for DAT and STL output.
+
+    GDF input retains its own units until a metric writer accepts its GRAV.
 
     Args:
         input_file: Path to input mesh file.
@@ -376,5 +444,49 @@ def convert_mesh(
 
     logger.info(f"Converting {input_file} ({input_format}) -> {output_file} ({output_format})")
 
-    mesh = input_handler.read(input_file)
-    return output_handler.write(mesh, output_file)
+    return output_handler.write(input_handler.read(input_file), output_file)
+
+
+def _expanded_mesh_in_metres(mesh: PanelMesh) -> PanelMesh:
+    """Expand a finite triangle/quad mesh with optional x, y or xy symmetry.
+
+    GDF requires positive ULEN and a recognised GRAV. ULEN is the reference
+    length for nondimensional results, never a multiplier for coordinates.
+    Other mesh coordinates are assumed to be in metres.
+    """
+    if mesh.symmetry_plane not in (None, "x", "y", "xy"):
+        raise MeshError("Expected symmetry x, y, xy or None")
+    reason = BaseMeshHandler._unusable_reason(mesh)
+    if reason:
+        raise MeshError(reason)
+    vertices, panels = mesh.vertices.astype(float, copy=False), mesh.panels
+    if mesh.format_origin is MeshFormat.GDF:
+        try:
+            validate.positive("GDF ULEN", mesh.metadata.get("ulen"))
+            gravity = validate.positive("GDF GRAV", mesh.metadata.get("grav"))
+        except (TypeError, ValueError) as exc:
+            raise MeshError(str(exc)) from exc
+        if gravity not in _GDF_METRES_PER_UNIT:
+            raise MeshError(f"Cannot determine GDF length units from GRAV={gravity}")
+        vertices = vertices * _GDF_METRES_PER_UNIT[gravity]
+    for axis, label in enumerate("xy"):
+        if label not in (mesh.symmetry_plane or ""):
+            continue
+        reflected = vertices.copy()
+        reflected[:, axis] *= -1
+        # Reuse seam nodes. Reverse winding to compensate for reflection.
+        off_plane = vertices[:, axis] != 0
+        indices = np.arange(len(vertices))
+        indices[off_plane] = len(vertices) + np.arange(off_plane.sum())
+        mirror = []
+        for panel in panels:
+            face = panel[panel >= 0]
+            if off_plane[face].any():
+                # Fix the fan origin so a warped quad keeps its 0–2 diagonal.
+                mirrored = indices[face]
+                mirrored[1:] = mirrored[:0:-1]
+                mirror.append([*mirrored, *([-1] * (len(panel) - len(face)))])
+        vertices = np.vstack((vertices, reflected[off_plane]))
+        if mirror:
+            panels = np.vstack((panels, mirror))
+    return PanelMesh(vertices=vertices, panels=panels, name=mesh.name)

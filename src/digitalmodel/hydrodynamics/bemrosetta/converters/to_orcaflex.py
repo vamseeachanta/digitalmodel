@@ -7,18 +7,19 @@ Converts DiffractionResults to OrcaFlex-compatible formats including:
 """
 
 import csv
-import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+import numpy as np
 import yaml
+from digitalmodel.common import validate
 from digitalmodel.common.yaml_dump import NoAliasDumper
 from loguru import logger
 
 from digitalmodel.hydrodynamics.diffraction import DiffractionResults, OrcaFlexExporter
 from .base import BaseConverter
 from ..core.exceptions import ConverterError
-from ..models import ConversionResult, QTFData
+from ..models import ConversionResult, QTFData, QTFType
 from ..models.conversion_result import ConversionStatus
 
 
@@ -116,6 +117,8 @@ class OrcaFlexConverter(BaseConverter):
 
         # Use existing OrcaFlexExporter for core export
         try:
+            if self._qtf_data and self.include_qtf:
+                self.validate_qtf(self._qtf_data)
             self._call_orcaflex_exporter(results, output_dir)
 
             # Export QTF if available
@@ -210,12 +213,18 @@ class OrcaFlexConverter(BaseConverter):
                 f"RAO phase convention {results.phase_convention!r} has no "
                 f"OrcaFlex equivalent; expected one of {sorted(_PHASE_CONVENTIONS)}"
             )
-        origin = [] if self.rao_origin is None else [float(x) for x in self.rao_origin]
-        if len(origin) != 3 or not all(math.isfinite(x) for x in origin):
-            raise ConverterError(
-                f"The RAO origin must be three finite coordinates, got {self.rao_origin}"
-            )
-        wave_drift = "None" if self._qtf_data is None else "Full QTF"
+        try:
+            origin = validate.finite_values("RAO origin", self.rao_origin)
+        except ValueError as exc:
+            raise ConverterError("The RAO origin must be three finite coordinates") from exc
+        if origin.shape != (3,):
+            raise ConverterError("The RAO origin must be three finite coordinates")
+        wave_drift = "None"
+        if self.include_qtf and self._qtf_data is not None:
+            self.validate_qtf(self._qtf_data)
+            # Sum-frequency loads are exported separately, never as drift.
+            if self._qtf_data.qtf_type == QTFType.DIFFERENCE_FREQUENCY:
+                wave_drift = "Full QTF"
 
         return {
             "VesselType": {
@@ -229,7 +238,7 @@ class OrcaFlexConverter(BaseConverter):
                     "OtherDamping": "None",
                     "WaveDrift": wave_drift,
                 },
-                "RAOOrigin": origin,
+                "RAOOrigin": origin.tolist(),
                 "RAOPhaseConvention": phase,
             }
         }
@@ -253,9 +262,10 @@ class OrcaFlexConverter(BaseConverter):
         if self._qtf_data is None:
             raise ConverterError("No QTF data set")
 
-        self._check_qtf_complete()
+        self.validate_qtf(self._qtf_data)
 
-        qtf_file = output_dir / f"{vessel_name}_qtf.csv"
+        suffix = "sum_qtf" if self._qtf_data.qtf_type == QTFType.SUM_FREQUENCY else "qtf"
+        qtf_file = output_dir / f"{vessel_name}_{suffix}.csv"
 
         # OrcaFlex QTF format: frequency pairs with complex coefficients
         with open(qtf_file, "w", newline="") as f:
@@ -273,44 +283,61 @@ class OrcaFlexConverter(BaseConverter):
 
         return qtf_file
 
-    def _check_qtf_complete(self) -> None:
-        """Raise ConverterError unless every DOF/heading has a matching QTF.
+    @staticmethod
+    def validate_qtf(qtf: QTFData) -> None:
+        """Require one complete sum or difference matrix per DOF and heading.
 
-        AQ-07: a missing component would otherwise be exported as a zero QTF
-        under ``WaveDrift: Full QTF``, and a component on a different
-        frequency grid would be indexed with the container's grid.
+        Frequencies are distinct nonnegative rad/s and headings distinct finite
+        degrees. Each zero-based DOF has a square nonnegative amplitude array
+        and finite phase array (rad) on the same grid. All inputs are real.
         """
-        import numpy as np
+        if not isinstance(qtf, QTFData) or qtf.qtf_type not in (
+            QTFType.DIFFERENCE_FREQUENCY, QTFType.SUM_FREQUENCY
+        ):
+            raise ConverterError("Expected sum or difference QTF data")
+        try:
+            freqs = validate.non_negative_values("QTF frequencies", qtf.frequencies)
+            headings = validate.finite_values("QTF headings", qtf.headings)
+            for axis in (freqs, headings):
+                if axis.ndim != 1 or not axis.size or np.unique(axis).size != axis.size:
+                    raise ConverterError("QTF axes must be nonempty vectors of distinct values")
 
-        qtf = self._qtf_data
-        freqs = np.asarray(qtf.frequencies, dtype=float)
-        if freqs.size == 0 or len(qtf.headings) == 0:
-            raise ConverterError("QTF data has no frequencies or no headings")
+            required = {(dof, h) for h in headings for dof in range(6)}
+            seen = set()
+            for component in qtf.components:
+                dof = validate.in_range("QTF DOF", component.dof, 0, 5)
+                heading = validate.finite("QTF heading", component.heading)
+                key = (dof, heading)
+                if key not in required or component.qtf_type != qtf.qtf_type:
+                    raise ConverterError("Unexpected QTF DOF, heading or type")
+                if key in seen:
+                    raise ConverterError("Duplicate QTF component for DOF and heading")
+                seen.add(key)
 
-        missing = []
-        for heading in qtf.headings:
-            for dof in range(6):
-                component = qtf.get_component(dof, heading)
-                if component is None:
-                    missing.append((dof + 1, float(heading)))
-                    continue
-                f1 = np.asarray(component.frequencies_1, dtype=float)
-                f2 = np.asarray(component.frequencies_2, dtype=float)
-                if (
-                    f1.shape != freqs.shape
-                    or f2.shape != freqs.shape
-                    or not np.allclose(f1, freqs)
-                    or not np.allclose(f2, freqs)
-                ):
-                    raise ConverterError(
-                        f"QTF component DOF {dof + 1} heading {heading} frequency "
-                        "grid does not match QTFData.frequencies"
-                    )
-        if missing:
-            raise ConverterError(
-                f"QTF components missing for (DOF, heading) {missing}; "
-                "a zero QTF is not substituted"
-            )
+                for axis in (component.frequencies_1, component.frequencies_2):
+                    grid = validate.non_negative_values("QTF component frequencies", axis)
+                    if not np.array_equal(grid, freqs):
+                        raise ConverterError("QTF component grid does not match QTFData.frequencies")
+                amplitude = validate.non_negative_values("QTF amplitude", component.amplitude)
+                phase = validate.finite_values("QTF phase", component.phase)
+                if amplitude.shape != (freqs.size, freqs.size) or phase.shape != amplitude.shape:
+                    raise ConverterError("QTF coefficients must cover every frequency pair")
+
+                # Orcina, Vessel types / Wave drift and sum frequency QTFs,
+                # “Upper or lower triangle only”. Only difference terms conjugate.
+                values = amplitude * np.exp(1j * phase)
+                difference = qtf.qtf_type == QTFType.DIFFERENCE_FREQUENCY
+                reciprocal = values.conj().T if difference else values.T
+                if not np.allclose(values, reciprocal, rtol=1e-8, atol=1e-12):
+                    if difference:
+                        raise ConverterError("Difference QTF must be conjugate symmetric")
+                    raise ConverterError("Sum QTF must be symmetric")
+        except (TypeError, ValueError) as exc:
+            raise ConverterError(f"Invalid QTF data: {exc}") from exc
+
+        if required != seen:
+            missing = sorted((int(dof) + 1, float(h)) for dof, h in required - seen)
+            raise ConverterError(f"QTF components missing for (DOF, heading) {missing}")
 
     def _write_qtf_data(self, writer: csv.writer) -> None:
         """Write QTF data rows to CSV writer.
@@ -340,8 +367,6 @@ class OrcaFlexConverter(BaseConverter):
                             phase = component.phase[i, j]
 
                             # Convert to real/imaginary
-                            import numpy as np
-
                             real = amplitude * np.cos(phase)
                             imag = amplitude * np.sin(phase)
                             row.extend([real, imag])

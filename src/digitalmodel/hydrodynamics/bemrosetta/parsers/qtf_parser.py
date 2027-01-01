@@ -12,6 +12,8 @@ from typing import List, Optional
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from .base import BaseParser
 from ..core.exceptions import ParserError
 from ..models import BEMSolverMetadata, QTFData, QTFType
@@ -96,7 +98,10 @@ class QTFParser(BaseParser):
         return result
 
     def _parse_qtf_content(self, lines: List[str], file_path: Path) -> QTFData:
-        """Parse QTF file content.
+        """Parse a sum or difference QTF with finite headings and nonnegative frequencies.
+
+        Optional axis counts are positive integers. Each must match the
+        corresponding axis, including axes inferred from the other grid or DOFs.
 
         Args:
             lines: List of file lines.
@@ -126,8 +131,8 @@ class QTFParser(BaseParser):
         body_name = self._extract_body_name(content)
 
         # Extract frequencies
-        frequencies_1 = self._extract_frequencies(content, "FREQUENCIES1", "FREQ1")
-        frequencies_2 = self._extract_frequencies(content, "FREQUENCIES2", "FREQ2")
+        frequencies_1 = self._extract_numbers(header, "FREQUENCIES1", "FREQ1")
+        frequencies_2 = self._extract_numbers(header, "FREQUENCIES2", "FREQ2")
 
         # If only one frequency array found, use it for both
         has_freq1 = len(frequencies_1) > 0
@@ -138,24 +143,44 @@ class QTFParser(BaseParser):
         elif has_freq1 and not has_freq2:
             frequencies_2 = frequencies_1.copy()
         elif not has_freq1 and not has_freq2:
-            # Try generic frequency extraction
-            frequencies_1 = self._extract_generic_frequencies(content)
+            # The singular word also starts titles such as FREQUENCY DOMAIN QTF.
+            frequencies_1 = self._extract_numbers(
+                header, "FREQ", r"FREQUENCY(?=[ \t]*(?:[=:+.\d-]|$))", "FREQUENCIES"
+            )
             frequencies_2 = frequencies_1.copy()
 
         if len(frequencies_1) == 0:
             raise ValueError("Could not extract frequencies from QTF file")
 
         # Extract headings
-        headings = self._extract_headings(content)
+        headings = self._extract_numbers(header, "HEADINGS?", "DIRECTIONS?")
 
         # Parse QTF components
         components = self._parse_components(
             lines, qtf_type, frequencies_1, frequencies_2, headings
         )
 
+        observed = sorted({c.heading for c in components})
+        if len(headings) and sorted(headings) != observed:
+            raise ValueError("QTF headings disagree with component blocks")
         if len(headings) == 0:
             # AQ-06: headings come from the parsed blocks, never a 0 deg default.
-            headings = np.array(sorted({c.heading for c in components}))
+            headings = np.array(observed)
+
+        # A generic NFREQ applies to both grids. Check every declaration so
+        # a repeated, contradictory count cannot override an earlier one.
+        for label, axis in (
+            (r"N(?:HEADING|DIRECTION)S?", headings),
+            (r"NFREQ(?:UENC(?:Y|IES))?1?", frequencies_1),
+            (r"NFREQ(?:UENC(?:Y|IES))?2?", frequencies_2),
+        ):
+            for record in re.finditer(rf"^[ \t]*({label})\b[ \t]*[=:]?(.*)$", header, re.M):
+                token = record[2].strip()
+                if not re.fullmatch(r"\+?\d+", token):
+                    raise ValueError(f"Invalid QTF count for {record[1]}: {token!r}")
+                count = validate.positive(record[1], int(token))
+                if count != len(axis):
+                    raise ValueError(f"QTF {record[1]} declares {token}, found {len(axis)}")
 
         return QTFData(
             qtf_type=qtf_type,
@@ -189,85 +214,27 @@ class QTFParser(BaseParser):
 
         return ""
 
-    def _extract_frequencies(
-        self, content: str, *keywords: str
-    ) -> np.ndarray:
-        """Extract frequency array using keywords.
-
-        Args:
-            content: File content string.
-            keywords: Keywords to search for.
-
-        Returns:
-            Numpy array of frequencies.
-        """
-        for keyword in keywords:
-            pattern = rf"{keyword}\s*[=:]?\s*([\d.\s]+)"
-            match = re.search(pattern, content, re.IGNORECASE)
-            if match:
-                values_str = match.group(1).strip()
-                try:
-                    values = [float(x) for x in values_str.split() if x]
-                    if values:
-                        return np.array(values)
-                except ValueError:
-                    continue
-
-        return np.array([])
-
-    def _extract_generic_frequencies(self, content: str) -> np.ndarray:
-        """Extract frequencies using generic patterns.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            Numpy array of frequencies.
-        """
-        # Look for FREQ or FREQUENCIES lines
-        pattern = r"FREQ(?:UENCIES?)?\s*[=:]?\s*([\d.\s]+)"
-        match = re.search(pattern, content, re.IGNORECASE)
-        if match:
-            values_str = match.group(1).strip()
-            try:
-                values = [float(x) for x in values_str.split() if x]
-                # Filter to reasonable frequency range
-                values = [v for v in values if 0.01 < v < 10.0]
-                if values:
-                    return np.array(values)
-            except ValueError:
-                pass
-
-        return np.array([])
-
-    def _extract_headings(self, content: str) -> np.ndarray:
-        """Extract heading angles from content.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            Numpy array of headings in degrees.
-        """
-        patterns = [
-            r"HEADINGS?\s*[=:]?\s*([\d.\s-]+)",
-            r"DIRECTIONS?\s*[=:]?\s*([\d.\s-]+)",
-        ]
-
-        for pattern in patterns:
-            match = re.search(pattern, content, re.IGNORECASE)
-            if match:
-                values_str = match.group(1).strip()
-                try:
-                    values = [float(x) for x in values_str.split() if x.lstrip("-").replace(".", "").isdigit()]
-                    # Filter to valid heading range
-                    values = [v for v in values if -180 <= v <= 360]
-                    if values:
-                        return np.array(values)
-                except ValueError:
-                    continue
-
-        return np.array([])
+    def _extract_numbers(self, content: str, *keywords: str) -> np.ndarray:
+        """Read one labelled record of finite decimal or E/D-exponent numbers."""
+        # Match labels at the start of a record, never inside a title such as
+        # "DIFFERENCE FREQUENCY QTF". Consume whole continuation lines so a
+        # bad suffix cannot be discarded as if it were a comment.
+        number_start = r"[+-]?(?:[.\d]|NaN\b|Inf(?:inity)?\b)"
+        pattern = re.compile(
+            rf"^[ \t]*({'|'.join(keywords)})\b[ \t]*[=:]?"
+            rf"([^\r\n]*(?:\r?\n[ \t]*{number_start}[^\r\n]*)*)",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        records = pattern.findall(content)
+        if not records:
+            return np.array([])
+        if len(records) != 1 or not records[0][1].strip():
+            raise ValueError(f"Expected one nonempty QTF {records[0][0]} record")
+        label, fields = records[0]
+        if not re.fullmatch(r"[\d.EeDd+\s-]+", fields):
+            raise ValueError(f"Invalid QTF {label} numeric field")
+        values = [float(x.upper().replace("D", "E")) for x in fields.split()]
+        return validate.finite_values(f"QTF {label}", values)
 
     def _parse_components(
         self,
@@ -277,7 +244,7 @@ class QTFParser(BaseParser):
         frequencies_2: np.ndarray,
         headings: np.ndarray,
     ) -> List[QTFComponent]:
-        """Parse QTF components from file lines.
+        """Parse integer DOFs 1–6 with finite headings and real coefficient pairs.
 
         Args:
             lines: File lines.
@@ -292,21 +259,28 @@ class QTFParser(BaseParser):
         components = []
         content = "".join(lines)
 
-        n1 = len(frequencies_1)
-        n2 = len(frequencies_2)
+        frequencies_1 = validate.non_negative_values("QTF frequencies 1", frequencies_1)
+        frequencies_2 = validate.non_negative_values("QTF frequencies 2", frequencies_2)
+        headings = validate.finite_values("QTF headings", headings)
+        if any(axis.ndim != 1 for axis in (frequencies_1, frequencies_2, headings)):
+            raise ValueError("Expected one-dimensional QTF axes")
+        n1, n2 = len(frequencies_1), len(frequencies_2)
 
         # Find all DOF/heading blocks
         dof_pattern = re.compile(
-            r"DOF\s*[=:]?\s*(\d+).*?"
-            r"HEADING\s*[=:]?\s*([-\d.]+).*?"
+            r"\s*[=:]?\s*(\d+)(?=\s|\().*?"
+            r"\bHEADING\s*[=:]?\s*([^\s]+).*?"
             r"REAL\s*[=:]?(.+?)"
-            r"IMAG\s*[=:]?(.+?)(?=DOF|$)",
+            r"IMAG\s*[=:]?(.+?)",
             re.IGNORECASE | re.DOTALL,
         )
 
-        for match in dof_pattern.finditer(content):
-            dof = int(match.group(1))
-            heading = float(match.group(2))
+        for block in re.split(r"\bDOF\b", content, flags=re.IGNORECASE)[1:]:
+            match = dof_pattern.fullmatch(block)
+            if match is None:
+                raise ValueError("Incomplete QTF block (DOF/HEADING/REAL/IMAG)")
+            dof = int(validate.in_range("QTF DOF", int(match.group(1)), 1, 6))
+            heading = validate.finite("QTF heading", float(match.group(2).upper().replace("D", "E")))
             real_text = match.group(3)
             imag_text = match.group(4)
 
@@ -348,31 +322,21 @@ class QTFParser(BaseParser):
     def _parse_matrix(
         self, text: str, n_rows: int, n_cols: int
     ) -> Optional[np.ndarray]:
-        """Parse matrix from text block.
+        """Read finite real tokens for a positive integer row and column count.
 
-        Args:
-            text: Text containing matrix values.
-            n_rows: Expected number of rows.
-            n_cols: Expected number of columns.
-
-        Returns:
-            Numpy array or None if parsing fails.
+        Only whole decoration lines and the QTF footer are outside the matrix.
+        A missing entry or malformed token must never shift the remaining cells.
         """
-        # Extract all numeric values
+        rows = validate.positive("QTF rows", n_rows)
+        cols = validate.positive("QTF columns", n_cols)
+        if not rows.is_integer() or not cols.is_integer():
+            raise ValueError("QTF dimensions must be integers")
         values = []
-        pattern = r"[+-]?[\d.]+[Ee][+-]?\d+|[+-]?[\d.]+"
-
-        for match in re.finditer(pattern, text):
-            try:
-                values.append(float(match.group()))
-            except ValueError:
+        for line in text.splitlines():
+            line = line.strip().upper()
+            if line == "END OF QTF DATA" or re.fullmatch(r"-{3,}|={3,}", line):
                 continue
-
-        expected_size = n_rows * n_cols
-        if len(values) == expected_size:
-            try:
-                return np.array(values[:expected_size]).reshape(n_rows, n_cols)
-            except ValueError:
-                pass
-
-        return None
+            values.extend(float(token.replace("D", "E")) for token in line.split())
+        if len(values) != int(rows) * int(cols):
+            return None
+        return validate.finite_values("QTF matrix", values).reshape(int(rows), int(cols))

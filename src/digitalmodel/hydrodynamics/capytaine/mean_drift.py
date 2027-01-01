@@ -75,15 +75,24 @@ def _diagonal(force, omegas, headings) -> np.ndarray:
     dofs = [str(d) for d in force.coords["influenced_dof"].values]
     freq = np.asarray(force.coords[force.dims[0]].values, dtype=float)
     beta = np.asarray(force.coords["wave_direction"].values, dtype=float)
+    other = np.asarray(force.coords["other_wave_direction"].values, dtype=float)
+
+    def direction_index(axis, heading):
+        matches = np.flatnonzero(np.isclose(axis, heading, rtol=0, atol=1e-12))
+        if not np.isfinite(heading) or len(matches) != 1:
+            raise ValueError(f"mean drift requires one match for heading {heading}")
+        return matches[0]
+
     for k, omega in enumerate(omegas):
         i = int(np.argmin(np.abs(freq - omega)))
         if not np.isclose(freq[i], omega, rtol=1e-12, atol=0.0):
             raise ValueError(f"mean drift lacks omega = {omega}")
         for h, heading in enumerate(headings):
-            j = int(np.argmin(np.abs(beta - heading)))
+            j = direction_index(beta, heading)
+            m = direction_index(other, heading)
             for name in dofs:
                 if name in _DOF_ORDER:
-                    out[k, h, _DOF_ORDER.index(name)] = values[i, j, j, dofs.index(name)]
+                    out[k, h, _DOF_ORDER.index(name)] = values[i, j, m, dofs.index(name)]
     return out
 
 

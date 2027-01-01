@@ -2,20 +2,20 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_bemrosetta_module_report.py",
-  "generator_sha256": "acb44de6dd33abe2913d8df7157cf306a33dac441c0ba1e9da2ec8bb08b9378b",
+  "generator_sha256": "c4f181527a9d84a270e058dd022b1cd4976cd05ede953e768d97fbb5cb58a3ef",
   "sources_at_build": {
-    "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "39315b9c2afd569f5e94c1075a48425c050e7b21fa9b44867cf2c96c486bc257",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "94301a9e665615698e1750392702501388acfe9449df597e3243116bd8ae7e10",
-    "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "f18521094be916613ea3884244ab6b5c77cacc55494c7e64c8d038b3e0853a58",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "bb51437a8d52efe73cc70798f60030450e5125accc63c74cc72207b18d325137",
-    "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "108e1b70a7b71b296d496a0f453b1e2dc2f1d53c23da9fd70e6b74f25c845898",
+    "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "b98c6e73f2e03b6efd63c5c3d1d1c82884443a952a49fb2a2dfc2ec58c6e1803",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "b521773bbe177aac677f4b765389459f0f31cbee66c9d7bfc34ab48316b02060",
+    "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "5266f3df8cbcabad58c6eb4da9fb918fd23a932fc887729b43883d5deaec6e2d",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "f5fffc86d5408d9d4356fe513095e4509fcead1a3692326002beda2cadfbd89d",
+    "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "2344fcd08076ee41a44dc0de076d63ea3c0c876cda72814edee9957ce8b24385",
     "src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py": "fafbcd9b870d97344d0e4f9cc488a8f952b913752e4840c344e5f53213d06583",
-    "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "eda1f705aaa757a2c5d5e4ec0ab67ecbf32d5445655de18af6bcc9f57f76a9b4"
+    "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "8cf25f5108051c6ca1adedb30ae9c0a531952c5bfc5ef9a2a3152318016e1165"
   },
   "artifacts": {
-    "index.html": "1fc51aeed8696f7201720a2ef1f97b4038d40303233122f4fd225f9574e89a26",
-    "results.json": "8f98db5027e1ba77a1b09948b48674bfb4ef827df50a97a7a3cb44e59c211861",
-    "changes.json": "499189b8d33e67763e5511494f660973864f848f6e2301badb8d086050e4a5a4",
+    "index.html": "cde8d468709884722d7eb9d9498bee47de966b0f05e1b6211863f52732d6eac8",
+    "results.json": "734ff41ba828f7dd234ab0253b38161d20f4486b01c01e0209168f98dd5d98df",
+    "changes.json": "c92c8b9de05fa177e9aac7a62434e952a57877487ed96dd2a4b4f004bb0cf237",
     "README.md": "779327f9ebcc1be5e820cccb278cc8892297e3162cbffb7094d7a8b3f3414f03"
   }
 }
