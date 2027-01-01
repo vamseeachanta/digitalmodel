@@ -225,9 +225,10 @@ def test_demo_isolation(cli, monkeypatch):
     for path, original in measured.items():
         assert path.read_bytes() == original, path
     demo = report.parent / "demo" / report.name
-    assert "synthetic" in demo.read_text().lower()
-    assert "synthetic" not in report.read_text().lower()
-    assert f'src="{chart.as_posix()}"' in demo.read_text()
+    demo_html = demo.read_text(encoding="utf-8")
+    assert "synthetic" in demo_html.lower()
+    assert "synthetic" not in report.read_text(encoding="utf-8").lower()
+    assert f'src="{chart.as_posix()}"' in demo_html
     assert (demo.parent / chart).read_bytes() != measured[report.parent / chart]
     sample = pd.read_csv(OUTPUT / "demo/added_mass_omega_0.1000.csv", index_col=0)
     assert sample.iloc[2, 2] == pytest.approx(8000 + 2000 * np.exp(-.1))
