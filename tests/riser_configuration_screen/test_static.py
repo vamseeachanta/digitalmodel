@@ -6,6 +6,7 @@
 import importlib
 import math
 
+import numpy as np
 import pytest
 
 
@@ -155,3 +156,28 @@ def test_submerged_hog_emerges_during_excursion():
 def test_static_boolean_weight():
     with pytest.raises(ValueError, match="submerged_weight_n_m"):
         kernel().scr_offsets(dict(case(), submerged_weight_n_m=True), [0])
+
+
+def test_near_surface_fit_keeps_trial_crests_submerged(monkeypatch):
+    api = kernel()
+    original = api.LazyWaveConfiguration
+
+    def submerged(**inputs):
+        assert inputs["hog_bend_above_seabed"] < inputs["vertical_distance"]
+        return original(**inputs)
+
+    monkeypatch.setattr(api, "LazyWaveConfiguration", submerged)
+    data = dict(case(), hog_fraction=1 - 5e-9)
+    baseline, moved = api.lazy_wave_offsets(data, [0, 10])
+    assert moved["hog_clearance_m"] < baseline["hog_clearance_m"] < data["water_depth_m"]
+
+
+def test_lazy_wave_rejects_complex_measurements_before_float_conversion():
+    api = kernel()
+    for name, value in case().items():
+        with pytest.raises(ValueError, match=name):
+            api.lazy_wave_offsets({**case(), name: np.complex128(value)}, [0])
+    bad = np.complex128(0)
+    for offsets in ([bad, 0, 0], [0, bad, 0], [0, 0, {"x_m": 0, "y_m": bad}]):
+        with pytest.raises(ValueError, match="offsets_m"):
+            api.lazy_wave_offsets(case(), offsets)

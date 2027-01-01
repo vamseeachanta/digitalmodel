@@ -15,6 +15,8 @@ from typing import Any
 import numpy as np
 from scipy.optimize import brentq, least_squares
 
+from digitalmodel.common.limits import LIMIT_REL_TOL, strictly_below
+from digitalmodel.common.validate import finite
 from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
     LazyWaveConfiguration,
     LazyWaveSolver,
@@ -29,15 +31,11 @@ INEXTENSIBLE_EA_N = 1e20
 
 
 def _number(value, name: str) -> float:
-    if isinstance(value, (bool, np.bool_)) or value is None:
-        raise ValueError(f"{name} must be a finite measurement")
+    """Accept finite real scalars and quoted numeric settings."""
     try:
-        value = float(value)
-    except (TypeError, ValueError, OverflowError) as exc:
+        return finite(name, float(value) if isinstance(value, str) else value)
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite measurement") from exc
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
 
 
 def _positive(data: dict, name: str) -> float:
@@ -141,8 +139,10 @@ def lazy_wave_offsets(data: dict, offsets: list[float | dict]) -> list[dict]:
     """Preserve installed buoyancy and total length while moving the touchdown.
 
     Args:
-        data: Synthetic or qualified static configuration in SI units.
-        offsets: Radial span changes or x_m/y_m horizontal excursion pairs.
+        data: Finite real SI measurements with positive depth, bare weight
+            and grounded length, buoyancy factor above one, departure angle
+            between zero and 90 degrees and 0 < sag_fraction < hog_fraction < 1.
+        offsets: Finite radial changes or x_m/y_m pairs leaving a positive span.
 
     Returns:
         Closure-checked per-offset shapes and static forces.
@@ -153,7 +153,7 @@ def lazy_wave_offsets(data: dict, offsets: list[float | dict]) -> list[dict]:
     depth = _positive(data, "water_depth_m")
     sag = _number(data["sag_fraction"], "sag_fraction")
     hog = _number(data["hog_fraction"], "hog_fraction")
-    if hog >= 1:
+    if not strictly_below(hog, 1):
         raise ValueError("hog bend must be below the water surface")
     parameters = [_positive(data, "hangoff_angle_deg"), depth * sag, depth * (hog - sag)]
     baseline = _lazy(data, parameters)
@@ -165,17 +165,23 @@ def lazy_wave_offsets(data: dict, offsets: list[float | dict]) -> list[dict]:
     for offset in offsets:
         target = _excursion_span(span, offset)
         def residual(values: np.ndarray) -> list[float]:
+            # Reject infeasible trials so the fit can shorten its step.
+            if not strictly_below(values[1] + values[2], depth):
+                return [math.inf] * 3
             result = _lazy(data, values)
             actual_start, actual_buoyed = _buoyancy_lengths(result)
             return [(actual_start - start) / depth, (actual_buoyed - buoyed) / depth,
                     (result.total_horizontal_distance + length - result.total_arc_length - target) / depth]
-        fit = least_squares(residual, parameters,
+        # Probe towards the seabed when estimating derivatives near the surface.
+        fit = least_squares(residual, parameters, diff_step=-math.sqrt(np.finfo(float).eps),
                             bounds=([0.001, 0.001, 0.001], [89.0, depth - 0.001, depth]),
                             xtol=1e-12, ftol=1e-12, gtol=1e-12)
         if not fit.success or max(abs(v) * depth for v in residual(fit.x)) > CLOSURE_M:
+            # The excluded surface includes the relative roundoff band.
+            if math.isclose(sum(fit.x[1:]), depth * (1 - LIMIT_REL_TOL),
+                            rel_tol=LIMIT_REL_TOL, abs_tol=CLOSURE_M):
+                raise ValueError("excursion hog bend must be below the water surface")
             raise ValueError("fixed-buoyancy excursion did not converge")
-        if sum(fit.x[1:]) >= depth:
-            raise ValueError("excursion hog bend must be below the water surface")
         rows.append(_lazy_row(data, _lazy(data, fit.x), offset, target, length))
     return rows
 

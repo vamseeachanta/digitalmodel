@@ -71,6 +71,9 @@ from dataclasses import dataclass
 from typing import Optional, List, Dict, Any
 import math
 
+from digitalmodel.common.limits import strictly_below
+from digitalmodel.common.validate import finite
+
 
 #: Relative tolerance when checking a caller-supplied hang-off bend radius against
 #: the value derived from (vertical span, departure angle).
@@ -150,20 +153,18 @@ class LazyWaveSegment:
 class LazyWaveConfiguration:
     """Complete lazy-wave riser configuration.
 
-    Validated on construction: an instance of this class is always a physically
-    realisable lazy-wave configuration that closes on the seabed. Invalid input
-    raises :class:`LazyWaveConfigurationError`.
+    Measurements must be finite real scalars. Invalid input raises
+    :class:`LazyWaveConfigurationError` before solving.
 
     Attributes:
         hangoff_angle (float): Departure angle from the vertical at the vessel
             [degrees]. Strictly between 0 and 90.
-        hangoff_below_msl (float): Depth of the hang-off point below mean sea level
-            [m]. This is a *reporting datum* used to place the configuration
-            relative to the waterline; it is not a catenary span and does not enter
-            the geometry solve. The vertical span that does is
-            ``vertical_distance``.
-        hog_bend_above_seabed (float): Hog bend elevation above seabed [m]. Must
-            exceed ``sag_bend_elevation``.
+        hangoff_below_msl (float): Nonnegative hang-off depth below mean sea
+            level [m]. It sets the waterline without changing the catenary spans.
+        hog_bend_above_seabed (float): Crest elevation above seabed [m]. Must
+            exceed ``sag_bend_elevation`` and stay strictly below mean sea level
+            (``vertical_distance + hangoff_below_msl``). A submerged hang-off
+            can therefore lie below the crest.
         sag_bend_elevation (float): Sag bend elevation above seabed [m]. Must be
             positive and below the hang-off point.
         weight_without_buoyancy (float): Submerged weight per length of the bare
@@ -206,10 +207,12 @@ class LazyWaveConfiguration:
             "weight_with_buoyancy", "vertical_distance", "hangoff_bend_radius",
         ):
             value = getattr(self, name)
-            if value is not None and not math.isfinite(value):
-                raise LazyWaveConfigurationError(
-                    f"{name} must be a finite number, got {value}."
-                )
+            if name == "hangoff_bend_radius" and value is None:
+                continue
+            try:
+                setattr(self, name, finite(name, value))
+            except (TypeError, ValueError) as exc:
+                raise LazyWaveConfigurationError(str(exc)) from exc
 
         if self.weight_without_buoyancy <= 0.0:
             raise LazyWaveConfigurationError(
@@ -252,6 +255,15 @@ class LazyWaveConfiguration:
                 f"sag_bend_elevation ({self.sag_bend_elevation} m). The hang-off "
                 f"point sits {self.hangoff_vertical_span} m above the sag bend, so "
                 f"the configuration cannot close on the seabed."
+            )
+
+        surface = self.vertical_distance + self.hangoff_below_msl
+        if not strictly_below(self.hog_bend_above_seabed, surface):
+            raise LazyWaveConfigurationError(
+                f"hog_bend_above_seabed ({self.hog_bend_above_seabed} m) must be "
+                f"strictly below the water surface at vertical_distance "
+                f"({self.vertical_distance} m) + hangoff_below_msl "
+                f"({self.hangoff_below_msl} m) = {surface} m above seabed."
             )
 
         derived = derive_hangoff_bend_radius(
