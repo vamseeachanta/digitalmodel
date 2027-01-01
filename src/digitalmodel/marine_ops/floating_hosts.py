@@ -156,10 +156,10 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 def _positive(values: Iterable[float], name: str) -> list[float]:
     """Return ``values`` as a non-empty list of unique finite floats above zero.
 
-    Domain: a one-dimensional sequence or array of real numbers (Python or
-    NumPy integers and floats). ``validate.finite_values`` refuses booleans,
-    masked entries, time values, text, complex and NaN or infinite values;
-    ``validate.positive`` then refuses zero and negatives.
+    A one-dimensional iterable supplies real numbers in iteration order.
+    ``validate.finite_values`` refuses booleans, masked entries, time values,
+    text, complex numbers, NaN and infinities. ``validate.positive`` then
+    refuses zero and negatives. ``name`` labels errors.
     """
     if isinstance(values, (str, bytes)) or not isinstance(values, Iterable):
         raise TypeError(f"{name} must be a sequence of numbers, got {type(values).__name__}")
@@ -179,9 +179,9 @@ def _positive(values: Iterable[float], name: str) -> list[float]:
 def _sea_states(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return sea states with ``hs_m``, ``tp_s`` and ``gamma`` as positive floats.
 
-    Domain: a non-empty list of mappings, each with every key of
-    ``_SEA_STATE_KEYS``; ``name`` matches ``_NAME`` and is unique; ``source``
-    is non-blank text; the three values pass ``validate.positive``.
+    A non-empty list or tuple of dictionaries must supply all keys in
+    ``_SEA_STATE_KEYS``. Each name is unique and matches ``_NAME``. The source
+    is non-blank text and the three numbers must pass ``validate.positive``.
     """
     if not isinstance(states, (list, tuple)) or not states:
         raise ValueError("sea_states must not be empty")
@@ -204,8 +204,8 @@ def _sea_states(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Check rows as returned by ``load_hosts``: id text matching ``_NAME``, every
-    dimension null or ``validate.positive``."""
+    """Check a list or tuple of catalogue rows with IDs matching ``_NAME``.
+    Each dimension must be present and either null or a finite positive real."""
     if not isinstance(rows, (list, tuple)):
         raise TypeError("rows must be a list of catalogue rows")
     for row in rows:
@@ -225,7 +225,7 @@ def _rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _tag(value: float) -> str:
-    """Return every digit of ``value`` (shortest round-trip form, no exponent).
+    """Format a finite positive real depth for round-trip use without an exponent.
 
     ``1234.567`` gives ``1234p567`` and ``1e6`` gives ``1000000``: two different
     floats never share a tag.
@@ -238,20 +238,20 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                  sea_states: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Expand rows x water depths x sea states into solver-neutral case specs.
 
-    Domain: ``rows`` as returned by ``load_hosts`` (see ``_rows``);
-    ``water_depths_m`` a non-empty one-dimensional sequence of unique finite
-    positive real numbers (``_positive``); ``sea_states`` as in ``_sea_states``.
+    Each catalogue row must have a known operating draft. Other dimensions
+    may be ``None`` to record gaps. Every water depth must exceed every draft.
+    ``water_depths_m`` is a non-empty one-dimensional iterable of unique,
+    finite positive reals in metres. Cases follow iteration order, so use
+    an ordered sequence for reproducible results. See ``_rows`` and
+    ``_sea_states`` for the row and sea-state fields.
 
     Raises:
-        TypeError: ``water_depths_m`` that is not a sequence, or a sea-state
-            or row value that is not a real number (boolean, None, text,
-            complex, time value).
-        ValueError: any bad depth entry (boolean, None, text, complex, time
-            value, masked, non-finite, non-positive or repeated, all refused
-            through ``validate.finite_values``), empty depths, a sea
-            state without a source or with a bad name, a row whose draft is
-            unknown (null), a water depth not greater than the row's draft, or
-            two cases with one ``case_id``.
+        TypeError: Invalid row container, non-dictionary sea state, or text,
+            bytes or a non-iterable for ``water_depths_m``. Every wave
+            parameter and every known dimension must be a real number.
+        ValueError: Empty, invalid or repeated depths, an unknown draft,
+            a depth at or below a draft, invalid row or sea-state fields,
+            or duplicate case IDs. A failure rejects the entire matrix.
     """
     rows = _rows(rows)
     depths = _positive(water_depths_m, "water_depths_m")
