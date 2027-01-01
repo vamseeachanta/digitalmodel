@@ -548,14 +548,56 @@ def test_partial_gamma_after_tp_inside_train_also_withholds_checks(tmp_path):
     assert sum("WaveGamma" in note for note in result.not_checked) == 2
 
 
-def test_gamma_uses_mode_at_edit_in_file_order(tmp_path):
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
+def test_fully_specified_jonswap_withholds_calculated_height(tmp_path, layout):
+    edits = [
+        "WaveJONSWAPParameters: Fully specified", "WaveGamma: 3.3",
+        "WaveAlpha: 0.0081", "WaveSigma1: 0.07", "WaveSigma2: 0.09", "WaveTp: 8",
+    ]
+    result, checks = _wave_edit_result(tmp_path, _JONSWAP_14, edits, 8, layout)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert checks == {"operating_tp": "8.00", "operating_wind_speed": "10.00"}
+    assert any("WaveHs" in note for note in result.not_checked)
+
+
+@pytest.mark.parametrize("mode", ["Fully specified", "invalid"])
+def test_height_edit_requires_an_input_height_mode(tmp_path, mode):
     result, checks = _wave_edit_result(
-        tmp_path, _JONSWAP_14,
-        ["WaveJONSWAPParameters: Fully specified", "WaveGamma: 1",
-         "WaveJONSWAPParameters: Partially specified"], 14)
+        tmp_path, _JONSWAP_14, [f"WaveJONSWAPParameters: {mode}", "WaveHs: 2", "WaveTp: 8"], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_hs" not in checks and not result.project_comparison_checks
+
+
+def test_gamma_uses_mode_at_edit_in_file_order(tmp_path):
+    edits = ["WaveJONSWAPParameters: Fully specified", "WaveGamma: 1",
+             "WaveJONSWAPParameters: Partially specified"]
+    result, checks = _wave_edit_result(tmp_path, _JONSWAP_14, edits, 14)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert checks["operating_tp"] == "14.00"
+    assert "operating_hs" not in checks and not result.project_comparison_checks
+
+    # Only a new height in a mode that takes Hs can restore the project pair.
+    result, checks = _wave_edit_result(tmp_path, _JONSWAP_14, edits + ["WaveHs: 2"], 14)
     assert result.status == ValidationStatus.WARN
     assert checks["operating_tp"] == checks["wave_tp_sea"] == "14.00"
     assert not result.not_checked
+
+
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
+def test_regular_wave_switch_withholds_spectral_checks(tmp_path, layout):
+    edits = ["WaveTp: 8", "WaveType: Airy", "WaveHeight: 6", "WavePeriod: 16"]
+    result, checks = _wave_edit_result(tmp_path, _ISSC_14, edits, 8, layout)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert checks == {"operating_wind_speed": "10.00"}
+    assert any("WaveType" in note for note in result.not_checked)
+
+
+def test_lowercase_jonswap_gamma_edit_withholds_peak(tmp_path):
+    train = ["WaveType: jonswap", *_JONSWAP_14[1:-1], "WaveTp: 11.5"]
+    result, checks = _wave_edit_result(tmp_path, train, ["WaveGamma: 1"], 11.5)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and not result.project_comparison_checks
+    assert checks["operating_hs"] == "2.00"
 
 
 @pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])

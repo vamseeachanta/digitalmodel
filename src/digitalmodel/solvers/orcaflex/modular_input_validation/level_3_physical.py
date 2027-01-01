@@ -110,8 +110,8 @@ class Level3PhysicalValidator:
         # Checks that could not run in the last validate() call, with the
         # reason (#4955).  Copied to Level3Result.not_checked.
         self.last_not_checked: List[str] = []
-        # Why the environment assignments withhold both Tp checks, if they do.
-        self._tp_withheld: Optional[str] = None
+        # Why an environment input could not be established, if any.
+        self._environment_gap: Optional[str] = None
 
     def validate(self, file_path: Path) -> Level3Result:
         """
@@ -126,7 +126,7 @@ class Level3PhysicalValidator:
         file_path = Path(file_path)
         result = Level3Result()
         self.last_not_checked = []
-        self._tp_withheld = None
+        self._environment_gap = None
 
         # Check file existence
         if not file_path.exists():
@@ -150,7 +150,7 @@ class Level3PhysicalValidator:
         result.hull_geometry_checks.extend(hull_checks)
 
         # Both comparisons must see the same ordered environment inputs.
-        merged_content["Environment"], self._tp_withheld = _comparison_environment(
+        merged_content["Environment"], self._environment_gap = _comparison_environment(
             file_path, merged_content
         )
         metocean_checks = self._validate_metocean(
@@ -191,9 +191,9 @@ class Level3PhysicalValidator:
             elif check.severity == Severity.WARNING:
                 result.warnings += 1
 
-        # A missing Tp reference must not hide an invalid environment edit.
-        if self._tp_withheld and not merged_content["Environment"] and not self.last_not_checked:
-            self.last_not_checked.append(f"Environment incomplete: {self._tp_withheld}")
+        # A valid Tp or missing reference must not hide an unresolved input.
+        if self._environment_gap and not self.last_not_checked:
+            self.last_not_checked.append(f"Environment incomplete: {self._environment_gap}")
         result.not_checked = list(self.last_not_checked)
 
         # Determine overall status.  Content that could not be read, or a
@@ -436,8 +436,8 @@ class Level3PhysicalValidator:
 
     def _note_tz_only(self, content: Dict, check_name: str) -> None:
         """Record that a Tp check did not run because only WaveTz is given."""
-        if self._tp_withheld:
-            note = f"{check_name} not checked: {self._tp_withheld}"
+        if self._environment_gap:
+            note = f"{check_name} not checked: {self._environment_gap}"
             if note not in self.last_not_checked:
                 self.last_not_checked.append(note)
             return
@@ -767,7 +767,9 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
     flat or single-train model, all checked inputs come from the ordered file.
     Heights and speeds are nonnegative, periods, frequency and gamma positive.
     Count and index must equal one. A named selection must match the train.
-    Names, wave type and parameter mode must be nonempty text.
+    Names and wave types must be nonempty text. Accept the three JONSWAP
+    modes. Do not carry spectral values across different wave types or
+    reuse an input height once the spectrum determines it.
     """
     env = merged.get("Environment")
     trains = env.get("WaveTrains") if isinstance(env, dict) else None
@@ -776,18 +778,27 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
 
     inputs = {}
     wave = {}
-    reason = None
+    hs_reason = tp_reason = None
+    type_changed = False
     try:
         for key, value in _environment_events(file_path):
             if key == "WaveTrains":
                 # A new list replaces wave data, leaving wind and current alone.
                 wave.clear()
-                reason = None
+                hs_reason = tp_reason = None
+                type_changed = False
             elif key in ("NumberOfWaveTrains", "SelectedWaveIndex"):
                 validate.in_range(key, value, 1, 1)
             elif key in ("Name", "WaveType", "WaveJONSWAPParameters"):
                 if not isinstance(value, str) or not value.strip():
                     raise ValueError(f"{key} must be nonempty text")
+                if key == "WaveType":
+                    value = value.strip().casefold()
+                    if wave.get(key) != value and wave.keys() & {key, "WaveHs", "WaveTp"}:
+                        type_changed = True
+                elif key == "WaveJONSWAPParameters":
+                    if value not in ("Automatic", "Partially specified", "Fully specified"):
+                        raise ValueError(f"unknown {key} mode")
                 wave[key] = value
             elif key == "SelectedWave":
                 if not isinstance(value, str) or value != wave.get("Name"):
@@ -799,23 +810,31 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
                 inputs[field] = validate.non_negative(key, value)
             elif key == "WaveHs":
                 wave[key] = validate.non_negative(key, value)
+                hs_reason = None
             elif key == "WaveTp":
                 wave[key] = validate.positive(key, value)
-                reason = None
+                tp_reason = None
             elif key in ("WaveTz", "WaveFm", "Wavefm", "WaveGamma"):
                 # Only an explicit peak can restore comparisons after a linked edit.
                 validate.positive(key, value)
                 if key == "WaveGamma":
-                    if (wave.get("WaveType") != "JONSWAP"
+                    if (wave.get("WaveType") != "jonswap"
                             or wave.get("WaveJONSWAPParameters") != "Partially specified"):
                         continue
-                    reason = "a partially specified JONSWAP WaveGamma edit recalculates Tp"
+                    tp_reason = "a partially specified JONSWAP WaveGamma edit recalculates Tp"
                 elif key == "WaveTz":
-                    reason = f"the model gives WaveTz = {value} s, a zero-crossing period, not Tp"
+                    tp_reason = f"the model gives WaveTz = {value} s, a zero-crossing period, not Tp"
                 else:
-                    reason = f"{key} sets peak frequency and supersedes WaveTp"
+                    tp_reason = f"{key} sets peak frequency and supersedes WaveTp"
                 wave.pop("WaveTp", None)
+
+            # In fully specified JONSWAP, Hs is an output even if assigned again.
+            if "WaveHs" in wave and wave.get("WaveJONSWAPParameters") == "Fully specified":
+                del wave["WaveHs"]
+                hs_reason = "fully specified JONSWAP calculates WaveHs"
     except (TypeError, ValueError, OSError, RuntimeError) as exc:
         # Never fall back to values from the unordered merge after a failed edit.
         return {}, str(exc)
-    return inputs | wave, reason
+    if type_changed:
+        return inputs, "WaveType changed, so WaveHs and WaveTp are not established"
+    return inputs | wave, " and ".join(filter(None, (hs_reason, tp_reason))) or None

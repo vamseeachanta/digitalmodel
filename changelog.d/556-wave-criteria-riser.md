@@ -1,1 +1,1 @@
-- Check single-train wave height, period, wind and current edits in file order across direct includes. Withhold checks for uncertain train selections and stale peak periods. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
+- Check single-train wave height, period, wind and current edits in file order across direct includes. Withhold spectral checks after wave type changes and omit stale heights and periods after linked edits. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
