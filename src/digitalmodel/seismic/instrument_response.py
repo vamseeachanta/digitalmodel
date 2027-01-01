@@ -15,7 +15,9 @@ passed as rows of (real, imaginary) in rad/s.
 ``remove_response`` divides the record's FFT by the sampled response. At DC
 and, for even lengths, at Nyquist, the forward ``numpy.fft.irfft`` retains
 only the real part of H. Use that signed real gain before computing the
-water level. For odd lengths the last bin retains its complex response.
+water level. A real part within the rounding error of the product, below
+8 * (number of roots + 1) * eps * |H|, is taken as zero, so equivalent pole
+orderings give the same result. For odd lengths the last bin retains its complex response.
 
 Following ObsPy's ``obspy.signal.invsim.invert_spectrum``, raise nonzero
 magnitudes below max|H| * 10**(-dB/20) to that floor, preserving phase.
@@ -31,6 +33,9 @@ from __future__ import annotations
 import numpy as np
 
 from digitalmodel.common.validate import finite_values, positive
+
+# Safety factor on the per-root rounding bound used at the real endpoints.
+_ROUNDING_FACTOR = 8.0
 
 
 def _roots(name: str, values: object) -> np.ndarray:
@@ -103,11 +108,19 @@ def remove_response(
         raise ValueError("record must be a 1-D array of at least two samples")
     level_db = positive("water_level_db", water_level_db)
     frequency = np.fft.rfftfreq(values.size, dt)
+    z = _roots("zeros", zeros)
+    p = _roots("poles", poles)
     response = paz_response(frequency, zeros, poles, a0=a0, sensitivity=sensitivity)
     # At real-only bins the forward irfft applies Re(H), so invert that gain.
-    response[0] = response[0].real
-    if values.size % 2 == 0:
-        response[-1] = response[-1].real
+    # Each of the z.size + p.size factors and the final division round with
+    # relative error of order eps, so |Re(H)| below _ROUNDING_FACTOR * (roots
+    # + 1) * eps * |H| cannot be told from zero: treat it as zero. Otherwise
+    # rounding noise of opposite sign, set by the root order, is inverted.
+    tolerance = _ROUNDING_FACTOR * (z.size + p.size + 1) * np.finfo(float).eps
+    endpoints = [0, -1] if values.size % 2 == 0 else [0]
+    for k in endpoints:
+        real = response[k].real
+        response[k] = 0.0 if abs(real) <= tolerance * abs(response[k]) else real
     magnitude = np.abs(response)
     floor = float(magnitude.max()) * 10.0 ** (-level_db / 20.0)
     if floor <= 0.0:

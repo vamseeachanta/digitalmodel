@@ -91,7 +91,9 @@ statistics of the curve and of f0 (Cox et al., 2020, GJI 221(3), 2170-2183).
 Use `[]` or an array of shape `(0, 2)` for no roots. At DC and at Nyquist
 for even records, NumPy's `irfft` retains only the real gain. Response
 removal uses that signed gain before applying the ObsPy `invert_spectrum`
-water level. The last bin of an odd record keeps its complex response.
+water level. A real gain below 8 * (number of roots + 1) * eps * |H| is
+rounding noise and is taken as zero, so the line is removed whatever the
+root order. The last bin of an odd record keeps its complex response.
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.

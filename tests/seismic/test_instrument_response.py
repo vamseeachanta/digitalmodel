@@ -184,3 +184,23 @@ def test_malformed_inputs_refused(overrides):
 def test_negative_frequency_refused():
     with pytest.raises(ValueError):
         paz_response([-1.0, 1.0], [], [[-1.0, 0.0]], a0=1.0, sensitivity=1.0)
+
+
+@pytest.mark.parametrize("order", [(1, 2, 3), (1, 3, 2), (2, 3, 1), (3, 2, 1)])
+def test_equivalent_pole_orders_agree_at_zero_nyquist_gain(order):
+    # Poles -a, -2a, -3a with a = 2*pi*75 rad/s and a0 = 6a^3, sampled at 150 Hz.
+    # At Nyquist s = i*a: H = 6 / ((1+i)(2+i)(3+i)) = 6 / (10i) = -0.6i, so the
+    # real gain irfft applies is exactly zero and the line must be removed. The
+    # computed real part is +-3.4e-17 depending on the order; inverting it gave
+    # a 1000x gain and a peak of 14.42 instead of 1.085187.
+    a = TWO_PI * 75.0
+    record = [0.0] * 74 + [1.0, -1.0] + [0.0] * 74
+    poles = [[-a * j, 0.0] for j in order]
+    out = remove_response(1.0 / 150.0, record, [], poles, a0=6.0 * a**3,
+                          sensitivity=1.0, water_level_db=60.0)
+    reference = remove_response(1.0 / 150.0, record, [], [[-2 * a, 0.0], [-3 * a, 0.0], [-a, 0.0]],
+                                a0=6.0 * a**3, sensitivity=1.0, water_level_db=60.0)
+    np.testing.assert_allclose(out, reference, rtol=0.0, atol=1e-12)
+    assert np.max(np.abs(out)) == pytest.approx(1.085187, abs=1e-6)
+    # The Nyquist line, sum of (-1)^n * out[n], is removed.
+    assert abs(np.dot((-1.0) ** np.arange(150), out)) < 1e-9
