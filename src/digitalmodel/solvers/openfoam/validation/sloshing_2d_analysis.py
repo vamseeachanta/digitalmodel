@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 
 from decimal import Decimal
+from numbers import Real
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -237,7 +238,7 @@ def score_free_decay_frequency(measured: float, analytical: float) -> Dict[str, 
     operator, comparator, limit and source). Non-finite inputs raise ValueError.
     """
     for name, value in (("measured", measured), ("analytical", analytical)):
-        if isinstance(value, bool) or not math.isfinite(float(value)):
+        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
             raise ValueError(f"{name} frequency must be a finite number, got {value!r}")
     criterion = free_decay_frequency_criterion()
     result = criterion.evaluate(

@@ -68,7 +68,7 @@ def test_zero_analytical_frequency_is_not_evaluated():
     assert "denominator floor" in score["criterion"]["reason"]
 
 
-@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, True])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, True, "0.6", None])
 def test_non_finite_or_boolean_input_is_refused(bad):
     with pytest.raises(ValueError):
         score_free_decay_frequency(bad, 0.6)

@@ -388,7 +388,7 @@ rows:
     class: gap
     follow_up: 8279
   - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
-    line: 243
+    line: 244
     operator: >-
       Criterion(operator=relative_error, comparator=<=, limit SLOSHING_FREQ_TOLERANCE)
       .evaluate(measured, analytical) in Hz in score_free_decay_frequency; no denominator
