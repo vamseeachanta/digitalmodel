@@ -121,7 +121,7 @@ def test_seawater_above_fracture_ceiling_has_no_finite_minimum(step, tmp_path):
         "geometry": geometry, "window": profile, "step_ft": step,
     }}
     result = router(cfg)[mode]
-    saved = json.loads(Path(result["summary_json"]).read_text())["result"]
+    saved = json.loads(Path(result["summary_json"]).read_text(encoding="utf-8"))["result"]
     assert saved["min_window_ppg"][mode] is None
     assert saved["casing_design"][mode]["window_violated"]
     assert saved["casing_design"][mode]["n_strings"] == 0
