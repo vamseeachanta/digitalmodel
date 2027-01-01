@@ -8,8 +8,12 @@ a RECT section, MYSTRAN CBAR with a PBAR) along one ring node of its plate,
 from x = 0 to x = L. The bar is concentric with the plate midline: its centroid
 is at the plate's height, not half its web height off it. The hull girder
 section in ``model.section`` adds the bars the same way, so the finite-element
-model and the slice 1 section carry the same area and inertia. Plate-stiffener
-eccentricity, side longitudinals and transverse frames are not modelled yet.
+model and the slice 1 section carry the same area and inertia. Side
+longitudinals (``SideFlatBarLongitudinal``) run along a side ring node at
+height ``z_m`` with the web horizontal, normal to the side plate: the beam
+orientation is global y, and the section adds the web as a horizontal element
+(own inertia h t^3 / 12). Plate-stiffener eccentricity and transverse frames
+are not modelled yet.
 
 Loads are the net weight minus buoyancy of the ``LoadStrip`` list used by
 ``still_water_from_strips`` (Barrass and Derrett, 6th ed., ch. 51). Each
@@ -52,6 +56,7 @@ from .hull_girder_screening import (
 
 PLATES = ("DECK", "BOTTOM", "SIDES", "ENDS")
 LONGITUDINAL_PLATES = ("DECK", "BOTTOM")
+SIDE_LONGITUDINAL_SIDES = ("PORT", "STARBOARD")
 
 
 def flat_bar_torsion_constant(height_m: float, thickness_m: float) -> float:
@@ -69,8 +74,9 @@ def flat_bar_torsion_constant(height_m: float, thickness_m: float) -> float:
 def flat_bar_stress_points(height_m: float, thickness_m: float) -> tuple[tuple[float, float], ...]:
     """PBAR stress recovery points C, D, E, F at the four corners, element (y, z) in m.
 
-    With the CBAR orientation (0, 0, 1) element y is global z (the web height)
-    and element z is x cross y, global -y (the web thickness).
+    Element y lies along the web height and element z across the web
+    thickness: with orientation (0, 0, 1) for deck and bottom bars element z is
+    global -y; with (0, 1, 0) for side bars it is global z.
     """
     y, z = height_m / 2, thickness_m / 2
     return ((y, z), (y, -z), (-y, -z), (-y, z))
@@ -89,7 +95,9 @@ class FlatBarLongitudinal:
     height_m: float
     thickness_m: float
 
-    def check(self, breadth_m: float) -> None:
+    orientation = (0.0, 0.0, 1.0)  # beam 1-direction / CBAR v: global z, the web height
+
+    def check(self, breadth_m: float, depth_m: float) -> None:
         if self.plate not in LONGITUDINAL_PLATES:
             raise ValueError(f"longitudinal plate must be one of {LONGITUDINAL_PLATES}")
         if not all(isfinite(v) for v in (self.y_m, self.height_m, self.thickness_m)):
@@ -98,6 +106,35 @@ class FlatBarLongitudinal:
             raise ValueError("longitudinal height and thickness must be positive")
         if not abs(self.y_m) < breadth_m / 2:
             raise ValueError("a longitudinal must lie inside the breadth, off the side shell")
+
+
+@dataclass(frozen=True)
+class SideFlatBarLongitudinal:
+    """A flat-bar longitudinal on the port or starboard side at ``z_m`` (m above the keel).
+
+    ``height_m`` is the web height, horizontal and normal to the side plate;
+    ``thickness_m`` the web thickness. The position must fall on a side ring
+    node of the mesh, off the deck and bottom corners.
+    """
+
+    side: str
+    z_m: float
+    height_m: float
+    thickness_m: float
+
+    orientation = (0.0, 1.0, 0.0)  # beam 1-direction / CBAR v: global y, the web height
+
+    def check(self, breadth_m: float, depth_m: float) -> None:
+        if self.side not in SIDE_LONGITUDINAL_SIDES:
+            raise ValueError(f"side longitudinal side must be one of {SIDE_LONGITUDINAL_SIDES}")
+        if not all(isfinite(v) for v in (self.z_m, self.height_m, self.thickness_m)):
+            raise ValueError("side longitudinal position and size must be finite")
+        if not (self.height_m > 0 and self.thickness_m > 0):
+            raise ValueError("side longitudinal height and thickness must be positive")
+        if not 0 < self.z_m < depth_m:
+            raise ValueError("a side longitudinal must lie between the bottom and the deck")
+        if not self.height_m < breadth_m / 2:
+            raise ValueError("a side longitudinal web must be shorter than half the breadth")
 
 
 @dataclass(frozen=True)
@@ -114,7 +151,7 @@ class BoxBargeShellInput:
     youngs_modulus_pa: float
     poissons_ratio: float
     strips: tuple[LoadStrip, ...]
-    longitudinals: tuple[FlatBarLongitudinal, ...] = ()
+    longitudinals: tuple[FlatBarLongitudinal | SideFlatBarLongitudinal, ...] = ()
 
     def __post_init__(self) -> None:
         positive = (
@@ -131,7 +168,7 @@ class BoxBargeShellInput:
         if not np.isclose(self.strips[-1].x_end_m, self.length_m, rtol=0, atol=1e-9):
             raise ValueError("the last strip must end at the barge length")
         for bar in self.longitudinals:
-            bar.check(self.breadth_m)
+            bar.check(self.breadth_m, self.depth_m)
 
 
 @dataclass
@@ -244,14 +281,23 @@ def build_box_barge_shell_model(
     # Longitudinals: one beam per station interval along the bar's ring node.
     beams, beam_sets = [], {}
     for k, bar in enumerate(barge.longitudinals):
-        a = (bar.y_m + breadth / 2) * n_y / breadth
-        if abs(a - round(a)) > 1e-9 * n_y:
-            raise ValueError(
-                f"longitudinal {k + 1} at y = {bar.y_m} m is not on a ring node: "
-                f"the {bar.plate.lower()} nodes are {breadth / n_y} m apart"
-            )
-        a = int(round(a))
-        r = a if bar.plate == "BOTTOM" else n_y + n_z + (n_y - a)
+        if isinstance(bar, SideFlatBarLongitudinal):
+            b = bar.z_m * n_z / depth
+            if abs(b - round(b)) > 1e-9 * n_z:
+                raise ValueError(
+                    f"longitudinal {k + 1} at z = {bar.z_m} m is not on a ring node: "
+                    f"the side nodes are {depth / n_z} m apart"
+                )
+            r = ring_index(n_y if bar.side == "STARBOARD" else 0, int(round(b)))
+        else:
+            a = (bar.y_m + breadth / 2) * n_y / breadth
+            if abs(a - round(a)) > 1e-9 * n_y:
+                raise ValueError(
+                    f"longitudinal {k + 1} at y = {bar.y_m} m is not on a ring node: "
+                    f"the {bar.plate.lower()} nodes are {breadth / n_y} m apart"
+                )
+            a = int(round(a))
+            r = a if bar.plate == "BOTTOM" else n_y + n_z + (n_y - a)
         beam_sets[f"LONG{k + 1}"] = list(range(len(beams), len(beams) + n_st - 1))
         beams.extend((rid(i, r), rid(i + 1, r)) for i in range(n_st - 1))
 
@@ -301,6 +347,10 @@ def build_box_barge_shell_model(
         else:
             elements.append(SectionElement.horizontal(f"seg{j}", abs(y1 - y0), t, z0))
     for k, bar in enumerate(barge.longitudinals):
+        if isinstance(bar, SideFlatBarLongitudinal):
+            elements.append(SectionElement.horizontal(
+                f"long{k + 1}", bar.height_m, bar.thickness_m, bar.z_m))
+            continue
         z = depth if bar.plate == "DECK" else 0.0
         elements.append(SectionElement.vertical(f"long{k + 1}", bar.height_m, bar.thickness_m, z))
     section = section_properties(elements, depth_m=depth)
@@ -326,9 +376,10 @@ def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
     for k, bar in enumerate(barge.longitudinals):
         name = f"LONG{k + 1}"
         writer.add_element_set(name, [n_shell + e for e in model.beam_sets[name]])
-        # RECT: first dimension along the 1-direction, given here as global z.
+        # RECT: first dimension (the web height) along the 1-direction: global z
+        # for deck and bottom bars, global y for side bars.
         writer.add_beam_section(name, "STEEL", "RECT",
-                                (bar.height_m, bar.thickness_m), (0.0, 0.0, 1.0))
+                                (bar.height_m, bar.thickness_m), bar.orientation)
     thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
                  "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
     for plate in PLATES:
@@ -392,9 +443,10 @@ def write_box_barge_bdf(
         writer.add_shell_section(f"Quadrilateral 4:{plate}", "STEEL", thickness[plate])
     for k, bar in enumerate(barge.longitudinals):
         h, t = bar.height_m, bar.thickness_m
-        # Orientation (0, 0, 1): element y is global z, so I1 is the vertical bending inertia.
+        # Element y lies along the web height: I1 = t h^3 / 12 bends in the web's
+        # plane (vertical for deck and bottom bars, horizontal for side bars).
         writer.add_bar_section(f"Line 2:LONG{k + 1}", "STEEL", h * t, t * h**3 / 12,
-                               h * t**3 / 12, flat_bar_torsion_constant(h, t), (0.0, 0.0, 1.0),
+                               h * t**3 / 12, flat_bar_torsion_constant(h, t), bar.orientation,
                                stress_points=flat_bar_stress_points(h, t))
     for _, node, dofs in model.supports:
         writer.add_spc([node], "".join(str(d) for d in dofs))

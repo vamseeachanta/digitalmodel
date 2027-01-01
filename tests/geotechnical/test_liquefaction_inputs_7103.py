@@ -7,7 +7,7 @@ Seed-Idriss simplified procedure as held in the module (Youd et al. 2001):
            0.744 - 0.008 z (<= 30 m); 0.5 beyond
   CSR    = 0.65 (a_max/g) (sigma_v / sigma_v') rd
   CRR7.5 = 1/(34 - N) + N/135 + 50/(10 N + 45)^2 - 1/200, N = (N1)60cs < 30
-  MSF    = 174 / Mw^2.56;  FS = CRR7.5 / CSR x MSF x K_sigma
+  MSF    = 10^2.24 / Mw^2.56 (#9689);  FS = CRR7.5 / CSR x MSF x K_sigma
 
 Synthetic profile (not a site or a published case), a_max 0.25 g, Mw 7.0:
   z = 6 m,  sigma_v 110 kPa, sigma_v' 70 kPa,  N 15: rd 0.9541
@@ -22,6 +22,7 @@ NaN sigma_v', "fail" for a NaN required factor, and TypeError or KeyError for a
 malformed layer list. Each is now ValueError.
 """
 
+import datetime
 import math
 
 import numpy as np
@@ -56,13 +57,13 @@ def test_crr_and_msf_by_hand():
         1 / 19 + 1 / 9 + 50 / 38025 - 0.005, rel=1e-12)
     assert cyclic_resistance_ratio_75(15.0) == pytest.approx(0.160058, abs=5e-7)
     assert cyclic_resistance_ratio_75(30.0) == 2.0
-    assert magnitude_scaling_factor(7.0) == pytest.approx(174 / 7**2.56, rel=1e-12)
-    assert magnitude_scaling_factor(7.0) == pytest.approx(1.194258, abs=5e-7)
+    assert magnitude_scaling_factor(7.0) == pytest.approx(10**2.24 / 7**2.56, rel=1e-12)
+    assert magnitude_scaling_factor(7.0) == pytest.approx(1.192749, abs=5e-7)
 
 
 def test_three_layer_profile_by_hand():
     result = assess_liquefaction(0.25, 7.0, LAYERS)
-    msf = 174 / 7**2.56
+    msf = 10**2.24 / 7**2.56
     want_csr = [0.65 * 0.25 * 110 / 70 * 0.9541, 0.65 * 0.25 * 220 / 130 * 0.8536,
                 0.65 * 0.25 * 460 / 250 * 0.544]
     want_crr = [1 / 19 + 1 / 9 + 50 / 195**2 - 0.005, 1 / 9 + 25 / 135 + 50 / 295**2 - 0.005, 2.0]
@@ -72,7 +73,7 @@ def test_three_layer_profile_by_hand():
         assert layer.factor_of_safety == pytest.approx(crr / csr * msf, rel=1e-12)
     assert [x.liquefies for x in result.layers] == [True, False, False]
     assert result.governing_depth_m == 6.0
-    assert result.governing_factor_of_safety == pytest.approx(0.784572, abs=5e-7)
+    assert result.governing_factor_of_safety == pytest.approx(0.783580, abs=5e-7)
     assert result.screening_status == "fail"
 
 
@@ -148,3 +149,20 @@ def test_f35_layer_value_is_refused(key, bad):
 def test_f35_malformed_layers_are_refused(bad):
     with pytest.raises(ValueError, match="layer"):
         assess_liquefaction(0.25, 7.0, bad)
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(7), np.timedelta64(7, "ns"), np.timedelta64("NaT"),
+    np.datetime64("2020-01-01"), datetime.datetime(2020, 1, 1), datetime.timedelta(days=7),
+    True, np.bool_(True), np.ma.masked, np.ma.array(7, mask=True), NAN, INF, None, "7m", 7j,
+])
+def test_assess_refuses_non_numeric_inputs_in_every_field(bad):
+    for name in ("pga_g", "magnitude", "required_factor_of_safety", "k_sigma"):
+        args = dict(pga_g=0.25, magnitude=7.0, layers=LAYERS)
+        args[name] = bad
+        with pytest.raises(ValueError, match=name):
+            assess_liquefaction(**args)
+    for key in LAYERS[0]:
+        layer = dict(LAYERS[0], **{key: bad})
+        with pytest.raises(ValueError, match=key):
+            assess_liquefaction(0.25, 7.0, [layer])
