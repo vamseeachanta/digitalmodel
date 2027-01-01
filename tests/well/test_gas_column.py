@@ -240,3 +240,45 @@ def test_step_that_does_not_converge_is_refused(monkeypatch):
                         lambda p, t, pc: 0.9 if next(calls) % 2 else 1.1)
     with pytest.raises(ValueError, match="did not converge"):
         gas_column.pressure_profile(1000, 90, 70, 2000, {"C1": 1})
+
+
+def _legacy_0p1_psi_whp(p_bh, t_bh, t_s, tvd, composition, step_ft):
+    """The removed stopping rule: from pass 3, an update under 0.1 psi keeps p2."""
+    import math
+
+    pc = pseudo_criticals(composition)
+    z1 = z_factor(p_bh, t_bh, pc)
+    p1, t1 = p_bh, t_bh
+    n = max(1, round(tvd / step_ft))
+    dz = tvd / n
+    for i in range(1, n + 1):
+        t2 = t_bh + (t_s - t_bh) * i / n
+        t_avg = 0.5 * (t1 + t2) + 459.67
+        p2 = 0.8 * p1
+        for iteration in range(10):
+            z2 = z_factor(p2, t2, pc)
+            p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
+            if iteration >= 2 and abs(p_new - p2) < 0.1:
+                break
+            p2 = p_new
+        else:
+            z2 = z_factor(p2, t2, pc)
+        p1, t1, z1 = p2, t2, z2
+    return p1
+
+
+@pytest.mark.parametrize("args,old,new", [
+    # #9731 example: the legacy stop ends low.
+    ((1000, 90, 70, 2000, {"C1": 1}, 5000), 957.384646, 957.385753),
+    # Golden case 3 gas, one 10,000 ft step: the legacy stop ends high.
+    ((3500, 160, 60, 10000, _comp(CASES[2][0]), 10000), 2410.969403, 2410.864808),
+])
+def test_legacy_stop_error_has_either_sign(args, old, new):
+    from digitalmodel.well import gas_column
+
+    assert _legacy_0p1_psi_whp(*args) == pytest.approx(old, abs=1e-6)
+    assert shut_in_wellhead_pressure(*args[:5], step_ft=args[5]) == pytest.approx(new, abs=1e-6)
+    doc = " ".join(gas_column.__doc__.split())
+    assert "either sign" in doc
+    assert f"{abs(old - new):.4f} psi {'low' if old < new else 'high'}" in doc
+    assert "loses pressure step by step" not in doc
