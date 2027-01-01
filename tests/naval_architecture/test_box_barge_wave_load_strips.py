@@ -56,11 +56,11 @@ def test_still_case_gives_uniform_buoyancy_equal_to_weight():
 
 
 def test_weight_steps_are_kept_and_pieces_are_even():
-    strips = _strips("hogging", weights=STEPPED, pieces=4)
+    strips = _strips("hogging", weights=STEPPED, pieces=8)
     ends = [s.x_end_m for s in strips]
-    assert len(strips) == 16
-    assert ends[3] == 20 and ends[7] == 50 and ends[11] == 80 and ends[-1] == 100
-    assert [s.weight_t_per_m for s in strips[:4]] == [70.0] * 4
+    assert len(strips) == 32
+    assert ends[7] == 20 and ends[15] == 50 and ends[23] == 80 and ends[-1] == 100
+    assert [s.weight_t_per_m for s in strips[:8]] == [70.0] * 8
 
 
 @pytest.mark.parametrize("case", ["hogging", "sagging"])
@@ -119,3 +119,21 @@ def test_bad_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises(ValueError):
         box_barge_wave_load_strips(UNIFORM, **kwargs)
+
+
+def test_single_piece_is_refused_by_name():
+    # One piece has its midpoint at midlength: trim is undetermined (#9762 review).
+    with pytest.raises(ValueError, match="at least two pieces"):
+        box_barge_wave_load_strips(
+            UNIFORM, breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+            wave_height_m=0.0, wave_length_m=L, case="still", pieces_per_strip=1,
+        )
+
+
+def test_pieces_that_cannot_resolve_the_wave_are_refused():
+    # 20 pieces of 5 m on a 5 m wave average the wave out (#9762 review).
+    with pytest.raises(ValueError, match="pieces per wave length"):
+        box_barge_wave_load_strips(
+            UNIFORM, breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+            wave_height_m=1.0, wave_length_m=5.0, case="hogging", pieces_per_strip=20,
+        )
