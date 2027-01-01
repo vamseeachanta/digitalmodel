@@ -9,6 +9,7 @@ DNV-RP-C205 chosen. The closed forms are written out here from the dispersion
 relation and the integrals of tests/code_sensitivity/test_morison_codes.py; no
 module output is used as the oracle.
 """
+import copy
 import json
 import math
 from pathlib import Path
@@ -100,6 +101,21 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
+def test_morison_report_ignores_last_bit_roundoff(tmp_path, monkeypatch):
+    report = builder()
+    raw = report.calculate()
+    monkeypatch.setattr(report, "calculate", lambda: copy.deepcopy(raw))
+    report.build(tmp_path / "first")
+    mo = raw["morison"]
+    for row in [*mo["codes"], mo["highest"], mo["lowest"], mo]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = row[key] + 6 * math.ulp(row[key])
+    report.build(tmp_path / "second")
+    for name in ("results.json", "index.html", "manifest.json"):
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes(), name
+
+
 def test_wrong_morison_value_fails_oracle():
     case = builder().calculate()["morison"]
     case["codes"][0]["value"] *= 0.95**2  # F_k applied to the DNV row
@@ -113,7 +129,7 @@ def test_report_shows_revision_g():
 
 
 def test_morison_report_precision_matches_integrated_forces():
-    case = builder().calculate_morison()
+    case = results()["morison"]
     rows = {row["code"]: row for row in case["codes"]}
     for code, cd, cm, fk, b in ((DNV, CD_DNV, CM_DNV, 1, 1),
                                 (API, 1.05, 1.2, 0.95, 0.8),

@@ -5,15 +5,15 @@ The [module report](index.html) reviews the core of `src/digitalmodel/motion_for
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Three limitations remain open.
+finite criteria and harmonic derivatives. Section 8 lists the unresolved limitations.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
 (F12: zero or non-integer component counts; F13: a non-finite heading).
 
-Revision E reviews `wave_forecast`: the predictable-zone width of two equal
-components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
-and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+Revision E checks the group-arrival time spread from `wave_forecast` for two
+equal components (1000 / g = 101.971621 s for a 1000 m aperture). The prediction
+horizon is NOT_EVALUATED. Three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
@@ -27,9 +27,10 @@ input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
 
 Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
-itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
-fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
-refused instead of returning NaN in a bin with samples).
+itself gives nrmse = |1 - s| in each 20 s bin. Before F20, a NaN phase or
+heading or an infinite amplitude returned NaN in populated bins.
+`amplitude=True` was read as 1 m and could give zero error against the
+matching cosine. The comparator now rejects all these inputs.
 
 Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
@@ -71,7 +72,9 @@ No defect is found.
 Revision P works `workflow` by hand: the generic RAO at resonance has
 amplitude 1 / (2 zeta), lagging by 90 deg, times its roll-off and wave-number
 factors (heave 1.979656 m/m,
-pitch 3.126409 deg/m, roll 11.910291 deg/m). Two findings are open: F26, an
+pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
+amplitudes and significant motions to 12 decimal places so that differences
+in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
 Rebuild from the repository root:
@@ -86,5 +89,7 @@ The builder uses the standard library and the public package only. It writes
 calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 ## Continual improvement
+
+Compare sampled crossing times with higher-rate measurements to quantify missed peaks.
 
 Compare directional responses with measured motions over a range of wave headings.

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
@@ -117,10 +118,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
     records, years = [], set()
+    station = None
     for path in sorted(args.files):
-        # A file named 44025h2015.txt.gz holds calendar year 2015 (and a few
-        # lines of 31 Dec of the year before, which are dropped).
-        years.add(int(path.name.split("h", 1)[1][:4]))
+        if args.out.exists() and args.out.samefile(path):
+            raise ValueError("output would overwrite an input archive")
+        # Station IDs can contain h, for example 4h394h2020.txt.gz.
+        match = re.fullmatch(r"([a-zA-Z0-9]+)h(\d{4})\.txt\.gz", path.name)
+        if not match:
+            raise ValueError(f"expected a station archive like 44025h2015.txt.gz: {path.name}")
+        if station is not None and station != match[1]:
+            raise ValueError("all input archives must belong to one station")
+        station = match[1]
+        years.add(int(match[2]))
         with gzip.open(path, "rt", encoding="utf-8") as handle:
             records.extend(read_records(handle))
     table = hourly(records)

@@ -12,7 +12,7 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 
     {"code": "DNV-ST-F101",
      "pipe": {"diameter", "t", "SMYS", "Fu", "E",
-              optional "ovality", "poisson_ratio" (-1 < nu <= 0.5),
+              optional "t2" (propagation), "ovality", "poisson_ratio" (-1 < nu <= 0.5),
               "alpha_fab" (0 < alpha_fab <= 1)},
      "load_cases": [{"name", "internal_pressure" (p_li, the local incidental
                      pressure of Eq. 5.6, not the design pressure),
@@ -37,15 +37,23 @@ validity limits of the equations are not applied, so the row is always a
 screen (``code_pass`` None). A UF within 1e-9 of 1 passes.
 
 ``propagation_buckling`` (opt in, #5945) checks pe - p_min against
-Ppr / (gamma_m * gamma_SC), with Ppr = 35 fy alpha_fab (t/D)^2.5 from
+Ppr / (gamma_m * gamma_SC), with Ppr = 35 fy alpha_fab (t2/D)^2.5 from
 :func:`dnv_os_f101.propagation_pressure` (DNV-OS-F101 2013 Sec.5 D500,
 Eq. 5.15 and 5.16, clauses not verified). Its tabulated factors are those of
 collapse (gamma_SC for "other checks"). Once opted in, every case needs its
-factor for a factored check. Outside 15 < D/t < 45 (a ratio within 1e-9 of
+factor for a factored check. Outside 15 < D/t2 < 45 (a ratio within 1e-9 of
 an edge counts as on it, so out) Ppr is extrapolated and the row is a
 screen. Its unity check counts a ratio within 1e-9 of 1 as passing, as
-:func:`dnv_os_f101.propagation_check` does. ``t`` is used as given; the
-code uses t2 (nominal minus corrosion allowance).
+:func:`dnv_os_f101.propagation_check` does.
+
+Supply ``pipe.t`` as t1 for containment and collapse and ``pipe.t2`` as t2
+for propagation. For operation, subtract both the applicable corrosion and
+erosion allowances from the nominal wall to obtain t2. Subtract fabrication
+tolerance from t2 to obtain t1 (Karamanos, 2023, §8.3.1, Table 8.1).
+The caller supplies these finite real thicknesses in the same units as the
+diameter, with 0 < t1 <= t2 < D/2. Specify both even when equal. If t2 is
+absent, the propagation screen uses t1 and the packet cannot establish a
+code verdict.
 
 Input check names are ``pressure_containment`` and ``collapse``. A matched
 low-class pair also produces a ``system_pressure_test`` row for the assumed
@@ -377,9 +385,13 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     pipe = packet.get("pipe")
     if not isinstance(pipe, dict):
         raise ValueError("packet is missing the 'pipe' block")
-    _known(pipe, _PIPE_KEYS, "pipe")
+    extra = _additional(packet)
+    propagation = "propagation_buckling" in extra
+    _known(pipe, _PIPE_KEYS | {"t2"} if propagation else _PIPE_KEYS, "pipe")
     d = _field(pipe, "diameter", "pipe", positive=True)
     t = _field(pipe, "t", "pipe", positive=True)
+    if propagation:
+        t2 = _number(pipe.get("t2", t), "pipe.t2", minimum=t)
     f_y = _field(pipe, "SMYS", "pipe", positive=True)
     f_u = _field(pipe, "Fu", "pipe", positive=True)
     e = _field(pipe, "E", "pipe", positive=True)
@@ -394,7 +406,6 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     )
     # Kept exact for the comparison; rounded for output only.
     tolerance = _exact(packet.get("tolerance", 0.01), "tolerance", positive=True)
-    extra = _additional(packet)
     checks = CHECKS + extra
 
     cases = packet.get("load_cases")
@@ -451,11 +462,11 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     residual = (1 - x) * (1 - y * y) - y * ovality * (d / t)
     if not math.isclose(residual, 0.0, abs_tol=1e-9):
         raise ValueError("collapse capacity does not satisfy the collapse cubic")
-    d_over_t, in_range = _propagation_range(d, t)
-    if "propagation_buckling" in extra:
+    if propagation:
+        d_over_t, in_range = _propagation_range(d, t2)
         with warnings.catch_warnings():  # reported in the row instead
             warnings.simplefilter("ignore", PropagationValidityWarning)
-            p_pr = propagation_pressure(d, t, f_y, alpha_fab)
+            p_pr = propagation_pressure(d, t2, f_y, alpha_fab)
         if not (math.isfinite(p_pr) and p_pr > 0.0):
             raise ValueError(f"propagation capacity must be finite and positive, "
                              f"got {p_pr!r}")  # fmt: skip
@@ -467,16 +478,18 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         # Tool assumption, not a code rule: one safety class per load case.
         # Table 5-3 footnote 4 (high containment taken as medium in location
         # class 1) is not assessed and falls to a screen.
-        classes = {_safety_class(c, factors.get(c)) for c in checks}
+        by_check = {c: _safety_class(c, factors.get(c)) for c in checks}
+        classes = set(by_check.values())
         safety_class = classes.pop() if len(classes) == 1 else None
         net = max(p_i - p_e, Fraction(0))
         demands = [
             ("pressure_containment", net, p_b),
             ("collapse", max(p_e - p_min, Fraction(0)), p_c),
         ]
-        if safety_class == "low":
+        # Optional checks can disqualify the verdict but cannot remove this test.
+        if all(by_check[c] == "low" for c in CHECKS):
             demands.append(("system_pressure_test", net, p_b))
-        if "propagation_buckling" in extra:
+        if propagation:
             demands.append(
                 ("propagation_buckling", max(p_e - p_min, Fraction(0)), p_pr)
             )
@@ -501,8 +514,10 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             )
             if check == "propagation_buckling":
                 row.update(d_over_t=d_over_t, d_over_t_in_range=in_range)
-                if not in_range:  # Ppr extrapolated outside Eq. 5.16's range
+                if not in_range or "t2" not in pipe:
                     row["basis"] = SCREEN
+                if "t2" not in pipe:
+                    row["reference"] += ". Missing pipe.t2, screened using pipe.t"
             rows.append(row)
             exact_ratios.append(exact)
 
@@ -549,9 +564,11 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 "ovality_input": ovality_input,
                 "alpha_fab": alpha_fab,
                 "poisson_ratio": nu,
-                "propagation_buckling": "t used as t2 (no corrosion allowance "
-                "removed); Ppr = 35 fy alpha_fab (t/D)^2.5"
-                if "propagation_buckling" in extra
+                "propagation_buckling": (
+                    f"t1 = {t}, t2 = {t2}. Ppr = 35 fy alpha_fab (t2/D)^2.5"
+                    if "t2" in pipe else "Missing pipe.t2, screened using pipe.t"
+                )
+                if propagation
                 else None,
                 "local_buckling": "Mp, Sp and Pb used without alpha_c or "
                 "alpha_p; validity limits of Eq. 5.20 and 5.28 not checked"

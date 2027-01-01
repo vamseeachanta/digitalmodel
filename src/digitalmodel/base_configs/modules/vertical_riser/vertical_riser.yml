@@ -34,6 +34,7 @@ default:
     NominalOD: inch
     NominalWT: inch
     Rho: kg/m3
+    SteelRho: lb/in3
     MassPerUnitLength: kg/m
     WeightPerUnitLength: N/m
     SoilStiffness: kN/m/m

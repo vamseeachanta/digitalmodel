@@ -23,6 +23,12 @@ CHANGES = [{
         "OverflowError, outside its documented contract) and TypeError for "
         "booleans and non-real samples ([False, True] had returned 1.0 s)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Reject duration ticks and mappings as pulse samples. The loader counts "
+        "backend windows, which can overlap in time."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -185,7 +191,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds a sampled peak-timing function for an isolated receiver pulse and a loader that streams frames of The Well acoustic-scattering datasets (CC BY 4.0, Polymathic AI) [S]. This report covers the public names in Table 3, one worked travel-time example, a sampling-interval sweep and the loader's dataset keywords. The <a href="../../../../src/digitalmodel/nde/docs/agent-pack.md">NDE knowledge pack</a> records the interface locators and the source pages [P].</p>
+<p>The package <code>{PACKAGE}</code> holds a sampled peak-timing function for an isolated receiver pulse and a loader that streams windows of The Well acoustic-scattering datasets (CC BY 4.0, Polymathic AI) [S]. This report covers the public names in Table 3, one worked travel-time example, a sampling-interval sweep and the loader's dataset keywords. The <a href="../../../../src/digitalmodel/nde/docs/agent-pack.md">NDE knowledge pack</a> records the interface locators and the source pages [P].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a material wave speed, a probe, a component or a flaw. The pulse shape exp(−((t − t<sub>a</sub>)/w)²) is a fixture choice with a single, symmetric maximum at t<sub>a</sub>.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -200,7 +206,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>For a nondispersive pulse that leaves the source at t<sub>e</sub> and travels a path d at constant speed c, the arrival is t<sub>a</sub> = t<sub>e</sub> + d / c (OpenStax, College Physics 2e, 2022, section 2.3, equation 2.5) [O]. <code>pulse_peak_time</code> returns the timestamp of the unique largest |p| among the samples; it does not interpolate between samples. For a pulse with one symmetric maximum, the largest sample is the one nearest t<sub>a</sub>, so the error is at most half the local sampling interval [H].</p>
-<p><code>AcousticScatteringLoader.dataset_kwargs</code> maps a variant to a dataset name and returns the keywords of the_well 1.2.0 <code>WellDataset</code>; <code>stream_sample</code> collects backend items until the requested count or the end of the split [S, P]. No frame is converted to a receiver trace.</p>
+<p><code>AcousticScatteringLoader.dataset_kwargs</code> maps a variant to a dataset name and returns the keywords of the_well 1.2.0 <code>WellDataset</code>; <code>stream_sample</code> collects backend items until the requested count or the end of the split [S, P]. The default windows each contain one input and one output timestep. No window is converted to a receiver trace.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names: the top-level functions of <code>pulse_timing</code> and <code>well_acoustic.__all__</code>.</p>
 <h2 id="s5">5. Worked example</h2>

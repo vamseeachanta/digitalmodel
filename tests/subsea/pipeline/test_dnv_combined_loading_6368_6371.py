@@ -74,19 +74,30 @@ def test_6368_all_four_terms_by_hand():
     assert result["pass"] is True
 
 
-def test_6368_issue_example_fails():
-    """Issue #6368 example: D = 0.3239 m, D/t = 30, X65, p_e = 15 MPa.
+@pytest.mark.parametrize(
+    "p_e, expected_uf",
+    [
+        pytest.param(15.0, 1.710534, id="issue-6368"),
+        pytest.param(15.03, 1.717383, id="between-X65-collapse-pressures"),
+        pytest.param(1025 * 9.81 * 1495 / 1e6, 1.717977, id="1495m-seawater"),
+    ],
+)
+def test_6368_issue_example_fails(p_e, expected_uf):
+    """X65 at D/t = 30 fails even when the unfactored pressure ratio is below 1.
 
-    p_c = 15.024 MPa; the DNV pressure term is 1.311 * 15/15.024 = 1.309, so
-    UF = 1.309^2 = 1.713 > 1. Before the fix U = 15/15.024 = 0.998 passed.
+    With f_y = 432 MPa, p_p = 28.8 MPa and p_el = 16.849817 MPa,
+    the collapse root is 15.035854 MPa. Both 15.03 MPa and the pressure
+    at 1495 m lie above the old 448 MPa grade's root of 15.024131 MPa.
+    D607 gives UF = (1.311 * p_e / p_c)^2 for these pressure-only cases.
     """
     result = dnv_combined_loading_check(
-        D=0.3239, t=0.3239 / 30.0, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=15.0,
+        D=0.3239, t=0.3239 / 30.0, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=p_e,
     )
-    assert result["p_c"] == pytest.approx(15.024, rel=1e-4)
-    assert result["utilization"] == pytest.approx((G * 15.0 / result["p_c"]) ** 2, rel=1e-12)
-    assert result["utilization"] == pytest.approx(1.713, rel=1e-3)
+    assert result["p_c"] == pytest.approx(15.035854, abs=5e-7)
+    assert p_e < result["p_c"]
     assert result["pass"] is False
+    assert result["utilization"] == pytest.approx((G * p_e / result["p_c"]) ** 2, rel=1e-12)
+    assert result["utilization"] == pytest.approx(expected_uf, abs=5e-7)
 
 
 # --- #6369: D/t range ---------------------------------------------------------

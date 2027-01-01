@@ -235,14 +235,18 @@ class GMSHMeshGenerator:
         if not self.initialized:
             raise RuntimeError("GMSH not initialized — generate a mesh first")
 
+        nodes, elements = self._extract_mesh_data()
         if element_type_map is None:
             element_type_map = {
                 'Tetrahedron 4': 'C3D4', 'Tetrahedron 10': 'C3D10',
                 'Hexahedron 8': 'C3D8', 'Hexahedron 20': 'C3D20',
                 'Triangle 3': 'CPS3', 'Triangle 6': 'CPS6',
             }
+        else:
+            # An explicit skin export excludes solids before dimension selection.
+            elements = {name: block for name, block in elements.items()
+                        if name in element_type_map}
 
-        nodes, elements = self._extract_mesh_data()
         output_path = Path(output_file)
 
         with open(output_path, 'w') as f:

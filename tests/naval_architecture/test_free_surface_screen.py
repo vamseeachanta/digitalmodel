@@ -103,6 +103,31 @@ def test_tanks_ranked_by_loss_and_summed():
     assert out["total_gm_loss_m"] == pytest.approx(LOSS_ONE * (1 + 1 / 8))
 
 
+@pytest.mark.parametrize("count, heights", [
+    (1, {"km_m": 8.3, "kg_m": 8.0}),
+    (3, {"solid_gm_m": 0.9}),
+])
+def test_neutral_gm_is_not_positive_after_rounding(count, heights):
+    # EN400 §4.8.3.1. Each tank costs 0.9 * 12 * 10**3 / (12 * 3000) = 0.3 m.
+    tank = dict(TANK, length_m=12, breadth_m=10, liquid_density_t_m3=0.9, compartments=1)
+    out = slack_tank_free_surface_screen(
+        tanks=[tank] * count, displacement_t=3000, **heights)
+    assert out["total_gm_loss_m"] == (0.3 if count == 1 else 0.9)
+    assert out["effective_gm_m"] == 0.0
+    assert out["gm_effective_positive"] is False
+    assert out["warnings"]
+
+
+def test_single_precision_heights_at_neutral_gm():
+    import numpy as np
+
+    tank = dict(TANK, length_m=12, breadth_m=10, liquid_density_t_m3=0.9, compartments=1)
+    for heights in (dict(km_m=np.float32(8.3), kg_m=8), dict(solid_gm_m=np.float32(0.3))):
+        out = slack_tank_free_surface_screen(tanks=[tank], displacement_t=3000, **heights)
+        assert out["effective_gm_m"] == 0
+        assert out["gm_effective_positive"] is False
+
+
 def test_km_kg_and_displacement_mass_route_agree():
     out = slack_tank_free_surface_screen(
         tanks=[TANK], displacement_t=20_500.0, km_m=9.0, kg_m=8.0)
@@ -163,6 +188,12 @@ def test_missing_or_double_inputs_are_refused(bad):
     kwargs = {k: v for k, v in kwargs.items() if v is not None}
     with pytest.raises(ValueError):
         slack_tank_free_surface_screen(tanks=[TANK], **kwargs)
+
+
+@pytest.mark.parametrize("tanks", [None, True])
+def test_invalid_tank_collection_names_the_input(tanks):
+    with pytest.raises(ValueError, match="tanks"):
+        slack_tank_free_surface_screen(tanks=tanks, **SHIP)
 
 
 def test_tank_inputs_are_checked():

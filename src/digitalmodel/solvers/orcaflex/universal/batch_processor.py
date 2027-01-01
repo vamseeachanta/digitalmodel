@@ -19,6 +19,7 @@ from digitalmodel.solvers.orcaflex.run_to_sim import _solver_threads
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
 from digitalmodel.solvers.orcaflex.simulation_stages import (
+    declares_restart,
     set_main_stage_duration,
     stage_durations,
 )
@@ -121,7 +122,8 @@ def solve_model(model_path: Path,
 
             if analysis_type in ('dynamic', 'both') and simulation_time is not None:
                 try:
-                    set_main_stage_duration(model['General'], simulation_time)
+                    set_main_stage_duration(model['General'], simulation_time,
+                                            declares_restart(model_path))
                 except Exception as e:
                     raise ValueError(
                         f"simulation_time={simulation_time} was not applied to "
