@@ -657,7 +657,98 @@ def test_amortisation_tail_spread_past_the_end_fails_oracle():
 
 def test_report_records_revision_w():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "W" and "breakeven_revenue" in changes[-1]["change"]
+    (rev_w,) = [c for c in changes if c["revision"] == "W"]
+    assert "breakeven_revenue" in rev_w["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H27]" in text and "Table 5m." in text
     assert "Revision W reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+PV10 = 1.1**-2.5 + 1.1**-3.5  # mid-year factors of indices 2 and 3 at 10 %
+
+
+def assert_campus_paths_oracle(cx):
+    """H28: delay and later-generation paths of cash_flows and the sensitivity rows by hand (revision X)."""
+    # Later generation: second IT buy of 50 in index 3, revenue 4 x 0.75 x 10 = 30 in indices 4 and 5.
+    # Deductions 88, 47, 4.5, 3 + 1.5 + 42.5 + 1.5 = 48.5, 3 + 1.5 + 1.5 = 6, 1.5 + 4.5 = 6.
+    g = cx["later_generation"]
+    assert g["it_capex_mm"] == pytest.approx([0, 50, 0, 50, 0, 0], abs=1e-12)
+    assert g["revenue_mm"] == pytest.approx([0, 0, 40, 40, 30, 30], abs=1e-12)
+    ded = [88.0, 47.0, 4.5, 48.5, 6.0, 6.0]
+    rev, cost = [0, 0, 40, 40, 30, 30], [0, 0, 9.38, 9.38, 9.38, 9.38]
+    tax = [0.2 * (r - c - d) for r, c, d in zip(rev, cost, ded)]
+    assert tax == pytest.approx([-17.6, -9.4, 5.224, -3.576, 2.924, 2.924], abs=1e-12)
+    assert g["tax_mm"] == pytest.approx(tax, abs=1e-12)
+    assert g["net_mm"] == pytest.approx([-82.4, -40.6, 25.396, -15.804, 17.696, 17.696], abs=1e-12)
+    # Power one year late, IT waits: facility keeps index 0, IT moves to index 2, revenue to indices 3 and 4.
+    d = cx["delay"]
+    assert d["facility_capex_mm"] == pytest.approx([100, 0, 0, 0, 0], abs=1e-12)
+    assert d["it_capex_mm"] == pytest.approx([0, 0, 50, 0, 0], abs=1e-12)
+    assert d["revenue_mm"] == pytest.approx([0, 0, 0, 40, 40], abs=1e-12)
+    ded = [88.0, 3.0, 47.0, 4.5, 3.0 + 4.5]
+    tax = [0.2 * (r - c - dd) for r, c, dd in zip([0, 0, 0, 40, 40], [0, 0, 0, 9.38, 9.38], ded)]
+    assert d["tax_mm"] == pytest.approx(tax, abs=1e-12)
+    assert d["net_mm"] == pytest.approx([-82.4, 0.6, -40.6, 25.396, 25.996], abs=1e-12)
+    # IT already bought: paid in index 1 as planned, earns only in index 3 (one year of two lost).
+    b = cx["delay_bought"]
+    assert b["it_capex_mm"] == pytest.approx([0, 50, 0, 0], abs=1e-12)
+    assert b["revenue_mm"] == pytest.approx([0, 0, 0, 40], abs=1e-12)
+    assert b["tax_mm"] == pytest.approx([-17.6, -9.4, -0.9, 4.024], abs=1e-12)
+    assert b["net_mm"] == pytest.approx([-82.4, -40.6, 0.9, 26.596], abs=1e-12)
+    # Sensitivity rows on the H27 block, NPV at 10 %.
+    base = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate([-82.4, -40.6, 25.396, 26.596]))
+    assert cx["base_npv_10pct_mm"] == pytest.approx(base, abs=1e-9)
+    s = cx["sensitivity"]
+    assert set(s) == set(cx["sensitivity_order"])
+    assert cx["sensitivity_order"] == [
+        "Revenue rate, 20 % lower or higher", "All capital, 20 % higher or lower", "Later contracts, 20 % lower",
+        "Power price, 50 % higher or lower", "Power one year late", "Power one year late, IT already bought"]
+    # Revenue 4 -> 3.2 or 4.8: 0.8 x 10 x (1 - 0.2) = 6.4 after tax in indices 2 and 3.
+    rows = s["Revenue rate, 20 % lower or higher"]
+    assert [r["changed"] for r in rows] == [{"revenue_mm_per_mw_year": pytest.approx(v)} for v in (3.2, 4.8)]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base - 6.4 * PV10, base + 6.4 * PV10], abs=1e-9)
+    # Capital x 1.2 or 0.8: capex 20 and 10 more in indices 0 and 1, deductions 20 % of 88, 47, 4.5, 10.5 more.
+    delta = [-20 + 0.2 * 17.6, -10 + 0.2 * 9.4, 0.2 * 0.9, 0.2 * 2.1]
+    dpv = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(delta))
+    rows = s["All capital, 20 % higher or lower"]
+    assert [r["changed"] for r in rows] == [
+        {"facility_rate_mm_per_mw": pytest.approx(10 * f), "it_rate_mm_per_mw": pytest.approx(5 * f)} for f in (1.2, 0.8)]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base + dpv, base - dpv], abs=1e-9)
+    # Power 50 -> 75 or 25 USD/MWh: 2.19 x (1 - 0.2) = 1.752 after tax in indices 2 and 3.
+    rows = s["Power price, 50 % higher or lower"]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base - 1.752 * PV10, base + 1.752 * PV10], abs=1e-9)
+    # F27: one generation, so a 20 % lower later-contract factor changes nothing.
+    (row,) = s["Later contracts, 20 % lower"]
+    assert row["changed"] == {"later_revenue_factor": pytest.approx(0.8)}
+    assert row["npv_10pct_mm"] == pytest.approx(base, abs=1e-12)
+    npv_of = lambda flows: sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(flows))  # noqa: E731
+    (row,) = s["Power one year late"]
+    assert row["changed"] == {"delay_years": 1}
+    assert row["npv_10pct_mm"] == pytest.approx(npv_of([-82.4, 0.6, -40.6, 25.396, 25.996]), abs=1e-9)
+    (row,) = s["Power one year late, IT already bought"]
+    assert row["changed"] == {"delay_years": 1, "delay_it_already_bought": True}
+    assert row["npv_10pct_mm"] == pytest.approx(npv_of([-82.4, -40.6, 0.9, 26.596]), abs=1e-9)
+    # F28: a valid one-year IT life makes the IT-already-bought row invalid, and sensitivity refuses.
+    assert cx["f28_one_year_life"] == "ValueError: the delay must be shorter than the IT life"
+
+
+def test_campus_paths_oracle_on_committed_and_replayed_results():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_campus_paths_oracle(data["campus_sensitivity"])
+    assert_campus_paths_oracle(builder().calculate()["campus_sensitivity"])
+
+
+def test_later_generation_at_full_rate_fails_oracle():
+    case = builder().calculate()["campus_sensitivity"]
+    # Ignoring later_revenue_factor: the second generation earns 40, not 30.
+    case["later_generation"]["revenue_mm"] = [0, 0, 40, 40, 40, 40]
+    with pytest.raises(AssertionError):
+        assert_campus_paths_oracle(case)
+
+
+def test_report_records_revision_x():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "X" and "sensitivity" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H28]" in text and "Table 5n." in text and "<b>F27, open.</b>" in text and "<b>F28, open.</b>" in text
+    assert "Revision X reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
