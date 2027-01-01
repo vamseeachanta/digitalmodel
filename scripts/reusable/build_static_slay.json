@@ -1,0 +1,9 @@
+{
+  "name": "build_static_slay",
+  "need": "Regenerate plain pipe S-lay checks, minimum tension and strain tables.",
+  "replaces": "Repeating the contact and mesh sweeps and transcribing beam results.",
+  "input": "Open example data documented in the script. Use --check to detect drift.",
+  "output": "docs/domains/pipelay/static-slay.md and single-case timing on stdout.",
+  "example": "python scripts/reusable/build_static_slay.py",
+  "minutes_saved_per_use": 0
+}

@@ -1,0 +1,1 @@
+- Added plain-pipe static S-lay bending, touchdown, tension search and local strain tables using the existing installation beam solver.
