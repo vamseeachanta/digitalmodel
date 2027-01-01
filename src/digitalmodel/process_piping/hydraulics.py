@@ -10,7 +10,7 @@ Third slice of issue #5826. SI units: flow in m3/s, length and head in m.
   laminar 64/Re.
 * A pipe given a Hazen-Williams C takes its friction head from the SI form
   h_f = 10.67 L |Q|^1.852 / (C^1.852 D^4.8704) (reuses
-  ``water_pipelines.rising_main.hazen_williams_head_loss``) instead of the
+  ``water_pipelines.rising_main._hazen_williams_power_law``) instead of the
   network's Darcy correlation; its reported friction factor is the Darcy f
   giving the same head. Hazen-Williams ignores viscosity and suits water at
   ordinary temperature in turbulent flow; a pipe above 3 m/s is warned.
@@ -55,7 +55,7 @@ from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
     Fluid,
     colebrook_white_friction_factor,
-    hazen_williams_head_loss,
+    _hazen_williams_power_law,
 )
 
 GRAVITY_M_S2 = 9.80665  # standard gravity (CGPM 1901)
@@ -233,7 +233,7 @@ def pipe_head_loss(
     velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
     hm = pipe.minor_loss_k * velocity_head
     if pipe.hazen_williams_c is not None:
-        hw = hazen_williams_head_loss(abs(q), d, length, pipe.hazen_williams_c)
+        hw = _hazen_williams_power_law(abs(q), d, length, pipe.hazen_williams_c)
         hf = math.copysign(hw.friction_head_m, q)
         # #7112 F1 and its #7192 follow-up: the divisor is (L/D) x velocity head.
         # A subnormal velocity head or divisor has lost precision, and with

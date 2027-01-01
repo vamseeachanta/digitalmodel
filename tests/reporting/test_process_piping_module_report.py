@@ -10,6 +10,7 @@ revision E adds H14 (b31_wall_thickness.py); revision F adds H15
 (flange_rating.py) and H16 (bolting.py).
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -384,8 +385,15 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     assert set(reviewed) == set(sources)
     assert manifest["changed_since_review"] == [
         "src/digitalmodel/process_piping/floater_screen.py",
+        "src/digitalmodel/process_piping/hydraulics.py",
         module.SPEC.report_test,
     ]
+    current = manifest["sources"]
+    assert sorted(p for p in reviewed if reviewed[p] != current[p]) == manifest["changed_since_review"]
+    assert current["src/digitalmodel/process_piping/hydraulics.py"] == (
+        "1332d608d825a4db7138ceb5b740f3a2b1607726bb59a13a074999ec31f06887")
+    for path, digest in current.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     try:
         module.kit.check_reviewed_revision(
             replace(module.SPEC, sources=sources), dict(manifest, sources=reviewed)

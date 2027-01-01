@@ -14258,18 +14258,18 @@ families:
     body_sha256: 3c5049caedb7fb0c8496b92c9b041f9d7d70f610a59d47258edae533d9c8433a
   - path: &a7b30e287e8 src/digitalmodel/hydrodynamics/seakeeping.py
     symbol: operability_analysis
-    line: 166
+    line: 188
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: hydrodynamics/seakeeping.py
-    file_sha256: 07f8cd3b49ed958ae565bf632826c7207ff1d29bd5714381e2426c2601fc0b80
+    file_sha256: 3a3c8704708930a5a32e18dc5d43fe07f40a729b29e0c4f2a048a40c2e234271
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/seakeeping.py:L166-L349'
-    body_sha256: 029ee2e8d328df27dc0093b6811a31abe5d9ca5c2bd450cb5359f0e63c79262f
+      evidence: 'src/digitalmodel/hydrodynamics/seakeeping.py:L188-L364'
+    body_sha256: f6c85f6d078671b430f494bc2b0e36c391210b1dd035ddd31217db8311490c6c
   - path: &a504f56c9e4 src/digitalmodel/hydrodynamics/wave_spectra.py
     symbol: &a42f397b3f1 WaveSpectra._normalize_to_significant_height
     line: 184
@@ -15003,18 +15003,18 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &a781c430e02 src/digitalmodel/spectral_fatigue/workflow.py
     symbol: _evaluate_location
-    line: 83
+    line: 90
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: &a25325f7b89 spectral_fatigue/workflow.py
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: 633c4138f327986cf6daaa5fdca8e3c86c1d2edb2cc8930544b6e6c59440b5cc
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L83-L130'
-    body_sha256: 80a351e09c60fef50f3bc0952ebc35e7b46744aa827f58d89508931e85728be0
+      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L90-L144'
+    body_sha256: 818585360f3e97c60bc9805d4204cd7dd0955345fe079553d2c118e5ee406397
   - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
     symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
     line: 511
@@ -15206,17 +15206,17 @@ families:
     body_sha256: cb652c7d90b8df7e0f711448f77a73fad7e99a140500b824c5814634489cd52f
   - path: src/digitalmodel/vessel_seakeeping/workflow.py
     symbol: _spectrum_type
-    line: 140
+    line: 208
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: vessel_seakeeping/workflow.py
-    file_sha256: 56cb111cb605be05f0849b61f0f8b22004fba0681aee875a27a6e494222cd028
+    file_sha256: 41681b211630fe78ffdef66803c924c95dc7ed4c2a29c855d15abb790be68793
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/vessel_seakeeping/workflow.py:L140-L146'
+      evidence: 'src/digitalmodel/vessel_seakeeping/workflow.py:L208-L214'
     body_sha256: 15e5c05dee2bf21509ca0d809d79498224b541866b6cbd68f483824e603924cb
   - path: src/digitalmodel/workflows/installation_full_report.py
     symbol: _design
@@ -19242,26 +19242,26 @@ families:
     body_sha256: b238f55272d2444208a6f2728daf008ab1d7db1844b1e4dd05299971311e10a1
   - path: *a781c430e02
     symbol: router
-    line: 41
+    line: 49
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: 633c4138f327986cf6daaa5fdca8e3c86c1d2edb2cc8930544b6e6c59440b5cc
     delegates_to:
     - {path: *a781c430e02, symbol: _sn_curve}
-    body_sha256: 48f7f6be39a9c2b8a6ee34f459b8a7929534d29aeb1b0d4675a32436be4a05fb
+    body_sha256: 0aada8a6c9a1635a6a70a24328fb2901c8d623a025a31289e068f97453fa177f
   - path: *a781c430e02
     symbol: _sn_curve
-    line: 142
+    line: 156
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
-    body_sha256: 97b811e9066c32b85869ad5694bce818356163bda8d3a094a3e09773a7586ceb
+    file_sha256: 633c4138f327986cf6daaa5fdca8e3c86c1d2edb2cc8930544b6e6c59440b5cc
+    body_sha256: b60cc232e69e75bda30912351d352d2f90719c303de73e4e50c88993413a8de2
   - path: &acf157cdd64 src/digitalmodel/structural/fatigue/__init__.py
     symbol: quick_fatigue_analysis
     line: 228
@@ -30851,7 +30851,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a7b30e287e8
   symbol: *a21b1699fe9
-  line: 57
+  line: 59
   reason: *a0957e52299
   families: [wave-spectra]
 - path: *a504f56c9e4
@@ -49767,7 +49767,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a7b30e287e8
   symbol: spectral_moments
-  line: 86
+  line: 88
   families:
   - wave-spectra
   disposition: needs_review
@@ -51020,14 +51020,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/viv_histogram.py
   symbol: rayleigh_bin_cycles
-  line: 80
+  line: 94
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/emissions.py
   symbol: cycle_energy
-  line: 81
+  line: 76
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51636,7 +51636,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/viv_histogram.py
   symbol: rayleigh_bin_cycles
-  line: 80
+  line: 94
   families:
   - *a71442a175b
   disposition: needs_review
@@ -61751,7 +61751,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/bollard_pull.py
   symbol: escort_force
-  line: 98
+  line: 102
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

@@ -26,7 +26,9 @@ from typing import Any
 import yaml
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite_values, in_range, non_negative, non_negative_values, positive,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -38,7 +40,7 @@ _DEFAULT_LIMITS = Path(__file__).with_name("motion_limits_nordforsk_1987.yml")
 
 
 def router(cfg: dict) -> dict:
-    """Screen a vessel_seakeeping mapping with positive gamma and required percentage.
+    """Screen a vessel_seakeeping mapping with positive gamma and required operability in (0, 100] percent.
 
     Each motion supplies nonnegative RAO magnitudes on the common frequency
     grid and either a positive criterion or a named limit in matching units.
@@ -49,20 +51,24 @@ def router(cfg: dict) -> dict:
     settings = cfg["vessel_seakeeping"]
     vessel = _text(settings.get("vessel", "vessel"), "vessel_seakeeping.vessel")
     spectrum_type = _spectrum_type(settings)
-    gamma = positive("vessel_seakeeping.gamma", settings.get("gamma", 3.3))
-    required_operability = positive(
-        "vessel_seakeeping.required_operability_pct", settings.get("required_operability_pct")
-    )
-    rao_freqs = _rao_frequencies(settings)
-    scatter = _scatter(settings)
-    limits = _motion_limits(cfg, settings)
+    try:
+        gamma = positive("vessel_seakeeping.gamma", settings.get("gamma", 3.3))
+        required_operability = in_range(
+            "vessel_seakeeping.required_operability_pct", settings.get("required_operability_pct"),
+            0, 100, low_inclusive=False,
+        )
+        rao_freqs = _rao_frequencies(settings)
+        scatter = _scatter(settings)
+        limits = _motion_limits(cfg, settings)
+        dofs = _dofs(settings, len(rao_freqs), limits)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     from digitalmodel.hydrodynamics.seakeeping import operability_analysis
 
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
     per_dof_states: list[list[dict[str, Any]]] = []
-    dofs = _dofs(settings, len(rao_freqs), limits)
     for dof in dofs:
         name = dof["name"]
         criterion = dof["criterion"]
@@ -232,9 +238,9 @@ def _scatter(settings: dict[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(sea_states, list) or not sea_states:
         raise ValueError("vessel_seakeeping sea_states must be a non-empty list")
     scatter = []
-    for entry in sea_states:
+    for index, entry in enumerate(sea_states):
         if not isinstance(entry, dict):
-            raise ValueError("each sea_state must be a mapping")
+            raise ValueError(f"sea_states[{index}] must be a mapping")
         hs = positive("sea_state.hs", entry.get("hs"))
         tp = positive("sea_state.tp", entry.get("tp"))
         prob = non_negative("sea_state.probability", entry.get("probability", 1.0))
@@ -355,8 +361,10 @@ def _dofs(
         raise ValueError("vessel_seakeeping dofs must be a non-empty list")
     parsed = []
     names = set()
-    for dof in dofs:
-        if not isinstance(dof, dict) or not isinstance(dof.get("name"), str):
+    for index, dof in enumerate(dofs):
+        if not isinstance(dof, dict):
+            raise ValueError(f"dofs[{index}] must be a mapping")
+        if not isinstance(dof.get("name"), str):
             raise ValueError("each vessel_seakeeping dof needs a name")
         name = dof["name"].strip()
         if not name:

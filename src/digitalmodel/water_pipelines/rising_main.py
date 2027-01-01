@@ -281,8 +281,22 @@ def hazen_williams_head_loss(
     """Hazen-Williams friction head, SI form, plus minor losses.
 
     h_f = 10.67 L Q^1.852 / (C^1.852 D^4.8704). Valid only for water at
-    ordinary temperatures in turbulent flow; it ignores viscosity.
+    ordinary temperatures in turbulent flow. The laminar exclusion uses
+    water viscosity at 20 °C (Re < 2300).
     """
+    result = _hazen_williams_power_law(
+        flow_m3_s, diameter_m, length_m, c_factor, minor_loss_k=minor_loss_k)
+    reynolds = result.velocity_m_s * float(diameter_m) / WATER_20C.kinematic_viscosity
+    if result.flow_m3_s > 0 and reynolds < LAMINAR_LIMIT_RE:
+        raise ValueError("Hazen-Williams excludes laminar water flow at 20 °C; use Darcy-Weisbach")
+    return result
+
+
+def _hazen_williams_power_law(
+    flow_m3_s: float, diameter_m: float, length_m: float, c_factor: float, *,
+    minor_loss_k: float = 0.0,
+) -> HeadLoss:
+    """Evaluate the continuous pipe law, including trial flows in loop balancing."""
     diameter_m, length_m, c_factor = _positive(
         diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
     flow_m3_s, minor_loss_k = _nonnegative(flow_m3_s=flow_m3_s, minor_loss_k=minor_loss_k)
@@ -334,8 +348,8 @@ class SystemCurve:
     fluid: Fluid = field(default=WATER_20C)
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.static_head_m):
-            raise ValueError("static_head_m must be finite")
+        (head,) = _finite(static_head_m=self.static_head_m)
+        object.__setattr__(self, "static_head_m", head)
         if self.method == "colebrook_white":
             if self.roughness_m is None:
                 raise ValueError("colebrook_white needs roughness_m")
@@ -357,6 +371,18 @@ class SystemCurve:
     def head(self, flow_m3_s: float) -> float:
         """Required pump head [m] at ``flow_m3_s``."""
         return self.static_head_m + self.loss(flow_m3_s).total_head_m
+
+    def _trial_head(self, flow_m3_s: float) -> float:
+        """Head for solver trial flows: Hazen-Williams uses its continuous law.
+
+        The laminar exclusion applies to the answer, not to bisection trials,
+        so ``pump_duty_point`` checks the duty point with ``head`` afterwards.
+        """
+        if self.method == "colebrook_white":
+            return self.head(flow_m3_s)
+        return self.static_head_m + _hazen_williams_power_law(
+            flow_m3_s, self.diameter_m, self.length_m, self.c_factor,
+            minor_loss_k=self.minor_loss_k).total_head_m
 
     def curve(self, flows_m3_s: Sequence[float]) -> list[tuple[float, float]]:
         """(Q, H) pairs for plotting or tabulation."""
@@ -396,11 +422,12 @@ def pump_duty_point(
     Raises:
         ValueError: if the curves do not cross inside the pump-curve range,
             or if the system curve jumps over the pump curve without meeting
-            it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step).
+            it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step),
+            or if a Hazen-Williams duty point is laminar (Re < 2300 at 20 °C).
+            Bisection trials use the continuous Hazen-Williams law; only the
+            returned duty point is held to the laminar exclusion.
     """
-    pts = sorted((float(q), float(h)) for q, h in pump_curve)
-    if not all(math.isfinite(q) and math.isfinite(h) for q, h in pts):
-        raise ValueError("pump_curve points must be finite")
+    pts = sorted(_finite(pump_curve_flow=q, pump_curve_head=h) for q, h in pump_curve)
     if len(pts) < 2:
         raise ValueError("pump_curve needs at least two points")
     if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
@@ -408,8 +435,11 @@ def pump_duty_point(
     if any(b[1] > a[1] for a, b in zip(pts, pts[1:])):
         raise ValueError("pump_curve head must not rise with flow")
 
+    # Other system curves (process-piping networks) offer only ``head``.
+    trial_head = getattr(system, "_trial_head", system.head)
+
     def gap(q: float) -> float:
-        return _interp(pts, q) - system.head(q)
+        return _interp(pts, q) - trial_head(q)
 
     lo, hi = pts[0][0], pts[-1][0]
     g_lo, g_hi = gap(lo), gap(hi)
@@ -431,13 +461,14 @@ def pump_duty_point(
     # crossing only when neither end meets.
     g_lo, g_hi = gap(lo), gap(hi)
     q = lo if abs(g_lo) <= abs(g_hi) else hi
-    h = system.head(q)
+    h = trial_head(q)
     if min(abs(g_lo), abs(g_hi)) > 1e-6 * max(1.0, abs(h)):
-        step = abs(system.head(hi) - system.head(lo))
+        step = abs(trial_head(hi) - trial_head(lo))
         raise ValueError(
             f"curves do not meet: the system curve steps by {step:.4f} m "
             f"past the pump curve near Q = {q:.6g} m3/s (laminar/turbulent switch)")
-    return q, h
+    # Validate the duty point itself: a laminar Hazen-Williams duty is refused.
+    return q, system.head(q)
 
 
 def velocity_screen(
@@ -607,7 +638,9 @@ def surge_screen(
             surge checks are made at every point.
         min_allowed_head_m: Lowest head before column separation risk
             [m gauge]; default -5 m leaves a margin above vapour pressure
-            (assumed screening value; set from the employer's specification).
+            at sea level for water at 20 °C. The screen enforces that vapour
+            pressure floor even with a lower input. Supply a stricter limit
+            for higher temperatures or lower atmospheric pressures.
         friction_head_m: Steady friction head over the main [m]. Omitted
             means the line-packing check is not made, which is flagged; pass
             0 for a frictionless case.
@@ -634,6 +667,10 @@ def surge_screen(
     (closure_time_s,) = _nonnegative(closure_time_s=closure_time_s)
     (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
     (min_allowed_head_m,) = _finite(min_allowed_head_m=min_allowed_head_m)
+    # Gauge head at water vapour pressure at standard atmosphere. 2,339 Pa at
+    # 20 °C: P. F. Egan (NIST), Precision Engineering 77 (2022) 46-64, p. 9.
+    vapour_head = (2339.0 - 101325.0) / (density * GRAVITY)
+    min_allowed_head_m = max(min_allowed_head_m, math.nextafter(vapour_head, math.inf))
     if head_profile is None:
         head_profile = ()
     if not isinstance(head_profile, Sequence) or isinstance(head_profile, (str, bytes, bytearray)):

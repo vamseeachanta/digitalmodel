@@ -36,6 +36,8 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 SPECTRUM_STEP_PER_PEAK = 0.01
 """Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
+MAX_SPECTRUM_REFINEMENTS = 11
+"""Interval doublings allowed while m0 converges (2**11 = 2,048 times the start)."""
 
 
 def _rao_values(values) -> np.ndarray:
@@ -164,6 +166,26 @@ def motion_exceedance(m0: float, threshold: float) -> float:
     return math.exp(-(threshold ** 2) / (2.0 * m0))
 
 
+def _response_variance(omega, S_wave, rao_freqs, rao_amplitudes):
+    # The spectrum grid is uniform over the RAO band; the RAO may be
+    # nonuniform. Integrate on the union of both grids so every supplied
+    # RAO node is kept, with both factors of |H(w)|^2 * S(w) linearly
+    # interpolated to the same w.
+    grid = np.union1d(omega, rao_freqs)
+    rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
+    S_on_grid = np.interp(grid, omega, S_wave)
+    rao_mid = (rao_on_grid[:-1] + rao_on_grid[1:]) / 2.0
+    S_mid = (S_on_grid[:-1] + S_on_grid[1:]) / 2.0
+
+    # |H(w)|^2 * S(w) is cubic between nodes, so Simpson's rule on each
+    # interval integrates it exactly. The trapezoid rule overestimates m0
+    # for a narrow resonance.
+    S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
+    S_resp_mid = compute_response_spectrum(rao_mid, S_mid)
+    return float(np.sum(
+        np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
+
+
 def operability_analysis(
     rao_freqs: np.ndarray,
     rao_amplitudes: np.ndarray,
@@ -247,6 +269,12 @@ def operability_analysis(
         )
 
     ws = WaveSpectra()
+    spectra = {"jonswap": ws.jonswap, "pm": ws.pierson_moskowitz,
+               "bretschneider": ws.bretschneider}
+    if spectrum_type not in spectra:
+        raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+    spectrum = spectra[spectrum_type]
+    options = {"gamma": gamma} if spectrum_type == "jonswap" else {}
 
     operable_weight = 0.0
     total_weight = 0.0
@@ -264,32 +292,36 @@ def operability_analysis(
             raise ValueError("probability must be in [0, 1]")
         total_weight += prob
 
-        # Generate wave spectrum on the RAO frequency grid
-        freq_min = float(rao_freqs[0])
-        freq_max = float(rao_freqs[-1])
-        # The sea state sets the resolution: a step of at most 1% of the peak
-        # frequency resolves the spectrum whatever the number of RAO samples.
+        freq_min, freq_max = float(rao_freqs[0]), float(rao_freqs[-1])
         step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
-        n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
-
+        intervals = max(len(rao_freqs) - 1, math.ceil((freq_max - freq_min) / step))
         try:
-            if spectrum_type == "jonswap":
-                omega, S_wave = ws.jonswap(
-                    hs=hs, tp=tp, gamma=gamma,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+            # Resolving the wave peak alone can miss steep spectral gradients
+            # at a narrow response peak. Double the intervals until m0 settles
+            # to 0.001 % relative, with up to MAX_SPECTRUM_REFINEMENTS
+            # doublings. Linear interpolation of S converges at second order
+            # (each doubling cuts the change about fourfold), so a far tail
+            # can need more doublings than a response near its limit. If the
+            # last doubling still moves m0 by more than that, the result is
+            # kept only when the change in significant amplitude is at most
+            # 1e-6 of the criterion, so it cannot alter the verdict.
+            previous = None
+            for _ in range(MAX_SPECTRUM_REFINEMENTS + 1):
+                omega, S_wave = spectrum(
+                    hs=hs, tp=tp, freq_min=freq_min, freq_max=freq_max,
+                    n_points=intervals + 1, **options,
                 )
-            elif spectrum_type == "pm":
-                omega, S_wave = ws.pierson_moskowitz(
-                    hs=hs, tp=tp,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                )
-            elif spectrum_type == "bretschneider":
-                omega, S_wave = ws.bretschneider(
-                    hs=hs, tp=tp,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                )
+                m0 = _response_variance(omega, S_wave, rao_freqs, rao_amplitudes)
+                if previous is not None and math.isclose(m0, previous, rel_tol=1e-5):
+                    break
+                last_change = None if previous is None else abs(
+                    significant_amplitude(m0) - significant_amplitude(previous))
+                previous = m0
+                intervals *= 2
             else:
-                raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+                if last_change is None or last_change > 1e-6 * criterion_value:
+                    raise ValueError(
+                        f"Response variance did not converge for hs={hs}, tp={tp}")
         except SpectrumBandCoverageError as exc:
             not_evaluated_weight += prob
             sea_state_results.append({
@@ -303,23 +335,6 @@ def operability_analysis(
             })
             continue
 
-        # The spectrum grid is uniform over the RAO band; the RAO may be
-        # nonuniform. Integrate on the union of both grids so every supplied
-        # RAO node is kept, with both factors of |H(w)|^2 * S(w) linearly
-        # interpolated to the same w.
-        grid = np.union1d(omega, rao_freqs)
-        rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
-        S_on_grid = np.interp(grid, omega, S_wave)
-        rao_mid = (rao_on_grid[:-1] + rao_on_grid[1:]) / 2.0
-        S_mid = (S_on_grid[:-1] + S_on_grid[1:]) / 2.0
-
-        # |H(w)|^2 * S(w) is cubic between nodes, so Simpson's rule on each
-        # interval integrates it exactly. The trapezoid rule overestimates m0
-        # for a narrow resonance.
-        S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
-        S_resp_mid = compute_response_spectrum(rao_mid, S_mid)
-        m0 = float(np.sum(
-            np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
         is_operable = within_limit(sig_amp, criterion_value)

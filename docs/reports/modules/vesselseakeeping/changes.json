@@ -68,5 +68,10 @@
     "revision": "N",
     "date": "2026-12-28",
     "change": "The response calculation promotes integer amplitudes before squaring and checks spectral samples, occurrence probabilities and peak periods. The example results are unchanged."
+  },
+  {
+    "revision": "O",
+    "date": "2026-12-29",
+    "change": "Refine the spectrum until successive motion variances converge, with up to eleven doublings, and keep an unconverged result only when its last change cannot move the verdict. The nine illustrative amplitudes change and the operability percentages stay the same."
   }
 ]

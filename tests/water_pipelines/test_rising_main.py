@@ -813,3 +813,63 @@ def test_slow_closure_rejects_unrepresentable_positive_rise():
 def test_surge_screen_invalid_material(material):
     with pytest.raises(ValueError, match="material"):
         _screen(material=material)
+
+
+@pytest.mark.parametrize("steady", [15, 16.1])
+def test_surge_minimum_cannot_waive_vapour_pressure(steady):
+    result = _screen(length_m=1000, material="steel", velocity_change_m_s=.2,
+                     steady_head_m=steady, allowable_head_m=75, friction_head_m=.5,
+                     min_allowed_head_m=-12)
+    # Sea level, 20 °C. The second case reaches vapour pressure only with friction.
+    assert result.min_head_m == pytest.approx(steady - 25.893, abs=.001)
+    assert result.transient_analysis_needed
+    assert any("down-surge" in reason for reason in result.reasons)
+
+
+def test_hazen_williams_refuses_laminar_underestimate():
+    # Re = 634 at 20 °C. Hagen-Poiseuille gives 0.13035 m, versus 0.05850 m.
+    with pytest.raises(ValueError, match="laminar"):
+        hazen_williams_head_loss(.00001, .020, 500, 140)
+
+
+@pytest.mark.parametrize("static,curve", [
+    (True, [(0, 40), (.1, 0)]), (20, [(0, 40), (.1, False)]),
+    (20, [(False, 40), (.1, 0)]),
+])
+def test_boolean_pump_coordinates(static, curve):
+    with pytest.raises(ValueError):
+        pump_duty_point(SystemCurve(static, .2, 1000, roughness_m=.0001), curve)
+
+
+@pytest.mark.parametrize("curve", [
+    [(0, 14), (.000135, 10)],  # bisection tries Q = 0.0000675 then 0.00003375 (Re 2,140)
+    [(0, 14), (.000108, 10.8)],
+    [(np.int32(0), np.int32(14)), (.000135, 10)],
+])
+def test_laminar_trial_flow_does_not_reject_turbulent_duty(curve):
+    system = SystemCurve(10, .02, 500, method="hazen_williams", c_factor=140)
+    q, h = pump_duty_point(system, curve)
+    # Re = 4Q / (pi D nu) = 4,273 with nu = 1.004e-6 m2/s.
+    assert q == pytest.approx(6.739052e-05, rel=1e-6)
+    assert h == pytest.approx(12.003244, abs=1e-6)
+    assert 4 * q / (math.pi * .02 * 1.004e-6) == pytest.approx(4273.12, abs=.01)
+
+
+def test_laminar_hazen_williams_duty_point_is_refused():
+    # The curves cross near Q = 0.0000269 m3/s, Re 1,705.
+    system = SystemCurve(10, .02, 500, method="hazen_williams", c_factor=140)
+    with pytest.raises(ValueError, match="laminar"):
+        pump_duty_point(system, [(0, 10.5), (.0001, 10)])
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_pump_duty_uses_validated_unsigned_heads():
+    system = SystemCurve(np.uint8(10), .02, np.uint16(500),
+                         method="hazen_williams", c_factor=np.uint8(140))
+    # The pump slope uses 10 - 14 = -4 m. Unsigned subtraction would give 252 m.
+    q, head = pump_duty_point(system, [(0, np.uint8(14)), (.000135, np.uint8(10))])
+    assert q == pytest.approx(6.739052e-05, rel=1e-6)
+    assert head == pytest.approx(14 - 4 * q / .000135)
+    # Float conversion would silently round this head down by one metre.
+    with pytest.raises(ValueError, match="pump_curve_head"):
+        pump_duty_point(system, [(0, np.uint64(2**53 + 1)), (.000135, 10)])

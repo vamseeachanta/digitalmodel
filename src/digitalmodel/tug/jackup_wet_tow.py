@@ -15,7 +15,9 @@ from digitalmodel.data_systems.drift_trajectory import (
     advective_displacement_m,
 )
 from digitalmodel.marine_operations.towing.towline_analysis import solve_towline
+from digitalmodel.tug._inputs import _number
 from digitalmodel.tug.bollard_pull import (
+    _effective_wind_area,
     RequiredBollardPull,
     WindPart,
     required_bollard_pull,
@@ -183,9 +185,10 @@ def weather_window(
     hs_limit = tow.hs_m * in_range("hs_alpha", hs_alpha, 0, 1, low_inclusive=False)
     wind = math.hypot(tow.flow.wind_east_m_s, tow.flow.wind_north_m_s)
     wind_limit = wind * in_range("wind_alpha", wind_alpha, 0, 1, low_inclusive=False)
-    heights = [
-        hs if v >= 0 and within_limit(v, wind_limit) else math.nan for hs, v in forecast
-    ]
+    heights = []
+    for hs, wind_speed in forecast:
+        v = _number("forecast wind", wind_speed)
+        heights.append(hs if v >= 0 and within_limit(v, wind_limit) else math.nan)
     spans = window_spans(heights, hs_limit, step_h)
     tow_h = tow.route_m / tow.speed_m_s / 3600
     required_h = tow_h + contingency_h
@@ -318,6 +321,7 @@ def compare_wet_tow(
     """
     if not isinstance(tow.wind_parts, tuple) or not tow.wind_parts:
         raise ValueError("supply a nonempty tuple of wind parts for the jackup")
+    positive("effective wind area", _effective_wind_area(tow.wind_parts))
     positive("bow_area_m2", tow.bow_area_m2)
     positive("drag_coefficient", tow.drag_coefficient)
     window = weather_window(

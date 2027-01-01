@@ -13,13 +13,13 @@ References:
     - Riviera tug-market hybrid/alternative-fuel reviews
     - Representative SFOC and fuel carbon factors (see constants.py)
 """
-import math
-
 from dataclasses import dataclass
 from math import isfinite
 
 from digitalmodel.tug.constants import FUEL_CO2_FACTOR, FUEL_LHV_MJ_PER_KG
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.tug._inputs import _checked
 
 # Reference brake SFOC for marine gas oil, g/kWh. SFOC for another fuel is scaled
 # by the inverse LHV ratio (same engine efficiency, different fuel energy density).
@@ -65,12 +65,7 @@ def imo_tier_iii_nox_limit(rated_rpm: float) -> float:
     130 <= n < 2000    : 9 * n^(-0.2)
     n >= 2000 rpm      : 2.0
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(rated_rpm)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"rated_rpm must be finite and > 0, got {rated_rpm!r}")
-    if rated_rpm <= 0:
-        raise ValueError("rated_rpm must be positive")
+    rated_rpm = _checked(positive, "rated_rpm", rated_rpm)
     if rated_rpm < 130:
         return 3.4
     if rated_rpm < 2000:
@@ -94,7 +89,8 @@ def cycle_energy(installed_power_kw: float, profile: list[OperatingPhase]) -> fl
             raise ValueError(f"profile[{index}].duration_h must be finite and nonnegative")
         if not isfinite(phase.power_fraction) or not 0.0 <= phase.power_fraction <= 1.0:
             raise ValueError(f"profile[{index}].power_fraction must be finite and in [0, 1]")
-    return sum(installed_power_kw * p.power_fraction * p.duration_h for p in profile)
+    power = float(installed_power_kw)
+    return sum(power * float(p.power_fraction) * float(p.duration_h) for p in profile)
 
 
 def size_hybrid(
@@ -183,6 +179,7 @@ def fuel_and_emissions(
     energy_kwh = cycle_energy(installed_power_kw, profile)
     fuel_mass_t = sfoc_g_per_kwh * energy_kwh / 1e6  # g -> tonnes
     co2_t = fuel_mass_t * FUEL_CO2_FACTOR[key]
+    nox_rate_g_per_kwh = _checked(non_negative, "nox_rate_g_per_kwh", nox_rate_g_per_kwh)
     limit = imo_tier_iii_nox_limit(rated_rpm)
 
     return EmissionsResult(

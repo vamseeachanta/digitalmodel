@@ -10,17 +10,25 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from filelock import FileLock, SoftFileLock
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
+from digitalmodel.fatigue.design_fatigue_factor import required_calculated_life
 from digitalmodel.fatigue.spectral_fatigue import (
+    _MAX_LOG10_INTERCEPT,
     benasciutti_tovo_damage,
     compute_spectral_moments,
     dirlik_damage,
     narrow_band_damage,
     wirsching_light_damage,
 )
-from digitalmodel.common.limits import within_limit
 
 from ._occurrence import occurrence_weight
 
@@ -58,8 +66,7 @@ def router(cfg: dict) -> dict:
     governing = min(summaries, key=lambda item: item["margin"])
     csv_path = _results_csv_path(cfg, settings)
     summary_path = _summary_csv_path(cfg, settings)
-    _write_csv(csv_path, rows)
-    _write_csv(summary_path, summaries)
+    _write_pair(csv_path, rows, summary_path, summaries)
 
     cfg["spectral_fatigue"] = {
         "design_life_years": design_life_years,
@@ -89,6 +96,7 @@ def _evaluate_location(
     design_life_years: float,
     dff: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    required_years = required_calculated_life(design_life_years, dff)
     location_id = str(location.get("id", location.get("name", "location")))
     sea_states = _sea_states(location, location_id)
     fractions = _occurrence_fractions(sea_states, location_id)
@@ -96,8 +104,13 @@ def _evaluate_location(
     for index, (sea_state, occurrence) in enumerate(zip(sea_states, fractions)):
         frequency, psd = _psd(sea_state, location_id)
         moments = compute_spectral_moments(frequency, psd)
-        result = damage_fn(moments, sn_slope, sn_intercept, duration=1.0)
-        contribution = result.damage_per_year * occurrence
+        # Calm states retain their exposure, but have no cycles or bandwidth.
+        damage = 0.0
+        if moments.m0 > 0:
+            if moments.m2 == 0:
+                raise ValueError(f"{location_id} PSD has energy only at zero frequency")
+            damage = damage_fn(moments, sn_slope, sn_intercept, duration=1.0).damage_per_year
+        contribution = damage * occurrence
         rows.append(
             {
                 "location_id": location_id,
@@ -105,18 +118,19 @@ def _evaluate_location(
                 "occurrence_fraction": occurrence,
                 "method": method_name,
                 "rms_stress_MPa": moments.rms,
-                "bandwidth_parameter": moments.bandwidth_parameter,
-                "peak_rate_Hz": moments.nu_p,
-                "damage_per_year_full": result.damage_per_year,
+                "bandwidth_parameter": moments.bandwidth_parameter if moments.m0 else None,
+                "peak_rate_Hz": moments.nu_p if moments.m0 else 0.0,
+                "damage_per_year_full": damage,
                 "damage_per_year_weighted": contribution,
             }
         )
 
     annual_damage = sum(row["damage_per_year_weighted"] for row in rows)
+    if not math.isfinite(annual_damage):
+        raise ValueError(f"{location_id} accumulated damage must be finite")
     if annual_damage <= 0.0:
         raise ValueError(f"{location_id} accumulated zero damage; check the PSD inputs")
     fatigue_life_years = 1.0 / annual_damage
-    required_years = design_life_years * dff
     margin = fatigue_life_years / required_years
     summary = {
         "location_id": location_id,
@@ -143,6 +157,8 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[float, float]:
     sn = settings.get("sn_curve") or {}
     slope = _positive_float(sn, "slope", "sn_curve.slope")
     intercept = _positive_float(sn, "log_intercept", "sn_curve.log_intercept")
+    if intercept > _MAX_LOG10_INTERCEPT:
+        raise ValueError(f"sn_curve.log_intercept must be log10(a) <= {_MAX_LOG10_INTERCEPT:g}")
     return slope, intercept
 
 
@@ -171,7 +187,13 @@ def _psd(sea_state: dict[str, Any], location_id: str) -> tuple[list[float], list
         raise ValueError(
             f"{location_id} frequency_Hz and stress_psd_MPa2_Hz must be equal-length (>=2)"
         )
-    return [float(v) for v in frequency], [float(v) for v in psd]
+    frequency = [_finite("frequency_Hz", v) for v in frequency]
+    psd = [_finite("stress_psd_MPa2_Hz", v) for v in psd]
+    if frequency[0] < 0 or any(b <= a for a, b in zip(frequency, frequency[1:])):
+        raise ValueError(f"{location_id} frequency_Hz must be nonnegative and strictly increasing")
+    if min(psd) < 0:
+        raise ValueError(f"{location_id} stress_psd_MPa2_Hz must be nonnegative")
+    return frequency, psd
 
 
 def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) -> list[float]:
@@ -195,12 +217,19 @@ def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) ->
     return fractions
 
 
+def _finite(label: str, value: Any) -> float:
+    try:
+        return finite(label, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _positive_float(source: dict[str, Any], name: str, label: str | None = None) -> float:
     label = label or name
     value = source.get(name)
     if value is None:
         raise ValueError(f"spectral_fatigue {label} is required")
-    value = float(value)
+    value = _finite(label, value)
     if value <= 0.0:
         raise ValueError(f"spectral_fatigue {label} must be positive")
     return value
@@ -233,6 +262,64 @@ def _input_stem(cfg: dict) -> str:
     if cfg.get("_config_file_path"):
         return Path(cfg["_config_file_path"]).stem
     return str(cfg.get("basename", "spectral_fatigue"))
+
+
+def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
+    """Publish nonempty, validated router rows to distinct CSV paths in one directory.
+
+    Writers can stage independently. The detail path identifies the pair, so
+    only one writer can snapshot, replace or restore it at a time, including
+    across processes. The OS releases ownership on process exit, even if the
+    lock file remains. Unsupported locks and the 60-second timeout leave both
+    CSVs unchanged. A failed restore leaves its backup beside the detail.
+    """
+    detail.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
+        stage = Path(directory)
+        staged_detail, staged_summary = stage / detail.name, stage / summary.name
+        _write_csv(staged_detail, rows)
+        _write_csv(staged_summary, summaries)
+
+        with FileLock(detail.with_name(f".{detail.name}.lock"), timeout=60) as lock:
+            # FileLock can fall back during acquisition. PID-based recovery
+            # can rename a live writer's lock after reading a stale owner.
+            if isinstance(lock, SoftFileLock):
+                raise OSError(f"OS locking is required to publish {detail} and {summary}")
+            backup = None
+            try:
+                if detail.exists():
+                    with tempfile.NamedTemporaryFile(
+                        prefix=f".{detail.name}.", suffix=".previous", dir=detail.parent, delete=False
+                    ) as previous:
+                        backup = Path(previous.name)
+                    shutil.copy2(detail, backup)
+                staged_detail.replace(detail)
+                staged_summary.replace(summary)
+            except BaseException as failure:
+                # Only roll back between the two renames. An interrupt can
+                # arrive just after either rename has already succeeded.
+                if staged_detail.exists() or not staged_summary.exists():
+                    if backup is not None:
+                        backup.unlink(missing_ok=True)
+                    raise
+                try:
+                    if backup is None:
+                        detail.unlink(missing_ok=True)
+                    else:
+                        os.replace(backup, detail)
+                except Exception as restore_failure:
+                    if backup is not None:
+                        raise OSError(
+                            f"summary {summary} was not replaced ({failure!r}) and the "
+                            f"previous detail could not be restored ({restore_failure}); "
+                            f"previous detail CSV kept at {backup}") from failure
+                    raise OSError(
+                        f"summary {summary} was not replaced ({failure!r}) and the new "
+                        f"detail {detail} could not be removed ({restore_failure})"
+                    ) from failure
+                raise
+            if backup is not None:
+                backup.unlink(missing_ok=True)
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

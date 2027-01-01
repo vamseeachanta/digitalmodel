@@ -7,6 +7,7 @@ Expected values are the closed forms H1 to H6 of the report, section 5,
 never builder output.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -102,7 +103,21 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    current = manifest["sources"]
+    assert manifest["changed_since_review"] == [
+        "src/digitalmodel/tug/bollard_pull.py",
+        "src/digitalmodel/tug/fendering.py",
+    ]
+    assert sorted(p for p in reviewed if reviewed[p] != current[p]) == manifest["changed_since_review"]
+    assert current["src/digitalmodel/tug/bollard_pull.py"] == (
+        "c23d3498263e73b34bb3ffcb63940f6e2170dbbd06c1b941d315d8a1892e2023")
+    assert current["src/digitalmodel/tug/fendering.py"] == (
+        "b34234e6fe3379a1fb940ab0d5c59bf857d836d422cc54abd77f64636200edf5")
+    for path, digest in current.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, {**manifest, "sources": reviewed})
     except LookupError as error:
         pytest.skip(str(error))

@@ -113,7 +113,7 @@ def test_yaw_stays_about_cg_without_cg_position_and_says_so():
     assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
 
 
-def _ufc_beam(offset, wind_ship_type="typical"):
+def _ufc_beam(offset, wind_ship_type="typical", *, waterline_length_m=LPP):
     # An unknown offset is omitted so the wind origin stays at the centre of gravity.
     # "typical" (C = 0.92) on destroyer windage is an assumed hybrid; the
     # published destroyer case of Table 4-2 is "extensive_superstructure" (C = 1.02).
@@ -123,7 +123,7 @@ def _ufc_beam(offset, wind_ship_type="typical"):
         current_hull="ffg", water_depth_m=1e6,
         superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
         hull_area_m2=1036.1, longitudinal_area_m2=A_LV,
-        waterline_length_m=LPP, beam_m=B, draft_m=D, midship_coefficient=0.78,
+        waterline_length_m=waterline_length_m, beam_m=B, draft_m=D, midship_coefficient=0.78,
         displaced_volume_m3=3555.7, **cg)
 
 
@@ -131,13 +131,11 @@ def test_rom_versus_ufc_spread_same_ship():
     rom_beam = _beam(cg_forward_of_midships_m=0.0)
     ufc_beam = _ufc_beam(0.0)
     spread = rom.spread_against_ufc(rom_beam, ufc_beam)
-    # Wind, same area: 1.3 against 0.92 x 0.940 (Eq. 4-2). This is an assumed
-    # hybrid: destroyer windage (Figure 4-5) with the Table 4-2 C for typical
-    # ships. Ratio 1.3 / 0.864604 = 1.504; the published destroyer case is below.
-    assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(0.92 * EQ_4_2_DDG, rel=1e-8)
+    # Eq. 4-2 with the mixed hull's mean height 1036.1 / 124.36 m gives Cyw = 0.898012.
+    assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(0.89801190, rel=1e-8)
     assert spread["wind_lateral_force_ratio"] == pytest.approx(
         1.3 / ufc_beam["wind"]["lateral_coefficient"])
-    assert 1.45 < spread["wind_lateral_force_ratio"] < 1.55
+    assert spread["wind_lateral_force_ratio"] == pytest.approx(1.3 / 0.898012)
     # Current in deep water: ROM 1.00 + friction against UFC C0 = 0.8489 (FFG-7).
     assert spread["current_lateral_force_ratio"] == pytest.approx(
         rom_beam["current"]["lateral_coefficient"] / ufc_beam["current"]["lateral_coefficient"])
@@ -153,14 +151,20 @@ def test_rom_versus_ufc_published_destroyer_case():
     # UFC 4-159-03 Table 4-2 and the Figure 4-5 example give a destroyer C = 1.02
     # ("extensive_superstructure"), so Cyw = 1.02 x 0.939787 = 0.958583 and the
     # ROM/UFC wind ratio is 1.3 / 0.958583 = 1.356, not the hybrid's 1.504.
-    rom_beam = _beam(cg_forward_of_midships_m=0.0)
-    ufc_beam = _ufc_beam(0.0, wind_ship_type="extensive_superstructure")
+    # Use the waterline length implied by Figure 4-5's hull area and mean
+    # height for both wind cases so only the Table 4-2 coefficient changes.
+    length = 1036.1 / 6.43
+    rom_beam = _beam(cg_forward_of_midships_m=0.0, ship_length_overall_m=length,
+                     length_between_perpendiculars_m=length)
+    ufc_beam = _ufc_beam(0.0, wind_ship_type="extensive_superstructure", waterline_length_m=length)
     assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(1.02 * EQ_4_2_DDG, rel=1e-8)
     assert ufc_beam["wind"]["lateral_coefficient"] == pytest.approx(0.958583, abs=1e-6)
     spread = rom.spread_against_ufc(rom_beam, ufc_beam)
     assert spread["wind_lateral_force_ratio"] == pytest.approx(1.356168, abs=1e-6)
     # Only the wind C changes: the current ratio equals the hybrid's.
-    hybrid = rom.spread_against_ufc(rom_beam, _ufc_beam(0.0))
+    typical = _ufc_beam(0.0, waterline_length_m=length)
+    assert typical["wind"]["lateral_coefficient"] == pytest.approx(0.92 * EQ_4_2_DDG, rel=1e-8)
+    hybrid = rom.spread_against_ufc(rom_beam, typical)
     assert spread["current_lateral_force_ratio"] == hybrid["current_lateral_force_ratio"]
     assert hybrid["wind_lateral_force_ratio"] == pytest.approx(1.503578, abs=1e-6)
 
@@ -214,7 +218,7 @@ def test_yaw_ratios_at_midships():
     for load in ("wind", "current"):
         assert r[load]["moment_origin"] == u[load]["moment_origin"] == "midships"
     # Equal areas cancel. Wind arm = 0.02 LOA - 2 m, current arm = -2 m.
-    assert spread["wind_yaw_moment_ratio"] == pytest.approx(1.3 * (0.02 * LOA - 2) / (-2 * 0.864604))
+    assert spread["wind_yaw_moment_ratio"] == pytest.approx(1.3 * (0.02 * LOA - 2) / (-2 * 0.898012))
     assert spread["current_yaw_moment_ratio"] == pytest.approx(-2 * 1.011299 / (LPP * 0.848928 * -0.0021))
 
 

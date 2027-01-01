@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs; no licensed text is used.
 """
+import json
 import math
 from pathlib import Path
 import sys
@@ -45,7 +46,10 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
               "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
-              "not a commit of main (#8950). No reported value changes."}],
+              "not a commit of main (#8950). No reported value changes."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Compare steering force magnitude with bollard pull and exclude edge-only "
+              "fender contact. The worked example values stay the same."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"
@@ -143,7 +147,7 @@ def sections(data):
     ])
     return [
         f"<p>The bollard pull, towline and fendering functions of <code>tug</code> reproduce independent hand values for every number in this report: a 3000 kW ASD tug gives {bp['ahead_t']:.3f} t ahead [H1], the DNV 2020 utility factor at that pull is {tl['dnv_factor']:.3f} and the required towline MBL {tl['dnv_required_mbl_t']:.3f} t [H4], and a 10 000 t vessel at 0.2 m/s needs {berth['energy_kj']:.3f} kJ of fender energy [H6]. The code review found one defect class, fixed here (F1, section 8): <code>bollard_pull</code> and <code>escort_force</code> accepted NaN, inf and booleans, so a NaN power returned a NaN pull and a NaN speed an escort force flagged as exceeding the bollard pull. Open findings F2 and F3 change no value.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The build uses updated bollard pull and fendering code. The manifest records the reviewed and current package digests separately. The package supports tug selection and towing safety: bollard pull from installed power, escort forces, the pull to hold a tow, towline MBL by class rule, snap-back energy, fender height and berthing energy. Report scope is the core in the table below; <code>stability_girting</code>, <code>jackup_wet_tow</code> and <code>emissions</code> are not exercised here and are listed in the module knowledge pack.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Tug", "3000 kW, ASD (factor 0.0145 t/kW, astern 0.95, transverse 1.00 from constants)", "Synthetic power; module constants"),
@@ -181,6 +185,20 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    # Keep the reviewed main revision separate from this build's source bytes.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = {path: sources[path] for path in SPEC.sources}
+    reviewed.update({
+        "src/digitalmodel/tug/bollard_pull.py":
+            "cffb7e7c952d0dc61777bb53fcb3ed356bd21b977f28fd047c21ba5d5cf6942a",
+        "src/digitalmodel/tug/fendering.py":
+            "c8484a3e308d891179cbf2461b259a40debc2c867639d7ad870729bc01809415",
+    })
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(p for p in reviewed if reviewed[p] != sources[p])
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

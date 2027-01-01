@@ -23,7 +23,7 @@
       "pitch": "deg^2"
     },
     "scope": "Software arithmetic regression for the illustrative input; physical accuracy and external standard conformity are not established.",
-    "integration": "I[q] uses the trapezoid rule on spectrum_points uniform nodes, with a step of at most 1% of wp. I[RAO^2 * q] uses Simpson's rule between consecutive nodes of the spectrum grid and the RAO frequencies, with RAO and q linear between their own nodes.",
+    "integration": "I[q] uses the trapezoid rule on spectrum_points uniform nodes, with a step of at most 1% of wp. I[RAO^2 * q] uses Simpson's rule between consecutive nodes of the spectrum grid and the RAO frequencies, with RAO and q linear between their own nodes. Each motion starts with ceil(band width / (0.01 wp)) intervals and doubles the count until successive response variances agree to 1e-5 relative.",
     "rao_frequency_rad_s": [
       0.3,
       0.4,
@@ -41,49 +41,73 @@
     {
       "hs_m": 1.5,
       "tp_s": 8.0,
-      "spectrum_points": 116,
-      "shape_integral": 0.6938002961057003,
+      "spectrum_points": {
+        "heave": 1841,
+        "roll": 1841,
+        "pitch": 921
+      },
+      "shape_integral": {
+        "heave": 0.6938053964673322,
+        "roll": 0.6938053964673322,
+        "pitch": 0.6938053348179634
+      },
       "rao_squared_shape_integral": {
-        "heave": 0.11330285685353475,
-        "roll": 3.3402106385213357,
-        "pitch": 0.7073388292712023
+        "heave": 0.11326958698402582,
+        "roll": 3.3379684895604833,
+        "pitch": 0.7072736387195168
       },
       "response_m0": {
-        "heave": 0.02296513036166376,
-        "roll": 0.6770206407788871,
-        "pitch": 0.14336909831919223
+        "heave": 0.022958218184425186,
+        "roll": 0.6765612104410098,
+        "pitch": 0.14335484386413358
       }
     },
     {
       "hs_m": 2.5,
       "tp_s": 10.0,
-      "spectrum_points": 145,
-      "shape_integral": 1.8418085988075947,
+      "spectrum_points": {
+        "heave": 289,
+        "roll": 1153,
+        "pitch": 1153
+      },
+      "shape_integral": {
+        "heave": 1.8418130891748998,
+        "roll": 1.8418138684719698,
+        "pitch": 1.8418138684719698
+      },
       "rao_squared_shape_integral": {
-        "heave": 0.8445856010308667,
-        "roll": 40.83066281191869,
-        "pitch": 3.759448984165835
+        "heave": 0.8445960249509058,
+        "roll": 40.82741042795538,
+        "pitch": 3.7598761750398455
       },
       "response_m0": {
-        "heave": 0.1791262407050729,
-        "roll": 8.659682483419607,
-        "pitch": 0.7973329912731015
+        "heave": 0.1791280147727944,
+        "roll": 8.658967918213817,
+        "pitch": 0.7974213116841299
       }
     },
     {
       "hs_m": 4.0,
       "tp_s": 12.0,
-      "spectrum_points": 173,
-      "shape_integral": 3.9398895866724573,
+      "spectrum_points": {
+        "heave": 689,
+        "roll": 1377,
+        "pitch": 1377
+      },
+      "shape_integral": {
+        "heave": 3.9399031309401447,
+        "roll": 3.939903423644774,
+        "pitch": 3.939903423644774
+      },
       "rao_squared_shape_integral": {
-        "heave": 2.677135060065293,
-        "roll": 170.2378685439968,
-        "pitch": 8.228881258190325
+        "heave": 2.6771955879852594,
+        "roll": 170.27437051788812,
+        "pitch": 8.229393641563878
       },
       "response_m0": {
-        "heave": 0.6794949455236743,
-        "roll": 43.20879171839328,
-        "pitch": 2.0886070731591886
+        "heave": 0.6795079724070332,
+        "roll": 43.21790465624373,
+        "pitch": 2.0887297876837114
       }
     }
   ],
@@ -94,7 +118,7 @@
       "hs": 1.5,
       "tp": 8.0,
       "probability": 0.4,
-      "significant_amplitude": 0.30308500696447366,
+      "significant_amplitude": 0.3030393913960704,
       "criterion": 2.5,
       "operable": true
     },
@@ -104,7 +128,7 @@
       "hs": 2.5,
       "tp": 10.0,
       "probability": 0.4,
-      "significant_amplitude": 0.8464661616510678,
+      "significant_amplitude": 0.8464703533445088,
       "criterion": 2.5,
       "operable": true
     },
@@ -114,7 +138,7 @@
       "hs": 4.0,
       "tp": 12.0,
       "probability": 0.2,
-      "significant_amplitude": 1.6486296679650942,
+      "significant_amplitude": 1.648645471175696,
       "criterion": 2.5,
       "operable": true
     },
@@ -124,7 +148,7 @@
       "hs": 1.5,
       "tp": 8.0,
       "probability": 0.4,
-      "significant_amplitude": 1.6456252802857485,
+      "significant_amplitude": 1.6450668198477651,
       "criterion": 4.0,
       "operable": true
     },
@@ -134,7 +158,7 @@
       "hs": 2.5,
       "tp": 10.0,
       "probability": 0.4,
-      "significant_amplitude": 5.885467690309618,
+      "significant_amplitude": 5.885224861707092,
       "criterion": 4.0,
       "operable": false
     },
@@ -144,7 +168,7 @@
       "hs": 4.0,
       "tp": 12.0,
       "probability": 0.2,
-      "significant_amplitude": 13.146678929432069,
+      "significant_amplitude": 13.14806520462136,
       "criterion": 4.0,
       "operable": false
     },
@@ -154,7 +178,7 @@
       "hs": 1.5,
       "tp": 8.0,
       "probability": 0.4,
-      "significant_amplitude": 0.7572822414904293,
+      "significant_amplitude": 0.757244594207535,
       "criterion": 3.0,
       "operable": true
     },
@@ -164,7 +188,7 @@
       "hs": 2.5,
       "tp": 10.0,
       "probability": 0.4,
-      "significant_amplitude": 1.7858700862863475,
+      "significant_amplitude": 1.785968993778033,
       "criterion": 3.0,
       "operable": true
     },
@@ -174,7 +198,7 @@
       "hs": 4.0,
       "tp": 12.0,
       "probability": 0.2,
-      "significant_amplitude": 2.8904027907260184,
+      "significant_amplitude": 2.8904877011907257,
       "criterion": 3.0,
       "operable": true
     }

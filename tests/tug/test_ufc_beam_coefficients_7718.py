@@ -93,12 +93,15 @@ def _screen(beam, *, wind, current, aft_m, **options):
 def test_zero_wind_yaw_puts_all_push_at_midships():
     beam = ufc.beam_coefficients(**BEAM)
     out = _screen(beam, wind=20.0, current=0.0, aft_m=0.0, tugs_forward=1, tugs_aft=2)
-    # Eq. 4-8 at theta_z gives M = 0. The aft station carries all 48.245 tf.
-    # Two 40 tf pushes give Vmax = sqrt(80 * 9806.65 / (0.5 * 1.222 * 2239 * Cyw)).
+    # Eq. 4-8 at theta_z gives M = 0. The aft station carries the entire load.
+    # Use the FFG-7 length with the destroyer's projected areas in Eq. 4-2.
+    height = 1036.1 / 124.36
+    cy_area = .92 * (1203 * ((23.9 + height) / 20)**(2/7) + 1036.1 * (height / 20)**(2/7))
+    load_per_speed_squared = .5 * 1.222 * cy_area / 9806.65
     assert out["tugs_needed_total"] == 2
-    assert out["limiting_wind_speed_m_s"] == pytest.approx(25.75425524)
+    assert out["limiting_wind_speed_m_s"] == pytest.approx(math.sqrt(2 * 50 * .8 / load_per_speed_squared))
     assert out["positions"]["forward"]["push_required_tf"] == 0.0
-    assert out["positions"]["aft"]["push_required_tf"] == pytest.approx(48.24496406)
+    assert out["positions"]["aft"]["push_required_tf"] == pytest.approx(load_per_speed_squared * 20**2)
     assert out["warnings"] == []
 
 
@@ -172,7 +175,9 @@ def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
         current_hull="series_60", water_depth_m=15.0,
         **DDG, **FFG7)
     w, c = beam["wind"], beam["current"]
-    assert w["lateral_coefficient"] == pytest.approx(0.92 * 0.940, abs=5e-4)
+    hh = 1036.1 / 124.36
+    cyw = .92 * (1203 * ((23.9 + hh) / 20)**(2/7) + 1036.1 * (hh / 20)**(2/7)) / 2239
+    assert w["lateral_coefficient"] == pytest.approx(cyw)
     assert w["spread"]["lateral_coefficient"] == pytest.approx(
         [0.82 * w["lateral_coefficient"] / 0.92, 1.02 * w["lateral_coefficient"] / 0.92])
     assert c["lateral_area_m2"] == pytest.approx(124.36 * 4.389)
@@ -236,3 +241,65 @@ def test_integer_geometry_and_angles(cast):
     assert beam["current"]["chi"] == 16.0  # 120² * 1 * 4 / 3600
     assert ufc.wind_yaw_coefficient(cast(90), zero_moment_angle_deg=cast(90),
                                     a1=cast(1), a2=cast(1)) == 0.0
+
+
+# Synthetic 100 m hull. AH/L = 6 m and Ay = AH + As = 1000 m².
+HULL = dict(wind_ship_type="typical", wind_yaw_row="others_stern_superstructure",
+            current_hull="series_60", water_depth_m=20, waterline_length_m=100,
+            beam_m=20, draft_m=5, midship_coefficient=.96, displaced_volume_m3=8000,
+            superstructure_height_m=16, hull_height_m=6, superstructure_area_m2=400,
+            hull_area_m2=600, longitudinal_area_m2=1000, cg_forward_of_midships_m=0)
+
+
+def test_wind_uses_hull_area_over_length():
+    wind = ufc.beam_coefficients(**(HULL | dict(hull_height_m=3)))["wind"]
+    expected = .92 * (.4 * 1.1**(2/7) + .6 * .3**(2/7))
+    assert wind["lateral_coefficient"] == pytest.approx(expected)
+
+
+def test_beam_wind_limit_when_forward_tug_would_need_to_pull():
+    beam = ufc.beam_coefficients(**(HULL | dict(hull_height_m=3)))
+    wind, current = beam["wind"], beam["current"]
+    result = pa.tug_push_alongside(
+        ship_length_m=beam["ship_length_m"], wind_speed_m_s=20,
+        wind_lateral_area_m2=wind["lateral_area_m2"],
+        wind_lateral_coefficient=wind["lateral_coefficient"],
+        wind_yaw_moment_coefficient=wind["yaw_moment_coefficient"],
+        current_speed_m_s=.5, current_lateral_area_m2=current["lateral_area_m2"],
+        current_lateral_coefficient=current["lateral_coefficient"],
+        current_yaw_moment_coefficient=current["yaw_moment_coefficient"],
+        tug_forward_position_m=10, tug_aft_position_m=-10,
+        tug_bollard_pull_tf=50, push_fraction_of_bollard_pull=.8,
+        tugs_forward=1, tugs_aft=1)
+    # At mean height 600/100 = 6 m, Cyw = 0.769491. Stern windage gives
+    # Cnw = -0.106988. Current acts 2.67 m forward with Cyc = 0.705207.
+    # Forward push (10 F + M)/20 = 28619.845 - 91.768638 V² N reaches
+    # zero while the aft tug still has capacity.
+    assert result["limiting_wind_speed_m_s"] == pytest.approx(math.sqrt(28619.845 / 91.768638))
+    forward = result["positions"]["forward"]
+    assert forward["push_required_tf"] == pytest.approx(-.824707, abs=1e-6)
+    assert forward["status"] == "not established"
+    assert result["positions"]["aft"]["status"] == "pass"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("longitudinal_area_m2", 600), ("displaced_volume_m3", 16000),
+    ("midship_coefficient", 96), ("cg_forward_of_midships_m", 80),
+    ("cg_forward_of_midships_m", -80),
+])
+def test_impossible_hull_geometry(field, value):
+    with pytest.raises(ValueError, match=field):
+        ufc.beam_coefficients(**(HULL | {field: value}))
+
+
+@pytest.mark.parametrize("a1,a2", [(-.02, .12), (.02, -.12)])
+def test_yaw_peaks_are_magnitudes(a1, a2):
+    with pytest.raises(ValueError):
+        ufc.wind_yaw_coefficient(34, zero_moment_angle_deg=68, a1=a1, a2=a2)
+
+
+def test_bare_hull_wind():
+    cy = ufc.transverse_wind_coefficient(
+        empirical_c=.82, superstructure_height_m=0, superstructure_area_m2=0,
+        hull_height_m=6, hull_area_m2=600, longitudinal_area_m2=600)
+    assert cy == pytest.approx(.82 * .3**(2/7))
