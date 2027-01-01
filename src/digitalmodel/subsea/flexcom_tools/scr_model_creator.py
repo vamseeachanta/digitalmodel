@@ -19,6 +19,7 @@ NOT_EVALUATED.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from difflib import unified_diff
 import math
 
 from jinja2 import StrictUndefined
@@ -281,3 +282,48 @@ def generate_flexcom_model(config: SCRModelConfig) -> dict[str, str]:
             raise ValueError(f"{extension} template produced empty output")
         rendered[extension] = content
     return rendered
+
+
+def diff_flexcom_files(
+    generated: Mapping[str, str], archive: Mapping[str, str]
+) -> dict[str, str]:
+    """Compare generated text against a caller-supplied reference bundle.
+
+    Each mapping must contain exactly mdl, inf and off as nonblank UTF-8
+    encodable strings without NUL. Read files with newline="" to preserve
+    line endings. Only changed files appear in the result. Unified diffs
+    quote each line so trailing spaces and missing terminators are visible.
+    An empty result means exact text agreement for this case alone and
+    leaves qualification_status() unchanged.
+    """
+    extensions = ("mdl", "inf", "off")
+    for side, bundle in (("generated", generated), ("archive", archive)):
+        if not isinstance(bundle, Mapping) or set(bundle) != set(extensions):
+            raise ValueError(f"{side} must contain exactly mdl, inf, off")
+        for extension in extensions:
+            text = bundle[extension]
+            if not isinstance(text, str) or not text.strip() or "\x00" in text:
+                raise ValueError(
+                    f"{side} {extension} must be nonblank text without NUL"
+                )
+            try:
+                text.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    f"{side} {extension} must be valid UTF-8 text"
+                ) from exc
+
+    changes = {}
+    for extension in extensions:
+        before, after = archive[extension], generated[extension]
+        if before != after:
+            changes[extension] = "\n".join(
+                unified_diff(
+                    [repr(line) for line in before.splitlines(keepends=True)],
+                    [repr(line) for line in after.splitlines(keepends=True)],
+                    fromfile=f"archive/{extension}",
+                    tofile=f"generated/{extension}",
+                    lineterm="",
+                )
+            )
+    return changes

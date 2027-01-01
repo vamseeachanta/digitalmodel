@@ -1,0 +1,1 @@
+- Box barge shell model: flat-bar transverse ring frames (`FlatBarTransverseFrame`) as B31 and CBAR beams round deck, sides and bottom at a mesh station, web normal to each plate; the hull girder section leaves them out (#9477).
