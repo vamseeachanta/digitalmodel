@@ -2,7 +2,10 @@
 ABOUTME: Plotly graph generation for RAO lookup results — Phase 4 of WRK-043.
 
 Provides client-facing interactive figures for inspecting and comparing
-hull RAO data stored in a RAODatabase.
+hull RAO data stored in a RAODatabase. Plots require nonempty, finite frequency
+and heading vectors with six finite nonnegative amplitudes per grid point.
+Declared rad/m and deg/m rotations display in deg/m. Undeclared rotations
+retain their raw values and cannot share a rotation axis with declared data.
 
 Functions
 ---------
@@ -31,7 +34,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative_values
 
 if TYPE_CHECKING:
     import plotly.graph_objects as go
@@ -42,7 +45,7 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 _DOF_NAMES = ["Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"]
-_DOF_UNITS = ["m/m", "m/m", "m/m", "deg/m", "deg/m", "deg/m"]
+_UNDECLARED = "not stated in source"
 
 # Default heading index to use when a single heading is plotted
 _DEFAULT_DIR_IDX = 0
@@ -53,26 +56,47 @@ _DEFAULT_DIR_IDX = 0
 # ---------------------------------------------------------------------------
 
 
-def _rotation_unit(entry):
+def _rotation_unit(entry: "RAODatabaseEntry") -> str | None:
+    """Read explicit RAO declarations only. Fixture basis is a storage convention."""
+    units = (
+        getattr(entry.rao_data, "rotation_unit", None),
+        entry.metadata.get("rotation_unit"),
+        entry.metadata.get("orcawave_source", {}).get("rotation_unit"),
+    )
+    declared = {unit for unit in units if unit is not None}
+    if len(declared) > 1 or not declared.issubset({"rad/m", "deg/m"}):
+        raise ValueError("Unsupported or conflicting rotation units")
+    return next(iter(declared), None)
+
+
+def _plot_arrays(entry: "RAODatabaseEntry") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return finite frequency and heading axes and nonnegative six-motion amplitudes.
+
+    Convert declared radians to degrees without modifying the stored responses.
+    """
     rao = entry.rao_data
-    return (getattr(rao, "rotation_unit", None) or entry.metadata.get("rotation_unit")
-            or entry.metadata.get("orcawave_source", {}).get("rotation_unit")
-            or entry.metadata.get("basis", {}).get("rotations"))
+    frequencies = finite_values("frequencies", rao.frequencies)
+    directions = finite_values("directions", rao.directions)
+    amplitudes = non_negative_values("amplitudes", rao.amplitudes)
+    if frequencies.ndim != 1 or directions.ndim != 1 or not frequencies.size or not directions.size:
+        raise ValueError("RAO frequencies and directions must be nonempty vectors")
+    if amplitudes.shape != (frequencies.size, directions.size, 6):
+        raise ValueError("Expected six amplitudes per frequency and direction")
+    if _rotation_unit(entry) == "rad/m":
+        amplitudes = amplitudes.copy()
+        amplitudes[:, :, 3:] = np.rad2deg(amplitudes[:, :, 3:])
+    return frequencies, directions, amplitudes
 
 
-def _amplitude(entry, direction, dof):
-    values = entry.rao_data.amplitudes[:, direction, dof]
-    return np.rad2deg(values) if dof >= 3 and _rotation_unit(entry) == "rad/m" else values
-
-
-def _same_rotation_basis(entries):
-    """Refuse a shared axis when one entry declares its rotation unit and another does not."""
-    declared = [_rotation_unit(entry) is not None for entry in entries]
-    if any(declared) and not all(declared):
+def _same_rotation_basis(entries: list["RAODatabaseEntry"]) -> str:
+    """Return the shared display unit for declared or wholly undeclared entries."""
+    units = {_rotation_unit(entry) for entry in entries}
+    if None in units and len(units) > 1:
         raise ValueError(
             "Rotation units are declared for some entries only; "
             "their rotation RAOs cannot share an axis"
         )
+    return _UNDECLARED if None in units else "deg/m"
 
 
 def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
@@ -94,8 +118,9 @@ def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
 
-    rao = entry.rao_data
-    n_dirs = len(rao.directions)
+    frequencies, directions, amplitudes = _plot_arrays(entry)
+    n_dirs = len(directions)
+    rotation_label = _same_rotation_basis([entry])
 
     fig = make_subplots(
         rows=2,
@@ -111,11 +136,11 @@ def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
         col = dof_idx % 3 + 1
 
         for dir_idx in range(n_dirs):
-            direction = rao.directions[dir_idx]
-            amp = _amplitude(entry, dir_idx, dof_idx)
+            direction = directions[dir_idx]
+            amp = amplitudes[:, dir_idx, dof_idx]
 
             trace = go.Scatter(
-                x=rao.frequencies,
+                x=frequencies,
                 y=amp,
                 mode="lines",
                 name=f"{direction:g}°",
@@ -132,7 +157,7 @@ def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
 
         fig.update_xaxes(title_text="Freq (rad/s)", row=row, col=col)
         fig.update_yaxes(
-            title_text=_DOF_UNITS[dof_idx], row=row, col=col
+            title_text="m/m" if dof_idx < 3 else rotation_label, row=row, col=col
         )
 
     fig.update_layout(
@@ -146,9 +171,9 @@ def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
 def comparison_plot(entries: list["RAODatabaseEntry"]) -> "go.Figure":
     """Return an overlaid RAO comparison figure for multiple hull variants.
 
-    Shows heave (DOF index 2) amplitude vs frequency for each entry at
-    the first available heading direction.  Hover text includes the hull
-    parameter values.
+    Shows all motions at the first available heading, with heave visible
+    by default. Hull parameters must be finite. Rotation declarations
+    must be present for all entries or absent for all entries.
 
     Parameters
     ----------
@@ -161,31 +186,32 @@ def comparison_plot(entries: list["RAODatabaseEntry"]) -> "go.Figure":
     """
     import plotly.graph_objects as go
 
-    _same_rotation_basis(entries)
+    rotation_label = _same_rotation_basis(entries)
     fig = go.Figure()
 
     for entry in entries:
-        rao = entry.rao_data
+        frequencies, _, amplitudes = _plot_arrays(entry)
         params_str = ", ".join(
-            f"{k}={v:.3g}" for k, v in sorted(entry.hull_params.items())
+            f"{k}={finite(k, v):.3g}" for k, v in sorted(entry.hull_params.items())
         )
 
         # Show all DOFs as separate traces, heave highlighted
         for dof_idx in range(6):
-            amp = _amplitude(entry, _DEFAULT_DIR_IDX, dof_idx)
+            amp = amplitudes[:, _DEFAULT_DIR_IDX, dof_idx]
+            unit = "m/m" if dof_idx < 3 else rotation_label
             dof_name = _DOF_NAMES[dof_idx]
             is_heave = dof_idx == 2
 
             fig.add_trace(
                 go.Scatter(
-                    x=rao.frequencies,
+                    x=frequencies,
                     y=amp,
                     mode="lines",
                     name=f"{entry.variation_id} / {dof_name}",
                     visible=True if is_heave else "legendonly",
                     hovertemplate=(
                         f"ID: {entry.variation_id}<br>"
-                        f"DOF: {dof_name}<br>"
+                        f"DOF: {dof_name} ({unit})<br>"
                         f"Params: {params_str}<br>"
                         "Freq: %{x:.3f} rad/s<br>"
                         "Amp: %{y:.4f}<extra></extra>"
@@ -209,8 +235,8 @@ def parameter_sweep_plot(
 ) -> "go.Figure":
     """Return a figure showing RAO variation with a swept parameter.
 
-    One trace per entry, coloured by parameter value.  The legend shows
-    the parametric value and the trace name is the variation ID.
+    Trace colours follow the entry order. The legend shows the parameter
+    value when supplied.
 
     Parameters
     ----------
@@ -218,9 +244,10 @@ def parameter_sweep_plot(
         Ordered list of ``RAODatabaseEntry`` objects (ideally varying
         only the ``param_name`` dimension).
     param_name:
-        The hull parameter key being swept (used in legend and title).
+        Nonblank hull parameter key. Supplied values must be finite.
+        Missing keys use the variation ID as the legend label.
     dof:
-        DOF index to plot (0=surge … 5=yaw).
+        Integer index (0=surge … 5=yaw). Rotations require a shared basis.
 
     Returns
     -------
@@ -238,39 +265,31 @@ def parameter_sweep_plot(
         raise ValueError("dof must be an integer from 0 through 5")
     dof = int(dof)
     dof_label = _DOF_NAMES[dof]
-    _same_rotation_basis(entries)
+    if not isinstance(param_name, str) or not param_name.strip():
+        raise ValueError("param_name must be a nonblank string")
+    unit = "m/m" if dof < 3 else _same_rotation_basis(entries)
     fig = go.Figure()
-
-    param_values = [
-        e.hull_params.get(param_name, float("nan")) for e in entries
-    ]
-
-    # Normalise param values for colour mapping (0..1)
-    finite_vals = [v for v in param_values if not np.isnan(v)]
-    vmin = min(finite_vals) if finite_vals else 0.0
-    vmax = max(finite_vals) if finite_vals else 1.0
-    vrange = (vmax - vmin) if vmax != vmin else 1.0
-
     colors = _sequential_colors(len(entries))
 
     for i, entry in enumerate(entries):
-        rao = entry.rao_data
-        amp = _amplitude(entry, _DEFAULT_DIR_IDX, dof)
-        pval = param_values[i]
-        legend_label = (
-            f"{param_name}={pval:.3g}" if not np.isnan(pval) else entry.variation_id
-        )
+        frequencies, _, amplitudes = _plot_arrays(entry)
+        amp = amplitudes[:, _DEFAULT_DIR_IDX, dof]
+        legend_label = entry.variation_id
+        param_hover = ""
+        if param_name in entry.hull_params:
+            pval = finite(param_name, entry.hull_params[param_name])
+            legend_label = f"{param_name}={pval:.3g}"
+            param_hover = f"{param_name}: {pval:.4g}<br>"
 
         fig.add_trace(
             go.Scatter(
-                x=rao.frequencies,
+                x=frequencies,
                 y=amp,
                 mode="lines",
                 name=legend_label,
                 line={"color": colors[i]},
                 hovertemplate=(
-                    f"ID: {entry.variation_id}<br>"
-                    f"{param_name}: {pval:.4g}<br>"
+                    f"ID: {entry.variation_id}<br>{param_hover}"
                     "Freq: %{x:.3f} rad/s<br>"
                     "Amp: %{y:.4f}<extra></extra>"
                 ),
@@ -280,7 +299,7 @@ def parameter_sweep_plot(
     fig.update_layout(
         title_text=f"RAO Sweep — {param_name} / {dof_label}",
         xaxis_title="Frequency (rad/s)",
-        yaxis_title=f"{dof_label} Amplitude",
+        yaxis_title=f"{dof_label} Amplitude ({unit})",
         legend_title=param_name,
     )
     return fig

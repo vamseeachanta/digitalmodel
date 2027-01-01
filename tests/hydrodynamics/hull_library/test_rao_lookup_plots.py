@@ -350,3 +350,110 @@ def test_mixed_rotation_basis_refused():
     declared.rao_data.rotation_unit = "rad/m"
     with pytest.raises(ValueError, match="Rotation units"):
         comparison_plot([declared, _make_entry("b", {})])
+
+
+@pytest.mark.parametrize("stem, omega, pitch", [
+    # RAOs sheet, zero heading. Ellipsoid A2/K2 and OC4 A3/K3.
+    ("ellipsoid", np.pi, 1.740492618271763),
+    ("L02_OC4_semi_sub", 0.08 * np.pi, 0.01748170804630262),
+])
+def test_undeclared_pitch_keeps_workbook_values(stem, omega, pitch):
+    from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import populate_database_from_xlsx
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import BASIS, MISSING
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import (
+        comparison_plot, parameter_sweep_plot, per_hull_rao_plot,
+    )
+
+    path = Path(__file__).resolve().parents[2] / "fixtures/solver" / f"{stem}.xlsx"
+    entries = [
+        populate_database_from_xlsx(RAODatabase(), path, stem, {}, metadata=metadata)
+        for metadata in (None, {"basis": BASIS.copy()})
+    ]
+    figures = [per_hull_rao_plot(entry) for entry in entries]
+    for entry, fig in zip(entries, figures):
+        rao = entry.rao_data
+        heading = list(rao.directions).index(0)
+        trace = fig.data[4 * len(rao.directions) + heading]
+        i = np.argmin(abs(np.asarray(trace.x) - omega))
+        assert trace.x[i] == pytest.approx(omega)
+        assert trace.y[i] == pytest.approx(pitch)
+        for motion in range(3, 6):
+            curve = fig.data[motion * len(rao.directions) + heading]
+            np.testing.assert_array_equal(curve.y, rao.amplitudes[:, heading, motion])
+    for fig in figures:
+        assert fig.layout.yaxis3.title.text == "m/m"
+        assert fig.layout.yaxis4.title.text == fig.layout.yaxis5.title.text == MISSING
+        assert fig.layout.yaxis6.title.text == MISSING
+    overlay = comparison_plot(entries)
+    assert MISSING in overlay.data[4].hovertemplate
+    sweep = parameter_sweep_plot(entries, "draft", np.int32(4))
+    assert MISSING in sweep.layout.yaxis.title.text
+    np.testing.assert_array_equal(sweep.data[0].y, sweep.data[1].y)
+
+
+@pytest.mark.parametrize("stem", ["ellipsoid", "L02_OC4_semi_sub"])
+def test_fixture_basis_cannot_qualify_rotation_comparison(stem):
+    from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import populate_database_from_xlsx
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import BASIS
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import (
+        comparison_plot, parameter_sweep_plot,
+    )
+
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures/solver"
+    entries = [
+        populate_database_from_xlsx(RAODatabase(), fixtures / f"{name}.xlsx", name, {},
+                                    metadata={"basis": BASIS.copy()})
+        for name in ("L00_test01", stem)
+    ]
+    with pytest.raises(ValueError, match="Rotation units"):
+        comparison_plot(entries)
+    with pytest.raises(ValueError, match="Rotation units"):
+        parameter_sweep_plot(entries, "draft", np.int32(4))
+    assert len(parameter_sweep_plot(entries, "draft", np.int32(2)).data) == 2
+
+
+@pytest.mark.parametrize("bad", [
+    np.nan, None, True, np.bool_(False), np.ma.masked, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad",
+])
+def test_invalid_pitch_column_refused(bad):
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import parameter_sweep_plot
+
+    entry = _make_entry("box", {"draft": np.int32(5)})
+    entry.rao_data.amplitudes = entry.rao_data.amplitudes.astype(object)
+    entry.rao_data.amplitudes[:, 0, 4].fill(bad)
+    with pytest.raises((TypeError, ValueError), match="amplitudes"):
+        parameter_sweep_plot([entry], "draft", np.int32(4))
+
+
+def test_unknown_rotation_declaration_refused():
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import comparison_plot
+
+    entry = _make_entry("box", {})
+    entry.metadata["rotation_unit"] = "unverified"
+    with pytest.raises(ValueError, match="rotation unit"):
+        comparison_plot([entry])
+
+
+@pytest.mark.parametrize("field", ["frequencies", "directions", "amplitudes"])
+def test_masked_plot_data_refused(field):
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import per_hull_rao_plot
+
+    entry = _make_entry("box", {})
+    values = np.ma.array(getattr(entry.rao_data, field))
+    values[0] = np.ma.masked
+    setattr(entry.rao_data, field, values)
+    with pytest.raises(ValueError, match=field):
+        per_hull_rao_plot(entry)
+
+
+def test_sweep_requires_parameter_name_and_finite_supplied_values():
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import parameter_sweep_plot
+
+    entry = _make_entry("box", {"draft": np.nan})
+    with pytest.raises(ValueError, match="draft"):
+        parameter_sweep_plot([entry], "draft")
+    with pytest.raises(ValueError, match="param_name"):
+        parameter_sweep_plot([entry], " ")
