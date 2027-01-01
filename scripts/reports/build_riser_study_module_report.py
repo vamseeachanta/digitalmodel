@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -209,7 +210,7 @@ def calculate():
         }
     checked = validate_result(deepcopy(BASE), "strength")
     return {
-        "inputs": i,
+        "inputs": deepcopy(i),
         "tokens": tokens,
         "artifacts": artifacts,
         "run_counts": manifest["run_counts"],
@@ -236,12 +237,58 @@ def inventory_rows():
 
 
 def render(data):
-    """Render a self-contained report in the existing house typography."""
+    """Render the calculate() mapping for this fixed synthetic example.
+
+    The worked inputs must match INPUTS, including complete real sample columns.
+    Numeric results must be finite reals, counts nonnegative integers and labels
+    nonblank text. Preserve the JSON representation of the original fixture.
+    """
+    from digitalmodel.common import validate
+
+    data = deepcopy(data)
+    i, t, c, s = data["inputs"], data["tokens"], data["run_counts"], data["static_check"]
+    # The equations and table in the text are specific to this input basis.
+    fields = [(i, INPUTS)]
+    while fields:
+        actual, basis = fields.pop()
+        if not isinstance(actual, dict) or actual.keys() != basis.keys():
+            raise ValueError("incomplete or unexpected worked inputs")
+        for key, expected in basis.items():
+            value = actual[key]
+            if isinstance(expected, dict):
+                fields.append((value, expected))
+                continue
+            if isinstance(expected, list):
+                value = validate.finite_values(key, value).tolist()
+            elif isinstance(expected, str):
+                if not isinstance(value, str):
+                    raise TypeError(f"{key} must be text")
+            else:
+                value = validate.finite(key, value)
+            if value != expected:
+                raise ValueError(f"{key} differs from the worked example")
+    data["inputs"] = i = INPUTS
+    labels = {"V-SW-VERSION", "V-STR-GOV-CASE", "V-STR-GOV-LOC", "V-STR-DYN-BASIS"}
+    for values in ([t.get(k) for k in labels], [s["unit"]], data["artifacts"],
+                   data["u1_basis"].values(), data["refusals"].values()):
+        if not values or any(not isinstance(v, str) or not v.strip() or not v.isprintable() for v in values):
+            raise ValueError("report labels must be nonblank printable text")
+    for record, keys in ((c, c.keys()), (data, ["unresolved_ratio_count"]), (t, ["V-STR-COMP-COUNT"])):
+        for key in keys:
+            count = validate.non_negative(key, record[key])
+            if not count.is_integer():
+                raise ValueError(f"{key} must be an integer")
+            record[key] = int(count)
+    for record, keys in ((t, t.keys() - labels - {"V-STR-COMP-COUNT"}),
+                         (s, s.keys() - {"unit"}), (data["hand"], data["hand"].keys())):
+        for key in keys:
+            number = validate.finite(key, record[key])
+            if not isinstance(record[key], (int, float)):
+                record[key] = number
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
-    i, t, c, s = data["inputs"], data["tokens"], data["run_counts"], data["static_check"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -266,12 +313,13 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>On a twelve-case ASSUMED synthetic export batch (three sizes, two walls, SCR and SLWR), <code>build_strength</code> gives a governing U1 of {t['V-STR-UMAX-GOV']:.3f} in {esc(t['V-STR-GOV-CASE'])} at {esc(t['V-STR-GOV-LOC'])}; the hand value is 288 &times; 1.1 / 360 = 0.880 [H, S]. The SCR maximum is {t['V-STR-UMAX-SCR']:.3f} (288 / 360), the wall delta at the R08 reference is {t['V-STR-WT-DELTA']:.3f} % (100 &times; (0.660 &minus; 0.880) / 0.880), the maximum excursion ratio is {t['V-STR-UANG-MAX']:.3f} (|13 &minus; 10| / 10) and the SLWR/SCR touchdown stress-range delta is {t['V-STR-TDR-DELTA-REF']:.3f} % (100 &times; (9 &minus; 12) / 12) [H]. Every token agrees with the hand value to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found two input defects, now fixed. <code>build_strength</code> read a boolean touchdown window as 1 m and raised TypeError for a text or None window or a reference pair that is not text (F1). <code>validate_result</code> raised TypeError for an unhashable result kind, and <code>portable_path</code> for a value that is not text (F2). Each is now ValueError. The package is a post-processor: it validates and tabulates exported values and computes no riser response; U1 is a screening ratio against a study basis, not a code acceptance check.</p>
+<p>On a twelve-case ASSUMED synthetic export batch (three sizes, two walls, SCR and SLWR), <code>build_strength</code> gives a governing U1 of {t['V-STR-UMAX-GOV']:.3f} in {esc(t['V-STR-GOV-CASE'])} at {esc(t['V-STR-GOV-LOC'])}; the hand value is 288 &times; 1.1 / 360 = 0.880 [H, S]. The SCR maximum is {t['V-STR-UMAX-SCR']:.3f} (288 / 360), the wall delta at the R08 reference is {t['V-STR-WT-DELTA']:.3f} % (100 &times; (0.660 &minus; 0.880) / 0.880), the maximum excursion ratio is {t['V-STR-UANG-MAX']:.3f} (|13 &minus; 10| / 10) and the SLWR/SCR touchdown stress-range delta is {t['V-STR-TDR-DELTA-REF']:.3f} % (100 &times; (9 &minus; 12) / 12) [H]. The tests check the exact set of value tokens and their text labels. Numeric tokens agree with the hand values to a relative tolerance of 1e-12 with no absolute allowance [T].</p>
+<p>The code review found two input defects, now fixed. <code>build_strength</code> read a boolean touchdown window as 1 m and raised TypeError for a text or None window or a reference pair that is not text (F1). <code>validate_result</code> raised TypeError for an unhashable result kind, and <code>portable_path</code> for a value that is not text (F2). Each is now ValueError. The two reviewed modules validate and tabulate exports without solving for riser response. U1 screens against the study basis. Code acceptance remains outside the scope of this report.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> reads exported strength and fatigue records, validates them against a JSON schema and cross-field rules, and builds SVG figures, CSV files, tables and value tokens for a twelve-case SCR/SLWR study; it imports no solver interface [S]. This revision covers the core: <code>results_exchange</code> (validation) and <code>riser_strength_runs</code> (U1, tensions, excursions, touchdown ratios and tokens). <code>plotting</code> and <code>riser_configuration_plot</code> are inventoried, not worked; the existing <code>tests/subsea/riser_study/test_riser_study.py</code> checks that every SVG value matches its CSV and source records [T].</p>
+<p>This review covers two modules in <code>{PACKAGE}</code>. <code>results_exchange</code> validates exported strength and fatigue records against a JSON schema and cross-field rules. <code>riser_strength_runs</code> uses strength exports to calculate screening ratios and produce figures, tables and value tokens. Neither module imports a solver interface [S].</p>
+<p>The inventory also lists <code>plotting</code> and <code>riser_configuration_plot</code>. The latter calls the internal static solvers <code>scr_offsets</code> and <code>lazy_wave_offsets</code> at zero offset to draw the SCR and SLWR profiles. This schematic requires no licensed solver run [S, T].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are ASSUMED synthetic exports following the module's own test pattern [H]. They are not a solver result, a riser design or a project case. The screening basis constants are module values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -295,7 +343,8 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s5">5. Worked example</h2>
 <p>Batch: {c['cases']} cases &times; 9 exports = {c['records']} records, of which {c['static']} static and {c['dynamic']} dynamic; all qualified [H, S]. U1 for R08-W1-SCR: functional static outer at 50 m, 210 / 300 = 0.700; extreme static 210 / 360 = 0.583; extreme dynamic outer at 50 m, 288 / 360 = 0.800, the case maximum. With the SLWR scale 1.1 the maximum is 0.880 and with the W2 scale 0.75 it is 0.600 (SCR) and 0.660 (SLWR) [H]. Wall delta at R08: 100 &times; (0.660 &minus; 0.880) / 0.880 = &minus;25.000 % [H]. Minimum effective tension &minus;2 kN in every SCR case, so six cases have compression [H]. Excursion: static at x = 90 m, |11 &minus; 10| / 10 = 0.100; dynamic, max(|8 &minus; 10|, |13 &minus; 10|) / 10 = 0.300 [H]. Touchdown delta at R08-W1: 100 &times; (9 &minus; 12) / 12 = &minus;25.000 % [H]. Static table: software top tension {s['software']} kN against the analytical {s['analytical']} kN, difference {s['difference']} kN ({s['difference_pct']:.3f} %) [H]. <code>validate_result</code> on the uniaxial base record returns the exported maximum 60 / 100 = {data['hand']['uniaxial_utilisation']:.3f} unchanged [H, S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/subsea/riser_study/test_riser_study_inputs_7989.py</code> holds the F1 and F2 tests; it failed on the unfixed code (14 failed, 4 passed). <code>tests/reporting/test_riser_study_module_report.py</code> repeats every token from the equations on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests; it failed before the builder existed (7 failed). The existing <code>tests/subsea/riser_study/test_riser_study.py</code> covers the schema, the semantic rejections, the SVG/CSV/manifest agreement and the dynamic basis [T]. The comparator class is hand arithmetic on synthetic exports; no solver output or second implementation is compared.</p>
+<p><code>tests/subsea/riser_study/test_riser_study_inputs_7989.py</code> holds the F1 and F2 tests; it failed on the unfixed code (14 failed, 4 passed). <code>tests/reporting/test_riser_study_module_report.py</code> checks token names, text and numeric values in the committed <a href="results.json">results.json</a> and a fresh API run. It also checks a byte-identical rebuild and the manifest digests. Before the builder existed, this file recorded 7 failures.</p>
+<p><code>tests/subsea/riser_study/test_riser_study.py</code> checks agreement among the SVG, CSV and manifest rows, verifies source hashes and compares each effective tension profile point with its export. For other figures it checks selected values against the synthetic example. It also tests the schema, semantic rejections and dynamic basis [T]. The hand calculation uses synthetic exports. No licensed solver output or independent implementation was compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Token</th><th>Value</th></tr></thead><tbody>{token_rows}</tbody></table>
 <p class="caption">Table 4. Value tokens of <code>build_strength</code> on the synthetic batch (unit % for the two deltas, kN for the minimum tension).</p>
@@ -321,6 +370,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Extend independent comparisons with source exports to the other plotted quantities and verify the schematic against a reference geometry.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -332,9 +383,11 @@ The [module report](index.html) reviews `results_exchange` and
 `riser_strength_runs` in `{PACKAGE}`. It works a twelve-case synthetic export
 batch by hand (governing U1 0.880, wall delta -25.000 %, excursion ratio 0.300,
 SLWR/SCR touchdown delta -25.000 %) and records two fixed input defects (F1,
-F2) and two open findings. `plotting` and `riser_configuration_plot` are
-inventoried, not worked. The package post-processes exported values; it
-computes no riser response and no code acceptance.
+F2) and two open findings. The two reviewed modules post-process exports
+without solving for riser response or establishing code acceptance.
+The inventory also lists `plotting` and `riser_configuration_plot`.
+The schematic uses internal static solvers at zero offset to draw the
+profiles without a licensed solver run.
 
 Rebuild from the repository root:
 
@@ -346,6 +399,13 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_riser_study_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+Use a fresh directory or an intact copy of this report. The builder refuses
+linked files, unrelated reports and locally edited artifacts.
+
+## Continual improvement
+
+Trace the remaining plotted quantities to their source exports and verify
+the schematic against a reference geometry.
 """
 
 
@@ -353,6 +413,7 @@ def build(output_dir):
     """Write to a nonblank text path (str or PathLike) distinct from the working directory.
 
     Existing components must be directories and each `..` must have an existing parent.
+    Report names must be unused or intact, single-link files from an earlier build.
     """
     # Keep the path as given. Non-strict resolve() can erase a missing
     # component before ".." and redirect writes through a broken link.
@@ -369,19 +430,55 @@ def build(output_dir):
     if output_dir.exists() and (output_dir.samefile(".")
                                 or output_dir.resolve(strict=True) == Path.cwd().resolve(strict=True)):
         raise ValueError("--output-dir cannot be the working directory")
-    data = calculate()
-    output_dir.mkdir(parents=True, exist_ok=True)
-    outputs = {"index.html": render(data), "results.json": json_text(data),
-               "changes.json": json_text(CHANGES), "README.md": README}
-    for name, text in outputs.items():
-        (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
-    manifest = {
+    header = {
         "schema_version": 1,
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
-        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
     }
-    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+    names = ("index.html", "results.json", "changes.json", "README.md")
+    existing = set()
+    for name in (*names, "manifest.json"):
+        try:
+            info = (output_dir / name).lstat()
+        except FileNotFoundError:
+            continue
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError(f"--output-dir requires a single-link regular file for {name}")
+        existing.add(name)
+    if existing:
+        if existing != {*names, "manifest.json"}:
+            raise ValueError("--output-dir contains an incomplete or unrelated report")
+        # Reconstruct the previous manifest from the delivered bytes. Its source
+        # digests belong to the previous revision, not the current checkout.
+        page = (output_dir / "index.html").read_text(encoding="utf-8")
+        sources = dict(re.findall(
+            r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+        previous = {
+            **header, "sources": sources,
+            "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in names},
+        }
+        if (Path(__file__).resolve().relative_to(ROOT).as_posix() not in sources
+                or (output_dir / "manifest.json").read_bytes() != json_text(previous).encode("utf-8")):
+            raise ValueError("--output-dir contains unrelated or edited report files")
+
+    data = calculate()
+    outputs = {"index.html": render(data), "results.json": json_text(data),
+               "changes.json": json_text(CHANGES), "README.md": README}
+    manifest = {
+        **header,
+        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
+        "artifacts": {n: hashlib.sha256(text.encode("utf-8")).hexdigest() for n, text in outputs.items()},
+    }
+    outputs["manifest.json"] = json_text(manifest)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    # Stage on the destination filesystem. Rename replaces even a link inserted
+    # after preflight without opening its target. Publish the manifest last.
+    with tempfile.TemporaryDirectory(dir=output_dir) as directory:
+        staging = Path(directory)
+        for name, text in outputs.items():
+            (staging / name).write_bytes(text.encode("utf-8"))
+        for name in outputs:
+            (staging / name).replace(output_dir / name)
 
 
 def main():

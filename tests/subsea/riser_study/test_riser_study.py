@@ -206,8 +206,23 @@ VALUES = {"V-STR-" + name for name in ("GOV-CASE", "UMAX-GOV", "GOV-LOC", "UMAX-
 
 
 def test_every_svg_value_matches_csv_manifest_and_sources(tmp_path, strength):
+    """Compare all rendered rows and trace each tension profile to its input export."""
     from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
     results = write_cases(tmp_path, strength)
+    # Read the exports before generation. An incorrect mark can propagate to
+    # the SVG, CSV and manifest together while the export digest stays valid.
+    tensions = {}
+    for path in results.rglob("strength.json"):
+        record = json.loads(path.read_text())
+        case, screen = record["case_id"], record["screening"]
+        profiles = {"static": record["effective_tension_kN"]}
+        if screen["dynamic"]:
+            profiles.update(screen["tension_envelope_kN"])
+        for state, values in profiles.items():
+            suffix = "history" if screen["dynamic"] else "equilibrium"
+            series = f"{screen['condition']}:{state}:{suffix}"
+            for arc, tension in zip(record["arc_length_m"], values, strict=True):
+                tensions[path.relative_to(tmp_path).as_posix(), case, series, arc] = tension
     out = tmp_path / "figures"
     manifest = build_strength(results, out, reference_pair="R08-W1", touchdown_window_m=50)
     expected = FIGURES | TABLES
@@ -227,6 +242,9 @@ def test_every_svg_value_matches_csv_manifest_and_sources(tmp_path, strength):
         for mark, row in zip(marks, rows):
             assert float(mark.attrib["data-x"]) == row["x"]
             assert float(mark.attrib["data-y"]) == row["y"]
+            if artifact["id"].startswith("FIG-STR-TEFF-") and row["case_id"]:
+                key = row["source_file"], row["case_id"], row["series"], row["x"]
+                assert row["y"] == tensions.pop(key), key
             # Check actual geometry, not only embedded metadata.
             panel = next(p for p in svg.findall('.//s:g[@data-panel]', NS)
                          if mark in p.findall('.//s:circle[@data-row]', NS))
@@ -237,6 +255,7 @@ def test_every_svg_value_matches_csv_manifest_and_sources(tmp_path, strength):
             assert float(mark.attrib["cy"]) == pytest.approx(
                 float(axes["data-y-origin"]) + row["y"] * float(axes["data-y-scale"]), abs=1e-6)
         assert "stroke-dasharray" in (out / artifact["file"]).read_text()
+    assert not tensions, "missing effective tension marks"
     tokens = {r["id"]: r for r in json.loads((out / "tokens.json").read_text())}
     assert tokens["V-STR-GOV-CASE"]["value"] == "R08-W1-SLWR"
     assert tokens["V-STR-UMAX-GOV"]["value"] == pytest.approx(288*1.1/360)
