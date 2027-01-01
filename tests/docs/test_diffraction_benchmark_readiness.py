@@ -80,15 +80,20 @@ def test_readiness_is_not_promoted_while_any_check_is_unconfirmed(record):
 
 
 def test_acceptance_table_matches_public_check_dispositions(record):
-    """The human acceptance table must not contradict the public record."""
-    rows = [
-        line.split("|") for line in NOTE.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| `")
-    ]
-    keys = [row[1].strip().strip("`") for row in rows]
-    assert len(keys) == len(set(keys)), "Duplicate acceptance checks"
-    assert {key: row[2].strip() for key, row in zip(keys, rows)} == record["checks"]
-    assert all(row[3].strip() for row in rows), "Missing private evidence requirement"
+    """Only the check keys and string dispositions in the JSON may appear here."""
+    note = NOTE.read_text(encoding="utf-8")
+    table = note.split("## Acceptance record", 1)[1].split("\n## ", 1)[0]
+    expected = ["| Check key | Disposition |", "| --- | --- |"]
+    expected.extend(f"| `{key}` | {status} |" for key, status in record["checks"].items())
+    assert table.strip().splitlines() == expected, "Keep inspection findings private"
+
+    assert "Found:" not in note, "Keep findings out of the evidence requirements"
+    for key in REQUIRED_CHECKS:
+        prefix = f"- `{key}` "
+        assert any(
+            line.startswith(prefix) and line.removeprefix(prefix).strip()
+            for line in note.splitlines()
+        ), f"Missing private evidence requirement for {key}"
 
 
 def test_pack_routes_unverified_u5_to_the_acceptance_record():
