@@ -30,6 +30,8 @@ import numpy as np
 from scipy.linalg import eig
 from scipy.optimize import fsolve
 
+from digitalmodel.floating_wind.iea15_orcaflex_spec import _expand, _radiation_rows
+
 KILO = 1000.0
 # Span, as a fraction of the line length, below which a line is solved as a
 # vertical elastic bar; fsolve stalls on the catenary for a span of 1e-11 m.
@@ -377,16 +379,17 @@ def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
 def added_mass_function(data: dict, rho: float):
     """Return A(omega) -> 6x6 (SI) from generator_data.yml, linear in omega.
 
-    Rows hold 11, 33, 55, 15 and 66; 22, 44 and 24 follow three-fold symmetry.
+    Full source matrices use the same upper triangle as the emitted vessel.
     The zero-frequency matrix closes the table below its lowest frequency.
     """
-    from digitalmodel.floating_wind.iea15_orcaflex_spec import _expand
-
     hydro = data["hydrodynamics"]
-    rows = hydro["radiation_by_period_nondimensional"]["value"]
+    rows = _radiation_rows(hydro)
     zero = np.array(hydro["added_mass_zero_frequency_nondimensional"]["value"])
     omegas = [0.0] + [2 * math.pi / r[0] for r in rows]
-    mats = [zero] + [np.array(_expand(r)[0]) for r in rows]
+    mats = [zero]
+    for row in rows:
+        mass = np.asarray(_expand(row)[0])
+        mats.append(np.triu(mass) + np.triu(mass, 1).T)
     order = np.argsort(omegas)
     omegas = np.array(omegas)[order]
     mats = np.array(mats)[order]
@@ -424,12 +427,10 @@ def check_spec_radiation(model: Model, data: dict, rtol: float = 1e-9) -> None:
     round-off only). Damping is not used by the period calculation and is not
     compared.
     """
-    from digitalmodel.floating_wind.iea15_orcaflex_spec import _expand
-
     hydro = data["hydrodynamics"]
     expected = {0.0: model.rho * np.array(
         hydro["added_mass_infinite_frequency_nondimensional"]["value"])}
-    for row in hydro["radiation_by_period_nondimensional"]["value"]:
+    for row in _radiation_rows(hydro):
         expected[row[0]] = model.rho * np.array(_expand(row)[0])
     actual = list(model.radiation_added_mass)
     periods = sorted(expected)
@@ -498,7 +499,7 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         def added(omega: float) -> np.ndarray:
             return a_inf
     else:
-        rows = data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"]
+        rows = _radiation_rows(data["hydrodynamics"])
         if not rows:
             raise ValueError("natural periods require finite-frequency radiation rows")
         shortest = min(row[0] for row in rows)

@@ -371,3 +371,17 @@ def test_nonfinite_thrust_inputs_rejected(spec_dict, value):
             probe["rotor_thrust"][key][index] = value
         with pytest.raises(ValidationError):
             FowtSpec(**probe)
+
+
+@pytest.mark.parametrize("edit", ["position", "wave_load"])
+def test_repeat_generation_revalidates_domain_edits(spec_dict, tmp_path, edit):
+    generator = ModularModelGenerator.from_spec(ProjectInputSpec(**spec_dict))
+    generator._run_routers()
+    hull = generator.spec.fowt.hull
+    if edit == "position":
+        hull.initial_position[0] = float("nan")
+    else:
+        hull.include_wave_load_first_order = True
+    with pytest.raises(ValidationError):
+        generator.generate(tmp_path)
+    assert not list(tmp_path.iterdir())

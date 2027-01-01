@@ -62,7 +62,7 @@ def plot_damage_histogram(damage_result: pd.DataFrame, ax=None, **kwargs):
     ----------
     damage_result : pd.DataFrame
         Output of miner_damage() with 'stress_range' and 'damage' columns.
-        Uses 'total_damage' metadata when present, otherwise sums bin damage.
+        Uses 'total_damage' metadata when present, otherwise requires complete bin damage.
     ax : matplotlib.axes.Axes, optional
         Axes to plot on. Created if None.
 
@@ -70,6 +70,8 @@ def plot_damage_histogram(damage_result: pd.DataFrame, ax=None, **kwargs):
     -------
     matplotlib.axes.Axes
     """
+    if "total_damage" not in damage_result.attrs and damage_result["damage"].isna().any():
+        raise ValueError("Missing bin damage prevents calculation of total damage")
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5))
 

@@ -114,7 +114,7 @@ def tieback_stats_segmented(
             by_fluid.setdefault(p.fluid_type, []).append(p.tieback_distance_km)
 
         # Segment by region
-        if p.region is not None:
+        if isinstance(p.region, str):
             by_region.setdefault(p.region, []).append(p.tieback_distance_km)
 
     return {

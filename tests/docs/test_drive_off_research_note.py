@@ -111,3 +111,26 @@ def test_invented_symbol_is_rejected(note):
     next(r for r in broken["code_mapping"] if r["status"] == "present")["symbol"] = "invented_symbol"
     with pytest.raises(AssertionError, match="Unknown mapped symbol: invented_symbol"):
         validate_code_mapping(broken)
+
+
+def test_disconnect_checks_distinguish_the_two_sources(note):
+    paragraph = next(line for line in note[1].splitlines() if "ABS 2015 [R1], slide 5" in line)
+    abs_checks, liu = paragraph.split("Liu et al.")
+    assert "conductor bending stress" in abs_checks and "moonpool contact" in abs_checks
+    assert "structural casing bending moment" in liu and "omits moonpool contact" in liu
+
+
+def test_thruster_time_loss_denominator(note):
+    paragraph = next(line for line in note[1].splitlines() if "71.2 %" in line)
+    assert "Table 5" in paragraph and "74 of 104" in paragraph
+    assert "105" in paragraph and "114" in paragraph
+    assert f"{100 * 74 / 104:.1f} %" in paragraph
+
+
+def test_yellow_mapping_names_the_two_outputs(note):
+    data, text = note
+    row = next(r for r in data["code_mapping"] if r["element"] == "Yellow time")
+    assert row.get("symbol") == "watch_circles"
+    assert row["path"] == "src/digitalmodel/drilling_riser/operations_events.py"
+    line = next(line for line in text.splitlines() if line.startswith("| Yellow time"))
+    assert all(key in line for key in ("drift_off_screen", "yellow_time_s", "yellow_offset_m"))

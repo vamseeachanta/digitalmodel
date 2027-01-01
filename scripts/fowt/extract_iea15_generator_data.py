@@ -22,6 +22,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 COMMIT = "e4993d63de10f165389534461dd544006750fe60"
@@ -94,7 +95,7 @@ def read_hst(path: Path) -> list[list[float]]:
     return matrix
 
 
-def read_wamit1(path: Path) -> tuple[list, list, list]:
+def read_wamit1(path: Path) -> tuple[list, list, list, dict]:
     """Return zero-frequency, infinite-frequency and per-period values.
 
     WAMIT convention: period -1 is zero frequency and period 0 is infinite
@@ -114,11 +115,33 @@ def read_wamit1(path: Path) -> tuple[list, list, list]:
     zero = blocks.pop(-1.0)["a"]
     infinite = blocks.pop(0.0)["a"]
     rows = []
+    screened = {
+        "columns": ["period s", "added mass", "damping"],
+        "unit": "A/(rho L^k); B/(rho omega L^k); L=1 m",
+        "source": src("wamit1", "all 18 supplied entries per positive period, before mirroring"),
+        "excluded_reciprocity_s": [],
+        "excluded_damping_s": [],
+        "value": [],
+    }
     for period in sorted(blocks):
         a, b = blocks[period]["a"], blocks[period]["b"]
         rows.append([period, a[0][0], a[2][2], a[4][4], a[0][4], a[5][5],
                      b[0][0], b[2][2], b[4][4], b[0][4], b[5][5]])
-    return zero, infinite, rows
+        # Match the OrcaFlex router's dimensional test at the reference density.
+        # Check both directions before using the upper triangle for passivity.
+        mass = 1.025 * np.asarray(a)
+        damping = (1.025 * math.tau / period) * np.asarray(b)
+        for matrix in (mass, damping):
+            scale = np.sqrt(np.abs(matrix.diagonal()))
+            if np.any(np.abs(matrix - matrix.T) > 0.01 * np.outer(scale, scale) + 1e-9):
+                screened["excluded_reciprocity_s"].append(period)
+                break
+        else:
+            if np.linalg.eigvalsh(damping, UPLO="U")[0] < 0:
+                screened["excluded_damping_s"].append(period)
+            else:
+                screened["value"].append([period, a, b])
+    return zero, infinite, rows, screened
 
 
 def read_matrix_after(path: Path, label: str) -> list[list[float]]:
@@ -151,7 +174,7 @@ def build(raw: Path) -> dict:
     total_mass = math.fsum(float(r[1]) for r in parts)
     combined = [math.fsum(float(r[1]) * float(r[c]) for r in parts) / total_mass
                 for c in (2, 3, 4)]
-    zero, infinite, rows = read_wamit1(names["wamit1"])
+    zero, infinite, rows, screened = read_wamit1(names["wamit1"])
     hst = read_hst(names["hst"])
     nms = "Nacelle Mass Properties"
     ov = "Overview"
@@ -257,6 +280,7 @@ def build(raw: Path) -> dict:
                 "value": rows,
                 "source": src("wamit1", "positive-period rows, entries 11,33,55,15,66"),
             },
+            "screened_radiation_nondimensional": screened,
             "additional_quadratic_damping": item(
                 read_matrix_after(names["hydrodyn"], "AddBQuad"),
                 "N/(m/s)^2 translation; N m/(rad/s)^2 rotation; coupled as given",

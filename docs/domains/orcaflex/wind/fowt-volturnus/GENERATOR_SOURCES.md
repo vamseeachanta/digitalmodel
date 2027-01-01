@@ -27,11 +27,18 @@ from `https://raw.githubusercontent.com/IEAWindTask37/IEA-15-240-RWT/<revision>/
 - `OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi_HydroDyn.dat`:
   `WAMITULEN`, `PtfmVol0` and the additional quadratic damping matrix `AddBQuad`.
 
-The finite-frequency radiation table is a diagnostic subset: the source supplies
-18 matrix entries per period, while the export retains only entries 11, 33, 55,
-15 and 66 for each of added mass and damping. Sway, roll and other coupling
-entries are omitted. Omitted entries must not be treated as zero; complete
-matrices must be read from the pinned source before use in a full model.
+The five-entry table remains a diagnostic subset. The generator uses
+`screened_radiation_nondimensional`, which retains both directions of all
+18 supplied entries per matrix. At 1.025 t/m³ the extractor checks each
+dimensional reciprocal pair against 1 % of the geometric mean of the absolute
+diagonals plus 1e-9 in entry units. Of 100 finite periods, 55 fail this check
+(142 pairs). For example, at 1.444411 s the source gives nondimensional
+B15 = 742.8157 and B51 = −9.45554. The period also has negative yaw damping.
+
+Two more periods (2.731821 and 2.792528 s) give a negative damping eigenvalue
+when the upper triangle is mirrored. The export lists excluded periods by
+reason. The 43 retained periods span 2.371015 to 13.96263 s with gaps.
+Dynamic response across the gaps is not established.
 
 The extractor verifies all four inputs against expected SHA-256 digests at the
 pinned revision before parsing any values. A mismatch rejects extraction.

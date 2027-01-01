@@ -267,3 +267,15 @@ def test_wamit_source_distinguishes_limiting_added_mass(data):
     count = len(data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"])
     assert f"added mass at zero, infinite and {count} finite frequencies" in note
     assert f"radiation damping only at the {count} finite frequencies" in note
+
+
+def test_screened_periods_account_for_every_source_period(data):
+    hydro = data["hydrodynamics"]
+    screened = hydro["screened_radiation_nondimensional"]
+    rejected = screened["excluded_reciprocity_s"]
+    assert len(rejected) == 55 and 1.444411 in rejected
+    assert screened["excluded_damping_s"] == [2.731821, 2.792528]
+    retained = [row[0] for row in screened["value"]]
+    assert sorted(retained + rejected + screened["excluded_damping_s"]) == [
+        row[0] for row in hydro["radiation_by_period_nondimensional"]["value"]
+    ]

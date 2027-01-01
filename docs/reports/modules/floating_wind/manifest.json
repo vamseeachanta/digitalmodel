@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ca4298ea8cbe1de3b97cede16ac66b3d2a24587b34e9a9db662a9f661f85d62d",
     "changes.json": "c5eb094401429cda460a3fff49c83e20eaf6092ee42bb75c627055292ce3afdf",
-    "index.html": "c641fab1c948a2c8f98f3e92b97d643de7893648d6c6ed137525ecfba199bf79",
+    "index.html": "bcfb2ad390af966f7c0d1cd1683901b4e6122c55ce400e7335d9f997a70dcdbd",
     "results.json": "5dae53716fd7387f1f1bea24ef860f12253a07105cfc0b7f71720743297440e3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -27,9 +27,9 @@
     "src/digitalmodel/floating_wind/economics_workflow.py": "c237490bfbd5852e08f8aeb38fc7f678cea77802ab3ee9de0c78a454e9dedd6b",
     "src/digitalmodel/floating_wind/floaters.py": "09e2963a79b6faa1fd0208229e1144f22977b9b4db47a3158394b40e4012e621",
     "src/digitalmodel/floating_wind/fowt_flexible_body.py": "0af5625cdc7502b308a49443e4b4b116169e3661196fec8bb70f667f617241c1",
-    "src/digitalmodel/floating_wind/fowt_static_checks.py": "c64795d80557a18a2478307289e72cfcc9a734953438e3ee5962b9019839578d",
+    "src/digitalmodel/floating_wind/fowt_static_checks.py": "92a1269a1e0b79e7e15722578b404fe4be10968c941c3b5d7c344266cf5bc4a8",
     "src/digitalmodel/floating_wind/iea15_mass_basis.py": "8b1688871fbf7643fbd6f742f93038e7dc4ce5b31b193a1071b8a63ea7df7dbf",
-    "src/digitalmodel/floating_wind/iea15_orcaflex_spec.py": "5cdfe4999437beeb9e9893aecc381eb8d69a070a659d70889c5946ee9fcda328",
+    "src/digitalmodel/floating_wind/iea15_orcaflex_spec.py": "9c92a7b6c6019e2ac43fade12180de8649d56e8c7e0ece0aafaf2bec2c651bf4",
     "src/digitalmodel/floating_wind/iti_barge_orcaflex_spec.py": "6aa87c6911c3a4e93e07b1ec730d39681dd8ef6bcffe7df6e27f2dba63ad78e5",
     "src/digitalmodel/floating_wind/mit_nrel_tlp_orcaflex_spec.py": "6967a671848f7930cceb5fa00bb2a48c5dbed72816c6871d6d9d9a81440c809d",
     "src/digitalmodel/floating_wind/oc3_orcaflex_spec.py": "6bc37c5670b7fbc7944085fc5b1ecb6edaa7fd1adef3bc8896cd4716f2828260",

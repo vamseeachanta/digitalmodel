@@ -108,6 +108,9 @@ def build_results(basis: dict, data: dict) -> dict:
         "qualification": {
             "readiness": basis["qualification"]["readiness"],
             "use_for_analysis": basis["qualification"]["use_for_analysis"],
+            "radiation": "43 of 100 finite periods retained. All four modal added masses "
+                         "interpolate between zero frequency and the 13.96263 s sample. "
+                         "Dynamic response across excluded periods is not established.",
             "natural_periods": "The system inertia, and so the pitch and yaw periods "
                                "and, through coupling, the surge period, uses the adopted tower-top reading of the RNA "
                                "inertia tensor, which is assumed: the published tensors "

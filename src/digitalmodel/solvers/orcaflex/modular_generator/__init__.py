@@ -47,6 +47,7 @@ from .post_validator import (
 )
 from .routers.fowt_router import FowtRouter
 from .routers.mooring_router import MooringRouter
+from .schema.fowt import FowtSpec
 from .schema.generic import GenericModel
 
 logger = logging.getLogger(__name__)
@@ -190,7 +191,9 @@ class ModularModelGenerator:
             # FOWT input excludes a user-supplied generic model. Rebuild its
             # derived objects on each call, retaining the engineering source
             # for repeat generation and subsequent domain edits.
-            generic = GenericModel(**FowtRouter().route(self.spec.fowt))
+            # Validate a plain snapshot so in-place edits to nested lists are checked too.
+            current = FowtSpec.model_validate(self.spec.fowt.model_dump(round_trip=True))
+            generic = GenericModel(**FowtRouter().route(current))
             self.spec = self.spec.model_copy(update={"generic": generic})
             return
 

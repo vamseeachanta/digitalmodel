@@ -5,7 +5,7 @@
 import builtins
 import importlib
 from dataclasses import FrozenInstanceError
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import atan2, degrees, hypot
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -111,12 +111,25 @@ def test_missing_transitive_dependency_is_not_misreported(monkeypatch):
     assert error.value.name == "netCDF4"
 
 
-@pytest.mark.parametrize(("completed", "longitude"), [(23, 4.0), (24, float("nan"))])
-def test_incomplete_or_nonfinite_backend_result_is_rejected(monkeypatch, completed, longitude):
+@pytest.mark.parametrize("duration, step, expected, completed, elapsed, longitude", [
+    (21600, 900, 24, 23, 20700, 4.0),
+    (21600, 900, 24, 24, 21600, float("nan")),
+    # OpenDrift 1.14.7 truncates 900.3 / 300.1 to two steps.
+    (900.3, 300.1, 2, 2, 600.2, 4.0),
+    (3600, 450, 9, 9, 4050, 4.0),
+    (21600, 900, 24, 24, 20700, 4.0),
+])
+def test_incomplete_or_nonfinite_backend_result_is_rejected(
+    monkeypatch, duration, step, expected, completed, elapsed, longitude,
+):
     from digitalmodel.data_systems.drift_trajectory import run_constant_drift
 
-    model = Mock(steps_calculation=completed, expected_steps_calculation=24)
-    model.result.isel.return_value = SimpleNamespace(lon=longitude, lat=60.0)
+    sample = case(duration_s=duration, time_step_s=step)
+    model = Mock(steps_calculation=completed, expected_steps_calculation=expected)
+    time = sample.release_time + timedelta(seconds=elapsed)
+    model.result.isel.return_value = SimpleNamespace(
+        lon=longitude, lat=60.0, time=SimpleNamespace(values=time)
+    )
     original_import = builtins.__import__
 
     def backend(name, *args, **kwargs):
@@ -128,7 +141,15 @@ def test_incomplete_or_nonfinite_backend_result_is_rejected(monkeypatch, complet
 
     monkeypatch.setattr(builtins, "__import__", backend)
     with pytest.raises(RuntimeError, match="complete|finite"):
-        run_constant_drift(case())
+        run_constant_drift(sample)
+
+
+def test_unrepresentable_step_is_rejected_before_running():
+    from digitalmodel.data_systems.drift_trajectory import run_constant_drift
+
+    # Seven rounded timesteps end two microseconds early. OpenDrift runs eight.
+    with pytest.raises(ValueError, match="microsecond"):
+        run_constant_drift(case(duration_s=3600, time_step_s=3600 / 7))
 
 
 def test_opendrift_constant_forcing_matches_hand_displacement(record_property):

@@ -51,7 +51,7 @@ code_mapping:
 - {"element": "Riser top-force feedback", "status": "absent"}
 - {"element": "Quasi-static limit check", "status": "present", "path": "src/digitalmodel/drilling_riser/drift_off.py", "symbol": "watch_circle_limit"}
 - {"element": "Point of disconnect and red time", "status": "present", "path": "src/digitalmodel/drilling_riser/drift_off.py", "symbol": "drift_off_screen"}
-- {"element": "Yellow time", "status": "absent"}
+- {"element": "Yellow time", "status": "present", "path": "src/digitalmodel/drilling_riser/operations_events.py", "symbol": "watch_circles"}
 - {"element": "Screening qualification", "status": "present", "path": "src/digitalmodel/drilling_riser/drift_off.py", "symbol": "SCREENING_DISCLAIMER"}
 - {"element": "2017 worked example", "status": "present", "path": "tests/drilling_riser/test_drive_off_worked_example.py", "symbol": "test_reproduce_drive_off_worked_example"}
 - {"element": "Constructed drift-off benchmark", "status": "present", "path": "tests/drilling_riser/test_drift_off_constructed_benchmark.py", "symbol": "test_kinematics_constructed_benchmark_not_a_reproduction"}
