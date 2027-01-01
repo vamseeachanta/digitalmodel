@@ -60,7 +60,7 @@ class LateralBuckling:
         return cbc.get_friction_force(cfg)
 
     def get_lateral_buckling(self, cfg):
-        """Solve a positive-length route (m) with finite depth and temperature.
+        """Solve a single pipe on a positive-length route (m).
 
         Each profile pairs fractions spanning [0, 1] with equally many real
         values (ft or differential degrees C), one value per distance. Areas,
@@ -72,6 +72,9 @@ class LateralBuckling:
         """
         pipe = cfg["pipeline"]
         pipe.pop("lateral_buckling", None)
+        # The expansion model has no load transfer law between pipes.
+        if len(pipe["crossection"]) != 1 or len(pipe["pipe_properties"]) != 1:
+            raise ValueError("lateral buckling requires a single pipe")
         length = _v.positive("length", pipe["length"]) / 0.0254
         section = pipe["crossection"][0]
         # Different fractions can represent exactly the same distance in inches.
@@ -125,8 +128,14 @@ class LateralBuckling:
         return df
 
     def calculateLateralBuckling(self, cfg, lateral_buckling_df):
-        """Check a finite force profile with positive A, I, E and radius and nonnegative friction."""
+        """Check a single pipe with a finite force profile as in `_force_profile`.
+
+        A, I, E and radius must be finite and positive. Lateral friction
+        must be finite and nonnegative.
+        """
         pipe = cfg["pipeline"]
+        if len(pipe["pipe_properties"]) != 1:
+            raise ValueError("lateral buckling requires a single pipe")
         props = pipe["pipe_properties"][0]
         A = _v.positive("A", props["section"]["A"])
         E = _v.positive("E", props["material"]["E"])
@@ -182,8 +191,9 @@ class LateralBuckling:
 
         Compression is negative. Both end friction lines bound the restrained
         force from below. Where they meet above it the expansion zones overlap.
-        Stations increase from zero. Restrained forces are signed. Axial
-        resistance per length and imposed end tensions are nonnegative.
+        Provide at least two strictly increasing distances starting at zero
+        and one signed restrained force per station. Axial resistance per
+        length and imposed end tensions are nonnegative.
         All inputs are finite. The envelope must reproduce both end loads
         and transfer no more than the available friction on each interval.
         """
@@ -210,14 +220,13 @@ class LateralBuckling:
         force = np.maximum.reduce([left, middle, right])
         if force[0] != hot[0] or force[-1] != cold[-1]:
             raise ValueError("expansion cannot satisfy the prescribed start and end tensions")
-        # The envelope is linear between successive vertices, including
-        # crossings inside a mesh interval. Excess demand needs a slip-zone
-        # solution that the two end lines cannot provide.
-        available = friction * np.diff(stations)
-        # Adjacent representable stations can differ by a single rounding
-        # step in force. Account for rounding at each end before subtraction.
-        rounding = np.finfo(float).eps * np.abs(force)
-        if not within_limit_each(np.abs(np.diff(force)), available + rounding[:-1] + rounding[1:]).all():
+        # End lines have slopes +/- friction by construction. Only a steeper
+        # restrained segment can require interior slip. Its gaps to both end
+        # lines then change in the same direction, so if it governs anywhere
+        # in the interval it must govern at one of the original endpoints.
+        active = restrained > np.maximum(hot, cold)
+        transferable = within_limit_each(np.abs(np.diff(restrained)), friction * np.diff(x))
+        if np.any((active[:-1] | active[1:]) & ~transferable):
             raise ValueError("force change exceeds axial friction between stations")
         # First station leaving the hot line and last leaving the cold line.
         start = np.flatnonzero(~np.isclose(left, force, rtol=1e-12))

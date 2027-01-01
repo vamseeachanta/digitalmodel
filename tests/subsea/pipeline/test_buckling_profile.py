@@ -1,12 +1,14 @@
 """Synthetic equilibrium checks in inches, lbf and psi unless noted."""
 
 import math
+from copy import deepcopy
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
+from digitalmodel.subsea.pipeline.calculations.pipe_properties import calculate_section_properties
 from digitalmodel.subsea.pipeline.lateral_buckling import LateralBuckling
 from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
 
@@ -68,6 +70,60 @@ def test_friction_needs_contact(solver):
 def solve(pipe):
     df = LateralBuckling().get_lateral_buckling({"pipeline": pipe})
     return pipe["lateral_buckling"], df
+
+
+@pytest.mark.parametrize("entry", ["route", "restraint", "verdict"])
+def test_buckling_rejects_multi_pipe_system(entry):
+    pipe = pipeline()
+    _, df = solve(pipe)
+    pipe["length"] = 5000
+    for key in ("crossection", "pipe_properties"):
+        pipe[key].append(deepcopy(pipe[key][0]))
+    outer, inner = pipe["pipe_properties"]
+    outer["section"] = calculate_section_properties(14, 13)
+    inner["section"] = calculate_section_properties(10, 8.75)
+    system = pipe["system_properties"]
+    system["A"] = outer["section"]["A"] + inner["section"]["A"]
+    system["EA"] = 30e6 * system["A"]
+    system["mass"]["water"]["with_internal_fluid"] = 5.629243161380782
+    pipe["soil"]["lateral_breakout_friction_coeff"] = 0.5
+    cfg = {"pipeline": pipe}
+    solver = LateralBuckling()
+    pipe["friction_force"] = solver.get_friction_force(cfg)
+    # Common expansion would give 3600 * (21.20575 + 18.40777) = 142609 lbf.
+    # Using only the outer pipe gives 76341 lbf, below the 112585 lbf limit.
+    with pytest.raises(ValueError, match="single pipe"):
+        if entry == "route":
+            solve(pipe)
+        elif entry == "restraint":
+            CommonBucklingCaculations().get_longitudinal_force_fully_restrained(cfg, df)
+        else:
+            solver.calculateLateralBuckling(cfg, df)
+    if entry == "route":
+        assert "lateral_buckling" not in pipe
+
+
+def test_adjacent_stations_on_tensioned_friction_line():
+    pipe = pipeline()
+    pipe["length"] = np.int32(8000)
+    pipe["tension"] = {"unit": "kip", "start": np.int32(100), "end": 0}
+    pipe["soil"]["axial_breakout_friction_coeff"] = 0.26
+    pipe["friction_force"] = LateralBuckling().get_friction_force({"pipeline": pipe})
+    temperature = pipe["crossection"][0]["temperature"]
+    temperature["temperature"] = np.full(11, 20, dtype=np.int32)
+    temperature["length_factor"] = [i / 10 for i in range(11)]
+    expected, _ = solve(pipe)
+    temperature["length_factor"] = [i * 0.1 for i in range(11)]
+    result, df = solve(pipe)
+    # The end lines meet at (1.3 * 8000 / 0.0254 - 100000) / 2 = 154724 lbf
+    # compression. Restraint caps it at 30e6 * 20 * 12e-6 * 20 = 144000 lbf.
+    assert result == expected
+    assert result["peak_compression_kip"] == pytest.approx(144)
+    assert result["min_critical_buckling_load"] == pytest.approx(-120000)
+    assert result["lateral_buckling_check"] == "Fail"
+    adjacent = df.loc[np.isclose(df.length_factor, 0.3)]
+    assert len(adjacent) == 2
+    np.testing.assert_allclose(adjacent.effective_axial_force, 100000 - 1.3 * adjacent.length)
 
 
 def test_cooling_interval_requires_interior_slip():

@@ -214,11 +214,14 @@ class CommonBucklingCaculations:
 
         Adds ``longitudinal_force_fully_restrained`` (S0) and
         ``true_wall_force_fully_restrained`` (stress times steel area).
-        The two areas and E must be positive. Pressures, differential
-        temperature, lay tension, Poisson ratio and expansion coefficient
-        are signed. All scalars and column entries must be finite reals.
+        A single pipe is required. Its two areas and E must be positive.
+        Pressures, differential temperature, lay tension, Poisson ratio
+        and expansion coefficient are signed. All scalars and column
+        entries must be finite reals.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
+        if len(pipe_properties) != 1:
+            raise ValueError("fully restrained force requires a single pipe")
         section = pipe_properties[0]["section"]
         material = pipe_properties[0]["material"]
         A = _v.positive("A", section["A"])
