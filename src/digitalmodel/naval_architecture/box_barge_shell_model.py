@@ -17,8 +17,30 @@ closed rings of two-node beams on the ring nodes of one station, one beam per
 ring segment, web normal to its plate: vertical on deck and bottom (beam
 orientation global z, set ``FRAMEn_DB``), horizontal on the sides (global y,
 set ``FRAMEn_SIDES``). Frames are not continuous along the length, so the hull
-girder section leaves them out. Every member is concentric with the plate
-midline; plate-stiffener eccentricity is not modelled yet.
+girder section leaves them out. By default every member is concentric with
+the plate midline.
+
+With ``offset_longitudinals`` the longitudinals sit against the plate face,
+web pointing inward: the bar axis is half the plate thickness plus half the
+web height from the plate midline, and the nodes stay on the midline. The
+CalculiX deck carries this as OFFSET1 on each bar's *BEAM SECTION (CalculiX
+2.22 manual, 7.3: 0.5 puts the reference line on the positive surface of the
+beam), in web heights: 0.5 + t_plate / (2 h), positive on deck and starboard,
+negative on bottom and port, where the 1-direction points from the web to the
+plate or away from it. The hull girder section moves each deck and bottom bar
+centroid the same way; a side bar moves across, so its height stays.
+
+With ``offset_frames`` the frame webs sit against the plate face in the same
+way. Each ring is then split into four sets by plate, ``FRAMEn_DECK``,
+``FRAMEn_BOTTOM``, ``FRAMEn_STBD`` and ``FRAMEn_PORT``, because OFFSET1 is one
+value per *BEAM SECTION and its sign follows the plate: 0.5 + t_plate / (2 h)
+on deck and starboard, the negative on bottom and port. At the four hull
+corners the offset deck or bottom web and the offset side web overlap by
+about half a web height; the model does not trim them. A model with both
+longitudinals and frames takes one convention: both offset or neither, and
+a mix is refused. The MYSTRAN deck refuses any offset member because MYSTRAN
+does not support CBAR offsets (MYSTRAN ``dev_docs/bdf_card_compatibility.md``,
+CBAR row; MYSTRAN issue 42).
 
 Loads are the net weight minus buoyancy of the ``LoadStrip`` list used by
 ``still_water_from_strips`` (Barrass and Derrett, 6th ed., ch. 51). Each
@@ -182,6 +204,8 @@ class BoxBargeShellInput:
     strips: tuple[LoadStrip, ...]
     longitudinals: tuple[FlatBarLongitudinal | SideFlatBarLongitudinal, ...] = ()
     frames: tuple[FlatBarTransverseFrame, ...] = ()
+    offset_longitudinals: bool = False
+    offset_frames: bool = False
 
     def __post_init__(self) -> None:
         positive = (
@@ -201,6 +225,18 @@ class BoxBargeShellInput:
             bar.check(self.breadth_m, self.depth_m)
         for frame in self.frames:
             frame.check(self.length_m, self.breadth_m, self.depth_m)
+        if type(self.offset_longitudinals) is not bool:
+            raise ValueError("offset_longitudinals must be True or False")
+        if type(self.offset_frames) is not bool:
+            raise ValueError("offset_frames must be True or False")
+        if self.offset_frames and not self.frames:
+            raise ValueError("offset_frames needs at least one frame")
+        if self.longitudinals and self.frames and (
+                self.offset_longitudinals != self.offset_frames):
+            raise ValueError(
+                "a mix of offset and concentric members is refused: set offset_longitudinals "
+                "and offset_frames alike when the model has longitudinals and frames"
+            )
 
 
 @dataclass
@@ -223,6 +259,41 @@ class BoxBargeShellModel:
     # set name -> (web height m, web thickness m, beam 1-direction), in writing order
     beam_sections: dict[str, tuple[float, float, tuple[float, float, float]]] = field(
         default_factory=dict)
+    # set name -> CalculiX OFFSET1 in web heights; empty for a concentric model
+    beam_offsets: dict[str, float] = field(default_factory=dict)
+
+
+def longitudinal_offset(barge: BoxBargeShellInput,
+                        bar: FlatBarLongitudinal | SideFlatBarLongitudinal) -> float:
+    """OFFSET1 of a bar against its plate face: the plate midline from the bar axis, in web heights.
+
+    Signed along the bar's 1-direction (global z for deck and bottom bars,
+    global y for side bars): the web points away from the plate, inward.
+    """
+    if isinstance(bar, SideFlatBarLongitudinal):
+        t_plate, sign = barge.side_thickness_m, 1.0 if bar.side == "STARBOARD" else -1.0
+    elif bar.plate == "DECK":
+        t_plate, sign = barge.deck_thickness_m, 1.0
+    else:
+        t_plate, sign = barge.bottom_thickness_m, -1.0
+    return sign * (0.5 + t_plate / (2.0 * bar.height_m))
+
+
+def frame_offset(barge: BoxBargeShellInput, frame: FlatBarTransverseFrame,
+                 part: str) -> float:
+    """OFFSET1 of a frame web against the plate ``part`` (DECK, BOTTOM, STBD or PORT).
+
+    Same convention as ``longitudinal_offset``: the plate midline from the web
+    axis in web heights, along global z on deck and bottom and global y on the
+    sides; positive on deck and starboard, negative on bottom and port.
+    """
+    t_plate, sign = {
+        "DECK": (barge.deck_thickness_m, 1.0),
+        "BOTTOM": (barge.bottom_thickness_m, -1.0),
+        "STBD": (barge.side_thickness_m, 1.0),
+        "PORT": (barge.side_thickness_m, -1.0),
+    }[part]
+    return sign * (0.5 + t_plate / (2.0 * frame.height_m))
 
 
 def _stations(length: float, strips, n_x: int) -> np.ndarray:
@@ -314,7 +385,7 @@ def build_box_barge_shell_model(
     nodes_arr = np.array(nodes, dtype=float)
 
     # Longitudinals: one beam per station interval along the bar's ring node.
-    beams, beam_sets, beam_sections = [], {}, {}
+    beams, beam_sets, beam_sections, beam_offsets = [], {}, {}, {}
     for k, bar in enumerate(barge.longitudinals):
         if isinstance(bar, SideFlatBarLongitudinal):
             b = bar.z_m * n_z / depth
@@ -335,6 +406,8 @@ def build_box_barge_shell_model(
             r = a if bar.plate == "BOTTOM" else n_y + n_z + (n_y - a)
         beam_sets[f"LONG{k + 1}"] = list(range(len(beams), len(beams) + n_st - 1))
         beam_sections[f"LONG{k + 1}"] = (bar.height_m, bar.thickness_m, bar.orientation)
+        if barge.offset_longitudinals:
+            beam_offsets[f"LONG{k + 1}"] = longitudinal_offset(barge, bar)
         beams.extend((rid(i, r), rid(i + 1, r)) for i in range(n_st - 1))
 
     # Transverse frames: one beam per ring segment at the frame's station.
@@ -346,12 +419,22 @@ def build_box_barge_shell_model(
                 f"are at {', '.join(f'{v:g}' for v in x)} m"
             )
         i = int(at[0])
-        for part, plates, orientation in (("DB", ("BOTTOM", "DECK"), (0.0, 0.0, 1.0)),
-                                          ("SIDES", ("SIDES",), (0.0, 1.0, 0.0))):
+        if barge.offset_frames:  # one set per plate: OFFSET1 changes sign round the ring
+            parts = (("BOTTOM", range(0, n_y), (0.0, 0.0, 1.0)),
+                     ("STBD", range(n_y, n_y + n_z), (0.0, 1.0, 0.0)),
+                     ("DECK", range(n_y + n_z, 2 * n_y + n_z), (0.0, 0.0, 1.0)),
+                     ("PORT", range(2 * n_y + n_z, n_ring), (0.0, 1.0, 0.0)))
+        else:
+            parts = (("DB", [j for j in range(n_ring) if tags[j] != "SIDES"], (0.0, 0.0, 1.0)),
+                     ("SIDES", [j for j in range(n_ring) if tags[j] == "SIDES"],
+                      (0.0, 1.0, 0.0)))
+        for part, segs, orientation in parts:
             name = f"FRAME{k + 1}_{part}"
-            segs = [j for j in range(n_ring) if tags[j] in plates]
+            segs = list(segs)
             beam_sets[name] = list(range(len(beams), len(beams) + len(segs)))
             beam_sections[name] = (frame.height_m, frame.thickness_m, orientation)
+            if barge.offset_frames:
+                beam_offsets[name] = frame_offset(barge, frame, part)
             beams.extend((rid(i, j), rid(i, j + 1)) for j in segs)
 
     # Net load per station (t), half of each interval to each end station.
@@ -405,6 +488,8 @@ def build_box_barge_shell_model(
                 f"long{k + 1}", bar.height_m, bar.thickness_m, bar.z_m))
             continue
         z = depth if bar.plate == "DECK" else 0.0
+        if barge.offset_longitudinals:  # centroid off the midline, toward the inside
+            z += -longitudinal_offset(barge, bar) * bar.height_m
         elements.append(SectionElement.vertical(f"long{k + 1}", bar.height_m, bar.thickness_m, z))
     section = section_properties(elements, depth_m=depth)
 
@@ -414,12 +499,15 @@ def build_box_barge_shell_model(
         nodal_force_z_n=force, supports=supports, section=section,
         load_balance=balance,
         beam_connectivity=np.array(beams, dtype=int).reshape(-1, 2), beam_sets=beam_sets,
-        beam_sections=beam_sections,
+        beam_sections=beam_sections, beam_offsets=beam_offsets,
     )
 
 
 def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
-    """Write the CalculiX input: S4 shells, four plate sections, B31 longitudinals, 3-2-1 supports."""
+    """Write the CalculiX input: S4 shells, four plate sections, B31 longitudinals, 3-2-1 supports.
+
+    Offset longitudinals and frames carry OFFSET1 on their *BEAM SECTION.
+    """
     barge = model.barge
     elements = {"Quadrilateral 4": {"connectivity": model.connectivity}}
     if len(model.beam_connectivity):
@@ -431,7 +519,8 @@ def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
         writer.add_element_set(name, [n_shell + e for e in model.beam_sets[name]])
         # RECT: first dimension (the web height) along the 1-direction: global z
         # for webs on deck and bottom, global y for webs on the sides.
-        writer.add_beam_section(name, "STEEL", "RECT", (h, t), orientation)
+        writer.add_beam_section(name, "STEEL", "RECT", (h, t), orientation,
+                                offset1=model.beam_offsets.get(name, 0.0))
     thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
                  "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
     for plate in PLATES:
@@ -469,6 +558,11 @@ def write_box_barge_bdf(
     ``solvers.mystran.scordelis_lo`` met its 2 % band with it (issue #6790).
     No MYSTRAN run is made here.
     """
+    if any(model.beam_offsets.values()):
+        raise ValueError(
+            "the MYSTRAN deck refuses offset longitudinals and frames: MYSTRAN does not support "
+            "CBAR offsets (dev_docs/bdf_card_compatibility.md, MYSTRAN issue 42)"
+        )
     if quad4_type not in QUAD4_TYPES:
         raise ValueError(f"quad4_type must be one of {QUAD4_TYPES}, got {quad4_type!r}")
     barge = model.barge
