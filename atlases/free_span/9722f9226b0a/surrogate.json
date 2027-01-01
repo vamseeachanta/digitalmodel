@@ -1,6 +1,6 @@
 {
   "basename": "free_span",
-  "atlas_id": "cfcfd5b7f4ba",
+  "atlas_id": "9722f9226b0a",
   "physics": "utilization_threshold",
   "response": "span_utilisation",
   "axes": [

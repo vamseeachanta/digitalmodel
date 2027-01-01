@@ -22,7 +22,7 @@ ATLASES = ROOT / "atlases"
 
 # (basename, default id, previous default id, rows, response column)
 CASES = [
-    ("free_span", "cfcfd5b7f4ba", "b7b2b6ef4ae8", 700, "span_utilisation"),
+    ("free_span", "9722f9226b0a", "ea5847b4e1f4", 700, "span_utilisation"),
     ("span_rectification", "48513a6b8944", "4fe598404439", 25, "governing_utilisation"),
 ]
 
