@@ -17,10 +17,13 @@ by the thickness factor (t / 25 mm)^k when the wall t exceeds 25 mm
 from both sides) unless the caller gives the weld detail's own exponent.
 
 Miner's rule sums the bin damage fractions n / N. In air and seawater with
-cathodic protection, bins with fewer than 100,000 allowable cycles use the
-lower of the class N and the tabulated B1 N at the corrected stress range
-(DNV-RP-C203 (2011) sections 2.4.4 and 2.4.5). Free corrosion uses the
-single slope for all cycles (section 2.4.9, Table 2-3).
+cathodic protection, the B1 limit applies below 100,000 allowable cycles
+(DNV-RP-C203 (2011) sections 2.4.4 and 2.4.5). At each section, each loaded
+bin below this threshold uses the lower of the class N and the tabulated
+B1 N. Using the weld's thickness-corrected stress range for B1 is a
+conservative assumption. B1 itself has k = 0 (Tables 2-1 and 2-2), so the
+correction can only reduce or leave unchanged the B1 allowance.
+Free corrosion uses a single slope for all cycles (section 2.4.9, Table 2-3).
 The caller supplies the SCF and names its source (for example a
 weld or connector SCF from :mod:`digitalmodel.fatigue.scf_library`). Static
 single-modulus soil, no axial
