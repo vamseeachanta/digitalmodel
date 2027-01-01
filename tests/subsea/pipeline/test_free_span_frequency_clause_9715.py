@@ -1,14 +1,18 @@
-"""Clause cites of the free-span natural frequency, DNV-RP-F105 (February 2006) (#9715).
+"""Free-span frequency approximation and its DNV-RP-F105 background (#9715).
 
-Sec. 6.7.2 holds the fundamental frequency formula with the static-deflection
-term, Sec. 6.9.1 the added mass coefficient and Sec. 6.7.1 the L/Ds < 140 limit
-of the approximate formulae. Sec. 6.8 covers higher order modes, so the
-fundamental-mode docstrings must not cite it. Clause numbers are assumed: they
-come from the issue and are not yet checked against the DNV copy.
+February 2006 clause numbers are assumed pending verification against DNV's
+text. DNV's PET manual, Eq. 4.18, adds axial load and sag inside one root.
+The module uses a product with separate in-line and cross-flow coefficients.
 """
+import datetime
 import re
+from dataclasses import replace
+
+import numpy as np
+import pytest
 
 from digitalmodel.subsea.pipeline.free_span import span_natural_frequency as snf
+from digitalmodel.subsea.pipeline.free_span.models import PipeSpanInput
 from digitalmodel.subsea.pipeline.free_span.span_natural_frequency import (
     SpanNaturalFrequency,
 )
@@ -39,3 +43,41 @@ def test_module_doc_cites_added_mass_clause_and_ld_limit():
     doc = snf.__doc__
     assert "6.9.1" in doc
     assert "6.7.1" in doc and "140" in doc
+
+
+def test_frequency_docs_distinguish_the_approximation_from_the_reference():
+    for name, doc in DOCS.items():
+        assert "complete form" not in doc.lower(), name
+        assert "approximation" in doc.lower(), name
+    assert "assumed" in snf.__doc__
+    assert "directional" in snf.__doc__.lower()
+    assert "cross-term" in SpanNaturalFrequency._fn.__doc__
+
+
+def test_pinned_span_with_both_tension_and_sag_uses_the_product():
+    # EI = 180109768.777 N m², m_e = 587.579928 kg/m, Pcr = 711044.867 N.
+    # At Se/Pcr = 0.25 and sag/D = 1 the IL factor is sqrt(1.25 * 1.4).
+    # Adding instead gives sqrt(1.65) and 0.44686301 Hz with the same Ce.
+    calc = SpanNaturalFrequency(PipeSpanInput(
+        od_m=0.5, wt_m=0.02, span_length_m=np.int32(50), seabed_gap_m=0.4,
+        sag_m=0.5, effective_axial_force_N=177761.21666,
+    ))
+    assert calc.fn_IL() == pytest.approx(0.46020513, abs=5e-9)
+    assert calc.fn_CF() == pytest.approx(0.42606716, abs=5e-9)
+    assert calc._fn(np.int32(0)) == pytest.approx(0.38894433, abs=5e-9)
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), np.nan, np.inf, None,
+    datetime.date(2020, 1, 1), datetime.time(), datetime.datetime(2020, 1, 1),
+    datetime.timedelta(days=1),
+    np.datetime64("2020-01-01"), np.timedelta64(1, "D"), 1j, np.complex64(1j),
+    "", "bad", [], {}, np.array([np.nan, np.nan]),
+])
+def test_frequency_rejects_invalid_scalars(value):
+    pipe = PipeSpanInput(od_m=0.5, wt_m=0.02, span_length_m=50)
+    with pytest.raises(ValueError, match="ce"):
+        SpanNaturalFrequency(pipe)._fn(value)
+    for name in ("span_length_m", "sag_m", "effective_axial_force_N"):
+        with pytest.raises(ValueError, match=name):
+            SpanNaturalFrequency(replace(pipe, **{name: value}))

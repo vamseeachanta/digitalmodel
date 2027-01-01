@@ -1,20 +1,22 @@
 """
-DNV-RP-F105 (February 2006) Sec. 6.7.2 — free span fundamental natural frequency.
+Free-span fundamental frequency approximation.
 
-Formula (Sec. 6.7.2, fundamental mode):
-    f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Ce × (δ/D)²)
+DNV-RP-F105 (February 2006) Sec. 6.7.2 provides background on the fundamental
+mode. DNV's PET manual (Eq. 4.18) adds the axial and sag terms under one root.
+This module uses the product of separate axial and sag factors for all supports.
+    f_n = C1 / (2π L²) × √((1 + CSF) EI / m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
 
-Sec. 6.8 covers higher order modes of isolated single spans and is not used
-here. The added mass coefficient Ca is Sec. 6.9.1. Sec. 6.7.1: the approximate
-formulae apply for L/Ds below 140; this module does not check that limit.
-Clause numbers are assumed (not yet checked against the DNV copy).
+Clause numbers are assumed pending verification against the 2006 edition.
+Sec. 6.8 covers higher order modes of isolated single spans. Sec. 6.9.1
+addresses added mass Ca. The assumed range for the approximate formulae is
+L/Ds below 140 (Sec. 6.7.1). This module does not enforce that limit.
 
-C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
+C1 boundary-condition factors (angular eigenvalue squared):
     pinned-pinned  C1 = π²   ≈ 9.87
     fixed-fixed    C1 = 22.4
     fixed-pinned   C1 = 15.42
 
-Ce static-deflection correction (the (δ/D)² term of Sec. 6.7.2):
+Directional sag coefficients Ce are approximations used by this module:
     pinned-pinned  Ce_IL = 0.4,  Ce_CF = 0.2
     fixed-fixed    Ce_IL = 0.2,  Ce_CF = 0.1
     fixed-pinned   Ce_IL = 0.3,  Ce_CF = 0.15
@@ -22,6 +24,8 @@ Ce static-deflection correction (the (δ/D)² term of Sec. 6.7.2):
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common import validate
 
 from .models import (
     BoundaryConditionF105,
@@ -72,21 +76,17 @@ _TWO_PI = 2.0 * math.pi
 
 
 def _validate_finite(name: str, value: float, *, minimum: float | None = None,
-                     strictly_positive: bool = False) -> None:
-    """Reject invalid scalar inputs with the caller's argument name."""
+                     strictly_positive: bool = False) -> float:
+    """Require a finite real scalar, positive or at least the supplied minimum."""
     try:
-        valid = math.isfinite(value)
         if strictly_positive:
-            valid = valid and value > 0.0
-        elif minimum is not None:
-            valid = valid and value >= minimum
-    except (TypeError, ValueError):
-        valid = False
-    if not valid:
-        bound = " and strictly positive" if strictly_positive else (
-            f" and >= {minimum}" if minimum is not None else ""
-        )
-        raise ValueError(f"{name} must be finite{bound}")
+            return validate.positive(name, value)
+        number = validate.finite(name, value)
+        if minimum is not None and number < validate.finite("minimum", minimum):
+            raise ValueError(f"{name} must be >= {minimum}")
+        return number
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _validate_span_input(inp: PipeSpanInput) -> None:
@@ -141,7 +141,17 @@ _EULER_FACTORS = {
 
 
 class SpanNaturalFrequency:
-    """Calculates in-line and cross-flow natural frequencies per F105 (2006) Sec. 6.7.2.
+    """Fundamental frequency approximation for in-line and cross-flow motion.
+
+    See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+
+    Supply a PipeSpanInput with finite real scalars and a BoundaryConditionF105.
+    Diameters, wall thickness, span, modulus, steel and water densities and
+    safety and stress factors must be positive. The wall must be thinner than
+    half the steel OD. The optional coated OD must be at least the steel OD.
+    Coating mass, CSF, contents density, speeds, gap, sag and damping must be
+    non-negative. Omit the coated OD or wave speed with None. Either sign of
+    axial force is allowed, but frequency requires Se > -Pcr.
 
     Usage::
 
@@ -211,31 +221,29 @@ class SpanNaturalFrequency:
             )
 
     def _fn(self, ce: float) -> float:
-        """f_n [Hz] for a given Ce sag-correction factor.
+        """Fundamental frequency approximation [Hz] for finite real Ce >= 0.
 
-        F105 (2006) Sec. 6.7.2 (complete form):
-            f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
+        F105 (2006) Sec. 6.7.2 is background (clause assumed). The product of
+        axial and sag factors adds a cross-term (Se/Pcr) × Ce(δ/D)² under the root.
+        DNV's PET manual, Eq. 4.18, combines the two contributions additively.
 
-        Se = effective axial force (positive = tension, raises fn)
+        Se is the effective axial force (tension positive).
         Pcr = (1 + CSF) × k_bc × EI / L², with k_bc from Euler end conditions.
-        With concrete stiffening (opt-in, F105 2006 Sec. 6.7.2) f_n is also
-        multiplied by √(1 + CSF).
-        The multiplicative axial correction remains an approximation for
-        fixed and mixed supports. At and beyond Pcr the straight span has
-        buckled and has no natural frequency: ValueError, not 0 Hz.
+        Concrete stiffening also scales the base frequency by √(1 + CSF).
+        Compression at or beyond Pcr raises ValueError.
         """
-        _validate_finite("ce", ce, minimum=0.0)
+        ce = _validate_finite("ce", ce, minimum=0.0)
         self.require_axial_stability()
         inp = self._inp
         C1 = _C1[inp.bc]
-        # delta/D with D the outer diameter including coating: DNV-RP-F105 (2006)
-        # Sec. 6.7.2 (p. 32) and the Sec. 1.14 symbol list (p. 11).
+        # D in the sag ratio includes the coating (F105 2006, assumed
+        # Sec. 6.7.2 and Sec. 1.14 symbol list).
         sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
-        # Axial force correction — F105 (2006) Sec. 6.7.2 term √(1 + Se/Pcr)
+        # Apply axial load independently of the directional sag correction.
         Pcr = self.critical_compressive_load_N
         axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
-        # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
+        # Concrete stiffening scales the base frequency by unity when CSF = 0.
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
             (1.0 + inp.concrete_stiffness_factor) * self._EI / self._m_e
         )
@@ -246,13 +254,17 @@ class SpanNaturalFrequency:
     # ------------------------------------------------------------------
 
     def fn_IL(self) -> float:
-        """In-line natural frequency [Hz] (F105 (2006) Sec. 6.7.2)."""
+        """In-line frequency approximation [Hz].
+
+        See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+        """
         return self._fn(_CE_IL[self._inp.bc])
 
     def fn_CF(self) -> float:
-        """Cross-flow natural frequency [Hz] (F105 (2006) Sec. 6.7.2).
+        """Cross-flow frequency approximation [Hz].
 
-        CF uses a smaller Ce than IL; for δ=0 fn_CF equals fn_IL.
+        See F105 (2006) Sec. 6.7.2 for background (clause assumed).
+        CF uses a smaller Ce than IL. At zero sag the two frequencies agree.
         """
         return self._fn(_CE_CF[self._inp.bc])
 
