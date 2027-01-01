@@ -1225,6 +1225,20 @@ def _thrust_and_heel_screen(fn):
     return fn(**WIND_ASSIST_EXAMPLE)["best_thrust"]
 
 
+def _damaged_ship_roll(fn):
+    # Tool example of aceengineer-website damaged_ship_roll_screen (GM-only branch).
+    floodwater = resolve("digitalmodel.naval_architecture.damaged_ship_roll.Floodwater")
+    return fn(
+        displacement_t=12000.0, damping=0.1, wave_height_m=1.0, wave_period_s=16.0,
+        heading_deg=90.0, speed_m_s=0.0,
+        floodwater=floodwater(
+            length_m=20.0, breadth_m=10.0, depth_m=2.0, permeability=0.95,
+            density_kg_m3=1025.0, slosh_damping_ratio=0.1,
+        ),
+        effective_radius_m=9.5, damaged_gm_m=3.2, linear_limit_deg=8.0, limit_angle_deg=12.0,
+    )
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -1366,3 +1380,28 @@ def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
     assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
     assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
     assert result["passes"] is False
+
+
+# portedFrom of aceengineer-website mcp-server/tools/damaged-ship-roll-screen.js
+# (website main after aceengineer-website#963, 1 Jan 2027).
+DAMAGED_ROLL_PORTED_FROM = [
+    "digitalmodel.naval_architecture.damaged_ship_roll.damaged_ship_roll",
+]
+
+
+@pytest.mark.contracts
+def test_every_damaged_roll_tool_ported_function_has_a_row():
+    paths = {e["path"] for e in ENTRIES if e["tool"] == "damaged_ship_roll_screen"}
+    assert sorted(set(DAMAGED_ROLL_PORTED_FROM) - paths) == []
+
+
+@pytest.mark.contracts
+def test_damaged_roll_example_natural_period_agrees_with_the_closed_form():
+    # Tool example: GM 3.2 m, roll radius 9.5 m, g = 9.81 m/s2 (issue #9478).
+    # T = 2 pi k / sqrt(g GM) = 2 pi x 9.5 / sqrt(31.392) = 10.6535 s.
+    fn = resolve(DAMAGED_ROLL_PORTED_FROM[0])
+    result = CALLS["damaged_ship_roll"](fn)
+    assert result.natural_period_s == pytest.approx(
+        2.0 * math.pi * 9.5 / math.sqrt(9.81 * 3.2), rel=REL_TOL
+    )
+    assert result.linear_valid is True
