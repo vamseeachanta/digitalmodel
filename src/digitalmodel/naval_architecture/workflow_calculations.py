@@ -51,10 +51,10 @@ def run_damage_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
 def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     """Screen a platform with finite real hydrostatics and increasing heel grids.
 
-    Displacement, waterplane area and inertia, GM and supplied immersion and
-    flooding angles are positive. KG, KB and KN are signed metres. Wind load
-    factors are nonnegative. Omit optional inputs when unavailable. With KN,
-    the reported and assessed curve includes every cross-curve station.
+    Displacement, waterplane area and inertia, GM, supplied draught, immersion
+    and flooding angles are positive. KG, KB and KN are signed metres. Wind
+    load factors are nonnegative. Omit optional inputs when unavailable.
+    With KN, the reported and assessed curve includes every cross-curve station.
     """
     from digitalmodel.common import validate
     from digitalmodel.naval_architecture.floating_platform_stability import (
@@ -105,12 +105,15 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     )
     deck = "deck_edge_immersion_deg"
     flood = "flooding_angle_deg"
+    if "draught_m" in wind_input and wind_input["draught_m"] is None:
+        raise ValueError("omit draught_m or supply a positive draught")
     wind = compute_wind_heel(
         wind_input["wind_pressure_kpa"],
         wind_input["projected_area_m2"],
         wind_input["heeling_arm_m"],
         displacement,
         gm_m,
+        draught_m=wind_input.get("draught_m"),
         deck_edge_immersion_deg=(
             validate.positive(deck, wind_input[deck]) if deck in wind_input else None
         ),

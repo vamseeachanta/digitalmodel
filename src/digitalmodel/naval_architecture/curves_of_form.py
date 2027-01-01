@@ -9,8 +9,7 @@ for specific vessel types. Requires ship data tables.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isclose, isfinite
-from numbers import Real
+from math import isclose
 
 from digitalmodel.common import validate
 
@@ -21,6 +20,7 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
     """Return displacement in long tons for a registered vessel at draft in feet.
 
     Supply the exact, nonblank vessel ID and a finite positive real draft.
+    DDG-51 requires an exact match at 20.75 or 21 ft.
     FFG-7 accepts only the two EN400 readings at 16.00 and 16.25 ft
     (relative tolerance 1e-9). Continuous tables use linear interpolation.
     Without a table, the estimate holds the LOA-based block coefficient
@@ -47,8 +47,9 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
         drafts = cof["drafts_ft"]
         disps = cof["displacement_lt"]
         if not cof.get("interpolate", True):
+            tolerance = cof.get("draft_rel_tol", 0.0)
             for draft, displacement in zip(drafts, disps, strict=True):
-                if isclose(draft_ft, draft, rel_tol=1e-9):
+                if isclose(draft_ft, draft, rel_tol=tolerance):
                     return float(displacement)
             raise ValueError(
                 f"draft_ft={draft_ft} is not a sourced {vessel} draft. "
@@ -145,16 +146,16 @@ def offset_displacement(
 
 
 def _offset_number(value: float, name: str, *, allow_zero: bool = False) -> float:
-    """Validate a real SI scalar without accepting booleans or numeric text."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite real number")
+    """Validate a real SI scalar through digitalmodel.common.validate.
+
+    Booleans, NumPy booleans, timedelta, complex, None and numeric text are
+    refused; NaN and infinity are refused; zero only with ``allow_zero``.
+    """
+    check = validate.non_negative if allow_zero else validate.positive
     try:
-        number = float(value)
-    except OverflowError as error:
-        raise ValueError(f"{name} is outside the finite numeric range") from error
-    if not isfinite(number) or number < 0 or (number == 0 and not allow_zero):
-        raise ValueError(f"{name} must be finite and {'nonnegative' if allow_zero else 'positive'}")
-    return number
+        return check(name, value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a finite real number") from error
 
 
 def _offset_grid(half_breadths_m: Sequence[Sequence[float]]) -> list[list[float]]:

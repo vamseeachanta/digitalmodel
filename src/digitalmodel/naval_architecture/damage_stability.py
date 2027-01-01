@@ -16,6 +16,7 @@ References:
 import math
 from bisect import bisect_left
 from collections.abc import Sequence
+from numbers import Real
 from typing import NamedTuple
 
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
@@ -40,9 +41,9 @@ def _check_gz_curve(angles_deg: Sequence[float], gz_values: Sequence[float]) -> 
     if len(angles_deg) != len(gz_values) or len(angles_deg) == 0:
         raise ValueError("angles_deg and gz_values need equal, nonzero lengths")
     for i, (angle, gz) in enumerate(zip(angles_deg, gz_values)):
-        if not math.isfinite(angle):
+        if isinstance(angle, bool) or not isinstance(angle, Real) or not math.isfinite(angle):
             raise ValueError(f"angles_deg[{i}] must be finite, got {angle}")
-        if not math.isfinite(gz):
+        if isinstance(gz, bool) or not isinstance(gz, Real) or not math.isfinite(gz):
             raise ValueError(f"gz_values[{i}] must be finite, got {gz}")
     for i in range(1, len(angles_deg)):
         if angles_deg[i] <= angles_deg[i - 1]:
@@ -87,11 +88,15 @@ def gz_area_under_curve(
     """
     _check_gz_curve(angles_deg, gz_values)
     finite(limit_deg=limit_deg)
+    if isinstance(limit_deg, bool) or not angles_deg[0] <= 0 <= limit_deg <= angles_deg[-1]:
+        raise ValueError("GZ curve must cover 0 through limit_deg")
     area = 0.0
     for i in range(len(angles_deg) - 1):
         a0 = angles_deg[i]
         a1 = angles_deg[i + 1]
 
+        if a1 <= 0:
+            continue
         if a0 >= limit_deg:
             break
 
@@ -102,6 +107,9 @@ def gz_area_under_curve(
             gz1 = gz_values[i + 1]
 
         gz0 = gz_values[i]
+        if a0 < 0:
+            gz0 = interpolate_gz(angles_deg, gz_values, 0)
+            a0 = 0
         da_rad = math.radians(a1 - a0)
         area += 0.5 * (gz0 + gz1) * da_rad
 
@@ -144,16 +152,17 @@ def imo_curve_properties(
     """
     if len(angles_deg) != len(gz_values) or len(angles_deg) < 2:
         raise ValueError("angles_deg and gz_values need equal lengths of at least 2")
-    for angle, gz in zip(angles_deg, gz_values):
-        finite(angles_deg=angle, gz_values=gz)
-    if angles_deg[0] != 0 or any(b <= a for a, b in zip(angles_deg, angles_deg[1:])):
+    _check_gz_curve(angles_deg, gz_values)
+    if angles_deg[0] != 0:
         raise ValueError("angles_deg must start at 0 and increase")
     positive(required_gz_m=required_gz_m)
 
     angles, arms = list(angles_deg), list(gz_values)
     limit = 40.0
     if downflooding_angle_deg is not None:
-        positive(downflooding_angle_deg=downflooding_angle_deg)
+        if (isinstance(downflooding_angle_deg, bool) or not isinstance(downflooding_angle_deg, Real)
+                or not 0 < downflooding_angle_deg <= 180):
+            raise ValueError("downflooding_angle_deg must be in (0, 180]")
         limit = min(limit, downflooding_angle_deg)
         if downflooding_angle_deg < angles[-1]:
             end = bisect_left(angles, downflooding_angle_deg)
@@ -242,6 +251,8 @@ def check_imo_intact_stability(
     unless the curve is finite, starts at 0 degrees and has
     increasing angles, one GZ value for each.
     """
+    if isinstance(gm_m, bool) or not isinstance(gm_m, Real):
+        raise ValueError("gm_m must be a measurement")
     finite(gm_m=gm_m)
     if downflooding_not_limiting is not None:
         if not isinstance(downflooding_not_limiting, str) or not downflooding_not_limiting.strip():

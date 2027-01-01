@@ -3,11 +3,11 @@
 """Tests for floating_platform_stability."""
 
 import math
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.floating_platform_stability import (
     PlatformType,
-    StabilityCriteria,
     StabilityResult,
     WindHeelResult,
     STABILITY_CRITERIA,
@@ -247,3 +247,164 @@ class TestStabilityCriteria:
         barge = STABILITY_CRITERIA[PlatformType.BARGE]
         assert fpso.min_gm_m == barge.min_gm_m
         assert fpso.min_gz_at_30deg == barge.min_gz_at_30deg
+
+
+WIND_CURVE = [(0, 0), (10, .16), (16, .20), (20, .22), (30, .31), (40, .29)]
+LISTED_CURVE = [(0, -.17), (5, -.085), (10, 0), (15, .10), (20, .20), (30, .55), (40, .50)]
+
+
+def test_zero_wind_uses_the_rising_zero_of_the_supplied_curve():
+    wind = compute_wind_heel(0, 2000, 10, 5000, 1, deck_edge_immersion_deg=11.25)
+    # IS Code Part A 2.3.1.2 gives min(16, 0.8 * 11.25) = 9 degrees.
+    assert wind.passing and wind.limit_deg == 9
+    upright = check_intact_stability("barge", np.int32(1), WIND_CURVE, wind)
+    assert upright.wind_equilibrium_deg == 0
+    assert upright.wind_criterion_ok and upright.intact
+
+    listed = check_intact_stability("barge", 1, LISTED_CURVE, wind)
+    assert listed.wind_equilibrium_deg == 10
+    assert not listed.wind_criterion_ok and not listed.intact
+
+
+def test_zero_wind_without_a_rising_zero_fails():
+    wind = compute_wind_heel(0, 2000, 10, 5000, 1)
+    result = check_intact_stability("barge", 1, [(0, .1), (30, .5), (40, .4)], wind)
+    assert result.wind_equilibrium_deg is None
+    assert not result.wind_criterion_ok and not result.intact
+
+
+def test_zero_wind_workflow_agrees_with_listed_equilibrium():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    angles = [heel for heel, _ in LISTED_CURVE]
+    kn = [gz + 6 * math.sin(math.radians(heel)) for heel, gz in LISTED_CURVE]
+    result = run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=5000, kg_m=6, kb_m=4, waterplane_area_m2=1000,
+                    waterplane_inertia_m4=15000 / 1.025),
+        gz_curve=dict(heel_angles_deg=angles, kn_angles_deg=angles, kn_values=kn),
+        wind=dict(wind_pressure_kpa=0, projected_area_m2=2000, heeling_arm_m=10,
+                  deck_edge_immersion_deg=11.25),
+    ))
+    assert result["wind_equilibrium_deg"] == result["wind_heel_angle_deg"] == 10
+    assert not result["wind_criterion_ok"] and not result["intact"]
+
+
+@pytest.mark.parametrize("field", [
+    "gm_m", "flooding_angle_deg", "heel_angle_deg", "wind_pressure_kpa",
+    "heeling_arm_m", "wind_arm_m", "limit_deg", "heel", "gz",
+])
+def test_intact_validates_measurements_before_conversion(field):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.timedelta64(1, "D"),
+                np.datetime64("2025-01-01"), 1j, "1", "bad", None):
+        if bad is None and field in ("wind_arm_m", "flooding_angle_deg"):
+            continue  # Optional fields use None to indicate absence.
+        wind = compute_wind_heel(0, 2000, 10, 5000, 1)
+        args = dict(gm_m=1, gz_curve=WIND_CURVE, wind_result=wind)
+        if field in ("heel", "gz"):
+            args["gz_curve"] = [(bad, 0) if field == "heel" else (0, bad), *WIND_CURVE[1:]]
+        elif field in ("gm_m", "flooding_angle_deg"):
+            args[field] = bad
+        else:
+            setattr(wind, field, bad)
+        with pytest.raises(ValueError):
+            check_intact_stability("barge", **args)
+
+
+def test_intact_refuses_a_fully_masked_gz_column():
+    curve = np.ma.array(WIND_CURVE)
+    curve[:, 1] = np.ma.masked
+    with pytest.raises(ValueError, match="gz_curve"):
+        check_intact_stability("barge", 1, curve, WindHeelResult(0, 0, 0, True))
+
+
+def test_wind_lever_includes_underwater_reaction():
+    wind = compute_wind_heel(.504, 2000, 10, 5000, 1, draught_m=8)
+    assert wind.heeling_arm_m == 14
+    assert wind.heel_angle_deg == pytest.approx(16.721, abs=.001)
+    assert not wind.passing
+
+
+def test_intact_requires_stable_wind_intersection():
+    wind = compute_wind_heel(.504, 2000, 12, 5000, 1)
+    result = check_intact_stability("barge", 1, WIND_CURVE, wind)
+    assert not result.intact
+    assert result.wind_equilibrium_deg == pytest.approx(22.956, abs=.001)
+
+
+@pytest.mark.parametrize("flag", ["False", float("nan")])
+def test_wind_pass_is_boolean(flag):
+    with pytest.raises(ValueError, match="passing"):
+        check_intact_stability("barge", 1, WIND_CURVE, WindHeelResult(11.859, .504, 10, flag))
+
+
+def _wind_workflow(draught):
+    # Second-reader case (PR #9212): barge, GM = KB + I/V - KG = 4 + 3 - 6 = 1 m.
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+    return run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=5000, kg_m=6, kb_m=4, waterplane_area_m2=1000,
+                    waterplane_inertia_m4=15000 / 1.025),
+        gz_curve=dict(heel_angles_deg=[0, 10, 20, 30, 40, 50, 60]),
+        wind=dict(wind_pressure_kpa=.504, projected_area_m2=2000, heeling_arm_m=10,
+                  draught_m=draught),
+    ))
+
+
+def test_wind_draught_with_cross_curves_and_deck_limit():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    # KG = 0, so GZ = KN. The 4 m arm gives a wind lever of
+    # 0.4905 * 1000 * 4 / (1000 * 9.81) = 0.2 m, halfway to 0.4 m at 20°.
+    result = run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=1000, kg_m=0, kb_m=1, waterplane_area_m2=500,
+                    waterplane_inertia_m4=1000),
+        gz_curve=dict(heel_angles_deg=[0, 20, 40], kn_angles_deg=[0, 20, 40],
+                      kn_values=[0, .4, .5]),
+        wind=dict(wind_pressure_kpa=.4905, projected_area_m2=1000, heeling_arm_m=2,
+                  draught_m=np.int32(4), deck_edge_immersion_deg=12),
+    ))
+    assert result["wind_heel_angle_deg"] == pytest.approx(10)
+    assert result["wind_equilibrium_deg"] == pytest.approx(10)
+    assert not result["wind_criterion_ok"]  # 10° exceeds 0.8 × 12° = 9.6°.
+
+
+def test_workflow_refuses_explicit_null_draught():
+    with pytest.raises(ValueError, match="draught_m"):
+        _wind_workflow(None)
+
+
+def test_workflow_wind_draught_fails_at_8m():
+    # Lever 10 + 8/2 = 14 m: sin = 504 x 2000 x 14 / (5000 x 9810 x 1) -> 16.721 deg.
+    r = _wind_workflow(8)
+    assert r["heeling_arm_m"] == 14
+    assert r["wind_heel_angle_deg"] == pytest.approx(16.721, abs=.001)
+    assert not r["intact"]
+
+
+@pytest.mark.parametrize("draught", [True, False, np.bool_(True), float("nan"), 0, -8,
+                                     np.timedelta64(8, "s"), 8j, "8"])
+def test_wind_draught_domain(draught):
+    # True was read as 1 m: lever 10.5 m, 12.461 deg and an intact PASS.
+    with pytest.raises(ValueError, match="draught_m"):
+        _wind_workflow(draught)
+    with pytest.raises(ValueError, match="draught_m"):
+        compute_wind_heel(.504, 2000, 10, 5000, 1, draught_m=draught)
+
+
+@pytest.mark.parametrize("name, index", [("wind_pressure_kpa", 0), ("projected_area_m2", 1),
+                                         ("heeling_arm_m", 2), ("displacement_t", 3),
+                                         ("gm_m", 4)])
+@pytest.mark.parametrize("bad", [True, np.timedelta64(1, "s"), None, 1j])
+def test_wind_heel_refuses_non_real_inputs(name, index, bad):
+    args = [.504, 2000, 10, 5000, 1]
+    args[index] = bad
+    with pytest.raises(ValueError, match=name):
+        compute_wind_heel(*args)
+
+
+def test_wind_heel_accepts_numpy_integers():
+    wind = compute_wind_heel(np.float64(.504), np.int32(2000), np.int64(10), np.int32(5000),
+                             np.int32(1), draught_m=np.int32(8))
+    assert wind.heel_angle_deg == pytest.approx(16.721, abs=.001)

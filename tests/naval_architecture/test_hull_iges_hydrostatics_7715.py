@@ -190,3 +190,34 @@ def test_dtmb5415_rerun_matches_fixture():
     r = hih.hydrostatics(tri, integ["reference_run"]["draft_m"], [])
     assert r["volume"] == pytest.approx(integ["results"]["volume_m3"]["value"], rel=1e-3)
     assert r["transom_area"] == pytest.approx(integ["results"]["at_m2"]["value"], rel=1e-3)
+
+
+def test_sloped_bottom_triangular_volume():
+    hull = _box(L=6, hb=1, grid=2)
+    for triangles in hull.values():
+        triangles[:, :, 2] += triangles[:, :, 0]/6
+    r = hih.hydrostatics(hull, 1, [])
+    assert (r["volume"], r["lcb_x"]) == pytest.approx((6, 2))
+
+
+def test_negative_section_height():
+    hull = _box(grid=2)
+    for triangles in hull.values():
+        triangles[:, :, 2] -= .6
+    assert hih.transverse_section(hull, 2, 0)["zc"] == pytest.approx(-.3)
+
+
+@pytest.mark.parametrize("x", [0, 4])
+def test_rectangular_end_limit(x):
+    hull = _box(grid=2)
+    r = hih.hydrostatics(hull, .6, [x])
+    assert r[f"section_area@{x:.6f}"] == pytest.approx(.6)
+    assert r[f"section_zc@{x:.6f}"] == pytest.approx(.3)
+    assert hih.transverse_section(hull, x, .6) == pytest.approx({"area": .6, "zc": .3})
+
+
+def test_waterline_at_upper_rim():
+    assert hih.waterline_extent(_box(grid=2), 1) == pytest.approx(
+        {"x_fwd": 0, "x_aft": 4, "half_breadth_max": .5})
+    with pytest.raises(ValueError, match="waterline"):
+        hih.waterline_extent(_box(), 2)

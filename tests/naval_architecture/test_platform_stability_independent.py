@@ -121,7 +121,8 @@ def test_semisub_criteria(gm, ratio):
     assert r.gz_at_30deg == pytest.approx(0.3)
     assert r.area_0_to_30 == pytest.approx(math.radians(4 + 3.5))
     assert r.area_0_to_40 == pytest.approx(math.radians(4 + 6))
-    assert r.intact == (gm >= 1 and ratio <= math.sin(math.radians(16)))
+    # At the 16 degree limit the supplied GZ reaches only 0.32 m.
+    assert r.intact == (gm >= 1 and ratio <= math.sin(math.radians(16)) and ratio * gm <= .32)
 
 
 @pytest.mark.parametrize("angles", [[0, 29], [0, 30], [0, 39], [1, 40]])

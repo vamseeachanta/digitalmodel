@@ -272,3 +272,21 @@ def test_imo_rejects_invalid_downflooding_angles(limit):
         check_imo_intact_stability(
             [0, 30, 40], [0, 0.9, 1.1], 1.0, downflooding_angle_deg=limit
         )
+
+
+def test_signed_curve_integrates_only_the_covered_positive_angles():
+    from digitalmodel.naval_architecture.damage_stability import gz_area_under_curve
+
+    assert gz_area_under_curve([-10, 10, 30], [-.1, .1, .3], 30) == pytest.approx(.07853981634)
+    for angles in ([0, 10, 20], [5, 10, 30]):
+        with pytest.raises(ValueError):
+            gz_area_under_curve(angles, [0, .1, .2], 30)
+
+
+@pytest.mark.parametrize("gm, angle", [(True, 45), (.55, 450), (.55, True)])
+def test_imo_rejects_invalid_measurements(gm, angle):
+    from digitalmodel.naval_architecture.damage_stability import check_imo_intact_stability
+
+    with pytest.raises(ValueError):
+        check_imo_intact_stability([0, 10, 20, 30, 40], [0, .1, .2, .3, .25],
+                                   gm, downflooding_angle_deg=angle)

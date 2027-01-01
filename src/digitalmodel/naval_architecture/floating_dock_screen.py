@@ -182,7 +182,9 @@ def dock_stage(
     volume = v_pontoon + v_walls + v_ship
     kb = (m_pontoon + m_walls + m_ship) / volume
 
-    if draft_m <= dp:
+    if draft_m == dp:
+        raise ValueError("pontoon deck awash: a one-sided waterplane is insufficient")
+    if draft_m < dp:
         waterplane = "pontoon"
         inertia = length * b**3 / 12.0
     else:

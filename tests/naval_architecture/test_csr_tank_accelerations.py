@@ -153,3 +153,25 @@ def test_case_groups_and_validation():
     with pytest.raises(ValueError):
         motions(TANKER, "ultimate")
     assert 2.3 * pi / 9.81**0.5 == pytest.approx(2.30698, abs=5e-6)
+
+
+@pytest.mark.parametrize("length", [True, "240"])
+def test_ship_requires_numeric_length(length):
+    with pytest.raises(ValueError):
+        CsrShip(length, 40, .8, 15, 15, 14, 4.8)
+
+
+def test_flags_require_boolean():
+    ship = CsrShip(240, 40, .8, 15, 15, 14, 4.8, bilge_keel=False)
+    assert vertical_acceleration(ship, 108, 18, "BSR-1P").total == pytest.approx(12.32779)
+    assert oil_tanker_kr_gm(40, 15, 15, False) == pytest.approx((14, 4.8))
+    with pytest.raises(ValueError):
+        CsrShip(240, 40, .8, 15, 15, 14, 4.8, bilge_keel="false")
+    with pytest.raises(ValueError):
+        oil_tanker_kr_gm(40, 15, 15, "false")
+
+
+def test_vertical_factor_draft_floor():
+    assert vertical_factors("HSM-1", .3).c_zh == pytest.approx(.1)
+    with pytest.raises(ValueError):
+        vertical_factors("FSM-1", float("nan"))

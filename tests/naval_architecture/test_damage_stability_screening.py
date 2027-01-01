@@ -14,7 +14,7 @@ slice-1 intact fixture; no client-derived values):
 * Flooded wing compartment (chosen for exact hand arithmetic):
   volume 500 m3, permeability 0.8 -> floodwater w = 1.025*0.8*500 = 410 t
   exactly, at vcg 2.0 m, lcg 30.0 m, tcg 4.0 m, floodwater FSM = 451 t*m
-  (free communication).
+  (trapped floodwater).
 * Added-weight equilibrium:
     W' = 8610 t -> table draft T' = 4.0 + 0.2*(5.0-4.0) = 4.2 m and
     KM' = 10.3333333 + 0.2*(9.1666667 - 10.3333333) = 10.1 m exactly
@@ -67,6 +67,7 @@ slice-1 intact fixture; no client-derived values):
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.damage_stability_screening import (
@@ -137,7 +138,7 @@ def _compartment(**overrides) -> FloodedCompartment:
         lcg_m=30.0,
         tcg_m=4.0,
         fsm_t_m=451.0,
-        free_communication=True,
+        free_communication=False,  # trapped water, centroidal FSM only
     )
     kwargs.update(overrides)
     return FloodedCompartment(**kwargs)
@@ -511,3 +512,101 @@ def test_evaluate_damage_case_no_static_equilibrium_fails_gz_criteria():
     ):
         assert by_key[key].value is None, key
         assert not by_key[key].passed, key
+
+
+def test_open_wings_lose_parallel_axis_inertia():
+    # NAVSEA Salvage Manual 4-4.4. Both 20 m² surfaces communicate with the sea.
+    condition = build_loading_condition("box", [WeightItem("mass", 920, 4086.6666667/920, 25)])
+    table = HydrostaticTable(rows=tuple(
+        HydroRow(draft_m=d, displacement_t=500*d, km_m=d/2 + 100/(12*d),
+                 lcb_m=25, lcf_m=25, mct_t_m_per_cm=1, tpc_t_per_cm=5)
+        for d in (1, 2, 3)))
+    wings = [FloodedCompartment(str(y), 40, 1, 1, 25, y, 20/3, True, waterplane_area_m2=20)
+             for y in (-4, 4)]
+    eq = added_weight_equilibrium(condition, table, wings, 1)
+    assert eq.gm_fluid_m == pytest.approx(.346666667)
+    assert eq.gm_fluid_m < .5
+    with pytest.raises(ValueError, match="waterplane"):
+        added_weight_equilibrium(condition, table, [_compartment(volume_m3=40, free_communication=True)], 1)
+
+
+def test_compartment_iterator_keeps_transverse_moment():
+    intact = build_loading_condition("box", [WeightItem("mass", 900, 3, 10)])
+    table = HydrostaticTable(rows=tuple(
+        HydroRow(draft_m=d, displacement_t=500*d, km_m=4, lcb_m=10, lcf_m=10,
+                 mct_t_m_per_cm=1, tpc_t_per_cm=5) for d in (1, 2, 3)))
+    tank = FloodedCompartment("tank", 100, 1, 3, 10, 3, 0, False)
+    eq = added_weight_equilibrium(intact, table, iter([tank]), 1)
+    assert eq.transverse_moment_t_m == pytest.approx(300)
+    assert eq.heel_deg == pytest.approx(16.699, abs=.001)
+
+
+def test_analysis_cannot_outlive_immersion_limit():
+    curve = GZCurve((0, 10, 20, 30, 40), (0, .2, .4, .2, 0))
+    a = damage_gz_analysis(curve, 1000, wind_heeling_arm_m=.1)
+    with pytest.raises(ValueError, match="analysis"):
+        evaluate_damage_case("box", "direct", 1000, 1, _criteria(), 5, 15, a)
+    capped = damage_gz_analysis(curve, 1000, wind_heeling_arm_m=.1, limit_angle_deg=15, static_heel_deg=5)
+    assert capped.range_beyond_equilibrium_deg == pytest.approx(10, abs=.0001)
+    assert not evaluate_damage_case("box", "direct", 1000, 1,
+                                    _criteria(min_range_beyond_equilibrium_deg=15), 5, 15, capped).passed
+
+
+def test_first_short_stable_interval_between_samples():
+    curve = GZCurve((0, 5, 10, 15, 20, 30, 40, 50, 60), (0, .08, .105, .08, .1, .18, .2, .1, 0))
+    a = damage_gz_analysis(curve, 1000, wind_heeling_arm_m=.1, steps=10)
+    assert a.equilibrium_heel_deg == pytest.approx(9, abs=.0001)
+    assert a.range_beyond_equilibrium_deg == pytest.approx(2, abs=.0001)
+
+
+def test_zero_net_plateau_ends_stability():
+    curve = GZCurve((0, 10, 20, 30, 40), (0, .2, .3, .1, .1))
+    a = damage_gz_analysis(curve, 1000, wind_heeling_arm_m=.1, static_heel_deg=5)
+    assert a.range_beyond_equilibrium_deg == pytest.approx(25, abs=.0001)
+
+
+def _half_full_wings(**overrides):
+    # Second-reader case (PR #9212): solid equipment fills the lower half of
+    # each 40 m³ wing (volume permeability 0.5); the 20 m² surface is open.
+    kwargs = dict(volume_m3=40, permeability=.5, vcg_m=1.5, lcg_m=25, fsm_t_m=20/3,
+                  free_communication=True, waterplane_area_m2=20)
+    kwargs.update(overrides)
+    return [FloodedCompartment(str(y), tcg_m=y, **kwargs) for y in (-4, 4)]
+
+
+def _box_case(wings):
+    # W' = 960 + 2(0.5)(40)(1) = 1000 t -> T' = 2 m, KM' = 1 + 100/24 = 5.166667 m;
+    # KG' = (960 x 4.277778 + 40 x 1.5) / 1000 = 4.166667 m.
+    condition = build_loading_condition("box", [WeightItem("mass", 960, 4106.6666667/960, 25)])
+    table = HydrostaticTable(rows=tuple(
+        HydroRow(draft_m=d, displacement_t=500*d, km_m=d/2 + 100/(12*d),
+                 lcb_m=25, lcf_m=25, mct_t_m_per_cm=1, tpc_t_per_cm=5)
+        for d in (1, 2, 3)))
+    return added_weight_equilibrium(condition, table, wings, 1)
+
+
+def test_surface_term_ignores_volume_permeability():
+    # FSC = 2 (20/3 + 1 x 20 x 4²) / 1000 = 0.653333 m -> GM = 0.346667 m.
+    assert _box_case(_half_full_wings()).gm_fluid_m == pytest.approx(.346666667)
+    # A justified surface permeability of 0.5 halves the a·y² term:
+    # FSC = 2 (20/3 + 160) / 1000 = 0.333333 m -> GM = 0.666667 m.
+    eq = _box_case(_half_full_wings(surface_permeability=.5))
+    assert eq.gm_fluid_m == pytest.approx(.666666667)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, 0.0, 1.5,
+                                 np.timedelta64(1, "s"), 1j, "0.5"])
+def test_surface_permeability_domain(bad):
+    with pytest.raises(ValueError):
+        _box_case(_half_full_wings(surface_permeability=bad))
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+    np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "bad",
+])
+def test_corrected_fsm_requires_positive_density(bad):
+    wing = _half_full_wings()[0]
+    with pytest.raises(ValueError, match="rho"):
+        wing.corrected_fsm(bad)
+    assert wing.corrected_fsm(np.int32(1)) == pytest.approx(20 / 3 + 320)

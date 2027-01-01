@@ -32,6 +32,10 @@ import pytest
 
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
+    _extrema,
+    LoadStrip,
+    assessment_grid,
+    still_water_from_strips,
     AllowableCurve,
     DistributedWeight,
     HydroStation,
@@ -56,6 +60,28 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 L = 100.0
 W = 10_000.0
 N = 401  # dx = 0.25 m; stations align with the L/4 block edges
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_extrema_nearly_uniform_load(sign):
+    # V = ±(2d - 1) to rounding precision, so the extremum is at d = 1/2.
+    q = sign * np.array([2.0, np.nextafter(2.0, 3.0)])
+    x = np.array([0, 1], dtype=np.int32)
+    peak, = _extrema(x, q, [-sign, sign], [0, 0])
+    assert peak == pytest.approx((0.5, 0, -sign * 0.25))
+
+
+@pytest.mark.parametrize("column", ["x", "load", "sf", "bm"])
+@pytest.mark.parametrize("bad", [
+    [0, True], [0, np.bool_(False)], [0, np.nan], [None, None],
+    np.ma.masked_all(2), [0, np.timedelta64(1, "s")], [0, np.datetime64("2020-01-01")],
+    [0, 1j], [0, "bad"], [],
+])
+def test_extrema_requires_complete_real_columns(column, bad):
+    inputs = dict(x=[0, 1], load=[2, 2], sf=[-1, 1], bm=[0, 0])
+    inputs[column] = bad
+    with pytest.raises(ValueError, match=column):
+        list(_extrema(**inputs))
 
 
 def _sagging_case():
@@ -488,3 +514,39 @@ def test_section_properties_validation():
         section_properties([])
     with pytest.raises(ValueError, match="neutral axis"):
         section_properties([SectionElement("deck", z_m=5.0, area_m2=1.0)], depth_m=5.0)
+
+
+def test_weight_grid_cannot_drop_cargo():
+    x = np.array([0, 10, 20, 40, 60, 80, 90, 100])
+    with pytest.raises(ValueError, match="uniform"):
+        build_weight_curve(x, [], [PointWeight("cargo", 200, 50, 4)])
+
+
+def test_linear_load_extrema():
+    r = still_water_sf_bm([0, 50, 100], [10]*3, [0, 20, 0])
+    # SF = 10x - x²/5 on the first 50 m.
+    assert abs(r.max_shear_t) == pytest.approx(125)
+    assert r.max_hogging_t_m == pytest.approx(12500/3)
+    assert {25, 75} <= {x for _, x in assessment_grid(r)}
+
+
+def test_strip_moment_between_stations():
+    r = still_water_from_strips([LoadStrip(25, 20, 10), LoadStrip(75, 0, 10), LoadStrip(100, 20, 10)])
+    frames = [("quarter strip", 37.5)]
+    # 3125 + 250 * 12.5 - 5 * 12.5²
+    assert utilization_at_frames(r, frames)[0].bending_moment_t_m == pytest.approx(5468.75)
+    wave = rule_wave_loads(r.x_m, 20, .8)
+    assert total_utilization_at_frames(r, wave, frames)[0].sw_bending_t_m == pytest.approx(5468.75)
+
+
+def test_single_strip_s11_wave_envelope():
+    r = still_water_from_strips([LoadStrip(200, 100, 100)])
+    wave = rule_wave_loads(r.x_m, 32, .8)
+    mid = total_utilization_at_frames(r, wave, [("mid", 100)])[0]
+    assert mid.wave_sagging_t_m == pytest.approx(-2059200/9.81)
+    assert {40, 80, 130, 170} <= {x for _, x in assessment_grid(r, wave=wave)}
+
+
+def test_s11_rule_length_exceeds_sample_span():
+    wave = rule_wave_loads([0, 50, 100, 150, 180], 32, .8, length_m=200)
+    assert wave.sagging_t_m[3] == pytest.approx(-2059200/9.81 * .25/.35)

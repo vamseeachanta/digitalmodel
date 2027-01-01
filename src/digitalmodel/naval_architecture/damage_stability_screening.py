@@ -26,7 +26,8 @@ Pure functions and dataclasses for:
    *Free-communication note*: when a compartment is open to the sea the
    floodwater free surface must be included — supply the floodwater FSM
    (``fsm_t_m`` or tank dimensions at the workflow tier) and set
-   ``free_communication=True``. The added-weight-plus-FSM treatment is a
+   ``free_communication=True``. For an off-centre opening also give the
+   waterplane area. The added-weight-plus-FSM treatment is a
    screening approximation of free communication; the rigorous
    lost-buoyancy solution (and the governing submittal) comes from the
    licensed tool.
@@ -74,6 +75,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     solve_equilibrium,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, in_range, positive
 
 __all__ = [
     "FloodedCompartment",
@@ -100,9 +102,11 @@ class FloodedCompartment:
     floodwater centroid from centreline (magnitude drives the static
     heel). ``fsm_t_m`` is the floodwater free-surface moment (t*m) —
     mandatory (non-zero) when ``free_communication`` is set, because a
-    compartment open to the sea always has a free surface. The last three
-    have no default: centred flooding and a pressed-full compartment are
-    stated as 0.0 and ``False``, not assumed.
+    compartment open to the sea always has a free surface. Specify zero
+    TCG for centred flooding and False for trapped water. For an open
+    surface give its gross area and, if different from TCG, its offset.
+    ``surface_permeability`` (default 1.0) scales that area in the
+    off-centre free-surface term; volume ``permeability`` does not.
     """
 
     name: str
@@ -113,13 +117,27 @@ class FloodedCompartment:
     tcg_m: float
     fsm_t_m: float
     free_communication: bool
+    waterplane_area_m2: float | None = None  # gross area at the flooded waterline
+    surface_tcg_m: float | None = None  # defaults to TCG for vertical-sided spaces
+    surface_permeability: float = 1.0  # Assumed open fraction of the gross surface area
 
     def __post_init__(self) -> None:
-        for name in ("volume_m3", "permeability", "vcg_m", "lcg_m", "tcg_m", "fsm_t_m"):
-            if not math.isfinite(getattr(self, name)):
+        checks = [(name, finite) for name in
+                  ("volume_m3", "permeability", "vcg_m", "lcg_m", "tcg_m", "fsm_t_m")]
+        checks.append(("surface_permeability", lambda n, v: in_range(
+            n, v, 0.0, 1.0, low_inclusive=False)))
+        if self.surface_tcg_m is not None:
+            checks.append(("surface_tcg_m", finite))
+        if self.waterplane_area_m2 is not None:
+            checks.append(("waterplane_area_m2", positive))
+        for name, check in checks:
+            try:
+                check(name, getattr(self, name))
+            except (TypeError, ValueError) as exc:
                 raise ValueError(
-                    f"flooded compartment '{self.name}': {name} must be finite"
-                )
+                    f"flooded compartment '{self.name}': {name} must be a finite "
+                    f"real number in its domain ({exc})"
+                ) from exc
         if type(self.free_communication) is not bool:
             raise ValueError(
                 f"flooded compartment '{self.name}': free_communication must be "
@@ -144,6 +162,39 @@ class FloodedCompartment:
                 "flooding must supply the floodwater free-surface moment "
                 "(fsm_t_m > 0)"
             )
+
+    def corrected_fsm(self, rho: float) -> float:
+        """Return centroidal FSM plus the free-communication term in t·m.
+
+        NAVSEA S0300-A6-MAN-010, Rev. 2, p. 4-16, §4-4.4 gives a·y²/V
+        for the virtual rise, with a the flooded surface area. Section
+        4-4.3.1 defines surface permeability as an inertia ratio. This
+        screen assumes an effective area of ``surface_permeability`` times
+        gross area for the parallel-axis term only. Use the full area
+        (default 1.0) unless a smaller open fraction has an independent
+        basis. Volume permeability determines the water taken on.
+
+        Density ``rho`` (t/m³) must be finite and positive. An open surface
+        at a finite nonzero offset (m) needs a finite positive gross area
+        (m²). The assumed area fraction lies in (0, 1].
+        """
+        try:
+            rho = positive("rho", rho)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        raw = self.tcg_m if self.surface_tcg_m is None else self.surface_tcg_m
+        offset = finite("free surface offset", raw)
+        mu_s = in_range("surface_permeability", self.surface_permeability, 0.0, 1.0,
+                        low_inclusive=False)
+        if not self.free_communication or offset == 0:
+            return self.fsm_t_m
+        try:
+            area = positive("waterplane_area_m2", self.waterplane_area_m2)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "off-centre free communication needs a positive waterplane_area_m2"
+            ) from exc
+        return self.fsm_t_m + rho * mu_s * area * offset**2
 
     def floodwater_t(self, water_density_t_m3: float = RHO_SEAWATER_T_M3) -> float:
         """Floodwater weight taken on: ``rho * permeability * volume``."""
@@ -234,6 +285,7 @@ def added_weight_equilibrium(
     ``M_t = sum(w_i * tcg_i)``; see the module docstring for the
     free-communication note.
     """
+    compartments = list(compartments)
     if not compartments:
         raise ValueError("added-weight damage case needs >= 1 flooded compartment")
     flood_items = [
@@ -242,7 +294,7 @@ def added_weight_equilibrium(
             weight_t=comp.floodwater_t(water_density_t_m3),
             vcg_m=comp.vcg_m,
             lcg_m=comp.lcg_m,
-            fsm_t_m=comp.fsm_t_m,
+            fsm_t_m=comp.corrected_fsm(water_density_t_m3),
         )
         for comp in compartments
     ]
@@ -367,7 +419,7 @@ def damage_gz_analysis(
             f"tabulated GZ range [0, {span:g}]"
         )
     if has_arm:
-        eq = _first_up_crossing(net, span, steps)
+        eq = _first_up_crossing(net, span, steps, curve.heel_deg)
         if eq is not None and static_heel_deg is not None and moment_arm_0 == 0.0:
             eq = max(eq, float(static_heel_deg))
     else:
@@ -414,20 +466,20 @@ def damage_gz_analysis(
     )
 
 
-def _first_up_crossing(net, span: float, steps: int) -> float | None:
+def _first_up_crossing(net, span: float, steps: int, knots) -> float | None:
     """Smallest heel where the net arm becomes >= 0 (bisected to 1e-4 deg)."""
     if net(0.0) >= 0.0:
         return 0.0
     prev = 0.0
-    for i in range(1, steps + 1):
-        phi = span * i / steps
-        if net(phi) >= 0.0:
+    points = {span * i / steps for i in range(1, steps)}
+    for phi in sorted(points.union(knots)):
+        if net(phi) > 0.0:
             lo, hi = prev, phi
             for _ in range(60):
                 if hi - lo < 1e-4:
                     break
                 mid = 0.5 * (lo + hi)
-                if net(mid) >= 0.0:
+                if net(mid) > 0.0:
                     hi = mid
                 else:
                     lo = mid
@@ -593,6 +645,18 @@ def evaluate_damage_case(
         heel = analysis.equilibrium_heel_deg
         if method == "direct" and heel is not None and heel_deg is not None:
             heel = max(heel, heel_deg)
+
+    uses_range = any(v is not None for v in (
+        criteria.min_range_beyond_equilibrium_deg, criteria.min_residual_area_m_rad,
+        criteria.min_area_ratio,
+    ))
+    if uses_range and analysis is not None and analysis.range_end_deg is not None and heel is not None:
+        if analysis.equilibrium_heel_deg is None or not math.isclose(
+            analysis.equilibrium_heel_deg, heel, abs_tol=1e-4
+        ) or (
+            limit_angle_deg is not None and analysis.range_end_deg > max(heel, limit_angle_deg)
+        ):
+            raise ValueError("damage GZ analysis must use the adopted heel and immersion limit")
 
     failures: list[str] = []
     open_items: list[str] = []

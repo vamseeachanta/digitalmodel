@@ -88,13 +88,19 @@ _DDG51_CROSS_CURVES = {
     ],
 }
 
-# ── DDG-51 Curves of Form (EN400 table, p.130) ──────────────────
+# ── DDG-51 Curves of Form (EN400 worked examples) ───────────────
+# USNA EN400 Course Notes (Summer 2020): Example 3.1 reads 8640 LT at
+# 21.0 ft from the DDG51 curves of form; Example 3.5 gives 8443 LT at
+# 20.75 ft. The 3992/4092 LT rows at 16.00/16.25 ft are FFG-7 data
+# (Exercise 3.5) and are not listed here. No DDG-51 source for TPI or
+# LCF was found. The two readings imply 65.7 LT/in between them, so
+# the curve is not interpolated: only the listed drafts are returned.
 
 _DDG51_CURVES_OF_FORM = {
-    "drafts_ft": [16.0, 16.25, 18.0, 20.0, 20.75, 22.0],
-    "displacement_lt": [3992, 4092, 5500, 7200, 8443, 9100],
-    "tpi_lt_per_in": [33.0, 33.2, 34.5, 36.0, 36.5, 37.0],
-    "lcf_ft_aft_mid": [24.03, 24.09, 23.5, 22.8, 22.5, 22.0],
+    "drafts_ft": [20.75, 21.0],
+    "displacement_lt": [8443, 8640],
+    "interpolate": False,
+    "source": "USNA EN400 Course Notes (Summer 2020), Examples 3.1 and 3.5",
 }
 
 _CROSS_CURVES: dict[str, dict] = {
@@ -106,6 +112,7 @@ _CURVES_OF_FORM: dict[str, dict] = {
     "FFG-7": {
         "drafts_ft": [16.0, 16.25],
         "displacement_lt": [3992, 4092],
+        "draft_rel_tol": 1e-9,
         "interpolate": False,
         "source": "USNA EN400 Course Notes (Summer 2020), Exercise 3.5, p. 3-34",
     },

@@ -195,6 +195,17 @@ class HullIngestError(Exception):
     """Base class for every failure this stage raises deliberately."""
 
 
+class PublishRecoveryError(HullIngestError, OSError):
+    """Publishing failed and some earlier outputs could not be restored.
+
+    ``recovery_dir`` keeps the earlier copies of those outputs.
+    """
+
+    def __init__(self, message: str, recovery_dir: Path):
+        super().__init__(message)
+        self.recovery_dir = recovery_dir
+
+
 class MissingCadDependencyError(HullIngestError):
     """The optional CAD reader is not installed."""
 
@@ -283,6 +294,8 @@ def infer_units(
     ``force`` skips the plausibility gate for a caller who genuinely has a
     model-scale or otherwise unusual hull.
     """
+    if not isinstance(force, bool):
+        raise ValueError("force must be boolean")
     if override is not None:
         chosen, source = override, "caller"
     elif declared is not None:
@@ -438,22 +451,24 @@ def infer_orientation(
     centre_tran = 0.5 * (lo[axis_tran] + hi[axis_tran])
     axis_name = _AXIS_NAMES[axis_long]
 
+    def offsets_at(station):
+        for triangle in tris:
+            for a, b in zip(triangle, triangle[1:] + triangle[:1]):
+                x, y = a[axis_long], b[axis_long]
+                if x == station:
+                    yield abs(a[axis_tran] - centre_tran)
+                elif min(x, y) < station < max(x, y):
+                    t = (station - x) / (y - x)
+                    yield abs(a[axis_tran] + t * (b[axis_tran] - a[axis_tran]) - centre_tran)
+
     readings: List[Tuple[float, float, str, float, float]] = []
     for band in bands:
         cut = band * length
-        half_lo = half_hi = 0.0
-        n_lo = n_hi = 0
-        for tri in tris:
-            for p in tri:
-                offset = abs(p[axis_tran] - centre_tran)
-                if p[axis_long] <= lo[axis_long] + cut:
-                    half_lo = max(half_lo, offset)
-                    n_lo += 1
-                if p[axis_long] >= hi[axis_long] - cut:
-                    half_hi = max(half_hi, offset)
-                    n_hi += 1
-        if n_lo < _MIN_BAND_POINTS or n_hi < _MIN_BAND_POINTS:
+        low = list(offsets_at(lo[axis_long] + cut))
+        high = list(offsets_at(hi[axis_long] - cut))
+        if min(len(low), len(high)) < _MIN_BAND_POINTS:
             continue
+        half_lo, half_hi = max(low), max(high)
         wider = max(half_lo, half_hi)
         if wider <= 0.0:
             continue
@@ -1166,6 +1181,45 @@ def _tessellate_breps_of(
 #  The stage
 # --------------------------------------------------------------------------- #
 
+def _require_separate_shells(tris: Sequence[Tri]) -> None:
+    """Reject possible double counting when closed shell bounds overlap."""
+    # The welded, closed surface has two faces per edge. Find each shell
+    # without making the pure Python ingestion path depend on SciPy.
+    neighbors = [[] for _ in tris]
+    edges = {}
+    for i, tri in enumerate(tris):
+        # Match check_surface's coordinate precision.
+        a, b, c = (tuple(round(value, 9) for value in point) for point in tri)
+        for u, v in ((a, b), (b, c), (c, a)):
+            edge = (u, v) if u < v else (v, u)
+            j = edges.pop(edge, None)
+            if j is None:
+                edges[edge] = i
+            else:
+                neighbors[i].append(j)
+                neighbors[j].append(i)
+
+    remaining = set(range(len(tris)))
+    bounds = []
+    while remaining:
+        stack = [remaining.pop()]
+        shell = []
+        while stack:
+            i = stack.pop()
+            shell.append(tris[i])
+            for j in neighbors[i]:
+                if j in remaining:
+                    remaining.remove(j)
+                    stack.append(j)
+        if not bounds and not remaining:
+            return
+        low, high = _bounds(shell)
+        for lo, hi in bounds:
+            if all(low[k] < hi[k] and lo[k] < high[k] for k in range(3)):
+                raise HullIngestError("shell bounds overlap, separate volumes are unverified")
+        bounds.append((low, high))
+
+
 #: Lock file that serialises publication and rollback in one output directory.
 PUBLISH_LOCK = ".hull-publish.lock"
 
@@ -1229,7 +1283,7 @@ def _publish_export(stage: Path, out: Path, manifest: Path) -> None:
 def _publish_locked(stage: Path, out: Path, manifest: Path) -> None:
     """Body of :func:`_publish_export`; the caller holds the directory lock."""
     files = [*sorted(stage.glob("*.stl")), manifest]
-    previous = Path(mkdtemp(prefix=".hull-backup-", dir=out))
+    previous = Path(mkdtemp(prefix=".hull-ingest-previous-", dir=out))
     backups = {}
     published = []
     failures = []
@@ -1270,10 +1324,11 @@ def _publish_locked(stage: Path, out: Path, manifest: Path) -> None:
                 )
                 failures.append(f"{target} ({recovery}, {error})")
         if failures:
-            raise OSError(
+            raise PublishRecoveryError(
                 f"Hull publication failed ({exc}), rollback incomplete for "
                 + ", ".join(failures)
-                + f". Recovery directory is {previous}"
+                + f". Recovery copies kept in {previous}",
+                previous,
             ) from exc
         raise
     finally:
@@ -1338,7 +1393,8 @@ def ingest_triangles(
     appendage has no boundary loop to cap.
 
     Hull and appendages take nonempty (N, 3, 3) finite real coordinates.
-    Supplied draft and weld tolerance are finite and non-negative in metres.
+    Supplied draft must be finite and positive in metres. Weld tolerance
+    must be finite and non-negative in metres.
     Forward is a signed x or y axis. Force and capping options are booleans.
     Subdivision depth is a non-negative integer. Omitted options use the
     defaults above. Hull and appendage names must be nonblank single file
@@ -1362,9 +1418,11 @@ def ingest_triangles(
             )
     if forward is not None:
         _forward_vector(forward)
-    for flag in (force, force_units, cap_open_boundaries, cap_below_waterline):
+    for name, flag in (("force", force), ("force_units", force_units),
+                       ("cap_open_boundaries", cap_open_boundaries),
+                       ("cap_below_waterline", cap_below_waterline)):
         if not isinstance(flag, bool):
-            raise TypeError("force and capping options must be booleans")
+            raise ValueError(f"{name} must be boolean")
     if not hasattr(triangles, "shape"):
         triangles = list(triangles)
     if len(triangles) == 0:
@@ -1374,7 +1432,9 @@ def ingest_triangles(
         raise ValueError("expected hull triangles of three (x, y, z) vertices")
     tris: List[Tri] = [tuple(map(tuple, face)) for face in coords.tolist()]
     if draft_m is not None:
-        draft_m = validate.non_negative("draft_m", draft_m)
+        if isinstance(draft_m, bool):
+            raise ValueError("draft_m must be finite and positive")
+        draft_m = validate.positive("draft_m", draft_m)
     if weld_tolerance is not None:
         weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
     if subdivision_depth is not None:
@@ -1502,6 +1562,7 @@ def ingest_triangles(
         )
 
     if watertight:
+        _require_separate_shells(tris)
         tris = orient_consistently(tris)
     else:
         note_list.append(
@@ -1553,8 +1614,19 @@ def ingest_triangles(
 
     # --- measure ----------------------------------------------------------- #
     wet = _waterline_points(tris, waterline_z)
+    line = [p[0] for p in wet if p[2] == waterline_z]
+    if line and max(line) - min(line) <= tolerance:
+        # The plane only touches the hull at one station (a sloping deck's
+        # high edge, say). At the top of the hull that is the fully submerged
+        # case; anywhere else the length is undefined, so refuse it.
+        if waterline_z < hi[2] - tolerance:
+            raise HullIngestError(
+                f"the waterline at {waterline_z:g} m meets the hull at a single "
+                "station; give a draft_m that cuts the hull"
+            )
+        line = []
     if wet:
-        lpp = max(p[0] for p in wet) - min(p[0] for p in wet)
+        lpp = max(line) - min(line) if line else hi[0] - lo[0]
         beam = max(p[1] for p in wet) - min(p[1] for p in wet)
     else:  # pragma: no cover
         lpp = hi[0] - lo[0]
@@ -1586,7 +1658,7 @@ def ingest_triangles(
         origin=OUTPUT_ORIGIN,
         lpp_m=lpp,
         beam_m=beam,
-        draft_m=min(waterline_z, depth),
+        draft_m=waterline_z,
         wetted_surface_m2=wetted,
         displacement_m3=displacement,
         watertight=watertight,
@@ -1602,6 +1674,7 @@ def ingest_triangles(
         draft_source=draft_source,
         length_measure=(
             "waterline length at the stated draft, used as a proxy for Lpp"
+            if line else "fully submerged hull length, no waterline intersection"
         ),
         open_edge_count=check.open_edge_count,
         nonmanifold_edge_count=check.nonmanifold_edge_count,

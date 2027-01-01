@@ -651,16 +651,16 @@ functions:
     tool_file: mcp-server/tools/barge-longitudinal-strength.js
     parameters: [strips, breadth_m, depth_m, water_density_t_m3, wave_height_m, wave_length_m, case, stations_per_strip]
     output: max_hogging_t_m
-    expected: 25962.485606601826
-    source: 'website parity, barge_longitudinal_strength "Uniform box barge hogging on a 5 m wave of hull length" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 10, digitalmodel cc916f79); 100 m x 20 m x 8 m box, 82 t/m uniform, rho 1.025 t/m3, H 5 m, wave length 100 m; by hand, mean draft 82 / (1.025 x 20) = 4.000 m and the net load rho B (H / 2) cos(2 pi u / L) gives midship M = rho B H L^2 / (4 pi^2) = 1.025 x 20 x 5 x 100^2 / (4 pi^2) = 25963.553 t m; the pinned value is the engine''s trapezoidal integration (400 stations), 4.1e-5 below the closed form; the call also checks the 4.000 m mean draft and the 1.500 m and 6.500 m draft extrema (synthetic case, no vessel data; digitalmodel#9477, #9495)'
+    expected: 25963.019460768654
+    source: 'website parity, barge_longitudinal_strength "Uniform box barge hogging on a 5 m wave of hull length" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 10, digitalmodel cc916f79); 100 m x 20 m x 8 m box, 82 t/m uniform, rho 1.025 t/m3, H 5 m, wave length 100 m; by hand, mean draft 82 / (1.025 x 20) = 4.000 m and the net load rho B (H / 2) cos(2 pi u / L) gives midship M = rho B H L^2 / (4 pi^2) = 1.025 x 20 x 5 x 100^2 / (4 pi^2) = 25963.553 t m; the pinned value is the engine''s exact integration of the load taken linear between 400 stations (PR #9212 review r7.1), 2.1e-5 below the closed form; the call also checks the 4.000 m mean draft and the 1.500 m and 6.500 m draft extrema (synthetic case, no vessel data; digitalmodel#9477, #9495)'
 
   - path: digitalmodel.naval_architecture.hull_girder_deflection.hull_girder_deflection
     tool: barge_longitudinal_strength
     tool_file: mcp-server/tools/barge-longitudinal-strength.js
     parameters: [result, youngs_modulus_pa, second_moment_m4]
     output: midship_deflection_m
-    expected: -0.08194019159308219
-    source: 'website parity, barge_longitudinal_strength "Uniform box barge sagging on the same wave, with midship deflection" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 11, digitalmodel cc916f79); the case 10 barge sagging, E 200 GPa, I 13.65 m4 (the tool''s section: 0.4 m2 bottom and deck 4 m from the neutral axis, 0.16 m2 sides with 0.85 m4 own inertia); by hand, M(u) = (rho B a / k^2)(1 + cos k u) with a = 2.5 m, k = 2 pi / 100 m, and EI w'''' = -M g from the end chord gives w(mid) = -9.81e3 x 1.025 x 20 x 2.5 x (100^2 / 8 + 2 / k^2) / (k^2 x 200e9 x 13.65) = -0.081944 m; the pinned value is the engine''s, 4.1e-5 from the closed form (synthetic case, no vessel data; digitalmodel#9477)'
+    expected: -0.08194187648203492
+    source: 'website parity, barge_longitudinal_strength "Uniform box barge sagging on the same wave, with midship deflection" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 11, digitalmodel cc916f79); the case 10 barge sagging, E 200 GPa, I 13.65 m4 (the tool''s section: 0.4 m2 bottom and deck 4 m from the neutral axis, 0.16 m2 sides with 0.85 m4 own inertia); by hand, M(u) = (rho B a / k^2)(1 + cos k u) with a = 2.5 m, k = 2 pi / 100 m, and EI w'''' = -M g from the end chord gives w(mid) = -9.81e3 x 1.025 x 20 x 2.5 x (100^2 / 8 + 2 / k^2) / (k^2 x 200e9 x 13.65) = -0.081944 m; the pinned value is the engine''s, 2.1e-5 from the closed form (synthetic case, no vessel data; digitalmodel#9477)'
 
   - path: digitalmodel.naval_architecture.barge_longitudinal_strength.check_barge_strength
     tool: barge_longitudinal_strength

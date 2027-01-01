@@ -55,6 +55,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite, pi, sqrt
+from numbers import Real
 from typing import Callable, Literal
 
 G_M_S2 = 9.81  # 5A-1-4 symbols, p. 37.
@@ -66,6 +67,8 @@ F_PS = {"extreme_sea": 1.0, "ballast_water_exchange": 0.8, "accidental_flooded":
 
 
 def _positive(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be numeric")
     value = float(value)
     if not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive, got {value}")
@@ -82,6 +85,8 @@ def oil_tanker_kr_gm(beam_m: float, draft_m: float, scantling_draft_m: float,
     """
     B = _positive("beam_m", beam_m)
     ratio = _positive("draft_m", draft_m) / _positive("scantling_draft_m", scantling_draft_m)
+    if not isinstance(ballast, bool):
+        raise ValueError("ballast must be boolean")
     if ballast:
         return 0.45 * B, 0.33 * B
     if ratio >= 0.9:
@@ -113,7 +118,9 @@ class CsrShip:
     def __post_init__(self) -> None:
         for name in ("length_m", "beam_m", "scantling_draft_m", "draft_m", "roll_radius_m", "gm_m"):
             _positive(name, getattr(self, name))
-        if not 0 < self.block_coefficient <= 1:
+        if not isinstance(self.bilge_keel, bool):
+            raise ValueError("bilge_keel must be boolean")
+        if _positive("block_coefficient", self.block_coefficient) > 1:
             raise ValueError("block_coefficient must be in (0, 1]")
         if self.design_load_scenario not in F_PS:
             raise ValueError(f"design_load_scenario must be one of {sorted(F_PS)}")
@@ -243,6 +250,7 @@ def vertical_factors(case: str, f_t: float) -> VerticalFactors:
     """C_ZH, C_ZR and C_ZP of a strength load case at f_T."""
     if case not in STRENGTH_VERTICAL_LCF:
         raise ValueError(f"unknown load case {case!r}; choose one of {sorted(STRENGTH_VERTICAL_LCF)}")
+    f_t = max(.5, _positive("f_t", f_t))
     return VerticalFactors(case, *STRENGTH_VERTICAL_LCF[case](f_t))
 
 

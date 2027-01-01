@@ -93,12 +93,12 @@ class GyradiusResult:
 
 
 # Typical gyradius ratios from SNAME PNA and field data.
-# kx = ratio * beam, ky = ratio * length, kz = ratio * beam
+# Ship-shaped platforms use length for both pitch and yaw.
 GYRADIUS_RATIOS = {
     "fpso": {
         "kx_beam": 0.40,     # kxx ~ 0.35-0.40 * B
         "ky_length": 0.25,   # kyy ~ 0.25 * L
-        "kz_beam": 0.25,     # kzz ~ 0.25 * B
+        "kz_length": 0.25,
     },
     "semisubmersible": {
         "kx_beam": 0.40,
@@ -118,7 +118,7 @@ GYRADIUS_RATIOS = {
     "barge": {
         "kx_beam": 0.35,
         "ky_length": 0.27,
-        "kz_beam": 0.27,
+        "kz_length": 0.27,
     },
 }
 
@@ -174,12 +174,25 @@ def gyradius_for_platform_type(
     if displacement_t <= 0:
         raise ValueError("displacement_t must be positive")
 
-    length, beam, draft = _estimate_dimensions(platform_type, displacement_t)
+    dimensions = _estimate_dimensions(platform_type, displacement_t)
+    return _platform_radii(platform_type, displacement_t, *dimensions)
+
+
+def _platform_radii(platform_type, displacement_t, length, beam, draft):
     ratios = GYRADIUS_RATIOS[platform_type]
 
     roll = beam * ratios["kx_beam"]
     pitch = length * ratios["ky_length"]
-    yaw = beam * ratios["kz_beam"]
+    yaw = length * ratios["kz_length"] if "kz_length" in ratios else beam * ratios["kz_beam"]
+    # A long twin-hull vessel can exceed the beam-based yaw estimate's
+    # admissible aspect ratio. Use the longitudinal estimate in that case.
+    assumptions = ()
+    if platform_type == "semisubmersible" and pitch**2 > roll**2 + yaw**2:
+        yaw = pitch
+        assumptions = ("yaw estimated from length to satisfy the inertia triangle",)
+    small, middle, large = sorted((roll, pitch, yaw))
+    if large**2 > small**2 + middle**2:
+        raise ValueError("platform ratios violate the inertia triangle for these dimensions")
 
     return GyradiusResult(
         surge=length * 0.25,
@@ -190,6 +203,7 @@ def gyradius_for_platform_type(
         yaw=yaw,
         mass_kg=displacement_t * 1000.0,
         displacement_t=displacement_t,
+        assumptions=assumptions,
     )
 
 
@@ -502,5 +516,10 @@ def gyradius_for_fleet_vessel(hull_id: str) -> GyradiusResult:
             "has no gyradius platform type"
         )
 
-    result = gyradius_for_platform_type(platform_type, disp_tonnes)
-    return replace(result, assumptions=assumptions)
+    estimates = _estimate_dimensions(platform_type, disp_tonnes)
+    dimensions = [
+        float(ship[key]) * 0.3048 if ship.get(key) else estimate
+        for key, estimate in zip(("loa_ft", "beam_ft", "draft_ft"), estimates)
+    ]
+    result = _platform_radii(platform_type, disp_tonnes, *dimensions)
+    return replace(result, assumptions=assumptions + result.assumptions)

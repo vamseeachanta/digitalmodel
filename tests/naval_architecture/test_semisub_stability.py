@@ -118,9 +118,11 @@ def test_flooded_box_matches_the_closed_wall_sided_solution():
     tan = math.tan(math.radians(phi))
     assert t2 + 9.5 * tan < 12.0 and t2 - 9.5 * tan > 0.0  # wall-sided range holds
     assert f.equilibrium_heel_deg == pytest.approx(-phi, abs=1e-6)  # to port
-    # At 13.6 deg the small-angle (added-weight) heel is more than 5 % away, and says so.
-    assert f.small_angle_differs_more_than_5pct is True
-    assert "more than 5 %" in f.note
+    # With the open strip's parallel-axis term the error falls to 4.92 %.
+    assert f.small_angle_heel_deg == pytest.approx(14.30633, abs=1e-4)
+    assert f.small_angle_heel_deg == pytest.approx(phi, rel=0.05)
+    assert f.small_angle_differs_more_than_5pct is False
+    assert "within 5 %" in f.note
 
 
 def _cross_pontoon_trim_by_hand(kg, fsc_long):
