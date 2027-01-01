@@ -485,6 +485,14 @@ def _check_pit_mean_feasible(c: PitFieldCharacterization) -> None:
     if pits != int(pits) or cells != int(cells) or cells < pits:
         raise ValueError("pitted_cell_count must be a whole number of at least pit_count")
     cells = int(cells)
+    try:
+        total = _v.non_negative("characterization.total_valid_cells", c.total_valid_cells)
+        depth = _v.non_negative("characterization.avg_pit_depth_in", c.avg_pit_depth_in)
+        nominal = _v.positive("characterization.nominal_wt_in", c.nominal_wt_in)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if cells > total:
+        raise ValueError("pitted_cell_count cannot exceed total_valid_cells")
     t_min, t_avg = c.t_min_pit_in, c.t_avg_pit_in
     # Each of the k pits holds at least one cell at its own deepest wall; the
     # other n - k cells lie between the field minimum and the threshold.
@@ -518,6 +526,9 @@ def _check_pit_mean_feasible(c: PitFieldCharacterization) -> None:
             f"t_avg_pit_in {t_avg!r} cannot be the mean of {cells} pitted reading(s) "
             f"with minimum {t_min!r} below the {threshold!r} in threshold"
         )
+    # The recorded average depth independently fixes the pit mean.
+    if not math.isclose(t_avg, nominal - depth, rel_tol=1e-9, abs_tol=1e-12):
+        raise ValueError("t_avg_pit_in must equal nominal_wt_in less avg_pit_depth_in")
 
 
 def _net_pit_walls(c: PitFieldCharacterization, fca_in: float) -> tuple[float, float]:
@@ -532,6 +543,9 @@ def _net_pit_walls(c: PitFieldCharacterization, fca_in: float) -> tuple[float, f
     for ``n`` pitted cells, and a single pitted cell has mean equal to its
     minimum.  When per-pit records are present, their deepest walls bound the
     mean more tightly: each pit holds at least one cell at its own minimum.
+    The mean must also equal ``nominal_wt_in - avg_pit_depth_in`` (within
+    1e-9 relative), and ``pitted_cell_count`` cannot exceed
+    ``total_valid_cells``.
 
     A deepest ligament within 1e-9 of the FCA is consumed: a wall converted
     from millimetres can sit one rounding step above an equal inch value.

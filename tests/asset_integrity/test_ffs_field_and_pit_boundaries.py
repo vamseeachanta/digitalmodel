@@ -473,3 +473,60 @@ def test_coordinator_pitting_clearance_with_fca_keeps_its_own_minimum():
     # Equivalent LTA wall 0.440 - 0.020 = 0.420 in; its engine reports FCA 0.
     assert result.level2["t_mm_in"] == pytest.approx(0.42)
     assert result.sufficiency_status == "SUFFICIENT"
+
+
+# --- Round 4: stale records that match the minimum still cannot clear -------
+
+@pytest.mark.parametrize("source", ["dropna", "complete"])
+def test_engine_accept_cannot_clear_a_grid_with_unmeasured_cells(source):
+    engine, grid, first = _stale_level2_case()
+    # Both stale grids have minimum 0.460 in; the current grid misses 5 cells.
+    old_grid = grid.dropna(axis=1) if source == "dropna" else pd.DataFrame(np.full((5, 5), 0.46))
+    stale = engine.evaluate(old_grid)
+    assert (stale["verdict"], stale["t_mm_in"]) == ("ACCEPT", 0.46)
+    result = MeasurementSufficiency().evaluate(
+        grid, nominal_wt_in=0.5, assessment_type="GML",
+        level1_result=first, level2_result=stale,
+    )
+    assert result.status == "ESCALATE"
+    assert result.actions[-1].action == "escalate_level_3"
+
+
+def test_ratio_only_record_keeps_its_contract_on_a_grid_with_gaps():
+    _, grid, first = _stale_level2_case()
+    # 20 readings >= 15; margin 0.160 in >= 2 x 0.020 in; no t_mm_in key.
+    assert MeasurementSufficiency().evaluate(
+        grid, nominal_wt_in=0.5, assessment_type="GML", level1_result=first,
+        level2_result=dict(rsf=1.0, rsf_a=0.9, verdict="ACCEPT"),
+    ).status == "SUFFICIENT"
+
+
+def _two_equal_pits():
+    return pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.2, 0.5]]), 0.5, row_spacing_in=5.0
+    )
+
+
+def test_pit_mean_must_match_the_recorded_average_depth():
+    c = _two_equal_pits()
+    # Depth 0.500 - 0.200 = 0.300 in fixes the mean at 0.200 in; 0.200 < 0.300 in.
+    assert c.avg_pit_depth_in == pytest.approx(0.3)
+    assert pitting.screen_pitting_level1(c, t_min_in=0.3)["verdict"] == "FAIL_LEVEL_1"
+    for screen in (lambda s: pitting.screen_pitting_level1(s, t_min_in=0.3),
+                   lambda s: pitting.assess_pitting_level2_equivalent_lta(s, **GEOMETRY)):
+        with pytest.raises(ValueError, match="avg_pit_depth_in"):
+            screen(replace(c, t_avg_pit_in=0.32))
+
+
+@pytest.mark.parametrize("bad", [np.nan, None, True, np.timedelta64(0, "ns"), "0.3", -0.1])
+def test_recorded_average_depth_must_be_a_real_nonnegative_wall(bad):
+    with pytest.raises(ValueError):
+        pitting.screen_pitting_level1(replace(_two_equal_pits(), avg_pit_depth_in=bad), t_min_in=0.1)
+
+
+@pytest.mark.parametrize("count", [4, np.int32(6)])
+def test_pitted_cells_cannot_exceed_valid_readings(count):
+    c = replace(_two_equal_pits(), pitted_cell_count=count, pits=[])
+    # Three valid readings cannot hold more than three pitted cells.
+    with pytest.raises(ValueError, match="total_valid_cells"):
+        pitting.screen_pitting_level1(c, t_min_in=0.1)

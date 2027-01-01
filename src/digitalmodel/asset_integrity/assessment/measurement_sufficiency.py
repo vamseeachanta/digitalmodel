@@ -138,6 +138,9 @@ class MeasurementSufficiency:
                 it must equal the grid minimum less the Level 1 fca_in (the
                 coordinator's FCA, also applied by the pitting equivalent
                 LTA). A record without t_mm_in (ratio only) is accepted.
+                For GML and LML, a record with t_mm_in is a Level2Engine
+                record; on a grid with unmeasured cells the engine does not
+                issue ACCEPT, so such a record escalates (not evaluated).
                 Nonfinite rsf means strength was not evaluated and escalates
                 without requiring a margin.
 
@@ -344,6 +347,11 @@ class MeasurementSufficiency:
                     raise ValueError(
                         "level2_result t_mm_in disagrees with the grid minimum and FCA"
                     )
+            # The engine withholds ACCEPT when any cell is unmeasured, so an
+            # engine ACCEPT (it carries t_mm_in) cannot describe this grid.
+            if (atype in {"GML", "LML"} and "t_mm_in" in level2_result
+                    and metrics["n_readings"] < arr.size):
+                return unevaluated_strength()
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
