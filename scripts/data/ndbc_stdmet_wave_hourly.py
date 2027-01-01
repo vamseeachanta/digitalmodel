@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
@@ -104,13 +105,13 @@ def read_records(lines: Iterable[str], with_mwd: bool = False) -> list[tuple]:
                 cols = _layout(f)
             continue
         hs, tp = float(f[cols["WVHT"]]), float(f[cols["DPD"]])
-        if hs >= MISSING or tp >= MISSING or tp <= 0.0:
+        if not (math.isfinite(hs) and math.isfinite(tp) and hs < MISSING and 0 < tp < MISSING):
             continue
         minute = int(f[cols["minute"]]) if cols["minute"] is not None else 0
         t = datetime(_year(f[0]), int(f[1]), int(f[2]), int(f[3]), minute, tzinfo=timezone.utc)
         if with_mwd:
             mwd = float(f[cols["MWD"]]) if cols["MWD"] is not None else MISSING_DIRECTION
-            out.append((t, hs, tp, None if mwd >= MISSING_DIRECTION else mwd))
+            out.append((t, hs, tp, mwd if math.isfinite(mwd) and mwd < MISSING_DIRECTION else None))
         else:
             out.append((t, hs, tp))
     return out
