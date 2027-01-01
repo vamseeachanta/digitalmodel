@@ -1,0 +1,1 @@
+- Free-span single span on seabed: Table 6-1 C3 0.4 sag term in the cross-flow frequency, and the Sec. 6.7.5 unit stress amplitude with C4 14.1 (L/Leff)^2 at the shoulder and 8.6 at mid-span (#7298).
