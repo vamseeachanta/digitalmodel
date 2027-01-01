@@ -1,1 +1,1 @@
-- Pile bearing and p-y calculations convert NumPy integer inputs to floats before arithmetic. The clay tip check rejects nonnumeric inputs and overflow (#5987).
+- Pile bearing and p-y calculations now convert NumPy integers to floats before arithmetic. For a plugged clay pile with strength 50 kPa and bearing factor 9, both `int8` and `uint8` now give 450 kPa. Previously, `alpha_method_capacity` rejected the negative `int8` pressure and underestimated capacity with `uint8` (#5987).
