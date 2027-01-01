@@ -15,6 +15,39 @@ BASE = dict(rack_weight_kn=12.0, footprint_m=(1.2, 0.6), aisle_pitch_m=3.0,
             slab_span_m=6.0, live_load_allowance_kpa=7.2, slab_thickness_m=0.3)
 
 
+@pytest.mark.parametrize("support,divisor", [
+    ("one_end_continuous", 24),
+    ("both_ends_continuous", 28),
+    ("cantilever", 10),
+])
+def test_simple_span_moments_cannot_clear_other_supports(support, divisor):
+    # One centred rack per span. With simple supports the rack and allowance
+    # give 6.5 * 1.5 / 4 and 10 * 1.5**2 / 8 kN m respectively.
+    # For identical spans continuous at both ends, symmetry fixes rotation.
+    # Subtracting PL/8 and wL²/12 (Anam, Structural Engineering II, p. 37)
+    # gives a positive moment ratio of 1.21875 / 0.9375 = 1.30.
+    r = rack_floor_load_screen(6.5, (1, 1.5), 2, 1.5, 5, 0.15, support)
+    assert r["uniform_utilisation"] == pytest.approx(6.5 / 15)
+    assert r["concentrated_utilisation"] == pytest.approx(2.4375 / 2.8125)
+    assert r["row_utilisation"] == pytest.approx(2.4375 / 2.8125)
+    assert r["deflection"]["h_min_m"] == pytest.approx(1.5 / divisor)
+    assert r["deflection"]["passes"] is True
+    assert r["detailed_analysis_required"] is True
+    assert r["reasons"] == ["concentrated and row moments assume a simply supported slab"]
+
+
+def test_support_limitation_preserves_other_reasons():
+    # Uniform utilisation is 16 / 20, but 8 kN m exceeds 5 kN m on a simple span.
+    r = rack_floor_load_screen(np.int32(16), np.array([1, 2], dtype=np.uint16),
+                               np.int64(2), np.uint32(2), np.int16(5), support="cantilever")
+    assert r["detailed_analysis_required"] is True
+    assert r["reasons"] == [
+        "concentrated and row moments assume a simply supported slab",
+        "concentrated moment above allowance moment",
+        "deflection not established",
+    ]
+
+
 def test_three_racks_overload_span_despite_individual_checks_passing():
     r = rack_floor_load_screen(10, (1.2, 0.8), 2.4, 2.4, 5.4, 0.15)
     assert r["uniform_utilisation"] < 1 and r["concentrated_utilisation"] < 1

@@ -58,6 +58,12 @@ def test_every_benchmark_method_is_mapped():
     assert gtb.COVERAGE["seepage"].startswith("slope_stability.run_seepage")
 
 
+def test_seepage_maps_to_the_existing_solver():
+    from digitalmodel.geotechnical import slope_stability
+
+    assert callable(slope_stability.run_seepage)
+
+
 def test_scripted_cases_call_our_functions():
     q1 = gtb.CASES["GT-001"]()["q_ult_psf"]
     q2 = gtb.CASES["GT-002"]()["q_ult_psf"]
