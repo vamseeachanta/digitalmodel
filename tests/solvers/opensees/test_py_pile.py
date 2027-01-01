@@ -147,8 +147,8 @@ def test_solve_keeps_the_callers_opensees_model():
         ops.wipe()
 
 
-def test_solve_never_touches_the_callers_opensees_module(monkeypatch):
-    """Runs without openseespy: the parent process's OpenSees module is never called."""
+def test_solve_never_touches_the_callers_opensees_module(monkeypatch, tmp_path):
+    """A native library load failure in the worker leaves the caller's module alone."""
     import sys
     import types
 
@@ -159,9 +159,11 @@ def test_solve_never_touches_the_callers_opensees_module(monkeypatch):
     package.opensees = fake
     monkeypatch.setitem(sys.modules, "openseespy", package)
     monkeypatch.setitem(sys.modules, "openseespy.opensees", fake)
+    # The worker starts a fresh interpreter. Reproduce OpenSeesPy's RuntimeError
+    # on import regardless of which native libraries are installed.
+    (tmp_path / "openseespy.py").write_text('raise RuntimeError("native library unavailable")\n')
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
     spring = Curve((0, 1), (0, 10000), "kN/m", True)
-    try:
+    with pytest.raises(RuntimeError, match="native library unavailable"):
         solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
-    except ImportError:  # no openseespy for the isolated solve
-        pass
     assert calls == []
