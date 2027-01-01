@@ -45,6 +45,21 @@ def test_grids_refine_every_direction():
     assert n[1] / n[0] == pytest.approx(2**1.5, rel=0.05)
 
 
+def test_fine_grid_thermocouple_rise_errors():
+    """Table 3 uses the measured rise above inlet as the denominator at each probe."""
+    runs = json.loads((CASE / "results/results.json").read_text())["runs"]
+    fine = {r["Re"]: r for r in runs if r["grid"] == "fine"}
+    assert set(fine) == {226, 890, 1454}
+    errors = []
+    for run in fine.values():
+        measured = run["rise_measured_K"]
+        assert len(measured) == 4
+        relative = [100 * (a - b) / b for a, b in zip(run["rise_K"], measured, strict=True)]
+        assert run["rise_error_pct"] == pytest.approx(relative)
+        errors.extend(relative)
+    assert (round(min(errors)), round(max(errors))) == (1, 14)
+
+
 def test_one_change_switches(tmp_path):
     """Sensitivity switches change one input each; the paper's Re definition fixes the flow."""
     m = load()

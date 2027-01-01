@@ -33,19 +33,19 @@ The table is delivered as a CSV file with a linear interpolation function, and a
 
 Table 2. Run plan, 4 ranks per run. The hours are estimates scaled from the measured HT-06 rates, not measurements.
 
-The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah and London friction, Steinke and Kandlikar K(∞), assumed Stephan heat transfer). None is fitted to the resolved runs. A pitch passes when the porous model is within 5 % of its resolved anchor on resistance and pressure drop at both flows.
+The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah and London friction, Steinke and Kandlikar K(∞), assumed Stephan heat transfer). None is fitted to the resolved runs. At each anchor pitch and 100 W/cm², both resistance and pressure drop must be within 5 % of the corresponding resolved values at both flows. This checks agreement between models at those points only.
 
 ## 3. Conditions before running
 
 - **HT-05 remains open.** The four-grid record meets the numerical limits, with 0.50 % resistance uncertainty and −2.1 % pressure error. The original setups and monitor histories are needed to verify matching conditions and settling before the lookup study can start.
 - **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6, 9 or 13 cells across a channel loses 12.9, 6.3, 2.9 and 1.4 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). For HT-06 the predicted developed friction errors on 4, 6 and 8 cells across are −13.7, −7.2 and −4.4 % for its 0.300 mm channel. Total fin-block pressure bias remains unestablished. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
-- **Report the limits of the comparison.** On the [HT-03 fine grid](runs/ht-03-micro-channel/README.md), predicted thermocouple temperature rises above the water inlet were 1 to 14 % high and total pressure drops were 23 to 29 % high. Those errors apply to HT-03 alone. The resolved runs test agreement between models. Hardware accuracy for the proposed table remains unestablished.
+- **Report the limits of the comparison.** On the [HT-03 fine grid, Tables 3 and 5](runs/ht-03-micro-channel/README.md#2-temperatures), predicted thermocouple temperature rises above the water inlet were 1 to 14 % high and total pressure drops were 23 to 29 % high. Those errors apply to HT-03 alone. Hardware accuracy for the proposed table remains unestablished.
 
 ## 4. Validation against measurements
 
 State an acceptance criterion for each quantity before comparing predictions with vendor or laboratory measurements. Report measurement uncertainty and the comparison for each tested geometry and operating range. Following [NASA’s CFD validation guidance](https://www.grc.nasa.gov/www/wind/valid/tutorial/valassess.html), claim validation only for measured quantities that meet their criteria within that range and geometry.
 
-For example, a port-to-port pressure-drop curve at one pitch and heat flux can test that pressure drop over the measured flows. Accuracy remains unestablished for other pitches or heat fluxes, fin-block pressure drop, thermal resistance, channel flow share and heat balance.
+For example, a port-to-port pressure-drop curve at 0.6 mm pitch and 100 W/cm² can support a claim only for that pressure drop over the measured flows at that geometry and heat flux. Accuracy remains unestablished at other pitches, heat fluxes and flows, and for fin-block pressure drop, thermal resistance, busiest-channel flow share and heat balance.
 
 ## Continual improvement
 

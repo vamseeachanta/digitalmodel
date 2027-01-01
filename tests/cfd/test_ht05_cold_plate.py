@@ -264,6 +264,11 @@ def test_cli_checks_every_grid_before_starting(tmp_path, monkeypatch):
     assert error.value.code == 2
 
 
+def test_no_standalone_python_solve():
+    """A direct Python call must not bypass the fresh mesh required by run()."""
+    assert not hasattr(ht05, "solve")
+
+
 @pytest.mark.parametrize("completed", [False, True], ids=["interrupted", "completed"])
 def test_cli_rejects_standalone_solve_before_touching_run(tmp_path, monkeypatch, completed):
     case = tmp_path / "ht-05/extra_fine"

@@ -9,7 +9,7 @@
 | Grid uncertainty, three grids at each flow | 3 % | met: 0.5 to 0.7 % on channel pressure drop, about 0.1 % or less on temperature |
 
 - **The solver is not the cause.** An unheated run gives the laminar friction of duct theory (Section 4). Heat balances to within 0.6 %.
-- **The paper's own model misses the same limits.** Its temperatures are within 4.4 % of this work and it, too, reads above the thermocouples. The 5 % limit is tighter than the source achieved.
+- **The paper's own model misses the same limits.** The predicted thermocouple rises in this study are within 4.4 % of the paper's predictions. Both models overpredict the measured rises. The 5 % limit is tighter than the source achieved.
 - **Pressure drop is the open question.** The computed channel alone, with no inlet or outlet loss, already reaches the measured total at Re 890. See Section 3.
 - **One change at a time (Section 3.1, 31 Dec 2026).** At each of three flows, one coarse-grid baseline was compared with three runs that each changed one input. No single item explains either miss. Widening the channel from 231 to 243 µm was the only tested set-up change that reduced total pressure-drop error by more than 10 percentage points at all three flows. With both loss coefficients at 1, the reductions were 13.76, 13.43 and 12.49 points at Re 226, 890 and 1454 respectively. Channel pressure drop fell by 11 to 12 %. Together with a sharp-edged inlet loss, all three flows come within 10 % (5.5, 9.1 and 5.3 %). Neither the 5 % width nor the sharp-edged coefficient is documented in the paper, so this is not established. The T2 temperature-rise error stays above +12 % at Re 890 and 1454. Widening the channel increases it by about 2 percentage points.
 - **Use.** On the fine grid, predicted thermocouple temperature rises above the water inlet are 1 to 14 % high (Table 3). No correction is recommended until the pressure gap is explained, because both depend on the true channel size and flow.
@@ -57,7 +57,7 @@ Table 2. Grids, refined by √2 in every direction. All three were run at each f
 | 1454 | | this work against measured | +6.6 % | +13.6 % | +11.5 % | +9.6 % |
 | 1454 | | this work against paper's prediction | +0.3 % | -1.9 % | -3.8 % | -4.4 % |
 
-Table 3. Temperature rise above the water inlet (K) at the four thermocouples, finest grid.
+Table 3. Temperature rise above the water inlet (K) at the four thermocouples, finest grid. Each rise is the thermocouple temperature minus the inlet temperature. The error against measurement is the difference between predicted and measured rises divided by the measured rise, expressed as a percentage. The calculation uses the [unrounded values](results/results.json).
 
 ![Comparison](results/comparison.png)
 

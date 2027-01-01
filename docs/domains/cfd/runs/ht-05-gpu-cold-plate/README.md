@@ -120,17 +120,20 @@ The closed form predicted the extra-fine developed errors before the run (−1.4
 
 - Hierarchical partition 6 × 1 × 1, 6 ranks per run, `nice 10`. Solver times are 0.36, 1.20, 3.07 and 8.47 h (1.33 to 0.95 µs per cell-iteration). The extra-fine run took 8.47 h against the 9.4 to 11.9 h estimated before it. The host was shared, so these are upper bounds.
 - Runs are kept outside the repository: the mesh, fields and logs are not in Git. The manifest of each run is copied into `results.json`.
-- **Use a new `--root` to keep earlier cases.** Both `mesh` and `run` rebuild the selected case directories from scratch. Only `run` launches the solver. It records the time for that fresh run. The driver cannot resume interrupted cases.
+- **Use a new `--root` to keep earlier cases.** Both `mesh` and `run` rebuild the selected case directories from scratch. Only `run` launches the solver. It records the time for that fresh run. The driver has no standalone `solve` action or restart mode. The example stops if the run directory already exists.
 
 ```sh
-python scripts/cfd/heat_transfer/ht05_cold_plate.py run --grid coarse medium fine extra_fine   # needs OpenFOAM v2606
-python scripts/cfd/heat_transfer/ht05_cold_plate.py reduce
-python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-05-gpu-cold-plate/closed_form.json
+root="$HOME/ht05-study"
+mkdir "$root" &&
+    python scripts/cfd/heat_transfer/ht05_cold_plate.py run --root "$root" --grid coarse medium fine extra_fine &&
+    python scripts/cfd/heat_transfer/ht05_cold_plate.py reduce --root "$root" --out "$root/report"
 ```
+
+To reproduce the closed-form comparison against the committed four-grid record, run `python scripts/cfd/heat_transfer/ht05_closed_form.py` from the repository root.
 
 ## 6. Limits
 
-- **Hardware accuracy remains unestablished.** HT-05 compares the method with a resistance network and the combined duct reference. On the HT-03 fine grid, the method overpredicted thermocouple temperature rise above the water inlet by 1 to 14 % and total pressure drop by 23 to 29 %. Those errors apply to HT-03 alone.
+- **Hardware accuracy remains unestablished.** HT-05 compares the method with a resistance network and the combined duct reference. On the [HT-03 fine grid, Tables 3 and 5](../ht-03-micro-channel/README.md#2-temperatures), the method overpredicted thermocouple temperature rise above the water inlet by 1 to 14 % and total pressure drop by 23 to 29 %. Those errors apply to HT-03 alone.
 - **Constant water properties.** Viscosity and conductivity do not vary with temperature, so the resistance does not depend on heat flux here.
 - **Pressure-drop uncertainty.** The grid uncertainty on pressure drop is 3.0 %. It is not a programme criterion, but it means the extra-fine value is known to about ±3 %; the extrapolated value carries the comparison with theory.
 - **Half model and symmetry.** The plate is modelled in half, with the die centred; a die off centre needs the full model.
