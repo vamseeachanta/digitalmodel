@@ -233,7 +233,7 @@ VALIDATION_VERDICT_MODULES = {
     "maccamy_fuchs.py": "force = Criterion(",
     "referent_free_resistance.py": "if identity_residual <=",
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
-    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "sloshing_2d_analysis.py": "result = criterion.evaluate(",
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
