@@ -5,9 +5,10 @@ basename: dual_gradient
 #   uv run python -m digitalmodel examples/workflows/dual-gradient/input.yml
 #
 # Conventional single-gradient (one mud column from the rig floor) vs
-# dual-gradient drilling (seawater above the mud line, heavy mud below). In a
-# narrow deepwater pore/fracture window DGD widens the effective window
-# (window_dgd = window_conv * D / (D - Dml)) and needs fewer casing strings.
+# dual-gradient drilling (seawater above the mud line, heavy mud below).
+# Here the pore pressure plus kick margin exceeds the seawater pressure at
+# the mud line. No finite deep mud weight covers the first interval, so the
+# screen reports a violation, no dual-gradient strings and null savings.
 # All depths are TVD from the rig floor (RKB); gradients are EMW in ppg.
 dual_gradient:
   case:
