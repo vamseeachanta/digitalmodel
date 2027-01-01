@@ -761,10 +761,10 @@ class NonlinearStressAnalyzer:
         Its yield-stress integral is analytic for the built-in hardening laws
         and numerical for other laws.
 
-        Without equivalent strain, each pair must represent one associated
-        von Mises or Tresca backward-Euler update. Plastic increments must
-        end at yield. Samples that omit intermediate returns cannot establish
-        the work of the intervening path.
+        Without equivalent strain, callers must supply every associated
+        von Mises or Tresca backward-Euler update from zero plastic strain.
+        The fallback checks that plastic increments end at yield but ignores
+        load step numbers. A missing reversal can silently understate work.
         """
         if not isinstance(solution, NonlinearSolution):
             raise TypeError("solution must be a NonlinearSolution")

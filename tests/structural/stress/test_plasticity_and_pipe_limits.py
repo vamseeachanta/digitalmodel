@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.structural.stress.nonlinear import (
-    LinearHardening, NonlinearSolution, NonlinearStressAnalyzer, TrescaYield,
+    LinearHardening, LoadStep, NonlinearSolution, NonlinearStressAnalyzer, TrescaYield,
     VonMisesYield, calculate_nonlinear_response, solve_nonlinear_stress,
 )
 from digitalmodel.structural.stress.pipe_wall_stress import (
@@ -231,6 +231,27 @@ def test_work_without_equivalent_history_on_reload(h):
         plastic_strain_history=[p * axial for p in (.001, .001, .002)],
     )
     assert analyzer.calculate_plastic_work(z) == pytest.approx(FY*.002 + h*.002**2/2)
+
+
+def test_equivalent_strain_preserves_work_across_an_unsampled_reversal():
+    analyzer = NonlinearStressAnalyzer(E, .25, VonMisesYield(FY))
+    axial = np.array([1, 0, 0, 0, 0, 0], dtype=np.int32)
+    full = NonlinearSolution(
+        load_steps=[LoadStep(i, (i + 1) / 3, True) for i in range(3)],
+        stress_history=[np.int32(s) * axial for s in (FY, -FY, FY)],
+        plastic_strain_history=[p * axial for p in (.001, 0, .002)],
+    )
+    # Compression reverses both stress and plastic flow, so its work is positive.
+    work = FY * .001 + (-FY) * (-.001) + FY * .002
+    assert analyzer.calculate_plastic_work(full) == pytest.approx(work)
+
+    sampled = NonlinearSolution(
+        load_steps=full.load_steps[::2],
+        stress_history=full.stress_history[::2],
+        plastic_strain_history=full.plastic_strain_history[::2],
+        equivalent_plastic_strain_history=[.001, .004],
+    )
+    assert analyzer.calculate_plastic_work(sampled) == pytest.approx(work)
 
 
 def test_work_refuses_plastic_increment_at_elastic_endpoint():
