@@ -49,6 +49,27 @@ item (for example, `viv_fatigue_damage`, unmodelled events, or types without a
 steel beam model). A `not computed` cell is never zero and never counts as a
 pass. Every row records the solver linearisation limits in `notes`.
 
+Re-running a task replaces its rows and retains other tasks' columns, including
+review notes. A nonempty results file needs unique, nonblank column names,
+a `task_id` column and a nonblank task ID on each complete row. The writer
+rejects incompatible tables before replacing the file.
+
+### Wave fatigue checks
+
+Each drag solve starts from the undisturbed wave velocity. At each station,
+the solver checks the annual damage change when widening the frequency band
+and when halving the spacing. Both changes must be at most 1% of the new
+damage, using a floor of one millionth of the largest station damage. Each
+check gets up to five steps. If either check fails or drag fails to converge,
+the wave fatigue field stays blank and its reason records the failure.
+
+With more than 16 occupied cells, the default groups adjacent wave-height
+rows up to 22% above the lowest height in each group. Cells in a group share
+drag computed from their probability-weighted spectrum. Each cell retains
+its own spectrum for damage. To check the effect of grouping, call
+`scatter_fatigue_damage` with `linearise_per_hs_bin=False` for separate
+drag solves. The grid tolerance does not bound this approximation.
+
 ## 3. When to stop and ask
 
 Stop immediately and escalate to a senior engineer (do **not** retry, do **not**
@@ -68,3 +89,9 @@ by hand) whenever any of the following occurs:
 
 Repeat the command only while `VERDICT: DONE` and `REMAINING` shows `open > 0`.
 Stop when `VERDICT: ALL_DONE` (or `open=0` and `failed=0`) appears.
+
+
+## Continual improvement
+
+Compare grouped and per-cell drag for new scatter tables before using the
+grouped calculation for design decisions.

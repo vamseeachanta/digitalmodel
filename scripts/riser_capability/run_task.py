@@ -168,25 +168,39 @@ def evaluate_acceptance(task: dict[str, Any], res: fd.DynamicCaseOutput) -> tupl
 
 
 def _write_result_rows(csv_path: Path, task_id: str, res: fd.DynamicCaseOutput) -> int:
-    """Append or replace rows for ``task_id`` in ``csv_path`` (preserving other tasks' rows)."""
+    """Replace one nonblank task ID in a Path with uniquely named CSV columns.
+
+    Require a DynamicCaseOutput with finite nonnegative runtime and a task_id
+    column in any existing nonempty table. Retain other tasks and their fields.
+    """
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("task_id must be nonblank text")
+    wall_time = validate.non_negative("wall_time_s", res.wall_time_s)
     new_rows: list[dict[str, Any]] = []
     for row in res.rows:
         flat = row.flat()
-        new_rows.append({"task_id": task_id, "wall_time_s": f"{res.wall_time_s:.4f}", **flat})
+        new_rows.append({"task_id": task_id, "wall_time_s": f"{wall_time:.4f}", **flat})
     if not new_rows:
         return 0
-    fieldnames = list(new_rows[0].keys())
+    fieldnames = list(dict.fromkeys(key for row in new_rows for key in row))
     kept: list[dict[str, Any]] = []
     if csv_path.is_file():
         with csv_path.open("r", encoding="utf-8", newline="") as handle:
             reader = csv.DictReader(handle)
+            headers = reader.fieldnames
+            if headers is not None:
+                if "task_id" not in headers or len(headers) != len(set(headers)) or not all(h.strip() for h in headers):
+                    raise ValueError("results CSV needs unique nonblank headers including task_id")
+                fieldnames = headers + [key for key in fieldnames if key not in headers]
             for existing in reader:
+                if None in existing or None in existing.values() or not existing["task_id"].strip():
+                    raise ValueError(f"invalid results CSV row at line {reader.line_num}")
                 if existing.get("task_id") != task_id:
                     kept.append(existing)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = csv_path.with_suffix(csv_path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(kept)
         writer.writerows(new_rows)

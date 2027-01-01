@@ -1269,7 +1269,11 @@ def _recover_element_forces(
     model: RiserBeamModel,
     mats: BeamMatrices,
     U_full: np.ndarray,
+    F_ext: np.ndarray,
     axial_load_elem: np.ndarray | None = None,
+    *,
+    omegas: np.ndarray | None = None,
+    c_d: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Recover nodal dynamic effective tension (N) and bending moment (N m) from U.
 
@@ -1290,8 +1294,21 @@ def _recover_element_forces(
     arbitrary graded meshes. At the two ends, natural moment boundary
     conditions are enforced directly so a frictionless pin carries ``M = 0``
     (and a rotational spring carries ``M = +/- k_theta theta``); clamped
-    (``fixed``) ends use the element end curvature ``EI v''``.
+    (``fixed``) ends use the signed rotational residual of the assembled
+    system. F_ext and U_full are matching solver arrays, real for statics
+    or complex for harmonic loads with nonnegative frequencies and drag.
     """
+    if omegas is None:
+        U_full = validate.finite_values("U_full", U_full)
+        F_ext = validate.finite_values("F_ext", F_ext)
+    else:
+        omegas = validate.non_negative_values("omegas", omegas)
+        c_d = validate.non_negative_values("c_d", c_d)
+        for name, array in (("U_full", U_full), ("F_ext", F_ext)):
+            validate.finite_values(name, array.real)
+            validate.finite_values(name, array.imag)
+    if axial_load_elem is not None:
+        axial_load_elem = validate.finite_values("axial_load_elem", axial_load_elem)
     is_1d = U_full.ndim == 1
     U = U_full[None, :] if is_1d else U_full
     n_f = U.shape[0]
@@ -1340,8 +1357,22 @@ def _recover_element_forces(
     M_end_int = w_L[None, :] * m_end_L[:, :-1] + w_R[None, :] * m_end_R[:, 1:]
     M_mid_int = w_L[None, :] * m_mid[:, :-1] + w_R[None, :] * m_mid[:, 1:]
     M_node[:, 1:-1] = (2.0 / 3.0) * M_end_int + (1.0 / 3.0) * M_mid_int
-    M_node[:, 0] = m_end_R[:, 0]
-    M_node[:, -1] = m_end_L[:, -1]
+    # A clamp carries the reaction from the single adjacent element.
+    # Positive section moment has opposite signs on its two cut faces.
+    for bc, node, dof, sign, e, local in (
+        (model.bottom_bc, 0, 2, -1, 0, 2),
+        (model.top_bc, -1, -1, 1, -1, 5),
+    ):
+        if bc != "fixed":
+            continue
+        dofs = mats.elem_dofs[e]
+        u = U[:, dofs]
+        residual = u @ mats.K[dof, dofs] - F_ext[..., dof]
+        if omegas is not None:
+            assert c_d is not None
+            damping = mats.C_struct[dof, dofs] + c_d[e] * mats.elem_c_unit[e, local]
+            residual += 1j * omegas * (u @ damping) - omegas**2 * (u @ mats.M[dof, dofs])
+        M_node[:, node] = sign * residual
 
     # Enforce exact natural moment condition at non-clamped ends
     if model.bottom_bc == "free":
@@ -1384,7 +1415,11 @@ def solve_static_limit(
     distributed_load_z_n_m: np.ndarray | float = 0.0,
     mats: BeamMatrices | None = None,
 ) -> StaticLimitResult:
-    """Solve the exact ``omega = 0`` static limit ``K_ff U_f = F_f - K_fp U_p``."""
+    """Solve the static limit for finite signed top translations (m) and rotation (rad).
+
+    Loads in N/m are finite signed scalars or one value per element.
+    Optional matrices must be assembled for this beam.
+    """
     ux_top = validate.finite("top_disp_x_m", top_disp_x_m)
     uz_top = validate.finite("top_disp_z_m", top_disp_z_m)
     th_top = validate.finite("top_rot_rad", top_rot_rad)
@@ -1432,7 +1467,7 @@ def solve_static_limit(
     rhs = F[bm.free_dofs] - K_fp @ presc_vals
     U_free = solve_banded((_HALF_BW, _HALF_BW), bm.K_ff_band, rhs, overwrite_ab=False, overwrite_b=False)
     U_full[bm.free_dofs] = U_free
-    t_dyn, m_dyn = _recover_element_forces(model, bm, U_full, ft_elem)
+    t_dyn, m_dyn = _recover_element_forces(model, bm, U_full, F, ft_elem)
     return StaticLimitResult(
         disp_x_m=U_full[0::3],
         disp_z_m=U_full[1::3],
@@ -1702,7 +1737,16 @@ def solve_frequency_domain(
     ``regular_wave_amplitude_m`` finite and non-negative; ``current_x_m_s``
     finite; ``drag_tol`` finite and positive; ``max_drag_iter`` an integer
     >= 1 (Python or NumPy integer; booleans refused); ``relaxation`` in (0, 1].
+    Optional initial drag is finite and nonnegative per element. Energy and
+    inactive-frequency switches are booleans. Optional RAOs and matrices
+    must be TopMotionRAO and BeamMatrices for the supplied model.
     """
+    if not isinstance(compute_energy, bool) or not isinstance(solve_inactive_final, bool):
+        raise TypeError("compute_energy and solve_inactive_final must be boolean")
+    if initial_c_d is not None:
+        initial_c_d = validate.non_negative_values("initial_c_d", initial_c_d)
+        if initial_c_d.shape != (model.n_elements,):
+            raise ValueError(f"initial_c_d must have length {model.n_elements}")
     omegas = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
     if omegas.ndim != 1 or omegas.size < 1:
         raise ValueError("omegas_rad_s must be a non-empty 1-D array")
@@ -1780,9 +1824,7 @@ def solve_frequency_domain(
         converged, iters, residual = True, 1, 0.0
     else:
         if initial_c_d is not None:
-            c_d = validate.non_negative_values("initial_c_d", initial_c_d).copy()
-            if c_d.shape != (model.n_elements,):
-                raise ValueError(f"initial_c_d must have length {model.n_elements}")
+            c_d = initial_c_d.copy()
         else:
             # Initial guess from undisturbed fluid velocity + small velocity floor
             if s_eta is not None:
@@ -1869,7 +1911,7 @@ def solve_frequency_domain(
                 U_full[inactive] = U_in[inactive]
                 F_ext[inactive] = F_in[inactive]
 
-    t_rao, m_rao = _recover_element_forces(model, bm, U_full)
+    t_rao, m_rao = _recover_element_forces(model, bm, U_full, F_ext, omegas=omegas, c_d=c_d)
     if model.pipe is not None:
         a = model.pipe.area_m2
         i_sec = model.pipe.second_moment_m4
@@ -2130,14 +2172,15 @@ class ScatterFatigueResult:
     scf: float = 1.0
     grid_points: int = 0  # frequencies in the final integration grid
     grid_rel_change: float = math.nan  # largest nodal relative damage change at the last grid halving
-    grid_converged: bool = False  # grid_rel_change <= grid_rel_tol
+    range_rel_change: float = math.nan  # largest nodal change on widening the band
+    grid_converged: bool = False  # both range and spacing checks passed
     linearisation_limits: tuple[str, ...] = LINEARISATION_LIMITS
 
 
 #: Largest relative change of any nodal fatigue damage accepted when the frequency grid is halved.
 DEFAULT_FATIGUE_GRID_REL_TOL = 0.01
 #: Relative drag-linearisation tolerance of every scatter sea state.
-_SCATTER_DRAG_TOL = 5e-4
+_SCATTER_DRAG_TOL = 1e-5
 #: Maximum number of frequency-grid halvings in ``scatter_fatigue_damage``.
 DEFAULT_FATIGUE_GRID_REFINEMENTS = 5
 
@@ -2169,23 +2212,21 @@ def scatter_fatigue_damage(
     present, else all nodes). Unevaluated nodes are omitted from the returned
     mappings rather than written as zero.
 
-    When ``linearise_per_hs_bin`` is True (default), Morison drag damping is
-    iteratively linearised once per non-empty ``Hs`` row using the row's
-    occurrence-weighted JONSWAP spectrum (warm-started across rows), then each
-    ``(Hs, Tp)`` bin in that row is integrated with its own JONSWAP spectrum
-    through :func:`spectral_fatigue_dirlik`. Set ``linearise_per_hs_bin=False``
-    to iterate drag separately for every ``(Hs, Tp)`` cell.
+    Each grid and drag group starts from undisturbed wave velocities. With
+    more than 16 occupied cells and ``linearise_per_hs_bin=True``, adjacent
+    Hs rows up to 22% above the band's lowest Hs share drag based on their
+    probability-weighted spectrum. Otherwise each cell has its own drag.
+    Every cell always uses its own JONSWAP spectrum for damage.
 
-    Frequency-grid convergence: starting from ``omegas_rad_s`` (or
-    :func:`default_wave_frequencies`), every interval is halved and the
-    damage recomputed (drag warm-started from the coarser grid) until no
-    evaluated node's yearly damage changes by more than ``grid_rel_tol``
-    relative to its new value, up to ``max_grid_refinements`` halvings.
-    Nodes whose damage is below 1e-6 of the largest nodal damage are
-    compared against that floor. The damage from the finest grid is
-    returned with ``grid_points``, ``grid_rel_change`` and
-    ``grid_converged``; ``max_grid_refinements=0`` uses the given grid
-    unchanged and reports ``grid_converged=False``.
+    Test a wider band at both ends, retaining it when damage changes
+    materially or an occupied peak lies outside. Then halve intervals. Each
+    check allows up to ``max_grid_refinements`` steps (nonnegative integer).
+    Both must change yearly damage by at most the positive ``grid_rel_tol``
+    relative to the new value at every requested node, with a floor of
+    1e-6 of the largest damage. Zero steps uses the supplied grid unchanged
+    and reports no convergence. Node indices must be nonempty integers
+    within the model. Supply both S-N slope [1,20] and intercept [1,30]
+    or a catalogue class and environment.
 
     The stress concentration factor is the model's ``pipe.scf`` unless ``scf``
     is given; a given ``scf`` replaces the model value (it is not multiplied
@@ -2194,6 +2235,8 @@ def scatter_fatigue_damage(
     ``current_x_m_s`` finite; ``gamma`` in [1, 7]; ``omegas_rad_s`` when given
     a finite, non-negative, strictly increasing 1-D grid of at least two points.
     """
+    if not isinstance(linearise_per_hs_bin, bool):
+        raise TypeError("linearise_per_hs_bin must be boolean")
     if model.pipe is None:
         raise ValueError("scatter_fatigue_damage requires a PipeSectionProps on the model")
     m_sn, log_a, sn_basis = resolve_sn_parameters(
@@ -2207,7 +2250,7 @@ def scatter_fatigue_damage(
 
     if node_indices is not None:
         nodes = sorted({_non_negative_int("node_index", n) for n in node_indices})
-        if any(n >= model.n_nodes for n in nodes):
+        if not nodes or any(n >= model.n_nodes for n in nodes):
             raise ValueError(f"node_indices must be in [0, {model.n_nodes - 1}]")
     elif model.stations:
         nodes = sorted({st.node_index for st in model.stations})
@@ -2254,9 +2297,7 @@ def scatter_fatigue_damage(
     scale_mpa = scf_val / 1.0e6
     two_pi = 2.0 * math.pi
 
-    def _damage_on_grid(
-        grid: np.ndarray, warm: list[np.ndarray | None]
-    ) -> tuple[dict[int, float], bool, list[np.ndarray]]:
+    def _damage_on_grid(grid: np.ndarray) -> tuple[dict[int, float], bool]:
         # Precompute frequency-dependent wave excitation and RAO boundary motion once per grid
         v_fn, f_in_global, k_d = _precompute_wave_excitation(model, bm, grid)
         U_p, top_x, top_z, _ = _build_prescribed_matrix(model, bm, grid, rao)
@@ -2274,32 +2315,19 @@ def scatter_fatigue_damage(
         dmg_plus = {n: 0.0 for n in nodes}
         dmg_minus = {n: 0.0 for n in nodes}
         all_conv = True
-        c_d_out: list[np.ndarray] = []
-        prev_c_d: np.ndarray | None = None
-        prev_hs: float | None = None
-        for g_i, grp in enumerate(groups):
+        for grp in groups:
             p_grp = sum(c[2] for c in grp)
-            hs_grp = grp[0][0]
             s_grp = np.zeros_like(grid)
             cell_spectra: list[tuple[float, np.ndarray]] = []
             for hs_c, tp_c, prob_c in grp:
                 s_cell = jonswap_spectrum(grid, hs_c, tp_c, gamma=gam)
                 cell_spectra.append((prob_c, s_cell))
                 s_grp += (prob_c / p_grp) * s_cell
-            if warm[g_i] is not None:
-                init_cd = warm[g_i]
-            elif prev_c_d is not None and prev_hs is not None and prev_hs > 0.0 and abs(u_curr) < 0.05:
-                init_cd = prev_c_d * (hs_grp / prev_hs)
-            else:
-                init_cd = prev_c_d
             fd = solve_frequency_domain(
                 model, grid, rao=rao, wave_spectrum_m2_s=s_grp, current_x_m_s=u_curr,
-                drag_tol=_SCATTER_DRAG_TOL, initial_c_d=init_cd, mats=bm, compute_energy=False,
+                drag_tol=_SCATTER_DRAG_TOL, mats=bm, compute_energy=False,
                 solve_inactive_final=False, _precomputed=precomputed,
             )
-            prev_c_d = fd.linearised_drag_c_n_s_per_m2
-            c_d_out.append(prev_c_d)
-            prev_hs = hs_grp
             all_conv = all_conv and fd.drag_converged
             assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
             assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
@@ -2315,29 +2343,42 @@ def scatter_fatigue_damage(
                     mm = compute_spectral_moments(f_hz, h_m_sq[n] * s_cell)
                     if mm.m0 > 0.0 and mm.m1 > 0.0 and mm.m2 > 0.0 and mm.m4 > 0.0:
                         dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
-        return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv, c_d_out
+        return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv
 
-    # Grid convergence: halve every frequency interval until no evaluated node's damage changes by
-    # more than grid_rel_tol (nodes below 1e-6 of the largest nodal damage are measured against that floor).
-    warm: list[np.ndarray | None] = [None] * len(groups)
-    dmg_year, all_conv, c_d_groups = _damage_on_grid(omegas, warm)
-    grid_change = math.inf
-    grid_converged = False
-    for _ in range(n_refine):
-        finer = np.empty(2 * omegas.size - 1, dtype=float)
-        finer[0::2] = omegas
-        finer[1::2] = 0.5 * (omegas[:-1] + omegas[1:])
-        dmg_new, conv_new, c_d_groups = _damage_on_grid(finer, list(c_d_groups))
-        floor = 1e-6 * max(max(dmg_new.values(), default=0.0), 1e-300)
-        grid_change = max(
-            (abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes), default=0.0
-        )
-        omegas, dmg_year, all_conv = finer, dmg_new, conv_new
-        if grid_change <= rel_tol:
-            grid_converged = True
-            break
-    if n_refine == 0:
-        grid_change = math.nan
+    dmg_year, all_conv = _damage_on_grid(omegas)
+    range_change = grid_change = math.nan
+    peak_min = two_pi / max(tp for _, tp, _ in cells)
+    peak_max = two_pi / min(tp for _, tp, _ in cells)
+    for widen in (True, False):
+        for _ in range(n_refine):
+            if widen:
+                # Include both flanks of every occupied spectral peak even
+                # when the starting band misses the entire sea state.
+                lo = min(omegas[0] / 2, peak_min / 2)
+                hi = max(2 * omegas[-1], 2 * peak_max)
+                left = np.linspace(lo, omegas[0], 9)[:-1] if lo < omegas[0] else []
+                right = np.linspace(omegas[-1], hi, 65)[1:]
+                trial = np.concatenate((left, omegas, right))
+            else:
+                trial = np.empty(2 * omegas.size - 1)
+                trial[::2] = omegas
+                trial[1::2] = 0.5 * (omegas[:-1] + omegas[1:])
+            dmg_new, conv_new = _damage_on_grid(trial)
+            floor = 1e-6 * max(max(dmg_new.values()), 1e-300)
+            change = max(abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes)
+            all_conv = all_conv and conv_new
+            if widen:
+                range_change = change
+                # Refine the smaller band if doubling it makes no material
+                # difference. Keep the extension whenever it changes damage.
+                if change <= rel_tol and omegas[0] < peak_min and omegas[-1] > peak_max:
+                    break
+            else:
+                grid_change = change
+            omegas, dmg_year = trial, dmg_new
+            if not widen and change <= rel_tol:
+                break
+    grid_converged = all_conv and range_change <= rel_tol and grid_change <= rel_tol
 
     dmg_design = {n: val * (life * dff_val) for n, val in dmg_year.items()}
     return ScatterFatigueResult(
@@ -2352,6 +2393,7 @@ def scatter_fatigue_damage(
         scf=scf_val,
         grid_points=int(omegas.size),
         grid_rel_change=float(grid_change),
+        range_rel_change=float(range_change),
         grid_converged=grid_converged,
     )
 
@@ -2387,10 +2429,13 @@ def _graded_segment_nodes(
 
 
 def _vertical_graded_grid(length: float, peak_z: float, n_elements: int) -> tuple[np.ndarray, int]:
-    """Vertical grid placing ``peak_z`` on an exact node with matched local spacing and surface refinement."""
+    """Place the peak in [0, length] on a vertical mesh of >= 4 elements (length > 0 m)."""
+    length = validate.positive("length", length)
+    peak_z = validate.in_range("peak_z", peak_z, 0, length)
+    n_elements = _positive_int("n_elements", n_elements, minimum=4)
     if 0.0 < peak_z < length:
         n_low = max(4, int(round(0.20 * n_elements)))
-        n_low = min(n_low, n_elements - 4)
+        n_low = min(n_low, max(1, n_elements - 4))
         n_hi = n_elements - n_low
         s_low = _graded_segment_nodes(0.0, peak_z, n_low, mode="both", beta=1.4)
         s_hi = _graded_segment_nodes(peak_z, length, n_hi, mode="both", beta=1.8)
@@ -3051,7 +3096,35 @@ def run_dynamic_case(
     unmodelled event, invalid static small-angle shape, non-converged drag, or
     excessive dynamic rotation) returns a ``not computed`` row with the reason,
     never zero and never a pass.
+
+    Use catalogue identifiers and positive factors, finite heading (degrees),
+    positive storm duration, design life, DFF and SCF, gamma in [1,7], and
+    optional nonnegative drag and added mass coefficients. Mesh counts are
+    integers >= 4 (SLWR >= 16). Fatigue uses the S-N inputs described by
+    scatter_fatigue_damage. Its switch is boolean.
     """
+    if not isinstance(compute_fatigue, bool):
+        raise TypeError("compute_fatigue must be boolean")
+    for name, value in (("riser_type", riser_type), ("load_case_id", load_case_id),
+                        ("rao_variation_id", rao_variation_id), ("site_id", site_id)):
+        if name == "site_id" and value is None:
+            continue
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be nonblank text")
+    if scatter is not None and not isinstance(scatter, WaveScatterTable):
+        raise TypeError("scatter must be a WaveScatterTable")
+    if rao is not None and not isinstance(rao, TopMotionRAO):
+        raise TypeError("rao must be a TopMotionRAO")
+    heading_deg = validate.finite("heading_deg", heading_deg)
+    design_life_years = validate.positive("design_life_years", design_life_years)
+    dff = validate.positive("dff", dff)
+    if cd_normal is not None:
+        cd_normal = validate.non_negative("cd_normal", cd_normal)
+    if ca_normal is not None:
+        ca_normal = validate.non_negative("ca_normal", ca_normal)
+    resolve_sn_parameters(
+        sn_slope=sn_slope, sn_intercept=sn_intercept, sn_class=sn_class, sn_environment=sn_environment
+    )
     t0 = time.perf_counter()
     cat = catalogue()
     where = site_id or cat["sites"][0]["id"]
@@ -3147,7 +3220,7 @@ def run_dynamic_case(
         elif not fat_res.grid_converged:
             fat_reason = (
                 f"wave fatigue frequency grid did not converge: {fat_res.grid_points} frequencies, "
-                f"last halving changed nodal damage by {fat_res.grid_rel_change:.3g} "
+                f"range change {fat_res.range_rel_change:.3g}, spacing change {fat_res.grid_rel_change:.3g} "
                 f"(limit {DEFAULT_FATIGUE_GRID_REL_TOL:g})"
             )
             fat_res = None
@@ -3234,8 +3307,8 @@ def run_dynamic_case(
             (
                 f"wave fatigue: {fat_res.sn_basis}, scatter {fat_res.scatter_id}, "
                 f"life={fat_res.design_life_years:g} yr, DFF={fat_res.dff:g}, SCF={fat_res.scf:g}, "
-                f"{fat_res.grid_points} frequencies (last grid halving changed damage by "
-                f"{fat_res.grid_rel_change:.2%})"
+                f"{fat_res.grid_points} frequencies (damage change on widening "
+                f"{fat_res.range_rel_change:.2%}, on halving spacing {fat_res.grid_rel_change:.2%})"
                 if fat_res is not None else fat_reason
             ),
             f"energy balance max rel error={fd.energy_balance_max_rel_error:.2e}",

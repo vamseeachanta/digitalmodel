@@ -23,6 +23,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -845,3 +846,131 @@ def test_r2_6_distributed_axial_load_gives_exact_end_tensions():
     for bad in (float("nan"), True, np.r_[np.nan, np.full(19, -1.0)], np.full(19, -1.0), complex(1, 0)):
         with pytest.raises((ValueError, TypeError)):
             fd.solve_static_limit(model, distributed_load_z_n_m=bad)
+
+
+def test_r3_1_short_sea_needs_a_wider_band_as_well_as_finer_spacing():
+    model = _vertical_pinned_beam()
+    cell = fd.WaveScatterTable("one", [0.25, 0.75], [2, 3], [[1]])
+    result = fd.scatter_fatigue_damage(model, cell, node_indices=[np.int32(10)])
+    wide = fd.scatter_fatigue_damage(
+        model, cell, node_indices=[10], omegas_rad_s=np.linspace(0.15, 9.6, 9601),
+        max_grid_refinements=np.int32(0),
+    )
+    assert wide.drag_all_converged and result.drag_all_converged and result.grid_converged
+    assert result.damage_per_year_by_node[10] == pytest.approx(wide.damage_per_year_by_node[10], rel=0.01)
+    assert result.range_rel_change <= fd.DEFAULT_FATIGUE_GRID_REL_TOL
+    limited = fd.scatter_fatigue_damage(model, cell, node_indices=[10], max_grid_refinements=1)
+    assert not limited.grid_converged
+
+
+def test_r3_2_scr_touchdown_matches_independent_drag_solution(scr_one_cell):
+    ctx, _ = scr_one_cell
+    model, _ = fd.build_model_from_adapter("scr", ctx)
+    td = next(st.node_index for st in model.stations if st.name == "touchdown")
+    cell = fd.WaveScatterTable("one", [2.5, 3.5], [9, 11], [[1]])
+    result = fd.scatter_fatigue_damage(model, cell, node_indices=[td])
+    w = np.linspace(0.15, 3.2, 2001)
+    spectrum = fd.jonswap_spectrum(w, 3, 10)
+    cold = fd.solve_frequency_domain(
+        model, w, wave_spectrum_m2_s=spectrum, drag_tol=1e-5, compute_energy=False,
+    )
+    reference = max(
+        fd.spectral_fatigue_dirlik(w, stress[:, td], spectrum, **_sn_args()).damage_per_year
+        for stress in (cold.axial_stress_outer_plus_rao_pa_per_m, cold.axial_stress_outer_minus_rao_pa_per_m)
+    )
+    assert cold.drag_converged and result.drag_all_converged and result.grid_converged
+    assert result.damage_per_year_by_node[td] == pytest.approx(reference, rel=0.01)
+
+
+def test_r3_3_clamped_end_moments_balance_consistent_load():
+    model = replace(_vertical_pinned_beam(), bottom_bc="fixed", top_bc="fixed")
+    bm = fd.assemble_beam_matrices(model)
+    q = np.int32(100)
+    result = fd.solve_static_limit(model, distributed_load_x_n_m=q, mats=bm)
+    # Local normal points towards -x. Applied nodal couples are -q h²/12 and +q h²/12.
+    reactions = (bm.K @ result.full_dof_vector)[[2, -1]] - np.array([-1, 1]) * q * 5**2 / 12
+    ends = result.dynamic_moment_nm[[0, -1]]
+    assert ends == pytest.approx(reactions * [-1, 1], abs=1e-7)
+    # Solve EI v'''' - T v'' = -q with zero slopes and deflections at both ends.
+    k = math.sqrt(400_000 / model.pipe.ei_nm2)
+    exact = q / k**2 * (50 * k / math.tanh(50 * k) - 1)
+    assert ends == pytest.approx([-exact, -exact], rel=2e-4)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1j, "bad"):
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve_static_limit(model, distributed_load_x_n_m=[bad] * 20)
+
+
+def test_r3_4_minimum_drilling_mesh_preserves_peak_station(scr_one_cell):
+    ctx, _ = scr_one_cell
+    for count in (np.int32(4), 5, 8, 80):
+        model, _ = fd.build_model_from_adapter("drilling", ctx, n_elements=count)
+        upper, lower, peak = model.stations
+        assert model.n_elements == count and 0 < peak.node_index < count
+        assert peak.arc_m == pytest.approx(39.6875)
+        expected = lower.static_tension_n + (upper.static_tension_n - lower.static_tension_n) * 39.6875 / 1524
+        assert peak.static_tension_n == pytest.approx(expected)
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(4, "s"),
+                np.datetime64("2020-01-01"), 4j, "4"):
+        for args in ((bad, 1, 4), (2, bad, 4), (2, 1, bad)):
+            with pytest.raises((ValueError, TypeError)):
+                fd._vertical_graded_grid(*args)
+
+
+def test_r3_5_csv_preserves_other_tasks_and_rejects_missing_key(tmp_path):
+    write = _load_run_task_module()._write_result_rows
+    path = tmp_path / "results.csv"
+    result = fd.run_dynamic_case("drilling", "accidental")
+    path.write_text("task_id,station,review_note\nprior,hang-off,retain this\n", encoding="utf-8")
+    for _ in range(2):
+        write(path, "next", result)
+    with path.open(newline="", encoding="utf-8") as handle:
+        prior, *new = csv.DictReader(handle)
+    assert prior["review_note"] == "retain this" and prior["station"] == "hang-off"
+    assert len(new) == len(result.rows) and new[0]["review_note"] == ""
+    for invalid in ("station,review_note\nhang-off,retain this\n", "task_id,station\nprior,a,b\n",
+                    "task_id,station,station\nprior,a,b\n"):
+        path.write_text(invalid, encoding="utf-8")
+        with pytest.raises(ValueError):
+            write(path, "next", result)
+        assert path.read_text(encoding="utf-8") == invalid
+
+
+def test_r3_3_dynamic_clamp_balances_inertia_and_wave_loads():
+    model = replace(_vertical_pinned_beam(), bottom_bc="fixed", top_bc="fixed")
+    bm = fd.assemble_beam_matrices(model)
+    w = np.array([1.2])
+    response = fd.solve_frequency_domain(model, w, mats=bm)
+    velocity, force, _ = fd._precompute_wave_excitation(model, bm, w)
+    cd = response.linearised_drag_c_n_s_per_m2
+    force += fd._consistent_normal_load(bm, cd * velocity)
+    damping = bm.C_struct + fd._assemble_hydro_damping_full(bm, cd)
+    u = np.stack((response.disp_x_rao, response.disp_z_rao, response.rotation_rao), axis=-1).ravel()
+    reaction = (bm.K - w[0]**2 * bm.M + 1j * w[0] * damping) @ u - force[0]
+    assert response.moment_rao_nm_per_m[0, [0, -1]] == pytest.approx(reaction[[2, -1]] * [-1, 1])
+
+
+def test_r3_scatter_refuses_invalid_band_and_empty_nodes():
+    model = _vertical_pinned_beam()
+    cell = fd.WaveScatterTable("one", [0.25, 0.75], [2, 3], [[1]])
+    for bad in (np.nan, None, 1, "yes", np.ma.masked, np.timedelta64(1, "s")):
+        with pytest.raises((ValueError, TypeError)):
+            fd.scatter_fatigue_damage(model, cell, linearise_per_hs_bin=bad, max_grid_refinements=0)
+    with pytest.raises(ValueError):
+        fd.scatter_fatigue_damage(model, cell, node_indices=[])
+
+
+def test_r3_rejects_invalid_solver_inputs_even_when_unused():
+    model = _vertical_pinned_beam()
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(4, "s"),
+                np.datetime64("2020-01-01"), 4j, "bad"):
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve_frequency_domain(model, [1], initial_c_d=[bad] * model.n_elements)
+        for name in ("design_life_years", "dff", "heading_deg", "ca_normal", "cd_normal"):
+            with pytest.raises((ValueError, TypeError)):
+                fd.run_dynamic_case("drilling", "accidental", compute_fatigue=False, **{name: bad})
+    for bad in (None, np.nan, np.bool_(True), "False", 1):
+        with pytest.raises((ValueError, TypeError)):
+            fd.run_dynamic_case("drilling", "accidental", compute_fatigue=bad)
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve_frequency_domain(model, [1], compute_energy=bad)
