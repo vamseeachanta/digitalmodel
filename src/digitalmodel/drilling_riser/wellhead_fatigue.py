@@ -8,11 +8,18 @@ moment range dM = dH * m(x), with m(x) the moment per unit shear:
 * datum (x = 0, mudline): m = h;
 * critical section: the moment peak at tan bx = 1 / (1 + 2 b h).
 
-The nominal bending stress range SCF * dM * (OD / 2) / I is summed with
-Miner's rule on a DNV-RP-C203 (2011) S-N class (Tables 2-1 to 2-3, through
-:func:`digitalmodel.fatigue.sn_curves.get_sn_curve`). The SCF is an input:
-the caller names its source (for example a weld or connector SCF from
-:mod:`digitalmodel.fatigue.scf_library`). Static single-modulus soil, no axial
+The nominal bending stress range is dM * (OD / 2) / I. It is multiplied by
+the SCF, giving the local (hot-spot) stress range when the SCF is a hot-spot
+SCF (DNV-RP-C203 (2011) sections 2.2 and 2.3.3 keep the two apart), and then
+by the thickness factor (t / 25 mm)^k when the wall t exceeds 25 mm
+(DNV-RP-C203 (2011) equation (2.4.3)). k is the class value of Tables 2-1 to
+2-3 (0.20 for class D, Table A-9 detail 4, a circumferential butt weld made
+from both sides) unless the caller gives the weld detail's own exponent. Each
+bin's damage fraction n / N, with N from the DNV-RP-C203 (2011) S-N class
+(through :func:`digitalmodel.fatigue.sn_curves.get_sn_curve`), is summed with
+Miner's rule. The SCF is an input: the caller names its source (for example a
+weld or connector SCF from :mod:`digitalmodel.fatigue.scf_library`). Static
+single-modulus soil, no axial
 load and no dynamics, as in :mod:`conductor_response`. SI units.
 """
 from __future__ import annotations
@@ -25,14 +32,16 @@ import pandas as pd
 
 from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
-from digitalmodel.fatigue.damage import miner_damage
+from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.fatigue.damage import miner_damage, thickness_correction
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 
 
 @dataclass(frozen=True)
 class SectionFatigue:
     """Fatigue at one section: depth below mudline [m], lever arm (moment per unit shear)
-    [m], stress ranges [MPa], annual Miner damage and life [years] after DFF."""
+    [m], stress ranges entering the S-N curve [MPa] (SCF and thickness factor
+    applied), annual Miner damage and life [years] after DFF."""
 
     depth_m: float
     lever_arm_m: float
@@ -49,6 +58,8 @@ class WellheadFatigueResult:
     environment: str
     scf: float
     design_fatigue_factor: float
+    thickness_exponent: float
+    thickness_factor: float
 
 
 def _text(name: str, value: object) -> str:
@@ -70,6 +81,7 @@ def wellhead_conductor_fatigue(
     sn_class: str,
     environment: str = "seawater_cp",
     design_fatigue_factor: float = 1.0,
+    thickness_exponent: float | None = None,
 ) -> WellheadFatigueResult:
     """Fatigue life at the wellhead datum and the critical conductor section.
 
@@ -80,6 +92,9 @@ def wellhead_conductor_fatigue(
     ``design_fatigue_factor`` are finite and > 0; ``wall_thickness_m`` is in
     (0, OD/2], a value within rel_tol 1e-9 of OD/2 counting as OD/2 (solid).
     ``sn_class`` and ``environment`` are text accepted by ``get_sn_curve``.
+    ``thickness_exponent`` is ``None`` (the class value of DNV-RP-C203 (2011)
+    Tables 2-1 to 2-3) or a finite value in [0, 1] for the weld detail; the
+    factor (t / 25 mm)^k applies only when the wall exceeds 25 mm.
     NaN, infinity, None, booleans, complex, time values, masked entries and
     text numbers are refused. Life is ``inf`` when the section has no damage.
     """
@@ -100,6 +115,13 @@ def wellhead_conductor_fatigue(
     sn_class = _text("sn_class", sn_class).upper()
     environment = _text("environment", environment)
     curve = get_sn_curve(sn_class, environment)
+    if thickness_exponent is None:
+        table = _c203.FREE_CORROSION if environment == "free_corrosion" else _c203.BILINEAR
+        k_t = float(table[sn_class].k)
+    else:
+        k_t = _v.in_range("thickness_exponent", thickness_exponent, 0.0, 1.0)
+    t_mm = wt * 1000.0
+    t_factor = float(thickness_correction(np.ones(1), t_mm, _c203.T_REF_WELDED_MM, k_t)[0])
 
     i = math.pi / 64.0 * (od**4 - (od - 2.0 * wt) ** 4)
     b = solve_conductor_moment(
@@ -111,7 +133,8 @@ def wellhead_conductor_fatigue(
               + decay * math.sin(b * x_peak) / b)
 
     def section(depth: float, m_unit: float) -> SectionFatigue:
-        stress = scf * shear * m_unit * (od / 2.0) / i / 1.0e6
+        nominal = shear * m_unit * (od / 2.0) / i / 1.0e6
+        stress = thickness_correction(scf * nominal, t_mm, _c203.T_REF_WELDED_MM, k_t)
         loaded = (stress > 0.0) & (cycles > 0.0)
         damage = 0.0
         if loaded.any():
@@ -123,5 +146,5 @@ def wellhead_conductor_fatigue(
     return WellheadFatigueResult(
         datum=section(0.0, h), critical=section(x_peak, m_peak),
         sn_class=sn_class, environment=environment, scf=scf,
-        design_fatigue_factor=dff,
+        design_fatigue_factor=dff, thickness_exponent=k_t, thickness_factor=t_factor,
     )

@@ -3,7 +3,9 @@
 Hand values: 30 in conductor (OD 0.762 m, WT 0.0254 m), E = 2.07e11 Pa,
 k = 5.0e6 N/m^2, stand-off h = 10 m. The moment per unit riser shear is
 M/H = h at the datum and peaks below the mudline at tan bx = 1/(1 + 2 b h).
-Stress range = SCF * dM * (OD/2) / I. DNV-RP-C203 (2011) class D in air:
+Stress range = SCF * dM * (OD/2) / I times the thickness factor (t / 25 mm)^k
+for t > 25 mm (DNV-RP-C203 (2011) eq. (2.4.3), k = 0.20 for class D, Tables
+2-1 to 2-3); 25.4 mm gives (25.4 / 25)^0.20 = 1.003180. Class D in air:
 log a1 = 12.164 (m = 3), log a2 = 15.606 (m = 5), knee 1e7 cycles
 (Table 2-1). The library keeps life on the safe side of both rounded table
 segments (#5433): SD = 10^((12.164 - 7) / 3) and the knee cycles are lowered
@@ -37,7 +39,7 @@ def _hand_peak_per_unit_shear() -> tuple[float, float]:
 
 
 def _hand_life(moment_range_nm: float, cycles: float) -> float:
-    stress_mpa = 1.2 * moment_range_nm * (_OD / 2.0) / _I / 1.0e6
+    stress_mpa = 1.2 * moment_range_nm * (_OD / 2.0) / _I / 1.0e6 * (25.4 / 25.0) ** 0.20
     sd = 10.0 ** ((12.164 - 7.0) / 3.0)
     nd = 10.0 ** 15.606 / sd**5.0
     assert stress_mpa > sd  # stays on the first slope
@@ -59,6 +61,44 @@ def test_datum_and_critical_section_match_hand_values():
     assert math.isclose(r.critical.life_years, _hand_life(100.0e3 * m_peak, 1.0e3), rel_tol=1e-9)
     assert r.critical.life_years < r.datum.life_years
     assert r.sn_class == "D" and r.environment == "air" and r.scf == 1.2
+    assert r.thickness_exponent == 0.20
+    assert math.isclose(r.thickness_factor, 1.003180, rel_tol=1e-6)
+
+
+_REVIEW_50MM = dict(
+    shear_ranges_n=[100000], cycles_per_year=[100000], stand_off_m=10,
+    soil_modulus_n_per_m2=5e6, outer_diameter_m=0.762, wall_thickness_m=0.050,
+    youngs_modulus_pa=207e9, scf=1.2, sn_class="D", environment="seawater_cp",
+)
+
+
+def test_50_mm_wall_thickness_correction_halves_life():
+    # Class D, seawater with CP: (50/25)^0.20 = 1.148698; the critical stress
+    # 68.1075 MPa becomes 78.2350 MPa, still below the CP knee
+    # 10^((11.764 - 6)/3) = 83.37 MPa, so N = 10^15.606 / S^5 and damage
+    # doubles (2^(0.20 * 5) = 2): 37.0255 -> 18.5127 and 27.5438 -> 13.7719 years.
+    r = wellhead_conductor_fatigue(**_REVIEW_50MM)
+    assert math.isclose(r.thickness_factor, 2.0**0.20, rel_tol=1e-12)
+    assert math.isclose(r.critical.stress_ranges_mpa[0], 78.2350, abs_tol=5e-5)
+    assert math.isclose(r.datum.life_years, 18.5127, abs_tol=5e-5)
+    assert math.isclose(r.critical.life_years, 13.7719, abs_tol=5e-5)
+    assert math.isclose(
+        r.critical.life_years, 10.0**15.606 / r.critical.stress_ranges_mpa[0] ** 5 / 1.0e5,
+        rel_tol=1e-9)
+    bare = wellhead_conductor_fatigue(**_REVIEW_50MM, thickness_exponent=0.0)
+    assert math.isclose(bare.critical.stress_ranges_mpa[0], 68.1075, abs_tol=5e-5)
+    assert math.isclose(bare.datum.life_years, 37.0255, abs_tol=5e-5)
+    assert math.isclose(bare.critical.life_years, 27.5438, abs_tol=5e-5)
+
+
+def test_detail_exponent_override_and_thin_wall_has_no_correction():
+    # A detail exponent of 0.10 (50 mm): factor 2^0.10 = 1.071773.
+    r = wellhead_conductor_fatigue(**_REVIEW_50MM, thickness_exponent=np.float32(0.10))
+    assert math.isclose(r.thickness_factor, 2.0**0.10, rel_tol=1e-6)
+    thin = wellhead_conductor_fatigue(**{**_REVIEW_50MM, "wall_thickness_m": 0.025})
+    assert thin.thickness_factor == 1.0
+    fc = wellhead_conductor_fatigue(**{**_REVIEW_50MM, "environment": "free_corrosion"})
+    assert fc.thickness_exponent == 0.20
 
 
 def test_design_fatigue_factor_divides_life_and_numpy_ints_accepted():
@@ -97,6 +137,11 @@ def test_solid_section_on_the_half_diameter_edge_is_accepted():
     ("scf", "1.2"), ("scf", -1.0), ("design_fatigue_factor", 0.0),
     ("design_fatigue_factor", math.inf), ("sn_class", 3), ("sn_class", "ZZ"),
     ("environment", "oil"), ("environment", None),
+    ("thickness_exponent", -0.1), ("thickness_exponent", 1.5),
+    ("thickness_exponent", math.nan), ("thickness_exponent", True),
+    ("thickness_exponent", "0.2"), ("thickness_exponent", np.timedelta64(1, "s")),
+    ("thickness_exponent", complex(0.2, 0)),
+    ("thickness_exponent", np.ma.masked_array([0.2], mask=[True])[0]),
 ])
 def test_bad_scalars_refused(field, value):
     kwargs = {**_BASE, field: value}
