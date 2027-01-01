@@ -7,9 +7,8 @@
 sections and parameter ranges (temperature rise, internal pressure, axial
 and lateral friction) into solver-neutral case specs (geometry, material,
 environment, soil, load case, criteria). ``evaluate_case`` screens one spec
-with the existing engine: the fully restrained effective axial force by
-:func:`effective_driving_force` against the snap-through force of every
-finite mode by :func:`screen_modes`.
+by comparing the fully restrained effective axial force with the critical
+force of each finite mode. Free-end friction estimates are informational.
 
 Expansion refuses a catalogue whose coefficients differ from the engine's
 ``MODE_CONSTANTS``, so the cases and the engine cannot drift apart.
@@ -38,6 +37,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
     load_f110_friction_bounds,
     load_lateral_buckling,
@@ -316,24 +316,77 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
 
     The status stays ``incomplete``: the friction coefficients are caller
     inputs and the DNV-RP-F110 criteria are not established.
+
+    Both utilisation and susceptibility use the fully restrained force.
+    With a free end this is a screening assumption. The optional geometry
+    fields line_length_m, end_a, end_b and seabed_elevation_range_m travel
+    together and follow the domain of :func:`friction_limited_force`.
+
+    For a free end, friction_estimate_N uses the positive finite reference
+    empty_pipe_weight_n_per_m if present (M01), otherwise the supplied
+    submerged weight. It is None without a free end or without end data.
+    Hobbs critical forces always use submerged_weight_n_per_m.
+
+    Case labels and descriptions are non-blank strings.
+    Domain: the friction coefficients are finite positive real scalars; the
+    pipe, material and load values are checked by :class:`PipeSection` and
+    :func:`effective_driving_force` (finite; positive dimensions, weight,
+    modulus and expansion; non-negative temperature rise, pressure and lay
+    tension; Poisson ratio in (-1, 0.5]); all through
+    ``digitalmodel.common.validate``.
     """
     criteria = case.get("criteria")
     if not isinstance(criteria, dict) or not {"modes", "acceptance"} <= criteria.keys():
         raise ValueError("criteria.modes and acceptance are required for lateral buckling")
     _check_engine(criteria["modes"])
     g, m, soil_spec, load = case["geometry"], case["material"], case["soil"], case["load_case"]
+    for block, key in ((case, "case_id"), (case, "method"), (g, "pipe"), (m, "type"),
+                       (load, "type"), (soil_spec, "friction_basis"), (case["criteria"], "acceptance")):
+        if not isinstance(block[key], str) or not block[key].strip():
+            raise ValueError(f"{key} must be a non-blank string")
+    axial_friction = _v.positive("axial_friction", soil_spec["axial_friction"])
+    lateral_friction = _v.positive("lateral_friction", soil_spec["lateral_friction"])
+    end_keys = ("line_length_m", "end_a", "end_b", "seabed_elevation_range_m")
+    ends = [key for key in end_keys if key in g]
+    if ends and len(ends) != len(end_keys):
+        raise ValueError(
+            f"case {case['case_id']!r}: end conditions need {', '.join(end_keys)} "
+            f"together, got only {', '.join(ends)}"
+        )
     pipe = PipeSection.from_dimensions(
         e_modulus_pa=m["e_modulus_pa"], od_m=g["od_m"], wt_m=g["wt_m"],
         submerged_weight_N_m=g["submerged_weight_n_per_m"],
         thermal_expansion_per_K=m["thermal_expansion_per_K"],
     )
-    soil = SoilResistance(axial_friction=soil_spec["axial_friction"],
-                          lateral_friction=soil_spec["lateral_friction"])
+    soil = SoilResistance(axial_friction=axial_friction, lateral_friction=lateral_friction)
     driving = effective_driving_force(
         pipe, temperature_rise_K=load["temperature_rise_K"],
         internal_pressure_pa=load["internal_pressure_pa"], poisson_ratio=m["poisson_ratio"],
         residual_lay_tension_N=load["residual_lay_tension_N"],
     )
+    estimate = None
+    restraint = "fully restrained assumed for screening (no end data)"
+    weight = pipe.submerged_weight_N_m
+    basis = "supplied weight"
+    if "empty_pipe_weight_n_per_m" in g:
+        weight = _v.positive("empty_pipe_weight_n_per_m", g["empty_pipe_weight_n_per_m"])
+        basis = "empty pipe"
+    if ends:
+        ends_text = f"End A {g['end_a']}, End B {g['end_b']}"
+        limit = friction_limited_force(
+            axial_friction=axial_friction, submerged_weight_N_m=weight,
+            line_length_m=g["line_length_m"], end_a=g["end_a"], end_b=g["end_b"],
+            seabed_elevation_range_m=g["seabed_elevation_range_m"],
+        )
+        if FREE_END in (g["end_a"], g["end_b"]):
+            estimate = limit
+            restraint = (
+                f"fully restrained assumed for screening ({ends_text}). "
+                f"Friction and slope estimate ({basis}, sleepers excluded) "
+                f"{estimate:.6g} N for information only. Actual restraint is not established."
+            )
+        else:
+            restraint = f"fully restrained ({ends_text})"
     # A line in net tension (zero driving force) cannot buckle; the governing
     # mode is still the one with the lowest snap-through force.
     governing = screen_modes(pipe, soil, driving if driving > 0.0 else 1.0,
@@ -345,6 +398,9 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "case_id": case["case_id"],
         "status": "incomplete",
         "driving_force_N": driving,
+        "fully_restrained_force_N": driving,
+        "friction_estimate_N": estimate,
+        "restraint": restraint,
         "governing_mode": governing.mode.value,
         "critical_force_N": critical,
         "critical_buckle_length_m": governing.critical_state.buckle_length_m,
@@ -353,3 +409,56 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "gaps": [soil_spec["friction_basis"], case["criteria"]["acceptance"]],
         "method": case["method"],
     }
+
+
+RESTRAINED_ENDS = ("Anchored", "Fixed")
+FREE_END = "Free"
+
+
+def friction_limited_force(
+    *,
+    axial_friction: float,
+    submerged_weight_N_m: float,
+    line_length_m: float,
+    end_a: str,
+    end_b: str,
+    seabed_elevation_range_m: float,
+) -> float:
+    """Estimate free-end resistance [N] for a uniform submerged weight W.
+
+    Use W * (mu_a * L + dz) with one free end and half the friction term
+    with two free ends. Here dz is the unsigned seabed elevation range.
+    Friction and gravity oppose uphill expansion together. Gravity assists
+    downhill expansion, so the estimate can overstate the resistance.
+    With both ends restrained, return infinity to indicate no friction limit.
+
+    The estimate omits sleepers and any contents absent from W. It cannot
+    establish the operating force or whether the line reaches full restraint.
+
+    Domain: ``axial_friction``, ``submerged_weight_N_m`` and ``line_length_m``
+    are finite and positive real scalars, and ``seabed_elevation_range_m`` is
+    a finite non-negative real scalar (Python or NumPy integers and floats;
+    booleans, NaN, None, time, complex and text values are refused by
+    ``digitalmodel.common.validate``). ``end_a`` and ``end_b`` are
+    "Anchored", "Fixed" or "Free" (OrcaFlex connection names,
+    case-sensitive); any other end, such as a vessel, is refused as not
+    established.
+    """
+    mu = _v.positive("axial_friction", axial_friction)
+    weight = _v.positive("submerged_weight_N_m", submerged_weight_N_m)
+    length = _v.positive("line_length_m", line_length_m)
+    rise = _v.non_negative("seabed_elevation_range_m", seabed_elevation_range_m)
+    free = 0
+    for name, end in (("end_a", end_a), ("end_b", end_b)):
+        if not isinstance(end, str):
+            raise TypeError(f"{name} must be a string, got {end!r}")
+        if end == FREE_END:
+            free += 1
+        elif end not in RESTRAINED_ENDS:
+            raise ValueError(
+                f"{name} {end!r}: axial restraint {NOT_ESTABLISHED}; give "
+                f"{', '.join(RESTRAINED_ENDS)} or {FREE_END}"
+            )
+    if free == 0:
+        return math.inf
+    return weight * (mu * length / free + rise)

@@ -1,0 +1,1 @@
+- M01 walking cases report the empty pipe friction and slope estimate separately. The estimate excludes sleepers and liquid contents, whose density is unknown. The Hobbs screen keeps the fully restrained driving force for both M01 models and identifies full restraint as an assumption for the free end (#7468).
