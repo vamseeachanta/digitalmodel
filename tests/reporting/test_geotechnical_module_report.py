@@ -1725,3 +1725,20 @@ def test_gross_circle_area_fails_gravity_base_oracle():
 def test_friction_ratio_equation_source():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page
+
+
+def test_f8_text_keeps_the_af_baseline_for_a_missing_sand_set():
+    """Revision AG numbers only empty, incomplete or non-mapping sand_parameters.
+
+    A sand layer with no parameter set was already numbered in revision AF
+    (#9616), so the page, README and changes.json must not call it unnumbered.
+    """
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    ag = next(row["change"] for row in changes if row["revision"] == "AG")
+    assert "without usable parameters gave an unnumbered message" not in page
+    assert "is named since revision AF" in page
+    assert "a missing set was already named in AF" in ag
+    assert "missing or incomplete" not in ag + readme
+    assert "pile layer values in `axial_capacity`" in readme

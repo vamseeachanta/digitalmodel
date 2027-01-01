@@ -1,0 +1,1 @@
+- `drilling_riser.drift_off.drift_off_kinematics`: the drift-off time to limit, disconnect offset and lead-time margin from a caller-supplied watch-circle radius and environmental force, so the Deckhand tool can port it without the riser envelope and mooring force model; `drift_off_screen` now calls it (aceengineer-website#843).

@@ -54,7 +54,7 @@ DEFAULT_SCORING_WEIGHTS = {
 }
 
 
-# Public rig-CLASS defaults. Values are class/marketing-grade and attributed.
+# Synthetic class configurations. Source links give context for equipment choices.
 # ht_track_record is a coarse 0-1 geothermal high-temperature readiness prior
 # (no contractor publishes this) — override per engagement with real evidence.
 RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -90,7 +90,8 @@ RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
         "data_interop": True,
         "bi_fuel_or_highline": True,
         "ht_track_record": 0.3,
-        "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade.",
+        "source": "https://iadc.org/wp-content/uploads/2020/08/2020_Super_Triple_1500HP.pdf "
+                  "(optional 7,500 psi system assumed installed).",
     },
     "pten_apex": {
         "model": "Patterson-UTI APEX XC",
@@ -118,13 +119,14 @@ RIG_CLASS_DEFAULTS: dict[str, dict[str, Any]] = {
         "mud_pump_total_hp": 3_000.0,
         "top_drive": True,
         "drive_type": "AC",
-        "pad": "skidding",  # PACE-X800 uses an X-Y skid system, not omnidirectional walking.
+        "pad": "skidding",  # Assumed for the synthetic pad-gate comparison.
         "walk_speed_ft_hr": 0.0,
         "automation": True,
         "data_interop": True,
         "bi_fuel_or_highline": True,
         "ht_track_record": 0.2,
-        "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade.",
+        "source": "https://www.nabors.com/wp-content/uploads/2025/02/PACE-X-Rig-Brochure.pdf "
+                  "(PACE-X walking capability. Skidding assumed for this case).",
     },
 }
 
@@ -275,10 +277,15 @@ def _margin_score(value: float, gate: float) -> float:
     return max(0.0, min(1.0, headroom / MARGIN_SATURATION))
 
 
+def _validated_weights(weights: dict[str, float]) -> dict[str, float]:
+    return {k: non_negative(f"scoring_weights.{k}", v) for k, v in weights.items()}
+
+
 def score_rig(
     rig: dict[str, Any], req: RequiredCapability, weights: dict[str, float]
 ) -> tuple[float, dict[str, float]]:
-    """Stage 4 — weighted fit score for a qualifying rig."""
+    """Stage 4 — weighted fit score for a qualifying rig with finite nonnegative weights."""
+    weights = _validated_weights(weights)
     capability_margin = (
         _margin_score(float(rig.get("hookload_lbf", 0)), req.min_hookload_lbf)
         + _margin_score(float(rig.get("drawworks_hp", 0)), req.min_drawworks_hp)
@@ -324,7 +331,7 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
     req = derive_required_capability(cfg_params)
     weights = {**DEFAULT_SCORING_WEIGHTS, **(cfg_params.get("scoring_weights") or {})}
     # #7104 F3: a NaN, infinite or negative weight gave a NaN or unbounded fit score.
-    weights = {k: non_negative(f"scoring_weights.{k}", v) for k, v in weights.items()}
+    weights = _validated_weights(weights)
 
     candidates = cfg_params.get("candidate_rigs") or []
     results: list[RigAssessment] = []

@@ -168,6 +168,16 @@ def test_router_passing_ship(tmp_path):
         "moored_midship_area_ft2": 3000.0,
         "passing_midship_area_ft2": 3200.0,
     }
+    # R2 must give the overrides needed to reproduce the legacy deck below.
+    pack = Path(workflow.__file__).parent / "docs" / "agent-pack.md"
+    r2 = next(row for row in pack.read_text(encoding="utf-8").splitlines()
+              if row.startswith("| R2 regression |"))
+    settings = cfg["dynmoor_mooring"]
+    for key in ("lbp_ft", "draft_ft", "displacement_kips", "water_depth_ft"):
+        assert f"`{key}={settings['vessel'][key]:g}`" in r2
+    key = "vertical_distance_anchor_to_fairlead_ft"
+    assert f"`{key}={settings['line_types'][0][key]:g}`" in r2
+
     out = router(cfg)["dynmoor_mooring"]
     rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_passing_ship.csv")
     assert len(rows) == 237  # matches the legacy .PAS row count

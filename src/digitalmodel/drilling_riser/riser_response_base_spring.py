@@ -15,6 +15,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.drilling_riser.riser_response import (
     _FD_MAX_INTERVALS,
     _FD_MIN_INTERVALS,
@@ -22,6 +23,7 @@ from digitalmodel.drilling_riser.riser_response import (
     SMALL_ANGLE_LIMIT_DEG,
     RiserResponse,
     _fd_solve,
+    solve_static_response,
 )
 
 
@@ -88,23 +90,50 @@ def _fd_slopes_shear(y, u, h, EI, tb):
 
 
 def _fd_solve_base_spring(L, X, tb, q, EI, w, n, k_theta):
-    """Pinned solution plus the base-curvature basis scaled so that
-    ``EI u(0) = k_theta y'(0)``; ``k_theta = inf`` clamps the base (#7292).
+    """Solve one grid with a pinned top and EI y''(0) = k_theta y'(0).
+
+    L, tb and EI are positive, q is nonnegative, and X and w are signed.
+    All are finite real scalars. n is an integer count of at least two
+    intervals. Real k_theta is nonnegative, including +inf for a clamp.
     """
+    L = validate.positive("L", L)
+    X = validate.finite("X", X)
+    tb = validate.positive("tb", tb)
+    q = validate.non_negative("q", q)
+    EI = validate.positive("EI", EI)
+    w = validate.finite("w", w)
+    validate.positive("n", n)
+    if not isinstance(n, (int, np.integer)) or n < 2:
+        raise ValueError("n must be an integer >= 2")
+    n = int(n)
+    k_theta = validate.real("k_theta", k_theta)
+    if math.isnan(k_theta) or k_theta < 0:
+        raise ValueError("k_theta must be nonnegative or inf")
+
     h = L / n
-    z, y_p, u_p, lower_p, _, _ = _fd_solve(L, X, tb, q, EI, w, n)
-    y_m, u_m = _fd_base_curvature_basis(float(L), float(tb), float(q), float(EI), int(n))
+    pinned = _fd_solve(L, X, tb, q, EI, w, n)
+    if k_theta == 0:
+        return (*pinned, 0.0)
+    z, y_p, u_p, lower_p, _, _ = pinned
+    y_m, u_m = _fd_base_curvature_basis(L, tb, q, EI, n)
     lower_m, _, _ = _fd_slopes_shear(y_m, u_m, h, EI, tb)
-    if math.isinf(k_theta):
-        amp = -lower_p / lower_m
+    # Switch at the beam stiffness scale. Dividing by k avoids overflow
+    # near a clamp, while the unscaled form also works for tiny springs.
+    stiff = k_theta >= EI / L
+    if stiff:
+        amp = lower_p / (EI / k_theta - lower_m)
     else:
         amp = k_theta * lower_p / (EI - k_theta * lower_m)
     y = y_p + amp * y_m
     u = u_p + amp * u_m
+    moment = EI * amp
     lower, upper, shear = _fd_slopes_shear(y, u, h, EI, tb)
-    if math.isinf(k_theta):
-        lower = 0.0
-    return z, y, u, lower, upper, shear, EI * amp
+    if stiff:
+        # The pinned and correction slopes nearly cancel at a clamp.
+        angle = moment / k_theta
+        shear += tb * (lower - angle)
+        lower = angle
+    return z, y, u, lower, upper, shear, moment
 
 
 def solve_static_response_base_spring(
@@ -130,20 +159,38 @@ def solve_static_response_base_spring(
 
     Returns the response and the lower-end moment ``M(0) = k_theta y'(0)`` [N.m],
     both from the same Richardson extrapolation as the pinned solve.
+
+    Length, EI and both tensions must be finite and positive, with bottom
+    tension no greater than top tension. Offset and line load are signed
+    finite reals. The warning limit is strictly between 0 and 90 degrees.
+    Supply an integer node count of at least three and a nonnegative real
+    stiffness (including +inf). Only a pin permits a relative tension drop
+    below the varying-tension cutoff.
     """
-    k = float(base_rotational_stiffness_nm_per_rad)
-    if math.isnan(k) or k < 0.0:
-        raise ValueError(f"base_rotational_stiffness_nm_per_rad must be >= 0 or inf, got {k!r}")
-    if length_m <= 0 or tension_n <= 0 or ei_nm2 <= 0:
-        raise ValueError("length_m, tension_n, ei_nm2 must all be positive")
-    tb, tt = float(bottom_tension_n), float(tension_n)
-    if not (math.isfinite(tb) and 0.0 < tb <= tt):
-        raise ValueError(f"bottom_tension_n must be finite, > 0 and <= tension_n, got {bottom_tension_n!r}")
+    L = validate.positive("length_m", length_m)
+    X = validate.finite("top_offset_m", top_offset_m)
+    tt = validate.positive("tension_n", tension_n)
+    tb = validate.in_range("bottom_tension_n", bottom_tension_n, 0, tt, low_inclusive=False)
+    EI = validate.positive("ei_nm2", ei_nm2)
+    w = validate.finite("line_load_n_per_m", line_load_n_per_m)
+    limit = validate.in_range(
+        "small_angle_limit_deg", small_angle_limit_deg, 0, 90,
+        low_inclusive=False, high_inclusive=False,
+    )
+    validate.positive("n_nodes", n_nodes)
+    if not isinstance(n_nodes, (int, np.integer)) or n_nodes < 3:
+        raise ValueError("n_nodes must be an integer >= 3")
+    n_nodes = int(n_nodes)
+    k = validate.real("base_rotational_stiffness_nm_per_rad", base_rotational_stiffness_nm_per_rad)
+    if math.isnan(k) or k < 0:
+        raise ValueError("base_rotational_stiffness_nm_per_rad must be nonnegative or inf")
+    if k == 0:
+        return solve_static_response(
+            length_m=L, top_offset_m=X, tension_n=tt, bottom_tension_n=tb,
+            ei_nm2=EI, current_load_n_per_m=w, n_nodes=n_nodes, small_angle_limit_deg=limit,
+        ), 0.0
     if (tt - tb) / tt < _UNIFORM_TENSION_RTOL:
         raise ValueError("the base-spring solve needs a tension that varies along the riser")
-    if n_nodes < 3:
-        raise ValueError("n_nodes must be >= 3")
-    L, X, EI, w = float(length_m), float(top_offset_m), float(ei_nm2), float(line_load_n_per_m)
     q = (tt - tb) / L
     n = int(min(max(math.ceil(5.0 * math.sqrt(tt / EI) * L), _FD_MIN_INTERVALS), _FD_MAX_INTERVALS))
     coarse = _fd_solve_base_spring(L, X, tb, q, EI, w, n, k)
@@ -165,7 +212,7 @@ def solve_static_response_base_spring(
         angle_upper_rad=float(extrapolate(4)),
         shear_lower_n=float(abs(extrapolate(5))),
         tension_n=tb + q * z,
-        small_angle_limit_deg=float(small_angle_limit_deg),
+        small_angle_limit_deg=limit,
         peak_bending_moment_nm=float(moment_fine[peak]),
         peak_location_m=float(z_fine[peak]),
     )
