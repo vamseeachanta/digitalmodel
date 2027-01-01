@@ -10,7 +10,10 @@ tag falls back to PyPI assetutilities 0.0.8, which lacks ``common.path_resolver`
 affected, since uv.lock already holds 0.2.
 
 Commands are read as shell tokens with comments removed, so a pin inside a trailing
-``# ...`` comment or after the executable (where uv never sees it) does not count.
+``# ...`` comment or after the executable (where uv never sees it) does not count. A
+``--with`` value is split at commas as uv splits it, so ``wkhtmltopdf==0.2,!=0.2`` stays one
+requirement (which excludes 0.2) and is not read as the pin. A workflow ``run:`` value is read
+as its YAML scalar, so every line of a folded command is checked.
 """
 
 from pathlib import Path
@@ -18,6 +21,7 @@ import re
 import shlex
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "wkhtmltopdf"
@@ -78,6 +82,43 @@ def _docstring_commands(path: Path) -> list[str]:
             if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
 
 
+def _workflow_commands(path: Path) -> list[str]:
+    """Each ``uv run ... --no-project`` command of each ``run:`` value of a workflow.
+
+    A ``run:`` value is read as the YAML scalar it is, so a folded (``>-``) value that
+    spreads one command over several lines gives one command holding every line's options.
+    """
+    found: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "run" and isinstance(value, str):
+                    found.extend(_shell_commands(value))
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return found
+
+
+def _shell_commands(text: str) -> list[str]:
+    """Each shell line holding ``uv run`` and a ``--no-project`` spelling, continuations joined."""
+    joined = re.sub(r"\\\n\s*", " ", text)
+    return [" ".join(line.split()) for line in joined.splitlines()
+            if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
+
+
+def _file_commands(path: Path) -> list[str]:
+    """YAML files (the workflows) are read through YAML; every other file line by line."""
+    if path.suffix in (".yml", ".yaml"):
+        return _workflow_commands(path)
+    return _docstring_commands(path)
+
+
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
     """The ``uv run`` options before the executable, as (option, value) pairs.
 
@@ -121,10 +162,34 @@ def _read_options(tokens: list[str], i: int, command: str
     return options, i
 
 
+def _split_requirements(value: str) -> list[str]:
+    """A ``--with`` value split as uv splits it (uv-cli ``comma.rs``).
+
+    A comma splits only outside brackets and only when the next non-blank character is not
+    a version operator (``! = < > ~``), so ``requests>=2.1,<3`` stays one requirement and
+    ``psycopg[binary,pool]`` keeps its extras. Empty parts are dropped.
+    """
+    parts: list[str] = []
+    depth = start = 0
+    for i, char in enumerate(value):
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth = max(depth - 1, 0)
+        elif char == "," and depth == 0:
+            rest = value[i + 1:].lstrip()
+            if rest[:1] in ("!", "=", "<", ">", "~") and rest:
+                continue
+            parts.append(value[start:i].strip())
+            start = i + 1
+    parts.append(value[start:].strip())
+    return [part for part in parts if part]
+
+
 def _with_values(options: list[tuple[str, str | None]]) -> list[str]:
-    """Each package of each ``--with`` value; uv splits a value at its commas."""
-    return [part.strip() for name, value in options if name == "--with" and value is not None
-            for part in value.split(",")]
+    """Each requirement of each ``--with`` value, split at commas as uv splits them."""
+    return [part for name, value in options if name == "--with" and value is not None
+            for part in _split_requirements(value)]
 
 
 def _installs_assetutilities(command: str) -> bool:
@@ -175,7 +240,7 @@ def _commands() -> list[tuple[str, str]]:
              *(ROOT / rel for rel in FOLLOW_UP_FILES)]
     for path in paths:
         rel = path.relative_to(ROOT).as_posix()
-        found += [(f"{rel}#{i}", command) for i, command in enumerate(_docstring_commands(path))]
+        found += [(f"{rel}#{i}", command) for i, command in enumerate(_file_commands(path))]
     return [(name, command) for name, command in found if _selected(command)]
 
 
@@ -336,3 +401,86 @@ def test_docstring_parser_joins_continued_lines(tmp_path):
     source.write_text('"""\n    uv run --no-project \\\n        --with x==1 \\\n        python a.py\n"""\n',
                       encoding="utf-8")
     assert _docstring_commands(source) == ["uv run --no-project --with x==1 python a.py"]
+
+
+# Review round 2 of #9702, point 1: uv keeps a comma that comes before a version operator
+# (crates/uv-cli/src/comma.rs), so ``wkhtmltopdf==0.2,!=0.2`` is one requirement, which
+# excludes 0.2, and must not read as the pin ``wkhtmltopdf==0.2``.
+@pytest.mark.parametrize("value,expected", [
+    ("flask", ["flask"]),
+    ("flask,anyio", ["flask", "anyio"]),
+    ("flask,,anyio", ["flask", "anyio"]),
+    ("psycopg[binary,pool]", ["psycopg[binary,pool]"]),
+    ("psycopg[binary,pool], flask", ["psycopg[binary,pool]", "flask"]),
+    ("requests>=2.1,<3", ["requests>=2.1,<3"]),
+    ("requests>=2.1,<3, flask", ["requests>=2.1,<3", "flask"]),
+    ("wkhtmltopdf==0.2,!=0.2", ["wkhtmltopdf==0.2,!=0.2"]),
+    ("wkhtmltopdf==0.2, ~=0.2", ["wkhtmltopdf==0.2, ~=0.2"]),
+    ("wkhtmltopdf==0.2,.", ["wkhtmltopdf==0.2", "."]),
+    ("", []),
+])
+def test_with_value_splits_like_uv(value, expected):
+    assert _with_values([("--with", value)]) == expected
+
+
+@pytest.mark.parametrize("command", [
+    "uv run --no-project --with 'wkhtmltopdf==0.2,!=0.2' --with-editable '.[test]' "
+    "python -m pytest",
+    "uv run --no-project --with 'wkhtmltopdf==0.2,<0.2' --with . python x.py",
+    "uv run --no-project --with 'wkhtmltopdf==0.2, >0.2,.' python x.py",
+])
+def test_contradictory_constraint_is_not_a_pin(command):
+    assert _installs_assetutilities(command) is True
+    assert _pins_locked_wkhtmltopdf(command, "0.2") is False
+
+
+# Review round 2 of #9702, point 2: a workflow ``run:`` value is one YAML scalar; a folded
+# (``>-``) scalar spreads one command over several lines, so the options on every line count.
+WORKFLOW = """name: t
+on: push
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - name: folded
+        run: >-
+          uv run --no-project --python 3.12 --with 'wkhtmltopdf==0.2' --with-editable '.[test]'
+          --with huggingface_hub{extra}
+          python -m pytest tests/x.py -q
+      - name: literal
+        run: |
+          echo start
+          uv run --no-project --with 'wkhtmltopdf==0.2' \\
+            --with . python x.py
+"""
+
+
+def test_folded_workflow_command_is_read_whole(tmp_path):
+    workflow = tmp_path / "w.yml"
+    workflow.write_text(WORKFLOW.format(extra=""), encoding="utf-8")
+    folded, literal = _file_commands(workflow)
+    assert folded == ("uv run --no-project --python 3.12 --with 'wkhtmltopdf==0.2' "
+                      "--with-editable '.[test]' --with huggingface_hub "
+                      "python -m pytest tests/x.py -q")
+    assert literal == "uv run --no-project --with 'wkhtmltopdf==0.2' --with . python x.py"
+    assert _pins_locked_wkhtmltopdf(folded, "0.2") is True
+    assert _pins_locked_wkhtmltopdf(literal, "0.2") is True
+
+
+def test_folded_workflow_second_line_pin_is_checked(tmp_path):
+    workflow = tmp_path / "w.yml"
+    workflow.write_text(WORKFLOW.format(extra=" --with wkhtmltopdf==0.1"), encoding="utf-8")
+    folded = _file_commands(workflow)[0]
+    assert "--with wkhtmltopdf==0.1" in folded
+    assert _wkhtmltopdf_pins(folded) == ["wkhtmltopdf==0.2", "wkhtmltopdf==0.1"]
+    assert _pins_locked_wkhtmltopdf(folded, "0.2") is False
+
+
+def test_guarded_workflow_command_is_the_whole_run_value():
+    import yaml
+    rel = ".github/workflows/capability-datasets-published.yml"
+    runs = [step["run"] for job in yaml.safe_load((ROOT / rel).read_text())["jobs"].values()
+            for step in job.get("steps", []) if "uv run" in step.get("run", "")]
+    assert [command for name, command in COMMANDS if name.startswith(rel)] == [
+        " ".join(run.split()) for run in runs]
+
