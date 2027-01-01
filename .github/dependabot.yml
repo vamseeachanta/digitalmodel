@@ -1,5 +1,8 @@
 version: 2
 
+# Limit 0 = no routine version-update pull requests. This file was invalid until
+# 2027-01-01, so none of them ever ran; raise a limit to switch one on.
+
 updates:
   # Python dependencies
   - package-ecosystem: "pip"
@@ -9,10 +12,6 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "UTC"
-    assignees:
-      - "@default-assignee"
-    reviewers:
-      - "@security-team"
     commit-message:
       prefix: "deps"
       prefix-development: "deps-dev"
@@ -20,14 +19,9 @@ updates:
     labels:
       - "dependencies"
       - "python"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 0
     allow:
-      - dependency-type: "direct"
-        update-type: "version-update:semver-patch"
-      - dependency-type: "direct"
-        update-type: "version-update:semver-minor"
-      - dependency-type: "indirect"
-        update-type: "security-update"
+      - dependency-type: "all"
     ignore:
       # Ignore major version updates for these stable packages
       - dependency-name: "numpy"
@@ -100,10 +94,6 @@ updates:
       day: "tuesday"
       time: "06:00"
       timezone: "UTC"
-    assignees:
-      - "@default-assignee"
-    reviewers:
-      - "@devops-team"
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -111,7 +101,7 @@ updates:
       - "dependencies"
       - "github-actions"
       - "ci/cd"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     groups:
       actions-core:
         patterns:
@@ -133,14 +123,10 @@ updates:
       day: "wednesday"
       time: "06:00"
       timezone: "UTC"
-    assignees:
-      - "@default-assignee"
-    reviewers:
-      - "@devops-team"
     commit-message:
       prefix: "docker"
       include: "scope"
     labels:
       - "dependencies"
       - "docker"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
