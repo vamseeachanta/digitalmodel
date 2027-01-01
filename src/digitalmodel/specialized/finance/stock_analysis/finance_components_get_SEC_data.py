@@ -336,55 +336,83 @@ class SECDataForm():
             raise TypeError("Expected Form 4 XML text or bytes")
         document = xmltodict.parse(response_data)["ownershipDocument"]
         owner, relationship = self.get_owner_info(document["reportingOwner"])
-        rows = []
+        rows, holdings = [], []
         for kind in ("nonDerivative", "derivative"):
             table = document.get(kind + "Table") or {}
-            transactions = table.get(kind + "Transaction", [])
-            if not isinstance(transactions, list):
-                transactions = [transactions]
-            for trade in transactions:
-                date = trade["transactionDate"]["value"]
-                if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-                    raise ValueError("Expected a Form 4 transaction date")
-                title = (trade.get("securityTitle") or {}).get("value")
-                if not isinstance(title, str) or not title.strip():
-                    raise ValueError("Expected a Form 4 security title")
-                # SEC Form 4 instructions, p. 8. A missing legacy ownership
-                # block is unreported, not evidence of direct ownership.
-                form = nature = ""
-                if "ownershipNature" in trade:
-                    ownership = trade["ownershipNature"]
-                    if not isinstance(ownership, dict):
-                        raise ValueError("Invalid ownership block")
-                    direct = ownership.get("directOrIndirectOwnership")
-                    indirect = ownership.get("natureOfOwnership", {})
-                    if not isinstance(direct, dict) or not isinstance(indirect, dict):
-                        raise ValueError("Invalid ownership fields")
-                    form = direct.get("value")
-                    nature = indirect.get("value", "")
-                    if (form not in ("D", "I") or not isinstance(nature, str)
-                            or (form == "I" and not nature.strip())):
-                        raise ValueError("Invalid ownership form or nature")
-                exercise = (trade.get("conversionOrExercisePrice") or {}).get("value", pd.NA)
-                if exercise is not pd.NA:
-                    if not isinstance(exercise, str) or "_" in exercise:
-                        raise ValueError("Invalid exercise price")
-                    try:
-                        exercise = validate.non_negative("ExercisePrice", Decimal(exercise))
-                    except InvalidOperation as exc:
-                        raise ValueError("Invalid exercise price") from exc
-                expiration = (trade.get("expirationDate") or {}).get("value")
-                if expiration is not None:
-                    expiration = pd.to_datetime(expiration, format="%Y-%m-%d", errors="raise").date().isoformat()
-                cost, label, ratio, total, change, code = self.get_trasactionTable(pd.DataFrame([trade]))
-                rows.append([
-                    kind + "Table", owner, relationship, pd.Timestamp(date), label,
-                    cost if cost is not None else pd.NA, abs(change), None, total,
-                    None, None, code, change, title.strip(), exercise, expiration, form, nature.strip(), ratio,
-                ])
+            for entry in ("Transaction", "Holding"):
+                items = table.get(kind + entry, [])
+                for item in items if isinstance(items, list) else [items]:
+                    security = self._form_4_security(item)
+                    if entry == "Holding":
+                        # SEC Form 4 instruction 4(a)(i), p. 7: report total ownership
+                        # of each class traded; 4(b)(iii), p. 8: one line per form.
+                        total = self._form_4_amount(
+                            "holdings", item["postTransactionAmounts"]["sharesOwnedFollowingTransaction"]["value"])
+                        holdings.append((kind + "Table", total, security))
+                        continue
+                    date = item["transactionDate"]["value"]
+                    if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                        raise ValueError("Expected a Form 4 transaction date")
+                    cost, label, ratio, total, change, code = self.get_trasactionTable(pd.DataFrame([item]))
+                    title, exercise, expiration, form, nature = security
+                    rows.append([
+                        kind + "Table", owner, relationship, pd.Timestamp(date), label,
+                        cost if cost is not None else pd.NA, abs(change), None, total,
+                        None, None, code, change, title, exercise, expiration, form, nature, ratio,
+                    ])
         if not rows:
             raise ValueError("Missing Form 4 transactions")
+        # A holding is a balance, not a trade: no shares, price, change or code.
+        # It is repeated on each transaction date so both rollups can find it.
+        for date in dict.fromkeys(row[3] for row in rows):
+            for table, total, (title, exercise, expiration, form, nature) in holdings:
+                rows.append([
+                    table, owner, relationship, date, "Holding", pd.NA, 0.0, None, total,
+                    None, None, None, 0.0, title, exercise, expiration, form, nature, None,
+                ])
         return rows
+
+    def _form_4_amount(self, key, value):
+        """Read a finite nonnegative decimal XML field or real number."""
+        if isinstance(value, str):
+            if "_" in value:
+                raise ValueError(f"Invalid {key}")
+            try:
+                value = Decimal(value)
+            except InvalidOperation as exc:
+                raise ValueError(f"Invalid {key}") from exc
+        return validate.non_negative(key, value)
+
+    def _form_4_security(self, item):
+        """Return the title, exercise price, expiration, ownership form and nature."""
+        title = (item.get("securityTitle") or {}).get("value")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Expected a Form 4 security title")
+        # SEC Form 4 instructions, p. 8. A missing legacy ownership
+        # block is unreported, not evidence of direct ownership.
+        form = nature = ""
+        if "ownershipNature" in item:
+            ownership = item["ownershipNature"]
+            if not isinstance(ownership, dict):
+                raise ValueError("Invalid ownership block")
+            direct = ownership.get("directOrIndirectOwnership")
+            indirect = ownership.get("natureOfOwnership", {})
+            if not isinstance(direct, dict) or not isinstance(indirect, dict):
+                raise ValueError("Invalid ownership fields")
+            form = direct.get("value")
+            nature = indirect.get("value", "")
+            if (form not in ("D", "I") or not isinstance(nature, str)
+                    or (form == "I" and not nature.strip())):
+                raise ValueError("Invalid ownership form or nature")
+        exercise = (item.get("conversionOrExercisePrice") or {}).get("value", pd.NA)
+        if exercise is not pd.NA:
+            if not isinstance(exercise, str):
+                raise ValueError("Invalid exercise price")
+            exercise = self._form_4_amount("ExercisePrice", exercise)
+        expiration = (item.get("expirationDate") or {}).get("value")
+        if expiration is not None:
+            expiration = pd.to_datetime(expiration, format="%Y-%m-%d", errors="raise").date().isoformat()
+        return title.strip(), exercise, expiration, form, nature.strip()
 
     def get_owner_info(self, owner_data):
         if type(owner_data) is list:
@@ -475,14 +503,7 @@ class SECDataForm():
             if isinstance(price, dict) and "value" in price:
                 fields["price"] = price["value"]
             for key, value in fields.items():
-                if isinstance(value, str):
-                    if "_" in value:
-                        raise ValueError(f"Invalid {key}")
-                    try:
-                        value = Decimal(value)
-                    except InvalidOperation as exc:
-                        raise ValueError(f"Invalid {key}") from exc
-                fields[key] = validate.non_negative(key, value)
+                fields[key] = self._form_4_amount(key, value)
             changes.append(fields["shares"] if direction == "A" else -fields["shares"])
             holdings.append(fields["holdings"])
             unit_price = fields.get("price")

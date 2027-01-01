@@ -1,4 +1,5 @@
 """Synthetic unadjusted market data. No database, provider or network access."""
+import json
 import sys
 from types import SimpleNamespace
 
@@ -471,3 +472,62 @@ def test_form_four_ownership_input_domain():
         with pytest.raises(ValueError, match="ownership"):
             parser.parse_form_4(filing(90).replace(
                 "</nonDerivativeTransaction>", f"<ownershipNature>{bad}</ownershipNature></nonDerivativeTransaction>"))
+
+
+def trust_holding(document, shares="1000"):
+    holding = ("<nonDerivativeHolding><securityTitle><value>Stock</value></securityTitle>"
+               f"<postTransactionAmounts><sharesOwnedFollowingTransaction><value>{shares}</value>"
+               "</sharesOwnedFollowingTransaction></postTransactionAmounts><ownershipNature>"
+               "<directOrIndirectOwnership><value>I</value></directOrIndirectOwnership>"
+               "<natureOfOwnership><value>By Trust</value></natureOfOwnership></ownershipNature>"
+               "</nonDerivativeHolding>")
+    return document.replace("</nonDerivativeTable>", holding + "</nonDerivativeTable>")
+
+
+def test_form_four_untraded_holding(monkeypatch):
+    rows = retrieved_trades(monkeypatch, trust_holding(filing(90)))
+    assert rows.Transaction.tolist() == ["Sale", "Holding"]
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    sale, = trend["insider_summary"]["insider_df_sell"]
+    assert sale["#Shares"] == 10 and not trend["insider_summary"]["insider_df_buy"]
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        row, = trend[table]
+        # SEC Form 4 pp. 7-8: 90 direct + 1,000 by trust, from 100 + 1,000.
+        assert row["#Shares Total"] == 1090 and row["Actions"] == "Sale"
+        assert row["Share Holding Ratio"] == pytest.approx(1090 / 1100)
+        assert row["Average Cost"] == 1
+    for bad in ("NaN", "-1", "True", "bad"):
+        with pytest.raises(ValueError):
+            sec.SECDataForm().parse_form_4(trust_holding(filing(90), bad))
+    invalid = rows.copy()
+    invalid.loc[1, "ShareChange"] = 5.0
+    with pytest.raises(ValueError, match="holding"):
+        FinanceAnalysis(None).get_insider_analysis_by_relation(invalid)
+
+
+def test_finviz_mixed_directions(monkeypatch):
+    data = FinanceGetData(None)
+    monkeypatch.setattr(data, "get_sec_data", lambda ticker: {"sec_form4": pd.DataFrame()})
+    newest_first = pd.DataFrame({
+        "Insider Trading": ["A B", "A B"], "Relationship": ["Director"] * 2,
+        "Date": pd.to_datetime(["2024-01-05", "2024-01-03"]), "Transaction": ["Sale", "Buy"],
+        "Cost": [10.0, 10.0], "#Shares": np.array([50, 100], dtype=np.int32),
+        "#Shares Total": np.array([150, 200], dtype=np.int32)})
+    monkeypatch.setattr(data, "get_insider_information_from_finviz", lambda ticker: newest_first.copy())
+    trend = FinanceAnalysis(None).evaluate_insider_trend(data.get_insider_information("ABC"))
+    row, = trend["insider_by_relation"]
+    # Bought 100 to reach 200, then sold 50 to 150: 150 / (200 - 100) = 1.5.
+    assert row["Share Holding Ratio"] == 1.5
+
+
+def test_timeline_saves_to_database(monkeypatch):
+    rows = retrieved_trades(monkeypatch, trust_holding(derivative_document("M")))
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    assert {row["tradeDate"] for row in trend["insider_by_timeline"]} == {"2024-01-03"}
+    stub = SimpleNamespace(cfg={"stocks": [{"ticker": "ABC"}]}, status={},
+                           fdata=SimpleNamespace(company_info={"info": {}, "insider_info": trend}),
+                           get_daily_data_for_save_to_db=lambda: None)
+    saved = FinanceComponents.get_result_df_for_db(stub)
+    timeline = json.loads(saved.insider_info.iloc[0])["insider_by_timeline"]
+    assert {(row["SecurityTitle"], row["#Shares Total"]) for row in timeline} == {
+        ("Stock", 1110), ("Option", 40)}

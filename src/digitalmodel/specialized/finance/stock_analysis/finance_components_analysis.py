@@ -95,6 +95,7 @@ class FinanceAnalysis():
     def _insider_rollup(self, insider_df, *, by_date):
         """Aggregate dated trades with finite signed changes, nonnegative finite
         shares, balances and prices. Only pd.NA denotes an unreported SEC price.
+        Form 4 "Holding" rows add untraded balances with zero shares and change.
         Form 4 rows require a table and title. Count the last balance for
         each owner, ownership form and nature within a security. by_date
         is a boolean selecting the date and transaction grouping.
@@ -124,21 +125,32 @@ class FinanceAnalysis():
             trades["Cost"] = validate.non_negative_values("Cost", trades["Cost"])
 
         keys = ["Date", "Transaction"] if by_date else ["Insider Trading"]
+        held = trades["Transaction"] == "Holding" if security else pd.Series(False, index=trades.index)
+        holdings, trades = trades[held], trades[~held]
+        if security and ((holdings["ShareChange"] != 0).any() or (holdings["#Shares"] != 0).any()):
+            raise ValueError("A Form 4 holding has no traded shares")
+        # A holding joins the groups of its owner and security (and date, by date).
+        match = ["Insider Trading"] + security + (["Date"] if by_date else [])
+        holding_keys = holdings[match].astype(str).apply(tuple, axis=1)
         records = []
         for _, group in trades.groupby(keys + security, sort=False, dropna=False):
             first = group.iloc[0]
             shares = group["#Shares"].sum()
             if security:
-                balances = group.groupby(
+                group_keys = set(group[match].astype(str).apply(tuple, axis=1))
+                # Holdings come first so a same-date trade balance is the last one.
+                balanced = pd.concat([holdings[holding_keys.isin(group_keys)], group])
+                balanced = balanced.sort_values("Date", kind="stable")
+                balances = balanced.groupby(
                     ["Insider Trading", "OwnershipForm", "NatureOfOwnership"], sort=False, dropna=False,
                 ).agg(ending=("#Shares Total", "last"), change=("ShareChange", "sum"))
                 end = balances.ending.sum()
                 start = (balances.ending - balances.change).sum()
             else:
+                # Finviz rows run newest first; undo each trade in its own direction.
                 end = group["#Shares Total"].sum() if by_date else first["#Shares Total"]
-                base = end if by_date else group["#Shares Total"].iloc[-1]
-                sale = group["Transaction"].iloc[-1] in ("Sell", "Sale")
-                start = base + (shares if sale else -shares)
+                sold = group["Transaction"].isin(("Sell", "Sale"))
+                start = end - group["#Shares"].where(~sold, -group["#Shares"]).sum()
 
             ratio = end / start if start > 0 else 1.01
             if not security:
@@ -150,10 +162,12 @@ class FinanceAnalysis():
             owners = [f"{relation}_{get_initials_from_name(owner)}"
                       for relation, owner in zip(group["Relationship"], group["Insider Trading"])]
             row = {key: None if pd.isna(first[key]) else first[key] for key in security}
+            end = float(end)
             row.update({"Actions": actions, "Share Holding Ratio": ratio,
                         "Average Cost": cost, "#Shares Total": end})
             if by_date:
-                row["tradeDate"] = first["Date"]
+                date = first["Date"]
+                row["tradeDate"] = date if isinstance(date, str) else pd.Timestamp(date).date().isoformat()
                 row["Tooltip"] = f"Average Cost: {cost}; " + "; ".join(owners)
             else:
                 row["Relationship"] = owners[0]
