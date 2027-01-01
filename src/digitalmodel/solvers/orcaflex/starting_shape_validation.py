@@ -108,6 +108,7 @@ def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
 _SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
 _SECTIONS = ("LineType", "Length")
 _SEGMENTATION = ("NumberOfSegments", "TargetSegmentLength")
+_SECTION_COLUMNS = _SECTIONS + _SEGMENTATION
 _CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
 _OMITTED = object()
 _OPTIONAL = {_SECTIONS: _SEGMENTATION, _CONNECTIONS: ("ConnectionzRelativeTo",)}
@@ -169,8 +170,11 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
 
     Combined rows and parallel columns are YAML lists. Indices are positive
     decimal row numbers. NumberOfSections accepts positive integer scalars.
-    Newly added rows have no inferred values. Geometry checks validate the
-    final active cells, so later edits can correct an earlier value.
+    A combined section table sets the row count for all section columns.
+    Newly added rows have no inferred values. End properties edit the first
+    or second cell of their column even if connection names arrive later.
+    Geometry checks validate final active cells (finite XYZ, positive lengths
+    and targets, positive integer counts), allowing later corrections.
     """
     line: dict = {}
     combined_shape = False
@@ -183,6 +187,7 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
         name, bracket, suffix = key.partition("[")
         column = _canonical(name)
         end = _END_PROPERTY.fullmatch(key)
+        section_count = None
         try:
             if bracket and column in _TABLE_COLUMNS:
                 match = _INDEXED.fullmatch(suffix.strip())
@@ -190,16 +195,16 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                     raise ValueError("Expected a one-based row index")
                 row = int(match[1])
                 size = len(line.get(column, {}))
-                if column in _SECTIONS + _SEGMENTATION:
+                if column in _SECTION_COLUMNS:
                     size = line.get("NumberOfSections", size)
                 if not 1 <= row <= size:
                     raise ValueError(f"{column} row {row} is outside the table")
                 line.setdefault(column, {})[row] = value
             elif end:
-                if "Connection" not in line:
-                    continue
                 column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
-                row = 1 if end[1].casefold() == "a" else len(line["Connection"])
+                if column not in line and "Connection" not in line:
+                    continue
+                row = 1 if end[1].casefold() == "a" else 2
                 if row not in line.get(column, {}):
                     raise ValueError(f"Missing {column} row {row}")
                 line[column][row] = value
@@ -207,10 +212,7 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                 positive(column, value)
                 if not isinstance(value, Integral):
                     raise ValueError("Expected an integer section count")
-                size = line[column] = int(value)
-                for field in _SECTIONS + _SEGMENTATION:
-                    if field in line:
-                        line[field] = {i: cell for i, cell in line[field].items() if i <= size}
+                section_count = int(value)
             elif column in _TABLE_COLUMNS:
                 if not isinstance(value, list):
                     raise ValueError("Expected a column array")
@@ -227,8 +229,8 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                     raise ValueError("Invalid table row")
                 if set(_SHAPE).issubset(columns):
                     combined_shape = True
-                if set(_SECTIONS).issubset(columns):
-                    line.pop("NumberOfSections", None)
+                if any(field in _SECTION_COLUMNS for field in columns):
+                    section_count = len(value)
                 for j, field in enumerate(columns):
                     if field in _TABLE_COLUMNS:
                         # Optional trailing fields may be absent on individual rows.
@@ -236,6 +238,13 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                                        for i, r in enumerate(value, 1)}
             elif column in _LINE_NAMES.values():
                 line[column] = value
+            if section_count is not None:
+                line["NumberOfSections"] = section_count
+                # A replacement also deletes rows in columns absent from its header.
+                for field in _SECTION_COLUMNS:
+                    if field in line and max(line[field], default=0) > section_count:
+                        line[field] = {i: cell for i, cell in line[field].items()
+                                       if i <= section_count}
         except (TypeError, ValueError) as exc:
             error = error or f"Edit {key}: {exc}"
     # Keep the existing rejection of two complete XYZ encodings. Individual
@@ -277,8 +286,9 @@ def validate_starting_shapes(
     Line data names are read case-insensitively and applied in order:
     indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
     change one table cell. Whole columns replace earlier values by name.
-    Two complete XYZ encodings remain ambiguous. NumberOfSections resizes
-    section columns in order. Invalid or deleted row indices fail ``table``.
+    End properties apply as soon as their column exists. Two complete XYZ
+    encodings remain ambiguous. NumberOfSections and combined section tables
+    resize all section columns. Invalid or deleted row indices fail ``table``.
     XYZ cells must be finite real scalars. Explicit lengths must be positive
     YAML numbers, counts positive integers and active target lengths positive
     finite scalars. A null or tilde target selects the explicit count.

@@ -802,3 +802,63 @@ def test_invalid_active_target_edit_fails(value):
 
 def test_null_active_count_edit_fails():
     assert statuses(edited(**{"NumberOfSegments[1]": None}))["sections"] == "FAIL"
+
+
+def test_end_edit_before_connection_names_overrides_indexed_cell(tmp_path):
+    data = edited()
+    del data["Lines"][0][CONNECTIONS]
+    valid, checks = validate_edits(
+        tmp_path, data, "ConnectionX: [0, 16]", "ConnectionY: [0, 8]",
+        "ConnectionZ: [0, 0]", "ConnectionX[2]: 6", "EndBX: 16",
+        "Connection: [Fixed, Fixed]",
+    )
+    assert checks["end_b"].actual == 16 - 6
+    assert checks["end_b"].limit == 0.01
+    assert checks["end_b"].status == "FAIL" and not valid
+    assert checks["end_a"].status == "PASS"
+
+
+@pytest.mark.parametrize("replacement", [
+    "LineType, Length: [[pipe, 5]]",
+    "Length, TargetSegmentLength: [[5, ~]]",
+])
+def test_replaced_sections_reject_deleted_count_before_regrowth(tmp_path, replacement):
+    data = edited()
+    data["Lines"][0][SECTIONS][1][2] = 2
+    valid, checks = validate_edits(
+        tmp_path, data, replacement, "NumberOfSegments[2]: 1",
+        "NumberOfSections: 2", "LineType[2]: pipe", "Length[2]: 5",
+    )
+    assert checks["table"].status == "FAIL" and not valid
+    assert "NumberOfSegments row 2 is outside the table" in checks["table"].message
+
+
+def test_replaced_sections_discard_deleted_count_until_reassigned(tmp_path):
+    edits = ("LineType, Length: [[pipe, 5]]", "NumberOfSections: 2",
+             "LineType[2]: pipe", "Length[2]: 5")
+    valid, checks = validate_edits(tmp_path, edited(), *edits)
+    assert checks["sections"].status == "FAIL" and not valid
+    valid, checks = validate_edits(tmp_path, edited(), *edits, "NumberOfSegments[2]: 1")
+    assert checks["sections"].status == "PASS" and valid
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), None, np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-31"), 1j, "bad", np.int32(1),
+])
+def test_end_a_edit_uses_existing_column_before_connection_names(value):
+    data = edited()
+    line = data["Lines"][0]
+    del line[CONNECTIONS]
+    line.update(ConnectionX=[0, 6], ConnectionY=[0, 8], ConnectionZ=[0, 0],
+                EndAY=value, Connection=["Fixed", "Fixed"])
+    result = findings(data)
+    assert result["end_a"].status == "FAIL"
+    assert result["end_a"].actual == (1 if isinstance(value, np.int32) else None)
+
+
+def test_replacement_resizes_omitted_segment_columns(tmp_path):
+    data = edited(TargetSegmentLength=[None, 5])
+    valid, checks = validate_edits(tmp_path, data, "LineType, Length: [[pipe, 10]]",
+                                   "NumberOfSegments[1]: 2")
+    assert checks["sections"].status == "PASS" and valid

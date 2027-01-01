@@ -1,1 +1,1 @@
-- Apply OrcaFlex starting-shape edits in file order, including repeated keys and changes to section counts. Reject invalid row indices and edits to deleted rows.
+- Apply OrcaFlex starting-shape edits in file order, including repeated keys and end coordinates set before connection names. Reject invalid row indices and edits to rows deleted by a section count change or a replacement table.
