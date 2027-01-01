@@ -269,10 +269,12 @@ rows:
       A7 cell-count fallback (source against target cells, no floor, line 102) (#7056)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 496
-    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
-    class: gap
-    follow_up: 7057
+    line: 497
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): ALPHA_VOLUME_MATCH for A8
+      (resharpened water volume against the expected volume, 0.5 %, no floor: a zero
+      or non-finite volume refuses) (#7057)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
     line: 54
     operator: >-
