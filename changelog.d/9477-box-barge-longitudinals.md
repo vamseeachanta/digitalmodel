@@ -1,0 +1,1 @@
+- Box barge shell model: flat-bar deck and bottom longitudinals as B31 and CBAR beams, with PBAR corner stress points, in the CalculiX and MYSTRAN decks and the hull girder section (part of #9477).

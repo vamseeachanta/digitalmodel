@@ -159,7 +159,7 @@ def test_generated_criteria(tmp_path):
     source = yaml.safe_load(refresh.read(register))
     tests = Path("tests/test_reviewed.py")
     expressions = {
-        "elbow_response.py": "drop > tol",
+        "elbow_response.py": "mom[-1] < limit",
         "cylinder_agreement.py": "difference <= tolerance",
     }
     rows = []
@@ -439,18 +439,18 @@ def test_row_update_keeps_comments_of_the_next_row():
     copy(elbow)
     text = refresh.read(register)
     row = next(r for r in yaml.safe_load(text)["rows"] if r["module"] == elbow)
-    assert row["line"] == 119
+    assert row["line"] == 120
     start = text.index(f"- module: {elbow}")
     following = text.index("  - module:", start)
     note = "  # Review note for src/digitalmodel/ansys/cylinder_agreement.py (line 38).\n\n"
-    stale = text[:start] + text[start:following].replace("line: 119", "line: 118") + note
+    stale = text[:start] + text[start:following].replace("line: 120", "line: 119") + note
     register.write_text(stale + text[following:], encoding="utf-8")
     item = {k: row[k] for k in ("module", "operator", "class", "reason")}
     review(
         {
             "register": str(register),
             "tests": "tests/test_reviewed.py",
-            "rows": [dict(item, expression="drop > tol")],
+            "rows": [dict(item, expression="mom[-1] < limit")],
         }
     )
     assert refresh.main(["criteria", "review.yml"]) == 0
@@ -458,7 +458,7 @@ def test_row_update_keeps_comments_of_the_next_row():
     assert note in result
     assert yaml.safe_load(result) == yaml.safe_load(text)
     # A comment inside the row being rewritten would be lost, so the rewrite stops.
-    inside = stale.replace("line: 118", "line: 118  # checked by hand", 1)
+    inside = stale.replace("line: 119", "line: 119  # checked by hand", 1)
     register.write_text(inside + text[following:], encoding="utf-8")
     Path("tests/test_reviewed.py").unlink()
     assert refresh.main(["criteria", "review.yml"]) == 1
@@ -471,24 +471,24 @@ def test_gap_refresh_preserves_omitted_review_fields():
     tests = Path("tests/test_reviewed.py")
     old = {
         "module": module,
-        "line": 118,
+        "line": 119,
         "operator": "relative post-peak drop",
         "class": "gap",
         "follow_up": 1,
         "reason": "Review the drop after the peak.",
     }
     register.write_text(yaml.safe_dump({"rows": [old]}), encoding="utf-8")
-    item = {"module": module, "expression": "drop > tol", "class": "gap", "follow_up": 1}
+    item = {"module": module, "expression": "mom[-1] < limit", "class": "gap", "follow_up": 1}
     data = {"register": str(register), "tests": tests.as_posix(), "rows": [item]}
     review(data)
     twice("criteria", register, tests)
-    assert yaml.safe_load(refresh.read(register))["rows"] == [dict(old, line=119)]
+    assert yaml.safe_load(refresh.read(register))["rows"] == [dict(old, line=120)]
     item.pop("follow_up")
     item["reason"] = "Updated after review."
     review(data)
     assert refresh.main(["criteria", "review.yml"]) == 0
     assert yaml.safe_load(refresh.read(register))["rows"] == [
-        dict(old, line=119, reason=item["reason"])
+        dict(old, line=120, reason=item["reason"])
     ]
     before = register.read_bytes(), tests.read_bytes()
     for field, invalid in (("reason", None), ("operator", ""), ("follow_up", 0)):
@@ -503,7 +503,7 @@ def test_ambiguous_issue_spelling_stops_publication(spelling, location):
     module = copy("src/digitalmodel/solvers/calculix/elbow_response.py").as_posix()
     register = Path("coverage.yml")
     tests = Path("test_reviewed.py")
-    item = {"module": module, "class": "gap", "expression": "drop > tol"}
+    item = {"module": module, "class": "gap", "expression": "mom[-1] < limit"}
     stored = {"module": module, "class": "gap", "line": 118, "operator": "drop > tol"}
     (item if location == "review" else stored)["follow_up"] = "ISSUE"
     for path, data in (
@@ -580,7 +580,7 @@ def test_unreviewed_gap_requires_follow_up_column():
         "module": copy("src/digitalmodel/solvers/calculix/elbow_response.py").as_posix(),
         "class": "signed-by-design",
         "reason": "Only the drop is compared.",
-        "expression": "drop > tol",
+        "expression": "mom[-1] < limit",
     }
     review({"register": str(register), "tests": "test_reviewed.py", "rows": [item]})
     assert refresh.main(["criteria", "review.yml"]) == 1

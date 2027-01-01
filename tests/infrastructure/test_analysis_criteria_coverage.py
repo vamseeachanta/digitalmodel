@@ -317,7 +317,7 @@ def test_calculix_elbow_row_cites_the_drop_comparison(register):
     rows = {row["module"]: row for row in register["rows"]}
     row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
     line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
-    assert "drop > tol" in line, (row["line"], line)
+    assert "mom[-1] < limit" in line, (row["line"], line)
 
 
 def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):

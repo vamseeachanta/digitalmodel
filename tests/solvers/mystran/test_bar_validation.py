@@ -35,10 +35,12 @@ def offline_chain(tmp_path, monkeypatch):
 
     def run(b, h, tip):
         def synthetic_solve():
-            # Four elements give tip grid 5; zero entries are manufactured.
+            # Four elements give grids 1-5 with the tip at 5. DISP = ALL lists
+            # every grid; zero entries at grids 1-4 are manufactured.
             output = (
                 " D I S P L A C E M E N T S\n"
-                f" 5 0 0.0 0.0 {tip:.16e} 0.0 0.0 0.0\n"
+                + "".join(f" {g} 0 0.0 0.0 0.0 0.0 0.0 0.0\n" for g in range(1, 5))
+                + f" 5 0 0.0 0.0 {tip:.16e} 0.0 0.0 0.0\n"
             )
             (tmp_path / f"{chain.JOB_NAME}.F06").write_text(output)
             return {"success": True}
