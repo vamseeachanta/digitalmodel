@@ -4,7 +4,10 @@
 import json
 import logging
 import math
+import os
 import shutil
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -289,6 +292,50 @@ def test_mudmat_installation_refuses_nested_overrides(route, key, value, tmp_pat
             engine(inputfile=str(path))
         assert key in str(exc.value)
     assert not list(tmp_path.rglob("mudmat_installation_summary.json"))
+
+
+def test_mudmat_installation_without_configuration(tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": str(tmp_path)}}
+    result = engine(cfg=cfg, config_flag=False)
+    summary = tmp_path / "mudmat_installation_summary.json"
+    assert list(tmp_path.iterdir()) == [summary]
+    assert result["outputs"]["summary_json"] == str(summary)
+    saved = json.loads(summary.read_text(encoding="utf-8"))
+    assert saved["screening_status"] == result["screening_status"] == "warning"
+
+
+@pytest.mark.parametrize("route", ["file", "dict"])
+def test_mudmat_installation_python_without_argv(route, tmp_path):
+    """Exercise the ordinary application manager outside pytest's argv handling."""
+    path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+    env = os.environ.copy()
+    env.pop("PYTEST_CURRENT_TEST", None)
+    env["PYTHONPATH"] = os.pathsep.join(map(str, [REPO_ROOT / "src", REPO_ROOT]))
+    env["MUDMAT_ROUTE"] = route
+    script = """
+import os
+import sys
+from pathlib import Path
+import yaml
+from digitalmodel.engine import engine
+
+assert sys.argv == ["-c"] and "pytest" not in sys.modules
+path = Path("examples/workflows/mudmat-installation/input.yml")
+if os.environ["MUDMAT_ROUTE"] == "file":
+    result = engine(inputfile=str(path))
+else:
+    result = engine(cfg=yaml.safe_load(path.read_text()))
+assert result["mudmat_installation"] == {"sweep": "baseline"}
+assert result["screening_status"] == "warning"
+"""
+    subprocess.run([sys.executable, "-c", script], env=env, cwd=tmp_path, check=True)
+    results = (path.parent if route == "file" else tmp_path) / "results"
+    summary = results / "mudmat_installation_summary.json"
+    assert json.loads(summary.read_text(encoding="utf-8"))["screening_status"] == "warning"
+    if route == "file":
+        echo = yaml.safe_load((results / "input.yml").read_text(encoding="utf-8"))
+        assert echo["mudmat_installation"] == {"sweep": "baseline"}
 
 
 @pytest.mark.parametrize("key", ["Analysis", "default"])

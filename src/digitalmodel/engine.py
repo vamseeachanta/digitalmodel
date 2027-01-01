@@ -160,7 +160,9 @@ def engine(
       embeddable run path #3285's digitalmodel-bound ``run_workflow`` consumes.
 
     Mudmat installation accepts only the baseline sweep, descriptive metadata
-    and supported engine settings. The engine supplies the output paths.
+    and supported engine settings. With config_flag=False and embed=False,
+    supply Analysis.result_folder as a nonblank string or Path to an existing
+    directory. This direct route writes only the screening summary.
     """
     cfg_argv_dict = {}
     if cfg is None:
@@ -202,9 +204,14 @@ def engine(
             from digitalmodel.installation.mudmat_installation import MudmatInput
 
             # Configuration replaces caller fields such as Analysis.result_folder.
-            MudmatInput.model_validate(cfg)
+            validated = MudmatInput.model_validate(cfg)
             if cfg_argv_dict:
                 MudmatInput.model_validate({**cfg, **cfg_argv_dict})
+            if inputfile is None and not embed:
+                # configure() reloads the module defaults and drops in-memory inputs.
+                cfg = {**cfg, "default": validated.default.model_dump()}
+                root_folder = os.getcwd() if root_folder is None else root_folder
+                embed = True
 
     if embed:
         # ---- EMBEDDABLE RUN PATH (workspace-hub#3307; mirrors #3297) ----
@@ -252,7 +259,10 @@ def engine(
                 "upgrade assetutilities for embed/root-folder routing.",
                 root_folder,
             )
-        if inputfile is not None and _running_under_pytest():
+        # Outside pytest the file loader reads argv[1] instead of inputfile.
+        if inputfile is not None and (
+            basename == "mudmat_installation" or _running_under_pytest()
+        ):
             original_argv = sys.argv[:]
             sys.argv = [original_argv[0], inputfile]
             try:
@@ -359,12 +369,11 @@ def engine(
     elif basename == "mudmat_installation":
         from digitalmodel.installation.mudmat_installation import run_mudmat_installation
 
-        run_cfg = cfg_base
-        if embed or config_flag:
-            # The adapter only needs the result directory from the generated Analysis.
-            folder = cfg_base["Analysis"]["result_folder"]
-            run_cfg = {**cfg_base, "Analysis": {"result_folder": folder}}
-        result = run_mudmat_installation(run_cfg)
+        if not (embed or config_flag):
+            # No generated Analysis or configuration file to save on this route.
+            return run_mudmat_installation(cfg_base)
+        folder = cfg_base["Analysis"]["result_folder"]
+        result = run_mudmat_installation({**cfg_base, "Analysis": {"result_folder": folder}})
         cfg_base["screening_status"] = result["screening_status"]
         cfg_base["outputs"] = result["outputs"]
     elif basename == "jumper_installation":
