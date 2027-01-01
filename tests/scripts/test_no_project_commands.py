@@ -14,7 +14,8 @@ Commands are read as shell tokens with comments removed, so a pin inside a trail
 ``--with`` value is split at commas as uv splits it, so ``wkhtmltopdf==0.2,!=0.2`` stays one
 requirement (which excludes 0.2) and is not read as the pin. A workflow ``run:`` value is read
 as its YAML scalar, so every line of a folded command is checked. Each invocation on the
-same shell line needs its own pin, even when the first one uses global options.
+same shell line needs its own pin, including commands in parenthesized groups.
+An embedded ``#`` in a dependency URL stays part of the argument.
 """
 
 from pathlib import Path
@@ -57,10 +58,10 @@ ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-
 NO_PROJECT_SPELLINGS = ("--no-project", "--no_workspace")
 # Leave global options (including quoted paths with spaces) to the shell token parser.
 UV_RUN = re.compile(r"(?<![\w-])uv\s+(?:-.*\s+)?run(?![\w-])")
-# Preserve quoted and escaped text verbatim for shlex. Only unquoted operators
-# and shell comments end a command, even when there is no space around an operator.
-SHELL_BOUNDARY = re.compile(
-    r"""(?P<literal>'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.)|(?<!\S)#.*|[;&|]+"""
+# Match a comment before starting a word. Once a word starts, consume it whole
+# (including URL fragments, quotes and escapes) and leave unquoting to shlex.
+SHELL_TOKEN = re.compile(
+    r"""#.*|[;&|()]+|(?P<word>(?:'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.|[^\s;&|()'"\\])+)"""
 )
 
 
@@ -109,7 +110,7 @@ def _workflow_commands(path: Path) -> list[str]:
 def _shell_commands(text: str) -> list[str]:
     """Split shell text (str) into candidate invocations before parsing their options."""
     joined = re.sub(r"\\\n\s*", " ", text)
-    separated = SHELL_BOUNDARY.sub(lambda match: match["literal"] or "\n", joined)
+    separated = SHELL_TOKEN.sub(lambda match: match["word"] or "\n", joined)
     return [" ".join(line.split()) for line in separated.splitlines()
             if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
 
@@ -124,13 +125,15 @@ def _file_commands(path: Path) -> list[str]:
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
     """The ``uv run`` options before the executable, as (option, value) pairs.
 
-    Accepted input: a ``str`` (TypeError otherwise). Shell comments are dropped and short
-    aliases read as long names. Returns None when the tokens hold no ``uv run``. Raises
+    Accept one shell command (str) after splitting at operators and comments.
+    Read short aliases as long names. Returns None for comments or no ``uv run``. Raises
     ValueError on an option ``uv run`` does not have, or on unbalanced quotes.
     """
     if not isinstance(command, str):
         raise TypeError(f"command must be str, not {type(command).__name__}")
-    tokens = shlex.split(command, comments=True)
+    if command.lstrip().startswith("#"):
+        return None
+    tokens = shlex.split(command)
     for start, token in enumerate(tokens):
         if token.lstrip("@`") != "uv":
             continue
@@ -295,7 +298,7 @@ def test_every_known_command_is_collected():
 def test_virocon_crosscheck_is_collected_once_from_its_pilot():
     pilot = "scripts/oss_pilots/virocon_contour_crosscheck.py"
     sources = [name.partition("#")[0] for name, command in COMMANDS
-               if shlex.split(command, comments=True)[-2:] == ["python", pilot]]
+               if shlex.split(command)[-2:] == ["python", pilot]]
     assert sources == [pilot]
 
 
@@ -529,6 +532,27 @@ def test_agents_command_checks_later_install(monkeypatch):
     command = f"uv run --no-project --with pytest python -V && {UNPINNED}"
     monkeypatch.setitem(globals(), "_agents_test_command", lambda: command)
     assert [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"] == [UNPINNED]
+
+
+def test_agents_command_checks_parenthesized_pipeline(monkeypatch):
+    command = f"{PINNED} && ({UNPINNED} | tee results.log)"
+    monkeypatch.setitem(globals(), "_agents_test_command", lambda: command)
+    assert [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"] == [
+        PINNED, UNPINNED]
+    assert not _pins_locked_wkhtmltopdf(command, "0.2")
+
+
+@pytest.mark.parametrize("url", [
+    "git+https://example.org/repo#subdirectory=libs/pkg",
+    r"git+https://example.org/repo?x=1\&#subdirectory=libs/pkg",
+])
+def test_dependency_fragment_does_not_hide_a_conflicting_pin(url):
+    command = (
+        "uv run --no-project --with . --with wkhtmltopdf==0.2,pytest "
+        f"--with {url} --with wkhtmltopdf==0.1 python -m pytest"
+    )
+    assert _wkhtmltopdf_pins(command) == ["wkhtmltopdf==0.2", "wkhtmltopdf==0.1"]
+    assert not _pins_locked_wkhtmltopdf(command, "0.2")
 
 
 def test_quoted_global_option_does_not_hide_second_invocation():
