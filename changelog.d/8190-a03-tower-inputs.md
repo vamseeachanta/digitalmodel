@@ -1,0 +1,1 @@
+- The A03 tower reader now requires complete rotation and inertia vectors. The submerged weight check rejects invalid line data and documents the support pipe's zero contents density (#8190).
