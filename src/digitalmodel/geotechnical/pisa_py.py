@@ -47,6 +47,7 @@ from typing import Sequence
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.geotechnical.py_curves import Curve
 
 CALIBRATION_SOURCES: dict[str, str] = {
@@ -402,7 +403,9 @@ def _dunkirk_density(dr: float, ld: float) -> float:
         raise ValueError("relative_density must be a fraction in [0, 1]") from exc
     if not 0.45 <= dr <= 0.90:
         raise ValueError("not established: Dunkirk relative_density outside [0.45, 0.90]")
-    if not 2.0 <= ld <= 6.0:
+    # Burd et al. (2020) Table 6 limits are inclusive; 4.2 / 0.7 is 6.000000000000001,
+    # so each end is judged to rounding (within_limit). NaN fails both ends.
+    if not (within_limit(2.0, ld) and within_limit(ld, 6.0)):
         raise ValueError("not established: Dunkirk embedded_length_m / diameter_m outside [2, 6]")
     return float(dr)
 

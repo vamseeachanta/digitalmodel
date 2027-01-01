@@ -27359,7 +27359,7 @@ families:
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 9ff930f2c148f8779138d168e4173a1a1f03971c8c3778831a196e70a60fc8e7
+    file_sha256: e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b
     body_sha256: 9dd3abc4a9afaa7a5968c06fd0efc11e354a001802e637944418cb956ff874aa
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27369,7 +27369,7 @@ families:
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 9ff930f2c148f8779138d168e4173a1a1f03971c8c3778831a196e70a60fc8e7
+    file_sha256: e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b
     body_sha256: 1a5cf4654da2d77f80829f3780c781e3808f449ad17abfffbc5cd3f0b0d1ae49
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27379,27 +27379,27 @@ families:
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 9ff930f2c148f8779138d168e4173a1a1f03971c8c3778831a196e70a60fc8e7
-    body_sha256: f422f13f4dd0c83a522b10973eef98582d3903cbe89c74dfca96d7f6d7b0f4eb
+    file_sha256: e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b
+    body_sha256: 49e578fa3235b63ba9a4008f60a40341c30da5b5bc22a980a87fc9d7306bba51
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 120
+    line: 121
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 9ff930f2c148f8779138d168e4173a1a1f03971c8c3778831a196e70a60fc8e7
+    file_sha256: e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b
     body_sha256: 7370d2551eb2d4db19c38348bff76f562a11138176e43f73a4735ff16c730896
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 129
+    line: 130
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 9ff930f2c148f8779138d168e4173a1a1f03971c8c3778831a196e70a60fc8e7
+    file_sha256: e815c7aef8f2b07656818fc3e5950db770c41fb7f8b5dd8318e604f3863fb18b
     body_sha256: 679eb3b4733a14236624627bdd4acba34187bf093ae2f61bf757c2c9c53e2220
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py

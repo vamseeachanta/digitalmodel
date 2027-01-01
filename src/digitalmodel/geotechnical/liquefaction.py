@@ -112,7 +112,8 @@ def cyclic_stress_ratio(
     rd = _number("rd", rd, positive=True)
     sigma_v_kpa = _number("sigma_v_kpa", sigma_v_kpa, positive=True)
     sigma_v_eff_kpa = _number("sigma_v_eff_kpa", sigma_v_eff_kpa, positive=True)
-    if sigma_v_eff_kpa > sigma_v_kpa:
+    # 18.1 * 3.0 is 54.300000000000004: equal stresses from two routes are accepted.
+    if not within_limit(sigma_v_eff_kpa, sigma_v_kpa):
         raise ValueError("sigma_v_eff_kpa cannot exceed sigma_v_kpa in saturated soil")
     return 0.65 * pga_g * (sigma_v_kpa / sigma_v_eff_kpa) * rd
 
