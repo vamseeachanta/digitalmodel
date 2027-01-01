@@ -49,5 +49,6 @@ jobs:
         with:
           name: testmondata
           path: .testmondata
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7

@@ -478,21 +478,6 @@ def _credit_path(
     candidates = []
     for index, barrier in enumerate(barriers):
         claimed = barrier.pfd_value
-        shared = tuple(e for e in barrier.elements if e in initiating_elements)
-        if shared:
-            out[barrier.barrier_id] = BarrierCredit(
-                barrier.barrier_id,
-                barrier.name,
-                barrier.side,
-                barrier.path,
-                claimed,
-                None,
-                False,
-                shared,
-                None,
-                f"not credited: shares {', '.join(shared)} with the initiating cause",
-            )
-            continue
         capped = barrier.bpcs and claimed < bpcs_min
         effective = max(claimed, bpcs_min) if barrier.bpcs else claimed
         candidates.append((effective, index, barrier, capped))
@@ -500,12 +485,19 @@ def _credit_path(
     # Each consequence starts with the same upstream failures for this threat.
     used = dict(preventive_elements or {})
     for effective, _, barrier, capped in sorted(candidates, key=lambda c: c[:2]):
-        shared = tuple(e for e in barrier.elements if e in used)
+        initiating = [e for e in barrier.elements if e in initiating_elements]
+        shared = tuple(e for e in barrier.elements if e in initiating_elements or e in used)
         if shared:
             # Attribute each shared element to the barrier that holds it.
             holders: dict[str, list[str]] = {}
             for element in shared:
-                holders.setdefault(used[element], []).append(element)
+                if element in used:
+                    holders.setdefault(used[element], []).append(element)
+            reasons = [f"{', '.join(initiating)} with the initiating cause"] if initiating else []
+            reasons.extend(
+                f"{', '.join(elements)} with credited {holder}"
+                for holder, elements in holders.items()
+            )
             out[barrier.barrier_id] = BarrierCredit(
                 barrier.barrier_id,
                 barrier.name,
@@ -513,14 +505,10 @@ def _credit_path(
                 barrier.path,
                 barrier.pfd_value,
                 None,
-                capped,
+                capped and not initiating,
                 shared,
-                ", ".join(holders),
-                "not credited: shares "
-                + " and ".join(
-                    f"{', '.join(elements)} with credited {holder}"
-                    for holder, elements in holders.items()
-                ),
+                ", ".join(holders) or None,
+                "not credited: shares " + " and ".join(reasons),
                 conflicting_barrier_ids=tuple(holders),
             )
             continue

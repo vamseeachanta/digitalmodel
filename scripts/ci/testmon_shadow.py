@@ -1,7 +1,7 @@
 """Shadow report: tests pytest-testmon selects that the fast gate does not (#8761).
 
 Reads the fast-gate selection (``fast_gate.py select --out``) and the output of
-``pytest --testmon-forceselect --collect-only -qq`` and writes the set
+``pytest --testmon-forceselect --collect-only --verbosity=-1`` and writes the set
 difference. The report is advisory. It never edits the selection, so testmon
 cannot remove a test from the gate (docs/ci/testmon-cross-check.md).
 
@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 
 def collected_nodes(text: str) -> list[str]:
     """Node IDs from quiet collection output; summary and blank lines are skipped."""
+    if re.search(r"^.+[.]py: +[0-9]+ *$", text, re.MULTILINE):
+        raise ValueError("expected node IDs, got file counts. Use --collect-only --verbosity=-1")
     return [line.strip() for line in text.splitlines()
             if "::" in line and not line[:1].isspace() and " " not in line.split("::", 1)[0]]
 
@@ -49,17 +52,19 @@ def shadow_diff(selection: object, nodes: list[str]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--selection", type=Path, required=True)
-    parser.add_argument("--testmon", type=Path, required=True, help="pytest --collect-only -qq output")
+    parser.add_argument("--testmon", type=Path, required=True, help="pytest --collect-only --verbosity=-1 output")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         selection = json.loads(args.selection.read_text(encoding="utf-8"))
         report = shadow_diff(selection, collected_nodes(args.testmon.read_text(encoding="utf-8")))
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        if args.out.exists() and (args.out.samefile(args.selection) or args.out.samefile(args.testmon)):
+            raise ValueError("output must be separate from both inputs")
+        args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, ValueError) as exc:
         print(f"testmon shadow: {exc}", file=sys.stderr)
         return 2
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"testmon selected {report['testmon_selected']} tests; "
           f"{len(report['testmon_only'])} in {len(report['testmon_only_files'])} files are outside the gate")
     return 0

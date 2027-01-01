@@ -350,6 +350,9 @@ class SpanAllowableLength:
         tension lengthens the span and compression shortens it below the
         Euler length. At zero weight, infinity means no finite one-diameter
         solution. The separate axial stability limit still applies.
+
+        The model assumes the steel outer diameter for this estimate.
+        Whether Sec. 2.2.2 uses the coated diameter is not established (#7298).
         """
         if self._W_sub == 0.0:
             return math.inf
@@ -357,13 +360,10 @@ class SpanAllowableLength:
         stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)
         a = coefficient * self._W_sub / stiffness
         b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
-        # Steel od_m: F105 (2006) ties no clause to this one-diameter sag length,
-        # so whether it takes the coated D (as delta/D in Sec. 6.7.2) is not
-        # established (#7298).
-        d = self._inp.od_m
+        steel_od_m = self._inp.od_m
         if b == 0.0:
-            return (d / a) ** 0.25
-        root = math.sqrt((d * b) ** 2 + 4.0 * a * d)
+            return (steel_od_m / a) ** 0.25
+        root = math.sqrt((steel_od_m * b) ** 2 + 4.0 * a * steel_od_m)
         # Two algebraically equal forms; each avoids cancellation for its sign of b.
-        x = (d * b + root) / (2.0 * a) if b > 0.0 else 2.0 * d / (root - d * b)
+        x = (steel_od_m * b + root) / (2.0 * a) if b > 0.0 else 2.0 * steel_od_m / (root - steel_od_m * b)
         return math.sqrt(x)

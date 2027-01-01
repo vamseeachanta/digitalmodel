@@ -275,3 +275,15 @@ def test_welch_reese_original_report():
     assert "Research Report No. 89-10" in source["title"]
     assert "3-5-65-89" in source["locator"]
     assert source["url"].endswith("/89-10-chr.pdf")
+
+
+def test_small_cyclic_load_resolves_quarter_power_near_zero():
+    spec = {"geometry": {"diameter_m": B, "embedded_length_m": 20.0, "ei_kn_m2": 1e6},
+            "soil": {"method": "welch_reese_1972_stiff_clay", "layers": [_layer()]},
+            "load_case": {"head_shear_kn": 30.0, "cyclic": True, "cycles": 100}}
+    result = run_lateral_pile_case(spec)
+    # Same 121 nodes with Eq. 10.8 evaluated directly at each displacement.
+    assert result["max_moment_kn_m"] == pytest.approx(16.532289, rel=1e-3)
+    assert result["head_displacement_m"] == pytest.approx(0.000032094, rel=1e-3)
+    curve = _curves(spec, (X,), DEFAULT_NUMERICS)[0]
+    assert curve.resistance_at(5e-6) == pytest.approx(_hand_cyclic(5e-6, 100), rel=1e-3)
