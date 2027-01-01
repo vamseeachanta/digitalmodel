@@ -16,6 +16,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 
+from .environment import KEEP_UNSET_GAMMA
 from .root import ProjectInputSpec
 
 
@@ -101,12 +102,14 @@ def _materialize_path(partial: dict, spec: ProjectInputSpec, path: str) -> None:
     dump, so a sweep of a default-valued field still resolves. Sibling
     defaults inside that subtree become authored too: overriding
     ``environment.wind.speed`` with ``wind`` omitted also sets
-    ``wind.direction``. Paths absent from the full dump are left for
+    ``wind.direction``. The full dump keeps an unset JONSWAP gamma, which
+    the canonical dump omits, so ``trains.N.gamma`` can be swept. Paths
+    absent from the full dump are left for
     ``_set_nested_safe`` to report.
     """
     if _resolves(partial, path):
         return
-    full: Any = spec.model_dump()
+    full: Any = spec.model_dump(context=KEEP_UNSET_GAMMA)
     for key in path.split("."):
         if isinstance(partial, dict) and isinstance(full, dict):
             if key not in full:
