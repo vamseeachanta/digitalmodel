@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "0051b33be6dd13ac2262b38293dae0e47f431a6b31a1e573811b70fda34d6587",
     "changes.json": "ac1b5822cbf6a47fc4f0aa730617fc2f29db9a07c8e76f32542061459344122d",
-    "index.html": "d1e1abd6c0440afaef0f78176ccd3203a91fb61e5e07c6d1db7858ebaef7ee5b",
+    "index.html": "0d3d8aa809f10063f87cd3e329ce0751487534c3530cd323293c0136be02c11b",
     "results.json": "97d1b7025ea24c14a3a695fd5de512e7ae2c9cfaa7934ef09ef136f2c05e8258"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,10 +10,10 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_field_development_water_production_module_report.py": "700375f8f73ca18a323a008697bf9501510312087c09a62f20c5896252daa358",
+    "scripts/reports/build_field_development_water_production_module_report.py": "e6e6e469abd3da9967e8c07cf7048378be186cf9a038b401dadc51e6fefa1f71",
     "src/digitalmodel/field_development/production_schedule.py": "bde5ebb4a563c80eac9380e52a94a5e7505f6133b1e53d7428676402de1013eb",
     "src/digitalmodel/field_development/water_production.py": "136ac53cfc90da37ef4c1753b5d392ccea0c9ae5d22cf5840bba2689bcc7b6e7",
     "tests/field_development/test_water_production.py": "21569078a3554f66f2e97829d4a09ba86b7f133f479d94fa061ff190d38fb747",
-    "tests/reporting/test_field_development_water_production_module_report.py": "28d0ade1d31d52faeeba0744b465a1f904115c12ce199194e1c1ab93b970f721"
+    "tests/reporting/test_field_development_water_production_module_report.py": "99a0f690134b5154f3c6cc74ce897159d978491d5d2d382b3554c9e7c9ee45a1"
   }
 }

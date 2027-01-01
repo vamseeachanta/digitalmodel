@@ -24,7 +24,8 @@ class MaterialProperties:
         design = self.cfg.get("Design") if isinstance(self.cfg, dict) else None
         if not isinstance(design, (list, tuple)) or not design:
             raise ValueError("Design must contain load conditions with Code entries")
-        pipes = [key for key in ("Outer_Pipe", "Inner_Pipe") if self.cfg.get(key) is not None]
+        # Both keys are required before any writes. An inactive pipe is explicitly None.
+        pipes = [key for key in ("Outer_Pipe", "Inner_Pipe") if self.cfg[key] is not None]
         for condition in design:
             rows = condition.get("Code") if isinstance(condition, dict) else None
             if not isinstance(rows, (list, tuple)) or not rows:

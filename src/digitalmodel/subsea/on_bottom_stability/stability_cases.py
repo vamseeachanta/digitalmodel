@@ -123,12 +123,12 @@ _NEAR_BED_GAP = (
     "tables give surface current only and no current profile to the seabed"
 )
 _SEABED_WAVE_LIMIT = (
-    "seabed wave velocity Us is linear theory (DNV-RP-F105 Sec. 3.4 procedure at the "
-    "seabed, z = 0), not checked against F109 Sec. 3.4.3 and not used in the peak "
+    "seabed wave velocity Us uses linear theory at z = 0 (DNV-RP-F105 Sec. 3.4 assumed "
+    "for the procedure), not checked against F109 Sec. 3.4.3 and not used in the peak "
     "loads; U* is extreme_cycle_velocity_m_s, T* is not derived"
 )
 SEABED_WAVE_METHOD = (
-    "JONSWAP S(omega) from Hs and Tp (gamma by DNV-RP-F105 Sec. 3.4), linear dispersion, "
+    "JONSWAP S(omega) from Hs and Tp (DNV-RP-F105 Sec. 3.4 assumed for gamma), linear dispersion, "
     "transfer G = omega / sinh(k h) at the seabed, Us = 2 sqrt(M0), Tu = 2 pi sqrt(M0 / M2); "
     "digitalmodel.subsea.pipeline.free_span.wave_velocity.compute_wave_velocity"
 )
@@ -175,7 +175,22 @@ def seabed_wave_velocity(hs: Any, tp: Any, water_depth_m: Any) -> dict[str, Any]
                 "reason": (f"{NOT_ESTABLISHED}: seabed wave velocity; "
                            f"{' and '.join(missing)} not established"
                            + (f" ({reasons})" if reasons else ""))}
-    result = compute_wave_velocity(numbers["Hs"], numbers["Tp"], water_depth_m, 0.0)
+    # Shallow water transmits enough of the high-frequency tail to affect M2.
+    # Double bandwidth at fixed resolution (200 intervals per peak frequency).
+    previous = None
+    for cutoff in (5, 10, 20, 40, 80, 160, 320):
+        result = compute_wave_velocity(
+            numbers["Hs"], numbers["Tp"], water_depth_m, 0.0,
+            omega_max_factor=cutoff, n_freq=200 * cutoff - 1,  # starts at 0.01 wp
+        )
+        if previous is not None and (
+            math.isclose(result.M0, previous.M0, rel_tol=1e-5)
+            and math.isclose(result.M2, previous.M2, rel_tol=1e-5)
+        ):
+            break
+        previous = result
+    else:
+        raise ValueError("Seabed wave velocity moments M0 and M2 did not converge")
     tu: float | str = result.Tu_s
     if result.Uw_ms == 0.0:
         tu = f"{NOT_ESTABLISHED}: no wave velocity at the seabed at this depth"

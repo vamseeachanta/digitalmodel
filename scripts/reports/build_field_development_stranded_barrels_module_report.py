@@ -46,8 +46,11 @@ INVENTORY = {
                                    "price_high_usd_per_bbl [USD/bbl, >= 0, low <= high].",
                                    "Sums of the per-field ranges; value = volume x price / 1e3; deferred "
                                    "volume summed apart."),
-    "load_field_recoveries": ("YAML path with a top-level fields list.",
-                              "FieldRecovery list; YAML 1.2 decimal numbers only."),
+    "load_field_recoveries": (
+        "YAML path with a top-level fields list. Use decimal integers without leading zeros "
+        "or floats with a decimal point. Underscores are allowed in the mantissa. "
+        "Exponents require a sign. The loader accepts 1_000 and 1.0e+3 and rejects 1e3.",
+        "FieldRecovery list."),
     "ResourceCheck": ("-", "Frozen result: share_low, share_high [fraction] and exceeds_resource."),
     "reconcile_with_resource": ("StrandedBarrels; resource_low_mmboe, resource_high_mmboe [MMboe, > 0, "
                                 "low <= high].",

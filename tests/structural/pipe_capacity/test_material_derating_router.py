@@ -119,13 +119,8 @@ def test_setup_keeps_family_substrings_and_load_destinations(pipe_flag):
         assert condition["Material"]["temperature_derating"] == {pipe_flag: {code: 1}}
 
 
-@pytest.mark.parametrize("refusing_pipe", ["Inner_Pipe", "Outer_Pipe"])
-@pytest.mark.parametrize(("code", "error", "message"), [
-    (UNROUTED_CODE, ValueError, UNROUTED_MESSAGE),
-    (None, ValueError, "Code None must be a string"),
-    ("Other", NotImplementedError, REFUSAL),
-])
-def test_evaluation_refuses_code_before_either_pipe_is_modified(refusing_pipe, code, error, message):
+@pytest.fixture
+def evaluation_config():
     pipe = {
         "Material": {"Material": "steel"},
         "Manufacturing": {"Coupling Mass Ratio": 0.1},
@@ -137,12 +132,36 @@ def test_evaluation_refuses_code_before_either_pipe_is_modified(refusing_pipe, c
         "InternalFluid": {"Outer_Pipe": 1, "Inner_Pipe": 1},
         "ExternalFluid": {"Outer_Pipe": 1, "Inner_Pipe": 1},
     }
-    cfg = {
+    return {
         "Outer_Pipe": pipe,
         "Inner_Pipe": deepcopy(pipe),
         "Material": {"steel": {"Rho": 1}},
         "Design": [condition, deepcopy(condition)],
     }
+
+
+def test_missing_inner_pipe_preserves_outer_results(evaluation_config):
+    cfg = evaluation_config
+    del cfg["Inner_Pipe"]
+    cfg["Design"] = cfg["Design"][:1]
+    cfg["Design"][0]["Material"] = {"temperature_derating": {"Outer_Pipe": {NAMED_CODES[0]: 0.8}}}
+    original = deepcopy(cfg)
+    with pytest.raises(KeyError, match="Inner_Pipe"):
+        MaterialProperties(cfg).evaluate_material_properties()
+    assert cfg == original
+
+
+@pytest.mark.parametrize("refusing_pipe", ["Inner_Pipe", "Outer_Pipe"])
+@pytest.mark.parametrize(("code", "error", "message"), [
+    (UNROUTED_CODE, ValueError, UNROUTED_MESSAGE),
+    (None, ValueError, "Code None must be a string"),
+    ("Other", NotImplementedError, REFUSAL),
+])
+def test_evaluation_refuses_code_before_either_pipe_is_modified(
+    evaluation_config, refusing_pipe, code, error, message,
+):
+    cfg = evaluation_config
+    routed = cfg["Design"][0]["Code"][0]
     cfg["Design"][1]["Code"].append({**routed, refusing_pipe: code})
     original = deepcopy(cfg)
 

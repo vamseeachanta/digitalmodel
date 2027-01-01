@@ -1,0 +1,1 @@
+- Seabed wave periods now include the shallow-water spectral tail and flag the assumed F105 clause. Pipe material evaluation checks both pipe keys before writing results. The water production report rejects an empty output directory and the stranded barrels report documents its decimal input syntax.
