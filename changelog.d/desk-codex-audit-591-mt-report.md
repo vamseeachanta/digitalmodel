@@ -1,0 +1,1 @@
+- The wall thickness M–T report uses signed pressure differences for instrument readings and retains small pressure, tension, bending and section property values. Displayed tension limits round toward zero.

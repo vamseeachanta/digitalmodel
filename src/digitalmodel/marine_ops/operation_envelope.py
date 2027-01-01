@@ -37,6 +37,7 @@ from digitalmodel.hydrodynamics.seakeeping import (
     significant_amplitude,
     spectral_moments,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from .alpha_factor import wave_alpha_factor
 from .envelope_numerics import (
@@ -353,7 +354,8 @@ def _qualification(selection):
 
 
 def _evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra, alpha):
-    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma)
+    components = [_component_for(rao_set, limit.dof) for limit in op.limits]
+    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma, components)
     best_hs, gov_dof, gov_hdg, excluded = hs_cap_m, 'cap', None, 0.
     for limit in op.limits:
         component = _component_for(rao_set, limit.dof)

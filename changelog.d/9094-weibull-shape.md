@@ -1,0 +1,1 @@
+- `fit_weibull_mle` keeps the Weibull shape positive for widely spaced wind speeds and rejects records with no finite shape root (#9094).

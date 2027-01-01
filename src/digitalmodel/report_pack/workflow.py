@@ -81,7 +81,10 @@ Outputs (all under ``output_dir``): ``<stem>_report.md``, ``<stem>_report.html``
 (self-contained -- rendered by the standard report engine, no CDN scripts),
 ``<stem>_report.pdf`` (best-effort, see below), ``<stem>_citations.json``,
 ``<stem>_manifest.json`` (file manifest) and ``report-layer-manifest.json``
-(provenance manifest, required-field validated).
+(provenance manifest, required-field validated). Before anything is written,
+the router refuses outputs that name one file, or that name a file the pack
+reads (the config file, a content file, a CSV or a figure), by resolved,
+case-folded name or by hard link (#2315).
 
 PDF rendering is optional by design (``pdf: auto``): the engine's chain tries,
 in order, Playwright/Chromium, Microsoft Edge headless (``msedge --headless
@@ -104,6 +107,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, cast
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel._report_signoff import sign_off
 from digitalmodel.citations.schema import Citation, CitationValidationError
 from digitalmodel.reporting._metadata import package_code_edition
@@ -178,7 +182,6 @@ def router(cfg: dict) -> dict:
     spec = build_report_spec(pack)
 
     out_dir = pack.output_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
     stem = pack.stem
 
     md_path = out_dir / f"{stem}_report.md"
@@ -187,6 +190,12 @@ def router(cfg: dict) -> dict:
     citations_path = out_dir / f"{stem}_citations.json"
     file_manifest_path = out_dir / f"{stem}_manifest.json"
     layer_manifest_path = out_dir / "report-layer-manifest.json"
+
+    outputs = [md_path, html_path, citations_path, file_manifest_path, layer_manifest_path]
+    if pack.pdf_mode != "off":
+        outputs.append(pdf_path)
+    _require_outputs_spare_inputs(outputs, _read_inputs(cfg, settings, pack.config_dir))
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     markdown = render_markdown(
         pack.document, pack.sections, pack.results, pack.appendices, pack.citations,
@@ -930,6 +939,44 @@ def _input_stem(cfg: dict) -> str:
     if cfg.get("_config_file_path"):
         return Path(cfg["_config_file_path"]).stem
     return str(cfg.get("basename", "report_pack"))
+
+
+def _read_inputs(cfg: dict, settings: dict[str, Any], config_dir: Path) -> list[Path]:
+    """Every file the pack reads: the config file, content files, CSVs, figures.
+
+    Appendix ``files`` are only listed in the report, never read, so they are
+    not inputs (a pack may list its own generated manifest there).
+    """
+    inputs = [Path(cfg["_config_file_path"])] if cfg.get("_config_file_path") else []
+    results = settings.get("results") or {}
+    entries = [
+        *(e.get("content_file") for e in settings.get("sections") or []),
+        *(e.get("content_file") for e in settings.get("appendices") or []),
+        *(e.get("csv") for e in results.get("tables") or []),
+        *(e.get("path") for e in results.get("figures") or []),
+    ]
+    for value in entries:
+        if value is not None:
+            path = Path(str(value))
+            inputs.append(path if path.is_absolute() else config_dir / path)
+    return inputs
+
+
+def _require_outputs_spare_inputs(outputs: list[Path], inputs: list[Path]) -> None:
+    """Refuse, before any write, outputs that name one file or name an input.
+
+    Names are compared resolved and case-folded, and existing files by
+    identity (hard links), through ``validate_output_paths``. Inputs are not
+    compared with each other: two tables may read one CSV.
+    """
+    try:
+        validate_output_paths(*outputs)
+        for path in inputs:
+            validate_output_paths(*outputs, path)
+    except ValueError as exc:
+        raise ReportPackConfigError(
+            f"report_pack outputs and the files the pack reads must be distinct: {exc}"
+        ) from exc
 
 
 def _display_path(path: Path) -> str:

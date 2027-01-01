@@ -68,6 +68,8 @@ def nonempty(value: Any, name: str) -> str:
 
 
 def number(value: Any, name: str, *, positive: bool = False) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be numeric")
     result = float(value)
     if not math.isfinite(result) or result < 0.0 or (positive and result <= 0.0):
         qualifier = "positive" if positive else "non-negative"
@@ -136,6 +138,8 @@ def flatten_components(
         item = mapping(raw, "component")
         name = nonempty(item.get("name"), "component.name")
         kind = nonempty(item.get("type"), f"component {name}.type")
+        if "::" in name:
+            raise ValueError("component name contains reserved separator ::")
         if name in summaries or kind not in COMPONENT_TYPES:
             raise ValueError(f"invalid or duplicate component {name!r} type {kind!r}")
         if item.get("composition_basis") != "project_practice":

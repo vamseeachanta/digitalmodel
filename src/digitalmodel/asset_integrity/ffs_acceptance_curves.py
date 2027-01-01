@@ -167,7 +167,8 @@ def pipe_acceptance_curve(
     depth_in, max_len, status, applicability = [], [], [], []
     for frac in depth_fracs:
         d = frac * t
-        depth_in.append(round(d, 4))
+        # Keep the same coordinates used by the pressure inversion.
+        depth_in.append(d)
         length, app = _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in)
         # Rounding up can cross the original B31G long-flaw pressure step.
         max_len.append(length)
@@ -177,7 +178,7 @@ def pipe_acceptance_curve(
     return {
         "domain": "pipe_acceptance_envelope",
         "D_in": D, "t_in": t, "grade": grade, "method": method,
-        "maop_psi": round(float(maop), 2),
+        "maop_psi": float(maop),
         "depth_frac": depth_fracs, "depth_in": depth_in,
         "max_acceptable_length_in": max_len,
         "cell_status": status,
@@ -411,7 +412,7 @@ def general_metal_loss_curves(
         ct, wall_basis = _v.positive("current_t_in", current_t_in), "supplied"
     if 2 * max(t, ct, t_min_in) >= D:
         raise ValueError("t, current_t_in and t_min_in must each be less than D/2")
-    mawp = [round(2.0 * s_allow * max(ct - f, 0.0) / D, 1) for f in fca_values]
+    mawp = [2.0 * s_allow * max(ct - f, 0.0) / D for f in fca_values]
     if corrosion_rates_in_yr is None:
         rates = [round(0.002 * i, 3) for i in range(1, 11)]
     else:
