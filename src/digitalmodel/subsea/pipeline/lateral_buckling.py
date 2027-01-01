@@ -60,20 +60,53 @@ class LateralBuckling:
         return cbc.get_friction_force(cfg)
 
     def get_lateral_buckling(self, cfg):
+        """Solve a positive-length route (m) with finite depth and temperature.
+
+        Each profile pairs fractions spanning [0, 1] with equally many real
+        values (ft or differential degrees C), one value per distance. Areas,
+        inertia, modulus and radius are positive. Densities and friction are
+        nonnegative. Pressures, elevation, material coefficients and tensions
+        are signed. All numeric inputs must be finite.
+        """
         pipe = cfg["pipeline"]
-        length = pipe["length"] / 0.0254
-        depth = pipe["water_depth"]
-        temp = pipe["crossection"][0]["temperature"]
-        # Keep all knots of the piecewise linear input profiles, including those
-        # between regular stations. Rounding here moves the intersections.
-        stations = sorted(set(cbc.get_mesh(length)["length_factor"])
-                          | set(depth["length_factor"]) | set(temp["length_factor"]))
-        df = pd.DataFrame({"element": range(len(stations)), "length_factor": stations})
-        df["length"] = df["length_factor"] * length
-        df["water_depth"] = interpolate.interp1d(depth["length_factor"], depth["depth"])(stations)
-        df["differential_temperature"] = interpolate.interp1d(
-            temp["length_factor"], temp["temperature"]
-        )(stations)
+        length = _v.positive("length", pipe["length"]) / 0.0254
+        section = pipe["crossection"][0]
+        # Different fractions can represent exactly the same distance in inches.
+        # Keep each physical station once, without rounding away adjacent knots.
+        distances = set(cbc.get_mesh(length)["length"])
+        profiles = {}
+        for column, profile, key in (
+            ("water_depth", pipe["water_depth"], "depth"),
+            ("differential_temperature", section["temperature"], "temperature"),
+        ):
+            fractions = _v.finite_values(f"{key}.length_factor", profile.get("length_factor"))
+            values = _v.finite_values(key, profile.get(key))
+            if fractions.ndim != 1 or values.shape != fractions.shape or fractions.size < 2:
+                raise ValueError(f"{key} and length_factor require matching vectors of length >= 2")
+            if fractions.min() != 0 or fractions.max() != 1:
+                raise ValueError(f"{key}.length_factor must span [0, 1]")
+            x, first, inverse = np.unique(fractions * length, return_index=True, return_inverse=True)
+            if not np.array_equal(values[first][inverse], values):
+                raise ValueError(f"conflicting {key} values at the same distance")
+            distances.update(x)
+            profiles[column] = x, values[first]
+
+        stations = np.array(sorted(distances))
+        df = pd.DataFrame({"element": range(len(stations)), "length_factor": stations / length,
+                           "length": stations})
+        for column, (x, values) in profiles.items():
+            df[column] = np.interp(stations, x, values)
+
+        # Check the inputs before pandas arithmetic can coerce non-real values.
+        for fluid in ("internal_fluid", "external_fluid"):
+            _v.non_negative(f"{fluid}.density", section[fluid]["density"])
+        pressure = section["internal_fluid"]["pressure"]
+        for key in ("pressure", "top_side_elevation"):
+            _v.finite(key, pressure[key])
+        for key in ("A", "Ai"):
+            _v.positive(key, pipe["pipe_properties"][0]["section"][key])
+        _v.positive("system A", pipe["system_properties"]["A"])
+        _v.non_negative("axial friction", pipe["friction_force"]["axial"])
         df = cbc.get_internal_pressure(cfg, df)
         df = cbc.get_external_pressure(cfg, df)
 

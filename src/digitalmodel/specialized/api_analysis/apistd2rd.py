@@ -299,7 +299,14 @@ class APISTD2RDAnalyzer:
 
         Use a nonnegative integer case index. When both pressures are omitted,
         use the selected case's pressures. An explicit pressure pair overrides
-        the case, with a missing side taken as zero.
+        the case, with a missing side taken as zero. LoadCategory defaults to
+        the case's LimitState. Its design factor is a fraction in (0, 1].
+
+        Both methods report mechanical utilization against pressure-reduced
+        capacity. Orcina's API STD 2RD unity checks include the pressure term
+        in the reported ratio, so the numerical values can differ. At zero
+        reserve the result is unity without mechanical load and infinite with
+        any mechanical load.
 
         Args:
             loading_conditions: List of loading condition dictionaries

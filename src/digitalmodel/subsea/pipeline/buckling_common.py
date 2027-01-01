@@ -212,32 +212,30 @@ class CommonBucklingCaculations:
 
         Adds ``longitudinal_force_fully_restrained`` (S0) and
         ``true_wall_force_fully_restrained`` (stress times steel area).
+        The two areas and E must be positive. Pressures, differential
+        temperature, lay tension, Poisson ratio and expansion coefficient
+        are signed. All scalars and column entries must be finite reals.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         section = pipe_properties[0]["section"]
         material = pipe_properties[0]["material"]
-        A = section["A"]
-        tension_cfg = cfg["pipeline"].get("tension") or {}
+        A = _v.positive("A", section["A"])
+        Ai = _v.positive("Ai", section["Ai"])
+        E = _v.positive("E", material["E"])
+        alpha = _v.finite("ThermalExpansionCoefficient", material["ThermalExpansionCoefficient"])
+        nu = _v.finite("Poissonsratio", material["Poissonsratio"])
+        tension_cfg = cfg["pipeline"].get("tension", {})
         lay_tension = get_tension(cfg, "lay_tension")
-        pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
+        pressure_at_lay = _v.finite("internal_pressure_at_lay", tension_cfg.get("internal_pressure_at_lay", 0))
+        pi = _v.finite_values("pressure_internal", df.get("pressure_internal"))
+        po = _v.finite_values("pressure_external", df.get("pressure_external"))
+        temperature = _v.finite_values("differential_temperature", df.get("differential_temperature"))
 
-        df["longitudinal_force_fully_restrained"] = [
-            lay_tension
-            - (pressure - pressure_at_lay) * section["Ai"] * (1 - 2 * material["Poissonsratio"])
-            - A * material["E"] * material["ThermalExpansionCoefficient"] * temperature
-            for pressure, temperature in zip(
-                df["pressure_internal"], df["differential_temperature"]
-            )
-        ]
+        force = lay_tension - (pi - pressure_at_lay) * Ai * (1 - 2 * nu) - A * E * alpha * temperature
+        df["longitudinal_force_fully_restrained"] = force
 
         # Recover wall force from effective force and the two pressure thrusts.
-        df["true_wall_force_fully_restrained"] = [
-            force + pi * section["Ai"] - po * (section["Ai"] + A)
-            for force, pi, po in zip(
-                df["longitudinal_force_fully_restrained"], df["pressure_internal"],
-                df["pressure_external"],
-            )
-        ]
+        df["true_wall_force_fully_restrained"] = force + pi * Ai - po * (Ai + A)
         return df
 
     def get_water_depth(self, cfg, df):

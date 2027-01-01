@@ -9,6 +9,8 @@ Date: 2025-01-15
 """
 
 import math
+from collections.abc import Mapping
+from types import EllipsisType
 from typing import Dict, Any, Union, Optional
 import logging
 import numpy as np
@@ -214,14 +216,16 @@ class APISTD2RDCalculations:
         limit_state: str,
         internal_pressure: float = 0.0,
         external_pressure: float = 0.0,
-        collapse_pressure: float | None = None,
+        collapse_pressure: float | EllipsisType = ...,
     ) -> Dict[str, Any]:
         """
         Calculate Method 1 limits for API STD 2RD analysis.
 
-        Use positive finite nominal geometry, capacities, strength and factor,
-        and nonnegative finite pressures. At the pressure limit the only
-        admissible mechanical load is zero.
+        Use positive finite nominal geometry, capacities and strength, and
+        nonnegative finite pressures. The selected limit state must name a
+        finite design factor in (0, 1]. At the pressure limit the only
+        admissible mechanical load is zero. Omit collapse_pressure only for
+        zero or net internal pressure.
 
         Args:
             outer_diameter: Outer diameter
@@ -245,12 +249,16 @@ class APISTD2RDCalculations:
             raise ValueError("wall_thickness must match the nominal diameters")
         yield_strength = _v.positive("yield_strength", yield_strength)
         burst_pressure = _v.positive("burst_pressure", burst_pressure)
-        if collapse_pressure is not None:
+        if collapse_pressure is not ...:
             collapse_pressure = _v.positive("collapse_pressure", collapse_pressure)
+        if not isinstance(design_factors, Mapping) or not isinstance(
+            design_factors.get("internalPressure"), Mapping
+        ):
+            raise ValueError("design_factors must contain an internalPressure mapping")
         factors = design_factors["internalPressure"]
         if not isinstance(limit_state, str) or limit_state not in factors:
             raise ValueError("unknown limit_state")
-        design_factor = _v.positive("design_factor", factors[limit_state])
+        design_factor = _v.in_range("design_factor", factors[limit_state], 0, 1, low_inclusive=False)
 
         # Cross-sectional area
         area = (math.pi / 4) * (outer_diameter**2 - inner_diameter**2)
@@ -270,7 +278,7 @@ class APISTD2RDCalculations:
             "external_pressure", external_pressure
         )
         resistance = collapse_pressure if pressure_diff < 0 else burst_pressure
-        if resistance is None:
+        if resistance is ...:
             raise ValueError("collapse_pressure is required for net external pressure")
         allowable = design_factor * resistance
         if abs(pressure_diff) > allowable:
@@ -316,8 +324,8 @@ class APISTD2RDCalculations:
         """
         Generate interaction curves for Method 1 and Method 2.
 
-        Capacities must be finite and positive, the corrected factor finite
-        and nonnegative, and the sample count an integer of at least two.
+        Capacities must be finite and positive, the corrected factor in
+        [0, 1], and the sample count an integer of at least two.
 
         Args:
             yield_tension: Yield tension capacity
@@ -332,7 +340,7 @@ class APISTD2RDCalculations:
         yield_tension = _v.positive("yield_tension", yield_tension)
         yield_moment = _v.positive("yield_moment", yield_moment)
         plastic_moment = _v.positive("plastic_moment", plastic_moment)
-        factor = _v.non_negative("pressure_corrected_factor", pressure_corrected_factor)
+        factor = _v.in_range("pressure_corrected_factor", pressure_corrected_factor, 0, 1)
         steps = _v.positive("tension_steps", tension_steps)
         if not steps.is_integer() or steps < 2:
             raise ValueError("tension_steps must be an integer of at least two")
@@ -362,7 +370,7 @@ def calculate_utilization(
     """
     Calculate utilization for finite signed loads and positive finite capacities.
 
-    The corrected factor must be finite and nonnegative. Zero means pressure
+    The corrected factor must be in [0, 1]. Zero means pressure
     alone uses the entire allowance (unity), so any mechanical load exceeds it.
 
     Args:
@@ -384,7 +392,7 @@ def calculate_utilization(
     applied_moment = _v.finite("applied_moment", applied_moment)
     yield_tension = _v.positive("yield_tension", yield_tension)
     yield_moment = _v.positive("yield_moment", yield_moment)
-    pressure_corrected_factor = _v.non_negative("pressure_corrected_factor", pressure_corrected_factor)
+    pressure_corrected_factor = _v.in_range("pressure_corrected_factor", pressure_corrected_factor, 0, 1)
     if not isinstance(method, str) or method.lower() not in ("method1", "method2"):
         raise ValueError("Method must be 'method1' or 'method2'")
     if pressure_corrected_factor == 0:

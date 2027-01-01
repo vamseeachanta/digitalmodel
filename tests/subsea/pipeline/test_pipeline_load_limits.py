@@ -308,6 +308,51 @@ def test_method1_negative_factor():
         limits(-0.8)
 
 
+def test_method1_factor_is_a_fraction():
+    model = analyzer(0)
+    factors = model.config["designFactors"]["internalPressure"]
+    model.config["nominalWTAPISTD2RDMethod1"]["data"][0]["LimitState"] = "test"
+    for bad in (90, math.nextafter(1, math.inf), 0, *INVALID):
+        factors["test"] = bad
+        with pytest.raises((TypeError, ValueError), match="design_factor"):
+            model.run_nominal_wt_method1_analysis()
+        assert "method1_cases" not in model.results
+
+    factors.update(test=0.90, full=np.int32(1), percent=90)
+    model.run_nominal_wt_method1_analysis()
+    with pytest.raises(ValueError, match="design_factor"):
+        model.calculate_load_utilization([{"Tension": 5000, "LoadCategory": "percent"}])
+    # Nominal steel area times yield stress, converted from lbf to kN.
+    yield_kn = math.pi / 4 * (12**2 - 11**2) * 60000 * 4.4482216152605 / 1000
+    loads = [{"Tension": np.int32(5000)}, {"Tension": 5000, "LoadCategory": "full"}]
+    for result, factor in zip(model.calculate_load_utilization(loads), (0.90, 1), strict=True):
+        for method in ("method1", "method2"):
+            assert result[f"utilization_{method}"] == pytest.approx(5000 / (yield_kn * factor))
+            assert result[f"utilization_{method}"] > 1
+
+
+def test_pressure_corrected_factor_cannot_exceed_unreduced_capacity():
+    for bad in (90, math.nextafter(1, math.inf), -1, *INVALID):
+        with pytest.raises((TypeError, ValueError), match="pressure_corrected_factor"):
+            RD.generate_interaction_curves(100, 100, 120, bad)
+        with pytest.raises((TypeError, ValueError), match="pressure_corrected_factor"):
+            calculate_utilization(100, 0, 100, 100, bad)
+    assert calculate_utilization(100, 0, 100, 100, np.int32(1)) == 1
+
+
+def test_method1_capacity_inputs():
+    # A collapse capacity may be omitted for internal pressure. Any supplied
+    # capacity must be numeric, even if burst governs the case.
+    for bad in INVALID:
+        args = [12, 11, 0.5, 60000, 5285.94, {"internalPressure": {"design": 0.8}},
+                "design", 0, 0, 3451.17]
+        for index in reversed(range(len(args))):
+            inputs = args.copy()
+            inputs[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                RD.calculate_method1_limits(*inputs)
+
+
 def test_case_corrosion_overrides_geometry_allowance():
     model = analyzer(2000)
     model.config["geometry"]["CorrosionAllowance"] = 0.1

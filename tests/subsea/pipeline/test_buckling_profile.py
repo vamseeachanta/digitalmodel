@@ -11,6 +11,10 @@ from digitalmodel.subsea.pipeline.lateral_buckling import LateralBuckling
 from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
 
 
+INVALID = (True, np.bool_(False), np.ma.masked, None, math.nan, math.inf,
+           np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad")
+
+
 def pipeline():
     return {
         "pipe_properties": [{
@@ -64,6 +68,118 @@ def test_friction_needs_contact(solver):
 def solve(pipe):
     df = LateralBuckling().get_lateral_buckling({"pipeline": pipe})
     return pipe["lateral_buckling"], df
+
+
+def test_buckling_uses_unique_distances():
+    pipe = pipeline()
+    pipe["length"] = np.int32(5080)
+    pipe["crossection"][0]["temperature"] = {
+        "length_factor": [i * 0.1 for i in range(11)],
+        "temperature": np.full(11, 20, dtype=np.int32),
+    }
+    result, df = solve(pipe)
+    # 5080 m = 200000 in. Both 7 * 0.1 and 70 / 100 map to 140000 in.
+    assert (df.length == 140000).sum() == 1
+    assert np.all(np.diff(df.length) > 0)
+    # EA alpha dT = 30e6 * 20 * 12e-6 * 20 lbf. Route limit = 3 * 40000 lbf.
+    assert result["peak_compression_kip"] == pytest.approx(144)
+    assert result["min_critical_buckling_load"] == pytest.approx(-120000)
+    assert result["lateral_buckling_check"] == "Fail"
+
+
+def test_depth_knots_survive_mesh_collision():
+    pipe = pipeline()
+    # Even the nearest distinct station must keep its own value.
+    nearby = math.nextafter(0.7, 0)
+    pipe["water_depth"] = {"length_factor": [0, nearby, 0.7, 7 * 0.1, 1],
+                           "depth": [0, 10, 20, 20, 0]}
+    _, df = solve(pipe)
+    assert df.loc[df.length == nearby * 200000, "water_depth"].tolist() == [10]
+    assert df.loc[df.length == 140000, "water_depth"].tolist() == [20]
+    pipe["water_depth"]["depth"][3] = 30
+    with pytest.raises(ValueError, match="depth"):
+        solve(pipe)
+
+
+def test_buckling_int32_stiffness():
+    pipe = pipeline()
+    props = pipe["pipe_properties"][0]
+    props["section"]["A"] = pipe["system_properties"]["A"] = np.int32(100)
+    props["material"]["E"] = np.int32(30000000)
+    result, _ = solve(pipe)
+    # EA = 3e9 lbf. Restraint gives 3e9 * 12e-6 * 10 = 360 kip.
+    # Friction limits the peak to 2 lbf/in * 100000 in at midspan.
+    assert result["fully_restrained_axial_force"]["L=0"] == -360
+    assert result["peak_compression_kip"] == pytest.approx(200)
+    assert result["lateral_buckling_check"] == "Fail"
+
+
+def test_restrained_force_requires_real_columns():
+    cfg = {"pipeline": pipeline()}
+    force = CommonBucklingCaculations().get_longitudinal_force_fully_restrained
+    df = pd.DataFrame(dict(pressure_internal=[0], pressure_external=[0],
+                           differential_temperature=[10]), dtype=np.int32)
+    for key in df.columns:
+        with pytest.raises(ValueError, match=key):
+            force(cfg, df.drop(columns=key))
+        for bad in INVALID:
+            with pytest.raises((TypeError, ValueError), match=key):
+                force(cfg, df.assign(**{key: [bad]}))
+
+
+def test_buckling_validates_profiles_before_interpolation():
+    for bad in INVALID:
+        pipe = pipeline()
+        pipe["length"] = bad
+        with pytest.raises((TypeError, ValueError), match="length"):
+            solve(pipe)
+        pipe = pipeline()
+        for profile, name in ((pipe["water_depth"], "depth"),
+                              (pipe["crossection"][0]["temperature"], "temperature")):
+            for key in ("length_factor", name):
+                original = profile[key]
+                profile[key] = [0, bad]
+                with pytest.raises((TypeError, ValueError), match=key):
+                    solve(pipe)
+                profile[key] = original
+
+
+def test_buckling_requires_complete_profiles():
+    for key in ("length_factor", "depth"):
+        pipe = pipeline()
+        del pipe["water_depth"][key]
+        with pytest.raises(ValueError, match=key):
+            solve(pipe)
+    for fractions in ([0, 0.9], [0, 0, 1], [0, 1.1], [0, 0.5, 1], []):
+        pipe = pipeline()
+        pipe["water_depth"]["length_factor"] = fractions
+        with pytest.raises(ValueError, match="depth"):
+            solve(pipe)
+
+
+def test_buckling_scalar_inputs():
+    pipe = pipeline()
+    section = pipe["crossection"][0]
+    props = pipe["pipe_properties"][0]
+    pipe["tension"] = {"internal_pressure_at_lay": 0}
+    for fields, keys in (
+        (section["internal_fluid"], ["density"]),
+        (section["external_fluid"], ["density"]),
+        (section["internal_fluid"]["pressure"], ["pressure", "top_side_elevation"]),
+        (props["material"], ["E", "Poissonsratio", "ThermalExpansionCoefficient"]),
+        (props["section"], ["A", "Ai", "I"]),
+        (pipe["system_properties"], ["A"]),
+        (pipe["tension"], ["internal_pressure_at_lay"]),
+        (pipe["friction_force"], ["axial", "lateral"]),
+        (pipe["route"], ["curve_radius"]),
+    ):
+        for key in keys:
+            original = fields[key]
+            for bad in INVALID:
+                fields[key] = bad
+                with pytest.raises((TypeError, ValueError), match=key):
+                    solve(pipe)
+            fields[key] = original
 
 
 @pytest.mark.parametrize("peak", [0.5, 0.505])
