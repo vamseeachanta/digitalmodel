@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Iterator, Optional
 
-import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
+from digitalmodel.common.validate import finite, finite_values, positive
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
     EnvironmentSpec,
@@ -116,24 +117,55 @@ class SpecGeneratorConfig(BaseModel):
         default=15.0, gt=0, description="Heading step in degrees"
     )
 
-    # Inertia overrides (None = required unless estimate_inertia is True)
+    # Omit an override to request an estimate with estimate_inertia=True.
     cog_override: Optional[list[float]] = Field(
         None, description="Override centre of gravity [x, y, z] in metres"
     )
     radii_override: Optional[list[float]] = Field(
-        None, description="Override radii of gyration [kxx, kyy, kzz] in metres"
+        None, description="Radii [kxx, kyy, kzz] about the body origin in metres"
     )
     mass_override: Optional[float] = Field(
-        None, gt=0, description="Override mass in kg"
+        None, strict=True, gt=0, allow_inf_nan=False, description="Override mass in kg"
     )
     estimate_inertia: bool = Field(
         default=False,
+        strict=True,
         description=(
             "Estimate any missing mass, CoG or radii override from hull "
             "dimensions. The coefficients have no cited source, so estimated "
             "fields are tagged 'uncited-estimate' in the spec metadata."
         ),
     )
+
+    @field_validator(
+        "water_depth", "water_density", "gravity", "freq_start", "freq_end",
+        "freq_count", "heading_start", "heading_end", "heading_increment",
+        "mass_override", mode="before",
+    )
+    @classmethod
+    def validate_scalar(cls, value: Any, info: ValidationInfo) -> float | str:
+        """Accept finite headings, positive scales and counts, or deep water."""
+        name = info.field_name
+        if name == "water_depth" and isinstance(value, str):
+            if value.lower() in ("deep", "inf", "infinite"):
+                return "infinite"
+        check = finite if name in ("heading_start", "heading_end") else positive
+        try:
+            return check(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("cog_override", "radii_override", mode="before")
+    @classmethod
+    def validate_vector(cls, value: Any, info: ValidationInfo) -> list[float]:
+        """Require three finite coordinates or three positive radii in metres."""
+        name = info.field_name
+        values = finite_values(name, value)
+        if values.shape != (3,):
+            raise ValueError(f"{name} must contain three values")
+        if name == "radii_override" and (values <= 0).any():
+            raise ValueError("radii_override must be positive")
+        return values.tolist()
 
 
 # ---------------------------------------------------------------------------
@@ -293,7 +325,8 @@ def generate_diffraction_spec(
     Args:
         profile: Hull profile to convert.
         output_dir: Directory for mesh GDF files and spec output.
-        config: Generation configuration. Uses defaults if None.
+        config: Generation configuration. Supplied radii refer to the body
+            origin. Only estimated radii refer to the centre of mass.
 
     Returns:
         Validated DiffractionSpec ready for to_yaml() serialisation.
@@ -305,6 +338,8 @@ def generate_diffraction_spec(
     if config is None:
         config = SpecGeneratorConfig()
     _check_inertia_inputs(config)
+    if Path(profile.name).name != profile.name:
+        raise ValueError("Profile name must be a filename without directories")
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -316,10 +351,8 @@ def generate_diffraction_spec(
         "Generated mesh for '%s': %d panels", profile.name, mesh.n_panels
     )
 
-    # 2. Export to GDF
+    # Defer publication until the entire specification validates.
     gdf_path = output_dir / f"{profile.name}.gdf"
-    export_scaled_gdf(mesh, gdf_path)
-    logger.info("Exported GDF: %s", gdf_path)
 
     # 3. Mass / inertia: overrides, or labelled estimates with the opt-in
     estimated: list[str] = []
@@ -332,7 +365,7 @@ def generate_diffraction_spec(
         cog = estimate_cog(profile)
         estimated.append("centre_of_gravity")
     radii = config.radii_override
-    if not radii:
+    if radii is None:
         radii = estimate_radii_of_gyration(profile)
         estimated.append("radii_of_gyration")
 
@@ -359,6 +392,9 @@ def generate_diffraction_spec(
         mass=mass,
         centre_of_gravity=cog,
         radii_of_gyration=radii,
+        inertia_tensor_origin=(
+            "centre_of_mass" if config.radii_override is None else "body_origin"
+        ),
     )
 
     vessel_spec = VesselSpec(
@@ -399,6 +435,7 @@ def generate_diffraction_spec(
         frequencies=frequencies,
         wave_headings=wave_headings,
     )
+    export_scaled_gdf(mesh, gdf_path)
     # Keep relative mesh names anchored to the directory that owns the GDF.
     spec._source_dir = output_dir.resolve()
     if estimated:
@@ -442,9 +479,26 @@ def generate_spec_yaml(
     Returns:
         Path to the written spec.yml file.
     """
-    spec = generate_diffraction_spec(profile, output_dir, config)
-    yaml_path = Path(output_dir) / f"{profile.name}_spec.yml"
-    spec.to_yaml(yaml_path)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    yaml_path = output_dir / f"{profile.name}_spec.yml"
+    mesh_path = output_dir / f"{profile.name}.gdf"
+    with TemporaryDirectory(dir=output_dir) as folder:
+        stage = Path(folder)
+        spec = generate_diffraction_spec(profile, stage, config)
+        spec.to_yaml(stage / yaml_path.name)
+        backup = stage / "previous.gdf.bak"
+        if mesh_path.is_file():
+            mesh_path.replace(backup)
+        try:
+            (stage / mesh_path.name).replace(mesh_path)
+            (stage / yaml_path.name).replace(yaml_path)
+        except OSError:
+            if backup.exists():
+                backup.replace(mesh_path)
+            elif not (stage / mesh_path.name).exists():
+                mesh_path.unlink(missing_ok=True)
+            raise
     logger.info("Wrote spec YAML: %s", yaml_path)
     return yaml_path
 
