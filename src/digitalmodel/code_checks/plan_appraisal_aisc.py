@@ -107,7 +107,7 @@ def _row(name, check, demand, capacity, uc, declared, tol, reference) -> dict:
         discrepancy = not within_limit(abs(delta), tol * max(uc, 1e-12))
     return dict(case=name, check=check, demand=demand, capacity=capacity,
                 resistance_factor=1.0, basis=_BASIS, utilization=uc,
-                passes=bool(uc <= 1.0), submitted=declared, delta=delta,
+                passes=within_limit(uc, 1.0), submitted=declared, delta=delta,
                 discrepancy=discrepancy,
                 reference=f"{reference} (clause not verified)")  # fmt: skip
 

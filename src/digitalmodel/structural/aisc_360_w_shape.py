@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 
 EDITION = "AISC 360-22"
 E_STEEL = 29_000.0  # ksi, Sec. B1 / user note on E
@@ -363,7 +364,7 @@ def combined_interaction(
         value, equation = ratio / 2.0 + moment, "H1-1b"
     return {
         "unity_check": value,
-        "passes": value <= 1.0,
+        "passes": within_limit(value, 1.0),
         "equation": equation,
         "axial_ratio": ratio,
         "reference": f"{EDITION} Sec. H1.1",
