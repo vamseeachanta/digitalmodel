@@ -192,6 +192,13 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     a complex value, bytes) is refused with TypeError, and an empty or
     unknown name with ValueError.
 
+    Axial Cd, Ca, drag diameter and both stress diameters accept YAML 1.2
+    decimal and exponent notation. All supplied values must be finite.
+    Cd and Ca must be non-negative. The axial drag diameter must be
+    positive and defaults to OD when null or absent. Stress OD and ID
+    may be null. Otherwise OD must be positive and ID non-negative.
+    All diameters are in metres.
+
     This extractor supports pairs whose lower End A and upper End B meet
     the same buoy at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``).
     The z coordinates can differ. The cited A02 Steep S West
@@ -268,6 +275,8 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         lt = _named(types, name)
         drag_d = lt.get("NormalDragLiftDiameter")
         axial_d = lt.get("AxialDragLiftDiameter")
+        stress_od = _yaml12(lt.get("StressOD"))
+        stress_id = _yaml12(lt.get("StressID"))
         line_types[name] = {
             "outer_diameter_m": float(lt["OD"]),
             "inner_diameter_m": float(lt["ID"]),
@@ -282,12 +291,16 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "normal_drag_coefficient": _normal_cd(lt, tables),
             "drag_diameter_m": float(drag_d) if drag_d is not None else float(lt["OD"]),
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
-            "axial_drag_coefficient": validate.non_negative("axial Cd", lt["Cd"][2]),
+            "axial_drag_coefficient": validate.non_negative(
+                "axial Cd", _yaml12(lt["Cd"][2])),
             "axial_drag_diameter_m": validate.positive(
-                "axial drag diameter", lt["OD"] if axial_d is None else axial_d),
-            "axial_added_mass_coefficient": validate.non_negative("axial Ca", lt["Ca"][2]),
-            "stress_od_m": lt.get("StressOD"),
-            "stress_id_m": lt.get("StressID"),
+                "axial drag diameter", _yaml12(lt["OD"] if axial_d is None else axial_d)),
+            "axial_added_mass_coefficient": validate.non_negative(
+                "axial Ca", _yaml12(lt["Ca"][2])),
+            "stress_od_m": (None if stress_od is None
+                            else validate.positive("stress OD", stress_od)),
+            "stress_id_m": (None if stress_id is None
+                            else validate.non_negative("stress ID", stress_id)),
         }
     wave = env["WaveTrains"][0]
     if wave.get("WaveType") != "Dean stream":

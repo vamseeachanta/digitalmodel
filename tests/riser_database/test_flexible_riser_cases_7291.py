@@ -59,6 +59,46 @@ def test_row_equals_its_example_extraction(rows, index):
         assert _same(got, value), key
 
 
+@pytest.fixture
+def lazy_wave_line_types(rows, tmp_path):
+    includes = tmp_path / "includes"
+    shutil.copytree(ROOT / rows[1]["source_dir"] / "includes", includes)
+    return includes / "05_line_types.yml"
+
+
+@pytest.mark.parametrize("decimal, exponent", [
+    ("- 0.008", "- 8e-3"),
+    ("- 0.44180532849625226", "- 44180532849625226e-17"),
+    ("AxialDragLiftDiameter: 0.3556", "AxialDragLiftDiameter: 3556e-4"),
+    ("OD: 0.3556", "OD: 3556e-4"),  # bare pipe defaults axial diameter to OD
+    ("StressOD: 0.3556", "StressOD: 3556e-4"),
+    ("StressID: 0.254", "StressID: 254e-3"),
+])
+def test_lazy_wave_yaml_exponents_match_decimal_line_types(
+        rows, tmp_path, lazy_wave_line_types, decimal, exponent):
+    row = rows[1]
+    source = lazy_wave_line_types.read_text(encoding="utf-8")
+    assert decimal in source
+    lazy_wave_line_types.write_text(source.replace(decimal, exponent, 1), encoding="utf-8")
+
+    extracted = extract_row(tmp_path, row["line_name"])
+    assert extracted["line_types"] == row["line_types"]
+
+
+@pytest.mark.parametrize("field, token", [
+    ("StressOD", "0e0"), ("StressID", "-1e-3"),
+    ("StressOD", ".nan"), ("StressID", "1e999"),
+    ("StressOD", "true"), ("StressID", "254e-"),
+])
+def test_invalid_source_stress_diameter_is_refused(
+        rows, tmp_path, lazy_wave_line_types, field, token):
+    source = lazy_wave_line_types.read_text(encoding="utf-8")
+    changed = source.replace(f"{field}: ~", f"{field}: {token}", 1)
+    lazy_wave_line_types.write_text(changed, encoding="utf-8")
+    with pytest.raises((TypeError, ValueError), match="stress"):
+        extract_row(tmp_path, rows[1]["line_name"])
+
+
 def _same(a, b):
     if isinstance(a, dict):
         return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
