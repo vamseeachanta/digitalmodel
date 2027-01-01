@@ -83,7 +83,9 @@ the wave fatigue field stays blank and its reason records the failure.
 
 With more than 16 occupied cells, the default groups adjacent wave-height
 rows up to 22% above the lowest height in each group. Cells in a group share
-drag computed from their probability-weighted spectrum. Each cell retains
+drag computed from their probability-weighted spectrum. The task runner
+solves independent groups on up to three processes, then sums their damage
+in the original order. Each cell retains
 its own spectrum for damage. To check the effect of grouping, call
 `scatter_fatigue_damage` with `linearise_per_hs_bin=False` for separate
 drag solves. The grid tolerance does not bound this approximation.

@@ -1125,3 +1125,14 @@ def test_wave_grid_validates_inputs_even_with_precomputed_modes():
                 fd.default_wave_frequencies(**args)
         with pytest.raises((TypeError, ValueError)):
             fd.default_wave_frequencies(model, modal=replace(modes, omegas_rad_s=[1, bad]))
+
+
+def test_scatter_group_scheduling_preserves_station_damage(monkeypatch):
+    model = _vertical_pinned_beam()
+    cell = fd.WaveScatterTable("bands", np.arange(19), [11, 13], np.ones((18, 1), dtype=np.int32))
+    kw = dict(node_indices=[np.int32(0), 10], max_grid_refinements=0)
+    parallel = fd.scatter_fatigue_damage(model, cell, **kw)
+    monkeypatch.setattr(fd, "_SCATTER_WORKERS", 1)
+    serial = fd.scatter_fatigue_damage(model, cell, **kw)
+    assert parallel.drag_all_converged and serial.drag_all_converged
+    assert parallel.damage_per_year_by_node == pytest.approx(serial.damage_per_year_by_node, rel=1e-12)

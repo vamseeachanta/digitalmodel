@@ -84,9 +84,13 @@ from __future__ import annotations
 
 import json
 import math
+import multiprocessing
+import os
 import time
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
@@ -2201,6 +2205,38 @@ _SCATTER_DRAG_TOL = 1e-5
 DEFAULT_FATIGUE_GRID_REFINEMENTS = 5
 
 
+# Bound the number of simultaneous banded solves and their matrix workspaces.
+_SCATTER_WORKERS = 3
+
+
+def _scatter_group_response(
+    spectrum: np.ndarray, *, model: RiserBeamModel, mats: BeamMatrices,
+    grid: np.ndarray, rao: TopMotionRAO | None, current: float, nodes: list[int],
+) -> tuple[bool, np.ndarray, np.ndarray]:
+    """Solve one independent drag group and return only requested outer fibres.
+
+    Use a beam and its matrices, optional motion table, finite current and
+    integer node indices in the beam. The solver checks the increasing
+    nonnegative grid and matching nonnegative spectral density.
+    """
+    if not isinstance(model, RiserBeamModel) or model.pipe is None or not isinstance(mats, BeamMatrices):
+        raise TypeError("expected a pipe beam and its matrices")
+    if rao is not None and not isinstance(rao, TopMotionRAO):
+        raise TypeError("rao must be a TopMotionRAO")
+    if not isinstance(nodes, list):
+        raise TypeError("nodes must be a list of node indices")
+    indices = [_non_negative_int("node_index", n) for n in nodes]
+    if not indices or max(indices) >= model.n_nodes:
+        raise ValueError("expected node indices within the beam")
+    fd = solve_frequency_domain(
+        model, grid, rao=rao, wave_spectrum_m2_s=validate.non_negative_values("spectrum", spectrum),
+        current_x_m_s=current, drag_tol=_SCATTER_DRAG_TOL, mats=mats, compute_energy=False,
+        solve_inactive_final=False,
+    )
+    return (fd.drag_converged, fd.axial_stress_outer_plus_rao_pa_per_m[:, indices],
+            fd.axial_stress_outer_minus_rao_pa_per_m[:, indices])
+
+
 def scatter_fatigue_damage(
     model: RiserBeamModel,
     scatter: WaveScatterTable,
@@ -2232,7 +2268,9 @@ def scatter_fatigue_damage(
     more than 16 occupied cells and ``linearise_per_hs_bin=True``, adjacent
     Hs rows up to 22% above the band's lowest Hs share drag based on their
     probability-weighted spectrum. Otherwise each cell has its own drag.
-    Every cell always uses its own JONSWAP spectrum for damage.
+    Every cell always uses its own JONSWAP spectrum for damage. For more
+    than 16 occupied cells the main process can distribute independent
+    groups across up to three processes. Results are summed in input order.
 
     Test a wider band at both ends, retaining it when damage changes
     materially or an occupied peak lies outside. Keep motion-table breakpoints
@@ -2327,23 +2365,12 @@ def scatter_fatigue_damage(
     two_pi = 2.0 * math.pi
 
     def _damage_on_grid(grid: np.ndarray) -> tuple[dict[int, float], bool]:
-        # Precompute frequency-dependent wave excitation and RAO boundary motion once per grid
-        v_fn, f_in_global, k_d = _precompute_wave_excitation(model, bm, grid)
-        U_p, top_x, top_z, _ = _build_prescribed_matrix(model, bm, grid, rao)
-        K_fp = bm.K[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        M_fp = bm.M[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        C_struct_fp = bm.C_struct[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        if bm.prescribed_dofs.size > 0:
-            k_up = U_p @ K_fp.T
-            m_up = U_p @ M_fp.T
-            cs_up = U_p @ C_struct_fp.T
-        else:
-            k_up = m_up = cs_up = None
-        precomputed = (v_fn, f_in_global, k_d, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp, k_up, m_up, cs_up)
+        grid = validate.non_negative_values("grid", grid)
         f_hz = grid / two_pi
         dmg_plus = {n: 0.0 for n in nodes}
         dmg_minus = {n: 0.0 for n in nodes}
         all_conv = True
+        spectra = []
         for grp in groups:
             p_grp = sum(c[2] for c in grp)
             s_grp = np.zeros_like(grid)
@@ -2352,16 +2379,16 @@ def scatter_fatigue_damage(
                 s_cell = jonswap_spectrum(grid, hs_c, tp_c, gamma=gam)
                 cell_spectra.append((prob_c, s_cell))
                 s_grp += (prob_c / p_grp) * s_cell
-            fd = solve_frequency_domain(
-                model, grid, rao=rao, wave_spectrum_m2_s=s_grp, current_x_m_s=u_curr,
-                drag_tol=_SCATTER_DRAG_TOL, mats=bm, compute_energy=False,
-                solve_inactive_final=False, _precomputed=precomputed,
-            )
-            all_conv = all_conv and fd.drag_converged
-            assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
-            assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
-            h_p_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_plus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
-            h_m_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_minus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
+            spectra.append((s_grp, cell_spectra))
+        solve = partial(_scatter_group_response, model=model, mats=bm, grid=grid,
+                        rao=rao, current=u_curr, nodes=nodes)
+        # Ordered map preserves the serial accumulation order for each fibre.
+        ordered_map = map if pool is None else pool.map
+        responses = ordered_map(solve, (s for s, _ in spectra))
+        for (_, cell_spectra), (converged, plus, minus) in zip(spectra, responses, strict=True):
+            all_conv = all_conv and converged
+            h_p_sq = {n: two_pi * (np.abs(plus[:, i]) * scale_mpa) ** 2 for i, n in enumerate(nodes)}
+            h_m_sq = {n: two_pi * (np.abs(minus[:, i]) * scale_mpa) ** 2 for i, n in enumerate(nodes)}
             for prob_c, s_cell in cell_spectra:
                 if not np.any(s_cell > 0.0):
                     continue
@@ -2374,48 +2401,54 @@ def scatter_fatigue_damage(
                         dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
         return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv
 
-    original_hi = omegas[-1]
-    dmg_year, all_conv = _damage_on_grid(omegas)
-    range_change = grid_change = math.nan
-    peak_min = two_pi / max(tp for _, tp, _ in cells)
-    peak_max = two_pi / min(tp for _, tp, _ in cells)
-    for widen in (True, False):
-        for step in range(n_refine):
-            if widen:
-                # Include both flanks of every occupied spectral peak even
-                # when the starting band misses the entire sea state.
-                lo = min(omegas[0] / 2, peak_min / 2)
-                hi = max(2 * omegas[-1], 2 * peak_max)
-                left = np.linspace(lo, omegas[0], 9)[:-1] if lo < omegas[0] else []
-                right = np.linspace(omegas[-1], hi, 65)[1:]
-                trial = np.union1d(np.concatenate((left, omegas, right)), knots[(knots >= lo) & (knots <= hi)])
-            else:
-                # Seed the retained high-frequency extension at its natural
-                # frequencies before halving. A uniform tail can straddle an
-                # axial resonance even when two coarse integrals agree.
-                if step == 0 and omegas[-1] > original_hi:
-                    free = np.ix_(bm.free_dofs, bm.free_dofs)
-                    eigenvalues = eigh(bm.K[free], bm.M[free], eigvals_only=True,
-                                       subset_by_value=(original_hi**2, omegas[-1]**2))
-                    offsets = np.array([0.0005, 0.001, 0.003, 0.01])
-                    extra = np.outer(np.sqrt(eigenvalues), 1 + np.r_[-offsets, 0, offsets])
-                    omegas = np.union1d(omegas, extra[(extra > original_hi) & (extra < omegas[-1])])
-                trial = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
-            dmg_new, conv_new = _damage_on_grid(trial)
-            floor = 1e-6 * max(max(dmg_new.values()), 1e-300)
-            change = max(abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes)
-            all_conv = all_conv and conv_new
-            if widen:
-                range_change = change
-                # Refine the smaller band if doubling it makes no material
-                # difference. Keep the extension whenever it changes damage.
-                if change <= rel_tol and omegas[0] < peak_min and omegas[-1] > peak_max:
+    workers = min(_SCATTER_WORKERS, os.cpu_count() or 1, len(groups))
+    parallel = (
+        workers > 1 and len(cells) > 16 and linearise_per_hs_bin
+        and multiprocessing.current_process().name == "MainProcess"
+    )
+    with (ProcessPoolExecutor(max_workers=workers) if parallel else nullcontext()) as pool:
+        original_hi = omegas[-1]
+        dmg_year, all_conv = _damage_on_grid(omegas)
+        range_change = grid_change = math.nan
+        peak_min = two_pi / max(tp for _, tp, _ in cells)
+        peak_max = two_pi / min(tp for _, tp, _ in cells)
+        for widen in (True, False):
+            for step in range(n_refine):
+                if widen:
+                    # Include both flanks of every occupied spectral peak even
+                    # when the starting band misses the entire sea state.
+                    lo = min(omegas[0] / 2, peak_min / 2)
+                    hi = max(2 * omegas[-1], 2 * peak_max)
+                    left = np.linspace(lo, omegas[0], 9)[:-1] if lo < omegas[0] else []
+                    right = np.linspace(omegas[-1], hi, 65)[1:]
+                    trial = np.union1d(np.concatenate((left, omegas, right)), knots[(knots >= lo) & (knots <= hi)])
+                else:
+                    # Seed the retained high-frequency extension at its natural
+                    # frequencies before halving. A uniform tail can straddle an
+                    # axial resonance even when two coarse integrals agree.
+                    if step == 0 and omegas[-1] > original_hi:
+                        free = np.ix_(bm.free_dofs, bm.free_dofs)
+                        eigenvalues = eigh(bm.K[free], bm.M[free], eigvals_only=True,
+                                           subset_by_value=(original_hi**2, omegas[-1]**2))
+                        offsets = np.array([0.0005, 0.001, 0.003, 0.01])
+                        extra = np.outer(np.sqrt(eigenvalues), 1 + np.r_[-offsets, 0, offsets])
+                        omegas = np.union1d(omegas, extra[(extra > original_hi) & (extra < omegas[-1])])
+                    trial = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
+                dmg_new, conv_new = _damage_on_grid(trial)
+                floor = 1e-6 * max(max(dmg_new.values()), 1e-300)
+                change = max(abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes)
+                all_conv = all_conv and conv_new
+                if widen:
+                    range_change = change
+                    # Refine the smaller band if doubling it makes no material
+                    # difference. Keep the extension whenever it changes damage.
+                    if change <= rel_tol and omegas[0] < peak_min and omegas[-1] > peak_max:
+                        break
+                else:
+                    grid_change = change
+                omegas, dmg_year = trial, dmg_new
+                if not widen and step >= 1 and change <= rel_tol:
                     break
-            else:
-                grid_change = change
-            omegas, dmg_year = trial, dmg_new
-            if not widen and step >= 1 and change <= rel_tol:
-                break
     grid_converged = n_refine >= 2 and all_conv and range_change <= rel_tol and grid_change <= rel_tol
 
     dmg_design = {n: val * (life * dff_val) for n, val in dmg_year.items()}
