@@ -12,12 +12,12 @@ with ``sensitivity`` in recorded units (counts) per ground-motion unit and
 ``a0`` the normalization factor of the poles and zeros. Poles and zeros are
 passed as rows of (real, imaginary) in rad/s.
 
-``remove_response`` divides the record's FFT by the sampled response. At DC
-and, for even lengths, at Nyquist, the forward ``numpy.fft.irfft`` retains
-only the real part of H. Use that signed real gain before computing the
-water level. A real part within the rounding error of the product, below
-8 * (number of roots + 1) * eps * |H|, is taken as zero, so equivalent pole
-orderings give the same result. For odd lengths the last bin retains its complex response.
+``remove_response`` divides the record's FFT by the sampled response. A bin
+within 8 * eps relative error of an imaginary-axis zero has zero gain.
+At DC and, for even lengths, at Nyquist, the forward ``numpy.fft.irfft``
+retains only the real part of H. Use that signed real gain, treating a
+real part of magnitude at most 8 * (number of roots + 1) * eps * |H| as
+zero. For odd lengths the last bin retains its complex response.
 
 Following ObsPy's ``obspy.signal.invsim.invert_spectrum``, raise nonzero
 magnitudes below max|H| * 10**(-dB/20) to that floor, preserving phase.
@@ -34,8 +34,8 @@ import numpy as np
 
 from digitalmodel.common.validate import finite_values, positive
 
-# Safety factor on the per-root rounding bound used at the real endpoints.
-_ROUNDING_FACTOR = 8.0
+# Relative allowance for rounding the FFT grid and converting Hz to rad/s.
+_ROUNDING_RTOL = 8.0 * np.finfo(float).eps
 
 
 def _roots(name: str, values: object) -> np.ndarray:
@@ -100,7 +100,7 @@ def remove_response(
     record is a 1-D array of at least two finite real samples. time_step_s
     and water_level_db are finite positive real scalars. The calibration
     inputs follow ``paz_response``. At least one FFT bin must have nonzero
-    gain after accounting for the real endpoints.
+    gain after accounting for instrument zeros and the real endpoints.
     """
     dt = positive("time_step_s", time_step_s)
     values = finite_values("record", record)
@@ -111,12 +111,14 @@ def remove_response(
     z = _roots("zeros", zeros)
     p = _roots("poles", poles)
     response = paz_response(frequency, zeros, poles, a0=a0, sensitivity=sensitivity)
+    # Compare frequencies, not gains. A rounded bin can miss an exact notch,
+    # while a small gain away from a notch still carries phase information.
+    omega = 2 * np.pi * frequency
+    for notch in z.imag[(z.real == 0) & (z.imag > 0)]:
+        response[np.abs(omega - notch) <= _ROUNDING_RTOL * notch] = 0.0
     # At real-only bins the forward irfft applies Re(H), so invert that gain.
-    # Each of the z.size + p.size factors and the final division round with
-    # relative error of order eps, so |Re(H)| below _ROUNDING_FACTOR * (roots
-    # + 1) * eps * |H| cannot be told from zero: treat it as zero. Otherwise
-    # rounding noise of opposite sign, set by the root order, is inverted.
-    tolerance = _ROUNDING_FACTOR * (z.size + p.size + 1) * np.finfo(float).eps
+    # Allow for rounding each root factor and the final division.
+    tolerance = _ROUNDING_RTOL * (z.size + p.size + 1)
     endpoints = [0, -1] if values.size % 2 == 0 else [0]
     for k in endpoints:
         real = response[k].real
@@ -125,10 +127,8 @@ def remove_response(
     floor = float(magnitude.max()) * 10.0 ** (-level_db / 20.0)
     if floor <= 0.0:
         raise ValueError("the response is zero at every FFT frequency")
-    clipped = response.copy()
-    raised = (magnitude < floor) & (magnitude > 0.0)
-    clipped[raised] *= floor / magnitude[raised]
-    inverse = np.zeros_like(clipped)
     nonzero = magnitude > 0.0
-    inverse[nonzero] = 1.0 / clipped[nonzero]
-    return np.fft.irfft(np.fft.rfft(values) * inverse, n=values.size)
+    raised = nonzero & (magnitude < floor)
+    response[raised] *= floor / magnitude[raised]
+    response[nonzero] = 1.0 / response[nonzero]
+    return np.fft.irfft(np.fft.rfft(values) * response, n=values.size)

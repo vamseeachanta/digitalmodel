@@ -14,6 +14,15 @@ W0, H = TWO_PI * 1.0, 0.707
 SEIS_ZEROS = [[0.0, 0.0], [0.0, 0.0]]
 SEIS_POLES = [[-H * W0, W0 * math.sqrt(1 - H**2)], [-H * W0, -W0 * math.sqrt(1 - H**2)]]
 
+# H(s) = (s² + a²) / (s² + 2bs + a²), with a 50 Hz notch and b = 2π rad/s.
+NOTCH_A = TWO_PI * 50
+NOTCH_W = math.sqrt(NOTCH_A**2 - TWO_PI**2)
+NOTCH = dict(
+    zeros=[[0, NOTCH_A], [0, -NOTCH_A]],
+    poles=[[-TWO_PI, NOTCH_W], [-TWO_PI, -NOTCH_W]],
+    a0=1, sensitivity=1, water_level_db=60,
+)
+
 
 def test_single_pole_matches_hand_value_at_corner():
     # a0 = a, pole -a at 1 Hz corner: H(1 Hz) = a / (i*a + a) = 1/(1+i) = 0.5 - 0.5i.
@@ -111,6 +120,23 @@ def test_zero_response_line_is_removed():
     assert abs(np.fft.rfft(out)[0]) < 1e-12
     assert out.mean() == pytest.approx(0.0, abs=1e-12)
     assert np.abs(out).max() > 0.1
+
+
+@pytest.mark.parametrize("seconds", [48, 49, 50])
+def test_notch_removes_tone_across_record_lengths(seconds):
+    # Four samples per cycle. For 49 s the FFT grid rounds 50 Hz down one ulp.
+    tone = np.tile([1, 0, -1, 0], 50 * seconds)
+    out = remove_response(1 / 200, tone, **NOTCH)
+    np.testing.assert_allclose(out, 0, rtol=0, atol=1e-12)
+
+
+def test_notch_preserves_impulse_peak():
+    record = np.zeros(9800)
+    record[4900:4903] = [2, -1, -1]
+    out = remove_response(1 / 200, record, **NOTCH)
+    # Direct Fourier sum at sample 4900, omitting bin 2450. For f = k/49,
+    # 1/H = 1 + 98ik/(2450² - k²). At Nyquist use 1/Re(H) = 1 + (200/7500)².
+    assert np.max(np.abs(out)) == pytest.approx(1.97083577614005, rel=1e-12)
 
 
 def test_numpy_integer_inputs_accepted():
