@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,15 @@ def test_float_copy_of_a_mirrored_mesh_count_is_refused() -> None:
     count = payload["artifacts"]["poly_mesh"]["file_count"]
     payload["bridge"]["poly_mesh"]["file_count"] = float(count)
     with pytest.raises(EvidenceValidationError, match="artifacts"):
+        validate_evidence(payload)
+
+
+@pytest.mark.parametrize("tolerance", [0.010000000005, Decimal("0.010000000005")])
+def test_near_step_cannot_widen_runner_end_time_tolerance(tolerance):
+    payload = _payload()
+    payload["timing"].update(expected_end_time=0.3, observed_end_time=0.310000000001,
+                             tolerance=tolerance)
+    with pytest.raises(EvidenceValidationError, match="timing evidence"):
         validate_evidence(payload)
 
 
