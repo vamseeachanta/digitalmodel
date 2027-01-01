@@ -52,7 +52,7 @@ CSV uses the platform's default text encoding and Python CSV dialect; the packag
 | Sequence construction | Enumerate the phase template list twice, resolve template IDs, chain each step to the immediately previous step, then append a similarly chained step for each subsystem; textual preconditions are retained rather than resolved into a graph. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L104-L152] |
 | Dependency check | Form a set of step IDs and report each reference absent from that set; cycles, duplicates and execution order are not checked here. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L158-L168] |
 | Result summary | Iterate supplied records, count exact recognised status strings for known IDs, then count missing expected IDs as `not_run`; records are not deduplicated. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L200-L233] |
-| Punch selection | Retain known failed records, create descriptions and action text, and export the resulting records; incomplete or unknown records do not create items. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L235-L281] |
+| Punch selection | Known failed steps create critical punches even with missing supporting fields. Absent results, `not_run` and unknown IDs create none. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L181-L198] [src/digitalmodel/power/commissioning/test_sequence_validator.py:L235-L253] |
 | Standards reference | The high-potential template names IEC 62271 without a part, title, edition, clause or table; no alternative edition is stated in the templates; clause text not checked against the licensed copy. No template voltage, resistance or duration is reproduced here. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L65-L94] |
 | Citation sidecar | The package stores action and criteria text in `TestStep` and returns records, counts or export text; these paths emit no `Citation` sidecar. [src/digitalmodel/power/commissioning/test_sequence_validator.py:L21-L31] [src/digitalmodel/power/commissioning/test_sequence_validator.py:L124-L156] [src/digitalmodel/power/commissioning/test_sequence_validator.py:L228-L281] |
 
@@ -143,7 +143,7 @@ All findings below are pinned code observations, not previously recorded inciden
 
 | Date | Entry | Lesson | Evidence | Pack change | Shared-log entry |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-07 | Initial pack | Treat a zero-failure count and an empty punch list as insufficient evidence of commissioning completion: statuses are trusted and incomplete records are omitted from punches. | [src/digitalmodel/power/commissioning/test_sequence_validator.py:L200-L253] | Sections 1, 5 and 6 describe the boundary | Not assigned; proposal only |
+| 2026-11-07 | Initial pack | An empty punch list cannot establish completion. Absent results and `not_run` produce no punches. A known failure still creates a critical punch with missing readings, notes or timestamps. | [src/digitalmodel/power/commissioning/test_sequence_validator.py:L200-L253] | Sections 1, 5 and 6 describe the boundary | Not assigned; proposal only |
 
 ## 8. Ownership
 

@@ -50,7 +50,8 @@ def test_liquid_leg_energy_balance_hand_check():
     dt = 80_000.0 / (m * 4179.82)
     assert r["coolant_mass_flow_kg_s_per_rack"] == pytest.approx(m, rel=1e-12)
     assert r["coolant_dt_k"] == pytest.approx(dt, abs=1e-3)
-    assert r["coolant_dt_k"] == pytest.approx(9.6118, abs=1e-3)
+    # Hand value: 80 000 / (995.649 x 0.002 x 4179.82) = 9.611610 K.
+    assert r["coolant_dt_k"] == pytest.approx(9.6116, abs=1e-4)
     assert r["coolant_return_temp_c"] == pytest.approx(30.0 + dt, abs=1e-3)
     assert r["liquid_class"] == "W32"
 
@@ -82,7 +83,12 @@ def test_air_leg_required_cfm_matches_1_08_rule():
     assert r["server_exhaust_temp_c"] == pytest.approx(59.104, abs=1e-3)
     assert r["server_inlet_temp_c"] == pytest.approx(59.104 - 12.0, abs=1e-3)
     # The servers draw about 2925 CFM; 1000 CFM supplied means recirculation.
-    assert cfm == pytest.approx(2924.9, abs=0.5)
+    # Hand value: 20 000 W / 0.29307107 = 68 242.83 Btu/h; / (1.08 x 12 x 1.8) = 2925.361 CFM.
+    assert cfm == pytest.approx(2925.36, abs=0.01)
+    assert r["required_cfm_per_rack"] == pytest.approx(2925.36, abs=0.01)
+    # RTI = 100 x 2925.361 / 1000 = 292.536 %; mixed dT = 12 x 2925.361 / 1000 = 35.104 K.
+    assert r["rti_pct"] == pytest.approx(292.54, abs=0.01)
+    assert r["mixed_air_dt_k"] == pytest.approx(35.104, abs=1e-3)
     assert r["air_flow_ratio"] == pytest.approx(1000.0 / cfm, rel=1e-5)
     assert r["rti_pct"] == pytest.approx(100.0 * cfm / 1000.0, rel=1e-5)
     assert r["recirculation_risk"] is True
