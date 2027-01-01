@@ -296,7 +296,7 @@ def test_wave_period_edit_controls_both_tp_checks(tmp_path, included, restore):
         assert sum("WaveTz" in note for note in result.not_checked) == 2
 
 
-def _wave_edit_result(tmp_path, train, edits, reference_tp, layout="one"):
+def _wave_edit_result(tmp_path, train, edits, reference_tp, layout="one", *, suffix=""):
     """Level 3 result for one train followed by Environment edits, in file order.
 
     ``layout`` places the train and the edits in one file ("one"), the train
@@ -323,7 +323,7 @@ def _wave_edit_result(tmp_path, train, edits, reference_tp, layout="one"):
     edit_lines = "".join(f"  {line}\n" for line in edits)
     selected = "  WindSpeed: 10\n  SelectedWave: Wave1\n"
     if layout == "one":
-        model.write_text(train_text + selected + edit_lines)
+        model.write_text(train_text + selected + edit_lines + suffix)
     elif layout == "train_included":
         (tmp_path / "part.yml").write_text(train_text)
         model.write_text(
@@ -346,6 +346,79 @@ _JONSWAP_14 = [
     "WaveType: JONSWAP", "WaveJONSWAPParameters: Partially specified",
     "WaveGamma: 3.3", "WaveHs: 2", "WaveTp: 14",
 ]
+
+
+@pytest.mark.parametrize("at_root", [False, True])
+def test_later_include_file_replaces_both_tp_checks(tmp_path, at_root):
+    # The final zero-crossing period supersedes the in-range peak.
+    (tmp_path / "last.yml").write_text(
+        "Environment:\n  WaveTz: 10\n" if at_root else "WaveTz: 10\n")
+    indent = "" if at_root else "  "
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["WaveTp: 8"], 8, suffix=f"{indent}IncludeFile: last.yml\n")
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum("WaveTz = 10" in note for note in result.not_checked) == 2
+
+
+def test_repeated_include_file_can_restore_tp(tmp_path):
+    (tmp_path / "first.yml").write_text("WaveTz: 10\n")
+    (tmp_path / "last.yml").write_text("WaveTp: 9\n")
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["IncludeFile: first.yml", "IncludeFile: last.yml"], 9)
+    assert result.status == ValidationStatus.PASS
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "9.00"
+
+
+@pytest.mark.parametrize("field", ["WaveTp: null", "WaveGamma: .nan"])
+def test_invalid_field_inside_train_cannot_pass(tmp_path, field):
+    train = _JONSWAP_14[:-1] + ["WaveTp: 8", field]
+    result, checks = _wave_edit_result(tmp_path, train, [], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum(field.split(":")[0] in note for note in result.not_checked) == 2
+
+
+@pytest.mark.parametrize("last", [None, "IncludeFile: last.yml", "WaveTp: .nan"])
+def test_unresolved_or_invalid_include_cannot_pass(tmp_path, last):
+    if last is not None:
+        (tmp_path / "last.yml").write_text(last)
+    result, checks = _wave_edit_result(
+        tmp_path, _ISSC_14, ["WaveTp: 8", "IncludeFile: last.yml"], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert len(result.not_checked) == 2
+
+
+@pytest.mark.parametrize("train", [
+    ["WaveType: JONSWAP", "WaveJONSWAPParameters: Fully specified",
+     "WaveGamma: 3.3", "WaveAlpha: 0.0081", "WaveSigma1: 0.07",
+     "WaveSigma2: 0.09", "WaveTp: 14"],
+    _ISSC_14,
+])
+def test_gamma_does_not_recalculate_fixed_tp(tmp_path, train):
+    result, checks = _wave_edit_result(tmp_path, train, ["WaveGamma: 1"], 14)
+    assert result.status == ValidationStatus.WARN
+    assert checks["operating_tp"] == "14.00"
+    assert not result.not_checked
+
+
+def test_partial_gamma_after_tp_inside_train_also_withholds_checks(tmp_path):
+    train = _JONSWAP_14[:-1] + ["WaveTp: 8", "WaveGamma: 1"]
+    result, checks = _wave_edit_result(tmp_path, train, [], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and "wave_tp_sea" not in checks
+    assert sum("WaveGamma" in note for note in result.not_checked) == 2
+
+
+def test_gamma_uses_mode_at_edit_in_file_order(tmp_path):
+    result, checks = _wave_edit_result(
+        tmp_path, _JONSWAP_14,
+        ["WaveJONSWAPParameters: Fully specified", "WaveGamma: 1",
+         "WaveJONSWAPParameters: Partially specified"], 14)
+    assert result.status == ValidationStatus.WARN
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "14.00"
+    assert not result.not_checked
 
 
 @pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])

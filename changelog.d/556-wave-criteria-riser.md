@@ -1,1 +1,1 @@
-- Withhold stale peak-period checks after wave edits (a later Tz or gamma, an unusable period, repeated keys in file order), reject delegated criteria marked as gaps and refuse nonfinite riser rotation limits.
+- Check single-train wave edits and direct includes in file order. Withhold stale peak periods after a zero-crossing period or a partially specified JONSWAP gamma edit. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.

@@ -701,10 +701,6 @@ class Level3PhysicalValidator:
         return checks
 
 
-
-_PERIOD_KEYS = ("WaveTp", "WaveTz", "WaveGamma")
-
-
 class _Pairs(list):
     """A YAML mapping kept as (key, value) pairs in file order, repeats included."""
 
@@ -727,64 +723,51 @@ def _load_pairs(path: Path) -> Any:
     try:
         with open(path, "r", encoding="utf-8") as handle:
             return yaml.load(handle, Loader=_PairsLoader)
-    except Exception:
-        # The ordinary loader has already reported an unreadable file.
+    except (OSError, ValueError, yaml.YAMLError):
         return None
 
 
 def _wave_period_events(file_path: Path) -> List[tuple]:
-    """Return (key, value, in_train) period assignments in OrcaFlex input order.
+    """Read one YAML model's wave fields in order, preserving repeated keys.
 
-    Orcina processes text data sequentially, so the base file, each direct
-    include at its position, and repeated keys are read in file order.  A new
-    WaveTrains definition starts the sequence again.
+    A direct include supplies a mapping at the point where it appears.
+    Refuse unresolved or nested includes instead of guessing the final Tp.
     """
-    events: List[tuple] = []
-
-    def environment(section, flat):
-        if not isinstance(section, _Pairs):
+    def items(mapping, included=False):
+        if not isinstance(mapping, _Pairs):
             return
-        for key, value in section:
+        for key, value in mapping:
+            if key not in ("IncludeFile", "includefile"):
+                yield key, value, included
+                continue
+            if included or not isinstance(value, str) or not value.strip():
+                raise ValueError("cannot establish wave period order through IncludeFile")
+            part = _load_pairs(resolve_include_path(file_path, value))
+            if not isinstance(part, _Pairs):
+                raise ValueError(f"cannot read IncludeFile {value} as a mapping")
+            yield from items(part, True)
+
+    events = []
+    for section, content, included in items(_load_pairs(file_path)):
+        if section != "Environment":
+            continue
+        for key, value, in_part in items(content, included):
             if key == "WaveTrains":
                 events.clear()
                 if (type(value) is list and len(value) == 1
                         and isinstance(value[0], _Pairs)):
-                    events.extend((k, v, True) for k, v in value[0] if k in _PERIOD_KEYS)
-            elif key in _PERIOD_KEYS:
-                events.append((key, value, flat))
-
-    def sections(content, path, top):
-        """Yield Environment sections, base and includes, in reading order."""
-        if not isinstance(content, _Pairs):
-            return
-        for key, value in content:
-            if key == "Environment":
-                yield value
-            elif top and key == "includefile" and isinstance(value, str):
-                yield from sections(
-                    _load_pairs(resolve_include_path(path, value)), path, False)
-
-    base = _load_pairs(file_path)
-    found = list(sections(base, file_path, True))
-    # Edit or train definition is a property of the whole model: only a
-    # model with no WaveTrains in any file is a flat (single-train) model.
-    flat = not any(
-        isinstance(env, _Pairs) and any(k == "WaveTrains" for k, _ in env)
-        for env in found
-    )
-    for env in found:
-        environment(env, flat)
+                    events.extend((k, v) for k, v, _ in items(value[0], in_part))
+            else:
+                events.append((key, value))
     return events
 
 
 def _resolve_wave_period(merged: Dict, file_path: Path) -> Optional[str]:
-    """Apply the last period assignment of a single train; return why Tp is withheld.
+    """Resolve the peak period in a merged single-train YAML model.
 
-    Accepted domain of a period value: a finite positive real number
-    (``validate.positive``).  None, booleans, dates, text, lists, NaN and
-    infinities are refused, so the Tp comparisons are withheld, not run.
-    Orcina's ISSC and JONSWAP data link Tz and Tp; a later Tz replaces the
-    previous Tp, and a later gamma keeps Tz and recalculates Tp.
+    Periods and gamma must be finite positive real scalars. A later Tz
+    supersedes Tp. Only partially specified JONSWAP keeps Tz and updates
+    Tp on a gamma edit. Fully specified JONSWAP takes Tp as an input.
     """
     env = _extract_path(merged, "Environment")
     if not isinstance(env, dict):
@@ -794,32 +777,39 @@ def _resolve_wave_period(merged: Dict, file_path: Path) -> Optional[str]:
         return None
     train = trains[0]
 
-    events = _wave_period_events(file_path)
-    if not any(k == "WaveTz" or not in_train for k, _, in_train in events):
-        return None
+    wave_type = mode = last = None
+    try:
+        for key, value in _wave_period_events(file_path):
+            if key == "WaveType":
+                wave_type = value
+            elif key == "WaveJONSWAPParameters":
+                mode = value
+            elif key in ("WaveTp", "WaveTz"):
+                last = key, value
+            elif key == "WaveGamma":
+                validate.positive(key, value)
+                if wave_type == "JONSWAP" and mode == "Partially specified":
+                    last = key, value
 
-    periods = [i for i, (k, _, _) in enumerate(events) if k != "WaveGamma"]
-    last = periods[-1] if periods else -1
-    gamma_after = any(k == "WaveGamma" and not in_train
-                      for k, _, in_train in events[last + 1:])
+        if last is None:
+            return None
+        key, value = last
+        if key == "WaveGamma":
+            reason = "a partially specified JONSWAP WaveGamma edit keeps Tz and recalculates Tp"
+        else:
+            period = validate.positive(key, value)
+            if key == "WaveTp":
+                env.pop("WaveTp", None)
+                train["WaveTp"] = period
+                return None
+            reason = (
+                f"the model gives WaveTz = {value} s, a zero-crossing period, "
+                "and the reference is a peak period Tp"
+            )
+    except (TypeError, ValueError, OSError, RuntimeError) as exc:
+        reason = str(exc)
+
+    # Neither comparison may fall back to an earlier peak.
     env.pop("WaveTp", None)
     train.pop("WaveTp", None)
-    if last < 0:
-        return "a later WaveGamma edit recalculates Tp, and the model gives no period"
-    key, value, _ = events[last]
-    try:
-        period = validate.positive(key, value)
-    except (TypeError, ValueError):
-        return f"the last period edit gives {key} = {value!r}, not a finite positive period"
-    if key == "WaveTz":
-        return (
-            f"the model gives WaveTz = {value} s, a zero-crossing period, "
-            "and the reference is a peak period Tp"
-        )
-    if gamma_after:
-        return (
-            f"a WaveGamma edit after WaveTp = {value} s keeps Tz and "
-            "recalculates Tp, which the model does not give"
-        )
-    train["WaveTp"] = period
-    return None
+    return reason
