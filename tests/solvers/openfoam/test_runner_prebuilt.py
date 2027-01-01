@@ -606,6 +606,29 @@ def test_check_mesh_failure_keeps_snapshot_and_releases_lock(
     assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
 
 
+def test_snapshot_stat_error_preserves_check_mesh_failure_and_releases_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    calls = _patch_execution(monkeypatch, check_mesh_ok=False)
+    stat = Path.stat
+    failed = []
+
+    def fail_once(path, *args, **kwargs):
+        if calls and path == calls[-1][1] and not failed:
+            failed.append(path)
+            raise OSError(5, "filesystem I/O error")
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", fail_once)
+    result = _run(case, manifest)
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert "checkmesh" in result.error_message.lower()
+    assert failed == list(case.parent.glob(f".{case.name}.run-*"))
+    assert result.metadata["failed_snapshot"] == str(failed[0])
+    assert not (case.parent / f".{case.name}.digitalmodel-run.lock").exists()
+
+
 def test_unexpected_error_is_reraised_unchanged_with_snapshot_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -68,7 +68,7 @@ def _holtrop(**overrides):
         cb=0.6,
         cm=0.98,
         cwp=0.75,
-        cp=0.61,
+        cp=0.6 / 0.98,
         lcb_pct=-1.0,
         cstern=0,
         speed_ms=7.0,
@@ -166,7 +166,7 @@ BAD = {
         lambda: hform.estimate_rig_hull_dimensions("drillship", water_depth_ft=NAN),
         "water_depth_ft",
     ),
-    "lcb_from_cb": (lambda: hform.lcb_from_cb(-0.6), "cb"),
+    "lcb_from_cb": (lambda: hform.lcb_from_cb(-0.6, 0.97), "cb"),
     "midship_coefficient": (
         lambda: hform.midship_coefficient(-90.0, 16.0, 6.0),
         "midship_area_m2",
@@ -340,7 +340,7 @@ VALID = {
         0.0,
     ),
     "appendage_resistance": (lambda: hm.appendage_resistance(7.0, [], [], 100.0), 0.0),
-    "total_resistance": (lambda: hm.total_resistance(**_holtrop()), 140489.95837067068),
+    "total_resistance": (lambda: hm.total_resistance(**_holtrop()), 140954.19319009973),
     "block_coefficient": (
         lambda: hform.block_coefficient(5760.0, 100.0, 16.0, 6.0),
         0.6,
@@ -401,3 +401,61 @@ def test_numpy_gz_table_is_accepted():
     from digitalmodel.naval_architecture.damage_stability import interpolate_gz
 
     assert interpolate_gz(np.array([0.0, 10.0, 20.0]), [0.0, 0.2, 0.4], 15.0) == pytest.approx(0.3)
+
+
+def test_lcb_uses_prismatic_coefficient():
+    # GIGA calculation p. 6, -13.5 + 19.4 * (0.68 / 0.97), forward positive.
+    assert hform.lcb_from_cb(.68, cm=.97) == pytest.approx(.1)
+
+
+def test_denny_mumford_area():
+    # NRL slide 7, 1.7 * 100 * 5 + 7000 / 5 m².
+    assert hform.wetted_surface_denny_mumford(7000, lbp_m=100, draft_m=5) == 2250
+
+
+def test_displacement_bounded_by_rectangular_volume():
+    assert hform.displacement_from_cb(1, 100, 20, 5) == 10250
+    with pytest.raises(ValueError, match="cb"):
+        hform.displacement_from_cb(1.2, 100, 20, 5)
+    with pytest.raises(ValueError, match="displacement"):
+        hform.block_coefficient(12000, 100, 20, 5)
+
+
+@pytest.mark.parametrize("change", [dict(n_topside=1.5), dict(nx=2.5), dict(nz=True),
+                                    dict(depth=NAN)])
+def test_wigley_grid_inputs(change):
+    with pytest.raises(ValueError):
+        hf.wigley_mesh(100, 10, 5, **change)
+
+
+@pytest.mark.parametrize("speed,length", [(5, 0), (5, True), (5, NAN), (-1, 100), (NAN, 100)])
+def test_froude_domain(speed, length):
+    with pytest.raises(ValueError):
+        hform.froude_number(speed, length)
+
+
+def test_curve_estimate_discloses_large_angle_limit():
+    doc = hp.stability_curve_estimate.__doc__
+    assert "approximate wall-sided formula" not in doc
+    assert "illustrative" in doc
+
+
+@pytest.mark.parametrize("weight", [True, 110])
+def test_weight_to_move_must_be_aboard(weight):
+    with pytest.raises(ValueError, match="weight_moved_lt"):
+        hy.transverse_cg_after_weight_shift(100, 0, weight, 10)
+    with pytest.raises(ValueError, match="weight_moved_lt"):
+        hy.gm_from_inclining_experiment(weight, .1, 100, .02)
+
+
+@pytest.mark.parametrize("change", [dict(draft_ft=True), dict(draft_ft=NAN),
+                                    dict(cb=True), dict(cw=True), dict(cm=True)])
+def test_capacity_requires_real_geometry(change):
+    with pytest.raises(ValueError):
+        hp.capacity_plan(300, 60, **{"draft_ft": 12, **change})
+
+
+@pytest.mark.parametrize("weight", [True, math.inf])
+def test_weight_groups_require_finite_displacement(weight):
+    with pytest.raises(ValueError):
+        hp.hull_weight_groups(weight)

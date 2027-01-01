@@ -16,13 +16,13 @@ azimuth) are caller inputs; none is defaulted here. ``expand_matrix`` expands
 rope rows, water depths and sea states into cases, and ``to_orcaflex`` builds the
 modular-generator ``ProjectInputSpec`` through ``case_spec_orcaflex``.
 
-The bridge passes nominal diameter, breaking load and axial stiffness. Mass
-is not passed: ``MooringSegment`` refuses ``mass_per_length`` for wire and
-polyester, and the router applies its own coefficients (``WIRE_ROPE_DEFAULTS``
-0.00437 d^2 kg/m and ``POLYESTER_DEFAULTS`` 0.000555 d^2 kg/m, d in mm). Each
-segment therefore carries ``mass_note`` with the catalogue mass, the router mass
-and their difference (wire 32 mm: router 17.4 % below the catalogue). Nylon is
-not bridged: the modular generator's nylon segment has no material defaults
+The bridge passes nominal diameter, breaking load, axial stiffness and mass
+in air. Each supported segment supplies the catalogue mass in te/m and its
+source in ``property_basis``. Polyester displacement uses that mass and the
+router's fibre density. Each ``mass_note`` compares the catalogue mass with
+the previous router default (17.4 % lower for 32 mm wire).
+
+Nylon is not bridged: the modular generator's nylon segment has no material defaults
 and needs drag and added-mass coefficients, seabed lateral friction and a
 property basis. The seed holds none of these: MoorPy gives the nylon drag and
 added-mass coefficients (source lines 114-115), but the seed's excerpt stops
@@ -33,14 +33,14 @@ Multi-segment legs: ``chain_segment`` takes a chain row from the cited
 catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
 ``composite_spread_case`` writes legs of several segments, ordered from the
 anchor (End A) to the fairlead (End B), as the modular-generator router builds
-them. A chain bridges only with a cited breaking load (R4 today) and a grade the
-modular generator knows (ORQ is refused). The chain mass is the router's
-0.0219 d^2 kg/m for every grade, and ``mass_note`` reports the difference from
-the catalogue (studless 0.0199 d^2: router 10.05 % above). Every spread (single or composite segment) refuses a fairlead at or below the
-seabed, a fairlead radius not smaller than the anchor radius, and a leg not
-longer than the straight anchor-to-fairlead distance; no catenary or
-pretension check is made here. A fairlead above the waterline (z > 0, a deck
-fairlead) is allowed.
+them. A chain needs a cited breaking load and a grade the generator knows
+(ORQ is refused). The comparison in ``mass_note`` uses the legacy default for
+unspecified construction, 0.0219 d^2 kg/m with d in mm. This is 10.05 % above
+the studless catalogue mass of 0.0199 d^2 kg/m. Every spread refuses a fairlead
+at or below the seabed, a fairlead radius at least as large as the anchor
+radius, and a leg no longer than the straight anchor-to-fairlead distance.
+The generator does not check catenary shape or pretension. A deck
+fairlead above the waterline (z > 0) is allowed.
 
 Scalar inputs are checked with ``digitalmodel.common.validate``: Python and
 NumPy integers and floats, Decimal and Fraction are accepted; booleans, NaN,
@@ -92,6 +92,9 @@ _MATERIALS = {
     "polyester": ("line", "material", "polyester", "polyester"),
     "nylon": ("line", "material", "nylon", None),
 }
+_KG_PER_TONNE = 1000.0
+_MASS_STATUS = ("OrcaFlex model uses the catalogue mass. "
+                "router_kg_per_m records the previous router default.")
 _ROUTER_MASS_TE_PER_MM2 = {"wire_rope": WIRE_ROPE_DEFAULTS["mass_coeff"],
                            "polyester": POLYESTER_DEFAULTS["mass_coeff"]}
 
@@ -154,10 +157,10 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
                           "and a property basis for nylon; the seed holds none of these. It "
                           "does hold the nylon fibre density, 1140 kg/m^3")
     else:
-        router = _ROUTER_MASS_TE_PER_MM2[seg_type] * props["nominal_diameter_mm"] ** 2 * 1000.0
+        router = _ROUTER_MASS_TE_PER_MM2[seg_type] * props["nominal_diameter_mm"] ** 2 * _KG_PER_TONNE
         note["router_kg_per_m"] = router
         note["router_minus_catalogue_pct"] = 100.0 * (router / props["mass_in_air_kg_per_m"] - 1.0)
-        note["status"] = "OrcaFlex model uses the router mass, not the catalogue mass"
+        note["status"] = _MASS_STATUS
     return {
         "material": material,
         "segment_type": seg_type,
@@ -165,6 +168,7 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
         "length_m": validate.positive("length_m", length_m),
         "segment_length_m": validate.positive("segment_length_m", segment_length_m),
         "mass_note": note,
+        "mass_basis": f"mass_in_air_kg_per_m: {props['source']}",
     }
 
 
@@ -185,7 +189,7 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
         if props[key] is None:
             raise ValueError(props["sources"][key])
     d = props["nominal_diameter_mm"]
-    router = CHAIN_DATABASE[grade]["mass_coeff"] * d**2 * 1000.0
+    router = CHAIN_DATABASE[grade]["mass_coeff"] * d**2 * _KG_PER_TONNE
     catalogue = props["mass_in_air_kg_per_m"]
     sources = props.pop("sources")
     props["source"] = "; ".join(f"{k}: {v}" for k, v in sources.items())
@@ -198,7 +202,8 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
         "segment_length_m": validate.positive("segment_length_m", segment_length_m),
         "mass_note": {"catalogue_kg_per_m": catalogue, "router_kg_per_m": router,
                       "router_minus_catalogue_pct": 100.0 * (router / catalogue - 1.0),
-                      "status": "OrcaFlex model uses the router mass, not the catalogue mass"},
+                      "status": _MASS_STATUS},
+        "mass_basis": f"mass_in_air_kg_per_m: {sources['mass_in_air_kg_per_m']}",
     }
 
 
@@ -211,8 +216,11 @@ def _neutral_segment(segment: dict[str, Any]) -> dict[str, Any]:
                            "segment_length_m": segment["segment_length_m"]}
     if segment["segment_type"] is not None:
         out = {"type": segment["segment_type"], **out}
+        out["mass_per_length_te_m"] = props["mass_in_air_kg_per_m"] / _KG_PER_TONNE
+        out["property_basis"] = segment["mass_basis"]
     if segment["segment_type"] == "chain":
         out["grade"] = props["grade"]
+        out["chain_construction"] = props["construction"]
     return out
 
 

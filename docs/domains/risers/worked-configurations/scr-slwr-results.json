@@ -20621,10 +20621,11 @@
   "criteria_revision": "worked-config-1",
   "data_basis": "generic assumed values for a public worked configuration; no project data",
   "diagnostic_serialization": {
-    "basis": "nearest resolution for diagnostic differences, closure values/margins and shape coordinates; statuses use unrounded values",
+    "basis": "Diagnostic differences, closure values, margins and shape coordinates are quantised before JSON rounding. Statuses use unrounded values.",
     "closure_envelope_tie_rule": "smallest closure margin at diagnostic resolution; violations precede passes on a tie, then declared offset order",
     "difference_resolution_percent": 1e-08,
-    "geometry_resolution_m": 1e-08
+    "json_significant_figures": 6,
+    "pre_export_geometry_step_m": 1e-08
   },
   "provisional": true,
   "sensitivity_basis": "generic nominal wall steps (assumed), not a vendor catalogue",

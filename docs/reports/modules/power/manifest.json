@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "9a56e3784d444db5590874d976489442526aa0bb151e3a98881d139fed92b742",
-    "changes.json": "efba0ec047e24a94ec28d260de069ef83f4ff134149ed003de6df72d063c6c8b",
-    "index.html": "860812d1947c3e5af9bcf3ce11154ffa2c62c4d0d2a84c0f50b47130e8bff92e",
-    "results.json": "25cd74788a4d762259f350d0a749d87e524d2015e0df0a29e7d5241a78549810"
+    "README.md": "7ae1ad00ba0c38f0e78924fc1b3b3b2cdd56c8aaf1821792d1f1834777379d14",
+    "changes.json": "e23f9d1bb9f7de3c4657625f4c7a4f4cf86a12d31e43534b5a6d318e24424f06",
+    "index.html": "02ec8458be8dc5b988af33422d01ab9e01e57b10a45f57968000f745cbf930ac",
+    "results.json": "cae1a6808a732980bcc7b835394432183f6b5efa8ed5d76fdca18633494bcf02"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "864e95cb102e4056d71a863bce273b54b490f31db20bf33758ba99d41e53e594",
+    "scripts/reports/build_power_module_report.py": "48fbc86073edd0cc09e47451449888e6fdf49ab151c32392a6b8f63e1e892ce3",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
@@ -49,6 +49,6 @@
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
     "tests/power/protocols/test_goose_binding_inputs_7106.py": "d3c2898fea799cf0b067cc14a84f2606832b8ec7ff4788bb718e09acf2381185",
     "tests/power/protocols/test_iec61850_goose.py": "abdb54e20d1142c2742f482cdf4f0581507a13dd4f3f03dbfab72c74aac5cc93",
-    "tests/reporting/test_power_module_report.py": "119585b259a7470840a3121a2d85657103a4b6796ceae023196a4e46f415d988"
+    "tests/reporting/test_power_module_report.py": "62864bc3d5f4292a54ce7040ed54bbbdc5a722d80ad69f027ecbb8a413c68ef1"
   }
 }
