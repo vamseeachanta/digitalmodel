@@ -208,6 +208,7 @@ def test_hydrodynamics_csv_outside_case(tmp_path, monkeypatch):
 # pinning, is documented inline in each branch.
 
 
+@pytest.mark.usefixtures("unchanged_examples")
 def test_mudmat_installation_registered_offline():
     from digitalmodel.workflow_api.runner import run_workflow
 
@@ -233,10 +234,12 @@ def test_mudmat_installation_refuses_invalid_sweep(options, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.usefixtures("unchanged_examples")
 @pytest.mark.parametrize("damage", ["missing", "error", "absent status"])
 def test_mudmat_installation_refuses_incomplete_results(damage, tmp_path, monkeypatch):
-    from examples.demos.gtm import demo_03_deepwater_mudmat_installation as demo
+    from digitalmodel.installation.mudmat_installation import _load_demo
 
+    demo, _ = _load_demo()
     sweep = demo.run_parametric_sweep
 
     def incomplete(*args, **kwargs):

@@ -1,9 +1,27 @@
 """Run the bundled mudmat installation example without writing to the demo tree."""
 
 import json
+import sys
 from collections import Counter
 from itertools import product
 from pathlib import Path
+from threading import Lock
+
+
+_IMPORT_LOCK = Lock()
+
+
+def _load_demo():
+    """Keep the demo and its imports from creating bytecode under examples/."""
+    with _IMPORT_LOCK:
+        previous = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            from examples.demos.gtm import demo_03_deepwater_mudmat_installation as demo
+            from examples.demos.gtm.sweep_config_demo03 import load_demo03_config
+        finally:
+            sys.dont_write_bytecode = previous
+    return demo, load_demo03_config
 
 
 def run_mudmat_installation(cfg: dict) -> dict:
@@ -25,9 +43,7 @@ def run_mudmat_installation(cfg: dict) -> dict:
     if not isinstance(folder, (str, Path)) or not str(folder).strip():
         raise ValueError("Analysis.result_folder must be a directory path")
 
-    from examples.demos.gtm import demo_03_deepwater_mudmat_installation as demo
-    from examples.demos.gtm.sweep_config_demo03 import load_demo03_config
-
+    demo, load_demo03_config = _load_demo()
     baseline = load_demo03_config(demo.BASELINE_CONFIG_PATH)
     vessels = json.loads(baseline.vessels_path.read_text(encoding="utf-8"))["vessels"]
     structures = json.loads(baseline.mudmats_path.read_text(encoding="utf-8"))["structures"]
