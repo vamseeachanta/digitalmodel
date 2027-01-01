@@ -24,7 +24,8 @@
     "iterations": 3000,
     "ranks": 4,
     "emissivity_bars": 0.5,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",
@@ -200,7 +201,8 @@
     "iterations": 1400,
     "ranks": 4,
     "emissivity_bars": 0.5,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",
@@ -377,7 +379,8 @@
     "iterations": 800,
     "ranks": 4,
     "emissivity_bars": 0.5,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",
@@ -667,7 +670,8 @@
     "iterations": 1500,
     "ranks": 4,
     "emissivity_bars": 0.1,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",
@@ -844,7 +848,8 @@
     "iterations": 1500,
     "ranks": 4,
     "emissivity_bars": 0.9,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",
@@ -1021,7 +1026,8 @@
     "iterations": 1500,
     "ranks": 4,
     "emissivity_bars": 0.5,
-    "emissivity_enclosure": 0.9
+    "emissivity_enclosure": 0.9,
+    "radiation_model": "viewFactor"
    },
    "manifest": {
     "solver": "chtMultiRegionSimpleFoam",

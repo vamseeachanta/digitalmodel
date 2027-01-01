@@ -29,6 +29,8 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common import validate
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
 import ofcase as of  # noqa: E402
@@ -51,7 +53,8 @@ def bar_power() -> dict:
     rho = c["resistivity_20c_ohm_m"] * (1 + c["alpha_per_k"] * (b["resistivity_at_c"] - 20))
     length = BAR_Z1 - BAR_Z0
     r = rho * length / (BAR_T * BAR_W)
-    per_bar = b["current_a"] ** 2 * r * b["ac_resistance_factor"]
+    current = validate.positive("current_a", b["current_a"])
+    per_bar = current ** 2 * r * b["ac_resistance_factor"]
     return {"resistivity_ohm_m": rho, "resistance_per_bar_ohm": r, "per_bar_w": per_bar, "total_w": 3 * per_bar}
 
 
@@ -130,12 +133,29 @@ def require_empty(case: Path) -> None:
 
 
 def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int) -> dict:
+    """Write a named grid to a new or empty folder.
+
+    Film coefficients must be positive, emissivities in [0, 1] and current positive.
+    Iterations and ranks are positive integers. The rank split requires an even count.
+    """
     case = Path(case)
     require_empty(case)
+    if not isinstance(grid, str) or grid not in GRIDS:
+        raise ValueError(f"unknown grid {grid!r}")
+    h_wall = validate.positive("h_wall", h_wall)
+    h_top = validate.positive("h_top", h_top)
+    end = validate.positive("end", end)
+    np_ = validate.positive("ranks", np_)
+    if not end.is_integer() or np_ % 2:
+        raise ValueError("expected whole iterations and an even rank count")
+    end, np_ = int(end), int(np_)
+    eps_w = validate.in_range("emissivity_enclosure", CFG["radiation"]["emissivity_enclosure"], 0, 1)
+    eps_b = validate.in_range("emissivity_bars", CFG["radiation"]["emissivity_bars"], 0, 1)
+    pw = bar_power()
+    model = "viewFactor" if RADIATION["on"] else "none"
     lat = lattice(GRIDS[grid])
     lat.write(case / "system/blockMeshDict")
     c, z, s = case / "constant", case / "0.orig", case / "system"
-    pw = bar_power()
     t0_air, t0_bar = T_AMB + 10.0, T_AMB + 35.0
     of.write(c / "regionProperties", {"regions": "(fluid (air) solid (bars))"})
     of.write(c / "air/thermophysicalProperties", {
@@ -157,11 +177,10 @@ def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int
     of.write(c / "bars/radiationProperties", {"radiation": "off", "radiationModel": "none"})
     qr = "qr" if RADIATION["on"] else "none"
     of.write(c / "air/radiationProperties", {
-        "radiation": "on" if RADIATION["on"] else "off", "radiationModel": "viewFactor" if RADIATION["on"] else "none",
+        "radiation": "on" if RADIATION["on"] else "off", "radiationModel": model,
         "viewFactorCoeffs": {"smoothing": True, "constantEmissivity": True},
         "solverFreq": CFG["radiation"]["solver_freq"], "absorptionEmissionModel": "none",
         "scatterModel": "none", "sootModel": "none"})
-    eps_w, eps_b = CFG["radiation"]["emissivity_enclosure"], CFG["radiation"]["emissivity_bars"]
     of.write(c / "air/boundaryRadiationProperties", {
         '"(walls|roof|floor)"': {"type": "lookup", "emissivity": eps_w, "absorptivity": eps_w},
         "air_to_bars": {"type": "lookup", "emissivity": eps_b, "absorptivity": eps_b}})
@@ -271,7 +290,7 @@ def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int
     of.decompose_dicts(case, REGIONS, np_, {None: (2, 1, np_ // 2)})
     setup = dict(case="SW-01", grid=grid, refinement=GRIDS[grid], cells=lat.counts(), power=pw,
                  h_out_wall=h_wall, h_out_roof=h_top, ambient_k=T_AMB, iterations=end, ranks=np_,
-                 emissivity_bars=eps_b, emissivity_enclosure=eps_w)
+                 emissivity_bars=eps_b, emissivity_enclosure=eps_w, radiation_model=model)
     (case / "case_setup.json").write_text(json.dumps(setup, indent=2) + "\n", encoding="utf-8")
     return setup
 

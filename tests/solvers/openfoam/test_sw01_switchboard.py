@@ -46,7 +46,7 @@ def fake_run(tmp: Path, end: int = 3000, steps: int = 3000, finished: bool = Tru
     last = end if last_time is None else last_time
     times = range(10, last + 1, 10)
     setup = {"ambient_k": TA, "power": {"total_w": POWER}, "h_out_wall": 2.61, "h_out_roof": 3.81, "iterations": 800,
-             "emissivity_bars": 0.5, "emissivity_enclosure": 0.9}     # round 7: all six inputs recorded
+             "emissivity_bars": 0.5, "emissivity_enclosure": 0.9, "radiation_model": "viewFactor"}
     case.mkdir(parents=True)
     (case / "case_setup.json").write_text(json.dumps(setup), encoding="utf-8")
     (case / "manifest.json").write_text(json.dumps({"steps": steps, "finished": finished, "cells_total": cells,
@@ -333,7 +333,7 @@ def test_roof_correlation_at_the_transition_and_odd_inputs():
 CELLS = (100776, 211640, 402948)                  # the published lattice totals
 
 
-def _grid_runs(tmp_path, rises, cells=CELLS):
+def _grid_runs(tmp_path, rises, cells=CELLS, *, radiation=True):
     """Three complete synthetic grids, wall flux = power, roof flux zero (heat balance exactly 0 %)."""
     r = load("reduce")
     runs = tmp_path / "runs"
@@ -341,8 +341,12 @@ def _grid_runs(tmp_path, rises, cells=CELLS):
     for g, rise, n in zip(r.GRIDS, rises, cells):
         fake_run(tmp_path / f"src_{g}", cells=n, rise_mid=rise, wall_flux_w=POWER).rename(runs / g)
         pp = runs / g / "postProcessing/air"
-        for patch, q in (("walls", 50.0), ("roof", 20.0), ("floor", 0.0), ("air_to_bars", -70.0)):
-            _dat(pp / f"qr_{patch}/0/surfaceFieldValue.dat", [f"{t} {q}" for t in range(10, 3001, 10)])
+        if not radiation:
+            setup = runs / g / "case_setup.json"
+            setup.write_text(json.dumps(dict(json.loads(setup.read_text()), radiation_model="none")))
+        else:
+            for patch, q in (("walls", 50.0), ("roof", 20.0), ("floor", 0.0), ("air_to_bars", -70.0)):
+                _dat(pp / f"qr_{patch}/0/surfaceFieldValue.dat", [f"{t} {q}" for t in range(10, 3001, 10)])
         _dat(pp / "yPlus/0/yPlus.dat", ["3000 air_to_bars 0.1 1.0 0.5"])
     return r, runs
 
@@ -1015,3 +1019,157 @@ def test_readme_stratification_claim_matches_sensitivity_runs():
     for wrong in ("and 49 % of the bar heat radiated", "the concentrated bars and the radiated share",
                   "block radiation and plumes"):
         assert wrong not in readme
+
+
+# PR 9670, third fix round
+def test_reference_claims_match_the_reported_measurements():
+    text = (CASE / "README.md").read_text(encoding="utf-8")
+    assert "measurements took about 2 h" in text
+    assert "total effective power loss" in text
+    for claim in ("all loss into the air", "whole 145 W into the air", "block both the radiation",
+                  "spreads the losses evenly through the air"):
+        assert claim not in text
+
+
+def test_generated_radiation_models_and_int32_counts(tmp_path):
+    mc = load("make_case")
+    for enabled, model in ((True, "viewFactor"), (False, "none")):
+        mc.RADIATION["on"] = enabled
+        case = tmp_path / model
+        mc.write(case, "coarse", 2.61, 3.81, np.int32(3000), np.int32(4))
+        assert json.loads((case / "case_setup.json").read_text())["radiation_model"] == model
+        assert ("qr_walls" in (case / "system/controlDict").read_text()) is enabled
+
+
+@pytest.mark.parametrize("model", ["none", "missing", True, "bogus"])
+def test_mixed_or_unknown_radiation_withholds_uncertainty(model):
+    r, out = load("reduce"), _windowed()
+    for g in out["grids"].values():
+        g["setup"]["radiation_model"] = "viewFactor"
+    if model == "missing":
+        for g in out["grids"].values():
+            del g["setup"]["radiation_model"]
+    else:
+        out["grids"]["coarse"]["setup"]["radiation_model"] = model
+    assert r.checks(out)["numerical_uncertainty_within_limit"] is None
+
+
+def test_no_radiation_reduction_and_regate(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12, 12, 12), radiation=False)
+    _cut(runs / "fine")
+    dest = _minimal_out(tmp_path)
+    r.main(runs, dest)
+    before = (dest / "results.md").read_text()
+    assert "| Bar heat radiated (share) | disabled | disabled | disabled |" in before
+    assert "| Radiation closure (W) | disabled | disabled | disabled |" in before
+    out = json.loads((dest / "results.json").read_text())
+    assert all(g["radiation"] is None for g in out["grids"].values())
+    assert out["checks_on_fine_grid"]["numerical_uncertainty_within_limit"] is True
+    r.regate(dest)
+    assert (dest / "results.md").read_text() == before
+
+
+def test_grid_caption_uses_generated_power(tmp_path):
+    r, out = load("reduce"), _windowed()
+    mc = load("make_case")
+    mc.CFG["busbars"]["current_a"] = np.int32(1600)
+    # Three bars, R = rho_20 * (1 + alpha * 50 K) * L / area, case.yaml.
+    watts = 3 * 1600**2 * 1.7241e-8 * (1 + .00393 * 50) * .90 / (.010 * .060)
+    for grid, g in out["grids"].items():
+        g["setup"] = mc.write(tmp_path / grid, grid, 2.61, 3.81, 3000, 4)
+        assert g["setup"]["power"]["total_w"] == pytest.approx(watts)
+        r.refresh(g)
+    path = tmp_path / "results.md"
+    r.write_md(out, path)
+    assert f"Table 1. Grid study at {watts:.2f} W." in path.read_text()
+    assert f"| base | {watts:.2f} |" in path.read_text()
+
+
+@pytest.mark.parametrize("blocked", ["regate", "results.md", "profiles.png", "first publication"])
+def test_failed_replacement_restores_entire_set(tmp_path, monkeypatch, blocked):
+    r, runs = _grid_runs(tmp_path, (12, 12, 12))
+    dest = tmp_path / "out"
+    dest.mkdir()
+    if blocked == "regate":
+        out = _windowed()
+        for g in out["grids"].values():
+            g["air_rise_K"]["0.5"].update(mean=12, half_range=0)
+        path = dest / "results.json"
+        path.write_text(json.dumps(out))
+        r.regate(dest)
+        out = json.loads(path.read_text())
+        assert out["checks_on_fine_grid"]["numerical_uncertainty_within_limit"] is True
+        out["grids"]["fine"]["air_rise_K"]["0.5"]["half_range"] = 1
+        path.write_text(json.dumps(out))
+        assert r.checks(out)["numerical_uncertainty_mid_height_pct"] == pytest.approx(100 / 12)
+    elif blocked != "first publication":
+        (dest / "results.json").write_text("{}")
+        (dest / "results.md").write_text("previous report")
+        (dest / "profiles.png").write_bytes(b"previous figure")
+    before = {p.name: p.read_bytes() for p in dest.iterdir()}
+    locked = {"regate": "results.md", "first publication": "profiles.png"}.get(blocked, blocked)
+    replace = Path.replace
+
+    def fail_if_locked(src, target):
+        if target == dest / locked:
+            raise PermissionError(locked)
+        return replace(src, target)
+
+    monkeypatch.setattr(r, "figure", lambda res, runs, path: path.write_bytes(b"new figure"))
+    monkeypatch.setattr(Path, "replace", fail_if_locked)
+    with pytest.raises(PermissionError, match=locked):
+        if blocked == "regate":
+            r.regate(dest)
+        else:
+            r.main(runs, dest)
+    assert {p.name: p.read_bytes() for p in dest.iterdir()} == before
+
+
+def test_reject_missing_monitor_column(tmp_path):
+    r = load("reduce")
+    case = fake_run(tmp_path)
+    _dat(case / "postProcessing/air/Tz0500/0/surfaceFieldValue.dat", [str(t) for t in r.window_times(3000)])
+    with pytest.raises(r.IncompleteRun, match="Tz0500"):
+        r.reduce_case(case, 3000)
+
+
+def test_numeric_domains_reject_nonphysical_types(tmp_path):
+    import datetime
+
+    mc, r = load("make_case"), load("reduce")
+    bad_values = [True, np.bool_(True), np.ma.masked, np.ma.array(4, mask=True), np.nan, None,
+                  np.timedelta64(4, "D"), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
+                  datetime.datetime(2026, 1, 1), 1+2j, "invalid"]
+    for bad in bad_values:
+        for index in range(4):
+            args = [2.61, 3.81, 3000, 4]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                mc.write(tmp_path / "invalid", "fine", *args)
+            assert not (tmp_path / "invalid").exists()
+        with pytest.raises((ValueError, TypeError)):
+            r.iec(bad)
+        assert r._whole(bad) is None
+        assert not r._finite(bad)
+        with pytest.raises(r.IncompleteRun):
+            r.stats([1, bad])
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(4, "D"),
+                                 np.datetime64("2026-01-01"), 1+2j, "invalid"])
+def test_report_refuses_invalid_monitor_readings(tmp_path, bad):
+    r, out = load("reduce"), _windowed()
+    out["grids"]["fine"]["air_rise_K"]["0.5"]["mean"] = bad
+    with pytest.raises((TypeError, ValueError), match="mean"):
+        r.write_md(out, tmp_path / "results.md")
+    assert not (tmp_path / "results.md").exists()
+
+
+def test_report_distinguishes_missing_flux_and_lists_mixed_power(tmp_path):
+    r, out = load("reduce"), _windowed()
+    out["grids"]["coarse"]["radiation"] = None
+    out["grids"]["fine"]["setup"]["power"]["total_w"] = np.int32(200)
+    path = tmp_path / "results.md"
+    r.write_md(out, path)
+    assert "| Bar heat radiated (share) | not recorded |" in path.read_text()
+    assert "Table 1. Grid study at 145.05, 145.05 and 200.00 W (coarse to fine)." in path.read_text()

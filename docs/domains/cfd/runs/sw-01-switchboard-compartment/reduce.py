@@ -13,7 +13,7 @@ sample (wallHeatFlux, radiation included), then averaged; without that record no
 heat-balance pass is issued. A restart supersedes the older run's rows after its start time, so
 missing rows are never borrowed; the restart times are those of the whole case, so a monitor that wrote no
 file in a restart has no rows after it; a non-finite reading makes the run incomplete. The grid uncertainty needs
-the same physical inputs (power, ambient, exterior coefficients, emissivities) recorded on all three grids,
+the same physical inputs (power, ambient, exterior coefficients, emissivities, internal radiation model) recorded on all three grids,
 and consistent cell counts (manifest total, measured region counts, setup).
 
 A stored result counts as complete only if it records that window and every required monitor has its
@@ -32,6 +32,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -88,22 +90,35 @@ def in_window(times, end: int, where: str) -> list[int]:
 
 
 def stats(v: np.ndarray, where: str = "") -> dict:
-    """Window summary; every reading must be finite (a NaN reading is not a sample)."""
-    v = np.asarray(v, dtype=float)
-    if not np.isfinite(v).all():
-        raise IncompleteRun(f"{where}: {int((~np.isfinite(v)).sum())} non-finite readings in the final window")
+    """Summarise one column containing at least two finite real readings."""
+    try:
+        v = validate.finite_values(where, v)
+    except (ValueError, TypeError) as exc:
+        if isinstance(v, np.ndarray) and v.dtype.kind == "f" and not np.ma.is_masked(v):
+            raise IncompleteRun(f"{where}: {(~np.isfinite(v)).sum()} non-finite readings in the final window") from exc
+        raise IncompleteRun(f"{where}: invalid readings in the final window") from exc
+    if v.ndim != 1 or len(v) < 2:
+        raise IncompleteRun(f"{where}: expected at least two readings in one column")
     half = len(v) // 2
     return {"mean": float(v.mean()), "half_range": float((v.max() - v.min()) / 2),
             "drift": float(v[half:].mean() - v[:half].mean()), "samples": int(len(v))}
 
 
 def settled(case: Path, name: str, end: int, col: int = 1, offset: float = 0.0) -> dict:
+    """Read a finite column at a whole positive end step with a finite offset."""
+    end, col = _whole(end), _whole(col)
+    if end is None or end <= 0 or col is None or col < 1:
+        raise ValueError("end and column must be positive integers")
+    offset = validate.finite("offset", offset)
     try:
         rows = mc.history(case, name)
     except mc.RestartOutputMissing as e:
         raise IncompleteRun(str(e)) from e
     idx = in_window([r[0] for r in rows], end, f"{Path(case).name}/{name}")
-    return stats(np.array([rows[i][col] for i in idx]) - offset, f"{Path(case).name}/{name}")
+    where = f"{Path(case).name}/{name}"
+    if any(len(rows[i]) <= col for i in idx):
+        raise IncompleteRun(f"{where}: missing column {col} in the final window")
+    return stats(np.array([rows[i][col] for i in idx]) - offset, where)
 
 
 def patch_integrals(case: Path, name: str) -> dict:
@@ -152,7 +167,8 @@ def exterior_loss(case: Path, end: int) -> dict:
 
 
 def iec(power: float) -> dict:
-    """IEC TR 60890 calculation, values only (case.yaml, iec_tr_60890)."""
+    """IEC TR 60890 calculation for a finite positive power in watts."""
+    power = validate.positive("power", power)
     cfg = mc.CFG["iec_tr_60890"]
     w, d, h = mc.W, mc.D, mc.H
     b = cfg["surface_factor_b"]
@@ -167,12 +183,19 @@ def iec(power: float) -> dict:
 
 
 def reduce_case(case: Path, expected_steps: int) -> dict:
+    """Reduce a run folder at a positive whole step count, with finite physical inputs."""
+    expected_steps = _whole(expected_steps)
+    if expected_steps is None or expected_steps <= 0:
+        raise ValueError("expected_steps must be a positive integer")
     case = Path(case)
     setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
     check_manifest(man, expected_steps, case.name)
     end = expected_steps
-    ta, p = setup["ambient_k"], setup["power"]["total_w"]
+    ta = validate.positive("ambient_k", setup["ambient_k"])
+    p = validate.positive("total_w", setup["power"]["total_w"])
+    for key in ("h_out_wall", "h_out_roof"):
+        validate.positive(key, setup[key])
     out = {"setup": setup, "manifest": man,
            "window": {"first": window_times(end)[0], "last": end, "samples": len(window_times(end))}}
     out["air_rise_K"] = {f"{z:g}": settled(case, n, end, offset=ta) for n, z in LEVELS.items()}
@@ -204,12 +227,16 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     hb["estimate_note"] = NOTE_ESTIMATE
     hb["bars_solid_side_W"] = -settled(case, "q_bars", end, 3)["mean"]
     out["heat_balance"] = hb
-    try:
-        qr = {pch: settled(case, f"qr_{pch}", end)["mean"] for pch in ("walls", "roof", "floor", "air_to_bars")}
-        out["radiation"] = {"net_absorbed_W": qr, "bars_radiated_W": -qr["air_to_bars"],
-                            "bars_radiated_share": -qr["air_to_bars"] / p, "closure_W": sum(qr.values())}
-    except FileNotFoundError:
-        out["radiation"] = None
+    out["radiation"] = None
+    if setup.get("radiation_model") != "none":
+        try:
+            qr = {pch: settled(case, f"qr_{pch}", end)["mean"]
+                  for pch in ("walls", "roof", "floor", "air_to_bars")}
+        except FileNotFoundError:
+            pass  # missing evidence is distinct from a disabled model
+        else:
+            out["radiation"] = {"net_absorbed_W": qr, "bars_radiated_W": -qr["air_to_bars"],
+                                "bars_radiated_share": -qr["air_to_bars"] / p, "closure_W": sum(qr.values())}
     yp = [r for r in (Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat"))]
     rows = {}
     for f in sorted(yp, key=lambda q: float(q.parent.name)):
@@ -225,23 +252,36 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     return out
 
 
-PHYSICAL_INPUTS = ("power", "ambient_k", "h_out_wall", "h_out_roof", "emissivity_bars", "emissivity_enclosure")
+PHYSICAL_INPUTS = ("power", "ambient_k", "h_out_wall", "h_out_roof", "emissivity_bars", "emissivity_enclosure",
+                   "radiation_model")
 _ABSENT = object()
 
 
 def _physical(key, v):
     """A recorded input in comparable form, _ABSENT if unrecorded, None if malformed.
 
-    The five scalar inputs must be finite numbers (Python or NumPy, not bool). The power record must be a flat
-    mapping of finite numbers that includes total_w; its fields are compared across grids.
+    The model must be viewFactor or none. Temperature and film coefficients must be positive,
+    emissivities in [0, 1].
+    Power is a flat mapping of finite numbers including a positive total_w.
     """
     if v is _ABSENT:
         return v
+    if key == "radiation_model":
+        return v if isinstance(v, str) and v in ("viewFactor", "none") else None
     if key == "power":
-        if not isinstance(v, dict) or not _finite(v.get("total_w")) or not all(_finite(x) for x in v.values()):
+        if not isinstance(v, dict):
             return None
-        return {k: float(x) for k, x in v.items()}
-    return float(v) if _finite(v) else None
+        try:
+            validate.positive("total_w", v.get("total_w"))
+            return {k: validate.finite(k, x) for k, x in v.items()}
+        except (TypeError, ValueError):
+            return None
+    try:
+        if key in ("emissivity_bars", "emissivity_enclosure"):
+            return validate.in_range(key, v, 0, 1)
+        return validate.positive(key, v)
+    except (TypeError, ValueError):
+        return None
 
 
 def _regions(cells) -> dict | None:
@@ -261,7 +301,7 @@ def grid_fault(res: dict) -> str | None:
     per-region breakdown that is recorded (setup lattice counts, manifest checkMesh counts) must name exactly
     the air and bars regions with positive whole counts, add up to the manifest total and agree region by
     region. Copies of one solution give no evidence of discretization error. The physical inputs
-    (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities) must be recorded, and recorded
+    (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities, internal radiation model) must be recorded, and recorded
     identically, on all three grids: the five scalars as finite numbers, power as finite fields including
     total_w. Otherwise the change between grids is not shown to be discretization error alone (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed); an unrecorded input withholds the study.
     """
@@ -297,7 +337,7 @@ def grid_fault(res: dict) -> str | None:
         if any(v is _ABSENT for v in vals):
             faults.append(f"the physical inputs are not recorded on every grid ({key})")
         elif any(v is None for v in vals):
-            faults.append(f"the physical inputs are not finite values on every grid ({key})")
+            faults.append(f"the physical inputs are invalid on one or more grids ({key})")
         elif any(v != vals[0] for v in vals):
             faults.append(f"the physical inputs differ between grids ({key})")
     if any(c is None or c <= 0 for c in n):
@@ -376,9 +416,20 @@ def _fmt(v, spec: str) -> str:
 
 
 def write_md(out: dict, path: Path) -> None:
-    """results.md: the numbers of results.json as tables (written by this script; do not edit)."""
+    """Render SW-01 summaries with finite readings and positive powers to a Markdown path."""
     g = out["grids"]
     f = g["fine"]
+    powers = [validate.positive("total_w", g[k]["setup"]["power"]["total_w"]) for k in GRIDS]
+    power_label = f"{powers[0]:.2f} W"
+    if len(set(powers)) != 1:
+        power_label = f"{powers[0]:.2f}, {powers[1]:.2f} and {powers[2]:.2f} W (coarse to fine)"
+    for record in [*g.values(), *out["sensitivity_coarse"].values()]:
+        monitors = [*record["air_rise_K"].values(), record["air_mean_rise_K"],
+                    record["bars_mean_rise_K"], record["bars_max_rise_K"]]
+        for monitor in monitors:
+            validate.finite("mean", monitor["mean"])
+            validate.non_negative("half_range", monitor["half_range"])
+            validate.finite("drift", monitor["drift"])
     i = f["iec"]
     recorded = all("window" in g[k] for k in GRIDS)
     over = (f"the last {out['window_iterations']} iterations" if recorded else
@@ -396,6 +447,13 @@ def write_md(out: dict, path: Path) -> None:
     for lab, key in (("Mean air rise (K)", "air_mean_rise_K"), ("Bar mean rise (K)", "bars_mean_rise_K"),
                      ("Bar maximum rise (K)", "bars_max_rise_K")):
         lines.append(f"| {lab} | " + " | ".join(f"{g[k][key]['mean']:.3f}" for k in GRIDS) + " |")
+
+    def radiation(k, key, fmt):
+        if g[k]["setup"].get("radiation_model") == "none":
+            return "disabled"
+        record = g[k]["radiation"]
+        return "not recorded" if record is None else format(validate.finite(key, record[key]), fmt)
+
     def hb(k, key, fmt):
         v = g[k]["heat_balance"].get(key)
         return "not recorded" if v is None else format(v, fmt)
@@ -406,9 +464,9 @@ def write_md(out: dict, path: Path) -> None:
                   hb(k, "estimate_from_patch_means_W", ".2f") for k in GRIDS) + " |",
               "| Heat balance, patch-mean estimate, not a gate (%) | " + " | ".join(
                   hb(k, "estimate_from_patch_means_pct", "+.2f") for k in GRIDS) + " |",
-              "| Bar heat radiated (share) | " + " | ".join(f"{g[k]['radiation']['bars_radiated_share']:.3f}"
-                                                         for k in GRIDS) + " |",
-              "| Radiation closure (W) | " + " | ".join(f"{g[k]['radiation']['closure_W']:+.2f}" for k in GRIDS) + " |",
+              "| Bar heat radiated (share) | " + " | ".join(
+                  radiation(k, "bars_radiated_share", ".3f") for k in GRIDS) + " |",
+              "| Radiation closure (W) | " + " | ".join(radiation(k, "closure_W", "+.2f") for k in GRIDS) + " |",
               "| y+ mean / max, bars | " + " | ".join(
                   f"{g[k]['y_plus']['air_to_bars']['mean']:.1f} / {g[k]['y_plus']['air_to_bars']['max']:.1f}"
                   for k in GRIDS) + " |",
@@ -417,7 +475,7 @@ def write_md(out: dict, path: Path) -> None:
                   for k in GRIDS) + " |",
               "| Solver wall time (s), 4 ranks | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
                                                               for k in GRIDS) + " |",
-              "", "Table 1. Grid study at 145.05 W.", "",
+              "", f"Table 1. Grid study at {power_label}.", "",
               "| IEC TR 60890 item | Value |", "|---|---:|",
               f"| A_e (m²) | {i['A_e_m2']:.3f} |", f"| k (read from Figure 3) | {i['k']:.4f} ± 0.01 |",
               f"| x; d; c (c assumed) | {i['x']}; {i['d']:.2f}; {i['c']} |",
@@ -436,7 +494,8 @@ def write_md(out: dict, path: Path) -> None:
               "|---|---:|---:|---:|---:|---:|---:|"]
     for key, r in [("base", g["coarse"])] + list(out["sensitivity_coarse"].items()):
         lab = r.get("label", "base")
-        lines.append(f"| {lab} | {r['setup']['power']['total_w']:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
+        power = validate.positive("total_w", r["setup"]["power"]["total_w"])
+        lines.append(f"| {lab} | {power:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
                      f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
                      f"{_fmt(r['against_iec_pct']['dt_0p5_K'], '+.1f')} % / "
                      f"{_fmt(r['against_iec_pct']['dt_1p0_K'], '+.1f')} % | "
@@ -449,15 +508,20 @@ def write_md(out: dict, path: Path) -> None:
 
 def _whole(v) -> int | None:
     """v as an int if it is a whole finite number (Python or NumPy, not bool), else None."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+    try:
+        number = validate.finite("count", v)
+    except (TypeError, ValueError):
         return None
-    v = float(v)
-    return int(v) if math.isfinite(v) and v.is_integer() else None
+    return int(number) if number.is_integer() else None
 
 
 def _finite(v) -> bool:
-    return v is not None and not isinstance(v, (bool, np.bool_)) and isinstance(
-        v, (int, float, np.integer, np.floating)) and math.isfinite(float(v))
+    """Accept only finite real scalars in recorded numeric fields."""
+    try:
+        validate.finite("reading", v)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 REQUIRED_MONITORS = ("air_rise_K", "air_mean_rise_K", "bars_mean_rise_K", "bars_max_rise_K")
@@ -576,7 +640,7 @@ def checks(out: dict) -> dict:
 
 
 def regate(outdir: str) -> None:
-    """Recompute the grid study, percentages and checks from the stored summaries; rewrite both files.
+    """Recompute the study and checks from an existing SW-01 results directory.
 
     Stored heat balances without the integrated basis are marked as patch-mean estimates. Both files are
     built in a staging folder under ``outdir`` and replace the published pair only when both succeed.
@@ -593,15 +657,51 @@ def regate(outdir: str) -> None:
         refresh(r)
     out["grid_study"] = grid_study(out["grids"])
     out["checks_on_fine_grid"] = checks(out)
-    # both files are built in a staging folder first, so a failure leaves the published pair unchanged
-    stage = Path(tempfile.mkdtemp(prefix=".regate-", dir=outdir))
+    _publish(out, path.parent)
+
+
+def _publish(out: dict, outdir: Path, runs: Path | None = None) -> None:
+    """Publish a reduced SW-01 record to an existing directory, including the figure for fresh runs.
+
+    Keep backups until every replacement succeeds. A locked target is left alone.
+    If restoration itself fails, retain the staging directory for recovery.
+    """
+    stage = Path(tempfile.mkdtemp(prefix=".regate-" if runs is None else ".reduce-", dir=outdir))
+    names = ["results.json", "results.md"]
+    previous = stage / "previous"
+    replaced = []
+    failures = []
     try:
         (stage / "results.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
         write_md(out, stage / "results.md")
-        for n in ("results.json", "results.md"):
-            (stage / n).replace(Path(outdir) / n)
+        if runs is not None:
+            figure(out["grids"], runs, stage / "profiles.png")
+            names.append("profiles.png")
+
+        previous.mkdir()
+        for name in names:
+            if (outdir / name).exists():
+                shutil.copy2(outdir / name, previous / name)
+        try:
+            for name in names:
+                (stage / name).replace(outdir / name)
+                replaced.append(name)
+        except BaseException as exc:
+            for name in reversed(replaced):
+                backup = previous / name
+                try:
+                    if backup.exists():
+                        backup.replace(outdir / name)
+                    else:
+                        (outdir / name).replace(stage / name)
+                except OSError as error:
+                    failures.append(f"{name}: {error}")
+            if failures:
+                raise RuntimeError(f"Rollback failed for {failures}. Recovery files in {stage}") from exc
+            raise
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if not failures:
+            shutil.rmtree(stage, ignore_errors=True)
 
 
 class MissingInput(FileNotFoundError):
@@ -614,7 +714,7 @@ def main(runs: str, outdir: str) -> None:
     The three grids are required, and so is every sensitivity case already in the published results.json,
     so that a wrong or partial runs folder cannot replace the published set (the raw runs were not kept).
     All outputs are built in a staging folder unique to this call (under the output folder); the published
-    files change only if all of them succeed, and only that staging folder is removed afterwards.
+    files are restored if a later replacement fails.
     """
     runs, outdir = Path(runs), Path(outdir)
     if not outdir.is_dir():
@@ -635,17 +735,7 @@ def main(runs: str, outdir: str) -> None:
             r = reduce_case(runs / key, expected_steps(key))
             r["label"] = label
             out["sensitivity_coarse"][key] = r
-    targets = {n: outdir / n for n in ("results.json", "results.md", "profiles.png")}
-    stage = Path(tempfile.mkdtemp(prefix=".reduce-", dir=outdir))
-    tmp = {n: stage / n for n in targets}
-    try:
-        tmp["results.json"].write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
-        write_md(out, tmp["results.md"])
-        figure(res, runs, tmp["profiles.png"])
-        for n in targets:
-            tmp[n].replace(targets[n])
-    finally:
-        shutil.rmtree(stage, ignore_errors=True)
+    _publish(out, outdir, runs)
     print(json.dumps({g: {k: round(res[g]["air_rise_K"][k]["mean"], 3) for k in res[g]["air_rise_K"]}
                       for g in res}, indent=1))
 
