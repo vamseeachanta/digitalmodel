@@ -3,13 +3,14 @@
 Reference values were computed with groundhog 0.15.0
 (``groundhog.pipelinescables.stability.penetration.embedment_undrained_method1``,
 roughness 0.67, Nc 5.14, D = 0.5 m, gamma' = 6 kN/m3; root by
-``scipy.optimize.brentq``). groundhog interpolates F on a digitised
-curve it labels DNV-RP-F114; this module uses the closed-form fit of the
-Davis and Booker (1973) correction that groundhog attributes to API RP 2GEO. Over k B / su0 in [0, 10] the fit
-differs from groundhog's digitised curve by at most 1.56 % (smooth), 1.28 %
+``scipy.optimize.brentq``). groundhog cites DNV-RP-F114 for the method and
+interpolates F on two arrays whose origin it does not state; this module
+uses the closed-form fit of the Davis and Booker (1973) correction that
+groundhog attributes to API RP 2GEO. Over k B / su0 in [0, 10] the fit
+differs from groundhog's F arrays by at most 1.56 % (smooth), 1.28 %
 (r = 0.67, at x 1.07) and 1.16 % (rough), so F is compared within 1.3 % and Qv
-within 2 %. Both attributions (the DNV figure, the API RP 2GEO fit) are taken
-from groundhog and assumed, not read from the standards. groundhog's smooth
+within 2 %. Both attributions (the arrays' origin in a DNV figure, the API RP
+2GEO fit) are assumed, not read from the standards. groundhog's smooth
 x-array is out of order (0.2306 before 0.1108), so its smooth F on x in about
 [0.11, 0.23] depends on np.interp's handling of unsorted input; with the array
 sorted, the worked root below is 0.0626026 m instead of 0.0627886 m (this
@@ -97,7 +98,7 @@ def test_method1_refuses_weight_beyond_half_diameter():
 # --- Fix-forward of #7510: bracket trap and input domain ---------------------
 # su = 0.05 + 3.0 z kPa: x = rho B / su0 exceeds 10 for z in about
 # (0.0143, 0.1594) m and is 4.81 at the root. groundhog + brentq on its
-# digitised F: 0.23289828683501138 m.
+# F arrays: 0.23289828683501138 m.
 _SOFT = dict(diameter_m=0.5, su_mudline_kpa=0.05, su_gradient_kpa_per_m=3.0,
              gamma_submerged_kn_per_m3=6.0)
 
@@ -175,3 +176,100 @@ def test_method1_half_diameter_load_round_trip():
     assert load == pytest.approx(1.6450112164 * 1.0202094382 + 6 * math.pi * 0.508**2 / 8)
     result = static_embedment_method1(submerged_weight_kn_per_m=load, **soil)
     assert result.penetration_m == pytest.approx(0.254, abs=1e-12)
+
+
+# --- Follow-up to #8099: a bracket that straddles the fit boundary x = 10 ----
+# su = su_m + 1.0 z kPa, gamma' = 6 kN/m3, defaults. At z = 0.05 m the su
+# reference depth is 0 (0.05 < D/2 (1 - sqrt2/2)) and B = 2 sqrt(D z - z^2):
+# D 0.50 m: B = 2 sqrt(0.0225) = 0.30 m, su_m 0.03 kPa, x = 0.30 / 0.03 = 10;
+# D 0.85 m: B = 2 sqrt(0.0400) = 0.40 m, su_m 0.04 kPa, x = 0.40 / 0.04 = 10.
+# x < 10 for every shallower z, x > 10 just deeper: z = 0.05 m is the first
+# fit boundary, so a weight above Qv(0.05) has its root where F is not
+# established, and a weight equal to it has its root on the boundary.
+_EDGE = [(0.50, 0.03), (0.85, 0.04)]
+
+
+def _edge_soil(d, su_m):
+    return dict(diameter_m=d, su_mudline_kpa=su_m, su_gradient_kpa_per_m=1.0,
+                gamma_submerged_kn_per_m3=6.0)
+
+
+def _edge_load(d, su_m):
+    out = undrained_method1_resistance_kn_per_m(penetration_m=0.05, **_edge_soil(d, su_m))
+    assert out["strength_group"] == 10.0
+    return out["resistance_kn_per_m"]
+
+
+def test_method1_edge_load_by_hand():
+    # F(10) = 1.405556 + 0.67 (1.669735 - 1.405556) = 1.582556; d_ca = 0;
+    # Qv0 = F (5.14 0.03 + 0.3 / 4) 0.3 = 0.108817; Abm = 0.0625 acos(0.8) - 0.2 0.15
+    # = 0.0102189; Qv = 0.108817 + 6 0.0102189 = 0.170130 kN/m.
+    assert _edge_load(0.50, 0.03) == pytest.approx(0.170130, abs=1e-6)
+    assert _edge_load(0.50, 0.03) == pytest.approx(0.17012947536766898, rel=1e-12)
+    assert _edge_load(0.85, 0.04) == pytest.approx(0.27444291378558905, rel=1e-12)
+
+
+@pytest.mark.parametrize("d, su_m", _EDGE)
+def test_method1_load_on_the_fit_boundary_is_established(d, su_m):
+    result = static_embedment_method1(submerged_weight_kn_per_m=_edge_load(d, su_m),
+                                      **_edge_soil(d, su_m))
+    assert result.penetration_m == pytest.approx(0.05, abs=1e-12 * d)
+    out = undrained_method1_resistance_kn_per_m(penetration_m=result.penetration_m,
+                                                **_edge_soil(d, su_m))
+    assert out["strength_group"] <= 10.0
+
+
+@pytest.mark.parametrize("d, su_m", _EDGE)
+def test_method1_load_just_below_the_fit_boundary_is_established(d, su_m):
+    w = _edge_load(d, su_m) * (1 - 1e-9)
+    result = static_embedment_method1(submerged_weight_kn_per_m=w, **_edge_soil(d, su_m))
+    assert 0.049 < result.penetration_m <= 0.05
+    assert result.resistance_kn_per_m == pytest.approx(w, rel=1e-9)
+
+
+@pytest.mark.parametrize("w", [0.170129475368, 0.17012947536766898 * (1 + 1e-9), 0.171])
+def test_method1_refuses_load_just_above_the_fit_boundary(w):
+    # Review case: W exceeds Qv(0.05) = 0.17012947536766898 kN/m by 3.3e-13 kN/m;
+    # main returned 0.049999999999954525 m. Loads further above have the whole
+    # bracket past the boundary and are refused "at the root".
+    with pytest.raises(PipeEmbedmentError, match="fit boundary|at the root"):
+        static_embedment_method1(submerged_weight_kn_per_m=w, **_edge_soil(0.50, 0.03))
+
+
+def test_method1_refuses_load_just_above_the_fit_boundary_deeper_pipe():
+    with pytest.raises(PipeEmbedmentError, match="fit boundary"):
+        static_embedment_method1(submerged_weight_kn_per_m=_edge_load(0.85, 0.04) * (1 + 1e-12),
+                                 **_edge_soil(0.85, 0.04))
+
+
+def test_method1_fit_boundary_with_numpy_integers():
+    soil = dict(diameter_m=0.85, su_mudline_kpa=0.04, su_gradient_kpa_per_m=np.int64(1),
+                gamma_submerged_kn_per_m3=np.uint8(6), bearing_capacity_factor=5.14,
+                roughness=0.67)
+    result = static_embedment_method1(submerged_weight_kn_per_m=_edge_load(0.85, 0.04), **soil)
+    assert result.penetration_m == pytest.approx(0.05, abs=1e-12)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), np.nan, None, np.timedelta64(1, "s")], ids=repr)
+def test_method1_fit_boundary_case_refuses_non_values(bad):
+    with pytest.raises(PipeEmbedmentError):
+        static_embedment_method1(submerged_weight_kn_per_m=bad, **_edge_soil(0.85, 0.04))
+
+
+def test_method1_load_at_the_deep_edge_of_the_stretch_is_refused():
+    # Deep edge of the x > 10 stretch of _SOFT (x falls through 10 at z 0.1594 m):
+    # with F up to 1.847 the stretch could carry the load, so it is refused.
+    w = undrained_method1_resistance_kn_per_m(penetration_m=0.1594, **_SOFT)[
+        "resistance_kn_per_m"]
+    with pytest.raises(PipeEmbedmentError, match="could reach"):
+        static_embedment_method1(submerged_weight_kn_per_m=w, **_SOFT)
+
+
+def test_method1_refuses_former_root_with_a_missed_stretch():
+    # Parent of #8099 returned 0.0942997062032 m: its probes missed the
+    # x > 10 stretch z in about (0.08664, 0.09332) m, where Qv with F = 1.847
+    # reaches 0.79491 kN/m > 0.71 kN/m. The refusal is kept (see changelog).
+    with pytest.raises(PipeEmbedmentError, match="could reach"):
+        static_embedment_method1(diameter_m=0.5, submerged_weight_kn_per_m=0.71,
+                                 su_mudline_kpa=0.1107, su_gradient_kpa_per_m=3.0,
+                                 gamma_submerged_kn_per_m3=6.0)
