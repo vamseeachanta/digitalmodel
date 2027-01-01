@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. Numbered nodes are valid. An omitted pump node defaults to PUMP. The worked example values are unchanged. The reviewed revision is the merge commit of the pull request and will need rebinding after merge.",
+    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. Numbered nodes are valid. An omitted pump node defaults to PUMP. The worked example values are unchanged. The reviewed revision now names the squash commit on main.",
     "date": "2026-12-27",
     "revision": "K"
   },

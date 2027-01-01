@@ -60,8 +60,13 @@
     "revision": "L"
   },
   {
-    "change": "The reviewed source now points to the revision L merge on main (193235fc). It contains every bound source file. Reported values are unchanged.",
-    "date": "2026-12-28",
+    "change": "H8 checks the scenario YAML rebuilt from BSEE OGOR-A 2025 in #7331. The 36 yearly rows total 870 wells. Annual additions are 34.7 wells in the central case and 55 in the high case. Low demand is 3219.0 rig-days every year, central demand is 6400.35 in 2026 and 6747.95 in 2027, and high demand is 13690.0 in 2026 and 21016.0 in 2035. These results supersede the four decade rows and 859 wells in revision I.",
+    "date": "2026-12-30",
     "revision": "M"
+  },
+  {
+    "change": "The reviewed source now points to the revision M merge on main (e4c792a6). It contains every bound source file. Reported values are unchanged.",
+    "date": "2027-01-01",
+    "revision": "N"
   }
 ]

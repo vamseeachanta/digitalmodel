@@ -244,6 +244,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(data["records"], selector)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        # An empty file loads as None; a list or scalar root has no citations key.
+        if not isinstance(sources, dict):
+            raise ValueError(f"{relative}: sources.yml must be a mapping")
         fields = record_fields(schema)
         if "citation_id" in fields:
             citations = sources.get("citations") if isinstance(sources, dict) else None
@@ -259,14 +262,28 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 if row["citation_id"] not in keys:
                     raise ValueError(f"{relative}: {name} citation_id {row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
-        elif "citation_ids" in fields and "citations" in sources:
-            citations = sources["citations"]
-            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+        elif "citation_ids" in fields:
+            citations = sources.get("citations")
+            if isinstance(citations, dict):
+                keys = {key for key, source in citations.items() if isinstance(source, dict)}
+            elif isinstance(citations, list):
+                keys = {c["id"] for c in citations if isinstance(c, dict) and isinstance(c.get("id"), str)}
+            else:
+                raise ValueError(f"{relative}: citation_ids need a citations mapping or list in sources.yml")
+            # Accepted domain: every row is a mapping whose citation_ids is a non-empty list of unique,
+            # non-blank str keys of sources.yml (exact match). A null, missing, NaN, boolean, numeric, str or
+            # mapping citation_ids, an entry that is not a str or is blank, or a non-mapping row, is refused.
             for index, row in enumerate(records):
+                if not isinstance(row, dict):
+                    raise ValueError(f"{relative}: record {index} must be a mapping with citation_ids")
                 name = row.get("id", f"record {index}")
-                if not row.get("citation_ids"):
+                ids = row.get("citation_ids")
+                if not ids:
                     raise ValueError(f"{relative}: {name} has no citation_ids")
-                unresolved = sorted(set(row["citation_ids"]) - keys)
+                if (not isinstance(ids, list) or not all(isinstance(key, str) and key.strip() for key in ids)
+                        or len(set(ids)) != len(ids)):
+                    raise ValueError(f"{relative}: {name} citation_ids must be a list of unique non-blank strings")
+                unresolved = sorted(set(ids) - keys)
                 if unresolved:
                     raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
             provenance = "citation_ids per row resolved in sources.yml"

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "13518bd7187db5b29609a11d3b3d6a8f3b3e37405dcbabbd8db2f3832cf6e6a5",
     "changes.json": "fd3f423acd7d0c2a3f39a401bb9618821f640887ddb7425aa6bb75b202bb3ce4",
-    "index.html": "f3fee3a947f0e9c3c3c3121d5e0cc2454d2fbb104ccc7f7dd38f561835334c8b",
+    "index.html": "8e41aee27f76b184e365ef25fbe538a7a04400cc9214407896b511290aa34100",
     "results.json": "081cc0533f1915f8a1848b0e51e467c2fcbab46ee8cbf8fd5d6232877c4f2a57"
   },
   "baseline_sources": {
@@ -24,6 +24,6 @@
     "docs/domains/subsea/survey_qa/patch_test_example.md": "6cf2f60c2d7b7d9d13f7195af0a8f4674fdfb0448836fb03b0b91cf2c4ea987f",
     "src/digitalmodel/subsea/survey_qa/patch_test.py": "a2a4eb3b380573a08bf77bbf2944059821c744f7acd30a737a21e4d51399a014",
     "tests/reporting/test_survey_qa_module_report.py": "74c5841e2ba40208cec79120555f0720f7eef0f661a3c4ce76c39f97dc2771a1",
-    "tests/subsea/survey_qa/test_patch_test.py": "8bf7f73cbaeb25eb91d796588ead22120d7aa813f9f633c3d164dfae0e2d16a8"
+    "tests/subsea/survey_qa/test_patch_test.py": "3f1ac86b6f3382e604972b2eeed44a18762f0f3821402db188e82c3b42c134fd"
   }
 }

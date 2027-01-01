@@ -166,6 +166,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("docs/domains/risers/worked-configurations/", ("contracts", "subsea")),
     ("scripts/corrosion/", ("specialized",)),
     ("docs/reports/modules/corrosion/", ("specialized",)),
+    # The well_access module report pins the package; tests/well_access checks its numbers (#9673).
+    ("docs/reports/modules/well_access/", ("marine-ops-other",)),
     # Domain records bind retained inputs and outputs checked by contracts tests.
     ("docs/domains/", ("contracts",)),
     ("docs/registry/", ("contracts", "workflows", "subsea", "asset-integrity")),

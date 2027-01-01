@@ -2,16 +2,16 @@
   "artifacts": {
     "README.md": "7e39100d3388e785c858fa065dc517efccb641d93531421b50184218a2b7199e",
     "changes.json": "d5bb3f50a6ea20bbf6c06f366c06c5b1969338cc77b727a7fc5c9da024001505",
-    "index.html": "cd892dce9c5d76d877057f274c31d11aeccda510b41b7c1e12f2a93faa3a14c8",
+    "index.html": "3658c4427297f68d20d6b38f550c8552071b42df0b43ee44e008248de38edb81",
     "results.json": "f01c475c8a35045985f3d6bae26a0d27504315ccc7732a2ec5385dcdda541a17"
   },
-  "config_sha256": "3f6ea685aac2e19a66582eb3249594aa7a748442064c7374a334db41e22eed3c",
+  "config_sha256": "a5c1200a571b7d6df58c9f79f2fe20591a7e7c2961eeb7e0efd4c8c3ef2e8d69",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
   "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
-  "reviewed_source_revision": "d52b4b8baa467d0dffb77b8ad45563967a6d7651",
+  "reviewed_source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
   "schema_version": 1,
   "slug": "marine_analysis",
   "sources": {

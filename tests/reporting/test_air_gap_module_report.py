@@ -125,11 +125,18 @@ def test_page_states_the_2015_margin_by_hand():
 
 
 def test_sources_match_the_reviewed_revision():
-    # No code changed with this page; the only bound source that differs from
-    # the reviewed revision is the example-platform test, whose docstring gave
-    # the 2015 margin as -0.8 m instead of 2.0 - 2.3 = -0.3 m.
+    # Pin the example input checks and their tests independently of the rebuild.
+    # The test file also includes revision A's correction to the 2015 margin.
+    updated = {
+        "src/digitalmodel/asset_integrity/air_gap_example.py":
+            "df1d469626d41b5505c674da9ad355412dfee9413cb82c8a32ef15e66202c342",
+        "tests/asset_integrity/test_air_gap_example_platform.py":
+            "a53e7ef30867e391bcd824c5be2aebca1d375c67e8b0e1bff1e6a30fb1317986",
+    }
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for path, digest in updated.items():
+        assert manifest["sources"][path] == digest, path
     revision = manifest["reviewed_source_revision"]
     assert revision == module.SPEC.reviewed_revision
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
@@ -141,4 +148,4 @@ def test_sources_match_the_reviewed_revision():
         assert shown.returncode == 0, path
         if hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
-    assert changed == {"tests/asset_integrity/test_air_gap_example_platform.py"}
+    assert changed == set(updated)
