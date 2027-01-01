@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions that need no BEM solve run here; Capytaine itself
 is not imported, and native BEM results are NOT_EVALUATED.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -48,7 +49,10 @@ SPEC = kit.ReportSpec(
               "Reviewed revision rebound from the pre-squash branch commit 8d7cb738, which "
               "is not a commit of main, to its squash commit ba85b4dd on main (#9588). "
               "All 17 bound sources have the same bytes at both commits; no computed "
-              "value changed."}],
+              "value changed."},
+             {"revision": "F", "date": "2027-01-01", "change":
+              "Correct the knowledge pack's mesh loader description and the checks cited "
+              "for damping, lid elevation and table headings. Computed results are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
@@ -241,7 +245,8 @@ def sections(data):
         "own edges for a 6 s natural period, is fixed on main by #6845; the flags cover all four band edges and both centres. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package wraps the "
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. Only the knowledge pack [A] "
+        "changed since review. The manifest records both versions by digest. The package wraps the "
         "open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and "
         "diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into "
         "<code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the "
@@ -341,6 +346,19 @@ def build(scratch, output_dir):
         raise ValueError("Specify an output directory other than the checkout root")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the main review reproducible after squash, as in the fatigue report.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/docs/agent-pack.md"] = (
+        "6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
