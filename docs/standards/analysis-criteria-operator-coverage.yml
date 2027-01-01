@@ -388,11 +388,13 @@ rows:
     class: gap
     follow_up: 8279
   - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
-    line: 216
+    line: 244
     operator: >-
-      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
-    class: gap
-    follow_up: 8282
+      Criterion(operator=relative_error, comparator=<=, limit SLOSHING_FREQ_TOLERANCE)
+      .evaluate(measured, analytical) in Hz in score_free_decay_frequency; no denominator
+      floor, so a zero analytical frequency is NOT_EVALUATED; within_tolerance is a bool
+      and the record is returned under criterion (#8282)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
     line: 1049
     operator: >-
@@ -516,12 +518,15 @@ rows:
       check (line 180) is a one-sided bound
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
-    line: 306
+    line: 346
     operator: >-
-      last <= tol, last = max of 100 abs(net) / incoming over the window (local relative
-      residual, line 275)
-    class: gap
-    follow_up: 8984
+      Criterion(operator=relative_error, comparator=<=).evaluate(outgoing, incoming) at
+      every time of the last window, in an opaque term unit, limit tolerance_pct / 100
+      (|net| / incoming = |outgoing - incoming| / incoming); the worst record is returned
+      as the balance check's criterion detail (#8984). The divergence test (line 358)
+      compares a window-mean imbalance with the tolerance and the term-settle test uses
+      the two-window mean change; neither is a value-reference pair
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
     line: 68
     operator: >-

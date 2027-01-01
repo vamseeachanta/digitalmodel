@@ -13,6 +13,7 @@ import pytest
 from digitalmodel.naval_architecture.box_barge_shell_model import (
     BoxBargeShellInput,
     build_box_barge_shell_model,
+    write_box_barge_bdf,
     write_box_barge_inp,
 )
 from digitalmodel.naval_architecture.hull_girder_screening import (
@@ -166,3 +167,198 @@ def test_unbalanced_strips_are_refused():
     data = {**BARGE.__dict__, "strips": (LoadStrip(32.0, 40.0, 38.0),)}
     with pytest.raises(ValueError):
         build_box_barge_shell_model(BoxBargeShellInput(**data), 8, 4, 2)
+
+
+def _bdf_cards(text: str, card: str) -> list[list[str]]:
+    return [line.split(",") for line in text.splitlines() if line.startswith(card + ",")]
+
+
+@pytest.mark.parametrize("mesh", MESHES)
+def test_mystran_deck_is_the_calculix_model(mesh, tmp_path):
+    """Same grids, shells, plate thicknesses, supports and loads as the .inp."""
+    model = build_box_barge_shell_model(BARGE, *mesh)
+    text = write_box_barge_bdf(model, tmp_path / "box_barge.bdf").read_text()
+
+    grids = _bdf_cards(text, "GRID")
+    assert len(grids) == len(model.nodes)
+    xyz = np.array([[float(v) for v in g[3:6]] for g in grids])
+    np.testing.assert_allclose(xyz, model.nodes, rtol=1e-7, atol=1e-9)
+
+    quads = _bdf_cards(text, "CQUAD4")
+    assert len(quads) == len(model.connectivity)
+    by_id = {int(q[1]): q for q in quads}
+    assert sorted(by_id) == list(range(1, len(model.connectivity) + 1))
+    # Element i of the .inp is element i here, with the same node order (normal).
+    for i, row in enumerate(model.connectivity):
+        assert [int(g) for g in by_id[i + 1][3:7]] == [int(n) + 1 for n in row]
+
+    pid_thickness = {int(p[1]): float(p[3]) for p in _bdf_cards(text, "PSHELL")}
+    thickness = {"DECK": BARGE.deck_thickness_m, "BOTTOM": BARGE.bottom_thickness_m,
+                 "SIDES": BARGE.side_thickness_m, "ENDS": BARGE.end_bulkhead_thickness_m}
+    for plate, ids in model.element_sets.items():
+        for e in ids:
+            assert pid_thickness[int(by_id[e + 1][2])] == thickness[plate]
+
+    assert _bdf_cards(text, "MAT1") == [["MAT1", "1", "2.06E+11", "", "0.3", "0.0"]]
+
+    spc = {(int(s[3]), s[2]) for s in _bdf_cards(text, "SPC1")}
+    expected = {(node + 1, "".join(str(d) for d in dofs)) for _, node, dofs in model.supports}
+    assert spc == expected
+
+    forces = _bdf_cards(text, "FORCE")
+    fz = np.zeros(len(model.nodes))
+    for f in forces:
+        assert [float(v) for v in f[5:8]] == [0.0, 0.0, 1.0]
+        fz[int(f[2]) - 1] += float(f[4])
+    np.testing.assert_allclose(fz, model.nodal_force_z_n, rtol=1e-7, atol=1e-6)
+    # Written to 8 significant figures, the loads still balance in force and moment.
+    displacement_n = still_water_from_strips(STRIPS).displacement_t * 1000 * G_M_S2
+    assert abs(fz.sum()) < 1e-7 * displacement_n
+    assert abs((fz * model.nodes[:, 0]).sum()) < 1e-7 * displacement_n * BARGE.length_m
+
+
+def test_mystran_deck_case_control_and_formulation(tmp_path):
+    model = build_box_barge_shell_model(BARGE, 8, 4, 2)
+    text = write_box_barge_bdf(model, tmp_path / "box_barge.bdf").read_text()
+    lines = text.splitlines()
+    assert lines[1:3] == ["SOL 101", "CEND"]
+    for line in ("SPC = 1", "LOAD = 1", "DISP = ALL", "STRESS = ALL", "SPCFORCE = ALL",
+                 "PARAM,QUAD4TYP,MITC4"):
+        assert line in lines
+    assert lines[-1] == "ENDDATA"
+
+
+def test_mystran_deck_refuses_an_unknown_formulation(tmp_path):
+    model = build_box_barge_shell_model(BARGE, 8, 4, 2)
+    with pytest.raises(ValueError, match="quad4_type"):
+        write_box_barge_bdf(model, tmp_path / "x.bdf", quad4_type="QUAD8")
+
+
+# --- flat-bar longitudinals as beam members (#9477 slice 2) ---
+
+from digitalmodel.naval_architecture.box_barge_shell_model import (  # noqa: E402
+    FlatBarLongitudinal,
+    flat_bar_stress_points,
+    flat_bar_torsion_constant,
+)
+
+LONGS = (
+    FlatBarLongitudinal("DECK", -2.0, 0.200, 0.012),
+    FlatBarLongitudinal("DECK", 2.0, 0.200, 0.012),
+    FlatBarLongitudinal("BOTTOM", 0.0, 0.250, 0.014),
+)
+STIFFENED = BoxBargeShellInput(**{**BARGE.__dict__, "longitudinals": LONGS})
+
+
+def test_flat_bar_torsion_constant_matches_the_rectangle_series():
+    """Roark rectangle: K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / (12 a^4))], half sides."""
+    a, b = 0.100, 0.006
+    hand = a * b**3 * (16 / 3 - 3.36 * (b / a) * (1 - b**4 / (12 * a**4)))
+    assert flat_bar_torsion_constant(0.200, 0.012) == pytest.approx(hand, rel=1e-12)
+    assert flat_bar_torsion_constant(0.012, 0.200) == pytest.approx(hand, rel=1e-12)
+    assert hand == pytest.approx(1.10845e-7, rel=1e-4)
+
+
+def test_longitudinals_are_beams_along_their_ring_node():
+    model = build_box_barge_shell_model(STIFFENED, 8, 4, 2)
+    n_int = len(model.station_x_m) - 1
+    assert model.beam_connectivity.shape == (len(LONGS) * n_int, 2)
+    for k, bar in enumerate(LONGS):
+        ids = model.beam_sets[f"LONG{k + 1}"]
+        assert len(ids) == n_int
+        rows = model.beam_connectivity[ids]
+        z = BARGE.depth_m if bar.plate == "DECK" else 0.0
+        for n0, n1 in rows:
+            np.testing.assert_allclose(model.nodes[[n0, n1], 1], bar.y_m, atol=1e-12)
+            np.testing.assert_allclose(model.nodes[[n0, n1], 2], z, atol=1e-12)
+            assert model.nodes[n1, 0] > model.nodes[n0, 0]
+        assert model.nodes[rows[0, 0], 0] == 0.0
+        assert model.nodes[rows[-1, 1], 0] == BARGE.length_m
+
+
+def test_section_adds_the_concentric_longitudinals():
+    model = build_box_barge_shell_model(STIFFENED, 16, 8, 4)
+    b, d = BARGE.breadth_m, BARGE.depth_m
+    hand = section_properties(
+        [
+            SectionElement.horizontal("deck", b, BARGE.deck_thickness_m, d),
+            SectionElement.horizontal("bottom", b, BARGE.bottom_thickness_m, 0.0),
+            SectionElement.vertical("sides", d, 2 * BARGE.side_thickness_m, d / 2),
+            SectionElement.vertical("deck longs", 0.200, 2 * 0.012, d),
+            SectionElement.vertical("bottom long", 0.250, 0.014, 0.0),
+        ],
+        depth_m=d,
+    )
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert model.section[key] == pytest.approx(hand[key], rel=1e-12), key
+    assert model.section["area_m2"] == pytest.approx(
+        build_box_barge_shell_model(BARGE, 16, 8, 4).section["area_m2"]
+        + 2 * 0.200 * 0.012 + 0.250 * 0.014, rel=1e-12)
+
+
+def test_a_longitudinal_off_the_mesh_is_refused():
+    off = BoxBargeShellInput(**{**BARGE.__dict__,
+                                "longitudinals": (FlatBarLongitudinal("DECK", 1.0, 0.2, 0.012),)})
+    with pytest.raises(ValueError, match="node"):
+        build_box_barge_shell_model(off, 8, 4, 2)  # deck nodes at y = -4, -2, 0, 2, 4
+    build_box_barge_shell_model(off, 8, 8, 2)
+
+
+@pytest.mark.parametrize(
+    "bar",
+    [("SIDES", 0.0, 0.2, 0.01), ("DECK", 4.0, 0.2, 0.01), ("DECK", 0.0, 0.0, 0.01),
+     ("BOTTOM", 0.0, 0.2, float("nan"))],
+)
+def test_bad_longitudinals_are_refused(bar):
+    with pytest.raises(ValueError):
+        BoxBargeShellInput(**{**BARGE.__dict__, "longitudinals": (FlatBarLongitudinal(*bar),)})
+
+
+def test_inp_file_has_b31_rect_sections_for_longitudinals(tmp_path):
+    model = build_box_barge_shell_model(STIFFENED, 8, 4, 2)
+    lines = write_box_barge_inp(model, tmp_path / "b.inp").read_text().splitlines()
+    assert "*ELEMENT, TYPE=B31, ELSET=EBEAM_B31" in lines
+    n_shell = len(model.connectivity)
+    for k, bar in enumerate(LONGS):
+        i = lines.index(f"*BEAM SECTION, ELSET=LONG{k + 1}, MATERIAL=STEEL, SECTION=RECT")
+        assert lines[i + 1] == f"{bar.height_m}, {bar.thickness_m}"
+        assert lines[i + 2] == "0.0, 0.0, 1.0"
+        j = lines.index(f"*ELSET, ELSET=LONG{k + 1}")
+        ids = [int(v) for v in lines[j + 1].split(", ")]
+        assert ids == [n_shell + e + 1 for e in model.beam_sets[f"LONG{k + 1}"]]
+
+
+def test_mystran_deck_has_cbar_and_pbar_for_longitudinals(tmp_path):
+    model = build_box_barge_shell_model(STIFFENED, 8, 4, 2)
+    text = write_box_barge_bdf(model, tmp_path / "b.bdf").read_text()
+    n_shell = len(model.connectivity)
+    bars = {int(c[1]): c for c in _bdf_cards(text, "CBAR")}
+    assert sorted(bars) == list(range(n_shell + 1, n_shell + len(model.beam_connectivity) + 1))
+    pbar = {int(p[1]): p for p in _bdf_cards(text, "PBAR")}
+    for k, bar in enumerate(LONGS):
+        h, t = bar.height_m, bar.thickness_m
+        pids = {int(bars[n_shell + e + 1][2]) for e in model.beam_sets[f"LONG{k + 1}"]}
+        assert len(pids) == 1
+        p = pbar[pids.pop()]
+        # I1 bends in the element x-y plane; y is global z (orientation 0, 0, 1).
+        assert [float(v) for v in p[3:7]] == pytest.approx(
+            [h * t, t * h**3 / 12, h * t**3 / 12, flat_bar_torsion_constant(h, t)], rel=1e-7)
+        # Corner recovery points C, D, E, F on the PBAR continuation (element y, z).
+        lines = text.splitlines()
+        cont = lines[lines.index(",".join(p)) + 1].split(",")
+        assert cont[0] == f"+P{p[1]}"
+        assert [float(v) for v in cont[1:]] == pytest.approx(
+            [h / 2, t / 2, h / 2, -t / 2, -h / 2, -t / 2, -h / 2, t / 2], rel=1e-7)
+        assert flat_bar_stress_points(h, t)[0] == (h / 2, t / 2)
+        for e in model.beam_sets[f"LONG{k + 1}"]:
+            card = bars[n_shell + e + 1]
+            assert [int(g) - 1 for g in card[3:5]] == list(model.beam_connectivity[e])
+            assert [float(v) for v in card[5:8]] == [0.0, 0.0, 1.0]
+    assert len(_bdf_cards(text, "CQUAD4")) == n_shell
+
+
+def test_unstiffened_model_has_no_beams(tmp_path):
+    model = build_box_barge_shell_model(BARGE, 8, 4, 2)
+    assert model.beam_connectivity.shape == (0, 2)
+    assert "B31" not in write_box_barge_inp(model, tmp_path / "a.inp").read_text()
+    assert "CBAR" not in write_box_barge_bdf(model, tmp_path / "a.bdf").read_text()
