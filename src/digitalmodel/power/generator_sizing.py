@@ -39,6 +39,10 @@ REFERENCES = [
     "Voltage divider with a purely inductive step (assumed)",
 ]
 
+# A derating loss within this relative tolerance of 100 % counts as 100 %
+# (no capacity); the same tolerance as a unit-count ratio on a whole number.
+_LOSS_REL_TOL = 1e-9
+
 _REDUNDANCY = {"n": lambda n: n, "n+1": lambda n: n + 1, "n+2": lambda n: n + 2, "2n": lambda n: 2 * n}
 
 
@@ -80,7 +84,9 @@ def generator_sizing_screen(
     ``n+2``, ``2n``. Keyword inputs from the manufacturer's data:
     ``unit_rating_kw`` positive; ``unit_rating_kva`` the nameplate kVA,
     positive and at least ``unit_rating_kw``; the two derating rates non-negative, each with
-    its threshold (altitude in [-500, 11000] m, temperature in [-60, 60] C);
+    its threshold (altitude in [-500, 11000] m, temperature in [-60, 60] C),
+    and each derating loss at the site below 100 % (a loss within a relative
+    1e-9 of 100 % counts as no capacity and raises ``ValueError``);
     ``xd_subtransient_pu`` positive, on the unit's own kVA base.
     """
     loads = validate.non_negative_values("load_profile_kw", load_profile_kw).ravel()
@@ -121,10 +127,13 @@ def generator_sizing_screen(
             continue
         r = validate.non_negative(f"{key} derating rate", rate)
         a = validate.in_range(f"{key} derating threshold", above, lo, hi)
-        f = 1.0 - r / 100.0 * max(0.0, site - a) / per
-        if f <= 0:
+        # Loss in percent, compared with 100 % before the factor is formed:
+        # a decimal loss of 100 % can leave a roundoff residual such as
+        # 1 - 0.032 * 3125 / 100 = 1.1e-16, which is no capacity, not a factor.
+        loss_pct = r * max(0.0, site - a) / per
+        if loss_pct > 100.0 or math.isclose(loss_pct, 100.0, rel_tol=_LOSS_REL_TOL):
             raise ValueError(f"{key} derating leaves no capacity at this site")
-        factors[key] = f
+        factors[key] = 1.0 - loss_pct / 100.0
     combined = None
     if factors["altitude"] is not None and factors["temperature"] is not None:
         combined = factors["altitude"] * factors["temperature"]
