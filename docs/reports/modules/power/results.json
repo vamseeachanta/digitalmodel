@@ -121,6 +121,84 @@
       "soc_after": 0.25
     }
   },
+  "campus_cash_flows": {
+    "breakeven_revenue_10pct": 10.206476190476192,
+    "facility_capex_mm": [
+      100.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "inputs": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rate": 0.1,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "it_capex_mm": [
+      0.0,
+      50.0,
+      0.0,
+      0.0
+    ],
+    "net_mm": [
+      -82.4,
+      -40.6,
+      25.395999999999997,
+      26.595999999999997
+    ],
+    "npv_10pct_mm": -74.6930127915333,
+    "npv_at_breakeven_mm": 7.105427357601002e-15,
+    "other_opex_mm": [
+      0.0,
+      0.0,
+      5.0,
+      5.0
+    ],
+    "power_mm": [
+      0.0,
+      0.0,
+      4.38,
+      4.38
+    ],
+    "pre_tax_mm": [
+      -100.0,
+      -50.0,
+      30.619999999999997,
+      30.619999999999997
+    ],
+    "revenue_mm": [
+      0.0,
+      0.0,
+      40.0,
+      40.0
+    ],
+    "tax_mm": [
+      -17.6,
+      -9.4,
+      5.224,
+      4.024
+    ]
+  },
   "campus_economics": {
     "cumulative_mm": [
       -100.0,
