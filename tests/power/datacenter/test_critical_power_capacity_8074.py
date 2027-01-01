@@ -54,6 +54,8 @@ def test_2n_still_fault_tolerant():
 @pytest.mark.parametrize(
     "load, topology, ratings",
     [
+        # Three active blocks at 600 x 0.95 = 570 kW each can carry 1710 kW.
+        (np.int32(1710), "block_redundant", [np.int32(600)] * 4),
         (1800.0, "block_redundant", [600.0] * 4),
         (1801.0, "block_redundant", [600.0] * 4),
         (900.0, "2N", [1000.0, 1000.0]),
@@ -62,11 +64,11 @@ def test_2n_still_fault_tolerant():
         (1000.0, "N", [500.0] * 2),
     ],
 )
-def test_fault_tolerant_implies_no_listed_single_point(load, topology, ratings):
+def test_fault_tolerance_matches_maintainability_and_single_points(load, topology, ratings):
     r = screen(load, topology, ratings, 0.95)
-    if r["fault_tolerant"]:
-        assert r["single_points_of_failure"] == []
-        assert r["concurrently_maintainable"]
+    assert r["fault_tolerant"] is (
+        r["concurrently_maintainable"] and not r["single_points_of_failure"]
+    )
 
 
 @pytest.mark.parametrize(
