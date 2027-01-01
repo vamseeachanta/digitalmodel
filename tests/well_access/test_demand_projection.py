@@ -124,18 +124,14 @@ def test_shipped_scenario_matches_committed_curve():
 
 
 def test_scenario_central_2026_by_hand():
-    # Inventory spread evenly per decade: 5.5/yr (1990-99), 16.5/yr (2000s),
-    # 33.3/yr (2010s), 51/yr (2020-25); 33.3 new wells in 2026.
-    # Ages in 2026: 1990s 27-36 -> 0.20; 2000s 17-26 -> 7 yr at 0.20 + 3 yr at
-    # 0.15; 2010s 7-16 -> 3 yr at 0.10 + 7 yr at 0.15; 2020-26 at 0.10.
-    events = (
-        55 * 0.20 + 16.5 * (7 * 0.20 + 3 * 0.15) + 33.3 * (3 * 0.10 + 7 * 0.15)
-        + (306 + 33.3) * 0.10
-    )  # 120.41 events
+    # Yearly OGOR-A 2025 inventory. Ages in 2026: first year <= 2006 (126 wells,
+    # 37 pre-2000 + 89 in 2000-06) at 0.20; 2007-2016 (266) at 0.15; 2017-2025
+    # (478) plus 34.7 new wells in 2026 at 0.10.
+    events = 126 * 0.20 + 266 * 0.15 + (478 + 34.7) * 0.10  # 116.37 events
     row = scenario_rig_days(case="central")[0]
     assert row.year == 2026
-    assert row.wells_in_service == pytest.approx(859 + 33.3)
-    assert row.rig_days == pytest.approx(events * 55)
+    assert row.wells_in_service == pytest.approx(870 + 34.7)
+    assert row.rig_days == pytest.approx(events * 55)  # 6400.35
 
 
 def _scenario():

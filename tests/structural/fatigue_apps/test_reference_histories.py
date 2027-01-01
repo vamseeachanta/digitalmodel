@@ -56,16 +56,27 @@ def test_missing_history_cannot_establish_life(tmp_path):
     assert not proc.summary and not proc.results
 
 
-@pytest.mark.parametrize("peak", [400, 0])
-def test_elapsed_damage(tmp_path, peak):
+def _flat_or_peak(tmp_path, peak):
     time = np.linspace(0, 20, 401)
     loads = np.zeros_like(time)
     loads[200] = peak
     _csv(tmp_path / CONFIG / "wind_090deg/Strut2.csv", time, loads)
     _csv(tmp_path / CONFIG / "wave_090deg_Tp270cs/Strut2.csv", time, 0)
-    result = _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
-    # One cycle with N = 10**12 / 100**3 or a measured flat trace.
-    assert result.annual_damage == pytest.approx(31557600 / (20 * 1e6) if peak else 0)
+    return _processor(tmp_path)
+
+
+def test_elapsed_damage(tmp_path):
+    result = _flat_or_peak(tmp_path, 400).process_fatigue_condition(CONFIG, CONDITION, 2)
+    # One cycle with N = 10**12 / 100**3 over 20 s.
+    assert result.annual_damage == pytest.approx(31557600 / (20 * 1e6))
+
+
+def test_flat_history_cannot_establish_life(tmp_path):
+    # A flat record has no cycles; like main's calculator, it cannot establish life.
+    proc = _flat_or_peak(tmp_path, 0)
+    assert proc.process_fatigue_condition(CONFIG, CONDITION, 2) is None
+    assert not proc.run_analysis([CONDITION], [2], [CONFIG])
+    assert not proc.summary and not proc.results
 
 
 def test_new_reference_names(tmp_path):

@@ -19,6 +19,11 @@ from .factors import flange_factors, hub_factors
 
 from digitalmodel.citations import Citation, validate_citation
 
+CLAUSE_NOTE = (
+    "Clause mappings, hub factors, stress limits and sketch-dependent neck bounds are assumed pending "
+    "licensed verification. Automated checks resolve page metadata only."
+)
+
 STRESS_CLAUSES = {
     "S_H": "App 2-7(a) eq. (8); App 2-8(a)(1)",
     "S_R": "App 2-7(a) eq. (9); App 2-8(a)(2)",
@@ -31,7 +36,7 @@ WIKI_PATH = "wikis/engineering-standards/wiki/standards/asme-sec-viii-div1-app2.
 
 
 def citations():
-    """Validate each clause before returning standards-derived results."""
+    """Check the reference page, code ID, publisher and revision for each locator."""
     sections = ["App 2-5(c) eq. (1)", "App 2-5(c) eq. (2)",
                 "App 2-5(d)", "App 2-5(e)", "Table 2-5.1", "Table 2-5.2",
                 "App 2-6; Table 2-6", "App 2-6 eq. (7)", "Fig 2-7.1", "Table 2-7.1",
@@ -41,7 +46,7 @@ def citations():
     for section in sections:
         citation = Citation(
             code_id="asme-viii-1-app2", publisher="ASME", revision="2019",
-            section=section, wiki_path=WIKI_PATH, source_sibling="generic",
+            section=section, note=CLAUSE_NOTE, wiki_path=WIKI_PATH, source_sibling="generic",
         )
         validate_citation(citation)
         result.append(asdict(citation))

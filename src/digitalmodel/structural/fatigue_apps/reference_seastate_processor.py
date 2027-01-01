@@ -463,9 +463,11 @@ class ReferenceSeaStateProcessor:
         # Apply rainflow counting
         tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
         
-        # A measured flat history has no stress cycles.
-        stress_ranges = (self.stress_converter.convert_array(tension_ranges)
-                         if len(tension_ranges) else np.array([]))
+        # No cycles cannot establish life (the calculator refuses empty bins).
+        if len(tension_ranges) == 0:
+            return None
+
+        stress_ranges = self.stress_converter.convert_array(tension_ranges)
         
         # Calculate fatigue damage
         damage_result = self.fatigue_calculator.calculate_fatigue_life(
@@ -483,7 +485,7 @@ class ReferenceSeaStateProcessor:
             max_tension=float(np.max(effective_tension)),
             min_tension=float(np.min(effective_tension)),
             mean_tension=float(np.mean(effective_tension)),
-            max_stress_range=float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
+            max_stress_range=float(np.max(stress_ranges)),
             damage=damage_result['damage'],
             weighted_damage=damage_result['weighted_damage'],
             annual_damage=damage_result['annual_damage'],

@@ -1,7 +1,7 @@
 """Closed-form factors: ASME VIII-1 (2019), Fig 2-7.1 and Table 2-7.1.
 
-The three-by-three Cramer solves below are algebraically the expanded
-cofactor expressions in Table 2-7.1 equations (18)-(27).
+The mapping of the three Cramer solves to Table 2-7.1 equations (18)-(27)
+is assumed pending licensed verification.
 """
 
 from math import log10
