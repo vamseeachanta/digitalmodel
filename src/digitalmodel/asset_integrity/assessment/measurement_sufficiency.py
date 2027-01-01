@@ -134,8 +134,12 @@ class MeasurementSufficiency:
                 Optional t_measured_min_in and t_mm_in give the measured and
                 net minima respectively. All thicknesses are in inches.
             level2_result: Mapping with rsf in [0, 1] and rsf_a in (0, 1].
-                Optional t_mm_in is nonnegative. Nonfinite rsf means strength
-                was not evaluated and escalates without requiring a margin.
+                Optional t_mm_in is nonnegative; before SUFFICIENT is granted
+                it must equal the grid minimum less the Level 1 fca_in (the
+                coordinator's FCA, also applied by the pitting equivalent
+                LTA). A record without t_mm_in (ratio only) is accepted.
+                Nonfinite rsf means strength was not evaluated and escalates
+                without requiring a margin.
 
         Raises:
             ValueError: For invalid measurements, scalar domains or a Level 1
@@ -332,6 +336,14 @@ class MeasurementSufficiency:
                     actions=[SufficiencyAction("escalate_level_2", "office / engineering review",
                                                "resolve conflicting Level 2 results")],
                 )
+            # A Level 2 record from another grid must not authorize clearance.
+            if "t_mm_in" in level2_result:
+                expected = metrics["min_thickness_in"] - fca
+                reported = float(level2_result["t_mm_in"])  # validated above
+                if not math.isclose(reported, expected, rel_tol=LIMIT_REL_TOL):
+                    raise ValueError(
+                        "level2_result t_mm_in disagrees with the grid minimum and FCA"
+                    )
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "

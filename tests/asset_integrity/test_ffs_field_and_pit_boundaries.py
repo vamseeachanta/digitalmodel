@@ -337,3 +337,139 @@ def test_time_rows_do_not_become_tick_counts(dtype):
     with pytest.raises(ValueError, match="grid"):
         _evaluate_field(grid, dict(verdict="ACCEPT", t_min_in=0.8, margin_in=0.2),
                         dict(rsf=1, rsf_a=1))
+
+
+# --- Round 3: pit means the population cannot produce ----------------------
+
+def _one_pit():
+    return pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5]]), 0.5, row_spacing_in=5.0
+    )
+
+
+@pytest.mark.parametrize("screen", ["level1", "level2"])
+def test_single_pitted_cell_mean_must_equal_its_reading(screen):
+    stale = replace(_one_pit(), t_avg_pit_in=0.4)
+    # One pitted cell reads 0.200 in, so its mean is 0.200 in, not 0.400 in.
+    with pytest.raises(ValueError, match="cannot be the mean"):
+        if screen == "level1":
+            pitting.screen_pitting_level1(stale, t_min_in=0.3)
+        else:
+            pitting.assess_pitting_level2_equivalent_lta(stale, **GEOMETRY)
+
+
+def test_two_cell_mean_is_bounded_by_the_pit_threshold():
+    # Without per-pit records: readings lie in [0.200, 0.450) in, so the mean
+    # of two lies below (0.200 + 0.450) / 2 = 0.325 in.
+    bare = replace(_one_pit(), pitted_cell_count=2, pits=[])
+    with pytest.raises(ValueError, match="cannot be the mean"):
+        pitting.screen_pitting_level1(replace(bare, t_avg_pit_in=0.4), t_min_in=0.3)
+    with pytest.raises(ValueError, match="cannot be the mean"):
+        pitting.screen_pitting_level1(replace(bare, t_avg_pit_in=0.325), t_min_in=0.3)
+    # 0.320 in is the real mean of 0.200 and 0.440 in; it meets 0.300 in.
+    real = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.44, 0.5]]), 0.5, row_spacing_in=5.0
+    )
+    assert real.pitted_cell_count == 2
+    assert real.t_avg_pit_in == pytest.approx(0.32)
+    assert pitting.screen_pitting_level1(real, t_min_in=0.3)["verdict"] == "ACCEPT"
+    with pytest.raises(ValueError, match="cannot be the mean"):
+        pitting.screen_pitting_level1(replace(real, t_avg_pit_in=0.4), t_min_in=0.3)
+
+
+def test_pit_records_fix_the_mean_when_every_cell_is_a_pit_minimum():
+    c = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5, 0.4]]), 0.5, row_spacing_in=5.0
+    )
+    # Two single-cell pits: the mean is (0.200 + 0.400) / 2 = 0.300 in exactly.
+    assert (c.pit_count, c.pitted_cell_count) == (2, 2)
+    assert pitting.screen_pitting_level1(c, t_min_in=0.3)["verdict"] == "ACCEPT"
+    with pytest.raises(ValueError, match="cannot be the mean"):
+        pitting.screen_pitting_level1(replace(c, t_avg_pit_in=0.31), t_min_in=0.3)
+    with pytest.raises(ValueError, match="deepest pit record"):
+        pitting.screen_pitting_level1(replace(c, t_min_pit_in=0.25), t_min_in=0.2)
+
+
+@pytest.mark.parametrize("bad", [
+    1.5, 0, np.nan, None, True, np.timedelta64(1, "ns"), 1j, "1",
+])
+def test_pitted_cell_count_must_be_a_whole_count(bad):
+    with pytest.raises(ValueError):
+        pitting.screen_pitting_level1(
+            replace(_one_pit(), pitted_cell_count=bad), t_min_in=0.1
+        )
+
+
+def test_numpy_integer_counts_are_accepted():
+    c = replace(_one_pit(), pitted_cell_count=np.int32(1), pit_count=np.int64(1))
+    assert pitting.screen_pitting_level1(c, t_min_in=0.1)["verdict"] == "ACCEPT"
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(0, "ns"), np.datetime64("2026-01-01"), True, np.nan, 0j, "0",
+])
+def test_pit_allowance_refuses_non_real_values(bad):
+    with pytest.raises(ValueError, match="fca_in"):
+        pitting.screen_pitting_level1(_one_pit(), t_min_in=0.1, fca_in=bad)
+
+
+# --- Round 3: a Level 2 record from another grid cannot clear --------------
+
+def _stale_level2_case():
+    from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+    engine = Level2Engine(assessment_type="GML", **GEOMETRY, rsf_a=0.9)
+    grid = pd.DataFrame(np.full((5, 5), 0.46))
+    grid[0] = np.nan
+    first = dict(verdict="ACCEPT", t_min_in=0.3, t_mm_in=0.46, margin_in=0.16)
+    return engine, grid, first
+
+
+def test_stale_level2_minimum_cannot_authorize_demobilisation():
+    engine, grid, first = _stale_level2_case()
+    old = engine.evaluate(pd.DataFrame(np.full((5, 5), 0.5)))
+    assert old["t_mm_in"] == 0.5  # the current minimum is 0.460 in
+    with pytest.raises(ValueError, match="level2_result t_mm_in"):
+        MeasurementSufficiency().evaluate(
+            grid, nominal_wt_in=0.5, assessment_type="GML",
+            level1_result=first, level2_result=old,
+        )
+    current = engine.evaluate(grid)
+    assert current["verdict"] == "NOT_EVALUATED"
+    assert MeasurementSufficiency().evaluate(
+        grid, nominal_wt_in=0.5, assessment_type="GML",
+        level1_result=first, level2_result=current,
+    ).status == "ESCALATE"
+
+
+def test_level2_minimum_is_checked_after_fca_and_ratio_records_pass():
+    full = pd.DataFrame(np.full((5, 5), 0.46))
+    # Net wall 0.460 - 0.020 = 0.440 in; margin 0.440 - 0.300 = 0.140 in.
+    first = dict(verdict="ACCEPT", t_min_in=0.3, fca_in=0.02, margin_in=0.14)
+    for level2 in (dict(rsf=1.0, rsf_a=0.9, verdict="ACCEPT"),
+                   dict(rsf=1.0, rsf_a=0.9, verdict="ACCEPT", t_mm_in=0.44),
+                   dict(rsf=1.0, rsf_a=0.9, verdict="ACCEPT", t_mm_in=np.float64(0.44))):
+        assert MeasurementSufficiency().evaluate(
+            full, nominal_wt_in=0.5, assessment_type="GML",
+            level1_result=first, level2_result=level2,
+        ).status == "SUFFICIENT"
+    with pytest.raises(ValueError, match="level2_result t_mm_in"):
+        MeasurementSufficiency().evaluate(
+            full, nominal_wt_in=0.5, assessment_type="GML", level1_result=first,
+            level2_result=dict(rsf=1.0, rsf_a=0.9, verdict="ACCEPT", t_mm_in=0.46),
+        )
+
+
+def test_coordinator_pitting_clearance_with_fca_keeps_its_own_minimum():
+    from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
+        FFSComponent, assess_component,
+    )
+
+    grid = np.full((8, 8), 0.5)
+    grid[3:5, 3:5] = 0.44
+    component = FFSComponent("PIPE", "B31.8", 16.0, 0.5, 300.0, smys_psi=52000,
+                             fca_in=0.02, corrosion_rate_in_per_yr=0.001)
+    result = assess_component(component, grid, force_type="PITTING", row_spacing_in=1.0)
+    # Equivalent LTA wall 0.440 - 0.020 = 0.420 in; its engine reports FCA 0.
+    assert result.level2["t_mm_in"] == pytest.approx(0.42)
+    assert result.sufficiency_status == "SUFFICIENT"
