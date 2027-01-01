@@ -92,7 +92,7 @@ SPEC = kit.ReportSpec(
               "changes and the damage corrections from audit 034. The worked "
               "results are unchanged."},
              {"revision": "N", "date": "2026-12-28", "change":
-              "Reviewed source revision e4b68435e6 combines the stress range checks "
+              "Reviewed source revision ad46127193 combines the stress range checks "
               "from revision M with audit 037. S-N curves preserve unsigned slopes, "
               "validate inputs and handle the Gerber and Walker limits. "
               "The worked results are unchanged."},

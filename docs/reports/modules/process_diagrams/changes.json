@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter block on top and loop number alone below, both upper case, so a (SIS) suffix is no longer drawn on the loop line. Section 2 now says the package loads NumPy on import. The squash commit on main holds the same report sources as branch commit c811e761, including sheet.py and __init__.py.",
+    "change": "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter block on top and loop number alone below, both upper case, so a (SIS) suffix is no longer drawn on the loop line. Section 2 now says the package loads NumPy on import. The squash commit 850cc4dd on main holds the same report sources as branch commit c811e761, including sheet.py and __init__.py.",
     "date": "2026-12-30",
     "revision": "K"
   }

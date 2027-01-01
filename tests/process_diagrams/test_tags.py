@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from digitalmodel.process_diagrams.tags import (
@@ -146,6 +152,72 @@ class TestLineNumbers:
     def test_rejects_malformed_line_numbers(self, bad):
         with pytest.raises(TagError):
             parse_line_number(bad)
+
+
+NOT_TEXT = [float("nan"), None, b"PT-101", 101, True, 1.5j, __import__("numpy").int32(7),
+            __import__("datetime").timedelta(1), ["PT-101"]]
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("parse", [parse_tag, parse_line_number])
+def test_non_text_is_refused_with_tag_error(parse, value):
+    with pytest.raises(TagError, match="must be text"):
+        parse(value)
+
+
+def test_numpy_text_parses_like_str():
+    np = pytest.importorskip("numpy")
+    assert parse_tag(np.str_("PT-101")).loop == "101"
+    assert parse_line_number(np.str_('2"-PG-1001-A1A')).size_in == 2.0
+
+
+# Import set of the package (#8505): report section 2 says it uses the standard
+# library plus NumPy, which digitalmodel.common.validate loads, and no plotting
+# or CAD library.
+IMPORT_ROOT = Path(__file__).resolve().parents[2]
+PROBE = (
+    "import json, sys\n"
+    "import digitalmodel.process_diagrams\n"
+    "print(json.dumps(sorted({m.split('.')[0] for m in sys.modules})))\n"
+)
+
+
+def loaded_top_level_modules():
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(IMPORT_ROOT / "src")] + [p for p in [env.get("PYTHONPATH")] if p])
+    out = subprocess.run([sys.executable, "-c", PROBE], check=True,
+                         capture_output=True, text=True, cwd=IMPORT_ROOT, env=env)
+    return set(json.loads(out.stdout.strip().splitlines()[-1]))
+
+
+def test_import_loads_numpy_and_no_plotting_or_cad_library():
+    loaded = loaded_top_level_modules()
+    assert "numpy" in loaded
+    assert not loaded & {"matplotlib", "plotly", "cadquery", "OCP", "ezdxf", "pandas"}
+
+
+def test_report_section_2_names_numpy():
+    html = (IMPORT_ROOT / "docs/reports/modules/process_diagrams/index.html").read_text(encoding="utf-8")
+    assert "standard library plus NumPy" in html
+    assert "standard library only" not in html
+
+
+def test_revision_f_names_the_reviewed_commit_truthfully():
+    """The newest revision naming the reviewed commit calls it a merge commit only if git shows two parents (#8505)."""
+    report = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/changes.json").read_text(encoding="utf-8"))
+    manifest = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/manifest.json").read_text(encoding="utf-8"))
+    sha = manifest["reviewed_source_revision"]
+    naming = [item for item in report if sha[:8] in item["change"]]
+    assert naming, f"no revision names the reviewed commit {sha[:8]}"
+    entry = naming[-1]  # the newest entry that names it, so a later rebind entry is checked, not F
+    says_merge = "merge commit of the pull request" in entry["change"]
+    try:
+        parents = subprocess.run(["git", "-C", str(IMPORT_ROOT), "log", "-1", "--format=%P", sha],
+                                 capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError) as error:
+        pytest.skip(f"reviewed revision not readable from git: {error}")
+    assert says_merge == (len(parents) > 1), (sha, parents)
 
 
 class TestNonTextInputs:

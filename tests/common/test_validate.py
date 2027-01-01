@@ -1,5 +1,6 @@
 """Scalar, interval and explicit-unit contracts at numeric API boundaries."""
 
+import datetime
 import math
 from decimal import Decimal
 from fractions import Fraction
@@ -714,3 +715,16 @@ def test_array_validators_still_accept_numeric_object_cells(check, values, expec
     result = check("x", values)
     assert type(result) is np.ndarray and result.dtype == np.float64
     np.testing.assert_array_equal(result, expected)
+
+
+def test_text_returns_str_and_refuses_other_types():
+    from digitalmodel.common.validate import text
+
+    assert text("tag", "PT-101") == "PT-101"
+    assert text("tag", "") == ""
+    assert type(text("tag", np.str_("PT-101"))) is str
+    for value in (math.nan, None, b"PT-101", 101, np.int32(1), True, np.bool_(True), 1j,
+                  datetime.timedelta(1), datetime.datetime(2026, 1, 1), ["PT-101"],
+                  np.array("PT-101"), np.ma.masked):
+        with pytest.raises(TypeError, match="tag must be text"):
+            text("tag", value)

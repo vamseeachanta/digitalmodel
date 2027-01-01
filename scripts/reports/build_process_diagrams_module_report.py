@@ -62,7 +62,7 @@ SPEC = kit.ReportSpec(
                "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter "
                "block on top and loop number alone below, both upper case, so a (SIS) suffix "
                "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
-               "on import. The squash commit on main holds the same report sources as "
+               "on import. The squash commit 850cc4dd on main holds the same report sources as "
                "branch commit c811e761, including sheet.py and __init__.py."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
@@ -176,7 +176,7 @@ def sections(data):
     ])
     return [
         "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Four defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix; F5, <code>Sheet.add_instrument</code> drew the raw tag text in the bubble. Finding F3 is open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments; it loads NumPy on import, through the coordinate check in <code>sheet.py</code>. The shared validators require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library plus NumPy. The coordinate check in <code>sheet.py</code> loads NumPy on import through <code>digitalmodel.common.validate</code>. Rendering requires no plotting or CAD software. The shared validators require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
             ("Instrument tags", "PDIC-1204, LSHH-102, PSV-101, PZHH-401, FQI-416", "Synthetic"),

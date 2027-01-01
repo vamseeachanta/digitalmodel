@@ -65,7 +65,7 @@
     "revision": "M"
   },
   {
-    "change": "Reviewed source revision e4b68435e6 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The worked results are unchanged.",
+    "change": "Reviewed source revision ad46127193 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "N"
   },

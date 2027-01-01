@@ -290,6 +290,13 @@ class TestAgentPackLintClaims:
         assert 26 + 4 + 3 == 33
 
 
+@pytest.mark.parametrize("value", [float("nan"), None, b"PT-101", 101])
+@pytest.mark.parametrize("method", ["add_instrument", "add_control_valve"])
+def test_non_text_tag_is_refused_with_tag_error(sheet, method, value):
+    with pytest.raises(TagError, match="must be text"):
+        getattr(sheet, method)(100, 100, value)
+
+
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "", "1"])
 def test_invalid_control_valve_position_leaves_sheet_unchanged(sheet, bad):
     for x, y in ((bad, 10), (10, bad)):

@@ -1,5 +1,6 @@
 """First-pass review of explicit P&ID connections."""
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_diagrams.check import Connection, Item, check_sheet
@@ -101,6 +102,19 @@ def test_project_legend_can_identify_a_final_element():
 def test_unknown_endpoint_identifies_the_bad_reference():
     with pytest.raises(ValueError, match="unknown"):
         check_sheet({"L": LINE}, {}, [Connection("L", "unknown")], [])
+
+
+@pytest.mark.parametrize("value", [float("nan"), b"PT-101", 101,
+                                   # falsy non-text tags were missing-tag before #8459
+                                   0, False, b"", np.int32(0), np.float64("nan")])
+def test_non_text_tag_is_an_invalid_tag_finding(value):
+    assert found(items={"a": Item("instrument", value, 3)}, index=[]) == [("invalid-tag", "a")]
+    assert found(items={}, index=[value]) == [("invalid-tag", value)]
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", np.str_("")])
+def test_none_or_blank_tag_stays_a_missing_tag_finding(value):
+    assert found(items={"a": Item("instrument", value, 3)}, index=[]) == [("missing-tag", "a")]
 
 
 @pytest.mark.parametrize("bad", [float("nan"), 101, b"PT-101"], ids=repr)
