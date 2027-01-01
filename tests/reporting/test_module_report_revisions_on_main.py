@@ -194,6 +194,15 @@ def test_reviewed_baseline_survives_squash(report):
             sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
+    if report == "jacket_topside":
+        # #5953 hardened output paths after review. Check the delivered source
+        # at that merge and the original file at the reviewed revision below.
+        screen = "src/digitalmodel/structural/jacket_topside/damaged_member_screen.py"
+        delivered = "9ad87344bcc8a71591a5a9f86344291d9e6e870e"
+        assert git("merge-base", "--is-ancestor", delivered, MAIN).returncode == 0
+        assert sources[screen] == hashlib.sha256((ROOT / screen).read_bytes()).hexdigest()
+        assert holds(git, delivered, {screen: sources[screen]})
+        sources[screen] = "9bce351e86d888a24c7d1da47191e59cae23b2472a96350c5d5d00ddd9254680"
     if report == "pipelay":
         # The new pin includes the updated weld-repair notes. Check the
         # original review separately and keep the build digest for the new pin.
