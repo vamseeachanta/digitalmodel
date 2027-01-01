@@ -3,6 +3,10 @@ import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.aqwa.aqwa_dat_files import AqwaDATFiles
+from digitalmodel.marine_ops.marine_analysis.aqwa_enhanced_parser import (
+    AQWAEnhancedParser,
+    AQWAFileError,
+)
 from tests.hydrodynamics.aqwa.test_audit_workflow import SyntheticLIS, case
 
 
@@ -57,6 +61,121 @@ def test_restoring_prioritizes_lis_values(tmp_path):
 def test_restoring_falls_back_to_dat_when_lis_missing(tmp_path):
     record = run_case(tmp_path, {})
     assert record["restoring"] == pytest.approx(TOTAL)
+
+
+def test_descriptive_deck_heading_preserves_aq03_mass(tmp_path):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = PrecedenceLIS({"C33": 2e8, "C44": 2e8, "C55": 2e8})
+    mass = module.dat_parser.get_dc_03_body({}, {"data": {"raw": [
+        {"structure": 2, "node": 98000, "mass": 1_000_000}
+    ]}})
+    dat = dataset["manifest"][0]["dat"]
+    dat.write_text(
+        dat.read_text() + "\n* DECK 3 - MATERIAL PROPERTIES\n"
+        + "\n".join(mass) + "\n" + ELEMENTS + WAVES
+        + "* DECK 3 - just a comment inside WFS\n" + BASE + "\n END"
+    )
+
+    record = module._process_case(dataset, config)["records"][0]
+    evidence = record["qa_gates"]["AQ-03"]["evidence"]
+    assert evidence["natural_frequency_rad_s"]["heave"] == pytest.approx(
+        np.sqrt(2e8 / (1e6 + 2e8))
+    )
+    assert evidence["inertia"]["I33"] == 1e6
+    assert record["inspection"].restoring == {**TOTAL, "C44": 400.}
+
+
+@pytest.mark.parametrize("card", ["ASTF", "LSTF", "GMXX", "GMYY", "ITNK"])
+def test_shifted_modifier_requires_supplied_totals(tmp_path, card):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = PrecedenceLIS({})
+    dat = dataset["manifest"][0]["dat"]
+    # Move the keyword one column right without moving any numeric fields.
+    shifted = row(4, -100_000_000, card).replace(f"AB{card} ", f"AB {card}")
+    header = "ELM2 hull" if card == "ITNK" else "WFS2"
+    records = (ELEMENTS + WAVES).replace(header, header + "\n" + shifted)
+    rows = "\n".join(row(i, i * 100_000_000) for i in range(1, 7))
+    dat.write_text(dat.read_text() + "\n" + records + rows + "\n END")
+
+    config["hydrostatics"]["restoring"] = {"C33": 3e8, "C44": 3e8, "C55": 5e8}
+    record = module._process_case(dataset, config)["records"][0]
+    evidence = record["qa_gates"]["AQ-03"]["evidence"]
+    assert evidence["natural_frequency_rad_s"]["roll"] == pytest.approx(
+        np.sqrt(3e8 / (1e9 + 2e8))
+    )
+    assert record["inspection"].restoring == {}
+    config["hydrostatics"].pop("restoring")
+    with pytest.raises(ValueError, match="Missing required hydrostatic coefficient C33"):
+        module._process_case(dataset, config)
+
+
+def test_unassigned_shifted_modifier_blocks_dat_totals(tmp_path):
+    dat = tmp_path / "input.dat"
+    dat.write_text(ELEMENTS + WAVES + BASE + "\n END\n       GMYY")
+    assert AqwaDATFiles().inspect_dat_file(dat, deck7_structure=2).restoring == {}
+
+
+def test_real_lis_fallback_only_when_restoring_section_absent(tmp_path):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser = AQWAEnhancedParser()
+    inputs = dataset["manifest"][0]
+    dat, lis = inputs["dat"], inputs["lis"]
+    grid = [0.2, 0.5, 1.2]
+    listing = [
+        "H Y D R O D Y N A M I C   P A R A M E T E R S   F O R   S T R U C T U R E   2",
+        "R.A.O.S-VARIATION WITH WAVE DIRECTION", "(SECS) (RAD/S) (DEGREES) (RAD/M)",
+        *[f"{2*np.pi/w} {w} 0" + " 1 0" * 6 for w in grid], "END OF RAOS",
+    ]
+    for name, value in [("DAMPING", 1e7), ("ADDED-MASS", 2e8)]:
+        listing.append(f"{name}-VARIATION WITH WAVE PERIOD/FREQUENCY")
+        values = " ".join(map(str, (np.eye(6) * value).ravel()))
+        listing.extend(f"{i} {w} {values}" for i, w in enumerate(grid, 1))
+        listing.append("END OF TABLE")
+    matrix = [" ".join(map(str, r)) for r in np.eye(6) * 2e8]
+    listing.extend(["ADDED MASS AT INFINITE FREQUENCY", *matrix, "END OF TABLE"])
+    lis.write_text("\n".join(listing))
+    config["hydrostatics"]["restoring"] = {"C33": 3e8, "C44": 3e8, "C55": 5e8}
+    rows = "\n".join(row(i, i * 100_000_000) for i in range(1, 7))
+    base = dat.read_text() + "\n" + ELEMENTS + WAVES + rows + "\n"
+    adjustment = row(4, -20_000_000, "ASTF")
+    dat.write_text(base + adjustment + "\n END")
+    record = module._process_case(dataset, config)["records"][0]
+    assert record["restoring"]["C44"] == 4e8 - 2e7
+
+    dat.write_text(base + adjustment.replace("ABASTF ", "AB ASTF") + "\n END")
+    record = module._process_case(dataset, config)["records"][0]
+    roll = record["critical"]["frequency_dependent"]["roll"]
+    assert roll["natural_frequency_rad_s"] == pytest.approx(0.5)
+    listing.append("HYDROSTATIC RESTORING COEFFICIENTS")
+    for count in (0, 5):
+        lis.write_text("\n".join(listing + matrix[:count]))
+        with pytest.raises(AQWAFileError, match="six complete finite matrix rows"):
+            module._process_case(dataset, config)
+
+
+@pytest.mark.parametrize("card", ["FIAM", "AIAM", "WAMS", "AAMS", "SSTF", "JUNK"])
+def test_non_damping_rows_do_not_supply_drag(tmp_path, card):
+    dat = tmp_path / "input.dat"
+    dat.write_text("          WFS1\n" + row(3, 250000, card) + "\n END\n          FINI")
+    assert AqwaDATFiles().inspect_dat_file(dat).drag_matrix is None
+
+
+def test_drag_uses_selected_frequency_independent_damping_rows(tmp_path):
+    dat = tmp_path / "input.dat"
+    dat.write_text("\n".join([
+        "WFS1", row(4, 999, "FIDP"), " END", "WFS2",
+        row(3, 40, "FIDP"), row(3, 250000, "FIAM"), " END" + row(3, 2, "AIDP")[4:],
+    ]))
+    drag = AqwaDATFiles().inspect_dat_file(dat, deck7_structure=np.int32(2)).drag_matrix
+    assert drag.matrix[2, 2] == 42
+    assert np.count_nonzero(drag.matrix) == 1
+
+
+@pytest.mark.parametrize("value", ["NaN", "1D999", "1j", "1_0", ""])
+def test_invalid_damping_fields_do_not_supply_drag(tmp_path, value):
+    dat = tmp_path / "input.dat"
+    dat.write_text("\n".join(["WFS1", row(2, 20, "FIDP"), row(3, value, "FIDP"), " END"]))
+    assert AqwaDATFiles().inspect_dat_file(dat).drag_matrix is None
 
 
 @pytest.mark.parametrize("change", [

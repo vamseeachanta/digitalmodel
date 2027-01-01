@@ -1,1 +1,1 @@
-- AQ-03 uses the selected structure’s Deck 7 stiffness only with explicit Deck 2 evidence and no applicable tank or GM adjustment. Deck 5 no longer supplies restoring totals.
+- AQ-03 preserves mass under descriptive Deck 3 headings. When the LIS restoring section is absent, Deck 7 can supply stiffness for the matching Deck 2 structure. Tanks, GM adjustments and misplaced stiffness records require supplied totals. Deck 5 supplies no restoring values. DAT drag metadata uses only the selected structure’s FIDP and AIDP damping rows.

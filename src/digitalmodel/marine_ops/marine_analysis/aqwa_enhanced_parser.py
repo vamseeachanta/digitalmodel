@@ -622,20 +622,16 @@ class AQWAEnhancedParser:
         return self._parse_percent_critical_section(lines)
 
     def extract_restoring_coefficients(self, file_path: str) -> Dict[str, Any]:
-        """Extract hydrostatic restoring coefficient matrix.
+        """Read an optional restoring matrix from a text or path-like UTF-8 LIS path.
 
-        Args:
-            file_path: Path to the AQWA .lis output file.
-
-        Returns:
-            Dictionary with ``matrix`` (6x6 ndarray), ``dofs`` (tuple of
-            labels), and ``diagonal`` (dict mapping e.g. ``C11`` to float).
+        An absent section returns an empty matrix and diagonal. A section
+        with a heading requires six complete rows of six finite coefficients.
         """
         content = self._read_file_content(file_path)
-        lines = self._extract_section_lines(
-            content,
-            r"HYDROSTATIC\s+RESTORING\s+COEFFICIENTS",
-        )
+        header = r"HYDROSTATIC\s+RESTORING\s+COEFFICIENTS"
+        lines = self._extract_section_lines(content, header)
+        if not lines and not re.search(header, content, re.IGNORECASE):
+            return {"matrix": np.empty((0, 0)), "dofs": DEFAULT_DOF_LABELS, "diagonal": {}}
         matrix = self._parse_square_matrix(lines)
         diagonal: Dict[str, float] = {}
         if matrix.size:
