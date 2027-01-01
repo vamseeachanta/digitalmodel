@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Any
 import math
 import time
 from string import Template
+from uuid import uuid4
 
 from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.common import validate
@@ -376,7 +377,11 @@ class OrcaWaveOrchestrator:
         return True  # Continue even if not found (user may have custom installation)
     
     def _validate_geometry_files(self) -> bool:
-        """Validate geometry files using validation script"""
+        """Require an existing geometry directory named by nonblank config text.
+
+        Only this invocation's nonempty JSON mapping can pass. Each geometry
+        must have a finite real quality score in [0, 10].
+        """
         
         logger.info("Validating geometry files...")
         
@@ -410,14 +415,12 @@ class OrcaWaveOrchestrator:
             logger.error(f"Geometry directory does not exist: {geometry_path}")
             return False
         
-        # G0-GEOMETRY (issue 2738, S013): only a results file written by this
-        # run counts; validate_geometry.py's main() writes it under
-        # <module>/results/<vessel>/validation, which this lookup must match.
-        output_dir = self.module_dir / "results" / self.vessel_name / "validation"
-        before = self._validation_result_files(output_dir)
-
         try:
-            # Run validation script with geometry path and vessel name
+            # S013: concurrent validators for one vessel share a directory.
+            # Select this invocation's result without inspecting other files.
+            run_id = str(uuid4())
+            output_dir = self.module_dir / "results" / self.vessel_name / "validation"
+            result_file = output_dir / f"validation_results_{run_id}.json"
             result = subprocess.run(
                 [
                     sys.executable,
@@ -426,6 +429,8 @@ class OrcaWaveOrchestrator:
                     str(geometry_path),
                     "--vessel",
                     self.vessel_name,
+                    "--run-id",
+                    run_id,
                     "--no-parallel",
                 ],
                 capture_output=True,
@@ -436,18 +441,10 @@ class OrcaWaveOrchestrator:
                 logger.error(f"Geometry validation failed: {result.stderr}")
                 return False
             
-            logger.info("Geometry validation completed")
-            
-            after = self._validation_result_files(output_dir)
-            fresh = sorted(path for path, stamp in after.items()
-                           if before.get(path) != stamp)
-            if not fresh:
-                logger.error(f"Geometry validation wrote no results in {output_dir}")
-                return False
-            with open(fresh[-1], 'r', encoding='utf-8') as f:
+            with result_file.open(encoding="utf-8") as f:
                 results = json.load(f)
             if not isinstance(results, dict) or not results:
-                logger.error(f"Geometry validation results name no geometry: {fresh[-1]}")
+                logger.error(f"Geometry validation results name no geometry: {result_file}")
                 return False
             for filename, stats in results.items():
                 if not isinstance(stats, dict):
@@ -457,18 +454,13 @@ class OrcaWaveOrchestrator:
                     f"{filename} quality_score", stats.get('quality_score'), 0, 10)
                 logger.info(f"  {filename}: Quality score {score:.1f}/10")
 
+            logger.info("Geometry validation completed")
             return True
             
         except Exception as e:
             logger.error(f"Validation failed: {e}")
             return False
     
-    @staticmethod
-    def _validation_result_files(output_dir: Path) -> Dict[Path, int]:
-        """Map each validation_results*.json in output_dir to its mtime in ns."""
-        return {path: path.stat().st_mtime_ns
-                for path in output_dir.glob("validation_results*.json")}
-
     def _create_output_directories(self):
         """Create necessary output directories"""
         

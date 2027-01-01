@@ -1037,7 +1037,8 @@ def test_g0_geometry_existing_directory_reaches_validation(
 
     def fake_run(command, **kwargs):
         calls.append(command)
-        write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10.0}}')
+        run_id = command[command.index("--run-id") + 1]
+        write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10.0}}', run_id)
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
@@ -1045,11 +1046,11 @@ def test_g0_geometry_existing_directory_reaches_validation(
     assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
 
 
-def write_validation_json(module_dir, text, name="validation_results_20261231_000000.json"):
+def write_validation_json(module_dir, text, run_id):
     """Write results where validate_geometry.py's main() puts them."""
     out = module_dir / "results" / "synthetic" / "validation"
     out.mkdir(parents=True, exist_ok=True)
-    (out / name).write_text(text, encoding="utf-8")
+    (out / f"validation_results_{run_id}.json").write_text(text, encoding="utf-8")
 
 
 def run_geometry_check(workflow, monkeypatch, tmp_path, written):
@@ -1062,7 +1063,8 @@ def run_geometry_check(workflow, monkeypatch, tmp_path, written):
 
     def fake_run(command, **kwargs):
         if written is not None:
-            write_validation_json(tmp_path, written)
+            run_id = command[command.index("--run-id") + 1]
+            write_validation_json(tmp_path, written, run_id)
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
@@ -1087,7 +1089,63 @@ def test_g0_geometry_stale_results_do_not_count(workflow, monkeypatch, tmp_path)
     """G0-GEOMETRY (S013): a results file left by an earlier run is not
     taken as this run's result."""
     write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10}}',
-                          name="validation_results_20260101_000000.json")
+                          run_id="20260101_000000")
+    assert run_geometry_check(workflow, monkeypatch, tmp_path, None) is False
+
+
+def test_g0_geometry_overlapping_runs_keep_own_scores(
+    workflow, monkeypatch, tmp_path, caplog
+):
+    """Run the second validator before the first caller reads its JSON."""
+    from copy import copy
+    from types import SimpleNamespace
+
+    other = copy(workflow)
+    for run, length in ((workflow, 1), (other, 20)):
+        directory = tmp_path / str(length)
+        directory.mkdir()
+        vertices, faces = box(length, 1, 1)
+        _write_tug_files(directory, vertices, faces[:-2])
+        run.config = {"analysis": {"vessel": {"geometry_path": str(directory)}}}
+        run.module_dir = tmp_path
+
+    # Both real CLI calls would otherwise pick the same timestamped filenames.
+    monkeypatch.setattr(geometry, "__file__", str(tmp_path / "scripts" / "validate_geometry.py"))
+    monkeypatch.setattr(geometry, "time", SimpleNamespace(
+        time=geometry.time.time, strftime=lambda fmt: "20261231_000000"))
+    caplog.set_level(logging.INFO, logger=orchestrator.logger.name)
+
+    def interleave(command, **kwargs):
+        with monkeypatch.context() as cli:
+            cli.setattr(sys, "argv", command[1:])
+            status = geometry.main()
+        if command[command.index("--path") + 1] == str(tmp_path / "1"):
+            assert other._validate_geometry_files()
+            # Open mesh costs 3, aspect ratio above both 5 and 10 costs 2.
+            assert caplog.text.count("Quality score 5.0/10") == 3
+            caplog.clear()
+        return subprocess.CompletedProcess(command, status, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", interleave)
+    assert workflow._validate_geometry_files()
+    # The open unit box loses only the 3 points for an open mesh.
+    assert caplog.text.count("Quality score 7.0/10") == 3
+    output = tmp_path / "results" / "synthetic" / "validation"
+    assert len(list(output.glob("validation_results_*.json"))) == 2
+    assert len(list(output.glob("validation_report_*.txt"))) == 2
+
+
+def test_g0_geometry_disappearing_old_result_fails_closed(workflow, monkeypatch, tmp_path):
+    """A concurrent cleanup of a prior result cannot escape the gate."""
+    write_validation_json(tmp_path, '{"hull.stl": {"quality_score": 10}}', run_id="old")
+    stat = Path.stat
+
+    def stale_stat(path, *args, **kwargs):
+        if path.name == "validation_results_old.json":
+            raise FileNotFoundError(path)
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stale_stat)
     assert run_geometry_check(workflow, monkeypatch, tmp_path, None) is False
 
 
