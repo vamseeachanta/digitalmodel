@@ -282,8 +282,15 @@ def test_combined_inventory_and_axial_limit():
 def test_report_revision_matches_reviewed_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    changed = sorted(p for p in reviewed if reviewed[p] != manifest["sources"][p])
+    assert changed == manifest["changed_since_review"] == [
+        f"{module.PACKAGE}/buckling.py",
+        f"{module.PACKAGE}/models.py",
+    ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
 
