@@ -18,12 +18,12 @@ This module holds the repo's **only** implementation of the Option 1 curve
 
 Pieces, each anchored to its published source:
 
-- **FAD curve** — BS 7910:2013 Clause 7.3.2 Option 1:
+- **FAD curve** — BS 7910:2013 Clause 7.3.3 Option 1 (equations 26-28):
   ``f(Lr) = (1 + 0.5 Lr^2)^-0.5 * (0.3 + 0.7 exp(-mu Lr^6))`` for Lr <= 1,
   ``f(1) * Lr^((N-1)/(2N))`` for 1 < Lr <= Lr_max, with
   ``mu = min(0.001 E/sigma_y, 0.6)``, ``N = 0.3 (1 - sigma_y/sigma_u)`` and
-  cutoff ``Lr_max = (sigma_y + sigma_u) / (2 sigma_y)``.  Pinned to
-  hand-computed closed-form values in ``tests/asset_integrity/
+  cutoff ``Lr_max = (sigma_y + sigma_u) / (2 sigma_y)`` (Clause 7.3.2,
+  equation 25).  Pinned to hand-computed closed-form values in ``tests/asset_integrity/
   test_fad_curves.py``; the legacy table builder in
   ``asset_integrity/common/fad.py`` (used in prior class-society-reviewed
   work) now calls this function.
@@ -73,7 +73,7 @@ def fad_curve_option1(
 ) -> float:
     """f(Lr) on the BS 7910:2013 Option 1 failure-assessment curve.
 
-    BS 7910:2013+A1:2015 Clause 7.3.2 Option 1 (material-specific through
+    BS 7910:2013+A1:2015 Clause 7.3.3 Option 1 (material-specific through
     ``mu`` and ``N``); see the module docstring for the equation form.  This
     is the repo's one implementation of the curve (#2160); the legacy
     ``common.fad.FAD`` table and ``common.BS7910_critical_flaw_limits``

@@ -236,19 +236,76 @@ def test_constant_history_has_hand_worked_exceedance(limit, probability, alert):
     assert result['alert'] is alert
 
 
-def test_builder_publishes_numerical_basis(tmp_path):
+def write_builder_inputs(folder, payload='payload', config='config', terms='terms'):
+    """Write a valid payload, config and scan-term file under the given names."""
     scenario = embedded_scenario(PAGE.read_text(encoding='utf-8'))
-    config = {'scenarios': [scenario], 'exceedance': {'alert_probability': 0.2}}
-    config_raw = json.dumps(config).encode('utf-8')
-    payload = {'demo': {'scenarios': [deepcopy(scenario)]},
-               'provenance': {'demo_config': {'sha256': hashlib.sha256(config_raw).hexdigest()}}}
-    for name, raw in (('payload', json.dumps(payload).encode('utf-8')), ('config', config_raw),
+    config_data = {'scenarios': [scenario], 'exceedance': {'alert_probability': 0.2}}
+    config_raw = json.dumps(config_data).encode('utf-8')
+    payload_data = {'demo': {'scenarios': [deepcopy(scenario)]},
+                    'provenance': {'demo_config': {'sha256': hashlib.sha256(config_raw).hexdigest()}}}
+    paths = {'payload': folder / payload, 'config': folder / config, 'terms': folder / terms}
+    for role, raw in (('payload', json.dumps(payload_data).encode('utf-8')), ('config', config_raw),
                       ('terms', b'["reserved-example-term"]')):
-        (tmp_path / name).write_bytes(raw)
+        paths[role].write_bytes(raw)
+    return paths
+
+
+def tree_snapshot(folder):
+    return {path.relative_to(folder).as_posix(): path.read_bytes()
+            for path in sorted(folder.rglob('*')) if path.is_file()}
+
+
+def test_builder_publishes_numerical_basis(tmp_path):
+    paths = write_builder_inputs(tmp_path)
     output = tmp_path / 'forecast.html'
-    builder.build(tmp_path / 'payload', tmp_path / 'config', output, tmp_path / 'terms')
+    builder.build(paths['payload'], paths['config'], output, paths['terms'])
     manifest = json.loads(output.with_suffix('.manifest.json').read_text())
     assert manifest['numerical_basis'] == builder.NUMERICAL_BASIS
+    assert manifest['sha256'] == hashlib.sha256(output.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize(('names', 'output_name'), [
+    ({'payload': 'forecast.manifest.json'}, 'forecast.html'),
+    ({'config': 'forecast.manifest.json'}, 'forecast.html'),
+    ({'terms': 'forecast.manifest.json'}, 'forecast.html'),
+    ({'payload': 'Forecast.Manifest.JSON'}, 'forecast.html'),
+    ({'payload': 'forecast.html'}, 'forecast.html'),
+    ({'config': 'forecast.html'}, 'forecast.html'),
+    ({'terms': 'forecast'}, 'forecast'),
+    ({'payload': 'forecast.manifest.json'}, 'sub/../forecast.html'),
+], ids=['manifest-is-payload', 'manifest-is-config', 'manifest-is-terms', 'manifest-case-alias',
+        'page-is-payload', 'page-is-config', 'extensionless-page-is-terms', 'dotdot-alias'])
+def test_builder_refuses_destination_that_names_an_input(tmp_path, names, output_name):
+    """#5924 follow-up: neither the page nor its derived manifest may replace an input."""
+    (tmp_path / 'sub').mkdir()
+    paths = write_builder_inputs(tmp_path, **names)
+    before = tree_snapshot(tmp_path)
+    with pytest.raises(ValueError, match='distinct'):
+        builder.build(paths['payload'], paths['config'], tmp_path / output_name, paths['terms'])
+    assert tree_snapshot(tmp_path) == before
+
+
+@pytest.mark.parametrize(('destination', 'role'), [
+    ('forecast.html', 'config'), ('forecast.manifest.json', 'payload'),
+    ('forecast.manifest.json', 'terms'),
+])
+def test_builder_refuses_destination_hard_linked_to_an_input(tmp_path, destination, role):
+    paths = write_builder_inputs(tmp_path)
+    (tmp_path / destination).hardlink_to(paths[role])
+    before = tree_snapshot(tmp_path)
+    with pytest.raises(ValueError, match='distinct'):
+        builder.build(paths['payload'], paths['config'], tmp_path / 'forecast.html', paths['terms'])
+    assert tree_snapshot(tmp_path) == before
+
+
+def test_builder_still_replaces_its_own_previous_outputs(tmp_path):
+    """Regeneration over an earlier page and manifest stays allowed."""
+    paths = write_builder_inputs(tmp_path)
+    output = tmp_path / 'forecast.html'
+    output.write_bytes(b'old page')
+    output.with_suffix('.manifest.json').write_bytes(b'old manifest')
+    builder.build(paths['payload'], paths['config'], output, paths['terms'])
+    manifest = json.loads(output.with_suffix('.manifest.json').read_text())
     assert manifest['sha256'] == hashlib.sha256(output.read_bytes()).hexdigest()
 
 

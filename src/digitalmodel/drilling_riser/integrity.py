@@ -31,12 +31,13 @@ def _real(name: str, value: float) -> float:
         raise ValueError(str(exc)) from None
 
 
-def _check(name: str, value: float, *, positive: bool = False) -> None:
-    """Refuse a boolean, text, non-finite or negative value, and zero when ``positive``."""
+def _check(name: str, value: float, *, positive: bool = False) -> float:
+    """Return the validated float so products cannot wrap in a narrow integer dtype."""
     number = _real(name, value)
     if number < 0 or (positive and number == 0):
         kind = "positive" if positive else "non-negative"
         raise ValueError(f"{name} must be a finite, {kind} number, got {value}")
+    return number
 
 
 def _finite_result(name: str, value: float) -> float:
@@ -75,9 +76,9 @@ def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
     Reference: vertical equilibrium of a uniform riser; [ABS] 5/5.5 step iv counts the same
     weights (riser, contents, buoyancy, auxiliary lines).
     """
-    _check("t_top", t_top)
-    _check("w_sub", w_sub)
-    _check("z", z)
+    t_top = _check("t_top", t_top)
+    w_sub = _check("w_sub", w_sub)
+    z = _check("z", z)
     return _finite_result("effective tension", effective_tension(t_top, _finite_result("w_sub * z", w_sub * z), 1))
 
 
@@ -151,10 +152,11 @@ def minimum_top_tension(
     Reference: vertical equilibrium; load cases from [ABS] 6/3. No published source was found
     for the factored sum itself.
     """
-    _check("w_sub", w_sub)
-    _check("L", L)
-    _check("bop_weight", bop_weight)
-    if _real("safety_factor", safety_factor) < 1.0:
+    w_sub = _check("w_sub", w_sub)
+    L = _check("L", L)
+    bop_weight = _check("bop_weight", bop_weight)
+    safety_factor = _real("safety_factor", safety_factor)
+    if safety_factor < 1.0:
         raise ValueError(
             f"safety_factor must be a finite number >= 1, got {safety_factor}"
         )
@@ -211,8 +213,8 @@ def bending_moment_from_offset(t_eff: float, delta: float) -> float:
 
     Reference: statics (force times lever arm).
     """
-    _check("t_eff", t_eff)
-    _check("delta", delta)
+    t_eff = _check("t_eff", t_eff)
+    delta = _check("delta", delta)
     return _finite_result("bending moment", t_eff * delta)
 
 
