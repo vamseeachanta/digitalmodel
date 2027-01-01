@@ -65,10 +65,12 @@ class LateralBuckling:
         Each profile pairs fractions spanning [0, 1] with equally many real
         values (ft or differential degrees C), one value per distance. Areas,
         inertia, modulus and radius are positive. Densities and friction are
-        nonnegative. Pressures, elevation, material coefficients and tensions
-        are signed. All numeric inputs must be finite.
+        nonnegative. Pressures, elevation, material coefficients and lay tension
+        are signed. End tensions must be nonnegative and compatible with
+        outward expansion at both ends. All numeric inputs must be finite.
         """
         pipe = cfg["pipeline"]
+        pipe.pop("lateral_buckling", None)
         length = _v.positive("length", pipe["length"]) / 0.0254
         section = pipe["crossection"][0]
         # Different fractions can represent exactly the same distance in inches.
@@ -179,8 +181,9 @@ class LateralBuckling:
 
         Compression is negative. Both end friction lines bound the restrained
         force from below. Where they meet above it the expansion zones overlap.
-        Stations must increase from zero. Forces and end tensions are finite
-        signed loads, and axial resistance per length is nonnegative.
+        Stations increase from zero. Restrained forces are signed. Axial
+        resistance per length and imposed end tensions are nonnegative.
+        All inputs are finite. The envelope must reproduce both end loads.
         """
         x = _v.non_negative_values("length", df.get("length"))
         key = "longitudinal_force_fully_restrained"
@@ -189,8 +192,10 @@ class LateralBuckling:
                 or x[0] != 0 or np.any(np.diff(x) <= 0)):
             raise ValueError("force profile requires increasing stations starting at zero")
         friction = _v.non_negative("axial friction", cfg["pipeline"]["friction_force"]["axial"])
-        hot = get_tension(cfg, "start") - friction * x
-        cold = get_tension(cfg, "end") - friction * (x[-1] - x)
+        # This expansion model assumes outward motion. End compression
+        # can reverse the direction of slip and friction.
+        hot = _v.non_negative("start tension", get_tension(cfg, "start")) - friction * x
+        cold = _v.non_negative("end tension", get_tension(cfg, "end")) - friction * (x[-1] - x)
         if not np.isfinite([hot, cold, restrained]).all():
             raise ValueError("effective force profiles must be finite")
         knots = [x]
@@ -201,6 +206,8 @@ class LateralBuckling:
         stations = np.unique(np.concatenate(knots))
         left, middle, right = (np.interp(stations, x, line) for line in (hot, restrained, cold))
         force = np.maximum.reduce([left, middle, right])
+        if force[0] != hot[0] or force[-1] != cold[-1]:
+            raise ValueError("expansion cannot satisfy the prescribed start and end tensions")
         # First station leaving the hot line and last leaving the cold line.
         start = np.flatnonzero(~np.isclose(left, force, rtol=1e-12))
         end = np.flatnonzero(~np.isclose(right, force, rtol=1e-12))

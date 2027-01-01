@@ -223,6 +223,54 @@ def analyzer(external, corrosion=0):
     return model
 
 
+def test_method1_rerun_replaces_cases():
+    model = analyzer(0)
+    model.config["designFactors"]["internalPressure"]["test"] = 0.90
+    cases = model.config["nominalWTAPISTD2RDMethod1"]["data"]
+    cases[0]["LimitState"] = "test"
+    cases.append(dict(ExternalPressure=100))
+    model.run_nominal_wt_method1_analysis()
+
+    cases.pop()
+    cases[0]["LimitState"] = "design"
+    curve, = model.run_nominal_wt_method1_analysis()
+    load, = model.calculate_load_utilization([{"Tension": np.int32(4100)}])
+    # Zero differential pressure and moment. Nominal area times SMYS in kN.
+    yield_kn = math.pi / 4 * (12**2 - 11**2) * 60000 * 4.4482216152605 / 1000
+    for method in ("method1", "method2"):
+        assert load[f"utilization_{method}"] == pytest.approx(4100 / (0.80 * yield_kn))
+        assert load[f"utilization_{method}"] > 1
+    current, = model.results["method1_cases"]
+    assert current["interaction_curves"] is curve
+    with pytest.raises(ValueError, match="not available"):
+        model.calculate_load_utilization([{}], case_index=1)
+
+
+def test_method1_keeps_factor_used_for_the_curve_until_rerun():
+    model = analyzer(0)
+    model.run_nominal_wt_method1_analysis()
+    model.config["designFactors"]["internalPressure"]["design"] = 0.90
+    load, = model.calculate_load_utilization([{"Tension": 4100}])
+    assert load["design_factor"] == 0.80
+    assert load["utilization_method1"] > 1
+
+
+@pytest.mark.parametrize("failure", ["empty", "second_case"])
+def test_failed_method1_rerun_invalidates_all_cases(failure):
+    model = analyzer(0)
+    model.run_nominal_wt_method1_analysis()
+    cases = model.config["nominalWTAPISTD2RDMethod1"]["data"]
+    if failure == "empty":
+        cases.clear()
+    else:
+        cases.append(dict(InternalPressure=math.nan))
+    with pytest.raises(ValueError):
+        model.run_nominal_wt_method1_analysis()
+    with pytest.raises(ValueError, match="not available"):
+        model.calculate_load_utilization([{"Tension": 4100}])
+    assert "method1_cases" not in model.results
+
+
 def test_corroded_external_collapse():
     # Minimum wall 0.4 in. The yield and elastic limits combine in inverse squares.
     elastic = 2 * 30e6 / (1 - 0.3**2) / 30**3

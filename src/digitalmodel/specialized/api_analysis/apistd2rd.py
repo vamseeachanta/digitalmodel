@@ -11,6 +11,7 @@ Date: 2025-01-15
 
 import sys
 import logging
+from copy import deepcopy
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
@@ -187,10 +188,13 @@ class APISTD2RDAnalyzer:
 
     def run_nominal_wt_method1_analysis(self) -> List[pd.DataFrame]:
         """
-        Run Method 1 with positive finite dimensions and strengths, nonnegative
-        pressures and corrosion below nominal wall thickness. Use remaining
-        wall for pressure resistance and nominal geometry for mechanical loads.
-        A case allowance, including zero, overrides the geometry allowance.
+        Run a nonempty set of cases with consistent positive dimensions,
+        strengths, modulus and fabrication factor. Poisson's ratio is in
+        (0, 0.5). Each limit state selects a factor in (0, 1]. Pressures and
+        corrosion are nonnegative and corrosion must leave a positive wall.
+        All numeric inputs are finite. A case allowance, including zero,
+        overrides the geometry allowance. Pressure uses the remaining wall,
+        mechanical loads the nominal section. A failed run leaves no cases.
 
         Returns:
             List of DataFrames containing utilization results for each case
@@ -198,6 +202,7 @@ class APISTD2RDAnalyzer:
         Raises:
             ValueError: If required configuration is missing
         """
+        self.results.pop("method1_cases", None)
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
@@ -209,13 +214,13 @@ class APISTD2RDAnalyzer:
         if not data_cases:
             raise ValueError("No data cases found for Method 1 analysis")
 
-        utilization_dfs = []
+        cases = []
 
         for case_index in range(len(data_cases)):
             logger.debug(f"Processing Method 1 case {case_index + 1}")
 
-            # Prepare input data for this case
-            input_data = self.config_manager.get_analysis_input_data(case_index)
+            # Keep later config edits from changing the factors behind a curve.
+            input_data = deepcopy(self.config_manager.get_analysis_input_data(case_index))
 
             for key in ("OD", "ID", "t", "S", "U"):
                 input_data[key] = _v.positive(key, input_data[key])
@@ -270,24 +275,17 @@ class APISTD2RDAnalyzer:
                 method1_results['pressure_corrected_factor']
             )
 
-            utilization_dfs.append(interaction_df)
-
-            # Store results for this case
-            case_results = {
+            cases.append({
                 'input_data': input_data,
                 'burst_pressure': burst_pressure,
                 'collapse_data': collapse_data,
                 'method1_results': method1_results,
                 'interaction_curves': interaction_df
-            }
+            })
 
-            # Store in main results
-            if 'method1_cases' not in self.results:
-                self.results['method1_cases'] = []
-            self.results['method1_cases'].append(case_results)
-
+        self.results["method1_cases"] = cases
         logger.info(f"Method 1 analysis completed for {len(data_cases)} cases")
-        return utilization_dfs
+        return [case["interaction_curves"] for case in cases]
 
     def calculate_load_utilization(
         self,

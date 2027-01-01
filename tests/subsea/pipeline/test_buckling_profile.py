@@ -70,6 +70,31 @@ def solve(pipe):
     return pipe["lateral_buckling"], df
 
 
+@pytest.mark.parametrize("start,end", [(-150, -150), (-150, 0), (0, -150), (-1, 0)])
+def test_expansion_refuses_end_compression(start, end):
+    pipe = pipeline()
+    # Restraint is 30e6 * 20 * 12e-6 * 10 = 72000 lbf. A 150 kip
+    # compressive boundary alone exceeds 3 * (1016 / 0.0254) lbf by 30 kip.
+    assert solve(pipe)[0]["lateral_buckling_check"] == "Pass"
+    pipe["tension"] = {"unit": "kip", "start": np.int32(start), "end": np.int32(end)}
+    with pytest.raises(ValueError, match="start|end"):
+        solve(pipe)
+    assert "lateral_buckling" not in pipe
+
+
+def test_expansion_preserves_both_end_tensions():
+    pipe = pipeline()
+    # Friction can transfer up to 2 * 200000 lbf between ends.
+    pipe["tension"] = {"unit": "kip", "start": np.int32(400), "end": 0}
+    _, df = solve(pipe)
+    assert df.effective_axial_force.iloc[[0, -1]].tolist() == [400000, 0]
+    for side in ("start", "end"):
+        for bad in (*INVALID, 401):
+            pipe["tension"] = {"unit": "kip", side: bad}
+            with pytest.raises((TypeError, ValueError), match=side):
+                solve(pipe)
+
+
 def test_buckling_uses_unique_distances():
     pipe = pipeline()
     pipe["length"] = np.int32(5080)
