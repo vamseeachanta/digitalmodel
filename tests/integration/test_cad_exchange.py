@@ -380,18 +380,109 @@ def test_step_valid_swept_profile_and_named_pcurve(tmp_path):
     }
 
 
+def _polygon_box(path, polygon):
+    """Use a polygon around the first YZ face, independent of its edge vertices."""
+    import re
+
+    text = box(path).read_text()
+    loop = re.search(r"EDGE_LOOP\('',\([^)]+\)\);", text)[0]
+    replacement = f"""POLY_LOOP('',{polygon});
+#901 = CARTESIAN_POINT('',(0.,0.,0.));
+#902 = CARTESIAN_POINT('',(0.,2000.,0.));
+#903 = CARTESIAN_POINT('',(0.,2000.,3000.));
+#904 = CARTESIAN_POINT('',(0.,0.,3000.));
+#905 = CARTESIAN_POINT('',(0.,0.));"""
+    path.write_text(text.replace(loop, replacement, 1))
+    return path
+
+
+@pytest.mark.parametrize(
+    "polygon",
+    [
+        "(#905,#902,#903,#904)",
+        "(#901,#905,#903,#904)",
+        "(#901,#902,#905,#904)",
+        "(#901,#902,#903,#905)",
+        "(#901,$,#903,#904)",
+        "()",
+        "$",
+    ],
+)
+def test_step_polygon_requires_xyz(tmp_path, forbid_transfer, polygon):
+    path = _polygon_box(tmp_path / "polygon.step", polygon)
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def _replica_box(path, kind, origin):
+    """Replace a plane or parameter-space line with an identity replica."""
+    import re
+
+    text = box(path).read_text()
+    if kind == "pcurve":
+        start = text.rindex("LINE(", 0, re.search(PCURVE, text).start(1))
+        original = text[start : text.index(";", start) + 1]
+        replica = f"CURVE_REPLICA('',#901,#902);\n#901 = {original}"
+        operator = f"CARTESIAN_TRANSFORMATION_OPERATOR_2D('','','',$,$,{origin},1.);"
+    else:
+        original = re.search(r"PLANE\('',#\d+\);", text)[0]
+        operator = f"CARTESIAN_TRANSFORMATION_OPERATOR_3D('','','',$,$,{origin},1.,$);"
+        if kind == "surface":
+            replica = f"SURFACE_REPLICA('',#901,#902);\n#901 = {original}"
+        else:
+            # The first edge runs along +Z. Extrude its replica along -Y.
+            line = re.search(r"(#\d+) = LINE\(", text)[1]
+            replica = f"""SURFACE_OF_LINEAR_EXTRUSION('',#901,#903);
+#901 = CURVE_REPLICA('',{line},#902);
+#903 = VECTOR('',#904,1.);
+#904 = DIRECTION('',(0.,-1.,0.));"""
+    replacement = f"""{replica}
+#902 = {operator}
+#905 = CARTESIAN_POINT('',(0.,0.));
+#906 = CARTESIAN_POINT('',(0.,0.,0.));"""
+    path.write_text(text.replace(original, replacement, 1))
+    return path
+
+
+@pytest.mark.parametrize("kind", ["surface", "extrusion", "pcurve"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_step_replica_requires_matching_origin(
+    tmp_path, forbid_transfer, kind, missing
+):
+    wrong = "#906" if kind == "pcurve" else "#905"
+    path = _replica_box(tmp_path / "replica.step", kind, "$" if missing else wrong)
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("case", ["polygon", "surface", "extrusion", "pcurve", "short"])
+def test_step_valid_point_references(tmp_path, case):
+    path = tmp_path / "valid.step"
+    if case == "polygon":
+        _polygon_box(path, "(#901,#902,#903,#904)")
+    elif case == "short":
+        text = box(path).read_text()
+        path.write_text(text.replace("CARTESIAN_POINT(", "CRTPNT("))
+    else:
+        _replica_box(path, case, "#905" if case == "pcurve" else "#906")
+    shape = read_cad(path)
+    assert len(shape.entities) == 12
+    assert set(shape.points) == {
+        (x, y, z) for x in (0, 1) for y in (0, 2) for z in (0, 3)
+    }
+
+
+@pytest.mark.parametrize("name", ["CARTESIAN_POINT", "CRTPNT"])
 @pytest.mark.parametrize(
     "coordinates", ["0.", "0. /* , -2.E+03 */", "0.,1.E+", "0.,NaN"]
 )
-def test_step_invalid_source_pcurve(tmp_path, forbid_transfer, coordinates):
+def test_step_invalid_source_pcurve(tmp_path, forbid_transfer, coordinates, name):
     path = box(tmp_path / "short.step")
     text = path.read_text()
     original = "CARTESIAN_POINT('',(0.,-2.E+03));"
     assert original in text
-    path.write_text(
-        text.replace(original, f"CARTESIAN_POINT('',(\n{coordinates}));", 1)
-    )
-    with pytest.raises(CadReadError, match="coordinate"):
+    path.write_text(text.replace(original, f"{name}('',(\n{coordinates}));", 1))
+    with pytest.raises(CadReadError, match="coordinate list"):
         read_cad(path)
 
 

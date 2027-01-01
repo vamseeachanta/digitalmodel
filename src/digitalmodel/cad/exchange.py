@@ -56,7 +56,7 @@ _STEP_POINT_ARGS = re.compile(
 
 
 def _check_step_point_lists(data: bytes) -> None:
-    """Require two or three numeric fields per Cartesian point in STEP bytes."""
+    """Require nonempty STEP bytes with two or three numeric fields per point."""
     if not isinstance(data, bytes) or not data:
         raise CadReadError("Expected nonempty STEP file bytes")
     # Mask strings and comments together so neither can start the other.
@@ -67,7 +67,7 @@ def _check_step_point_lists(data: bytes) -> None:
         data,
         flags=re.S,
     )
-    for point in re.finditer(rb"\bCARTESIAN_POINT\b", records, re.I):
+    for point in re.finditer(rb"\b(?:CARTESIAN_POINT|CRTPNT)\b", records, re.I):
         if not _STEP_POINT_ARGS.match(records, point.end()):
             raise CadReadError("Invalid STEP Cartesian point coordinate list")
 
@@ -76,9 +76,10 @@ def _check_step_points(model) -> None:
     """Validate a parsed STEP model before transfer.
 
     Each Cartesian point must have two or three finite real coordinates.
-    Required point references must resolve. 3D placements, vertices, B-spline
-    surface poles, edge curves and swept profiles require XYZ. Parameter-space
-    curves require XY. Numeric trim parameters must be finite reals.
+    Required point references must resolve. Placement locations and transform
+    origins must match their declared dimension. Vertices, polygon loops,
+    B-spline surface poles, edge curves and swept profiles require XYZ.
+    Parameter-space curves require XY. Numeric trim parameters must be finite reals.
     """
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
@@ -87,6 +88,8 @@ def _check_step_points(model) -> None:
         StepGeom_BSplineCurve,
         StepGeom_BSplineSurface,
         StepGeom_CartesianPoint,
+        StepGeom_CartesianTransformationOperator2d,
+        StepGeom_CartesianTransformationOperator3d,
         StepGeom_CompositeCurve,
         StepGeom_Conic,
         StepGeom_Curve,
@@ -99,13 +102,18 @@ def _check_step_points(model) -> None:
         StepGeom_SweptSurface,
         StepGeom_TrimmedCurve,
     )
-    from OCP.StepShape import StepShape_EdgeCurve, StepShape_VertexPoint
+    from OCP.StepShape import (
+        StepShape_EdgeCurve,
+        StepShape_PolyLoop,
+        StepShape_VertexPoint,
+    )
 
     from digitalmodel.common.validate import (
         finite,
         finite_values,
         in_range,
         non_negative,
+        positive,
     )
 
     def count(point, dimension: int) -> None:
@@ -144,8 +152,19 @@ def _check_step_points(model) -> None:
                 count(entity.Location(), 3)
             elif isinstance(entity, StepGeom_Axis2Placement2d):
                 count(entity.Location(), 2)
+            elif isinstance(entity, StepGeom_CartesianTransformationOperator3d):
+                count(entity.LocalOrigin(), 3)
+            elif isinstance(entity, StepGeom_CartesianTransformationOperator2d):
+                count(entity.LocalOrigin(), 2)
             elif isinstance(entity, StepShape_VertexPoint):
                 count(entity.VertexGeometry(), 3)
+            elif isinstance(entity, StepShape_PolyLoop):
+                polygon = entity.Polygon()
+                if polygon is None or model.IsErrorEntity(i):
+                    raise ValueError("Unreadable STEP polygon points")
+                positive("STEP polygon point count", polygon.Length())
+                for point in polygon:
+                    count(point, 3)
             elif isinstance(entity, StepGeom_Line):
                 vector = entity.Dir()
                 direction = vector.Orientation() if vector else None
