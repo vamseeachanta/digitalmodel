@@ -273,8 +273,9 @@ def test_graded_cantilever_retains_first_mode(tmp_path, clamp, mesh, monkeypatch
         elastic_buckling_workflow.router({"elastic_buckling": block})
 
 
-# Timoshenko and Gere, Theory of Elastic Stability, 2nd ed., section 2.4:
-# fixed-pinned tan(kL) = kL, smallest root kL = 4.493409457909064.
+# Imani, Mosqueda and Bruneau, MCEER-14-0008, Eq. (7.87) with L1 = 0.
+# For a fixed-pinned column, tan(kL) = kL. Bisection on (π, 3π/2)
+# gives the first positive root kL = 4.493409457909064.
 TWO_PIN_FACTORS = {"pinned-pinned": math.pi**2, "fixed-pinned": 4.493409457909064**2,
                    "fixed-fixed": 4 * math.pi**2}
 

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "fc78f3eb3636cf7a1c9f6109357939ea04ef525408bf1d4b0beebf7a271b3b5d",
-    "index.html": "0f6b4247369c3d89cf9c8e5509acd012f676f366febb92ec260d459643bc4cd9",
+    "index.html": "8ac154d7b712731a298703096177be41451f8337dcabfba5994d8255fb36f2d5",
     "results.json": "9c4c95b1d900ddc7a54d4cc58a4c213b76e1e4e7e8e47e9c41bb36366a2e9070"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_code_sensitivity_module_report.py": "b9dd3a1680fcbb89b018f44ba143c7cc4249c7e1ef8e90a0e3e95ff1dd0effb6",
-    "src/digitalmodel/asset_integrity/corroded_pipe.py": "bde23fbfcb985c11f6df9e97ea1991bd6f84bbe5001f93f8324673c181547f3d",
+    "src/digitalmodel/asset_integrity/corroded_pipe.py": "d4e5a8b3a1d7674cbd3e77769ac2af83350715f853c12e19dbd8a83ac09978cb",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "b01af60b1eca76e86db544792c1c651dccacb0e4c24b13cf1fb7a5b02ba393ea",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "254928d67521941d2c468d14c4c50ca64d1377663a748009c9875c30e3f540b1",
     "src/digitalmodel/cathodic_protection/f103_tables.py": "0bc7d05de9a7f757cbfd0c26110a86b3df29bdfe9aa3f4ffce72dd8b926225b4",
@@ -33,7 +33,7 @@
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
     "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
-    "src/digitalmodel/hydrodynamics/berthing_energy.py": "49d8f1936e892523ede8709269b85f7315ee981ca916a540f8568eb813e87a83",
+    "src/digitalmodel/hydrodynamics/berthing_energy.py": "1a55361020f070cf759821a2d1c01930ea396525c43c7cd5fdee5330752a32dc",
     "src/digitalmodel/hydrodynamics/fender_design.py": "cab8f3642c6337d5f04cd64494f20b7c387304d07be2966dad1c4686c4ce1e73",
     "src/digitalmodel/infrastructure/calculations/plate_buckling.py": "2f03898fb4bc00d887615dfa891e0bd94ef997c204f2f4136bcf81e39b390b7e",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
