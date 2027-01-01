@@ -120,3 +120,42 @@ def test_no_points_and_malformed_points_are_refused():
         run_manifest([], thrusters)
     with pytest.raises(ValueError):
         run_manifest([CapabilityPoint(0.0, math.nan, True, {"T1": (0.0, 0.0)})], thrusters)
+
+
+def test_manifest_path_that_is_a_recorded_output_is_refused_and_kept(tmp_path):
+    # Review round 2, point 1: writing the manifest over the CSV it records.
+    thrusters = _layout()
+    polar = _polar(thrusters)
+    csv_path = write_polar_csv(tmp_path / "polar.csv", polar, thrusters)
+    before = csv_path.read_bytes()
+    with pytest.raises(ValueError, match="recorded output"):
+        write_run_manifest(csv_path, polar, thrusters, outputs=[csv_path])
+    with pytest.raises(ValueError, match="recorded output"):
+        write_run_manifest(str(tmp_path / "." / "polar.csv"), polar, thrusters,
+                           outputs=iter([csv_path]))
+    assert csv_path.read_bytes() == before
+
+
+@pytest.mark.parametrize("group", [math.nan, np.float64("nan"), 1, np.int32(1), True, b"aft",
+                                   "", datetime.timedelta(0), np.timedelta64(1, "s")])
+def test_malformed_redundancy_group_is_refused_and_keeps_an_existing_manifest(tmp_path, group):
+    # Review round 2, point 2: a NaN group from a missing table cell.
+    good = [Thruster("T1", 0.0, 0.0, 10.0)]
+    point = [CapabilityPoint(0.0, 10.0, True, {"T1": (10.0, 0.0)})]
+    path = write_run_manifest(tmp_path / "run.json", point, good)
+    before = path.read_bytes()
+    bad = [Thruster("T1", 0.0, 0.0, 10.0, redundancy_group=group)]
+    with pytest.raises(TypeError, match="redundancy_group"):
+        run_manifest(point, bad)
+    with pytest.raises(TypeError, match="redundancy_group"):
+        write_run_manifest(path, point, bad)
+    assert path.read_bytes() == before
+    json.loads(before)
+
+
+def test_text_redundancy_group_and_none_are_recorded():
+    point = [CapabilityPoint(0.0, 10.0, True, {"T1": (10.0, 0.0), "T2": (0.0, 0.0)})]
+    thrusters = [Thruster("T1", 0.0, 0.0, 10.0, redundancy_group=np.str_("bus A")),
+                 Thruster("T2", 0.0, 0.0, 10.0)]
+    groups = [t["redundancy_group"] for t in run_manifest(point, thrusters)["inputs"]["thrusters"]]
+    assert groups == ["bus A", None] and type(groups[0]) is str

@@ -155,7 +155,8 @@ def run_manifest(points: Iterable[CapabilityPoint], thrusters: Sequence[Thruster
     mapping from nonempty text names to finite reals (for example Hs and
     current speed held on the polar); each output an existing file named by
     a text path, with distinct file names. Only the file name is recorded.
-    Booleans, NaN, None, complex, time values, masked values and text
+    Each thruster's ``redundancy_group`` must be ``None`` or nonempty text
+    (a NaN from a missing table cell is refused). Booleans, NaN, None, complex, time values, masked values and text
     numbers are refused. The lowest level is over the feasible points, the
     first heading among levels equal to it within a relative 1e-9; it is
     ``None`` when no point is feasible and the text ``"inf"`` when every
@@ -176,6 +177,11 @@ def run_manifest(points: Iterable[CapabilityPoint], thrusters: Sequence[Thruster
         if not isinstance(name, str) or not name:
             raise TypeError(f"environment names must be nonempty text, got {name!r}")
         env[name] = validate.finite(f"environment {name}", value)
+    for t in thrusters:
+        group = t.redundancy_group
+        if group is not None and (not isinstance(group, str) or not group):
+            raise TypeError(f"{t.name}: redundancy_group must be None or nonempty text, "
+                            f"got {group!r}")
     files = [_file_record(path) for path in outputs]
     if len({f["file"] for f in files}) != len(files):
         raise ValueError("output file names must be distinct")
@@ -199,7 +205,7 @@ def run_manifest(points: Iterable[CapabilityPoint], thrusters: Sequence[Thruster
                 "direction_deg": float(t.direction_deg),
                 "reverse_fraction": float(t.reverse_fraction),
                 "forbidden_zones_deg": [[float(a), float(b)] for a, b in t.forbidden_zones_deg],
-                "redundancy_group": t.redundancy_group,
+                "redundancy_group": None if t.redundancy_group is None else str(t.redundancy_group),
             } for t in thrusters],
             "n_sides": int(sides),
             "environment": env,
@@ -221,9 +227,19 @@ def write_run_manifest(path: str | os.PathLike, points: Iterable[CapabilityPoint
     """Write ``run_manifest`` to ``path`` as strict JSON; return ``path``.
 
     Inputs as in ``run_manifest``; ``options`` are its keyword arguments.
+    ``path`` is a text path that is not one of the recorded outputs. The
+    manifest is built, checked and serialised before ``path`` is opened, so
+    a refused input leaves an existing file at ``path`` untouched.
     """
-    manifest = run_manifest(points, thrusters, **options)
+    if not isinstance(path, (str, os.PathLike)) or isinstance(os.fspath(path), bytes):
+        raise TypeError(f"the manifest path must be a text path, got {path!r}")
+    outputs = list(options.pop("outputs", ()))
+    manifest = run_manifest(points, thrusters, outputs=outputs, **options)
+    if os.path.exists(path):
+        for output in outputs:
+            if os.path.samefile(path, output):
+                raise ValueError(f"the manifest path {os.fspath(path)!r} is a recorded output")
+    text = json.dumps(manifest, indent=2, allow_nan=False) + "\n"
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump(manifest, handle, indent=2, allow_nan=False)
-        handle.write("\n")
+        handle.write(text)
     return path

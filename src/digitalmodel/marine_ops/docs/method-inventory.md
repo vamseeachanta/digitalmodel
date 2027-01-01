@@ -30,7 +30,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 20 | 2026-12-27 | Add `alpha_factor.py` (wave alpha factor table selection, #2769); correct the stated total to 25 files and 163 definitions. |
 | 21 | 2026-12-30 | Add the `operation_envelope.py` helpers `_select_alpha`, `_alpha_source` and `_qualification` (the envelope calls the DNV-OS-H101 alpha selector, #6760) and the moved envelope lines; refresh the three `batch_envelope.py` lines that had drifted by one on main; correct the stated total to 166 definitions. |
 | 22 | 2026-12-30 | Refresh definition lines after the marine screening and monitoring corrections. |
-| 23 | 2026-12-31 | Add the `dp_capability_table.py` run manifest `run_manifest`, its writer `write_run_manifest` and helpers `_version` and `_file_record` (#3929), and the moved table lines; correct the stated total to 170 definitions. |
+| 23 | 2026-12-31 | Add the `dp_capability_table.py` run manifest `run_manifest`, its writer `write_run_manifest` and helpers `_version` and `_file_record` (#3929), and the moved table lines; correct the stated total to 170 definitions. The writer refuses a path that is a recorded output and validates the redundancy groups before it opens the path. |
 
 ## Evidence and search scope
 
@@ -169,7 +169,7 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_table.py` | `_version` | 127 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `_file_record` | 134 | DP capability polar | helper | not mapped |
 | `dp_capability_table.py` | `run_manifest` | 145 | DP capability polar | helper | not mapped |
-| `dp_capability_table.py` | `write_run_manifest` | 219 | DP capability polar | wrapper | not mapped |
+| `dp_capability_table.py` | `write_run_manifest` | 225 | DP capability polar | wrapper | not mapped |
 | `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
 | `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
