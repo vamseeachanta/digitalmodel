@@ -1,0 +1,1 @@
+- Added `module_report_tools` to maintain module report revisions, regression checks, charts, refusal tables, HTML ownership and source evidence.
