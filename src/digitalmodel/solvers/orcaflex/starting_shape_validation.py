@@ -49,6 +49,62 @@ class StartingShapeFinding:
     limit: float | None = None
 
 
+# The modular generator checks a single unedited table and rejects competing
+# encodings. Keep its raw-table reader separate from ordered file edits.
+def _finite(value: Any) -> bool:
+    try:
+        return (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and isfinite(value))
+    except OverflowError:
+        return False
+
+
+def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
+    """Read combined YAML headers or parallel arrays, without broadcasting."""
+    candidates = []
+    for key, rows in mapping.items():
+        if not isinstance(key, str) or "," not in key:
+            continue
+        columns = [c.strip() for c in key.split(",")]
+        if not set(required).issubset(columns):
+            continue
+        if len(columns) != len(set(columns)) or not isinstance(rows, list):
+            raise ValueError("Invalid table header or rows")
+        parsed = []
+        for row in rows:
+            if not isinstance(row, list) or len(row) > len(columns):
+                raise ValueError("Invalid table row")
+            item = dict(zip(columns, row))
+            if not set(required).issubset(item):
+                raise ValueError("Table row is missing required columns")
+            parsed.append(item)
+        candidates.append(parsed)
+    if any(column in mapping for column in required):
+        arrays = [mapping.get(column) for column in required]
+        if not all(isinstance(array, list) for array in arrays):
+            raise ValueError("Parallel table columns must all be arrays")
+        if len({len(array) for array in arrays}) != 1:
+            raise ValueError("Parallel table columns have different row counts")
+        parsed = [dict(zip(required, values)) for values in zip(*arrays)]
+        # Preserve optional segmentation and coordinate-frame columns.
+        optional = {
+            ("LineType", "Length"): ("NumberOfSegments", "TargetSegmentLength"),
+            ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"):
+                ("ConnectionzRelativeTo",),
+        }.get(required, ())
+        for column in optional:
+            if column in mapping:
+                values = mapping[column]
+                if not isinstance(values, list) or len(values) != len(parsed):
+                    raise ValueError("Optional column has a different row count")
+                for item, value in zip(parsed, values):
+                    item[column] = value
+        candidates.append(parsed)
+    if len(candidates) > 1:
+        raise ValueError("Ambiguous duplicate table encodings")
+    return candidates[0] if candidates else None
+
+
 _SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
 _SECTIONS = ("LineType", "Length")
 _SEGMENTATION = ("NumberOfSegments", "TargetSegmentLength")
@@ -57,7 +113,7 @@ _OMITTED = object()
 _OPTIONAL = {_SECTIONS: _SEGMENTATION, _CONNECTIONS: ("ConnectionzRelativeTo",)}
 
 
-def _table(line: dict, required: tuple[str, ...]) -> list[dict] | None:
+def _effective_rows(line: dict, required: tuple[str, ...]) -> list[dict] | None:
     """Read one-based column maps, requiring complete, equally sized columns."""
     size = line.get("NumberOfSections") if required == _SECTIONS else None
     if size is None and not any(c in line for c in required):
@@ -316,7 +372,7 @@ def _validate_line(line, si, add):
     """Require at least two XYZ rows of finite YAML numeric scalars."""
     shape_columns = _SHAPE
     try:
-        rows = _table(line, shape_columns)
+        rows = _effective_rows(line, shape_columns)
         if rows is None:
             # Partial shape headers must not masquerade as an absent table.
             partial = any(isinstance(k, str) and k.startswith("StartingShape")
@@ -360,7 +416,7 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
             add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
         return
     try:
-        sections = _table(line, _SECTIONS)
+        sections = _effective_rows(line, _SECTIONS)
         if sections is None:
             raise LookupError("Explicit section lengths and line types are required")
         if not sections or any(not isinstance(s["Length"], (int, float))
@@ -450,7 +506,7 @@ def _validate_endpoints(line, points, add):
     """Compare fixed global endpoints with finite real XYZ coordinates."""
     columns = _CONNECTIONS
     try:
-        connections = _table(line, columns)
+        connections = _effective_rows(line, columns)
         if connections is not None and len(connections) != 2:
             raise ValueError("Exactly two connection rows are required")
     except ValueError as exc:
