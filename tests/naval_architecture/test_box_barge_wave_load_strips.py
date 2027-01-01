@@ -137,3 +137,12 @@ def test_pieces_that_cannot_resolve_the_wave_are_refused():
             UNIFORM, breadth_m=B, depth_m=D, water_density_t_m3=RHO,
             wave_height_m=1.0, wave_length_m=5.0, case="hogging", pieces_per_strip=20,
         )
+
+
+def test_default_pieces_on_a_wave_as_long_as_the_barge_are_accepted():
+    # 99 m / 20 gives 4.950000000000003 m by linspace; the floor is 4.95 m (#9763 review).
+    strips = box_barge_wave_load_strips(
+        (WeightStrip(99.0, 80.0),), breadth_m=B, depth_m=D, water_density_t_m3=RHO,
+        wave_height_m=2.0, wave_length_m=99.0, case="hogging",
+    )
+    assert len(strips) == 20
