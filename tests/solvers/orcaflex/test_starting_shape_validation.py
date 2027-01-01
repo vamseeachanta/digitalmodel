@@ -843,6 +843,53 @@ def test_replaced_sections_discard_deleted_count_until_reassigned(tmp_path):
     assert checks["sections"].status == "PASS" and valid
 
 
+
+INTERIOR_SECTION_YAML = """\
+General:
+  UnitsSystem: SI
+Lines:
+  - Name: L
+    StaticsStep1: User specified
+    StartingShapeX, StartingShapeY, StartingShapeZ:
+      - [0, 0, 0]
+      - [3, 4, 0]
+      - [6, 8, 0]
+      - [9, 12, 0]
+      - [12, 16, 0]
+    LineType, Length, NumberOfSegments:
+      - [pipe, 5, 1]
+      - [pipe, 2, 1]
+      - [pipe, 13, 2]
+    Connection, ConnectionX, ConnectionY, ConnectionZ:
+      - [Fixed, 0, 0, 0]
+      - [Fixed, 12, 16, 0]
+    TargetSegmentLength: [5, ~, 6.5]
+"""
+
+
+def test_interior_section_fails_when_every_placement_fails(tmp_path):
+    # Four 5 m chords sum to the 20 m section total. The 2 m middle section
+    # spans chord two or chord three; both give (5 - 2) / 2 = 150 % error.
+    path = tmp_path / "interior.yml"
+    path.write_text(INTERIOR_SECTION_YAML)
+    result = OrcaFlexYAMLValidator().validate_file(path)
+    checks = {f.check: f for f in result.starting_shapes}
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not result.valid
+    assert checks["sections"].actual == (5 - 2) / 2
+
+
+def test_interior_section_defers_when_one_placement_passes():
+    data = yaml.safe_load(INTERIOR_SECTION_YAML)
+    line = data["Lines"][0]
+    # Chords 5, 2, 5 and 8 m (total 20 m): chord two fits the 2 m section.
+    line[SHAPE] = [[0, 0, 0], [5, 0, 0], [7, 0, 0], [12, 0, 0], [20, 0, 0]]
+    line[SECTIONS][1][2] = np.int32(1)
+    line[CONNECTIONS][1] = ["Fixed", 20, 0, 0]
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "NOT_EVALUATED"
+
 @pytest.mark.parametrize("value", [
     True, np.bool_(False), None, np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
     np.datetime64("2026-12-31"), 1j, "bad", np.int32(1),

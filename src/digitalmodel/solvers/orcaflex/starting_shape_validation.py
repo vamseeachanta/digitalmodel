@@ -509,22 +509,32 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
             if seen_unknown == unknown:
                 offset += extra
             continue
-        span = slice(offset, offset + count)
+        start = offset
         offset += count
-        if extra and 0 < seen_unknown < unknown:
-            # The extra chords could fall on either side of this section.
+        # Between two unknown sections the extra chords could fall on either
+        # side, so every start from the minimum to minimum + extra is feasible.
+        shifts = extra if extra and 0 < seen_unknown < unknown else 0
+        results = []
+        for begin in range(start, start + shifts + 1):
+            span = slice(begin, begin + count)
+            section_length = fsum(chords[span])
+            results.append((
+                abs(section_length - section["Length"]) / section["Length"],
+                _length_status(
+                    section_length, fsum(chord_roundoff[span]) + ulp(section_length),
+                    section["Length"], ulp(section["Length"]),
+                ),
+            ))
+        if shifts and any(status != "FAIL" for _, status in results):
+            # Some feasible placement could pass: defer to the segmentation.
             continue
-        section_length = fsum(chords[span])
-        error = abs(section_length - section["Length"]) / section["Length"]
-        status = _length_status(
-            section_length, fsum(chord_roundoff[span]) + ulp(section_length),
-            section["Length"], ulp(section["Length"]),
-        )
+        error = min(value for value, _ in results)
         # A later overflow must take precedence over a finite mismatch:
         # only a finite geometry finding can be waived for a starting guess.
         if not isfinite(error):
             add("sections", "FAIL", "Section relative error exceeds finite range")
             return
+        status = "FAIL" if shifts else results[0][1]
         if status == "FAIL" and first_error is None:
             first_error = error
         unresolved_precision |= status == "NOT_EVALUATED"
