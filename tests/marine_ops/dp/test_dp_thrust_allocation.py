@@ -581,3 +581,40 @@ def test_scaling_all_weights_preserves_thrust_and_scales_cost(factor):
     # With those rows C and right-hand side d, J = d' (C W^-1 C')^-1 d.
     assert base.cost == pytest.approx(68631.589306, rel=1e-9)
     assert scaled.cost == pytest.approx(factor * base.cost, rel=1e-9, abs=0)
+
+
+@pytest.mark.parametrize("rating_a", [100, 0.6])
+def test_low_surge_with_unequal_weights(rating_a):
+    ts = [Thruster("A", -10, 0, rating_a), Thruster("B", 10, 0, 100),
+          Thruster("C", 20, 0, 100)]
+    weights = np.array([1, 2, 100000], dtype=np.int32)
+    a = allocate_thrust(ts, (1, 0, 0), weights=weights)
+    # Free thrusters share surge in inverse proportion to weight. If A
+    # saturates, only B and C share the balance. Sway is zero throughout.
+    fx_a = min(rating_a, 1 / (1 + 1 / 2 + 1 / 100000))
+    remainder_cost = (1 - fx_a) ** 2 / (1 / 2 + 1 / 100000)
+    assert a.feasible
+    assert a.cost == pytest.approx(fx_a**2 + remainder_cost, rel=1e-9)
+    fx_c = (1 - fx_a) * 2 / (100000 + 2)
+    for name, fx in zip("ABC", (fx_a, 1 - fx_a - fx_c, fx_c)):
+        assert a.thrust_kN[name] == pytest.approx((fx, 0), abs=1e-7)
+
+
+def test_fixed_thruster_uses_own_rating_for_feedback():
+    ts = [Thruster("A", 10, -10, 20, azimuth=False), Thruster("B", 0, 0, 100)]
+    previous = {"A": (10, 0), "B": (0, 50)}
+    demand = (10, 50, 100.0012)
+    for _ in range(2):
+        a = allocate_thrust(ts, demand, previous_kN=previous, max_change_kN=(1, 0))
+        assert a.feasible
+        previous = a.thrust_kN
+    assert abs(previous["A"][1]) <= 20 * 1e-6
+
+
+def test_fixed_thruster_cannot_borrow_perpendicular_tolerance():
+    ts = [Thruster("A", 10, -10, 20, azimuth=False), Thruster("B", 0, 0, 100)]
+    # At most 10 * (10.0001 + 0.00002) = 100.0012 kN m, short of
+    # 100.002 kN m even after allowing 100.002 * 1e-6 kN m yaw error.
+    a = allocate_thrust(ts, (10, 50, 100.002), previous_kN={"A": (10, 0), "B": (0, 50)},
+                        max_change_kN=(1, 0))
+    assert not a.feasible

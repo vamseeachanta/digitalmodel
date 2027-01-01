@@ -178,8 +178,8 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
 | `dp_thrust_allocation.py` | `_rate_rows` | 74 | DP thrust allocation | helper | not mapped |
 | `dp_thrust_allocation.py` | `_least_cost` | 122 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_frank_wolfe` | 263 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 302 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_frank_wolfe` | 275 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 314 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 12 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 17 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 27 | envelope validation and quadrature | helper | not mapped |

@@ -133,10 +133,11 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     solve for z directly with both bounds on every balance row. Only thrust
     and rate limits widen on retries. Return None for infeasibility.
 
-    Scale all weights by their maximum for both optimisers. If SLSQP fails
-    in the last pass, Frank-Wolfe can certify a cost error no greater than
-    ``_LIMIT_RTOL`` times max(1, normalised cost). Solver errors and failure
-    to obtain a certificate within the step budget raise RuntimeError.
+    SLSQP uses coordinates scaled by the square roots of the relative
+    weights. If it fails in the last pass, Frank-Wolfe can certify a cost
+    error of at most ``_LIMIT_RTOL`` times max(1, cost / largest weight).
+    Solver errors or failure to certify within the step budget raise
+    RuntimeError.
     """
     a_ub = validate.finite_values("a_ub", a_ub)
     b_ub = validate.finite_values("b_ub", b_ub)
@@ -166,9 +167,9 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     a_ub, b_ub = a_ub[free_ub], b_ub[free_ub]
     a_eq, b_eq, eq_tol = a_eq[free_eq], b_eq[free_eq], eq_tol[free_eq]
 
-    # A common positive divisor preserves the minimiser. Keep the original
-    # weights in allocate_thrust for comparing wedges and reporting the cost.
-    cost_w = cost_w / cost_w.max()
+    # Take roots before dividing to avoid underflow in the weight ratio.
+    root = np.sqrt(cost_w)
+    root /= root.min()
     _, s, vt = np.linalg.svd(a_eq)
     rank = int(np.sum(s > s.max(initial=0.0) * max(a_eq.shape) * np.finfo(float).eps))
     inverse = np.linalg.pinv(a_eq)
@@ -203,8 +204,13 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
             objective = np.zeros(basis.shape[1])
             bounds = (None, None)
 
-        w_y = basis.T * cost_w  # cost in y: (z0 + N y)' W (z0 + N y)
-        hess, grad0 = w_y @ basis, w_y @ z0
+        # Factor diag(root) @ basis = Q R. For q = R y the cost divided
+        # by the smallest weight is ||q + Q' diag(root) z0||^2 plus a
+        # constant. Cheap directions stay visible to SLSQP's absolute
+        # stopping test even with a very expensive thruster.
+        orthogonal, transform = np.linalg.qr(root[:, None] * basis)
+        offset = orthogonal.T @ (root * z0)
+        a_q = np.linalg.solve(transform.T, a_y.T).T
         start = None
         message = ""
         for margin in (0.0, *_RELAX):
@@ -227,18 +233,19 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
                 guard = np.clip(slack / 2, 0, _LP_OPTIONS["primal_feasibility_tolerance"])
                 rhs[b_ub.size:] += np.tile(eq_tol - guard, 2)
             if start is None:
-                start = y_lp
+                start = transform @ y_lp
             # Include any HiGHS residual on limit rows only.
             rhs[:b_ub.size] = np.maximum(rhs[:b_ub.size], a_y[:b_ub.size] @ y_lp)
             constraints = []
             if rhs.size:
-                constraints.append({"type": "ineq", "fun": lambda y: rhs - a_y @ y,
-                                    "jac": lambda y: -a_y})
-            res = minimize(lambda y: float(y @ hess @ y + 2.0 * grad0 @ y), start,
-                           jac=lambda y: 2.0 * (hess @ y + grad0), method="SLSQP",
+                constraints.append({"type": "ineq", "fun": lambda q: rhs - a_q @ q,
+                                    "jac": lambda q: -a_q})
+            res = minimize(lambda q: float((q + offset) @ (q + offset)), start,
+                           jac=lambda q: 2.0 * (q + offset), method="SLSQP",
                            constraints=constraints, options={"ftol": 1e-14, "maxiter": 500})
+            y_qp = np.linalg.solve(transform, res.x)
             if res.success:
-                z = z0 + basis @ res.x
+                z = z0 + basis @ y_qp
                 if (np.all(a_ub @ z - b_ub <= _LIMIT_RTOL)
                         and np.all(np.abs(a_eq @ z - b_eq) <= eq_tol)):
                     return z
@@ -246,7 +253,12 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
             else:
                 message = res.message
             if margin == _RELAX[-1]:
-                y = _frank_wolfe(y_lp, res.x, a_y, rhs, hess, grad0, float(z0 @ (cost_w * z0)))
+                # The gap certificate uses the original LP coordinates
+                # and weights normalised by the largest weight.
+                weights = cost_w / cost_w.max()
+                w_y = basis.T * weights
+                y = _frank_wolfe(y_lp, y_qp, a_y, rhs, w_y @ basis, w_y @ z0,
+                                 float(z0 @ (weights * z0)))
                 if y is None:
                     message = f"{message}; Frank-Wolfe gap above tolerance"
                     continue
@@ -327,8 +339,10 @@ def allocate_thrust(
 
     ``feasible`` means the force balance (Fx, Fy) and each limit hold within
     ``_LIMIT_RTOL`` times the largest thrust limit (1e-4 kN for 100 kN), and
-    the moment balance within ``_BALANCE_RTOL`` times the largest absolute
-    demand component or thrust limit. The solver prefers exact balance.
+    each fixed thruster's perpendicular force is within ``_LIMIT_RTOL`` times
+    its own rating. The moment balance is within ``_BALANCE_RTOL`` times the
+    largest absolute demand component or thrust limit. The solver prefers
+    exact balance.
     If that fails it can use each row's tolerance together with the limits.
     A feasible linear program supplies a starting point. If SLSQP fails
     and Frank-Wolfe cannot certify the cost within its step budget,
@@ -379,6 +393,8 @@ def allocate_thrust(
     # moment row uses the largest demand component or thrust limit.
     eq_tol = np.full(3 + sum(not t.azimuth for t in thrusters), _LIMIT_RTOL)
     eq_tol[2] = _BALANCE_RTOL * max(1.0, float(np.max(np.abs(tau))) / scale)
+    # Match the previous-thrust check in _rate_rows, in _program row order.
+    eq_tol[3:] = [_LIMIT_RTOL * t.max_thrust_kN / scale for t in thrusters if not t.azimuth]
     cost_w = np.repeat(w, 2)
     zero = np.zeros(3)
     best: tuple[float, np.ndarray] | None = None
