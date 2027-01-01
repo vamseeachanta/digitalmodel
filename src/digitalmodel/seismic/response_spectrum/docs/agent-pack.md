@@ -271,7 +271,7 @@ Each item is proposed to the engineering calculations quality role for dispositi
 | Item | Gap or qualification limit | Tracking |
 | --- | --- | --- |
 | O1 | Section-2 UNVERIFIED axis, origin and polarity; strict settings schema, numeric conversion, baseline defaults, filter enable/band/order/clipping and SI preflight negative tests; sweep S01–S20 | issue pending (1) |
-| O2 | Section-3 UNVERIFIED external engineering benchmark/standard qualification; 0 validated examples; this route supplies no SDOF spectra, intensity measures or engineering acceptance criterion | #1182 |
+| O2 | Section-3 UNVERIFIED external engineering benchmark/standard qualification; 0 validated examples; the route reports raw-record PGA. SDOF spectra, additional intensity measures and engineering acceptance criteria remain outside its scope. | #1182 |
 | O3 | Report ledger origin/confidence, missing processing metadata and result mutation consistency | #2313; issue pending (2) |
 | O4 | Output-directory/stem/collision/schema qualification, external basename disclosure, absolute returned paths and CSV precision; sweep boundary gaps | issue pending (3) |
 | O5 | Historical map has no in-package rows; add section-3 families and evaluate section-9 alternative integration implementations | issue pending (4) |

@@ -74,6 +74,27 @@ def _edit(directory, index, key, value):
     path.write_text(json.dumps(document), encoding="utf-8")
 
 
+@pytest.mark.parametrize("index, temperature", [(29, 50), (0, 1.5)])
+def test_table_3_refuses_temperatures_outside_its_grid(tmp_path, index, temperature):
+    directory = _copy(tmp_path)
+    _edit(directory, index, "temperature_c", temperature)
+    with pytest.raises(CatalogueValidationError, match="temperature_c"):
+        load_seawater_properties(directory)
+
+
+@pytest.mark.parametrize("table", ["Table 3", "Appendix B"])
+def test_uniform_salinity_must_be_standard_for_temperature_tables(tmp_path, table):
+    path = _copy(tmp_path) / "data.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    ids = {row["id"] for row in load_seawater_properties(CATALOGUE, table=table)}
+    for row in document["records"]:
+        if row["id"] in ids:
+            row["absolute_salinity_g_kg"] = 42.0
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="salinity"):
+        load_seawater_properties(path.parent, table=table)
+
+
 def test_kinematic_viscosity_must_equal_mu_over_rho_to_print_rounding(tmp_path):
     directory = _copy(tmp_path)
     # 15 degC: nu = 1.1892e-6; 1.1900e-6 x 1026.021 differs from mu by 9.7e-7 Pa s.
