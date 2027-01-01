@@ -118,3 +118,66 @@ def test_nan_cell_in_ndarray_refused():
 def test_empty_bins_still_refused_as_no_occurrences():
     with pytest.raises(ValueError, match="no occurrences"):
         ScatterDiagram(hs_bins=[]).total_probability_below(1.5)
+
+
+# Second read of #6714: inputs the cell and limit checks let through.
+# Base case COUNTS on [1, 2] x [6, 8]: 15 / 23 = 0.6522 at Hs <= 1.5 m.
+
+
+@pytest.mark.parametrize(
+    "cell",
+    [
+        np.timedelta64(1),  # np.signedinteger subclass; float() gave 1.0
+        np.datetime64("2026-01-01"),
+        "3",  # text; float() parsed it as 3.0
+        np.array(True, dtype=object),  # 0-d object bool read as 1.0
+    ],
+    ids=["timedelta64", "datetime64", "text", "0d-object-bool"],
+)
+def test_time_text_or_hidden_bool_cell_refused(cell):
+    with pytest.raises(ValidationError):
+        _scatter([[cell, 3], [1, 7]])
+    sd = _scatter(COUNTS)
+    sd.occurrences = [[cell, 3], [1, 7]]
+    with pytest.raises(ValueError):
+        sd.total_probability_below(1.5)
+
+
+@pytest.mark.parametrize(
+    "limit", [True, np.bool_(True), np.timedelta64(2), None, "1.5", 1.5 + 0j]
+)
+def test_non_real_hs_limit_refused(limit):
+    with pytest.raises((TypeError, ValueError)):
+        _scatter(COUNTS).total_probability_below(limit)
+
+
+@pytest.mark.parametrize("limit", [True, np.timedelta64(6), "6", math.nan])
+def test_non_real_tp_limit_refused(limit):
+    with pytest.raises((TypeError, ValueError)):
+        _scatter(COUNTS).total_probability_below(2.0, limit)
+
+
+def test_numpy_scalar_limits_accepted():
+    # Tp <= 6 s at Hs <= 2 m: (12 + 1) / 23 = 0.565217 -> 0.5652.
+    sd = _scatter(COUNTS)
+    assert sd.total_probability_below(np.int32(1)) == 0.6522
+    assert sd.total_probability_below(np.float32(2.0), np.int64(6)) == 0.5652
+    assert sd.total_probability_below(math.inf) == 1.0
+    assert sd.total_probability_below(-math.inf) == 0.0
+
+
+@pytest.mark.parametrize(
+    "bins",
+    [
+        {"hs_bins": [math.nan, 2.0]},
+        {"tp_bins": [math.nan, 8.0]},
+        {"hs_bins": [1.0, math.inf]},
+        {"hs_bins": [True, 2.0]},
+        {"tp_bins": [6.0, np.timedelta64(8)]},
+    ],
+    ids=["nan-hs", "nan-tp", "inf-hs", "bool-hs", "timedelta-tp"],
+)
+def test_non_finite_or_non_real_bin_edge_refused(bins):
+    kwargs = {"hs_bins": HS_BINS, "tp_bins": TP_BINS, "occurrences": COUNTS, **bins}
+    with pytest.raises(ValidationError):
+        ScatterDiagram(**kwargs)

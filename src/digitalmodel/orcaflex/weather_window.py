@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -43,6 +44,12 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("hs_bins", "tp_bins", mode="before")
+    @classmethod
+    def _refuse_bad_edges(cls, value, info):
+        """Refuse a NaN, infinite, boolean, time, text or complex bin edge."""
+        return validate.finite_values(info.field_name, value).tolist()
 
     @field_validator("occurrences", mode="before")
     @classmethod
@@ -105,8 +112,11 @@ class ScatterDiagram(BaseModel):
         """Calculate total probability of sea states below thresholds.
 
         Args:
-            hs_limit: Maximum significant wave height (m).
-            tp_limit: Maximum peak period (s). If None, no Tp limit.
+            hs_limit: Maximum significant wave height (m): a real scalar
+                (Python or NumPy integer or float, or a 0-d numeric array);
+                +/-inf are accepted and give 1 or 0.
+            tp_limit: Maximum peak period (s), same domain, or None for no
+                Tp limit.
 
         Occurrences may be counts or probabilities: the operable sum is divided
         by the sum of all cells, so the result is a share of that total (#6408).
@@ -117,14 +127,20 @@ class ScatterDiagram(BaseModel):
             Total probability (0-1), rounded to 4 decimals.
 
         Raises:
+            TypeError: ``hs_limit`` or ``tp_limit`` is not a real scalar
+                (a bool, np.bool_, timedelta64, datetime, text, complex or
+                None ``hs_limit``).
             ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
-                NaN, infinite or negative; the scatter shape does not match
-                the bins; or the cells sum to zero.
+                a time value, text, complex, NaN, infinite or negative; the
+                scatter shape does not match the bins; or the cells sum to zero.
         """
+        hs_limit = validate.real("hs_limit", hs_limit)
         if math.isnan(hs_limit):
             raise ValueError("hs_limit must not be NaN")
-        if tp_limit is not None and math.isnan(tp_limit):
-            raise ValueError("tp_limit must not be NaN")
+        if tp_limit is not None:
+            tp_limit = validate.real("tp_limit", tp_limit)
+            if math.isnan(tp_limit):
+                raise ValueError("tp_limit must not be NaN")
         if self.occurrences is not None:
             # Repeated here to cover assignment after construction.
             _check_cells(self.occurrences)
@@ -184,6 +200,20 @@ def _check_cells(rows) -> None:
                     "scatter occurrences must be finite and non-negative, got "
                     f"{cell!r}"
                 )
+        # The shared check also refuses what float() reads silently: a
+        # timedelta64 or datetime64 cell, text such as "3", and a 0-d object
+        # array holding a bool.
+        validate.non_negative_values("scatter occurrences", _unwrap(row))
+
+
+def _unwrap(row):
+    """Replace each 0-d array cell by its element, so a hidden bool shows."""
+    if isinstance(row, np.ndarray):
+        return row
+    return [
+        cell[()] if isinstance(cell, np.ndarray) and cell.ndim == 0 else cell
+        for cell in row
+    ]
 
 
 def _check_shape(rows, n_hs: int, n_tp: int) -> None:
