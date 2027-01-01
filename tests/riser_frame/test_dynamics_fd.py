@@ -818,6 +818,7 @@ def test_r2_5_default_fatigue_grid_is_converged_within_one_percent():
     assert res.drag_all_converged and res.grid_converged
     assert res.grid_rel_change <= fd.DEFAULT_FATIGUE_GRID_REL_TOL
     assert res.grid_points > fd.default_wave_frequencies(model).size
+    assert ref.damage_per_year_by_node[td] == pytest.approx(0.00012045703, rel=1e-5)
     err = abs(res.damage_per_year_by_node[td] / ref.damage_per_year_by_node[td] - 1.0)
     assert err < 0.01, f"default-grid damage differs by {err:.3%} from the 2001-point grid"
     fixed = fd.scatter_fatigue_damage(model, cell, node_indices=[td], max_grid_refinements=0)
@@ -1156,14 +1157,16 @@ def test_r5_1_scr_scatter_uses_independent_drag_for_every_period(warm_rao):
     scatter = fd.WaveScatterTable("17", [1.75, 2.25], np.arange(6., 15., .5),
                                   np.ones((1, 17), dtype=np.int32))
     result = fd.run_dynamic_case("scr", "operating", rao=warm_rao, scatter=scatter,
-                                 design_life_years=np.int32(6))
+                                 design_life_years=np.int32(6), dff=1, scf=1, factors={CF_OPERATING: 1})
     td = next(row for row in result.rows if row.station == "touchdown")
     assert result.fatigue.grid_converged and result.fatigue.drag_all_converged
     assert result.fatigue.cells_evaluated == 17
+    assert td.static_status == "pass" and td.value("viv_fatigue_damage") is None
     assert td.status == "fail", td.values["wave_fatigue_damage"]
     # Pivoted 17-cell reference with 1,001 uniform points on [0.15, 3.2] rad/s plus RAO knots.
     annual = result.fatigue.damage_per_year_by_node[0]
-    assert annual == pytest.approx(0.1760693205, rel=0.001)
+    assert annual == pytest.approx(0.1760693206, rel=0.001)
+    assert annual == pytest.approx(0.176221622, rel=1e-5)
     assert td.values["wave_fatigue_damage"] == pytest.approx(6 * annual)
 
 
@@ -1172,13 +1175,15 @@ def test_r5_2_slwr_strength_requires_resolved_touchdown_mesh(warm_rao):
     for count in (16, np.int32(239)):
         with pytest.raises(ValueError, match="n_elements.*240"):
             fd.run_dynamic_case("slwr", "operating", n_elements=count, **options)
-    result = fd.run_dynamic_case("slwr", "operating", n_elements=np.int32(240), **options)
-    td = next(row for row in result.rows if row.station == "touchdown")
-    assert td.static_status == td.status == "fail"
-    # The doubled mesh gives 69,375.59 Nm and 138.153 MPa. Allowable = 134.4 MPa.
-    assert td.values["bending_moment_nm"] == pytest.approx(69375.59, rel=0.001)
-    assert td.values["von_mises_pa"] == pytest.approx(138.153e6, rel=0.001)
-    assert td.values["von_mises_utilisation"] == pytest.approx(138.153 / (448 * 2 / 3 * 0.45), rel=0.001)
+    # Operating allowable in MPa. Check the decision on the minimum and doubled meshes.
+    allowable = 448 * 2 / 3 * 0.45
+    for count, moment, stress in ((np.int32(240), 69395.95, 138.166), (480, 69375.59, 138.153)):
+        result = fd.run_dynamic_case("slwr", "operating", n_elements=count, **options)
+        td = next(row for row in result.rows if row.station == "touchdown")
+        assert td.static_status == td.status == "fail"
+        assert td.values["bending_moment_nm"] == pytest.approx(moment, rel=1e-5)
+        assert td.values["von_mises_pa"] == pytest.approx(stress * 1e6, rel=1e-5)
+        assert td.values["von_mises_utilisation"] == pytest.approx(stress / allowable, rel=1e-5)
 
 
 def test_r5_3_scr_fatigue_convergence_depends_on_station_selection():
@@ -1190,7 +1195,9 @@ def test_r5_3_scr_fatigue_convergence_depends_on_station_selection():
     assert both.grid_points == td.grid_points == 2849
     assert not both.grid_converged and td.grid_converged
     assert both.grid_rel_change == pytest.approx(0.018517, rel=0.001)
+    assert set(both.damage_per_year_by_node) == {0, 80}
     assert both.range_rel_change == pytest.approx(0.007108, rel=0.001)
+    assert td.range_rel_change == pytest.approx(0.007108, rel=0.001)
     assert td.grid_rel_change == pytest.approx(0.0008287, rel=0.001)
     assert both.damage_per_year_by_node[0] == pytest.approx(td.damage_per_year_by_node[0])
     assert td.damage_per_year_by_node[0] == pytest.approx(0.00012047242, rel=1e-5)

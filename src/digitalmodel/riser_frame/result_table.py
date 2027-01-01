@@ -6,9 +6,10 @@ computed. A missing number is never written as zero and never counts as a pass:
 * ``static_status`` is ``fail`` when any computed strength ratio exceeds 1,
   ``pass`` only when every strength check the adapter requires is computed and
   at most 1, else ``not computed``;
-* ``status`` (overall) is ``fail`` on a static fail, ``pass`` only when the
-  static row passes and both fatigue damages are computed and at most 1, else
-  ``not computed``.
+* ``status`` (overall) is ``fail`` when strength fails or either computed
+  fatigue damage exceeds 1, even if the other damage is missing. It is
+  ``pass`` only when strength passes and both fatigue damages are computed
+  and at most 1. Otherwise it is ``not computed``.
 """
 from __future__ import annotations
 
