@@ -1083,7 +1083,13 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
-    """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
+    """Write a case from ``expand_cases`` as a ``ProjectInputSpec`` (m, te, kN).
+
+    For each riser line type, OD and axial drag diameter must be positive
+    finite reals. Axial Cd and Ca must be non-negative finite reals. Stress
+    diameters default independently to the pipe diameters when null and
+    must be finite with 0 <= ID < OD. Other fields follow the catalogue.
+    """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
     if "clamp_buoy" in geometry:
@@ -1095,7 +1101,13 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     names = {name: f"lt{index}" for index, name in enumerate(materials["line_types"], 1)}
     line_types = []
     for name, props in materials["line_types"].items():
-        od = props["outer_diameter_m"]
+        od = validate.positive(f"{name} outer diameter", props.get("outer_diameter_m"))
+        axial_d = validate.positive(
+            f"{name} axial drag diameter", props.get("axial_drag_diameter_m"))
+        axial_cd = validate.non_negative(
+            f"{name} axial Cd", props.get("axial_drag_coefficient"))
+        axial_ca = validate.non_negative(
+            f"{name} axial Ca", props.get("axial_added_mass_coefficient"))
         # OrcaFlex takes a null stress diameter as the line's own OD or ID, so
         # resolve each one on its own and require a positive wall area.
         stress_od = validate.positive(
@@ -1119,9 +1131,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "poisson_ratio": 0.5,
             "drag_coefficient": props["normal_drag_coefficient"] * props["drag_diameter_m"] / od,
             "added_mass_coefficient": props["normal_added_mass_coefficient"],
-            "axial_drag_coefficient": (
-                props["axial_drag_coefficient"] * props["axial_drag_diameter_m"] / od),
-            "axial_added_mass_coefficient": props["axial_added_mass_coefficient"],
+            "axial_drag_coefficient": axial_cd * axial_d / od,
+            "axial_added_mass_coefficient": axial_ca,
             "stress_od": props["stress_od_m"],
             "stress_id": props["stress_id_m"],
             "seabed_lateral_friction": soil["lateral_friction"],

@@ -156,15 +156,50 @@ def test_float_wall_stress(lazy_wave_floats):
     assert 4 / (math.pi * (od**2 - bore**2)) == pytest.approx(20.55755)
 
 
-def _floats_case(rows, **stress):
+def _floats_case(rows, **overrides):
     case, = expand_cases([rows[1]], waves=WAVES[:1], vessel_offsets_m=[0])
     props = case["materials"]["line_types"]['10"+Floats']
     # Float OD 0.8073851720213842 m, bore 0.254 m, stress OD/ID 0.3556/0.254 m.
     assert props["outer_diameter_m"] == pytest.approx(0.8073851720213842)
     assert props["inner_diameter_m"] == 0.254
     assert (props["stress_od_m"], props["stress_id_m"]) == (0.3556, 0.254)
-    props.update(stress)
+    props.update(overrides)
     return case
+
+
+@pytest.mark.parametrize("field, label", [
+    ("axial_drag_diameter_m", "axial drag diameter"),
+    ("outer_diameter_m", "outer diameter"),
+])
+@pytest.mark.parametrize("value", [
+    0.0, -1, float("nan"), float("inf"), None, True, np.bool_(True), np.ma.masked,
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j, "bad",
+])
+def test_invalid_drag_scaling_diameter_is_refused(rows, field, label, value):
+    case = _floats_case(rows, **{field: value})
+    with pytest.raises((TypeError, ValueError), match=label):
+        to_modular_spec(case)
+
+
+def test_missing_axial_drag_diameter_column_is_refused(rows):
+    case = _floats_case(rows)
+    for props in case["materials"]["line_types"].values():
+        del props["axial_drag_diameter_m"]
+    with pytest.raises(TypeError, match="axial drag diameter"):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("field", ["axial_drag_coefficient", "axial_added_mass_coefficient"])
+@pytest.mark.parametrize("value", [-1, float("nan"), np.bool_(False), np.timedelta64(1, "s")])
+def test_invalid_axial_coefficients_are_refused(rows, field, value):
+    with pytest.raises((TypeError, ValueError), match="axial"):
+        to_modular_spec(_floats_case(rows, **{field: value}))
+
+
+def test_zero_axial_cd_with_positive_diameter_is_kept(rows):
+    case = _floats_case(rows, axial_drag_diameter_m=np.int32(1), axial_drag_coefficient=0.0)
+    types = to_modular_spec(case)["riser"]["line_types"]
+    assert next(lt for lt in types if lt["name"] == "lt2")["axial_drag_coefficient"] == 0.0
 
 
 @pytest.mark.parametrize("stress_od, stress_id", [
