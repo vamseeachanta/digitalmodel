@@ -34,9 +34,9 @@ logger = logging.getLogger(__name__)
 
 @click.command()
 @click.option('--pattern', '-p',
-              default='*.yml',
-              show_default=True,
-              help='File pattern to match (e.g., "*.yml", "fsts_*.dat")')
+              default=None,
+              help='File pattern to match (e.g., "*.yml", "fsts_*.dat"); '
+                   'default: the configuration file value, else *.yml')
 @click.option('--input-dir', '-i',
               type=click.Path(exists=False),
               help='Input directory containing models')
@@ -50,16 +50,15 @@ logger = logging.getLogger(__name__)
               type=click.Path(exists=True),
               help='Configuration file (YAML)')
 @click.option('--recursive', '-r',
-              is_flag=True,
-              help='Search directories recursively')
+              is_flag=True, default=None,
+              help='Search directories recursively; default: the configuration file value, else off')
 @click.option('--parallel/--sequential',
-              default=True,
-              help='Enable/disable parallel processing')
+              default=None,
+              help='Enable/disable parallel processing; default: the configuration file value, else parallel')
 @click.option('--workers', '-w',
               type=int,
-              default=30,
-              show_default=True,
-              help='Maximum number of parallel workers')
+              default=None,
+              help='Maximum number of parallel workers; default: the configuration file value, else 30')
 @click.option('--mock',
               is_flag=True,
               help='Run in mock mode (no OrcaFlex license required)')
@@ -83,14 +82,14 @@ logger = logging.getLogger(__name__)
               is_flag=True,
               help='Run in test mode (process first 3 files only)')
 @click.version_option(version='1.0.0')
-def main(pattern: str,
+def main(pattern: Optional[str],
          input_dir: Optional[str],
          output_dir: Optional[str],
          models: tuple,
          config: Optional[str],
-         recursive: bool,
-         parallel: bool,
-         workers: int,
+         recursive: Optional[bool],
+         parallel: Optional[bool],
+         workers: Optional[int],
          mock: bool,
          exclude: tuple,
          verbose: bool,

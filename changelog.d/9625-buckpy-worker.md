@@ -1,0 +1,1 @@
+- Add an optional BuckPy worker for seeded lateral buckling runs from a local workbook.

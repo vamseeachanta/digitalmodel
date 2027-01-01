@@ -54,8 +54,12 @@ at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
-reflection and zero layer values. The other geotechnical modules are not
-worked yet.
+reflection and zero layer values. Revision AF refuses Decimal and
+out-of-range pile layer values in `axial_capacity`, naming the layer, and caps alpha for a subnormal
+Su (#9586). Revision AG refuses an F3 layer given as a dict or set and
+names the F8 layer when `sand_parameters` is empty, incomplete or not a
+mapping (a missing set was already named in AF). Computed
+capacities are unchanged. The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 
