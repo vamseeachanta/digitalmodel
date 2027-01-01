@@ -21,8 +21,9 @@ MODULES = ("conventions.py", "models.py", "rao_adapter.py", "reconstruct.py",
 DROPOUT_SCOPE = (
     "In the inclination example, the roll dropout at 1 s leaves measured status GO "
     "because the latest governing value is finite and within caution (2 deg against 3 deg). "
-    "A heave dropout at 3 s makes the endpoint velocity at 4 s undefined (NO_GO), "
-    "even with finite heave at 4 s. Forecast mode gives NO_GO for any non-finite governing value. "
+    "A heave dropout at 3 s makes the measured endpoint velocity at 4 s undefined (NO_GO), "
+    "even with finite heave at 4 s. For forecast velocity, non-finite heave raises ValueError before classification. "
+    "If any non-finite governing value reaches forecast classification, the current state is NO_GO. "
     "The heave dropout alone leaves the inclination forecast GO for zero roll and pitch."
 )
 CHANGES = [{

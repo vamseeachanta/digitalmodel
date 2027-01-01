@@ -50,7 +50,10 @@ window, synthetic x forces of 98, 102, 100 and 102 N give means of 100 and
 
 Every evaluated history must meet the inclusive 1% limit. Any exceedance
 gives `false`. Otherwise missing, short, ambiguous, invalid or zero-baseline
-data gives `null`. A `true` result checks mean drift only. It cannot establish
+data gives `null`. If the latest force file has a malformed or truncated gzip
+stream, the summary names that file and reports an invalid history. The
+inventory continues with other cases without falling back to an older restart.
+A `true` result checks mean drift only. It cannot establish
 physical accuracy or rule out oscillations.
 
 Screening result. Verify with a qualified engineer before use.

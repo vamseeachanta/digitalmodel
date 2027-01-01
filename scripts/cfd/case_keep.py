@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import stat
+import zlib
 from collections import Counter, deque
 from contextlib import nullcontext
 from pathlib import Path
@@ -126,8 +127,19 @@ def finite(token):
     return number
 
 
-def force_screen(source, path, window, limit_pct):
-    """Use the norm of the change of vector means, with the older mean as base."""
+def force_screen(source: Path, path: Path, window, limit_pct):
+    """Read a force file at source, reporting its case-relative path.
+
+    Compare adjacent means over a positive whole sample count against a
+    finite nonnegative drift limit in percent. Invalid data gives no verdict.
+    """
+    if not isinstance(source, Path) or not isinstance(path, Path):
+        raise TypeError("source and path must be Path objects")
+    count = validate.positive("window", window)
+    if not count.is_integer():
+        raise ValueError(f"window must be a whole number of samples, got {window!r}")
+    window = int(count)
+    limit_pct = validate.non_negative("limit_pct", limit_pct)
     result = {"source": path.as_posix(), "converged": None, "samples": 0}
     tail = deque(maxlen=2 * window)
     last = -math.inf
@@ -178,7 +190,7 @@ def force_screen(source, path, window, limit_pct):
             return dict(result, reason="zero previous mean")
         drift = finite(100 * math.dist(older, newer) / finite(base))
         return dict(result, drift_pct=drift, converged=drift <= limit_pct)
-    except (ValueError, OverflowError) as exc:
+    except (ValueError, OverflowError, gzip.BadGzipFile, EOFError, zlib.error) as exc:
         return dict(result, reason=f"invalid history: {exc}")
 
 

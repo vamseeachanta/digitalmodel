@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scripts.cfd.case_keep import compare, keep
+from scripts.cfd.case_keep import WINDOW, compare, force_screen, keep
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 HISTORY = "postProcessing/body/0/force.dat"
@@ -290,6 +290,55 @@ def test_restart_suffix_selects_latest_force(case, suffix):
     result = keep(case, window=1)
     assert result["histories"][0]["drift_pct"] == 20
     assert result["converged"] is False
+
+
+@pytest.mark.parametrize("damage", ["header", "trailer", "deflate"])
+def test_damaged_restart_keeps_healthy_sibling_in_inventory(tmp_path, damage):
+    broken, healthy = tmp_path / "broken", tmp_path / "healthy"
+    folder = "postProcessing/body/0.5"
+    stable = "".join(f"{i} 100 0 0\n" for i in range(2 * WINDOW))
+    for root in (broken, healthy):
+        put(root, "system/controlDict", "application simpleFoam;")
+        put(root, f"{folder}/force.dat", stable)
+
+    source = f"{folder}/force_0.5.dat.gz"
+    data = gzip.compress(b"0.5 100 0 0\n0.6 120 0 0\n")
+    damaged = {
+        "header": b"bad gzip",
+        "trailer": data[:-4],
+        "deflate": data[:10] + b"\x07" + data[11:],  # reserved block type
+    }
+    put(broken, source, damaged[damage])
+    preview = json.loads(
+        cli("cfd/case_keep.py", "keep", broken, "--dry-run", "--window", 1)
+    )
+    (history,) = preview["histories"]
+    assert history["source"] == source
+    assert history["reason"].startswith("invalid history")
+    assert history["converged"] is preview["converged"] is None
+    assert "drift_pct" not in history
+
+    rows = cli("reusable/case_keep.py", tmp_path, broken, healthy).splitlines()
+    assert any("| `broken` |" in row and "| not evaluated |" in row for row in rows)
+    assert any("| `healthy` |" in row and "| 0 | yes |" in row for row in rows)
+
+
+def test_force_screen_checks_each_argument(case):
+    source, path = case / HISTORY, Path(HISTORY)
+    for bad in (
+        True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"), datetime.timedelta(days=1), 1j, "bad",
+    ):
+        for index in range(4):
+            args = [source, path, 2, 1]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                force_screen(*args)
+    for window, limit in ((0, 1), (1.5, 1), (1, -1)):
+        with pytest.raises(ValueError):
+            force_screen(source, path, window, limit)
+    row = force_screen(source, path, np.int32(2), np.int32(1))
+    assert row["converged"] is True
 
 
 def test_separate_force_header_requires_total_columns(case):

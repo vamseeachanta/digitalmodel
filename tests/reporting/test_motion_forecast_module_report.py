@@ -523,6 +523,7 @@ def test_dropout_scope_depends_on_governing_quantity():
     for name in ("README.md", "index.html", "changes.json"):
         text = (REPORT / name).read_text(encoding="utf-8")
         assert "latest governing value" in text
+        assert "non-finite heave raises ValueError before classification" in text
         assert "non-finite governing value" in text
         assert "heave dropout at 3 s" in text
 
