@@ -113,6 +113,61 @@ def test_mutable_geometry():
     assert onset(inp, f).screening_flags().cf_viv_onset
 
 
+@pytest.mark.parametrize("field,invalid", [
+    ("e_modulus_pa", math.inf), ("od_m", True), ("wt_m", np.bool_(True)),
+    ("steel_density_kgm3", math.nan), ("content_density_kgm3", None),
+    ("water_density_kgm3", np.ma.masked_all((3, 1))),
+    ("span_length_m", np.timedelta64(20, "s")), ("od_m", np.ma.masked),
+    ("effective_axial_force_N", np.datetime64("2000-01-01")),
+    ("effective_axial_force_N", 1j), ("concrete_stiffness_factor", "bad"),
+    ("wt_m", .15), ("bc", "pinned-pinned"),
+])
+@pytest.mark.parametrize("interface", [
+    "_bending_stiffness", "critical_compressive_load_N",
+    "is_axially_stable", "require_axial_stability",
+])
+def test_axial_stability_rechecks_changed_pipe(interface, field, invalid):
+    inp = PipeSpanInput(.30, .015, 20, effective_axial_force_N=-750000)
+    beam = SpanNaturalFrequency(inp)
+    assert not beam.is_axially_stable
+    setattr(inp, field, invalid)
+    with pytest.raises(ValueError, match=field):
+        result = getattr(beam, interface)
+        if callable(result):
+            result()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("concrete_stiffness_factor", 1e308), ("span_length_m", 1e-200), ("od_m", 1e100),
+])
+def test_axial_stability_rejects_unrepresentable_euler_load(field, value):
+    inp = pipe(effective_axial_force_N=-750000)
+    beam = SpanNaturalFrequency(inp)
+    setattr(inp, field, value)
+    with pytest.raises(ValueError, match="critical_compressive_load_N"):
+        beam.require_axial_stability()
+
+
+def test_axial_stability_follows_valid_length_changes():
+    inp = PipeSpanInput(.30, .015, np.int32(20), effective_axial_force_N=np.int32(-750000))
+    beam = SpanNaturalFrequency(inp)
+    # Pinned Euler column, Pcr L² = pi² EI. The bore is .30 - 2 * .015 = .27 m.
+    pcr_l2 = math.pi**3 * 207e9 * (.30**4 - .27**4) / 64
+    assert beam.critical_compressive_load_N == pytest.approx(pcr_l2 / 20**2)
+    assert beam.is_axially_stable is False
+    inp.span_length_m = np.int32(10)
+    assert beam.critical_compressive_load_N == pytest.approx(pcr_l2 / 10**2)
+    assert beam.is_axially_stable is True
+    beam.require_axial_stability()
+    # Squaring a zero-dimensional int32 without promotion wraps to 605032704.
+    inp.span_length_m = np.array(70000, dtype=np.int32)
+    assert beam.critical_compressive_load_N == pytest.approx(pcr_l2 / 70000**2)
+    # Scaling every length by 1000 scales I by 1000**4 and Pcr by 1000**2.
+    inp.od_m, inp.wt_m = np.array(300, dtype=np.int32), np.int32(15)
+    inp.span_length_m = np.int32(20000)
+    assert beam.critical_compressive_load_N == pytest.approx(pcr_l2 / 20**2 * 1000**2)
+
+
 def test_support_string():
     with pytest.raises(ValueError, match="bc"):
         SpanVIVAmplitude(pipe(bc="fixed-fixed"), .4, 1, 1, 28304627, 229.411).stress_from_amplitude(.1, 1)

@@ -162,9 +162,11 @@ class SpanNaturalFrequency:
     # ------------------------------------------------------------------
 
     def _bending_stiffness(self) -> float:
-        """EI [N·m²] for hollow circular section."""
-        I = math.pi / 64.0 * (self._inp.od_m**4 - self._id_m**4)
-        return self._inp.e_modulus_pa * I
+        """EI [N·m²] for a valid span with positive modulus and hollow section."""
+        _validate_span_input(self._inp)
+        # Promote before taking powers so fixed-width integers cannot wrap.
+        I = math.pi / 64.0 * (float(self._inp.od_m)**4 - float(self._id_m)**4)
+        return float(self._inp.e_modulus_pa) * I
 
     def _effective_mass(self) -> float:
         """m_e = m_pipe + m_content + m_coating + m_added  [kg/m].
@@ -190,17 +192,26 @@ class SpanNaturalFrequency:
 
     @property
     def critical_compressive_load_N(self) -> float:
-        """Positive Euler compressive load [N] for the selected supports.
+        """Finite positive Euler load [N] for the current validated span.
 
-        Times (1 + CSF), DNV-RP-F105 (February 2006) Sec. 6.7.2; CSF = 0 by default.
+        The pipe must still satisfy _validate_span_input. Length and modulus
+        are positive, the wall is thinner than the radius and CSF is non-negative.
+        The multiplier (1 + CSF) assumes F105 (February 2006) Sec. 6.7.2.
         """
-        return (_EULER_FACTORS[self._inp.bc] * self._bending_stiffness()
-                * (1.0 + self._inp.concrete_stiffness_factor) / self._inp.span_length_m**2)
+        inp = self._inp
+        try:
+            ei = self._bending_stiffness()  # Recheck the pipe before reading the supports.
+            load = (_EULER_FACTORS[inp.bc] * ei
+                    * (1.0 + float(inp.concrete_stiffness_factor)) / float(inp.span_length_m)**2)
+        except (OverflowError, ZeroDivisionError) as exc:
+            raise ValueError("critical_compressive_load_N is out of range") from exc
+        return validate.positive("critical_compressive_load_N", load)
 
     @property
     def is_axially_stable(self) -> bool:
-        """Whether axial force remains above the compressive Euler limit."""
-        return self._inp.effective_axial_force_N > -self.critical_compressive_load_N
+        """Whether the checked span's finite signed axial force exceeds −Pcr."""
+        limit = self.critical_compressive_load_N
+        return float(self._inp.effective_axial_force_N) > -limit
 
     def require_axial_stability(self) -> None:
         """Reject instability before a caller uses frequency as a divisor."""
