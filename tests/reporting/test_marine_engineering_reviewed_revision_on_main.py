@@ -6,11 +6,9 @@
 Revision B named a21ee9dc, the base of its branch, where
 ``spread_mooring_screen.py`` still had its revision A bytes, so
 check_reviewed_revision failed. The revision must be a commit of main (an
-ancestor of ``refs/remotes/origin/main``, else HEAD) that holds every bound
-source byte for byte. When a change binds bytes main does not hold yet, no
-main commit can hold them before the merge, so the test skips on that pull
-request and is checked after the merge (main-after-merge.yml and the nightly
-sweep). Kept out of the report test because that file is a bound source.
+ancestor of ``refs/remotes/origin/main``, else HEAD) that holds every reviewed
+source byte for byte. The build also binds the current files separately.
+Kept out of the report test because that file is a bound source.
 """
 import hashlib
 import importlib.util
@@ -44,6 +42,20 @@ def holds_bound_bytes(kit, ref, manifest):
     return True
 
 
+def reviewed_manifest(manifest):
+    reviewed = manifest["reviewed_sources"]
+    current = manifest["sources"]
+    assert reviewed.keys() == current.keys()
+    changed = sorted(path for path in reviewed if reviewed[path] != current[path])
+    assert changed == manifest["changed_since_review"] == [
+        "src/digitalmodel/marine_ops/marine_engineering/calm_buoy_fatigue.py",
+        "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py",
+    ]
+    for path, digest in current.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+    return dict(manifest, sources=reviewed)
+
+
 def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     module = builder()
     kit = module.kit
@@ -51,8 +63,7 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet")
+    manifest = reviewed_manifest(manifest)
     revision = manifest["reviewed_source_revision"]
     assert isinstance(revision, str) and kit.FULL_SHA.fullmatch(revision), revision
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
@@ -63,10 +74,10 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
 
 
 def test_reviewed_revision_is_in_this_branch_and_binds_every_source_and_the_builder():
-    """Checked on the pull request too, where the on-main test skips (#8848).
+    """Check the current branch as well as the main review baseline (#8848).
 
-    The reviewed revision must be an ancestor of HEAD and hold every SPEC
-    source byte for byte. The manifest's generator and kit digests must match
+    The reviewed revision must be an ancestor of HEAD and hold every reviewed
+    SPEC source byte for byte. The manifest's generator and kit digests must match
     the merged builder and kit, so the delivered report comes from this tree.
     """
     module = builder()
@@ -77,7 +88,7 @@ def test_reviewed_revision_is_in_this_branch_and_binds_every_source_and_the_buil
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0, \
         f"{revision} is not an ancestor of HEAD"
-    kit.check_reviewed_revision(module.SPEC, manifest)
+    kit.check_reviewed_revision(module.SPEC, reviewed_manifest(manifest))
     assert set(module.SPEC.sources) <= set(manifest["sources"])
     assert manifest["generator"] == module.SPEC.builder
     for key, path in (("generator_sha256", manifest["generator"]), ("kit_sha256", manifest["kit"])):

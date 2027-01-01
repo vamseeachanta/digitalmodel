@@ -62,9 +62,9 @@ SPEC = kit.ReportSpec(
                "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter "
                "block on top and loop number alone below, both upper case, so a (SIS) suffix "
                "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
-               "on import. Binds branch commit c811e761, which holds the merged "
-               "sheet.py and __init__.py bytes, to be rebound to its main merge."},
-             {"revision": "L", "date": "2026-12-30", "change":
+               "on import. The squash commit on main holds the same report sources as "
+               "branch commit c811e761, including sheet.py and __init__.py."},
+             {"revision": "L", "date": "2027-01-01", "change":
               "Bind the reviewed sources to 850cc4dd8a on main. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"

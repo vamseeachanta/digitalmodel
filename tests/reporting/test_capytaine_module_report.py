@@ -129,8 +129,16 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 def test_reviewed_revision_holds_the_bound_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    changed = [path for path in reviewed if reviewed[path] != manifest["sources"][path]]
+    assert changed == manifest["changed_since_review"] == [
+        f"{module.PACKAGE}/docs/agent-pack.md", f"{module.PACKAGE}/manifest.yaml",
+    ]
+    for path in reviewed:
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == manifest["sources"][path]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))
 
@@ -150,10 +158,6 @@ def test_reviewed_revision_is_a_commit_of_main():
     main = "refs/remotes/origin/main"
     if git("rev-parse", "--verify", "--quiet", main).returncode:
         pytest.skip("origin/main is unavailable, cannot prove ancestry")
-    for path in module.SPEC.sources:
-        shown = git("show", f"{main}:{path}")
-        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
-            pytest.skip(f"this change binds {path} bytes that main does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, main).returncode == 0, \
         f"{revision} is not an ancestor of {main}"
 

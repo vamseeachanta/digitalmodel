@@ -3,7 +3,7 @@
 Comparators are closed-form values written out by hand from the published
 equation forms (not produced by calling the code under test):
 
-- BS 7910:2013 Option 1 (Cl. 7.3.2 form):
+- BS 7910:2013 Option 1 (Cl. 7.3.3 form; Lr_max cut-off Cl. 7.3.2):
   f(Lr) = (1 + 0.5 Lr^2)^-0.5 (0.3 + 0.7 exp(-mu Lr^6))            Lr <= 1
   f(Lr) = f(1) Lr^((N-1)/(2N))                                     1 < Lr <= Lr_max
   mu = min(0.001 E/sigma_y, 0.6),  N = 0.3 (1 - sigma_y/sigma_u),

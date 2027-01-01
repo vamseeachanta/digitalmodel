@@ -50,8 +50,13 @@
     "revision": "J"
   },
   {
-    "change": "Binds #6365 to the merged sources at 5831b570. SNcurve.cycles_to_failure now rejects negative, infinite and boolean ranges and unrepresentable cycle counts. Zero still gives infinite life. The worked results are unchanged. F2 stays open.",
-    "date": "2026-12-30",
+    "change": "Checks all four lines, the minimum safety factors, stiffness and the unrounded force balance in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last digits of the displayed L3 tension and stiffness. results.json keeps 10 significant digits of the solver results, so a rebuild is byte-identical across platforms.",
+    "date": "2026-12-31",
     "revision": "K"
+  },
+  {
+    "change": "SNcurve.cycles_to_failure now rejects negative, infinite and boolean ranges and unrepresentable cycle counts. Zero still gives infinite life. The worked results are unchanged. F2 stays open.",
+    "date": "2027-01-01",
+    "revision": "L"
   }
 ]

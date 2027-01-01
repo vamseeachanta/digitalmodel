@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions that need no BEM solve run here; Capytaine itself
 is not imported, and native BEM results are NOT_EVALUATED.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -22,7 +23,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="5831b570f999d53e3d78ace3da3590c426251f7d",
+    reviewed_revision="ba85b4ddf9061487e6171899ac099076a17f5086",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -49,8 +50,10 @@ SPEC = kit.ReportSpec(
               "is not a commit of main, to its squash commit ba85b4dd on main (#9588). "
               "All 17 bound sources have the same bytes at both commits; no computed "
               "value changed."},
-             {"revision": "F", "date": "2026-12-30", "change":
-              "Binds #6365 to the merged sources at 5831b570. "
+             {"revision": "F", "date": "2027-01-01", "change":
+              "Correct the knowledge pack's mesh loader description and the checks cited "
+              "for damping, lid elevation and table headings. Computed results are unchanged."},
+             {"revision": "G", "date": "2027-01-01", "change":
               "The compute_rao manifest now uses the negative damping term for the "
               "exp(-jωt) convention. The worked RAOs are unchanged."}],
     readme_intro=("inventories the public API of\n"
@@ -245,7 +248,8 @@ def sections(data):
         "own edges for a 6 s natural period, is fixed on main by #6845; the flags cover all four band edges and both centres. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package wraps the "
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. The knowledge pack [A] and RAO manifest "
+        "changed since review. The manifest records the reviewed and current digests for both files. The package wraps the "
         "open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and "
         "diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into "
         "<code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the "
@@ -345,6 +349,22 @@ def build(scratch, output_dir):
         raise ValueError("Specify an output directory other than the checkout root")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the main review reproducible after squash, as in the fatigue report.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/docs/agent-pack.md"] = (
+        "6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea"
+    )
+    reviewed[f"{PACKAGE}/manifest.yaml"] = (
+        "ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

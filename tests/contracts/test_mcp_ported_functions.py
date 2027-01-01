@@ -88,6 +88,65 @@ def test_barge_fig_51_3_rows_agree_with_the_hand_integration():
     assert barge_table_row("weld_strength_aisc.utilization")["expected"] == pytest.approx(stress / 10.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/padeye-check.js (website
+# #890, merged 31 Dec 2026): every function the tool ports has a row here.
+PADEYE_PORTED_FROM = [
+    "digitalmodel.lifting_lug.padeye_checks.padeye_bearing_stress",
+    "digitalmodel.lifting_lug.padeye_checks.padeye_pullout_shear_area",
+    "digitalmodel.lifting_lug.padeye_checks.padeye_net_tension_area",
+    "digitalmodel.lifting_lug.padeye_checks.cheek_plate_load",
+]
+
+
+def test_every_padeye_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "padeye_check"]
+    assert sorted(paths) == sorted(PADEYE_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_padeye_rows_agree_with_the_hand_check():
+    # aceengineer-website #837 tool example: 500 kN, 90 mm pin, 94 mm hole, one
+    # main plate R 180 x 40 mm, two cheek plates R 150 x 20 mm (N, mm).
+    # T = 40 + 2 x 20 = 80 mm; f_p = 500000 / (90 x 80) = 69.444 MPa;
+    # A_s = 2 [(180 - 47) 40 + 2 (150 - 47) 20] = 2 (5320 + 4120) = 18880 mm2;
+    # A_n = (360 - 94) 40 + 2 (300 - 94) 20 = 10640 + 8240 = 18880 mm2;
+    # one cheek plate carries 500000 x 20 / 80 = 125000 N.
+    rows = {e["path"].rsplit(".", 1)[1]: e["expected"] for e in ENTRIES if e["tool"] == "padeye_check"}
+    assert rows["padeye_bearing_stress"] == pytest.approx(500000.0 / (90.0 * 80.0), rel=1e-12)
+    assert rows["padeye_pullout_shear_area"] == pytest.approx(2.0 * (133.0 * 40.0 + 2.0 * 103.0 * 20.0), rel=1e-12)
+    assert rows["padeye_net_tension_area"] == pytest.approx(266.0 * 40.0 + 2.0 * 206.0 * 20.0, rel=1e-12)
+    assert rows["cheek_plate_load"] == pytest.approx(500000.0 * 20.0 / 80.0, rel=1e-12)
+
+
+# portedFrom of aceengineer-website mcp-server/tools/surface-pressure-masp.js
+# (website #884, merged 30 Dec 2026; aceengineer-website#835).
+MASP_PORTED_FROM = ["digitalmodel.well.drilling.masp.masp_screen"]
+
+
+def test_every_masp_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert sorted(paths) == sorted(MASP_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_masp_row_agrees_with_the_hand_check():
+    # aceengineer-website #835 tool example (made up): WD 5000 ft, TD 20000 ft,
+    # shoe 15000 ft, MW 14 ppg, overbalance 0.5 ppg, influx 1000 ft of 3 ppg.
+    # P_bh = 0.052 x 13.5 x 20000 = 14040 psi; full evacuation to 3 ppg gas
+    # leaves 14040 - 0.052 x 3 x 20000 = 10920 psi at surface, the largest of
+    # shut-in 52, partial 3255.2 and full 10920 psi.
+    [row] = [e for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert row["output"] == "masp_psi"
+    assert row["expected"] == pytest.approx(0.052 * 13.5 * 20000.0 - 0.052 * 3.0 * 20000.0, rel=1e-12)
+
+
+def test_masp_reference_call_is_governed_by_full_evacuation():
+    # The pinned masp_psi is the full-evacuation case of the tool example, not
+    # shut-in (52 psi) or partial evacuation (3255.2 psi).
+    result = CALLS["masp_screen"](resolve("digitalmodel.well.drilling.masp.masp_screen"))
+    assert result.governing_case == "full_evacuation"
+    assert result.masp_psi == result.masp_full_psi
+    assert result.shut_in_surface_psi == pytest.approx(0.052 * ((14.0 - 3.0) * 1000.0 - 0.5 * 20000.0), rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -589,6 +648,28 @@ def _line_pressure_drop(fn):
     return result
 
 
+def _ballast_list_trim(fn):
+    # Issue #7720 tool example (aceengineer-website#808): made-up box barge, one full 200 m3 seawater tank.
+    result = fn(
+        hydrostatics={
+            "displacement_t": 10250.0, "kg_m": 6.0, "tcg_m": 0.0, "km_t_m": 9.166666666666668,
+            "lcf_m": 50.0, "mct_t_m_per_m": 16724.583333333332,
+            "tonnes_per_m_immersion": 2050.0, "lbp_m": 100.0,
+        },
+        tanks=[{"name": "fwd stbd", "capacity_m3": 200.0, "density_t_m3": 1.025,
+                "x_m": 80.0, "y_m": 5.0, "z_m": 2.0}],
+        fill_fractions=[1.0],
+    )
+    (step,) = result["steps"]
+    assert math.isclose(step["sinkage_m"], 205.0 / 2050.0, rel_tol=REL_TOL)
+    assert math.isclose(step["kg_m"], (10250.0 * 6.0 + 205.0 * 2.0) / 10455.0, rel_tol=REL_TOL)
+    assert math.isclose(step["tcg_m"], 205.0 * 5.0 / 10455.0, rel_tol=REL_TOL)
+    assert math.isclose(step["gm_t_m"], 9.166666666666668 - 61910.0 / 10455.0, rel_tol=REL_TOL)
+    assert step["free_surface_correction_m"] == 0.0
+    assert math.isclose(step["trim_change_m"], -205.0 * 30.0 / 16724.583333333332, rel_tol=REL_TOL)
+    return step
+
+
 def _plane_stress_state(fn):
     # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
     return fn(80.0, 20.0, 40.0)
@@ -1018,6 +1099,37 @@ def _bending_stress_mpa(fn):
 
 def _utilization(fn):
     return fn(1920.0 / 7.0 * 9.81 / 440.0, 10.0)
+
+
+def padeye_example_layers():
+    from digitalmodel.lifting_lug.padeye_checks import PlateLayer
+
+    # aceengineer-website #837 tool example: main plate R 180 x 40, two cheeks R 150 x 20 (mm).
+    return [PlateLayer(180.0, 40.0, 1), PlateLayer(150.0, 20.0, 2)]
+
+
+def _padeye_bearing_stress(fn):
+    return fn(500000.0, 90.0, padeye_example_layers())
+
+
+def _padeye_pullout_shear_area(fn):
+    return fn(94.0, padeye_example_layers())
+
+
+def _padeye_net_tension_area(fn):
+    return fn(94.0, padeye_example_layers())
+
+
+def _cheek_plate_load(fn):
+    return fn(500000.0, 20.0, padeye_example_layers())
+
+def _masp_screen(fn):
+    # aceengineer-website #835 tool example (made up): ft, ppg, in, psi.
+    return fn(
+        WD=5000.0, TD=20000.0, D_shoe=15000.0, MW=14.0, FG=15.0, h_i=1000.0,
+        D_h=12.25, D_p=5.0, rho_i=3.0, rho_sw=8.5, dMW_ob=0.5, dFG=0.0,
+        f_hc=0.33, P_app=0.0, air_gap_ft=0.0,
+    )
 
 
 CALLS = {
