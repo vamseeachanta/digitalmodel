@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import json
 from numbers import Integral
 from pathlib import Path
 import sys
@@ -30,7 +31,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="676e894e4413c50dd04b1c028f9e700ea02dcdba",
+    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -77,8 +78,29 @@ SPEC = kit.ReportSpec(
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
                   "plate, column and member against hand calculations and records fixes F1 and F2\n"
-                  "and the limits of F3 (#6739) and F4 (#6740), including the optional Annex B interaction. Clause conformance is `NOT_EVALUATED`."),
+                  "and the limits of F3 (#6739) and F4 (#6740), including the optional Annex B interaction. Clause conformance is `NOT_EVALUATED`.\n"
+                  "The manifest records the reviewed baseline under `reviewed_sources`, the files used\n"
+                  "for revision F under `sources` and their differences under `changed_since_review`."),
 )
+
+# Keep the reviewed bytes independent of the checkout used for revision F.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
+    "src/digitalmodel/structural/structural_analysis/README.md": "176f0c812b3dc6b2446ebfa12c4528ae421a3d371b0cf9ab00787f205c524f79",
+    "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
+    "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "4b8a83b1c97612678454b9bc9547d1bfd28dd0651890852cdac055cf21f020bf",
+    "src/digitalmodel/structural/structural_analysis/cli.py": "6811e277115317ae3623550eec7d8523f050d9b4b0f73cbeb3198931509009e3",
+    "src/digitalmodel/structural/structural_analysis/corrugated_bulkhead.py": "605a84864e02ebdf0c2fdffc56d41462e281ef0aa1182830093f849896f81a7a",
+    "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
+    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py": "62280c3226cd8641aaf1ed61d5111d7594908b9db282b65680e5ac1386c0fbb1",
+    "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
+    "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "5d58f617c41658307fb3da50233932128bdae1f46e6826cea0e434f10514d5a2",
+    "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "20d3286c773ed735b955359295122f2ff18dfbf5cb1a58bcdaa435c322065062",
+    "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
+    "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
+}
+
 INPUTS = {
     "material": "S355 (fy 355 MPa, fu 510 MPa, E 210 000 MPa, nu 0.3)",
     "stress_point_MPa": {"sigma_x": 100.0, "sigma_y": -50.0, "tau_xy": 30.0},
@@ -138,15 +160,21 @@ def calculate(scratch):
 
 
 def sections(data):
-    """The ten section bodies."""
-    # All ten magnitudes are strictly positive in this fixed, loaded case.
+    """Render a net-section result dict with finite positive worked magnitudes."""
+    from digitalmodel.common.validate import positive
+
+    if not isinstance(data, dict):
+        raise ValueError("expected a dictionary of worked results")
+    data = data.copy()
     for key in ("von_mises_MPa", "max_shear_MPa", "plate_elastic_MPa", "plate_critical_MPa",
                 "plate_utilization", "column_design_stress_MPa", "column_utilization",
                 "tension_capacity_N", "tension_utilization", "combined_utilization"):
-        value = data.get(key) if isinstance(data, dict) else None
-        if type(value) not in (float, int) or not 0 < value <= sys.float_info.max:
-            raise ValueError(f"{key} must be a positive finite number for this worked case")
-    if data.get("tension_governing") != "net_section":
+        try:
+            data[key] = positive(key, data.get(key))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+    mode = data.get("tension_governing")
+    if not isinstance(mode, str) or mode != "net_section":
         raise ValueError("tension_governing must match the worked net section check")
     numbers = kit.number_rows([
         ("Von Mises stress", data["von_mises_MPa"], "MPa", "[M, H1]"),
@@ -168,7 +196,7 @@ def sections(data):
     ])
     return [
         f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Section 8 covers F3 (transverse plate stress, {kit_issue(6739)}) and F4 (combined loading, {kit_issue(6740)}). Revision D adds the optional Annex B interaction for members with χ_LT = 1. The worked example uses the default screen. Clause conformance is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
+        f"<p>Reviewed baseline for revision E is <code>{SPEC.reviewed_revision}</code>. Revision F uses the current files recorded in the manifest. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
         "<p>Keyword-only arguments for <code>check_combined_loading</code> are "
         "<code>buckling_curve_y</code>, <code>buckling_curve_z</code>, <code>interaction</code>, "
         "<code>section</code>, <code>C_my</code>, <code>C_mz</code> and <code>gamma_m0</code>.</p>",
@@ -249,9 +277,16 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from directory paths for external scratch space and report output."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["reviewed_sources"] = REVIEWED_SOURCES
+    manifest["changed_since_review"] = sorted(
+        name for name, digest in REVIEWED_SOURCES.items() if manifest["sources"][name] != digest
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@
 wall-thickness report is in `../structural_analysis/`), works a synthetic S355
 plate, column and member against hand calculations and records fixes F1 and F2
 and the limits of F3 (#6739) and F4 (#6740), including the optional Annex B interaction. Clause conformance is `NOT_EVALUATED`.
+The manifest records the reviewed baseline under `reviewed_sources`, the files used
+for revision F under `sources` and their differences under `changed_since_review`.
 
 ## Rebuild
 
