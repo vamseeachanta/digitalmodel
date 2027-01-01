@@ -19,8 +19,10 @@ mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 Revision F fixes F7: `GridRAO(..., mirror_xz=True, phase_origin_y_m=0)` extends a 0-180 deg RAO
 to the port side for an xz-symmetric hull with both the RAO origin and phase
 origin on the centreline. Sway, roll and yaw change sign and must vanish at
-0 and 180 deg. Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
-at 270 deg.
+0 and 180 deg. Mirroring requires distinct headings and one OrcaFlex YAML
+direction block per heading, even when the file lists `Headings` separately.
+At 90 deg, yaw of 0.2 with a phase of 100 deg gives 0.2 with a phase of
+-80 deg at 270 deg.
 
 Revision G reviews `measured` and `measured_source`: a 20 s window on a
 record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three

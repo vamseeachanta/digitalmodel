@@ -9,6 +9,8 @@ from typing import Dict, List, Tuple, Optional, Set, Any
 from pathlib import Path
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, non_negative_values, real
+
 from ..models.rao_data import (
     UnifiedRAOData,
     DisplacementRAO,
@@ -54,16 +56,22 @@ class OrcaFlexYMLParser:
         """Parse OrcaFlex YAML file and extract RAO data.
 
         Args:
-            file_path: Path to OrcaFlex YAML file
+            file_path: Path to an OrcaFlex YAML file. Each RAO block gives
+                one finite real RAODirection in degrees. The grid uses one
+                column per heading. The RAODirections metadata preserves
+                the source order and multiplicity for symmetry checks.
+                Rows give a positive period (infinity denotes zero frequency)
+                and six finite real amplitude and phase pairs.
 
         Returns:
             UnifiedRAOData with displacement RAOs
 
         Raises:
             OrcaFlexParseError: If file cannot be parsed or structure is invalid
+            ValueError: If a direction, heading, period or motion value is invalid
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with Path(file_path).open('r', encoding='utf-8') as f:
                 # Handle multi-document YAML
                 documents = list(yaml.safe_load_all(f))
                 data = self._find_vessel_types_document(documents)
@@ -80,16 +88,18 @@ class OrcaFlexYMLParser:
         draught_data = self._navigate_to_draught(vessel_data)
         rao_data_raw = self._extract_displacement_raos_raw(draught_data)
 
-        # Parse RAO structure
         frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(rao_data_raw)
 
-        # Create metadata
+        # The grid keeps the last row for a (direction, frequency) pair.
+        # Keep all block directions even when Headings supplies the axis.
+        info = {key: rao_data_raw[key] for key in ("RAOOrigin", "PhaseOrigin")
+                if key in rao_data_raw}
+        info["RAODirections"] = [b["RAODirection"] for b in rao_data_raw.get("RAOs", [])]
         metadata = RAOMetadata(
             source_file=str(file_path),
             source_format=SourceFormat.ORCAFLEX_YML,
             vessel_name=vessel_name,
-            additional_info={key: rao_data_raw[key] for key in ("RAOOrigin", "PhaseOrigin")
-                             if key in rao_data_raw},
+            additional_info=info,
             license_required=False  # YAML reading doesn't require license
         )
 
@@ -227,19 +237,25 @@ class OrcaFlexYMLParser:
         return np.array(frequencies), np.array(headings), dof_arrays
 
     def _extract_headings(self, rao_data: Dict) -> List[float]:
-        """Extract heading values from RAO data."""
-        headings = []
+        """Read a nonempty vector of finite Headings or infer it from RAO blocks."""
+        if "RAOs" in rao_data:
+            blocks = rao_data["RAOs"]
+            if not isinstance(blocks, list) or not all(isinstance(b, dict) for b in blocks):
+                raise ValueError("RAOs must be a list of direction records")
+            directions = finite_values("RAODirection", [b.get("RAODirection") for b in blocks])
+            if directions.ndim != 1 or not directions.size:
+                raise ValueError("RAODirection must be one number per block")
 
-        if 'Headings' in rao_data:
-            headings = rao_data['Headings']
-        elif 'RAOs' in rao_data:
-            headings_set = set()
-            for rao_direction in rao_data['RAOs']:
-                if 'RAODirection' in rao_direction:
-                    headings_set.add(rao_direction['RAODirection'])
-            headings = list(headings_set)
+        if "Headings" in rao_data:
+            explicit = finite_values("Headings", rao_data["Headings"])
+            if explicit.ndim != 1 or not explicit.size:
+                raise ValueError("Headings must be a nonempty vector")
+            headings = explicit.tolist()
+        elif "RAOs" in rao_data:
+            headings = list(set(directions.tolist()))
         else:
             # Try numeric keys
+            headings = []
             for key in rao_data.keys():
                 try:
                     heading = float(key)
@@ -254,24 +270,27 @@ class OrcaFlexYMLParser:
         return sorted(headings)
 
     def _extract_frequencies(self, rao_data: Dict) -> List[float]:
-        """Extract frequency values from RAO data."""
-        frequencies = []
-
-        if 'Frequencies' in rao_data:
-            frequencies = rao_data['Frequencies']
-        elif 'Periods' in rao_data:
-            periods = rao_data['Periods']
+        """Read finite nonnegative frequencies or positive periods (including +inf)."""
+        if "Frequencies" in rao_data:
+            axis = non_negative_values("RAO frequencies", rao_data["Frequencies"])
+            if axis.ndim != 1:
+                raise ValueError("RAO frequencies must be a vector")
+            frequencies = axis.tolist()
+        else:
+            raw_periods = rao_data.get("Periods")
+            if "Periods" not in rao_data:
+                raw_periods = []
+                for block in rao_data.get("RAOs", []):
+                    for key, rows in block.items():
+                        if "RAOPeriodOrFreq" in key and isinstance(rows, list):
+                            raw_periods.extend(row[0] for row in rows if isinstance(row, list) and row)
+            try:
+                periods = [real("RAO period", p) for p in raw_periods]
+            except TypeError as exc:
+                raise ValueError(f"Invalid RAO period: {exc}") from exc
+            if "Periods" not in rao_data:
+                periods = list(set(periods))
             frequencies = [rao_period_to_frequency(p) for p in periods]
-        elif 'RAOs' in rao_data:
-            periods_set = set()
-            for rao_direction in rao_data['RAOs']:
-                for key, value in rao_direction.items():
-                    if 'RAOPeriodOrFreq' in key and isinstance(value, list):
-                        for row in value:
-                            if isinstance(row, list) and len(row) > 0:
-                                periods_set.add(row[0])
-
-            frequencies = [rao_period_to_frequency(p) for p in periods_set]
 
         if not frequencies:
             raise OrcaFlexParseError("No frequencies found in RAO data")
@@ -283,7 +302,7 @@ class OrcaFlexYMLParser:
                         frequencies: List[float],
                         headings: List[float],
                         dof_arrays: Dict) -> None:
-        """Fill DOF arrays from OrcaFlex RAO structure."""
+        """Fill the grid from positive periods and six finite amplitude/phase pairs."""
         # Build lookup table
         data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
 
@@ -308,22 +327,21 @@ class OrcaFlexYMLParser:
             data_rows = rao_direction[data_key]
 
             for row in data_rows:
-                if isinstance(row, list) and len(row) >= 13:
-                    # Row: [period, surge_amp, surge_phase, sway_amp, sway_phase, ...]
-                    period = row[0]
-                    frequency = rao_period_to_frequency(period)
+                if not isinstance(row, list) or len(row) < 13:
+                    raise ValueError("RAO row needs a period and six amplitude/phase pairs")
+                try:
+                    period = real("RAO period", row[0])
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+                frequency = rao_period_to_frequency(period)
+                pairs = finite_values("RAO amplitudes and phases", row[1:13])
+                if pairs.ndim != 1:
+                    raise ValueError("RAO amplitudes and phases must be scalars")
 
-                    if heading not in data_lookup:
-                        data_lookup[heading] = {}
-
-                    data_lookup[heading][frequency] = {
-                        'surge': {'amplitude': row[1], 'phase': row[2]},
-                        'sway': {'amplitude': row[3], 'phase': row[4]},
-                        'heave': {'amplitude': row[5], 'phase': row[6]},
-                        'roll': {'amplitude': row[7], 'phase': row[8]},
-                        'pitch': {'amplitude': row[9], 'phase': row[10]},
-                        'yaw': {'amplitude': row[11], 'phase': row[12]}
-                    }
+                data_lookup.setdefault(heading, {})[frequency] = {
+                    name.lower(): {"amplitude": amp, "phase": phase}
+                    for name, (amp, phase) in zip(self.dof_names, pairs.reshape(6, 2))
+                }
 
         # Fill arrays
         for i, freq in enumerate(frequencies):

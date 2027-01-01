@@ -88,9 +88,14 @@ class GridRAO:
         the 360 deg shift of :meth:`H`. The symmetry itself is the caller's
         statement about the hull and is not checked.
 
-        Accepted input domain with ``mirror_xz=True``: headings finite, distinct
-        (no repeated heading, -0 and 0 count as one) and running from 0 to 180 deg;
-        each ``RAOOrigin`` and ``PhaseOrigin`` a 3-vector of finite reals with
+        Frequencies are nonnegative finite reals in rad/s. Headings in
+        degrees and each DOF's amplitude and phase arrays must be finite
+        reals, with one value per frequency and heading.
+
+        With ``mirror_xz=True``, headings must be distinct
+        (-0 and 0 count as one) and running from 0 to 180 deg. OrcaFlex
+        RAODirections must match the grid with one block per heading.
+        Each ``RAOOrigin`` and ``PhaseOrigin`` must be a 3-vector of finite reals with
         y = 0 m, in the displacement metadata and in ``container_metadata``
         (the ``UnifiedRAOData`` metadata, passed by :meth:`from_unified`); the
         same key in both records must give the same point. Booleans, text,
@@ -112,14 +117,18 @@ class GridRAO:
         self._H: Dict[str, np.ndarray] = {}
         for dof in DOF_NAMES:
             d = rao.get_dof_data(dof)
-            phase_rad = np.deg2rad(normalize_phase_deg(d.phase, source))
-            grid = np.asarray(d.amplitude, dtype=float) * np.exp(1j * phase_rad)
+            amplitude = finite_values(f"{dof} amplitude", d.amplitude)
+            phase = finite_values(f"{dof} phase", d.phase)
+            if amplitude.shape != (freqs.size, headings.size) or phase.shape != amplitude.shape:
+                raise ValueError(f"{dof} amplitude and phase must match the RAO grid")
+            phase_rad = np.deg2rad(normalize_phase_deg(phase, source))
+            grid = amplitude * np.exp(1j * phase_rad)
             self._H[dof] = grid[np.ix_(fo, ho)]
         self.mirror_xz = mirror_xz
         if mirror_xz:
-            records = [_origin_info(getattr(rao, "metadata", None))]
+            records = [_mirror_info(getattr(rao, "metadata", None))]
             if container_metadata is not None:
-                records.append(_origin_info(container_metadata))
+                records.append(_mirror_info(container_metadata))
             if (not any("PhaseOrigin" in info for info in records)
                     and phase_origin_y_m is None):
                 raise ValueError("mirror_xz requires phase_origin_y_m=0 or a centreline PhaseOrigin")
@@ -131,20 +140,29 @@ class GridRAO:
                         + " and ".join(str(q.tolist()) for q in points))
             if phase_origin_y_m is not None:
                 _require_centreline("phase_origin_y_m", phase_origin_y_m)
-            self._mirror()
+            self._mirror(records)
 
-    def _mirror(self) -> None:
-        """Extend a 0-180 deg grid to -180-180 deg by the xz-plane sign rule."""
+    def _mirror(self, records: list[dict]) -> None:
+        """Reflect a half-grid with distinct finite headings in grid and source."""
         h = self.headings
         if not (h.size >= 2 and abs(h[0]) <= 1e-9 and abs(h[-1] - 180.0) <= 1e-9
                 and np.all(h >= -1e-9) and np.all(h <= 180.0 + 1e-9)):
             raise ValueError(
                 "mirror_xz needs a heading grid from 0 to 180 deg, ends included; "
                 f"got [{h[0]:.6g}, {h[-1]:.6g}] deg with {h.size} headings")
-        if np.any(np.diff(h) <= 1e-9):
+        axes = [h]
+        for info in records:
+            if "RAODirections" in info:
+                directions = finite_values("RAODirections", info["RAODirections"])
+                if directions.ndim != 1 or not directions.size:
+                    raise ValueError("RAODirections must be a nonempty vector")
+                axes.append(np.sort(directions))
+        if any(np.any(np.diff(axis) <= 1e-9) for axis in axes):
             raise ValueError(
                 "mirror_xz refuses repeated headings: the zero-motion check and the "
                 "reflection use one column per heading")
+        if any(not np.array_equal(axis, h) for axis in axes[1:]):
+            raise ValueError("mirror_xz refuses missing or extra RAODirections relative to Headings")
         h[0], h[-1] = 0.0, 180.0
         port = np.flatnonzero(h > 1e-9)[::-1]
         self.headings = np.concatenate([-h[port], h])
@@ -207,7 +225,7 @@ class GridRAO:
 _XZ_ODD_DOFS = frozenset({"sway", "roll", "yaw"})
 
 
-def _origin_info(metadata: object) -> dict:
+def _mirror_info(metadata: object) -> dict:
     """The ``additional_info`` mapping of a metadata record; empty when absent."""
     info = getattr(metadata, "additional_info", None)
     if info is None:
