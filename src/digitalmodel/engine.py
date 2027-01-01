@@ -158,6 +158,9 @@ def engine(
     - ``embed`` (default False): when True, dispatch the caller's in-memory
       ``cfg`` directly under ``root_folder`` (re-entrant, sandboxed) -- the
       embeddable run path #3285's digitalmodel-bound ``run_workflow`` consumes.
+
+    Mudmat installation accepts only the baseline sweep, descriptive metadata
+    and supported engine settings. The engine supplies the output paths.
     """
     cfg_argv_dict = {}
     if cfg is None:
@@ -195,6 +198,13 @@ def engine(
         from digitalmodel.common.input_keys import check_input_keys
 
         check_input_keys(cfg, basename)
+        if basename == "mudmat_installation":
+            from digitalmodel.installation.mudmat_installation import MudmatInput
+
+            # Configuration replaces caller fields such as Analysis.result_folder.
+            MudmatInput.model_validate(cfg)
+            if cfg_argv_dict:
+                MudmatInput.model_validate({**cfg, **cfg_argv_dict})
 
     if embed:
         # ---- EMBEDDABLE RUN PATH (workspace-hub#3307; mirrors #3297) ----
@@ -349,7 +359,14 @@ def engine(
     elif basename == "mudmat_installation":
         from digitalmodel.installation.mudmat_installation import run_mudmat_installation
 
-        cfg_base = run_mudmat_installation(cfg_base)
+        run_cfg = cfg_base
+        if embed or config_flag:
+            # The adapter only needs the result directory from the generated Analysis.
+            folder = cfg_base["Analysis"]["result_folder"]
+            run_cfg = {**cfg_base, "Analysis": {"result_folder": folder}}
+        result = run_mudmat_installation(run_cfg)
+        cfg_base["screening_status"] = result["screening_status"]
+        cfg_base["outputs"] = result["outputs"]
     elif basename == "jumper_installation":
         from digitalmodel.installation.jumper_installation.workflow import (
             router as jumper_installation,

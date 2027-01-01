@@ -1858,5 +1858,5 @@ weld-fatigue-quickcheck,1,weld_fatigue.histogram.0.stress_range,changed,changed 
 weld-fatigue-quickcheck,1,weld_fatigue.histogram.1.stress_range,changed,changed the result,used
 rao-read-across,1,,baseline,baseline not reproducible,not run: baseline not reproducible
 mudmat-installation,1,zz_misspelled_key,added,refused (ValueError),refused with a message
-mudmat-installation,1,mudmat_installation.zz_misspelled_key,added,refused (ValueError),refused with a message
+mudmat-installation,1,mudmat_installation.zz_misspelled_key,added,refused (ValidationError),refused with a message
 mudmat-installation,1,default.zz_misspelled_key,added,refused (ValueError),refused with a message

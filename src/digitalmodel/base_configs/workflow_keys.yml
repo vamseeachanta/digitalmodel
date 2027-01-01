@@ -289,7 +289,6 @@ _read_by_code:
 - motion_forecast
 - mud_density_kg_m3
 - mudmat_bearing_capacity
-- mudmat_installation
 - name_column_legend_groups
 - naval_arch
 - nodal_analysis

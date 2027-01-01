@@ -250,6 +250,87 @@ def test_mudmat_installation_refuses_yaml_overrides(height, tmp_path, monkeypatc
     assert not (path.parent / "results" / "mudmat_installation_summary.json").exists()
 
 
+@pytest.mark.parametrize("route", ["api", "yaml"])
+@pytest.mark.parametrize("key, value", [
+    ("default.Constants", {"daf_splash": 1.50}),
+    ("default.settings", {"factor_of_safety": 3}),
+    ("default.config.overwrite.hs_m", 4.0),
+    ("default.config.overwrite.output", {"hs_m": 4.0}),
+    ("default.log_level", "INVALID"),
+    ("Analysis.hs_m", float("nan")),
+    ("Analysis.result_folder", {"hs_m": 4.0}),
+    ("meta.daf_splash", 1.50),
+    ("notes", [{"hs_m": 4.0}]),
+    ("file_management", {"flag": False, "hs_m": 4.0}),
+])
+def test_mudmat_installation_refuses_nested_overrides(route, key, value, tmp_path, monkeypatch):
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    monkeypatch.setattr("sys.argv", ["digitalmodel"])
+    params = {"default": {"log_level": "INFO"}}
+    block = params
+    *parents, leaf = key.split(".")
+    for parent in parents:
+        block = block.setdefault(parent, {})
+    block[leaf] = value
+
+    if route == "api":
+        monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+        run = run_workflow("mudmat-installation", params=params)
+        assert run.status == "error"
+        assert key in run.warnings[0]
+        assert run.result == {}
+        assert run.determinism["result_hash"] is None
+    else:
+        path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        path.write_text(yaml.safe_dump({**cfg, **params}), encoding="utf-8")
+        with pytest.raises(ValueError) as exc:
+            engine(inputfile=str(path))
+        assert key in str(exc.value)
+    assert not list(tmp_path.rglob("mudmat_installation_summary.json"))
+
+
+@pytest.mark.parametrize("key", ["Analysis", "default"])
+def test_mudmat_installation_refuses_nested_overrides_without_configuration(key, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}}
+    cfg.setdefault(key, {})["Constants"] = {"daf_splash": 1.50}
+    with pytest.raises(ValueError, match=rf"{key}\.Constants"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.usefixtures("unchanged_examples")
+def test_mudmat_installation_preserves_baseline_with_metadata():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    params = {
+        "default": {"log_level": "WARNING", "config": {"overwrite": {"output": True}}},
+        "meta": {"label": "screening", "tags": ["offline", "demo"]},
+        "description": "Catalogue comparison",
+    }
+    baseline = run_workflow("mudmat-installation")
+    labelled = run_workflow("mudmat-installation", params=params)
+    assert baseline.status == labelled.status == "ok"
+    assert baseline.determinism["result_hash"] == labelled.determinism["result_hash"]
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.int32(4), np.ma.masked, np.ma.masked_all(3),
+    float("nan"), None, timedelta(days=1), np.timedelta64(4, "s"),
+    datetime(2026, 1, 1), np.datetime64("2026-01-01"), 4j, " ", {"hs_m": 4.0},
+])
+def test_mudmat_installation_requires_descriptive_metadata(value, tmp_path):
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    cfg = {"mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}, "meta": {"title": value}}
+    with pytest.raises(ValueError, match="meta.title"):
+        run_mudmat_installation(cfg)
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("height", [
     True, np.bool_(False), np.int32(4), np.ma.masked, np.ma.masked_all(3),
     timedelta(days=1), np.timedelta64(4, "s"), datetime(2026, 1, 1),
@@ -278,7 +359,9 @@ def test_mudmat_installation_refuses_invalid_sweep(options, tmp_path):
 
 
 @pytest.mark.usefixtures("unchanged_examples")
-@pytest.mark.parametrize("damage", ["missing", "error", "absent status"])
+@pytest.mark.parametrize("damage", [
+    "missing", "error", "absent status", "absent height", "boolean height",
+])
 def test_mudmat_installation_refuses_incomplete_results(damage, tmp_path, monkeypatch):
     from digitalmodel.installation.mudmat_installation import _load_demo
 
@@ -292,6 +375,11 @@ def test_mudmat_installation_refuses_incomplete_results(damage, tmp_path, monkey
         elif damage == "absent status":
             for case in cases:
                 case.pop("overall_status")
+        elif damage == "absent height":
+            for case in cases:
+                case.pop("hs_m")
+        elif damage == "boolean height":
+            cases[0]["hs_m"] = True  # compares equal to the first 1 m wave height
         else:
             cases[-1]["overall_status"] = "ERROR"
         return cases, table

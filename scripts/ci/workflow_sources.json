@@ -1877,6 +1877,7 @@
    "src/digitalmodel/base_configs/modules/mudmat_installation/mudmat_installation.yml",
    "src/digitalmodel/base_configs/workflow_keys.yml",
    "src/digitalmodel/common/input_keys.py",
+   "src/digitalmodel/common/validate.py",
    "src/digitalmodel/engine.py",
    "src/digitalmodel/installation/__init__.py",
    "src/digitalmodel/installation/jumper_installation/__init__.py",
