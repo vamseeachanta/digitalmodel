@@ -188,5 +188,112 @@ class TestS12Qualification(unittest.TestCase):
         self.assertEqual(result.stderr, "")
 
 
+class TestS12BraceletDepletionRule(unittest.TestCase):
+    """Clause selection from DNV RP B401 (1993) 6.7.6-6.7.7, Tables 6.7.1, 6.9.1.
+
+    Hand derivation from the printed text (p. 22, 23, 25): clause 6.7.6 covers
+    only pipeline half-shell bracelets with ends flush with concrete weight
+    coating and mastic-filled gaps. Table 6.7.1 lists bracelets in the
+    short flush-mounted row, whose formula clause 6.7.7 names, so every other
+    bracelet falls under clause 6.7.7. Table 6.9.1 rows follow the subtype.
+    """
+
+    PIPELINE_HALF_SHELL = {
+        "subtype": "half_shell",
+        "pipeline_application": True,
+        "ends_flush_with_concrete_weight_coating": True,
+        "gaps_filled_with_mastic": True,
+    }
+
+    def setUp(self):
+        self.select = load_builder().select_bracelet_depletion_rule
+
+    def test_only_the_full_pipeline_half_shell_basis_selects_6_7_6(self):
+        result = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(result["depletion_clause"], "6.7.6")
+        self.assertEqual(result["utilisation_row"], "Bracelet, half-shell type")
+        self.assertEqual(
+            result["status"], "SOURCE_RULE_ONLY"
+        )
+        self.assertIsNone(result["numerical_results"])
+
+    def test_any_missing_condition_or_segmented_subtype_selects_6_7_7(self):
+        for field in (
+            "pipeline_application",
+            "ends_flush_with_concrete_weight_coating",
+            "gaps_filled_with_mastic",
+        ):
+            with self.subTest(false_condition=field):
+                evidence = dict(self.PIPELINE_HALF_SHELL, **{field: False})
+                result = self.select(evidence)
+                self.assertEqual(result["depletion_clause"], "6.7.7")
+                self.assertEqual(
+                    result["utilisation_row"], "Bracelet, half-shell type"
+                )
+        segmented = dict(self.PIPELINE_HALF_SHELL, subtype="segmented")
+        result = self.select(segmented)
+        self.assertEqual(result["depletion_clause"], "6.7.7")
+        self.assertEqual(result["utilisation_row"], "Bracelet, segmented type")
+        riser = {
+            "subtype": "half_shell",
+            "pipeline_application": False,
+            "ends_flush_with_concrete_weight_coating": False,
+            "gaps_filled_with_mastic": False,
+        }
+        self.assertEqual(self.select(riser)["depletion_clause"], "6.7.7")
+
+    def test_every_result_names_the_bracelet_resistance_row_and_sources(self):
+        result = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(
+            result["resistance_row"],
+            "Short flush-mounted, bracelet and other flush-mounted shapes",
+        )
+        self.assertEqual(
+            set(result["citations"]), {"resistance", "depletion", "utilisation"}
+        )
+
+    def test_malformed_evidence_is_refused_for_every_field(self):
+        import numpy as np
+
+        bad_flags = (None, 1, 0, 1.0, float("nan"), "true", np.bool_(True),
+                     np.int32(1), complex(1, 0))
+        for field in (
+            "pipeline_application",
+            "ends_flush_with_concrete_weight_coating",
+            "gaps_filled_with_mastic",
+        ):
+            for value in bad_flags:
+                with self.subTest(field=field, value=repr(value)):
+                    evidence = dict(self.PIPELINE_HALF_SHELL, **{field: value})
+                    with self.assertRaisesRegex(ValueError, field):
+                        self.select(evidence)
+        for value in (None, "", "Half-shell", " half_shell", "half-shell",
+                      "bracelet", True, np.int32(1), float("nan")):
+            with self.subTest(subtype=repr(value)):
+                evidence = dict(self.PIPELINE_HALF_SHELL, subtype=value)
+                with self.assertRaisesRegex(ValueError, "subtype"):
+                    self.select(evidence)
+
+    def test_missing_extra_or_non_mapping_evidence_is_refused(self):
+        for field in self.PIPELINE_HALF_SHELL:
+            with self.subTest(missing=field):
+                evidence = dict(self.PIPELINE_HALF_SHELL)
+                del evidence[field]
+                with self.assertRaisesRegex(ValueError, "evidence fields"):
+                    self.select(evidence)
+        with self.assertRaisesRegex(ValueError, "evidence fields"):
+            self.select(dict(self.PIPELINE_HALF_SHELL, qualification_status="PASS"))
+        for value in (None, [], "half_shell"):
+            with self.subTest(evidence=repr(value)):
+                with self.assertRaisesRegex(ValueError, "mapping"):
+                    self.select(value)
+
+    def test_result_is_detached_from_module_state(self):
+        first = self.select(self.PIPELINE_HALF_SHELL)
+        first["citations"]["depletion"]["locator"] = "changed"
+        second = self.select(self.PIPELINE_HALF_SHELL)
+        self.assertEqual(second["citations"]["depletion"]["locator"], "6.7.2-6.7.7")
+
+
 if __name__ == "__main__":
     unittest.main()
