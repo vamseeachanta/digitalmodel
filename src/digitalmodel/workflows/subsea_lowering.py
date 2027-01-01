@@ -23,7 +23,7 @@ from digitalmodel.weather_window.workflow import (
     window_workability,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 PHASES = ("splash", "submerged", "landing")
 PENDING = "NOT_EVALUATED"
@@ -123,6 +123,14 @@ def prepare_models(basis, source, output):
     from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
     from digitalmodel.workflows.structure_installation_prepare import _dependencies
 
+    class ModelLoader(OrcaFlexLoader):
+        def construct_mapping(self, node, deep=False):
+            self.flatten_mapping(node)
+            keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+            if len(set(keys)) != len(keys):
+                raise ValueError("Source model contains a duplicate mapping key")
+            return super().construct_mapping(node, deep=deep)
+
     cases = build_cases(basis)
     source, output = Path(source), Path(output)
     if output.exists():
@@ -144,7 +152,7 @@ def prepare_models(basis, source, output):
         snapshot.write_bytes(raw)
         if not validator.validate_file(snapshot).valid:
             raise ValueError("Source model failed YAML validation")
-        model = yaml.load(raw.decode("utf-8-sig"), Loader=OrcaFlexLoader)
+        model = yaml.load(raw.decode("utf-8-sig"), Loader=ModelLoader)
         if not isinstance(model, dict):
             raise ValueError("A complete model mapping is required")
         if model.get("General", {}).get("UnitsSystem") != "SI":
@@ -204,15 +212,42 @@ def prepare_models(basis, source, output):
 
 
 def _checks(record, criteria):
+    """Compare each criterion with its single (name, phase) reading.
+
+    Accepted domain: ``record["metrics"]`` is a list or tuple of mappings; a
+    reading is assigned when ``name`` is nonblank text and ``phase`` is one of
+    PHASES or a criterion phase (the same set once _criteria has run). Its ``value`` must be a finite real scalar (Python or NumPy;
+    digitalmodel.common.validate.finite); booleans, timedelta, datetime,
+    complex, masked, NaN, infinite and text values are refused. A ``None``
+    value or a different unit leaves that criterion NOT_EVALUATED. Any
+    unassigned reading (non-mapping, or blank/missing name or phase) withholds
+    every criterion it could belong to, so it cannot hide an exceedance.
+    """
     metrics = {}
-    for metric in record.get("metrics", []):
-        key = (metric["name"], metric["phase"])
-        if key in metrics:
+    unassigned = []
+    phases = set(PHASES) | {criterion["phase"] for criterion in criteria}
+    supplied = record.get("metrics")
+    for metric in supplied if isinstance(supplied, (list, tuple)) else ():
+        if not isinstance(metric, dict):
+            unassigned.append((None, None))
+            continue
+        name, phase = metric.get("name"), metric.get("phase")
+        name = name if isinstance(name, str) and name.strip() else None
+        phase = phase if isinstance(phase, str) and phase in phases else None
+        if name is None or phase is None:
+            unassigned.append((name, phase))
+            continue
+        if (name, phase) in metrics:
             raise ValueError("Duplicate phase metric")
-        metrics[key] = metric
+        metrics[name, phase] = metric
     checks = []
     for criterion in criteria:
         metric = metrics.get((criterion["name"], criterion["phase"]))
+        if any(
+            name in (None, criterion["name"]) and phase in (None, criterion["phase"])
+            for name, phase in unassigned
+        ):
+            metric = None
         limit = criterion["limit"]
         check = {
             "name": criterion["name"],
@@ -224,8 +259,11 @@ def _checks(record, criteria):
             "value": None,
             "status": PENDING,
         }
-        if metric is not None and metric["unit"] == limit["unit"]:
-            value = _number(metric["value"], signed=True)
+        if metric and metric.get("unit") == limit["unit"] and metric.get("value") is not None:
+            try:
+                value = finite("metric value", metric["value"])
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
             passed = (
                 within_limit(value, limit["value"])
                 if criterion["bound"] == "maximum"
@@ -299,7 +337,7 @@ def assess_sweep(basis, records, weather=None):
         state_matches = record.get("sea_state") == {
             key: case[key] for key in ("hs_m", "tp_s", "wave_direction_deg")
         }
-        checks = _checks(record, criteria)
+        checks = _checks(record if evidence_matches and state_matches else {}, criteria)
         statuses = [check["status"] for check in checks]
         status = (
             PENDING
@@ -336,6 +374,7 @@ def assess_sweep(basis, records, weather=None):
     return {
         "basis_id": basis["basis_id"],
         "purpose": basis["purpose"],
+        "model_sha256": basis["model_sha256"],
         "solver_versions": sorted(v for v in versions if isinstance(v, str)),
         "cases": cases,
         "levels": levels,
@@ -395,6 +434,18 @@ def build_report(basis, result, *, date):
         render_html,
     )
     from digitalmodel.reporting.thickness import revision_section
+
+    if any(result.get(key) != basis[key] for key in ("basis_id", "purpose", "model_sha256")):
+        raise ValueError("Result does not match the supplied basis")
+    expected_cases = build_cases(basis)
+    expected_checks = _checks({}, _criteria(basis))
+    if len(result["cases"]) != len(expected_cases):
+        raise ValueError("Case count differs from the supplied basis")
+    for case, expected in zip(result["cases"], expected_cases):
+        if any(case.get(key) != value for key, value in expected.items()):
+            raise ValueError("Sea state differs from the supplied basis")
+        if [dict(check, value=None, status=PENDING) for check in case["checks"]] != expected_checks:
+            raise ValueError("Criteria differ from the supplied basis")
 
     rows = [
         [

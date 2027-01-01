@@ -19,7 +19,9 @@ protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
 datacenter/topology and datacenter/validator and fixes F25; revision T
 reviews datacenter/critical_power_capacity. Revision U closes F20 and F22;
 revision V reviews npv, irr and payback_year of datacenter/campus_economics
-and records F26; revision W reviews its cash_flows and breakeven_revenue."""
+and records F26; revision W reviews its cash_flows and breakeven_revenue;
+revision X reviews its sensitivity and the delay and later-generation paths of
+cash_flows and records F27 and F28."""
 
 import argparse
 import ast
@@ -293,6 +295,17 @@ CHANGES = [{
         "over 5 years, the open part taken in the last year; break-even revenue at 10 % 10.206476 USD "
         "million per MW a year from the linear closed form. No module change; no published value change."
     ),
+}, {
+    "revision": "X", "date": "2027-01-01",
+    "change": (
+        "Adds sensitivity and the delay and later-generation paths of cash_flows of "
+        "datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 "
+        "of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late "
+        "(IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning "
+        "years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): "
+        "with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid "
+        "one-year IT life makes sensitivity refuse the whole case. No module change; no published value change."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -463,10 +476,11 @@ INVENTORY_V = {
     "CashFlows": ("-", "Yearly capital, revenue, power, other cost and tax [USD million], with pre-tax and net "
                   "flows." + _NOT_REVIEWED_V),
     "cash_flows": ("One CampusEconomics case.", "Yearly flows until the last IT equipment retires; "
-                   "reviewed in revision W."),
+                   "reviewed in revision W, its delay and later-generation paths in revision X."),
     "breakeven_revenue": ("One case; discount rate.", "Revenue rate [USD million per MW a year] with zero "
                           "after-tax NPV, by bisection; reviewed in revision W."),
-    "sensitivity": ("One case.", "One change at a time, unfavourable then favourable." + _NOT_REVIEWED_V),
+    "sensitivity": ("One case.", "One change at a time, unfavourable then favourable; reviewed in revision X "
+                    "(see F27 and F28)."),
     "load_inputs": ("Path of the cited input table (CSV).", "Values by key; a list is split on ';'."
                     + _NOT_REVIEWED_V),
     "base_case": ("Values from load_inputs.", "The central case of the table." + _NOT_REVIEWED_V),
@@ -538,6 +552,8 @@ CAMPUS_W = {"it_mw": 10.0, "facility_rate_mm_per_mw": 10.0, "it_rate_mm_per_mw":
             "other_opex_mm_per_mw_year": 0.5, "facility_phasing": [1.0], "block_shares": [1.0],
             "block_start_years": [2], "it_life_years": 2, "it_generations": 1, "tax_rate": 0.2,
             "expensed_fraction": 0.85, "amortisation_years": 5, "rate": 0.10}
+# [H] synthetic later-generation factor for the revision W block; not a contract on file.
+CAMPUS_X = {"later_revenue_factor": 0.75}
 CAMPUS = {"flows_mm": [-100.0, 60.0, 60.0], "rate": 0.10, "late_loss_flows_mm": [-100.0, 60.0, 60.0, -50.0],
           "f26_flows_mm": [10.0, -5.0, 20.0]}
 CRITICAL = {"module_kw": [500.0, 500.0, 500.0, 500.0], "derating": 0.8, "load_at_limit_kw": 1200.0,
@@ -650,6 +666,7 @@ def calculate():
         "critical_power": calculate_critical_power(),
         "campus_economics": calculate_campus_economics(),
         "campus_cash_flows": calculate_campus_cash_flows(),
+        "campus_sensitivity": calculate_campus_sensitivity(),
     }
 
 
@@ -918,6 +935,40 @@ def calculate_campus_cash_flows():
     }
 
 
+def calculate_campus_sensitivity():
+    """Revision X: delay and later-generation flows, the sensitivity rows, and F27 and F28."""
+    from dataclasses import fields, replace
+
+    from digitalmodel.power.datacenter import campus_economics as ce
+
+    x = dict(CAMPUS_W)
+    rate = x.pop("rate")
+    base = ce.CampusEconomics(**{k: tuple(v) if isinstance(v, list) else v for k, v in x.items()})
+    keys = ("facility_capex", "it_capex", "revenue", "power", "other_opex", "tax", "net")
+
+    def flows(case):
+        f = ce.cash_flows(case)
+        return {f"{k}_mm": getattr(f, k) for k in keys}
+
+    def row(case):
+        changed = {f.name: getattr(case, f.name) for f in fields(case)
+                   if getattr(case, f.name) != getattr(base, f.name)}
+        return {"changed": changed, "npv_10pct_mm": ce.npv(ce.cash_flows(case).net, rate)}
+
+    return {
+        "inputs": {**CAMPUS_W, **CAMPUS_X},
+        "later_generation": flows(replace(base, it_generations=2,
+                                          later_revenue_factor=CAMPUS_X["later_revenue_factor"])),
+        "delay": flows(replace(base, delay_years=1)),
+        "delay_bought": flows(replace(base, delay_years=1, delay_it_already_bought=True)),
+        "base_npv_10pct_mm": ce.npv(ce.cash_flows(base).net, rate),
+        "sensitivity": {name: [row(c) for c in cases] for name, cases in ce.sensitivity(base).items()},
+        # results.json sorts keys, so the module's row order is kept as a list.
+        "sensitivity_order": list(ce.sensitivity(base)),
+        "f28_one_year_life": refused(lambda: ce.sensitivity(replace(base, it_life_years=1))),
+    }
+
+
 def calculate_critical_power():
     """Revision T: an N+1 screen at and over its limit, and a three-unit outage table."""
     from digitalmodel.power.datacenter import critical_power_capacity as cp
@@ -1109,6 +1160,14 @@ def render(data):
     campus_w_rows = "".join(
         f"<tr><td>{i}</td>" + "".join(f"<td>{cw[k][i]:.3f}</td>" for k in flow_keys) + "</tr>"
         for i in range(len(cw["net_mm"])))
+    cx = data["campus_sensitivity"]
+    def changed_text(changed):
+        return ", ".join(f"{f} = {v if isinstance(v, bool) else format(v, 'g')}" for f, v in changed.items())
+
+    campus_x_rows = "".join(
+        f"<tr><td>{name}</td><td>{k + 1}</td><td>{changed_text(r['changed'])}</td>"
+        f"<td>{r['npv_10pct_mm']:.3f}</td><td>{r['npv_10pct_mm'] - cx['base_npv_10pct_mm']:+.3f}</td></tr>"
+        for name, rows in cx["sensitivity"].items() for k, r in enumerate(rows))
     campus_rows = "".join(
         f"<tr><td>{i}</td><td>{flow:g}</td><td>{i + 0.5:g}</td><td>{factor:.6f}</td><td>{flow * factor:.6f}</td>"
         f"<td>{cum:g}</td></tr>"
@@ -1200,9 +1259,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_T}</code> (revision T) screens the capacity and redundancy of data-centre power paths and gives the exact capacity-outage table and loss-of-load probability of independent two-state units. It is a capacity view only: switchgear, transfer time and common-cause failure are outside it [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_T, INVENTORY_T)}</tbody></table>
 <p class="caption">Table 5i. Module-level public names of <code>{MODULE_T}</code>.</p>
-<p><code>{MODULE_V}</code> (revision V) is an unlevered screening valuation of an AI data-centre campus. Revision V reviews its three cash-flow measures and revision W its <code>cash_flows</code> and <code>breakeven_revenue</code>; <code>sensitivity</code> and <code>run</code> are not reviewed [S].</p>
+<p><code>{MODULE_V}</code> (revision V) is an unlevered screening valuation of an AI data-centre campus. Revision V reviews its three cash-flow measures, revision W its <code>cash_flows</code> and <code>breakeven_revenue</code>, and revision X its <code>sensitivity</code> and the delay and later-generation paths of <code>cash_flows</code>; <code>run</code> is not reviewed [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_V, INVENTORY_V)}</tbody></table>
-<p class="caption">Table 5k. Module-level public names of <code>{MODULE_V}</code>; revision V reviews <code>npv</code>, <code>irr</code> and <code>payback_year</code>, revision W <code>cash_flows</code> and <code>breakeven_revenue</code>.</p>
+<p class="caption">Table 5k. Module-level public names of <code>{MODULE_V}</code>; revision V reviews <code>npv</code>, <code>irr</code> and <code>payback_year</code>, revision W <code>cash_flows</code> and <code>breakeven_revenue</code>, revision X <code>sensitivity</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -1226,7 +1285,11 @@ nav a {{ margin-right: 1em; }}
 <p>[H27] Campus cash flows (revision W), one synthetic block of 10 MW IT load: facility 10 &times; 10 = 100 USD million in index 0; IT 5 &times; 10 = 50 paid in index 1, the year before the power arrives in index 2; revenue 4 &times; 10 = 40, power 10 &times; 1.25 &times; 8,760 &times; 0.8 &times; 50 / 10<sup>6</sup> = 4.38 and other cost 0.5 &times; 10 = 5 a year over the 2-year IT life (indices 2 and 3). Deductions: 85 % of each capital sum at once and 15 % over 5 years, with the part past the last year taken in the last year, give 85 + 3 = 88, 42.5 + 3 + 1.5 = 47, 3 + 1.5 = 4.5 and 3 + 3 + 1.5 + 1.5 + 1.5 = 10.5. Tax at 20 % of revenue less power, other cost and deductions is &minus;17.6, &minus;9.4, 0.2 &times; 26.12 = 5.224 and 0.2 &times; 20.12 = 4.024; the module gives {', '.join(f'{t:.3f}' for t in cw['tax_mm'])}. Net flows are &minus;82.4, &minus;40.6, 25.396 and 26.596 (Table 5m). Revenue enters linearly: each USD million per MW a year adds 10 &times; (1 &minus; 0.2) = 8 to indices 2 and 3 after tax, so the break-even rate at 10 % is &minus;NPV<sub>0</sub> / (8 (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>)) = 10.206476, with NPV<sub>0</sub> the net present value at zero revenue; the module's bisection gives {cw['breakeven_revenue_10pct']:.6f} and an NPV of {cw['npv_at_breakeven_mm']:.2e} there [H, S].</p>
 <table><thead><tr><th>Index i</th><th>Facility</th><th>IT</th><th>Revenue</th><th>Power</th><th>Other cost</th><th>Tax</th><th>Net</th></tr></thead><tbody>{campus_w_rows}</tbody></table>
 <p class="caption">Table 5m. Yearly flows of the H27 campus block [USD million] (revision W) [H, S].</p>
+<p>[H28] Campus paths and sensitivity (revision X), on the H27 block. <i>Later generation</i> (two generations, later contracts at 0.75 of the rate): the second IT purchase of 50 USD million falls in index 3, the year before its life (indices 4 and 5), where revenue is 4 &times; 0.75 &times; 10 = 30. The second purchase is deducted 42.5 + 1.5 in index 3, 1.5 in index 4 and 4.5 in index 5, so deductions are 88, 47, 4.5, 48.5, 6 and 6, and tax is &minus;17.6, &minus;9.4, 5.224, 0.2 &times; (30.62 &minus; 48.5) = &minus;3.576, 0.2 &times; (30 &minus; 9.38 &minus; 6) = 2.924 and 2.924; the module gives {', '.join(f'{t:.3f}' for t in cx['later_generation']['tax_mm'])}. <i>Power one year late</i>: facility spending keeps index 0, the IT purchase waits until index 2 and revenue moves to indices 3 and 4; the 100 USD million facility is deducted 3 in index 1 against no income, a net inflow of 0.6. Net flows are &minus;82.4, 0.6, &minus;40.6, 25.396 and 25.996; the module gives {', '.join(f'{v:.3f}' for v in cx['delay']['net_mm'])}. <i>One year late, IT already bought</i>: the IT is paid in index 1 as planned and its 2-year life ends in index 3 as planned, so only index 3 earns; net flows are &minus;82.4, &minus;40.6, 0.2 &times; 4.5 = 0.9 and 26.596; the module gives {', '.join(f'{v:.3f}' for v in cx['delay_bought']['net_mm'])}. <i>Sensitivity</i> (Table 5n), base NPV at 10 % {cx['base_npv_10pct_mm']:.3f} USD million: revenue &plusmn;20 % moves each earning year by 0.8 &times; 10 &times; 0.8 = 6.4 after tax, &plusmn;6.4 &times; (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>) = &plusmn;9.628; power price &plusmn;50 % moves power by 2.19 a year, &plusmn;1.752 after tax and &plusmn;2.636 in NPV; capital +20 % adds 20 and 10 in indices 0 and 1 less 20 % tax on 20 % more deductions (88, 47, 4.5, 10.5), a change of &minus;16.48, &minus;8.12, 0.18 and 0.42, &minus;22.309 in NPV; the two delay rows equal the paths above [H, S].</p>
+<table><thead><tr><th>Sensitivity</th><th>Case</th><th>Changed inputs</th><th>NPV at 10 % [USD million]</th><th>Change from base [USD million]</th></tr></thead><tbody>{campus_x_rows}</tbody></table>
+<p class="caption">Table 5n. Sensitivity rows of the H27 campus block, unfavourable case first (revision X) [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision X, the report test repeats H28 from the closed forms on the delivered results and on a fresh run, and a copy that ignores the later-contract factor fails it; on the revision W builder its three new tests failed. No module change [T].</p>
 <p>For revision W, the report test repeats H27 from the closed forms on the delivered results and on a fresh run; on the revision V builder its three new tests failed. No module change [T].</p>
 <p>For revision V, the report test repeats H26 and F26 from the closed forms on the delivered results and on a fresh run; on the revision U builder its three new tests failed. No module change [T].</p>
 <p>For revision T, the report test repeats H25 from the closed forms on the delivered results and on a fresh run; on the revision S builder its three new tests failed. No module change [T].</p>
@@ -1292,7 +1355,9 @@ nav a {{ margin-right: 1em; }}
 <li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
 <li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
 <li><b>F26, open.</b> <code>payback_year</code> returns None (no payback) for flows 10, &minus;5 and 20 USD million, although cumulative cash (10, 5, 25) is never negative; by its docstring the payback is 0 years. Campus flows start with spending, so no campus result is affected. The module gives {'None' if ce['f26_payback_never_negative'] is None else ce['f26_payback_never_negative']}. Whether a never-negative history should give 0 or a separate status is a method choice left to the module owner [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost, <code>sensitivity</code> and <code>run</code> of campus economics, the delay and later-generation paths of <code>cash_flows</code>, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, breaker opening time after an instantaneous trip, differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F27, open.</b> With one IT generation there is no later contract, yet <code>sensitivity</code> still returns the row "Later contracts, 20 % lower", and its result equals the base case (NPV change {cx['sensitivity']['Later contracts, 20 % lower'][0]['npv_10pct_mm'] - cx['base_npv_10pct_mm']:+.3f} USD million in Table 5n). A reader can take the row for a measured zero sensitivity when the input does not apply. Whether to drop the row or mark it not applicable is a method choice left to the module owner [S, T].</li>
+<li><b>F28, open.</b> For a valid case with a one-year IT life, <code>sensitivity</code> builds the row "Power one year late, IT already bought" with a delay equal to the IT life, which <code>CampusEconomics</code> refuses, so the whole call fails ({cx['f28_one_year_life']}) and <code>run</code> fails with it. Whether to skip that row or report it as not evaluated is a method choice left to the module owner [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost, <code>run</code>, <code>base_case</code> and <code>load_inputs</code> of campus economics and its cited input table, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, breaker opening time after an instantaneous trip, differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -1421,6 +1486,11 @@ Revision W reviews `cash_flows` and `breakeven_revenue` of `{MODULE_V}` for
 one synthetic 10 MW block: the yearly capital, revenue, power, other cost and
 tax (-17.6, -9.4, 5.224 and 4.024 USD million) and a break-even revenue of
 10.206476 USD million per MW a year at 10 %, all worked by hand.
+
+Revision X reviews `sensitivity` of `{MODULE_V}` and the delay and
+later-generation paths of `cash_flows` on the same block, all worked by hand.
+F27 is open: with one IT generation the later-contracts row equals the base
+case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
 
 Rebuild from the repository root:
 

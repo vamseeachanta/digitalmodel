@@ -1,141 +1,104 @@
-"""AISC 360 Chapter H1 checks through the plan-appraisal runner (#5825)."""
+"""AISC 360-22 W-shape checks through the plan-appraisal runner (#5945).
 
-import datetime
+Comparator class: closed-form. The W14x90 strengths were worked by hand in
+``tests/structural/test_aisc_360_w_shape.py`` (Fy 50 ksi, Lc = Lb = 240 in,
+Cb 1, LRFD): phi Pn = 876.119765 kip (E3-2) and phi Mn = 0.9 x 7179.969804 =
+6461.972824 kip-in (F2-2).
+"""
 
-import numpy as np
+import copy
+
 import pytest
 
 from digitalmodel.code_checks.plan_appraisal import run_appraisal
 from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
 
-# Pr/Pc = 0.5 >= 0.2, so Eq. H1-1a: 0.5 + 8/9 x (150/500 + 40/200) = 0.5 + 8/9 x 0.5.
-CASE = {"name": "lrfd", "Pr": 300.0, "Pc": 600.0, "Mrx": 150.0, "Mcx": 500.0,
-        "Mry": 40.0, "Mcy": 200.0}  # fmt: skip
+SHAPE = dict(d=14.0, bf=14.520, tf=0.710, tw=0.440, k_des=1.310, A=26.5,
+             Ix=999.0, Iy=362.0, Sx=143.0, Zx=157.0, J=4.06, Cw=16000.0)  # fmt: skip
+MEMBER = {"shape": SHAPE, "Fy": 50.0, "Lcx": 240.0, "Lcy": 240.0, "Lcz": 240.0,
+          "Lb": 240.0}  # fmt: skip
+PC = 876.119765
+MCX = 0.9 * 7179.969804
 
 
-def packet(*cases, **case):
-    return {"code": "AISC-360",
-            "load_cases": list(cases) or [{**CASE, **case}]}  # fmt: skip
+def packet(member=None, **case):
+    base = {"name": "beam-column", "Pr": 400.0, "Mrx": 3000.0}
+    return {"code": "AISC-360-22", "member": {**MEMBER, **(member or {})},
+            "load_cases": [{**base, **case}]}  # fmt: skip
 
 
-def rows(result, case=None):
-    return {r["check"]: r for r in result["checks"] if case in (None, r["case"])}
+def rows(result):
+    return {r["check"]: r for r in result["checks"]}
 
 
-def test_hand_worked_h1_1a_case():
+def test_hand_worked_beam_column():
     result = run_appraisal(packet())
-    by_check = rows(result)
-    assert set(by_check) == {"axial", "flexure_x", "flexure_y", "combined"}
-    assert by_check["axial"]["utilization"] == pytest.approx(0.5, rel=1e-12)
-    assert by_check["flexure_x"]["utilization"] == pytest.approx(0.3, rel=1e-12)
-    assert by_check["flexure_y"]["utilization"] == pytest.approx(0.2, rel=1e-12)
-    assert by_check["combined"]["utilization"] == pytest.approx(0.5 + 4 / 9, rel=1e-12)
-    assert by_check["combined"]["reference"] == "AISC 360-22 Sec. H1.1, Eq. H1-1a"
+    by = rows(result)
+    assert set(by) == {"compression", "flexure_x", "combined"}
+    assert by["compression"]["capacity"] == pytest.approx(PC, rel=1e-6)
+    assert by["flexure_x"]["capacity"] == pytest.approx(MCX, rel=1e-6)
+    # Pr/Pc = 0.456559 >= 0.2, so H1-1a: 0.456559 + 8/9 x 0.464255.
+    expected = 400.0 / PC + 8.0 / 9.0 * 3000.0 / MCX
+    assert by["combined"]["utilization"] == pytest.approx(expected, rel=1e-6)
+    assert "H1-1a" in by["combined"]["reference"]
     assert result["governing"]["check"] == "combined"
-    # The available strengths are taken as submitted: no code verdict on a pass.
-    assert (result["passes"], result["code_pass"]) == (True, None)
+    assert result["passes"] is True
+    # Tension, shear and second-order effects are not run: no code pass.
+    assert result["code_pass"] is None
+    assert result["calculation_basis"]["clauses_verified"] is False
+    assert "not assessed" in appraisal_markdown(result)
 
 
-def test_hand_worked_h1_1b_case_and_tension_reference():
-    # Pr/Pc = 0.1 < 0.2, so Eq. H1-1b: 0.1 / 2 + 300/500 = 0.65.
-    case = {"name": "t", "Pr": 60, "Pc": 600, "Mrx": 300, "Mcx": 500, "axial": "tension"}
-    by_check = rows(run_appraisal(packet(case)))
-    assert "flexure_y" not in by_check
-    assert by_check["combined"]["utilization"] == pytest.approx(0.65, rel=1e-12)
-    assert by_check["combined"]["reference"] == "AISC 360-22 Sec. H1.2, Eq. H1-1b"
+def test_small_axial_uses_h1_1b_and_fail_is_a_code_fail():
+    result = run_appraisal(packet(Pr=50.0, Mrx=7000.0))
+    combined = rows(result)["combined"]
+    assert "H1-1b" in combined["reference"]
+    assert combined["utilization"] == pytest.approx(50.0 / PC / 2 + 7000.0 / MCX)
+    assert result["passes"] is False
+    assert result["code_pass"] is False
 
 
-def test_axial_ratio_on_0_2_built_from_decimals_takes_h1_1a():
-    # 0.3 / 1.5 = 0.19999999999999998 in floats; on the 0.2 edge it is H1-1a:
-    # 0.2 + 8/9 x 0.5 = 0.6444 (H1-1b would give 0.6).
-    by_check = rows(run_appraisal(packet(Pr=0.3, Pc=1.5, Mrx=0.5, Mcx=1.0, Mry=0)))
-    assert by_check["combined"]["utilization"] == pytest.approx(0.2 + 4 / 9, rel=1e-12)
-    assert by_check["combined"]["reference"].endswith("Eq. H1-1a")
-
-
-def test_utilisation_on_unity_passes_and_above_fails():
-    # (0.1 + 0.2) / 0.3 = 1.0000000000000002 is on unity, so it passes.
-    on = rows(run_appraisal(packet(Pr=0.1 + 0.2, Pc=0.3, Mrx=0, Mcx=1, Mry=0)))
-    assert on["axial"]["passes"] is True and on["combined"]["passes"] is True
-    # 600/600 + 8/9 x 100/500 = 1.1778 fails.
-    over = run_appraisal(packet(Pr=600, Pc=600, Mrx=100, Mcx=500, Mry=0, Mcy=1))
-    assert rows(over)["combined"]["utilization"] == pytest.approx(1 + 8 / 45, rel=1e-12)
-    assert (over["passes"], over["code_pass"]) == (False, False)
-
-
-def test_submitted_ratios_compared_with_tolerance_edge():
-    uc = 0.5 + 4 / 9
-    result = run_appraisal(packet(submitted={"combined": 0.85, "axial": 0.5 * 1.01}))
-    by_check = rows(result)
-    assert by_check["combined"]["discrepancy"] is True
-    assert by_check["combined"]["delta"] == pytest.approx(0.85 - uc, rel=1e-12)
-    assert by_check["axial"]["discrepancy"] is False  # exactly at 1 % agrees
-    assert (result["submitted_checks"], result["discrepancies"]) == (2, 1)
+def test_submitted_ratios_are_compared():
+    good = 400.0 / PC
+    result = run_appraisal(packet(submitted={"compression": good, "flexure_x": 0.40}))
+    by = rows(result)
+    assert by["compression"]["discrepancy"] is False
+    assert by["flexure_x"]["discrepancy"] is True
+    assert result["discrepancies"] == 1
     assert result["submission_agrees"] is False
-    assert run_appraisal(packet())["submission_agrees"] is None
 
 
-def test_first_last_cases_and_governing():
-    first = {**CASE, "name": "first", "Pr": 30.0}
-    last = {**CASE, "name": "last", "Pr": 600.0}
-    result = run_appraisal(packet(first, last))
-    # first: 0.05 / 2 + 0.5 = 0.525 (H1-1b); last: 1 + 8/9 x 0.5 = 1.4444.
-    assert rows(result, "first")["combined"]["utilization"] == pytest.approx(0.525, rel=1e-12)
-    assert rows(result, "last")["combined"]["utilization"] == pytest.approx(1 + 4 / 9, rel=1e-12)
-    assert result["governing"]["case"] == "last"
+def test_weak_axis_needs_zy_sy():
+    with pytest.raises(ValueError, match="Zy"):
+        run_appraisal(packet(Mry=100.0))
+    shape = {**SHAPE, "Zy": 75.0, "Sy": 49.9}  # illustrative, not catalogue values
+    result = run_appraisal(packet(member={"shape": shape}, Mry=100.0))
+    assert "flexure_y" in rows(result)
 
 
-def test_numpy_integer_inputs_are_accepted():
-    case = {k: np.int32(v) for k, v in CASE.items() if k != "name"}
-    by_check = rows(run_appraisal(packet({"name": "np", **case})))
-    assert by_check["combined"]["utilization"] == pytest.approx(0.5 + 4 / 9, rel=1e-12)
+def test_asd_method():
+    result = run_appraisal(packet(member={"method": "ASD"}))
+    assert rows(result)["compression"]["capacity"] == pytest.approx(
+        973.466406 / 1.67, rel=1e-6
+    )
 
 
-BAD = [True, np.bool_(False), None, float("nan"), float("inf"), "300", 3 + 0j,
-       datetime.date(2026, 1, 1), datetime.timedelta(1), np.ma.masked]  # fmt: skip
-
-
-@pytest.mark.parametrize("key", ["Pr", "Pc", "Mrx", "Mcx", "Mry", "Mcy"])
-@pytest.mark.parametrize("bad", BAD, ids=repr)
-def test_every_numeric_input_refuses_non_real_values(key, bad):
-    with pytest.raises((TypeError, ValueError), match=rf"^lrfd\.{key} must"):
-        run_appraisal(packet(**{key: bad}))
-
-
-@pytest.mark.parametrize("bad", BAD + [-0.1], ids=repr)
-def test_submitted_ratio_and_tolerance_refuse_bad_values(bad):
-    with pytest.raises((TypeError, ValueError), match=r"^lrfd\.submitted\.combined must"):
-        run_appraisal(packet(submitted={"combined": bad}))
-    with pytest.raises((TypeError, ValueError), match="^tolerance must"):
-        run_appraisal({**packet(), "tolerance": bad})
-
-
-@pytest.mark.parametrize(("change", "message"), [
-    ({"Pc": 0.0}, "Pc must"), ({"Mcx": -1.0}, "Mcx must"), ({"Pr": -1.0}, "Pr must"),
-    ({"axial": "shear"}, "axial must"), ({"name": 3}, "text name"),
-    ({"Fy": 50.0}, "unknown keys"), ({"submitted": {"flexure_z": 0.1}}, "unknown keys"),
-])  # fmt: skip
-def test_malformed_case_is_refused(change, message):
-    with pytest.raises((TypeError, ValueError), match=message):
-        run_appraisal(packet(**change))
-
-
-@pytest.mark.parametrize("missing", ["Pr", "Pc", "Mrx", "Mcx", "Mry", "Mcy"])
-def test_missing_field_is_refused(missing):
-    case = {k: v for k, v in CASE.items() if k != missing}
-    with pytest.raises(ValueError, match="Mry and Mcy|required field"):
-        run_appraisal(packet(case))
-
-
-def test_empty_cases_and_unknown_packet_keys_are_refused():
-    with pytest.raises(ValueError, match="load_cases"):
-        run_appraisal({"code": "AISC-360", "load_cases": []})
-    with pytest.raises(ValueError, match=r"packet has unknown keys \['member'\]"):
-        run_appraisal({**packet(), "member": {}})
-
-
-def test_markdown_report_renders_references_and_verdict():
-    text = appraisal_markdown(run_appraisal(packet()))
-    assert "- Code: AISC-360" in text
-    assert "AISC 360-22 Sec. H1.1, Eq. H1-1a" in text
-    assert "Code pass: not assessed" in text
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda p: p["member"].pop("Lb"),
+        lambda p: p["member"]["shape"].pop("J"),
+        lambda p: p["member"].update(method="WSD"),
+        lambda p: p["member"].update(unknown=1),
+        lambda p: p["load_cases"][0].update(Pr=-1.0),
+        lambda p: p["load_cases"][0].update(submitted={"shear": 0.5}),
+        lambda p: p["load_cases"][0].update(submitted={"flexure_y": 0.5}),
+        lambda p: p.update(load_cases=[]),
+        lambda p: p["member"].update(Fy=True),
+    ],
+)
+def test_refuses_bad_packets(mutate):
+    bad = copy.deepcopy(packet())
+    mutate(bad)
+    with pytest.raises((ValueError, TypeError)):
+        run_appraisal(bad)
