@@ -362,7 +362,7 @@ def execute(case: Path, np_: int, start_from: Path | None) -> dict:
         "finished": bool(re.search(r"^Finalising parallel run", log, re.M)) and "FOAM FATAL" not in log,
         "wall_s": {k: round(v, 1) for k, v in wall.items()},
         "us_per_cell_step": round(1e6 * wall["solver"] / max(steps, 1) / sum(cells.values()), 3),
-        "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+        "machine_state": f"shared 8-core host, run under nice with {np_} ranks; rates are upper bounds",
         "start_from": Path(start_from).name if start_from else None,
     }
     (case / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

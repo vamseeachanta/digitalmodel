@@ -510,7 +510,8 @@ cases:
       M3: 0.4
       M4: 0.8
     assigned_machine: M4
-    benchmark: IEC TR 60890 calculation (calculation comparison; no open measured data with geometry was found)
+    benchmark: IEC TR 60890 calculation (calculation comparison; the one open measured set found, Barrett 2013,
+      is one operating point of a different busbar layout)
     pass_criterion: Mid-height air rise within 25 % of IEC TR 60890; numerical uncertainty at most 5 %; heat balance
       within 1 %
     status: 'run; calculation comparison, criterion missed: mid-height air rise 27.5 % below IEC TR 60890, top

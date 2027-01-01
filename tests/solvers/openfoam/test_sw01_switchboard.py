@@ -1173,3 +1173,93 @@ def test_report_distinguishes_missing_flux_and_lists_mixed_power(tmp_path):
     r.write_md(out, path)
     assert "| Bar heat radiated (share) | not recorded |" in path.read_text()
     assert "Table 1. Grid study at 145.05, 145.05 and 200.00 W (coarse to fine)." in path.read_text()
+
+
+# --------------------------------------------------------------------------- PR 9670, fourth fix round
+def test_sensitivity_label_claims_no_fixed_power_multiplier(tmp_path):
+    """Point 3: a 1,000 A base with a 1,600 A run has 237.644427 / 92.829854 = 2.56, not the printed 1.638.
+    Table 4 keeps each run's recorded power and no multiplier; a stale stored label is not reprinted."""
+    r, out = load("reduce"), _windowed()
+    out["sensitivity_coarse"]["i1600"]["label"] = "1600 A (power x 1.638)"
+    out["grids"]["coarse"]["setup"]["power"]["total_w"] = 92.82985425
+    path = tmp_path / "results.md"
+    r.write_md(out, path)
+    text = path.read_text()
+    assert "power x" not in text and "1.638" not in text
+    assert "| 1600 A | 237.64 |" in text and "| base | 92.83 |" in text
+    (tmp_path / "results.json").write_text(json.dumps(out), encoding="utf-8")
+    r.regate(str(tmp_path))
+    assert json.loads((tmp_path / "results.json").read_text())["sensitivity_coarse"]["i1600"]["label"] == "1600 A"
+
+
+def _yplus(run: Path, rows_by_start: dict) -> None:
+    for f in (run / "postProcessing/air/yPlus").glob("*/yPlus.dat"):
+        f.unlink()
+    for start, rows in rows_by_start.items():
+        _dat(run / f"postProcessing/air/yPlus/{start}/yPlus.dat", rows)
+
+
+@pytest.mark.parametrize("rows", [{"0": ["800 air_to_bars 1 9 8"]},                  # the review's repro
+                                  {"0": ["3000 air_to_bars nan 9 8"]},
+                                  {"0": ["3000.5 air_to_bars 1 9 8"]},
+                                  {"0": []}])
+def test_obsolete_or_missing_bar_yplus_is_not_recorded(tmp_path, rows):
+    """Point 4: only a finite y+ row at the final iteration 3000 is used; an iteration-800 row (mean 8, max 9) is
+    an older flow. The report prints 'not recorded' instead of publishing 8.0 / 9.0 or raising KeyError."""
+    r, runs = _grid_runs(tmp_path, (12, 12, 12))
+    _yplus(runs / "fine", rows)
+    res = {g: r.reduce_case(runs / g, 3000) for g in r.GRIDS}
+    assert res["fine"]["y_plus"] == {}
+    assert res["coarse"]["y_plus"]["air_to_bars"] == {"min": 0.1, "max": 1.0, "mean": 0.5}
+    out = {"grids": res, "grid_study": r.grid_study(res), "sensitivity_coarse": {}, "window_iterations": 500}
+    out["checks_on_fine_grid"] = r.checks(out)
+    path = tmp_path / "results.md"
+    r.write_md(out, path)
+    assert "| y+ mean / max, bars | 0.5 / 1.0 | 0.5 / 1.0 | not recorded |" in path.read_text()
+
+
+@pytest.mark.parametrize("rows, want", [({"0": ["2800 air_to_bars 1 9 8"]}, {}),
+                                        ({"0": ["2800 air_to_bars 1 9 8"], "2800": ["3000 air_to_bars 2 5 4"]},
+                                         {"air_to_bars": {"min": 2.0, "max": 5.0, "mean": 4.0}})])
+def test_restarted_run_uses_only_the_final_yplus(tmp_path, rows, want):
+    """A run restarted at 2800 with every history complete: the 2800 y+ row of the older run is not the final one."""
+    r, runs = _restart_all_but(tmp_path, ())
+    _yplus(runs / "fine", rows)
+    fine = r.reduce_case(runs / "fine", 3000)
+    assert fine["y_plus"] == want and fine["window"]["samples"] == 50
+
+
+@pytest.mark.parametrize("bad", [True, np.nan, None, "8", np.timedelta64(4, "D")])
+def test_report_refuses_invalid_stored_yplus(tmp_path, bad):
+    r, out = load("reduce"), _windowed()
+    out["grids"]["fine"]["y_plus"]["air_to_bars"]["mean"] = bad
+    with pytest.raises((TypeError, ValueError), match="y"):
+        r.write_md(out, tmp_path / "results.md")
+
+
+@pytest.mark.parametrize("folder", ["800", "2999.5", "nan", "latest"])
+def test_figure_needs_the_final_cut(tmp_path, folder):
+    """Point 4: a cut from iteration 800 (or any time but 3000) is not the final panel; nothing is published."""
+    r, runs = _grid_runs(tmp_path, (12, 12, 12))
+    _cut(runs / "fine")
+    (runs / "fine/postProcessing/air/cut/3000").rename(runs / f"fine/postProcessing/air/cut/{folder}")
+    outdir = _minimal_out(tmp_path)
+    with pytest.raises(r.MissingInput, match="cut/3000/T_mid.raw"):
+        r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == ["results.json"]
+
+
+def test_figure_draws_the_iec_characteristic_only_from_mid_height(tmp_path, monkeypatch):
+    """Point 1: IEC TR 60890:2022 5.3.5.2 gives a straight line through dt_0.5 and dt_1.0; below 0.5 h it flattens
+    towards zero and gives no value, so no line from the origin (the old 14.414434 / 2 = 7.21 K at 0.25 h) is drawn."""
+    pytest.importorskip("matplotlib")
+    import matplotlib.pyplot as plt
+    r, runs = _grid_runs(tmp_path, (12, 12, 12))
+    _cut(runs / "fine")
+    res = {g: r.reduce_case(runs / g, 3000) for g in r.GRIDS}
+    figs = []
+    monkeypatch.setattr(plt, "close", figs.append)
+    r.figure(res, runs, tmp_path / "p.png")
+    black = [ln for ln in figs[0].axes[0].get_lines() if ln.get_color() in ("k", "black", (0.0, 0.0, 0.0, 1.0))]
+    assert [list(ln.get_ydata()) for ln in black] == [[0.5, 1.0]]
+    assert min(y for ln in figs[0].axes[0].get_lines() for y in ln.get_ydata()) > 0

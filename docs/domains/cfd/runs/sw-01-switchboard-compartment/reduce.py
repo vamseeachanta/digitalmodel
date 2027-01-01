@@ -45,7 +45,7 @@ WINDOW = 500                       # iterations
 OUTPUT_EVERY = 10                  # function objects write every 10 iterations (make_case.py)
 GRIDS = ["coarse", "medium", "fine"]
 SENSITIVITY = {"eps_bars_0p1": "bar emissivity 0.1", "eps_bars_0p9": "bar emissivity 0.9",
-               "i1600": "1600 A (power x 1.638)"}
+               "i1600": "1600 A"}          # Table 4 prints each run's recorded power; no multiplier is claimed
 LEVELS = {"Tz0250": 0.25, "Tz0500": 0.5, "Tz0750": 0.75, "Tz0900": 0.9, "Tz0975": 0.975}
 SIGMA = 5.670374419e-8
 BASIS_INTEGRATED = "integrated exterior flux: wallHeatFlux of walls and roof, summed per sample, then averaged"
@@ -166,6 +166,29 @@ def exterior_loss(case: Path, end: int) -> dict:
     return stats(v, where)
 
 
+def y_plus(case: Path, end: int) -> dict:
+    """Wall y+ per patch at the final iteration ``end`` only: {patch: {min, max, mean}}.
+
+    y+ is written at write times, not every sample. A row from an earlier time (an older segment of a restarted
+    run) describes an obsolete flow and is not used; a patch without a finite row at ``end`` is absent, and the
+    report prints it as not recorded.
+    """
+    rows = {}
+    for f in sorted(Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat"), key=lambda q: float(q.parent.name)):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if not parts or line.startswith("#") or len(parts) != 5:
+                continue
+            try:
+                t = validate.finite("time", float(parts[0]))
+                vals = [validate.finite(k, float(x)) for k, x in zip(("min", "max", "mean"), parts[2:])]
+            except (TypeError, ValueError):
+                continue
+            if t == end:
+                rows[parts[1]] = dict(zip(("min", "max", "mean"), vals))
+    return rows
+
+
 def iec(power: float) -> dict:
     """IEC TR 60890 calculation for a finite positive power in watts."""
     power = validate.positive("power", power)
@@ -237,14 +260,7 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
         else:
             out["radiation"] = {"net_absorbed_W": qr, "bars_radiated_W": -qr["air_to_bars"],
                                 "bars_radiated_share": -qr["air_to_bars"] / p, "closure_W": sum(qr.values())}
-    yp = [r for r in (Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat"))]
-    rows = {}
-    for f in sorted(yp, key=lambda q: float(q.parent.name)):
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if line.strip() and not line.startswith("#"):
-                t, patch, mn, mx, av = line.split()
-                rows[patch] = {"min": float(mn), "max": float(mx), "mean": float(av)}
-    out["y_plus"] = rows
+    out["y_plus"] = y_plus(case, end)
     out["iec"] = iec(p)
     for key, z in (("dt_0p5_K", "0.5"), ("dt_1p0_K", "0.975")):
         out.setdefault("against_iec_pct", {})[key] = 100 * (out["air_rise_K"][z]["mean"] / out["iec"][key] - 1)
@@ -377,9 +393,15 @@ def grid_study(res: dict) -> dict:
 
 
 def figure(res: dict, runs: Path, path: Path) -> None:
-    raw = sorted((runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw"), key=lambda q: float(q.parent.name))
+    """Panel (a) from the stored means; panel (b) from the fine-grid cut written at the final iteration only.
+
+    The IEC line is the 5.3.5.2 characteristic between 0.5 h and 1.0 h; below 0.5 h the method gives no value
+    (the curve flattens towards zero), so none is drawn.
+    """
+    end = expected_steps("fine")
+    raw = [q for q in (runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw") if _whole(_float(q.parent.name)) == end]
     if not raw:
-        raise MissingInput(f"{runs}/fine: no cut/T_mid.raw for panel (b); published results left unchanged")
+        raise MissingInput(f"{runs}/fine: no cut/{end}/T_mid.raw for panel (b); published results left unchanged")
     import matplotlib
 
     matplotlib.use("Agg")
@@ -392,7 +414,6 @@ def figure(res: dict, runs: Path, path: Path) -> None:
         a.plot(v[1:], z[1:], style, marker="o", ms=3, label=f"CFD {g}")
     i = res["fine"]["iec"]
     a.plot([i["dt_0p5_K"], i["dt_1p0_K"]], [0.5, 1.0], "k-", lw=2, label="IEC TR 60890 (calc.)")
-    a.plot([0, i["dt_0p5_K"]], [0, 0.5], "k:", lw=1)
     a.set_xlabel("Air temperature rise (K)")
     a.set_ylabel("Height / enclosure height")
     a.set_ylim(0, 1)
@@ -431,6 +452,9 @@ def write_md(out: dict, path: Path) -> None:
             validate.non_negative("half_range", monitor["half_range"])
             validate.finite("drift", monitor["drift"])
     i = f["iec"]
+    rank_counts = {_whole(g[k]["manifest"].get("ranks")) for k in GRIDS}
+    ranks = (f"{rank_counts.pop()} ranks" if len(rank_counts) == 1 and None not in rank_counts
+             else "ranks as in the manifests")
     recorded = all("window" in g[k] for k in GRIDS)
     over = (f"the last {out['window_iterations']} iterations" if recorded else
             f"the last {out['window_iterations']} iterations as intended; these runs did not record the window "
@@ -454,6 +478,12 @@ def write_md(out: dict, path: Path) -> None:
         record = g[k]["radiation"]
         return "not recorded" if record is None else format(validate.finite(key, record[key]), fmt)
 
+    def y_bars(k):
+        y = (g[k].get("y_plus") or {}).get("air_to_bars")
+        if y is None:
+            return "not recorded"
+        return f"{validate.finite('y+ mean', y['mean']):.1f} / {validate.finite('y+ max', y['max']):.1f}"
+
     def hb(k, key, fmt):
         v = g[k]["heat_balance"].get(key)
         return "not recorded" if v is None else format(v, fmt)
@@ -467,13 +497,11 @@ def write_md(out: dict, path: Path) -> None:
               "| Bar heat radiated (share) | " + " | ".join(
                   radiation(k, "bars_radiated_share", ".3f") for k in GRIDS) + " |",
               "| Radiation closure (W) | " + " | ".join(radiation(k, "closure_W", "+.2f") for k in GRIDS) + " |",
-              "| y+ mean / max, bars | " + " | ".join(
-                  f"{g[k]['y_plus']['air_to_bars']['mean']:.1f} / {g[k]['y_plus']['air_to_bars']['max']:.1f}"
-                  for k in GRIDS) + " |",
+              "| y+ mean / max, bars | " + " | ".join(y_bars(k) for k in GRIDS) + " |",
               "| Run complete (finished, iterations, final window) | " + " | ".join(
                   {True: "yes", False: "no", None: "not verified (no window record)"}[complete(g[k], k)]
                   for k in GRIDS) + " |",
-              "| Solver wall time (s), 4 ranks | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
+              f"| Solver wall time (s), {ranks} | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
                                                               for k in GRIDS) + " |",
               "", f"Table 1. Grid study at {power_label}.", "",
               "| IEC TR 60890 item | Value |", "|---|---:|",
@@ -493,7 +521,7 @@ def write_md(out: dict, path: Path) -> None:
               "| Heat balance, patch-mean estimate, not a gate (%) |",
               "|---|---:|---:|---:|---:|---:|---:|"]
     for key, r in [("base", g["coarse"])] + list(out["sensitivity_coarse"].items()):
-        lab = r.get("label", "base")
+        lab = SENSITIVITY.get(key, r.get("label", "base"))
         power = validate.positive("total_w", r["setup"]["power"]["total_w"])
         lines.append(f"| {lab} | {power:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
                      f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
@@ -513,6 +541,14 @@ def _whole(v) -> int | None:
     except (TypeError, ValueError):
         return None
     return int(number) if number.is_integer() else None
+
+
+def _float(text: str) -> float | None:
+    """A folder name as a float, or None if it is not a number."""
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def _finite(v) -> bool:
@@ -647,6 +683,9 @@ def regate(outdir: str) -> None:
     """
     path = Path(outdir) / "results.json"
     out = json.loads(path.read_text(encoding="utf-8"))
+    for key, r in out["sensitivity_coarse"].items():
+        if key in SENSITIVITY:
+            r["label"] = SENSITIVITY[key]
     for r in [*out["grids"].values(), *out["sensitivity_coarse"].values()]:
         hb = r["heat_balance"]
         if hb.get("basis") != BASIS_INTEGRATED and "estimate_from_patch_means_W" not in hb:
