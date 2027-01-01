@@ -343,6 +343,7 @@
       "largest_drift_pct": 0.0
     }
   },
+  "study_status": "valid",
   "study_grids": [
     "medium",
     "fine",

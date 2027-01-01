@@ -86,9 +86,11 @@ def test_sensitivity_reducer(tmp_path, monkeypatch):
 
     def case(name, finished=True, **setup):
         d = tmp_path / name
-        d.mkdir()
-        (d / "case_setup.json").write_text(json.dumps({"Re": 890, "T_in_C": 16.4, "u_in": 0.5, "flow_ml_min": 600.0,
-                                                       **setup}))
+        s.mc.set_channel_width(setup.get("channel_width_um", 231) * 1e-6)
+        try:
+            s.mc.write(d, 890, "coarse", t_in_c=setup.get("T_in_C", 16.4))
+        finally:
+            s.mc.set_channel_width(231e-6)
         (d / "manifest.json").write_text(json.dumps({"finished": finished}))
 
     case("re890_coarse")
@@ -101,7 +103,7 @@ def test_sensitivity_reducer(tmp_path, monkeypatch):
         wide = "w243" in c.name
         return {"rise_K": [22.0, 27.5, 33.0, 38.5] if wide else [20.0, 25.0, 30.0, 35.0],
                 "rise_error_pct": [0.0] * 4, "dp_channel_Pa": 18000.0 if wide else 20000.0, "heat_balance_pct": 0.1,
-                "iterations": 3000, "drift_last_100_iterations": 0.0}
+                "iterations": np.int32(600), "drift_last_100_iterations": {"rise_K": 0.0, "dp_pct": 0.0}}
 
     monkeypatch.setattr(s.rd, "reduce_case", fake_reduce)
     res = s.main(tmp_path, tmp_path / "out")
@@ -114,12 +116,13 @@ def test_sensitivity_reducer(tmp_path, monkeypatch):
     assert [round(x * 2e6, 6) for x in widths] == [231.0, 243.0]
     assert s.mc.W_CH == pytest.approx(231e-6 / 2)  # half model: half the channel
     meas = s.rd.MEASURED[890]["dp"] * 1e5
+    speed = 890 * s.mc.mu(289.55) / (s.mc.RHO * s.mc.D_H)
     b = rows["baseline"]
     assert b["dp_error_pct_none"] == pytest.approx(100 * (20000.0 / meas - 1))
-    assert b["dp_error_pct_paper_k1"] == pytest.approx(100 * ((20000.0 + s.mc.RHO * 0.25) / meas - 1))
-    assert b["dp_error_pct_sharp_kc05"] == pytest.approx(100 * ((20000.0 + 0.75 * s.mc.RHO * 0.25) / meas - 1))
+    assert b["dp_error_pct_paper_k1"] == pytest.approx(100 * ((20000.0 + s.mc.RHO * speed**2) / meas - 1))
+    assert b["dp_error_pct_sharp_kc05"] == pytest.approx(100 * ((20000.0 + 0.75 * s.mc.RHO * speed**2) / meas - 1))
     lines = (tmp_path / "out/sensitivity.csv").read_text().splitlines()
-    assert len(lines) == 3 and lines[1].startswith("890,baseline,600.0")
+    assert len(lines) == 3 and lines[1].startswith("890,baseline,581.7")
     assert json.loads((tmp_path / "out/sensitivity.json").read_text())["runs"] == res["runs"]
 
 
@@ -186,3 +189,73 @@ def test_generator_numeric_domains(tmp_path):
     assert m.W_CH == 231e-6 / 2
     point = m.write(tmp_path, np.int32(890), "coarse", end=np.int32(600), t_in_c=np.int32(15))
     assert point["flow_ml_min"] == pytest.approx(603.1, abs=0.05)
+
+
+@pytest.mark.parametrize(("variant", "changes"), [
+    ("baseline", {"Re": 226}), ("baseline", {"grid": "fine"}),
+    ("baseline", {"channel_width_um": 243}), ("baseline", {"T_in_C": 15}),
+    ("baseline", {"constant_properties": True}), ("w243", {"Re": 226}),
+    ("w243", {"grid": "medium"}), ("w243", {"T_in_C": 15, "channel_width_um": 231}),
+    ("w243", {"T_in_C": 15}), ("w243", {"constant_properties": True}),
+    ("tin15", {"T_in_C": 16.4}), ("tin15", {"channel_width_um": 243}),
+    ("const", {"constant_properties": False}), ("const", {"T_in_C": 15}),
+    ("w243", {"flow_ml_min": 581.72}), ("const", {"u_in": 0.5}),
+    ("w243", {"refinement": 2.0}), ("tin15", {"power_W": 0.0}),
+])
+def test_sensitivity_rejects_mislabelled_setup_before_reduction(tmp_path, monkeypatch, variant, changes):
+    s = load_sensitivity()
+    out = tmp_path / "out"
+    out.mkdir()
+    reports = [out / f"sensitivity.{ext}" for ext in ("json", "csv")]
+    for path in reports:
+        path.write_text("prior")
+    for name in dict.fromkeys(["baseline", variant]):
+        case = tmp_path / ("re890_coarse" if name == "baseline" else f"sens_{name}_re890")
+        s.mc.set_channel_width(243e-6 if name == "w243" else 231e-6)
+        setup = s.mc.write(case, 890, "coarse", t_in_c=15 if name == "tin15" else 16.4, const_props=name == "const")
+        s.mc.set_channel_width(231e-6)
+        if name == variant:
+            (case / "case_setup.json").write_text(json.dumps(setup | changes))
+        (case / "manifest.json").write_text('{"finished": true}')
+
+    def reduce_baseline_only(path):
+        assert path != case, "reduced a mislabelled case"
+        return {"rise_K": [20.0] * 4, "rise_error_pct": [0.0] * 4, "dp_channel_Pa": 20000.0,
+                "heat_balance_pct": 0.1, "iterations": 600, "drift_last_100_iterations": {"rise_K": 0, "dp_pct": 0}}
+
+    monkeypatch.setattr(s.rd, "reduce_case", reduce_baseline_only)
+    with pytest.raises(ValueError, match=case.name):
+        s.main(tmp_path, out)
+    assert all(path.read_text() == "prior" for path in reports)
+
+
+def test_sensitivity_matches_all_recorded_setups(tmp_path, monkeypatch):
+    """Legacy baseline setups plus generated variants must reproduce the recorded comparisons."""
+    s = load_sensitivity()
+    rows = json.loads((CASE / "results/sensitivity.json").read_text())["runs"]
+    legacy = json.loads((CASE / "results/runs.json").read_text())
+    records = {}
+    for row in rows:
+        re, variant = row["Re"], row["variant"]
+        if variant == "baseline":
+            case = tmp_path / f"re{re}_coarse"
+            case.mkdir()
+            (case / "case_setup.json").write_text(json.dumps(legacy[case.name]["setup"]))
+        else:
+            case = tmp_path / f"sens_{variant}_re{re}"
+            s.mc.set_channel_width(row["width_um"] * 1e-6)
+            s.mc.write(case, re, "coarse", t_in_c=row["T_in_C"], const_props=row["constant_properties"])
+            s.mc.set_channel_width(231e-6)
+        (case / "manifest.json").write_text('{"finished": true}')
+        records[case] = dict(row, drift_last_100_iterations=row["drift"])
+
+    monkeypatch.setattr(s.rd, "reduce_case", records.__getitem__)
+    result = s.main(tmp_path, tmp_path / "out")
+    assert (tmp_path / "out/sensitivity.csv").read_text() == (CASE / "results/sensitivity.csv").read_text()
+    wide = next(r for r in result["runs"] if r["Re"] == 890 and r["variant"] == "w243")
+    assert wide["change_dp_channel_pct"] == pytest.approx(-11.23, abs=0.005)
+    for invalid in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(890, "s"),
+                    np.datetime64("2026-01-01"), 1j, "890"):
+        with pytest.raises((TypeError, ValueError)):
+            s.case_result(tmp_path / "re890_coarse", invalid, "baseline")
+    assert s.case_result(tmp_path / "re890_coarse", np.int32(890), "baseline")["Re"] == 890

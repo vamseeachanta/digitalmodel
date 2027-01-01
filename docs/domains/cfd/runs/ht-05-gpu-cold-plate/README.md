@@ -28,7 +28,7 @@ Half of a skived-copper cold plate under a 26 × 31 mm die at 700 W (350 W in th
 
 Table 2. Grids. Each run went 4000 iterations from a uniform start.
 
-**Which three grids, and why.** The study uses the three finest grids: medium, fine and extra fine. This was fixed before the fourth run (Section 7) and is coded in `study_grids`. Three reasons:
+**Which three grids, and why.** Only medium, fine and extra fine decide the verdict. Section 7 fixed this choice before the fourth run. The reducer compares the three finest available grids from `study_grids` with `DECIDING_GRIDS`. Any other combination is diagnostic. The selection has three reasons.
 
 - The coarse grid lies outside the range where the error falls as a power of cell size. With 4 cells across a channel the stencil over-predicts the developed Nusselt number by 6.5 % and under-predicts the friction by 12.9 % (Section 3), and on coarse, medium and fine no order appears in the resistance.
 - The finer pair targets the same refinement ratio in every direction (13/9), and the effective refinement ratios of the three grids are close: 1.484 and 1.450.
@@ -91,7 +91,10 @@ The pressure reference adds Shah and London’s fully developed friction (Eq. 34
 |---|---|
 | Shah and London f Re polynomial against the exact series, aspect ratio 0.2 | 19.0715 against 19.0705 (+0.005 %) |
 | The stencil converged (24 × 120 cells) against Shah and London's Nu (H1) | within 0.2 % |
-| L⁺ = L/(D_h Re) | 0.109: flow developed over most of the length |
+| L⁺ = L/(D_h Re) | 0.10854 for the full channel |
+| Hydrodynamic entrance length | 36.85 mm of 50 mm, leaving 13.15 mm (26.3 %) fully developed |
+
+At aspect ratio 0.2, Shah and London’s [Table 41](https://www.sciencedirect.com/topics/engineering/fully-developed-velocity-profile) gives L⁺ = 0.08 for the centreline velocity to reach 99 % of its fully developed value. With Re = 460.648 and D_h = 1 mm, the entrance length is 0.08 × 460.648 × 1 mm = 36.85 mm. Most of the channel is developing. The developed-flow stencil is a reference for separating friction from the estimated entrance contribution.
 
 | Grid | Developed friction on this grid | Developed Δp on this grid (Pa) | Rest of the computed Δp (Pa) | Rest over the K(∞) term (59.5 Pa) | Nu (H1) on this grid |
 |---|---:|---:|---:|---:|---:|
@@ -110,7 +113,7 @@ The closed form predicted the extra-fine developed errors before the run (−1.4
 - **Settling.** The final two windows meet the 0.1 % drift limit on every grid. The stored summaries contain no monitor histories or residual logs, so the iteration at which settling began is not established.
 - **Heat balance.** The water carries the 350 W of the half model to within 0.0013 %.
 - **Grid refinement.** Fine to extra fine targets 13/9 before rounding (Table 7). From medium to fine, fin cells go 3 to 4 and half-fin cells 2 to 2, while most directions go up by 1.5. The three finest grids show orders of 1.7 to 2.0. The reason for the missing resistance order on the coarser grids is not established.
-- **Reproduction.** Recomputing `htlib.gci` from the stored per-grid values gives the stored study; `tests/cfd/test_ht05_cold_plate.py` checks this.
+- **Reproduction.** The stored resistance uncertainty is 0.501929 %. Applying `htlib.gci` to the rounded per-grid values gives 0.50154 %. Both round to 0.50 %, as checked in `tests/cfd/test_ht05_cold_plate.py`.
 
 ## 5. Run record
 
@@ -172,7 +175,9 @@ The limits are those of the programme, unchanged. The study uses the three fines
 
 Table 8. Pass criteria for the four-grid study, with the result added after the run.
 
-The run is valid only if it completes its 4000 iterations, all four regions pass `checkMesh`, and the settled values (mean of the last 500 iterations) drift by less than 0.1 % from the 500 before; otherwise it is reported as not settled, not as passed. No setting is changed to make the case pass. If a criterion fails, HT-05 is reported as failed, with the numbers.
+Each deciding grid must complete 4000 iterations, pass `checkMesh` in water, die, interface layer and copper, and show less than 0.1 % drift between the final two 500-iteration means. The reducer checks the manifest and the end of each pressure, temperature, mass-flow and drag history. It requires a sample every 10 iterations in both windows. The stored summaries support the original verdict. Checking the original sampling sequence would require the raw histories.
+
+The registry requires the declared triplet, `study_status` of `valid` and the numerical checks in Table 8. A short run, failed mesh check or excessive drift gives `not settled`. A different set of grids gives `diagnostic`. Neither status can pass. With fewer than three grids the reducer omits the grid study and verdict flags. With no manifests, malformed monitor data or invalid plot values, reduction stops before replacing the reports.
 
 ## References
 

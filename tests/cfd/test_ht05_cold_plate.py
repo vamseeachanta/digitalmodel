@@ -198,3 +198,171 @@ def test_plot_rejects_incomplete_record(tmp_path):
     with pytest.raises(ValueError, match="copper_base_and_fins"):
         ht05.plot(CFG, rec, tmp_path)
     assert not (tmp_path / "grid_study.png").exists()
+
+
+@pytest.fixture
+def study(tmp_path, monkeypatch):
+    """Replay the recorded grid values without solver fields, through the real verdict and registry."""
+    from digitalmodel.solvers.openfoam import benchmark_registry as registry
+
+    entry = next(e for e in registry.load_registry()["entries"] if e["id"] == "HT-05")
+    runs = json.loads((ht05.DOC / "results.json").read_text())["grids"]
+    dest = (tmp_path / entry["last_run"]["record"]).parent
+
+    def replay():
+        for name in runs:
+            case = tmp_path / "ht-05" / name
+            case.mkdir(parents=True, exist_ok=True)
+            (case / "manifest.json").write_text("{}")  # presence marker, reduce_case supplies the record
+        ht05.reduce(tmp_path, dest)
+        return json.loads((dest / "results.json").read_text()), registry.check_evidence(entry, tmp_path)
+
+    monkeypatch.setattr(ht05, "reduce_case", lambda case, cfg: runs[case.name])
+    return runs, dest, replay
+
+
+@pytest.mark.parametrize("problem", ["drift", "at limit", "iterations", *ht05.REGIONS])
+def test_unsettled_study_cannot_pass(study, problem):
+    runs, _, replay = study
+    if problem in ht05.REGIONS:
+        runs["fine"]["mesh"][problem]["mesh_ok"] = False
+    elif problem == "iterations":
+        runs["medium"]["manifest"]["iterations"] = 3000
+    else:
+        runs["extra_fine"]["largest_drift_pct"] = 0.1 if problem == "at limit" else 0.2
+    out, evidence = replay()
+    assert not any(out["checks_on_fine_grid"].values())
+    assert out["study_status"] == "not settled"
+    assert any(not e.ok and e.select == "study_status" for e in evidence)
+
+
+@pytest.mark.parametrize("missing", ["medium", "fine", "extra_fine", "coarse"])
+def test_only_declared_triplet_can_pass(study, missing):
+    runs, _, replay = study
+    runs["extra_fine"]["manifest"]["iterations"] = np.int32(4000)
+    runs["extra_fine"]["largest_drift_pct"] = 0.099
+    runs.pop(missing)
+    out, evidence = replay()
+    valid = missing == "coarse"
+    assert all(e.ok for e in evidence) is valid
+    assert [e.ok for e in evidence if e.select == "study_grids"] == [valid]
+    assert out["study_status"] == ("valid" if valid else "diagnostic")
+    assert all(flag is valid for flag in out["checks_on_fine_grid"].values())
+
+
+@pytest.mark.parametrize("grid", ["medium/", "absolute", "../ht-05/medium"])
+def test_invalid_mesh_grid_never_refreshes_case(tmp_path, monkeypatch, grid):
+    case = tmp_path / "ht-05/medium"
+    case.mkdir(parents=True)
+    sentinel = case / "case_setup.json"
+    sentinel.write_text("completed")
+    monkeypatch.setattr(ht05.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(ht05.ht, "fresh", lambda path: pytest.fail(f"tried to erase {path}"))
+    with pytest.raises(ValueError, match="grid"):
+        ht05.mesh(tmp_path, str(case) if grid == "absolute" else grid)
+    assert sentinel.read_text() == "completed"
+
+
+def test_cli_checks_every_grid_before_starting(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["ht05", "mesh", "--grid", "medium", "fine/", "--root", str(tmp_path)])
+    monkeypatch.setattr(ht05, "mesh", lambda *args: pytest.fail("started a partially invalid request"))
+    with pytest.raises(SystemExit) as error:
+        ht05.main()
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("problem", ["missing", "empty", "bad column", "negative", "NaN drift", "bad count"])
+def test_invalid_reduction_preserves_reports(study, tmp_path, problem):
+    runs, dest, replay = study
+    dest.mkdir(parents=True)
+    reports = {dest / name: (ht05.DOC / name).read_bytes() for name in ("results.json", "summary.csv", "grid_study.png")}
+    for path, contents in reports.items():
+        path.write_bytes(contents)
+    if problem in ("missing", "empty"):
+        runs.clear()
+        if problem == "empty":
+            (tmp_path / "ht-05").mkdir()
+    elif problem == "bad column":
+        for run in runs.values():
+            run["resistance_parts_k_w"]["die"] = np.nan
+    elif problem == "negative":
+        runs["coarse"]["pressure_drop_pa"] = -1.0
+    elif problem == "NaN drift":
+        runs["fine"]["largest_drift_pct"] = np.nan
+    else:
+        runs["fine"]["manifest"]["iterations"] = True
+    with pytest.raises((TypeError, ValueError)):
+        replay()
+    assert all(path.read_bytes() == contents for path, contents in reports.items())
+
+
+def test_monitor_history_requires_complete_numeric_windows(tmp_path):
+    path = tmp_path / "postProcessing/water/drag_lid/0/force.dat"
+    path.parent.mkdir(parents=True)
+    for value in ("NaN", "bad", ""):
+        path.write_text("".join(f"{t} ({value} 1 2)\n" for t in range(3010, 4001, 10)))
+        with pytest.raises(ValueError):
+            ht05.monitor(tmp_path, "water", "drag_lid", 500, "force.dat")
+    path.write_text("3010 (3 1 2)\n4000 (3 1 2)\n")
+    with pytest.raises(ValueError, match="incomplete"):
+        ht05.monitor(tmp_path, "water", "drag_lid", 500, "force.dat")
+    path.write_text("".join(f"{t} (3 1 2)\n" for t in range(3010, 4001, 10)))
+    result = ht05.monitor(tmp_path, "water", "drag_lid", np.int32(500), "force.dat")
+    assert result["mean"] == 3 and result["last_iteration"] == 4000
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(500, "s"),
+                np.datetime64("2026-01-01"), 1j, "500"):
+        with pytest.raises((TypeError, ValueError)):
+            ht05.monitor(tmp_path, "water", "drag_lid", bad, "force.dat")
+
+
+def test_short_monitor_overrides_configured_manifest(tmp_path):
+    """A nominal 4000-step manifest cannot certify a monitor ending at step 3000."""
+    recorded = json.loads((ht05.DOC / "results.json").read_text())["grids"]
+    for name in ("medium", "fine", "extra_fine"):
+        run = recorded[name]
+        case = tmp_path / "ht-05" / name
+        case.mkdir(parents=True)
+        (case / "manifest.json").write_text(json.dumps(run["manifest"]))
+        for region in ht05.REGIONS:
+            (case / f"log.checkMesh.{region}").write_text("Mesh OK.\n")
+            path = case / "postProcessing" / region / f"heat_{region}/0/wallHeatFlux.dat"
+            path.parent.mkdir(parents=True)
+            path.write_text("3010 patch 0 0 350\n4000 patch 0 0 350\n")
+        # Synthetic signals with the stored pressure and resistance changes.
+        power = CFG["power_w"]
+        water = {"pIn": 1e5 + run["pressure_drop_pa"], "pOut": 1e5, "massOut": 0.01,
+                 "tOut": 303.15 + 350 / (0.01 * 4178), "drag_lid": "(1 0 0)", "drag_water_to_copper": "(1 0 0)"}
+        die = {"dieBottom": 303.15 + power * run["r_junction_to_inlet_k_w"],
+               "dieTop": 273.15 + run["case_mean_c"], "dieMax": 273.15 + run["junction_max_c"]}
+        parts = run["resistance_parts_k_w"]
+        wetted = 303.15 + power * parts["wetted_wall_to_inlet"]
+        copper = {"wetted": wetted, "timTop": wetted + power * parts["copper_base_and_fins"]}
+        for region, fields in (("water", water), ("die", die), ("copper", copper)):
+            for field, value in fields.items():
+                end = 3000 if name == "extra_fine" and field == "pIn" else 4000
+                file = "force.dat" if field.startswith("drag") else "surfaceFieldValue.dat"
+                path = case / "postProcessing" / region / field / "0" / file
+                path.parent.mkdir(parents=True)
+                path.write_text("".join(f"{t} {value}\n" for t in range(end - 990, end + 1, 10)))
+    ht05.reduce(tmp_path, tmp_path / "out")
+    out = json.loads((tmp_path / "out/results.json").read_text())
+    assert not any(out["checks_on_fine_grid"].values())
+    assert out["grids"]["extra_fine"]["incomplete_monitors"] == {"pIn": 3000}
+
+
+def test_verdict_rejects_invalid_numeric_inputs(study, monkeypatch):
+    runs, _, replay = study
+    cfg = ht05.load()
+    monkeypatch.setattr(ht05, "load", lambda: cfg)
+    monkeypatch.setattr(ht05, "plot", lambda *args: None)
+    fine = runs["extra_fine"]
+    for source, fields in ((cfg["pass"], cfg["pass"].keys()), (fine["manifest"], ["iterations", "cells"]),
+                           (fine, ["largest_drift_pct", "pressure_drop_error_pct", "heat_balance_pct"])):
+        for key in fields:
+            original = source[key]
+            for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                        np.datetime64("2026-01-01"), 1j, "bad"):
+                source[key] = bad
+                with pytest.raises((TypeError, ValueError), match=key):
+                    replay()
+            source[key] = original

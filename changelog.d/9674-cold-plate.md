@@ -1,1 +1,1 @@
-- Correct the cold-plate pressure references, distinguish developed friction from total losses and protect HT-03 sensitivity reports from empty or invalid input.
+- Require the declared, settled HT-05 grids for a pass, correct the cold-plate pressure and entrance references, verify HT-03 sensitivity settings and protect existing cases and reports from invalid input.

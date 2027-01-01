@@ -167,9 +167,22 @@ python reduce.py <runs> results && python plot.py <runs> results
 
 ## 6. Next step
 
-The one-change runs (Section 3.1) are reproduced with `python make_case.py <runs>/sens_w243_re890 --re 890 --grid coarse --width-um 243 --run` (or `--t-in 15`, `--const-props`) and `python sensitivity.py <runs> results`.
+To reproduce Section 3.1, use a fresh runs directory and the matching folder for each switch. Run these commands from this directory with OpenFOAM available.
 
-The reducer requires a finished coarse baseline and four finite thermocouple readings per included run. Missing or unfinished variants are skipped. A missing directory, no finished baseline or an invalid row leaves both reports intact.
+```sh
+runs=./sensitivity-runs
+for re in 226 890 1454; do
+    python make_case.py "$runs/re${re}_coarse" --re "$re" --grid coarse --run
+    python make_case.py "$runs/sens_tin15_re${re}" --re "$re" --grid coarse --t-in 15 --run
+    python make_case.py "$runs/sens_w243_re${re}" --re "$re" --grid coarse --width-um 243 --run
+    python make_case.py "$runs/sens_const_re${re}" --re "$re" --grid coarse --const-props --run
+done
+python sensitivity.py "$runs" results
+```
+
+The reducer checks each finished case against the coarse baseline settings at the named Reynolds number, including the refinement factor and heater power. Only the requested switch may change the inlet temperature, channel width or property model. Inlet speed and volume flow must follow the resulting hydraulic diameter and inlet viscosity. The original baseline records in `results/runs.json` predate both switch fields and use 231 µm and variable properties.
+
+At least one finished baseline and four finite thermocouple readings per included run are required. Missing or unfinished variants are skipped. If the runs directory is missing, no baseline has finished or a row is invalid, the reducer leaves both reports intact.
 
 HT-05 has since passed its check against theory. For a second measured micro-channel case, choose one that reports channel dimensions with tolerances and plenum geometry.
 

@@ -1,6 +1,6 @@
 # Proposal: cold-plate lookup table from HT-05 and HT-06
 
-**Answer.** A table of cold-plate thermal resistance and pressure drop against flow, fin pitch and heat flux needs about 98 runs and about 25 solver-hours on 4 ranks. 75 of the runs are porous-model runs, and 23 are resolved runs that anchor and check them. This is a proposal: no run has been made. It should start only after two conditions are met. First, HT-05 meets its limits on the fine grid. Second, the resolved pressure-drop grid study of HT-06 has enough cells across a channel (Section 3).
+**Answer.** A table of cold-plate thermal resistance and pressure drop against flow, fin pitch and heat flux needs about 98 runs and about 25 solver-hours on 4 ranks. 75 of the runs are porous-model runs, and 23 are resolved runs that anchor and check them. This is a proposal: no run has been made. It should start only after two conditions are met. First, HT-05 meets its limits on the extra-fine grid. Second, the resolved pressure-drop grid study of HT-06 has enough cells across a channel (Section 3).
 
 ## 1. What the table gives
 
