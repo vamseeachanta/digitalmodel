@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3348689df96dcedb7ba0f73108f154dfa7ebea8415e282fa65980c4d7091fbc2",
     "changes.json": "d19482e11cb1116c834325d4eaba0cbdec878c4a2c418688d16b921f08cedbb9",
-    "index.html": "951631a0e914103d6dafed299e9eed0302f749d1cbc02480c9aa754e17b6650c",
+    "index.html": "172c6a23539d1dd81f673c811c9a7e47a3887348242537490e42a368401a9032",
     "results.json": "cae1a6808a732980bcc7b835394432183f6b5efa8ed5d76fdca18633494bcf02"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -22,7 +22,7 @@
     "src/digitalmodel/power/microgrid/droop_control.py": "12a3b64700e538645a2246223d57630f5425a37a80a029b56d2c6bd4775b2410",
     "src/digitalmodel/power/microgrid/island_detector.py": "2d65882dd1da950d9046677f31a9177dbb53f51b87c6a20afd17da3699273eac",
     "src/digitalmodel/power/microgrid/microgrid_ems.py": "eb93a4ed4041637e09b2f35c1b98f6ccb9fecc5459aa71645360c316ceec4e9a",
-    "src/digitalmodel/power/protection/arc_flash.py": "bcbc07524e0c4d96a5f92102dcfe5d687785811e878b4fea895bd8d46b0baf44",
+    "src/digitalmodel/power/protection/arc_flash.py": "d8a905ed808d685ff79c558488247563aeb0208986e46db1655dd2299b13fa33",
     "src/digitalmodel/power/protection/fault_current.py": "b444b8ccde7b877c17701204457ca76b9377c8da1bc6e1ca3d75aa90542da848",
     "src/digitalmodel/power/protection/relay_coordination.py": "40e6dc5bba0b8897019d56045c5d7a7b2dbad19c1f654c42f31d99737d91bd8d",
     "src/digitalmodel/power/protocols/iec61850_goose.py": "1387a3a24a1a3acdefa703b70654602ee7a9be006ed0d765dcbf6f1b71105cc5",
@@ -43,7 +43,7 @@
     "tests/power/microgrid/test_island_inputs_7106.py": "5d1fc60ac8a326a1c8f091de611d92f75a272b5ba3a8e7ea2476ecfe775d41d7",
     "tests/power/microgrid/test_microgrid_ems.py": "9ecf637b9342717585f6027622aea02398a8568c5d82ac01d15b2e204fa2b88a",
     "tests/power/microgrid/test_microgrid_ems_inputs_7106.py": "0c924a6e2fbd6eda37a7dc510529824790958d4e789daa840e634e7e6b06a142",
-    "tests/power/protection/test_arc_flash_lee_8056.py": "ffcf875a6048fdc5b82c55c30c3354c87453485b989b414fd3388533432d67ed",
+    "tests/power/protection/test_arc_flash_lee_8056.py": "ff12db507bab896815ae197d40fcafe5e87438254fd79e6d79ce08d460253ba0",
     "tests/power/protection/test_fault_current_8056.py": "75277313eec4b92fa9cdf8d005496555722646ee595a4f50a5a6328cc89c6b45",
     "tests/power/protection/test_relay_coordination.py": "d036fd463430c239d2c3bf0aa5a30267f451b7ee47c714c2f375d726219303fd",
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
