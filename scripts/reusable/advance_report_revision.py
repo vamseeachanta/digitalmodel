@@ -308,8 +308,11 @@ def run_builder(builder, temp, name, needs_scratch):
 def verify_repeat(builder, folder, history, needs_scratch, delivered, inputs):
     """Rebuild the current builder and require that it reproduces the delivery.
 
-    Domain: ``delivered`` maps each of the five report file names to the bytes
-    read before checking; ``inputs`` is the delivered manifest's source map.
+    Accept builder and bundle paths, validated revision history, a Boolean
+    scratch flag, the five delivered files as bytes keyed by name, and the
+    manifest's source map. Both results must pass check_results. JSON numbers
+    compare by value, but a Boolean can only match the same Boolean.
+
     The expected source set and digests come from a fresh build, never from
     the delivered manifest, so deleting an entry cannot hide a change. After
     the build, the delivered files and every bound source are read again, so
@@ -341,11 +344,19 @@ def verify_repeat(builder, folder, history, needs_scratch, delivered, inputs):
     for name, path in watched.items():
         if (source_state(path) if path.is_file() else None) != before.get(name):
             raise Conflict(f"{path.relative_to(ROOT)} changed during the check")
-    if fresh != check_results(delivered["results.json"]):
-        raise ValueError(
-            "stale delivery: a fresh calculation differs from results.json;"
-            " advance the revision to rebuild it"
-        )
+    # Python container equality silently equates false with 0 and true with 1.
+    pending = [(fresh, check_results(delivered["results.json"]))]
+    while pending:
+        left, right = pending.pop()
+        if isinstance(left, dict) and isinstance(right, dict) and left.keys() == right.keys():
+            pending.extend((left[key], right[key]) for key in left)
+        elif isinstance(left, list) and isinstance(right, list) and len(left) == len(right):
+            pending.extend(zip(left, right))
+        elif isinstance(left, bool) != isinstance(right, bool) or left != right:
+            raise ValueError(
+                "stale delivery: a fresh calculation differs from results.json;"
+                " advance the revision to rebuild it"
+            )
     check_bundle(folder, history, builder)
     for name in ARTIFACTS:
         if (folder / name).read_bytes() != delivered[name]:

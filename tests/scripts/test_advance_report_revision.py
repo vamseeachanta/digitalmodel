@@ -252,6 +252,31 @@ def test_repeat_refuses_missing_or_non_finite_results(report, text):
 
 
 @pytest.mark.parametrize(
+    "field, fresh, replacement",
+    [("capex", 0.0, False), ("capex", 1.0, True), ("gated", False, 0), ("gated", True, 1)],
+)
+def test_repeat_distinguishes_booleans_from_numbers(report, field, fresh, replacement):
+    rows = [{"ratio": 1.0, "unused": None}, {field: fresh, "unused": None}]
+    (report / CALC).write_text(CAPACITY.format(rows), encoding="utf-8")
+    assert run(report).returncode == 0
+    bundle = report / BUNDLE
+    results = bundle / "results.json"
+    manifest = bundle / "manifest.json"
+    bindings = json.loads(manifest.read_bytes())
+    rows[0]["ratio"] = 1  # Same JSON number, different spelling.
+    for value, expected_code in ((fresh, 0), (replacement, 2)):
+        rows[1][field] = value
+        results.write_text(json.dumps({"capacity": rows}), encoding="utf-8")
+        bindings["artifacts"]["results.json"] = tool.digest(results)
+        manifest.write_text(json.dumps(bindings), encoding="utf-8")
+        before = snapshot(report)
+        result = run(report, "--dry")
+        assert snapshot(report) == before
+        assert result.returncode == expected_code, result.stdout + result.stderr
+    assert "fresh calculation differs from results.json" in result.stderr
+
+
+@pytest.mark.parametrize(
     "value", [True, 1, 2.5, None, "text", {"n": None}, [1, {"b": False}]]
 )
 def test_results_domain_accepts_finite_values_and_null_leaves(value):
