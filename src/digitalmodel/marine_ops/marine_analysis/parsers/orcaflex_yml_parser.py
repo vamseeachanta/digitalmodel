@@ -5,11 +5,11 @@ Structure: VesselTypes > Vessel Type1 > Draughts > Draught1 > DisplacementRAOs
 """
 
 import yaml
-from typing import Dict, List, Tuple, Optional, Set, Any
+from typing import Dict, List, Tuple, Optional, Any
 from pathlib import Path
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, non_negative_values, real
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, real
 
 from ..models.rao_data import (
     UnifiedRAOData,
@@ -61,7 +61,9 @@ class OrcaFlexYMLParser:
                 column per heading. The RAODirections metadata preserves
                 the source order and multiplicity for symmetry checks.
                 Rows give a positive period (infinity denotes zero frequency)
-                and six finite real amplitude and phase pairs.
+                and six finite real amplitude and phase pairs. The last row
+                supplies the grid value. RepeatedRAOPairs records duplicate
+                (direction in degrees, frequency in rad/s) keys for mirroring.
 
         Returns:
             UnifiedRAOData with displacement RAOs
@@ -88,13 +90,14 @@ class OrcaFlexYMLParser:
         draught_data = self._navigate_to_draught(vessel_data)
         rao_data_raw = self._extract_displacement_raos_raw(draught_data)
 
-        frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(rao_data_raw)
+        frequencies, headings, dof_arrays, repeated = self._parse_orcaflex_rao_structure(rao_data_raw)
 
-        # The grid keeps the last row for a (direction, frequency) pair.
         # Keep all block directions even when Headings supplies the axis.
         info = {key: rao_data_raw[key] for key in ("RAOOrigin", "PhaseOrigin")
                 if key in rao_data_raw}
         info["RAODirections"] = [b["RAODirection"] for b in rao_data_raw.get("RAOs", [])]
+        if repeated:
+            info["RepeatedRAOPairs"] = repeated
         metadata = RAOMetadata(
             source_file=str(file_path),
             source_format=SourceFormat.ORCAFLEX_YML,
@@ -213,28 +216,57 @@ class OrcaFlexYMLParser:
 
         return draught_data[self.displacement_raos_key]
 
-    def _parse_orcaflex_rao_structure(self, rao_data_raw: Any) -> Tuple[np.ndarray, np.ndarray, Dict]:
-        """Parse OrcaFlex RAO data structure.
+    def _parse_orcaflex_rao_structure(
+        self, rao_data_raw: Any,
+    ) -> Tuple[np.ndarray, np.ndarray, Dict[str, DOFData], List[Tuple[float, float]]]:
+        """Read a displacement mapping and retain repeated direction-frequency keys.
 
-        Returns:
-            Tuple of (frequencies, headings, dof_arrays)
+        Directions are finite degrees, frequencies finite and nonnegative.
+        Each row gives a positive period (+inf for zero frequency) and six
+        finite real amplitude/phase pairs.
         """
         if not isinstance(rao_data_raw, dict):
             raise OrcaFlexParseError(f"Expected dict for RAO data, got {type(rao_data_raw)}")
 
-        # Extract frequencies and headings
         headings = self._extract_headings(rao_data_raw)
         frequencies = self._extract_frequencies(rao_data_raw)
+        lookup = {}
+        repeated = []
+        for block in rao_data_raw.get("RAOs", []):
+            heading = finite("RAODirection", block["RAODirection"])
+            for key, rows in block.items():
+                if "RAOPeriodOrFreq" not in key:
+                    continue
+                if not isinstance(rows, list):
+                    raise ValueError("RAO period rows must be a list")
+                for row in rows:
+                    if not isinstance(row, list) or len(row) < 13:
+                        raise ValueError("RAO row needs a period and six amplitude/phase pairs")
+                    try:
+                        period = real("RAO period", row[0])
+                    except TypeError as exc:
+                        raise ValueError(str(exc)) from exc
+                    node = (heading, rao_period_to_frequency(period))
+                    pairs = finite_values("RAO amplitudes and phases", row[1:13])
+                    if pairs.ndim != 1:
+                        raise ValueError("RAO amplitudes and phases must be scalars")
+                    # Record collisions before the ordinary reader takes the last row.
+                    if node in lookup:
+                        repeated.append(node)
+                    lookup[node] = pairs.reshape(6, 2)
 
-        # Create empty arrays
-        n_freq = len(frequencies)
-        n_head = len(headings)
-        dof_arrays = create_empty_rao_arrays(n_freq, n_head)
+        dof_arrays = create_empty_rao_arrays(len(frequencies), len(headings))
+        for i, frequency in enumerate(frequencies):
+            for j, heading in enumerate(headings):
+                values = lookup.get((heading, frequency))
+                if values is None:
+                    continue
+                for name, (amplitude, phase) in zip(self.dof_names, values):
+                    dof = dof_arrays[name.lower()]
+                    dof.amplitude[i, j] = amplitude
+                    dof.phase[i, j] = phase
 
-        # Fill arrays from OrcaFlex structure
-        self._fill_rao_values(rao_data_raw, frequencies, headings, dof_arrays)
-
-        return np.array(frequencies), np.array(headings), dof_arrays
+        return np.array(frequencies), np.array(headings), dof_arrays, repeated
 
     def _extract_headings(self, rao_data: Dict) -> List[float]:
         """Read a nonempty vector of finite Headings or infer it from RAO blocks."""
@@ -296,61 +328,3 @@ class OrcaFlexYMLParser:
             raise OrcaFlexParseError("No frequencies found in RAO data")
 
         return sorted(frequencies)
-
-    def _fill_rao_values(self,
-                        rao_data: Dict,
-                        frequencies: List[float],
-                        headings: List[float],
-                        dof_arrays: Dict) -> None:
-        """Fill the grid from positive periods and six finite amplitude/phase pairs."""
-        # Build lookup table
-        data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
-
-        if 'RAOs' not in rao_data:
-            return
-
-        for rao_direction in rao_data['RAOs']:
-            heading = rao_direction.get('RAODirection')
-            if heading is None:
-                continue
-
-            # Find data key
-            data_key = None
-            for key in rao_direction.keys():
-                if 'RAOPeriodOrFreq' in key:
-                    data_key = key
-                    break
-
-            if not data_key or data_key not in rao_direction:
-                continue
-
-            data_rows = rao_direction[data_key]
-
-            for row in data_rows:
-                if not isinstance(row, list) or len(row) < 13:
-                    raise ValueError("RAO row needs a period and six amplitude/phase pairs")
-                try:
-                    period = real("RAO period", row[0])
-                except TypeError as exc:
-                    raise ValueError(str(exc)) from exc
-                frequency = rao_period_to_frequency(period)
-                pairs = finite_values("RAO amplitudes and phases", row[1:13])
-                if pairs.ndim != 1:
-                    raise ValueError("RAO amplitudes and phases must be scalars")
-
-                data_lookup.setdefault(heading, {})[frequency] = {
-                    name.lower(): {"amplitude": amp, "phase": phase}
-                    for name, (amp, phase) in zip(self.dof_names, pairs.reshape(6, 2))
-                }
-
-        # Fill arrays
-        for i, freq in enumerate(frequencies):
-            for j, heading in enumerate(headings):
-                if (heading in data_lookup and
-                    freq in data_lookup[heading]):
-
-                    for dof_name, dof_data in dof_arrays.items():
-                        if dof_name in data_lookup[heading][freq]:
-                            rao_value = data_lookup[heading][freq][dof_name]
-                            dof_data.amplitude[i, j] = rao_value['amplitude']
-                            dof_data.phase[i, j] = rao_value['phase']

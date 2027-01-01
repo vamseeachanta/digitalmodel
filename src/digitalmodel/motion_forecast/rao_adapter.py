@@ -94,7 +94,8 @@ class GridRAO:
 
         With ``mirror_xz=True``, headings must be distinct
         (-0 and 0 count as one) and running from 0 to 180 deg. OrcaFlex
-        RAODirections must match the grid with one block per heading.
+        RAODirections must match the grid with one block per heading and
+        at most one row per frequency in each block.
         Each ``RAOOrigin`` and ``PhaseOrigin`` must be a 3-vector of finite reals with
         y = 0 m, in the displacement metadata and in ``container_metadata``
         (the ``UnifiedRAOData`` metadata, passed by :meth:`from_unified`); the
@@ -143,7 +144,7 @@ class GridRAO:
             self._mirror(records)
 
     def _mirror(self, records: list[dict]) -> None:
-        """Reflect a half-grid with distinct finite headings in grid and source."""
+        """Reflect a half-grid with distinct finite headings and unique source rows."""
         h = self.headings
         if not (h.size >= 2 and abs(h[0]) <= 1e-9 and abs(h[-1] - 180.0) <= 1e-9
                 and np.all(h >= -1e-9) and np.all(h <= 180.0 + 1e-9)):
@@ -163,6 +164,8 @@ class GridRAO:
                 "reflection use one column per heading")
         if any(not np.array_equal(axis, h) for axis in axes[1:]):
             raise ValueError("mirror_xz refuses missing or extra RAODirections relative to Headings")
+        if any("RepeatedRAOPairs" in info for info in records):
+            raise ValueError("mirror_xz refuses repeated direction-frequency pairs in OrcaFlex rows")
         h[0], h[-1] = 0.0, 180.0
         port = np.flatnonzero(h > 1e-9)[::-1]
         self.headings = np.concatenate([-h[port], h])

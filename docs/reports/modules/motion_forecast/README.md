@@ -21,6 +21,8 @@ to the port side for an xz-symmetric hull with both the RAO origin and phase
 origin on the centreline. Sway, roll and yaw change sign and must vanish at
 0 and 180 deg. Mirroring requires distinct headings and one OrcaFlex YAML
 direction block per heading, even when the file lists `Headings` separately.
+A repeated period within a block prevents mirroring in either row order.
+Ordinary reads keep the last row for each direction and frequency.
 At 90 deg, yaw of 0.2 with a phase of 100 deg gives 0.2 with a phase of
 -80 deg at 270 deg.
 

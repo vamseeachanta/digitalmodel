@@ -59,7 +59,7 @@ def test_mirror_requires_known_centreline_phase_origin(options):
 
 def _half_file(tmp_path, phase_y, residual=0.0, endpoint=0):
     fixture = Path(__file__).parent / "fixtures" / "orcaflex_rao_min.yml"
-    data = yaml.safe_load(fixture.read_text())
+    data = yaml.safe_load(fixture.read_text(encoding="utf-8"))
     disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
     disp.update(RAOOrigin=[0, 0, 0], PhaseOrigin=[1, phase_y, 0])
     rows = disp["RAOs"]
@@ -67,7 +67,7 @@ def _half_file(tmp_path, phase_y, residual=0.0, endpoint=0):
                      RAOPeriodOrFrequency=[r.copy() for r in rows[0]["RAOPeriodOrFrequency"]]))
     rows[endpoint]["RAOPeriodOrFrequency"][0][3] = residual
     path = tmp_path / "half.yml"
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return str(path)
 
 
@@ -89,13 +89,13 @@ def test_file_mirror_refuses_odd_endpoint_residual(tmp_path, endpoint):
 @pytest.mark.parametrize("direction, sway", [(90, 0.45), (0, 0.01), (180, 0.01), (-0.0, 0.0)])
 def test_file_mirror_refuses_repeated_directions(tmp_path, direction, sway, first):
     path = Path(_half_file(tmp_path, 0))
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     blocks = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]
     duplicate = deepcopy(next(b for b in blocks if b["RAODirection"] == direction))
     duplicate["RAODirection"] = direction
     duplicate["RAOPeriodOrFrequency"][0][3] = sway
     blocks.insert(0 if first else len(blocks), duplicate)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
     # The ordinary reader still keeps the last value at the 10 s node.
     plain = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
@@ -105,9 +105,48 @@ def test_file_mirror_refuses_repeated_directions(tmp_path, direction, sway, firs
         GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
 
 
+@pytest.mark.parametrize("first", [True, False], ids=["duplicate-first", "duplicate-last"])
+@pytest.mark.parametrize("direction, sway", [(0, 0.01), (180, 0.01), (90, 0.45)])
+def test_file_mirror_refuses_repeated_period_in_one_block(tmp_path, direction, sway, first):
+    path = Path(_half_file(tmp_path, 0))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    blocks = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    block = next(b for b in blocks if b["RAODirection"] == direction)
+    rows = block["RAOPeriodOrFrequency"]
+    duplicate = rows[0].copy()  # Same 10 s period, different sway.
+    duplicate[3] = sway
+    rows.insert(0 if first else len(rows), duplicate)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    plain = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+    original = 0.90 if direction == 90 else 0.0
+    assert plain.H("sway", 2 * np.pi / 10, direction) == pytest.approx(original if first else sway)
+    with pytest.raises(ValueError, match="repeated.*frequency"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
+@pytest.mark.parametrize("period", [np.int32(10), np.inf])
+def test_repeated_rows_with_explicit_axes(tmp_path, monkeypatch, period):
+    from digitalmodel.marine_ops.marine_analysis.unified_rao_reader import read_rao_file
+
+    path = _half_file(tmp_path, 0)
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    disp.update(Headings=[0, 90, 180], Frequencies=[2 * np.pi / period, 2 * np.pi / 5])
+    monkeypatch.setattr(yaml, "safe_load_all", lambda stream: [data])
+    for block in disp["RAOs"]:
+        block["RAOPeriodOrFrequency"][0][0] = period
+    rows = disp["RAOs"][1]["RAOPeriodOrFrequency"]
+    grid = GridRAO.from_file(path, RAOSource.ORCAFLEX, mirror_xz=True)
+    assert grid.H("sway", 2 * np.pi / period, 270) == pytest.approx(-0.90)
+    rows.append(rows[0].copy())
+    with pytest.raises(ValueError, match="repeated.*frequency"):
+        GridRAO.from_unified(read_rao_file(path), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
 def test_file_directions_checked_before_grid_conversion(tmp_path, monkeypatch):
     path = _half_file(tmp_path, 0)
-    data = yaml.safe_load(Path(path).read_text())
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
     blocks = disp["RAOs"]
     # Inject typed values at the YAML loader boundary, before dtype inference.
@@ -134,25 +173,25 @@ def test_file_directions_checked_before_grid_conversion(tmp_path, monkeypatch):
 @pytest.mark.parametrize("problem", ["repeated", "missing"])
 def test_file_mirror_checks_directions_even_with_explicit_headings(tmp_path, problem):
     path = Path(_half_file(tmp_path, 0))
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
     disp["Headings"] = [0, 90, 180]
     if problem == "repeated":
         disp["RAOs"].append(deepcopy(disp["RAOs"][1]))
     else:
         disp["RAOs"].pop(1)  # Missing the entire 90 deg column, not zero motion.
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match=problem):
         GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
 
 
 def test_file_mirror_refuses_axes_without_any_direction_blocks(tmp_path):
     path = Path(_half_file(tmp_path, 0))
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
     disp.update(Headings=[0, 90, 180], Periods=[5, 10])
     del disp["RAOs"]
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="RAODirections"):
         GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
 
@@ -179,19 +218,19 @@ def test_mirror_checks_each_heading_column_before_conversion(tmp_path, field):
 @pytest.mark.parametrize("column", [0, 3, 4], ids=["period", "sway-amplitude", "sway-phase"])
 def test_file_refuses_malformed_motion_column(tmp_path, column):
     path = Path(_half_file(tmp_path, 0))
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     blocks = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]
     for bad in (True, None, np.nan, "10.0"):
         for block in blocks:
             for row in block["RAOPeriodOrFrequency"]:
                 row[column] = bad
-        path.write_text(yaml.safe_dump(data))
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
         with pytest.raises(ValueError, match="period|amplitude|phase"):
             GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
     for block in blocks:
         for row in block["RAOPeriodOrFrequency"]:
             row.pop(column)
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="period|amplitude|phase"):
         GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
 
