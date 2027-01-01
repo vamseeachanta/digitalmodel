@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 from typing import Any, Optional
 
+from digitalmodel.common import validate
+
 _GAMMA_SW_LB_FT3 = 64.0  # seawater specific weight
 _LT_TO_LB = 2240.0
 _FT_TO_M = 0.3048
@@ -100,15 +102,16 @@ def capacity_plan(
         moulded_volume_ft3, waterplane_area_ft2, midship_area_ft2,
         cargo_volume_ft3 (estimated usable), steel_weight_lt (estimated).
     """
-    if loa_ft <= 0 or beam_ft <= 0 or draft_ft <= 0:
-        raise ValueError("All dimensions must be positive")
-    if not (0.0 < cb <= 1.0):
-        raise ValueError(f"Block coefficient cb={cb} must be in (0, 1]")
-    for name, value in (("cw", cw), ("cm", cm)):
-        if not (math.isfinite(value) and 0.0 < value <= 1.0):
-            raise ValueError(f"{name}={value} must be in (0, 1]")
-    if not (math.isfinite(frame_spacing_ft) and frame_spacing_ft > 0.0):
-        raise ValueError(f"frame_spacing_ft={frame_spacing_ft} must be finite and > 0")
+    try:
+        loa_ft = validate.positive("loa_ft", loa_ft)
+        beam_ft = validate.positive("beam_ft", beam_ft)
+        draft_ft = validate.positive("draft_ft", draft_ft)
+        validate.positive("frame_spacing_ft", frame_spacing_ft)
+        cb = validate.in_range("cb", cb, 0, 1, low_inclusive=False)
+        cw = validate.in_range("cw", cw, 0, 1, low_inclusive=False)
+        cm = validate.in_range("cm", cm, 0, 1, low_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     moulded_vol = cb * loa_ft * beam_ft * draft_ft
     awp = cw * loa_ft * beam_ft
@@ -140,11 +143,10 @@ def stability_curve_estimate(
     max_angle_deg: float = 80.0,
     step_deg: float = 5.0,
 ) -> list[dict[str, float]]:
-    """Estimate a simplified GZ curve from GM and beam.
+    """Draw an illustrative curve with initial slope GM.
 
-    Uses the sine approximation: GZ = GM * sin(theta) for small angles
-    and GM * sin(theta) * (1 - 0.5 * sin^2(theta)) correction for
-    larger angles (approximate wall-sided formula).
+    The large-angle roll-off is arbitrary. Beam is checked but does not set
+    the curve shape. Use hydrostatic cross curves for stability decisions.
 
     Returns a list of {angle_deg, gz_ft} pairs.
     """
@@ -164,9 +166,6 @@ def stability_curve_estimate(
     while angle <= max_angle_deg + 0.001:
         theta_rad = math.radians(angle)
         sin_t = math.sin(theta_rad)
-        # Wall-sided formula: GZ = sin(theta) * (GM + 0.5 * BM * tan^2(theta))
-        # Simplified: GZ = GM * sin(theta) * (1 - 0.5 * sin^2(theta))
-        # This captures the roll-off at large angles
         gz = gm_ft * sin_t * (1.0 - 0.5 * sin_t * sin_t)
         curve.append({"angle_deg": round(angle, 1), "gz_ft": round(gz, 4)})
         angle += step_deg
@@ -186,8 +185,10 @@ def hull_weight_groups(
 
     This is a rough empirical split suitable for early-stage studies.
     """
-    if displacement_lt <= 0:
-        raise ValueError("Displacement must be positive")
+    try:
+        displacement_lt = validate.positive("displacement_lt", displacement_lt)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     # Typical weight fractions (vary by vessel type)
     fractions = {

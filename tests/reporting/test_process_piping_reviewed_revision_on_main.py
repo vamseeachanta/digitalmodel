@@ -16,8 +16,7 @@ The reviewed baseline and build have separate digests. Check the baseline
 against main even while the branch contains changes awaiting review.
 
 The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
-history for its shard. Kept out of the report test because that file is a bound
-source: editing it would change the digest the revision must hold.
+history for its shard.
 """
 import hashlib
 import importlib.util
@@ -123,6 +122,12 @@ def test_9633_merged_sources_on_main():
     if main_ref(kit) != MAIN:
         pytest.skip("origin/main is unavailable")
     check_revision_on_main(kit, manifest, MAIN)
+    # Replay the first-parent path from the main tip fetched for #9208.
+    # The distance stays fixed even as origin/main advances.
+    main_at_review = "c92f1c02de4c0edc4e6e7d2786df3b6cfe4c6133"
+    ancestor = kit._git("rev-parse", "--verify", f"{main_at_review}~122")
+    assert ancestor.returncode == 0, ancestor.stderr
+    assert ancestor.stdout.strip() == revision.encode("ascii")
     assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
 
 
