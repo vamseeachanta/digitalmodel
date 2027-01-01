@@ -33,12 +33,75 @@ detailed strength inputs keep working exactly as before.
 # Standard library imports
 import copy
 import logging
+import os
+import shutil
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory, mkdtemp
 
 # AdditionalData names consumed by opp_range_graph.postProcessRange when building
 # the per-variable RangeGraph DataFrame. "Max" is the canonical strength stat.
 DEFAULT_RANGE_GRAPH_ADDITIONAL_DATA = ["Max"]
 DEFAULT_SIMULATION_PERIOD = "WholeSimulation"
 DEFAULT_STATISTIC_TYPE = "Max"
+
+
+@contextmanager
+def grouped_csv_outputs(folder):
+    """Stage a worker's CSVs and publish them together, or not at all.
+
+    Accepted input: ``folder`` is an existing writable directory and each staged
+    destination is a distinct path in it. Before anything moves, a destination
+    that exists but is not writable (read-only) raises ``PermissionError`` and
+    is left as it was, as a direct write would. Earlier files are moved to a
+    ``.csv-recovery-*`` folder beside the outputs while publication runs. If
+    publication fails they are moved back; if that also fails, the folder is
+    kept and the ``OSError`` raised names each recovery path.
+    """
+    with TemporaryDirectory(dir=folder) as directory:
+        staged = {}
+
+        def stage(destination):
+            path = Path(destination)
+            if path in staged:
+                raise ValueError(f"duplicate CSV destination: {path}")
+            staged[path] = Path(directory) / f"{len(staged)}.csv"
+            return staged[path]
+
+        yield stage
+        for path in staged:
+            if path.is_file() and not os.access(path, os.W_OK):
+                raise PermissionError(f"CSV destination is read-only: {path}")
+        recovery = Path(mkdtemp(prefix=".csv-recovery-", dir=folder))
+        published = []
+        try:
+            for path, source in staged.items():
+                backup = None
+                if path.is_file() or path.is_symlink():
+                    backup = recovery / f"{source.stem}.previous"
+                    path.replace(backup)
+                published.append((path, backup))
+                source.replace(path)
+        except BaseException as error:
+            unrestored = []
+            for path, backup in reversed(published):
+                try:
+                    if backup is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        backup.replace(path)
+                except OSError as cleanup_error:
+                    unrestored.append((path, backup, cleanup_error))
+            if unrestored:
+                kept = "; ".join(
+                    f"{path}: earlier file kept at {backup}" if backup is not None
+                    else f"{path}: new file could not be removed ({failure})"
+                    for path, backup, failure in unrestored
+                )
+                raise OSError(f"CSV publication failed and was not undone. {kept}") from error
+            shutil.rmtree(recovery, ignore_errors=True)
+            raise
+        shutil.rmtree(recovery, ignore_errors=True)
 
 
 def _high_level_flag(cfg, name):
