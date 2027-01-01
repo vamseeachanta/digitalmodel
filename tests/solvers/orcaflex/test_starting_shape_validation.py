@@ -916,6 +916,43 @@ def test_end_edit_before_connection_names_overrides_indexed_cell(tmp_path):
     assert checks["end_a"].status == "PASS"
 
 
+@pytest.mark.parametrize("key", ["EndBzRelativeTo", "ConnectionzRelativeTo[2]"])
+@pytest.mark.parametrize("reference, expected", [(".nan", "FAIL"), ("Seabed", "NOT_EVALUATED")])
+def test_vertical_reference_before_connection_names(tmp_path, key, reference, expected):
+    data = edited()
+    del data["Lines"][0][CONNECTIONS]
+    valid, checks = validate_edits(
+        tmp_path, data, "ConnectionX: [0, 16]", "ConnectionX[2]: 6",
+        "ConnectionY: [0, 8]", "ConnectionZ: [0, 0]", f"{key}: {reference}",
+        "Connection: [Fixed, Fixed]",
+    )
+    assert checks["end_b"].status == expected
+    assert checks["end_b"].actual is None
+    assert valid == (expected == "NOT_EVALUATED")
+    for check in ("table", "arc_length", "sections", "end_a"):
+        assert checks[check].status == "PASS"
+
+
+@pytest.mark.parametrize("reference", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-31"), datetime(2026, 12, 31), timedelta(days=1),
+    1j, "  ", np.array([1, 2]),
+])
+def test_early_reference_can_be_overwritten_after_connection_names(reference):
+    data = edited()
+    line = data["Lines"][0]
+    del line[CONNECTIONS]
+    line.update(ConnectionZ=[0, 0], EndAzRelativeTo=reference,
+                ConnectionX=[0, 6], ConnectionY=[0, 8], Connection=["Fixed", "Fixed"])
+    result = statuses(data)
+    assert result["end_a"] == "FAIL"
+    assert result["end_b"] == "PASS"
+    line["ConnectionzRelativeTo[1]"] = np.int32(1)
+    assert statuses(data)["end_a"] == "NOT_EVALUATED"
+    line["endazrelativeto"] = None
+    assert statuses(data)["end_a"] == "PASS"
+
+
 @pytest.mark.parametrize("replacement", [
     "LineType, Length: [[pipe, 5]]",
     "Length, TargetSegmentLength: [[5, ~]]",

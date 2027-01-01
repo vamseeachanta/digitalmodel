@@ -192,7 +192,9 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
     Newly added rows have no inferred values. Optional segment counts and
     targets can be set one row at a time. End properties edit the first or
     second cell of their column even if connection names arrive later.
-    A vertical reference may be set on any existing connection row.
+    Connection names or coordinates establish rows for an omitted vertical
+    reference column. A final reference may be unset (null or "~"), a
+    nonblank name or a finite real selector, checked at the fixed end.
     Geometry checks validate final active cells (finite XYZ, positive lengths
     and targets, positive integer counts), allowing later corrections.
     """
@@ -212,8 +214,6 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
             if end or (bracket and column in _TABLE_COLUMNS):
                 if end:
                     column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
-                    if column not in line and "Connection" not in line:
-                        continue
                     row = 1 if end[1].casefold() == "a" else 2
                 else:
                     match = _INDEXED.fullmatch(suffix.strip())
@@ -221,9 +221,12 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                         raise ValueError("Expected a one-based row index")
                     row = int(match[1])
                 if column == "ConnectionzRelativeTo" and column not in line:
-                    # Only an omitted column inherits the connection rows.
-                    # An explicitly short vertical-reference array is invalid.
-                    line[column] = dict.fromkeys(line.get("Connection", {}), _OMITTED)
+                    # Coordinates can precede names. Never pad an explicit array.
+                    rows = {i for field in _CONNECTIONS for i in line.get(field, ())}
+                    if rows:
+                        line[column] = dict.fromkeys(rows, _OMITTED)
+                if end and column not in line and "Connection" not in line:
+                    continue
                 size = (line.get("NumberOfSections", 0) if column in _SECTION_COLUMNS
                         else len(line.get(column, {})))
                 if not 1 <= row <= size:
@@ -310,7 +313,7 @@ def validate_starting_shapes(
     indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
     change one table cell. Whole columns replace earlier values by name.
     End properties apply as soon as their column exists. A vertical reference
-    may also be set on an existing connection without a reference column.
+    can use a row established by any connection name or coordinate column.
     A null or tilde reference leaves a fixed end global. Other valid
     references defer comparison of that end only. Two complete XYZ
     encodings remain ambiguous. NumberOfSections and whole section columns
