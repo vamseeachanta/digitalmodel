@@ -142,6 +142,7 @@
    "tower": {
     "line_name": "Tower",
     "line_type": "Support",
+    "end_twist": "fixed",
     "outer_diameter_m": 1.34,
     "inner_diameter_m": 1.25,
     "steel_density_kg_m3": 7850.0,
@@ -167,6 +168,7 @@
     {
      "line_name": "Product Riser1",
      "line_type": "Production Riser",
+     "end_twist": "fixed",
      "outer_diameter_m": 0.3,
      "inner_diameter_m": 0.28,
      "steel_density_kg_m3": 7850.0,
@@ -191,6 +193,7 @@
     {
      "line_name": "Product Riser2",
      "line_type": "Production Riser",
+     "end_twist": "fixed",
      "outer_diameter_m": 0.3,
      "inner_diameter_m": 0.28,
      "steel_density_kg_m3": 7850.0,
@@ -215,6 +218,7 @@
     {
      "line_name": "Product Riser3",
      "line_type": "Production Riser",
+     "end_twist": "fixed",
      "outer_diameter_m": 0.3,
      "inner_diameter_m": 0.28,
      "steel_density_kg_m3": 7850.0,
@@ -239,6 +243,7 @@
     {
      "line_name": "Product Riser4",
      "line_type": "Production Riser",
+     "end_twist": "fixed",
      "outer_diameter_m": 0.3,
      "inner_diameter_m": 0.28,
      "steel_density_kg_m3": 7850.0,

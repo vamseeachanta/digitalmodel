@@ -1,0 +1,1 @@
+- The hybrid riser tower writer preserves A03's fixed twist at both ends of the tower and each production riser. The bridge gap list now identifies the omitted riser clamps and possible contact with the tower core (#7295).

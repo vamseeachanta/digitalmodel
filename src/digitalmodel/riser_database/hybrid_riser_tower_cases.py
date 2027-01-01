@@ -67,6 +67,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
+from digitalmodel.riser_database.flexible_jumper_cases import _number, _point
 
 DATABASE = "hybrid_riser_towers"
 ROOT = Path(__file__).resolve().parents[3]
@@ -82,6 +83,8 @@ _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzi
                "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
                "ConnectionzRelativeTo")
 _SECTIONS = "LineType, Length, TargetSegmentLength"
+_STIFFNESS = ("ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+              "ConnectionTwistingStiffness, ConnectionDamping")
 
 
 def _include(source_dir: Path, name: str) -> Any:
@@ -94,6 +97,18 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
 
 def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, list],
           can_name: str) -> dict[str, Any]:
+    """Read a homogeneous pipe with torsion enabled and twist fixed at both ends.
+
+    The named A03 line runs from the named can to the seabed. Its connection
+    rows use the literal ``Infinity`` for fixed twist at each end.
+    Coordinates are finite triples in m. Section lengths, OD, density and
+    modulus are positive, 0 <= ID < OD, 0 <= Poisson ratio <= 0.5, and
+    contents density, drag and added mass are non-negative. All numbers
+    must be finite reals. The YAML modulus can use exponent notation.
+    """
+    for key, name in (("Name", line["Name"]), ("can_name", can_name)):
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{key} must be non-empty text")
     sections = line[_SECTIONS]
     if len({name for name, _length, _segment in sections}) != 1:
         raise ValueError("tower lines must have one line type")
@@ -101,24 +116,35 @@ def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, l
     if lt.get("Category") != "Homogeneous pipe":
         raise ValueError("tower lines must be homogeneous pipe")
     top, bottom = line[_CONNECTION]
-    if top[0] != can_name:
+    if not isinstance(top[0], str) or top[0] != can_name:
         raise ValueError("tower line End A must be on the buoyancy can")
+    ends = line.get(_STIFFNESS, [])
+    if (line.get("IncludeTorsion") is not True or not isinstance(ends, list) or len(ends) != 2
+            or any(not isinstance(end, list) or len(end) < 3 or not isinstance(end[2], str)
+                   or end[2] != "Infinity" for end in ends)):
+        raise ValueError(f"{line['Name']}: expected fixed twist at both ends")
+    od = validate.positive("OD", lt["OD"])
     cd = lt["Cdn"]
+    if isinstance(cd, str):
+        if cd not in tables:
+            raise ValueError(f"unknown Cdn drag table {cd!r}")
+        cd = tables[cd][0][1]
     return {
         "line_name": line["Name"],
         "line_type": lt["Name"],
-        "outer_diameter_m": float(lt["OD"]),
-        "inner_diameter_m": float(lt["ID"]),
-        "steel_density_kg_m3": float(lt["MaterialDensity"]) * 1000.0,
-        "youngs_modulus_pa": float(lt["E"]) * 1000.0,
-        "poisson_ratio": float(lt["PoissonRatio"]),
-        "normal_drag_coefficient": (float(tables[cd][0][1]) if isinstance(cd, str)
-                                    else float(cd)),
-        "normal_added_mass_coefficient": float(lt["Can"]),
-        "length_m": sum(float(length) for _name, length, _segment in sections),
-        "contents_density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
-        "top_on_can_m": [float(v) for v in top[1:4]],
-        "base_position_m": [float(v) for v in bottom[1:4]],
+        "end_twist": "fixed",
+        "outer_diameter_m": od,
+        "inner_diameter_m": validate.in_range("ID", lt["ID"], 0, od, high_inclusive=False),
+        "steel_density_kg_m3": validate.positive("MaterialDensity", lt["MaterialDensity"]) * 1000.0,
+        "youngs_modulus_pa": validate.positive("E", _number(lt["E"])) * 1000.0,
+        "poisson_ratio": validate.in_range("PoissonRatio", lt["PoissonRatio"], 0, 0.5),
+        "normal_drag_coefficient": validate.non_negative("Cdn", cd),
+        "normal_added_mass_coefficient": validate.non_negative("Can", lt["Can"]),
+        "length_m": sum(validate.positive("Length", length) for _, length, _ in sections),
+        "contents_density_kg_m3": validate.non_negative(
+            "ContentsDensity", line["ContentsDensity"]) * 1000.0,
+        "top_on_can_m": _point("top_on_can_m", top[1:4]),
+        "base_position_m": _point("base_position_m", bottom[1:4]),
         "base_z_relative_to": "seabed" if bottom[0] == "Anchored" else bottom[0],
     }
 
@@ -408,6 +434,10 @@ MODULAR_BRIDGE_GAPS = (
     "orders are not carried",
     "end bending stiffness at the can and the anchor is one caller input (the example uses "
     "infinite stiffness); base foundation and tether are not established",
+    "the writer omits A03's four Around relationships for the clamps that hold each riser "
+    "1 m from the tower centreline",
+    "the writer omits A03's four Outside relationships for possible contact between the "
+    "risers and the tower core",
     "static equilibrium is not run (no OrcaFlex licence); the can starts at the example's "
     "initial position",
 )
@@ -431,29 +461,40 @@ def _lumped_can(can: dict[str, Any], name: str) -> dict[str, Any]:
 
     Accepted domain: a non-empty list of cylinders, each with real, finite
     ``length_m`` > 0, ``outer_diameter_m`` > 0 and ``inner_diameter_m`` >= 0
-    with a positive displaced area; ``stack_base_centre_m`` is three real,
-    finite coordinates. Booleans, NaN, None, complex, timedelta, masked and
-    text values are refused (``digitalmodel.common.validate``); NumPy integer
-    types are accepted.
+    with a positive displaced area. Drag areas and coefficients and added
+    mass coefficients are non-negative normal/axial pairs. The named can
+    has positive mass, three non-negative inertias and three coordinates
+    per position. All values must be finite reals, including NumPy integers.
+    Booleans, masked entries, nulls, complex, time and text values are refused.
     """
-    cylinders = can["cylinders"]
-    if not isinstance(cylinders, list) or not cylinders:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("can name must be non-empty text")
+    if not isinstance(can["cylinders"], list) or not can["cylinders"]:
         raise ValueError("cylinders must be a non-empty list")
-    cylinders = [dict(c, length_m=validate.positive("length_m", c["length_m"]),
-                      outer_diameter_m=validate.positive("outer_diameter_m",
-                                                         c["outer_diameter_m"]),
-                      inner_diameter_m=validate.non_negative("inner_diameter_m",
-                                                             c["inner_diameter_m"]))
-                 for c in cylinders]
+    cylinders = []
+    for c in can["cylinders"]:
+        cylinder = {
+            "length_m": validate.positive("length_m", c["length_m"]),
+            "outer_diameter_m": validate.positive("outer_diameter_m", c["outer_diameter_m"]),
+            "inner_diameter_m": validate.non_negative("inner_diameter_m", c["inner_diameter_m"]),
+        }
+        for key in ("drag_area_normal_axial_m2", "drag_coefficient_normal_axial",
+                    "added_mass_coefficient_normal_axial"):
+            pair = validate.non_negative_values(key, c[key])
+            if pair.shape != (2,):
+                raise ValueError(f"{key} must hold a normal and an axial value")
+            cylinder[key] = pair.tolist()
+        cylinders.append(cylinder)
     for key in ("drag_coefficient_normal_axial", "added_mass_coefficient_normal_axial"):
         if len({tuple(c[key]) for c in cylinders}) != 1:
             raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
                              "per axis")
     first = cylinders[0]
-    base = [float(v) for v in validate.finite_values("stack_base_centre_m",
-                                                     can["stack_base_centre_m"])]
-    if len(base) != 3:
-        raise ValueError("stack_base_centre_m must hold three coordinates")
+    base = _point("stack_base_centre_m", can["stack_base_centre_m"])
+    inertia = validate.non_negative_values("moments_of_inertia_kg_m2",
+                                           can["moments_of_inertia_kg_m2"])
+    if inertia.shape != (3,):
+        raise ValueError("moments_of_inertia_kg_m2 must hold three values")
     height = volume = first_moment = 0.0
     # OrcaFlex numbers spar cylinders backwards along the stack axis: the
     # first listed is at the top, the last listed sits on the stack base.
@@ -472,10 +513,10 @@ def _lumped_can(can: dict[str, Any], name: str) -> dict[str, Any]:
     ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
     return {
         "name": name, "connection": "Free",
-        "position": list(can["initial_position_m"]),
-        "mass": can["mass_kg"] / 1000.0,
-        "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
-        "centre_of_mass": list(can["centre_of_mass_m"]),
+        "position": _point("initial_position_m", can["initial_position_m"]),
+        "mass": validate.positive("mass_kg", can["mass_kg"]) / 1000.0,
+        "moments_of_inertia": (inertia / 1000.0).tolist(),
+        "centre_of_mass": _point("centre_of_mass_m", can["centre_of_mass_m"]),
         "volume": volume,
         "height": height,
         "centre_of_volume": [base[0], base[1], first_moment / volume],
@@ -486,18 +527,32 @@ def _lumped_can(can: dict[str, Any], name: str) -> dict[str, Any]:
 
 
 def _line_type(pipe: dict[str, Any], b: dict[str, float]) -> dict[str, Any]:
-    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
-    e, nu = pipe["youngs_modulus_pa"], pipe["poisson_ratio"]
+    """Homogeneous pipe with a named type, 0 <= ID < OD (m), positive steel
+    density (kg/m3) and modulus (Pa), Poisson ratio in [0, 0.5] and
+    non-negative drag and added mass coefficients, including axial drag
+    from the bridge. All numeric inputs must be finite real scalars.
+    """
+    if not isinstance(pipe["line_type"], str) or not pipe["line_type"].strip():
+        raise ValueError("line_type must be non-empty text")
+    od = validate.positive("outer_diameter_m", pipe["outer_diameter_m"])
+    id_ = validate.in_range("inner_diameter_m", pipe["inner_diameter_m"], 0, od,
+                            high_inclusive=False)
+    e = validate.positive("youngs_modulus_pa", pipe["youngs_modulus_pa"])
+    nu = validate.in_range("poisson_ratio", pipe["poisson_ratio"], 0, 0.5)
+    rho = validate.positive("steel_density_kg_m3", pipe["steel_density_kg_m3"])
     steel = math.pi / 4 * (od**2 - id_**2)
     ei = e * math.pi / 64 * (od**4 - id_**4)
     return {
         "name": pipe["line_type"], "outer_diameter": od, "inner_diameter": id_,
-        "mass_per_length": pipe["steel_density_kg_m3"] * steel / 1000.0,
+        "mass_per_length": rho * steel / 1000.0,
         "bending_stiffness": ei / 1000.0, "axial_stiffness": e * steel / 1000.0,
         "torsional_stiffness": ei / (1.0 + nu) / 1000.0, "poisson_ratio": nu,
-        "drag_coefficient": pipe["normal_drag_coefficient"],
-        "added_mass_coefficient": pipe["normal_added_mass_coefficient"],
-        "axial_drag_coefficient": b["axial_drag_coefficient"],
+        "drag_coefficient": validate.non_negative("normal_drag_coefficient",
+                                                  pipe["normal_drag_coefficient"]),
+        "added_mass_coefficient": validate.non_negative("normal_added_mass_coefficient",
+                                                        pipe["normal_added_mass_coefficient"]),
+        "axial_drag_coefficient": validate.non_negative("axial_drag_coefficient",
+                                                        b["axial_drag_coefficient"]),
     }
 
 
@@ -569,9 +624,19 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     each line, so the written weight in water equals
     :func:`line_submerged_weight_n_m`. ``EA = E A_s``,
     ``EI = E pi (OD^4 - ID^4) / 64`` and ``GJ = EI / (1 + nu)``.
+    The tower and risers require ``end_twist="fixed"`` at both ends, as in
+    A03 ``07_lines.yml``. The bending override leaves this restraint intact.
 
     Args:
-        case: A case from :func:`expand_cases`.
+        case: A named case from :func:`expand_cases` with a lumped can as in
+            :func:`_lumped_can` and pipes as in :func:`_line_type`. Each
+            pipe has positive length (m), two position triples (m) and
+            non-negative contents density (kg/m3). Water depth, water
+            density, Dean wave heights and periods and the power-law exponent
+            are positive. Current speeds are non-negative. Directions
+            are finite degrees. All numeric inputs must be finite reals
+            (including NumPy integers). Booleans, masked entries, nulls,
+            complex numbers, time values and text are refused.
         bridge: Every key of ``BRIDGE_KEYS``: line axial drag coefficient,
             target segment length (m), end bending stiffness at the can and
             the anchor (kN.m/rad), seabed normal and shear stiffness
@@ -588,40 +653,59 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             case's water depth. Jumper lines come first, then the tower lines.
 
     Raises:
-        ValueError: A bridge key is missing, unknown or out of range, a base
-            is not on the seabed, the can's cylinders differ in drag or
+        ValueError: A bridge key is missing, unknown or out of range, a pipe
+            lacks fixed twist or a seabed anchor, the can's cylinders differ in drag or
             added-mass coefficients, or a jumper does not hang from this can,
             is on another host, has another water depth or repeats a line
             name, or ``jumpers`` is empty.
     """
     b = _bridge(bridge)
     geometry, env = case["geometry"], case["environment"]
+    if not isinstance(case["case_id"], str) or not case["case_id"].strip():
+        raise ValueError("case_id must be non-empty text")
     pipes = [geometry["tower"], *geometry["risers"]]
     line_types: dict[str, dict[str, Any]] = {}
     lines = []
+    connection = {"declination": 180, "bending_stiffness": b["end_bending_stiffness_kn_m_per_rad"],
+                  "twisting_stiffness": math.inf}
     for pipe in pipes:
-        if pipe["base_z_relative_to"] != "seabed":
+        if not isinstance(pipe["line_name"], str) or not pipe["line_name"].strip():
+            raise ValueError("line_name must be non-empty text")
+        if not isinstance(pipe["base_z_relative_to"], str) or pipe["base_z_relative_to"] != "seabed":
             raise ValueError(f"{pipe['line_name']}: the base must be anchored on the seabed")
+        if not isinstance(pipe.get("end_twist"), str) or pipe["end_twist"] != "fixed":
+            raise ValueError(f"{pipe['line_name']}: end_twist must be fixed at both ends")
         lt = _line_type(pipe, b)
         if line_types.setdefault(lt["name"], lt) != lt:
             raise ValueError(f"line type {lt['name']!r} has two different property sets")
-        length = pipe["length_m"]
-        stiffness = b["end_bending_stiffness_kn_m_per_rad"]
+        length = validate.positive("length_m", pipe["length_m"])
+        density = validate.non_negative("contents_density_kg_m3", pipe["contents_density_kg_m3"])
         lines.append({
             "name": pipe["line_name"], "configuration": "free_hanging",
-            "end_a": {"type": "buoy", "name": geometry["can_name"],
-                      "position": list(pipe["top_on_can_m"]),
-                      "declination": 180, "bending_stiffness": stiffness},
-            "end_b": {"type": "anchor", "position": list(pipe["base_position_m"]),
-                      "declination": 180, "bending_stiffness": stiffness},
+            "end_a": {**connection, "type": "buoy", "name": geometry["can_name"],
+                      "position": _point("top_on_can_m", pipe["top_on_can_m"])},
+            "end_b": {**connection, "type": "anchor",
+                      "position": _point("base_position_m", pipe["base_position_m"])},
             "sections": [{"line_type": lt["name"], "length": length,
                           "segment_length": min(b["segment_length_m"], length)}],
-            "contents": {"density": pipe["contents_density_kg_m3"] / 1000.0},
+            "contents": {"density": density / 1000.0},
             "include_torsion": True,
         })
     current = env["current"]
-    if current["profile"] != "power_law":
+    if not isinstance(current["profile"], str) or current["profile"] != "power_law":
         raise ValueError(f"current profile {current['profile']!r} is not written; power_law only")
+    surface = validate.non_negative("surface_speed_m_s", current["surface_speed_m_s"])
+    seabed = validate.non_negative("seabed_speed_m_s", current["seabed_speed_m_s"])
+    trains = []
+    for train in env["wave_trains"]:
+        if not isinstance(train["name"], str) or not train["name"].strip():
+            raise ValueError("wave train name must be non-empty text")
+        if not isinstance(train["type"], str) or train["type"] != "dean_stream":
+            raise ValueError("expected a dean_stream wave train")
+        trains.append({"name": train["name"], "type": train["type"],
+                       "height": validate.positive("height_m", train["height_m"]),
+                       "period": validate.positive("period_s", train["period_s"]),
+                       "direction": validate.finite("direction_deg", train["direction_deg"])})
     can = _lumped_can(geometry["buoyancy_can"], geometry["can_name"])
     vessel = {"name": "Host", "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0],
               "primary_motion": "None", "superimposed_motion": "None",
@@ -639,20 +723,20 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
                      "structure": "riser", "operation": "production",
                      "project": "Hybrid riser tower cases (#7295)", "version": "1.0"},
         "environment": {
-            "water": {"depth": env["water_depth_m"], "density": env["water_density_kg_m3"] / 1000.0},
+            "water": {"depth": validate.positive("water_depth_m", env["water_depth_m"]),
+                      "density": validate.positive("water_density_kg_m3",
+                                                   env["water_density_kg_m3"]) / 1000.0},
             "seabed": {"type": "flat",
                        "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
                                      "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
-            "waves": {"trains": [{"name": t["name"], "type": t["type"], "height": t["height_m"],
-                                  "period": t["period_s"], "direction": t["direction_deg"]}
-                                 for t in env["wave_trains"]]},
-            "current": {"speed": current["surface_speed_m_s"],
-                        "direction": current["direction_deg"]},
+            "waves": {"trains": trains},
+            "current": {"speed": surface,
+                        "direction": validate.finite("direction_deg", current["direction_deg"])},
             "wind": {"speed": 0, "direction": 0},
             "raw_properties": {"VerticalCurrentVariationMethod": "Power law",
-                               "CurrentSpeedAtSurface": current["surface_speed_m_s"],
-                               "CurrentSpeedAtSeabed": current["seabed_speed_m_s"],
-                               "CurrentExponent": current["exponent"]},
+                               "CurrentSpeedAtSurface": surface,
+                               "CurrentSpeedAtSeabed": seabed,
+                               "CurrentExponent": validate.positive("exponent", current["exponent"])},
         },
         "riser": {
             "vessel": vessel,

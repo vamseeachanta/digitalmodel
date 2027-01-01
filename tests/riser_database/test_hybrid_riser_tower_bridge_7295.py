@@ -11,9 +11,12 @@ properties (``math`` only). No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+import datetime
 import math
-import numpy as np
+import shutil
+from collections import Counter
 
+import numpy as np
 import pytest
 import yaml
 
@@ -33,6 +36,115 @@ def case():
     rows = hrt.load_tower_rows()
     return hrt.expand_cases(rows, sea_states=[{"name": "source"}],
                             riser_contents_kg_m3=[860.0])[0]
+
+
+@pytest.mark.parametrize("bending", [BRIDGE["end_bending_stiffness_kn_m_per_rad"], np.int64(0)],
+                         ids=["source_case", "zero_bending"])
+def test_a03_generated_connections_keep_fixed_twist_at_both_ends(case, tmp_path, bending):
+    key = ("ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+           "ConnectionTwistingStiffness, ConnectionDamping")
+    source = hrt.ROOT / case["sources"]["source_dir"] / "includes" / "07_lines.yml"
+    original = {line["Name"]: line for line in yaml.safe_load(source.read_text())["Lines"]}
+    # A zero bending override must still leave twist fixed.
+    bridge = dict(BRIDGE, end_bending_stiffness_kn_m_per_rad=bending)
+    spec = ProjectInputSpec(**hrt.to_modular_spec(case, bridge=bridge))
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    generated = tmp_path / "includes" / "07_riser_lines.yml"
+    lines = yaml.safe_load(generated.read_text())["Lines"]
+    assert {line["Name"] for line in lines} == {
+        "Tower", "Product Riser1", "Product Riser2", "Product Riser3", "Product Riser4"}
+    for line in lines:
+        cited = original[line["Name"]]
+        assert cited["IncludeTorsion"] is True
+        assert line["IncludeTorsion"] in (True, "Yes")
+        connection = next(k for k in cited if k.startswith("Connection, "))
+        assert line[connection] == cited[connection]
+        assert [row[0] for row in line[key]] == pytest.approx([math.radians(bending)] * 2)
+        expected = [row[2] for row in cited[key]]
+        assert expected == ["Infinity", "Infinity"]
+        assert [row[2] for row in line[key]] == expected, line["Name"]
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, None, "free"], ids=repr)
+def test_writer_refuses_an_unconfirmed_twist(case, bad):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["risers"][-1]["end_twist"] = bad
+    with pytest.raises(ValueError, match="end_twist"):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("fault", ["no column", "blank anchor", "no torsion"])
+def test_extraction_requires_evidence_of_fixed_twist_at_both_ends(case, tmp_path, fault):
+    source = hrt.ROOT / case["sources"]["source_dir"] / "includes"
+    path = shutil.copytree(source, tmp_path / "includes") / "07_lines.yml"
+    data = yaml.safe_load(path.read_text())
+    line = next(line for line in data["Lines"] if line["Name"] == "Product Riser4")
+    key = next(k for k in line if "ConnectionTwistingStiffness" in k)
+    if fault == "no column":
+        line["ConnectionxBendingStiffness, ConnectionyBendingStiffness"] = [
+            row[:2] for row in line.pop(key)]
+    elif fault == "blank anchor":
+        line[key][1][2] = None
+    else:
+        line["IncludeTorsion"] = False
+    path.write_text(yaml.safe_dump(data))
+    geometry = case["geometry"]
+    with pytest.raises(ValueError, match="twist"):
+        hrt.extract_row(tmp_path, geometry["can_name"], geometry["tower"]["line_name"],
+                        [r["line_name"] for r in geometry["risers"]])
+
+
+@pytest.mark.parametrize("kind, words", [
+    ("Around", ("clamps", "1 m")), ("Outside", ("contact", "tower core")),
+])
+def test_a03_gaps_disclose_omitted_clamps_and_core_contact(case, tmp_path, kind, words):
+    source = hrt.ROOT / case["sources"]["source_dir"] / "includes" / "01_general.yml"
+    contacts = yaml.safe_load(source.read_text())["LineContactData"]["Relationships"]
+    assert Counter(r["PenetratingLineIs"] for r in contacts if r["Enabled"]) == {
+        "Around": 4, "Outside": 4}
+
+    spec = ProjectInputSpec(**hrt.to_modular_spec(case, bridge=BRIDGE))
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    includes = list((tmp_path / "includes").glob("*.yml"))
+    assert includes
+    for path in includes:
+        data = yaml.safe_load(path.read_text())
+        relationships = data.get("LineContactData", {}).get("Relationships", [])
+        assert not any(r["Enabled"] in (True, "Yes") for r in relationships), path.name
+
+    assert any(kind in gap and all(word in gap for word in words)
+               for gap in hrt.MODULAR_BRIDGE_GAPS), f"missing {kind} disclosure"
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, math.nan, math.inf,
+                                 None, np.timedelta64(1, "s"), datetime.timedelta(seconds=1),
+                                 np.datetime64("2000-01-01"), datetime.datetime(2000, 1, 1),
+                                 1 + 0j, "1 m"], ids=repr)
+def test_writer_rechecks_numeric_inputs_before_generation(case, bad):
+    changed = copy.deepcopy(case)
+    geometry = changed["geometry"]
+    can = geometry["buoyancy_can"]
+    for obj, key in [(geometry["tower"], "outer_diameter_m"),
+                     (geometry["risers"][-1], "contents_density_kg_m3"),
+                     (can, "mass_kg"),
+                     (changed["environment"]["current"], "exponent"),
+                     (changed["environment"]["wave_trains"][-1], "direction_deg")]:
+        original = obj[key]
+        obj[key] = bad
+        with pytest.raises((TypeError, ValueError), match=key):
+            hrt.to_modular_spec(changed, bridge=BRIDGE)
+        obj[key] = original
+    for obj, key in [(geometry["risers"][-1], "top_on_can_m"),
+                     (can, "moments_of_inertia_kg_m2"),
+                     (can["cylinders"][-1], "drag_area_normal_axial_m2")]:
+        original = obj[key][1]
+        obj[key][1] = bad
+        with pytest.raises((TypeError, ValueError), match=key):
+            hrt.to_modular_spec(changed, bridge=BRIDGE)
+        obj[key][1] = original
+    for key in BRIDGE:
+        with pytest.raises((TypeError, ValueError), match=key):
+            hrt.to_modular_spec(case, bridge={**BRIDGE, key: bad})
 
 
 def test_spec_is_valid_and_builds_the_model_files(case, tmp_path):

@@ -219,6 +219,7 @@
      "required": [
       "line_name",
       "line_type",
+     "end_twist",
       "outer_diameter_m",
       "inner_diameter_m",
       "steel_density_kg_m3",
@@ -241,6 +242,10 @@
        "type": "string",
        "minLength": 1
       },
+     "end_twist": {
+      "description": "Twist restraint at both the can and the anchor",
+      "const": "fixed"
+     },
       "outer_diameter_m": {
        "type": "number",
        "exclusiveMinimum": 0
@@ -308,6 +313,7 @@
       "required": [
        "line_name",
        "line_type",
+      "end_twist",
        "outer_diameter_m",
        "inner_diameter_m",
        "steel_density_kg_m3",
@@ -330,6 +336,10 @@
         "type": "string",
         "minLength": 1
        },
+      "end_twist": {
+       "description": "Twist restraint at both the can and the anchor",
+       "const": "fixed"
+      },
        "outer_diameter_m": {
         "type": "number",
         "exclusiveMinimum": 0
