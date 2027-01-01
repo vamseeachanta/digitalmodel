@@ -199,6 +199,8 @@ def box_barge_wave_load_strips(
     converges to ``box_barge_wave_bending`` as the pieces get shorter; it is a
     representation of that balance, not a second method. The bottom and deck
     checks use the continuous waterline of the solved ``T`` and ``theta``.
+    One piece in all, and a wave case with fewer than 20 pieces per wave
+    length, are refused: piece means would average the wave out.
     """
     if case not in _CASE_SIGN:
         raise ValueError("case must be 'still', 'hogging' or 'sagging'")
@@ -233,9 +235,19 @@ def box_barge_wave_load_strips(
     if not np.any(weight > 0):
         raise ValueError("weight strips must give positive displacement")
 
+    if len(x1) < 2:
+        raise ValueError(
+            "at least two pieces are needed: one piece leaves the trim undetermined"
+        )
     length = float(x1[-1])
     mid = 0.5 * length
     dx = x1 - x0
+    # Relative 1e-9 allows the rounding of linspace at exactly 20 pieces per wave.
+    if case != "still" and float(np.max(dx)) > wave_length_m / _STATIONS_PER_WAVE * (1 + 1e-9):
+        raise ValueError(
+            f"pieces are too long to resolve the wave; give at least "
+            f"{_STATIONS_PER_WAVE} pieces per wave length (raise pieces_per_strip)"
+        )
     u_mean = 0.5 * (x0 + x1) - mid
     amplitude = _CASE_SIGN[case] * 0.5 * wave_height_m
     k = 2.0 * pi / wave_length_m
