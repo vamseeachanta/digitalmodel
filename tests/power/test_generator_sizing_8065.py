@@ -9,6 +9,7 @@ from digitalmodel.power.generator_sizing import generator_sizing_screen
 
 MAKER = dict(
     unit_rating_kw=1000.0,
+    unit_rating_kva=1250.0,
     altitude_derate_pct_per_100m=1.0,
     derate_above_altitude_m=1000.0,
     temp_derate_pct_per_c=0.5,
@@ -82,6 +83,7 @@ def test_missing_maker_data_is_not_established():
     assert r["required_rated_kw"] is None and r["units_total"] is None
     assert r["voltage_dip_pct"] is None
     assert sum("not established" in w for w in r["warnings"]) == 4
+    assert any("unit_rating_kva" in w for w in r["warnings"])
     assert r["required_site_kw"] == 1800.0
 
 
@@ -135,14 +137,81 @@ def test_refuses_time_values():
         _run(load_profile_kw=np.array([1, 2], dtype="timedelta64[s]"))
 
 
-def test_voltage_dip_is_an_inductive_bound_even_at_unity_pf():
-    r = _run(load_profile_kw=[500], step_load_kw=500, motor_starting_kva=0, power_factor=1)
+def test_voltage_dip_is_the_initial_inductive_dip_even_at_unity_pf():
+    r = _run(
+        load_profile_kw=[500], step_load_kw=500, motor_starting_kva=0, power_factor=1,
+        unit_rating_kva=1000.0,
+    )
     assert r["units_running"] == 1
     # Voltage divider with a resistive step versus a purely inductive step.
     x = 0.15 * 500 / 1000
     assert 100 * (1 - 1 / math.hypot(1, x)) == pytest.approx(0.2801, abs=0.0001)
     assert r["voltage_dip_pct"] == pytest.approx(100 * x / (1 + x))
-    assert any("purely inductive" in w and "bound" in w for w in r["warnings"])
+    assert any("purely inductive" in w and "initial" in w for w in r["warnings"])
+    # Engine speed effects can deepen the dip: it is not called an upper bound.
+    assert not any("upper bound" in w for w in r["warnings"])
+    assert any("maximum transient dip is not verified" in w for w in r["warnings"])
+
+
+# Issue #9755: units counted on kVA too, dip on the nameplate kVA.
+# Both derating thresholds at the site (combined factor 1); 800 kW / 1000 kVA
+# units; load power factor 0.7; 600 kVA motor start; no kW step; Xd'' 0.15 pu.
+NAMEPLATE_9755 = dict(
+    step_load_kw=0.0,
+    motor_starting_kva=600.0,
+    power_factor=0.7,
+    altitude_m=1000.0,
+    ambient_temp_c=25.0,
+    redundancy="n+1",
+    unit_rating_kw=800.0,
+    unit_rating_kva=1000.0,
+)
+
+
+def test_units_counted_on_kva_when_it_governs():
+    r = _run(load_profile_kw=[760.0], **NAMEPLATE_9755)
+    assert r["derating_factors"]["combined"] == 1.0
+    # 760 kW on 800 kW units is 1, but 760 / 0.7 = 1085.714 kVA on 1000 kVA units is 2
+    assert r["required_rated_kva"] == pytest.approx(1085.714286, rel=1e-9)
+    assert (r["units_running"], r["units_total"]) == (2, 3)
+
+
+def test_dip_on_nameplate_kva():
+    r = _run(load_profile_kw=[650.0], **NAMEPLATE_9755)
+    # 650 / 0.7 = 928.571 kVA: 1 running; S = 600 / 1000 = 0.6;
+    # dip = 100 x 0.09 / 1.09 = 8.2569 % (not 7.3001 % on 800 / 0.7 kVA)
+    assert r["units_running"] == 1
+    assert r["voltage_dip_pct"] == pytest.approx(100 * 0.09 / 1.09, rel=1e-12)
+    assert r["voltage_dip_pct"] == pytest.approx(8.2569, abs=1e-4)
+
+
+def test_kva_ratio_on_a_whole_number_counts_as_on_it():
+    # 700 kW / 0.35 = 2000 kVA on 1000 kVA units: 2, not 3 (700 kW alone needs 1)
+    args = {**NAMEPLATE_9755, "power_factor": 0.35}
+    r = _run(load_profile_kw=[700.0], **args)
+    assert r["units_running"] == 2
+
+
+def test_kw_still_governs_when_it_needs_more_units():
+    # pf 1.0 with 800 kW / 1000 kVA: 1700 kW needs 3 units on kW, 2 on kVA
+    args = {**NAMEPLATE_9755, "power_factor": 1.0}
+    r = _run(load_profile_kw=[1700.0], **args)
+    assert r["units_running"] == 3
+
+
+def test_without_nameplate_kva_no_count_and_no_dip():
+    r = _run(unit_rating_kva=None)
+    assert r["units_running"] is None and r["units_total"] is None
+    assert r["voltage_dip_pct"] is None
+    assert r["required_rated_kw"] == pytest.approx(2048.364153, rel=1e-9)
+    assert any("not established" in w and "unit_rating_kva" in w for w in r["warnings"])
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, 999.999, math.nan, True, "1250"])
+def test_refuses_bad_nameplate_kva(bad):
+    # positive and at least unit_rating_kw (1000 kW)
+    with pytest.raises((TypeError, ValueError)):
+        _run(unit_rating_kva=bad)
 
 
 def test_derating_basis_is_the_manufacturer_data():
