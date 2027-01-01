@@ -194,6 +194,9 @@ DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
 DOTWA_ALBANY_04 = _ROOT / "data" / DATABASE / "series" / "dotwa_albany_04_2011_2020_hourly.csv"
+DOTWA_ALBANY_04_COMPONENTS = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_albany_04_2011_2017_components_hourly.csv"
+)
 NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly.csv"
 NDBC_44008_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly_mwd.csv"
@@ -452,7 +455,8 @@ def direction_distribution(rows: Sequence[dict[str, Any]],
 
 
 def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, Any]],
-                                     citation_id: str) -> dict[str, Any]:
+                                     citation_id: str, *, window: bool = False,
+                                     ) -> dict[str, Any]:
     """Swell and wind-sea Hs-by-direction tables of a WA DoT Waverider extract.
 
     ``path`` holds ``swell_hs_m``, ``swell_dir_deg``, ``wind_sea_hs_m`` and
@@ -461,14 +465,37 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
     referenced to magnetic north as the files state; no declination is applied.
     The extract must list the hours of ``rows`` and hold values in exactly the
     hours where ``rows`` holds Hs and Tp.
+
+    With ``window`` the extract may cover a run of consecutive hours inside
+    ``rows`` (a component collection that ends before the Hs/Tp files). Only
+    hours with both an Hs/Tp pair and component values are counted; hours of
+    the window with an Hs/Tp pair and no component values count as missing,
+    and hours with component values but no Hs/Tp pair are reported as
+    ``component_only_hours`` and not counted. The table then states its
+    window and its length.
     """
     with open(path, encoding="utf-8", newline="") as handle:
         parts = list(csv.DictReader(handle))
-    if [_parse_time(p["time_utc"]) for p in parts] != [r["time_utc"] for r in rows]:
+    times = [_parse_time(p["time_utc"]) for p in parts]
+    component_only = 0
+    if window:
+        index = {r["time_utc"]: k for k, r in enumerate(rows)}
+        if not times or times[0] not in index:
+            raise ValueError("component window does not start on an hour of the Hs/Tp file")
+        start = index[times[0]]
+        rows = rows[start:start + len(times)]
+        if [r["time_utc"] for r in rows] != times:
+            raise ValueError("component window hours are not consecutive hours of the Hs/Tp file")
+    elif times != [r["time_utc"] for r in rows]:
         raise ValueError("component file hours differ from the Hs/Tp file")
     swell_hs, swell_deg, wind_hs, wind_deg = [], [], [], []
     for part, row in zip(parts, rows):
         held = row["hs_m"] is not None and row["tp_s"] is not None
+        if window and bool(part["swell_hs_m"]) and not held:
+            component_only += 1
+            continue
+        if window and not part["swell_hs_m"]:
+            continue
         if bool(part["swell_hs_m"]) != held:
             raise ValueError("component file hours with values differ from the Hs/Tp hours")
         if held:
@@ -478,9 +505,18 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
             wind_deg.append(float(part["wind_sea_dir_deg"]))
     hours = (rows[-1]["time_utc"] - rows[0]["time_utc"]) // _HOUR + 1 if rows else 0
     sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
+    extent = {}
+    if window:
+        extent = {
+            "window_start_utc": f"{rows[0]['time_utc']:%Y-%m-%dT%H:%M:%SZ}",
+            "window_end_utc": f"{rows[-1]['time_utc']:%Y-%m-%dT%H:%M:%SZ}",
+            "window_hours": hours,
+            "component_only_hours": component_only,
+        }
     return {
         "basis": "spectral_peak_from_direction_swpd_wwpd_magnetic_north",
         "citation_id": citation_id,
+        **extent,
         "sector_width_deg": DIRECTION_SECTOR_WIDTH_DEG,
         "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
         "hs_edges_m": list(HS_EDGES_M),
@@ -737,12 +773,16 @@ def build_dotwa_cape_naturaliste_record(
     )
 
 
-def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04) -> dict[str, Any]:
+def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04,
+                              components: str | Path = DOTWA_ALBANY_04_COMPONENTS,
+                              ) -> dict[str, Any]:
     """Catalogue row of the WA DoT Albany 04 buoy, 2011-2020, from the held file.
 
     Station position and depth are the global attributes of the source files
     (``geospatial_lat_min`` -35.198043, ``geospatial_lon_min`` 117.721955,
-    ``water_depth`` 60.0).
+    ``water_depth`` 60.0). The swell and wind-sea direction tables come from
+    the Waverider FV01 files of deployment ALB5002 (``components``), which end
+    on 2017-12-31, so they cover a window of the row.
     """
     rows = read_hourly(path)
     valid = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
@@ -751,7 +791,7 @@ def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04) -> dict[str, A
         peak = f"{top['hs_m']:g} m on {top['time_utc']:%Y-%m-%d}"
     else:
         peak = "not established (no valid Hs/Tp pairs)"
-    return _dotwa_record(
+    record = _dotwa_record(
         path, "dotwa-albany-04-2011-2020",
         {"publisher_id": "ALBANY-04", "latitude_deg": -35.198,
          "longitude_deg": 117.722, "water_depth_m": 60.0},
@@ -760,8 +800,12 @@ def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04) -> dict[str, A
             " 2008-09-02 name another instrument (Datawell Waverider FL); the MK III"
             " files from 2008-09-03 to 2010-12-31 and the 2021 file lie outside the"
             " ten-year calendar window",
-            "wave direction distribution: the WAVE-PARAMETERS files hold no direction"
-            " variable",
+            "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
+            " variable; component_direction counts the swell and wind-sea peak"
+            " directions of the Waverider FV01 files, referenced to magnetic north"
+            " (the magnetic declination at the buoy is not applied), for the window"
+            " 2011-01-01 to 2017-12-31 only: the FV01 collection of the buoy ends on"
+            " 2017-12-31, so 2018 to 2020 have no direction table",
             "zero-period samples: 14 samples with WPPE 0.0 (flag 1 in the source, files"
             " of 2012 to 2015) are skipped by the extract; whether they mark calm seas"
             " or a processing fault is not stated in the source files",
@@ -772,6 +816,9 @@ def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04) -> dict[str, A
         ],
         tp_edges_s=TP_EDGES_WIDE_S,
     )
+    record["component_direction"] = component_direction_distribution(
+        components, rows, "dotwa-albany-04-waverider-fv01-2011-2017", window=True)
+    return record
 
 
 def build_ndbc_44008_multiyear_record(
@@ -1469,7 +1516,15 @@ def _check_components(row: dict[str, Any]) -> None:
     table = row.get("component_direction")
     if table is None:
         return
-    if any(table[key] != row["record"][key] for key in ("valid_hours", "missing_hours")):
+    if "window_hours" in table:
+        if table["valid_hours"] + table["missing_hours"] != table["window_hours"]:
+            raise CatalogueValidationError(
+                "component direction valid and missing hours do not sum to its window")
+        if (table["window_hours"] > row["record"]["record_hours"]
+                or table["valid_hours"] > row["record"]["valid_hours"]):
+            raise CatalogueValidationError(
+                "component direction window exceeds the Hs/Tp record")
+    elif any(table[key] != row["record"][key] for key in ("valid_hours", "missing_hours")):
         raise CatalogueValidationError("component direction hours differ from the Hs/Tp record")
     try:
         _strictly_increasing(table["hs_edges_m"], "component direction Hs edges")
