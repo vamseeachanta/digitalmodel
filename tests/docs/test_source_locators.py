@@ -85,8 +85,11 @@ def test_contracts_workflows_provision_configured_formatter(workflow_name, job_n
     config = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     pin = re.search(r"mirrors-prettier\s+rev: v([^\s]+)", config)
     assert pin is not None, "Configured Markdown formatter pin not found"
-    assert f'"prettier@{pin[1]}"' in provision["run"]
-    assert "npm install" in provision["run"]
+    package = json.loads(
+        (ROOT / "config" / "source-locators-node" / "package.json").read_text(encoding="utf-8"))
+    assert package["dependencies"]["prettier"] == pin[1]
+    assert "config/source-locators-node/package-lock.json" in provision["run"]
+    assert "npm ci" in provision["run"]
     assert "SOURCE_LOCATORS_PRETTIER=" in provision["run"]
     assert '>> "$GITHUB_ENV"' in provision["run"]
     gate = next(step for step in steps if step["name"] == "Run domain gate")
