@@ -77,6 +77,12 @@ amplitudes and significant motions to 12 decimal places so that differences
 in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
 
+Revision S fixes F28: `error_vs_lead_time` dropped the sample at the largest
+lead from the skill-decay curve once lead times reach 16,384 s, where the
+1e-12 s pad on the top bin edge rounds away. The top bin is now closed. A
+record to 20,000 s with a 1 m heave residual and 3 m at the last sample gives
+a top-bin RMSE of sqrt(5) = 2.236068 m, worked by hand (1 m before the fix).
+
 Rebuild from the repository root:
 
 ```sh
