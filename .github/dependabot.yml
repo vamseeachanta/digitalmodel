@@ -11,8 +11,6 @@ updates:
       timezone: "UTC"
     assignees:
       - "@default-assignee"
-    reviewers:
-      - "@security-team"
     commit-message:
       prefix: "deps"
       prefix-development: "deps-dev"
@@ -21,20 +19,10 @@ updates:
       - "dependencies"
       - "python"
     open-pull-requests-limit: 10
-    allow:
-      - dependency-type: "direct"
-        update-type: "version-update:semver-patch"
-      - dependency-type: "direct"
-        update-type: "version-update:semver-minor"
-      - dependency-type: "indirect"
-        update-type: "security-update"
+    # Keep the default direct version updates and transitive security fixes.
+    # Only scheduled version updates are limited to minor and patch releases.
     ignore:
-      # Ignore major version updates for these stable packages
-      - dependency-name: "numpy"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "pandas"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "sqlalchemy"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
       # Group testing dependencies together
@@ -102,8 +90,6 @@ updates:
       timezone: "UTC"
     assignees:
       - "@default-assignee"
-    reviewers:
-      - "@devops-team"
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -135,8 +121,6 @@ updates:
       timezone: "UTC"
     assignees:
       - "@default-assignee"
-    reviewers:
-      - "@devops-team"
     commit-message:
       prefix: "docker"
       include: "scope"
