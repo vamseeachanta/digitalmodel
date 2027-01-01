@@ -172,3 +172,14 @@ def test_malformed_comparison_inputs():
         _plan([])
     with pytest.raises(ValueError, match="explanations"):
         _row("displacement", 1.2, explanations="miss")
+
+
+@pytest.mark.parametrize("twins", [
+    {"calculix": {"q": 1}, "extra": {}},
+    {"calculix": {"q": np.timedelta64(1, "ns")}},
+])
+def test_twin_pass_requires_declared_columns_and_physical_values(twins):
+    plan = _plan("displacement")
+    # Equal numbers give zero difference only for a declared, numeric result.
+    with pytest.raises(ValueError):
+        compare_twins(plan, plan.fingerprint, {"q": 1}, twins)

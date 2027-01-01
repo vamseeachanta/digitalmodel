@@ -36,6 +36,7 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
   <tr><td>9</td><td>2026-12-25</td><td>Four test files added after the table was last updated are classified, and the test file counts are updated from 121 to 125 files (issue #2522).</td></tr>
   <tr><td>10</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline (issue #2522).</td></tr>
+  <tr><td>11</td><td>2026-12-31</td><td>Test files in subdirectories other than <code>modular_generator</code> receive a dependency status, and the trace now follows imports of repository <code>tests.*</code> and <code>scripts.*</code> modules, which it previously skipped (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -94,6 +95,8 @@ Conditional skips: none. Parameter variants are included in the listed entry.</p
   <tr data-test="test_test_file_status_cases" data-status="offline"><td><code>test_test_file_status_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: a direct interface import, a deferred network import two modules away, both together, and offline cases for <code>urllib.parse</code>, bare <code>http</code>, mocks, a comment, a cycle and an empty file.</td></tr>
   <tr data-test="test_test_file_by_name_and_path_cases" data-status="offline"><td><code>test_test_file_by_name_and_path_cases</code></td><td>offline</td><td>Hand-traced synthetic test files: literal names given to <code>importorskip</code>, <code>import_module</code>, <code>run_module</code>, <code>-m</code> and <code>-c</code>, and literal paths given to <code>run_path</code> and <code>spec_from_file_location</code>, are traced; <code>find_spec</code>, text and package lazy loaders are not loads; non-literal, missing, absolute, out-of-tree and over-long loads give untraced.</td></tr>
   <tr data-test="test_test_file_status_matches_source" data-status="offline"><td><code>test_test_file_status_matches_source</code></td><td>offline</td><td>The test-file table lists each top-level test file once, with its status and counts recomputed from parsed source, including the files it loads by name or path; both applicable conftest files stay offline.</td></tr>
+  <tr data-test="test_test_file_repository_import_cases" data-status="offline"><td><code>test_test_file_repository_import_cases</code></td><td>offline</td><td>Hand-traced synthetic chains through <code>tests.*</code> and <code>scripts.*</code> imports: a module file, a package and its <code>__init__</code>, a namespace directory and an imported attribute are followed; a missing name gives untraced; names that only begin with those words are ignored.</td></tr>
+  <tr data-test="test_subdirectory_test_file_status_matches_source" data-status="offline"><td><code>test_subdirectory_test_file_status_matches_source</code></td><td>offline</td><td>The subdirectory table lists each test file outside <code>modular_generator</code> once, with its status and counts recomputed from parsed source; every subdirectory conftest file loaded for them stays offline.</td></tr>
   <tr data-test="test_definition_span_cases" data-status="offline"><td><code>test_definition_span_cases</code></td><td>offline</td><td>Hand-counted synthetic source: a decorated method spans from its def line, a function nested in a loop is found under its parent, and an empty file has no definitions.</td></tr>
   <tr data-test="test_map_row_citations_match_pinned_definitions" data-status="offline"><td><code>test_map_row_citations_match_pinned_definitions</code></td><td>offline</td><td>Each implementation-map row in the agent pack cites its symbol's definition span at the code pin; rows marked absent at the pin are excluded. The pin predates the history reset and is not on main, so the spans come from <code>tests/docs/orcaflex_pin_definition_spans.json</code>, which <code>scripts/docs/build_orcaflex_pin_spans.py</code> builds from Git at the pin and rechecks with <code>--check</code>.</td></tr>
   <tr data-test="test_evidence_table_captions_are_first_children" data-status="offline"><td><code>test_evidence_table_captions_are_first_children</code></td><td>offline</td><td>Parsed table children contain exactly one caption, before any rows or row groups. CSS retains caption placement below the table.</td></tr>
@@ -330,7 +333,7 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 distinguished. <strong>untraced</strong>: neither, but a test or script file in the chain
 loads a module by a name or path that is not a resolvable literal, or a file that cannot be
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
-and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
+and OrcaFlex conftest files are offline by the same trace. Subdirectory tests are listed in the next table. Third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
 <code>__getattr__</code> registries) are not traced. Test file counts: 136 files; 65 offline, 0 untraced,
 71 interface-dependent, 7 external-service-dependent (the 7 are also interface-dependent).</p>
@@ -475,11 +478,93 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_yaml_validator_water_depth_2519.py" data-test-status="offline"><td><code>test_yaml_validator_water_depth_2519.py</code></td><td>offline</td></tr>
 </table>
 
+<h2>Subdirectory test file status</h2>
+<p>Each <code>test_*.py</code> file in a subdirectory of <code>tests/solvers/orcaflex</code>,
+except <code>modular_generator</code> (93 files, a separate slice), is classified by the trace
+and statuses of the top-level table. An import of a repository module named
+<code>tests.*</code> or <code>scripts.*</code>, such as a shared fixture helper or conftest,
+is followed to its file and the parent package files Python runs; a name that matches no
+file or directory makes the file untraced. Each subdirectory conftest file that pytest
+loads for these files is offline by the same trace. Subdirectory test file counts: 67 files; 51 offline, 3 untraced,
+13 interface-dependent, 5 external-service-dependent (the 5 are also interface-dependent).</p>
+<table>
+  <caption>Static dependency status of each OrcaFlex subdirectory test file outside <code>modular_generator</code>; no test is executed for this table.</caption>
+  <tr><th>Test file, relative to <code>tests/solvers/orcaflex</code></th><th>Dependency status</th></tr>
+  <tr data-sub-test-file="analysis/test_comparative_converged_operator_8293.py" data-test-status="offline"><td><code>analysis/test_comparative_converged_operator_8293.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="analysis/test_dat_analysis.py" data-test-status="interface-dependent external-service-dependent"><td><code>analysis/test_dat_analysis.py</code></td><td>interface-dependent external-service-dependent</td></tr>
+  <tr data-sub-test-file="examples_integration/test_infrastructure.py" data-test-status="interface-dependent external-service-dependent"><td><code>examples_integration/test_infrastructure.py</code></td><td>interface-dependent external-service-dependent</td></tr>
+  <tr data-sub-test-file="examples_integration/test_no_mock_fallback.py" data-test-status="interface-dependent external-service-dependent"><td><code>examples_integration/test_no_mock_fallback.py</code></td><td>interface-dependent external-service-dependent</td></tr>
+  <tr data-sub-test-file="examples_integration/test_packaged_download_import.py" data-test-status="untraced"><td><code>examples_integration/test_packaged_download_import.py</code></td><td>untraced</td></tr>
+  <tr data-sub-test-file="file_preparation/test_load_vessel_aqwa.py" data-test-status="interface-dependent external-service-dependent"><td><code>file_preparation/test_load_vessel_aqwa.py</code></td><td>interface-dependent external-service-dependent</td></tr>
+  <tr data-sub-test-file="file_preparation/test_orcaflex_file_preparation.py" data-test-status="interface-dependent external-service-dependent"><td><code>file_preparation/test_orcaflex_file_preparation.py</code></td><td>interface-dependent external-service-dependent</td></tr>
+  <tr data-sub-test-file="format_converter/test_cli.py" data-test-status="untraced"><td><code>format_converter/test_cli.py</code></td><td>untraced</td></tr>
+  <tr data-sub-test-file="format_converter/test_format_detector.py" data-test-status="offline"><td><code>format_converter/test_format_detector.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_modular_to_single.py" data-test-status="offline"><td><code>format_converter/test_modular_to_single.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_required_data.py" data-test-status="offline"><td><code>format_converter/test_required_data.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_reverse_example.py" data-test-status="offline"><td><code>format_converter/test_reverse_example.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_round_trip.py" data-test-status="offline"><td><code>format_converter/test_round_trip.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_single_to_modular.py" data-test-status="offline"><td><code>format_converter/test_single_to_modular.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_spec_conversions.py" data-test-status="offline"><td><code>format_converter/test_spec_conversions.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_wave_and_include_integrity.py" data-test-status="offline"><td><code>format_converter/test_wave_and_include_integrity.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="format_converter/test_yaml_utils.py" data-test-status="offline"><td><code>format_converter/test_yaml_utils.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring-tension-iteration/test_tension_convergence_8173.py" data-test-status="interface-dependent"><td><code>mooring-tension-iteration/test_tension_convergence_8173.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_abs_line_factors_4253.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_abs_line_factors_4253.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_config.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_config.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_models.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_models.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_no_invented_results_1630.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_no_invented_results_1630.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_numeric_inputs.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_numeric_inputs.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_pretension_relative_error_8226.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_pretension_relative_error_8226.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="mooring_analysis/comprehensive_analysis/test_summarizer.py" data-test-status="offline"><td><code>mooring_analysis/comprehensive_analysis/test_summarizer.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_cdn_security.py" data-test-status="offline"><td><code>reporting/test_cdn_security.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_conflicts.py" data-test-status="offline"><td><code>reporting/test_conflicts.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_extractors.py" data-test-status="interface-dependent"><td><code>reporting/test_extractors.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="reporting/test_fixture_integration.py" data-test-status="offline"><td><code>reporting/test_fixture_integration.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_fixture_snapshot.py" data-test-status="offline"><td><code>reporting/test_fixture_snapshot.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_fpso_fixture_integration.py" data-test-status="offline"><td><code>reporting/test_fpso_fixture_integration.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_fpso_fixture_snapshot.py" data-test-status="offline"><td><code>reporting/test_fpso_fixture_snapshot.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_html_injection.py" data-test-status="offline"><td><code>reporting/test_html_injection.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_jumper_installation_report.py" data-test-status="offline"><td><code>reporting/test_jumper_installation_report.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_materials_units_5071.py" data-test-status="interface-dependent"><td><code>reporting/test_materials_units_5071.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="reporting/test_mesh_quality.py" data-test-status="offline"><td><code>reporting/test_mesh_quality.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_models.py" data-test-status="offline"><td><code>reporting/test_models.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_mooring_report.py" data-test-status="offline"><td><code>reporting/test_mooring_report.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_renderers.py" data-test-status="offline"><td><code>reporting/test_renderers.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_report_generator.py" data-test-status="offline"><td><code>reporting/test_report_generator.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_report_verdicts_units_4960.py" data-test-status="interface-dependent"><td><code>reporting/test_report_verdicts_units_4960.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="reporting/test_section_builders.py" data-test-status="offline"><td><code>reporting/test_section_builders.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="reporting/test_synthetic_jumper_example.py" data-test-status="offline"><td><code>reporting/test_synthetic_jumper_example.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_anomaly_detection.py" data-test-status="offline"><td><code>results_analysis/test_anomaly_detection.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_comparative_analysis.py" data-test-status="offline"><td><code>results_analysis/test_comparative_analysis.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_comparative_anomaly_4958.py" data-test-status="untraced"><td><code>results_analysis/test_comparative_anomaly_4958.py</code></td><td>untraced</td></tr>
+  <tr data-sub-test-file="results_analysis/test_comparative_equivalence_band_8425.py" data-test-status="offline"><td><code>results_analysis/test_comparative_equivalence_band_8425.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_component_classifier.py" data-test-status="offline"><td><code>results_analysis/test_component_classifier.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_constant_correlation.py" data-test-status="offline"><td><code>results_analysis/test_constant_correlation.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_csv_parser.py" data-test-status="offline"><td><code>results_analysis/test_csv_parser.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_data_validator.py" data-test-status="offline"><td><code>results_analysis/test_data_validator.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_data_validator_typical_8428.py" data-test-status="offline"><td><code>results_analysis/test_data_validator_typical_8428.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_file_monitor.py" data-test-status="offline"><td><code>results_analysis/test_file_monitor.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_loading_decoder.py" data-test-status="offline"><td><code>results_analysis/test_loading_decoder.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_names_validator_4958.py" data-test-status="offline"><td><code>results_analysis/test_names_validator_4958.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_no_guessed_results_4958.py" data-test-status="offline"><td><code>results_analysis/test_no_guessed_results_4958.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_regression_uncertainty.py" data-test-status="offline"><td><code>results_analysis/test_regression_uncertainty.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_sensitivity_analysis.py" data-test-status="offline"><td><code>results_analysis/test_sensitivity_analysis.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_sensitivity_not_invented_4958.py" data-test-status="offline"><td><code>results_analysis/test_sensitivity_not_invented_4958.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="results_analysis/test_statistical_analysis.py" data-test-status="offline"><td><code>results_analysis/test_statistical_analysis.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="semantic_diff/test_model_library_generic_regression.py" data-test-status="offline"><td><code>semantic_diff/test_model_library_generic_regression.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="semantic_diff/test_model_library_regression.py" data-test-status="offline"><td><code>semantic_diff/test_model_library_regression.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="semantic_diff/test_taxonomy.py" data-test-status="offline"><td><code>semantic_diff/test_taxonomy.py</code></td><td>offline</td></tr>
+  <tr data-sub-test-file="universal/test_runner_paths_4957.py" data-test-status="interface-dependent"><td><code>universal/test_runner_paths_4957.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="universal/test_runner_reports_what_ran_4957.py" data-test-status="interface-dependent"><td><code>universal/test_runner_reports_what_ran_4957.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="universal/test_solver_threads_2130.py" data-test-status="interface-dependent"><td><code>universal/test_solver_threads_2130.py</code></td><td>interface-dependent</td></tr>
+  <tr data-sub-test-file="universal/test_universal_runner.py" data-test-status="interface-dependent"><td><code>universal/test_universal_runner.py</code></td><td>interface-dependent</td></tr>
+</table>
+
 <h2>Remaining evidence</h2>
 <p>Independent repeated benchmarks and native output readback remain absent.
 Worker execution, resource-manager boundary behavior, Windows process setup,
 behavior of the other directly contained helpers, imports loaded by name at run time, subpackage interfaces
-whether closed helpers pass offline tests, and the status of tests in subdirectories remain outside these slices; the
+whether closed helpers pass offline tests, the status of tests in <code>tests/solvers/orcaflex/modular_generator</code>
+and relative imports in test files remain outside these slices; the
 inventory and chains above cover static imports only. This supplement does not replace the existing pack's skip inventory.
 Dependency-inventory revisions, deputy designation and a shared lesson-log
 reference remain unverified; source code cannot establish those assignments.
