@@ -1102,3 +1102,26 @@ def test_r4_metocean_inputs_validate_before_numeric_conversion():
         load_cases.hs_at_non_exceedance({**record, "counts": np.ma.masked_all((1, 1))}, 0.5)
     assert load_cases.hs_at_non_exceedance(record, 0.5) == (2, 12)
     assert load_cases.check_factors({CF_OPERATING: np.int32(1)})[CF_OPERATING] == 1
+
+
+@pytest.mark.parametrize("lo, hi", [(np.int32(3), np.int32(4)), (1.0, 1.001)])
+def test_wave_grid_preserves_requested_band(lo, hi):
+    model = _vertical_pinned_beam()
+    grid = fd.default_wave_frequencies(model, w_min=lo, w_max=hi, n_base=np.int32(10))
+    assert (grid[0], grid[-1]) == (lo, hi)
+    assert np.all(np.diff(grid) > 0)
+
+
+def test_wave_grid_validates_inputs_even_with_precomputed_modes():
+    model = _vertical_pinned_beam()
+    modes = fd.modal_analysis(model)
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(10, "s"),
+                np.datetime64("2020-01-01"), 1j, "bad"):
+        for key in ("model", "w_min", "w_max", "n_base", "mats", "modal"):
+            args = {"model": model, "modal": modes, key: bad}
+            if key in ("mats", "modal") and bad is None:
+                continue  # Optional caches.
+            with pytest.raises((TypeError, ValueError)):
+                fd.default_wave_frequencies(**args)
+        with pytest.raises((TypeError, ValueError)):
+            fd.default_wave_frequencies(model, modal=replace(modes, omegas_rad_s=[1, bad]))

@@ -9,8 +9,8 @@
 # max_wall_time_s is 30 s for computed operating cases: wave fatigue checks
 # range and spacing separately for at most 1 % damage change (5 steps each),
 # which takes several seconds; the 1 s lookup-table target holds for the case
-# without fatigue (tests/riser_frame/test_dynamics_fd.py). Proposed in PR 9694
-# round 2, pending the second reader's engineering review.
+# without fatigue (tests/riser_frame/test_dynamics_fd.py). The second reader
+# accepted the separate time limits for runs with and without fatigue.
 schema_version: 1
 default_results_csv: results/riser-capability/j1_dynamics_rows.csv
 tasks:

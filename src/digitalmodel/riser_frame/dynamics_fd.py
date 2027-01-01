@@ -2128,7 +2128,16 @@ def default_wave_frequencies(
     mats: BeamMatrices | None = None,
     modal: ModalResult | None = None,
 ) -> np.ndarray:
-    """Wave frequency grid (rad/s) refined near in-band natural frequencies of ``model``."""
+    """Return increasing frequencies including both requested endpoints (rad/s).
+
+    Supply a riser beam, finite bounds 0 < w_min < w_max and an integer
+    n_base >= 10. Optional caches are BeamMatrices and ModalResult for that
+    beam. Modal frequencies must be a nonempty positive finite vector.
+    """
+    if not isinstance(model, RiserBeamModel) or (mats is not None and not isinstance(mats, BeamMatrices)):
+        raise TypeError("expected RiserBeamModel and optional BeamMatrices")
+    if modal is not None and not isinstance(modal, ModalResult):
+        raise TypeError("modal must be a ModalResult")
     lo = validate.positive("w_min", w_min)
     hi = validate.positive("w_max", w_max)
     if hi <= lo:
@@ -2136,29 +2145,27 @@ def default_wave_frequencies(
     nb = _positive_int("n_base", n_base, minimum=10)
     # Piecewise grid: dense over wave-energy band [w_min, min(2.0, w_max)], sparser tail above
     split = min(2.0, hi)
-    if hi > split:
+    if lo < split < hi:
         n1 = max(8, int(round(nb * 0.80)))
         n2 = max(4, nb - n1 + 1)
         base = np.concatenate([np.linspace(lo, split, n1), np.linspace(split, hi, n2)[1:]])
     else:
         base = np.linspace(lo, hi, nb)
-    extras: list[float] = []
-    try:
-        modes = modal if modal is not None else modal_analysis(model, n_modes=8, mats=mats)
-        for wn in modes.omegas_rad_s[:8]:
-            if lo < wn < hi:
-                for mult in (0.96, 0.99, 1.0, 1.01, 1.04):
-                    cand = float(wn * mult)
-                    if lo < cand < hi:
-                        extras.append(cand)
-    except ValueError:
-        pass
-    grid = np.sort(np.unique(np.concatenate([base, np.array(extras, dtype=float)])))
-    # Drop points closer than 2e-3 rad/s to keep the grid compact and well conditioned
+    modes = modal if modal is not None else modal_analysis(model, n_modes=8, mats=mats)
+    frequencies = validate.non_negative_values("modal frequencies", modes.omegas_rad_s)
+    if frequencies.ndim != 1 or frequencies.size == 0 or np.any(frequencies == 0):
+        raise ValueError("modal frequencies must be a nonempty positive vector")
+    natural = frequencies[:8]
+    extras = np.outer(natural[(natural > lo) & (natural < hi)], (0.96, 0.99, 1.0, 1.01, 1.04))
+    grid = np.union1d(base, extras[(extras > lo) & (extras < hi)])
+    # Thin clusters of modal samples without dropping either band edge
+    # or collapsing the base grid when the requested band is narrow.
+    spacing = min(2e-3, 0.5 * np.min(np.diff(base)))
     keep = [0]
-    for i in range(1, grid.size):
-        if grid[i] - grid[keep[-1]] >= 2e-3:
+    for i in range(1, grid.size - 1):
+        if grid[i] - grid[keep[-1]] >= spacing and hi - grid[i] >= spacing:
             keep.append(i)
+    keep.append(grid.size - 1)
     return grid[keep]
 
 
