@@ -55,6 +55,25 @@ def test_profiles_identity_and_growth():
 # --- resource ---------------------------------------------------------------
 
 
+@pytest.mark.parametrize("count", [8, 10])
+def test_constant_speeds_have_no_finite_moments_shape(count):
+    # A finite Weibull with positive scale has strictly positive variance.
+    with pytest.raises(ValueError, match="identical"):
+        resource.fit_weibull_moments([10.1] * count)
+
+
+def test_concentrated_wind_distribution_at_cut_out():
+    speeds = [15.0] * 59 + [14.9]
+    # Include the independent moments solution for this record and the live MLE.
+    for fit in (resource.Weibull(1501.866661, 15.004093313891476),
+                resource.fit_weibull_mle(speeds)):
+        with np.errstate(over="raise", invalid="raise"):
+            # At scale A the Weibull power is one, at 25 m/s it exceeds exp(760).
+            assert fit.pdf([0, fit.A, 25]) == pytest.approx([0, fit.k / (fit.A * math.e), 0])
+            assert fit.cdf([0, fit.A, 25]) == pytest.approx([0, 1 - 1 / math.e, 1])
+            assert fit.cdf(25.0) == 1.0
+
+
 def test_weibull_fits_recover_parameters():
     rng = np.random.default_rng(7)
     u = 9.0 * rng.weibull(2.1, 50_000)

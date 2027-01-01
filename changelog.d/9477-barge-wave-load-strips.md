@@ -1,0 +1,1 @@
+- Box barge hogging and sagging load strips for the CalculiX shell model: `box_barge_wave_load_strips` cuts each weight strip into uniform pieces and balances the stepped cosine-wave buoyancy on them, so the shell model carries the wave cases (part of #9477).
