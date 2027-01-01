@@ -9,6 +9,12 @@ SPE Textbook Series vol. 2 (1986). The reference values below (4 klbf/in,
 not checked against the licensed text.
 The separate empirical power law retains the legacy WarrenROP API name.
 Warren (1987), SPE 13259, treats cutting generation and removal separately.
+
+Both return RopPrediction dataclasses for consistent downstream handling.
+Both predict methods refuse NaN, infinite, boolean and text inputs and a
+non-finite rate (a Warren NaN once returned 0 ft/hr, #7856 F11). The WOB and
+RPM sensitivities divide by the actual finite-difference step when the lower
+point is clamped at zero (#7856 F12).
 """
 
 import math
@@ -145,17 +151,18 @@ class BourgoineYoungROP:
         bit_wear: float,
         delta: float = 0.5,
     ) -> float:
-        """Return dROP/dWOB (ft/hr per klb) via finite difference."""
-        delta = positive("delta", delta)
+        """Return dROP/dWOB (ft/hr per klb) via finite difference.
+
+        Central difference over WOB +/- delta; when WOB < delta the lower
+        point is 0 klb and the step is WOB + delta. delta must be > 0.
+        """
+        delta = _positive_delta(delta)
         wob_klb = non_negative("wob_klb", wob_klb)
-        low, high = max(0.0, wob_klb - delta), wob_klb + delta
-        r_hi = self.predict(
-            depth_ft, high, rpm, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        r_lo = self.predict(
-            depth_ft, low, rpm, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (high - low)
+        hi, lo = wob_klb + delta, max(0.0, wob_klb - delta)
+        r_hi = self.predict(depth_ft, hi, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
+        r_lo = self.predict(depth_ft, lo, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
+        # divide by the actual step: below delta the lower point is clamped at 0
+        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (hi - lo)
 
     def sensitivity_rpm(
         self,
@@ -167,17 +174,18 @@ class BourgoineYoungROP:
         bit_wear: float,
         delta: float = 5.0,
     ) -> float:
-        """Return dROP/dRPM (ft/hr per RPM) via finite difference."""
-        delta = positive("delta", delta)
+        """Return dROP/dRPM (ft/hr per RPM) via finite difference.
+
+        Central difference over RPM +/- delta; when RPM < delta the lower
+        point is 0 RPM and the step is RPM + delta. delta must be > 0.
+        """
+        delta = _positive_delta(delta)
         rpm = non_negative("rpm", rpm)
-        low, high = max(0.0, rpm - delta), rpm + delta
-        r_hi = self.predict(
-            depth_ft, wob_klb, high, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        r_lo = self.predict(
-            depth_ft, wob_klb, low, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (high - low)
+        hi, lo = rpm + delta, max(0.0, rpm - delta)
+        r_hi = self.predict(depth_ft, wob_klb, hi, bit_dia_in, overbalance_kpsi, bit_wear)
+        r_lo = self.predict(depth_ft, wob_klb, lo, bit_dia_in, overbalance_kpsi, bit_wear)
+        # divide by the actual step: below delta the lower point is clamped at 0
+        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (hi - lo)
 
 
 class WarrenROP:
@@ -218,17 +226,25 @@ class WarrenROP:
 
         Returns
         -------
-        RopPrediction with rop_ft_hr and model="warren"
+        RopPrediction with rop_ft_hr and model="warren". Each input must be
+        a finite int, float or NumPy real scalar; NaN, inf, None, booleans and
+        text are refused, and a non-finite product (e.g. a NaN K) raises.
         """
-        wob_klb = non_negative("wob_klb", wob_klb)
-        rpm = non_negative("rpm", rpm)
-        bit_dia_in = positive("bit_dia_in", bit_dia_in)
+        wob_klb, rpm, bit_dia_in = _real_numbers(
+            ("wob_klb", "rpm", "bit_dia_in"), (wob_klb, rpm, bit_dia_in)
+        )
+        if wob_klb < 0.0:
+            raise ValueError("wob_klb must be >= 0")
+        if rpm < 0.0:
+            raise ValueError("rpm must be >= 0")
+        if bit_dia_in <= 0.0:
+            raise ValueError("bit_dia_in must be > 0")
 
         if wob_klb == 0.0 or rpm == 0.0:
             return RopPrediction(rop_ft_hr=0.0, model="warren")
 
         rop = self.K * (wob_klb / bit_dia_in) ** self.a * rpm ** self.b
-        return RopPrediction(rop_ft_hr=max(0.0, finite("rop_ft_hr", rop)), model="warren")
+        return RopPrediction(rop_ft_hr=max(0.0, _finite(rop, "Warren", "K, a, b")), model="warren")
 
     @classmethod
     def fit_from_data(
@@ -314,17 +330,7 @@ def _by_inputs(*values: object) -> tuple[float, ...]:
     bool. Ranges: depth_ft >= 0, wob_klb >= 0, rpm >= 0, bit_dia_in > 0,
     bit_wear in [0, 1]; overbalance_kpsi may be negative (underbalance).
     """
-    import numbers
-
-    checked = []
-    for name, value in zip(_BY_INPUT_NAMES, values):
-        if isinstance(value, bool) or not isinstance(value, numbers.Real):
-            kind = type(value).__name__
-            raise TypeError(f"{name} must be a real number, not {kind}")
-        number = float(value)
-        if not math.isfinite(number):
-            raise ValueError(f"{name} must be finite, got {number!r}")
-        checked.append(number)
+    checked = _real_numbers(_BY_INPUT_NAMES, values)
     depth_ft, wob_klb, rpm, bit_dia_in, _, bit_wear = checked
     if depth_ft < 0.0:
         raise ValueError("depth_ft must be >= 0")
@@ -339,9 +345,37 @@ def _by_inputs(*values: object) -> tuple[float, ...]:
     return tuple(checked)
 
 
-def _finite(rop: float) -> float:
+def _real_numbers(names: Sequence[str], values: Sequence[object]) -> list[float]:
+    """Return values as floats; each must be a finite real number, not a bool.
+
+    Accepted: int, float or NumPy real scalar (numbers.Real). NumPy Booleans
+    are not numbers.Real and are refused with the Python bool.
+    """
+    import numbers
+
+    checked = []
+    for name, value in zip(names, values):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            kind = type(value).__name__
+            raise TypeError(f"{name} must be a real number, not {kind}")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"{name} must be finite, got {number!r}")
+        checked.append(number)
+    return checked
+
+
+def _positive_delta(delta: float) -> float:
+    """Return a finite, positive finite-difference step."""
+    (delta,) = _real_numbers(("delta",), (delta,))
+    if delta <= 0.0:
+        raise ValueError(f"delta must be > 0, got {delta!r}")
+    return delta
+
+
+def _finite(rop: float, model: str = "Bourgoyne-Young", coefficients: str = "a1-a8") -> float:
     """Return rop as a float; a NaN or inf product (bad coefficients) raises."""
     rop = float(rop)
     if not math.isfinite(rop):
-        raise ValueError(f"Bourgoyne-Young ROP is not finite ({rop!r}); check a1-a8")
+        raise ValueError(f"{model} ROP is not finite ({rop!r}); check {coefficients}")
     return rop

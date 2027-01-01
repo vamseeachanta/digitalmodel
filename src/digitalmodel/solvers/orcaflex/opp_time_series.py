@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.solvers.orcaflex.opp_config_expansion import grouped_csv_outputs
+
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
@@ -42,6 +44,20 @@ class OPPTimeSeries:
         its reason under ``not_evaluated``, which the caller must treat as a
         failure of the file (#4951).
         """
+        basename = cfg["meta"]["basename"]
+        block = cfg.setdefault(basename, {})
+        groups = cfg["time_series_settings"]["groups"]
+        for group in groups:
+            labels = [column["Label"] for column in group["Columns"]]
+            if len(set(labels)) != len(labels) or "time" in labels:
+                raise ValueError(f"duplicate or reserved column label in {group['Label']}")
+        with grouped_csv_outputs(cfg["Analysis"]["result_folder"]) as stage:
+            cfg_output = self._write_histories(cfg, model_dict, file_name, stage)
+
+        block.setdefault("time_series", []).append(cfg_output)
+        return cfg_output
+
+    def _write_histories(self, cfg, model_dict, file_name, stage):
         time_series_cfg_output = {"groups": []}
         not_evaluated = []
 
@@ -90,18 +106,14 @@ class OPPTimeSeries:
             if "csv_decimal" in cfg.orcaflex["postprocess"]["time_series"]:
                 csv_decimal = cfg.orcaflex["postprocess"]["time_series"]["csv_decimal"]
 
-            df.round(csv_decimal).to_csv(output_file_name, index=False)
+            df.round(csv_decimal).to_csv(stage(output_file_name), index=False)
             time_series_cfg_output["groups"].append(
                 {"label": group_label, "data": output_file_name}
             )
 
-        basename = cfg["meta"]["basename"]
         cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
         if not_evaluated:
             cfg_output["not_evaluated"] = not_evaluated
-        if "time_series" not in cfg[basename]:
-            cfg[basename]["time_series"] = []
-        cfg[basename]["time_series"].append(cfg_output)
         return cfg_output
 
     def get_time_series_from_orcaflex_run(self, model_dict, cfg_time_series):
