@@ -94,7 +94,9 @@ angular frequency matches an imaginary-axis zero within `8 * eps` relative
 error. Small nonzero gains elsewhere retain their phase. At DC and at
 Nyquist for even records, NumPy's `irfft` retains only the real gain.
 Response removal uses that signed gain and treats magnitudes at or below
-`8 * (number of roots + 1) * eps * abs(H)` as zero. Both tolerances use
+`8 * eps * (1 + sum_k (abs(s) + abs(r_k)) / abs(s - r_k)) * abs(H)` as zero,
+summed over all roots `r_k`. The sum grows near a lightly damped pole, where
+computing `s - r_k` cancels; at DC it equals the number of roots. Both tolerances use
 double-precision machine epsilon. The last bin of an odd record keeps its
 complex response.
 `sdof.py` derives the Newmark average-acceleration update from equilibrium

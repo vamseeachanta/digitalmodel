@@ -16,8 +16,9 @@ passed as rows of (real, imaginary) in rad/s.
 within 8 * eps relative error of an imaginary-axis zero has zero gain.
 At DC and, for even lengths, at Nyquist, the forward ``numpy.fft.irfft``
 retains only the real part of H. Use that signed real gain, treating a
-real part of magnitude at most 8 * (number of roots + 1) * eps * |H| as
-zero. For odd lengths the last bin retains its complex response.
+real part of magnitude at most 8 * eps * (1 + sum_k (|s| + |r_k|) /
+|s - r_k|) * |H| as zero, the sum running over all roots r_k. The sum
+grows near a lightly damped pole; at DC it equals the number of roots. For odd lengths the last bin retains its complex response.
 
 Following ObsPy's ``obspy.signal.invsim.invert_spectrum``, raise nonzero
 magnitudes below max|H| * 10**(-dB/20) to that floor, preserving phase.
@@ -117,12 +118,18 @@ def remove_response(
     for notch in z.imag[(z.real == 0) & (z.imag > 0)]:
         response[np.abs(omega - notch) <= _ROUNDING_RTOL * notch] = 0.0
     # At real-only bins the forward irfft applies Re(H), so invert that gain.
-    # Allow for rounding each root factor and the final division.
-    tolerance = _ROUNDING_RTOL * (z.size + p.size + 1)
+    # Each factor s - r carries a rounding error of about eps * (|s| + |r|),
+    # from the FFT grid, the conversion to rad/s and the subtraction. Relative
+    # to |s - r| it is large near a lightly damped pole. The division adds one.
+    roots = np.concatenate([z, p])
     endpoints = [0, -1] if values.size % 2 == 0 else [0]
     for k in endpoints:
+        if response[k] == 0.0:
+            continue  # an exact zero at s; otherwise every |s - r| > 0
+        s = 1j * omega[k]
+        condition = 1.0 + np.sum((abs(s) + np.abs(roots)) / np.abs(s - roots))
         real = response[k].real
-        response[k] = 0.0 if abs(real) <= tolerance * abs(response[k]) else real
+        response[k] = 0.0 if abs(real) <= _ROUNDING_RTOL * condition * abs(response[k]) else real
     magnitude = np.abs(response)
     floor = float(magnitude.max()) * 10.0 ** (-level_db / 20.0)
     if floor <= 0.0:

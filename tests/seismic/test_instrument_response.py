@@ -230,3 +230,28 @@ def test_equivalent_pole_orders_agree_at_zero_nyquist_gain(order):
     assert np.max(np.abs(out)) == pytest.approx(1.085187, abs=1e-6)
     # The Nyquist line, sum of (-1)^n * out[n], is removed.
     assert abs(np.dot((-1.0) ** np.arange(150), out)) < 1e-9
+
+
+@pytest.mark.parametrize("damping_hz, n", [(1.0, 1558), (1.0, 1560), (1.0, 1562),
+                                           (0.3, 100), (0.3, 1560)])
+def test_lightly_damped_nyquist_gain_is_removed(damping_hz, n):
+    # H = a² / (s² + 2bs + a²) with a = 2π·50 rad/s, b = 2π·damping_hz, dt = 0.01 s.
+    # At Nyquist s = ia, so H = -ia/(2b) and the real gain irfft applies is zero.
+    # For 1560 samples rfftfreq gives 50.00000000000001 Hz and Re(H)/|H| = 1.05e-14;
+    # with b = 2π·0.3 it is 7.0e-15 even at exactly 50 Hz. Inverting either gave a
+    # peak of 0.4254 instead of 0.4768 for b = 2π rad/s.
+    a, b = TWO_PI * 50, TWO_PI * damping_hz
+    w = math.sqrt(a * a - b * b)
+    record = np.zeros(n)
+    record[n // 2 - 1:n // 2 + 1] = [1, -1]
+    out = remove_response(0.01, record, [], [[-b, w], [-b, -w]], a0=a * a,
+                          sensitivity=1, water_level_db=60)
+    # Independent sum: with r = f/50 = 2k/n, 1/H = 1 - r² + 2i(damping_hz/50)r,
+    # omitting the Nyquist line.
+    r = 2 * np.arange(n // 2 + 1) / n
+    inverse = 1 - r**2 + 2j * (damping_hz / 50) * r
+    inverse[-1] = 0
+    expected = np.fft.irfft(np.fft.rfft(record) * inverse, n=n)
+    np.testing.assert_allclose(out, expected, rtol=0, atol=1e-12)
+    if damping_hz == 1.0 and n == 1560:
+        assert np.max(np.abs(out)) == pytest.approx(0.4767561297, abs=1e-10)
