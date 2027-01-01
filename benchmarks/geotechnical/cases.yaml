@@ -907,7 +907,7 @@ cases:
           q: kPa, V: kN, H: kN, dq: "-", dc: "-"}
   source:
     type: textbook
-    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = 1 + 0.4 k with k = D/B for D/B <= 1 (source not confirmed, assumed; #6300); shape factors as in mudmat._shape_factors: sq = 1 + (B/L) tan phi is Vesic (1973), sgamma = 1 - 0.4 B/L is common to Brinch Hansen (1970) and Vesic (1973) (Lyamin et al. 2007, Table 1, engineering.purdue.edu/~rodrigo/papers/01.pdf p. 27), sc = 1 + (B/L) Nq/Nc source assumed (Qureshi et al. 2026, Eqs. 19 and 37; #8204)
+    ref: 'Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = 1 + 0.4 k with k = D/B for D/B <= 1 (source not confirmed, assumed; #6300); shape factors as in mudmat._shape_factors: sq = 1 + (B/L) tan phi is Vesic (1973), sgamma = 1 - 0.4 B/L is common to Brinch Hansen (1970) and Vesic (1973) (Lyamin et al. 2007, Table 1, engineering.purdue.edu/~rodrigo/papers/01.pdf p. 27), sc = 1 + (B/L) Nq/Nc source assumed (Qureshi et al. 2026, Eqs. 19 and 37; #8204)'
   hand_calculation: >-
     B/L = 0.25; sc = 1 + 0.25 x 33.296091/46.123599 = 1.180472; sq = 1 + 0.25 tan 35 = 1.175052; sgamma = 0.9;
     D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; k = 0.5, dc = 1 + 0.4 x 0.5 = 1.2.

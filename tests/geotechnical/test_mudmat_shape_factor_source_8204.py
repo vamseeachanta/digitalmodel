@@ -184,3 +184,18 @@ def test_numpy_and_exact_reals_give_the_float_result(value):
 def test_bearing_capacity_factors_refuses_values_that_are_not_finite_reals(bad):
     with pytest.raises(ValueError):
         mudmat.bearing_capacity_factors(bad)
+
+
+def test_benchmark_shape_factor_credit_survives_yaml_parsing():
+    # Second reader round 3 note: an unquoted " #6300" started a YAML comment
+    # and dropped the whole shape-factor credit from the parsed ref.
+    from pathlib import Path
+
+    import yaml
+
+    path = Path(__file__).resolve().parents[2] / "benchmarks/geotechnical/cases.yaml"
+    refs = [case["source"]["ref"] for case in yaml.safe_load(path.read_text())["cases"]
+            if isinstance(case, dict) and "depth factors dq" in str(case.get("source", {}).get("ref", ""))]
+    assert refs
+    for ref in refs:
+        assert "#6300" in ref and "Vesic (1973)" in ref and ref.endswith("#8204)")
