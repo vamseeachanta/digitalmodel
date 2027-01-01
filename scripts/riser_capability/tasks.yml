@@ -5,6 +5,12 @@
 #
 # See scripts/riser_capability/RUNBOOK.md for how to read the output and when
 # to stop and ask. Do not edit acceptance bands without engineering review.
+#
+# max_wall_time_s is 30 s for computed operating cases: wave fatigue halves the
+# frequency grid until nodal damage changes by at most 1 % (up to 5 halvings),
+# which takes several seconds; the 1 s lookup-table target holds for the case
+# without fatigue (tests/riser_frame/test_dynamics_fd.py). Proposed in PR 9694
+# round 2, pending the second reader's engineering review.
 schema_version: 1
 default_results_csv: results/riser-capability/j1_dynamics_rows.csv
 tasks:
@@ -16,7 +22,7 @@ tasks:
     reason: ""
     acceptance:
       expect_computed: true
-      max_wall_time_s: 1.0
+      max_wall_time_s: 30.0
       max_energy_rel_error: 1.0e-8
       t1_s: [40.0, 50.0]
       max_von_mises_mpa: [150.0, 220.0]
@@ -30,7 +36,7 @@ tasks:
     reason: ""
     acceptance:
       expect_computed: true
-      max_wall_time_s: 1.0
+      max_wall_time_s: 30.0
       max_energy_rel_error: 1.0e-8
       t1_s: [35.0, 43.0]
       max_von_mises_mpa: [140.0, 190.0]
@@ -44,7 +50,7 @@ tasks:
     reason: ""
     acceptance:
       expect_computed: true
-      max_wall_time_s: 1.0
+      max_wall_time_s: 30.0
       max_energy_rel_error: 1.0e-8
       t1_s: [28.0, 36.0]
       max_von_mises_mpa: [150.0, 220.0]
@@ -58,7 +64,7 @@ tasks:
     reason: ""
     acceptance:
       expect_computed: true
-      max_wall_time_s: 1.0
+      max_wall_time_s: 30.0
       max_energy_rel_error: 1.0e-8
       t1_s: [200.0, 280.0]
       max_von_mises_mpa: [150.0, 210.0]

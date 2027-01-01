@@ -283,6 +283,22 @@ def test_line_von_mises_takes_numpy_scalars_and_refuses_a_missing_field():
         adapters._line_von_mises(pipe, conf, {**row, "top_tension_n": float("nan")})
 
 
+def test_line_von_mises_reads_a_rounding_negative_first_arc_as_zero():
+    """CI's screen gave a first arc of -1.36e-12 m; only rounding (<= 1e-9 of L) is read as zero."""
+    from digitalmodel.riser_frame import adapters
+
+    settings, row, conf = _scr_row()
+    pipe = settings["pipe"]
+    base = adapters._line_von_mises(pipe, conf, row)
+    shape = [list(p) for p in row["shape"]]
+    shape[0][0] = -1.3642420526593924e-12
+    assert adapters._line_von_mises(pipe, conf, {**row, "shape": shape}) == pytest.approx(base, rel=1e-12)
+    for bad in (-1.0e-3, float("nan"), None, True, np.timedelta64(1, "s")):
+        shape[0][0] = bad
+        with pytest.raises((ValueError, TypeError)):
+            adapters._line_von_mises(pipe, conf, {**row, "shape": shape})
+
+
 def _scr_row():
     from digitalmodel.riser_configuration_screen.workflow import screen
     from digitalmodel.riser_frame import adapters

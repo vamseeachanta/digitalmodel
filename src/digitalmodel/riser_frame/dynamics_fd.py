@@ -1269,8 +1269,18 @@ def _recover_element_forces(
     model: RiserBeamModel,
     mats: BeamMatrices,
     U_full: np.ndarray,
+    axial_load_elem: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Recover nodal dynamic effective tension (N) and bending moment (N m) from U.
+
+    ``axial_load_elem`` is the uniform distributed load along each element's
+    local axis (N/m, positive from the element's first node towards its second
+    node), shape ``(n_elem,)`` or ``(n_freq, n_elem)``. A linear bar element
+    with consistent nodal loads gives the exact element-average axial force
+    ``EA (u2 - u1) / L``; with axial equilibrium ``dN/ds = -q`` the exact end
+    forces are ``N1 = N_avg + q L / 2`` and ``N2 = N_avg - q L / 2``. Each node
+    takes the length-weighted mean of the adjoining element end forces (both
+    are exact, so they agree). Without ``axial_load_elem`` the load is zero.
 
     Works for both real 1-D ``(n_dof,)`` and complex 2-D ``(n_freq, n_dof)`` arrays.
     Interior nodes use a 4th-order superconvergent curvature recovery combining
@@ -1314,11 +1324,17 @@ def _recover_element_forces(
     w_L = L_right / (L_left + L_right)
     w_R = L_left / (L_left + L_right)
 
-    # Length-weighted nodal tension recovery from element midpoints (exact for linear T(s) at interior nodes)
-    T_node = np.empty((n_f, n_nodes), dtype=U.dtype)
-    T_node[:, 1:-1] = w_L[None, :] * t_elem[:, :-1] + w_R[None, :] * t_elem[:, 1:]
-    T_node[:, 0] = t_elem[:, 0]
-    T_node[:, -1] = t_elem[:, -1]
+    # Element end axial forces from the element average plus the distributed axial load
+    if axial_load_elem is None:
+        t_start = t_end = t_elem
+    else:
+        q_half = 0.5 * np.broadcast_to(np.asarray(axial_load_elem), t_elem.shape) * L
+        t_start = t_elem + q_half
+        t_end = t_elem - q_half
+    T_node = np.empty((n_f, n_nodes), dtype=np.result_type(U.dtype, t_start.dtype))
+    T_node[:, 1:-1] = w_L[None, :] * t_end[:, :-1] + w_R[None, :] * t_start[:, 1:]
+    T_node[:, 0] = t_start[:, 0]
+    T_node[:, -1] = t_end[:, -1]
 
     M_node = np.empty((n_f, n_nodes), dtype=U.dtype)
     M_end_int = w_L[None, :] * m_end_L[:, :-1] + w_R[None, :] * m_end_R[:, 1:]
@@ -1388,10 +1404,11 @@ def solve_static_limit(
 
     # Project global distributed load (fx, fz) onto local axial & normal directions
     F = np.zeros(bm.n_dof, dtype=float)
+    ft_elem = fx * bm.elem_cos + fz * bm.elem_sin
     for e in range(model.n_elements):
         L = float(bm.elem_lengths[e])
         c, s = float(bm.elem_cos[e]), float(bm.elem_sin[e])
-        ft = fx[e] * c + fz[e] * s
+        ft = float(ft_elem[e])
         fn = -fx[e] * s + fz[e] * c
         vec_loc = np.array([0.5 * ft * L, 0.5 * fn * L, fn * L**2 / 12.0,
                             0.5 * ft * L, 0.5 * fn * L, -fn * L**2 / 12.0])
@@ -1415,7 +1432,7 @@ def solve_static_limit(
     rhs = F[bm.free_dofs] - K_fp @ presc_vals
     U_free = solve_banded((_HALF_BW, _HALF_BW), bm.K_ff_band, rhs, overwrite_ab=False, overwrite_b=False)
     U_full[bm.free_dofs] = U_free
-    t_dyn, m_dyn = _recover_element_forces(model, bm, U_full)
+    t_dyn, m_dyn = _recover_element_forces(model, bm, U_full, ft_elem)
     return StaticLimitResult(
         disp_x_m=U_full[0::3],
         disp_z_m=U_full[1::3],
@@ -1445,7 +1462,8 @@ class FrequencyDomainResult:
     axial_stress_midwall_minus_rao_pa_per_m: np.ndarray | None
     axial_stress_outer_plus_rao_pa_per_m: np.ndarray | None
     axial_stress_outer_minus_rao_pa_per_m: np.ndarray | None
-    linearised_drag_c_n_s_per_m2: np.ndarray  # (n_elem,)
+    # (n_elem,); (n_freq, n_elem) for a regular wave over several frequencies (one wave each)
+    linearised_drag_c_n_s_per_m2: np.ndarray
     drag_converged: bool
     drag_iterations: int
     drag_residual: float
@@ -1669,6 +1687,21 @@ def solve_frequency_domain(
     Give at most one of ``wave_spectrum_m2_s`` (stochastic Borgman linearisation)
     or ``regular_wave_amplitude_m`` (first-harmonic Lorentz linearisation). If
     neither is given, linearised drag uses the steady current alone (``2 k_d |U_n|``).
+
+    With ``regular_wave_amplitude_m`` every frequency is a separate regular wave:
+    its drag is iterated on its own relative velocity, so a frequency's response
+    does not depend on which other frequencies are solved with it, and
+    ``linearised_drag_c_n_s_per_m2`` has shape ``(n_freq, n_elem)`` when more
+    than one frequency is given. ``drag_converged`` is then true only if every
+    frequency converged, and ``drag_iterations`` / ``drag_residual`` are the
+    largest over frequencies.
+
+    Accepted input domain: ``omegas_rad_s`` a non-empty, finite, non-negative,
+    strictly increasing 1-D array [rad/s]; ``wave_spectrum_m2_s`` finite and
+    non-negative of the same shape (at least two points);
+    ``regular_wave_amplitude_m`` finite and non-negative; ``current_x_m_s``
+    finite; ``drag_tol`` finite and positive; ``max_drag_iter`` an integer
+    >= 1 (Python or NumPy integer; booleans refused); ``relaxation`` in (0, 1].
     """
     omegas = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
     if omegas.ndim != 1 or omegas.size < 1:
@@ -1712,6 +1745,25 @@ def solve_frequency_domain(
     u_curr_n = -u_curr * bm.elem_sin
 
     has_drag = bool(np.any(k_d > 0.0))
+    if reg_amp is not None and has_drag and omegas.size > 1:
+        # A regular wave has one frequency: each frequency is its own wave, so its drag is
+        # linearised on its own relative velocity and never on another frequency's.
+        per_freq = [
+            solve_frequency_domain(
+                model, omegas[i:i + 1], regular_wave_amplitude_m=reg_amp, current_x_m_s=u_curr,
+                drag_tol=tol, max_drag_iter=max_it, relaxation=relax, initial_c_d=initial_c_d,
+                mats=bm, compute_energy=compute_energy, solve_inactive_final=solve_inactive_final,
+                _precomputed=(
+                    v_fn[i:i + 1], f_in_global[i:i + 1], k_d, U_p[i:i + 1], top_x[i:i + 1],
+                    top_z[i:i + 1], K_fp, M_fp, C_struct_fp,
+                    None if k_up is None else k_up[i:i + 1],
+                    None if m_up is None else m_up[i:i + 1],
+                    None if cs_up is None else cs_up[i:i + 1],
+                ),
+            )
+            for i in range(omegas.size)
+        ]
+        return _stack_regular_wave_results(omegas, per_freq)
     if not has_drag:
         c_d = np.zeros(model.n_elements, dtype=float)
         U_full, F_ext = _solve_all_frequencies(
@@ -1858,6 +1910,36 @@ def solve_frequency_domain(
     )
 
 
+def _stack_regular_wave_results(
+    omegas: np.ndarray, per_freq: Sequence[FrequencyDomainResult]
+) -> FrequencyDomainResult:
+    """Join single-frequency regular-wave results; drag damping becomes ``(n_freq, n_elem)``."""
+
+    def _cat(attr: str) -> np.ndarray | None:
+        parts = [getattr(r, attr) for r in per_freq]
+        return None if parts[0] is None else np.concatenate(parts, axis=0)
+
+    return FrequencyDomainResult(
+        omegas_rad_s=omegas,
+        disp_x_rao=_cat("disp_x_rao"),
+        disp_z_rao=_cat("disp_z_rao"),
+        rotation_rao=_cat("rotation_rao"),
+        tension_rao_n_per_m=_cat("tension_rao_n_per_m"),
+        moment_rao_nm_per_m=_cat("moment_rao_nm_per_m"),
+        axial_stress_midwall_plus_rao_pa_per_m=_cat("axial_stress_midwall_plus_rao_pa_per_m"),
+        axial_stress_midwall_minus_rao_pa_per_m=_cat("axial_stress_midwall_minus_rao_pa_per_m"),
+        axial_stress_outer_plus_rao_pa_per_m=_cat("axial_stress_outer_plus_rao_pa_per_m"),
+        axial_stress_outer_minus_rao_pa_per_m=_cat("axial_stress_outer_minus_rao_pa_per_m"),
+        linearised_drag_c_n_s_per_m2=np.stack([r.linearised_drag_c_n_s_per_m2 for r in per_freq]),
+        drag_converged=all(r.drag_converged for r in per_freq),
+        drag_iterations=max(r.drag_iterations for r in per_freq),
+        drag_residual=max(r.drag_residual for r in per_freq),
+        energy_input_w_per_m2=_cat("energy_input_w_per_m2"),
+        energy_dissipated_w_per_m2=_cat("energy_dissipated_w_per_m2"),
+        energy_balance_max_rel_error=max(r.energy_balance_max_rel_error for r in per_freq),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Extremes (Rayleigh MPM) & spectral fatigue (reusing spectral_fatigue.dirlik)
 # ---------------------------------------------------------------------------
@@ -1958,11 +2040,21 @@ def spectral_fatigue_dirlik(
     sn_intercept: float,
     scf: float = 1.0,
 ) -> SpectralFatigueResult:
-    """Single-sea-state spectral fatigue via :func:`digitalmodel.fatigue.spectral_fatigue.dirlik_damage`."""
+    """Single-sea-state spectral fatigue via :func:`digitalmodel.fatigue.spectral_fatigue.dirlik_damage`.
+
+    Accepted input domain: ``omegas_rad_s`` a 1-D array of at least two finite,
+    non-negative, strictly increasing frequencies [rad/s]; ``wave_spectrum_m2_s``
+    finite and non-negative of the same length; ``stress_rao_pa_per_m`` finite
+    real or complex of the same length; ``scf`` finite and positive;
+    ``sn_slope`` in [1, 20] and ``sn_intercept`` in [1, 30]. A reversed or
+    unsorted grid is refused, because the trapezoidal moments would change sign.
+    """
     w = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
     s_eta = validate.non_negative_values("wave_spectrum_m2_s", wave_spectrum_m2_s)
     if w.ndim != 1 or s_eta.shape != w.shape or w.size < 2:
         raise ValueError("omegas_rad_s and wave_spectrum_m2_s must be 1-D arrays of equal length >= 2")
+    if np.any(np.diff(w) <= 0.0):
+        raise ValueError("omegas_rad_s must be strictly increasing")
     h_sig = _finite_complex_1d("stress_rao_pa_per_m", stress_rao_pa_per_m, w.size)
     scf_val = validate.positive("scf", scf)
     m = validate.in_range("sn_slope", sn_slope, 1.0, 20.0)
@@ -2035,7 +2127,19 @@ class ScatterFatigueResult:
     scatter_id: str
     cells_evaluated: int
     drag_all_converged: bool
+    scf: float = 1.0
+    grid_points: int = 0  # frequencies in the final integration grid
+    grid_rel_change: float = math.nan  # largest nodal relative damage change at the last grid halving
+    grid_converged: bool = False  # grid_rel_change <= grid_rel_tol
     linearisation_limits: tuple[str, ...] = LINEARISATION_LIMITS
+
+
+#: Largest relative change of any nodal fatigue damage accepted when the frequency grid is halved.
+DEFAULT_FATIGUE_GRID_REL_TOL = 0.01
+#: Relative drag-linearisation tolerance of every scatter sea state.
+_SCATTER_DRAG_TOL = 5e-4
+#: Maximum number of frequency-grid halvings in ``scatter_fatigue_damage``.
+DEFAULT_FATIGUE_GRID_REFINEMENTS = 5
 
 
 def scatter_fatigue_damage(
@@ -2047,7 +2151,7 @@ def scatter_fatigue_damage(
     sn_intercept: float | None = None,
     sn_class: str = "D",
     sn_environment: str = "seawater_cp",
-    scf: float = 1.0,
+    scf: float | None = None,
     design_life_years: float = 1.0,
     dff: float = 1.0,
     current_x_m_s: float = 0.0,
@@ -2056,6 +2160,8 @@ def scatter_fatigue_damage(
     linearise_per_hs_bin: bool = True,
     node_indices: Sequence[int] | None = None,
     mats: BeamMatrices | None = None,
+    grid_rel_tol: float = DEFAULT_FATIGUE_GRID_REL_TOL,
+    max_grid_refinements: int = DEFAULT_FATIGUE_GRID_REFINEMENTS,
 ) -> ScatterFatigueResult:
     """Integrate Dirlik spectral fatigue damage over a counted wave scatter table.
 
@@ -2069,13 +2175,31 @@ def scatter_fatigue_damage(
     ``(Hs, Tp)`` bin in that row is integrated with its own JONSWAP spectrum
     through :func:`spectral_fatigue_dirlik`. Set ``linearise_per_hs_bin=False``
     to iterate drag separately for every ``(Hs, Tp)`` cell.
+
+    Frequency-grid convergence: starting from ``omegas_rad_s`` (or
+    :func:`default_wave_frequencies`), every interval is halved and the
+    damage recomputed (drag warm-started from the coarser grid) until no
+    evaluated node's yearly damage changes by more than ``grid_rel_tol``
+    relative to its new value, up to ``max_grid_refinements`` halvings.
+    Nodes whose damage is below 1e-6 of the largest nodal damage are
+    compared against that floor. The damage from the finest grid is
+    returned with ``grid_points``, ``grid_rel_change`` and
+    ``grid_converged``; ``max_grid_refinements=0`` uses the given grid
+    unchanged and reports ``grid_converged=False``.
+
+    The stress concentration factor is the model's ``pipe.scf`` unless ``scf``
+    is given; a given ``scf`` replaces the model value (it is not multiplied
+    by it), so the factor is applied exactly once. ``scf`` when given must be
+    finite and positive; ``design_life_years`` and ``dff`` finite and positive;
+    ``current_x_m_s`` finite; ``gamma`` in [1, 7]; ``omegas_rad_s`` when given
+    a finite, non-negative, strictly increasing 1-D grid of at least two points.
     """
     if model.pipe is None:
         raise ValueError("scatter_fatigue_damage requires a PipeSectionProps on the model")
     m_sn, log_a, sn_basis = resolve_sn_parameters(
         sn_slope=sn_slope, sn_intercept=sn_intercept, sn_class=sn_class, sn_environment=sn_environment
     )
-    scf_val = validate.positive("scf", scf)
+    scf_val = model.pipe.scf if scf is None else validate.positive("scf", scf)
     life = validate.positive("design_life_years", design_life_years)
     dff_val = validate.positive("dff", dff)
     u_curr = validate.finite("current_x_m_s", current_x_m_s)
@@ -2096,24 +2220,12 @@ def scatter_fatigue_damage(
         if omegas_rad_s is None
         else validate.non_negative_values("omegas_rad_s", omegas_rad_s)
     )
-    # Precompute frequency-dependent wave excitation and RAO boundary motion once
-    v_fn, f_in_global, k_d = _precompute_wave_excitation(model, bm, omegas)
-    U_p, top_x, top_z, _ = _build_prescribed_matrix(model, bm, omegas, rao)
-    K_fp = bm.K[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-    M_fp = bm.M[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-    C_struct_fp = bm.C_struct[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-    if bm.prescribed_dofs.size > 0:
-        k_up = U_p @ K_fp.T
-        m_up = U_p @ M_fp.T
-        cs_up = U_p @ C_struct_fp.T
-    else:
-        k_up = m_up = cs_up = None
-    precomputed = (v_fn, f_in_global, k_d, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp, k_up, m_up, cs_up)
+    if omegas.ndim != 1 or omegas.size < 2 or np.any(np.diff(omegas) <= 0.0):
+        raise ValueError("omegas_rad_s must be a strictly increasing 1-D array of at least 2 points")
+    rel_tol = validate.positive("grid_rel_tol", grid_rel_tol)
+    n_refine = _non_negative_int("max_grid_refinements", max_grid_refinements)
 
     cells = scatter.nonzero_cells()
-    dmg_plus = {n: 0.0 for n in nodes}
-    dmg_minus = {n: 0.0 for n in nodes}
-    all_conv = True
 
     # Group cells into Hs bands (merging adjacent upper Hs rows within 22 % relative Hs width)
     # when linearising per Hs band; every (Hs, Tp) cell is still integrated with its own JONSWAP spectrum.
@@ -2139,49 +2251,94 @@ def scatter_fatigue_damage(
     else:
         groups = [[cell] for cell in cells]
 
-    prev_c_d: np.ndarray | None = None
-    prev_hs: float | None = None
-    f_hz = omegas / (2.0 * math.pi)
     scale_mpa = scf_val / 1.0e6
     two_pi = 2.0 * math.pi
 
-    for grp in groups:
-        p_grp = sum(c[2] for c in grp)
-        hs_grp = grp[0][0]
-        s_grp = np.zeros_like(omegas)
-        cell_spectra: list[tuple[float, np.ndarray]] = []
-        for hs_c, tp_c, prob_c in grp:
-            s_cell = jonswap_spectrum(omegas, hs_c, tp_c, gamma=gam)
-            cell_spectra.append((prob_c, s_cell))
-            s_grp += (prob_c / p_grp) * s_cell
-        if prev_c_d is not None and prev_hs is not None and prev_hs > 0.0 and abs(u_curr) < 0.05:
-            init_cd = prev_c_d * (hs_grp / prev_hs)
+    def _damage_on_grid(
+        grid: np.ndarray, warm: list[np.ndarray | None]
+    ) -> tuple[dict[int, float], bool, list[np.ndarray]]:
+        # Precompute frequency-dependent wave excitation and RAO boundary motion once per grid
+        v_fn, f_in_global, k_d = _precompute_wave_excitation(model, bm, grid)
+        U_p, top_x, top_z, _ = _build_prescribed_matrix(model, bm, grid, rao)
+        K_fp = bm.K[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
+        M_fp = bm.M[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
+        C_struct_fp = bm.C_struct[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
+        if bm.prescribed_dofs.size > 0:
+            k_up = U_p @ K_fp.T
+            m_up = U_p @ M_fp.T
+            cs_up = U_p @ C_struct_fp.T
         else:
-            init_cd = prev_c_d
-        fd = solve_frequency_domain(
-            model, omegas, rao=rao, wave_spectrum_m2_s=s_grp, current_x_m_s=u_curr,
-            drag_tol=5e-4, initial_c_d=init_cd, mats=bm, compute_energy=False,
-            solve_inactive_final=False, _precomputed=precomputed,
-        )
-        prev_c_d = fd.linearised_drag_c_n_s_per_m2
-        prev_hs = hs_grp
-        all_conv = all_conv and fd.drag_converged
-        assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
-        assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
-        h_p_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_plus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
-        h_m_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_minus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
-        for prob_c, s_cell in cell_spectra:
-            if not np.any(s_cell > 0.0):
-                continue
-            for n in nodes:
-                mp = compute_spectral_moments(f_hz, h_p_sq[n] * s_cell)
-                if mp.m0 > 0.0 and mp.m1 > 0.0 and mp.m2 > 0.0 and mp.m4 > 0.0:
-                    dmg_plus[n] += prob_c * dirlik_damage(mp, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
-                mm = compute_spectral_moments(f_hz, h_m_sq[n] * s_cell)
-                if mm.m0 > 0.0 and mm.m1 > 0.0 and mm.m2 > 0.0 and mm.m4 > 0.0:
-                    dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
+            k_up = m_up = cs_up = None
+        precomputed = (v_fn, f_in_global, k_d, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp, k_up, m_up, cs_up)
+        f_hz = grid / two_pi
+        dmg_plus = {n: 0.0 for n in nodes}
+        dmg_minus = {n: 0.0 for n in nodes}
+        all_conv = True
+        c_d_out: list[np.ndarray] = []
+        prev_c_d: np.ndarray | None = None
+        prev_hs: float | None = None
+        for g_i, grp in enumerate(groups):
+            p_grp = sum(c[2] for c in grp)
+            hs_grp = grp[0][0]
+            s_grp = np.zeros_like(grid)
+            cell_spectra: list[tuple[float, np.ndarray]] = []
+            for hs_c, tp_c, prob_c in grp:
+                s_cell = jonswap_spectrum(grid, hs_c, tp_c, gamma=gam)
+                cell_spectra.append((prob_c, s_cell))
+                s_grp += (prob_c / p_grp) * s_cell
+            if warm[g_i] is not None:
+                init_cd = warm[g_i]
+            elif prev_c_d is not None and prev_hs is not None and prev_hs > 0.0 and abs(u_curr) < 0.05:
+                init_cd = prev_c_d * (hs_grp / prev_hs)
+            else:
+                init_cd = prev_c_d
+            fd = solve_frequency_domain(
+                model, grid, rao=rao, wave_spectrum_m2_s=s_grp, current_x_m_s=u_curr,
+                drag_tol=_SCATTER_DRAG_TOL, initial_c_d=init_cd, mats=bm, compute_energy=False,
+                solve_inactive_final=False, _precomputed=precomputed,
+            )
+            prev_c_d = fd.linearised_drag_c_n_s_per_m2
+            c_d_out.append(prev_c_d)
+            prev_hs = hs_grp
+            all_conv = all_conv and fd.drag_converged
+            assert fd.axial_stress_outer_plus_rao_pa_per_m is not None
+            assert fd.axial_stress_outer_minus_rao_pa_per_m is not None
+            h_p_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_plus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
+            h_m_sq = {n: two_pi * (np.abs(fd.axial_stress_outer_minus_rao_pa_per_m[:, n]) * scale_mpa) ** 2 for n in nodes}
+            for prob_c, s_cell in cell_spectra:
+                if not np.any(s_cell > 0.0):
+                    continue
+                for n in nodes:
+                    mp = compute_spectral_moments(f_hz, h_p_sq[n] * s_cell)
+                    if mp.m0 > 0.0 and mp.m1 > 0.0 and mp.m2 > 0.0 and mp.m4 > 0.0:
+                        dmg_plus[n] += prob_c * dirlik_damage(mp, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
+                    mm = compute_spectral_moments(f_hz, h_m_sq[n] * s_cell)
+                    if mm.m0 > 0.0 and mm.m1 > 0.0 and mm.m2 > 0.0 and mm.m4 > 0.0:
+                        dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
+        return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv, c_d_out
 
-    dmg_year = {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}
+    # Grid convergence: halve every frequency interval until no evaluated node's damage changes by
+    # more than grid_rel_tol (nodes below 1e-6 of the largest nodal damage are measured against that floor).
+    warm: list[np.ndarray | None] = [None] * len(groups)
+    dmg_year, all_conv, c_d_groups = _damage_on_grid(omegas, warm)
+    grid_change = math.inf
+    grid_converged = False
+    for _ in range(n_refine):
+        finer = np.empty(2 * omegas.size - 1, dtype=float)
+        finer[0::2] = omegas
+        finer[1::2] = 0.5 * (omegas[:-1] + omegas[1:])
+        dmg_new, conv_new, c_d_groups = _damage_on_grid(finer, list(c_d_groups))
+        floor = 1e-6 * max(max(dmg_new.values(), default=0.0), 1e-300)
+        grid_change = max(
+            (abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes), default=0.0
+        )
+        omegas, dmg_year, all_conv = finer, dmg_new, conv_new
+        if grid_change <= rel_tol:
+            grid_converged = True
+            break
+    if n_refine == 0:
+        grid_change = math.nan
+
     dmg_design = {n: val * (life * dff_val) for n, val in dmg_year.items()}
     return ScatterFatigueResult(
         damage_per_year_by_node=dmg_year,
@@ -2192,6 +2349,10 @@ def scatter_fatigue_damage(
         scatter_id=scatter.record_id,
         cells_evaluated=len(cells),
         drag_all_converged=all_conv,
+        scf=scf_val,
+        grid_points=int(omegas.size),
+        grid_rel_change=float(grid_change),
+        grid_converged=grid_converged,
     )
 
 
@@ -2445,6 +2606,12 @@ def _build_ttr_model(
     ), None
 
 
+#: Minimum elements in each lazy-wave segment (so no suspended segment is dropped from the mesh).
+_MIN_ELEMENTS_PER_SEGMENT = 4
+#: Largest touchdown closure residual of the analytical catenary mesh clamped to the seabed [m].
+_CATENARY_CLOSURE_TOL_M = 1.0e-3
+
+
 def _exact_catenary_mesh(
     *,
     depth_m: float,
@@ -2486,10 +2653,20 @@ def _exact_catenary_mesh(
         ]
         # Fixed fractions aligned with wave-speed travel time so doubling n_elements doubles each segment cleanly.
         fracs = (0.35, 0.225, 0.25, 0.175)
-        raw = [max(4, int(round(n_elements * f))) for f in fracs]
-        diff = n_elements - sum(raw)
-        raw[int(np.argmax(raw))] += diff
-        counts = raw
+        min_total = _MIN_ELEMENTS_PER_SEGMENT * len(fracs)
+        if n_elements < min_total:
+            raise ValueError(
+                f"n_elements must be >= {min_total} for a lazy-wave riser "
+                f"({len(fracs)} segments of at least {_MIN_ELEMENTS_PER_SEGMENT} elements), got {n_elements}"
+            )
+        counts = [max(_MIN_ELEMENTS_PER_SEGMENT, int(round(n_elements * f))) for f in fracs]
+        # Move the rounding surplus or deficit one element at a time, never below the segment minimum.
+        while sum(counts) > n_elements:
+            big = max((i for i in range(len(counts)) if counts[i] > _MIN_ELEMENTS_PER_SEGMENT),
+                      key=lambda i: counts[i])
+            counts[big] -= 1
+        while sum(counts) < n_elements:
+            counts[int(np.argmax(counts))] += 1
     else:
         segs = [(0.0, L, w, False, "both", 2.75)]
         counts = [n_elements]
@@ -2527,7 +2704,13 @@ def _exact_catenary_mesh(
     span = x_top_list[-1]
     x_bot = np.array([span - x for x in reversed(x_top_list)], dtype=float)
     z_bot = np.array(list(reversed(z_top_list)), dtype=float)
-    # Clamp tiny numerical closure residual (<1e-6 m) at TDP to -depth_m
+    # Clamp only a tiny numerical closure residual at TDP to -depth_m; a larger one is a mesh error.
+    closure = abs(float(z_bot[0]) + depth_m)
+    if closure > _CATENARY_CLOSURE_TOL_M:
+        raise ValueError(
+            f"catenary mesh does not close at touchdown: z={z_bot[0]:.6g} m vs -{depth_m:g} m "
+            f"(residual {closure:.3g} m > {_CATENARY_CLOSURE_TOL_M:g} m)"
+        )
     z_bot[0] = -depth_m
     t_bot = np.array(list(reversed(t_top_list)), dtype=float)
     arc_bot = np.array([L - s for s in reversed(s_top_list)], dtype=float)
@@ -2594,6 +2777,13 @@ def _build_catenary_model(
         buoyancy_factor=b_factor,
         n_elements=n_elements,
     )
+    span_model = float(x_nodes[-1] - x_nodes[0])
+    span_screen = float(row["horizontal_span_m"])
+    if abs(span_model - span_screen) > _CATENARY_CLOSURE_TOL_M:
+        raise ValueError(
+            f"{kind.upper()} mesh span {span_model:.6g} m differs from the static screen span "
+            f"{span_screen:.6g} m"
+        )
     pipe = PipeSectionProps(
         outer_diameter_m=od, wall_thickness_m=wall,
         youngs_modulus_pa=float(pipe_cfg["youngs_modulus_pa"]),
@@ -2947,12 +3137,19 @@ def run_dynamic_case(
         scat = scatter if scatter is not None else load_scatter_table(site_row["wave_scatter_id"])
         fat_res = scatter_fatigue_damage(
             model, scat, rao=top_rao, sn_slope=sn_slope, sn_intercept=sn_intercept,
-            sn_class=sn_class, sn_environment=sn_environment, scf=scf_val,
+            sn_class=sn_class, sn_environment=sn_environment,
             design_life_years=design_life_years, dff=dff, current_x_m_s=u_curr,
             gamma=gam, omegas_rad_s=omegas, mats=bm,
         )
         if not fat_res.drag_all_converged:
             fat_reason = "Morison drag linearisation did not converge for all scatter sea states"
+            fat_res = None
+        elif not fat_res.grid_converged:
+            fat_reason = (
+                f"wave fatigue frequency grid did not converge: {fat_res.grid_points} frequencies, "
+                f"last halving changed nodal damage by {fat_res.grid_rel_change:.3g} "
+                f"(limit {DEFAULT_FATIGUE_GRID_REL_TOL:g})"
+            )
             fat_res = None
 
     assert model.pipe is not None
@@ -3036,7 +3233,9 @@ def run_dynamic_case(
             rao_note,
             (
                 f"wave fatigue: {fat_res.sn_basis}, scatter {fat_res.scatter_id}, "
-                f"life={fat_res.design_life_years:g} yr, DFF={fat_res.dff:g}, SCF={scf_val:g}"
+                f"life={fat_res.design_life_years:g} yr, DFF={fat_res.dff:g}, SCF={fat_res.scf:g}, "
+                f"{fat_res.grid_points} frequencies (last grid halving changed damage by "
+                f"{fat_res.grid_rel_change:.2%})"
                 if fat_res is not None else fat_reason
             ),
             f"energy balance max rel error={fd.energy_balance_max_rel_error:.2e}",
@@ -3063,8 +3262,8 @@ def run_dynamic_case(
     station_stress_raos: dict[str, np.ndarray] = {}
     for st in model.stations:
         ni = st.node_index
-        hp = fd.axial_stress_outer_plus_rao_pa_per_m[:, ni] * scf_val
-        hm = fd.axial_stress_outer_minus_rao_pa_per_m[:, ni] * scf_val
+        hp = fd.axial_stress_outer_plus_rao_pa_per_m[:, ni] * model.pipe.scf
+        hm = fd.axial_stress_outer_minus_rao_pa_per_m[:, ni] * model.pipe.scf
         station_stress_raos[st.name] = hp if float(np.max(np.abs(hp))) >= float(np.max(np.abs(hm))) else hm
 
     return DynamicCaseOutput(

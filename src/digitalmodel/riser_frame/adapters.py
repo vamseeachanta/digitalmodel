@@ -315,8 +315,15 @@ def _line_von_mises(pipe: dict, configuration: dict, row: dict) -> float:
     vertical = math.sqrt(max(0.0, top**2 - horizontal**2))
     start, length = row["buoyed_start_m"], row["buoyed_length_m"]
     factor = validate.finite("buoyancy_factor", configuration["buoyancy_factor"]) if start is not None else 0.0
+    # The screen integrates arc length numerically, so its first point can land a rounding step
+    # below zero (-1.36e-12 m seen on CI). Only that rounding, at most 1e-9 of the suspended
+    # length, is read as zero; a larger negative arc length is refused.
+    arc_round = 1e-9 * validate.positive("suspended_length_m", row["suspended_length_m"])
     worst = 0.0
     for arc, _, _ in row["shape"]:
+        arc = validate.finite("shape arc length", arc)
+        if -arc_round <= arc < 0.0:
+            arc = 0.0
         arc = validate.non_negative("shape arc length", arc)
         buoyed = 0.0 if start is None else min(length, max(0.0, arc - start))
         tension = math.hypot(horizontal, vertical - weight * arc + weight * factor * buoyed)

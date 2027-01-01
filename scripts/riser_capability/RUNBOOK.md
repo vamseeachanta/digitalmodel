@@ -59,7 +59,8 @@ by hand) whenever any of the following occurs:
 2. `ERROR:` on standard error (exit code 2), such as a missing file, schema
    defect, or corrupted `tasks.yml`.
 3. A supported operating case (`drilling`, `ttr`, `scr`, `slwr`) reports
-   `computed=false`, `wall_s > 1.0`, or `energy_rel_error > 1e-8`.
+   `computed=false`, `wall_s` above its task's `max_wall_time_s`, or
+   `energy_rel_error > 1e-8`.
 4. A task requires code design factors (API STD 2RD `C_f` or DNV-ST-F201
    partial factors), client/project metocean inputs, or a licensed time-domain
    solver (for example, dynamic rotations above 10 deg or unilateral seabed

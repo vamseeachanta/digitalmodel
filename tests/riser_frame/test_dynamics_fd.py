@@ -10,7 +10,8 @@ Acceptance coverage:
   ``omega -> 0+`` convergence of ``solve_frequency_domain`` to ``solve_static_limit``).
 - Mesh doubling changes governing dynamic results by less than 1 % across all
   four supported riser types (drilling, TTR, SCR, SLWR).
-- Per-case lookup-table runtime under 1 second.
+- Per-case lookup-table runtime under 1 second without fatigue; 30 s with
+  grid-converged wave fatigue.
 - Linearisation limits documented in the module docstring and carried on every
   result and every ``riser_frame`` result-table row.
 - Input validation via ``digitalmodel.common.validate`` (NaN, booleans,
@@ -439,11 +440,18 @@ def test_mesh_doubling_changes_governing_results_by_less_than_one_percent(kind: 
 
 
 @pytest.mark.parametrize("kind", SUPPORTED_TYPES)
-def test_runtime_under_one_second_per_case(kind: str, operating_results):
-    """Lookup-table speed check: each dynamic case runs in under 1.0 second."""
-    res = operating_results[kind]
+def test_runtime_under_one_second_per_case(kind: str, operating_results, warm_rao):
+    """Lookup-table speed check: each dynamic case without fatigue runs in under 1.0 second.
+
+    Grid-converged wave fatigue (frequency grid halved until nodal damage changes
+    by <= 1 %) is bounded separately by the task runner's 30 s limit.
+    """
+    res = fd.run_dynamic_case(kind, "operating", rao=warm_rao, compute_fatigue=False)
     assert res.computed
     assert res.wall_time_s < 1.0, f"{kind} took {res.wall_time_s:.3f} s (limit 1.0 s)"
+    full = operating_results[kind]
+    assert full.computed and full.fatigue is not None and full.fatigue.grid_converged
+    assert full.wall_time_s < 30.0, f"{kind} with fatigue took {full.wall_time_s:.3f} s (limit 30 s)"
 
 
 # ---------------------------------------------------------------------------
@@ -686,3 +694,154 @@ def test_task_runner_marks_failed_task_with_reason_and_stops(tmp_path):
     assert updated["tasks"][0]["status"] == "failed"
     assert "t1_s=" in updated["tasks"][0]["reason"] and "outside [1, 5]" in updated["tasks"][0]["reason"]
 
+
+
+# ---------------------------------------------------------------------------
+# 9. Second-reader review round 2 (PR 9694): six regressions
+# ---------------------------------------------------------------------------
+
+def _sn_args():
+    # DNV-RP-C203 (2011) Table 2-2 class D seawater with CP: m = 3, log10 a = 11.764
+    return dict(sn_slope=3.0, sn_intercept=11.764)
+
+
+def test_r2_1_dirlik_refuses_reversed_unsorted_empty_and_single_point_grids():
+    """Reversing the paired arrays once gave 0 damage (negative trapezoid moments)."""
+    w = np.linspace(0.1, 2.5, 81)
+    s_eta = fd.jonswap_spectrum(w, 2.0, 8.0)
+    h = np.full(w.size, 20.0e6)
+    fwd = fd.spectral_fatigue_dirlik(w, h, s_eta, **_sn_args())
+    assert fwd.damage_per_year == pytest.approx(0.237053, rel=1e-5)
+    unsorted = np.r_[w[:40], w[41:], w[40]]
+    for ww, hh, ss in ((w[::-1], h[::-1], s_eta[::-1]), (unsorted, h, s_eta), (w[:1], h[:1], s_eta[:1]),
+                       (w[:0], h[:0], s_eta[:0]), (np.r_[w[:5], w[4], w[6:]], h, s_eta)):
+        with pytest.raises(ValueError):
+            fd.spectral_fatigue_dirlik(ww, hh, ss, **_sn_args())
+    for bad in (np.r_[np.nan, w[1:]], np.r_[True, w[1:].tolist()], [None] * w.size):
+        with pytest.raises((ValueError, TypeError)):
+            fd.spectral_fatigue_dirlik(bad, h, s_eta, **_sn_args())
+    # NumPy integer grid is a real grid
+    wi = np.arange(1, 4, dtype=np.int32)
+    assert fd.spectral_fatigue_dirlik(wi, np.full(3, 20.0e6), np.ones(3), **_sn_args()).damage_per_year > 0.0
+
+
+def test_r2_2_lazy_wave_mesh_keeps_every_segment_or_refuses():
+    """12 elements once dropped a segment: span 2559.649 m vs the screen's 4104.986 m."""
+    ctx = sea_state("operating", "gom-west-central-deepwater")
+    _, row, _ = fd._cached_catenary_screen("slwr-2000m-10in.yml")
+    for n in (16, np.int32(17), 120):
+        model, _ = fd.build_model_from_adapter("slwr", ctx, n_elements=n)
+        assert model is not None and model.n_elements == int(n)
+        assert model.x_m[-1] - model.x_m[0] == pytest.approx(row["horizontal_span_m"], abs=1e-6)
+        assert model.x_m[-1] - model.x_m[0] == pytest.approx(4104.986, abs=1e-3)
+        # TDP neighbour lies within one short element of the seabed (no dropped segment)
+        assert model.z_m[1] + 2000.0 < 5.0
+        assert np.all(np.diff(model.arc_m) > 0.0)
+    for n in (12, 10, np.int32(12), 15):
+        with pytest.raises(ValueError, match=">= 16"):
+            fd.build_model_from_adapter("slwr", ctx, n_elements=n)
+    for bad in (True, 16.0, float("nan"), None, np.timedelta64(16, "s"), "16"):
+        with pytest.raises((ValueError, TypeError)):
+            fd.build_model_from_adapter("slwr", ctx, n_elements=bad if bad is not None else "x")
+
+
+def _vertical_pinned_beam():
+    z = np.linspace(-100.0, 0.0, 21)
+    pipe = fd.PipeSectionProps(0.27305, 0.021438, 207.0e9)
+    return fd.RiserBeamModel(
+        x_m=np.zeros_like(z), z_m=z, tension_n=np.full(z.size, 400.0e3),
+        ea_n=pipe.ea_n, ei_nm2=pipe.ei_nm2, mass_axial_kg_m=170.0, mass_normal_kg_m=230.0,
+        bottom_bc="pinned", top_bc="pinned", water_depth_m=100.0,
+        drag_diameter_m=0.27305, displaced_area_m2=0.05856, cd_normal=1.0, ca_normal=1.0, pipe=pipe,
+    )
+
+
+def test_r2_3_regular_wave_frequency_does_not_depend_on_other_frequencies():
+    """Shared damping once gave 1685 vs 3253 N m at 3 rad/s (sweep vs alone)."""
+    model = _vertical_pinned_beam()
+    sweep = np.linspace(0.2, 3.0, 29)
+    res = fd.solve_frequency_domain(model, sweep, regular_wave_amplitude_m=1.0)
+    assert res.drag_converged
+    assert res.linearised_drag_c_n_s_per_m2.shape == (29, model.n_elements)
+    for i in (0, 10, 28):
+        alone = fd.solve_frequency_domain(model, sweep[i:i + 1], regular_wave_amplitude_m=1.0)
+        assert np.allclose(res.moment_rao_nm_per_m[i], alone.moment_rao_nm_per_m[0], rtol=1e-10, atol=1e-9)
+        assert np.allclose(res.linearised_drag_c_n_s_per_m2[i], alone.linearised_drag_c_n_s_per_m2, rtol=1e-12)
+    assert float(np.max(np.abs(res.moment_rao_nm_per_m[-1]))) > 3000.0
+    with pytest.raises(ValueError):
+        fd.solve_frequency_domain(model, sweep[::-1], regular_wave_amplitude_m=1.0)
+    for bad in (float("nan"), True, -1.0, None if False else complex(1, 0)):
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve_frequency_domain(model, sweep, regular_wave_amplitude_m=bad)
+
+
+@pytest.fixture(scope="module")
+def scr_one_cell():
+    ctx = sea_state("operating", "gom-west-central-deepwater")
+    return ctx, fd.WaveScatterTable("one", [1.5, 2.5], [7.0, 9.0], [[1]])
+
+
+def test_r2_4_scatter_fatigue_uses_the_model_scf_once(scr_one_cell):
+    """Model SCF 2 once gave the SCF-1 damage; slope 3 needs 2**3 = 8 times."""
+    ctx, cell = scr_one_cell
+    m1, _ = fd.build_model_from_adapter("scr", ctx, scf=1.0)
+    m2, _ = fd.build_model_from_adapter("scr", ctx, scf=np.int32(2))
+    td = next(st.node_index for st in m1.stations if st.name == "touchdown")
+    kw = dict(node_indices=[td], max_grid_refinements=0)
+    d1 = fd.scatter_fatigue_damage(m1, cell, **kw)
+    d2 = fd.scatter_fatigue_damage(m2, cell, **kw)
+    assert d2.scf == 2.0 and d1.scf == 1.0
+    assert d2.damage_per_year_by_node[td] == pytest.approx(8.0 * d1.damage_per_year_by_node[td], rel=1e-9)
+    # An explicit scf replaces the model value (applied once, never multiplied)
+    over = fd.scatter_fatigue_damage(m2, cell, scf=2.0, **kw)
+    assert over.damage_per_year_by_node[td] == pytest.approx(d2.damage_per_year_by_node[td], rel=1e-12)
+    back = fd.scatter_fatigue_damage(m2, cell, scf=1.0, **kw)
+    assert back.damage_per_year_by_node[td] == pytest.approx(d1.damage_per_year_by_node[td], rel=1e-12)
+    for bad in (float("nan"), True, 0.0, -1.0, np.timedelta64(1, "s"), "2"):
+        with pytest.raises((ValueError, TypeError)):
+            fd.scatter_fatigue_damage(m1, cell, scf=bad, **kw)
+
+
+def test_r2_5_default_fatigue_grid_is_converged_within_one_percent():
+    """The 90-point default grid was 3.9 % low at the touchdown; halving continues to <= 1 %."""
+    ctx = sea_state("operating", "gom-west-central-deepwater")
+    model, _ = fd.build_model_from_adapter("scr", ctx)
+    cell = fd.WaveScatterTable("one", [1.5, 2.5], [5.0, 7.0], [[1]])
+    td = next(st.node_index for st in model.stations if st.name == "touchdown")
+    ref = fd.scatter_fatigue_damage(
+        model, cell, node_indices=[td], omegas_rad_s=np.linspace(0.15, 3.2, 2001), max_grid_refinements=0
+    )
+    res = fd.scatter_fatigue_damage(model, cell, node_indices=[td])
+    assert res.drag_all_converged and res.grid_converged
+    assert res.grid_rel_change <= fd.DEFAULT_FATIGUE_GRID_REL_TOL
+    assert res.grid_points > fd.default_wave_frequencies(model).size
+    err = abs(res.damage_per_year_by_node[td] / ref.damage_per_year_by_node[td] - 1.0)
+    assert err < 0.01, f"default-grid damage differs by {err:.3%} from the 2001-point grid"
+    fixed = fd.scatter_fatigue_damage(model, cell, node_indices=[td], max_grid_refinements=0)
+    assert not fixed.grid_converged and math.isnan(fixed.grid_rel_change)
+    for name, bad in (("grid_rel_tol", float("nan")), ("grid_rel_tol", 0.0), ("grid_rel_tol", True),
+                      ("max_grid_refinements", True), ("max_grid_refinements", 1.5),
+                      ("max_grid_refinements", -1), ("omegas_rad_s", np.linspace(3.2, 0.15, 50))):
+        with pytest.raises((ValueError, TypeError)):
+            fd.scatter_fatigue_damage(model, cell, node_indices=[td], **{name: bad})
+
+
+def test_r2_6_distributed_axial_load_gives_exact_end_tensions():
+    """Hanging 100 m bar, free bottom, fixed top, q = -1000 N/m: N(0) = 0, N(top) = 100 kN.
+
+    Element-average recovery once gave 2500 and 97500 N at the ends.
+    """
+    z = np.linspace(-100.0, 0.0, 21)
+    model = fd.RiserBeamModel(
+        x_m=np.zeros_like(z), z_m=z, tension_n=np.full(z.size, 4.0e5), ea_n=1.0e9, ei_nm2=1.0e7,
+        mass_axial_kg_m=100.0, mass_normal_kg_m=100.0, bottom_bc="free", top_bc="fixed",
+    )
+    for q in (-1000.0, np.full(20, -1000.0), np.full(20, -1000, dtype=np.int32)):
+        res = fd.solve_static_limit(model, distributed_load_z_n_m=q)
+        assert res.dynamic_tension_n[0] == pytest.approx(0.0, abs=1e-6)
+        assert res.dynamic_tension_n[-1] == pytest.approx(100_000.0, rel=1e-12)
+        # Linear in height above the free end: N(s) = 1000 s
+        assert np.allclose(res.dynamic_tension_n, 1000.0 * (z + 100.0), rtol=1e-10, atol=1e-6)
+    for bad in (float("nan"), True, np.r_[np.nan, np.full(19, -1.0)], np.full(19, -1.0), complex(1, 0)):
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve_static_limit(model, distributed_load_z_n_m=bad)
