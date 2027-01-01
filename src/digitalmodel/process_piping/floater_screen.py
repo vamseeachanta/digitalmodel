@@ -1253,6 +1253,8 @@ def ring_main_mesh(
             n = _node_name(name, key)
             if n not in nodes:
                 raise ValueError(f"{name} names node {n!r}, which no pipe connects")
+            if name == "node_elevations_m" and n in out:
+                raise ValueError(f"duplicate node_elevations_m entry for node {n!r}")
             out[n] = out.get(n, 0.0) + _number(f"{name}[{n!r}]", value, allow_zero=True,
                                                allow_negative=allow_negative)
         return out
@@ -1323,7 +1325,7 @@ def ring_main_mesh(
         demands[root] = -(total - stated_total - math.fsum(extra)) / 3600.0
         return solve_network(live_pipes, demands, reference_node=root, reference_head_m=0.0,
                              fluid=fluid, method="colebrook",
-                             tolerance_m=MESH_HEAD_TOL_M)
+                             tolerance_m=MESH_HEAD_TOL_M, max_iterations=1000)
 
     solved = None
     extra = [0.0] * len(names)

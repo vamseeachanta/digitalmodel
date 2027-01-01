@@ -4,27 +4,25 @@ Builds on the static resistance Rs of ``plate_anchors`` (Sec. 3.2.1-3.2.4).
 
 - Ucy, Sec. 3.2.5.1: Ucy,Drammen = a0 + a1 x + a2 x^2 + a3 x^3 with x = tau_a / su,D,
   Eq. (3.11); a0..a3 from ln(Neqv), Eq. (3.13); Ucy0,Drammen = a0, Eq. (3.12).
-  The printed Eq. (3.13) shows "-05795" for the a2 slope; -0.5795 is the reading
-  that reproduces Figure 3-4 (peak about 1.49 near x = 0.55 for Neqv = 3).
-- OCR, Sec. 3.2.5.2: KOCR = 1 - B (2 / pi) arctan[A (OCR - 1)], Eq. (3.16), with
-  A = 0.359 exp(-0.543 x) and B = 0.429 ln[1 + 1.496 (1 - x)]. The printed A shows
-  "0543" and a lower-case "a" inside the arctan; 0.543 and A reproduce Figure 3-5
-  (0.945 at OCR = 40 for x = 0.9, 0.775 for x = 0.5). OCR from the DSS strength
-  ratio, Eq. (3.15), with m = 0.82 given there for guidance.
+  The a2 slope of -0.5795 is assumed.
+- OCR, Sec. 3.2.5.2: assume KOCR = 1 - B (2 / pi) arctan[A (OCR - 1)],
+  with A = 0.359 exp(-0.543 x), B = 0.429 ln[1 + 1.496 (1 - x)] and
+  strength-ratio exponent m = 0.82.
 - Characteristic Ucy, Sec. 3.2.5.3: Eq. (3.19)
   Ucy = KOCR Ucy,Drammen [(Ucy0 / Ucy0,Drammen)(1 - x) + x], with x = (Td,mean / Td) Ucy,
   Eq. (3.18), iterated to a fixed point (Steps 1-5). Ucy0 is the clay's own mean
   Ucy in purely two-way cyclic loading; it is an input, never a default. Every root of
   g(x) = x - (Td,mean / Td) Ucy(x) on [0, 1] is isolated first with interval bounds on g
-  and g'; Ucy is given only when exactly one root exists, because the RP gives no rule
+  and g'; Ucy is given only when exactly one root exists, because no rule is established
   to choose between several.
 - Design, Sec. 3.3: Rd = Rs Ucy / gamma_m, Eq. (3.20); Rd - Td >= 0, Eq. (3.21);
   minimum depth for one layer, Eq. (3.24). Td = TC,mean gamma_mean + TC,dyn gamma_dyn,
   Eq. (2.2). Partial factors from Table 3-1.
 
-Not covered: the guidance that Ucy = 1.0 is normally on the safe side (Sec. 3.2.5.1
-Guidance Note) is a choice for the user, not applied here; keying loss remains not
-established. Units: kN, kPa, m.
+Equation and table readings are assumed pending direct verification of the
+December 2002 edition. Agreement with Figures 3-4 and 3-5 is unverified.
+For Ucy = 1.0, safety is not established. Keying loss is also unresolved.
+Units: kN, kPa, m.
 """
 
 from __future__ import annotations
@@ -32,12 +30,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 SOURCE = "DNV-RP-E302 (December 2002)"
 # Eq. (3.13): (slope on ln Neqv, intercept) for a0, a1, a2, a3.
 DRAMMEN_COEFFICIENTS = ((-0.1401, 1.2415), (0.0995, 1.0588), (-0.5795, 0.3426), (0.6170, -1.6048))
-# Figure 3-4 plots Neqv = 3, 6, 10 and 25.
+# Assumed Figure 3-4 cases: Neqv = 3, 6, 10 and 25.
 NEQV_PLOTTED = (3.0, 25.0)
 OCR_EXPONENT_GUIDANCE = 0.82
 # Table 3-1: (gamma_mean, gamma_dyn, gamma_m) by (limit state, consequence class).
@@ -101,7 +101,7 @@ def ocr_from_strength_ratio(
     su_d_overconsolidated_kpa: float, su_d_normally_consolidated_kpa: float,
     m: float = OCR_EXPONENT_GUIDANCE,
 ) -> float:
-    """OCR = [(su,D)OCR / (su,D)OCR=1]^(1/m), Eq. (3.15); m = 0.82 is the guidance value."""
+    """OCR = [(su,D)OCR / (su,D)OCR=1]^(1/m), Eq. (3.15); m = 0.82 is assumed."""
     ratio = positive("su_d_overconsolidated_kpa", su_d_overconsolidated_kpa) / positive(
         "su_d_normally_consolidated_kpa", su_d_normally_consolidated_kpa)
     return ratio ** (1.0 / positive("m", m))
@@ -271,9 +271,8 @@ def characteristic_cyclic_loading_factor(
     Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
     The roots of g(x) = x - (Td,mean / Td) Ucy(x) on [0, 1] (where Eq. (3.11) is fitted)
     are isolated first by ``cyclic_loading_factor_roots``. Raises ValueError when [0, 1]
-    holds no root or more than one, or their number is not established: the RP gives no
-    rule to choose a root, and the result is then not established. With one root, the
-    fixed-point iteration of the RP is tried; if a trial leaves [0, 1] or it does not
+    holds no root or more than one, or the root count is unresolved. With one
+    root, the assumed fixed-point iteration is tried; if a trial leaves [0, 1] or it does not
     converge, a bisection on [0, 1] finds that root. Domain: also Neqv < NEQV_MAX.
     """
     td = positive("design_tension_kn", design_tension_kn)
@@ -291,7 +290,7 @@ def characteristic_cyclic_loading_factor(
     if len(roots) > 1:
         listed = ", ".join(f"{r:.6f}" for r in roots)
         raise ValueError(f"[0, 1] holds more than one root of Eqs. (3.18)-(3.19) ({len(roots)} "
-                         f"at tau_a / su,D = {listed}); the RP gives no rule to choose a root "
+                         f"at tau_a / su,D = {listed}); no rule is established to choose a root "
                          "and Ucy is not established")
 
     def ucy_at(x: float) -> float:
@@ -314,10 +313,10 @@ def characteristic_cyclic_loading_factor(
         low, high = 0.0, 1.0
         if high - ratio * ucy_at(high) < 0.0:
             # g(0) and g(1) share a sign: [0, 1] holds no root or an even number of roots
-            # (two found in #7320). The RP gives no rule for choosing one, so none is chosen.
+            # (two found in #7320). No rule is established for choosing one, so none is chosen.
             raise ValueError("g(x) = x - (Td,mean / Td) Ucy(x) has the same sign at "
                              "tau_a / su,D = 0 and 1, so [0, 1] holds no root or more than one "
-                             "of Eqs. (3.18)-(3.19); the RP gives no rule to choose a root and "
+                             "of Eqs. (3.18)-(3.19); no rule is established to choose a root and "
                              "Ucy is not established")
         for iteration in range(iteration + 1, iteration + 201):
             mid = 0.5 * (low + high)
@@ -337,7 +336,7 @@ def characteristic_cyclic_loading_factor(
                          f"{roots[0]:.9f}: Ucy is not established")
     notes = []
     if not (NEQV_PLOTTED[0] <= neqv_value <= NEQV_PLOTTED[1]):
-        notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25)")
+        notes.append(f"Neqv = {neqv_value:g} is outside the assumed range for Figure 3-4 (3 to 25)")
     notes.append("Eq. (3.11) is fitted to Drammen clay; Ucy0 sets the clay in question (Eq. (3.19))")
     return CyclicLoadingFactor(
         ucy=ucy, tau_ratio=x, ucy_drammen=ucy_drammen(neqv_value, x),
@@ -350,7 +349,8 @@ def characteristic_cyclic_loading_factor(
 def partial_factors(limit_state: str, consequence_class: int) -> tuple[float, float, float]:
     """(gamma_mean, gamma_dyn, gamma_m) of Table 3-1 for ULS or ALS and class 1 or 2."""
     key = (limit_state, consequence_class)
-    if isinstance(consequence_class, bool) or key not in PARTIAL_FACTORS:
+    if (isinstance(consequence_class, (bool, np.bool_, np.timedelta64, np.datetime64))
+            or key not in PARTIAL_FACTORS):
         raise ValueError(f"no Table 3-1 factors for limit state {limit_state!r} and "
                          f"consequence class {consequence_class!r} (ULS or ALS, class 1 or 2)")
     return PARTIAL_FACTORS[key]
@@ -418,8 +418,9 @@ def minimum_plate_depth(
     """z_plate >= (1 / k1) [Td gamma_m / (Nc sc eta A Ucy) - su,0], Eq. (3.24), m.
 
     One clay layer with su = su,0 + k1 z and k1 > 0. Nc depends on z (Sec. 3.2.2), so
-    the caller passes the Nc of the depth being checked. A value at or below 0 m means
-    the strength at the seabed already meets Td.
+    the caller must recompute Nc at each candidate depth and check z against
+    the resulting bound. A nonpositive bound with a deeper plate's Nc
+    does not establish seabed capacity.
     """
     td = positive("design_tension_kn", design_tension_kn)
     capacity_per_kpa = (positive("bearing_capacity_factor", bearing_capacity_factor)
