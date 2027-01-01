@@ -53,8 +53,12 @@ Definitions. A window is ``window`` consecutive samples of a series
 residual. A component settles when its last two window means differ by no
 more than its tolerance (absolute, in its own units, or a percentage of the
 larger absolute mean). A balance imbalance is ``100 |sum of signed terms| /
-sum of incoming terms`` at each common time; it closes when the maximum over
-the last window is within tolerance. Sign convention: ``sign: +1`` marks a
+sum of incoming terms`` at each common time; it closes when every time of the
+last window is within tolerance. That closure is the shared ``relative_error``
+criterion of :mod:`digitalmodel.infrastructure.analysis_criteria` (NIST DLMF
+eq. 3.1.9): ``|outgoing - incoming| / |incoming| <= tolerance / 100``, evaluated
+exactly on the values as the tables wrote them; the worst record is returned as
+the check's ``criterion`` detail (#8984). Sign convention: ``sign: +1`` marks a
 term whose positive value enters the region; the monitor does not infer the
 sign convention of any OpenFOAM function object.
 """
@@ -63,11 +67,15 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 import json
 import math
 from pathlib import Path, PurePosixPath
 import sys
 from typing import Any
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
 
 from .foam_monitor_files import MonitorFileError, read_dat_series, read_log
 
@@ -92,6 +100,9 @@ THRESHOLD_SOURCES = {
     "component_tolerance": "input, no default: no published source",
     "mass_or_other_balance_pct": "input, no default: no published source",
 }
+# Opaque unit token for balance terms: the monitor reads the function objects'
+# numbers as written and does not infer or convert their unit.
+_TERM_UNIT = "balance term unit"
 
 
 @dataclass
@@ -263,17 +274,41 @@ def _read_terms(bal: dict, case: Path) -> tuple[dict[str, dict[float, float]], s
     return out, ""
 
 
-def _imbalance(bal: dict, terms: dict[str, dict[float, float]]) -> tuple[list[float], list[float], list[float]]:
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as the table wrote it (99.99, not 99.98999...)."""
+    return Decimal(repr(float(value)))
+
+
+def _imbalance(bal: dict, terms: dict[str, dict[float, float]]) -> tuple[
+        list[float], list[float], list[float], list[tuple[Fraction, Fraction]]]:
+    """Per common time: imbalance %, incoming, net, and exact (incoming, outgoing).
+
+    incoming is the sum of the positive signed terms and outgoing the magnitude of
+    the negative ones, so ``|net| / incoming = |outgoing - incoming| / incoming``:
+    the relative error of outgoing against incoming (NIST DLMF eq. 3.1.9).
+    """
     times = sorted(set.intersection(*(set(s) for s in terms.values())))
     signs = {str(t["name"]): float(t["sign"]) for t in bal["terms"]}
-    pct, incoming_all, net_all = [], [], []
+    pct, incoming_all, net_all, exact_all = [], [], [], []
     for t in times:
         signed = [signs[n] * terms[n][t] for n in terms]
         net, incoming = sum(signed), sum(v for v in signed if v > 0)
         net_all.append(net)
         incoming_all.append(incoming)
         pct.append(100 * abs(net) / incoming if incoming > 0 else math.nan)
-    return pct, incoming_all, net_all
+        if all(math.isfinite(v) for v in signed):
+            exact = [Fraction(_exact(v)) for v in signed]
+            exact_all.append((sum((v for v in exact if v > 0), Fraction(0)),
+                              -sum((v for v in exact if v < 0), Fraction(0))))
+        else:
+            exact_all.append((Fraction(0), Fraction(0)))  # pct is NaN: not judged
+    return pct, incoming_all, net_all, exact_all
+
+
+def _closure_criterion(tol_pct: float, source: str) -> Criterion:
+    """Shared relative_error criterion; the percent tolerance becomes a fraction limit."""
+    return Criterion("relative_error", "<=", _TERM_UNIT,
+                     Quantity(Fraction(_exact(tol_pct)) / 100, "1"), source)
 
 
 def _term_checks(bal: dict, terms: dict, window: int, tol: float, incoming: float) -> list[Check]:
@@ -299,13 +334,22 @@ def _balance_checks(bal: dict, case: Path, window: int, abort_windows: int) -> l
     terms, why = _read_terms(bal, case)
     if why:
         return [Check(name, "balance", "not_evaluated", why)]
-    pct, incoming, net = _imbalance(bal, terms)
+    pct, incoming, net, exact = _imbalance(bal, terms)
     if why := _unusable(pct, 2 * window):
         return [Check(name, "balance", "not_evaluated", f"common times: {why}")]
     last = max(pct[-window:])
-    check = Check(name, "balance", "pass" if last <= tol else "fail", detail={
+    # Verdict: shared relative_error |outgoing - incoming| / |incoming| <= tol / 100
+    # at every time of the last window, in exact arithmetic on the values as the
+    # tables wrote them (#8984). The float percentages are reported values only.
+    # incoming > 0 is already checked (pct is finite), so no denominator floor.
+    criterion = _closure_criterion(tol, source)
+    results = [criterion.evaluate(Quantity(out, _TERM_UNIT), Quantity(inc, _TERM_UNIT))
+               for inc, out in exact[-window:]]
+    worst: CriterionResult = max(results, key=lambda r: r.metric)
+    passed = all(r.status == "PASS" for r in results)
+    check = Check(name, "balance", "pass" if passed else "fail", detail={
         "imbalance_pct_last_window_max": last, "tolerance_pct": tol, "tolerance_source": source,
-        "net_last": net[-1], "incoming_last": incoming[-1]})
+        "net_last": net[-1], "incoming_last": incoming[-1], "criterion": worst.to_record()})
     terms_checks = _term_checks(bal, terms, window, tol, _mean(incoming[-window:]))
     wins = _last_windows(pct, window, abort_windows)
     if wins is not None:
@@ -315,7 +359,7 @@ def _balance_checks(bal: dict, case: Path, window: int, abort_windows: int) -> l
     settled = all(t.status == "pass" for t in terms_checks)
     check.stalled = check.status == "fail" and not check.diverging and settled
     if check.status == "fail":
-        check.reason = f"imbalance {last:.3g} % > {tol:g} %"
+        check.reason = f"imbalance {100 * float(worst.metric):.3g} % > {tol:g} %"
     return [check, *terms_checks]
 
 
