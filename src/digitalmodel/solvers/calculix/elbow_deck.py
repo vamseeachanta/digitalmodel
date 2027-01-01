@@ -140,7 +140,7 @@ def elbow_bending_deck(
             out.append(f"*CLOAD\n{centre},1,{-thrust:.12g}")
         out.append("*END STEP")
     step = 1.0 / steps
-    out += ["*STEP,NLGEOM,INC=1000",
+    out += [f"*STEP,NLGEOM,INC={max(1000, 2 * steps)}",
             f"*STATIC\n{step:.12g},1.0,{step * 1e-4:.12g},{step:.12g}"]
     for d in dummies:
         out += [f"*BOUNDARY,AMPLITUDE=A{d}_{k}\n{d},{k},{k},1." for k in (1, 2)]
@@ -154,8 +154,8 @@ def elbow_bending_deck(
     return "\n".join(out) + "\n"
 
 
-def _blocks(lines: list[str], kind: str, name: str) -> list[np.ndarray]:
-    """Return each ``<kind> ... for set <name>`` table as rows of node, x, y, z."""
+def _blocks(lines: list[str], kind: str, name: str) -> list[tuple[float, np.ndarray]]:
+    """Return each printed time and its table of node, x, y, z rows."""
     tables = []
     for k, line in enumerate(lines):
         words = line.split()
@@ -164,6 +164,11 @@ def _blocks(lines: list[str], kind: str, name: str) -> list[np.ndarray]:
         at = words.index("set")
         if words[at + 1 : at + 2] != [name]:
             continue
+        if words[-2] != "time":
+            raise ValueError("Missing time in printed table")
+        time = float(words[-1].replace("D", "E"))
+        if not math.isfinite(time) or (tables and time <= tables[-1][0]):
+            raise ValueError("Printed times must be finite and increasing")
         rows = []
         for row in lines[k + 1 :]:
             if not row.strip():
@@ -171,7 +176,7 @@ def _blocks(lines: list[str], kind: str, name: str) -> list[np.ndarray]:
                     break
                 continue
             rows.append([float(v.replace("D", "E")) for v in row.split()])
-        tables.append(np.array(rows))
+        tables.append((time, np.array(rows)))
     return tables
 
 
@@ -212,7 +217,9 @@ def moment_rotation(dat_path, mesh: ElbowMesh) -> tuple[np.ndarray, np.ndarray]:
     if not moves or len(moves) != len(forces):
         raise ValueError("No matching GAUGE U and ENDRING RF tables")
     rotation, moment = [], []
-    for u, f in zip(moves, forces):
+    for (tu, u), (tf, f) in zip(moves, forces):
+        if tu != tf:
+            raise ValueError("GAUGE and ENDRING times differ")
         u, f = _by_node(u, gauge_ids), _by_node(f, ring_ids)
         bent = offsets + u[:, :2]
         a, b = offsets[0], bent[0]
