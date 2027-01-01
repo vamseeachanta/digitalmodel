@@ -174,12 +174,23 @@ class PipeSpanInput:
 
 
 def combined_velocity(inp: PipeSpanInput) -> float:
-    """Current and resolved wave velocity at the pipe [m/s]."""
-    if inp.wave_velocity_ms is None and any(
-        value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)
-    ):
-        raise ValueError("Resolve wave_velocity_ms before screening a sea state")
-    return inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
+    """Add finite, non-negative real current and wave speeds at the pipe [m/s].
+
+    A sea state requires three positive finite real scalars and an explicit
+    wave speed, which may be zero. Only a missing sea state permits omitted Uw.
+    """
+    if not isinstance(inp, PipeSpanInput):
+        raise TypeError("inp must be a PipeSpanInput")
+    current = validate.non_negative("current_velocity_ms", inp.current_velocity_ms)
+    if any(value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)):
+        if inp.wave_velocity_ms is None:
+            raise ValueError("Resolve wave_velocity_ms before screening a sea state")
+        for name in ("Hs_m", "Tp_s", "water_depth_m"):
+            validate.positive(name, getattr(inp, name))
+    if inp.wave_velocity_ms is None:
+        return current
+    wave = validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+    return validate.finite("combined_velocity", current + wave)
 
 
 def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:

@@ -6,11 +6,13 @@ import pytest
 
 from digitalmodel.subsea.pipeline.free_span import span_cases as cases
 from digitalmodel.subsea.pipeline.free_span.models import PipeSpanInput
+from digitalmodel.subsea.pipeline.free_span.span_allowable_length import SpanAllowableLength
 from digitalmodel.subsea.pipeline.free_span.span_fatigue_damage import SpanFatigueDamage
 from digitalmodel.subsea.pipeline.free_span.span_modes import SpanMode, modal_screening
 from digitalmodel.subsea.pipeline.free_span.span_natural_frequency import SpanNaturalFrequency
 from digitalmodel.subsea.pipeline.free_span.span_onset_screening import SpanOnsetScreening
 from digitalmodel.subsea.pipeline.free_span.span_viv_response import SpanVIVAmplitude
+from digitalmodel.subsea.pipeline.free_span.wave_velocity import compute_wave_velocity
 from digitalmodel.subsea.pipeline.free_span.weibull_current import extrapolate_current
 
 
@@ -131,7 +133,6 @@ def test_reversed_exceedance():
 
 
 def test_screen_follows_changed_input():
-    from digitalmodel.subsea.pipeline.free_span.span_allowable_length import SpanAllowableLength
     inp = pipe(seabed_gap_m=.5, current_velocity_ms=.8)
     screen = SpanAllowableLength(inp, 1000)
     assert not screen.meets_frequency_screens()
@@ -149,3 +150,46 @@ def test_screen_follows_changed_input():
     inp.span_length_m = True
     with pytest.raises(TypeError, match="span_length_m"):
         screen.meets_frequency_screens()
+
+
+def test_screen_rechecks_changed_sea_state():
+    inp = PipeSpanInput(.30, .015, 20, seabed_gap_m=.5, current_velocity_ms=.2)
+    screen = SpanAllowableLength(inp, 1000)
+    assert screen.meets_frequency_screens()
+    assert not screen.wave_fatigue_check_required
+    # First root of 394.122261 / L² = (Uc + Uw) * 1.1 / .3 * (1 - L/75).
+    assert screen.max_span_m() == pytest.approx(29.893404)
+
+    inp.Hs_m, inp.Tp_s, inp.water_depth_m = np.int32(4), np.int32(10), np.int32(30)
+    with pytest.raises(ValueError, match="wave_velocity_ms"):
+        screen.meets_frequency_screens()
+    with pytest.raises(ValueError, match="wave_velocity_ms"):
+        _ = screen.wave_fatigue_check_required
+    with pytest.raises(ValueError, match="wave_velocity_ms"):
+        screen.max_span_m()
+
+    # Independent quadrature at z = .65 m, gamma = 1 gives M0 = .07632543616.
+    inp.wave_velocity_ms = compute_wave_velocity(4, 10, 30, .5, .3).Uw_ms
+    assert inp.wave_velocity_ms == pytest.approx(2 * math.sqrt(.07632543616))
+    assert not screen.meets_frequency_screens()
+    assert screen.wave_fatigue_check_required
+    assert screen.max_span_m() == pytest.approx(13.161853)
+
+    inp.wave_velocity_ms = np.int32(0)  # Explicit override, distinct from missing.
+    assert screen.meets_frequency_screens()
+    assert not screen.wave_fatigue_check_required
+
+
+@pytest.mark.parametrize("field", [
+    "current_velocity_ms", "wave_velocity_ms", "Hs_m", "Tp_s", "water_depth_m",
+])
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(False), np.ma.masked, np.ma.masked_all((3, 1)), math.nan,
+    math.inf, None, np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad", -1,
+])
+def test_changed_flow_rejects_invalid_values(field, invalid):
+    inp = pipe(current_velocity_ms=.2, wave_velocity_ms=.1, Hs_m=4, Tp_s=10, water_depth_m=30)
+    screen = SpanAllowableLength(inp, 1000)
+    setattr(inp, field, invalid)
+    with pytest.raises((TypeError, ValueError), match=field):
+        _ = screen.wave_fatigue_check_required

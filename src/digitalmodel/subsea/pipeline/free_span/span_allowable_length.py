@@ -38,7 +38,7 @@ from typing import Callable
 
 from digitalmodel.common import validate
 
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from .models import BoundaryConditionF105, PipeSpanInput, combined_velocity, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
     _EULER_FACTORS,
@@ -291,8 +291,8 @@ class SpanAllowableLength:
         )
 
     def _flow_velocity(self) -> float:
-        """Uc + Uw at pipe level [m/s]."""
-        return self._inp.current_velocity_ms + (self._inp.wave_velocity_ms or 0.0)
+        """Recheck non-negative finite speeds and any sea state on each call."""
+        return combined_velocity(self._inp)
 
     def meets_frequency_screens(self) -> bool:
         """Apply both strict frequency comparisons at the submitted length.
