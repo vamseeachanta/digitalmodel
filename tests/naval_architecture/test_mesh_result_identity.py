@@ -85,6 +85,28 @@ def test_result_conventions_distinguish_missing_entries():
     assert missing != recorded
 
 
+@pytest.mark.parametrize("left, right", [
+    (np.ma.array([2.0], mask=True), np.ma.array([3.0], mask=True)),
+    (np.array([2.0]), np.array([[2.0]])),
+    (np.array([2.0]), np.array([2], dtype=np.int32)),
+], ids=["hidden-value", "shape", "dtype"])
+def test_object_array_conventions_compare_inner_arrays_exactly(left, right):
+    a = HydrostaticsResult({}, "h", {"axis": np.array([left, None], dtype=object)})
+    b = HydrostaticsResult({}, "h", {"axis": np.array([right, None], dtype=object)})
+    assert a != b
+    assert b != a
+
+
+def test_object_array_conventions_compare_columns_with_missing_values():
+    column = np.ma.array([[1], [2]], dtype=np.int32, mask=True)
+    axis = np.array([column, None], dtype=object)
+    result = HydrostaticsResult({}, "h", {"axis": axis})
+    assert result == copy.deepcopy(result)
+    axis[0] = np.full(column.shape, np.nan)
+    incomplete = HydrostaticsResult({}, "h", {"axis": axis})
+    assert incomplete != copy.deepcopy(incomplete)
+
+
 @pytest.mark.parametrize("invalid", [
     True, np.bool_(True), np.timedelta64(2, "s"), np.datetime64("2026-12-31"),
     timedelta(seconds=2), datetime(2026, 12, 31), 2 + 0j, "2bad", np.inf,

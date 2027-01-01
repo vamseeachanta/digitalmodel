@@ -71,8 +71,10 @@ Paths in this table are relative to `src/digitalmodel/`.
 `Quantity` refuses a masked array as its direct value. Arrays nested in
 containers or result conventions retain their masks. Equality checks dtype,
 shape and mask before comparing all stored values, including those under
-matching masks. An unmasked array matches an otherwise identical array
-with an all-false mask. A missing entry cannot match a recorded value.
+matching masks. When a convention contains an object array, equality applies
+the same checks to arrays stored in its cells. An unmasked array matches an
+otherwise identical array with an all-false mask. A missing entry cannot match
+a recorded value.
 
 Pass a reference result as a value in the conventions mapping, for example
 `conventions={"reference": result}`. The constructor rejects `conventions=result`
