@@ -260,3 +260,10 @@ def test_extraction_reproduces_committed_file(tmp_path, extractor):
     out = tmp_path / "generator_data.yml"
     extractor.main(["x", os.environ["DIGITALMODEL_IEA15_RAW"], str(out)])
     assert out.read_bytes() == DATA.read_bytes()
+
+
+def test_wamit_source_distinguishes_limiting_added_mass(data):
+    note = " ".join((FOLDER / "GENERATOR_SOURCES.md").read_text(encoding="utf-8").split())
+    count = len(data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"])
+    assert f"added mass at zero, infinite and {count} finite frequencies" in note
+    assert f"radiation damping only at the {count} finite frequencies" in note
