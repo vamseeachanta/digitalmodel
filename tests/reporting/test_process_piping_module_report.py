@@ -377,7 +377,8 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        reviewed = dict(manifest, sources=manifest["reviewed_sources"])
+        module.kit.check_reviewed_revision(module.SPEC, reviewed)
     except LookupError as error:
         pytest.skip(str(error))
 
