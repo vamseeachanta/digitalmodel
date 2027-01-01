@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "b27cc6e13dfe7a55f2cfcf4ea413d8ba064877b5894720bd25096a34f6540062",
     "changes.json": "7e87c2a77982873f2c4de65ba933aca99287ca8a2ca69cb49c2003b11594ea20",
-    "index.html": "55e78758f176d5a8e12b5da8e260f4e2f2b1708dbc8afa8bdc085502d653927e",
+    "index.html": "64eda3dc722dbbfb7c77e7af2b131f0f6b2b812deaa40b1b6144ec7e9971a0ec",
     "results.json": "f81dcf901df35343cfe10f0d8d25347713d3ed0adddb18319c022c1db8d1b8a2"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_hull_library_module_report.py",
-  "generator_sha256": "0dd48e919c26d2234d86869fb10d073001764d1b111d616d7a3f37f72c7e3f0b",
+  "generator_sha256": "2ed47c5ba9c2aa5f45eae3585c1beccec71499d624f63123039e29fac861abd5",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "3c5c562bb424cc8023932c8d990c1c202c1e91a6",
@@ -33,6 +33,6 @@
     "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "6581a30c93a9d27929a25db9c28922a86c789802d69a305d5626bd0b010066c8",
     "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
     "src/digitalmodel/hydrodynamics/wave_spectra.py": "767d533f6dae69f3d870eb9b867d3cec42754197b438658999a837de47e19756",
-    "tests/reporting/test_hull_library_module_report.py": "cea40b75932a8459416ee11359b29a95d8ea7fa7b1aa2782003078973a2def3b"
+    "tests/reporting/test_hull_library_module_report.py": "8076365278ac1e0e60b9c107eb8fb0ff7679a4770304deebb6756a05e0dd656d"
   }
 }

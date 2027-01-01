@@ -13,6 +13,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -144,6 +145,11 @@ def test_reviewed_revision_holds_bound_sources():
     reviewed = manifest["reviewed_sources"]
     assert set(reviewed) == set(module.SPEC.sources)
     assert {p for p in reviewed if reviewed[p] != manifest["sources"][p]} == {path}
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    checks = page.split('<h2 id="s6">', 1)[1].split('<h2 id="s7">', 1)[0]
+    assert ("Of the package sources in <code>reviewed_sources</code>, "
+            "only <code>wave_spectra.py</code> differs from that revision.") in checks
+    assert "The report test [Q] has also changed" in checks
     current = (ROOT / path).read_bytes()
     assert hashlib.sha256(current).hexdigest() == manifest["sources"][path]
     try:
@@ -153,6 +159,11 @@ def test_reviewed_revision_holds_bound_sources():
     baseline = module.kit._git("show", f"{module.SPEC.reviewed_revision}:{path}")
     baseline.check_returncode()
     assert code_text(current) == code_text(baseline.stdout)
+    report_test = module.SPEC.report_test
+    assert report_test not in reviewed
+    original = module.kit._git("show", f"{module.SPEC.reviewed_revision}:{report_test}")
+    original.check_returncode()
+    assert hashlib.sha256(original.stdout).hexdigest() != manifest["sources"][report_test]
 
 
 def test_findings_name_their_issues():
@@ -192,6 +203,32 @@ def test_returned_hull_cannot_be_reported_as_refused():
     data["lookup_refused"] = "returned"
     with pytest.raises(ValueError, match="refusal"):
         builder().sections(data)
+
+
+@pytest.mark.parametrize("value", [
+    math.nan, math.inf, None, True, np.bool_(False), np.ma.masked, 1j,
+    np.timedelta64(1, "s"), np.datetime64("2027-01-01"), "bad", "1",
+])
+def test_sections_refuse_invalid_display_values(value):
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["acc_vertical_m_s2"]["heave"] = value
+    with pytest.raises((TypeError, ValueError), match="heave"):
+        module.sections(data)
+
+
+def test_sections_check_numeric_columns_before_rendering():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    expected = module.sections(data)
+    data["validation"]["high_aspect_panels"] = np.int32(data["validation"]["high_aspect_panels"])
+    assert module.sections(data) == expected
+    with pytest.raises(ValueError, match="scale_factors"):
+        module.sections({**data, "scale_factors": []})
+    for match in data["lookup"]:
+        match["score"] = None
+    with pytest.raises((TypeError, ValueError), match="score"):
+        module.sections(data)
 
 
 def test_empty_output_cannot_overwrite_checkout_readme(tmp_path, monkeypatch):

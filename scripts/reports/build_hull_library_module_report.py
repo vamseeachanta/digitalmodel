@@ -186,12 +186,33 @@ def calculate(scratch):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the complete result mapping from calculate, with finite real table values."""
+    from digitalmodel.common import validate
+
     lk, v, mo, acc = data["lookup"], data["validation"], data["motions"], data["acc_vertical_m_s2"]
     areas, cb = data["box_areas_m2"], data["builtin_cb"]
     refusal = data["lookup_refused"]
     if refusal != "no similar hull: the nearest is 'FPSO-320' with score 0.032 (minimum 0.05)":
         raise ValueError("Expected the FPSO-320 minimum-score refusal")
+    for name, values, size in (
+        ("lookup score", [match["score"] for match in lk], 3),
+        ("scale_factors", data["scale_factors"], 3),
+        ("scaled panel areas", areas["scaled"], 5),
+    ):
+        if validate.finite_values(name, values).shape != (size,):
+            raise ValueError(f"{name} must contain {size} values")
+    for row, fields in (
+        (lk[0], ("displacement_ratio",)),
+        (areas, ("uniform",)),
+        (v, ("max_aspect_ratio", "high_aspect_panels")),
+        (mo, ("heave_sig", "pitch_sig")),
+        (acc, ("heave", "pitch_rad", "pitch_deg")),
+        (cb, ("BOX-50", "FST-100", "FST-150", "LNGC-250")),
+    ):
+        for field in fields:
+            validate.finite(field, row[field])
+    for case in ("keel_at_zero", "keel_at_zero_waterline_5", "keel_above_waterline"):
+        validate.finite(f"{case} draft_m", data[case]["draft_m"])
     numbers = kit.number_rows([
         *[(f"Similarity score, {m['hull_id']}", f"{m['score']:.6f}", "dimensionless", "[L, H1]") for m in lk],
         ("Displacement ratio, FPSO-260", f"{lk[0]['displacement_ratio']:.6f}", "dimensionless", "[L, H1]"),
@@ -241,7 +262,12 @@ def sections(data):
         "<p>[H3] Of 1.0, 1.5 and 2.0, the inclusive range [1.0, 1.5] holds 1.0 and 1.5: v0 and v1.</p>"
         "<p>[H4] With 4√m0 = Hs on the grid and a unit heave RAO across the whole grid, heave = 2√m0 = Hs/2 = 2 m. A constant pitch RAO of 0.01 rad/m gives 0.01 × 2 = 0.02 rad.</p>"
         "<p>[H5] The vertical displacement terms are −pitch · dx and heave. Both acceleration magnitudes carry ω², so the ratio of significant values is |0.01 × 30| = 0.3 for this nonzero spectrum. On the stated grid, trapezoidal integration with σ = 0.07 below the peak and 0.09 above gives 2√m4 = 2.241431 m/s² for unit heave and 0.3 × 2.241431 = 0.672429 m/s² for pitch. The fourth moment depends on the upper cutoff. 0.5729578 deg/m × π/180 = 0.01 rad/m, so the deg/m input must give the same value.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5: relative 1e-12 for closed forms and 1e-9 for spectral ratios. A negative control regenerates a consistent report with a wrong lookup score and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back and the reviewed revision must match the hashes in <code>reviewed_sources</code>. Only <code>wave_spectra.py</code> differs from that revision. The test compares its syntax trees with docstrings removed to check that the citation correction leaves the calculation unchanged. The F1 datum cases are pinned: with the keel at z = 0 the default <code>waterline_z = 0</code> reads draft 0 m and fails the bounding-box check, and <code>waterline_z = 5</code> m reads draft 5 m and passes it. Raising the keel to 5 m above the waterline gives −5 m and fails. The F2 checks cover every built-in coefficient and all three displacement ratios.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5: relative 1e-12 for closed forms and 1e-9 for spectral ratios. A negative control regenerates a consistent report with a wrong lookup score and requires the hand checks to fail. Two clean builds must give identical bytes. "
+        "The test checks the current files against the manifest and the reviewed revision against its recorded hashes. "
+        "Of the package sources in <code>reviewed_sources</code>, only <code>wave_spectra.py</code> differs from that revision. "
+        "The report test [Q] has also changed since that revision. It now compares the syntax trees of both versions of "
+        "<code>wave_spectra.py</code> after removing docstrings to check that the citation correction leaves the calculation unchanged. "
+        "The F1 datum cases are pinned: with the keel at z = 0 the default <code>waterline_z = 0</code> reads draft 0 m and fails the bounding-box check, and <code>waterline_z = 5</code> m reads draft 5 m and passes it. Raising the keel to 5 m above the waterline gives −5 m and fails. The F2 checks cover every built-in coefficient and all three displacement ratios.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed on main, <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6746\">#6746</a>, by <a href=\"https://github.com/vamseeachanta/digitalmodel/pull/6847\">#6847</a>). Before 42cf7bec3, <code>validate_scaled_mesh</code> read draft as |z_min|, which assumed the waterline at z = 0 without saying so, and its docstring stated a positive normal dot product while the code accepted values above −1e-6. The signed draft in <a href=\"https://github.com/vamseeachanta/digitalmodel/pull/7220\">#7220</a> is <code>waterline_z − z_min</code>. For the dry mesh, 0 − 5 = −5 m fails the bounding-box check. Absolute depth would incorrectly pass. The 100 × 20 × 5 m box with its keel at z = 0 reads draft 0 m and fails the bounding-box check with the default, and reads draft 5 m and passes with <code>waterline_z = 5</code>.</p>"
