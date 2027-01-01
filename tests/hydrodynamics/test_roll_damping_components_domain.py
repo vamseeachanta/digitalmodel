@@ -422,3 +422,35 @@ def test_barge_calculation_aborts_on_each_mismatched_identity_field(tmp_path, fi
     kwargs = dict(BARGE, citation_root=root)
     with pytest.raises(CitationResolutionError, match=f"frontmatter_mismatch:{field}"):
         barge_roll_damping(amplitude=math.radians(8.0), **kwargs)
+
+
+@pytest.mark.parametrize("angle", [math.pi / 4, 5.0])
+def test_equivalent_linear_amplitude_limit(angle):
+    with pytest.raises(RollDampingComponentError, match="amplitude"):
+        rdc.equivalent_linear_damping(2e5, 3e7, 4e8, 0.6, angle)
+    assert rdc.equivalent_linear_damping(2e5, 3e7, 4e8, 0.6, 0) == 2e5
+
+
+@pytest.mark.parametrize("root", [CITATION_ROOT, rdc.BASIS_ROOT])
+def test_barge_eddy_citation_tracks_og_factor(root):
+    def calculate(k):
+        return barge_roll_damping(RHO, NU, 100, 30, 5, 7, 0.1, 0.5,
+                                  og_factor=k, citation_root=root)
+
+    # H0 = 3, OG/d = -0.4. Only the first bracket changes from 10.4 to 10.6.
+    paper, ittc = calculate(1), calculate(1.5)
+    assert paper.eddy == pytest.approx(232433061.99, abs=0.01)
+    assert ittc.eddy == pytest.approx(236902928.57, abs=0.01)
+    assert any("35-36" in c.section for c in paper.citations)
+    assert any(c.publisher == "ITTC" and c.revision == "2024" and "eq. 46" in c.section
+               and "p. 22" in c.section for c in ittc.citations)
+    assert not any("35-36" in c.section for c in ittc.citations)
+    assert any("assumed" in c.section and "1.25" in c.section
+               for c in calculate(1.25).citations)
+
+
+def test_ittc_variant_requires_its_own_record(tmp_path):
+    root = _wiki(tmp_path, SOURCE_CITATION.code_id, SOURCE_CITATION.publisher,
+                 SOURCE_CITATION.revision)
+    with pytest.raises(CitationResolutionError, match="ittc"):
+        barge_roll_damping(**dict(BARGE, citation_root=root), amplitude=0.1, og_factor=1.5)

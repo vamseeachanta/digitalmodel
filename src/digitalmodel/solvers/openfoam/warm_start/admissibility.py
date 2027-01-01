@@ -1,4 +1,22 @@
-"""Fail-closed admissibility checks from section 8.2."""
+"""Fail-closed admissibility checks from section 8.2.
+
+The three relative comparisons use the shared ``relative_error`` operator of
+:mod:`digitalmodel.infrastructure.analysis_criteria` (NIST DLMF 1.2.8, eq. 3.1.9),
+``|value - reference| / |reference|``, in exact arithmetic on the shortest decimal
+text of each float (#7056):
+
+- A1 fit-vs-cycle agreement: ``FIT_CYCLE_AGREEMENT``, damped-fit asymptote
+  against the latest full-cycle total mean (reference), ``<=`` 0.02, with the
+  1e-9 N denominator floor kept from the earlier local expression;
+- A6 speed difference: ``speed_hop_criterion``, target speed against source speed
+  (reference), ``<=`` ``max_du`` (default 0.10) for a speed hop and ``<=`` 1e-6 for a
+  geometry hop, no floor, so a zero source speed is NOT_EVALUATED and refuses A6;
+- A7 legacy cell-count fallback: ``CELL_COUNT_MATCH``, source cells against target
+  cells (reference), ``<=`` 0.10, no floor.
+
+Each limit is this module's admissibility rule (docs/domains/openfoam/warm_start.md),
+not an engineering tolerance from a standard. No limit value changed in #7056.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -6,9 +24,82 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
+
 from ..convergence_audit import audit_one
+
+#: A1: damped-fit asymptote and latest full-cycle total mean agree within 2 %.
+FIT_CYCLE_AGREEMENT = Criterion(
+    operator="relative_error",
+    comparator="<=",
+    response_unit="N",
+    limit=Quantity("0.02", "1"),
+    source="warm_start admissibility A1 (docs/domains/openfoam/warm_start.md): "
+           "fit asymptote within 2 % of the latest cycle mean; repository rule, not from a standard",
+    reference_floor=Quantity("1E-9", "N"),
+    floor_source="warm_start admissibility A1 denominator floor for a zero cycle total "
+                 "(value kept from the earlier local expression, #7056)",
+)
+
+#: A6 geometry hop: source and target speeds are equal to round-off.
+GEOMETRY_HOP_MAX_DU = Quantity("1E-6", "1")
+
+#: A7 legacy fallback: source and target cell counts within 10 % of the target count.
+CELL_COUNT_MATCH = Criterion(
+    operator="relative_error",
+    comparator="<=",
+    response_unit="cells",
+    limit=Quantity("0.10", "1"),
+    source="warm_start admissibility A7 legacy fallback (docs/domains/openfoam/warm_start.md): "
+           "mesh cell counts within 10 %; repository rule, not from a standard",
+)
+
+
+def _exact(value, unit: str) -> Quantity | None:
+    """A finite number as an exact Quantity at its shortest decimal text; None otherwise."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return Quantity(Decimal(value), unit)
+    value = float(value)
+    if not math.isfinite(value):
+        return None
+    return Quantity(Decimal(repr(value)), unit)
+
+
+def fit_cycle_agreement(fit, cycle) -> CriterionResult:
+    """Evaluate ``FIT_CYCLE_AGREEMENT`` on the fit total against the cycle total (reference)."""
+    return FIT_CYCLE_AGREEMENT.evaluate(_exact(fit, "N"), _exact(cycle, "N"))
+
+
+def speed_hop_criterion(hop: str, max_du=.10) -> Criterion:
+    """The A6 speed-difference criterion for a speed or geometry hop."""
+    if hop == "geometry":
+        limit = GEOMETRY_HOP_MAX_DU
+        source = ("warm_start admissibility A6 geometry hop: equal speed to 1e-6 relative; "
+                  "repository rule, not from a standard")
+    else:
+        limit = _exact(max_du, "1")
+        if limit is None:
+            raise ValueError("max_du must be a finite number")
+        source = (f"warm_start admissibility A6 speed hop: |dU/U| <= max_du = {limit.value} "
+                  "(default 0.10, docs/domains/openfoam/warm_start.md); repository rule, "
+                  "not from a standard")
+    return Criterion("relative_error", "<=", "m/s", limit, source)
+
+
+def speed_difference(hop: str, u_source, u_target, max_du=.10) -> CriterionResult:
+    """Evaluate the A6 criterion on the target speed against the source speed (reference)."""
+    return speed_hop_criterion(hop, max_du).evaluate(_exact(u_target, "m/s"),
+                                                     _exact(u_source, "m/s"))
+
+
+def cell_count_match(source_cells, target_cells) -> CriterionResult:
+    """Evaluate ``CELL_COUNT_MATCH`` on the source cells against the target cells (reference)."""
+    return CELL_COUNT_MATCH.evaluate(_exact(source_cells, "cells"), _exact(target_cells, "cells"))
 
 
 @dataclass(frozen=True)
@@ -86,7 +177,8 @@ def mesh_digest(case: Path) -> str:
     for name in ("points", "faces", "owner", "neighbour", "boundary"):
         path = mesh / name
         if path.exists():
-            digest.update(name.encode()); digest.update(path.read_bytes())
+            digest.update(name.encode())
+            digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
@@ -264,10 +356,9 @@ def _log_settled(source: Path) -> tuple[bool, str]:
     except Exception as exc:  # defensive: audit is a numerical fit
         return False, str(exc)
     audit_ok = verdict in {"settled", "extrapolable"}
-    fit, cycle = audit.get("fit_total"), audit.get("cycle_total")
-    fit_cycle_delta = (abs(fit - cycle) / max(abs(cycle), 1e-9)
-                       if fit is not None and cycle is not None else None)
-    fit_cycle_ok = fit_cycle_delta is not None and fit_cycle_delta <= .02
+    agreement = fit_cycle_agreement(audit.get("fit_total"), audit.get("cycle_total"))
+    fit_cycle_delta = None if agreement.metric is None else float(agreement.metric)
+    fit_cycle_ok = agreement.status == "PASS"
     ok = ended and (audit_ok or fit_cycle_ok)
     criterion = ("audit verdict" if audit_ok else
                  "fit-vs-cycle agreement" if fit_cycle_ok else "none")
@@ -318,7 +409,12 @@ def evaluate(source: Path | None, target: Path, hop: str, *, max_du=.10,
         checks.append(GateCheck("A5", decomp_ok, f"source ranks={sr}, target ranks={tr}, "
                                 f"time={chosen_time}, reconstructed={serial_fields}"))
         try:
-            u1, u2 = case_speed(source), case_speed(target); du = abs(u2-u1)/u1
+            u1, u2 = case_speed(source), case_speed(target)
+            speed_check = speed_difference(hop, u1, u2, max_du)
+            if speed_check.metric is None:
+                raise ValueError(f"speed difference not evaluated for U1={u1:g}, U2={u2:g}: "
+                                 f"{speed_check.reason}")
+            du = float(speed_check.metric)
             source_mesh, target_mesh = _has_mesh(source), _has_mesh(target)
             if not target_mesh and allow_pending_mesh:
                 hop_ok = None
@@ -328,7 +424,8 @@ def evaluate(source: Path | None, target: Path, hop: str, *, max_du=.10,
                 detail = f"mesh unavailable: source={source_mesh}, target={target_mesh}"
             else:
                 same = mesh_digest(source) == mesh_digest(target)
-                hop_ok = (hop == "speed" and same and du <= max_du) or (hop == "geometry" and not same and du <= 1e-6)
+                speed_ok = speed_check.status == "PASS"
+                hop_ok = (hop == "speed" and same and speed_ok) or (hop == "geometry" and not same and speed_ok)
                 detail = (f"same_mesh={same}, source {_mesh_identity(source)}, target {_mesh_identity(target)}, "
                           f"U1={u1:g}, U2={u2:g}, |dU/U|={du:.4f}")
         except Exception as exc:
@@ -341,8 +438,7 @@ def evaluate(source: Path | None, target: Path, hop: str, *, max_du=.10,
             source_reason = "refinement.levels finest resolution"
         target_class = _level_class(level or _dig(tp, "mesh_level", "mesh.level"))
         source_cells, target_cells = _mesh_cells(source), _mesh_cells(target)
-        cells_match = (source_cells is not None and target_cells is not None and target_cells > 0
-                       and abs(source_cells - target_cells) / target_cells <= .10)
+        cells_match = cell_count_match(source_cells, target_cells).status == "PASS"
         if source_class is None and target_class is not None and cells_match:
             source_class = target_class
             source_reason = f"mesh cells {source_cells}/{target_cells} within 10%"
