@@ -312,18 +312,40 @@ def test_ocimf_export_round_trips_through_interpolator(padded):
     ws = coefficients()
     if padded:
         for r in (60, 110, 149):
-            ws.cell(r - 1, 2).value = " Loaded Tanker "
+            ws.cell(r - 1, 2).value = "Loaded Tanker "
             ws.cell(r, 3).value = None
             ws.cell(r + 1, 1).value = None
     ws.parent.save("loads.xlsx")
     result = ocimf.extract_ocimf_database("loads.xlsx", "loads.csv")
     database = OCIMFDatabase("loads.csv")
-    assert database.data.displacement.tolist() == [306000]
-    c = database.get_coefficients(45, 306000, "Loaded Tanker")
+    displacement = 1.02 * 300_000  # Assumed reference displacement in tonnes.
+    c = database.get_coefficients(45, displacement, "Loaded Tanker")
     assert (c.CXc, c.CYc, c.CMc) == pytest.approx((.12, 1.2, .03))
+    assert database.data.displacement.tolist() == [displacement]
     if not padded:
-        assert set(result.heading) == {45, 50}
-        assert set(result.vessel_type) == {"Loaded Tanker", "Ballasted Tanker"}
+        unmatched = result[result.displacement.isna()]
+        assert unmatched.set_index(["vessel_type", "heading"]).CYc.to_dict() == pytest.approx({
+            ("Ballasted Tanker", 45): .4, ("Ballasted Tanker", 50): .4, ("Loaded Tanker", 50): 1.2,
+        })
+
+
+def test_missing_loaded_current_column_preserves_working_database():
+    ws = coefficients()
+    # Each current section has its own vessel label.
+    ws.cell(59, 2).value = "Loaded Tanker "
+    ws.cell(109, 2).value = " Loaded Tanker"
+    ws.parent.save("loads.xlsx")
+    ocimf.extract_ocimf_database("loads.xlsx", "loads.csv")
+    previous = Path("loads.csv").read_bytes()
+
+    # Remove the entire loaded CYc column. Other vessels cannot supply it.
+    for row in range(110, 146):
+        ws.cell(row, 2).value = None
+    ws.parent.save("loads.xlsx")
+    with pytest.raises(ValueError, match="No OCIMF observations"):
+        ocimf.extract_ocimf_database("loads.xlsx", "loads.csv")
+    assert Path("loads.csv").read_bytes() == previous
+    assert pd.read_csv("loads.csv").CYc.tolist() == [1.2]
 
 
 @pytest.mark.parametrize("case", ["unmatched", "split", "overflow", "partial port"])

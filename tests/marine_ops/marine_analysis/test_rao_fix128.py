@@ -277,19 +277,25 @@ def test_repeated_direction_cannot_hide_a_peak():
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_duplicate_wave_period_cannot_hide_bad_heave(reverse):
-    end = [(np.int32(25), .5, 90), (25, 1, 0)]
-    if reverse:
-        end.reverse()
-    following = rows(0, *(
+    first, peak, bad, good = [
         [t, 1, 90, 0, 0, amp, phase, 0, 0, 1, -90, 0, 0]
-        for t, amp, phase in [(5, .2, 0), (10, 1.6, 0), *end]
-    ))
+        for t, amp, phase in [(5, .2, 0), (10, 1.6, 0), (np.int32(25), .5, 90), (25, 1, 0)]
+    ]
     beam = rows(90, *(
         [t, 0, 0, 1, 90, amp, 0, 1, 90, 0, 0, 0, 0]
         for t, amp in [(5, .2), (10, 1.6), (25, 1)]
     ))
-    report = quality(following, beam)
+    # The same period at a different heading is valid. Isolate each observation
+    # before combining them, so a blanket rejection of the input cannot pass.
+    assert quality(rows(0, first, peak, good), beam).overall_status == "PASS"
+    failed = quality(rows(0, first, peak, bad), beam)
+    heave_check, = (c for c in failed.phase_checks if c.dof == "heave" and c.heading == 0)
+    assert (heave_check.status, heave_check.amplitude_error, heave_check.phase_error) == ("FAIL", 50, 90)
+
+    end = (good, bad) if reverse else (bad, good)
+    report = quality(rows(0, first, peak, *end), beam)
     assert not report.validation.is_valid
+    assert any("Repeated wave coordinate" in error for error in report.validation.errors)
     assert not report.phase_checks and not report.peak_checks
 
 
