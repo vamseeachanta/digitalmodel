@@ -1,4 +1,8 @@
-"""API STD 2RD burst pressure calculation methods."""
+"""API STD 2RD burst pressure calculation methods.
+
+Conformity with licensed API STD 2RD clauses is assumed. The tests
+check the implemented equations and the selected coefficient.
+"""
 
 import logging
 import math

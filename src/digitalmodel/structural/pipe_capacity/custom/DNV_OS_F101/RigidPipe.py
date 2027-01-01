@@ -2,6 +2,9 @@
 Author : Vamsee Achanta
 Date: 2018-07-12
 Objective: To define pipe attributes (data) for offshore structural analysis
+
+Conformity with the cited DNV-OS-F101 clauses and figures is assumed.
+The checks exercise the model with the configured factors.
 """
 import ast
 import logging

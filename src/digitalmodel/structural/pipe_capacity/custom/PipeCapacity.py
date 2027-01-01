@@ -1,4 +1,8 @@
-"""Custom pipe capacity calculation methods."""
+"""Custom pipe capacity calculation methods.
+
+Clause conformity is assumed for the API, ASME and DNV routes. The code
+names identify calculation models. Licensed conformity is not established.
+"""
 
 import logging
 import math
@@ -809,6 +813,8 @@ class API_RP_2RD:
 
 
 class API_RP_16Q:
+    """Assumed stress model using the mean-radius fibre in VonMises_Pipe."""
+
     def __init__(self, cfg):
         import datetime
 
@@ -851,8 +857,8 @@ class API_TR_5C3(APITR5C3Citations):
         API TR 5C3 (first edition, 2008) splits collapse into yield, plastic,
         transition and elastic regimes by D/t, with limits and coefficients that
         depend on the minimum yield strength. The elastic formula alone overstates
-        the resistance below the transition/elastic limit (#4634). Clause text
-        not checked against the licensed copy.
+        the resistance below the transition/elastic limit (#4634). Clause conformity
+        is assumed. The 2018 dispatch label retains the 2008 model.
         """
         t = self.t if t is None else t
         smys = self.cfg[self.pipe_flag]["Material"]["SMYS"]

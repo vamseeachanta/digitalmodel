@@ -419,6 +419,20 @@ def test_omitted_temperature():
 
 
 @pytest.mark.parametrize("module", [common, custom])
+def test_assumed_16q_mean_radius_in_pure_bending(module):
+    # Both pressures and effective tension vanish, leaving |M| r / I.
+    # Assumed inherited fibre, unconfirmed against licensed API RP 16Q.
+    # Mean radius = (6 + 5.625) / 2 = 5.8125 in. The outer fibre would
+    # give 2,293.028 psi under the same 10 kN m bending moment.
+    cfg = config("API RP 16Q-2017", 0)
+    cfg["Design"][0]["BendingMoment"] = 10
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    inertia = math.pi * (12**4 - 11.25**4) / 64
+    expected = 88507.46 * 5.8125 / inertia
+    assert module.VonMises_Pipe(cfg, PIPE, 0).get_stress() == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize("module", [common, custom])
 @pytest.mark.parametrize("moment, external, low, high", [
     (0, 0, 74.028843, 3205.654402),
     (10, 500, 1009.863934, 3439.733722),

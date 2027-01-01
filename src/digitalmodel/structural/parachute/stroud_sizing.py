@@ -23,12 +23,11 @@ class StroudRecommendation:
 # 2026 NHRA Heritage Series rulebook, p. 78 (quarter mile).
 DUAL_CHUTE_SPEED_THRESHOLD_MPH = 200.0
 
-# Regions of the Stroud Safety drag chute sizing chart (2013), read from the
-# vector outlines of the published PDF to about +/-10 lb and +/-0.5 mph
-# (the 430-24 Pro Stock edge is drawn at 215.4 mph); the 2017 catalogue,
-# p. 6, prints the same chart. Weight in lb, speed in mph. Each boundary is a straight line
-# through the listed (mph, lb) points. A point on a shared edge takes the
-# region the chart draws on top.
+# Stroud Safety drag chute sizing chart (2013), also in the 2017 catalogue,
+# p. 6. Exact vertices and drawing order are unconfirmed. The (mph, lb)
+# coordinates and straight segments below are assumed for screening.
+# On shared edges the first matching row wins by assumption. In particular
+# the Pro Stock cutoff is modelled at 215 mph. Confirm sizing with Stroud.
 # https://quartermax.com/content/StroudSizingChart-Chute-2013.pdf
 # https://www.msprodimages.com/PDFCatalogs/PGPCatalog/STR_Stroud_2017.pdf#page=6
 CHART_MIN_WEIGHT_LBS = 1000.0
@@ -36,7 +35,7 @@ CHART_MAX_WEIGHT_LBS = 4000.0
 SINGLE_CHART_MIN_SPEED_MPH = 130.0
 DUAL_CHART_MAX_SPEED_MPH = 320.0
 
-# (model, (min mph, max mph), upper weight boundary), topmost region first.
+# (model, (min mph, max mph), upper weight boundary), assumed priority order.
 SINGLE_CHUTE_REGIONS = [
     ("400", (130, 170), ((130, 1700), (170, 1300))),
     ("410", (130, 170), ((130, 2900), (160, 2300), (170, 2200))),
@@ -58,7 +57,7 @@ DUAL_CHUTE_REGIONS = [
 def recommend_stroud_chute(
     vehicle_weight_lbs: float, speed_mph: float
 ) -> StroudRecommendation:
-    """Recommend single vs dual chute config per the Stroud sizing chart.
+    """Screen a chute configuration using assumed Stroud boundaries and tie order.
 
     Accepted domain: real, finite ``vehicle_weight_lbs`` in [1000, 4000] lb and
     ``speed_mph`` in [130, 320] mph (no Booleans, NaN, None, text, complex or

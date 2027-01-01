@@ -38,7 +38,7 @@ All functions are unit-consistent: pass resistances and load effects in the
 same unit system (e.g. ksi / kips-ft / kips, or MPa / kN.m / kN). The module
 performs no internal unit conversion.
 
-References:
+Clause equivalence is assumed for the following references.
     - DNV-OS-F201 (2010), Section 5 (limit-state combined-loading criteria,
       Eqs 5.25-5.26 for Mk/Tk; combined-loading clause D).
     - DNV-OS-F101 for the bursting/collapse resistance and tolerance thicknesses.

@@ -1,4 +1,8 @@
-"""Common pipe capacity calculation methods and utilities."""
+"""Common pipe capacity calculation methods and utilities.
+
+Clause conformity is assumed for the API, ASME and DNV routes. The code
+names identify calculation models. Licensed conformity is not established.
+"""
 
 import logging
 import math
@@ -9,7 +13,9 @@ from digitalmodel.common.validate import finite, in_range, positive
 from digitalmodel.infrastructure.utils.update_deep import (
     update_deep_dictionary as update_deep_dictionary,
 )
-from digitalmodel.structural.pipe_capacity._pressure_results import PressureResults as IndexedPressureResults
+from digitalmodel.structural.pipe_capacity._pressure_results import (
+    PressureResults as IndexedPressureResults,
+)
 from digitalmodel.structural.pipe_capacity.burst_regime import (
     barlow_burst_pressure,
     barlow_required_wall,
@@ -29,7 +35,7 @@ from digitalmodel.well.tubulars.casing import collapse_pressure
 class PressureResults(IndexedPressureResults):
     def _assessed_wall(self, pipe_flag):
         """Return the remaining wall for a configured pipe with 0 <= loss <= design wall."""
-        if pipe_flag not in ("Outer_Pipe", "Inner_Pipe") or not self.cfg.get(pipe_flag):
+        if not isinstance(pipe_flag, str) or not self.cfg.get(pipe_flag):
             raise ValueError("pipe_flag must name a configured pipe")
         geometry = self.cfg[pipe_flag]["Geometry"]
         wall = validate.positive("Design_WT", geometry["Design_WT"])
@@ -42,16 +48,16 @@ class PressureResults(IndexedPressureResults):
         Require an existing pipe, code string, nonnegative integer case index
         and finite wall below OD/2. Only routes with a consumed-wall limit
         accept zero. DNV permits signed finite gauge pressures. Other
-        routes require nonnegative pressures. A
-        fluid column is resolved here only for validation. Several burst
-        routes still require scalar pressures (#4277).
+        routes require nonnegative pressures. Resolving fluid columns
+        here validates them. Several burst routes still require scalars.
         """
         if not isinstance(pipe_flag, str) or not self.cfg.get(pipe_flag):
             raise ValueError("pipe_flag must name a configured pipe")
         if not isinstance(specification_code, str) or not specification_code.strip():
             raise ValueError("specification_code must be a nonempty string")
         validate.in_range("load_condition_index", load_condition_index, 0, len(self.cfg["Design"]) - 1)
-        dnv = "DNV" in specification_code.upper()
+        code = specification_code.upper()
+        dnv = "DNV" in code and ("F101" in code or "F201" in code)
         try:
             od = validate.positive("Nominal_OD", self.cfg[pipe_flag]["Geometry"]["Nominal_OD"])
             thickness = validate.in_range(
@@ -602,6 +608,8 @@ class API_RP_2RD:
 
 
 class API_RP_16Q:
+    """Assumed stress model using the mean-radius fibre in VonMises_Pipe."""
+
     def __init__(self, cfg):
         import datetime
 
@@ -644,8 +652,8 @@ class API_TR_5C3(APITR5C3Citations):
         API TR 5C3 (first edition, 2008) splits collapse into yield, plastic,
         transition and elastic regimes by D/t, with limits and coefficients that
         depend on the minimum yield strength. The elastic formula alone overstates
-        the resistance below the transition/elastic limit (#4634). Clause text
-        not checked against the licensed copy.
+        the resistance below the transition/elastic limit (#4634). Clause conformity
+        is assumed. The 2018 dispatch label retains the 2008 model.
         """
         t = self.t if t is None else t
         smys = self.cfg[self.pipe_flag]["Material"]["SMYS"]
@@ -813,6 +821,8 @@ class VonMises_Pipe:
         diff = 4 * t * (od - t)  # OD² - bore²
         area = math.pi / 4 * diff
         inertia = math.pi / 64 * diff * (od**2 + bore**2)
+        # Assumed RP 16Q model inherited from main. The bending fibre
+        # is at mean radius (OD - t)/2. Licensed confirmation is pending.
         bending = self.M * (od - t) / (2 * inertia)
         transverse = math.sqrt(3) * od * bore / diff
         if self.loads["AxialForce"] is None:

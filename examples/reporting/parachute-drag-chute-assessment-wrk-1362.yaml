@@ -117,7 +117,8 @@ methodology:
 
     The NHRA Heritage Series requires dual chutes from 200 MPH. Cases 1 and 2
     are single-canopy comparisons only. The Stroud chart supplies model regions
-    by weight and speed. All calculations use unrounded speeds and areas.
+    by weight and speed. Exact coordinates and priority on shared edges are
+    assumed. Confirm the model with Stroud before use. All calculations use unrounded speeds and areas.
   standard: "NHRA Safety Rules; Stroud Safety Drag Chute Sizing Chart (2013)"
   equations:
     - id: 1
@@ -293,12 +294,12 @@ outputs:
     symbol: "-"
     value: "Dual — 430-30 Pro-Mod"
     unit: "-"
-    source: "Stroud sizing chart"
+    source: "Stroud sizing chart with assumed boundaries and tie order"
   - name: "Stroud Recommendation (250 MPH)"
     symbol: "-"
     value: "Dual — no chart model (chart region ends at 3,286 lbs)"
     unit: "-"
-    source: "Stroud sizing chart"
+    source: "Stroud sizing chart with assumed boundaries and tie order"
 
 sensitivity:
   - parameter: "Cd range (±20%)"
