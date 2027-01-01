@@ -16,6 +16,7 @@ from digitalmodel.hydrodynamics.seakeeping import (
     significant_amplitude,
     spectral_moments,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.envelope_numerics import (
     MAX_EXTRAPOLATED_ENERGY,
