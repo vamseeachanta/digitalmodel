@@ -59,7 +59,7 @@
   "b31g_safety_factor": 1.39,
   "ratio_tol": 0.02
  },
- "total_cells": 636726,
+ "total_cells": 630936,
  "base_grid": {
   "axes": {
    "d_t": 27,
@@ -94,42 +94,15 @@
   "refine_passes": 0,
   "refine_capped": false,
   "invariants": 78,
-  "violations": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 6624
-  },
-  "violating_cells": 6624,
-  "regions": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
-    "count": 6624,
-    "cells": 6624,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   }
-  },
-  "build_seconds": 19.186630268999977
+  "violations": {},
+  "violating_cells": 0,
+  "regions": {},
+  "build_seconds": 9.05560209399846
  },
  "full_table": {
   "axes": {
-   "d_t": 56,
-   "L_ratio": 37,
+   "d_t": 57,
+   "L_ratio": 36,
    "D_t": 12,
    "D_in": 3,
    "smys_psi": 8
@@ -156,51 +129,24 @@
     80000.0
    ]
   },
-  "cells": 596736,
+  "cells": 590976,
   "refine_passes": 2,
   "refine_capped": true,
   "invariants": 78,
-  "violations": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 10656
-  },
-  "violating_cells": 10656,
-  "regions": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
-    "count": 10656,
-    "cells": 10656,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     5.0,
-     150.0
-    ],
-    "D_in": [
-     4.5,
-     48.0
-    ],
-    "smys_psi": [
-     42000.0,
-     80000.0
-    ]
-   }
-  },
-  "build_seconds": 88.27278044299999,
+  "violations": {},
+  "violating_cells": 0,
+  "regions": {},
+  "build_seconds": 46.309222600000794,
   "file_bytes": {
-   "csv": 243218863,
-   "meta": 3641,
-   "parquet": 12065522
+   "csv": 240343119,
+   "meta": 3630,
+   "parquet": 11913431
   }
  },
  "ratio_table": {
   "axes": {
-   "d_t": 215,
-   "L_ratio": 186,
+   "d_t": 222,
+   "L_ratio": 180,
    "D_t": 1,
    "D_in": 1,
    "smys_psi": 1
@@ -227,88 +173,58 @@
     65000.0
    ]
   },
-  "cells": 39990,
+  "cells": 39960,
   "refine_passes": 4,
   "refine_capped": true,
   "invariants": 78,
-  "violations": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": 186
-  },
-  "violating_cells": 186,
-  "regions": {
-   "through-wall defect gives zero or a refusal: dnvb_cap_psi": {
-    "count": 186,
-    "cells": 186,
-    "d_t": [
-     1.0,
-     1.0
-    ],
-    "L_ratio": [
-     0.05,
-     50.0
-    ],
-    "D_t": [
-     20.0,
-     20.0
-    ],
-    "D_in": [
-     24.0,
-     24.0
-    ],
-    "smys_psi": [
-     65000.0,
-     65000.0
-    ]
-   }
-  },
-  "build_seconds": 5.977233323999997,
+  "violations": {},
+  "violating_cells": 0,
+  "regions": {},
+  "build_seconds": 3.022266148007475,
   "file_bytes": {
-   "csv": 16448105,
-   "meta": 9703,
-   "parquet": 3143983
+   "csv": 16410001,
+   "meta": 9639,
+   "parquet": 3094660
   }
  },
  "through_wall": {
   "b31g_pf_psi": {
-   "cells_at_d_eq_t": 10656,
+   "cells_at_d_eq_t": 10368,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "mb31g_pf_psi": {
-   "cells_at_d_eq_t": 10656,
+   "cells_at_d_eq_t": 10368,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "dnvb_cap_psi": {
-   "cells_at_d_eq_t": 10656,
-   "positive_cells": 10656,
-   "max_fraction_of_intact": 0.7210389464765695,
-   "min_fraction_of_intact": 0.0010371959308685787,
-   "z_range_positive": [
-    0.0025,
-    2500.0000000000005
-   ]
+   "cells_at_d_eq_t": 10368,
+   "positive_cells": 0,
+   "max_fraction_of_intact": 0.0,
+   "min_fraction_of_intact": 0.0,
+   "z_range_positive": null
   },
   "dnva_low_psi": {
-   "cells_at_d_eq_t": 10656,
+   "cells_at_d_eq_t": 10368,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "dnva_normal_psi": {
-   "cells_at_d_eq_t": 10656,
+   "cells_at_d_eq_t": 10368,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
    "z_range_positive": null
   },
   "dnva_high_psi": {
-   "cells_at_d_eq_t": 10656,
+   "cells_at_d_eq_t": 10368,
    "positive_cells": 0,
    "max_fraction_of_intact": 0.0,
    "min_fraction_of_intact": 0.0,
@@ -434,7 +350,7 @@
    "b31g_intact_psi": 2860.0,
    "mb31g_pf_psi": 0.0,
    "mb31g_intact_psi": 3000.0,
-   "dnvb_cap_psi": 9.525424352199368,
+   "dnvb_cap_psi": 0.0,
    "dnvb_intact_psi": 3167.3469387755104,
    "dnvb_Q": 1.4966629547095767,
    "dnva_low_psi": 0.0,
@@ -472,8 +388,8 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 173.28350799999725,
-  "direct_cell_us": 69.00135749998526,
+  "lookup_us": 101.70189249765826,
+  "direct_cell_us": 41.14938199927565,
   "full_table_rel_error": {
    "b31g_pf_psi": {
     "points": 1948,
@@ -489,7 +405,7 @@
    },
    "dnvb_cap_psi": {
     "points": 1948,
-    "median": 0.019946139055732948,
+    "median": 0.01992557718467669,
     "p99": 0.06003122306919728,
     "max": 0.06279594852350812
    },
@@ -502,27 +418,27 @@
   },
   "ratio_table_rel_error": {
    "b31g_rsf": {
-    "points": 1987,
-    "median": 3.8626260945306967e-07,
-    "p99": 7.863156971255059e-05,
+    "points": 1978,
+    "median": 4.209505986008111e-07,
+    "p99": 7.80755312872472e-05,
     "max": 0.0001412142622574386
    },
    "mb31g_rsf": {
-    "points": 1987,
-    "median": 3.010093360122923e-06,
+    "points": 1978,
+    "median": 3.3009989656163086e-06,
     "p99": 0.00014118141645336202,
     "max": 0.00022090712349265296
    },
    "dnvb_rsf": {
-    "points": 1987,
-    "median": 3.5307405840123707e-06,
+    "points": 1978,
+    "median": 3.7925740724586987e-06,
     "p99": 0.0001540287903574189,
     "max": 0.0003385943053921814
    },
    "dnva_normal_ratio": {
-    "points": 1731,
-    "median": 9.018615982236966e-06,
-    "p99": 0.00048038376100123514,
+    "points": 1722,
+    "median": 9.147640738782492e-06,
+    "p99": 0.0004662800268122602,
     "max": 0.021744847313410864
    }
   }

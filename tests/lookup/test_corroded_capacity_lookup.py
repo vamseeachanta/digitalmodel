@@ -1,11 +1,7 @@
 """Corroded-pipe remaining-strength lookup table (pilot P14, module 27).
 
-The small grids below run in a few seconds. On main the only invariant break
-is at a through-wall defect (d = t): DNV-RP-F101 Part B returns a positive
-capacity (issue #6035, d/t clamped at 0.999). The tests check that every break
-has that cause, not that the break exists, so they stay green after the module
-fix. Original and Modified B31G return 0 at d = t since #6571 (issue #6406), and
-a positive B31G pressure there fails the tests.
+The small grids below run in a few seconds. Through-wall defects (d = t)
+must give zero pressure in all four methods on these grids.
 """
 
 from __future__ import annotations
@@ -38,6 +34,8 @@ HAND = [
     # 829.0762 (Modified B31G) and 1412.9737 (B31G) here.
     ((1.0, 2.0, 50.0, 24.0, 65_000.0), "mb31g_pf_psi", 0.0),
     ((1.0, 2.0, 50.0, 24.0, 65_000.0), "b31g_pf_psi", 0.0),
+    # Part B (#6035): Q = sqrt(1 + 0.31 × 4) > 1, so (1 - 1)/(1 - 1/Q) = 0.
+    ((1.0, 2.0, 50.0, 24.0, 65_000.0), "dnvb_cap_psi", 0.0),
 ]
 
 
