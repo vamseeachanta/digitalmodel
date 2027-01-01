@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
@@ -110,9 +111,9 @@ def _marin_product(factors: Mapping[str, float] | None) -> tuple[float, dict]:
             raise ValueError(
                 f"surface_and_size_factors: unknown factor {key!r}; use {', '.join(_MARIN_KEYS)}"
             )
-        v = _finite(f"surface_and_size_factors[{key!r}]", raw, positive=True)
-        if v > 1.0:
-            raise ValueError(f"surface_and_size_factors[{key!r}] must be in (0, 1]")
+        v = validate.in_range(
+            f"surface_and_size_factors[{key!r}]", raw, 0.0, 1.0, low_inclusive=False
+        )
         used[key] = v
         product *= v
     return product, used
@@ -160,26 +161,39 @@ def fatigue_margin_screen(
         q in [0, 1]; 1 (the default) takes Kf = Kt.
     fatigue_strength_fraction:
         f, the fraction of Sut reached at 1e3 cycles. Shigley states 0.9 for
-        Sut below about 490 MPa (70 kpsi) and gives Fig. 6-18 above that; the
-        caller should set f from that figure for stronger steels.
+        Sut below 70 kpsi (483 MPa); above that, f is read from Shigley's
+        f-versus-Sut figure, Ch. 6 (figure number not cited: it depends on the
+        edition and was not checked against the 10th ed. text). The caller
+        should set f from that figure for stronger steels.
+
+    Accepted input domain (checked with :mod:`digitalmodel.common.validate`):
+    each numeric input is a Python or NumPy real scalar (NumPy integers
+    included). Booleans, NumPy booleans, masked values, None (except for
+    ``yield_strength_mpa``), timedelta, datetime, complex values and text are
+    refused with TypeError; NaN and infinities with ValueError.
+    stress_amplitude_mpa, ultimate_strength_mpa, endurance_limit_mpa, cycles
+    and yield_strength_mpa (or None) are positive; mean_stress_mpa is finite;
+    kt is finite and >= 1; notch_sensitivity is in [0, 1];
+    fatigue_strength_fraction and each Marin factor are in (0, 1].
+    surface_and_size_factors is None or a mapping with keys from ka, kb, kc,
+    kd, ke and kf; an absent key is taken as 1.
     """
-    sa_nom = _finite("stress_amplitude_mpa", stress_amplitude_mpa, nonneg=True)
-    sm_nom = _finite("mean_stress_mpa", mean_stress_mpa)
-    sut = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
-    se_prime = _finite("endurance_limit_mpa", endurance_limit_mpa, positive=True)
-    kt_v = _finite("kt", kt)
+    sa_nom = validate.positive("stress_amplitude_mpa", stress_amplitude_mpa)
+    sm_nom = validate.finite("mean_stress_mpa", mean_stress_mpa)
+    sut = validate.positive("ultimate_strength_mpa", ultimate_strength_mpa)
+    se_prime = validate.positive("endurance_limit_mpa", endurance_limit_mpa)
+    kt_v = validate.finite("kt", kt)
     if kt_v < 1.0:
         raise ValueError("kt must be >= 1")
-    q = _finite("notch_sensitivity", notch_sensitivity)
-    if not 0.0 <= q <= 1.0:
-        raise ValueError("notch_sensitivity must be in [0, 1]")
-    n_req = _finite("cycles", cycles, positive=True)
-    f = _finite("fatigue_strength_fraction", fatigue_strength_fraction, positive=True)
-    if f > 1.0:
-        raise ValueError("fatigue_strength_fraction must be in (0, 1]")
+    q = validate.in_range("notch_sensitivity", notch_sensitivity, 0.0, 1.0)
+    n_req = validate.positive("cycles", cycles)
+    f = validate.in_range(
+        "fatigue_strength_fraction", fatigue_strength_fraction, 0.0, 1.0,
+        low_inclusive=False,
+    )
     sy = None
     if yield_strength_mpa is not None:
-        sy = _finite("yield_strength_mpa", yield_strength_mpa, positive=True)
+        sy = validate.positive("yield_strength_mpa", yield_strength_mpa)
         if sy > sut:
             raise ValueError("yield_strength_mpa must not exceed ultimate_strength_mpa")
     marin, marin_used = _marin_product(surface_and_size_factors)
