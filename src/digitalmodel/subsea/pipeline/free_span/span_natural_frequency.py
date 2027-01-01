@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate
+
 from .models import (
     BoundaryConditionF105,
     NaturalFrequencyResult,
@@ -80,28 +82,36 @@ def _validate_finite(name: str, value: float, *, minimum: float | None = None,
 
 
 def _validate_span_input(inp: PipeSpanInput) -> None:
-    """Validate quantities consumed by frequency, onset and Level-1 checks."""
+    """Check the finite real scalars used by the span calculations.
+
+    Dimensions, modulus, steel and water densities and factors are positive.
+    Contents density, coating mass, concrete stiffening, speeds, gap, sag and
+    damping are non-negative. Axial force is signed. The coated diameter and
+    wave speed may be omitted. Supports must be a BoundaryConditionF105.
+    """
     if not isinstance(inp, PipeSpanInput):
         raise ValueError("inp must be a PipeSpanInput")
-    for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
-                 "steel_density_kgm3", "water_density_kgm3", "gamma_k",
-                 "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF",
-                 "stress_concentration_factor", "gamma_s"):
-        _validate_finite(name, getattr(inp, name), strictly_positive=True)
+    try:
+        for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
+                     "steel_density_kgm3", "water_density_kgm3", "gamma_k",
+                     "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF",
+                     "stress_concentration_factor", "gamma_s"):
+            validate.positive(name, getattr(inp, name))
+        for name in ("content_density_kgm3", "current_velocity_ms", "seabed_gap_m",
+                     "sag_m", "structural_damping", "hydrodynamic_damping",
+                     "coating_mass_kgm", "concrete_stiffness_factor"):
+            validate.non_negative(name, getattr(inp, name))
+        if inp.wave_velocity_ms is not None:
+            validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+        if inp.hydrodynamic_od_m is not None:
+            validate.positive("hydrodynamic_od_m", inp.hydrodynamic_od_m)
+        validate.finite("effective_axial_force_N", inp.effective_axial_force_N)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if 2.0 * inp.wt_m >= inp.od_m:
         raise ValueError("wt_m must be less than od_m / 2")
-    _validate_finite("coating_mass_kgm", inp.coating_mass_kgm, minimum=0.0)
-    _validate_finite("concrete_stiffness_factor", inp.concrete_stiffness_factor, minimum=0.0)
-    if inp.hydrodynamic_od_m is not None:
-        _validate_finite("hydrodynamic_od_m", inp.hydrodynamic_od_m, strictly_positive=True)
-        if inp.hydrodynamic_od_m < inp.od_m:
-            raise ValueError("hydrodynamic_od_m must not be less than od_m")
-    for name in ("content_density_kgm3", "current_velocity_ms", "seabed_gap_m",
-                 "sag_m", "structural_damping", "hydrodynamic_damping"):
-        _validate_finite(name, getattr(inp, name), minimum=0.0)
-    if inp.wave_velocity_ms is not None:
-        _validate_finite("wave_velocity_ms", inp.wave_velocity_ms, minimum=0.0)
-    _validate_finite("effective_axial_force_N", inp.effective_axial_force_N)
+    if hydrodynamic_diameter(inp) < inp.od_m:
+        raise ValueError("hydrodynamic_od_m must not be less than od_m")
     if not isinstance(inp.bc, BoundaryConditionF105):
         raise ValueError("bc must be a BoundaryConditionF105")
 

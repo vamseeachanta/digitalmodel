@@ -148,7 +148,7 @@ def test_screen_follows_changed_input():
     # In-line demand .8 x 1.1 / .3 x (1 - 12/75) = 2.464 Hz exceeds 2.30965 Hz.
     assert not screen.meets_frequency_screens()
     inp.span_length_m = True
-    with pytest.raises(TypeError, match="span_length_m"):
+    with pytest.raises(ValueError, match="span_length_m"):
         screen.meets_frequency_screens()
 
 
@@ -193,3 +193,121 @@ def test_changed_flow_rejects_invalid_values(field, invalid):
     setattr(inp, field, invalid)
     with pytest.raises((TypeError, ValueError), match=field):
         _ = screen.wave_fatigue_check_required
+
+
+@pytest.mark.parametrize("field", [
+    "content_density_kgm3", "coating_mass_kgm", "steel_density_kgm3",
+    "water_density_kgm3", "e_modulus_pa", "wt_m",
+])
+def test_limits_recheck_missing_material(field):
+    inp = PipeSpanInput(.30, .015, np.int32(20), current_velocity_ms=.8)
+    screen = SpanAllowableLength(inp, np.int32(1000))
+    # First root of 394.122261314 / L² = .8 * 1.1 / .30 * (1 - L/75).
+    assert screen.max_span_m() == pytest.approx(12.720130242, abs=1e-9)
+    setattr(inp, field, math.nan)
+    with pytest.raises(ValueError, match=field):
+        screen.max_span_m()
+    with pytest.raises(ValueError, match=field):
+        screen.limits()
+
+
+@pytest.mark.parametrize("field,derived", [("e_modulus_pa", "EI"), ("steel_density_kgm3", "m_e")])
+def test_limits_reject_overflow_before_no_flow_shortcut(field, derived):
+    inp = PipeSpanInput(4., .25, 20, current_velocity_ms=0)
+    screen = SpanAllowableLength(inp, 0)
+    assert math.isinf(screen.max_span_m())
+    # Both the steel area and its second moment exceed one in SI units.
+    setattr(inp, field, 1e308)
+    with pytest.raises(ValueError, match=derived):
+        screen.limits()
+    with pytest.raises(ValueError, match=derived):
+        screen.meets_frequency_screens()
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(True), np.ma.masked, np.ma.masked_all((3, 1)), None,
+    np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad",
+])
+def test_limits_reject_non_real_input_even_with_supplied_properties(invalid):
+    inp = pipe()
+    screen = SpanAllowableLength(inp, 1000, EI=28e6, m_e=230)
+    inp.content_density_kgm3 = invalid
+    with pytest.raises(ValueError, match="content_density_kgm3"):
+        screen.limits()
+
+
+def test_allowable_rejects_boolean_weight():
+    with pytest.raises(ValueError, match="submerged_weight_N_m"):
+        SpanAllowableLength(pipe(), np.bool_(True))
+
+
+@pytest.mark.parametrize("length,current,pair", [
+    (80, .05, (0., .12)),  # In-line demand is negative at L > 250 D.
+    (20, .8, (math.inf, 1.6)),
+    (20, .8, (.1, 0.)),  # Check both modes even if in-line already fails.
+])
+def test_invalid_external_modes_cannot_pass(length, current, pair):
+    inp = PipeSpanInput(.30, .015, length, current_velocity_ms=current)
+    with pytest.raises(ValueError, match="frequencies"):
+        SpanAllowableLength(inp, 1000, external_frequencies=pair).meets_frequency_screens()
+
+
+@pytest.mark.parametrize("pair", [
+    (), (1,), (1, 2, 3), [[1], [2]], np.ma.masked_all((2, 1)),
+    np.ma.array([1., 2.], mask=[False, True]), (None, 1.), (1., math.nan),
+    (-1., 2.), (2., math.inf), (True, 2.), (2., np.bool_(True)),
+    (np.timedelta64(1, "s"), 1), (1, np.datetime64("2000-01-01")),
+    (1j, 2.), (1., "bad"), ("1", "2"),
+])
+def test_external_modes_require_two_positive_reals(pair):
+    with pytest.raises(ValueError, match="frequencies"):
+        SpanAllowableLength(pipe(), 1000, external_frequencies=pair)
+
+
+def test_external_modes_keep_the_original_pair_and_length():
+    inp = PipeSpanInput(.30, .015, np.int32(20), current_velocity_ms=.8)
+    modes = np.array([4, 2], dtype=np.int32)
+    screen = SpanAllowableLength(inp, 1000, external_frequencies=modes)
+    modes[:] = 0
+    # At 20 m both modes exceed demand after division by 1.4.
+    assert screen.meets_frequency_screens()
+    inp.span_length_m = np.int32(40)
+    # Doubling the span quarters both frequencies. Cross-flow governs at
+    # 20 * sqrt((2 / 1.4) / (.8 * 1.2 / (3 * .30))).
+    assert not screen.meets_frequency_screens()
+    limit = 20 * math.sqrt((2 / 1.4) / (.8 * 1.2 / (3 * .30)))
+    assert screen.max_span_m() == pytest.approx(limit)
+
+
+def test_limits_refuse_overflow_in_stiffened_section():
+    inp = pipe()
+    screen = SpanAllowableLength(inp, 1000)
+    inp.concrete_stiffness_factor = 1e308
+    with pytest.raises(ValueError, match="EI"):
+        screen.limits()
+    with pytest.raises(ValueError, match="EI"):
+        screen.meets_frequency_screens()
+
+
+def test_limits_int32_compression_keeps_euler_limit():
+    inp = pipe(current_velocity_ms=0)
+    screen = SpanAllowableLength(inp, 1000)
+    inp.effective_axial_force_N = np.int32(-(2**31))
+    # Pinned Euler load P = pi² EI/L². Negating in int32 wraps back to -2**31.
+    ei = 207e9 * math.pi / 64 * (.30**4 - .27**4)
+    assert screen.max_span_m() == pytest.approx(math.pi * math.sqrt(ei / 2**31))
+
+
+@pytest.mark.parametrize("length,mode", [(True, 0), (20, np.bool_(True)), (20, 0.5), (math.nan, 1)])
+def test_trial_frequency_requires_a_positive_length_and_valid_mode(length, mode):
+    screen = SpanAllowableLength(pipe(), 1000)
+    with pytest.raises((TypeError, ValueError), match="length|mode"):
+        screen._frequency(length, mode)
+
+
+def test_external_scaling_cannot_return_an_infinite_frequency():
+    inp = pipe()
+    screen = SpanAllowableLength(inp, 1000, external_frequencies=(1e308, 1e308))
+    inp.span_length_m = 15  # Scaling the 30 m modes by four would overflow.
+    with pytest.raises(ValueError, match="frequency"):
+        screen.meets_frequency_screens()

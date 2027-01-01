@@ -48988,23 +48988,23 @@ rejected_candidates:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/subsea/pipeline/free_span/__init__.py
+- path: src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py
   symbol: _validate_frequencies
-  line: 58
+  line: 187
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py
   symbol: _validate_finite
-  line: 69
+  line: 66
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py
   symbol: _validate_span_input
-  line: 87
+  line: 84
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -57901,14 +57901,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/__init__.py
   symbol: FreespanVIVFatigue.resolved_input
-  line: 259
+  line: 243
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/__init__.py
   symbol: FreespanVIVFatigue._resolve_wave_input
-  line: 263
+  line: 247
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -61478,14 +61478,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py
   symbol: _in_line_demand
-  line: 100
+  line: 101
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py
   symbol: _cross_flow_demand
-  line: 105
+  line: 106
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
