@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H12 of the report, section 5,
+Expected values are the hand calculations H1 to H13 of the report, section 5,
 never builder output.
 """
 import copy
@@ -61,6 +61,34 @@ def assert_hand_values(data):
     assert_rig_values(data)
     assert_swab_surge_values(data)
     assert_cementing_values(data)
+    assert_pore_values(data)
+
+
+def assert_pore_values(case):
+    # H13: Eaton (1975) and Bowers (1995) pore pressure at one depth, assumed inputs.
+    sv, pn = 19.0, 8.6
+    eaton_r = sv - (sv - pn) * (0.5 / 1.0) ** 1.2  # resistivity: (R_obs / R_n)^1.2
+    eaton_s = sv - (sv - pn) * (100.0 / 125.0) ** 3  # sonic: (dt_n / dt_obs)^3
+    sigma_e = ((9000.0 - 5000.0) / 9.0) ** (1 / 0.75)  # V = V0 + A sigma^B, psi
+    bowers = (G * sv * 10000.0 - sigma_e) / (G * 10000.0)
+    assert case["pp_eaton_resistivity_ppg"] == pytest.approx(eaton_r, **EXACT)
+    assert case["pp_eaton_sonic_ppg"] == pytest.approx(eaton_s, **EXACT)
+    assert case["pp_bowers_sigma_e_psi"] == pytest.approx(sigma_e, **EXACT)
+    assert case["pp_bowers_ppg"] == pytest.approx(bowers, **EXACT)
+    assert round(eaton_r, 6) == 14.473137 and round(eaton_s, 4) == 13.6752
+    assert round(sigma_e, 3) == 3391.746 and round(bowers, 6) == 12.477412
+    values = [eaton_r, eaton_s, bowers]
+    mean = sum(values) / 3
+    between = math.sqrt(sum((v - mean) ** 2 for v in values) / 3)
+    assert case["pp_p50_ppg"] == pytest.approx(mean, **EXACT)
+    assert case["pp_between_sigma_ppg"] == pytest.approx(between, **EXACT)
+    assert case["pp_sigma_ppg"] == pytest.approx(math.hypot(between, 0.5), **EXACT)
+    # At or below V0 there is no skeleton stress: pore pressure equals the overburden.
+    assert case["pp_bowers_below_v0_ppg"] == pytest.approx(sv, **EXACT)
+    # F10 (open): above the loading curve's range the pore pressure goes negative.
+    f10 = (G * sv * 10000.0 - ((20000.0 - 5000.0) / 9.0) ** (1 / 0.75)) / (G * 10000.0)
+    assert f10 < 0
+    assert case["f10_bowers_fast_ppg"] == pytest.approx(f10, **EXACT)
 
 
 def assert_cementing_values(case):
@@ -140,9 +168,10 @@ def assert_swab_surge_values(case):
     assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
     assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
     # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
-    # a = 4400 ft/s (assumed), over the TD column. Exact SI factors: 1 lb =
-    # 0.45359237 kg, 1 US gal = 3.785411784 L, 1 ft = 0.3048 m, 1 in = 0.0254 m,
-    # g = 9.80665 m/s^2 (NIST SP 811 (2008), App. B.8).
+    # a = 4400 ft/s (assumed), over the TD column. NIST SP 811 (2008), App. B.8
+    # for 1 lb = 0.45359237 kg, 1 ft = 0.3048 m, 1 in = 0.0254 m and g = 9.80665 m/s^2.
+    # NIST Handbook 44 (2024), Appendix C, p. C-18 for the exact US gallon.
+    assert 231 * 0.0254**3 == pytest.approx(3.785411784e-3, rel=1e-12)
     psi = 0.45359237 * 9.80665 / 0.0254**2
     rho = MW * 0.45359237 / 3.785411784e-3
     dv = 90.0 * (0.45 + 25 / 47.25) * 0.3048 / 60
@@ -259,7 +288,7 @@ def test_delivered_results_match_hand_values():
 
 
 @pytest.mark.parametrize("error", [
-    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement"])
+    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement", "eaton"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -280,6 +309,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "cement":
             # Excess applied to the shoe track as well as the annulus.
             data["cem_total_slurry_bbl"] += 0.2 * data["cem_shoe_track_bbl"]
+        elif error == "eaton":
+            # Sonic ratio not inverted: (dt_obs / dt_n)^3.
+            data["pp_eaton_sonic_ppg"] = 19.0 - 10.4 * 1.25**3
         elif error == "rig":
             # A duplex-style double count of the swept volume.
             data["rig_volume_per_stroke_bbl"] *= 2
@@ -319,9 +351,11 @@ def test_rendered_hand_steps_match_independent_values():
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
         "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "3.785411784 L/US gal (NIST Handbook 44, 2024, Appendix C, p. C-18)",
         "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
         "= 166.483 bbl", "= 309.613 bbl", "= 17 000 ft", "= 14 945.455 psi",
         "margin of 1 677.922 psi", "= 390.026 psi",
+        "= 14.473137 ppg", "= 13.6752 ppg", "= 3 391.746 psi", "= 12.477412 ppg",
     ):
         assert text in section, text
 

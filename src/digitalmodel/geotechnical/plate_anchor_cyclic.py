@@ -14,7 +14,10 @@ Builds on the static resistance Rs of ``plate_anchors`` (Sec. 3.2.1-3.2.4).
 - Characteristic Ucy, Sec. 3.2.5.3: Eq. (3.19)
   Ucy = KOCR Ucy,Drammen [(Ucy0 / Ucy0,Drammen)(1 - x) + x], with x = (Td,mean / Td) Ucy,
   Eq. (3.18), iterated to a fixed point (Steps 1-5). Ucy0 is the clay's own mean
-  Ucy in purely two-way cyclic loading; it is an input, never a default.
+  Ucy in purely two-way cyclic loading; it is an input, never a default. Every root of
+  g(x) = x - (Td,mean / Td) Ucy(x) on [0, 1] is isolated first with interval bounds on g
+  and g'; Ucy is given only when exactly one root exists, because the RP gives no rule
+  to choose between several.
 - Design, Sec. 3.3: Rd = Rs Ucy / gamma_m, Eq. (3.20); Rd - Td >= 0, Eq. (3.21);
   minimum depth for one layer, Eq. (3.24). Td = TC,mean gamma_mean + TC,dyn gamma_dyn,
   Eq. (2.2). Partial factors from Table 3-1.
@@ -46,6 +49,15 @@ PARTIAL_FACTORS = {
 }
 _MAX_ITERATIONS = 500
 _TOLERANCE = 1e-13
+# Root isolation: boxes narrower than this that still may hold a root without a sign
+# of g' are not resolved (a tangent or near-double root); the box budget bounds the work.
+_MIN_BOX_WIDTH = 1e-12
+_MAX_BOXES = 50_000
+# Outward pad on every interval bound of g and g' (|g| <= about 2 on the domain, so
+# floating-point error is below 1e-14).
+_PAD = 1e-12
+# a0 = Ucy0,Drammen of Eq. (3.12) is positive only for ln Neqv < 1.2415 / 0.1401.
+NEQV_MAX = math.exp(DRAMMEN_COEFFICIENTS[0][1] / -DRAMMEN_COEFFICIENTS[0][0])
 
 
 def _at_least_one(name: str, value: float) -> float:
@@ -103,6 +115,137 @@ def cyclic_loading_factor(neqv: float, tau_ratio: float, *, ucy0: float, ocr: fl
     return ocr_adjustment_factor(ocr, x) * ucy_drammen(neqv, x) * ((u0 / a0) * (1.0 - x) + x)
 
 
+def _imul(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
+    products = (a[0] * b[0], a[0] * b[1], a[1] * b[0], a[1] * b[1])
+    return min(products), max(products)
+
+
+def _iadd(*terms: tuple[float, float]) -> tuple[float, float]:
+    return sum(t[0] for t in terms), sum(t[1] for t in terms)
+
+
+def _iscale(k: float, a: tuple[float, float]) -> tuple[float, float]:
+    return (k * a[0], k * a[1]) if k >= 0.0 else (k * a[1], k * a[0])
+
+
+def _pad(a: tuple[float, float]) -> tuple[float, float]:
+    eps = _PAD * (1.0 + max(abs(a[0]), abs(a[1])))
+    return a[0] - eps, a[1] + eps
+
+
+def _g_bounds(low: float, high: float, ratio: float, coefficients: tuple[float, ...],
+              c: float, m: float) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Enclosures of g and g' on [low, high] within [0, 1] (all terms of Eq. (3.19))."""
+    a0, a1, a2, a3 = coefficients
+    x = (low, high)
+    x2 = (low * low, high * high)
+    x3 = (low ** 3, high ** 3)
+    ud = _iadd((a0, a0), _iscale(a1, x), _iscale(a2, x2), _iscale(a3, x3))
+    dud = _iadd((a1, a1), _iscale(2.0 * a2, x), _iscale(3.0 * a3, x2))
+    lin = _iadd((c, c), _iscale(1.0 - c, x))
+    # A and B of Eq. (3.16) both fall with x; arctan rises with A (m = OCR - 1 >= 0).
+    a = (0.359 * math.exp(-0.543 * high), 0.359 * math.exp(-0.543 * low))
+    d = (1.0 + 1.496 * (1.0 - high), 1.0 + 1.496 * (1.0 - low))
+    b = (0.429 * math.log(d[0]), 0.429 * math.log(d[1]))
+    t = (math.atan(a[0] * m), math.atan(a[1] * m))
+    k = _iadd((1.0, 1.0), _iscale(-2.0 / math.pi, _imul(b, t)))
+    db = _iscale(-0.429 * 1.496, (1.0 / d[1], 1.0 / d[0]))
+    da = _iscale(-0.543, a)
+    inv = (1.0 / (1.0 + (a[1] * m) ** 2), 1.0 / (1.0 + (a[0] * m) ** 2))
+    dt = _iscale(m, _imul(da, inv))
+    dk = _iscale(-2.0 / math.pi, _iadd(_imul(db, t), _imul(b, dt)))
+    u = _imul(_imul(k, ud), lin)
+    du = _iadd(_imul(_imul(dk, ud), lin), _imul(_imul(k, dud), lin),
+               _iscale(1.0 - c, _imul(k, ud)))
+    g = _iadd(x, _iscale(-ratio, u))
+    dg = _iadd((1.0, 1.0), _iscale(-ratio, du))
+    return _pad(g), _pad(dg)
+
+
+def cyclic_loading_factor_roots(
+    *, design_mean_tension_kn: float, design_tension_kn: float, neqv: float, ucy0: float,
+    ocr: float = 1.0,
+) -> list[float]:
+    """Every tau_a / su,D in [0, 1] that solves Eqs. (3.18)-(3.19), in ascending order.
+
+    Roots of g(x) = x - (Td,mean / Td) Ucy(x) are isolated by splitting [0, 1] into boxes:
+    a box is dropped when the interval bound of g excludes 0, and holds at most one root
+    when the bound of g' excludes 0 (the root then exists if g changes sign or is 0 at an
+    end). Domain: 0 <= Td,mean <= Td, Td > 0 (kN); 1 <= Neqv < NEQV_MAX (about 7,051,
+    where Ucy0,Drammen = a0 of Eq. (3.12) reaches 0); Ucy0 > 0; OCR >= 1.
+    Raises ValueError when a box narrower than 1e-12 may hold a root and g' has no sign
+    there (a tangent or near-double root), or the box budget runs out: the count of
+    roots, and so Ucy, is then not established.
+    """
+    td = positive("design_tension_kn", design_tension_kn)
+    td_mean = non_negative("design_mean_tension_kn", design_mean_tension_kn)
+    if td_mean > td:
+        raise ValueError(f"design_mean_tension_kn {td_mean} must not exceed design_tension_kn {td}")
+    neqv_value = _neqv(neqv)
+    if neqv_value >= NEQV_MAX:
+        raise ValueError(f"neqv must be below {NEQV_MAX:.1f}, where Ucy0,Drammen of "
+                         f"Eq. (3.12) reaches 0, got {neqv_value!r}")
+    u0 = positive("ucy0", ucy0)
+    ocr_value = _at_least_one("ocr", ocr)
+    ratio = td_mean / td
+    coefficients = drammen_coefficients(neqv_value)
+    c, m = u0 / coefficients[0], ocr_value - 1.0
+
+    def g(x: float) -> float:
+        return x - ratio * cyclic_loading_factor(neqv_value, x, ucy0=u0, ocr=ocr_value)
+
+    brackets: list[tuple[float, float]] = []
+    stack, boxes = [(0.0, 1.0)], 0
+    while stack:
+        low, high = stack.pop()
+        boxes += 1
+        if boxes > _MAX_BOXES:
+            raise ValueError("the roots of Eqs. (3.18)-(3.19) in [0, 1] were not isolated within "
+                             f"{_MAX_BOXES} boxes: their number, and Ucy, is not established")
+        g_box, dg_box = _g_bounds(low, high, ratio, coefficients, c, m)
+        if g_box[0] > 0.0 or g_box[1] < 0.0:
+            continue
+        if dg_box[0] > 0.0 or dg_box[1] < 0.0:
+            g_low, g_high = g(low), g(high)
+            if min(g_low, g_high) <= 0.0 <= max(g_low, g_high):
+                brackets.append((low, high))
+            continue
+        if high - low < _MIN_BOX_WIDTH:
+            raise ValueError(f"near tau_a / su,D = {low:.9f}, g(x) = x - (Td,mean / Td) Ucy(x) "
+                             "may touch 0 without crossing (a tangent or near-double root): "
+                             "the number of roots of Eqs. (3.18)-(3.19) in [0, 1], and Ucy, "
+                             "is not established")
+        mid = 0.5 * (low + high)
+        stack.extend(((mid, high), (low, mid)))
+    brackets.sort()
+    merged: list[tuple[float, float]] = []
+    for low, high in brackets:
+        # A root exactly on a shared box edge is found from both sides: count it once.
+        if merged and merged[-1][1] == low and g(low) == 0.0:
+            merged[-1] = (merged[-1][0], high)
+        else:
+            merged.append((low, high))
+    roots = []
+    for low, high in merged:
+        g_low = g(low)
+        if g_low == 0.0:
+            roots.append(low)
+            continue
+        if g(high) == 0.0:
+            roots.append(high)
+            continue
+        for _ in range(200):
+            mid = 0.5 * (low + high)
+            if mid in (low, high):
+                break
+            if (g(mid) < 0.0) == (g_low < 0.0):
+                low = mid
+            else:
+                high = mid
+        roots.append(0.5 * (low + high))
+    return roots
+
+
 @dataclass(frozen=True)
 class CyclicLoadingFactor:
     """Characteristic Ucy at the fixed point of Eqs. (3.18) and (3.19)."""
@@ -114,6 +257,7 @@ class CyclicLoadingFactor:
     iterations: int
     notes: tuple[str, ...]
     solver: str = "fixed point (Sec. 3.2.5.3 Steps 1-5)"
+    uniqueness: str = ""
     locator: str = "Sec. 3.2.5.1 Eqs. (3.11)-(3.13), Sec. 3.2.5.2 Eq. (3.16), Sec. 3.2.5.3 Eqs. (3.18)-(3.19)"
     source: str = SOURCE
 
@@ -125,10 +269,12 @@ def characteristic_cyclic_loading_factor(
     """Characteristic Ucy by the iteration of Sec. 3.2.5.3, starting from Ucy = 1.
 
     Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
-    The fixed-point iteration of the RP is tried first; if a trial leaves [0, 1] or it
-    does not converge, a bisection on [0, 1] finds the root of x = (Td,mean / Td) Ucy(x).
-    Raises ValueError when no root lies in [0, 1] (Eq. (3.11) is fitted there only);
-    the result is then not established.
+    The roots of g(x) = x - (Td,mean / Td) Ucy(x) on [0, 1] (where Eq. (3.11) is fitted)
+    are isolated first by ``cyclic_loading_factor_roots``. Raises ValueError when [0, 1]
+    holds no root or more than one, or their number is not established: the RP gives no
+    rule to choose a root, and the result is then not established. With one root, the
+    fixed-point iteration of the RP is tried; if a trial leaves [0, 1] or it does not
+    converge, a bisection on [0, 1] finds that root. Domain: also Neqv < NEQV_MAX.
     """
     td = positive("design_tension_kn", design_tension_kn)
     td_mean = non_negative("design_mean_tension_kn", design_mean_tension_kn)
@@ -137,6 +283,16 @@ def characteristic_cyclic_loading_factor(
     neqv_value = _neqv(neqv)
     positive("ucy0", ucy0)
     ratio = td_mean / td
+    roots = cyclic_loading_factor_roots(
+        design_mean_tension_kn=td_mean, design_tension_kn=td, neqv=neqv_value, ucy0=ucy0, ocr=ocr)
+    if not roots:
+        raise ValueError("no tau_a / su,D in [0, 1] solves Eqs. (3.18)-(3.19): Ucy is not "
+                         "established")
+    if len(roots) > 1:
+        listed = ", ".join(f"{r:.6f}" for r in roots)
+        raise ValueError(f"[0, 1] holds more than one root of Eqs. (3.18)-(3.19) ({len(roots)} "
+                         f"at tau_a / su,D = {listed}); the RP gives no rule to choose a root "
+                         "and Ucy is not established")
 
     def ucy_at(x: float) -> float:
         return cyclic_loading_factor(neqv_value, x, ucy0=ucy0, ocr=ocr)
@@ -157,8 +313,12 @@ def characteristic_cyclic_loading_factor(
         solver = "bisection on [0, 1] after the fixed-point iteration left the range"
         low, high = 0.0, 1.0
         if high - ratio * ucy_at(high) < 0.0:
-            raise ValueError("no tau_a / su,D in [0, 1] satisfies Eqs. (3.18)-(3.19): Ucy is "
-                             "not established outside the fitted range of Eq. (3.11)")
+            # g(0) and g(1) share a sign: [0, 1] holds no root or an even number of roots
+            # (two found in #7320). The RP gives no rule for choosing one, so none is chosen.
+            raise ValueError("g(x) = x - (Td,mean / Td) Ucy(x) has the same sign at "
+                             "tau_a / su,D = 0 and 1, so [0, 1] holds no root or more than one "
+                             "of Eqs. (3.18)-(3.19); the RP gives no rule to choose a root and "
+                             "Ucy is not established")
         for iteration in range(iteration + 1, iteration + 201):
             mid = 0.5 * (low + high)
             if mid - ratio * ucy_at(mid) < 0.0:
@@ -172,6 +332,9 @@ def characteristic_cyclic_loading_factor(
     if x > 1.0 + 1e-12:
         raise ValueError(f"tau_a / su,D = {x:.6f} exceeds 1 at convergence: Ucy is not established")
     x = min(x, 1.0)
+    if abs(x - roots[0]) > 1e-9:
+        raise ValueError(f"the solve reached tau_a / su,D = {x:.9f}, not the unique root "
+                         f"{roots[0]:.9f}: Ucy is not established")
     notes = []
     if not (NEQV_PLOTTED[0] <= neqv_value <= NEQV_PLOTTED[1]):
         notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25)")
@@ -180,6 +343,7 @@ def characteristic_cyclic_loading_factor(
         ucy=ucy, tau_ratio=x, ucy_drammen=ucy_drammen(neqv_value, x),
         kocr=ocr_adjustment_factor(ocr, x), iterations=iteration, notes=tuple(notes),
         solver=solver,
+        uniqueness="unique root of Eqs. (3.18)-(3.19) in [0, 1] (interval bounds on g and g')",
     )
 
 

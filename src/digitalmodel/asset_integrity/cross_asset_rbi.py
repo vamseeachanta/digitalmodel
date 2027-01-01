@@ -304,7 +304,21 @@ def load_asset_register(
 
     df = pd.DataFrame(rows, columns=names)
     for column, values in numbers.items():
-        df[column] = pd.Series(values, index=df.index, dtype="float64")
+        # Keep float64 when its shortest decimal reproduces the CSV. Otherwise
+        # preserve the column's decimals for exact rating, time and cost checks.
+        exact = []
+        for asset, cell, value in zip(df["asset_id"], df[column], values, strict=True):
+            try:
+                number = Decimal(cell)
+            except ArithmeticError as exc:
+                raise ValueError(f"asset {asset!r}: invalid {column} {cell!r}") from exc
+            if value == 0 and not number.is_zero():
+                raise ValueError(f"asset {asset!r}: {column} underflows float64")
+            exact.append(number)
+        if any(n != Decimal(str(v)) for n, v in zip(exact, values, strict=True)):
+            df[column] = pd.Series(exact, index=df.index, dtype=object)
+        else:
+            df[column] = pd.Series(values, index=df.index, dtype="float64")
     df["consequence_class"] = pd.Series(classes, index=df.index, dtype=object)
     return df
 

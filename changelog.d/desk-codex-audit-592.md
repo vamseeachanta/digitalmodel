@@ -1,0 +1,1 @@
+- Structural calculations use the correct beam segment at each station, check the base plate footprint and account for corrosion in phase stress plots. Wall thickness reports reject invalid inputs and prevent passing verdicts above unity.

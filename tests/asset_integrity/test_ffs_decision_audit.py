@@ -7,7 +7,7 @@ import pytest
 
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.asset_integrity.assessment.ffs_decision import (
-    FFSDecision, Verdict, decide, reduced_mawp, remaining_life, scaled_limit,
+    DecisionBands, FFSDecision, Verdict, decide, reduced_mawp, remaining_life, scaled_limit,
 )
 from digitalmodel.units import Q_
 
@@ -122,3 +122,54 @@ def test_unevaluated_level_cannot_establish_a_pressure():
 def test_tagged_false_is_not_an_explicit_zero_corrosion_rate():
     with pytest.raises(TypeError, match="corrosion rate"):
         remaining_life(Q_(0.4, "inch"), Q_(0.2, "inch"), Q_(np.bool_(False), "inch/year"))
+
+
+@pytest.mark.parametrize("rsf, verdict", [(0.40, "REPLACE"), (0.72, "REPAIR"), (0.97, "REPAIR")])
+def test_zero_measured_wall_cannot_hold_a_pressure(rsf, verdict):
+    # Zero ligament breaches containment even if an area average gives
+    # 1000 * 0.72 / 0.90 = 800 psi. Keep a stricter replacement verdict.
+    d = _pressure(t_mm_in=0, rsf=rsf, level1_verdict="FAIL_LEVEL_1",
+                  level2_verdict="FAIL_LEVEL_2" if rsf < 0.90 else "ACCEPT")
+    assert d["remaining_life_yr"] == 0
+    assert d["action"] == d["verdict"] == verdict
+    assert d["rerated_mawp_psi"] is d["derated"] is d["derated_units"] is None
+    assert "Re-rate to" not in d["governing_criterion"]
+
+
+@pytest.mark.parametrize("rsf, allowable", [(72, 0.9), (0.72, 90), (-0.1, 0.9)])
+def test_pressure_decisions_require_strength_fractions(rsf, allowable):
+    rate = reduced_mawp(Q_(1000, "psi"))
+    # Tagged 72% is 0.72 and permits 1000 * 0.72 / 0.90 = 800 psi.
+    d = decide(Q_(72, "percent"), 0.9, 5, "pressure", derate=rate)
+    assert d.to_dict()["rerated_mawp_psi"] == pytest.approx(800)
+    with pytest.raises(ValueError, match="rsf|margin"):
+        decide(rsf, allowable, 5, "pressure", derate=rate)
+    with pytest.raises(ValueError, match="rsf"):
+        _pressure(rsf=rsf, rsf_a=allowable)
+
+
+def test_repair_instruction_preserves_short_life():
+    # (0.203 - 0.200) / 0.050 = 0.06 yr, below the two-year repair threshold.
+    d = _pressure(level1_verdict="REJECT", t_mm_in=0.203, corrosion_rate_in_per_yr=0.050)
+    assert d["remaining_life_yr"] == pytest.approx(0.06)
+    assert "remaining life 0.06 yr" in d["governing_criterion"]
+
+
+def test_instructions_preserve_the_actual_decision_bands():
+    bands = DecisionBands(derate_floor=0.495, monitor_band=0.004)
+    # 0.492 < 0.495, and 0.900 <= 0.902 < 0.904.
+    low = decide(0.492, 0.90, 5, "pressure", bands=bands)
+    assert low.verdict is Verdict.REPLACE
+    assert "RSF_floor=0.495" in low.governing_criterion
+    near = decide(0.902, 0.90, 5, "pressure", bands=bands)
+    assert near.verdict is Verdict.MONITOR
+    assert "within 0.004" in near.governing_criterion
+    fail = decide(0.8999, 0.90, 5, "pressure", bands=bands)
+    assert "RSF=0.8999 in de-rating band [0.495, 0.90)" in fail.governing_criterion
+
+
+@pytest.mark.parametrize("margin", [0.4999, 0.8999, 0.9499])
+def test_margin_does_not_round_into_the_next_band(margin):
+    # Each is 0.0001 below the corresponding 0.50, 0.90 or 0.95 boundary.
+    d = decide(margin, 0.90, 5, "pressure")
+    assert f"RSF={margin}" in d.governing_criterion

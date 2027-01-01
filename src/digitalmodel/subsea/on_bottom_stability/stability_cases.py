@@ -20,7 +20,7 @@ soil, load case, criteria). ``to_modular_spec`` writes one case as a modular-gen
 resting on a flat seabed, with the case soil friction). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`
-and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
+and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
 Pipe sections, bulk densities and extreme-cycle peak loads are caller inputs.
@@ -111,8 +111,8 @@ CASE_SCHEMA = (
     "load_case", "criteria", "method",
 )
 _LOAD_GAP = (
-    f"{NOT_ESTABLISHED}: peak load coefficients C_H (Table 3-9) and C_Z (Table 3-10) "
-    "were not read from the standard in this slice; the peak loads are caller inputs"
+    f"{NOT_ESTABLISHED}: the case uses caller peak loads. It does not derive them "
+    "from C_Y* (Table 3-9) and C_Z* (Table 3-10)"
 )
 _FRICTION_GAP = (
     f"{NOT_ESTABLISHED}: the friction coefficient is a caller input, not checked "
@@ -699,7 +699,8 @@ def expand_cases(
                           "load_basis": _LOAD_GAP},
             "criteria": {"safety_class": safety_class, "table": table,
                          "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
-            "method": f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}",
+            "method": (f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), "
+                       f"Sec. 3.6.3 Table {table}"),
         })
     # Distinct inputs can still print alike: coatings equal to 6 significant
     # figures share a {coat:g} label, and a hyphen in a name can rebuild
@@ -806,7 +807,8 @@ def _bridge(bridge: Any) -> dict[str, float]:
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float)) \
                 or not math.isfinite(value) or value < 0:
             raise ValueError(f"{key} must be a finite non-negative number")
-    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m"):
+    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m",
+                "seabed_shear_stiffness_kn_m_m2"):
         if bridge[key] <= 0:
             raise ValueError(f"{key} must be positive")
     if bridge["poisson_ratio"] > 0.5:
@@ -850,7 +852,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         bridge: Every key of ``BRIDGE_KEYS`` (steel Young's modulus Pa,
             torsional stiffness kN.m2, Poisson ratio, drag and added-mass
             coefficients, line and segment lengths m, seabed stiffness
-            kN/m/m2, axial friction). No value is defaulted.
+            kN/m/m2, axial friction). Shear stiffness must be positive for
+            friction. The effective segment length cannot exceed 50 m.
+            No value is defaulted.
     """
     b = _bridge(bridge)
     g, env, soil = case["geometry"], case["environment"], case["soil"]
@@ -867,6 +871,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     rho_w = env["water_density_kgm3"]
     mass = weight / _F109_GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
     length = b["line_length_m"]
+    segment = min(b["segment_length_m"], length)
+    if segment > 50:  # RiserSection.segment_length in the modular generator
+        raise ValueError("effective segment_length_m must not exceed 50 m")
     line_type = f"pipe_{g['pipe']}"
     environment: dict[str, Any] = {
         "water": {"depth": depth, "density": rho_w / 1000.0},
@@ -937,7 +944,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                 "end_a": end(0.0, 0.0),
                 "end_b": end(length, 180.0),
                 "sections": [{"line_type": line_type, "length": length,
-                              "segment_length": min(b["segment_length_m"], length)}],
+                              "segment_length": segment}],
                 "contents": {"density": 0.0},
                 "statics_method": "Catenary",
                 "statics_step2": "Full statics",
