@@ -1,0 +1,1 @@
+- `arc_flash_incident_energy_lee` raises `ValueError` if converting positive incident energy from J/cm² to cal/cm² rounds it to zero (#8128).
