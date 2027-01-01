@@ -49,7 +49,7 @@ def test_station_outputs(tmp_path, html, settings):
     assert float(critical["fatigue_life_years"]) == pytest.approx(1 / annual)
     assert len(pd.read_csv(result["results_csv"])) == len(rows)
     if html:
-        page = Path(result["report_html"]).read_text()
+        page = Path(result["report_html"]).read_text(encoding="utf-8")
         assert "tdp &lt;hot spot&gt;" in page and "FAIL" in page
         assert sha256(path.read_bytes()).hexdigest() in page
         assert "<script" not in page and "cdn." not in page
