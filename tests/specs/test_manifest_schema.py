@@ -130,3 +130,105 @@ class TestJsonSchemaExport:
         assert "properties" in schema
         assert "module" in schema["properties"]
         assert "functions" in schema["properties"]
+
+
+def test_function_overrides_survive_manifest_loading():
+    root = Path(__file__).resolve().parents[2] / "src/digitalmodel"
+    wall = validate_manifest_file(root / "structural/analysis/wall_thickness_codes/manifest.yaml")
+    overrides = [f for f in wall.functions if f.name.startswith("Dnv")]
+    assert len(overrides) == 2
+    for entry in overrides:
+        assert "DNV-ST-F201" in entry.standard
+        assert "gamma_m=1.15" in entry.assumed_factors
+    stability = validate_manifest_file(root / "subsea/on_bottom_stability/manifest.yaml")
+    assert any(f.submodule == "simplified" for f in stability.functions)
+
+
+@pytest.mark.parametrize("key", ["module", "id", "name", "clause"])
+def test_traceability_requires_nonblank_fields(key):
+    data = json.loads(json.dumps(VALID_MANIFEST_DATA))
+    target = {"module": data, "id": data["primary_standard"]}.get(key, data["functions"][0])
+    target[key] = "  "
+    with pytest.raises(ValueError, match=key):
+        ModuleManifest(**data)
+
+
+@pytest.mark.parametrize("edition", [True, False, 0, -1, "", "  "])
+def test_edition_requires_positive_integer_or_nonblank_text(edition):
+    with pytest.raises(ValueError, match="edition"):
+        StandardRef(id="test", edition=edition, title="Synthetic")
+
+
+def test_duplicate_standard_id_rejected_before_overwrite(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    text = yaml.safe_dump(VALID_MANIFEST_DATA)
+    path.write_text(text.replace("  id:", "  id: another\n  id:"), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*id"):
+        validate_manifest_file(path)
+
+
+def test_malformed_manifest_reports_path(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    path.write_text("functions: [", encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest.yaml"):
+        validate_manifest_file(path)
+
+
+_MERGE_FUNCTIONS = """\
+functions:
+  - name: f
+    clause: S1
+    description: d
+"""
+
+
+@pytest.mark.parametrize("standard", [
+    "  <<: {id: A, id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: [{edition: 2021}, {id: A, id: B}]\n  title: Example\n",
+    "  <<: {<<: {title: T}, id: A, id: B}\n  edition: 2021\n",
+])
+def test_duplicate_key_inside_merge_source_rejected(tmp_path, standard):
+    """Second-reader round 2, point 6. SafeLoader flattens an inline merge source
+    without constructing it, so its repeated id used to return standard B."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(f"module: m\ndescription: d\nprimary_standard:\n{standard}{_MERGE_FUNCTIONS}",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*id"):
+        validate_manifest_file(path)
+
+
+def test_explicit_key_overrides_merged_default(tmp_path):
+    """A merge supplies defaults; an explicit key, including one in an anchored
+    mapping that is itself reused as a merge source, overrides them."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(
+        "module: m\ndescription: d\n"
+        "defaults: &base {<<: {id: OLD, edition: 2011}, id: DNV-RP-C203, title: Fatigue}\n"
+        "primary_standard:\n  <<: *base\n  edition: 2021\n" + _MERGE_FUNCTIONS,
+        encoding="utf-8",
+    )
+    standard = validate_manifest_file(path).primary_standard
+    assert (standard.id, standard.edition, standard.title) == ("DNV-RP-C203", 2021, "Fatigue")
+
+
+@pytest.mark.parametrize("standard", [
+    "  <<: {id: A}\n  <<: {id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: [{id: A}]\n  <<: {id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: {<<: {id: A}, <<: {id: B}}\n  edition: 2021\n  title: Example\n",
+])
+def test_repeated_merge_key_rejected(tmp_path, standard):
+    """Second-reader round 3, point 5. YAML 1.1 requires unique mapping keys;
+    a second merge key used to replace the first and return standard B."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(f"module: m\ndescription: d\nprimary_standard:\n{standard}{_MERGE_FUNCTIONS}",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*<<"):
+        validate_manifest_file(path)
+
+
+def test_sequence_merge_keeps_earlier_source(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    path.write_text("module: m\ndescription: d\nprimary_standard:\n"
+                    "  <<: [{id: A}, {id: B}]\n  edition: 2021\n  title: Example\n"
+                    + _MERGE_FUNCTIONS, encoding="utf-8")
+    assert validate_manifest_file(path).primary_standard.id == "A"

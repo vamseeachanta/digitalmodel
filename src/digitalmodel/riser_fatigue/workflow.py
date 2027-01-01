@@ -37,7 +37,7 @@ from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.riser_database.getters import get_riser_dff
 from digitalmodel.riser_fatigue.validation import (
-    assessment_factor, evidence_text, finite_number, positive_damage,
+    assessment_factor, evidence_text, finite_number, positive_damage, real_number,
 )
 from digitalmodel.riser_fatigue.touchdown import (
     RiserSection,
@@ -203,6 +203,14 @@ def _wave_damage(
     environment: str,
     sn_basis: str,
 ) -> tuple[list[dict[str, Any]], float]:
+    # VIV stress histories can stand alone, but any supplied section must be physical.
+    if "wave_exclusion" in segment and (
+        "outer_diameter_mm" in segment or "wall_thickness_mm" in segment
+    ):
+        diameter = real_number(segment.get("outer_diameter_mm"), "outer_diameter_mm")
+        thickness = real_number(segment.get("wall_thickness_mm"), "wall_thickness_mm")
+        if 2 * thickness >= diameter:
+            raise ValueError("section geometry requires outer diameter > twice wall thickness")
     if _excluded(segment, "wave", "wave_exclusion"):
         return [], 0.0
     wave = segment.get("wave")

@@ -9,18 +9,20 @@ docs/domains/orcaflex/CRITICAL_YAML_FORMAT_FINDINGS.md
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 from .turbine_version_gate import turbine_version_issue
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
-from .yaml_timestep_validation import inspect_source
+from .yaml_timestep_validation import inspect_source, source_pairs
 
 
 class Severity(Enum):
@@ -291,6 +293,275 @@ def _add_source_issues(result, source_issues, filename):
             result.add(Severity(severity), message, file=filename, prop=prop, line=line)
 
 
+def _scalar_name(value: Any) -> str | None:
+    """Accept nonblank text or a finite real object name."""
+    if isinstance(value, str):
+        return value if value.strip() else None
+    try:
+        finite("Name", value)
+    except (TypeError, ValueError):
+        return None
+    return str(value)
+
+
+_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[(.*)\]\s*$")
+_DIRECTIVES = {"BaseFile", "IncludeFile", "includefile"}
+_SECTION_COLUMNS = {"LineType", "Length", "TargetSegmentLength", "NumberOfSegments"}
+
+
+def _indexed_key(key: Any) -> tuple[str, int | None] | None:
+    """(property, index) of a native indexed assignment such as ``StageDuration[3]``.
+
+    Orcina, OrcaFlex help, Text data files, Examples of setting data
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles%2CExamplesofsettingdata.htm)
+    sets one table cell with ``Name[index]: value``; table rows are numbered
+    from 1. Retain the property even when the index is malformed.
+    """
+    if not isinstance(key, str):
+        return None
+    match = _INDEXED_KEY.match(key)
+    if not match:
+        return None
+    token = match.group(2).strip()
+    try:
+        index = int(token) if re.fullmatch(r"-?[0-9]+", token) else None
+    except ValueError:  # Python limits the length of decimal integers.
+        index = None
+    return match.group(1), index
+
+
+def _indexed_name(key: Any) -> str | None:
+    """Property name of a native indexed assignment; None for any other key."""
+    indexed = _indexed_key(key)
+    return indexed[0] if indexed else None
+
+
+def _row_count(value: Any) -> int | None:
+    """A positive integer YAML row count, or None for invalid data."""
+    try:
+        positive("row count", value)
+    except (TypeError, ValueError):
+        return None
+    return int(value) if isinstance(value, Integral) else None
+
+
+def _index_issue(key: str, rows: int | None) -> str | None:
+    """Require a one-based ASCII decimal index within any known row count."""
+    index = _indexed_key(key)[1]
+    if index is None:
+        return f"{key}: expected a decimal table index"
+    if index < 1:
+        return f"{key}: table index {index} is invalid; OrcaFlex table rows start at 1"
+    if rows is not None and index > rows:
+        return f"{key}: table index {index} exceeds the {rows} active rows"
+    return None
+
+
+def _construct(node: yaml.Node) -> Any:
+    loader = yaml.SafeLoader("")
+    try:
+        return loader.construct_object(node, deep=True)
+    finally:
+        loader.dispose()
+
+
+def _source_pairs(node: yaml.Node) -> list[tuple[Any, yaml.Node]]:
+    """Decode keys of a validated YAML mapping without collapsing assignments."""
+    return [(_construct(key), value) for key, value in source_pairs(node)]
+
+
+def _stage_duration_issues(pairs: list[tuple[Any, yaml.Node]], state: dict) -> list[str]:
+    """Check every stage duration assignment of one General section in source order.
+
+    Orcina, Text data files: data are read in source order, so each assignment
+    is checked against the method and stage count active at its line. ``state``
+    holds ``method`` and ``rows`` and is updated in place, so a repeated
+    General section continues from the one before it.
+
+    Domain of each duration: a real, finite number greater than zero (s),
+    checked by ``digitalmodel.common.validate.positive``; bool, None, NaN,
+    infinity, text, dates, times and collections are refused. A list form must
+    be nonempty. An indexed form needs a table index from 1 to the known row
+    count (an earlier ``StageCount`` or ``StageDuration`` list). Orcina's
+    analysis data make stage durations unavailable in a frequency-domain
+    analysis
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata%2CAnalysis.htm).
+    """
+    issues: list[str] = []
+    for key, node in pairs:
+        if key in _DIRECTIVES:
+            state.update(method=None, rows=None)
+        elif key == "DynamicsSolutionMethod":
+            state["method"] = _construct(node)
+        elif key == "StageCount":
+            state["rows"] = _row_count(_construct(node))
+            if state["rows"] is None:
+                issues.append("StageCount must be a positive integer")
+        elif key == "StageDuration" or _indexed_name(key) == "StageDuration":
+            if state["method"] == "Frequency domain":
+                issues.append(f"{key} is unavailable with DynamicsSolutionMethod Frequency domain")
+                continue
+            value = _construct(node)
+            if key == "StageDuration":
+                if not isinstance(value, list) or not value:
+                    issues.append("StageDuration must be a nonempty list")
+                    continue
+                state["rows"] = len(value)
+                cells = [(f"StageDuration[{idx}]", item) for idx, item in enumerate(value)]
+            else:
+                index_issue = _index_issue(key, state["rows"])
+                if index_issue:
+                    issues.append(index_issue)
+                cells = [(key, value)]
+            for name, item in cells:
+                try:
+                    positive(name, item)
+                except (TypeError, ValueError) as exc:
+                    issues.append(str(exc))
+    return issues
+
+
+def _line_type_issues(lines: yaml.SequenceNode, defined: set[str], defined_anywhere: set[str],
+                      referenced: set[str]):
+    """Check a Lines sequence and collect its surviving local type references.
+
+    Assume one initial section per new line. Counts are positive integers,
+    indices are one-based and names are nonblank text or finite real numbers.
+    A nonempty section table sets the row count even when it omits LineType, as in
+    https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm.
+    Keep sparse cells so a large declared count never allocates empty rows.
+    """
+    for idx, line in enumerate(lines.value):
+        rows = 1
+        active = {}
+        for key, node in _source_pairs(line):
+            if key in _DIRECTIVES:
+                rows = None
+                continue
+            if not isinstance(key, str):
+                continue
+            indexed = _indexed_key(key)
+            columns = [column.strip() for column in key.split(",")]
+            if indexed and indexed[0] == "LineType":
+                issue = _index_issue(key, rows)
+                if issue:
+                    yield Severity.ERROR, f"Lines[{idx}] {issue}"
+                cells = [(indexed[1], _construct(node))]
+            elif key == "NumberOfSections":
+                rows = _row_count(_construct(node))
+                if rows is None:
+                    yield Severity.ERROR, f"Lines[{idx}] NumberOfSections must be a positive integer"
+                    continue
+                active = {i: name for i, name in active.items() if i <= rows}
+                continue
+            elif _SECTION_COLUMNS.intersection(columns):
+                value = _construct(node)
+                table = value if isinstance(value, list) else [value]
+                if len(columns) > 1 and table and not any(isinstance(row, list) for row in table):
+                    table = [table]
+                count = _row_count(len(table))
+                if count is None:
+                    yield Severity.ERROR, f"Lines[{idx}] section table must have a positive row count"
+                    continue
+                rows = count
+                if "LineType" not in columns:
+                    active = {i: name for i, name in active.items() if i <= rows}
+                    continue
+                active.clear()
+                if len(columns) > 1:
+                    pos = columns.index("LineType")
+                    table = [row[pos] if isinstance(row, list) and pos < len(row) else None
+                             for row in table]
+                cells = enumerate(table, start=1)
+            else:
+                continue
+            for index, cell in cells:
+                name = _scalar_name(cell)
+                if index is not None:
+                    active[index] = name
+                if name is None:
+                    yield Severity.ERROR, f"Lines[{idx}] needs a valid LineType name"
+                elif name in defined:
+                    continue
+                elif name in defined_anywhere:
+                    yield Severity.ERROR, f"Lines[{idx}] references LineType {name!r} before its definition"
+                elif defined_anywhere:
+                    yield Severity.WARNING, f"Lines[{idx}] references LineType {name!r} which is not defined in this file"
+        referenced.update(defined.intersection(active.values()))
+
+
+def _source_order_issues(root: yaml.Node, fragment: bool):
+    """(severity, property, message) from every source occurrence of a section.
+
+    Accept a preflighted YAML graph and a boolean fragment flag. Check
+    each effective object name (nonblank text or a finite real number)
+    and Turbines sequence (mapping records only) before reference lookup.
+    Read General, Lines and LineTypes in order. A Lines sequence
+    replaces all prior lines, including their references to local types.
+    A model starts with the implicit method. A base file, include or bare
+    fragment leaves the inherited method and row count unknown.
+    """
+    if not isinstance(root, yaml.MappingNode):
+        return []
+    general = {"method": None if fragment else "Implicit time domain", "rows": None}
+    if fragment:
+        return [(Severity.ERROR, "StageDuration", message)
+                for message in _stage_duration_issues(_source_pairs(root), general)]
+    # Apply the same object section names as _collect_objects without
+    # collapsing repeated assignments or changing their order.
+    sections = [
+        (_OBJECT_SECTIONS.get(key.casefold(), key) if isinstance(key, str) else key, node)
+        for key, node in _source_pairs(root)
+    ]
+    issues = []
+    named = {"LineTypes", "Lines", "VesselTypes", "Vessels", "6DBuoys", "3DBuoys"}
+    type_names: dict[yaml.Node, set[str]] = {}
+    for section, node in sections:
+        if section == "Turbines":
+            if node.tag != "tag:yaml.org,2002:seq" or any(
+                item.tag != "tag:yaml.org,2002:map" for item in node.value
+            ):
+                issues.append((Severity.ERROR, section, "Turbines must be a list of records"))
+        if section not in named or not isinstance(node, yaml.SequenceNode):
+            continue
+        names = set()
+        for idx, record in enumerate(node.value):
+            name = None
+            for key, value in source_pairs(record):
+                if key.value == "Name":
+                    name = _scalar_name(_construct(value))
+                    if name is None:
+                        issues.append((Severity.ERROR, "Name", f"{section}[{idx}] needs a scalar Name"))
+            if name is not None:
+                names.add(name)
+        if section == "LineTypes":
+            type_names[node] = names
+
+    defined_anywhere = set().union(*type_names.values())
+    defined, referenced = set(), set()
+    for name, node in sections:
+        if name in _DIRECTIVES:
+            general.update(method=None, rows=None)
+        elif name == "General":
+            if not isinstance(node, yaml.MappingNode):
+                general.update(method=None, rows=None)
+            else:
+                issues.extend((Severity.ERROR, "StageDuration", message)
+                              for message in _stage_duration_issues(_source_pairs(node), general))
+        elif name == "LineTypes" and isinstance(node, yaml.SequenceNode):
+            # Orcina, Examples of setting data, Creating new objects. A sequence
+            # removes the old objects before creating any of the new ones.
+            for used in sorted(referenced):
+                issues.append((Severity.ERROR, "LineType",
+                               f"Cannot replace LineTypes while Lines still reference {used!r}"))
+            defined = type_names[node]
+        elif name == "Lines" and isinstance(node, yaml.SequenceNode):
+            referenced.clear()
+            issues.extend((severity, "LineType", message) for severity, message
+                          in _line_type_issues(node, defined, defined_anywhere, referenced))
+    return issues
+
+
 class OrcaFlexYAMLValidator:
     """Validates OrcaFlex YAML files for structural correctness."""
 
@@ -370,11 +641,8 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="PyModels",
             )
 
-        if self.target_orcaflex_version is not None:
-            issue = turbine_version_issue(raw_text, self.target_orcaflex_version, data)
-            if issue is not None:
-                result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
-
+        root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
+        self._check_include_paths(root, result, path)
         units_selectors = None
         if isinstance(data, dict):
             units_selectors = _source_unit_selectors(raw_text)
@@ -394,11 +662,23 @@ class OrcaFlexYAMLValidator:
 
         fmt = self._detect_format(data)
         result.format_detected = fmt
+        if fmt in ("flat", "fragment"):
+            for severity, prop, message in _source_order_issues(root, fmt == "fragment"):
+                result.add(severity, message, file=filename, prop=prop)
+
+        if self.target_orcaflex_version is not None and not any(
+            issue.property == "Turbines" for issue in result.errors
+        ):
+            issue = turbine_version_issue(raw_text, self.target_orcaflex_version, data)
+            if issue is not None:
+                result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
 
         if fmt == "flat":
-            self._validate_flat_format(data, result, filename, units_selectors=units_selectors)
+            # Invalid names cannot safely enter reference sets.
+            if not any(issue.property == "Name" for issue in result.errors):
+                self._validate_flat_format(data, result, filename, units_selectors=units_selectors)
         elif fmt == "include-based":
-            self._validate_include_format(data, result, filename, base_dir=path.parent)
+            self._validate_include_format(data, result, filename)
         elif fmt == "hybrid":
             result.add(
                 Severity.ERROR,
@@ -407,7 +687,7 @@ class OrcaFlexYAMLValidator:
                 file=filename,
             )
             # Still validate individual items for more diagnostics
-            self._validate_include_format(data, result, filename, base_dir=path.parent)
+            self._validate_include_format(data, result, filename)
         elif fmt == "fragment":
             self._validate_fragment(data, result, filename)
         else:
@@ -487,7 +767,7 @@ class OrcaFlexYAMLValidator:
         self, data: dict, result: ValidationResult, filename: str, *,
         units_selectors: list | None = None,
     ) -> None:
-        """Validate flat YAML format (top-level dict with named sections)."""
+        """Validate a flat model dictionary after checking all source object names."""
         for key in data:
             if key in UNCONFIRMED_SECTIONS:
                 result.add(
@@ -543,8 +823,41 @@ class OrcaFlexYAMLValidator:
     # Include-based format validation
     # ------------------------------------------------------------------
 
+    def _check_include_paths(self, root: yaml.Node, result: ValidationResult, path: Path) -> None:
+        """Check effective includes in a preflighted YAML graph for the given file.
+
+        Each path must be nonblank text naming an existing file, resolved
+        relative to the model. Report each assignment from the winning
+        merge source unless the containing mapping overrides it.
+        """
+        stack = [root]
+        visited: set[int] = set()
+        while stack:
+            node = stack.pop()
+            if id(node) in visited:
+                continue
+            visited.add(id(node))
+            if isinstance(node, yaml.SequenceNode):
+                stack.extend(reversed(node.value))
+                continue
+            pending = []
+            for key_node, value in source_pairs(node):
+                key = key_node.value
+                if key not in ("IncludeFile", "includefile"):
+                    pending.append(value)
+                    continue
+                line = key_node.start_mark.line + 1
+                if not (isinstance(value, yaml.ScalarNode)
+                        and value.tag == "tag:yaml.org,2002:str" and value.value.strip()):
+                    result.add(Severity.ERROR, f"{key} needs a nonblank file path",
+                               file=path.name, prop=key, line=line)
+                elif not (path.parent / value.value).is_file():
+                    result.add(Severity.ERROR, f"Include file not found: {value.value!r}",
+                               file=path.name, prop=key, line=line)
+            stack.extend(reversed(pending))
+
     def _validate_include_format(
-        self, data: list, result: ValidationResult, filename: str, *, base_dir: Path | None = None,
+        self, data: list, result: ValidationResult, filename: str,
     ) -> None:
         """Validate include-based format (list of includefile entries)."""
         for idx, item in enumerate(data):
@@ -564,25 +877,6 @@ class OrcaFlexYAMLValidator:
                     file=filename,
                 )
                 continue
-
-            include_path = item["includefile"]
-            if not isinstance(include_path, str):
-                result.add(
-                    Severity.ERROR,
-                    f"includefile value must be a string, got {type(include_path).__name__}",
-                    file=filename,
-                )
-                continue
-
-            # Check that the referenced file exists (relative to base_dir)
-            if base_dir is not None:
-                resolved = base_dir / include_path
-                if not resolved.exists():
-                    result.add(
-                        Severity.ERROR,
-                        f"Include file not found: '{include_path}' (resolved: {resolved})",
-                        file=filename, prop="includefile",
-                    )
 
     # ------------------------------------------------------------------
     # Fragment validation (modular files without section wrappers)
@@ -605,7 +899,7 @@ class OrcaFlexYAMLValidator:
         # invented properties that OrcaFlex will reject at load time.
         # WARNING (not ERROR) because the whitelists are not exhaustive.
         for key in data:
-            if key in self._FRAGMENT_KNOWN_KEYS:
+            if key in self._FRAGMENT_KNOWN_KEYS or _indexed_name(key) in self._FRAGMENT_KNOWN_KEYS:
                 continue
             if key in WAVE_TRAIN_ONLY_PROPERTIES or key in INVALID_PROPERTIES:
                 continue  # already reported above with a specific message
@@ -658,25 +952,6 @@ class OrcaFlexYAMLValidator:
     def _validate_general(self, gen: dict, result: ValidationResult, filename: str) -> None:
         """Validate General section properties."""
         self._check_invalid_properties(gen, result, filename)
-
-        # StageDuration should be a list of positive numbers
-        if "StageDuration" in gen:
-            sd = gen["StageDuration"]
-            if isinstance(sd, list):
-                for idx, val in enumerate(sd):
-                    if isinstance(val, (int, float)) and val < 0:
-                        result.add(
-                            Severity.WARNING,
-                            f"StageDuration[{idx}] is negative ({val}). "
-                            f"OrcaFlex expects positive values.",
-                            file=filename, prop="StageDuration",
-                        )
-            elif sd is not None:
-                result.add(
-                    Severity.WARNING,
-                    f"StageDuration should be a list, got {type(sd).__name__}",
-                    file=filename, prop="StageDuration",
-                )
 
     def _validate_wave_trains(self, wave_trains: Any, result: ValidationResult, filename: str) -> None:
         """Validate WaveTrains structure."""
@@ -826,7 +1101,7 @@ class OrcaFlexYAMLValidator:
             self._check_invalid_properties(lt, result, filename)
 
     def _validate_lines(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate Lines section and cross-reference LineTypes."""
+        """Validate Lines records; _line_type_issues checks LineType references."""
         lines = data.get("Lines")
         if not isinstance(lines, list):
             result.add(
@@ -836,9 +1111,8 @@ class OrcaFlexYAMLValidator:
             )
             return
 
-        for section in ("Vessels", "6DBuoys", "3DBuoys"):
+        for section in ("Vessels", "6DBuoys", "3DBuoys", "LineTypes"):
             _known_names(data, section, result, filename)
-        known_line_types = _known_names(data, "LineTypes", result, filename)
 
         for idx, line in enumerate(lines):
             if not isinstance(line, dict):
@@ -855,24 +1129,6 @@ class OrcaFlexYAMLValidator:
                     f"Lines[{idx}] is missing 'Name'",
                     file=filename, prop="Lines",
                 )
-
-            # Check LineType reference
-            lt_ref = line.get("LineType")
-            if lt_ref is not None:
-                lt_names: list[str] = []
-                if isinstance(lt_ref, str):
-                    lt_names = [lt_ref]
-                elif isinstance(lt_ref, list):
-                    lt_names = [n for n in lt_ref if isinstance(n, str)]
-
-                if known_line_types:
-                    for name in lt_names:
-                        if name not in known_line_types:
-                            result.add(
-                                Severity.WARNING,
-                                f"Lines[{idx}] references LineType '{name}' which is not defined in this file",
-                                file=filename, prop="LineType",
-                            )
 
             # Validate Connection format
             conn = line.get("Connection")

@@ -5,14 +5,19 @@ This is not an include interpreter or a native OrcaFlex acceptance check.
 
 from collections import Counter
 from copy import deepcopy
-from math import isfinite
 
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
+from digitalmodel.common.validate import positive
+
 MAXIMUM = "ImplicitVariableMaxTimeStep"
 MODE = "ImplicitUseVariableTimeStep"
 METHOD = "DynamicsSolutionMethod"
+CONSTANT = "ImplicitConstantTimeStep"
+EXPLICIT_STEPS = {"InnerTimeStep", "OuterTimeStep"}
+EXPLICIT_METHODS = {"Explicit", "Explicit time domain"}
+IMPLICIT_METHODS = {"Implicit", "Implicit time domain"}
 RELEVANT = {MAXIMUM, MODE, METHOD}
 # Path edge for a complex mapping key: its content is not an assignment in the
 # parent mapping, so it never inherits that mapping's section (issue 2090).
@@ -79,7 +84,8 @@ def _positive_number(node):
             value = loader.construct_object(node)
         finally:
             loader.dispose()
-        return isfinite(value) and value > 0
+        positive("value", value)
+        return True
     except (ValueError, TypeError, OverflowError, IndexError):
         return False
 
@@ -89,34 +95,87 @@ def _maximum_issue(value, method, mode, ambiguous, placement):
         return "error", f"{MAXIMUM} must be a finite positive number"
     if placement == "wrong":
         return "error", f"{MAXIMUM} belongs in General, not this section"
+    # A conflict already established by preceding assignments, read in source
+    # order, is an error even where later context is ambiguous (round 4, point 5).
+    if mode is False or method in EXPLICIT_METHODS or method == "Frequency domain":
+        return "error", f"{MAXIMUM} conflicts with preceding solution method or variable-step mode"
     if ambiguous or placement == "unknown":
         return "warning", f"Unresolved or ambiguous General context for {MAXIMUM}"
-    if mode is False or method in {"Explicit time domain", "Frequency domain"}:
-        return "error", f"{MAXIMUM} conflicts with preceding solution method or variable-step mode"
-    if mode is not True or method != "Implicit time domain":
+    if mode is not True or method not in IMPLICIT_METHODS:
         return "warning", f"Unresolved inherited context for {MAXIMUM}"
     return None
 
 
-def _mapping_issues(node, placement, ambiguous):
-    method, mode = None, None
+def source_pairs(node):
+    """Return effective key/value nodes of a bounded, acyclic YAML mapping.
+
+    A single merge supplies defaults, with earlier sources taking priority.
+    Keep every local assignment in order, including repeated OrcaFlex keys.
+    Preserve key nodes for diagnostics. See https://yaml.org/type/merge.html.
+    """
+    if not isinstance(node, MappingNode):
+        return []
+    local, sources = [], []
+    for key, value in node.value:
+        if key.tag == "tag:yaml.org,2002:merge":
+            sources = value.value if isinstance(value, SequenceNode) else [value]
+        else:
+            local.append((key, value))
+    if not sources:
+        return local
+    overridden = {_key(key) for key, _ in local}
+    inherited = []
+    for source in sources:
+        pairs = source_pairs(source)
+        inherited.extend((key, value) for key, value in pairs if _key(key) not in overridden)
+        overridden.update(_key(key) for key, _ in pairs)
+    return inherited + local
+
+
+def _mapping_issues(node, placement, ambiguous, *, initial_implicit=False):
+    return _scan_mapping(node, placement, ambiguous, (None, None, initial_implicit))[0]
+
+
+def _scan_mapping(node, placement, ambiguous, state):
+    """Issues and the (method, mode, initial_implicit) state after this mapping.
+
+    Read a bounded YAML mapping in general, wrong or unknown placement.
+    Method is a solver name, mode is a boolean, and either can be unknown.
+    Constant and maximum steps require finite positive real seconds.
+    """
+    method, mode, initial_implicit = state
     issues = []
-    for key_node, value in node.value:
+    for key_node, value in source_pairs(node):
         key = _key(key_node)
-        if key in {"includefile", "BaseFile", "<<"}:
+        if key in {"includefile", "IncludeFile", "BaseFile"}:
+            initial_implicit = False
             method, mode = None, None
         elif key == METHOD:
             method = _key(value)
-        elif key == MODE:
-            mode = _boolean(value)
+            initial_implicit = False
+        elif key in EXPLICIT_STEPS or key in {CONSTANT, MODE}:
+            line = key_node.start_mark.line + 1
+            if key == CONSTANT and not _positive_number(value):
+                issues.append(("error", f"{key} must be a finite positive number", key, line))
+            # Orcina, Text data files. An assignment uses the method active
+            # at that line. A base or include can supply an unknown method.
+            if placement == "general" and (
+                method == "Frequency domain"
+                or (key in EXPLICIT_STEPS and (initial_implicit or method in IMPLICIT_METHODS))
+                or (key in {CONSTANT, MODE} and method in EXPLICIT_METHODS)
+                or (key == CONSTANT and mode is True)
+            ):
+                issues.append(("error", f"{key} conflicts with the active solution method", key, line))
+            if key == MODE:
+                mode = _boolean(value)
         elif key == MAXIMUM:
             issue = _maximum_issue(value, method, mode, ambiguous, placement)
             if issue:
                 issues.append((*issue, MAXIMUM, key_node.start_mark.line + 1))
-    return issues
+    return issues, (method, mode, initial_implicit)
 
 
-def _mapping_key_issues(node):
+def _mapping_key_issues(node, strict_profile):
     """Enforce the property-name profile before construction loses information.
 
     Source: YAML 1.2.2 (2021), sections 3.2.1.1 Nodes and 3.2.1.3 Node
@@ -125,9 +184,13 @@ def _mapping_key_issues(node):
     The application profile requires string property names; general YAML allows
     arbitrary keys. Retain SafeLoader's existing merge directive separately.
     """
+    # In both profiles reject repeated merge directives. Only a *single*
+    # merge may supply a sequence of sources (https://yaml.org/spec/1.1/).
     first_lines = {}
     issues = []
     for key, _ in node.value:
+        if not strict_profile and key.tag != "tag:yaml.org,2002:merge":
+            continue
         line = key.start_mark.line + 1
         if not isinstance(key, ScalarNode) or key.tag not in {
             "tag:yaml.org,2002:str", "tag:yaml.org,2002:merge",
@@ -232,23 +295,52 @@ def _depth_source_issue(node, repeated_environment):
     return None
 
 
+def _general_issues(root, counts):
+    """Check effective General mappings once, in assignment order.
+
+    The input is the bounded document graph and its alias visit counts.
+    Orcina's Text data files ordering rule starts a model in implicit mode.
+    Only a base or include can introduce unknown external solver settings.
+    """
+    sections = source_pairs(root)
+    repeated = sum(_key(key) == "General" for key, _ in sections) > 1
+    issues = []
+    state = (None, None, True)
+    for key, value in sections:
+        name = _key(key)
+        if name in {"BaseFile", "IncludeFile", "includefile"}:
+            state = (None, None, False)
+        elif name == "General":
+            if not isinstance(value, MappingNode):
+                state = (None, None, False)  # Section include list.
+                continue
+            found, state = _scan_mapping(
+                value, "general", repeated or _ambiguous(value, counts), state
+            )
+            issues.extend(found)
+    return issues
+
+
 def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=False):
-    """Return source diagnostics and halt flag, with optional strict preflight."""
+    """Inspect YAML text against section and forbidden property name sets.
+
+    Both profiles require a bounded alias graph and unique merge directives.
+    Strict mode additionally requires unique string property names.
+    """
     root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
     # Large vessel tables are legitimate linear-size documents. Bound expansion
     # relative to source size, so compact alias fan-out cannot amplify work.
     mappings, counts, failure = _inventory(root, max(100000, 2 * len(raw_text)))
-    issues = _document_shape_issues(root) if strict_profile and not failure else []
-    duplicate_general = isinstance(root, MappingNode) and sum(
-        _key(key) == "General" for key, _ in root.value
-    ) > 1
+    if failure:
+        return [("error", failure, "", None)], True
+    issues = _document_shape_issues(root) if strict_profile else []
     repeated_environment = isinstance(root, MappingNode) and sum(
         _key(key) == "Environment" for key, _ in root.value
     ) > 1
     seen = set()
     profile_failure = bool(issues)
     for node, path in mappings:
-        key_issues = _mapping_key_issues(node) if strict_profile else []
+        key_issues = _mapping_key_issues(node, strict_profile)
         profile_failure = profile_failure or bool(key_issues)
         issues.extend(key_issues)
         # A merge may inherit a depth from a mapping or a list of mappings.
@@ -264,11 +356,15 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
                 seen.add((id(key), name))
                 issues.append(("error", f"Invalid property '{name}' — this property does not exist in OrcaFlex",
                                name, key.start_mark.line + 1))
-        placement = "general" if path == ("General",) else "unknown"
-        if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
+        # A merge source supplies defaults to its parent. Scanning it again
+        # as a nested section would check overridden values in the wrong place.
+        if path[-1:] == ("<<",) or path[-2:] == ("<<", None):
+            continue
+        if path[-1:] == ("General",) and all(p in ("<<", None) for p in path[:-1]):
+            continue  # Checked in order below, including inherited sections.
+        placement = "general" if not path else "unknown"
+        if path and path[0] in sections and KEY_EDGE not in path:
             placement = "wrong"
-        ambiguous = _ambiguous(node, counts) or duplicate_general
-        issues.extend(_mapping_issues(node, placement, ambiguous))
-    if failure:
-        issues.append(("error", failure, "", None))
-    return issues, failure is not None or profile_failure
+        issues.extend(_mapping_issues(node, placement, not path or _ambiguous(node, counts)))
+    issues.extend(_general_issues(root, counts))
+    return issues, profile_failure
