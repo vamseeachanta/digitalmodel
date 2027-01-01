@@ -76,6 +76,17 @@ def test_level_on_the_edge_counts_as_met():
     assert level_for_cell_to_final_ratio(14 * 0.008, s, 3.49)[0] == 3
 
 
+def test_level_edge_with_float_rounding_counts_as_met():
+    """Final 0.001 * 1.2 = 0.0012 m; 0.012 / 2 = 0.006 m; 0.006 / 0.0012 = 5.
+
+    In floats the ratio comes out 5.000000000000001, just above the limit.
+    """
+    s = absolute_layer_stack(0.001, 1.2, 2)
+    level, cell = level_for_cell_to_final_ratio(0.012, s, 5)
+    assert level == 1
+    assert math.isclose(cell, 0.006, rel_tol=1e-12)
+
+
 def test_level_zero_when_already_met():
     s = absolute_layer_stack(0.002, 2, 3)
     assert level_for_cell_to_final_ratio(0.008, s, 1.0) == (0, 0.008)
