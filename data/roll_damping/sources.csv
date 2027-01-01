@@ -10,8 +10,8 @@ smith2019,"Smith T. (2019). Curve fit estimate of roll damping for high damping 
 koop2019,"Koop A., Jaouen F., Wadbled X. and Corbineau E. (2019). Predicting roll damping for barge-type FPSO using CFD. OMAE2019, Glasgow (abstract)",https://www.marin.nl/en/publications/predicting-roll-damping-for-barge-type-fpso-using-cfd
 koop2022,"Koop A., Loubeyre S. et al. (2022). Development and verification of modelling practice for CFD calculations to obtain hydrodynamic damping of offshore vessels. OMAE 2022, Hamburg (abstract)",
 haver2016,"Haver T. (2016). Roll damping prediction for vessels; sheerlegs and barges. MSc thesis, TU Delft (abstract)",https://repository.tudelft.nl/record/uuid:e7287401-af21-4af1-9ad7-9ac252e89c2d
-bassler-reed2009,"Bassler C.C. and Reed A.M. (2009). An analysis of the bilge keel roll damping component model. 10th International Conference on Stability of Ships and Ocean Vehicles (STAB 2009), St. Petersburg",
-yildiz2016,"Yildiz B., Cakici F., Katayama T. and Yilmaz H. (2016). URANS prediction of roll damping for a ship hull section at shallow draft. Journal of Marine Science and Technology 21(1), 48-56",
+bassler-reed-brown2010,"Bassler, Reed and Brown (2010). ISSW, Wageningen, session 9, paper 1 (large-amplitude bilge-keel model)",https://shipstab.org/files/Proceedings/ISSW/ISSW_2010_Wageningen_The_Netherlands/ISSW_2010_s09-p1.pdf
+yildiz2016,"Yildiz, Yurtseven and Katayama (2016). ISSW, Stockholm, paper 6.3, section 7 (Ikeda and URANS comparison)",https://shipstab.org/files/Proceedings/ISSW/ISSW_2016_Stockholm/Papers/6_3_Yildiz_ISSW2016.pdf#page=8
 robinson-stoddart1986,"Robinson R.W. and Stoddart A.W. (1986). An engineering assessment of the role of non-linearities in transportation barge roll response. Transactions RINA (citation only); implemented in the AQWA nonlinear roll damping option",https://ansyshelp.ansys.com/
-dnv-rp-c206,"DNV (2010). DNV-RP-C206 Fatigue methodology of offshore ships, Sec. 6.6",https://www.dnv.com/
+dnv-rp-c206,"DNV (2010). DNV-RP-C206 Fatigue methodology of offshore ships, October edition",https://rules.dnv.com/servicedocuments/dnvpm
 oc6-nrel,"OC6 Phase Ia, NREL technical report 80803 (search summary only)",
