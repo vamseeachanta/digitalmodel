@@ -1,0 +1,1 @@
+- Box barge shell model: MYSTRAN bulk-data deck from the same mesh and loads as the CalculiX writer (part of #9477).
