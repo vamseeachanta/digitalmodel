@@ -4,6 +4,8 @@ import glob
 import yaml
 import pkgutil
 import re
+from collections.abc import Mapping
+from pathlib import Path
 
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
 # importing this module never loads the binding before
@@ -128,23 +130,43 @@ class OrcaflexIterativeRuns:
         return related_files, related_files_variations
 
     def get_iterative_yaml(self, iterate_cfg, filename):
-        iterate_cfg_yml = iterate_cfg["name"]
-        if os.path.isfile(iterate_cfg_yml):
-            with open(iterate_cfg_yml, "r") as ymlfile:
-                iterative_yml = yaml.safe_load(ymlfile)
+        """Build property edits for a copied model. Paths accept text or Path.
+
+        Supply a mapping with a local or packaged YAML template name and empty
+        add, delete and replace lists. The template contains supported variation
+        sections. A BaseFile placeholder is replaced by the copied model.
+        """
+        from .modular_generator.writers import build_variation_document
+        from .modular_generator.writers.variation_audit import _ArtifactLoader
+
+        if not isinstance(iterate_cfg, Mapping):
+            raise ValueError("iterate_cfg must be a mapping")
+        iterate_cfg_yml = iterate_cfg.get("name")
+        for field, value in (("name", iterate_cfg_yml), ("filename", filename)):
+            if not isinstance(value, (str, Path)) or not str(value).strip() or "\0" in str(value):
+                raise ValueError(f"{field} must be a nonempty path")
+        for field in ("add", "delete", "replace"):
+            if not isinstance(iterate_cfg.get(field), list) or iterate_cfg[field]:
+                raise ValueError(f"{field} must be an empty list")
+
+        template = Path(iterate_cfg_yml)
+        if template.is_file():
+            data = template.read_bytes()
         else:
-            data = pkgutil.get_data("digitalmodel", iterate_cfg["name"])
-            iterative_yml = yaml.safe_load(data)
-
-        filename_components = self.get_filename_components(filename)
-        file_base_orcaflex = filename_components["file_base_orcaflex"]
-        iterative_yml["BaseFile"] = file_base_orcaflex
-
-        self.iterate_add_keys(iterative_yml, iterate_cfg)
-        self.iterate_delete_keys(iterative_yml, iterate_cfg)
-        self.iterate_replace_values(iterative_yml, iterate_cfg)
-
-        return iterative_yml
+            data = pkgutil.get_data("digitalmodel", str(iterate_cfg_yml))
+            if data is None:
+                raise FileNotFoundError("Iteration template unavailable")
+        try:
+            iterative_yml = yaml.load(data, Loader=_ArtifactLoader)
+        except yaml.YAMLError:
+            raise ValueError("Invalid iteration YAML") from None
+        if not isinstance(iterative_yml, dict):
+            raise ValueError("Iteration template must be a mapping")
+        iterative_yml.pop("BaseFile", None)
+        trial = self.get_iterative_filename(str(filename))
+        return build_variation_document(
+            filename, iterative_yml, trial["iterative_filename_no_ext"] + ".yml"
+        )
 
     def iterate_add_keys(self, iterative_yml, iterate_cfg):
         if len(iterate_cfg["add"]) > 0:
