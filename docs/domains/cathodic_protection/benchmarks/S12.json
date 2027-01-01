@@ -246,7 +246,7 @@
   "missing": [
     "Qualified machine-readable 1993 cells and equation/applicability transcription, including bracelet subtype and depletion details.",
     "Decision on TSA-zone initial/final treatment under clause 6.3.16, including qualification of the 200 um nominal-thickness applicability basis; unresolved treatment remains not evaluated.",
-    "Qualified depletion-rule decision: clause 6.7.6 versus 6.7.7, supported by bracelet subtype, flush mounting, coating/gap and final-geometry evidence.",
+    "Declared bracelet subtype, flush-mounting, coating/gap and final-geometry evidence for the clause 6.7.6 versus 6.7.7 source rule in scripts/reporting/build_cp_s12_qualification.py:select_bracelet_depletion_rule.",
     "Independent generic numerical vector, installed count and self-consistent initial/final geometry.",
     "Agreed schema fields for sprayed-aluminium basis, interface temperature and bracelet installation/depletion evidence.",
     "1993 component/family implementation, independent reference results and numerical tolerances.",
