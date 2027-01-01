@@ -96,6 +96,8 @@ def test_added_mass_dropped_fails_viv_oracle():
 def test_report_shows_revision_j():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     delta_hz = FN * (1 - math.pi**2 / 9.87)
+    assert f"{FN:.12f} Hz" in text
+    assert f"{FN - delta_hz:.12f} Hz" in text
     assert f"{delta_hz:.10f} Hz lower" in text
     assert "5.9 Free-span VIV onset (revision J)" in text and "Table 23." in text
     assert "viv.py</code> (revision J)" in text

@@ -5,6 +5,7 @@
 
 import argparse
 import ast
+from copy import deepcopy
 import hashlib
 import html
 import json
@@ -170,6 +171,15 @@ CHANGES = [{
 }, {
     "revision": "Q", "date": "2026-12-31",
     "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
+}, {
+    "revision": "R", "date": "2027-01-01",
+    "change": (
+        "Amend revision I and section 5.8 to mark the C201 clause as assumed and separate "
+        "the effects of the reduction formulas and the slenderness coefficients. Correct the "
+        "rounding of the elastic stress factor. Show both frequencies used to find "
+        "the corrected frequency drop in section 5.9 in Hz. Both comparisons now check "
+        "their inputs before rendering. The calculated results and verdicts are unchanged."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -211,6 +221,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "src/digitalmodel/tug/towline.py",
     "src/digitalmodel/tug/constants.py",
     "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/common/validate.py",
     "src/digitalmodel/wind/mooring.py",
     "tests/code_sensitivity/test_pipe_wall_codes.py",
     "tests/wind/test_wind_mooring.py",
@@ -889,7 +900,16 @@ def inventory_rows():
 
 
 def render(data):
-    """Render a self-contained report in the existing house typography."""
+    """Render the complete worked cases returned by calculate().
+
+    The plate spread and both reduced slendernesses must be finite reals
+    at least one. The two span frequencies must be positive finite reals
+    in Hz, with the pi-squared frequency below the one for 9.87.
+    """
+    from digitalmodel.common import validate
+
+    # Keep the embedded JSON and the displayed values in sync without changing the caller's data.
+    data = deepcopy(data)
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
@@ -1020,6 +1040,10 @@ def render(data):
     vcf = {r["code"]: r for r in vv["cross_flow"]["codes"]}
     vfi, vci = vil[vv["chosen_code"]], next(r for c, r in vil.items() if c != vv["chosen_code"])
     vfc, vcc = vcf[vv["chosen_code"]], next(r for c, r in vcf.items() if c != vv["chosen_code"])
+    vfi["natural_frequency_hz"] = validate.positive("natural_frequency_hz", vfi["natural_frequency_hz"])
+    vv["fn_with_pi_squared_hz"] = validate.positive("fn_with_pi_squared_hz", vv["fn_with_pi_squared_hz"])
+    frequency_drop = validate.positive(
+        "frequency drop", vfi["natural_frequency_hz"] - vv["fn_with_pi_squared_hz"])
     viv_rows = "".join(
         f"<tr><td>{esc(direction.replace('_', ' '))}</td><td>{esc(r['code'])}</td><td>{r['onset_vr']:.6f}</td>"
         f"<td>{r['reduced_velocity']:.6f}</td><td>{r['onset_current_ms']:.4f}</td><td>{r['value']:.6f}</td>"
@@ -1027,8 +1051,13 @@ def render(data):
         for direction in ("in_line", "cross_flow") for r in vv[direction]["codes"])
     plr = {r["code"]: r for r in pl["codes"]}
     pcn, pc2 = plr["DNV Classification Note 30.1"], plr["DNV-RP-C201"]
-    # Above unit slenderness the Note utilisation is proportional to slenderness.
-    shared_spread = pl["spread_ratio"] * pc2["reduced_slenderness"] / pcn["reduced_slenderness"]
+    # The Note utilisation scales linearly only when both slendernesses are at least one.
+    for record, key in ((pl, "spread_ratio"), (pcn, "reduced_slenderness"), (pc2, "reduced_slenderness")):
+        record[key] = validate.positive(key, record[key])
+        if record[key] < 1:
+            raise ValueError(f"{key} must be at least one for this plate comparison")
+    shared_spread = validate.positive(
+        "shared spread", pl["spread_ratio"] * (pc2["reduced_slenderness"] / pcn["reduced_slenderness"]))
     plate_rows = "".join(
         f"<tr><td>{esc(r['code'])}</td><td>{'-' if r['elastic_buckling_stress_mpa'] is None else format(r['elastic_buckling_stress_mpa'], '.3f')}</td>"
         f"<td>{r['reduced_slenderness']:.6f}</td><td>{r['characteristic_resistance_mpa']:.3f}</td>"
@@ -1169,12 +1198,12 @@ nav a {{ margin-right: 1em; }}
 <p>Table 20 sweeps the fluid temperature. At 25 degC and below both editions take 0.050 A/m², so the spread is 1. Between 25 and 50 degC the 2019 table takes 0.060 against 0.050; above 50 to 80 degC 0.075 against 0.060; above 80 to 120 degC 0.100 against 0.070. A field-joint fraction of 1 is refused ("{esc(ba['refusals']['field_joint_area_fraction'][:90])}"), and so is an exposure outside the tables ("{esc(ba['refusals']['exposure'][:90])}") [S, T].</p>
 <h3>5.8 Unstiffened plate in longitudinal compression (revision I)</h3>
 <p>Case: simply supported plate, b = 800 mm, t = 15.000 mm (b/t = 53.333), f<sub>y</sub> = 355 MPa, E = 210,000 MPa, &nu; = 0.3, 200 MPa uniform longitudinal compression, &gamma;<sub>M</sub> = 1.15, DNV-RP-C201 chosen [H].</p>
-<p>Classification Note 30.1 method as recorded: &sigma;<sub>E</sub> = 4 &pi;² &times; 210,000 / (12 &times; 0.91) &times; (15 / 800)² = 759,200.0 &times; 3.515625 &times; 10<sup>&minus;4</sup> = {pcn['elastic_buckling_stress_mpa']:.3f} MPa; &lambda; = (355 / {pcn['elastic_buckling_stress_mpa']:.3f})<sup>0.5</sup> = {pcn['reduced_slenderness']:.6f} &ge; 1, so f<sub>k</sub> = 355 / (&radic;2 &times; {pcn['reduced_slenderness']:.6f}) = {pcn['characteristic_resistance_mpa']:.3f} MPa; f<sub>d</sub> = f<sub>k</sub> / 1.15 = {pcn['design_resistance_mpa']:.3f} MPa and the utilisation 200 / {pcn['design_resistance_mpa']:.3f} = {pcn['value']:.6f} (fail) [H, S].</p>
-<p>DNV-RP-C201 Sec. 6.2 (assumed, edition unspecified). &lambda;<sub>p</sub> = 0.525 &times; 53.333 &times; (355 / 210,000)<sup>0.5</sup> = {pc2['reduced_slenderness']:.6f} &gt; 0.673, so C<sub>x</sub> = ({pc2['reduced_slenderness']:.6f} &minus; 0.22) / {pc2['reduced_slenderness']:.6f}² = {pc2['characteristic_resistance_mpa'] / 355:.6f}; f<sub>k</sub> = {pc2['characteristic_resistance_mpa']:.3f} MPa, f<sub>d</sub> = {pc2['design_resistance_mpa']:.3f} MPa and the utilisation {pc2['value']:.6f} (pass) [H, S]. The verdict changes. The reduction formulas account for most of the spread. Applying both formulas at the same slenderness gives a spread of {shared_spread:.6f} using &lambda;<sub>p</sub> = {pc2['reduced_slenderness']:.6f}. The different slenderness coefficients raise it to {pl['spread_ratio']:.6f} [H].</p>
+<p>Classification Note 30.1 method as recorded: &sigma;<sub>E</sub> = 4 &pi;² &times; 210,000 / (12 &times; 0.91) &times; (15 / 800)² = {4 * math.pi**2 * 210000 / (12 * 0.91):,.1f} &times; 3.515625 &times; 10<sup>&minus;4</sup> = {pcn['elastic_buckling_stress_mpa']:.3f} MPa; &lambda; = (355 / {pcn['elastic_buckling_stress_mpa']:.3f})<sup>0.5</sup> = {pcn['reduced_slenderness']:.6f} &ge; 1, so f<sub>k</sub> = 355 / (&radic;2 &times; {pcn['reduced_slenderness']:.6f}) = {pcn['characteristic_resistance_mpa']:.3f} MPa; f<sub>d</sub> = f<sub>k</sub> / 1.15 = {pcn['design_resistance_mpa']:.3f} MPa and the utilisation 200 / {pcn['design_resistance_mpa']:.3f} = {pcn['value']:.6f} (fail) [H, S].</p>
+<p>DNV-RP-C201 Sec. 6.2 (assumed, edition unspecified). &lambda;<sub>p</sub> = 0.525 &times; (800 / 15) &times; (355 / 210,000)<sup>0.5</sup> = {pc2['reduced_slenderness']:.6f} &gt; 0.673, so C<sub>x</sub> = ({pc2['reduced_slenderness']:.6f} &minus; 0.22) / {pc2['reduced_slenderness']:.6f}² = {pc2['characteristic_resistance_mpa'] / 355:.6f}; f<sub>k</sub> = {pc2['characteristic_resistance_mpa']:.3f} MPa, f<sub>d</sub> = {pc2['design_resistance_mpa']:.3f} MPa and the utilisation {pc2['value']:.6f} (pass) [H, S]. The verdict changes. The reduction formulas account for most of the spread. Applying both formulas at the same slenderness gives a spread of {shared_spread:.6f} using &lambda;<sub>p</sub> = {pc2['reduced_slenderness']:.6f}. The different slenderness coefficients raise it to {pl['spread_ratio']:.6f} [H].</p>
 <p>Table 22 sweeps the thickness. At b/t = 40 both pass and at 80 both fail; the verdicts differ only near b/t = 53. A thickness equal to the breadth is refused ("{esc(pl['refusals']['thickness_mm'][:80])}"), and so is a material factor below 1.0. The Classification Note rows rest on clauses recorded from a legacy workbook, not checked against the Classification Note; the C201 edition is not stated in the module [S].</p>
 <h3>5.9 Free-span VIV onset (revision J)</h3>
 <p>Case: pinned-pinned span, OD 0.3239 m, wall 0.0159 m, 25 m long, E = 207 GPa, steel 7850, content 200 and sea water 1025 kg/m³, current 0.6 m/s, gap 0.5 m, structural damping 0.01, &gamma;<sub>on,IL</sub> = 1.1, &gamma;<sub>on,CF</sub> = 1.2, &gamma;<sub>k</sub> = 1.3, DNV-RP-F105 chosen [H]. Both rows use one frequency, mass and stability parameter, so only the onset criteria differ [S].</p>
-<p>D<sub>i</sub> = 0.3239 &minus; 2 &times; 0.0159 = 0.2921 m; I = &pi;/64 &times; (0.3239<sup>4</sup> &minus; 0.2921<sup>4</sup>) = 1.829216 &times; 10<sup>&minus;4</sup> m<sup>4</sup> and EI = {vfi['bending_stiffness_nm2']:,.1f} N m² [H]. Mass per metre: steel 7850 &times; &pi;/4 &times; (0.3239² &minus; 0.2921²) = 120.772, content 200 &times; &pi;/4 &times; 0.2921² = 13.402, and added mass with e/D = 0.5 / 0.3239 = 1.544 &ge; 0.8, so C<sub>a</sub> = 1: 1025 &times; &pi;/4 &times; 0.3239² = 84.457; m<sub>e</sub> = {vfi['effective_mass_kgm']:.3f} kg/m [H, S]. f<sub>n</sub> = C<sub>1</sub> / (2&pi; L²) &times; (EI / m<sub>e</sub>)<sup>0.5</sup> with the module&#x27;s C<sub>1</sub> = 9.87 gives {vfi['natural_frequency_hz']:.6f} Hz; with &pi;² = 9.8696 it is {vv['fn_with_pi_squared_hz']:.6f} Hz, {vfi['natural_frequency_hz'] - vv['fn_with_pi_squared_hz']:.10f} Hz lower. V<sub>R</sub> = 0.6 / ({vfi['natural_frequency_hz']:.6f} &times; 0.3239) = {vfi['reduced_velocity']:.6f} and K<sub>S</sub> = 4&pi; m<sub>e</sub> &zeta; / (&rho; D²) = {vfi['characteristic_ks']:.6f} [H, S].</p>
+<p>D<sub>i</sub> = 0.3239 &minus; 2 &times; 0.0159 = 0.2921 m; I = &pi;/64 &times; (0.3239<sup>4</sup> &minus; 0.2921<sup>4</sup>) = 1.829216 &times; 10<sup>&minus;4</sup> m<sup>4</sup> and EI = {vfi['bending_stiffness_nm2']:,.1f} N m² [H]. Mass per metre: steel 7850 &times; &pi;/4 &times; (0.3239² &minus; 0.2921²) = 120.772, content 200 &times; &pi;/4 &times; 0.2921² = 13.402, and added mass with e/D = 0.5 / 0.3239 = 1.544 &ge; 0.8, so C<sub>a</sub> = 1: 1025 &times; &pi;/4 &times; 0.3239² = 84.457; m<sub>e</sub> = {vfi['effective_mass_kgm']:.3f} kg/m [H, S]. f<sub>n</sub> = C<sub>1</sub> / (2&pi; L²) &times; (EI / m<sub>e</sub>)<sup>0.5</sup> with the module&#x27;s C<sub>1</sub> = 9.87 gives {vfi['natural_frequency_hz']:.12f} Hz. With &pi;² it is {vv['fn_with_pi_squared_hz']:.12f} Hz, {frequency_drop:.10f} Hz lower. V<sub>R</sub> = 0.6 / ({vfi['natural_frequency_hz']:.6f} &times; 0.3239) = {vfi['reduced_velocity']:.6f} and K<sub>S</sub> = 4&pi; m<sub>e</sub> &zeta; / (&rho; D²) = {vfi['characteristic_ks']:.6f} [H, S].</p>
 <p>In line: K<sub>S</sub> / &gamma;<sub>k</sub> = {vfi['design_ks']:.6f} &lt; 0.4, so the F105 onset is 1.0 / 1.1 = {vfi['onset_vr']:.6f} and the utilisation {vfi['value']:.6f} (fail; onset current {vfi['onset_current_ms']:.4f} m/s). The C205 boundary is 1.0 unfactored, utilisation {vci['value']:.6f} (fail). Spread {vv['in_line']['spread_ratio']:.4f}, the onset safety factor alone; the verdicts agree. Cross flow: &psi;<sub>proxi</sub> = 1 at e/D &ge; 0.8, so the F105 onset is 3.0 / 1.2 = {vfc['onset_vr']:.6f} and the utilisation {vfc['value']:.6f} (pass); C205 takes 3.0, {vcc['value']:.6f} (pass); spread {vv['cross_flow']['spread_ratio']:.4f} [H, S]. Table 23 lists both directions. With damping 0.1 the comparison reports “{esc(vv['c205_il_damping_0_1']['reason'])}” (F8, section 8). The F105 and C205 factors and onset values are those recorded in the source modules; the editions were not reopened in this revision [S].</p>
 <h3>5.10 Corroded pipe allowable pressure (revision K)</h3>
 <p>Case: OD 508 mm, wall 12.7 mm, one blunt defect 5.08 mm deep (d/t 0.4) and 254 mm long, SMYS 358.5 MPa, SMTS 455 MPa, design factor F = 0.72, modified B31G chosen [H]. z = L² / (D t) = 254² / (508 &times; 12.7) = 10 [H].</p>

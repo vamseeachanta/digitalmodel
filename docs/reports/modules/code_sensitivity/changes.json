@@ -83,5 +83,10 @@
     "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
     "date": "2026-12-31",
     "revision": "Q"
+  },
+  {
+    "change": "Amend revision I and section 5.8 to mark the C201 clause as assumed and separate the effects of the reduction formulas and the slenderness coefficients. Correct the rounding of the elastic stress factor. Show both frequencies used to find the corrected frequency drop in section 5.9 in Hz. Both comparisons now check their inputs before rendering. The calculated results and verdicts are unchanged.",
+    "date": "2027-01-01",
+    "revision": "R"
   }
 ]
