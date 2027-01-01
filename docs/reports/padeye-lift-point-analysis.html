@@ -18,7 +18,7 @@ code{overflow-wrap:anywhere}small{color:#526572}
 </style>
 </head>
 <body><main>
-<header><small>Technical analysis · Revision 0 · Synthetic single-plate illustration</small>
+<header><small>Technical analysis · Revision 1 · Synthetic single-plate illustration</small>
 <h1>Padeye and lift point analysis</h1></header>
 <nav aria-label="Report sections"><a href="#summary">Summary</a>
 <a href="#inputs">Inputs</a><a href="#method">Method</a>
@@ -29,14 +29,17 @@ Combined disposition: <strong>FAIL</strong>.
 ABS compliance and lifting qualification: <strong>NOT_EVALUATED</strong>.</p>
 <p>This calculation compares nominal single-plate and direct-shear weld demands
 with explicit supplied allowables. A passing comparison establishes only that
-these assumed demands do not exceed those allowables. The direct-shear calculation requires an effective throat of at least 9.0 mm using the supplied illustrative allowable and total effective length. This minimum is rounded upward for display. Reassess a candidate at or above this value, then establish the applicable weld limits, load path and rule requirements before selecting a weld.</p></section>
+these assumed demands do not exceed those allowables. The direct-shear calculation requires an effective throat of at least 9.0 mm using the supplied weld allowable and total effective length. This minimum is rounded upward for display. Reassess a candidate at or above this value, then establish the applicable weld limits, load path and rule requirements before selecting a weld.</p></section>
 <section id="revision"><h2>Revision history</h2>
 <table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead>
 <tbody><tr><td>0</td><td>2026-10-22</td><td>Initial calculation format with explicit
-inputs and qualification gaps, to make the screening basis reviewable.</td></tr></tbody></table></section>
+inputs and qualification gaps, to make the screening basis reviewable.</td></tr>
+<tr><td>1</td><td>2026-12-31</td><td>Plate allowables taken from the superseded
+August 2014 ABS lifting-appliance guide instead of illustrative values (#2900).
+The weld allowable stays illustrative because that guide gives none.</td></tr></tbody></table></section>
 <section id="inputs"><h2>Inputs and data basis</h2>
-<p>Load and resistance basis: Synthetic illustration; assumed, based on previous experience; values are illustrative inputs, not ABS or lifting-standard limits.
-The worked example uses synthetic dimensions and illustrative allowables;
+<p>Load and resistance basis: Synthetic illustration; assumed, based on previous experience; geometry, load factors, material strengths (Fy 355 MPa, Fu 490 MPa, no grade implied), the shipboard and offshore crane class and the weld allowable are illustrative inputs; the plate allowables follow from them by the superseded August 2014 ABS lifting-appliance guide.
+Each allowable carries its own basis in the traceability list below;
 no grade properties or rule coefficients are inferred.</p>
 <table><thead><tr><th>Parameter</th><th>Value</th></tr></thead>
 <tbody><tr><td>Main plate thickness (mm)</td><td>20.0</td></tr>
@@ -71,19 +74,20 @@ provide nominal stress definitions, not ABS lug resistance equations.
 A centred, in-plane axial load and a concentric direct-shear weld group are required.</p></section>
 <section id="results"><h2>Results</h2>
 <table><thead><tr><th>Check</th><th>Demand (MPa)</th><th>Allowable (MPa)</th>
-<th>Utilization</th><th>Status</th></tr></thead><tbody><tr><td>pin_bearing</td><td>225.0</td><td>300.0</td><td>0.8</td><td>PASS</td></tr>
-<tr><td>net_tension</td><td>90.0</td><td>120.0</td><td>0.8</td><td>PASS</td></tr>
-<tr><td>shear_tearout</td><td>90.0</td><td>100.0</td><td>0.9</td><td>PASS</td></tr>
+<th>Utilization</th><th>Status</th></tr></thead><tbody><tr><td>pin_bearing</td><td>225.0</td><td>239.9</td><td>0.9</td><td>PASS</td></tr>
+<tr><td>net_tension</td><td>90.0</td><td>116.4</td><td>0.8</td><td>PASS</td></tr>
+<tr><td>shear_tearout</td><td>90.0</td><td>112.7</td><td>0.8</td><td>PASS</td></tr>
 <tr><td>weld_direct_shear</td><td>112.5</td><td>100.0</td><td>1.1</td><td>FAIL</td></tr></tbody>
 <caption>Displayed values have one decimal place. Status uses unrounded values.
 Missing criteria are reported as not available, never as zero resistance or a pass.</caption></table>
-<p>The direct-shear calculation requires an effective throat of at least 9.0 mm using the supplied illustrative allowable and total effective length. This minimum is rounded upward for display. Reassess a candidate at or above this value, then establish the applicable weld limits, load path and rule requirements before selecting a weld.</p><h3>Equation and allowable traceability</h3><ul><li><strong>pin_bearing</strong>: MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A. Allowable basis: Synthetic illustration; assumed, based on previous experience; values are illustrative inputs, not ABS or lifting-standard limits. Comparison uses the supplied allowable; rule applicability is unresolved.</li>
-<li><strong>net_tension</strong>: MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A. Allowable basis: Synthetic illustration; assumed, based on previous experience; values are illustrative inputs, not ABS or lifting-standard limits. Comparison uses the supplied allowable; rule applicability is unresolved.</li>
-<li><strong>shear_tearout</strong>: MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A. Allowable basis: Synthetic illustration; assumed, based on previous experience; values are illustrative inputs, not ABS or lifting-standard limits. Comparison uses the supplied allowable; rule applicability is unresolved.</li>
-<li><strong>weld_direct_shear</strong>: MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A. Allowable basis: Synthetic illustration; assumed, based on previous experience; values are illustrative inputs, not ABS or lifting-standard limits. Comparison uses the supplied allowable; rule applicability is unresolved.</li></ul></section>
-<section id="limits"><h2>Limits and way forward</h2><ul><li><strong>abs_compliance: NOT_EVALUATED</strong>. ABS lifting-appliance rules: applicable edition and clause evidence required. Accessible ABS equation and allowable evidence is unavailable. Supply the applicable edition, clauses and applicability assessment.</li>
+<p>The direct-shear calculation requires an effective throat of at least 9.0 mm using the supplied weld allowable and total effective length. This minimum is rounded upward for display. Reassess a candidate at or above this value, then establish the applicable weld limits, load path and rule requirements before selecting a weld.</p><h3>Equation and allowable traceability</h3><ul><li><strong>pin_bearing</strong>: MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A. Allowable basis: ABS Guide for Certification of Lifting Appliances (July 2007, consolidated August 2014; superseded 1 July 2016), design Fy = min(Fy, 0.72 Fu) per 2-2/5.5; 2-2/Table 1, note 3: 0.68 Fy. Comparison uses the supplied allowable; rule applicability is unresolved.</li>
+<li><strong>net_tension</strong>: MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A. Allowable basis: ABS Guide for Certification of Lifting Appliances (July 2007, consolidated August 2014; superseded 1 July 2016), design Fy = min(Fy, 0.72 Fu) per 2-2/5.5; 2-2/Table 1, tension, pin-connected members (net area), shipboard and offshore cranes, Sc 0.33. Comparison uses the supplied allowable; rule applicability is unresolved.</li>
+<li><strong>shear_tearout</strong>: MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A. Allowable basis: ABS Guide for Certification of Lifting Appliances (July 2007, consolidated August 2014; superseded 1 July 2016); 2-2/Table 1, note 4: 0.23 Fu (two-plane area assumed). Comparison uses the supplied allowable; rule applicability is unresolved.</li>
+<li><strong>weld_direct_shear</strong>: MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A. Allowable basis: Synthetic illustration; assumed, based on previous experience; geometry, load factors, material strengths (Fy 355 MPa, Fu 490 MPa, no grade implied), the shipboard and offshore crane class and the weld allowable are illustrative inputs; the plate allowables follow from them by the superseded August 2014 ABS lifting-appliance guide. Comparison uses the supplied allowable; rule applicability is unresolved.</li></ul></section>
+<section id="limits"><h2>Limits and way forward</h2><ul><li><strong>abs_compliance: NOT_EVALUATED</strong>. ABS lifting-appliance rules: applicable edition and clause evidence required. Plate allowables of the superseded ABS Guide for Certification of Lifting Appliances (July 2007, consolidated August 2014), 2-2/5.5 and 2-2/Table 1, are available from abs_lifting_appliance_allowables. Not established: a weld allowable (that guide gives none), the values of the current ABS edition, and whether crane allowables apply to this padeye (see 2-3/9 for eye plates). Supply the applicable edition, clauses and applicability assessment.</li>
 <li><strong>lifting_qualification: NOT_EVALUATED</strong>. NASA-STD-8719.9C (2024), section 13.3.2.4. Analysis alone does not establish lifting qualification. This clause conditions substitution of analysis for testing of permanently attached interfaces on documented rationale and approval by the designated authority; its applicability and approval are not established here.</li></ul>
-<p>Establish the applicable ABS edition, equation clauses, resistance limits and
+<p>Establish the applicable ABS edition and its resistance limits, a sourced
+weld allowable, whether crane allowables apply to the padeye, and
 lifting-standard applicability. Review actual weld orientation and load transfer;
 where moments or normal throat stresses occur, use a full weld-group analysis.
 Then check pin bending and shear, contact and hoop stresses, interaction,
@@ -99,8 +103,12 @@ Stress-Strain Curves (2001)</a>, equation (1).</li>
 Shear and Torsion (2000)</a>, page 2, direct shear.</li>
 <li><a href="https://standards.nasa.gov/standard/NASA/NASA-STD-87199">NASA-STD-8719.9C,
 Lifting Standard (2024)</a>, section 13.3.2.4; qualification context only.</li>
-<li><a href="https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html">ABS,
-public rules index</a>; equation evidence unavailable. No ABS coefficient is applied.</li></ul>
+<li>ABS, <cite>Guide for Certification of Lifting Appliances</cite> (July 2007,
+consolidated August 2014; superseded 1 July 2016), 2-2/5.5 and 2-2/Table 1 with
+notes 3 and 4, where an allowable basis names it. Later editions change these
+factors; see <code>lifting_lug.abs_lifting_allowables</code>. Index:
+<a href="https://ww2.eagle.org/en/rules-and-resources/rules-and-guides.html">ABS
+public rules</a>.</li></ul>
 <p>The executable synthetic example and independent test hand calculations accompany
 the lifting-lug package. The example regenerates this page without a licensed solver.</p>
 </section></main></body></html>

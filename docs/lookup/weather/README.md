@@ -60,6 +60,12 @@ Hs <= alpha × Hs limit and Tp <= Tp limit.
   to a fixed input are refused. Call the function if `result.trusted` is
   False, including outside the grid, across flag or scatter steps and where
   a requested value is missing.
+- Use the direct cell for window counts between Hs, Tp or alpha nodes
+  and for `mean_window_h` between Hs nodes. Raising a limit can join runs
+  or create new ones. Equal endpoint counts or means can hide a change,
+  so the lookup lists these requested columns in `flag_boundary` when
+  the other checks pass. At fixed limits, equal counts across task lengths
+  remain valid because a longer task can only remove qualifying runs.
 - Scatter tables: read at a node (a bin edge). Between edges the scatter value
   is constant. `op_dm_pct` (Tp limit) and `op_dm_hs_only_pct` are the Deckhand
   function, unrounded. `op_prob_pct` is `OperabilityInput` given probabilities.
@@ -150,6 +156,14 @@ gave the same result as the local server.
 
 ## Data and sources
 
+- `load_series(path)` reads the supplied CSV on every call. It requires
+  exactly one column each for `time_utc`, `hs_m` and `tp_s`. Each timestamp
+  must give a full date and time (`YYYY-MM-DDTHH:MM` or a space in place of
+  `T`, with optional seconds and UTC offset). Times without an offset are UTC.
+  Successive readings must be one hour apart in UTC. Heights and periods
+  must be finite and positive. Leave a reading blank to record missing data.
+  Each row must have no more fields than the header, and every quoted field
+  must be closed; otherwise `load_series` raises `ValueError`.
 - **Series:** NDBC station 46042 (Monterey), historical
   standard meteorological data, 2019. WVHT is Hs, and DPD, the dominant
   period, is used as Tp. NDBC data are US Government work. The raw file is not
@@ -160,10 +174,23 @@ gave the same result as the local server.
 - **Independent data check.** A [published copy of the NDBC NetCDF record](https://github.com/tompc35/data_marine_science/blob/d2890ad1aecfe9ae144c648fc4b6d905f8a9ffa4/data/NDBC/46042h2019.nc)
   agrees on all 8,450 available Hs and Tp pairs to two decimal places in
   the same UTC hours. The copy has a gap covering the 215 further CSV
-  readings from 31 October 23:00 through 9 November 21:00 UTC. Independent
-  confirmation of those readings is **not established**. The original
-  [standard meteorological archive](https://www.ndbc.noaa.gov/view_text_file.php?filename=46042h2019.txt.gz&dir=data/historical/stdmet/)
-  was unavailable for this check.
+  readings from 31 October 23:00 through 9 November 21:00 UTC.
+- **Full archive check.** The [NDBC 46042 archive for 2019](https://www.ndbc.noaa.gov/download_data.php?dir=data%2Fhistorical%2Fstdmet%2F&filename=46042h2019.txt.gz)
+  matches all 8,760 UTC hours, including those 215 readings. Grouping
+  [WVHT and DPD](https://www.ndbc.noaa.gov/faq/wavecalc.shtml) by the hour
+  containing the observation gives 8,665 pairs. The 92 hours without a row
+  and the 3 hours with only missing wave values give 95 blank pairs.
+  The rebuilt CSV matches byte for byte. `test_hourly_csv_matches_ndbc_archive`
+  pins its SHA-256 with LF line endings. To repeat the comparison from the
+  repository root, run
+
+  ```sh
+  curl -fsSL https://www.ndbc.noaa.gov/data/historical/stdmet/46042h2019.txt.gz -o "$TMPDIR/46042h2019.txt.gz"
+  gzip -dc "$TMPDIR/46042h2019.txt.gz" > "$TMPDIR/46042h2019.txt"
+  python scripts/lookup/prepare_weather_data.py "$TMPDIR/46042h2019.txt" --out "$TMPDIR/ndbc-rebuilt.csv"
+  cmp "$TMPDIR/ndbc-rebuilt.csv" docs/lookup/weather/ndbc_46042_2019_hourly.csv
+  ```
+
 - **Replay.** MET Norway's [metocean-stats 1.3.0](https://github.com/MET-OM/metocean-stats/blob/08a8ec2f4d7732809cc1606b1d7ec2d39d8f9e69/metocean_stats/WW/weather_windows.py)
   uses inclusive limits and counts steps to the next feasible start.
   Starts with no remaining window have no observed wait. The table

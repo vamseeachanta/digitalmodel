@@ -129,7 +129,7 @@ CHANGES = [{
         "design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), "
         "modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity "
         "17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t "
-        "0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change."
+        "0.82 and MAOP 5 MPa both B31G verdicts are withheld (limit 0.80). No defect found; no code change."
     ),
 }, {
     "revision": "L", "date": "2026-12-28",
@@ -160,6 +160,15 @@ CHANGES = [{
         "Separate API tension ratios from E301 stresses when comparing fatigue results. "
         "Record Morison shears and their ratios to 13 significant digits for reproducible reports."
     ),
+}, {
+    "revision": "P", "date": "2026-12-29",
+    "change": (
+        "Mark the 3 t minimum for the offshore dynamic factor and the constant "
+        "R60 design factor from 50 t as assumed. The lift calculations are unchanged."
+    ),
+}, {
+    "revision": "Q", "date": "2026-12-31",
+    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -1092,8 +1101,8 @@ nav a {{ margin-right: 1em; }}
 <tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5)), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
 <tr><td>Lift case: gross mass; net area; yield; location; operational class; lift points</td><td>{li['gross_mass_t']:.1f}; {li['net_area_mm2']:.1f}; {li['yield_strength_mpa']:.1f}; offshore; R60; 1</td><td>t; mm2; MPa; -; -; -</td><td>[H]</td></tr>
-<tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 offshore dynamic factor up to 100 t; skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / mass)^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
-<tr><td>DNV 2.7-3 (2011-05): Table 3-4 R60 design factor below 50 t; 3.5.4 single lift-point factor; 3.4.3 stress limit</td><td>1.4 + 0.8 (50 / mass)^0.5; 1.4; 0.85 x yield</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
+<tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 (assumed) offshore dynamic factor up to 100 t (3 t minimum in the factor only); skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / max(mass, 3))^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
+<tr><td>DNV 2.7-3 (2011-05): Table 3-4 (assumed) R60 design factor; 3.5.4 single lift-point factor; 3.4.3 stress limit</td><td>1.4 + 0.8 (50 / mass)^0.5 below 50 t, 2.2 at and above 50 t; 1.4; 0.85 x yield</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
 <tr><td>API RP 2A-WSD (21st edition): 2.4.2.c offshore lift-point factor; 2.4.2.d and 3.2.1 basic tension allowable</td><td>2.0; 0.6 x yield</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
 <tr><td>Gravity on the static load; lift sweep gross masses</td><td>9.81; {", ".join(f"{x:g}" for x in LIFT['sweep_gross_mass_t'])}</td><td>m/s2; t</td><td>[S] code_checks.G_M_S2; [H]</td></tr>
 <tr><td>Berth case: displacement; DWT; LBP; beam; draught at berthing; water depth; first contact from the bow; fender rated energy</td><td>{bi['displacement_t']:.1f}; {bi['dwt_t']:.1f}; {bi['lbp_m']:.1f}; {bi['beam_m']:.1f}; {bi['draft_m']:.1f}; {bi['water_depth_m']:.1f}; {bi['contact_x_from_bow_m']:.1f}; {bi['fender_rated_energy_knm']:.1f}</td><td>t; t; m; m; m; m; m; kNm</td><td>[H]</td></tr>
@@ -1193,7 +1202,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Code</th><th>Total load factor [-]</th><th>Stress limit over yield [-]</th><th>Design tension [kN]</th><th>Design stress [MPa]</th><th>Allowable stress [MPa]</th><th>Utilisation [-]</th><th>Verdict</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{lift_rows}</tbody></table>
 <p class="caption">Table 14. Lift-point net-section tension for a 40 t offshore lift on one lift point, 4000 mm2, S355, DNV 2.7-3 R60 chosen.</p>
 <table><thead><tr><th>Gross mass [t]</th>{"".join(f"<th>{esc(c)} [-]</th>" for c in lift_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{lift_sweep}</tbody></table>
-<p class="caption">Table 15. Lift-point utilisation over gross mass, 4000 mm2 net section, S355, offshore, R60. The N001 dynamic factor and the 2.7-3 design factor fall with mass; API's factor is constant.</p>
+<p class="caption">Table 15. Lift-point utilisation over gross mass, 4000 mm2 net section, S355, offshore, R60. The N001 dynamic factor falls across the sweep. The assumed R60 design factor decreases as mass rises to 50 t and stays at 2.2 thereafter. The API factor is constant.</p>
 <table><thead><tr><th>Method</th><th>Velocity [m/s]</th><th>Cm [-]</th><th>Ce [-]</th><th>Cs Cc Cg [-]</th><th>Normal energy [kNm]</th><th>Abnormal or partial factor [-]</th><th>Capacity divisor [-]</th><th>Fender energy needed [kNm]</th><th>{bi['fender_rated_energy_knm']:.0f} kNm fender</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{berth_rows}</tbody></table>
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
@@ -1229,7 +1238,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
 <li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002, BS 6349-4 and Ueda velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
-<li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. It withholds a B31G verdict past d/t 0.80. This revision found no defect in it [S].</li>
+<li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. Above d/t 0.80, B31G withholds numerical passes and retains failures. This revision found no defect in it [S].</li>
 <li>The mooring_line_fatigue adapter refuses an unknown component, a non-positive (or boolean, NaN or infinite) diameter, tension range, cycle rate or life, a mean load ratio outside [0, 1) and a d<sub>F</sub> outside [0, 1]. It applies one constant-amplitude block. This revision found no defect in it [S].</li>
 <li>NOT_EVALUATED: independent verification of NORSOK M-001 Rev. 4 (2004) 4.3.4 and DNV-OS-J101 (2007) Sec. 11 B200. The clause status in the splash results records the register's earlier check.</li>
 <li>NOT_EVALUATED: the API RP 2SK (2005) Table 3 constants, the ORQ breaking strength of API Spec 2F and the DNV-OS-E301 (2008/2009) Table F1 constants and F402 factor against the printed editions (held by <code>mooring_fatigue.curves</code> and the adapter; the editions were not reopened), the DNVGL-OS-E301 (2018) fatigue safety factor (not public), wire rope and connecting-link rows, fibre ropes, out-of-plane bending and variable-amplitude spectra.</li>
