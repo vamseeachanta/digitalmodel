@@ -336,7 +336,8 @@ def cfdverify_comparison(h: Sequence[float], f: Sequence[float]) -> dict[str, ob
     which avoids two of its 0.0.3 defects (its result depends on the unit of
     h; one sigma is shared by all quantities of a call). Its weighted
     residual is multiplied by w instead of sqrt(w), so its weighted sigma is
-    understated and weighted fits win its selection; that is not corrected.
+    understated; this biases selection toward weighted fits, but an
+    unweighted fit can still win. That is not corrected.
 
     Verdict AGREE when ``|U_cfdverify - U| / U <= CFDVERIFY_AGREEMENT_REL``
     (a ratio on the limit, to rel_tol 1e-9, agrees); else NOT_ESTABLISHED
