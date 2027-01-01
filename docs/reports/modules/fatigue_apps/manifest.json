@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "582f5b646addc7903b003387a3996c7ad7b3c5f83eb8d14612d473731b8295d0",
     "changes.json": "c20d4ad2fffe1349c8f99bb72e8d3177d348cd96febcfc3d94222944d59ea757",
-    "index.html": "019d31dfb11ad2d6805e6767fc595210c2c11bf655618b0c3b5c2555085afaa2",
+    "index.html": "08172e149dfd00fca3adcc07c22b7e98a5538a35c5f4147a382c5773cae53e1a",
     "results.json": "7b9027d54ff27ebd0a4d091130786da53e464dbd582d259b05837f734f382213"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -17,10 +17,10 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/fatigue_apps/docs/agent-pack.md": "39f481d984c2e1d591293389434e94b6192f31aebfffcb9596dac01c0e5145c9",
     "src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py": "4bd08f1e441d46582719b219081b0147dca975d37a993f72419aca289ed2a9f6",
-    "src/digitalmodel/structural/fatigue_apps/integrated_processor.py": "0af9d26d28093918f5abd1237a6c07a05d7ad1ac25d60080bd4fd85c1363160d",
+    "src/digitalmodel/structural/fatigue_apps/integrated_processor.py": "808924fcb6b6b70fc2f5ea8170ac2b42dff883921c0bbb5690bcbfd1698b44bb",
     "src/digitalmodel/structural/fatigue_apps/load_scaling.py": "89c6111d609c611c97cf5ddb34770ddfee6a077dac8a81bbf619e058e06749c0",
     "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "db6ce1ae9ada6dfcf391376bb56f77d33c88da3d306d816d55c0a4691c6b7f72",
-    "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "bef3aff35be96333e36cad157213899240328553828d5ac2ba7d1e514b1a7fc3",
+    "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "6f58dc0f773e6e8fa934ffb25575a1ad5632bf6c49b8b8f4bcb8ccc7edae46ee",
     "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "435bf74d1ec70ed72c0c8a9a1515e0490cb4fc5e292d0397b08cd76a2abc5c1a",
     "tests/reporting/test_fatigue_apps_module_report.py": "9b9583768d4828fa7bb944726aa974df0f3ab9cb41443dc3a3495d303e90c25b",
     "tests/structural/fatigue_apps/test_batch_stress_table_6749.py": "464be0e1f330b3274f7383e0964d7d979459de017eb00853598db62939bab6ec",

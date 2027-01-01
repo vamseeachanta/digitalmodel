@@ -573,3 +573,96 @@ def test_reference_row_must_match_header(tmp_path):
     history.write_text("time,Effective Vessel End (kN)\n0,0,0\n1,400,0\n2,500,0\n")
     with pytest.raises(ValueError, match="header"):
         strut.ProductionDataHandler(tmp_path).load_strut_data(CONFIG, "REF_WIND01", np.int32(2))
+
+
+@pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
+@pytest.mark.parametrize("row", ["7,10,10,0.5,2.7,10,100,0", "7,10,10,0.5,2.7,10"])
+def test_condition_record_width(tmp_path, integrated, reader, row):
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    header = "condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct"
+    if reader == "integrated":
+        header = "Row," + ",".join(SEA_FIELDS)
+    path.write_text(f"{header}\n{row}\n", encoding="utf-8")
+    # With a surplus zero, an inferred index changes occurrence from 100% to 0%.
+    with pytest.raises(ValueError, match="header.*7 fields"):
+        if reader == "reference":
+            _processor(tmp_path).load_fatigue_conditions(path)
+        elif reader == "strut":
+            strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+        else:
+            integrated.load_fatigue_conditions()
+
+
+@pytest.mark.parametrize("reader", ["reference", "integrated"])
+@pytest.mark.parametrize("malformed", ["trailing", "short", "late_extra"])
+def test_history_record_width(tmp_path, integrated, reader, malformed):
+    processor = _processor(tmp_path) if reader == "reference" else integrated
+    for name, peak in [("wind_090deg", 40), ("wave_090deg_Tp270cs", 0)]:
+        path = tmp_path / CONFIG / name / "Strut2.csv"
+        path.parent.mkdir(parents=True)
+        rows = ["0,0,0,0", f"0.1,1,{peak},{peak}", "0.2,2,0,0"]
+        if malformed == "trailing":
+            rows = [row + "," for row in rows]
+        elif malformed == "short":
+            rows[-1] = "0.2,2,0"  # Missing only the unused column.
+        else:
+            rows[-1] += ",0"
+        path.write_text("time,Sample,Effective Vessel End (kN),Other (kN)\n"
+                        + "\n".join(rows) + "\n")
+    with pytest.raises(ValueError, match="header.*4 fields"):
+        processor.process_fatigue_condition(CONFIG, CONDITION, np.int32(2))
+
+    # A quoted comma is part of a single field. Sample remains a counter.
+    for name, peak in [("wind_090deg", 40), ("wave_090deg_Tp270cs", 0)]:
+        path = tmp_path / CONFIG / name / "Strut2.csv"
+        path.write_text('time,Sample,Effective Vessel End (kN),Note\n'
+                        f'0,0,0,first\n0.1,1,{peak},"middle, peak"\n0.2,2,0,last\n')
+    result = processor.process_fatigue_condition(CONFIG, CONDITION, np.int32(2))
+    values = vars(result) if reader == "reference" else result
+    # One cycle at 40 kN = 10 MPa with the synthetic table and S-N curve.
+    annual = 365.25 * 86400 / 0.2 * 10**3 / 10**12
+    assert values["annual_damage"] == pytest.approx(annual)
+    assert values["fatigue_life_years"] == pytest.approx(1 / annual)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad", 1.5, 0,
+])
+def test_reference_strut_requires_positive_integer(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError), match="strut_num"):
+        _processor(tmp_path).load_strut_data(CONFIG, "wind_090deg", bad)
+
+
+@pytest.mark.parametrize("field", ["config_name", "ref_dir"])
+def test_reference_directory_required(tmp_path, field):
+    arguments = dict(config_name=CONFIG, ref_dir="wind_090deg", strut_num=2)
+    arguments[field] = " "
+    with pytest.raises(ValueError, match=field):
+        _processor(tmp_path).load_strut_data(**arguments)
+
+
+@pytest.mark.parametrize("cell", ["", "NaN", "True", "1j", "2026-01-01", "01:00", "bad"])
+@pytest.mark.parametrize("column", ["time", "tension"])
+def test_reference_sample_domain(tmp_path, column, cell):
+    path = tmp_path / CONFIG / "wind_090deg/Strut2.csv"
+    path.parent.mkdir(parents=True)
+    rows = [f"{cell},0" if column == "time" else f"{i},{cell}" for i in range(3)]
+    path.write_text("time,Effective Vessel End (kN)\n" + "\n".join(rows))
+    with pytest.raises(ValueError, match=column):
+        _processor(tmp_path).load_strut_data(CONFIG, "wind_090deg", np.int32(2))
+
+
+@pytest.mark.parametrize("record", ['" "', '0,"10', '0,10\x00bad', '0,"10"bad'])
+def test_malformed_history_record(tmp_path, record):
+    path = tmp_path / CONFIG / "wind_090deg/Strut2.csv"
+    path.parent.mkdir(parents=True)
+    path.write_text(f"time,Effective Vessel End (kN)\n{record}\n")
+    with pytest.raises(ValueError, match="CSV"):
+        _processor(tmp_path).load_strut_data(CONFIG, "wind_090deg", 2)
+
+
+def test_blank_condition_path(tmp_path):
+    with pytest.raises(ValueError, match="path"):
+        _processor(tmp_path).load_fatigue_conditions(" ")

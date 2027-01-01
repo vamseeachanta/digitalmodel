@@ -20,12 +20,12 @@ import logging
 # Add parent directory to path to import modules
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
-from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 
 # Import existing modules
 from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive, real
 from digitalmodel.structural.fatigue_apps._reference_inputs import (
-    TimestampError, _validate_condition, elapsed_seconds, time_column,
+    _validate_condition, elapsed_seconds, time_column,
 )
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
@@ -200,32 +200,19 @@ class ProductionDataHandler:
             logger.warning(f"File does not exist: {file_path}")
             return np.array([]), np.array([])
         
-        try:
-            df = read_unique_csv(file_path, encoding='latin-1')
-            
-            # Find vessel end tension column
-            vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
-            if not vessel_end_columns:
-                vessel_end_columns = [col for col in df.columns if 'FST' in col and 'Vessel' in col]
-            
-            if vessel_end_columns:
-                tension_col = vessel_end_columns[0]
-            else:
-                logger.warning(f"Could not find vessel end tension column in {file_path}")
-                return np.array([]), np.array([])
-            
-            time_data = df[time_column(df, file_path)].values
-            tension_data = df[tension_col].values
-            
-            if use_sample and len(time_data) > self.sample_timesteps:
-                time_data = time_data[:self.sample_timesteps]
-                tension_data = tension_data[:self.sample_timesteps]
-            
-        except (RepeatedHeaderError, TimestampError):
-            raise
-        except Exception as e:
-            logger.error(f"Error loading {file_path}: {e}")
+        df = read_unique_csv(file_path, encoding="latin-1")
+        vessel_end_columns = [col for col in df if "Vessel End" in col and "Effective" in col]
+        if not vessel_end_columns:
+            vessel_end_columns = [col for col in df if "FST" in col and "Vessel" in col]
+        if not vessel_end_columns:
+            logger.warning(f"Could not find vessel end tension column in {file_path}")
             return np.array([]), np.array([])
+
+        tension_col = vessel_end_columns[0]
+        if use_sample:
+            df = df.iloc[:self.sample_timesteps]
+        time_data = df[time_column(df, file_path)].values
+        tension_data = df[tension_col].values
 
         # Normalize only the spelled-out unit. Keep symbols case-sensitive
         # and scan the whole header for conflicts and compound units.

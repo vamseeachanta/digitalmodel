@@ -244,8 +244,6 @@ class ProductionDataHandler:
             return np.array([]), np.array([])
 
         df = read_unique_csv(file_path, encoding="latin-1")
-        if not isinstance(df.index, pd.RangeIndex):
-            raise ValueError(f"{file_path}: expected rows matching the CSV header")
         columns = [
             col for col in df
             if ("Vessel End" in col and "Effective" in col)
@@ -298,7 +296,7 @@ class LoadScaler:
         missing = [field for field in fields if field not in df]
         if missing:
             raise ValueError(f"Missing required sea-state columns: {', '.join(missing)}")
-        if df.empty or not isinstance(df.index, pd.RangeIndex):
+        if df.empty:
             raise ValueError("Expected sea-state rows matching the CSV header")
 
         sea_states = []

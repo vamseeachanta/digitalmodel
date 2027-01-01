@@ -172,10 +172,16 @@ data_path/
 
 ### Required CSV Formats
 
+For reference conditions, named sea states and wind and wave histories, give
+every record the same number of fields as the header. A trailing comma adds
+a field. Quote text containing commas. Blank lines are ignored, and named
+headers must be unique after trimming whitespace.
+
 #### Wind and wave histories
 
 Supply finite vessel-end effective tensions in kN and one seconds column named
-`time`, `Time (s)`, `time [s]`, `Time s` or `time_s`. A leading row index is ignored.
+`time`, `Time (s)`, `time [s]`, `Time s` or `time_s`. A leading row index is ignored
+only when it has its own header cell, which may be blank.
 The selected wind and wave samples must share at least two finite, strictly
 increasing timestamps. Spacing may vary. A combined CSV keeps the original
 timestamps, including a nonzero start. Annual damage uses the elapsed time
@@ -206,6 +212,11 @@ A wholly incomplete batch produces no new strut summary and clears life
 values in an existing one.
 
 #### Fatigue Conditions (`fatigue_conditions.csv`)
+
+The reference and strut readers also accept the header
+`condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct`.
+Both formats require an integer identifier and finite numeric fields.
+
 ```csv
 Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)
 1,5.0,0,0.15,1.93,0,7.76
@@ -342,3 +353,8 @@ For issues or questions:
 - Create an issue in the repository
 - Refer to the specification documents in `specs/modules/fatigue-analysis/`
 - Check the task summary for current development status
+
+## Continual improvement
+
+Keep the reference and integrated readers under the same regression tests
+as new history export formats are added.

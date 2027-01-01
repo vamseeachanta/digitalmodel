@@ -23,18 +23,19 @@ import logging
 from datetime import datetime
 
 from digitalmodel.structural.fatigue_apps._reference_inputs import (
-    TimestampError, condition_rows, elapsed_seconds, time_column,
+    condition_rows, elapsed_seconds, time_column,
 )
 import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from numbers import Integral
 
-from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
+from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 
 # Import existing modules
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
 logger = logging.getLogger(__name__)
 
@@ -300,55 +301,36 @@ class ReferenceSeaStateProcessor:
         return conditions
     
     def load_strut_data(self, config_name: str, ref_dir: str, strut_num: int) -> Tuple[np.ndarray, np.ndarray]:
+        """Read finite seconds and vessel-end tensions for a positive integer strut.
+
+        Configuration and reference directories must be nonblank names without
+        NUL characters. Missing files or missing vessel-end columns give no data.
+        Malformed CSV records and unusable samples raise an error.
         """
-        Load effective tension data for a specific strut
-        
-        Args:
-            config_name: Configuration name
-            ref_dir: Reference directory name
-            strut_num: Strut number (1-8)
-            
-        Returns:
-            Tuple of (time, tension) arrays
-        """
+        for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"{name} must be a nonblank directory name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
         file_path = self.data_path / config_name / ref_dir / f"Strut{strut_num}.csv"
-        
         if not file_path.exists():
             logger.warning(f"File not found: {file_path}")
             return np.array([]), np.array([])
-        
-        try:
-            df = read_unique_csv(file_path, encoding='latin-1')
-            
-            # Find vessel end tension column
-            vessel_columns = [col for col in df.columns 
-                            if 'Vessel End' in col and 'Effective' in col]
-            if not vessel_columns:
-                vessel_columns = [col for col in df.columns 
-                                if 'FST' in col and 'Vessel' in col]
-            
-            if vessel_columns:
-                tension_col = vessel_columns[0]
-                # The named time column, never the first column (a CSV index is not time).
-                time_data = df[time_column(df, file_path)].values
-                tension_data = df[tension_col].values
-                
-                # Apply timestep limit if specified
-                if self.sample_timesteps:
-                    time_data = time_data[:self.sample_timesteps]
-                    tension_data = tension_data[:self.sample_timesteps]
-                
-                return time_data, tension_data
-            else:
-                logger.error(f"No vessel end tension column found in {file_path}")
-                return np.array([]), np.array([])
-                
-        except (TimestampError, RepeatedHeaderError):
-            raise
-        except Exception as e:
-            logger.error(f"Error loading {file_path}: {e}")
+
+        df = read_unique_csv(file_path, encoding="latin-1")
+        vessel_columns = [col for col in df if "Vessel End" in col and "Effective" in col]
+        if not vessel_columns:
+            vessel_columns = [col for col in df if "FST" in col and "Vessel" in col]
+        if not vessel_columns:
+            logger.error(f"No vessel end tension column found in {file_path}")
             return np.array([]), np.array([])
-    
+
+        if self.sample_timesteps:
+            df = df.iloc[:self.sample_timesteps]
+        return (finite_values("timestamp", df[time_column(df, file_path)]),
+                finite_values("tension", df[vessel_columns[0]]))
+
     def select_reference_seastate(self, config_name: str, condition: FatigueCondition) -> Tuple[str, str]:
         """
         Select closest reference seastates for wind and wave
