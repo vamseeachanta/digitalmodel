@@ -125,7 +125,7 @@ class AqwaEFServer:
 
     def save_result_df(self, cfg, InputFileName):
         basename = os.path.basename(InputFileName)
-        output_file_basename = basename.split(".")[0]
+        output_file_basename = os.path.splitext(basename)[0]
         def_pos_cfg = cfg["analysis_settings"]["ef_input"]["def_pos"]
         for def_pos_idx in range(0, len(def_pos_cfg)):
             df = self.result_df_array[def_pos_idx].copy()
@@ -280,12 +280,11 @@ class AqwaEFServer:
                 DefAxesZ=DefPos[2],
             )
 
-            # TODO Should we give DefPos or CurPos to GetNodeCurrentVelocity?
             CurVel = Analysis.GetNodeCurrentVelocity(
                 Struct=Struct,
-                DefAxesX=CurPos[0],
-                DefAxesY=CurPos[1],
-                DefAxesZ=CurPos[2],
+                DefAxesX=DefPos[0],
+                DefAxesY=DefPos[1],
+                DefAxesZ=DefPos[2],
             )
 
             if not _motion_is_finite(CurPos, CurVel, Time):
@@ -313,7 +312,7 @@ class AqwaEFServer:
                 force_fender = [0, force_fender_y, 0]
 
                 ExtraForce = Analysis.ApplyForceOnStructureAtPoint(
-                    Struct=0,
+                    Struct=Struct,
                     FX=force_fender[0],
                     FY=force_fender[1],
                     FZ=force_fender[2],
@@ -377,11 +376,11 @@ class AqwaEFServer:
             result_dict = self.wsp_dampener_by_def_pos(Analysis, Time, def_pos)
 
             Force = Force + result_dict["Force"]
-            AddMass = AddMass + result_dict["AddMass"]
             if result_dict["Error"]:
                 return BlankForce(Analysis.NOfStruct), AddMass, result_dict["Error"]
             self.assign_results_to_df(def_pos_idx, Time, result_dict)
 
+        AddMass, Error = self.get_numerical_added_mass(Analysis, AddMass, Time)
         return Force, AddMass, Error
 
     def assign_results_to_df(self, def_pos_idx, Time, result_dict):
@@ -425,19 +424,22 @@ class AqwaEFServer:
 
         Struct = def_pos["Struct"]
         DefPos = def_pos["DefPos"]
-        dl_correction = def_pos["dl_correction"]
+        dl_correction = np.asarray(def_pos.get("dl_correction"))
+        if (dl_correction.shape != (3,) or dl_correction.dtype.kind not in "iuf"
+                or not np.isfinite(dl_correction).all()):
+            return {"Force": Force, "AddMass": AddMass, "Error": 1}
         CurPos = Analysis.GetNodeCurrentPosition(
             Struct=Struct, DefAxesX=DefPos[0], DefAxesY=DefPos[1], DefAxesZ=DefPos[2]
         )
 
-        # TODO Should we give DefPos or CurPos to GetNodeCurrentVelocity?
         CurNodeVel = Analysis.GetNodeCurrentVelocity(
-            Struct=Struct, DefAxesX=CurPos[0], DefAxesY=CurPos[1], DefAxesZ=CurPos[2]
+            Struct=Struct, DefAxesX=DefPos[0], DefAxesY=DefPos[1], DefAxesZ=DefPos[2]
         )
 
         if not _motion_is_finite(CurPos, CurNodeVel, Time):
             return {"Force": Force, "AddMass": AddMass, "Error": 1}
 
+        dl_correction = dl_correction.tolist()
         dl = [
             CurPos[0] - DefPos[0] - dl_correction[0],
             CurPos[1] - DefPos[1] - dl_correction[1],
@@ -465,8 +467,6 @@ class AqwaEFServer:
         # Add the extra force generated to initially empty force
         # (BlankForce and BlankAddedMass classes support algebraic operations (+, -, and scalar multiplication)
         Force += ExtraForce
-
-        AddMass, Error = self.get_numerical_added_mass(Analysis, AddMass, Time)
 
         result_dict = {
             "Force": Force,
@@ -515,7 +515,7 @@ class AqwaEFServer:
 
         if numerical_added_mass_flag and time["start"] <= Time <= time["end"]:
             for s in range(Analysis.NOfStruct):
-                AddMass[s] = AddMass[s] + added_mass
+                AddMass[s] = (AddMass[s] + matrix).tolist()
 
         return AddMass, Error
 

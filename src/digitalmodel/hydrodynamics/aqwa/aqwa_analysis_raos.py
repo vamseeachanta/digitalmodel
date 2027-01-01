@@ -495,9 +495,9 @@ class AqwaRAOs:
         dm_engine(inputfile=None, cfg=template_yaml, config_flag=False)
 
     def get_natural_periods(self, natural_period):
-        roll = round(float(natural_period["ROLL(RX)"].mean()), 3)
-        pitch = round(float(natural_period["PITCH(RY)"].mean()), 3)
-        heave = round(float(natural_period["HEAVE(Z)"].mean()), 3)
+        roll = float(natural_period["ROLL(RX)"].mean())
+        pitch = float(natural_period["PITCH(RY)"].mean())
+        heave = float(natural_period["HEAVE(Z)"].mean())
 
         # AQ-10: a zero or non-finite natural frequency is not replaced with
         # a placeholder (formerly 0.04 rad/s); the damping derivation stops.
@@ -510,17 +510,8 @@ class AqwaRAOs:
 
         omega = {"roll": roll, "pitch": pitch, "heave": heave}
 
-        frequency = {
-            "roll": round(roll / 2 / math.pi, 3),
-            "pitch": round(pitch / 2 / math.pi, 3),
-            "heave": round(heave / 2 / math.pi, 3),
-        }
-
-        period = {
-            "roll": round(1 / frequency["roll"], 3),
-            "pitch": round(1 / frequency["pitch"], 3),
-            "heave": round(1 / frequency["heave"], 3),
-        }
+        frequency = {key: value / (2 * math.pi) for key, value in omega.items()}
+        period = {key: 2 * math.pi / value for key, value in omega.items()}
 
         peak_response = {"omega": omega, "frequency": frequency, "period": period}
         return peak_response

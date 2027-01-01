@@ -265,3 +265,13 @@ def test_trailing_bytes_warn_with_count(
     for key in expected:
         pd.testing.assert_frame_equal(actual[key], expected[key])
         assert actual[key].attrs == expected[key].attrs
+
+
+def test_empty_export_preserves_plot(tmp_path):
+    path = tmp_path / "history.plt"
+    original = _plot(_time_history())
+    path.write_bytes(original)
+    curves = read_plt(path)
+    with pytest.raises(ValueError, match="empty"):
+        write_plt(path, {k: frame.iloc[:0] for k, frame in curves.items()})
+    assert path.read_bytes() == original

@@ -44,9 +44,19 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-26",
     "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
-},
-   {"revision": "F", "date": "2026-12-27", "change":
-    "Use independent midship areas with volume-matched block coefficients. Require speed and complete separated hulls."}]
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": "Use independent midship areas with volume-matched block coefficients. Require speed and complete separated hulls.",
+}, {
+    "revision": "G", "date": "2026-12-29",
+    "change": "The Wang reference uses ceil(64 D/h) image pairs per station, where D is "
+              "the maximum horizontal distance between centreline endpoints and h is water "
+              "depth. This avoids stopping early when loads cancel. The omitted tail bound "
+              "falls as the inverse fourth power of the cutoff distance. Automatic counts "
+              "above 32768 pairs are refused. Images beyond twice the longer hull length "
+              "use Gauss-Legendre quadrature. At 12 m depth abeam sway changes from "
+              "95198.67 to 95447.38 N.",
+}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "formulations.py", "calculator.py", "configuration.py",
@@ -374,7 +384,7 @@ I0 = 4 J / (a² b²)</pre>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in section 5: areas, by-parts closed form, antisymmetry, U² scaling and the far-field series. Expected values are recomputed independently in the dedicated test.</li>
 <li>[N] Independent 96 × 96 Gauss–Legendre product quadrature in <code>tests/reporting/test_passing_ship_module_report.py</code>, used where the closed form keeps asinh terms.</li>
-<li>[R] Repository reference port <code>{WANG_PORT}</code> and its cross-check <a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, which cites <a href="https://doi.org/10.1061/AWHCAR.0000283">Wang (1975)</a> as given by <a href="https://www.zaidan.info/seikabutsu/2003/00574/contents/0479.htm">Varyani, Krishnankutty and Vantorre (2003), Eqs. (2.4)–(2.9) and (2.13)–(2.14)</a>. The port is checked there against a direct double integral; it is not experimental validation.</li>
+<li>[R] Repository reference port <code>{WANG_PORT}</code> and its cross-check <a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, which cites <a href="https://doi.org/10.1061/AWHCAR.0000283">Wang (1975)</a> as given by <a href="https://www.zaidan.info/seikabutsu/2003/00574/contents/0479.htm">Varyani, Krishnankutty and Vantorre (2003), Eqs. (2.4)–(2.9) and (2.13)–(2.14)</a>. The original equation attribution is assumed. The port is checked there against a direct double integral; it is not experimental validation.</li>
 <li>[S] Public package source at revision <code>{REVIEWED_REVISION}</code>, with the two review fixes; exact hashes follow. Docstrings describe code, not standards conformance.</li>
 <li>[T] <code>tests/reporting/test_passing_ship_module_report.py</code> (oracle, negative controls, replay, rebuild, manifest and link checks) and <code>tests/hydrodynamics/passing_ship/test_review_fixes_3326.py</code> (F6, F7). Executing the builder alone does not assert a passing test run.</li>
 <li>Findings: audit issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4979">#4979</a>, cross-check issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4672">#4672</a>, merged input checks <a href="https://github.com/vamseeachanta/digitalmodel/pull/5002">#5002</a>.</li></ul>

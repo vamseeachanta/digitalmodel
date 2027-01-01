@@ -108,3 +108,190 @@ def test_committed_deck6_examples_and_validators():
     # were moved to the private data repository.
     assert count == 22
     assert accepted == {"LDRG": 0, "CoG": 21}
+
+
+def test_adjacent_node_mass_fields():
+    parser = AqwaDATFiles()
+    raw = [{"structure": 1, "node": 98000, "mass": 38940000}]
+    assert parser._parse_deck3(parser.get_dc_03_body({}, {"data": {"raw": raw}})) == 38940000
+
+
+@pytest.mark.parametrize("card", ["FREQ", "PERD", "HRTZ"])
+def test_ten_second_roundtrip(card):
+    parser = AqwaDATFiles()
+    data = {"raw": {"period": [10]}, "element_type": card}
+    lines = parser.get_dc_06_body({}, {"data": data})
+    assert parser._parse_deck6(lines).periods == pytest.approx([10], rel=1e-6)
+
+
+@pytest.mark.parametrize("period", [0, -10, True, np.nan])
+def test_invalid_writer_period(period):
+    data = {"raw": {"period": [period]}, "element_type": "HRTZ"}
+    with pytest.raises(ValueError, match="period"):
+        AqwaDATFiles().get_dc_06_body({}, {"data": data})
+
+
+def test_deck7_matrix_types(tmp_path):
+    path = tmp_path / "matrices.dat"
+
+    def matrix(card, scale):
+        return "".join(f"      {card}{i:10d}" + "".join(
+            f"{i * scale if j == i else 0:10.1f}" for j in range(1, 7)
+        ) + "\n" for i in range(1, 7))
+
+    stiffness = "DECK 7\n" + matrix("LSTF", 10000)
+    path.write_text(stiffness)
+    parser = AqwaDATFiles()
+    result = parser.inspect_dat_file(path)
+    assert result.drag_matrix is None
+    # LSTF is read as a matrix; it never supplies the AQ-03 restoring totals.
+    assert result.restoring == {}
+    assert parser._parse_deck7(stiffness.splitlines()[1:], "LSTF").matrix[3, 3] == 40000
+    path.write_text(stiffness + matrix("FIDP", 100) + matrix("FIAM", 1000))
+    result = parser.inspect_dat_file(path)
+    assert result.drag_matrix.matrix[2, 2] == 300
+    assert result.added_mass_matrix.matrix[2, 2] == 3000
+
+
+@pytest.mark.parametrize("card", ["FIDP", "FIAM", "LSTF"])
+def test_deck7_row_outside_columns_16_20(card):
+    # AQWA 2025 R1, 11.3.1 and 11.6.1: row number I5 in columns 16-20.
+    record = f"      {card}    3     " + "".join(f"{x:10.1f}" for x in [0, 0, 300, 0, 0, 0])
+    with pytest.raises(ValueError, match="columns 16-20"):
+        AqwaDATFiles()._parse_deck7([record], card)
+
+
+def test_deck7_writer_layout_reads_back():
+    data = {"raw": {"added_damping": {"rxx": 4e6, "ryy": 5e6}}, "element_type": "FIDP"}
+    lines = AqwaDATFiles().get_dc_07_body({}, {"data": data})
+    assert all(line[10:15].isspace() and line[15:20].strip().isdigit() for line in lines)
+    matrix = AqwaDATFiles()._parse_deck7(lines).matrix
+    assert (matrix[3, 3], matrix[4, 4]) == (4e6, 5e6)
+
+
+def test_inactive_ldrg(tmp_path):
+    path = tmp_path / "options.dat"
+    path.write_text("DECK 0\n* OPTIONS LDRG END\nOPTIONS END\n")
+    with pytest.raises(ValueError, match="LDRG"):
+        AqwaDATFiles().validate_ldrg_option(path)
+
+
+@pytest.mark.parametrize("lines", [
+    ["      FREQ    1    2       0.2                 0.8"],
+    ["      FREQ    1    7" + "".join(f"{n:10d}" for n in range(1, 8))],
+    ["      FREQ    0  101       0.2       1.2"],
+    ["      DIRN    0   43      -180       180"],
+    ["      DIRN    1    2       -90         0", "      DIRN    3    4         0        90"],
+])
+def test_invalid_deck6_layout_or_grid(lines):
+    # AQWA Reference Manual 2025 R1, 10.3 and 10.4.
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck6(lines)
+
+
+@pytest.mark.parametrize("header", ["WFS2", "07 WFS2", "WF10"])
+def test_deck7_foreign_matrix_is_not_structure_one(header):
+    lines = [header, "FIDP 1 10 0 0 0 0 0"]
+    assert AqwaDATFiles()._parse_deck7(lines) is None
+
+
+@pytest.mark.parametrize("header,field", [
+    ("WFS0", "1"), ("WFS?", "1"), ("WFS1\nWFS1", "1"), ("WFS1", "NaN"),
+])
+def test_deck7_invalid_matrix(header, field):
+    lines = [*header.splitlines(), f"FIDP 1 {field} 0 0 0 0 0"]
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck7(lines)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "1", "invalid", 1.5, 0,
+])
+def test_deck7_invalid_structure(tmp_path, bad):
+    path = tmp_path / "structure.dat"
+    path.write_text("DECK 7\nWFS1\nFIDP 1 10 0 0 0 0 0\n")
+    with pytest.raises((ValueError, TypeError), match="Deck 7 structure"):
+        AqwaDATFiles().inspect_dat_file(path, deck7_structure=bad)
+
+
+def test_deck7_missing_coefficient_column():
+    rows = ["FIDP " + str(i) + " 1 2 NaN 4 5 6" for i in range(1, 7)]
+    with pytest.raises(ValueError, match="finite"):
+        AqwaDATFiles()._parse_deck7(rows)
+
+
+@pytest.mark.parametrize("identifier", ["AB", "01", " A"])
+def test_deck7_user_identifier_and_final_row(identifier):
+    # AQWA 2025 R1, sections 11.2 and 11.3.1. The A2 field does not select the body.
+    last = " END  LSTF         6" + "".join(f"{x:10.1f}" for x in (0, 0, 0, 0, 0, 42))
+    lines = [f"    {identifier}    WF10", last]
+    parse = AqwaDATFiles()._parse_deck7
+    assert parse(lines, "LSTF", 1) is None
+    assert parse(lines, "LSTF", np.int32(10)).matrix[5, 5] == 42
+
+
+@pytest.mark.parametrize("card", ["FIDP", "LSTF"])
+def test_deck7_end_on_data_requires_next_header(card):
+    last = f" END  {card}         6" + "       0.0" * 6
+    with pytest.raises(ValueError, match="Missing Deck 7 structure"):
+        AqwaDATFiles()._parse_deck7(["WFS1", last, "LSTF 3 0 0 500 0 0 0"], "LSTF")
+
+
+@pytest.mark.parametrize("record", [
+    "    AB    WFS?", "    01    WFS2   * body", "bad record",
+    " END  LSTF         3" + "       1.0" * 5,
+])
+def test_deck7_malformed_record_refused(record):
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck7(["WFS1", record], "LSTF")
+
+
+@pytest.mark.parametrize("missing", ["", "NaN", "bad"])
+def test_astf_missing_column(missing):
+    rows = [f"      ASTF{i:10d}" + "       0.0" * 3 + f"{missing:>10}" + "       0.0" * 2
+            for i in range(1, 7)]
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck7(["WFS1", *rows], "ASTF", np.int32(1))
+
+
+def test_deck6_database_copy_outside_fdr_is_refused():
+    lines = ["FDR1", "      FREQ    1    1       0.3", "END", "FDR2", "END", "      CPDB"]
+    with pytest.raises(ValueError, match="FDR"):
+        AqwaDATFiles()._parse_deck6(lines, structure=2)
+
+
+def _fidp(row, value, prefix="      "):
+    return f"{prefix}FIDP{row:10d}" + "".join(
+        f"{value if col == row else 0:10.3E}" for col in range(1, 7))
+
+
+@pytest.mark.parametrize("mark", ["*", "!", "/"])
+@pytest.mark.parametrize("column", [1, 3, 5])
+def test_deck7_indented_comment_is_not_data(mark, column):
+    # Aqwa 2025 R1 §3.1.4: the first nonblank character marks a comment.
+    comment = _fidp(4, -1e8, prefix=f"{mark:>{column}}".ljust(6))
+    lines = ["    AB    WFS1", _fidp(4, 1e8), comment, "END"]
+    assert AqwaDATFiles()._parse_deck7(lines).matrix[3, 3] == 1e8
+
+
+@pytest.mark.parametrize("terminator", [
+    "          NONE", "    07    NONE", "07 NONE", "          FINI", "    07    FINI",
+])
+def test_deck7_omission_and_series_end(terminator):
+    # Aqwa 2025 R1 §§3.1.1–3.1.2 and 3.4.3: NONE and FINI carry no matrix data.
+    lines = ["          WFS1", " END" + _fidp(3, 300)[4:], terminator]
+    assert AqwaDATFiles()._parse_deck7(lines).matrix[2, 2] == 300
+    assert AqwaDATFiles()._parse_deck7([terminator]) is None
+    with pytest.raises(ValueError, match="Missing Deck 7 structure"):
+        AqwaDATFiles()._parse_deck7([terminator, _fidp(3, 300)])
+
+
+def test_repository_deck7_none_with_identifier(tmp_path):
+    source = ROOT / "docs/domains/aqwa/examples/102_restart/11_wind/LIBR_NE.dat"
+    text = source.read_text(encoding="utf-8", errors="ignore")
+    head, tail = text.split("DECK  7", 1)
+    assert tail.splitlines()[2].rstrip() == "          NONE"
+    path = tmp_path / "LIBR_NE.dat"
+    path.write_text(head + "DECK  7" + tail.replace("          NONE", "    07    NONE", 1))
+    assert AqwaDATFiles().inspect_dat_file(path).drag_matrix is None

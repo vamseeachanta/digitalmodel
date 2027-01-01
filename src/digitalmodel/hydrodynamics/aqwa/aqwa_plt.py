@@ -175,6 +175,8 @@ def write_plt(path: str | Path, curves: Mapping[Selector, pd.DataFrame]) -> None
         axis = first.attrs["axis"]
         column, unit = _axis(axis)
         grid = first[column]
+        if grid.empty:
+            raise ValueError("Cannot write an empty PLT grid")
         for key in keys:
             frame = curves[key]
             if list(frame) != [column, "value"] or frame.attrs["x_unit"] != unit:

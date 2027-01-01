@@ -246,23 +246,10 @@ class AqwaLISFiles:
                 output_column = ot_cfg["output"][transform_data_key]["columns"][
                     column_idx
                 ]
-                if transform_data_key == "rao_velocity":
-                    df[output_column] = df.apply(
-                        lambda row: round(
-                            (float(row[input_column]) * float(row[frequency_column])), 4
-                        ),
-                        axis=1,
-                    )
-                elif transform_data_key == "rao_acceleration":
-                    df[output_column] = df.apply(
-                        lambda row: round(
-                            (
-                                float(row[input_column])
-                                * float(row[frequency_column]) ** 2
-                            ),
-                            4,
-                        ),
-                        axis=1,
+                if transform_data_key in ("rao_velocity", "rao_acceleration"):
+                    order = 1 if transform_data_key == "rao_velocity" else 2
+                    df[output_column] = (
+                        df[input_column].astype(float) * df[frequency_column].astype(float) ** order
                     )
 
         # Returned for both flag states: a disabled transform keeps the frame.

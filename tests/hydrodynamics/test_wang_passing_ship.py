@@ -135,7 +135,7 @@ def _mc_kwargs(**overrides):
         passing=MC_PASSING,
         velocity=MC_U,
         density=MC_RHO,
-        depth=MC_DEPTH,
+        depth=MC_DEPTH, n_images=10,
     )
     kwargs.update(overrides)
     return kwargs
@@ -202,7 +202,7 @@ class TestWorkbookCase:
             velocity=WB_U, density=WB_RHO,
         )
         infinite = wang_passing_forces(stagger, depth=None, **common)
-        finite = wang_passing_forces(stagger, depth=WB_DEPTH, **common)
+        finite = wang_passing_forces(stagger, depth=WB_DEPTH, n_images=10, **common)
         return infinite, finite
 
     @pytest.mark.parametrize(
@@ -302,3 +302,94 @@ class TestValidation:
     def test_depth_must_be_positive_when_given(self):
         with pytest.raises(ValueError):
             wang_sway(0.0, **_mc_kwargs(depth=-10.0))
+
+
+# Reference values from direct integration of the two parabolic hulls
+# (64 Gauss-Legendre nodes per hull, 2,560 image pairs, checked at 5,120).
+_REPORT = (48, WangVessel(160, 128), WangVessel(120, 72), 4, 1025, 12)
+_LARGE = (110.96, WangVessel(286.8, 752.9), WangVessel(286.8, 752.9), 1.83, 1025, 15)
+
+
+@pytest.mark.timeout(10)
+@pytest.mark.parametrize("x,args,expected", [
+    (160, _REPORT, (-3331.95760, -20170.60401, -554182.81933)),
+    (300, _LARGE, (-1657.42671, -126883.63046, -4802395.27294)),
+])
+def test_scalar_distant_images(x, args, expected):
+    assert wang_forces_scalar(x, *args) == pytest.approx(expected, rel=1e-4)
+
+
+@pytest.mark.parametrize("component,args,bracket,reference", [
+    (wang_sway, _REPORT, (40, 80), 66.193461085),
+    (wang_yaw, _LARGE, (200, 240), 216.806776011),
+])
+def test_load_reversal(component, args, bracket, reference):
+    from scipy.optimize import brentq
+
+    root = brentq(component, *bracket, args=args)
+    assert root == pytest.approx(reference, abs=1e-6)
+    assert component(reference - 1e-6, *args) > 0 > component(reference + 1e-6, *args)
+
+
+def test_sweep_including_reversal():
+    sweep = np.r_[np.linspace(0, 160, 9), 66.193461085]
+    result = wang_passing_forces(sweep, *_REPORT)
+    assert result.surge[0] == result.yaw[0] == 0
+    assert abs(result.sway[-1]) < 1e-4
+    assert result.sway[0] == pytest.approx(95447.37975, rel=1e-4)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(4, "s"),
+    np.datetime64("2026-01-01"), 3 + 0j, "4", "invalid", None,
+])
+def test_wang_input_domains(bad):
+    values = dict(stagger=40, separation=48, moored=_REPORT[1], passing=_REPORT[2],
+                  velocity=4, density=1025, depth=12, n_images=0)
+    for name in values:
+        if bad is None and name in ("depth", "n_images"):
+            continue  # Explicit sentinels for deep water and automatic truncation.
+        for fn in (wang_forces_scalar, wang_passing_forces):
+            with pytest.raises((TypeError, ValueError)):
+                fn(**{**values, name: bad})
+    for pair in [(bad, 20), (20, bad)]:
+        with pytest.raises((TypeError, ValueError)):
+            WangVessel(*pair)
+        with pytest.raises((TypeError, ValueError)):
+            wang_passing_forces(**values, beams=pair)
+    with pytest.raises((TypeError, ValueError)):
+        wang_passing_forces(**values, n_nodes=bad)
+    with pytest.raises((TypeError, ValueError)):
+        wang_passing_forces(**{**values, "stagger": [40, bad]})
+
+
+def test_wang_integer_inputs_and_missing_staggers():
+    args = (np.int32(48), WangVessel(np.int32(160), np.int32(128)),
+            _REPORT[2], np.int32(4), np.int32(1025), np.int32(12), np.int32(10))
+    assert wang_forces_scalar(np.int32(160), *args) == pytest.approx(
+        (-3862.10541, -20195.25039, -556045.17142))
+    assert wang_sway(np.int32(160), *args, n_nodes=np.int32(96)) == pytest.approx(-20195.25039)
+    with pytest.raises(ValueError):
+        wang_sway(np.ma.masked_all(3), *args)
+
+
+_SHALLOW = (200, WangVessel(200, 300), WangVessel(180, 240), 4, 1025, 12)
+
+
+@pytest.mark.parametrize("x,args,other,expected", [
+    (513.5, _SHALLOW, 520, -1244.33602917),
+    (376.7, _SHALLOW, 400, -0.110564139),
+    (296.51, _LARGE, 300, -1.07781284),
+])
+def test_surge_tail_at_cancellation(x, args, other, expected):
+    # Direct 64 x 64 Gauss-Legendre integration over the two hulls, 5120 pairs.
+    single = wang_surge(x, *args)
+    assert single == pytest.approx(expected, rel=1e-7, abs=2e-5)
+    assert wang_passing_forces(x, *args).surge[0] == pytest.approx(single, abs=1e-7)
+    sweep = wang_passing_forces([0, x, other], *args)
+    assert sweep.surge[1] == pytest.approx(single, abs=1e-7)
+
+
+def test_unresolved_image_tail_is_refused():
+    with pytest.raises(ValueError, match="image pairs"):
+        wang_surge(40, *_SHALLOW[:-1], depth=0.01)

@@ -32,7 +32,7 @@ td { vertical-align:top;font-family:'Cascadia Code','Fira Code',monospace; }
 .ss { color:#95a5a6;font-weight:600; }
 @media(max-width:900px){.dg{grid-template-columns:1fr;}.vg{grid-template-columns:1fr;}}</style></head><body><div class="container">
 <div class="report-header"><h1>Passing Ship Benchmark Report &mdash; Wang (1975)</h1>
-<div class="meta">Generated: 2026-12-26 22:08 | Git: f68123298 | Reference: MathCAD Document 1 | Solver: Python (digitalmodel)</div></div>
+<div class="meta">Generated: 2026-12-27 16:40 | Git: b9a9ac04d | Reference: MathCAD Document 1 | Solver: Python (digitalmodel)</div></div>
 <div class="section" id="toc"><h2>Table of Contents</h2><ol class="toc">
 <li><a href="#exec">Executive Summary</a></li><li><a href="#vessel">Vessel Configuration</a></li>
 <li><a href="#env">Environmental &amp; Calculation Parameters</a></li>
@@ -66,7 +66,7 @@ td { vertical-align:top;font-family:'Cascadia Code','Fira Code',monospace; }
 <tbody><tr><td>Sectional area</td><td>dS/dx at L/2 = -4A/L</td><td>PASS</td><td>-4.096512 m</td><td>-4.096512 m</td></tr><tr><td>Magnitude</td><td>Abeam sway vs MathCAD</td><td>FAIL</td><td>52.27%</td><td>< 5%</td></tr><tr><td>Velocity</td><td>Sway ratio at twice the speed</td><td>PASS</td><td>4.000</td><td>4</td></tr><tr><td>Separation</td><td>Sway reduction at twice the distance</td><td>PASS</td><td>71.47%</td><td>> 50%</td></tr></tbody></table></div>
 <div class="section" id="validation"><h2>Formulation Validation Summary</h2>
 <p>The MathCAD comparison covers abeam values only. At +0.3L the placeholder gives
-16966.52 kN·m yaw against 31474.52 kN·m from the Wang image sum.
+16966.52 kN·m yaw against 31474.52 kN·m from the Wang image sum (10 pairs for the legacy comparison).
 The abeam checks cannot qualify peak loads.</p>
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>

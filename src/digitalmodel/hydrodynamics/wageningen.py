@@ -118,6 +118,7 @@ def open_water_point(series, J, *, n_rev_s, diameter_m, density_kg_m3, wake_deve
     """Turning-ahead point from bollard through zero thrust; SI dimensions."""
     for name, value in (("n_rev_s", n_rev_s), ("diameter", diameter_m), ("density", density_kg_m3)):
         _finite(name, value, positive=True)
+    n_rev_s, diameter_m, density_kg_m3 = map(float, (n_rev_s, diameter_m, density_kg_m3))
     kt, kq = series.coefficients(J)
     thrust = kt * density_kg_m3 * n_rev_s**2 * diameter_m**4
     torque = kq * density_kg_m3 * n_rev_s**2 * diameter_m**5

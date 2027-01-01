@@ -89,6 +89,7 @@ def wang_case(request):
         SPEED,
         DENSITY,
         depth,
+        10,  # direct integral above sums -10 through 10
     )
     reference = np.array([wang_forces_scalar(float(x), *args) for x in STAGGER])
     return depth, args, reference

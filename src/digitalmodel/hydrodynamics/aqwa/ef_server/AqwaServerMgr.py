@@ -148,54 +148,31 @@ class AqwaServerMgr:
 
         self.DataSizes = {"i": 4, "f": 4, "d": 8}
 
+    def _receive_exact(self, size):
+        data = bytearray()
+        while len(data) < size:
+            chunk = self.Connection.recv(size - len(data))
+            if not chunk:
+                self.IsOpen = False
+                raise EOFError("Incomplete AQWA frame")
+            data.extend(chunk)
+        return bytes(data)
+
     def Receive(self, Descriptor):
-        ExpectedSize = 0
-        # handle special case of strings
-        if Descriptor[0] == "s":
-            try:
-                data = self.Connection.recv(4)
-            except socket.error as E:
-                self.Connection.shutdown(socket.SHUT_RDWR)
-                self.Connection.close()
-                self.IsOpen = False
-                raise E
-            S = struct.unpack("!i", data)
-            ExpectedLength = S[0]
-            try:
-                SizeOfInt = 4
-                PaddedLength = (
-                    ExpectedLength
-                    + (SizeOfInt - ExpectedLength % SizeOfInt) % SizeOfInt
-                )
-                data = self.Connection.recv(PaddedLength)[0:ExpectedLength]
-            except socket.error as E:
-                self.Connection.shutdown(socket.SHUT_RDWR)
-                self.Connection.close()
-                self.IsOpen = False
-                raise E
-            if (len(Descriptor) > 1) & (Descriptor[1] == "u"):
-                return data.decode("utf-8")
-            return data
-
-        # Now other cases
-
-        for d in Descriptor:
-            ExpectedSize += self.DataSizes[d]
-
-        # print "Total expected size in next message : %d" % ExpectedSize
-
-        data = b""
-
         try:
-            data = self.Connection.recv(ExpectedSize)
-        except socket.error as E:
+            if Descriptor.startswith("s"):
+                length, = struct.unpack("!i", self._receive_exact(4))
+                if length < 0:
+                    raise ValueError("Negative AQWA string length")
+                data = self._receive_exact(length + (-length % 4))[:length]
+                return data.decode("utf-8") if Descriptor.startswith("su") else data
+            frame = struct.Struct("!" + Descriptor)
+            return frame.unpack(self._receive_exact(frame.size))
+        except socket.error:
             self.Connection.shutdown(socket.SHUT_RDWR)
             self.Connection.close()
             self.IsOpen = False
-            raise E
-
-        S = struct.unpack("!" + Descriptor, data)
-        return S
+            raise
 
     def Send(self, Objects):
         data = b""
@@ -221,11 +198,12 @@ class AqwaServerMgr:
                 data += struct.pack("!f", Objects)
         if len(data) > 0:
             try:
-                self.Connection.send(data)
+                self.Connection.sendall(data)
             except socket.error:
                 self.Connection.shutdown(socket.SHUT_RDWR)
                 self.Connection.close()
                 self.IsOpen = False
+                raise
 
     def __del__(self):
         try:
@@ -243,7 +221,7 @@ class AqwaServerMgr:
 
 class RotationMatrix:
     def __init__(self, RotAng=None):
-        if RotAng == None:
+        if RotAng is None:
             self.m_XX = 1
             self.m_YX = 0
             self.m_ZX = 0
@@ -253,6 +231,7 @@ class RotationMatrix:
             self.m_XZ = 0
             self.m_YZ = 0
             self.m_ZZ = 1
+            return
 
         # from http://mathworld.wolfram.com/EulerAngles.html (pitch-roll-yaw convention)
 
@@ -315,7 +294,12 @@ class Analysis:
     Vel = []
     Time = 0.0
 
+    def _check_structure(self, Struct):
+        if not 0 <= Struct < self.NOfStruct:
+            raise ValueError("Struct index outside the analysis")
+
     def GetNodeCurrentPosition(self, Struct, DefAxesX, DefAxesY, DefAxesZ):
+        self._check_structure(Struct)
 
         if (self.Pos == []) | (self.COGs == []):
             sys.stderr.write("")
@@ -342,33 +326,14 @@ class Analysis:
         return (FinalX, FinalY, FinalZ)
 
     def GetNodeCurrentVelocity(self, Struct, DefAxesX, DefAxesY, DefAxesZ):
-
-        if (self.Pos == []) | (self.COGs == []):
-            sys.stderr.write("")
-            raise Exception(
-                "Trying to use GetNodeCurrentPosition out of user defined function !"
-            )
-
-        RotMat = RotationMatrix(
-            self.Pos[Struct][3:]
-        )  # Pos[Struct][3:] are the rotation angles
-
-        # Calculating offset from COGs in definition axes system
-        COGRotVelX = self.Vel[Struct][3]
-        COGRotVelY = self.Vel[Struct][4]
-        COGRotVelZ = self.Vel[Struct][5]
-
-        # Need to apply rotation on that vector
-        RotVelX, RotVelY, RotVelZ = RotMat.Apply(COGRotVelX, COGRotVelY, COGRotVelZ)
-
-        # Now we just need to add the current COG position to the rotated vector
-        FinalVelX = RotVelX + self.Vel[Struct][0]
-        FinalVelY = RotVelY + self.Vel[Struct][1]
-        FinalVelZ = RotVelZ + self.Vel[Struct][2]
-
-        return (FinalVelX, FinalVelY, FinalVelZ)
+        """Rigid-body velocity in global axes, v_CG + omega cross r."""
+        point = self.GetNodeCurrentPosition(Struct, DefAxesX, DefAxesY, DefAxesZ)
+        x, y, z = (point[i] - self.Pos[Struct][i] for i in range(3))
+        vx, vy, vz, wx, wy, wz = self.Vel[Struct]
+        return (vx + wy*z - wz*y, vy + wz*x - wx*z, vz + wx*y - wy*x)
 
     def ApplyForceOnStructureAtPoint(self, Struct, FX, FY, FZ, AppPtX, AppPtY, AppPtZ):
+        self._check_structure(Struct)
         Force = BlankForce(self.NOfStruct)
 
         DX = AppPtX - self.Pos[Struct][0]

@@ -7,6 +7,7 @@ Expected values come from section 5 hand calculations and the public M7
 head-sea tow, independently summed below.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -127,8 +128,17 @@ def test_m7_outside_published_precision_stops_report(tmp_path):
 def test_reviewed_sources_match_commit():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    current = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in reviewed}
+    assert all(manifest["sources"][p] == current[p] for p in current)
+    changed = sorted(p for p in reviewed if reviewed[p] != current[p])
+    assert changed == manifest["changed_since_review"] == [
+        f"{module.PACKAGE}/models.py", f"{module.PACKAGE}/propulsion.py",
+        f"{module.PACKAGE}/reflection.py",
+    ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))
 

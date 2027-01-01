@@ -154,8 +154,13 @@ class AqwaDamping:
         the frequency grid.
         """
 
-        omega = np.asarray(frequencies, dtype=float)
+        omega = frequency_grid(frequencies)
         external = external or {}
+        for label, source in (("radiation", radiation), ("viscous", viscous), ("external", external)):
+            if "frequencies" in source and not np.array_equal(
+                frequency_grid(source["frequencies"]), omega
+            ):
+                raise ValueError(f"{label} damping frequency grid does not match")
 
         def component(source, label, dof_key, required=True):
             if dof_key not in source:

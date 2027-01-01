@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import yaml
 
+from digitalmodel.common.validate import positive
 from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
 from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_raos import AqwaRAOs
 from digitalmodel.hydrodynamics.aqwa.aqwa_dat_files import AqwaDATFiles, DATInspectionResult
@@ -96,6 +97,9 @@ class ViscousDampingDetermination(AqwaRAOs):
         inputs_dir.mkdir(parents=True, exist_ok=True)
 
         file_pairs = self._resolve_file_pairs(analysis_root, case_cfg.get("files", []))
+        ids = [dat.stem.casefold() for dat, _ in file_pairs]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate input names would overwrite a case in scratch")
         manifest: List[Dict[str, Any]] = []
 
         for dat_path, lis_path in file_pairs:
@@ -183,6 +187,7 @@ class ViscousDampingDetermination(AqwaRAOs):
         dataset: Dict[str, Any],
         config: Dict[str, Any],
     ) -> Dict[str, Any]:
+        """Process a DAT/LIS manifest and workflow config, using the positive LIS structure ID."""
         case_results: Dict[str, Any] = {
             "case_id": dataset["id"],
             "description": dataset.get("description", ""),
@@ -192,7 +197,7 @@ class ViscousDampingDetermination(AqwaRAOs):
         hydro_cfg = config.get("hydrostatics", {})
         inertia_defaults = hydro_cfg.get("inertia", {})
         restoring_defaults = hydro_cfg.get("restoring", {})
-        density = float(config.get("context", {}).get("fluid_density", 1025.0))
+        density = config.get("context", {}).get("fluid_density", 1025.0)
 
         for record in dataset["manifest"]:
             dat_path: Path = record["dat"]
@@ -200,15 +205,28 @@ class ViscousDampingDetermination(AqwaRAOs):
 
             source_paths = {"dat": dat_path, "lis": lis_path}
             source_manifest = input_manifest(source_paths)
-            inspection = self.dat_parser.inspect_dat_file(str(dat_path))
+            lis_basic = self.lis_parser.parse_lis_file(str(lis_path))
+            frequencies = lis_basic["frequencies"]
+            structure = lis_basic.get("structure", 1)
+            inspection = self.dat_parser.inspect_dat_file(str(dat_path), deck7_structure=structure)
             self.dat_parser.validate_ldrg_option(str(dat_path))
             expected_cog = config.get("context", {}).get("cog_element", 98000)
             metadata = self.dat_parser.validate_cog_element(str(dat_path), expected_element=expected_cog)
             if metadata is not None:
                 inspection.deck_one = metadata
 
-            lis_basic = self.lis_parser.parse_lis_file(str(lis_path))
-            frequencies = lis_basic["frequencies"]
+            dat_grid = inspection.frequency_grids.get(structure)
+            # AQWA 2025 R1, Chapter 10: FDRn holds structure n's grid. Inline
+            # grids for other structures only cannot confirm the LIS grid.
+            if dat_grid is None and any(
+                grid.frequencies for grid in inspection.frequency_grids.values()
+            ):
+                raise ValueError(
+                    f"Frequency grids: DAT deck 6 defines no FDR{structure} block "
+                    f"for LIS structure {structure}"
+                )
+            if dat_grid and dat_grid.frequencies:
+                self._validate_frequency_alignment(frequencies, dat_grid.as_array())
             declared_units = config.get("context", {}).get("rao_units", {})
             for dof, entry in lis_basic["raos"].items():
                 if dof in declared_units:
@@ -232,6 +250,8 @@ class ViscousDampingDetermination(AqwaRAOs):
             added_mass_infinite = added_mass_inf.get("diagonal", {})
             restoring_from_lis = self._extract_restoring_diagonal(restoring_section)
 
+            if any(row.get("structure_id", structure) != structure for row in drag_table):
+                raise ValueError("Drag members must belong to the RAO structure")
             drag_properties = self._build_drag_properties(drag_table, inspection)
             viscous_components = self.damping_analyzer.derive_viscous_damping_statistical(
                 frequencies,
@@ -366,6 +386,7 @@ class ViscousDampingDetermination(AqwaRAOs):
         return dict(property_cfg)
 
     def _complete_hydro_property(self, values, defaults, record, prefix):
+        """Complete I or C mappings with positive finite real record defaults."""
         required = [prefix + suffix for suffix in ("33", "44", "55")]
         missing = [key for key in required if key not in values or (prefix == "I" and values[key] == 0)]
         if missing:
@@ -373,7 +394,7 @@ class ViscousDampingDetermination(AqwaRAOs):
             for key in missing:
                 if key not in fallback:
                     raise ValueError(f"Missing required hydrostatic coefficient {key}")
-                values[key] = fallback[key]
+                values[key] = positive(key, fallback[key])
         return values
 
     def _validate_frequency_alignment(self, base: np.ndarray, other: np.ndarray) -> None:
@@ -460,22 +481,12 @@ class ViscousDampingDetermination(AqwaRAOs):
         raise ValueError("Cannot broadcast external damping array to match frequency grid")
 
     def _extract_restoring_diagonal(self, restoring_section: Dict[str, Any]) -> Dict[str, float]:
-        diagonal = restoring_section.get("diagonal", {}) if restoring_section else {}
-        if not diagonal:
-            return {}
-        mapped = {}
-        mapping = {
-            "C33": "C33",
-            "C44": "C44",
-            "C55": "C55",
-        }
-        for target, source in mapping.items():
-            if source in diagonal:
-                try:
-                    mapped[target] = float(diagonal[source])
-                except (TypeError, ValueError):
-                    continue
-        return mapped
+        """Read positive finite real C33, C44 and C55 totals from an LIS mapping."""
+        if not isinstance(restoring_section, dict) or not isinstance(restoring_section.get("diagonal", {}), dict):
+            raise TypeError("Expected LIS restoring coefficients as a diagonal mapping")
+        diagonal = restoring_section.get("diagonal", {})
+        return {key: positive(key, diagonal[key])
+                for key in ("C33", "C44", "C55") if key in diagonal}
 
     # ------------------------------------------------------------------
     # Reporting
