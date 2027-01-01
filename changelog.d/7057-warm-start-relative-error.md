@@ -1,1 +1,1 @@
-- OpenFOAM warm-start mapped alpha volume check uses the shared `relative_error` operator (#7057).
+- OpenFOAM warm-start A8 mapped alpha volume check uses the shared `relative_error` operator and refuses a NaN or zero volume, which it passed before (#7057).
