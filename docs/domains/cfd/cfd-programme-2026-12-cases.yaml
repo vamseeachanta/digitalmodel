@@ -165,7 +165,7 @@ cases:
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
     status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less;
       in the one-change runs of 31 Dec 2026 only widening the channel reduces total pressure-drop error by more than
-      10 percentage points at all three flows. Temperature errors increase and both limits remain unmet; see runs/ht-03-micro-channel'
+      10 percentage points at all three flows. Thermocouple temperature-rise errors increase and both limits remain unmet; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04
@@ -234,7 +234,7 @@ cases:
       Fine-grid developed channel friction error is -4.4 % on 8 x 20 cells. Applying it to total fin-block pressure
       drop in developing flow is an estimate; runs/ht-06-production-cold-plate'
     first_ten_order: 6
-    note: A vendor flow and resistance curve turns this into a validation; none is public in a usable form.
+    note: Validation requires measured quantities to meet stated criteria for the tested geometry and operating range. No measured curve was available.
   - id: HT-07
     case_class: room_airflow
     name: Annex 20 ventilated room (Nielsen)

@@ -105,7 +105,7 @@ entries:
       record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json
     evidence:
       - {record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json, select: 'runs[Re=890,grid=fine].dp_error_pct', min: 10.0}
-    note: One-change runs (results/sensitivity.json, 31 Dec 2026) find no single set-up item that explains either miss; only widening the channel reduces total pressure-drop error by more than 10 percentage points at every flow, and it worsens the temperature errors.
+    note: One-change runs (results/sensitivity.json, 31 Dec 2026) find no single set-up item that explains either miss; only widening the channel reduces total pressure-drop error by more than 10 percentage points at every flow, and it increases the thermocouple temperature-rise errors.
 
   - id: HT-04
     case_class: chip_cooling

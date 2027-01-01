@@ -120,6 +120,7 @@ The closed form predicted the extra-fine developed errors before the run (−1.4
 
 - Hierarchical partition 6 × 1 × 1, 6 ranks per run, `nice 10`. Solver times are 0.36, 1.20, 3.07 and 8.47 h (1.33 to 0.95 µs per cell-iteration). The extra-fine run took 8.47 h against the 9.4 to 11.9 h estimated before it. The host was shared, so these are upper bounds.
 - Runs are kept outside the repository: the mesh, fields and logs are not in Git. The manifest of each run is copied into `results.json`.
+- **Use a new `--root` to keep earlier cases.** Both `mesh` and `run` rebuild the selected case directories from scratch. Only `run` launches the solver. It records the time for that fresh run. The driver cannot resume interrupted cases.
 
 ```sh
 python scripts/cfd/heat_transfer/ht05_cold_plate.py run --grid coarse medium fine extra_fine   # needs OpenFOAM v2606
@@ -129,7 +130,7 @@ python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-
 
 ## 6. Limits
 
-- **Theory, not hardware.** HT-05 checks the method against a resistance network and the combined duct reference. It does not establish accuracy against a measured cold plate; on the one measured water case (HT-03) the same method reads 1 to 14 % high on temperature and 23 to 29 % high on pressure drop, without an identified cause.
+- **Hardware accuracy remains unestablished.** HT-05 compares the method with a resistance network and the combined duct reference. On the HT-03 fine grid, the method overpredicted thermocouple temperature rise above the water inlet by 1 to 14 % and total pressure drop by 23 to 29 %. Those errors apply to HT-03 alone.
 - **Constant water properties.** Viscosity and conductivity do not vary with temperature, so the resistance does not depend on heat flux here.
 - **Pressure-drop uncertainty.** The grid uncertainty on pressure drop is 3.0 %. It is not a programme criterion, but it means the extra-fine value is known to about ±3 %; the extrapolated value carries the comparison with theory.
 - **Half model and symmetry.** The plate is modelled in half, with the die centred; a die off centre needs the full model.

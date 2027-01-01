@@ -39,9 +39,15 @@ The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah 
 
 - **HT-05 remains open.** The four-grid record meets the numerical limits, with 0.50 % resistance uncertainty and −2.1 % pressure error. The original setups and monitor histories are needed to verify matching conditions and settling before the lookup study can start.
 - **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6, 9 or 13 cells across a channel loses 12.9, 6.3, 2.9 and 1.4 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). For HT-06 the predicted developed friction errors on 4, 6 and 8 cells across are −13.7, −7.2 and −4.4 % for its 0.300 mm channel. Total fin-block pressure bias remains unestablished. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
-- **The measured accuracy is stated with the table.** On the one measured water case (HT-03), this method's thermocouple temperatures are 1 to 14 % high and its pressure drop 23 to 29 % high. Neither miss has an identified cause. Until a measured cold-plate curve is available, the table is a model-to-model product and carries that band.
+- **Report the limits of the comparison.** On the [HT-03 fine grid](runs/ht-03-micro-channel/README.md), predicted thermocouple temperature rises above the water inlet were 1 to 14 % high and total pressure drops were 23 to 29 % high. Those errors apply to HT-03 alone. The resolved runs test agreement between models. Hardware accuracy for the proposed table remains unestablished.
+
+## 4. Validation against measurements
+
+State an acceptance criterion for each quantity before comparing predictions with vendor or laboratory measurements. Report measurement uncertainty and the comparison for each tested geometry and operating range. Following [NASA’s CFD validation guidance](https://www.grc.nasa.gov/www/wind/valid/tutorial/valassess.html), claim validation only for measured quantities that meet their criteria within that range and geometry.
+
+For example, a port-to-port pressure-drop curve at one pitch and heat flux can test that pressure drop over the measured flows. Accuracy remains unestablished for other pitches or heat fluxes, fin-block pressure drop, thermal resistance, channel flow share and heat balance.
 
 ## Continual improvement
 
-- Replace the resolved anchors with a vendor or laboratory flow-resistance curve as soon as one is public in usable form; the table then becomes a validated product.
+- Extend measurement coverage across pitches and heat fluxes, recording pressure-tap locations and thermal boundary conditions with each curve.
 - Add a fourth axis, the fin height, only after the first table is used and a design question needs it.

@@ -27,7 +27,7 @@ grids:
   # fine x 13/9 in every direction, to the nearest whole cell (fin, half fin, die, interface layer x 1.5; base x 1.43)
   extra_fine: {x: 325, channel: 13, fin: 6, half_fin: 3, die: 9, tim: 6, base: 20, height: 39}
 iterations: 4000
-write_interval: 1000  # fields written every 1000 iterations as a restart point; purgeWrite keeps the latest only
+write_interval: 1000  # purgeWrite keeps only the latest field output
 monitor_window: 500
 relaxation: {p_rgh: 0.5, U: 0.6, h: 0.8}
 decomposition: [6, 1, 1]

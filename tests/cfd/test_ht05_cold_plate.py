@@ -264,6 +264,26 @@ def test_cli_checks_every_grid_before_starting(tmp_path, monkeypatch):
     assert error.value.code == 2
 
 
+@pytest.mark.parametrize("completed", [False, True], ids=["interrupted", "completed"])
+def test_cli_rejects_standalone_solve_before_touching_run(tmp_path, monkeypatch, completed):
+    case = tmp_path / "ht-05/extra_fine"
+    iteration = CFG["iterations"] if completed else CFG["write_interval"]
+    (case / str(iteration)).mkdir(parents=True)
+    (case / "log.decomposePar").touch()
+    log = case / f"log.{CFG['solver']}"
+    log.write_text(f"Time = {iteration}\n")
+    if completed:
+        record = json.loads((ht05.DOC / "results.json").read_text())
+        (case / "manifest.json").write_text(json.dumps(record["grids"]["extra_fine"]["manifest"]))
+    before = {p.name: p.read_bytes() for p in case.iterdir() if p.is_file()}
+    monkeypatch.setattr(sys, "argv", ["ht05", "solve", "--grid", "extra_fine", "--root", str(tmp_path)])
+    monkeypatch.setattr(ht05.ht, "foam_env", lambda: pytest.fail("started an existing case"))
+    with pytest.raises(SystemExit) as error:
+        ht05.main()
+    assert error.value.code == 2
+    assert {p.name: p.read_bytes() for p in case.iterdir() if p.is_file()} == before
+
+
 @pytest.mark.parametrize("problem", ["missing", "empty", "bad column", "negative", "NaN drift", "bad count"])
 def test_invalid_reduction_preserves_reports(study, tmp_path, problem):
     runs, dest, replay = study

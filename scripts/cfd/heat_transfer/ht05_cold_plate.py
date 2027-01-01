@@ -7,9 +7,10 @@ The model is half the plate; heat flows and forces below are for the half.
 
 Only medium, fine and extra_fine decide the verdict. Other triples are diagnostic.
 
+Both run and mesh rebuild the selected cases from scratch. Use a new root to keep prior runs.
+
 usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]       (mesh, then solve)
        ht05_cold_plate.py mesh --grid extra_fine [--root DIR]          (build, mesh, checkMesh, decompose)
-       ht05_cold_plate.py solve --grid extra_fine [--root DIR]         (solve a meshed case, write its manifest)
        ht05_cold_plate.py reduce [--root DIR] [--out DIR]              (default out: the results note)
 """
 
@@ -304,21 +305,17 @@ def mesh(root: Path, grid: str) -> Path:
     return case
 
 
-def solve(root: Path, grid: str) -> None:
-    """Solve a case made by ``mesh`` on its stored partition and write its manifest."""
+def run(root: Path, grid: str) -> None:
+    """Build and solve a fresh case for an exact configured grid name under a directory Path."""
+    if not isinstance(root, Path):
+        raise TypeError("root must be a directory Path")
+    case = mesh(root, grid)
     cfg, env = load(), ht.foam_env()
-    case, split = root / "ht-05" / grid, cfg["decomposition"]
-    if not (case / "log.decomposePar").is_file():
-        raise RuntimeError(f"{case} is not meshed; run the mesh action first")
+    split = cfg["decomposition"]
     seconds = ht.solve(case, env, cfg["solver"], math.prod(split))
     cells = sum(ht.mesh_cells(case / f"log.checkMesh.{r}") for r in REGIONS)
     rec = ht.manifest(case, env, cfg["solver"], math.prod(split), split, seconds, cfg["iterations"], cells)
     print(grid, json.dumps(rec), flush=True)
-
-
-def run(root: Path, grid: str) -> None:
-    mesh(root, grid)
-    solve(root, grid)
 
 
 def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.dat") -> dict:
@@ -595,9 +592,9 @@ def plot(cfg: dict, out: dict, dest: Path = DOC) -> None:
 
 
 def main() -> None:
-    """Parse run directory paths and exact configured grid names before starting any case."""
+    """Accept run, mesh or reduce with directory paths and exact configured grid names."""
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=("run", "mesh", "solve", "reduce"))
+    ap.add_argument("action", choices=("run", "mesh", "reduce"))
     ap.add_argument("--grid", nargs="+", choices=list(load()["grids"]))
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT)
     ap.add_argument("--out", type=Path, default=DOC, help="folder for results.json, summary.csv and the figure")
@@ -605,9 +602,9 @@ def main() -> None:
     if a.action == "reduce":
         reduce(a.root, a.out)
         return
-    if a.action in ("mesh", "solve") and not a.grid:
-        ap.error(f"{a.action} needs --grid (mesh starts the case afresh)")
-    step = {"run": run, "mesh": mesh, "solve": solve}[a.action]
+    if a.action == "mesh" and not a.grid:
+        ap.error("mesh needs --grid (mesh starts the case afresh)")
+    step = mesh if a.action == "mesh" else run
     for grid in a.grid or list(load()["grids"]):
         step(a.root, grid)
 
