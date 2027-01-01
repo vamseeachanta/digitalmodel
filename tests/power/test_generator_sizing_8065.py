@@ -221,3 +221,63 @@ def test_derating_basis_is_the_manufacturer_data():
     assert r["derating_factors"]["combined"] == pytest.approx(0.95 * 0.925)
     assert "manufacturer" in r["edition_basis"]
     assert all("ISO" not in ref for ref in r["references"])
+
+
+# After-merge read of #8122: a decimal derating loss of exactly 100 % leaves a
+# roundoff residual (1 - 0.04 * 24.999999999999996 = 1.1e-16) that passed the
+# old ``f <= 0`` guard and gave 9.007e18 rated kW. Loss is compared with 100 %.
+TEMP_100 = dict(load_profile_kw=[1000], altitude_m=1000, derate_above_temp_c=25.3,
+                temp_derate_pct_per_c=4)
+ALT_100 = dict(load_profile_kw=[1000], ambient_temp_c=25, derate_above_altitude_m=971.4,
+               altitude_derate_pct_per_100m=3.2)
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        # 4 x (50.3 - 25.3) = 100 %; 4 x (50.4 - 25.3) = 100.4 %
+        {**TEMP_100, "ambient_temp_c": 50.3},
+        {**TEMP_100, "ambient_temp_c": 50.4},
+        # 3.2 x (4096.4 - 971.4) / 100 = 100 %; 3.2 x (4096.5 - 971.4) / 100 = 100.0032 %
+        {**ALT_100, "altitude_m": 4096.4},
+        {**ALT_100, "altitude_m": 4096.5},
+        # NumPy integer and float rates at the same 100 % boundary
+        {**TEMP_100, "ambient_temp_c": 50.3, "temp_derate_pct_per_c": np.int64(4)},
+        {**ALT_100, "altitude_m": np.float64(4096.4), "derate_above_altitude_m": np.float64(971.4)},
+    ],
+)
+def test_full_decimal_derating_leaves_no_capacity(kw):
+    with pytest.raises(ValueError, match="no capacity"):
+        _run(**kw)
+
+
+def test_derating_just_below_full_loss_keeps_its_factor():
+    # 4 x (50.2 - 25.3) = 99.6 %: factor 0.004, 1000 / 0.004 = 250,000 kW, 250 units
+    r = _run(**{**TEMP_100, "ambient_temp_c": 50.2})
+    assert r["derating_factors"]["temperature"] == pytest.approx(0.004, rel=1e-9)
+    assert r["required_rated_kw"] == pytest.approx(250_000.0, rel=1e-9)
+    assert r["units_running"] == 250
+    # 3.2 x (4096.3 - 971.4) / 100 = 99.9968 %: factor 3.2e-5, 1000 / 3.2e-5 = 31,250,000 kW
+    r = _run(**{**ALT_100, "altitude_m": 4096.3})
+    assert r["derating_factors"]["altitude"] == pytest.approx(3.2e-5, rel=1e-9)
+    assert r["required_rated_kw"] == pytest.approx(31_250_000.0, rel=1e-9)
+    assert r["units_running"] == 31_250
+
+
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("temp_derate_pct_per_c", math.nan),
+        ("temp_derate_pct_per_c", True),
+        ("temp_derate_pct_per_c", np.bool_(True)),
+        ("temp_derate_pct_per_c", np.timedelta64(4, "s")),
+        ("temp_derate_pct_per_c", 4 + 0j),
+        ("temp_derate_pct_per_c", "4"),
+        ("derate_above_altitude_m", math.nan),
+        ("derate_above_altitude_m", np.timedelta64(971, "s")),
+        ("derate_above_altitude_m", np.ma.masked),
+    ],
+)
+def test_refuses_bad_derating_input(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        _run(**{field: bad})
