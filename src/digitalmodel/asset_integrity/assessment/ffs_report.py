@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from digitalmodel.common import validate
 from .ffs_decision import ASSET_CLASSES, Verdict, _allowable_text, action_for
 from .ffs_router import _validate_grid, _with_nan
@@ -799,7 +799,25 @@ class FFSReport:
     def _section_level1(
         t_mm: float, t_min: float, code: str, *, level1_verdict: Optional[str] = None,
     ) -> str:
-        margin = t_mm - t_min
+        """Show nonnegative, finite walls in inches for a named design code.
+
+        A NaN measured wall denotes an unmeasured grid and cannot give a
+        margin or a pass. The optional verdict uses the Level 1 decision labels.
+        """
+        t_min = validate.non_negative("t_min", t_min)
+        t_mm = validate.real("t_mm", t_mm)
+        if not math.isnan(t_mm):
+            t_mm = validate.non_negative("t_mm", t_mm)
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError("code must be a nonempty design code")
+        if level1_verdict is not None and (
+            not isinstance(level1_verdict, str)
+            or level1_verdict not in ("ACCEPT", "FAIL_LEVEL_1", "REJECT", "NOT_EVALUATED")
+        ):
+            raise ValueError(f"Invalid level1_verdict: {level1_verdict!r}")
+
+        at_limit = math.isclose(t_mm, t_min, rel_tol=LIMIT_REL_TOL, abs_tol=0.0)
+        margin = 0.0 if at_limit else t_mm - t_min
         wall_fails = not within_limit(t_min, t_mm)
         t_mm_str = _fixed_beside(t_mm, 4, t_min, wall_fails)
         margin_str = _projection_text(margin, 4) if math.isfinite(margin) else "Not evaluated"
@@ -809,7 +827,7 @@ class FFSReport:
         if level1_verdict is None or not math.isfinite(t_mm):
             verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
         else:
-            passed = within_limit(t_min, t_mm) and level1_verdict == "ACCEPT"
+            passed = not wall_fails and level1_verdict == "ACCEPT"
             verdict = "ACCEPT" if passed else "FAIL"
             color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
         return (

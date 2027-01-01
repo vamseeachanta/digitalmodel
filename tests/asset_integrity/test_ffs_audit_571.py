@@ -1,6 +1,7 @@
 """Synthetic FFS readings in inches and inspection intervals in years."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -73,6 +74,42 @@ def test_margin_preserves_small_wall_difference(wall, expected):
     # Margin = measured wall - 0.300 in.
     page = _report(pd.DataFrame([[wall]]), {"level1_verdict": "ACCEPT"})
     assert f"Margin (t_mm &#8722; t_min)</td><td>{expected}</td>" in page
+
+
+@pytest.mark.parametrize("pressure, wall", [(403.2, 0.102), (1276.8, 0.323)])
+def test_level1_zero_margin_at_design_pressure(tmp_path, pressure, wall):
+    # PD / (2SF) gives 5140.8 / 50400 = 0.102 or 16279.2 / 50400 = 0.323 in.
+    component = dict(component_id="X", design_code="B31.8", nominal_od_in=12.75,
+                     nominal_wt_in=1.05 * wall, design_pressure_psi=pressure,
+                     smys_psi=np.int32(35000), corrosion_rate_in_per_yr=0.005)
+    block = dict(component=component, grid=np.full((4, 4), wall), row_spacing_in=1.0,
+                 output_dir=str(tmp_path), report_date="2026-01-01")
+    result = FFSWorkflow().router({"basename": "ffs", "ffs_assessment": block})
+    page = Path(result["ffs_report_path"]).read_text(encoding="utf-8")
+    row = page.split("Margin (t_mm &#8722; t_min)</td>")[1].split("</tr>")[0]
+    assert "<td>0.0000</td>" in row
+    assert "<strong>ACCEPT</strong>" in row
+
+
+@pytest.mark.parametrize("field", ["t_mm", "t_min"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, None, -1, "0.3",
+                                 np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j])
+def test_level1_rejects_invalid_wall(field, bad):
+    walls = dict(t_mm=0.3, t_min=0.3)
+    walls[field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        FFSReport._section_level1(**walls, code="B31.8", level1_verdict="ACCEPT")
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("t_min", math.nan), ("t_min", math.inf), ("t_mm", math.inf),
+    ("code", " "), ("level1_verdict", "maybe"), ("level1_verdict", True),
+])
+def test_level1_rejects_invalid_report_inputs(field, bad):
+    inputs = dict(t_mm=0.3, t_min=0.3, code="B31.8", level1_verdict="ACCEPT")
+    inputs[field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        FFSReport._section_level1(**inputs)
 
 
 def test_reinspection_does_not_round_past_half_repair_life():

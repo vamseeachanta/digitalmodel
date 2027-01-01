@@ -91,9 +91,10 @@ def _wall_threshold(nominal: float, fraction: float) -> float:
 def below_threshold(values, threshold: float) -> np.ndarray:
     """True where a measured cell is strictly below ``threshold``; NaN is never below.
 
-    Domain: ``values`` finite real readings, NaN (or None, pd.NA) for an
-    unmeasured cell; booleans, text, complex and time values are refused.
-    ``threshold`` real, finite and positive.
+    Readings must be finite real numbers. NaN, None, pd.NA and NaT mark
+    unmeasured cells. Booleans, text, complex numbers and nonmissing date,
+    time and duration values are refused. The threshold must be positive
+    and finite.
     """
     threshold = validate.positive("threshold", threshold)
     arr = _grid_readings(values)
