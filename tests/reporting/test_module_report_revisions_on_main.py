@@ -9,7 +9,8 @@ checks ancestry for every explicit pin. For reports with byte checks it
 checks the builder inputs against both the delivery and the named revision.
 Package checks cover src/ while exact checks include scenarios, tests and style
 files. Only reports with a separate review contract can list later changes.
-For intervening rebuilds the manifest, builder and delivery all come from main.
+The builder or its config must name the same revision. An intervening rebuild
+on main is usable only if the PR left its manifest and bound inputs untouched.
 """
 import hashlib
 import importlib.util
@@ -40,10 +41,13 @@ BEFORE_REBIND = "6e4f409e2ad4"  # #9750, before this PR corrects the well-access
 
 
 def report_manifests(root):
-    """Read PR edits and pick up intervening rebuilds on main for untouched reports."""
-    def paths(*args):
+    """Read tracked JSON manifests from a checkout Path with a fetched main ref."""
+    assert isinstance(root, Path) and root.is_dir(), "expected a checkout directory"
+    manifests = ("docs/reports/modules/*/manifest.json", "docs/audits/*.json")
+
+    def paths(*args, scope=manifests):
         names = subprocess.check_output(
-            ["git", *args, "-z", "--", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
+            ["git", *args, "-z", "--", *scope],
             cwd=root, text=True,
         )
         return set(names.split("\0")[:-1])
@@ -52,14 +56,23 @@ def report_manifests(root):
     base = subprocess.check_output(["git", "merge-base", "HEAD", MAIN], cwd=root, text=True).strip()
     diff = ("diff", "--name-only", "--no-renames")
     crossed = paths(*diff, "--diff-filter=AM", base, MAIN)
-    if crossed:
-        crossed -= paths(*diff, base)
+    # Include unstaged changes as well as changes committed on the PR.
+    edits = paths(*diff, base, scope=()) if crossed else set()
+    crossed -= edits
     for path in sorted(paths("ls-files") | crossed):
-        if path in crossed:
-            data = subprocess.check_output(["git", "show", f"{MAIN}:{path}"], cwd=root)
-        else:
-            data = (root / path).read_bytes()
-        yield path, json.loads(data), "main" if path in crossed else "tree"
+        if path not in crossed:
+            yield path, json.loads((root / path).read_bytes()), "tree"
+            continue
+        report = json.loads(subprocess.check_output(["git", "show", f"{MAIN}:{path}"], cwd=root))
+        name = Path(path).parent.name
+        if name in BYTE_CHECKED and isinstance(report, dict) and isinstance(report.get("sources"), dict):
+            inputs = set(report["sources"])
+            inputs.add(f"scripts/reports/build_{name}_module_report.py")
+            inputs.add(f"examples/reporting/modules/{name}.yaml")
+            inputs.update(report[k] for k in ("generator", "kit") if isinstance(report.get(k), str))
+            overlap = sorted(edits & inputs)
+            assert not overlap, f"{path} rebuilt on main. Reconcile PR changes to {overlap} before checking it."
+        yield path, report, "main"
 
 
 # Runs in a child process so each tree's builders and helpers load on their own.
@@ -74,24 +87,31 @@ for name in sys.argv[2:]:
         spec = importlib.util.spec_from_file_location(f"declared_{name}", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        if hasattr(module, "SOURCES"):
-            declared = module.SOURCES
-        elif name == "subsea_trees_connectors":
-            # The builder records the shared limit check separately under dependencies.
-            declared = [p for p in module.source_evidence() if p.startswith("src/digitalmodel/subsea/")]
-        elif name == "process_diagrams":
+        report = getattr(module, "SPEC", None)
+        if name == "process_diagrams":
             # Capture the spec passed to the kit, including build-only dependencies.
             # No calculations, rendering or file writes are needed.
             with (patch.object(module, "calculate"), patch.object(module, "sections"),
                   patch.object(module.kit, "build") as build):
                 module.build(None, None)
-                declared = module.kit.all_sources(build.call_args.args[0])
+                report = build.call_args.args[0]
+        if report is not None:
+            declared = module.kit.all_sources(report)
+            # #8673 added these paths only inside build(). The rebound spec includes them.
+            declared.extend(getattr(module, "REVISION_L_SOURCES", ()))
+            revision = report.reviewed_revision
         else:
-            declared = module.kit.all_sources(module.SPEC)
+            revision = module.REVIEWED_REVISION
+            if name == "subsea_trees_connectors":
+                # The builder records the shared limit check separately under dependencies.
+                declared = [p for p in module.source_evidence() if p.startswith("src/digitalmodel/subsea/")]
+            else:
+                declared = module.SOURCES
         assert isinstance(declared, (list, tuple)) and all(
             isinstance(item, str) and item.strip() for item in declared
         ), "declared inputs must be paths"
-        out[name] = sorted(declared)
+        assert isinstance(revision, str), "the builder must name a reviewed revision"
+        out[name] = {"sources": sorted(set(declared)), "revision": revision}
     except Exception as error:
         out[name] = f"{type(error).__name__}: {error}"
 print(json.dumps(out))
@@ -99,7 +119,11 @@ print(json.dumps(out))
 
 
 def declared_inputs(tree, names):
-    """Each builder's declared inputs, or the error that stopped the builder loading."""
+    """Read revisions and input paths for byte-checked report names in a directory Path."""
+    assert isinstance(tree, Path) and tree.is_dir(), "expected a checkout directory"
+    assert isinstance(names, (set, frozenset, list, tuple)) and all(
+        isinstance(name, str) and name in BYTE_CHECKED for name in names
+    ), "expected byte-checked report names"
     if not names:
         return {}
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
@@ -139,7 +163,8 @@ def main_declared_inputs(root, names):
 def check_report_revisions(root):
     """Check a Git checkout with a fetched origin/main and JSON report manifests.
 
-    Revisions are full main commit IDs. Source maps bind repository-relative
+    The root must be an existing directory Path. Revisions are full main commit
+    IDs matching the builder or configuration. Source maps bind repository-relative
     paths to lowercase SHA-256 strings. Change records are lists of those paths.
     """
     assert isinstance(root, Path) and root.is_dir(), "expected a checkout directory"
@@ -173,14 +198,17 @@ def check_report_revisions(root):
             continue
         current = report.get("sources") if name in EXACT_REPORTS else package_sources(report)
         assert isinstance(current, dict) and current, f"{path} binds no reviewed sources"
-        inputs = declared.get(name)
-        if isinstance(inputs, list) and name in REPORTS:
-            inputs = [p for p in inputs if p.startswith("src/")]
-        if not isinstance(inputs, list) or not inputs:
-            invalid.append(f"{path} builder declares no readable inputs ({inputs})")
-        else:
-            invalid.extend(f"{path} does not bind {source} declared by its builder"
-                           for source in inputs if source not in current)
+        declaration = declared.get(name)
+        if not isinstance(declaration, dict):
+            invalid.append(f"{path} builder declares no readable inputs ({declaration})")
+            continue
+        if declaration["revision"] != revision:
+            invalid.append(f"{path} manifest revision differs from the builder ({declaration['revision']})")
+        inputs = [p for p in declaration["sources"] if name in EXACT_REPORTS or p.startswith("src/")]
+        if not inputs:
+            invalid.append(f"{path} builder declares no readable inputs")
+        invalid.extend(f"{path} does not bind {source} declared by its builder"
+                       for source in inputs if source not in current)
 
         reviewed = current
         if name in BASELINE_REPORTS:
@@ -231,7 +259,9 @@ def test_main_drilling_builder_loads_from_archive(monkeypatch):
     monkeypatch.setitem(globals(), "MAIN", BEFORE_REBIND)
     path = "docs/reports/modules/drilling/manifest.json"
     manifest = json.loads(kit()._git("show", f"{BEFORE_REBIND}:{path}").stdout)
-    assert main_declared_inputs(ROOT, {"drilling"})["drilling"] == sorted(manifest["sources"])
+    assert main_declared_inputs(ROOT, {"drilling"})["drilling"] == {
+        "sources": sorted(manifest["sources"]), "revision": manifest["reviewed_source_revision"],
+    }
 
 
 def test_local_branch_commit_is_refused_even_when_present(tmp_path):
@@ -274,17 +304,9 @@ def test_local_branch_commit_is_refused_even_when_present(tmp_path):
     pytest.param("4c95d8bf3d", "e867b19475", "jacket_topside", True, "damaged_member_screen.py",
                  id="53068591274-9607"),
 ])
-def test_stale_review_in_pr_gate(tmp_path, monkeypatch, base, after, report, crossed, source):
+def test_stale_review_in_pr_gate(tmp_path, history, base, after, report, crossed, source):
     """Replay the checked PR base and the main tip just before each squash."""
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=tmp_path).strip()
-
-    # Share historical blobs read-only and check out just the report and its inputs.
-    objects = subprocess.check_output(
-        ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=ROOT, text=True,
-    ).strip()
-    git("init", "-q")
-    monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects)
+    git = history
     git("update-ref", "HEAD", base)
     git("update-ref", MAIN, after + "^")
     path = f"docs/reports/modules/{report}/manifest.json"
@@ -298,12 +320,18 @@ def test_stale_review_in_pr_gate(tmp_path, monkeypatch, base, after, report, cro
     if report == "well_access":
         assert "intervention_demand_scenario.yml" in str(failure.value)
 
-    # Once the changed sources are on main a matching pin must pass.
+    # Once the changed sources are on main both declarations must move together.
     git("update-ref", MAIN, after)
     manifest = json.loads(git("show", f"{after}:{path}"))
     git("checkout", after, "--", path, *manifest["sources"], *builder_paths(tmp_path, after))
-    manifest["reviewed_source_revision"] = git("rev-parse", after).decode()
+    old = manifest["reviewed_source_revision"]
+    manifest["reviewed_source_revision"] = git("rev-parse", after)
     (tmp_path / path).write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(AssertionError, match="manifest revision differs from the builder"):
+        check_report_revisions(tmp_path)
+    script = tmp_path / f"scripts/reports/build_{report}_module_report.py"
+    script.write_text(script.read_text(encoding="utf-8").replace(old, manifest["reviewed_source_revision"]),
+                      encoding="utf-8")
     check_report_revisions(tmp_path)
 
 
@@ -313,9 +341,9 @@ def builder_paths(repo, revision):
             if subprocess.run(["git", "cat-file", "-e", f"{revision}:{part}"], cwd=repo).returncode == 0]
 
 
-@pytest.fixture(params=["tree", "main"])
-def replay(tmp_path, monkeypatch, request):
-    """Replay one real report locally or as a subsequent rebuild on main."""
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    """Use the repository's real Git objects read-only with independent refs and index."""
     def git(*args):
         return subprocess.check_output(
             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -327,24 +355,81 @@ def replay(tmp_path, monkeypatch, request):
     ).strip()
     git("init", "-q")
     monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects)
+    return git
 
-    def install(name, manifest, head=BEFORE_REBIND):
+
+@pytest.fixture(params=["tree", "main"])
+def replay(tmp_path, history, request):
+    """Replay one real report locally or as a subsequent rebuild on main."""
+    git = history
+
+    def install(name, manifest, head=BEFORE_REBIND, *, builder=None):
         path = f"docs/reports/modules/{name}/manifest.json"
         git("update-ref", "HEAD", head)
         git("update-ref", MAIN, head)
         sources = json.loads(git("show", f"{head}:{path}"))["sources"]
         git("checkout", head, "--", path, *sources, *builder_paths(tmp_path, head))
+        script = f"scripts/reports/build_{name}_module_report.py"
+        if builder is not None:
+            (tmp_path / script).write_bytes(builder)
         (tmp_path / path).write_text(json.dumps(manifest), encoding="utf-8")
         if request.param == "main":
-            git("add", path)
+            git("add", path, script)
             rebuild = git("commit-tree", git("write-tree"), "-p", head, "-m", "rebuild")
             git("update-ref", MAIN, rebuild)
-            git("checkout", head, "--", path)
-            # The intervening delivery must be read from Git, even if local files differ.
-            (tmp_path / next(iter(sources))).write_bytes(b"local edit")
+            git("checkout", head, "--", path, script)
         check_report_revisions(tmp_path)
 
     return install
+
+
+@pytest.mark.parametrize("dropped", [
+    "src/digitalmodel/foam_system/workflow.py",
+    "docs/domains/fire_safety/foam-system-sizing.md",
+    "tests/fire_safety/test_foam_system_sizing.py",
+])
+def test_foam_requires_revision_l_inputs(replay, dropped):
+    """Rebind #8673 to its squash commit and omit one of the three routed inputs."""
+    git = kit()._git
+    head = "7d4f22b0a3fc"
+    manifest = json.loads(git("show", f"{head}:docs/reports/modules/foam_system/manifest.json").stdout)
+    old = manifest["reviewed_source_revision"]
+    manifest["reviewed_source_revision"] = git("rev-parse", head).stdout.decode().strip()
+    # Main's original builder extends its spec at build time. Move only its pin.
+    script = git("show", f"{head}:scripts/reports/build_foam_system_module_report.py").stdout
+    builder = script.replace(old.encode(), manifest["reviewed_source_revision"].encode())
+    del manifest["sources"][dropped]
+    with pytest.raises(AssertionError, match=f"does not bind {re.escape(dropped)} declared by its builder"):
+        replay("foam_system", manifest, head, builder=builder)
+
+
+def test_intervening_rebuild_cannot_hide_pr_input(tmp_path, history):
+    """#9208 rebuilt other inputs while the PR edited a bound piping source."""
+    git = history
+    base = "f554edece4"
+    path = "docs/reports/modules/process_piping/manifest.json"
+    source = "src/digitalmodel/process_piping/b31_wall_thickness.py"
+    git("update-ref", "HEAD", base)
+    git("update-ref", MAIN, "ad129eaa82")
+    sources = json.loads(git("show", f"{base}:{path}"))["sources"]
+    git("checkout", base, "--", path, *sources, *builder_paths(tmp_path, base))
+    file = tmp_path / source
+    original = file.read_bytes()
+    file.write_bytes(original + b"\n# PR edit\n")
+    with pytest.raises(AssertionError, match=source):
+        check_report_revisions(tmp_path)
+    file.write_bytes(original)
+    check_report_revisions(tmp_path)
+
+
+def test_manifest_only_rebind_keeps_stale_builder(replay):
+    """The revision M bytes match the corrected manifest while the builder still names D."""
+    git = kit()._git
+    path = "docs/reports/modules/well_access/manifest.json"
+    manifest = json.loads(git("show", f"{BEFORE_REBIND}:{path}").stdout)
+    manifest["reviewed_source_revision"] = git("rev-parse", "e4c792a66a").stdout.decode().strip()
+    with pytest.raises(AssertionError, match="manifest revision differs from the builder"):
+        replay("well_access", manifest)
 
 
 @pytest.mark.parametrize("head,pin,dropped", [
@@ -610,10 +695,10 @@ def test_pipelay_limits_digest_changed_between_snapshot_and_review():
 
 
 def _gate_repo(tmp_path, report, manifest, declared=("src/pkg/a.py",)):
-    """One-commit repository on main holding two sources, a builder and the given manifest.
+    """One main commit holding two sources, with a staged builder and manifest.
 
-    The stub builder declares ``declared`` in the form the jacket and subsea
-    pipeline builders use, a module-level ``SOURCES`` list.
+    Supply a temporary directory Path, report slug, manifest factory and optional
+    source paths. The stub uses the jacket and subsea pipeline declarations.
     """
     def git(*args):
         return subprocess.check_output(
@@ -625,14 +710,14 @@ def _gate_repo(tmp_path, report, manifest, declared=("src/pkg/a.py",)):
     for name, data in (("a.py", b"a = 1\n"), ("b.py", b"b = 1\n")):
         (tmp_path / "src/pkg").mkdir(parents=True, exist_ok=True)
         (tmp_path / "src/pkg" / name).write_bytes(data)
-    if declared is not None:
-        builder = tmp_path / f"scripts/reports/build_{report}_module_report.py"
-        builder.parent.mkdir(parents=True)
-        builder.write_text(f"SOURCES = {list(declared)!r}\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-qm", "sources")
     revision = git("rev-parse", "HEAD")
     git("update-ref", MAIN, revision)
+    if declared is not None:
+        builder = tmp_path / f"scripts/reports/build_{report}_module_report.py"
+        builder.parent.mkdir(parents=True)
+        builder.write_text(f"REVIEWED_REVISION = {revision!r}\nSOURCES = {list(declared)!r}\n", encoding="utf-8")
     path = tmp_path / f"docs/reports/modules/{report}/manifest.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(manifest(revision)), encoding="utf-8")

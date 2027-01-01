@@ -8,7 +8,6 @@ Only public package functions run; every rate is synthetic, none is taken
 from a standard.
 """
 import csv
-import dataclasses
 import hashlib
 import os
 from pathlib import Path
@@ -18,8 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/foam_system"
-# Revision L changes these inputs after the reviewed main baseline (K).
-# Pin their exact bytes independently of the branch commit lost on squash.
+# Keep the independent revision L digest checks at build time.
 REVISION_L_SOURCES = {
     "src/digitalmodel/foam_system/workflow.py":
         "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
@@ -34,12 +32,13 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy, the cited criteria library and the routed workflow",
     package=PACKAGE,
-    reviewed_revision="490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
+    reviewed_revision="7d4f22b0a3fcee59bbc253dce00db71a09512457",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("__init__", "sizing", "criteria_library", "pump_redundancy")] + [
                  f"{PACKAGE}/data/foam_criteria_library.yml",
+                 *REVISION_L_SOURCES,
              ],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
@@ -116,8 +115,8 @@ SPEC = kit.ReportSpec(
              {"revision": "L", "date": "2026-12-30", "change":
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. "
-              "The reviewed revision covers K. The manifest binds the updated workflow, "
-              "usage guide and sizing tests by digest."}],
+              "The reviewed commit on main holds all revision L inputs, including the updated "
+              "workflow, usage guide and sizing tests."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -365,7 +364,7 @@ def criteria_library(work):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the complete canonical results mapping returned by calculate()."""
     d, c, n = data["demand"], data["concentrate"], data["network"]
     t = n["terminals"]
     pr = data["pump_redundancy"]
@@ -421,7 +420,7 @@ def sections(data):
         "of 4000 L/min [H9]. Both flow checks fail despite positive head margin. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). One fix refuses protected areas whose names coincide (F11). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
-        f"<p>Revision K was reviewed at <code>{SPEC.reviewed_revision}</code>. The manifest records the revision L inputs by digest. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
+        f"<p>Main commit <code>{SPEC.reviewed_revision}</code> holds the reviewed sources for revision L. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
         "<p>All equipment ratings, rates, durations and scenarios are synthetic (assumed). They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Helideck", "300 m², 6.5 L/min/m², 10 min", "Synthetic"),
@@ -539,8 +538,7 @@ def build(scratch, output_dir):
         if hashlib.sha256((kit.ROOT / path).read_bytes()).hexdigest() != digest:
             raise ValueError(f"{path} differs from revision L. Review and update REVISION_L_SOURCES.")
     data = calculate(scratch)
-    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, *REVISION_L_SOURCES])
-    kit.build(build_spec, data, sections(data), output_dir)
+    kit.build(SPEC, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":
