@@ -16,8 +16,11 @@ class Polynomial():
         # Keep complex polynomials, but check real data before NumPy can
         # discard missing leading/trailing coefficients as zeros.
         if np.iscomplexobj(coefficients):
-            if not np.isfinite(coefficients).all():
-                raise ValueError("coefficients must be finite")
+            if (np.ndim(coefficients) != 1 or np.ma.is_masked(coefficients)
+                    or any(np.ma.is_masked(c) or np.asarray(c).dtype.kind == "b"
+                           for c in coefficients)
+                    or not np.isfinite(coefficients).all()):
+                raise ValueError("coefficients must be finite numbers")
         else:
             coefficients = validate.finite_values("coefficients", coefficients)
         if not np.any(coefficients):

@@ -8,6 +8,9 @@ Only public package functions run; every rate is synthetic, none is taken
 from a standard.
 """
 import csv
+import dataclasses
+import hashlib
+import os
 from pathlib import Path
 import sys
 
@@ -15,19 +18,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/foam_system"
+# Revision L changes these inputs after the reviewed main baseline (K).
+# Pin their exact bytes independently of the branch commit lost on squash.
+REVISION_L_SOURCES = {
+    "src/digitalmodel/foam_system/workflow.py":
+        "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
+    "docs/domains/fire_safety/foam-system-sizing.md":
+        "44cabdb7dbac73665a944de41b5672fe32578d53dbdc3d31f973403f645d0069",
+    "tests/fire_safety/test_foam_system_sizing.py":
+        "8f55bc93ae08ceac41d52d372c45c698b62ddfa396efcab939c7b716b14c0e1a",
+}
+
 SPEC = kit.ReportSpec(
     slug="foam_system",
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy, the cited criteria library and the routed workflow",
     package=PACKAGE,
-    reviewed_revision="5b064f6f3f3a3b5294852211b07575555937971f",
+    reviewed_revision="490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
-             ("__init__", "sizing", "criteria_library", "pump_redundancy", "workflow")] + [
+             ("__init__", "sizing", "criteria_library", "pump_redundancy")] + [
                  f"{PACKAGE}/data/foam_criteria_library.yml",
-                 "docs/domains/fire_safety/foam-system-sizing.md",
-                 "tests/fire_safety/test_foam_system_sizing.py",
              ],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
@@ -99,14 +111,13 @@ SPEC = kit.ReportSpec(
               "The router checks the lowest alternative flow including hoses against the "
               "proportioner minimum and requires nonblank hydraulic node identifiers. "
               "Numbered nodes are valid. An omitted pump node defaults to PUMP. "
-              "The worked example values are unchanged. The reviewed revision is the merge commit "
-              "of the pull request and will need rebinding after merge."},
+              "The worked example values are unchanged. The reviewed revision now names "
+              "the squash commit on main."},
              {"revision": "L", "date": "2026-12-30", "change":
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. "
-              "The reviewed revision holds the workflow fixes and main's pump_redundancy "
-              "bytes from #8824 (H6 values unchanged); it is to be rebound to the merge "
-              "commit on main."}],
+              "The reviewed revision covers K. The manifest binds the updated workflow, "
+              "usage guide and sizing tests by digest."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -410,7 +421,7 @@ def sections(data):
         "of 4000 L/min [H9]. Both flow checks fail despite positive head margin. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). One fix refuses protected areas whose names coincide (F11). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
+        f"<p>Revision K was reviewed at <code>{SPEC.reviewed_revision}</code>. The manifest records the revision L inputs by digest. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
         "<p>All equipment ratings, rates, durations and scenarios are synthetic (assumed). They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Helideck", "300 m², 6.5 L/min/m², 10 min", "Synthetic"),
@@ -502,11 +513,34 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
-    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
-        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
+    """Write to a nonblank text path (str or PathLike) distinct from the working directory.
+
+    Existing components must be directories and each `..` must have an existing parent.
+    Scratch must be a nonblank text path outside the checkout.
+    """
+    if not os.fspath(scratch).strip():
+        raise ValueError("--scratch must name a nonblank directory outside the checkout")
+    # Keep the path as given. Non-strict resolve() can erase a missing
+    # component before ".." and redirect writes through a broken link.
+    output_dir = Path(output_dir)
+    if not str(output_dir).strip() or "\0" in str(output_dir):
+        raise ValueError("--output-dir must be a nonblank directory path without NUL")
+    for part in (output_dir, *output_dir.parents):
+        if part.name == ".." and not part.parent.is_dir():
+            raise ValueError("--output-dir cannot traverse an unresolved directory")
+        if os.path.lexists(part) and not part.is_dir():
+            raise ValueError("--output-dir contains a broken link or a non-directory")
+    # samefile() alone misses a link that reports its own file ID (seen on a
+    # mounted-VHD Windows profile); strict resolve() of an existing path does not.
+    if output_dir.exists() and (output_dir.samefile(".")
+                                or output_dir.resolve(strict=True) == Path.cwd().resolve(strict=True)):
+        raise ValueError("--output-dir cannot be the working directory")
+    for path, digest in REVISION_L_SOURCES.items():
+        if hashlib.sha256((kit.ROOT / path).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"{path} differs from revision L. Review and update REVISION_L_SOURCES.")
     data = calculate(scratch)
-    kit.build(SPEC, data, sections(data), output_dir)
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, *REVISION_L_SOURCES])
+    kit.build(build_spec, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

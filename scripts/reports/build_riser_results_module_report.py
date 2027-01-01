@@ -9,6 +9,7 @@ import copy
 import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 
@@ -278,7 +279,7 @@ nav a {{ margin-right: 1em; }}
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
 <p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It checks the recorded touchdown bounds against the grid and selects the largest utilisation in the zone, including both stations bracketing contact. In Table 4 both contact bounds are 20 m. The validator rejects a summary moved to 10 m even with the correct local utilisation of 150 / 360 [T]. The separate <code>stress_range_arc_m</code> locates the largest longitudinal range. Retry requires both contact and range fields and checks that range against the fatigue histories when available.</p>
 <p>For the 20 m contact bounds, reporting 30 m with zero utilisation also fails [T].</p>
-<p>Validation and export retry enforce the FAT80 slope and intercept when either the curve name or its source contains FAT80. The source can also identify the paper [F] by DOI <code>10.1016/j.matdes.2015.04.046</code> or either Strathprints address, <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class numbers, record numbers and DOI endings with extra digits. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>.</p>
+<p>Validation and export retry enforce the FAT80 slope and intercept when either the curve name or its source contains <code>FAT80</code> or <code>FAT class 80</code>. The source can also identify the paper [F] by DOI <code>10.1016/j.matdes.2015.04.046</code> or either Strathprints address, <code>strathprints.strath.ac.uk/52862</code> or <code>strathprints.strath.ac.uk/id/eprint/52862</code>. Matching ignores case and excludes longer class numbers, record numbers and DOI endings with extra digits. Spaces, punctuation and underscores may separate FAT and 80. Adjacent letters are allowed, as in <code>IIWFAT80</code> and <code>FAT80MPa</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -379,10 +380,27 @@ def _check_destination(directory, names):
 
 
 def build(output_dir):
-    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
-        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
-    data = calculate()
+    """Write to a nonblank text path (str or PathLike) distinct from the working directory.
+
+    Existing components must be directories and each `..` must have an existing parent.
+    The destination cannot be a symlink. Only intact report artifacts may be replaced.
+    """
+    # Keep the path as given. Non-strict resolve() can erase a missing
+    # component before ".." and redirect writes through a broken link.
     output_dir = Path(output_dir)
+    if not str(output_dir).strip() or "\0" in str(output_dir):
+        raise ValueError("--output-dir must be a nonblank directory path without NUL")
+    for part in (output_dir, *output_dir.parents):
+        if part.name == ".." and not part.parent.is_dir():
+            raise ValueError("--output-dir cannot traverse an unresolved directory")
+        if os.path.lexists(part) and not part.is_dir():
+            raise ValueError("--output-dir contains a broken link or a non-directory")
+    # samefile() alone misses a link that reports its own file ID (seen on a
+    # mounted-VHD Windows profile); strict resolve() of an existing path does not.
+    if output_dir.exists() and (output_dir.samefile(".")
+                                or output_dir.resolve(strict=True) == Path.cwd().resolve(strict=True)):
+        raise ValueError("--output-dir cannot be the working directory")
+    data = calculate()
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
     _check_destination(output_dir, outputs)

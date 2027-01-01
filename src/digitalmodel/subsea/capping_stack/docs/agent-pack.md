@@ -3,7 +3,7 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/subsea/capping_stack` |
-| Code pin | `9c71029350cd7e82ca48319d1db86e3224f0f8c7` |
+| Code pin | `e17630103bf23dc12e81f62584118a3962b8c7e9` |
 | Revision / status | 4 / DRAFT, arithmetic evidence, engineering qualification incomplete |
 | Analysis family | EC |
 | Import | `digitalmodel.subsea.capping_stack` |

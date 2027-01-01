@@ -1,0 +1,1 @@
+- Asset integrity checks preserve the original B31G regime at exact equality and use the forward pressure criterion for allowable length. They reject non-real pipe measurements, invalid repair inputs changed after validation, ambiguous library YAML and missing or boolean complex polynomial coefficients.
