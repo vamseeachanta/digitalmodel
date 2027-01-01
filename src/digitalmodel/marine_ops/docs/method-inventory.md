@@ -31,6 +31,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 21 | 2026-12-30 | Add the `operation_envelope.py` helpers `_select_alpha`, `_alpha_source` and `_qualification` (the envelope calls the DNV-OS-H101 alpha selector, #6760) and the moved envelope lines; refresh the three `batch_envelope.py` lines that had drifted by one on main; correct the stated total to 166 definitions. |
 | 22 | 2026-12-30 | Refresh definition lines after the marine screening and monitoring corrections. |
 | 23 | 2026-12-31 | Add the `floating_hosts.py` helper `_rows` (row checks for `expand_cases`) and the moved `floating_hosts.py` lines (after-merge read of #7433: full-digit case ids, shared input checks, refusal of a row with unknown draft); correct the stated total to 167 definitions. |
+| 24 | 2026-12-31 | Refresh the definition lines in `batch_envelope.py` and `operation_envelope.py` after the spectrum convention comments in #9228. The definitions and their classifications are unchanged. |
 
 ## Evidence and search scope
 
