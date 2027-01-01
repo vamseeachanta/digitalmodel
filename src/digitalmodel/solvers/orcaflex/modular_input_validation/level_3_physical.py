@@ -365,9 +365,9 @@ class Level3PhysicalValidator:
         # inside the Environment.WaveTrains list (spectral trains use
         # WaveHs/WaveTz — see modular_generator/builders/environment_builder.py
         # and docs/domains/orcaflex/examples/modular/C06/.../03_environment.yml)
-        # and the surface current is 'RefCurrentSpeed' (see
-        # format_converter/section_mapping.py INPUT_PARAMETERS).  Legacy flat
-        # paths are kept as fallbacks for synthetic project files.
+        # The flat model assumes an unscaled current. _comparison_environment
+        # withholds the speed when a profile or current selection is present.
+        # Legacy flat paths are kept as fallbacks for synthetic project files.
         metocean_params = {
             'operating_hs': [
                 'Environment.WaveTrains[0].WaveHs',
@@ -763,13 +763,13 @@ def _environment_events(file_path: Path) -> List[tuple]:
 def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Optional[str]]:
     """Project one YAML model into the inputs for both environment comparisons.
 
-    Keep the existing first-train lookup for explicit multi-train lists. For a
-    flat or single-train model, all checked inputs come from the ordered file.
-    Heights and speeds are nonnegative, periods, frequency and gamma positive.
-    Count and index must equal one. A named selection must match the train.
-    Names and wave types must be nonempty text. Accept the three JONSWAP
-    modes. Do not carry spectral values across different wave types or
-    reuse an input height once the spectrum determines it.
+    Accept a model path and its merged mapping. Explicit multi-train lists
+    retain the first-train lookup. For flat or single-train input, read finite
+    real scalars in file order. Heights and speeds must be nonnegative,
+    periods, frequency and gamma positive, and count and index equal to one.
+    Names and wave types must be nonempty text. Named selections must match.
+    Accept only the three JONSWAP modes and plain, unscaled current speeds.
+    Withhold calculated quantities and unresolved current profiles.
     """
     env = merged.get("Environment")
     trains = env.get("WaveTrains") if isinstance(env, dict) else None
@@ -780,6 +780,7 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
     wave = {}
     hs_reason = tp_reason = None
     type_changed = False
+    current_reason = None
     try:
         for key, value in _environment_events(file_path):
             if key == "WaveTrains":
@@ -808,6 +809,9 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
             elif key in ("WindSpeed", "RefCurrentSpeed", "SurfaceCurrentSpeed"):
                 field = "RefCurrentSpeed" if key == "SurfaceCurrentSpeed" else key
                 inputs[field] = validate.non_negative(key, value)
+            elif isinstance(key, str) and "current" in key.casefold():
+                # A reference speed alone cannot resolve profiles or active sets.
+                current_reason = f"surface current is not established with {key}"
             elif key == "WaveHs":
                 wave[key] = validate.non_negative(key, value)
                 hs_reason = None
@@ -828,13 +832,24 @@ def _comparison_environment(file_path: Path, merged: Dict) -> tuple[Dict, Option
                     tp_reason = f"{key} sets peak frequency and supersedes WaveTp"
                 wave.pop("WaveTp", None)
 
-            # In fully specified JONSWAP, Hs is an output even if assigned again.
-            if "WaveHs" in wave and wave.get("WaveJONSWAPParameters") == "Fully specified":
-                del wave["WaveHs"]
+            # A calculated quantity stays unavailable until a new active input.
+            mode = wave.get("WaveJONSWAPParameters")
+            if mode == "Fully specified":
+                wave.pop("WaveHs", None)
                 hs_reason = "fully specified JONSWAP calculates WaveHs"
+            elif mode == "Automatic":
+                if key == "WaveTp":
+                    raise ValueError("WaveTp is inactive in Automatic JONSWAP")
+                wave.pop("WaveTp", None)
+                tp_reason = "Automatic JONSWAP calculates WaveTp"
     except (TypeError, ValueError, OSError, RuntimeError) as exc:
         # Never fall back to values from the unordered merge after a failed edit.
         return {}, str(exc)
+    if current_reason:
+        inputs.pop("RefCurrentSpeed", None)
     if type_changed:
-        return inputs, "WaveType changed, so WaveHs and WaveTp are not established"
-    return inputs | wave, " and ".join(filter(None, (hs_reason, tp_reason))) or None
+        wave.clear()
+        hs_reason = "WaveType changed, so WaveHs and WaveTp are not established"
+        tp_reason = None
+    reasons = (hs_reason, tp_reason, current_reason)
+    return inputs | wave, " and ".join(filter(None, reasons)) or None

@@ -527,17 +527,77 @@ def test_unresolved_or_invalid_include_cannot_pass(tmp_path, last):
     assert len(result.not_checked) == 2
 
 
-@pytest.mark.parametrize("train", [
-    ["WaveType: JONSWAP", "WaveJONSWAPParameters: Fully specified",
-     "WaveGamma: 3.3", "WaveAlpha: 0.0081", "WaveSigma1: 0.07",
-     "WaveSigma2: 0.09", "WaveTp: 14"],
-    _ISSC_14,
+_FULL_JONSWAP_14 = [
+    "WaveType: JONSWAP", "WaveJONSWAPParameters: Fully specified",
+    "WaveGamma: 3.3", "WaveAlpha: 0.0081", "WaveSigma1: 0.07",
+    "WaveSigma2: 0.09", "WaveTp: 14",
+]
+
+
+@pytest.mark.parametrize("train, status", [
+    (_FULL_JONSWAP_14, ValidationStatus.INCOMPLETE),
+    (_ISSC_14, ValidationStatus.WARN),
 ])
-def test_gamma_does_not_recalculate_fixed_tp(tmp_path, train):
+def test_gamma_does_not_recalculate_fixed_tp(tmp_path, train, status):
     result, checks = _wave_edit_result(tmp_path, train, ["WaveGamma: 1"], 14)
-    assert result.status == ValidationStatus.WARN
+    assert result.status == status
     assert checks["operating_tp"] == "14.00"
-    assert not result.not_checked
+    assert result.warnings == 1
+    assert bool(result.not_checked) == (status == ValidationStatus.INCOMPLETE)
+
+
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
+def test_fully_specified_without_input_height_is_incomplete(tmp_path, layout):
+    result, checks = _wave_edit_result(tmp_path, _FULL_JONSWAP_14, ["WaveTp: 8"], 8, layout)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert checks == {"operating_tp": "8.00", "operating_wind_speed": "10.00"}
+    assert any("WaveHs" in note for note in result.not_checked)
+
+
+@pytest.mark.parametrize("layout", ["one", "train_included", "edits_included"])
+@pytest.mark.parametrize("inactive", [False, True])
+def test_automatic_jonswap_rejects_stale_or_inactive_tp(tmp_path, inactive, layout):
+    edits = ["WaveJONSWAPParameters: Automatic"]
+    if inactive:
+        edits.extend(["WaveTz: 10", "WaveTp: 8"])
+    else:
+        edits.insert(0, "WaveTp: 11.5")
+    result, checks = _wave_edit_result(tmp_path, _JONSWAP_14, edits, 8, layout)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_tp" not in checks and not result.project_comparison_checks
+    assert any("Automatic" in note and "WaveTp" in note for note in result.not_checked)
+    if inactive:
+        assert any("inactive" in note for note in result.not_checked)
+    else:
+        assert checks["operating_hs"] == "2.00"
+
+
+@pytest.mark.parametrize("initial, included", [
+    (["CurrentMethod: Interpolated", "RefCurrentSpeed: 3"],
+     "RefCurrentSpeed: 1\nCurrentDepth, CurrentFactor, CurrentRotation:\n"
+     "  - [0, 3, 0]\n  - [50, 1, 0]\n"),
+    (["CurrentMethod: Interpolated", "RefCurrentSpeed: 3"],
+     "RefCurrentSpeed: 1\nCurrentMethod: Power law\n"
+     "CurrentSpeedAtSurface: 3\nCurrentSpeedAtSeabed: 0.8\n"),
+    (["MultipleCurrentDataCanBeDefined: Yes", "NumberOfCurrentDataSets: 2",
+      "CurrentName[1]: Ebb", "CurrentName[2]: Flow", "SelectedCurrent: Ebb",
+      "CurrentMethod: Interpolated", "RefCurrentSpeed: 3", "SelectedCurrent: Flow",
+      "CurrentMethod: Interpolated", "RefCurrentSpeed: 1"],
+     "SelectedCurrent: Flow\nRefCurrentSpeed: 1\nActiveCurrent: Ebb\n"),
+    ([], "RefCurrentSpeed: 1\nCurrentFactor[1]: 3\n"),
+    (["ActiveCurrent: Ebb"], "RefCurrentSpeed: 1\n"),
+    ([], "CurrentSpeedAtSurface: 3\n"),
+])
+def test_unresolved_surface_current_preserves_wave_checks(tmp_path, initial, included):
+    (tmp_path / "curr.yml").write_text(included)
+    result, checks = _wave_edit_result(
+        tmp_path, ["WaveType: ISSC", "WaveHs: 2", "WaveTp: 8"],
+        [*initial, "IncludeFile: curr.yml"], 8)
+    assert result.status == ValidationStatus.INCOMPLETE
+    assert "operating_surface_current" not in checks
+    assert any("surface current" in note for note in result.not_checked)
+    assert checks["operating_tp"] == checks["wave_tp_sea"] == "8.00"
+    assert checks["operating_wind_speed"] == "10.00"
 
 
 def test_partial_gamma_after_tp_inside_train_also_withholds_checks(tmp_path):

@@ -1,1 +1,1 @@
-- Check single-train wave height, period, wind and current edits in file order across direct includes. Withhold spectral checks after wave type changes and omit stale heights and periods after linked edits. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
+- Check ordered wave, wind and simple current edits across direct includes. Report incomplete checks for calculated JONSWAP heights or periods, unresolved current profiles and changes of wave type. Reject delegated criteria marked as gaps and nonfinite riser rotation limits.
