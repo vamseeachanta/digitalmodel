@@ -170,6 +170,40 @@ def test_wind_assist_row_agrees_with_the_hand_check():
     assert result["worst_heel"]["heel_moment_nm"] == pytest.approx(6.0 * qa * 15.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/cement-volumes.js
+# (website #887, merged 1 Jan 2027; aceengineer-website#834). The tool names the
+# class; its result comes from two methods, one row each.
+CEMENT_PORTED_FROM = "digitalmodel.well.drilling.cementing.PrimaryCementing"
+CEMENT_EXAMPLE = dict(
+    # aceengineer-website #834 tool example (made up): 9-5/8 in casing, 8.681 in
+    # bore, in a 12.25 in hole; shoe 10000 ft, collar 9920 ft, 20 % excess.
+    hole_diameter_in=12.25, casing_od_in=9.625, casing_id_in=8.681,
+    shoe_depth_ft=10000.0, float_collar_depth_ft=9920.0, annular_excess_fraction=0.2,
+)
+
+
+def test_every_cement_tool_method_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "cement_volumes"]
+    assert sorted(paths) == [f"{CEMENT_PORTED_FROM}.plan", f"{CEMENT_PORTED_FROM}.top_of_cement_ft"]
+
+
+def test_cement_rows_agree_with_the_hand_check():
+    # Capacity (pi / 4) d^2 x 12 / 9702 bbl/ft, d in inches (42 gal x 231 in^3 = 9702 in^3).
+    # Annulus (12.25 - 9.625)(12.25 + 9.625) = 57.421875 in^2 over 2000 ft with 20 % excess,
+    # plus the 80 ft shoe track of 8.681^2 = 75.359761 in^2:
+    # slurry = c (1.2 x 57.421875 x 2000 + 75.359761 x 80), c = 3 pi / 9702 = 9.71411e-4.
+    c = 3.0 * math.pi / 9702.0
+    rows = {e["path"].rsplit(".", 1)[1]: e for e in ENTRIES if e["tool"] == "cement_volumes"}
+    assert rows["plan"]["output"] == "total_slurry_bbl"
+    assert rows["plan"]["expected"] == pytest.approx(
+        c * (1.2 * 57.421875 * 2000.0 + 8.681**2 * 80.0), rel=1e-12)
+    assert rows["plan"]["expected"] == pytest.approx(139.731, abs=5e-4)
+    # 139.7 bbl placed: top = 10000 - (139.7 - track) / (1.2 x annular) ft.
+    track, annulus = c * 8.681**2 * 80.0, 1.2 * c * 57.421875
+    assert rows["top_of_cement_ft"]["expected"] == pytest.approx(
+        10000.0 - (139.7 - track) / annulus, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -1154,6 +1188,22 @@ def _masp_screen(fn):
         D_h=12.25, D_p=5.0, rho_i=3.0, rho_sw=8.5, dMW_ob=0.5, dFG=0.0,
         f_hc=0.33, P_app=0.0, air_gap_ft=0.0,
     )
+
+
+def cement_string():
+    from digitalmodel.well.drilling.cementing import PrimaryCementing
+
+    return PrimaryCementing(**CEMENT_EXAMPLE)
+
+
+def _plan(fn):
+    # aceengineer-website #834 tool example: cement top 8000 ft, 500 ft of spacer.
+    return fn(cement_string(), target_top_of_cement_ft=8000.0, spacer_length_ft=500.0)
+
+
+def _top_of_cement_ft(fn):
+    # The same string with 139.7 bbl of slurry placed (website parity case 2).
+    return fn(cement_string(), 139.7)
 
 
 WIND_ASSIST_EXAMPLE = dict(

@@ -81,7 +81,9 @@ class PipeWallStressInput:
 
     def __post_init__(self) -> None:
         for field in fields(self):
-            _finite(field.name, getattr(self, field.name))
+            value = getattr(self, field.name)
+            _finite(field.name, value)
+            object.__setattr__(self, field.name, float(value))
         if not 0 < self.inner_radius_m < self.outer_radius_m:
             raise ValueError('radii must satisfy 0 < inner < outer')
         if not 0 <= self.pressure_radius_m <= self.outer_radius_m:
