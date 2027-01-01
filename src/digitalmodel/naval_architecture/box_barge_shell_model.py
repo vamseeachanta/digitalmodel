@@ -1,0 +1,253 @@
+"""Box barge shell model for CalculiX from the slice 1 inputs (#9477, slice 2).
+
+The hull is a closed rectangular box of S4 shells on the plate midlines:
+deck at ``depth_m``, bottom at the keel, two sides and two end bulkheads.
+Frames and longitudinals are not modelled in this first part; a plate
+thickness can carry smeared longitudinals when the caller chooses so.
+
+Loads are the net weight minus buoyancy of the ``LoadStrip`` list used by
+``still_water_from_strips`` (Barrass and Derrett, 6th ed., ch. 51). Each
+interval between stations lies inside one strip, so its uniform net load is
+lumped half to each end station. The lumped loads then give, at every
+station, the same cut moment as the strip integration (hogging positive).
+Each station's load is spread over its bottom nodes by the trapezoid rule.
+
+Supports are six single degrees of freedom on unloaded deck nodes (3-2-1):
+the loads balance, so the reactions should be near zero. ``SUP_A`` and
+``SUP_B`` sit at the deck corners at x = 0 and ``SUP_C`` at the port deck
+corner at x = L, so vertical deflection is relative to the ends.
+
+This module writes the input only. No solve is run here: the comparison of
+moment, shear, deck stress and deflection against slice 1, with three mesh
+sizes, needs a CalculiX run and is not established by these checks.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from math import isfinite
+from pathlib import Path
+
+import numpy as np
+
+from digitalmodel.solvers.calculix.inp_writer import INPWriter
+
+from .hull_girder_screening import (
+    G_M_S2,
+    LoadStrip,
+    SectionElement,
+    section_properties,
+    still_water_from_strips,
+)
+
+PLATES = ("DECK", "BOTTOM", "SIDES", "ENDS")
+
+
+@dataclass(frozen=True)
+class BoxBargeShellInput:
+    """Box dimensions (m), plate thicknesses (m), steel and net load strips (t/m)."""
+
+    length_m: float
+    breadth_m: float
+    depth_m: float
+    deck_thickness_m: float
+    bottom_thickness_m: float
+    side_thickness_m: float
+    end_bulkhead_thickness_m: float
+    youngs_modulus_pa: float
+    poissons_ratio: float
+    strips: tuple[LoadStrip, ...]
+
+    def __post_init__(self) -> None:
+        positive = (
+            self.length_m, self.breadth_m, self.depth_m, self.deck_thickness_m,
+            self.bottom_thickness_m, self.side_thickness_m,
+            self.end_bulkhead_thickness_m, self.youngs_modulus_pa,
+        )
+        if not all(isfinite(v) and v > 0 for v in positive):
+            raise ValueError("dimensions, thicknesses and E must be finite and positive")
+        if not (isfinite(self.poissons_ratio) and 0 <= self.poissons_ratio < 0.5):
+            raise ValueError("Poisson's ratio must be in [0, 0.5)")
+        if not self.strips:
+            raise ValueError("at least one load strip is required")
+        if not np.isclose(self.strips[-1].x_end_m, self.length_m, rtol=0, atol=1e-9):
+            raise ValueError("the last strip must end at the barge length")
+
+
+@dataclass
+class BoxBargeShellModel:
+    """Mesh, sets, nodal loads and pre-solve checks of one box barge model."""
+
+    barge: BoxBargeShellInput
+    nodes: np.ndarray                      # (n, 3) x, y, z in m
+    connectivity: np.ndarray               # (m, 4) 0-based S4 rows
+    element_sets: dict[str, list[int]]     # plate name -> 0-based element ids
+    station_x_m: np.ndarray
+    station_moment_t_m: np.ndarray         # cut moment of the nodal loads
+    nodal_force_z_n: np.ndarray            # vertical load per node, N (up +)
+    supports: list[tuple[str, int, tuple[int, ...]]]
+    section: dict
+    load_balance: dict = field(default_factory=dict)
+
+
+def _stations(length: float, strips, n_x: int) -> np.ndarray:
+    grid = np.linspace(0.0, length, n_x + 1)
+    ends = np.array([0.0] + [s.x_end_m for s in strips])
+    x = np.unique(np.concatenate([grid, ends]))
+    keep = np.concatenate([[True], np.diff(x) > 1e-9 * length])
+    return x[keep]
+
+
+def _ring(breadth: float, depth: float, n_y: int, n_z: int):
+    """Section points anticlockwise from the port bottom corner, with plate tags."""
+    half = breadth / 2
+    points, tags = [], []
+    for k in range(n_y):  # bottom, port to starboard
+        points.append((-half + breadth * k / n_y, 0.0)); tags.append("BOTTOM")
+    for k in range(n_z):  # starboard side, up
+        points.append((half, depth * k / n_z)); tags.append("SIDES")
+    for k in range(n_y):  # deck, starboard to port
+        points.append((half - breadth * k / n_y, depth)); tags.append("DECK")
+    for k in range(n_z):  # port side, down
+        points.append((-half, depth - depth * k / n_z)); tags.append("SIDES")
+    return np.array(points), tags  # tag i is the segment from point i to i + 1
+
+
+def build_box_barge_shell_model(
+    barge: BoxBargeShellInput, n_x: int, n_y: int, n_z: int
+) -> BoxBargeShellModel:
+    """Mesh the box with about ``n_x`` lengthwise, ``n_y`` across, ``n_z`` up.
+
+    Strip ends are always stations, so the station count can exceed n_x + 1.
+    """
+    for n in (n_x, n_y, n_z):
+        if type(n) is not int or n < 1:
+            raise ValueError("mesh divisions must be positive integers")
+    if n_y < 2:
+        raise ValueError("n_y must be at least 2 so the bottom has interior nodes")
+    sw = still_water_from_strips(barge.strips)  # refuses unbalanced strips
+
+    length, breadth, depth = barge.length_m, barge.breadth_m, barge.depth_m
+    x = _stations(length, barge.strips, n_x)
+    ring, tags = _ring(breadth, depth, n_y, n_z)
+    n_ring, n_st = len(ring), len(x)
+
+    nodes = [(xi, y, z) for xi in x for y, z in ring]
+    conn, sets = [], {p: [] for p in PLATES}
+
+    def rid(i: int, j: int) -> int:
+        return i * n_ring + j % n_ring
+
+    for i in range(n_st - 1):
+        for j in range(n_ring):
+            sets[tags[j]].append(len(conn))
+            conn.append((rid(i, j), rid(i + 1, j), rid(i + 1, j + 1), rid(i, j + 1)))
+
+    # End bulkheads: a (n_y + 1) x (n_z + 1) grid whose edge nodes are ring nodes.
+    def ring_index(a: int, b: int) -> int | None:
+        if b == 0:
+            return a                                  # bottom
+        if a == n_y:
+            return n_y + b                            # starboard side
+        if b == n_z:
+            return n_y + n_z + (n_y - a)              # deck
+        if a == 0:
+            return (2 * n_y + n_z + (n_z - b)) % n_ring  # port side
+        return None
+
+    for i, sign in ((0, -1.0), (n_st - 1, 1.0)):
+        grid = {}
+        for a in range(n_y + 1):
+            for b in range(n_z + 1):
+                r = ring_index(a, b)
+                if r is None:
+                    grid[a, b] = len(nodes)
+                    nodes.append((x[i], -breadth / 2 + breadth * a / n_y, depth * b / n_z))
+                else:
+                    grid[a, b] = rid(i, r)
+        for a in range(n_y):
+            for b in range(n_z):
+                quad = (grid[a, b], grid[a + 1, b], grid[a + 1, b + 1], grid[a, b + 1])
+                # Outward normal: -x at the aft end, +x at the fore end.
+                sets["ENDS"].append(len(conn))
+                conn.append(quad if sign < 0 else quad[::-1])
+
+    nodes_arr = np.array(nodes, dtype=float)
+
+    # Net load per station (t), half of each interval to each end station.
+    net = np.zeros(n_st)
+    start, k = 0.0, 0
+    for i in range(n_st - 1):
+        mid = 0.5 * (x[i] + x[i + 1])
+        while barge.strips[k].x_end_m < mid:
+            k += 1
+        strip = barge.strips[k]
+        lump = 0.5 * (strip.weight_t_per_m - strip.buoyancy_t_per_m) * (x[i + 1] - x[i])
+        net[i] += lump
+        net[i + 1] += lump
+    moment = np.array([np.sum(net[:i] * (x[i] - x[:i])) for i in range(n_st)])
+
+    force = np.zeros(len(nodes_arr))
+    share = np.full(n_y + 1, 1.0 / n_y)
+    share[[0, -1]] = 0.5 / n_y
+    for i in range(n_st):
+        for a in range(n_y + 1):
+            force[rid(i, a)] -= net[i] * share[a] * 1000.0 * G_M_S2
+
+    displacement_n = sw.displacement_t * 1000.0 * G_M_S2
+    balance = {
+        "force_fraction": abs(force.sum()) / displacement_n,
+        "moment_fraction": abs((force * nodes_arr[:, 0]).sum()) / (displacement_n * length),
+    }
+
+    deck_port_0 = rid(0, n_y + n_z + n_y)
+    deck_stbd_0 = rid(0, n_y + n_z)
+    deck_port_l = rid(n_st - 1, n_y + n_z + n_y)
+    supports = [
+        ("SUP_A", deck_port_0, (1, 2, 3)),
+        ("SUP_B", deck_stbd_0, (1, 3)),
+        ("SUP_C", deck_port_l, (3,)),
+    ]
+
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m}
+    elements = []
+    for j in range(n_ring):
+        (y0, z0), (y1, z1) = ring[j], ring[(j + 1) % n_ring]
+        t = thickness[tags[j]]
+        if tags[j] == "SIDES":
+            elements.append(SectionElement.vertical(f"seg{j}", abs(z1 - z0), t, 0.5 * (z0 + z1)))
+        else:
+            elements.append(SectionElement.horizontal(f"seg{j}", abs(y1 - y0), t, z0))
+    section = section_properties(elements, depth_m=depth)
+
+    return BoxBargeShellModel(
+        barge=barge, nodes=nodes_arr, connectivity=np.array(conn, dtype=int),
+        element_sets=sets, station_x_m=x, station_moment_t_m=moment,
+        nodal_force_z_n=force, supports=supports, section=section,
+        load_balance=balance,
+    )
+
+
+def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
+    """Write the CalculiX input: S4 shells, four plate sections, 3-2-1 supports."""
+    barge = model.barge
+    writer = INPWriter(model.nodes, {"Quadrilateral 4": {"connectivity": model.connectivity}})
+    writer.add_material("STEEL", barge.youngs_modulus_pa, barge.poissons_ratio)
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
+    for plate in PLATES:
+        writer.add_element_set(plate, model.element_sets[plate])
+        writer.add_shell_section(plate, "STEEL", thickness[plate])
+    for name, node, _ in model.supports:
+        writer.add_node_set(name, [node])
+    writer.add_step("static", "box barge still water",
+                    dat_force_sets=tuple(name for name, _, _ in model.supports))
+    for name, _, dofs in model.supports:
+        for dof in dofs:
+            writer.add_boundary_condition(name, dof)
+    for node in np.flatnonzero(model.nodal_force_z_n):
+        name = f"N{node + 1}"
+        writer.add_node_set(name, [int(node)])
+        writer.add_load(name, "cload", float(model.nodal_force_z_n[node]), (0, 0, 1))
+    return writer.write(Path(path))
