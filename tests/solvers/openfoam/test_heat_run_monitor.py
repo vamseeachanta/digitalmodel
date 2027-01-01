@@ -15,6 +15,9 @@ values used below:
 * drifting, last step: outlet 155.0 W, net 14.8 W, imbalance 8.706 %.
 * diverging, last step: outlet 132.0 W, net 37.8 W, imbalance 22.24 %; the
   ``p_rgh`` window maxima 0.15, 1.2, 10.0 rise above the first-window 1.0.
+* mass boundary (#8984): inlet 101, outlet 99.99, so |net| / incoming =
+  1.01 / 101 = 1/100 exactly, at a 1 % tolerance; outlet 99.9899 gives
+  1.0101 / 101 = 1.0001 %.
 """
 
 from __future__ import annotations
