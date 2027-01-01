@@ -1,0 +1,1 @@
+- Compare generated SCR model files with supplied reference text and show differences in content and line endings for each changed file.
