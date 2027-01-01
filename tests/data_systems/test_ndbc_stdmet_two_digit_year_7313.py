@@ -61,3 +61,20 @@ def test_four_digit_year_is_unchanged():
 def test_three_digit_year_is_refused():
     with pytest.raises(ValueError, match="year"):
         _script().read_records([HEADER, "982 08 18 19 325 05.1 06.3 01.00 07.10 06.00 999 1015.1"])
+
+
+@pytest.mark.parametrize("missing", ["NaN", "-inf"])
+def test_nonfinite_measurements_do_not_count_as_valid_hours(tmp_path, missing):
+    script = _script()
+    records = script.read_records([
+        "YYYY MM DD hh mm WD WSPD GST WVHT DPD APD MWD",
+        f"2005 01 01 01 00 179 6.3 7 {missing} 5 4.72 150",
+        f"2005 01 01 02 00 179 6.3 7 1.59 {missing} 4.72 150",
+        f"2005 01 01 03 00 179 6.3 7 1.59 5 4.72 {missing}",
+    ], with_mwd=True)
+    start = datetime(2005, 1, 1, 1, tzinfo=timezone.utc)
+    end = start.replace(hour=3)
+    assert records == [(end, 1.59, 5, None)]
+    path = tmp_path / "waves.csv"
+    assert script.write_csv(path, script.hourly(records), start, end) == 1
+    assert script.write_csv(path, script.hourly(records), start, end, with_mwd=True) == 0
