@@ -802,7 +802,8 @@ class FFSReport:
         """Show nonnegative, finite walls in inches for a named design code.
 
         A NaN measured wall denotes an unmeasured grid and cannot give a
-        margin or a pass. The optional verdict uses the Level 1 decision labels.
+        margin or a pass. The optional verdict accepts Level 1 decision labels
+        and the short report label FAIL.
         """
         t_min = validate.non_negative("t_min", t_min)
         t_mm = validate.real("t_mm", t_mm)
@@ -812,7 +813,7 @@ class FFSReport:
             raise ValueError("code must be a nonempty design code")
         if level1_verdict is not None and (
             not isinstance(level1_verdict, str)
-            or level1_verdict not in ("ACCEPT", "FAIL_LEVEL_1", "REJECT", "NOT_EVALUATED")
+            or level1_verdict not in ("ACCEPT", "FAIL", "FAIL_LEVEL_1", "REJECT", "NOT_EVALUATED")
         ):
             raise ValueError(f"Invalid level1_verdict: {level1_verdict!r}")
 
