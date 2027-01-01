@@ -44,6 +44,7 @@ def router(cfg: dict) -> dict:
 
     Each motion supplies nonnegative RAO magnitudes on the common frequency
     grid and either a positive criterion or a named limit in matching units.
+    With motion limits, names must be unique because they identify each source.
     """
     if not isinstance(cfg, dict) or not isinstance(cfg.get("vessel_seakeeping"), dict):
         raise ValueError("configuration must contain a vessel_seakeeping mapping")
@@ -359,6 +360,7 @@ def _dofs(
     if not isinstance(dofs, list) or not dofs:
         raise ValueError("vessel_seakeeping dofs must be a non-empty list")
     parsed = []
+    names = set()
     for index, dof in enumerate(dofs):
         if not isinstance(dof, dict):
             raise ValueError(f"dofs[{index}] must be a mapping")
@@ -367,6 +369,9 @@ def _dofs(
         name = dof["name"].strip()
         if not name:
             raise ValueError("each vessel_seakeeping dof needs a name")
+        if limits is not None and name in names:
+            raise ValueError(f"duplicate motion name {name!r} in vessel_seakeeping dofs")
+        names.add(name)
         amplitude = dof.get("rao_amplitude")
         if not isinstance(amplitude, list) or len(amplitude) != n_freqs:
             raise ValueError(

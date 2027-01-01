@@ -722,3 +722,23 @@ def test_elapsed_rate_overflow_cannot_govern():
 
     with pytest.raises(ValueError, match="rate"):
         inspection_planning.api570_corrosion_rates(1e308, 4, 3, 0.02, 0.01)
+
+
+@pytest.mark.parametrize("wall", [30.15, 31.0])
+def test_structural_minimum_needs_a_positive_bore(wall):
+    # ID = 60.3 - 2t gives 0 or -1.7 mm. A 1.800 mm minimum leaves 56.7 mm.
+    out = ap.run_tool(nps2_args(structural_minimum_mm=wall))
+    assert out["status"] == "refused"
+    assert "structural_minimum_mm" in out["reason"]
+    assert ap.assess_piping(**nps2_args())["t_min_mm"] == 1.8
+
+
+def test_missing_calendar_date_cannot_give_nan_years():
+    import pandas as pd
+
+    # 2020 through 2023 include one leap day, 1461 / 365.25 = 4 yr.
+    assert ap.years_between(pd.Timestamp("2020-01-01"), "2024-01-01") == 4
+    with pytest.raises(ValueError, match="start"):
+        ap.years_between(pd.NaT, pd.NaT)
+    with pytest.raises(ValueError, match="last_date"):
+        ap.next_inspection_date(pd.NaT, 5)

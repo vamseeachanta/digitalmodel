@@ -161,6 +161,10 @@ class PolarsExporter:
         records: list[dict[str, Any]] = []
         freqs = matrix_set.frequencies.values
         periods = matrix_set.frequencies.periods
+        if len(matrix_set.matrices) != len(freqs) or any(
+            matrix.frequency != freq for matrix, freq in zip(matrix_set.matrices, freqs)
+        ):
+            raise ValueError(f"{matrix_type} matrix frequencies differ from the export grid")
         for idx, matrix in enumerate(matrix_set.matrices):
             source = _matrix_source(matrix_type, idx, matrix.source)
             freq = float(freqs[idx])
