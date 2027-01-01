@@ -28,6 +28,7 @@ in closed form, so the assertions are arithmetic and not a previous run.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -1161,3 +1162,207 @@ def _read_stl(path: Path) -> List[Tri]:
                 tris.append((verts[0], verts[1], verts[2]))
                 verts = []
     return tris
+
+
+@pytest.mark.parametrize("names", [("Hull",), ("./hull",), ("fin", "FIN"), ("../fin",)])
+def test_region_paths_checked_before_any_write(tmp_path, names):
+    with pytest.raises(ValueError):
+        ingest(tmp_path, appendages=dict.fromkeys(names, FIN))
+    assert not list(tmp_path.iterdir())
+
+
+def _prepare(tris, scale=1, offset=(0, 0, 0)):
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+
+    return prepare_appendage("fin", tris, scale_to_m=scale, forward="+x",
+                             offset=offset, weld_tolerance=1e-6)
+
+
+def test_coincident_faces_do_not_bound_a_solid():
+    tri = FIN[0]
+    with pytest.raises(ValueError, match="duplicate"):
+        _prepare([tri, tri[::-1]])
+
+
+def test_flat_tetrahedron_has_zero_volume():
+    a, b, c, d = (0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)
+    with pytest.raises(ValueError, match="volume"):
+        _prepare([(a, b, c), (a, d, b), (a, c, d), (b, d, c)])
+
+
+@pytest.mark.parametrize("change", [dict(scale=-1), dict(offset=(0, float("nan"), 0))])
+def test_invalid_placement_refused(change):
+    with pytest.raises(ValueError):
+        _prepare(FIN, **change)
+
+
+@pytest.mark.parametrize("scale", [1e-4, 1, 1e4])
+def test_tilted_flat_appendage_at_different_scales(scale):
+    # A solid box survives scaling, even at 4e-12 m³.
+    assert _prepare(FIN, scale=scale).watertight
+    # All four vertices satisfy z = x + y. Flux summation can leave residue.
+    a, b, c, d = (0, 0, 0), (1, 0, 1), (0, 1, 1), (1, 1, 2)
+    with pytest.raises(ValueError, match="volume"):
+        _prepare([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], scale=scale)
+
+
+@pytest.mark.parametrize("height", [2.0, math.nextafter(2.0, 3.0)])
+def test_ingest_refuses_unresolved_appendage_volume(tmp_path, height):
+    # A single representable step out of plane gives only ulp(2) / 6 m³.
+    a, b, c = (0, 0, 0), (1, 0, 1), (0, 1, 1)
+    d = (1, 1, height)
+    fin = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": fin})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_millimetre_conversion_cannot_give_a_plane_volume(tmp_path):
+    # z = 2010 + (x + y) / 100 in mm. Raising d by 1 mm gives a
+    # determinant of 1000 × 1000 × 1 mm³, hence 1/6000 m³ of volume.
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume
+
+    a, b = (-1000, 0, 2000), (0, 0, 2010)
+    c, d = (-1000, 1000, 2010), (0, 1000, 2021)
+    faces = np.array([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.int32)
+    solid = _prepare(faces, scale=0.001)
+    assert enclosed_volume(solid.triangles, DRAFT) == pytest.approx(1 / 6000)
+    faces[faces[:, :, 2] == 2021, 2] = 2020
+    with pytest.raises(ValueError, match="volume"):
+        ingest_triangles(np.array(HULL) * 1000, tmp_path, units_in="mm",
+                         forward="+x", draft_m=DRAFT, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_solid_cannot_hide_a_separate_flat_component(tmp_path):
+    a, b = (-1, 1, 1), (0, 1, 1)
+    c, d = (-1, 2, 1), (0, 2, 1)
+    flat = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": FIN + flat})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+@pytest.mark.parametrize("inner_first", [False, True])
+def test_nested_appendage_shells_are_refused(tmp_path, inner_first):
+    # The cavity subtracts 1 × 0.5 × 1 from 2 × 1 × 2, leaving 3.5 m³.
+    inner = closed_box((-0.5, 0.5), (-0.25, 0.25), (1.5, 2.5))
+    cavity = [tri[::-1] for tri in inner]
+    faces = cavity + FIN if inner_first else FIN + cavity
+    with pytest.raises(ValueError, match="nested"):
+        ingest(tmp_path, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_unwelded_seam_cannot_close_by_rounding(tmp_path):
+    # Both versions of a lie in z = x + y + 2, but they are distinct.
+    a, b = (-1, 0, 1), (0, 0, 2)
+    c, d = (-1, 1, 2), (0, 1, 3)
+    a1 = (-1 + 1e-10, 0, 1 + 1e-10)
+    faces = [(a1, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(NotWatertightError, match="seam"):
+        ingest(tmp_path, appendages={"fin": faces}, weld_tolerance=np.int32(0))
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_appendage_requires_a_complete_height_column():
+    missing = np.ma.array(FIN, mask=False)
+    missing[:, :, 2] = np.ma.masked
+    with pytest.raises((TypeError, ValueError)):
+        _prepare(missing)
+
+
+def test_render_mesh_precision_cannot_give_a_plane_volume(tmp_path):
+    # Float32 storage of z = 2.1 + 0.1(x+y) leaves a determinant of
+    # 2**-22 m³. Rhino returns the stored coordinates as Python floats.
+    a, b = (-1, 0, 2), (0, 0, 2.1)
+    c, d = (-1, 1, 2.1), (0, 1, 2.2)
+    raw = np.array([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], dtype=np.float32)
+    faces = [tuple(map(tuple, tri)) for tri in raw.tolist()]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": faces})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+def test_two_solids_with_opposite_winding_add_their_volumes():
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume
+
+    other = closed_box((-1, 1), (1, 2), (1, 3))
+    faces = [face for pair in zip(FIN, [tri[::-1] for tri in other]) for face in pair]
+    region = _prepare(faces)
+    # Each box is 2 × 1 × 2 m. A single global flip leaves one inside out.
+    assert enclosed_volume(region.triangles, DRAFT) == pytest.approx(8)
+
+
+@pytest.mark.parametrize("alias", ["hull.stl", "boss.stl", "hull_manifest.json"])
+def test_hard_linked_outputs_are_refused_before_writing(tmp_path, alias):
+    target = tmp_path / alias
+    target.write_text("original")
+    os.link(target, tmp_path / "fin.stl")
+    with pytest.raises(ValueError, match="collides"):
+        ingest(tmp_path, appendages={"fin": FIN, "boss": FIN})
+    assert target.read_text() == "original"
+    assert set(tmp_path.iterdir()) == {target, tmp_path / "fin.stl"}
+
+
+def test_dangling_link_to_future_hull_is_refused(tmp_path):
+    (tmp_path / "fin.stl").symlink_to("hull.stl")
+    with pytest.raises(ValueError, match="collides"):
+        ingest(tmp_path, appendages={"fin": FIN})
+    assert not (tmp_path / "hull.stl").exists()
+
+
+def test_region_writer_checks_existing_identities(tmp_path):
+    from dataclasses import replace
+
+    from digitalmodel.naval_architecture.hull_regions import write_region_stls
+
+    fin = _prepare(FIN)
+    boss = replace(fin, name="boss")
+    target = tmp_path / "boss.stl"
+    target.write_text("original")
+    os.link(target, tmp_path / "fin.stl")
+    with pytest.raises(ValueError, match="collides"):
+        write_region_stls([fin, boss], tmp_path)
+    assert target.read_text() == "original"
+
+
+def test_region_coordinates_and_controls_are_checked_before_conversion(tmp_path):
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+
+    options = dict(scale_to_m=np.int32(1), forward="+x", offset=(0, 0, 0),
+                   weld_tolerance=np.int32(0))
+    assert prepare_appendage("fin", FIN, **options).watertight
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        broken = [((*FIN[0][0][:2], bad), *FIN[0][1:]), *FIN[1:]]
+        with pytest.raises((TypeError, ValueError)):
+            _prepare(broken)
+        with pytest.raises((TypeError, ValueError)):
+            prepare_appendage("fin", FIN, **{**options, "weld_tolerance": bad})
+    for bad in (True, np.bool_(True), np.timedelta64(1, "s"), np.nan, 1.5):
+        with pytest.raises((TypeError, ValueError)):
+            ingest(tmp_path, appendages={"fin": FIN}, subdivision_depth=bad)
+    with pytest.raises((TypeError, ValueError)):
+        ingest(tmp_path, force="false")
+    with pytest.raises((TypeError, ValueError)):
+        ingest_triangles(HULL, tmp_path, units_in="m", forward="+x", draft_m=True)
+
+
+@pytest.mark.parametrize("route", ["hull", "appendage", "writer"])
+def test_masked_vertex_in_a_triangle_sequence_is_refused(tmp_path, route):
+    from dataclasses import replace
+
+    from digitalmodel.naval_architecture.hull_regions import write_region_stls
+
+    tris = HULL if route == "hull" else FIN
+    vertex = np.ma.array(tris[0][0], mask=[True, False, False])
+    broken = [(vertex, *tris[0][1:]), *tris[1:]]
+    with pytest.raises(ValueError, match="finite"):
+        if route == "hull":
+            ingest_triangles(broken, tmp_path, forward="+x", units_in="m")
+        elif route == "appendage":
+            _prepare(broken)
+        else:
+            write_region_stls([replace(_prepare(FIN), triangles=broken)], tmp_path)
+    assert not list(tmp_path.iterdir())
