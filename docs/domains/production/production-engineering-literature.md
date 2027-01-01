@@ -4,13 +4,15 @@
 
 Fourteen paper and book records are reviewed for inflow, vertical lift, nodal
 analysis and artificial lift. The publisher-deposited DOI records and book
-catalogue records were opened on 2026-10-14. Paper full texts and textbook
-contents for those fourteen sources were not read. Additional equation passages
-in an open thesis were read on 2026-10-18, as recorded below.
-The records support conditional method screening;
-they do not establish published-example validation or complete equation
-lineage. The existing VLP implementation is a simplified traverse, not either
-published correlation whose name survives as a deprecated alias.
+catalogue records were opened on 2026-10-14 and the thesis passages below
+on 2026-10-18. Public copies of the Vogel and Hagedorn–Brown papers support
+the parameter definitions and limits in sections 1 and 3. Direct confirmation
+through the publisher remains unavailable for both. The other entries rely
+on records and secondary sources.
+
+Vogel's worked example checks the oil inflow calculation. Field accuracy
+remains unestablished. The two deprecated VLP names still call the same
+simplified traverse.
 
 ## Revision history
 
@@ -18,14 +20,15 @@ published correlation whose name survives as a deprecated alias.
 | --- | --- | --- |
 | 1 | 2026-10-14 | Record accessible literature, reconcile implementation descriptions and identify evidence required for numerical qualification. |
 | 2 | 2026-10-18 | Add opened IPR equation passages, a composite join derivation and explicit selection qualification gaps. |
+| 3 | 2027-01-01 | Reconcile Vogel with the calibration fixture and distinguish the Hagedorn and Brown experiments from the simplified traverse. |
 
 ## Parameter and equation convention
 
 The equations in this section describe the repository implementation in
-`src/digitalmodel/production_engineering/ipr_models.py`. The new passage ledger
-below verifies the IPR forms through an open thesis; original defining-paper
-equations remain unread. Pressure `Pr` is reservoir pressure, `Pwf` is flowing
-bottomhole pressure, and `Pb` is bubble-point pressure, all in psi. Rate `q`
+`src/digitalmodel/production_engineering/ipr_models.py`. The thesis below
+provides a secondary source for the IPR forms. Pressure `Pr` is reservoir
+pressure, `Pwf` is flowing bottomhole pressure, and `Pb` is bubble-point
+pressure, all in psi. Rate `q`
 and absolute-open-flow rate `qmax` are in bbl/d. `J` is productivity index in
 bbl/d/psi. `C` is a fitted coefficient with units (bbl/d)/psi^(2n), and `n` is a
 dimensionless fitted exponent.
@@ -83,13 +86,25 @@ Vogel, J.V. (1968). *Inflow Performance Relationships for Solution-Gas Drive
 Wells*. Journal of Petroleum Technology 20(1), 83–92.
 [doi:10.2118/1476-PA — deposited record](https://api.crossref.org/works/10.2118/1476-PA).
 
-The deposited abstract and introduction describe simulated solution-gas-drive
-reservoirs and the limitations of a constant PI for two-phase reservoir flow.
-The model parameters are `Pr`, `Pwf` and `qmax`. The source calls for field
-verification; a universal pressure or rate validity interval is not established.
-`ipr_models.VogelIpr` implements the normalized polynomial above. Its detailed
-original equation passage and original worked-example values remain unverified;
-the open thesis passage above verifies the polynomial as a secondary source.
+The [paper copy](https://www.petroleumengineers.ru/sites/default/files/u726/00001476_vogel_ipr_solution_gasdrive.pdf#page=6)
+gives the normalized polynomial above in Eq. (1), printed p. 88. It fits
+simulated oil and gas flow under solution-gas drive below bubble point
+(p. 84). The discussion on p. 91 excludes simultaneous oil, gas and water
+flow. No universal pressure or rate range follows from the simulations.
+
+Here `Pr` is average reservoir pressure, `Pwf` is well intake pressure and
+`qmax` is oil rate at full drawdown. The curve spans `0 <= Pwf/Pr <= 1`.
+`ipr_models.VogelIpr.from_test_point` requires `0 < Pr <= Pb`, a positive
+stabilized oil rate and `0 <= Pwf < Pr` on a common pressure datum. At
+shut-in the rate fraction is zero, so the test cannot determine `qmax`.
+
+**Use of Reference Curve, printed p. 89 (PDF page 7).** For `Pr = 2000 psi`,
+Fig. 5 gives oil rate fractions of 0.40 at 1500 psi and 0.90 at 500 psi.
+The test rate of 65 BOPD gives `qmax = 65 / 0.40 = 162.5 BOPD` and the
+prediction is `0.90 × 162.5 = 146.25 BOPD`. The printed solution gives
+integer rates of 162 and 146 BOPD. The [fixture](../../../tests/production_engineering/fixtures/vogel_1968.json)
+uses the graph fractions for comparison. The example omits `Pb`, so
+`test_ipr_validation.py` sets `Pb = Pr` only to exercise the boundary.
 
 ### 2. Fetkovich — measured multirate inflow
 
@@ -113,12 +128,25 @@ Gradients Occurring During Continuous Two-Phase Flow in Small-Diameter Vertical
 Conduits*. Journal of Petroleum Technology 17(4), 475–484.
 [doi:10.2118/940-PA — deposited record](https://api.crossref.org/works/10.2118/940-PA).
 
-The record describes a vertical experimental well and variation of liquid rate,
-gas-liquid ratio and viscosity. Geometry, phase rates and phase properties
-govern the dimensional groups; full definitions, holdup equations and detailed
-range checks are not established from the record. No implementation of the
-published correlation exists here: `vlp_correlations.hagedorn_brown_pwf` is a
-warning-emitting alias of the simplified traverse.
+The [paper copy](https://cloud1.activelearner.com/contentcloud/portals/hosted3/PetroAcademy/PCE-NAW/SPE-940-PA.pdf#page=2)
+describes continuous vertical flow with injected air in a 1500 ft well
+(pp. 475–476). The experiments used nominal tubing sizes of 1, 1¼ and
+1½ inches. The authors also used separate data for 2-inch tubing.
+Table 1 on p. 476 lists liquid viscosities at 80 °F of 0.86 cP for water
+and 10.00 cP, 35.00 cP, 110.00 cP and 30.30 cP for oils. The liquids varied
+by tubing size. These observations do not establish a continuous operating
+range for every diameter or a basis for inclined flow.
+
+Equation (1) on p. 477 includes elevation, friction and acceleration.
+The authors inferred liquid holdup from the measured gradient and a
+friction factor based on mixture Reynolds number and relative roughness
+(pp. 477–479). The nomenclature on p. 483 defines `D` as pipe diameter
+(ft), `f` as the Darcy–Weisbach friction factor, `HL` as the dimensionless
+liquid holdup factor, `qL` as total liquid rate (bbl/d) and `GLR` as gas
+volume per barrel of liquid (scf/bbl). The repository's GOR uses oil alone
+as the denominator. `vlp_correlations.hagedorn_brown_pwf` remains a
+deprecated alias of the simplified traverse. It does not implement this
+holdup correlation.
 
 ### 4. Beggs and Brill — inclined two-phase flow
 
@@ -213,3 +241,9 @@ passages not present in the opened records. The three catalogue records do not
 contain worked examples. A proposed book DOI returned HTTP 404 and supplied no
 evidence; the verified catalogue edition is used instead. No unavailable source
 value is used as an engineering input.
+
+## Continual improvement
+
+Check the remaining paper and textbook passages for parameter definitions
+and development ranges. Record field calibration separately from reproduction
+of published examples.
