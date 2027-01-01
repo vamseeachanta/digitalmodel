@@ -15,7 +15,7 @@ grid sizes divided by the finest size and with one quantity per call, which
 avoids two defects found in 0.0.3 (see ``unit_dependence`` and
 ``shared_sigma``). The verdict comes from
 ``digitalmodel.verification_uncertainty.cfdverify_comparison`` (#9688): AGREE
-when the finest-grid uncertainties differ by at most ``AGREEMENT_REL`` (5 %),
+when the finest-grid uncertainties differ by at most ``CFDVERIFY_AGREEMENT_REL`` (5 %),
 otherwise ``NOT_ESTABLISHED`` with the reason.
 
 Run ``python scripts/oss_pilots/openfoam_cfdverify_eh_crosscheck.py`` from the
@@ -36,7 +36,6 @@ from typing import Any, Sequence
 import numpy as np
 
 from digitalmodel.verification_uncertainty import (
-    CFDVERIFY_AGREEMENT_REL as AGREEMENT_REL,
     CFDVERIFY_VERSION as VERSION,
     cfdverify_available,
     cfdverify_comparison,
