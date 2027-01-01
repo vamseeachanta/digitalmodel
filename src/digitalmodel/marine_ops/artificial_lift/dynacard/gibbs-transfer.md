@@ -137,8 +137,7 @@ datum; absolute elastic stretch cannot be recovered from this card.
   constants remain available for import compatibility.
 - Elastic overtravel is allowed. A universal pump-stroke ceiling at the surface
   stroke is incompatible with the wave solution. Card finiteness checks remain.
-  The revision in linked issue #1855 also withdraws the original universal
-  shorter-stroke assumption.
+  Issue #1857 proposed the shorter-stroke criterion for its example.
 
 ## Worked example
 
