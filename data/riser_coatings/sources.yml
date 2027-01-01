@@ -97,18 +97,20 @@ citations:
     date: '2016-01-01'
     page: PDF page 3
     table: Typical Powder Properties / Typical Properties of Applied Film; cured film specific gravity;
-      recommended average film thickness
+      recommended average film thickness. Conductivity omitted because the printed
+      denominator contains ft squared times ft.
     source_class: manufacturer_catalogue
     reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
   napgard-ext-p3:
     title: Nap-Gard external pipe coatings brochure
     publisher: Axalta Coating Systems
-    url: https://secure.axaltacs.com/content/dam/EMEA/general-industrial/protective/nap-gard/NapGard_External_Pipe.pdf
+    url: https://secure.axalta.com/content/dam/EMEA/general-industrial/protective/nap-gard/NapGard_External_Pipe.pdf
     catalogue_number: null
     revision: No revision or date printed; the date field gives the year of the PDF metadata
     date: '2019-01-01'
     page: PDF page 3
-    table: Product comparison table; recommended nominal film thickness; density not printed
+    table: Product comparison table, External Single Layer, recommended nominal thickness.
+      The 7-2555 entry uses the average. Density is absent.
     source_class: manufacturer_catalogue
     reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
   jotun-lt1011-p1:

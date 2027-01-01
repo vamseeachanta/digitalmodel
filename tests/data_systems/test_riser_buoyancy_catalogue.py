@@ -92,6 +92,15 @@ def test_whole_module_densities_are_separate_from_foam():
         assert row["module_density_kg_m3"] == 500
 
 
+def test_stavanger_module_material_excludes_the_clamp():
+    """Section 4.6.2 and Table 4.2 list material density and clamp weight separately."""
+    rows = catalogues.load_riser_buoyancy(DIRECTORY)
+    materials = [r for r in rows if r["citation_id"] == "uis-lwr-opt2019-p61"]
+    assert len(materials) == 5
+    assert all(r["foam_density_kg_m3"] == 500 and r["module_density_kg_m3"] is None
+               for r in materials)
+
+
 def test_synthetic_requires_opt_in_and_preserves_values(catalogue):
     with pytest.raises(catalogues.CatalogueValidationError, match="synthetic"):
         save_and_load(catalogue, allow_synthetic=False)

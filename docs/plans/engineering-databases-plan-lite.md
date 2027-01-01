@@ -18,7 +18,8 @@ and suitability of each value still require review before engineering use.
 | 4 | 2026-11-16 | Add the empty tensioner catalogue with finite positive capacity and stroke, nullable count and shared citation validation (#3953). |
 | 5 | 2026-12-14 | Complete the riser component catalogues with coatings and joints. Require Reynolds ranges for hydrodynamic coefficients and positive bores at both joint ends (#3953). |
 | 6 | 2026-12-14 | Define minimum joint wall thickness and require cited conditions for scalar secant stiffness, so neither scalar is treated as a complete joint model (#3953). |
-| 7 | 2026-12-31 | Fill line pipe, flexible pipe, buoyancy, coatings, joints and tensioners with cited rows from public data sheets and reference designs (riser line J3). A value the source does not print is null; each row records its retrieval date; line pipe gains printed mass per metre; plausibility checks compare mass with geometry and buoyancy elements with displaced water. Rig specification sheets enter as `owner_specification_sheet`. Where no date is printed, the citation date gives the file's server or metadata date and the revision says so. |
+| 7 | 2026-12-31 | Populate six component catalogues. Record retrieval dates, line pipe mass per metre and rig specification sheets. Check mass against geometry and buoyancy against displaced water. |
+| 8 | 2027-01-01 | Identify coating products and density bases. Distinguish foam from the assembled module and record the limits of the flexible pipe data. |
 
 Table 1. Plan issue history.
 
@@ -165,6 +166,11 @@ basis and properties are null. Dry mass per metre divided by the wall
 annulus area must give 500 to 8,000 kg/m³ inclusive. Stiffness applies
 only under the stated conditions.
 
+The damping study gives different outside diameters for the local pipe
+and the global riser. The row uses the local geometry and leaves dry mass
+null. The catalogue has neither S-N data nor layer stress factors, so the
+fleet study records flexible pipe touchdown fatigue as `missing_input`.
+
 ## Structure properties
 
 Scope will extend the riser database with generic uniform bare cross-sections:
@@ -266,8 +272,11 @@ theses, public agency reports and publishable generic design bases
 are never sources. Invented `synthetic_fixture` citations require matching
 `status: synthetic` rows and explicit `allow_synthetic=True`.
 
-The NTNU module densities including clamps are unconfirmed transcriptions.
-The source tables still need independent review.
+The NTNU study assumes a total module density including clamps in section
+7.2.2 and Table 11. Table 22 varies the diameter. The Stavanger optimisation
+study lists material density and clamp weight separately in Table 4.2.
+Treating that material as foam follows the description in section 4.6.2
+and is an assumption. Its assembly density remains unknown.
 
 ## Riser tensioners
 
@@ -287,9 +296,8 @@ booleans are rejected. Units are exact; no conversion or default count is suppli
 Capacity and stroke bounds are catalogue admission choices, not product criteria;
 a cited zero-stroke category would require a schema review. No cross-field
 geometry relationship or operating condition is inferred.
-Permitted source classes are mill or manufacturer catalogues, public papers or
-theses, public agency reports and publishable generic design bases, subject to
-the shared source and reuse review. Standards are never sources. Synthetic
+The shared source classes include published rig specification sheets
+(`owner_specification_sheet`). Standards are never sources. Synthetic
 fixtures require matching status and explicit opt-in. Product performance and
 engineering suitability require separate review of the cited conditions.
 
@@ -301,12 +309,19 @@ required. Use null for unavailable thickness, density, conductivity or coefficie
 | Fields | Units | Validation |
 | --- | --- | --- |
 | `kind` | text | `fbe`, `three_layer_pp`, `insulation`, `strake` or `fairing`. |
-| `thickness_m` | m | Positive thickness. |
-| `density_kg_m3` | kg/m3 | Positive density. |
+| `product` | text | Nonblank product or series name from the citation. |
+| `thickness_m` | m | Positive thickness or null. |
+| `density_kg_m3` | kg/m3 | Positive density or null. |
+| `density_basis` | text | `material`, `powder` or `cured_film`. Null exactly when density is null. |
 | `thermal_conductivity_w_m_k` | W/(m*K) | Positive or null. |
 | `drag_coefficient`, `added_mass_coefficient` | 1 (dimensionless) | Each is nonnegative or null. Either value requires a Reynolds range. |
 
 Table 9. Coating and VIV suppression fields in addition to shared metadata.
+
+Use the density basis when comparing products. Powder density does not
+establish the mass of a cured film. The Nap-Gard 7-2500 sheet gives
+conductivity with a cubic length in the denominator. Conversion to W/(m*K)
+is not established, so the catalogue leaves the field null.
 
 For either non-null coefficient, include `Re=<lower>-<upper>` alongside the
 exact locator in `page` or `table`. Both bounds must be finite, positive and
@@ -393,7 +408,7 @@ outside this check.
 
 ## Verification and acceptance
 
-Tests will establish that each schema is valid and each empty catalogue loads.
+Tests check each schema, the cited rows and the two empty catalogues.
 Synthetic fixtures will exercise required citation fields, exact units, citation
 joins, source classes, dates, duplicate keys and IDs, numeric type and finiteness,
 synthetic opt-in, and the engineering relationships listed above. Positive tests
@@ -411,7 +426,7 @@ Run from the repository root.
 
 ```bash
 PYTHONPATH=src uv run python -m pytest tests/data_systems/test_engineering_databases.py tests/data_systems/test_riser_buoyancy_catalogue.py tests/data_systems/test_riser_tensioner_catalogue.py -q
-PYTHONPATH=src uv run python -m pytest tests/riser_capability/test_riser_inventory.py tests/riser_capability/test_database_register.py -q
+PYTHONPATH=src uv run python -m pytest tests/riser_capability/test_riser_inventory.py tests/riser_capability/test_database_register.py tests/riser_capability/test_fleet_brute_force.py -q
 PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py --check
 PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py --check
 ```
@@ -421,3 +436,8 @@ PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py
 Run the commands above. Check that every production row resolves to a
 citation in its catalogue. Verify that synthetic rows require explicit
 opt-in and that invalid geometry and missing Reynolds ranges fail validation.
+
+## Continual improvement
+
+Recheck product conditions and publication dates when new editions appear.
+Keep measured properties separate from assumptions in reference designs.

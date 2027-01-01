@@ -10,7 +10,7 @@ citations:
   cej5125-p3:
     title: A Novel Steel Lazy Wave Riser Configuration for Ultra-Deepwater
     publisher: Civil Engineering Journal
-    url: https://www.civilejournal.org/index.php/cej/article/download/5125/pdf/14657
+    url: https://civilejournal.org/index.php/cej/article/download/5125/pdf/14657
     catalogue_number: null
     revision: Vol. 11 No. 1; doi:10.28991/CEJ-2025-011-01-03
     date: '2025-01-01'
@@ -60,9 +60,9 @@ citations:
     catalogue_number: null
     revision: Master's thesis; day and month not printed, the date field gives the year (publication)
     date: '2024-01-01'
-    page: PDF page 107
-    table: 'Table 22: Buoyancy module geometry cases; total module density including clamps
-      (unconfirmed transcription)'
+    page: PDF pages 84-85 and 107
+    table: 'Table 22: Buoyancy module geometry cases. Section 7.2.2 and Table 11 give
+      the assumed total module density including clamps.'
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.
@@ -73,9 +73,9 @@ citations:
     catalogue_number: null
     revision: Master's thesis; day and month not printed, the date field gives the year (publication)
     date: '2024-01-01'
-    page: PDF page 85
-    table: 'Table 11: Buoyancy module parameters; total module density including clamps
-      (unconfirmed transcription)'
+    page: PDF pages 84-85
+    table: 'Table 11: Buoyancy module parameters. Section 7.2.2 gives the assumed
+      total module density including clamps.'
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.
@@ -135,9 +135,10 @@ citations:
     catalogue_number: null
     revision: Master's thesis; day and month not printed, the date field gives the year (publication)
     date: '2019-01-01'
-    page: PDF page 61
-    table: Table 4.2 Buoyancy Module Properties (Felisita, 2017).; the thesis credits this table to an
-      earlier paper (Felisita et al., 2017)
+    page: PDF pages 60-61
+    table: Table 4.2 Buoyancy Module Properties (Felisita, 2017), configurations 1-5.
+      Material density is taken as foam density based on section 4.6.2.
+      The table lists clamp weight separately.
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.

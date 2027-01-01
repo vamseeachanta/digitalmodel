@@ -911,8 +911,10 @@ def load_database(
 
     Args:
         database: One of the identifiers in ``DATABASES``.
-        directory: Directory containing schema.json, data.json and sources.yml.
-        allow_synthetic: Permit marked test fixtures; defaults to refusal.
+        directory: String or Path to schema.json, data.json and sources.yml.
+            Row measurements must be finite JSON numbers in the declared
+            units. Only explicitly nullable fields admit null.
+        allow_synthetic: Boolean opt-in for marked test fixtures.
 
     Returns:
         New row dictionaries, in file order, without unit conversion or defaults.
@@ -921,8 +923,12 @@ def load_database(
         CatalogueValidationError: Files, schema, units, citations or values fail
             validation. Source rights and authenticity need independent review.
     """
-    if database not in DATABASES:
+    if not isinstance(database, str) or database not in DATABASES:
         raise CatalogueValidationError("unknown database")
+    if not isinstance(directory, (str, Path)) or not str(directory).strip():
+        raise CatalogueValidationError("directory must be a nonblank path")
+    if not isinstance(allow_synthetic, bool):
+        raise CatalogueValidationError("allow_synthetic must be a boolean")
     directory = Path(directory)
     try:
         schema = json.loads(
@@ -946,7 +952,7 @@ def load_database(
             "od_m": "m", "wt_m": "m", "smys_mpa": "MPa", "smts_mpa": "MPa",
             "mass_kg_per_m": "kg/m",
         }:
-            raise CatalogueValidationError("line pipe units must be m and MPa")
+            raise CatalogueValidationError("line pipe units must be m, MPa and kg/m")
         _validate({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}, sources)
         return _join_rows(database, data["records"], sources["citations"], allow_synthetic)
     except CatalogueValidationError:

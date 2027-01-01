@@ -64,7 +64,8 @@ citations:
     revision: Master's thesis; day and month not printed, the date field gives the year (thesis)
     date: '2014-01-01'
     page: 'PDF page 58 (Table 2: ID, OD) and page 67 (Table 5: EA, GJ)'
-    table: Table 2 Properties of the pipe; Table 5 Riser properties (page 67)
+    table: Table 2 Properties of the pipe. Table 5 uses stiffness from the local model
+      but gives a different diameter, so its dry mass is excluded.
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.
@@ -99,7 +100,7 @@ citations:
     catalogue_number: null
     revision: Master's thesis
     date: '2014-06-10'
-    page: PDF page 131
+    page: PDF pages 131-132
     table: B.2.1 8 inch pipe original data (Table B.3)
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
@@ -135,7 +136,7 @@ citations:
     catalogue_number: null
     revision: Master's thesis
     date: '2014-06-10'
-    page: PDF pages 140-141 (Table B.9 layer table gives the outer diameter)
+    page: PDF pages 140-141 (Table B.10 gives the model outer diameter)
     table: 'Table B.9 / Table B.10: The 7.5 inch 4 tensile layers pipe original / model input data.'
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts

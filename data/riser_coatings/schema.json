@@ -35,13 +35,18 @@
           "status",
           "citation_id",
           "kind",
+          "product",
           "thickness_m",
           "density_kg_m3",
+          "density_basis",
           "thermal_conductivity_w_m_k",
           "drag_coefficient",
           "added_mass_coefficient",
           "retrieved"
         ],
+        "if": {"properties": {"density_kg_m3": {"type": "null"}}},
+        "then": {"properties": {"density_basis": {"type": "null"}}},
+        "else": {"properties": {"density_basis": {"type": "string"}}},
         "properties": {
           "id": {
             "type": "string",
@@ -66,6 +71,10 @@
               "fairing"
             ]
           },
+          "product": {
+            "type": "string",
+            "pattern": "\\S"
+          },
           "thickness_m": {
             "type": [
               "number",
@@ -81,6 +90,10 @@
             ],
             "exclusiveMinimum": 0,
             "description": "Null when the cited source does not print the value."
+          },
+          "density_basis": {
+            "enum": ["material", "powder", "cured_film", null],
+            "description": "Physical form of the measured material. Null only when density is absent."
           },
           "thermal_conductivity_w_m_k": {
             "type": [

@@ -1,7 +1,7 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Exercise catalogue contracts using invented values, never design inputs."""
+"""Check cited rows and exercise catalogue contracts using invented fixtures."""
 
 import copy
 import json
@@ -70,7 +70,8 @@ ROWS = {
         "test_conditions": "invented fixture; positive resistance magnitudes",
     },
     "riser_coatings": {
-        "kind": "fbe", "thickness_m": 0.003, "density_kg_m3": 1000.0,
+        "kind": "fbe", "product": "fixture coating", "density_basis": "cured_film",
+        "thickness_m": 0.003, "density_kg_m3": 1000.0,
         "thermal_conductivity_w_m_k": None, "drag_coefficient": None,
         "added_mass_coefficient": None,
     },
@@ -98,7 +99,7 @@ JOINT_CONDITIONS = "angle_deg=2; temperature_deg_c=20; tension_n=1000"
 
 @pytest.fixture(params=DIRECTORIES)
 def catalogue(request, tmp_path):
-    """Copy an empty catalogue and add a clearly marked synthetic row."""
+    """Replace the catalogue contents with a clearly marked synthetic row."""
     database = request.param
     directory = tmp_path / database
     shutil.copytree(DIRECTORIES[database], directory)
@@ -135,6 +136,41 @@ def test_production_catalogue_and_schema(database):
     records = json.loads((directory / "data.json").read_text(encoding="utf-8"))["records"]
     assert len(rows) == len(records) == PRODUCTION_ROWS.get(database, 0)
     assert all(r["status"] == "cited" and r["retrieved"] and r["citation"]["url"] for r in rows)
+
+
+def test_nap_gard_brochure_identifies_each_product():
+    """Axalta external pipe brochure, PDF p. 3, single-layer columns after 7-2500."""
+    rows = load_riser_coatings(DIRECTORIES["riser_coatings"])
+    products = {r["product"]: r["thickness_m"] for r in rows if r["citation_id"] == "napgard-ext-p3"}
+    assert products == {
+        "Nap-Gard 7-2514EN Series": 350e-6,
+        "Nap-Gard 7-2525": 350e-6,
+        "Nap-Gard 7-2555": 450e-6,
+    }
+
+
+def test_fbe_density_distinguishes_powder_from_cured_film():
+    rows = load_riser_coatings(DIRECTORIES["riser_coatings"])
+    assert {r["id"]: r["density_basis"] for r in rows
+            if r["kind"] == "fbe" and r["density_kg_m3"] is not None} == {
+        "pipeclad2040-11": "powder",
+        "napgard-2500-12": "cured_film",
+        "jotun-lt1011-16": "powder",
+        "jotun-ht2004-17": "powder",
+    }
+
+
+@pytest.mark.parametrize("catalogue", ["riser_coatings"], indirect=True)
+def test_coating_density_and_basis_must_be_supplied_together(catalogue):
+    row = catalogue[2]["records"][0]
+    row["density_basis"] = None
+    with pytest.raises(CatalogueValidationError, match="density_basis"):
+        save_and_load(catalogue, allow_synthetic=True)
+    row["density_kg_m3"] = None
+    assert save_and_load(catalogue, allow_synthetic=True)[0]["density_basis"] is None
+    row["density_basis"] = "powder"
+    with pytest.raises(CatalogueValidationError, match="density_basis"):
+        save_and_load(catalogue, allow_synthetic=True)
 
 
 def test_synthetic_requires_explicit_opt_in(catalogue):
@@ -547,6 +583,17 @@ def test_unknown_database(tmp_path):
         load_database("unknown", tmp_path)
 
 
+def test_catalogue_arguments_require_a_name_path_and_boolean_flag():
+    directory = DIRECTORIES["line_pipe"]
+    for bad in (None, 1, float("nan"), " "):
+        with pytest.raises(CatalogueValidationError, match="allow_synthetic"):
+            load_database("line_pipe", directory, allow_synthetic=bad)
+        with pytest.raises(CatalogueValidationError, match="directory"):
+            load_database("line_pipe", bad)
+        with pytest.raises(CatalogueValidationError, match="database"):
+            load_database(bad, directory)
+
+
 def test_missing_catalogue_files(tmp_path):
     with pytest.raises(CatalogueValidationError, match="cannot read"):
         load_line_pipe(tmp_path)
@@ -579,15 +626,17 @@ def test_duplicate_mapping_keys_are_rejected(catalogue, filename):
 
 
 @pytest.mark.parametrize("catalogue", ["line_pipe"], indirect=True)
-def test_audit_pipe_units_independent_of_supplied_schema(catalogue):
+@pytest.mark.parametrize("wrong_units", [{"od_m": "mm", "wt_m": "mm"}, {"mass_kg_per_m": "lb/ft"}])
+def test_audit_pipe_units_independent_of_supplied_schema(catalogue, wrong_units):
     _, directory, data, _ = catalogue
     path = directory / "schema.json"
     schema = json.loads(path.read_text())
-    data["units"].update(od_m="mm", wt_m="mm")
-    data["records"][0].update(od_m=400, wt_m=20)
+    data["units"].update(wrong_units)
+    if "od_m" in wrong_units:
+        data["records"][0].update(od_m=400, wt_m=20)
     schema["properties"]["units"]["const"] = data["units"]
     path.write_text(json.dumps(schema))
-    with pytest.raises(CatalogueValidationError, match="units"):
+    with pytest.raises(CatalogueValidationError, match="units.*m, MPa and kg/m"):
         save_and_load(catalogue, allow_synthetic=True)
 
 
