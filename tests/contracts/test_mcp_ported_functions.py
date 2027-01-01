@@ -117,6 +117,27 @@ def test_padeye_rows_agree_with_the_hand_check():
     assert rows["cheek_plate_load"] == pytest.approx(500000.0 * 20.0 / 80.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/surface-pressure-masp.js
+# (website #884, merged 30 Dec 2026; aceengineer-website#835).
+MASP_PORTED_FROM = ["digitalmodel.well.drilling.masp.masp_screen"]
+
+
+def test_every_masp_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert sorted(paths) == sorted(MASP_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_masp_row_agrees_with_the_hand_check():
+    # aceengineer-website #835 tool example (made up): WD 5000 ft, TD 20000 ft,
+    # shoe 15000 ft, MW 14 ppg, overbalance 0.5 ppg, influx 1000 ft of 3 ppg.
+    # P_bh = 0.052 x 13.5 x 20000 = 14040 psi; full evacuation to 3 ppg gas
+    # leaves 14040 - 0.052 x 3 x 20000 = 10920 psi at surface, the largest of
+    # shut-in 52, partial 3255.2 and full 10920 psi.
+    [row] = [e for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert row["output"] == "masp_psi"
+    assert row["expected"] == pytest.approx(0.052 * 13.5 * 20000.0 - 0.052 * 3.0 * 20000.0, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -1092,6 +1113,15 @@ def _padeye_net_tension_area(fn):
 
 def _cheek_plate_load(fn):
     return fn(500000.0, 20.0, padeye_example_layers())
+
+def _masp_screen(fn):
+    # aceengineer-website #835 tool example (made up): ft, ppg, in, psi.
+    return fn(
+        WD=5000.0, TD=20000.0, D_shoe=15000.0, MW=14.0, FG=15.0, h_i=1000.0,
+        D_h=12.25, D_p=5.0, rho_i=3.0, rho_sw=8.5, dMW_ob=0.5, dFG=0.0,
+        f_hc=0.33, P_app=0.0, air_gap_ft=0.0,
+    )
+
 
 CALLS = {
     name[1:]: call
