@@ -16,6 +16,9 @@
    the simple sum of [NIST] NISTIR 8298 (2020), Eq. (14).
 5. `validation_statement`: [ITTC] ITTC 7.5-03-01-01, Revision 05 (2024),
    Section 4.1, with the input term of [NIST] Eq. (10).
+6. `cfdverify_comparison`: optional comparator for `least_squares_uncertainty`
+   against cfdverify 0.0.3 (https://github.com/ORNL/cfd-verify, MIT), extra
+   ``eh`` (#9688). The repository function stays the calculator.
 
 Addresses, dates read, file hashes, the worked examples and what is left out:
 docs/domains/cfd/numerical-uncertainty.md.
@@ -32,6 +35,7 @@ from typing import Literal, Sequence
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.verification import GridConvergenceError
 
 __all__ = [
@@ -40,6 +44,8 @@ __all__ = [
     "RepeatRunUncertainty",
     "SettledWindow",
     "ValidationStatement",
+    "cfdverify_available",
+    "cfdverify_comparison",
     "combined_numerical_uncertainty",
     "fit_power_series",
     "least_squares_uncertainty",
@@ -281,6 +287,95 @@ def least_squares_uncertainty(
         uncertainty=bounds[0],
         uncertainty_by_grid=tuple(bounds),
     )
+
+
+CFDVERIFY_VERSION = "0.0.3"
+# Repository choice (#9688), not from a source: two implementations of [EH]
+# with different optimisers and start values agree to a few per cent at best.
+CFDVERIFY_AGREEMENT_REL = 0.05
+_CFDVERIFY_KEY = "System Response Quantity"
+
+
+def cfdverify_available() -> bool:
+    """True when cfdverify at ``CFDVERIFY_VERSION`` is installed."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("cfdverify") == CFDVERIFY_VERSION
+    except PackageNotFoundError:
+        return False
+
+
+def _cfdverify_run(r: np.ndarray, f: np.ndarray) -> dict[str, object]:
+    """cfdverify's [EH] procedure for one quantity at relative sizes ``r``."""
+    import warnings
+
+    import cfdverify.discretization as dis
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        c = dis.EçaHoekstra2014(r.tolist(), f.tolist())
+    return {
+        "model": str(c.parameters[_CFDVERIFY_KEY]["model"]).removeprefix("model_"),
+        "phi0": float(c.parameters[_CFDVERIFY_KEY]["f_est"]),
+        "sigma": float(c.model.std),
+        "uncertainty": float(c.u(_CFDVERIFY_KEY, 0)),
+    }
+
+
+def cfdverify_comparison(h: Sequence[float], f: Sequence[float]) -> dict[str, object]:
+    """Compare the finest-grid uncertainty with cfdverify 0.0.3. Never averages.
+
+    Domain: `h` and `f` are paired one-dimensional arrays of at least four
+    finite reals (``finite_values``), `h` positive with no two sizes equal,
+    as for `least_squares_uncertainty`; booleans, masked, complex, time and
+    text entries are refused with ValueError, bad grids with
+    GridConvergenceError.
+
+    cfdverify gets h divided by the finest size and one quantity per call,
+    which avoids two of its 0.0.3 defects (its result depends on the unit of
+    h; one sigma is shared by all quantities of a call). Its weighted
+    residual is multiplied by w instead of sqrt(w), so its weighted sigma is
+    understated and weighted fits win its selection; that is not corrected.
+
+    Verdict AGREE when ``|U_cfdverify - U| / U <= CFDVERIFY_AGREEMENT_REL``
+    (a ratio on the limit, to rel_tol 1e-9, agrees); else NOT_ESTABLISHED
+    with the reason: difference and fit models, a non-finite cfdverify
+    result, or cfdverify absent or at another version.
+    """
+    sizes = finite_values("h", h)
+    values = finite_values("f", f)
+    ours = least_squares_uncertainty(sizes, values)
+    fit = ours.fit
+    result: dict[str, object] = {
+        "repository": {
+            "model": fit.model + ("w" if fit.weighted else ""),
+            "phi0": fit.phi0,
+            "sigma": fit.sigma,
+            "uncertainty": ours.uncertainty,
+        },
+        "cfdverify_version": CFDVERIFY_VERSION,
+    }
+    if not cfdverify_available():
+        result.update(verdict="NOT_ESTABLISHED",
+                      reason=f"cfdverify {CFDVERIFY_VERSION} is not installed (extra 'eh')")
+        return result
+    r = np.asarray(ours.h) / ours.h[0]
+    theirs = _cfdverify_run(r, np.asarray(ours.f))
+    result["cfdverify"] = theirs
+    u, u_theirs = ours.uncertainty, float(theirs["uncertainty"])  # type: ignore[arg-type]
+    if not math.isfinite(u_theirs):
+        result.update(verdict="NOT_ESTABLISHED", reason=f"cfdverify uncertainty is {u_theirs!r}")
+        return result
+    diff = abs(u_theirs - u) / u if u > 0 else (0.0 if u_theirs == 0 else math.inf)
+    result["rel_difference"] = diff
+    if diff <= CFDVERIFY_AGREEMENT_REL or math.isclose(diff, CFDVERIFY_AGREEMENT_REL, rel_tol=1e-9):
+        result["verdict"] = "AGREE"
+    else:
+        result.update(verdict="NOT_ESTABLISHED", reason=(
+            f"uncertainties differ by {100 * diff:.1f} %; fit "
+            f"{result['repository']['model']} against {theirs['model']}"))  # type: ignore[index]
+    return result
 
 
 def _finite_series(values: Sequence[float], minimum: int, what: str) -> np.ndarray:
