@@ -261,8 +261,9 @@ Not established:
   ROSCO controller from the IEA repository. That is not built.
 - **The published draft at the model's own mass.** The model's system mass is
   0.87 % above Allen Table 1, chiefly through the workbook tower mass, so the
-  still-water equilibrium sits 0.382 m below the published draft. The LC0 to
-  LC3 starting positions and the LC0 expected heave carry this sinkage. Which
+  still-water equilibrium sits 0.382 m below the published draft. LC0 starts
+  at zero heave and is expected to settle to −0.382 m in statics. The LC1 to LC3 starting
+  positions include this sinkage before the decay offsets are applied. Which
   mass the reference design intends is unresolved at source.
 - **The rotor-nacelle inertia tensor.** The published tensors disagree; the
   tower-top reading is adopted as assumed and the discrepancy is unresolved.
