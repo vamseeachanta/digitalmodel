@@ -807,7 +807,8 @@ def _bridge(bridge: Any) -> dict[str, float]:
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float)) \
                 or not math.isfinite(value) or value < 0:
             raise ValueError(f"{key} must be a finite non-negative number")
-    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m"):
+    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m",
+                "seabed_shear_stiffness_kn_m_m2"):
         if bridge[key] <= 0:
             raise ValueError(f"{key} must be positive")
     if bridge["poisson_ratio"] > 0.5:
@@ -851,7 +852,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         bridge: Every key of ``BRIDGE_KEYS`` (steel Young's modulus Pa,
             torsional stiffness kN.m2, Poisson ratio, drag and added-mass
             coefficients, line and segment lengths m, seabed stiffness
-            kN/m/m2, axial friction). No value is defaulted.
+            kN/m/m2, axial friction). Shear stiffness must be positive for
+            friction. The effective segment length cannot exceed 50 m.
+            No value is defaulted.
     """
     b = _bridge(bridge)
     g, env, soil = case["geometry"], case["environment"], case["soil"]
@@ -868,6 +871,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     rho_w = env["water_density_kgm3"]
     mass = weight / _F109_GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
     length = b["line_length_m"]
+    segment = min(b["segment_length_m"], length)
+    if segment > 50:  # RiserSection.segment_length in the modular generator
+        raise ValueError("effective segment_length_m must not exceed 50 m")
     line_type = f"pipe_{g['pipe']}"
     environment: dict[str, Any] = {
         "water": {"depth": depth, "density": rho_w / 1000.0},
@@ -938,7 +944,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                 "end_a": end(0.0, 0.0),
                 "end_b": end(length, 180.0),
                 "sections": [{"line_type": line_type, "length": length,
-                              "segment_length": min(b["segment_length_m"], length)}],
+                              "segment_length": segment}],
                 "contents": {"density": 0.0},
                 "statics_method": "Catenary",
                 "statics_step2": "Full statics",

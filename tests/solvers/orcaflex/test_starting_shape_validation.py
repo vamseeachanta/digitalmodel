@@ -20,6 +20,7 @@ policy for hand-authored models remains a maintainer decision.
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -502,3 +503,27 @@ def test_target_length_takes_precedence_over_inactive_explicit_count(model):
     # The explicit count is inactive when a target length is supplied.
     line[SECTIONS + ", TargetSegmentLength"][0][2] = 0
     assert findings(model)["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("selectors", [["SI"], ["si"], ["US", "Si"], None])
+def test_units_selectors_resolve_si(model, selectors):
+    # None reads the mapping's own General UnitsSystem (SI in the fixture).
+    result = {f.check: f for f in validate_starting_shapes(model, units_selectors=selectors)}
+    assert "units" not in result and result["arc_length"].status == "PASS"
+
+
+@pytest.mark.parametrize("selectors", [["US"], ["SI", "user"], []])
+def test_units_selectors_non_si_not_evaluated(model, selectors):
+    result = {f.check: f for f in validate_starting_shapes(model, units_selectors=selectors)}
+    assert "units" not in result and result["arc_length"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("bad", [
+    "Metric", "", None, float("nan"), True, np.bool_(True), np.int32(1),
+    np.timedelta64(1, "s"), 1 + 0j, ["SI"], b"SI",
+])
+def test_units_selectors_unsupported_fail(model, bad):
+    result = {f.check: f for f in validate_starting_shapes(model, units_selectors=["SI", bad])}
+    assert result["units"].status == "FAIL"
+    assert result["arc_length"].status == "NOT_EVALUATED"
+    assert result["table"].status == "PASS"

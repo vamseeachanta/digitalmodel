@@ -1,7 +1,7 @@
 """Level-2 FAD crack-like flaw assessment (#1270).
 
 Anchors, per repo validation convention:
-- PUBLISHED-VALIDATED: the Option-1 curve reproduces BS 7910:2013 Cl. 7.3.2
+- PUBLISHED-VALIDATED: the Option-1 curve reproduces BS 7910:2013 Cl. 7.3.3
   (cross-checked numerically against the repo's legacy implementation,
   ``asset_integrity/common/fad.py``, over the whole Lr grid); Newman-Raju
   limiting coefficient 1.04/sqrt(Q) for the shallow semicircular flaw
