@@ -263,7 +263,9 @@ class TestNonlinearStressAnalyzer:
 
         # Stress should be on yield surface
         final_stress = result['stress']
-        yield_value = self.yield_criterion.evaluate(final_stress, 0)
+        hardening = self.hardening_modulus * result["equivalent_plastic_strain"]
+        assert hardening == pytest.approx(2e9 * 50e6 / (1.5 * 200e9 + 2e9))
+        yield_value = self.yield_criterion.evaluate(final_stress, hardening)
         assert abs(yield_value) < self.analyzer.tolerance
 
     def test_plastic_work_calculation(self):

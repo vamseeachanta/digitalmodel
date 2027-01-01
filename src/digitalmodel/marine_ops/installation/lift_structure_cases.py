@@ -1825,7 +1825,7 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
     ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
-    hydro (checked: each part's point and surface elevation). In the parent
+    hydro (water depth, each part's point and surface elevation). In the parent
     axes, ``current_m_s`` is a uniform current added to the wave particle
     velocity, ``structure_velocity_m_s`` the translation velocity of the
     assembly (no turning; see :func:`assembly_rotating_drag`) and
@@ -1939,6 +1939,10 @@ def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> di
     """Check that ``kinematics`` came from :func:`assembly_wave_kinematics` for ``hydro``."""
     parent_depth = hydro.get("parent_depth_m")
     eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    if not math.isclose(_finite_number(hydro.get("water_depth_m"), "hydro water depth"),
+                        _finite_number(kinematics.get("water_depth_m"), "kinematics water depth"),
+                        rel_tol=1e-12):
+        raise ValueError("kinematics water depth differs from hydro water depth")
     by_part = kinematics.get("by_part", {})
     if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
             by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
@@ -2000,9 +2004,10 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     virtual mass matrix instead takes all three structure motions as 0.
     The rotational added inertia moment of the parts under alpha is
     :func:`assembly_rotational_added_moment`, not included here.
-    With Cm = 1 + Ca and a fixed structure, F_p is the Morison inertia term
-    (1 + Ca) rho V a of Morison's equation (DNV-RP-C205, October 2010,
-    Section 6.2.1). Dry parts carry no load and are named in ``dry_parts``.
+    For a fixed structure with Cm = 1 + Ca, the Morison form
+    PW (1 + Ca) rho V a requires M_ref = rho V on each axis, where PW is
+    the wet fraction (Orcina, 6D buoy theory, lumped buoy diagonal inertia).
+    Dry parts carry no load and are named in ``dry_parts``.
     """
     structure = _three_finite(structure_acceleration_m_s2, "structure_acceleration_m_s2")
     about = _three_finite(about_m, "about_m")
