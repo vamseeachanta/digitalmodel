@@ -59,7 +59,9 @@ bound also rules out a section. The screen keeps the finite deficit but
 reports no dual-gradient design or string savings in that case.
 
 The screen checks interior turning points of each transformed linear
-profile segment as well as the supplied depths and regular steps. At
+profile segment as well as the supplied depths and regular steps. If the
+profile starts below the mud line, its first fracture EMW holds up to the
+mud line, just as it does for individual pressure checks. At
 equal seawater and fracture heads it also checks the limiting ceiling
 just below the mud line. Seat placement remains a grid estimate: each
 section below a shoe must also hold its weight at that shoe, and a
@@ -406,17 +408,14 @@ class DualGradientScreen:
         return hi - lo
 
     def _seawater_exceeds_ceiling(self) -> bool:
+        """Compare water head with the validated profile's clamped mud-line limit."""
         top = self.mud_line_depth_ft
-        if self.window.depths_ft[0] > top:
-            return False  # No measured ceiling at the mud line.
         ceiling = self.window.fracture_at(top) - self.fracture_margin_ppg
         return not within_limit(self.seawater_emw_ppg * self.water_depth_ft, ceiling * top)
 
     def _mud_line_ceiling_limit(self) -> float:
-        """Upper weight limit (ppg) approaching a measured mud line from below."""
+        """Limiting weight (ppg) below the mud line for the validated profile."""
         top = self.mud_line_depth_ft
-        if self.window.depths_ft[0] > top:
-            return float("inf")
         if self._seawater_exceeds_ceiling():
             return float("-inf")
         ceiling = self.window.fracture_at(top) - self.fracture_margin_ppg

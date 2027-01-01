@@ -129,6 +129,31 @@ def test_seawater_above_fracture_ceiling_has_no_finite_minimum(step, tmp_path):
     assert saved["casing_design"]["strings_saved_by_dgd"] is None
 
 
+def test_clamped_fracture_ceiling_applies_up_to_mud_line(tmp_path):
+    # The first fracture value holds above 5150 ft. At x ft below the mud
+    # line the upper bound is 8.54 + (8.54 - 8.55)*5000/x = 8.54 - 50/x.
+    mode = "dual_gradient"
+    geometry = dict(water_depth_ft=np.int32(5000), air_gap_ft=0)
+    profile = dict(depths_ft=[5150, 5250], pore_emw_ppg=[7.7, 7.7],
+                   fracture_emw_ppg=[8.84, 9.04])
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    assert screen.mud_weight_bounds(mode, 5050)[1] == pytest.approx(7.54)
+    assert screen.mud_weight_bounds(mode, 5010)[1] == pytest.approx(3.54)
+    step = np.int32(100)
+    out = router({"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": step,
+    }})[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    design = saved["casing_design"][mode]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert design["seat_depths_ft"] == design["section_mud_weights_ppg"] == []
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+    assert saved["min_window_ppg"][mode] is None
+    assert screen.min_available_window_ppg(mode, step) == float("-inf")
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+
+
 def test_no_savings_when_seawater_exceeds_ceiling_below_mud_line(tmp_path):
     # At 5050 ft the head allowance is 0.052 * (8.45*5050 - 8.55*5000)
     # = -4.03 psi. Even the upper bound is -4.03/(0.052*50) = -1.55 ppg.
@@ -836,8 +861,12 @@ def test_profile_depth_inside_first_step_is_screened(mode):
         fracture_emw_ppg=[8.7, 10.0, 12.0],
     )
     s = _screen(window=window)
-    bounds = s.mud_weight_bounds(mode, _DML + 100)
-    assert s.min_available_window_ppg(mode) == pytest.approx(bounds[1] - bounds[0], rel=1e-12)
+    assert _DML + 100 in s._open_hole_grid(250, mode)
     if mode == "conventional":
         assert s.min_available_window_ppg(mode) == pytest.approx(-0.5, abs=1e-12)
-    assert s.casing_design(mode).window_violated is (bounds[1] < bounds[0])
+    else:
+        # The local gap is -0.5 * 6736.7 / 100. Above this knot the clamped
+        # ceiling head 8.4 * 6636.7 = 55748.28 falls short of 56102.535 ft·ppg.
+        assert s.available_window_ppg(mode, _DML + 100) == pytest.approx(-33.6835)
+        assert s.min_available_window_ppg(mode) == float("-inf")
+    assert s.casing_design(mode).window_violated

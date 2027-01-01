@@ -16,6 +16,7 @@ from digitalmodel.well.drilling.casing_seats import (
     SCREENING_BASIS,
     CasingPressureProfile,
     InfluxAboveShoeRefused,
+    _top_down_rows,
     compare_seat_methods,
     kick_tolerance,
     select_casing_seats,
@@ -443,6 +444,37 @@ def test_methods_differ_with_governing_criteria_hand_check():
     assert "nearest bottom-up seat is 8,800 ft" in result.differences[0]
     assert any(d.startswith("bottom-up seat 3,000 ft") for d in result.differences)
     assert result.screening_basis == SCREENING_BASIS
+
+
+def test_shared_shoe_with_disjoint_open_windows_reports_both_depths():
+    p = profile(depths_ft=(5000, 5500, 6000), pore_ppg=(8, 8.5, 9.5),
+                fracture_ppg=(9.6, 9.7, 10.7))
+    sel = selection(p, td_ft=6000, trip_margin_ppg=0.3, kick_margin_ppg=0.3)
+    screen = DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=DrillingWindow(depths_ft=p.depths_ft, pore_emw_ppg=p.pore_ppg,
+                              fracture_emw_ppg=p.fracture_ppg),
+    )
+    # Pore + 0.3 and fracture - 0.3 leave two open but disjoint bands.
+    assert screen.mud_weight_bounds("conventional", 5500) == pytest.approx((8.8, 9.4))
+    assert screen.mud_weight_bounds("conventional", 6000) == pytest.approx((9.8, 10.4))
+    row = compare_seat_methods(sel, screen, step_ft=np.int32(500)).top_down[1]
+    assert row.criterion == "interval_infeasible"
+    assert "9.80 ppg at 6,000 ft" in row.reason
+    assert "9.40 ppg at 5,500 ft" in row.reason
+
+
+def test_locally_closed_window_identifies_one_governing_depth():
+    # Bottom-up selection refuses a closed TD, so inspect the top-down row.
+    screen = DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=0,
+        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[8, 9.5],
+                              fracture_emw_ppg=[9.6, 9.7]),
+    )
+    row, = _top_down_rows(screen, 500)
+    assert row.criterion == "window_closed"
+    assert "9.80 ppg at 5,500 ft" in row.reason
+    assert "9.40 ppg at 5,500 ft" in row.reason
 
 
 def test_methods_agree_when_single_section_reaches_td():
