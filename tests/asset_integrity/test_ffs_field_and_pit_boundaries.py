@@ -1,5 +1,6 @@
 """Synthetic hand checks for field actions and pit population boundaries."""
 
+from collections import deque
 from dataclasses import replace
 
 import numpy as np
@@ -129,7 +130,7 @@ def test_ten_percent_boundary_is_consistent_in_grid_and_background():
     grid.iat[0, 0] = 0.243
     result = MeasurementSufficiency().evaluate(
         grid, nominal_wt_in=0.27, assessment_type="LML",
-        level1_result=dict(verdict="ACCEPT", margin_in=0.043),
+        level1_result=dict(verdict="ACCEPT", t_min_in=0.2, margin_in=0.043),
         level2_result=dict(rsf=1.0, rsf_a=0.9),
     )
     assert result.metrics["profile_cells"] == 0
@@ -234,16 +235,105 @@ def test_missing_assessment_records_are_rejected(first, second):
     dict(t_min_in=True), dict(t_min_in=np.nan), dict(t_min_in="0.3"),
     dict(t_min_in=-0.1), dict(t_mm_in=None), dict(t_mm_in=0),
     dict(t_mm_in=0.29),  # 0.290 - 0.300 = -0.010 in, contradicts ACCEPT
+    dict(t_measured_min_in=0.4),  # gross minimum is 0.500 in
     dict(t_min_in=0.49),  # 0.500 - 0.490 = 0.010 in, below UT tolerance
 ])
 def test_accepted_wall_must_support_reported_margin(change):
     first = dict(verdict="ACCEPT", t_mm_in=0.5, t_min_in=0.3, margin_in=0.2)
-    with pytest.raises(ValueError, match="t_min_in|t_mm_in|margin_in"):
+    with pytest.raises(ValueError, match="t_min_in|t_mm_in|t_measured_min_in|margin_in"):
         _evaluate_field(pd.DataFrame(np.full((5, 5), 0.5)), first | change, dict(rsf=1.0, rsf_a=0.9))
 
 
-@pytest.mark.parametrize("verdict", ["FAIL_LEVEL_2", "not evaluated", None, True])
+@pytest.mark.parametrize("verdict", [
+    "FAIL_LEVEL_2", "not evaluated", None, True, np.ma.masked, pd.NA,
+])
 def test_explicit_nonpass_cannot_authorize_demobilisation(verdict):
     grid = pd.DataFrame(np.full((5, 5), 0.5))
     result = field(grid, level2=dict(rsf=1.0, rsf_a=0.9, verdict=verdict))
     assert result.status == "ESCALATE"
+
+
+@pytest.mark.parametrize("container", [list, tuple, deque])
+def test_masked_row_cannot_supply_the_only_background_reading(container):
+    grid = container(np.ma.array([[0.4, 0.5]], mask=[[False, True]]))
+    block = dict(GEOMETRY, row_spacing_in=1.0, grid=grid)
+    with pytest.raises(ValueError, match="grid"):
+        pitting.router(dict(basename="test", pitting_assessment=block))
+
+
+@pytest.mark.parametrize("position", [(0, 0), (1, 2), (2, 4)])
+def test_masked_row_cannot_complete_fifteen_readings(position):
+    grid = np.ma.array(np.full((3, 5), 0.5))
+    grid[position] = np.ma.masked
+    with pytest.raises(ValueError, match="grid"):
+        _evaluate_field(list(grid), dict(verdict="ACCEPT", t_min_in=0.3, margin_in=0.2),
+                        dict(rsf=1.0, rsf_a=0.9, t_mm_in=0.5))
+
+
+@pytest.mark.parametrize("wall,required,reported", [
+    (0.5, 0.49, {}),  # 0.500 - 0.490 = 0.010 in
+    (0.305, 0.3, {"t_mm_in": 0.5}),  # 0.305 - 0.300 = 0.005 in
+])
+def test_stale_level1_margin_cannot_clear_the_measured_grid(wall, required, reported):
+    grid = np.full((5, 5), 0.5)
+    grid[2, 2] = wall
+    first = dict(verdict="ACCEPT", t_min_in=required, margin_in=0.2, **reported)
+    second = dict(verdict="ACCEPT", rsf=1.0, rsf_a=0.9, t_mm_in=wall)
+    with pytest.raises(ValueError, match="margin_in|t_mm_in"):
+        _evaluate_field(grid, first, second)
+
+    corrected = dict(first, t_mm_in=wall, margin_in=wall - required)
+    result = _evaluate_field(grid, corrected, second)
+    assert result.status == "TAKE_MORE"
+    assert [(a.action, a.count) for a in result.actions] == [("remeasure_min_cell", 3)]
+
+
+@pytest.mark.parametrize("missing", [np.nan, pd.NA])
+def test_level1_margin_uses_net_wall_and_ignores_unmeasured_column(missing):
+    grid = pd.DataFrame(np.full((5, 5), 0.5))
+    grid[0] = missing
+    grid.iat[2, 2] = 0.48
+    first = dict(verdict="ACCEPT", fca_in=0.02, t_min_in=0.45, margin_in=0.03)
+    second = dict(rsf=np.int32(1), rsf_a=0.9, t_mm_in=0.46)
+    # Gross margin 0.030 in misses the allowance. Net 0.480 - 0.020 - 0.450 = 0.010 in.
+    with pytest.raises(ValueError, match="margin_in"):
+        _evaluate_field(grid, first, second)
+    result = _evaluate_field(grid, dict(first, t_mm_in=0.46, margin_in=0.01), second)
+    assert result.metrics["n_readings"] == 5 * 4
+    assert result.metrics["min_location"] == (2, 2)
+    assert [(a.action, a.count) for a in result.actions] == [("remeasure_min_cell", 3)]
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(0, "ns"),
+    np.datetime64("2026-01-01"), 0j, "0.02 in", -0.01,
+])
+def test_invalid_level1_allowance_cannot_support_clearance(bad):
+    first = dict(verdict="ACCEPT", t_min_in=0.3, margin_in=0.2, fca_in=bad)
+    with pytest.raises(ValueError, match="fca_in"):
+        _evaluate_field(np.full((5, 5), 0.5), first, dict(rsf=1.0, rsf_a=0.9))
+
+
+def test_accepted_margin_requires_the_wall_requirement():
+    with pytest.raises(ValueError, match="t_min_in"):
+        _evaluate_field(np.full((5, 5), 0.5), dict(verdict="ACCEPT", margin_in=0.2),
+                        dict(rsf=1.0, rsf_a=0.9))
+
+
+@pytest.mark.parametrize("key", ["nominal_wt_in", "rsf", "rsf_a", "t_mm_in"])
+def test_duration_is_not_a_wall_or_strength_factor(key):
+    inputs = dict(nominal_wt_in=1, assessment_type="GML",
+                  level1_result=dict(verdict="ACCEPT", t_min_in=0.8, margin_in=0.2),
+                  level2_result=dict(rsf=1, rsf_a=1, t_mm_in=1))
+    target = inputs if key == "nominal_wt_in" else inputs["level2_result"]
+    target[key] = np.timedelta64(1, "ns")  # casts to 1.0
+    with pytest.raises(ValueError, match=key):
+        MeasurementSufficiency().evaluate(np.ones((3, 5), dtype=np.int32), **inputs)
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[ns]", "timedelta64[ns]"])
+def test_time_rows_do_not_become_tick_counts(dtype):
+    grid = list(np.ones((3, 5), dtype=dtype))
+    with pytest.raises(ValueError, match="grid"):
+        _evaluate_field(grid, dict(verdict="ACCEPT", t_min_in=0.8, margin_in=0.2),
+                        dict(rsf=1, rsf_a=1))
