@@ -68,7 +68,8 @@ def test_culzean_datum_and_generated_note():
     # Hunt et al., New lessons learned from North Sea jack-up drilling
     # operations, PDF p. 4. LAT is the datum, not instantaneous sea level.
     assert hull_elevation_cd_m(40, 10) == 30
-    assert Path("docs/domains/marine_ops/jackup-rig-move.md").read_text() == method() + "\n"
+    note = Path("docs/domains/marine_ops/jackup-rig-move.md")
+    assert note.read_text(encoding="utf-8") == method() + "\n"
 
 
 def test_reactions_and_curve_depths():
