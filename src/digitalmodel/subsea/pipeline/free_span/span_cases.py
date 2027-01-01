@@ -22,7 +22,7 @@ at the pipe centre (gap + OD/2) from the existing engine
 :func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
 theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
-:func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
+:func:`effective_span_for_case` gives Leff/L (Sec. 6.7.9 assumed) from the recorded
 KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
 uses the Table 6-1 single span on seabed coefficients (C1 3.56, C2 4.0;
 February 2006 edition, p. 33).
@@ -698,7 +698,7 @@ def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict
     return updated
 
 
-EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9, p. 33 (after Hobbs, 1986)"
+EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9 assumed pending edition verification (p. 33, after Hobbs, 1986)"
 #: beta range plotted in F105 (2006) Figure 6-1, p. 34; outside it Leff/L is refused.
 EFFECTIVE_SPAN_BETA_RANGE = (2.0, 6.0)
 _EFFECTIVE_SPAN_GAPS = (
@@ -718,7 +718,7 @@ def effective_span_ratio(
     *,
     concrete_stiffness_factor: float = 0.0,
 ) -> dict[str, Any]:
-    """Leff/L of a single span on the seabed, F105 (2006) Sec. 6.7.9, p. 33.
+    """Leff/L of a single span on the seabed, F105 (2006) Sec. 6.7.9 assumed, p. 33.
 
     ``beta = log10(K L^4 / ((1 + CSF) E I))`` with K the relevant soil
     stiffness per unit length (vertical or horizontal, static or dynamic) in
@@ -757,7 +757,7 @@ def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
 
     The case must carry ``soil.dynamic_stiffness`` from :func:`with_soil_stiffness`.
     EI is the steel pipe's; the case CSF (:func:`case_concrete_stiffness_factor`)
-    enters beta as in Sec. 6.7.9. The screens are not changed (see ``gaps``).
+    enters beta as in the assumed Sec. 6.7.9 model. The screens are not changed (see ``gaps``).
     """
     stiffness = _checked_stiffness(case["soil"].get("dynamic_stiffness"))
     g, m = case["geometry"], case["material"]
@@ -794,8 +794,8 @@ _SEABED_SPAN_GAPS = (
     f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
     "screen still use the caller boundary condition and L, not Leff "
     "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
-    "seabed_span_allowable_for_case apply Leff to the onset screen, to the Sec. 2.3.3 "
-    "and 2.3.4 criteria at the case span and to the allowable span length)",
+    "seabed_span_allowable_for_case apply Leff to the onset screen, to the modified "
+    "in-line and cross-flow checks at the case span and to the allowable span length)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -896,19 +896,26 @@ def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-SEABED_SPAN_SCREEN_SOURCE = (f"{STANDARD} Sec. 2.3.3 (in-line) and Sec. 2.3.4 "
-                             f"(cross-flow) screening criteria, fn from {SEABED_SPAN_SOURCE}")
+SEABED_SPAN_SCREEN_SOURCE = (
+    f"{STANDARD} Sec. 2.3.3 assumed, modified in-line screen using Uc + Uw "
+    "even below a current fraction of 0.6. "
+    "Cross-flow screen (Sec. 2.3.4 assumed pending edition verification) "
+    "with onset from Sec. 4.4.5 assumed. "
+    f"Frequencies from {SEABED_SPAN_SOURCE}"
+)
 
 
 def seabed_span_screen_for_case(case: dict[str, Any]) -> dict[str, Any]:
     """F105 screening criteria at the case span with the Leff seabed frequencies.
 
-    The criteria and onset values are those of :class:`SpanAllowableLength`
-    (Sec. 2.3.3 in-line with VR_onset_IL = 1.0 / gamma_on_IL and the
-    ``1 - (L/D)/250`` factor; Sec. 2.3.4 cross-flow with VR_onset_CF of
-    Sec. 4.4.5), evaluated at the case span L. fn,IL and fn,CF come from
-    :func:`seabed_span_frequency_for_case`, so its refusals apply. No
-    allowable length is solved here: Leff/L depends on L through beta.
+    As in :class:`SpanAllowableLength`, the modified in-line screen assumes
+    Uc + Uw in place of Uc / max(Uc / (Uc + Uw), 0.6). This increases the
+    velocity used for demand when the current fraction is below 0.6.
+    The cross-flow screen (Sec. 2.3.4), onset (Sec. 4.4.5) and Leff
+    (Sec. 6.7.9) references are assumed pending edition verification.
+    Frequencies come from :func:`seabed_span_frequency_for_case`, so its
+    refusals apply. This screen does not solve for allowable length because
+    Leff/L depends on L through beta.
     """
     from .span_allowable_length import _LD_DIVISOR, _cross_flow_demand, _in_line_demand
 
@@ -979,9 +986,9 @@ def _seabed_span_margins(case: dict[str, Any], span_m: float) -> dict[str, float
 def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
     """Allowable length of a single span on the seabed with Leff, F105 (2006).
 
-    The allowable length is the shortest L at which the Sec. 2.3.3 (in-line) or
-    Sec. 2.3.4 (cross-flow) criterion of :func:`seabed_span_screen_for_case`
-    fails, with Leff/L of Sec. 6.7.9 recomputed at each trial L (beta depends on
+    The allowable length is the shortest L at which the modified in-line or
+    cross-flow (Sec. 2.3.4 assumed) criterion of :func:`seabed_span_screen_for_case`
+    fails, with Leff/L (Sec. 6.7.9 assumed) recomputed at each trial L (beta depends on
     L). The search runs only where beta of KV and KL lies inside Figure 6-1
     (p. 34). When the screen fails at the shortest span of that range, or
     passes at the longest, the allowable length is not established and only

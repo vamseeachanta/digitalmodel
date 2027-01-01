@@ -230,6 +230,13 @@ class OrcaFlexConverterEnhanced:
         for out in outputs:
             out.parent.mkdir(parents=True, exist_ok=True)
 
+        # A YAML model can depend on nested IncludeFile and BaseFile inputs.
+        # Without their provenance an existing conversion cannot be reused.
+        if input_path.suffix.lower() in (".yml", ".yaml") and any(o.exists() for o in outputs):
+            return self._record_failure(
+                input_path, "Cannot verify YAML dependencies. Choose a new destination.", attempts=0,
+            )
+
         # Check if already converted
         if all(o.exists() and o.stat().st_size > 0 for o in outputs):
             if self.validate and not all(self._validate_file(out) for out in outputs):

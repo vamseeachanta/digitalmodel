@@ -38,7 +38,8 @@ def offline_chain(tmp_path, monkeypatch):
             # Four elements give tip grid 5; zero entries are manufactured.
             output = (
                 " D I S P L A C E M E N T S\n"
-                f" 5 0 0.0 0.0 {tip:.16e} 0.0 0.0 0.0\n"
+                + "".join(f" {gid} 0 0.0 0.0 0.0 0.0 0.0 0.0\n" for gid in range(1, 5))
+                + f" 5 0 0.0 0.0 {tip:.16e} 0.0 0.0 0.0\n"
             )
             (tmp_path / f"{chain.JOB_NAME}.F06").write_text(output)
             return {"success": True}

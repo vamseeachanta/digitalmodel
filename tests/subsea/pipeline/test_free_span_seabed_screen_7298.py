@@ -1,8 +1,9 @@
 """F105 (2006) span screening criteria with the Leff seabed-span frequencies (#7298).
 
-Sec. 2.3.3 (in-line) and Sec. 2.3.4 (cross-flow) at the case span L, with
-fn from ``seabed_span_frequency_for_case`` (Table 6-1 single span on seabed,
-Leff of Sec. 6.7.9), as the caller-BC screens of ``SpanAllowableLength``:
+The modified in-line screen assumes Uc + Uw even below a current fraction
+of 0.6. The cross-flow screen, onset and Leff references (Sec. 2.3.4,
+4.4.5 and 6.7.9) are assumed pending edition verification.
+The hand checks at span L use
     fn_IL / gamma_IL > (Uc + Uw) gamma_on_IL / (1.0 D) x (1 - (L/D)/250)
     fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
 
@@ -79,3 +80,38 @@ def test_gaps_keep_the_allowable_length_and_fatigue_open():
 def test_sag_is_refused_as_in_the_frequency_function():
     with pytest.raises(ValueError, match="sag"):
         seabed_span_screen_for_case(_case(geometry={"sag_m": 0.05}))
+
+
+def test_firm_clay_stiffness_reaches_both_wave_dominated_screens():
+    case = _case(0.2, environment={"wave_velocity_ms": 0.6})
+    stiffness = case["soil"]["dynamic_stiffness"]
+    # Undrained firm clay in data/pipe_soil_dynamic_stiffness/data.json.
+    # With rs = steel mass / displaced water mass, (2 rs + 1) sqrt(D) / 3
+    # gives 0.732265091. KL uses 2600 x 1.5 and KV uses 3000 / 0.5.
+    assert stiffness["kl_kn_m_m"] == pytest.approx(2855.833854, abs=1e-6)
+    assert stiffness["kv_kn_m_m"] == pytest.approx(4393.590545, abs=1e-6)
+
+    out = seabed_span_screen_for_case(case)
+    il, cf = out["in_line"], out["cross_flow"]
+    assert il["leff_m"] == pytest.approx(25.611064, abs=1e-6)
+    assert cf["leff_m"] == pytest.approx(25.016944, abs=1e-6)
+    assert il["factored_frequency_hz"] == pytest.approx(1.665194, abs=1e-6)
+    assert cf["factored_frequency_hz"] == pytest.approx(1.745225, abs=1e-6)
+    assert il["demand_hz"] == pytest.approx(2.045844, abs=1e-6)
+    assert cf["demand_hz"] == pytest.approx(0.987959, abs=1e-6)
+    assert il["meets_screen"] is False
+    assert cf["meets_screen"] is True
+    assert out["span_within_screen"] is False
+
+
+def test_wave_dominated_screen_reports_its_assumption():
+    case = _case(0.2, environment={"wave_velocity_ms": 0.6})
+    out = seabed_span_screen_for_case(case)
+    # Hand calculation with 0.8 m/s. Limiting the current fraction to 0.6
+    # would use 0.2 / 0.6 m/s and give 0.852435 Hz instead.
+    assert out["in_line"]["demand_hz"] == pytest.approx(2.045844, abs=1e-6)
+    assert out["in_line"]["meets_screen"] is False
+    source = out["source"]
+    assert "modified" in source and "Uc + Uw" in source and "0.6" in source
+    assert "2.3.3 assumed" in source and "2.3.4 assumed pending edition verification" in source
+    assert "4.4.5 assumed" in source and "6.7.9 assumed" in source

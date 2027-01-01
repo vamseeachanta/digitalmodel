@@ -1,3 +1,6 @@
+from digitalmodel.common.validate import finite_values, non_negative, positive
+
+
 class Buoy:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -103,6 +106,11 @@ class Buoy:
         return stacked_cylinder
 
     def get_cylinder(self, cylinder_cfg):
+        """Use positive outer diameter and non-negative radial growth (finite metres).
+
+        Calculated drag also requires a positive finite length (m). Keep
+        the full projected width in both the geometry and drag calculation.
+        """
         cylinder = {
             "CylinderOuterDiameter": 4.6,
             "CylinderInnerDiameter": 0,
@@ -120,11 +128,15 @@ class Buoy:
             "UnitDampingMoment": [2500, 0],
         }
 
-        MarineGrowthThickness = cylinder_cfg.get("MarineGrowthThickness", 0)
-        cylinder_cfg["CylinderOuterDiameter"] = (
-            cylinder_cfg["CylinderOuterDiameter"] + 2 * MarineGrowthThickness
-        ).__round__(3)
         update_cfg = cylinder_cfg.copy()
+        diameter = positive("CylinderOuterDiameter", cylinder_cfg["CylinderOuterDiameter"])
+        growth = non_negative("MarineGrowthThickness", cylinder_cfg.get("MarineGrowthThickness", 0))
+        width = diameter + 2 * growth
+        if cylinder_cfg.get("DragAreaMoment") == "Calculated":
+            update_cfg["CylinderLength"] = positive("CylinderLength", cylinder_cfg["CylinderLength"])
+            update_cfg["CylinderOuterDiameter"] = width
+        else:
+            update_cfg["CylinderOuterDiameter"] = round(width, 3)
         calculate_function_prefix = "get_cylinder_"
         property_group = cylinder
         self.update_property_group(
@@ -134,43 +146,42 @@ class Buoy:
         return cylinder
 
     def get_cylinder_DragAreaMoment(self, cfg):
-        l = cfg["CylinderLength"]
-        b = cfg["CylinderOuterDiameter"]
-        Ixx = b * (l**3) / 12
-        Iyy = 0  # Assume symmetric
-        return [Ixx.__round__(3), Iyy.__round__(3)]
+        """Return normal and axial drag area moments (m⁵) for positive finite dimensions (m).
+
+        Orcina, Spar buoy and towed fish drag. Only the curved surface is
+        exposed. Integrating D |z|³ over the projected length gives D L⁴ / 32.
+        Axial drag moment is assumed zero.
+        """
+        length = positive("CylinderLength", cfg["CylinderLength"])
+        diameter = positive("CylinderOuterDiameter", cfg["CylinderOuterDiameter"])
+        return [diameter * length**4 / 32, 0]
 
     def get_inertia_MomentsOfInertia(self, cfg):
-        Mass = [
-            cylinder_item["Mass"] for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
-        CylinderMassDiameter = [
-            cylinder_item["CylinderMassDiameter"]
-            for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
-        CylinderLength = [
-            cylinder_item["CylinderLength"]
-            for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
+        """Return stack-centroid moments (t·m²) for uniform solid cylinders parallel to z.
 
-        Inertia_Z = sum(
-            [
-                mass * (cylinderMassDiameter**2)
-                for mass, cylinderMassDiameter in zip(Mass, CylinderMassDiameter)
-            ]
-        )
-        CentreOfMassEquivalent = self.get_inertia_CentreOfMass(cfg)
-        Inertia_X = (
-            Inertia_Z / 2
-            + sum(Mass)
-            * (abs(CentreOfMassEquivalent[2]) - sum(CylinderLength) / 2) ** 2
-        )
-        Inertia_Y = Inertia_X
-        return [
-            float(Inertia_X).__round__(3),
-            float(Inertia_Y).__round__(3),
-            float(Inertia_Z).__round__(3),
-        ]
+        Require at least one cylinder, each with finite positive mass (t),
+        mass diameter and length (m), and three finite centre coordinates (m)
+        in a common frame.
+        """
+        cylinders = cfg["StackedBuoy"]["Cylinders"]
+        if not cylinders:
+            raise ValueError("Cylinders must contain at least one cylinder")
+        masses = [positive("Mass", c["Mass"]) for c in cylinders]
+        centres = finite_values("CentreOfMass", [c["CentreOfMass"] for c in cylinders])
+        if centres.shape != (len(cylinders), 3):
+            raise ValueError("CentreOfMass must have three coordinates per cylinder")
+        # Use the unrounded mass centroid for the parallel-axis shifts.
+        centroid = sum(m * point for m, point in zip(masses, centres)) / sum(masses)
+        ix = iy = iz = 0.0
+        for cylinder, mass, offset in zip(cylinders, masses, centres - centroid):
+            radius = positive("CylinderMassDiameter", cylinder["CylinderMassDiameter"]) / 2
+            length = positive("CylinderLength", cylinder["CylinderLength"])
+            x, y, z = offset.tolist()
+            transverse = mass * (3 * radius**2 + length**2) / 12
+            ix += transverse + mass * (y**2 + z**2)
+            iy += transverse + mass * (x**2 + z**2)
+            iz += mass * (radius**2 / 2 + x**2 + y**2)
+        return [ix, iy, iz]
 
     def get_inertia_Mass(self, cfg):
         Mass = [
