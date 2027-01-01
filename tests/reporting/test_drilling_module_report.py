@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H14 of the report, section 5,
+Expected values are the hand calculations H1 to H15 of the report, section 5,
 never builder output.
 """
 import copy
@@ -63,6 +63,37 @@ def assert_hand_values(data):
     assert_cementing_values(data)
     assert_pore_values(data)
     assert_window_values(data)
+    assert_rop_values(data)
+
+
+def assert_rop_values(case):
+    # H15: module-form Bourgoyne-Young and Warren power law at one assumed point.
+    factors = [
+        math.exp(2.303 * 1.0),                     # f1
+        1.0,                                       # f2 at 10 000 ft
+        math.exp(0.2 * 10000.0**0.69 * 9.0e-6),    # f3
+        math.exp(-0.3 * 0.5),                      # f4
+        30.0 / 8.5,                                # f5, a5 = 1
+        1.2**0.6,                                  # f6
+        math.exp(-0.5 * 0.2),                      # f7
+        1.0,                                       # f8, a8 = 0
+    ]
+    rop = math.prod(factors)
+    assert round(rop, 6) == 30.709128
+    assert case["rop_by_ft_hr"] == pytest.approx(rop, **EXACT)
+    # a5 = 1: ROP is proportional to WOB, so every difference step gives ROP / WOB.
+    assert case["rop_by_sens_wob"] == pytest.approx(rop / 30.0, **EXACT)
+    # F12 (fixed, N): at 0.2 klb the step is 0.2 + 0.5 = 0.7 klb, not 2 × 0.5.
+    assert case["rop_by_sens_wob_low"] == pytest.approx(rop / 30.0, **EXACT)
+    assert case["f12_old_sens_wob_low"] == pytest.approx(0.7 * rop / 30.0, **EXACT)
+    warren = 10.0 * (30.0 / 8.5) ** 0.6 * 120.0**0.4
+    assert round(warren, 6) == 144.641826
+    assert case["rop_warren_ft_hr"] == pytest.approx(warren, **EXACT)
+    # Round trip of the least-squares fit on exact points.
+    for name, value in (("rop_fit_K", 10.0), ("rop_fit_a", 0.6), ("rop_fit_b", 0.4)):
+        assert case[name] == pytest.approx(value, rel=1e-12)
+    # F11 (fixed, N): a NaN WOB is refused, not returned as 0 ft/hr.
+    assert case["f11_warren_nan_refusal"].startswith("ValueError: wob_klb must be finite")
 
 
 def assert_window_values(case):
@@ -317,7 +348,7 @@ def test_delivered_results_match_hand_values():
 
 
 @pytest.mark.parametrize("error", [
-    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement", "eaton", "window"])
+    "pressure", "false_pass", "hydraulics", "rig", "swab", "transient", "cement", "eaton", "window", "rop"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -341,6 +372,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "window":
             # Kick floor on the P50 pore pressure instead of the P90.
             data["sw_static_low_ppg"] = 13.5 + 0.3
+        elif error == "rop":
+            # F12 regression: the 2 delta divisor at 0.2 klb.
+            data["rop_by_sens_wob_low"] = data["f12_old_sens_wob_low"]
         elif error == "eaton":
             # Sonic ratio not inverted: (dt_obs / dt_n)^3.
             data["pp_eaton_sonic_ppg"] = 19.0 - 10.4 * 1.25**3
@@ -389,6 +423,8 @@ def test_rendered_hand_steps_match_independent_values():
         "margin of 1 677.922 psi", "= 390.026 psi",
         "= 14.473137 ppg", "= 13.6752 ppg", "= 3 391.746 psi", "= 12.477412 ppg",
         "= 14.440776 ppg", "= 15.287379 ppg", "= 0.446604 ppg", "= 14.455015 ppg",
+        "is 30.709128 ft/hr", "= 1.023638 ft/hr per klb", "gave 0.716546 (F12)",
+        "= 144.641826 ft/hr",
     ):
         assert text in section, text
 
