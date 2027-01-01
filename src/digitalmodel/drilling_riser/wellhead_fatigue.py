@@ -20,14 +20,18 @@ Miner's rule sums the bin damage fractions n / N. In air and seawater with
 cathodic protection, the B1 limit applies below 100,000 allowable cycles
 (DNV-RP-C203 (2011) sections 2.4.4 and 2.4.5). At each section, each loaded
 bin below this threshold uses the lower of the class N and the tabulated
-B1 N. Using the weld's thickness-corrected stress range for B1 is a
-conservative assumption. B1 itself has k = 0 (Tables 2-1 and 2-2), so the
-correction can only reduce or leave unchanged the B1 allowance.
+B1 N. B1 itself has k = 0 (Tables 2-1 and 2-2). Applying the weld's
+thickness-corrected stress range to B1 is a conservative screening
+assumption because it can only reduce or leave unchanged the B1 allowance.
 Free corrosion uses a single slope for all cycles (section 2.4.9, Table 2-3).
-The caller supplies the SCF and names its source (for example a
-weld or connector SCF from :mod:`digitalmodel.fatigue.scf_library`). Static
-single-modulus soil, no axial
-load and no dynamics, as in :mod:`conductor_response`. SI units.
+
+The caller supplies the SCF and records its source separately. For example,
+:mod:`digitalmodel.fatigue.scf_library` covers butt weld misalignment.
+For wellhead connector bending, supply an SCF from a separate assessment
+of that connector (DNV-RP-C203 (2011) section 5.4).
+
+As in :mod:`conductor_response`, the model assumes static loading, a single
+soil modulus and no axial load. Inputs use SI units.
 """
 from __future__ import annotations
 
@@ -42,6 +46,8 @@ from digitalmodel.drilling_riser.conductor_response import solve_conductor_momen
 from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.fatigue.damage import miner_damage, thickness_correction
 from digitalmodel.fatigue.sn_curves import get_sn_curve
+
+_OMITTED = object()
 
 
 @dataclass(frozen=True)
@@ -88,23 +94,23 @@ def wellhead_conductor_fatigue(
     sn_class: str,
     environment: str = "seawater_cp",
     design_fatigue_factor: float = 1.0,
-    thickness_exponent: float | None = None,
+    thickness_exponent: float | object = _OMITTED,
 ) -> WellheadFatigueResult:
     """Fatigue life at the wellhead datum and the critical conductor section.
 
     Accepted domain: ``shear_ranges_n`` and ``cycles_per_year`` are equal-length,
     non-empty 1-D arrays of finite values >= 0 (shear range [N], cycles per
-    year). ``stand_off_m`` is finite and >= 0; ``soil_modulus_n_per_m2``,
+    year). ``stand_off_m`` is finite and >= 0. ``soil_modulus_n_per_m2``,
     ``outer_diameter_m``, ``youngs_modulus_pa``, ``scf`` and
-    ``design_fatigue_factor`` are finite and > 0; ``wall_thickness_m`` is in
+    ``design_fatigue_factor`` are finite and > 0. ``wall_thickness_m`` is in
     (0, OD/2], a value within rel_tol 1e-9 of OD/2 counting as OD/2 (solid).
     ``sn_class`` and ``environment`` are text accepted by ``get_sn_curve``.
-    ``thickness_exponent`` is ``None`` (the class value of DNV-RP-C203 (2011)
-    Tables 2-1 to 2-3) or a finite value in [0, 1] for the weld detail; the
-    factor (t / 25 mm)^k applies only when the wall exceeds 25 mm.
-    Numeric inputs must be real. Except for the class default above, None,
-    NaN, infinity, booleans, complex, time values, masked entries and text
-    numbers are refused. Life is ``inf`` when the section has no damage.
+    Omit ``thickness_exponent`` to use the class value from DNV-RP-C203 (2011)
+    Tables 2-1 to 2-3, or supply a finite value in [0, 1] for the weld detail.
+    The factor (t / 25 mm)^k applies only when the wall exceeds 25 mm.
+    Numeric inputs must be real. None, NaN, infinity, booleans, complex
+    values, time values, masked entries and text numbers are refused.
+    Life is ``inf`` when the section has no damage.
     """
     shear = _v.non_negative_values("shear_ranges_n", shear_ranges_n)
     cycles = _v.non_negative_values("cycles_per_year", cycles_per_year)
@@ -123,7 +129,7 @@ def wellhead_conductor_fatigue(
     sn_class = _text("sn_class", sn_class).upper()
     environment = _text("environment", environment)
     curve = get_sn_curve(sn_class, environment)
-    if thickness_exponent is None:
+    if thickness_exponent is _OMITTED:
         table = _c203.FREE_CORROSION if environment == "free_corrosion" else _c203.BILINEAR
         k_t = float(table[sn_class].k)
     else:
@@ -159,6 +165,7 @@ def wellhead_conductor_fatigue(
                 # The shared bilinear curve adjusts its knee for rounding.
                 b1 = _c203.BILINEAR["B1"]
                 log_a = b1.log_a1_air if environment == "air" else b1.log_a1_cp
+                # The weld correction is assumed for this check even though B1 has k = 0.
                 limit = 10.0**log_a / stress[loaded][low]**b1.m1
                 allowable[low] = np.minimum(allowable[low], limit)
                 damage = _v.non_negative("annual_damage", math.fsum(cycles[loaded] / allowable))

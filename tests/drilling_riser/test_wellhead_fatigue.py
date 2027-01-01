@@ -119,6 +119,18 @@ _REVIEW_50MM = dict(
 )
 
 
+def test_b1_limit_uses_the_weld_corrected_stress_on_a_thick_wall():
+    # Table 2-1 gives class C k = 0.15 and B1 k = 0. The screen assumes
+    # the same corrected stress for both curves when checking the B1 limit.
+    r = wellhead_conductor_fatigue(**{
+        **_REVIEW_50MM, "sn_class": "C", "environment": "air",
+        "shear_ranges_n": [900000], "cycles_per_year": [750],
+    })
+    stress = r.critical.stress_ranges_mpa[0]
+    assert stress == pytest.approx(680.1303, abs=5e-5)
+    assert r.critical.life_years == pytest.approx(10**15.117 / stress**4 / 750, rel=1e-12)
+
+
 def test_50_mm_wall_thickness_correction_halves_life():
     # Class D, seawater with CP: (50/25)^0.20 = 1.148698; the critical stress
     # 68.1075 MPa becomes 78.2350 MPa, still below the CP knee
@@ -187,7 +199,7 @@ def test_solid_section_on_the_half_diameter_edge_is_accepted():
     ("scf", "1.2"), ("scf", -1.0), ("design_fatigue_factor", 0.0),
     ("design_fatigue_factor", math.inf), ("sn_class", 3), ("sn_class", "ZZ"),
     ("environment", "oil"), ("environment", None),
-    ("thickness_exponent", -0.1), ("thickness_exponent", 1.5),
+    ("thickness_exponent", None), ("thickness_exponent", -0.1), ("thickness_exponent", 1.5),
     ("thickness_exponent", math.nan), ("thickness_exponent", True),
     ("thickness_exponent", "0.2"), ("thickness_exponent", np.timedelta64(1, "s")),
     ("thickness_exponent", complex(0.2, 0)),
