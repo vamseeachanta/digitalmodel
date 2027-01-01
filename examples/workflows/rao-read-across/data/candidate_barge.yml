@@ -1,0 +1,23 @@
+# Synthetic displacement RAOs for a candidate barge, OrcaFlex vessel-type layout.
+# The values are invented for a read-across demonstration: they describe no
+# real vessel and carry no hull-form or diffraction basis.
+# Units: periods in s, translations in m/m, rotations in deg/m, phases in deg.
+VesselTypes:
+  - Name: candidate_barge
+    WavesReferredToBy: period (s)
+    Draughts:
+      - Name: operating
+        DisplacementRAOs:
+          RAOs:
+            - RAODirection: 0
+              RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, RAOSwayAmp, RAOSwayPhase, RAOHeaveAmp, RAOHeavePhase, RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase, RAOYawAmp, RAOYawPhase:
+                - [4.0, 0.10, 90, 0.00, 0, 0.22, 10, 0.00, 0, 0.50, 100, 0.00, 0]
+                - [6.0, 0.30, 90, 0.00, 0, 0.55, 5, 0.00, 0, 1.00, 95, 0.00, 0]
+                - [8.0, 0.50, 90, 0.00, 0, 0.88, 2, 0.00, 0, 1.20, 92, 0.00, 0]
+                - [10.0, 0.70, 90, 0.00, 0, 0.95, 1, 0.00, 0, 1.10, 91, 0.00, 0]
+            - RAODirection: 90
+              RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, RAOSwayAmp, RAOSwayPhase, RAOHeaveAmp, RAOHeavePhase, RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase, RAOYawAmp, RAOYawPhase:
+                - [4.0, 0.00, 0, 0.10, 90, 0.25, 10, 0.64, 100, 0.00, 0, 0.00, 0]
+                - [6.0, 0.00, 0, 0.30, 90, 0.60, 5, 1.60, 95, 0.00, 0, 0.00, 0]
+                - [8.0, 0.00, 0, 0.50, 90, 0.85, 2, 2.40, 92, 0.00, 0, 0.00, 0]
+                - [10.0, 0.00, 0, 0.70, 90, 0.97, 1, 2.00, 91, 0.00, 0, 0.00, 0]
