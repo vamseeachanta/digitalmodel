@@ -293,6 +293,16 @@ def test_step_missing_surface_column(tmp_path, forbid_transfer):
         read_cad(path)
 
 
+@pytest.mark.parametrize(
+    "grid", ["((#901),(#903))", "((#901,#902))"], ids=["column", "row"]
+)
+def test_step_undersized_surface_grid(tmp_path, forbid_transfer, grid):
+    path = _spline_box(tmp_path / "grid.step", "0.,2000.,3000.")
+    path.write_text(path.read_text().replace("((#901,#902),(#903,#904))", grid))
+    with pytest.raises(CadReadError, match="surface control point grid"):
+        read_cad(path)
+
+
 @pytest.mark.parametrize("case", ["edge", "pcurve", "parameters", "surface"])
 def test_step_valid_trim_or_spline(tmp_path, case):
     path = tmp_path / "valid.step"
@@ -485,6 +495,22 @@ def test_step_replica_requires_matching_transform(
     path.write_text(text.replace(",#902);", f",{transformation});\n#907 = {other}"))
     replica = "surface" if kind == "surface" else "curve"
     with pytest.raises(CadReadError, match=f"{replica} replica transformation"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("case", ["missing", "self", "cycle"])
+def test_step_surface_replica_parent(tmp_path, forbid_transfer, case):
+    import re
+
+    path = _replica_box(tmp_path / "parent.step", "surface", "#906")
+    text = path.read_text()
+    replica = re.search(r"(#\d+) = SURFACE_REPLICA\(", text)[1]
+    parent = {"missing": "$", "self": replica, "cycle": "#907"}[case]
+    replacement = f"SURFACE_REPLICA('',{parent},#902);"
+    if case == "cycle":
+        replacement += f"\n#907 = SURFACE_REPLICA('',{replica},#902);"
+    path.write_text(text.replace("SURFACE_REPLICA('',#901,#902);", replacement))
+    with pytest.raises(CadReadError, match="surface replica parent"):
         read_cad(path)
 
 

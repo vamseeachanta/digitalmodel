@@ -80,9 +80,10 @@ def _check_step_points(model) -> None:
     origins must match their declared dimension. Vertices, polygon loops,
     B-spline surface poles and swept profiles require XYZ. An edge may use
     a 3D curve or a pcurve whose parameter-space geometry requires XY.
+    B-spline surfaces require at least two rows and two columns of poles.
     Curve replicas require a transformation matching their use. Surface
-    replicas require a resolved 3D transformation. Numeric trim parameters
-    must be finite reals.
+    replicas require a 3D transformation and an acyclic chain of resolved
+    parent surfaces. Numeric trim parameters must be finite reals.
     """
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
@@ -101,6 +102,7 @@ def _check_step_points(model) -> None:
         StepGeom_OffsetCurve3d,
         StepGeom_Pcurve,
         StepGeom_Polyline,
+        StepGeom_Surface,
         StepGeom_SurfaceCurve,
         StepGeom_SurfaceReplica,
         StepGeom_SweptSurface,
@@ -131,6 +133,7 @@ def _check_step_points(model) -> None:
     try:
         trims = []
         pending = []
+        resolved_replicas = set()
         total = model.NbEntities()
         non_negative("STEP entity count", total)
         for i in range(1, total + 1):
@@ -164,7 +167,21 @@ def _check_step_points(model) -> None:
                 if not isinstance(
                     entity.Transformation(), StepGeom_CartesianTransformationOperator3d
                 ):
-                    raise ValueError("Expected a 3D STEP surface replica transformation")
+                    raise ValueError(
+                        "Expected a 3D STEP surface replica transformation"
+                    )
+                ancestry = set()
+                parent = entity
+                while isinstance(parent, StepGeom_SurfaceReplica):
+                    if parent in resolved_replicas:
+                        break
+                    if parent in ancestry:
+                        raise ValueError("Cyclic STEP surface replica parent")
+                    ancestry.add(parent)
+                    parent = parent.ParentSurface()
+                if not isinstance(parent, StepGeom_Surface):
+                    raise ValueError("Missing STEP surface replica parent")
+                resolved_replicas.update(ancestry)
             elif isinstance(entity, StepShape_VertexPoint):
                 count(entity.VertexGeometry(), 3)
             elif isinstance(entity, StepShape_PolyLoop):
@@ -186,6 +203,12 @@ def _check_step_points(model) -> None:
                 poles = entity.ControlPointsList()
                 if poles is None or model.IsErrorEntity(i):
                     raise ValueError("Unreadable STEP surface control points")
+                rows = positive("STEP surface pole rows", poles.NbRows())
+                cols = positive("STEP surface pole columns", poles.NbColumns())
+                if min(rows, cols) < 2:
+                    raise ValueError(
+                        "STEP surface control point grid must be at least 2x2"
+                    )
                 for row in range(poles.LowerRow(), poles.UpperRow() + 1):
                     for col in range(poles.LowerCol(), poles.UpperCol() + 1):
                         count(poles.Value(row, col), 3)
