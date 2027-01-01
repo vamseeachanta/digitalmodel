@@ -242,7 +242,8 @@ def box_barge_wave_load_strips(
     length = float(x1[-1])
     mid = 0.5 * length
     dx = x1 - x0
-    if case != "still" and float(np.max(dx)) > wave_length_m / _STATIONS_PER_WAVE:
+    # Relative 1e-9 allows the rounding of linspace at exactly 20 pieces per wave.
+    if case != "still" and float(np.max(dx)) > wave_length_m / _STATIONS_PER_WAVE * (1 + 1e-9):
         raise ValueError(
             f"pieces are too long to resolve the wave; give at least "
             f"{_STATIONS_PER_WAVE} pieces per wave length (raise pieces_per_strip)"
