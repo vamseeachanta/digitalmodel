@@ -5,6 +5,7 @@
 
 import argparse
 import ast
+from copy import deepcopy
 import hashlib
 import html
 import json
@@ -24,11 +25,20 @@ CHANGES = [{
         "through nested sums. spread_summary raised ZeroDivisionError at zero "
         "current; it now raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2027-01-01",
+    "change": (
+        "Check both sweep grids and all load columns. Align the missing lever with "
+        "its heading, distinguish the profile and drag clauses from the shared density, "
+        "and document sum precision and both power-law overflow outcomes. "
+        "Calculated loads are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "codes.py", "loads.py", "lookup.py", "profiles.py", "sources.py",
     "data/current_basis_register.yml",
 )] + [
+    "src/digitalmodel/common/validate.py",
     "scripts/reports/build_current_loads_module_report.py",
     "tests/reporting/test_current_loads_module_report.py",
     "tests/current_loads/test_current_loads.py",
@@ -64,11 +74,13 @@ INVENTORY = {
     "load_register": ("Optional path.", "Register entries by key."),
 }
 # [H] the #5003 reference case, plus synthetic sweep and sum inputs.
+SPEEDS_M_S = (0.25, 0.5, 1.0, 1.5, 2.0)
+DEPTHS_M = (25.0, 50.0, 100.0, 200.0, 400.0)
 INPUTS = {
     "diameter_m": 1.0, "surface_speed_m_s": 1.0, "water_depth_m": 100.0,
     "sum_tidal_m_s": 1.0, "sum_wind_m_s": 0.3, "sum_cd": 0.65,
-    "sweep_speed_m_s": [0.25, 0.5, 1.0, 1.5, 2.0],
-    "sweep_depth_m": [25.0, 50.0, 100.0, 200.0, 400.0],
+    "sweep_speed_m_s": list(SPEEDS_M_S),
+    "sweep_depth_m": list(DEPTHS_M),
 }
 
 
@@ -156,16 +168,79 @@ def inventory_rows():
 
 
 def render(data):
-    """Render a self-contained report in the existing house typography."""
+    """Render the fixed reference case and two five-point sweeps from calculate().
+
+    Inputs, coefficients, integrals, Reynolds numbers and ratios are positive
+    finite reals. Load columns are finite and nonnegative. The warning count
+    is a nonnegative integer. Only the two flags are booleans, and only the
+    unevaluated API RP 2SK row has null Cd, surface drag and load.
+    """
+    from digitalmodel.common import validate
+    from digitalmodel.current_loads import RHO_SEAWATER, load_register, reference_bases
+
+    # Normalize NumPy numbers for the embedded JSON without changing the caller's record.
+    data = deepcopy(data)
+    i, re_chk, s = data["inputs"], data["reynolds"], data["sum"]
+    sm, st = data["summary"], data["by_step"]
+    for record, fields in (
+        (i, ("diameter_m", "surface_speed_m_s", "water_depth_m", "sum_tidal_m_s", "sum_wind_m_s", "sum_cd")),
+        (re_chk, ("reynolds", "reynolds_min")),
+        (s, ("I0", "I1", "speed_surface_m_s", "speed_50_m_s")),
+        (data["register_cd"], ("dnv.cd.steady_smooth", "dnv.cd.steady_rough", "api2a.cd.smooth", "iso19902.cd.smooth")),
+        (sm, ("force_min", "force_max", "force_ratio", "moment_min", "moment_max", "moment_ratio")),
+        (st["profile"], ("force", "moment")),
+        (st["cd"], ("force", "moment")),
+    ):
+        for key in fields:
+            record[key] = validate.positive(key, record.get(key))
+    count = validate.non_negative("reynolds_warnings", data.get("reynolds_warnings"))
+    if not count.is_integer():
+        raise ValueError("reynolds_warnings must be an integer")
+    data["reynolds_warnings"] = int(count)
+    if not isinstance(re_chk["below_range"], bool):
+        raise TypeError("below_range must be boolean")
+
+    loads = [s["load"]]
+    for axis, sweep, expected in (
+        ("sweep_speed_m_s", "speed_sweep", SPEEDS_M_S),
+        ("sweep_depth_m", "depth_sweep", DEPTHS_M),
+    ):
+        i[axis] = validate.non_negative_values(axis, i.get(axis)).tolist()
+        if i[axis] != list(expected) or len(data[sweep]) != len(expected):
+            raise ValueError(f"{sweep} requires {axis} = {expected} and one load per point")
+        loads.extend(data[sweep])
+    for row, basis in zip(data["spread"], reference_bases(), strict=True):
+        if (row["code"], row["profile"], row["surface"]) != (basis.code, basis.profile, basis.surface):
+            raise ValueError("spread must follow the reference code, profile and surface order")
+        if row["statuses"] != basis.statuses() or row["component_only"] is not basis.component_only:
+            raise ValueError("spread statuses and component_only must match the reference basis")
+        if basis.cd is None:
+            for key in ("cd", "f_surface_N_m", "load"):
+                if row[key] is not None:
+                    raise ValueError(f"API RP 2SK {key} must be absent without a registered Cd")
+            continue
+        row["cd"] = validate.positive("cd", row.get("cd"))
+        row["f_surface_N_m"] = validate.non_negative("f_surface_N_m", row.get("f_surface_N_m"))
+        loads.append(row["load"])
+    if any(not isinstance(load, dict) for load in loads):
+        raise ValueError("each evaluated load must contain all load columns")
+    for field in ("force_N", "moment_seabed_Nm", "centre_depth_m", "lever_above_seabed_m"):
+        values = validate.non_negative_values(field, [load.get(field) for load in loads])
+        if values.ndim != 1:
+            raise ValueError(f"{field} must be a column of scalars")
+        for load, value in zip(loads, values.tolist(), strict=True):
+            load[field] = value
+
+    density = load_register()["fluid.seawater_density"]
+    if density.require() != RHO_SEAWATER:
+        raise ValueError("shared density differs from the register")
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
-    i, re_chk, s = data["inputs"], data["reynolds"], data["sum"]
     by_key = {(r["code"], r["profile"], r["surface"]): r for r in data["spread"]}
     slab_s = by_key[("API RP 2A-WSD", "slab", "smooth")]["load"]
     pow_s = by_key[("DNV-RP-C205", "power_1_7", "smooth")]["load"]
-    wind_s = by_key[("DNV-RP-C205", "dnv_wind_linear_d0", "smooth")]["load"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -175,29 +250,24 @@ def render(data):
     spread_rows = ""
     for r in data["spread"]:
         status = ", ".join(r["statuses"]) or "input"
-        if r["load"] is None:
-            spread_rows += (f"<tr><td>{esc(r['code'])}</td><td>{esc(r['profile'])}</td><td>{esc(r['surface'])}</td>"
-                            f"<td>not established</td><td>not established</td><td>not established</td>"
-                            f"<td>not established</td><td>{esc(status)}</td></tr>")
-            continue
         L = r["load"]
+        if L is None:
+            quantities = "<td>not established</td>" * 5
+        else:
+            quantities = (f"<td>{r['cd']:.2f}</td><td>{r['f_surface_N_m']:.1f}</td><td>{L['force_N'] / 1e3:.3f}</td>"
+                          f"<td>{L['moment_seabed_Nm'] / 1e3:.1f}</td><td>{L['lever_above_seabed_m']:.2f}</td>")
         note = " (component only)" if r["component_only"] else ""
         spread_rows += (f"<tr><td>{esc(r['code'])}</td><td>{esc(r['profile'])}{note}</td><td>{esc(r['surface'])}</td>"
-                        f"<td>{r['cd']:.2f}</td><td>{r['f_surface_N_m']:.1f}</td><td>{L['force_N'] / 1e3:.3f}</td>"
-                        f"<td>{L['moment_seabed_Nm'] / 1e3:.1f}</td><td>{L['lever_above_seabed_m']:.2f}</td>"
-                        f"<td>{esc(status)}</td></tr>")
+                        f"{quantities}<td>{esc(status)}</td></tr>")
     speed_rows = "".join(
         f"<tr><td>{v:.2f}</td><td>{L['force_N'] / 1e3:.3f}</td><td>{L['moment_seabed_Nm'] / 1e3:.1f}</td>"
         f"<td>{L['force_N'] / (512.5 * 0.65 * 100.0 * v * v):.6f}</td></tr>"
-        for v, L in zip(i["sweep_speed_m_s"], data["speed_sweep"]))
+        for v, L in zip(i["sweep_speed_m_s"], data["speed_sweep"], strict=True))
     depth_rows = "".join(
         f"<tr><td>{h:.0f}</td><td>{L['force_N'] / 1e3:.3f}</td><td>{L['moment_seabed_Nm'] / 1e3:.1f}</td>"
         f"<td>{L['lever_above_seabed_m'] / h:.6f}</td></tr>"
-        for h, L in zip(i["sweep_depth_m"], data["depth_sweep"]))
-    sm, st = data["summary"], data["by_step"]
+        for h, L in zip(i["sweep_depth_m"], data["depth_sweep"], strict=True))
     # Figure: the four reference profiles V(s), depth downward.
-    import math
-
     def px(v, depth):
         return 80 + 400 * v, 20 + 2.0 * depth
     curves = {
@@ -220,7 +290,6 @@ def render(data):
               f'<line x1="80" y1="20" x2="80" y2="220" stroke="currentColor"/>{lines}'
               f'<text x="70" y="15" text-anchor="end">0 m</text><text x="70" y="224" text-anchor="end">100 m</text>'
               f'<text x="80" y="240">V = 0</text><text x="460" y="240">V = 1 m/s</text></svg>')
-    del math
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -244,7 +313,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <tr><td>Member diameter D</td><td>{i['diameter_m']:.3f}</td><td>m</td><td>[H] #5003 reference case</td></tr>
 <tr><td>Surface current V<sub>s</sub></td><td>{i['surface_speed_m_s']:.2f}</td><td>m/s</td><td>[H] #5003 reference case</td></tr>
 <tr><td>Water depth d</td><td>{i['water_depth_m']:.0f}</td><td>m</td><td>[H] #5003 reference case</td></tr>
-<tr><td>Sea water density</td><td>1025</td><td>kg/m³</td><td>[S] register <code>fluid.seawater_density</code>, module design value, to verify</td></tr>
+<tr><td>Sea water density</td><td>{RHO_SEAWATER:g}</td><td>kg/m³</td><td>[S] register <code>fluid.seawater_density</code>, module design value, {esc(density.clause_status)}</td></tr>
 <tr><td>Kinematic viscosity</td><td>1.19e-6</td><td>m²/s</td><td>[R] DNV-RP-C205 (Oct. 2010) App. F, Table F-1, 15 °C, confirmed</td></tr>
 <tr><td>Cd smooth; rough (DNV)</td><td>{data['register_cd']['dnv.cd.steady_smooth']:.2f}; {data['register_cd']['dnv.cd.steady_rough']:.2f}</td><td>-</td><td>[R] DNV-RP-C205 Sec. 6.7.1.5, confirmed</td></tr>
 <tr><td>Cd smooth (API RP 2A-WSD; ISO 19902)</td><td>{data['register_cd']['api2a.cd.smooth']:.2f}; {data['register_cd']['iso19902.cd.smooth']:.2f}</td><td>-</td><td>[R] register, clause status to verify</td></tr>
@@ -265,22 +334,22 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_current_loads_module_report.py</code> asserts the slab, power-law and wind-current values from the closed forms written out in section 5, compares the sum integrals with the closed form and an independent quadrature to 1e-7 (finding F7), checks F ∝ V² over the speed sweep and the 9/16 d lever of the power law over the depth sweep, rebuilds the report byte for byte and checks the manifest digests. <code>tests/current_loads/test_review_7986.py</code> pins the two fixes; <code>tests/current_loads/test_current_loads.py</code> holds the existing hand and register checks [T]. Comparators are closed-form hand calculation and an independent numerical integral; no measured or cross-solver comparison exists for this module.</p>
 <h2 id="s7">7. Results</h2>
-<table><thead><tr><th>Code</th><th>Profile</th><th>Surface</th><th>Cd</th><th>f at surface [N/m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever above seabed [m]</th><th>Clause status</th></tr></thead><tbody>{spread_rows}</tbody></table>
-<p class="caption">Table 4. Reference-case spread from <code>reference_spread()</code>. The API RP 2SK row has no Cd in the register and gives no load. The component-only rows are left out of the spread summary.</p>
+<table><thead><tr><th>Code</th><th>Profile</th><th>Surface</th><th>Cd</th><th>f at surface [N/m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever above seabed [m]</th><th>Profile and Cd clause status</th></tr></thead><tbody>{spread_rows}</tbody></table>
+<p class="caption">Table 4. Reference-case spread from <code>reference_spread()</code>. All calculated loads assume a sea water density of {RHO_SEAWATER:g} kg/m³ ({esc(density.clause_status)}) [R]. The API RP 2SK row has no Cd in the register and gives no load. The component-only rows are left out of the spread summary.</p>
 <figure>{figure}<figcaption>Figure 1. The four reference profile rules at V<sub>s</sub> = 1 m/s, d = 100 m, depth downward [S].</figcaption></figure>
 <table><thead><tr><th>Surface speed [m/s]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>F / (k V² d) [-]</th></tr></thead><tbody>{speed_rows}</tbody></table>
 <p class="caption">Table 5. Speed sweep, slab profile, Cd = 0.65, d = 100 m. The last column is 1 when F = k V² d holds.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever / d [-]</th></tr></thead><tbody>{depth_rows}</tbody></table>
 <p class="caption">Table 6. Water-depth sweep, 1/7 power law, V<sub>s</sub> = 1 m/s, Cd = 0.65. The lever is (9/7)/(16/7) d = 0.5625 d at every depth [H].</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables show rounded values. <a href="results.json">results.json</a> stores the tidal-plus-wind sum to 12 significant figures and preserves the other API outputs at full precision.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>SumProfile</code> split its quadrature only at the depths of direct <code>TabulatedProfile</code> components. A sum that contained a sum integrated across the inner kink: for slab 0.5 m/s plus linear shear 0.5 m/s to 30 m in 100 m water, I<sub>0</sub> came out 35.000005 against the hand value 35 m³/s². Kink depths are now collected through nested sums [S, T].</li>
 <li><b>F2, fixed.</b> <code>spread_summary</code> divided by the smallest force; at zero current it raised ZeroDivisionError. It now raises ValueError naming the zero load [S, T].</li>
 <li><b>F3, open.</b> The reference case is at Re = {re_chk['reynolds']:.0f} with ν = 1.19e-6 m²/s, below the Re &gt; 1e6 range of the DNV-RP-C205 Sec. 6.7.1.5 coefficients. The module warns but still applies them; a sub-critical Cd for D = 1 m at 1 m/s is not established in the register [S, R].</li>
-<li><b>F4, open.</b> The API RP 2A-WSD and ISO 19902 drag coefficients and the sea water density are register entries marked "to verify"; results built on them carry that status in Table 4 [R].</li>
+<li><b>F4, open.</b> Table 4 reports the status of the profile and Cd clauses only. The register marks the API RP 2A-WSD and ISO 19902 drag coefficients "to verify". The shared sea water density is also "{esc(density.clause_status)}", even for DNV rows marked "confirmed" [R].</li>
 <li><b>F5, open.</b> <code>SumProfile</code> does not check that its components are profiles; a number raises AttributeError instead of ValueError [S].</li>
-<li><b>F6, open.</b> <code>member_load</code> with a surface speed near 1e154 m/s or above overflows inside the power-law integral and raises OverflowError, while <code>drag_per_metre</code> raises ValueError for the same case [S].</li>
+<li><b>F6, open.</b> For the 1/7 power law in 100 m of water with D = 1 m and Cd = 0.65, <code>member_load</code> at 1e154 m/s returns infinite force and NaN moments. Squaring the surface speed at 1.4e154 m/s raises OverflowError. <code>drag_per_metre</code> raises ValueError at both speeds [S, T].</li>
 <li><b>F7, open.</b> <code>SumProfile</code> integrates with fixed Gauss-Legendre panels. A power-law component has an unbounded derivative of V² at the seabed, so the sum in section 5 is {(s['I0'] / 93.87289266501063 - 1):.1e} above the closed-form I<sub>0</sub>; the module comment states the panels keep the seabed end accurate, which holds to about 1e-7, not to the 1e-12 of the other profiles [S, T].</li>
 <li>NOT_EVALUATED: wave and current combination, current stretching to the wave surface, blockage and shielding, inclined members, marine growth thickness, VIV and drag amplification, current direction variation and any code acceptance check.</li>
 </ul>
@@ -294,8 +363,10 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p><a href="results.json">Results</a> include the tidal-plus-wind sum to 12 significant figures. See the <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Future checks should cover overflow across profile types and compare seabed integration errors as the quadrature panels are refined.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
