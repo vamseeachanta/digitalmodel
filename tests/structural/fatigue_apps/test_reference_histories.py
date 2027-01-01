@@ -666,3 +666,60 @@ def test_malformed_history_record(tmp_path, record):
 def test_blank_condition_path(tmp_path):
     with pytest.raises(ValueError, match="path"):
         _processor(tmp_path).load_fatigue_conditions(" ")
+
+
+@pytest.mark.parametrize("headings", ["occurrence_pct, Occurrence (%)", "Occurrence (%),occurrence_pct "])
+def test_conflicting_occurrence_aliases(tmp_path, monkeypatch, headings):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    header = "Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),"
+    path.write_text(f"{header}{headings}\n7,10,90,0.5,2.7,90,0,100\n", encoding="utf-8")
+    proc = _processor(tmp_path)
+    with pytest.raises(ValueError, match="unique.*occurrence_pct"):
+        proc.load_fatigue_conditions(path)
+    with pytest.raises(ValueError, match="unique.*occurrence_pct"):
+        strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+    path.write_text(f"{header} Occurrence (%) \n7,10,90,0.5,2.7,90,100\n", encoding="utf-8")
+    assert proc.load_fatigue_conditions(path) == [CONDITION]
+
+
+def test_reference_wave_height_before_scaling(tmp_path):
+    proc = _processor(tmp_path)
+    path = tmp_path / "conditions.csv"
+    header = "Row,Wind Speed (m/s),Wind Dir (°),hs,Tp (s),Wave Dir (°),Occurrence (%)"
+    _csv(tmp_path / CONFIG / "wind_090deg/Strut2.csv", [0, 1, 2], [0, 200, 0])
+    _csv(tmp_path / CONFIG / "wave_090deg_Tp270cs/Strut2.csv", [0, 1, 2], [0, 180, 0])
+    path.write_text(f"{header}\n7,10,90,-0.5,2.7,90,100\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="hs"):
+        proc.load_fatigue_conditions(path)
+
+    path.write_text(f"{header}\n7,10,90,0.5,2.7,90,100\n", encoding="utf-8")
+    case, = proc.load_fatigue_conditions(path)
+    result = proc.process_fatigue_condition(CONFIG, case, np.int32(2))
+    # Both scale factors are one. One cycle over two seconds at 100 MPa per 400 kN.
+    peak = 200 + 180
+    annual = 365.25 * 86400 / 2 * (peak * 100 / 400) ** 3 / 10**12
+    assert result.max_tension == pytest.approx(peak)
+    assert result.annual_damage == pytest.approx(annual)
+    assert result.fatigue_life_years == pytest.approx(1 / annual)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("hs", -0.5), ("wind_speed", -1), ("tp", 0), ("occurrence", 101),
+    ("id", np.timedelta64(2, "s")), ("id", 1.5), ("wind_speed", np.bool_(True)),
+    ("hs", np.ma.masked), ("tp", np.nan), ("wave_dir", None), ("wind_dir", 1j),
+    ("wave_dir", np.datetime64("2026-01-01")), ("occurrence", "bad"), ("occurrence", True),
+])
+def test_reference_direct_condition_domain(tmp_path, field, value):
+    proc = _processor(tmp_path)
+    with pytest.raises((TypeError, ValueError), match=field):
+        proc.process_fatigue_condition(CONFIG, replace(CONDITION, **{field: value}), 2)
+
+
+@pytest.mark.parametrize("arguments", [{"config_name": " "}, {"strut_num": np.timedelta64(2, "s")}])
+def test_reference_arguments_before_lookup(tmp_path, arguments):
+    inputs = dict(config_name=CONFIG, condition=CONDITION, strut_num=2)
+    with pytest.raises((TypeError, ValueError), match=next(iter(arguments))):
+        _processor(tmp_path).process_fatigue_condition(**(inputs | arguments))

@@ -44,16 +44,25 @@ def _validate_condition(condition):
 
 
 def condition_rows(path):
-    """Read a CSV path with seven finite numeric columns and integer condition IDs."""
+    """Read a nonblank CSV path with seven finite fields and integer IDs.
+
+    Each field must have exactly one heading across both spellings, ignoring
+    surrounding whitespace.
+    """
     columns = {
         "condition_id": "Row", "wind_speed": "Wind Speed (m/s)", "wind_direction": "Wind Dir (°)",
         "hs": "Hs (m)", "tp": "Tp (s)", "wave_direction": "Wave Dir (°)",
         "occurrence_pct": "Occurrence (%)",
     }
-    frame = read_unique_csv(path).rename(columns={v: k for k, v in columns.items()})
+    frame = read_unique_csv(path)
+    frame.columns = frame.columns.str.strip()
+    frame.rename(columns={v: k for k, v in columns.items()}, inplace=True)
     missing = columns.keys() - set(frame.columns)
-    if missing or frame.columns.has_duplicates:
-        raise ValueError(f"Expected unique fatigue condition columns, missing {sorted(missing)}")
+    if frame.columns.has_duplicates:
+        repeated = frame.columns[frame.columns.duplicated()].tolist()
+        raise ValueError(f"Expected unique fatigue condition columns, repeated {repeated}")
+    if missing:
+        raise ValueError(f"Missing fatigue condition columns: {sorted(missing)}")
     values = finite_values("fatigue conditions", frame[list(columns)].to_numpy())
     if not len(values):
         raise ValueError("Expected finite fatigue conditions")

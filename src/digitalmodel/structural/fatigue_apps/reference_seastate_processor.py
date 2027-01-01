@@ -23,7 +23,7 @@ import logging
 from datetime import datetime
 
 from digitalmodel.structural.fatigue_apps._reference_inputs import (
-    condition_rows, elapsed_seconds, time_column,
+    _validate_condition, condition_rows, elapsed_seconds, time_column,
 )
 import json
 from decimal import Decimal, InvalidOperation
@@ -35,7 +35,7 @@ from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 # Import existing modules
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
-from digitalmodel.common.validate import finite_values, non_negative_values, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
 logger = logging.getLogger(__name__)
 
@@ -260,17 +260,15 @@ class ReferenceSeaStateProcessor:
         logger.info(f"S-N Curve: {sn_curve.name}, SCF: {scf}")
     
     def load_fatigue_conditions(self, conditions_file: Optional[str] = None) -> List[FatigueCondition]:
-        """
-        Load fatigue conditions from CSV file
-        
-        Args:
-            conditions_file: Path to conditions CSV (optional)
-            
-        Returns:
-            List of fatigue conditions
+        """Read a nonblank CSV path or use sample conditions when omitted.
+
+        Rows require an integer ID and the same physical inputs as
+        process_fatigue_condition.
         """
         if conditions_file is not None:
             conditions = [FatigueCondition(*row) for row in condition_rows(conditions_file)]
+            for condition in conditions:
+                _validate_condition(condition)
             logger.info(f"Loaded {len(conditions)} fatigue conditions from {conditions_file}")
             return conditions
         else:
@@ -406,17 +404,22 @@ class ReferenceSeaStateProcessor:
                                  config_name: str,
                                  condition: FatigueCondition,
                                  strut_num: int) -> Optional[FatigueResult]:
+        """Scale one condition for a nonblank configuration and positive integer strut.
+
+        Require an integer ID, finite directions, nonnegative wind speed and
+        wave height, positive period for waves (otherwise nonnegative) and
+        occurrence in [0, 100] percent. Missing or flat histories return None.
         """
-        Process a single fatigue condition for one strut
-        
-        Args:
-            config_name: Configuration name
-            condition: Fatigue condition
-            strut_num: Strut number
-            
-        Returns:
-            FatigueResult or None if processing fails
-        """
+        if not isinstance(config_name, str) or not config_name.strip() or "\0" in config_name:
+            raise ValueError("Expected a nonblank config_name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
+        _validate_condition(condition)
+        finite("condition id", condition.id)
+        if not isinstance(condition.id, Integral):
+            raise ValueError("condition id must be an integer")
+
         # Calculate scaling factors
         wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
         wave_scale = condition.hs / self.base_hs

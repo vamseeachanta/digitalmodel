@@ -216,6 +216,12 @@ values in an existing one.
 The reference and strut readers also accept the header
 `condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct`.
 Both formats require an integer identifier and finite numeric fields.
+The readers trim surrounding whitespace before matching headings. Supply
+each field once. For example, `occurrence_pct` and `Occurrence (%)` name the
+same field. The reference processor checks CSV rows and directly supplied
+conditions before scaling. Wind speed and wave height must be nonnegative.
+Period must be positive for nonzero waves and otherwise nonnegative.
+Directions must be finite and occurrence must be in [0, 100] percent.
 
 ```csv
 Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)
