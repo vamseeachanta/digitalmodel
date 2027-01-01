@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Review the corroded_pipe adapter and work it by hand on a 508 x 12.7 mm pipe with one defect 5.08 mm deep (d/t 0.4) and 254 mm long (z = 10), SMYS 358.5 MPa, SMTS 455 MPa, design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity 17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t 0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change.",
+    "change": "Review the corroded_pipe adapter and work it by hand on a 508 x 12.7 mm pipe with one defect 5.08 mm deep (d/t 0.4) and 254 mm long (z = 10), SMYS 358.5 MPa, SMTS 455 MPa, design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity 17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t 0.82 and MAOP 5 MPa both B31G verdicts are withheld (limit 0.80). No defect found; no code change.",
     "date": "2026-12-28",
     "revision": "K"
   },
@@ -68,5 +68,20 @@
     "change": "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged.",
     "date": "2026-12-29",
     "revision": "N"
+  },
+  {
+    "change": "Separate API tension ratios from E301 stresses when comparing fatigue results. Record Morison shears and their ratios to 13 significant digits for reproducible reports.",
+    "date": "2026-12-29",
+    "revision": "O"
+  },
+  {
+    "change": "Mark the 3 t minimum for the offshore dynamic factor and the constant R60 design factor from 50 t as assumed. The lift calculations are unchanged.",
+    "date": "2026-12-29",
+    "revision": "P"
+  },
+  {
+    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
+    "date": "2026-12-31",
+    "revision": "Q"
   }
 ]

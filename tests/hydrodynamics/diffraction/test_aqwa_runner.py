@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import yaml
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
@@ -814,8 +815,6 @@ def _two_body_spec_with_meshes(
 
     Mesh paths are relative to *root*, where the spec file is written.
     """
-    import yaml
-
     data = yaml.safe_load(fpso_turret_spec_path.read_text(encoding="utf-8"))
     data["bodies"][0]["vessel"]["geometry"]["mesh_file"] = mesh_a
     data["bodies"][1]["vessel"]["geometry"]["mesh_file"] = mesh_b
@@ -832,6 +831,78 @@ def _sample_gdf(fpso_turret_spec_path: Path) -> bytes:
 
 class TestAQWAMeshCopyCollisions5004:
     """Body meshes sharing a basename are all kept in the output directory."""
+
+    @pytest.mark.parametrize("source", ["loaded", "explicit", "in_memory"])
+    def test_suffix_preserves_source_yaml(self, tmp_path, ship_raos_spec_path, source):
+        data = yaml.safe_load(ship_raos_spec_path.read_bytes())
+        geometry = data["vessel"]["geometry"]
+        original_mesh = (ship_raos_spec_path.parent / geometry["mesh_file"]).read_bytes()
+        mesh = tmp_path / "hull.gdf"
+        mesh.write_bytes(original_mesh)
+        geometry["mesh_file"] = mesh.name
+        path = tmp_path / "source.yml"
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
+        original_yaml = path.read_bytes()
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / mesh.name).hardlink_to(mesh)
+        (out / "hull_2.gdf").hardlink_to(path)
+
+        spec = DiffractionSpec.model_validate(data) if source == "in_memory" else _load_spec(path)
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+        result = runner.run(spec, spec_path=None if source == "loaded" else path)
+
+        assert path.read_bytes() == original_yaml
+        assert mesh.read_bytes() == original_mesh
+        assert (out / "hull_2.gdf").samefile(path)
+        assert result.status == AQWARunStatus.DRY_RUN
+        assert result.error_message is None
+        # The hard-linked copy already holds the hull, so it is reused, not written.
+        assert result.mesh_files == [out / "hull.gdf"]
+        assert result.mesh_files[0].samefile(mesh)
+
+    def test_suffix_preserves_damping_lid(self, tmp_path, ship_raos_spec_path):
+        out = tmp_path / "out"
+        out.mkdir()
+        hull = tmp_path / "hull.gdf"
+        original_hull = _sample_gdf(ship_raos_spec_path)
+        hull.write_bytes(original_hull)
+        (out / hull.name).hardlink_to(hull)
+        lid = out / "hull_2.gdf"
+        original_lid = b"AQWA lid GDF\n1.0 9.81\n0 0\n1\n2 0 0\n3 0 0\n3 1 0\n2 1 0\n"
+        lid.write_bytes(original_lid)
+        data = yaml.safe_load(ship_raos_spec_path.read_bytes())
+        data["vessel"]["geometry"]["mesh_file"] = hull.name
+        data["damping_lid"] = {
+            "mesh_file": "out/hull_2.gdf", "aqwa_gap_m": 1.0, "damping_factor": 0.1,
+        }
+        path = tmp_path / "source.yml"
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+        result = runner.run(_load_spec(path), spec_path=path)
+
+        assert result.status == AQWARunStatus.DRY_RUN
+        assert "VLID" in result.input_file.read_text(encoding="utf-8")
+        assert lid.read_bytes() == original_lid
+        assert (out / hull.name).samefile(hull)
+        assert result.mesh_files == [out / "hull.gdf"]
+        assert result.mesh_files[0].read_bytes() == original_hull
+
+    def test_linked_copies_keep_distinct_meshes(self, fpso_turret_spec_path, tmp_path):
+        mesh = _sample_gdf(fpso_turret_spec_path)
+        (tmp_path / "a.gdf").write_bytes(mesh)
+        (tmp_path / "b.gdf").write_bytes(mesh + b"\n")
+        spec, path = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "a.gdf", "b.gdf"
+        )
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "a.gdf").write_bytes(b"old mesh")
+        (out / "b.gdf").hardlink_to(out / "a.gdf")
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+        result = runner.run(spec, spec_path=path)
+        assert [p.read_bytes() for p in result.mesh_files] == [mesh, mesh + b"\n"]
 
     def test_same_basename_different_folders_keeps_both(
         self, fpso_turret_spec_path, tmp_path
@@ -923,3 +994,30 @@ class TestAQWAMeshCopyCollisions5004:
         assert len(warnings) == 1
         assert "mesh_2.gdf" in warnings[0]
         assert "Turret" in warnings[0]
+
+    def test_occupied_case_variant_suffix_protects_original_hull(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        hulls = [box, box.replace(b"-1.000000", b"-2.000000")]
+        assert hulls[0] != hulls[1]
+        sources = [tmp_path / "one/a.gdf", tmp_path / "two/A.gdf"]
+        for source, hull in zip(sources, hulls):
+            source.parent.mkdir()
+            source.write_bytes(hull)
+        spec, _ = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "one/a.gdf", "two/A.gdf"
+        )
+        out = tmp_path / "out"
+        out.mkdir()
+        link = out / "A_2.gdf"
+        link.hardlink_to(sources[0])
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+
+        for _ in range(2):
+            copies = runner._copy_mesh_files(spec, out, spec_dir=tmp_path)
+            assert [path.read_bytes() for path in sources] == hulls
+            assert link.samefile(sources[0])
+            assert copies == [out / "a.gdf", out / "A_3.gdf"]
+            assert [path.read_bytes() for path in copies] == hulls
+            assert runner._validate_mesh_references(spec, out, spec_dir=tmp_path) == []

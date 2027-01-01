@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import List, Optional
 
@@ -33,12 +33,18 @@ from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 logger = logging.getLogger(__name__)
 
 
-def _validate_grid_inputs(geometry, material, codes, safety_class, **steps):
-    """Reject incomplete comparisons before computing grid bounds or traces."""
+def _validated_pipe(geometry, material):
+    """Reapply constructor checks to mutable pipe data at the point of use."""
     if not isinstance(geometry, PipeGeometry):
         raise ValueError("geometry must be a PipeGeometry")
     if not isinstance(material, PipeMaterial):
         raise ValueError("material must be a PipeMaterial")
+    return replace(geometry), replace(material)
+
+
+def _validate_grid_inputs(geometry, material, codes, safety_class, **steps):
+    """Reject incomplete comparisons before computing grid bounds or traces."""
+    pipe = _validated_pipe(geometry, material)
     if not isinstance(safety_class, SafetyClass):
         raise ValueError("safety_class must be a SafetyClass")
     if not isinstance(codes, Collection) or len(codes) == 0:
@@ -54,6 +60,7 @@ def _validate_grid_inputs(geometry, material, codes, safety_class, **steps):
             raise ValueError(f"{name} must be a positive integer") from exc
         if not isinstance(count, (int, np.integer)):
             raise ValueError(f"{name} must be a positive integer")
+    return pipe
 
 
 @dataclass
@@ -92,7 +99,7 @@ class MTLookupGenerator:
             util_{code}, allowable_{code}.
         """
         cfg = self.config
-        _validate_grid_inputs(
+        geometry, material = _validate_grid_inputs(
             cfg.geometry, cfg.material, cfg.codes, cfg.safety_class,
             n_moment_steps=cfg.n_moment_steps, n_tension_steps=cfg.n_tension_steps,
         )
@@ -105,8 +112,8 @@ class MTLookupGenerator:
         max_S_p = 0.0
         for code in cfg.codes:
             strategy = CODE_REGISTRY[code]()
-            M_p = strategy.compute_plastic_moment(cfg.geometry, cfg.material)
-            S_p = strategy.compute_plastic_tension(cfg.geometry, cfg.material)
+            M_p = strategy.compute_plastic_moment(geometry, material)
+            S_p = strategy.compute_plastic_tension(geometry, material)
             max_M_p = max(max_M_p, M_p)
             max_S_p = max(max_S_p, S_p)
 
@@ -135,8 +142,8 @@ class MTLookupGenerator:
 
                 for code in cfg.codes:
                     analyzer = WallThicknessAnalyzer(
-                        geometry=cfg.geometry,
-                        material=cfg.material,
+                        geometry=geometry,
+                        material=material,
                         loads=loads,
                         factors=factors,
                         code=code,
@@ -172,6 +179,6 @@ class MTLookupGenerator:
         df = self.generate()
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(path, index=False, float_format="%.6f")
+        df.to_csv(path, index=False)
         logger.info("Lookup CSV written to %s", output_path)
         return str(path)

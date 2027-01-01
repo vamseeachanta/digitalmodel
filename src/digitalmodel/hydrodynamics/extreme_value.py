@@ -29,11 +29,35 @@ MLEs can be unstable, especially below 15 maxima. The KS statistic is descriptiv
 against the fitted CDF, not a calibrated significance test. IFORM's alpha is a
 per-sea-state marginal exceedance probability, not total probability outside
 the contour. These calculations do not qualify a site's design conditions.
+
+Degenerate GEV fits (issue #9766), derived here from the S2 density
+f = t**(-1/xi - 1) * exp(-t**(-1/xi)) / scale, t = 1 + xi * (x - loc) / scale:
+
+- Lower-endpoint ridge (xi > 0). Hold xi, put loc on the sample minimum,
+  held exactly by k values, and let scale tend to zero. Each of the k values
+  contributes -log(scale) - 1; each of the other n - k values contributes
+  (1/xi) * log(scale) + O(1). The log-likelihood is therefore
+  log(scale) * ((n - k) / xi - k) + O(1), which grows without bound when
+  xi > (n - k) / k. A fit with such a shape is not a likelihood maximum: a
+  higher likelihood exists next to the degenerate limit. Tied minima (for
+  example rounded values) lower the threshold from n - 1 (k = 1) into the
+  range the optimizer searches. ``fit_gev`` refuses a fit with
+  xi > (n - k) / k. Near-tied minima keep the likelihood bounded but can
+  still pull the fit onto a large shape set by the tie spacing; such fits
+  have shown xi >= 1 and carry the warning below.
+- xi >= 1: the mean of the fitted GEV is infinite, because the upper tail of
+  the density decays as x**(-1/xi - 1). ``fit_gev`` returns such a fit with a
+  warning in ``GEVFit.warnings``.
+- xi <= -1: the exponent -1/xi - 1 is zero or positive, so the density does
+  not vanish at the upper endpoint loc - scale/xi. For xi < -1 it is
+  unbounded there, so placing the endpoint on the sample maximum makes the
+  likelihood unbounded; the fit is not a regular likelihood maximum.
+  ``fit_gev`` returns it with a warning.
 """
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 import numpy as np
@@ -78,6 +102,7 @@ class GEVFit:
     xi: float
     n: int
     ks_statistic: float
+    warnings: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         _scalar(self.loc, "location")
@@ -89,6 +114,10 @@ class GEVFit:
         ks = _scalar(self.ks_statistic, "KS statistic")
         if not 0 <= ks <= 1:
             raise ValueError("KS statistic must be between zero and one")
+        if not isinstance(self.warnings, tuple) or not all(
+            isinstance(item, str) for item in self.warnings
+        ):
+            raise ValueError("warnings must be a tuple of strings")
 
 
 def fit_gev(annual_maxima: Sequence[float] | np.ndarray) -> GEVFit:
@@ -107,8 +136,35 @@ def fit_gev(annual_maxima: Sequence[float] | np.ndarray) -> GEVFit:
         x = data.max() if c > 0 else data.min()
         if Fraction(c) * (Fraction(x) - Fraction(loc)) > Fraction(scale):
             raise ValueError("annual maxima lie outside the fitted GEV support")
+    xi = float(-c)
+    if xi > 0:
+        # Lower-endpoint ridge; derivation in the module docstring (#9766).
+        n, k = data.size, int(np.count_nonzero(data == data.min()))
+        if xi > (n - k) / k:
+            raise ValueError(
+                f"GEV fit lies on the lower-endpoint likelihood ridge: {k} of {n} "
+                f"annual maxima equal the minimum and xi = {xi:.6g} exceeds "
+                f"(n - k) / k = {(n - k) / k:.6g}, so the likelihood is unbounded "
+                "at this shape; tied minima (for example rounded values) set "
+                "this fit, not the sample"
+            )
+    notes: list[str] = []
+    if xi >= 1:
+        notes.append(
+            f"fitted shape xi = {xi:.6g} >= 1: the fitted GEV has an infinite mean, "
+            "and return levels grow very fast with return period; tied or "
+            "near-tied minima (for example rounded values) can produce such a fit"
+        )
+    if xi <= -1:
+        notes.append(
+            f"fitted shape xi = {xi:.6g} <= -1: the density does not vanish at the "
+            "upper endpoint, and for xi < -1 the likelihood is unbounded there, so "
+            "the fit is not a regular likelihood maximum"
+        )
     ks = kstest(data, "genextreme", args=(c, loc, scale)).statistic
-    return GEVFit(float(loc), float(scale), float(-c), int(data.size), float(ks))
+    return GEVFit(
+        float(loc), float(scale), xi, int(data.size), float(ks), tuple(notes)
+    )
 
 
 def gev_return_level(fit: GEVFit, return_period_years: float) -> float:

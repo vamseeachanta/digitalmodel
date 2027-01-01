@@ -62,14 +62,15 @@ def _processor(tmp_path, damages):
 @pytest.mark.parametrize("method", ["process_configuration", "process_configuration_with_sea_states"])
 def test_strut_life_is_inverse_of_summed_damage(tmp_path, method):
     proc = _processor(tmp_path, [0.01, 0.01])
-    _, summary = getattr(proc, method)("cfg", [1], [SimpleNamespace(id=1), SimpleNamespace(id=2)], False)
+    cases = [SimpleNamespace(id=i, occurrence=50) for i in (1, 2)]
+    _, summary = getattr(proc, method)("cfg", [1], cases, False)
     assert summary["min_fatigue_life"] == pytest.approx(50.0)
     assert summary["strut_lives"]["Strut1"] == pytest.approx(50.0)
 
 
 def test_strut_with_no_damage_has_infinite_life(tmp_path):
     proc = _processor(tmp_path, [0.0, 0.02])
-    _, summary = proc.process_configuration("cfg", [1, 2], [SimpleNamespace(id=1)], False)
+    _, summary = proc.process_configuration("cfg", [1, 2], [SimpleNamespace(id=1, occurrence=100)], False)
     assert summary["strut_lives"]["Strut1"] == float("inf")
     assert summary["critical_strut"] == "Strut2"
     assert summary["min_fatigue_life"] == pytest.approx(50.0)

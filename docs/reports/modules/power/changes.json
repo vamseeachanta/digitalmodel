@@ -98,5 +98,25 @@
     "change": "Adds datacenter/critical_power_capacity: public API inventory, an N+1 screen of four 500 kW modules derated 0.8 worked by hand (one lost leaves 1200 kW: 1200 kW carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at 900 kW, 10.372 h a year). No defect found; no published value change.",
     "date": "2026-12-29",
     "revision": "T"
+  },
+  {
+    "change": "F20 and F22 fixed. Commissioning rejects duplicate results and checks prerequisite order. Each battery respects its rating and shares the controller limit. The 30 kW asset now supplies 30 kW instead of 50 kW. Relay grading includes ideal instantaneous operation. GOOSE checks integer identifiers and dataset references.",
+    "date": "2026-12-29",
+    "revision": "U"
+  },
+  {
+    "change": "Adds npv, irr and payback_year of datacenter/campus_economics: public API inventory and the flows -100, 60, 60 (USD million) worked by hand (mid-year NPV at 10 % 3.939928, IRR 0.130662 from 60 x^2 + 60 x - 100 = 0, payback 2.667 years). Records F26 (open): payback_year gives None, not 0, when cumulative cash is never negative. No module change; no published value change.",
+    "date": "2026-12-30",
+    "revision": "V"
+  },
+  {
+    "change": "Adds cash_flows and breakeven_revenue of datacenter/campus_economics worked by hand for one synthetic 10 MW block: facility 100 and IT 50 USD million, revenue 40, power 4.38 and other cost 5 a year over a 2-year IT life; tax -17.6, -9.4, 5.224 and 4.024 with 85 % expensed and the rest over 5 years, the open part taken in the last year; break-even revenue at 10 % 10.206476 USD million per MW a year from the linear closed form. No module change; no published value change.",
+    "date": "2027-01-01",
+    "revision": "W"
+  },
+  {
+    "change": "Adds sensitivity and the delay and later-generation paths of cash_flows of datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late (IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid one-year IT life makes sensitivity refuse the whole case. No module change; no published value change.",
+    "date": "2027-01-01",
+    "revision": "X"
   }
 ]
