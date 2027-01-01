@@ -1,0 +1,1 @@
+- Reject duplicate fender columns, roll linearisation at or above 45° and oversized riser templates. Correct the barge damping citation, fender assumptions, time-series guidance and GEBCO depth interpretation.
