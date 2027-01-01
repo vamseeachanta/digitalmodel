@@ -513,16 +513,16 @@ cases:
     z = mu + sigma (y^(-xi) - 1)/xi with y = -ln(0.99) = 0.01005034:
     4.00502872 + 0.7748819049 (0.01005034^(-0.091528504) - 1)/0.091528504 = 8.437433253 m.
 
-- id: extreme-gev-fit-three-maxima-accepted
+- id: extreme-gev-fit-three-maxima-ridge
   function: digitalmodel.hydrodynamics.extreme_value:fit_gev
   call: digitalmodel.hydrodynamics.extreme_value:fit_gev
   args: [[3.0, 4.0, 6.0]]
-  outputs: {n: n}
-  expected: {n: 3}
-  tolerance: {abs: 0}
-  units: {n: "-"}
-  source: {type: hand_calculation, ref: "the documented minimum of three annual maxima"}
-  hand_calculation: "n = 3 is exactly the limit, so it is fitted, not refused; only the count is scored (a three-point MLE is unstable)."
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "fit_gev lower-endpoint likelihood ridge"}
+  hand_calculation: >-
+    With n = 3 and one minimum, the ridge threshold is (3 - 1) / 1 = 2.
+    The fitted xi exceeds this threshold, so fit_gev rejects the unbounded likelihood.
 
 - id: extreme-gev-fit-two-maxima
   function: digitalmodel.hydrodynamics.extreme_value:fit_gev
