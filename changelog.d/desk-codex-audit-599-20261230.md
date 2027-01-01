@@ -1,0 +1,1 @@
+- Plate self-weight keeps the full density and gravity product. Wall reports reject duplicate result and input columns and check individual utilisations. The wall quickcheck verifies cached schedules and minima. Sling, rainflow and solver comparisons reject invalid counts, indices and result data.

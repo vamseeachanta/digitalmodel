@@ -13,6 +13,7 @@ import math
 import re
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.wind import benchmarks as bm
 from digitalmodel.wind.sources import Register, load_register
 from digitalmodel.wind.vortex import scruton_number
@@ -232,28 +233,49 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
             writer.writerow({k: f"{v:.6g}" if isinstance(v, float) else v for k, v in row.items()})
 
 
+CROSSWIND = "benchmark-stack-crosswind"
+
+
+def destinations(page: Path, keys) -> list[Path]:
+    """The page, the CSV and figure of each case key, then the cross-wind CSV and figure."""
+    page = Path(page)
+    folder = page.parent / FIGURES
+    paths = [page]
+    for stem in [*(f"benchmark-{key.replace('_', '-')}" for key in keys), CROSSWIND]:
+        paths += [(folder / stem).with_suffix(".csv"), (folder / stem).with_suffix(".png")]
+    return paths
+
+
 def write(page: Path = PAGE) -> None:
+    """Rewrite the page and write the CSV files and figures (issue #2315).
+
+    ``page`` is the path (``str`` or ``os.PathLike``) of an existing page. Before
+    any file is written or the figure folder is made, the page and every output are
+    compared by resolved, case-folded name and, for existing files, by identity
+    (``validate_output_paths``); a collision raises ``ValueError``.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    page = Path(page)
     reg = load_register()
-    page.write_text(render(page.read_text(encoding="utf-8"), blocks(reg)), encoding="utf-8")
-    folder = page.parent / FIGURES
-    folder.mkdir(exist_ok=True)
     results = bm.run_all(reg)
-    for key, result in results.items():
-        target = folder / f"benchmark-{key.replace('_', '-')}"
-        _write_csv(target.with_suffix(".csv"), [dict(r) for r in result.table.rows])
+    paths = destinations(page, results)
+    validate_output_paths(*paths)
+    page.write_text(render(page.read_text(encoding="utf-8"), blocks(reg)), encoding="utf-8")
+    (page.parent / FIGURES).mkdir(exist_ok=True)
+    for k, (key, result) in enumerate(results.items()):
+        csv_path, png_path = paths[1 + 2 * k], paths[2 + 2 * k]
+        _write_csv(csv_path, [dict(r) for r in result.table.rows])
         if key == "ship":
-            _ship_figure(plt, result, reg, target.with_suffix(".png"))
+            _ship_figure(plt, result, reg, png_path)
         else:
-            _case_figure(plt, result, target.with_suffix(".png"))
+            _case_figure(plt, result, png_path)
     along = next(r for r in results["stack"].table.rows if r["basis"] == "EN 1991-1-4")["M_base_kNm"]
-    _write_csv(folder / "benchmark-stack-crosswind.csv", crosswind_sweep(reg))
-    _crosswind_figure(plt, reg, along, folder / "benchmark-stack-crosswind.png")
-
+    _write_csv(paths[-2], crosswind_sweep(reg))
+    _crosswind_figure(plt, reg, along, paths[-1])
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
