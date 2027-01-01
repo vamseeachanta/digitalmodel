@@ -1,1 +1,1 @@
-- Check lateral buckling at peak compression, correct pipe, pressure, flow, span and fatigue calculations, and reject invalid geometry and design inputs.
+- Check peak compression for lateral buckling and reject force changes that exceed available axial friction. Treat a null tension block as omitted. Correct pipe, pressure, flow, span and fatigue calculations and reject invalid geometry and design inputs.

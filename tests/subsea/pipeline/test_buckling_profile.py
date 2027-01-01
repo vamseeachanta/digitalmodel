@@ -70,6 +70,73 @@ def solve(pipe):
     return pipe["lateral_buckling"], df
 
 
+def test_cooling_interval_requires_interior_slip():
+    pipe = pipeline()
+    assert solve(pipe)[0]["lateral_buckling_check"] == "Pass"
+    pipe["crossection"][0]["temperature"] = {
+        "length_factor": [0, 0.5, 0.505, 0.51, 1],
+        "temperature": np.array([20, 20, 10, 20, 20], dtype=np.int32),
+    }
+    # Hand equilibrium: EA alpha * 10 = 72000 lbf change over 1000 in.
+    # Only 2 * 1000 = 2000 lbf can transfer across either half.
+    with pytest.raises(ValueError, match="axial friction"):
+        solve(pipe)
+    assert "lateral_buckling" not in pipe
+
+
+def test_friction_limit_includes_intersections_between_stations():
+    pipe = pipeline()
+    pipe["friction_force"]["axial"] = np.int32(2)
+    df = pd.DataFrame(dict(length=[0, 4, 6, 10],
+                           longitudinal_force_fully_restrained=[-7, -7, -11, -11]),
+                      dtype=np.int32)
+    profile = LateralBuckling()._force_profile
+    # At exactly 2 lbf/in the restrained line meets the right line at 5.25 in.
+    x, force, _, _ = profile({"pipeline": pipe}, df)
+    assert force[x == 5.25].tolist() == [-9.5]
+    # The sampled forces at 4 and 6 in remain -7 and -8 lbf, but the
+    # crossing at 5 in now needs 3 lbf/in from the 4 in station.
+    df.loc[2, "longitudinal_force_fully_restrained"] = -13
+    with pytest.raises(ValueError, match="axial friction"):
+        profile({"pipeline": pipe}, df)
+
+
+def test_null_tension_defaults_only_the_optional_block():
+    pipe = pipeline()
+    baseline, expected = solve(pipe)
+    for block in (None, {}):
+        pipe["tension"] = block
+        result, df = solve(pipe)
+        # No pressure or lay tension. EA alpha * 10 = 72000 lbf.
+        assert result == baseline
+        assert result["peak_compression_kip"] == pytest.approx(72)
+        assert result["lateral_buckling_check"] == "Pass"
+        pd.testing.assert_frame_equal(df, expected)
+    for key in ("lay_tension", "internal_pressure_at_lay"):
+        for bad in INVALID:
+            pipe["tension"] = {key: bad}
+            with pytest.raises((TypeError, ValueError), match=key):
+                solve(pipe)
+
+
+def test_restrained_force_requires_mapping_or_null_tension():
+    pipe = pipeline()
+    df = pd.DataFrame(dict(pressure_internal=[0], pressure_external=[0],
+                           differential_temperature=[10]), dtype=np.int32)
+    force = CommonBucklingCaculations().get_longitudinal_force_fully_restrained
+    for bad in (False, np.bool_(False), np.ma.masked, "", [], 0, "bad"):
+        pipe["tension"] = bad
+        with pytest.raises((TypeError, ValueError), match="tension"):
+            force({"pipeline": pipe}, df)
+    for bad in INVALID:
+        pipe["tension"] = {"unit": bad}
+        with pytest.raises(ValueError, match="unit"):
+            force({"pipeline": pipe}, df)
+    pipe["tension"] = None
+    force({"pipeline": pipe}, df)
+    assert df.longitudinal_force_fully_restrained.tolist() == [-72000]
+
+
 @pytest.mark.parametrize("start,end", [(-150, -150), (-150, 0), (0, -150), (-1, 0)])
 def test_expansion_refuses_end_compression(start, end):
     pipe = pipeline()
@@ -114,11 +181,15 @@ def test_buckling_uses_unique_distances():
 
 def test_depth_knots_survive_mesh_collision():
     pipe = pipeline()
+    # With fractional friction the adjacent stations lie on the same end
+    # line. Subtraction of their rounded forces must not imply extra slip.
+    pipe["friction_force"]["axial"] = 0.4
     # Even the nearest distinct station must keep its own value.
     nearby = math.nextafter(0.7, 0)
     pipe["water_depth"] = {"length_factor": [0, nearby, 0.7, 7 * 0.1, 1],
                            "depth": [0, 10, 20, 20, 0]}
-    _, df = solve(pipe)
+    result, df = solve(pipe)
+    assert result["peak_compression_kip"] == pytest.approx(40)  # 0.4 * 100000 lbf
     assert df.loc[df.length == nearby * 200000, "water_depth"].tolist() == [10]
     assert df.loc[df.length == 140000, "water_depth"].tolist() == [20]
     pipe["water_depth"]["depth"][3] = 30

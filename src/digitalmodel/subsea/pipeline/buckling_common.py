@@ -2,6 +2,7 @@
 
 # Standard library imports
 import math
+from collections.abc import Mapping
 
 # Third party imports
 from assetutilities.common.visualization.visualization_templates_matplotlib import (
@@ -14,7 +15,7 @@ from digitalmodel.common import validate as _v
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
-_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+_TENSION_FACTORS = {"lbf": 1.0, "kip": 1000.0}
 
 
 G_STANDARD = 9.80665  # m/s2
@@ -63,18 +64,20 @@ def contact_load(cfg):
 def get_tension(cfg, key):
     """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
 
-    Values are finite signed forces. An absent key defaults to zero. Without
-    a unit the force is in the units of pressure times area.
+    Read a finite signed lay_tension, start or end from a mapping. An absent
+    or null block and omitted forces default to zero. Units are lbf (default)
+    or kip.
     """
     if not isinstance(key, str) or key not in ("lay_tension", "start", "end"):
         raise ValueError("unknown tension key")
-    tension_cfg = cfg["pipeline"].get("tension") or {}
-    unit = tension_cfg.get("unit")
-    if unit not in _TENSION_FACTORS:
-        raise ValueError(
-            f"pipeline.tension.unit {unit!r} is not supported; use one of "
-            f"{[item for item in _TENSION_FACTORS if item]}"
-        )
+    tension_cfg = cfg["pipeline"].get("tension")
+    if tension_cfg is None:
+        return 0.0
+    if not isinstance(tension_cfg, Mapping):
+        raise ValueError("pipeline.tension must be a mapping or null")
+    unit = tension_cfg.get("unit", "lbf")
+    if not isinstance(unit, str) or unit not in _TENSION_FACTORS:
+        raise ValueError("pipeline.tension.unit must be lbf or kip")
     return _v.finite(key, tension_cfg.get(key, 0.0)) * _TENSION_FACTORS[unit]
 
 
@@ -207,8 +210,7 @@ class CommonBucklingCaculations:
         pressure less that at laying. Optional inputs in ``pipeline.tension``:
         ``lay_tension`` with its ``unit`` (kip, or the force unit of pressure
         times area when no unit is given) and ``internal_pressure_at_lay``. Both
-        default to zero, which gives the larger compression; F110 notes that
-        the internal pressure during installation is normally zero.
+        default to zero when omitted or when the entire block is null.
 
         Adds ``longitudinal_force_fully_restrained`` (S0) and
         ``true_wall_force_fully_restrained`` (stress times steel area).
@@ -224,8 +226,8 @@ class CommonBucklingCaculations:
         E = _v.positive("E", material["E"])
         alpha = _v.finite("ThermalExpansionCoefficient", material["ThermalExpansionCoefficient"])
         nu = _v.finite("Poissonsratio", material["Poissonsratio"])
-        tension_cfg = cfg["pipeline"].get("tension", {})
         lay_tension = get_tension(cfg, "lay_tension")
+        tension_cfg = cfg["pipeline"].get("tension") or {}
         pressure_at_lay = _v.finite("internal_pressure_at_lay", tension_cfg.get("internal_pressure_at_lay", 0))
         pi = _v.finite_values("pressure_internal", df.get("pressure_internal"))
         po = _v.finite_values("pressure_external", df.get("pressure_external"))

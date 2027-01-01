@@ -19,7 +19,7 @@ from digitalmodel.subsea.pipeline.buckling_common import (
     CommonBucklingCaculations,
     get_tension,
 )
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import within_limit, within_limit_each
 from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
@@ -68,6 +68,7 @@ class LateralBuckling:
         nonnegative. Pressures, elevation, material coefficients and lay tension
         are signed. End tensions must be nonnegative and compatible with
         outward expansion at both ends. All numeric inputs must be finite.
+        Profiles requiring interior slip are outside this expansion model.
         """
         pipe = cfg["pipeline"]
         pipe.pop("lateral_buckling", None)
@@ -183,7 +184,8 @@ class LateralBuckling:
         force from below. Where they meet above it the expansion zones overlap.
         Stations increase from zero. Restrained forces are signed. Axial
         resistance per length and imposed end tensions are nonnegative.
-        All inputs are finite. The envelope must reproduce both end loads.
+        All inputs are finite. The envelope must reproduce both end loads
+        and transfer no more than the available friction on each interval.
         """
         x = _v.non_negative_values("length", df.get("length"))
         key = "longitudinal_force_fully_restrained"
@@ -208,6 +210,15 @@ class LateralBuckling:
         force = np.maximum.reduce([left, middle, right])
         if force[0] != hot[0] or force[-1] != cold[-1]:
             raise ValueError("expansion cannot satisfy the prescribed start and end tensions")
+        # The envelope is linear between successive vertices, including
+        # crossings inside a mesh interval. Excess demand needs a slip-zone
+        # solution that the two end lines cannot provide.
+        available = friction * np.diff(stations)
+        # Adjacent representable stations can differ by a single rounding
+        # step in force. Account for rounding at each end before subtraction.
+        rounding = np.finfo(float).eps * np.abs(force)
+        if not within_limit_each(np.abs(np.diff(force)), available + rounding[:-1] + rounding[1:]).all():
+            raise ValueError("force change exceeds axial friction between stations")
         # First station leaving the hot line and last leaving the cold line.
         start = np.flatnonzero(~np.isclose(left, force, rtol=1e-12))
         end = np.flatnonzero(~np.isclose(right, force, rtol=1e-12))
