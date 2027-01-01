@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Wave alpha factor selection, DNV-OS-H101 (October 2011) Sec.4 B700 (#2769).
 
-Expected values are read from the public October 2011 PDF, Tables 4-1 to 4-3,
+Expected values are read from the public October 2011 PDF, Tables 4-1 to 4-5,
 and the worked example in Note 2 of B705; interpolated values are by hand.
 """
 
@@ -131,11 +131,47 @@ def test_long_operation_halted_under_b506_uses_b703_period():
 def test_monitoring_table_values(level, period, hs, expected, table):
     from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
 
-    record = wave_alpha_factor(period, hs, level, monitoring=True)
+    record = wave_alpha_factor(period, hs, level, monitoring=True, b710_confirmed=level == "A")
     assert record["value"] == pytest.approx(expected, rel=0, abs=1e-12)
     assert record["alpha_table"] == table
     assert record["dependencies"]["monitoring"] is True
     assert "D300" in record["alpha_clause"]
+
+
+def test_monitored_level_a_requires_confirmation_for_table_4_5():
+    """B709 and B710 at 12 h and 4 m put a 3.60 m forecast on opposite sides."""
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    fallback = wave_alpha_factor(np.int32(12), np.int32(4), "A", monitoring=True)
+    assert fallback["value"] == pytest.approx(0.87)
+    assert fallback["alpha_table"] == "Table 4-4"
+    assert fallback["dependencies"]["b710_confirmed"] is False
+    assert "B709" in fallback["alpha_clause"] and "B710" not in fallback["alpha_clause"]
+    assert wave_alpha_factor(**fallback["dependencies"]) == fallback
+
+    confirmed = wave_alpha_factor(12, 4, "A", monitoring=True, b710_confirmed=True)
+    assert confirmed["value"] == pytest.approx(0.95)
+    assert confirmed["alpha_table"] == "Table 4-5"
+    assert confirmed["dependencies"]["b710_confirmed"] is True
+    assert "B710" in confirmed["alpha_clause"]
+    assert wave_alpha_factor(**confirmed["dependencies"]) == confirmed
+    assert 4 * fallback["value"] < 3.60 < 4 * confirmed["value"]
+
+
+@pytest.mark.parametrize("level, monitoring", [("A", False), ("B", True), ("C", True)])
+def test_b710_confirmation_requires_monitored_level_a(level, monitoring):
+    with pytest.raises(ValueError, match="b710_confirmed"):
+        _alpha(12, 4, level, monitoring=monitoring, b710_confirmed=True)
+
+
+@pytest.mark.parametrize("bad", [
+    None, 1, np.int32(1), np.bool_(True), "True", np.nan, 1j, np.ma.masked,
+    np.full((3, 1), np.nan), np.timedelta64(1, "h"), np.datetime64("2026-01-01"),
+    datetime.timedelta(hours=1), datetime.datetime(2026, 1, 1),
+])
+def test_bad_b710_confirmation_is_refused(bad):
+    with pytest.raises(TypeError, match="b710_confirmed must be"):
+        _alpha(12, 4, "A", monitoring=True, b710_confirmed=bad)
 
 
 @pytest.mark.parametrize("period, hs, expected", [
@@ -158,15 +194,20 @@ def test_monitoring_above_24_hours_uses_the_forecast_table(level, table, expecte
     record = wave_alpha_factor(24.000001, 4.0, level, monitoring=True)
     assert record["value"] == pytest.approx(expected, rel=0, abs=1e-12)
     assert record["alpha_table"] == table
-    assert record == {**wave_alpha_factor(24.000001, 4.0, level),
-                      "alpha_clause": record["alpha_clause"],
-                      "dependencies": {**record["dependencies"], "monitoring": True}}
+    ordinary = wave_alpha_factor(24.000001, 4.0, level)
+    assert record == {**ordinary, "dependencies": {
+        **ordinary["dependencies"], "monitoring": True, "b710_confirmed": False}}
+    if level == "A":
+        confirmed = wave_alpha_factor(24.000001, 4.0, level, monitoring=True, b710_confirmed=True)
+        assert confirmed == {**record, "dependencies": {
+            **record["dependencies"], "b710_confirmed": True}}
 
 
 def test_monitoring_never_lowers_alpha_and_falls_with_period():
     periods, heights = (2, 4, 8, 12, 18, 24, 30, 48, 72), (1.0, 1.7, 3.0, 5.5, 8.0)
     for level in "ABC":
-        on = np.array([[_alpha(p, h, level, monitoring=True) for h in heights] for p in periods])
+        on = np.array([[_alpha(p, h, level, monitoring=True, b710_confirmed=level == "A")
+                        for h in heights] for p in periods])
         off = np.array([[_alpha(p, h, level) for h in heights] for p in periods])
         assert (on >= off).all()
         assert (np.diff(on, axis=0) <= 0).all() and (np.diff(on, axis=1) >= 0).all()

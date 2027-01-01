@@ -123,21 +123,29 @@ operation that can be halted as B506 requires may stay weather restricted,
 with T_POP from B703: forecast interval plus the time to reach the halted
 condition defined there. Design Hs of at least 1 m interpolates linearly between the 1,
 2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
-more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
-meteorologist at site) Table 4-3. With `monitoring=True` (the caller asserts
-forecasts calibrated by monitoring as D300 requires) a T_POP up to 24 h uses
-Table 4-4 (B709; levels B and C) or Table 4-5 (B710; level A), rows 4, 12 and
-24 h; above 24 h the level's table applies. The envelope does not yet pass
-`monitoring`. A binary float within rel 1e-9 of a row bound or limit counts as
-on it. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
+more) uses Table 4-1. Level B uses Table 4-2 for the highest forecast from
+at least two recognised, predefined sources (B707). For Table 4-3, selecting
+Level A asserts that the on-site meteorologist issued or verified the
+forecast (B708). Without that assurance, select C, or B if B707 applies.
+
+For T_POP through 24 h, `monitoring=True` asserts calibration under D300 and
+selects Table 4-4 (B709) by default, including for Level A. To use Table 4-5
+at Level A, the caller must also set `b710_confirmed=True` to confirm that
+the on-site meteorologist issued or verified the forecast. Presence alone
+leaves Table 4-4 in effect. Both tables have rows at 4, 12 and 24 h.
+Above 24 h the ordinary forecast rules apply, including B708 for Level A.
+The selector records `b710_confirmed` for monitored forecasts. The envelope
+leaves monitoring off. A binary float within rel 1e-9 of a row bound or limit
+counts as on it. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
 values was not checked, so that match is assumed.
 
 `operation_envelope` and `envelope_for_operations` call this selector when
 `planned_operation_period_h` and `design_hs_m` are both given (#6760);
 `forecast_level` defaults to C, Table 4-1, the lowest values. The selected
 alpha replaces the catalogue alpha of table B6 in every point.
-`alpha_source.status` is then `tabulated`, with the table, the three
-dependencies, the catalogue value it replaced and the DNV-ST-N001 status.
+`alpha_source.status` is then `tabulated`, with the table, the selection
+inputs including `monitoring=False`, the catalogue value it replaced and the
+DNV-ST-N001 status.
 `citation_sidecar.qualification` carries the designation, edition, alpha
 clause, alpha table and evidence reference of the selector. One selection
 input without the other, or `forecast_level` alone, raises `ValueError`;
