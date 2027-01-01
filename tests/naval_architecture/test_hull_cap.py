@@ -729,6 +729,26 @@ def test_ingest_refuses_connected_moonpool_before_writing(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="raised moonpool rim clears the deck rim's box; hole-aware cap is #2023",
+)
+def test_raised_moonpool_rim_is_not_capped_as_independent_lids():
+    # Counterexample from the second reader, round 7. Outer rim z 3.00-3.25 m,
+    # inner rim z 3.60-3.65 m: the boxes separate, so two lids are made,
+    # 40.012498 + 4.001250 = 44.013748 m2, against 36.011248 m2 of real deck.
+    outer = [(0, -2, 0), (10, -2, 0), (10, 2, 0), (0, 2, 0)]
+    inner = [(4, -1, 0), (6, -1, 0), (6, 1, 0), (4, 1, 0)]
+    faces = []
+    for i in range(4):
+        faces += _quad(outer[i - 1], inner[i - 1], inner[i], outer[i])
+        for rim, z0 in ((outer, 3), (inner, 3.5)):
+            a, b = rim[i - 1], rim[i]
+            faces += _quad(a, b, (*b[:2], z0 + b[0] / 40), (*a[:2], z0 + a[0] / 40))
+    with pytest.raises(CapTriangulationError):
+        cap_boundary_loops(np.asarray(faces, dtype=np.float32).tolist(), waterline_z=2)
+
+
 def test_disjoint_decks_accept_int32_without_area_overflow():
     left = np.asarray(lidless_box(400, 200, 30), dtype=np.int32)
     right = left + np.array([0, 300, 0], dtype=np.int32)

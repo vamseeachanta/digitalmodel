@@ -553,7 +553,11 @@ def cap_boundary_loops(
     waterline in metres, a Boolean opt-in and a nonnegative integer number of
     decimal places for edge matching. Independent caps require axis-aligned
     bounds separated by more than one matching step on at least one axis.
-    This can exclude disjoint openings with overlapping bounds.
+    This can exclude disjoint openings with overlapping bounds. Separated
+    bounds do not prove the lids are independent: a moonpool rim raised above
+    the deck rim's box is capped as two lids, and the deck lid crosses the
+    moonpool walls. Such hulls are unsupported until a hole-aware cap exists
+    (#2023).
 
     ``waterline_z`` is required, not optional. A capper that did not know where
     the water is could not enforce the one rule that keeps the reported
@@ -605,7 +609,8 @@ def cap_boundary_loops(
 
     # Float32 rounding can put a moonpool rim on both sides of the deck
     # plane. Every triangle stays within its rim's box, even on a sloping
-    # deck. Require separation before making any independent lids.
+    # deck, so overlapping boxes are refused. Separated boxes are necessary,
+    # not sufficient: a raised moonpool rim still passes (#2023).
     step = 10.0 ** -quantise
     for (lo, hi), (low, high) in combinations((loop.bbox for loop in loops), 2):
         if all(max(a, c) - min(b, d) <= step for a, b, c, d in zip(lo, hi, low, high)):
