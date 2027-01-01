@@ -1,0 +1,9 @@
+{
+  "name": "dtc_resistance",
+  "need": "Compare OpenFOAM v2606 DTCHull drag, drift and force components against the DTC tank test.",
+  "replaces": "Manual conversion of half-domain forces and selection of successive windows.",
+  "input": "Use --archive with TMPDIR set or --case pointing to a completed v2606 DTCHull case.",
+  "output": "Whole-model force diagnostics on stdout and an optional new PNG.",
+  "example": "python scripts/reusable/dtc_resistance.py --archive",
+  "minutes_saved_per_use": 0
+}
