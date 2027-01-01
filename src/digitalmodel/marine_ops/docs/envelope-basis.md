@@ -115,10 +115,10 @@ does not authenticate a project-specific alpha or standards citation.
 Issue #2769 acceptance and audit #2747, section 12 require alpha selection
 to account for planned operation period, design significant wave height and
 forecast level. `alpha_factor.wave_alpha_factor` now selects the wave alpha
-from DNV-OS-H101, October 2011, Sec.4 B702, B705, B707 and B708, Tables 4-1
-to 4-3, checked against the public PDF on rules.dnv.com (values and clause
-numbers only). T_POP in (0, 72] h selects a row; there is no interpolation
-between rows. A selection period above 72 h is outside the tables, but a longer
+from [DNV-OS-H101, October 2011](https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-10/Os-H101.pdf),
+Sec. 4 B702, B705, B707–B710 and D300, Tables 4-1 to 4-5.
+T_POP in (0, 72] h selects a row without interpolation between rows.
+A selection period above 72 h is outside the tables, but a longer
 operation that can be halted as B506 requires may stay weather restricted,
 with T_POP from B703: forecast interval plus the time to reach the halted
 condition defined there. Design Hs of at least 1 m interpolates linearly between the 1,

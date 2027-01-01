@@ -86,7 +86,9 @@ def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C
     under D300. Through 24 h this selects Table 4-4 (B709) at all levels.
     Only for monitored Level A, set ``b710_confirmed=True`` to assert that
     the on-site meteorologist issued or verified the forecast and select
-    Table 4-5 (B710). Both tables have rows at 4, 12 and 24 h. Above 24 h
+    Table 4-5 (B710). Both tables have rows at 4, 12 and 24 h.
+    Without confirmation, monitored Level A can give a lower alpha than
+    unmonitored Level A for periods over 12 h through 24 h. Above 24 h
     the forecast level selects Table 4-1, 4-2 or 4-3 as without monitoring.
     """
     period = _v.positive("planned_operation_period_h", planned_operation_period_h)

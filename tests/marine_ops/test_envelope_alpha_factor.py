@@ -203,7 +203,13 @@ def test_monitoring_above_24_hours_uses_the_forecast_table(level, table, expecte
             **record["dependencies"], "b710_confirmed": True}}
 
 
-def test_monitoring_never_lowers_alpha_and_falls_with_period():
+def test_monitored_level_a_without_b710_can_lower_alpha():
+    """At 24 h and 4 m, Table 4-4 gives a lower factor than Table 4-3."""
+    assert _alpha(24, 4, "A", monitoring=True) == pytest.approx(0.80)
+    assert _alpha(24, 4, "A") == pytest.approx(0.84)
+
+
+def test_monitoring_preserves_or_raises_alpha_for_b_c_and_confirmed_a():
     periods, heights = (2, 4, 8, 12, 18, 24, 30, 48, 72), (1.0, 1.7, 3.0, 5.5, 8.0)
     for level in "ABC":
         on = np.array([[_alpha(p, h, level, monitoring=True, b710_confirmed=level == "A")
