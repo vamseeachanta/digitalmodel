@@ -280,5 +280,6 @@ def test_legacy_stop_error_has_either_sign(args, old, new):
     assert shut_in_wellhead_pressure(*args[:5], step_ft=args[5]) == pytest.approx(new, abs=1e-6)
     doc = " ".join(gas_column.__doc__.split())
     assert "either sign" in doc
-    assert f"{abs(old - new):.4f} psi {'low' if old < new else 'high'}" in doc
+    direction = "low" if old < new else "high"
+    assert f"{abs(old - new):.6f} psi {direction} ({old:.6f} against {new:.6f} psia)" in doc
     assert "loses pressure step by step" not in doc

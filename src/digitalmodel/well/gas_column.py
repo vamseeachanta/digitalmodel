@@ -25,13 +25,16 @@ Method:
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
   until an update changes ``p2`` by at most ``1e-12 p1``; the step keeps
-  that new ``p2`` and its Z. A step not converged in 100 passes is refused
-  (issue #9731). The legacy stop (from pass three, an update under 0.1 psi
-  keeps the previous iterate) leaves an error of either sign in each step,
-  and the errors add up over the column. In the #9731 example (C1, 1000 psia,
-  2000 ft, one step) it ends 0.0011 psi low (957.3846 against 957.3858
-  psia); one 10,000 ft step of golden case 3's gas from 3500 psia, 160 to
-  60 degF, ends 0.1046 psi high (2410.9694 against 2410.8648 psia).
+  that new ``p2`` and its Z. If a step fails to converge in 100 passes,
+  ``pressure_profile`` raises ``ValueError`` (issue #9731).
+
+From pass three, the legacy rule discarded an update smaller than 0.1 psi
+in magnitude. The discarded update could raise or lower the pressure, so
+the error can have either sign. In the #9731 methane example (1000 psia,
+90 to 70 degF, one 2000 ft step), the legacy result was 0.001107 psi low
+(957.384646 against 957.385753 psia). With the gas from golden case 3
+(3500 psia, 160 to 60 degF, one 10,000 ft step), it was 0.104595 psi high
+(2410.969403 against 2410.864808 psia).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
 gamma_g and Z agree to 1e-6 relative. Maximum relative errors against the
