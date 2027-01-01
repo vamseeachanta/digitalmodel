@@ -79,7 +79,9 @@ def _check_step_points(model) -> None:
     Required point references must resolve. Placement locations and transform
     origins must match their declared dimension. Vertices, polygon loops,
     B-spline surface poles, edge curves and swept profiles require XYZ.
-    Parameter-space curves require XY. Numeric trim parameters must be finite reals.
+    Parameter-space curves require XY. A curve replica must resolve to a
+    transformation of the same dimension as its use. Numeric trim parameters
+    must be finite reals.
     """
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
@@ -235,6 +237,15 @@ def _check_step_points(model) -> None:
             elif isinstance(curve, (StepGeom_TrimmedCurve, StepGeom_OffsetCurve3d)):
                 pending.append((curve.BasisCurve(), dimension))
             elif isinstance(curve, StepGeom_CurveReplica):
+                expected_operator = (
+                    StepGeom_CartesianTransformationOperator2d
+                    if dimension == 2
+                    else StepGeom_CartesianTransformationOperator3d
+                )
+                if not isinstance(curve.Transformation(), expected_operator):
+                    raise ValueError(
+                        f"Expected a {dimension}D STEP curve replica transformation"
+                    )
                 pending.append((curve.ParentCurve(), dimension))
             elif isinstance(curve, StepGeom_CompositeCurve):
                 for segment in curve.Segments():

@@ -455,6 +455,27 @@ def test_step_replica_requires_matching_origin(
         read_cad(path)
 
 
+@pytest.mark.parametrize("kind", ["extrusion", "pcurve"])
+@pytest.mark.parametrize(
+    "transformation", ["#907", "$"], ids=["wrong-dimension", "missing"]
+)
+def test_step_curve_replica_requires_matching_transform(
+    tmp_path, forbid_transfer, kind, transformation
+):
+    # Both operators have valid origins. Only the replica's use is invalid.
+    if kind == "extrusion":
+        other = "CARTESIAN_TRANSFORMATION_OPERATOR_2D('','','',$,$,#905,1.);"
+    else:
+        other = "CARTESIAN_TRANSFORMATION_OPERATOR_3D('','','',$,$,#906,1.,$);"
+    origin = "#906" if kind == "extrusion" else "#905"
+    path = _replica_box(tmp_path / "replica.step", kind, origin)
+    text = path.read_text()
+    assert text.count(",#902);") == 1
+    path.write_text(text.replace(",#902);", f",{transformation});\n#907 = {other}"))
+    with pytest.raises(CadReadError, match="curve replica transformation"):
+        read_cad(path)
+
+
 @pytest.mark.parametrize("case", ["polygon", "surface", "extrusion", "pcurve", "short"])
 def test_step_valid_point_references(tmp_path, case):
     path = tmp_path / "valid.step"
