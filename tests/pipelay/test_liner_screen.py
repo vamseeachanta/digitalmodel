@@ -136,11 +136,18 @@ def test_pressure_lowers_liner_strain_on_both_sides():
     assert out["internal_pressure_pa"] == P
 
 
-def test_pressure_reel_on_utilisation_bounds():
-    out = _run(internal_pressure_pa=P)["stages"][0]
-    assert out["utilisation"] == pytest.approx(1.0134598, rel=1e-6)
-    assert out["utilisation_fully_plastic_relief"] == pytest.approx(0.9761666, rel=1e-5)
-    assert out["wrinkle"]  # the conservative (elastic) bound still flags it
+@pytest.mark.parametrize("k_off", [0.001, -0.001])
+def test_pressure_utilisation_order_reverses_at_low_curvature(k_off):
+    stages = _run(internal_pressure_pa=P, reel_off_curvature_1_per_m=k_off)["stages"]
+    reel, off = stages[:2]
+    # Equal relief at |k| = elastic strain / neutral-axis shift = 0.00354043 / m.
+    assert reel["utilisation"] == pytest.approx(1.01345879, abs=5e-9)
+    assert reel["utilisation_fully_plastic_relief"] == pytest.approx(0.97616559, abs=5e-9)
+    assert reel["wrinkle"]  # Only the elastic estimate exceeds onset.
+    assert off["utilisation"] < off["utilisation_fully_plastic_relief"]
+    assert off["utilisation"] == pytest.approx(0.00702931, abs=5e-9)
+    assert off["utilisation_fully_plastic_relief"] == pytest.approx(0.00780932, abs=5e-9)
+    assert not off["wrinkle"]
 
 
 def test_zero_pressure_unchanged_and_relief_zero():

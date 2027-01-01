@@ -16,20 +16,25 @@ of the host pipe, plasticity of the liner, geometric imperfections and the
 liner-host grip, so it is an indicative estimate only; a qualified onset
 strain (test or finite element) can be given as ``wrinkle_onset_strain``.
 
-Internal pressure (closed ends): the end-cap force ``N = p pi a^2`` (``a``
-the liner bore) puts the section in axial tension, which lowers the liner's
-compressive strain. Two bounds are reported. Elastic (used for the
-utilisation, conservative): the uniform Lame axial strain of a homogeneous
-closed cylinder, ``p a^2 (1 - 2 nu) / (E (b^2 - a^2))``, host and liner with
-the host ``E`` and the liner ``nu``. Fully plastic host (indicative, as
-``utilisation_fully_plastic_relief``): a thin tube at full plasticity under
-``N`` moves its neutral axis by ``r_m sin(pi N / (2 N_p))`` towards the
-compressed side, ``N_p = sigma_y pi (r_o^2 - r_i^2)`` (classical thin-tube
-plastic interaction, ``M / M_p = cos(pi N / (2 N_p))``), so the strain falls
-by ``|kappa|`` times that shift; the liner's own axial resistance and the
-hoop stress are ignored. The radial support that pressure gives the liner
-(the main mitigation) is not represented: it needs a public source for the
-pressure-raised onset.
+With closed ends, internal pressure puts the section in axial tension
+through the end-cap force ``N = p pi a^2``, where ``a`` is the liner bore
+radius. The screen gives two estimates of the reduction in compression.
+
+The wrinkle flag and ``utilisation`` use the uniform Lamé axial strain
+``e_el = p a^2 (1 - 2 nu) / (E (b^2 - a^2))`` of a homogeneous closed
+cylinder with outer radius ``b``, host ``E`` and liner ``nu``.
+
+``utilisation_fully_plastic_relief`` uses the neutral-axis shift
+``y0 = r_m sin(pi N / (2 N_p))`` towards the compressed side of a fully
+plastic thin tube, with ``N_p = sigma_y pi (r_o^2 - r_i^2)`` and
+``M / M_p = cos(pi N / (2 N_p))``. This estimate ignores the liner's
+axial resistance and the hoop stress.
+
+At fixed pressure the elastic relief is constant and the fully plastic
+relief is ``|kappa| y0``. For ``y0 > 0``, elastic utilisation is lower or
+equal below ``|kappa| = e_el / y0`` and higher or equal above it. Both
+estimates floor compression at zero and coincide at zero pressure.
+Neither models radial support from pressure.
 
 Not represented: liner slip, ovalisation and the closing of a wrinkle on
 reverse bending.
