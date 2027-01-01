@@ -115,6 +115,24 @@ def test_object_array_conventions_compare_columns_with_missing_values():
     assert incomplete != copy.deepcopy(incomplete)
 
 
+@pytest.mark.parametrize("left, right, equal", [
+    (np.ma.array([2.0], mask=True), np.ma.array([3.0], mask=True), False),
+    (np.array([2.0]), np.array([[2.0]]), False),
+    (np.array([2.0]), np.array([2], dtype=np.int32), False),
+    (np.ma.array([[1], [2]], dtype=np.int32, mask=True),
+     np.ma.array([[1], [2]], dtype=np.int32, mask=True), True),
+    (np.full((2, 1), np.nan), np.full((2, 1), np.nan), False),
+], ids=["hidden-value", "shape", "dtype", "masked-column", "nan-column"])
+def test_structured_conventions_compare_arrays_in_object_fields(left, right, equal):
+    dtype = [("x", float), ("y", object)]
+    a = np.array([(0.0, np.array([1.0])), (1.0, left)], dtype=dtype)
+    b = np.array([(0.0, np.array([1.0])), (1.0, right)], dtype=dtype)
+    first = HydrostaticsResult({}, "h", {"stations": a})
+    second = HydrostaticsResult({}, "h", {"stations": b})
+    assert (first == second) is equal
+    assert (second == first) is equal
+
+
 @pytest.mark.parametrize("invalid", [
     True, np.bool_(True), np.timedelta64(2, "s"), np.datetime64("2026-12-31"),
     timedelta(seconds=2), datetime(2026, 12, 31), 2 + 0j, "2bad", np.inf,

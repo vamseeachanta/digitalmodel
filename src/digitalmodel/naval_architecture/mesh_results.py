@@ -16,13 +16,10 @@ from .mesh_geometry import MeshContractError, SCHEMA_VERSION, _read_only
 
 
 def _same(a, b, *, measurement: bool = False) -> bool:
-    """Compare stored fields, including nested lists, tuples and mappings.
+    """Compare stored fields exactly, including nested containers and results.
 
-    A measurement is a finite real scalar or array. Invalid measurements
-    compare unequal. None, text, dates and times can be metadata. Nested arrays,
-    including cells of object arrays in conventions, must match in dtype,
-    shape, mask and exact stored values. A nested HydrostaticsResult compares
-    its quantities, input hash and conventions.
+    Recorded measurements must be finite real scalars or arrays. Metadata
+    can include None, text, dates, times and structured arrays with object fields.
     """
     if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
         if not isinstance(a, np.ndarray) or not isinstance(b, np.ndarray):
@@ -42,9 +39,13 @@ def _same(a, b, *, measurement: bool = False) -> bool:
                 return False
         # Keep the original precision and include data under matching masks.
         left, right = np.ma.getdata(a), np.ma.getdata(b)
-        if a.dtype == object:
-            return all(_same(x, y, measurement=measurement) for x, y in zip(left.flat, right.flat))
-        return bool(np.array_equal(left, right))
+        if not a.dtype.hasobject:
+            return bool(np.array_equal(left, right))
+        # Whole-record equality can hide differences in arrays stored in object fields.
+        if a.dtype.names:
+            return all(_same(left[name], right[name], measurement=measurement)
+                       for name in a.dtype.names)
+        return all(_same(x, y, measurement=measurement) for x, y in zip(left.flat, right.flat))
     if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
         return (type(a) is type(b) and len(a) == len(b)
                 and all(_same(x, y, measurement=measurement) for x, y in zip(a, b)))
