@@ -1,0 +1,1 @@
+- Contract row pins `ballast_list_trim` at the Deckhand tool example: trim change -0.367722 m by the head, with sinkage 0.100 m and GM 3.245098 m, checked by hand (#7720).

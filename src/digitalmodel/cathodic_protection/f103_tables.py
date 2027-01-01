@@ -13,27 +13,31 @@ Editions and their sources (issue #2208):
     Table 5-1 (design mean current density, four fluid-temperature bands),
     Table A.1 (linepipe coating constants) and Table A.2 (field-joint
     coating constants). The Annex 1 tables print ``a x100`` and ``b x100``;
-    the dicts hold the printed numbers and the lookups divide by 100. Anode
-    design values and the bracelet utilisation factor defer to DNV-RP-B401
-    (2010) Tables 10-6 and 10-8.
+    the dicts hold the printed numbers and the lookups divide by 100.
+    Checked against the October 2010 print, pp. 8 and 16. The model assumes
+    B401 Tables 10-6 and 10-8 for anode data. F103 §§5.4.2–5.4.3 (p. 10)
+    agree on bracelet utilisation and the seawater aluminium example.
+    For aluminium in sediments the B401 basis gives 1,500 Ah/kg, whereas
+    the F103 example gives 1,600 Ah/kg at up to 30 °C.
 ``"2019"`` (default; alias ``"2021"`` for the May 2021 amended print, same tables;
 ``"2016"`` also maps here with a warning since the 2016 print is not on file)
     DNVGL-RP-F103 September 2019, a republication of the July 2016 edition.
     Wiki page ``standards/dnv-rp-f103-2019.md`` (revision ``"2019-09"``).
-    Table 6-2 (five fluid-temperature bands), Table 6-3 (anode design values
-    by anode surface temperature, identical to DNV-RP-B401 2021 Table 8-6),
+    Assumed from the 2019-09 fixtures and source notes pending independent
+    access to the licensed print. Table 6-2 (five fluid-temperature bands),
+    Table 6-3 (anode values by surface temperature, matching the
+    DNV-RP-B401 2021 Table 8-6 fixture),
     Table A-1 (linepipe coatings, ``a`` and ``b`` printed directly, FBE split
     by concrete weight coating) and Table A-2 (field-joint coatings with the
     DNVGL-RP-F102 (2011) system ids). Bracelet utilisation 0.80 is [6.4.2];
     the design protective potential -0.80 V for CMn steel is [6.7.11].
 
-Both editions are verified against the text layer of the licensed PDFs
-(2026-09-26); ``edition_provenance`` returns ``verified-<edition>-tables``.
+The ``verified-<edition>-tables`` flags record the original extraction
+check on 2026-09-26.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 from enum import Enum
 from typing import Final, NamedTuple
@@ -59,6 +63,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common.validate import finite
 
 
 _WIKI_STANDARDS: Final = "wikis/engineering-standards/wiki/standards/"
@@ -104,10 +109,8 @@ _SOURCE_BY_EDITION: Final[dict[F103Edition, F103EditionSource]] = {
     ),
 }
 
-# Companion B401 edition: F103 (2010) defers to DNV-RP-B401 (2010) for anode
-# design values and the bracelet utilisation factor; DNVGL-RP-F103 (2019)
-# carries its own Table 6-3 and [6.4.2] and is used alongside DNVGL-RP-B401
-# (2017), the contemporaneous DNVGL edition it references.
+# The 2010 model assumes B401 (2010) values for anode design and
+# bracelet utilisation. The 2019 model uses its own Table 6-3 and [6.4.2].
 _B401_EDITION_FOR_F103: Final[dict[F103Edition, Edition]] = {
     "2010": "2010",
     "2019": "2017",
@@ -447,7 +450,7 @@ _TABLE_A2: Final[dict[FieldJointCoating, FieldJointCoatingRow]] = {
     ),
 }
 
-# Table A-2 (2019): field-joint coating constants a and b (printed directly)
+# Table A-2 (2019), assumed from the 2019-09 CSV. Field-joint constants a and b
 # with the DNVGL-RP-F102 (2011) system ids, infill, tentative max temperature
 # and compatibility examples; ``amended_2021_id`` is the FJC system name of
 # the May 2021 amended print (editorial rename, same numbers).
@@ -612,7 +615,7 @@ def _table_a1_2010_row(coating: LinepipeCoating) -> LinepipeCoatingRow:
 def b401_edition_for_f103(edition: F103Edition | str | None = None) -> Edition:
     """Companion DNV-RP-B401 edition of an F103 edition.
 
-    F103 (2010) defers to DNV-RP-B401 (2010) for anode design values and the
+    The 2010 model assumes DNV-RP-B401 (2010) for anode design values and the
     bracelet utilisation factor. DNVGL-RP-F103 (2019) carries its own
     Table 6-3 and [6.4.2]; its companion is the contemporaneous DNVGL-RP-B401
     (June 2017) it references.
@@ -721,8 +724,8 @@ def fluid_temperature_band(
         Temperature band enum member.
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
-    if not math.isfinite(fluid_temp_c):
-        raise ValueError(f"fluid_temp_c must be a finite number, got {fluid_temp_c!r}")
+    if finite("fluid_temp_c", fluid_temp_c) <= -273.15:
+        raise ValueError("fluid_temp_c must exceed absolute zero")
     for band, upper in _BANDS_BY_EDITION[ed]:
         if upper is None or fluid_temp_c <= upper:
             return band
@@ -1010,6 +1013,8 @@ _FJC_2019_INFILL_SPLIT: Final[dict[str, dict[str, FieldJointCoating2019]]] = {
 
 def _fjc_key(text: str) -> str:
     """Case- and whitespace-insensitive matching key for FJC / infill ids."""
+    if not isinstance(text, str):
+        raise ValueError("field-joint identifier and infill must be text")
     return "".join(text.split()).lower()
 
 
@@ -1100,12 +1105,9 @@ def resolve_field_joint_coating_2019(
 def bracelet_utilisation_factor(edition: F103Edition | None = None) -> CitedValue:
     """Bracelet anode utilisation factor (0.80).
 
-    DNV-RP-F103 (2010) does not tabulate a utilisation factor of its own; it
-    refers bracelet anodes to the DNV-RP-B401 (2010) Table 10-8 row "Short
-    flush-mounted, bracelet and other types", so the 2010 result carries a
-    B401 citation whose note records the deferral. DNVGL-RP-F103 (2019)
-    states the maximum 0.80 for bracelet anodes in [6.4.2] and is cited
-    directly.
+    F103 (2010) §5.4.2 gives a maximum of 0.80, matching the assumed
+    B401 (2010) Table 10-8 basis. The same limit is assumed under
+    DNVGL-RP-F103 (2019) [6.4.2].
 
     Parameters
     ----------
@@ -1137,9 +1139,20 @@ def bracelet_utilisation_factor(edition: F103Edition | None = None) -> CitedValu
 
 
 def _deferred_to_b401(b401: CitedValue, edition: F103Edition, what: str) -> CitedValue:
-    """Re-note a B401 cited value as deferred to by an F103 edition."""
+    """Label a finite B401 value and its source section for the 2010 model."""
+    if (
+        not isinstance(b401, CitedValue)
+        or not isinstance(b401.citation, Citation)
+        or b401.citation.code_id != "dnv-rp-b401"
+    ):
+        raise ValueError("expected a cited B401 value")
+    finite("b401.value", b401.value)
+    if not isinstance(edition, str) or edition != "2010":
+        raise ValueError("the assumed B401 basis applies to the 2010 model only")
+    if not isinstance(what, str) or what != b401.citation.section:
+        raise ValueError("expected the cited B401 section")
     note = (
-        f"{f103_standard_for_edition(edition)} defers to DNV-RP-B401 {what}; "
+        f"For {f103_standard_for_edition(edition)} the assumed basis is DNV-RP-B401 {what}. "
         f"f103_edition={edition}; "
         f"f103_provenance={_SOURCE_BY_EDITION[edition].provenance}; "
         f"b401: {b401.citation.note}"
@@ -1148,14 +1161,12 @@ def _deferred_to_b401(b401: CitedValue, edition: F103Edition, what: str) -> Cite
 
 
 def _check_ambient_for_2010(anode_surface_temperature_c: float) -> None:
-    if not math.isfinite(anode_surface_temperature_c):
-        raise ValueError(
-            "anode_surface_temperature_c must be a finite number, got "
-            f"{anode_surface_temperature_c!r}"
-        )
+    """Accept finite real surface temperatures in (-273.15, 30] °C."""
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if anode_surface_temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
         raise ValueError(
-            "DNV-RP-F103 (October 2010) defers to DNV-RP-B401 (2010) Table 10-6, "
+            "The 2010 model uses the assumed DNV-RP-B401 (2010) Table 10-6 basis, "
             "which tabulates anode design values at seawater ambient temperature "
             f"(<= {AMBIENT_ANODE_TEMPERATURE_C:g} °C) only; no row for "
             f"anode_surface_temperature_c={anode_surface_temperature_c}. Use "
@@ -1172,9 +1183,9 @@ def anode_capacity(
 ) -> CitedValue:
     """Design electrochemical capacity for a pipeline anode.
 
-    2010 defers to DNV-RP-B401 (2010) Table 10-6 (ambient temperature only);
-    2019 uses Table 6-3, keyed by anode surface temperature (stepwise rows,
-    see ``b401_tables.anode_temperature_row``).
+    The 2010 model assumes B401 Table 10-6 (ambient temperature only).
+    The 2019 model assumes Table 6-3, keyed by anode surface temperature
+    (stepwise rows, see ``b401_tables.anode_temperature_row``).
 
     Parameters
     ----------
@@ -1197,6 +1208,8 @@ def anode_capacity(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         citation = _cite(
@@ -1230,6 +1243,8 @@ def anode_closed_circuit_potential(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         citation = _cite(
@@ -1250,8 +1265,8 @@ def anode_closed_circuit_potential(
 def protection_potential(edition: F103Edition | None = None) -> CitedValue:
     """Design protective potential of CMn steel linepipe (-0.80 V).
 
-    2010 defers to DNV-RP-B401 (2010) Sec. 5; 2019 states -0.80 V for CMn
-    steel linepipe in [6.7.11].
+    F103 (2010) §5.6.11 agrees with the assumed B401 Sec. 5 basis.
+    The same value is assumed for F103 (2019) [6.7.11].
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
     if ed in _OWN_ANODE_TABLE_EDITIONS:
@@ -1275,7 +1290,7 @@ def design_driving_voltage(
 ) -> CitedValue:
     """Design driving voltage ``E_c - E_a`` for a pipeline anode.
 
-    2010 defers to DNV-RP-B401 (2010) Table 10-6 with Sec. 5; 2019 uses
+    The assumed bases are B401 (2010) Table 10-6 with Sec. 5 and F103 (2019)
     Table 6-3 with [6.7.11] (Equation (6)).
 
     Returns
@@ -1286,6 +1301,8 @@ def design_driving_voltage(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         value = round(

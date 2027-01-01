@@ -83,7 +83,10 @@ def test_multiple_screening_breaches_do_not_block(tmp_path):
     assert any("aspect" in issue for issue in result.warnings)
     path.write_text(BAD_GDF)
     result = run_mesh_quality_gate(path, curvature=False)
-    assert result.blocking == ["1 degenerate panels (zero area)"]
+    # The orientation check refuses the same zero-area panel; both block.
+    assert result.blocking == [
+        "1 degenerate panels (zero area)", "sliver.gdf: zero-area panel in wetted mesh",
+    ]
     assert any("aspect" in issue for issue in result.warnings)
 
 

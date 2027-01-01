@@ -1,6 +1,6 @@
 """Band normalisation of the two spectrum libraries on shared grids (#9110).
 
-``orcawave.wave_spectrum`` keeps the analytic amplitude, so a finite band
+For PM and JONSWAP, ``orcawave.wave_spectrum`` keeps the analytic amplitude, so a finite band
 loses the energy outside it. ``hydrodynamics.wave_spectra`` scales the
 sampled band so that its trapezoidal m0 equals Hs^2/16. For the same shape
 on the same grid the second is the first times k = (Hs^2/16) / m0_analytic,
@@ -37,6 +37,26 @@ def test_each_library_names_its_convention():
     basis = " ".join(band_lib.WaveSpectra.__doc__.split())
     assert "every spectrum here is band renormalised" in basis
     assert "trapezoidal m0 equals Hs^2/16" in basis
+
+
+def test_two_peak_uses_band_normalization():
+    assert "heuristic_two_peak" in analytic_lib.BAND_NORMALIZED_GENERATORS
+    densities = []
+    for n in (201, 601):
+        omega = 0.05 + np.arange(n) * 0.006
+        spectrum = analytic_lib.heuristic_two_peak(omega, HS, TP)
+        assert analytic_lib.compute_spectral_moments(omega, spectrum).m0 == pytest.approx(TARGET_M0)
+        densities.append(spectrum[100])  # Same frequency, 0.65 rad/s, in each band.
+    assert densities == pytest.approx([4.698835, 4.465082], abs=1e-6)
+
+
+def test_two_peak_leaves_negligible_sampled_variance_unscaled():
+    params = analytic_lib.SpectrumParameters(spectrum_type="HeuristicTwoPeak", hs=HS, tp=TP)
+    result = analytic_lib.generate_spectrum(params, 0.05, 0.2, 201)
+    # Independent trapezoidal sum of the two unscaled JONSWAP components.
+    raw_m0 = 1.521481682568406e-46
+    assert result.hs_computed == pytest.approx(4 * math.sqrt(raw_m0), rel=1e-12, abs=0)
+    assert "m0 > 1e-30" in " ".join(analytic_lib.__doc__.split())
 
 
 def _pair(kind, grid):

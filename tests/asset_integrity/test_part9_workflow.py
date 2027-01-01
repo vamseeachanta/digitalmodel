@@ -41,6 +41,9 @@ def test_router_returns_explicit_blockers_and_readable_report(tmp_path):
     assert text.index("Screening verdict") < text.index("Revision history")
     assert text.index("Revision history") < text.index("Inspection sufficiency")
     assert all(check["reason"] in text for check in result["checks"])
+    assert "API 579-2/ASME FFS-2 (2009)" in text
+    assert "Project assumption" in text
+    assert "API 579-1/ASME FFS-1 (2016), Part 9: partial safety factors" not in text
     assert "COMPLETE_FOR_REVIEW" in text and "NOT_EVALUATED" in text
     assert "Intake completeness only" in text
 

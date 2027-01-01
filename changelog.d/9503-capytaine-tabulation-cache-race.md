@@ -1,0 +1,1 @@
+- tests (#9503): parallel test workers no longer share one capytaine tabulation cache file, so a worker cannot read a half-written `.npz` and fail with `zipfile.BadZipFile`.
