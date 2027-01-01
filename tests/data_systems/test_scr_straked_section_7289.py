@@ -135,6 +135,28 @@ def test_bad_straked_section_refused(tmp_path, edit):
         catalogues.load_scr_configurations(directory)
 
 
+@pytest.mark.parametrize("tables", ["normal", "normal-and-axial"])
+def test_loader_refuses_straked_missing_from_normal_drag(tmp_path, tables):
+    """After-merge read of #7762: a normal drag list without ``Straked`` is refused.
+
+    The straked Cdn is set to 0 so that no comparison can save the row: the
+    omission alone must be refused, also when the axial list drops it as well.
+    """
+    directory = tmp_path / "catalogue"
+    shutil.copytree(DIRECTORY, directory)
+    data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == "a05-semisub-flexjoint")
+    keys = [("normal_drag", "line_type_cdn")]
+    if tables == "normal-and-axial":
+        keys.append(("axial_drag", "line_type_cdz"))
+    for table, column in keys:
+        row[table][column] = [x for x in row[table][column] if x["line_type"] != "Straked"]
+    row["straked_section"]["cdn"] = 0
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(catalogues.CatalogueValidationError, match="line types must match source_sections"):
+        catalogues.load_scr_configurations(directory)
+
+
 @pytest.mark.parametrize("row_id", ["a05-semisub-flexjoint", "a05-spar-flexjoint"])
 def test_modular_case_carries_the_straked_section(row_id):
     row = rows()[row_id]

@@ -136,6 +136,9 @@ def _in_range(name: str, value: Any, low: float, high: float) -> float:
 
 def _as_date(name: str, value: Any) -> _dt.date:
     if isinstance(value, _dt.datetime):
+        # pandas.NaT is a datetime subclass but has no calendar date.
+        if value != value:
+            raise ValueError(f"{name} must be a valid calendar date")
         return value.date()
     if isinstance(value, _dt.date):
         return value
@@ -395,6 +398,8 @@ def piping_tmin(
         None if structural_minimum_mm is None
         else _positive("structural_minimum_mm", structural_minimum_mm)
     )
+    if structural is not None and 2 * structural >= d:
+        raise ValueError("structural_minimum_mm must leave a positive pipe bore")
     if isinstance(candidate_materials, (str, bytes, dict)) or not hasattr(
         candidate_materials, "__iter__"
     ):
