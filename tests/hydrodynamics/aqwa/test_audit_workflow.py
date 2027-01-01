@@ -240,55 +240,23 @@ def test_deck7_matches_lis_structure(tmp_path, structure, blocks, identifier):
             if not identifier:
                 stream.write("END\n")
 
-    if "LSTF" not in blocks.get(structure, ()):
-        with pytest.raises(ValueError, match="C33"):
-            module._process_case(dataset, config)
-        return
-    record = module._process_case(dataset, config)["records"][0]
-    stiffness, mass, damping = values[structure]
-    assert record["restoring"] == {f"C{k}": stiffness for k in (33, 44, 55)}
-    assert record["inspection"].added_mass_matrix.matrix[2, 2] == mass
-    assert record["inspection"].drag_matrix.matrix[2, 2] == damping
-    roll = record["critical"]["infinite_frequency"]["roll"]
-    assert roll["zeta_at_natural_frequency"] == pytest.approx(1e7 / (2 * np.sqrt(1.2e9 * stiffness)))
-
-
-def test_partial_lstf_does_not_inherit_configured_pitch(tmp_path):
-    # AQWA 2025 R1 §11.3.1 resets omitted LSTF rows to zero.
-    module, dataset, config = case(tmp_path)
-    module.lis_parser.extract_restoring_coefficients = lambda path: {}
-    config["hydrostatics"]["restoring"] = {"C55": 2e8}
-    with dataset["manifest"][0]["dat"].open("a") as stream:
-        stream.write("\nDECK 7\n    AB    WFS1\n")
-        for row in (3, 4):
-            fields = "".join(f"{2e8 if col == row else 0:10.3E}" for col in range(1, 7))
-            stream.write(f"      LSTF{row:10d}{fields}\n")
-        stream.write(" END\n")
-    with pytest.raises(ValueError, match="pitch restoring"):
+    # DAT LSTF never supplies AQ-03 totals, so none are available yet.
+    with pytest.raises(ValueError, match="C33"):
         module._process_case(dataset, config)
-
-
-def test_astf_adds_to_selected_lstf_before_resonance(tmp_path):
-    # Aqwa Reference Manual 2025 R1 §11.3.2. The configured value is a total.
-    module, dataset, config = case(tmp_path)
-    module.lis_parser.extract_restoring_coefficients = lambda path: {}
-    config["hydrostatics"]["restoring"] = {"C44": 3e8}
-    with dataset["manifest"][0]["dat"].open("a") as stream:
-        stream.write("\nDECK 6\nFDR1\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
-        stream.write("DECK 7\n    AB    WFS1\n      ZCGE                 0.0\n      BFEQ              9.81E9\n")
-        for card, diagonal in (("LSTF", {3: 2e8, 4: 2e8, 5: 2e8}), ("ASTF", {4: 1e8})):
-            for row in range(1, 7):
-                fields = "".join(f"{diagonal.get(row, 0) if col == row else 0:10.3E}" for col in range(1, 7))
-                stream.write(f"      {card}{row:10d}{fields}\n")
-        stream.write("END\n    01    WFS2\n      ASTF         4       0.0       0.0       0.0     9.0E8       0.0       0.0\nEND\n")
-
+    totals = {f"C{k}": 3e8 for k in (33, 44, 55)}
+    config["hydrostatics"]["restoring"] = totals
     record = module._process_case(dataset, config)["records"][0]
-    assert record["inspection"].restoring == {"C33": 2e8, "C44": 3e8, "C55": 2e8}
-    assert record["qa_gates"]["AQ-03"]["evidence"]["restoring"]["C44"] == 3e8
-    # sqrt(3e8 / 1.2e9) = 0.5 rad/s, B / (2 M omega) = 1e7 / 1.2e9.
-    for ratios in record["critical"].values():
-        assert ratios["roll"]["natural_frequency_rad_s"] == pytest.approx(0.5)
-        assert ratios["roll"]["zeta_at_natural_frequency"] == pytest.approx(1 / 120)
+    _, mass, damping = values[structure]
+    assert record["restoring"] == totals
+    inspection = record["inspection"]
+    cards = blocks.get(structure, ())
+    found = {"FIAM": inspection.added_mass_matrix, "FIDP": inspection.drag_matrix}
+    for card, expected in (("FIAM", mass), ("FIDP", damping)):
+        assert (found[card] is not None) == (card in cards)
+        if card in cards:
+            assert found[card].matrix[2, 2] == expected
+    roll = record["critical"]["infinite_frequency"]["roll"]
+    assert roll["zeta_at_natural_frequency"] == pytest.approx(1 / 120)
 
 
 @pytest.mark.parametrize("cards", ["", "      DIRN    1    1       0.0\n", "      CSTR    1\n"])
@@ -298,6 +266,7 @@ def test_empty_fdr_requires_database_copy(tmp_path, cards):
     parse = module.lis_parser.parse_lis_file
     module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(2)}
     module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    config["hydrostatics"]["restoring"] = {f"C{k}": 2e8 for k in (33, 44, 55)}
     dat = dataset["manifest"][0]["dat"]
     prefix = dat.read_text() + "\nDECK 6\nFDR1\n      FREQ    1    3       0.3       0.6       0.9\nEND\nFDR2\n"
     suffix = "END\nDECK 7\nWFS2\nLSTF 3 0 0 2e8 0 0 0\nLSTF 4 0 0 0 2e8 0 0\nLSTF 5 0 0 0 0 2e8 0\nEND\n"
@@ -313,14 +282,14 @@ _TANK = ("      ITNK          (PERM=1.0,ZTHT=0.0)\n"
          "      TMAT          (DENS=1000,DAMP=0.02)\n      FINI\n")
 
 
-def _adjusted_case(tmp_path, tank="", gm=""):
+def _adjusted_case(tmp_path, tank="", gm="", marker="DECK 2"):
     module, dataset, config = case(tmp_path)
     parse = module.lis_parser.parse_lis_file
     module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(1)}
     module.lis_parser.extract_restoring_coefficients = lambda path: {}
     with dataset["manifest"][0]["dat"].open("a") as stream:
         if tank:
-            stream.write("\nDECK 2\n" + tank + "END\n")
+            stream.write(f"\n{marker}\n" + tank + "END\n")
         stream.write("\nDECK 6\nFDR1\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
         stream.write("DECK 7\n    AB    WFS1\n      ZCGE                 0.0\n      BFEQ              9.81E7\n")
         for row in range(1, 7):
@@ -330,21 +299,33 @@ def _adjusted_case(tmp_path, tank="", gm=""):
     return module, dataset, config
 
 
-@pytest.mark.parametrize("tank,gm", [
-    ("          ELM1\n" + _TANK, ""),
-    ("", "      GMXX          3.05810398\nEND\n"),
-    ("", " END01GMYY          3.05810398\n"),
-    (_TANK, ""),  # A tank without a structure cannot be ruled out.
-    ("", "    *XGMXX          3.05810398\nEND\n"),
-], ids=["tank", "gmxx", "gmyy-final", "unknown-tank-owner", "gm-identifier"])
-def test_adjusted_stiffness_requires_totals(tmp_path, tank, gm):
-    # Aqwa 2025 R1 §§6.14, 11.3.1 and 11.3.4. The solver determines the total.
-    module, dataset, config = _adjusted_case(tmp_path, tank, gm)
+def _astf(row_prefix):
+    return row_prefix + "ASTF         4" + "".join(
+        f"{value:10.3E}" for value in (0, 0, 0, -1e8, 0, 0)) + "\nEND\n"
+
+
+@pytest.mark.parametrize("tank,gm,marker", [
+    ("", "", "DECK 2"),
+    ("          ELM1\n" + _TANK, "", "DECK 2"),
+    ("          ELM1\n" + _TANK, "", "* Topology"),  # No DECK 2 comment.
+    ("", "      GMXX          3.05810398\nEND\n", "DECK 2"),
+    ("", " END01GMYY          3.05810398\n", "DECK 2"),
+    ("", _astf("      "), "DECK 2"),
+    ("", _astf("    * "), "DECK 2"),
+    ("", _astf("    ! "), "DECK 2"),
+    ("", _astf("    / "), "DECK 2"),
+], ids=["lstf", "tank", "tank-no-deck2-comment", "gmxx", "gmyy-final",
+        "astf", "astf-comment-star", "astf-comment-bang", "astf-comment-slash"])
+def test_dat_matrices_never_supply_restoring_totals(tmp_path, tank, gm, marker):
+    # Aqwa 2025 R1 §§3.1.4, 6.14, 11.3. Tanks, GM cards and ASTF change the
+    # solver's total, so AQ-03 uses only LIS or configured totals.
+    module, dataset, config = _adjusted_case(tmp_path, tank, gm, marker)
     totals = {"C33": 2e8, "C44": np.int32(300_000_000), "C55": 2e8}
     config["hydrostatics"]["restoring"] = totals
     record = module._process_case(dataset, config)["records"][0]
     assert record["qa_gates"]["AQ-03"]["evidence"]["restoring"] == totals
     assert record["inspection"].restoring == {}
+    # sqrt(3e8 / 1.2e9) = 0.5 rad/s; 1e7 / (2 * 1.2e9 * 0.5) = 1/120.
     for ratios in record["critical"].values():
         assert ratios["roll"]["natural_frequency_rad_s"] == pytest.approx(0.5)
         assert ratios["roll"]["zeta_at_natural_frequency"] == pytest.approx(1 / 120)
@@ -371,12 +352,3 @@ def test_invalid_adjusted_stiffness(tmp_path, bad, source):
         totals["C44"] = bad
     with pytest.raises((TypeError, ValueError), match="C44"):
         module._process_case(dataset, config)
-
-
-def test_other_structure_adjustments_do_not_suppress_stiffness(tmp_path):
-    module, dataset, config = _adjusted_case(
-        tmp_path, tank="    AB    EL10      Other hull\n" + _TANK,
-        gm="*     GMXX          3.05810398\nEND\n    01    WF10\n END  GMYY          3.05810398\n",
-    )
-    record = module._process_case(dataset, config)["records"][0]
-    assert record["restoring"] == {"C33": 2e8, "C44": 2e8, "C55": 2e8}

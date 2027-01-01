@@ -532,8 +532,8 @@ class AqwaDATFiles:
         """Inspect a DAT file (text or path-like path) for one positive integer structure.
 
         Deck 7 validates the structure and its finite real matrix coefficients.
-        Use LIS or configured totals when a tank or GM adjustment can
-        invalidate the selected structure's DAT restoring coefficients.
+        FIDP and FIAM come from the selected structure; restoring totals do not
+        come from Deck 7.
         """
         if not isinstance(dat_path, (str, os.PathLike)):
             raise TypeError("Expected a DAT file path")
@@ -550,30 +550,10 @@ class AqwaDATFiles:
         inertia_map = self._parse_deck4(decks.get(4, []))
         if total_mass:
             inertia_map.setdefault("I33", total_mass)
-        stiffness = self._parse_deck7(decks.get(7, []), "LSTF", deck7_structure)
-        additional = self._parse_deck7(decks.get(7, []), "ASTF", deck7_structure)
-        # Aqwa 2025 R1 §§6.14, 11.3.1, 11.3.4. Tanks invalidate LSTF and
-        # specified GM generates stiffness outside the supplied matrices.
-        # Unattributed records cannot rule out either effect for this body.
-        needs_totals = any(
-            owner in (None, deck7_structure) and card in modifiers
-            for deck, modifiers in ((2, {"ITNK"}), (7, {"GMXX", "GMYY"}))
-            for owner, card, _ in self._structure_records(decks.get(deck, []), deck)
-        )
-        if needs_totals:
-            restoring_map = {}
-        elif stiffness is not None:
-            # Aqwa 2025 R1 §§11.3.1–2: omitted LSTF rows start at zero.
-            # ASTF adds to this base, never to an LIS or configured total.
-            diagonal = stiffness.matrix.diagonal()[2:5]
-            if additional is not None:
-                diagonal = finite_values("LSTF + ASTF", diagonal + additional.matrix.diagonal()[2:5])
-            restoring_map = dict(zip(("C33", "C44", "C55"), diagonal))
-        elif additional is not None:
-            # Without a base, require totals from the LIS or configuration.
-            restoring_map = {}
-        else:
-            restoring_map = self._parse_deck5(decks.get(5, []))
+        # DAT matrices cannot establish total restoring (Aqwa 2025 R1 §§6.14,
+        # 11.3): tanks and GM cards change it. AQ-03 takes LIS or configured
+        # totals; LSTF and ASTF are read as matrices only.
+        restoring_map = self._parse_deck5(decks.get(5, []))
 
         return DATInspectionResult(
             dat_path=dat_path,
@@ -652,42 +632,36 @@ class AqwaDATFiles:
                                 directions_deg=directions)
 
     @staticmethod
-    def _structure_records(deck_lines: Iterable[str], deck: int):
-        """Yield owner, keyword and raw text for Deck 2 or 7, including END rows."""
-        positive("deck", deck)
-        if not isinstance(deck, (int, np.integer)) or deck not in (2, 7):
-            raise ValueError("Expected Deck 2 or 7")
+    def _structure_records(deck_lines: Iterable[str]):
+        """Yield owner, keyword and raw text for active Deck 7 records, including END rows."""
         if isinstance(deck_lines, (str, bytes)):
-            raise TypeError(f"Expected Deck {deck} text records")
+            raise TypeError("Expected Deck 7 text records")
         # The optional A2 identifier is independent of the structure number.
         # Only the single-body Deck 7 writer supports headerless records.
-        current = 1 if deck == 7 else None
-        header = (r"WF(S[1-9]|[1-9][0-9])" if deck == 7
-                  else r"EL(M[1-9]|[1-9][0-9])(?:\s+.*)?")
+        current = 1
         seen = set()
         for line in deck_lines:
             if not isinstance(line, str):
-                raise TypeError(f"Expected a Deck {deck} text record")
+                raise TypeError("Expected a Deck 7 text record")
             stripped = line.strip().upper()
-            if not stripped or line.startswith("*"):
+            # Aqwa 2025 R1 §3.1.4: a line whose first nonblank character is
+            # *, ! or / is a comment, whatever its column.
+            if not stripped or stripped[0] in "*!/":
                 continue
-            match = re.fullmatch(r"(?:\S{1,2}\s+)?" + header, stripped)
+            match = re.fullmatch(r"(?:\S{1,2}\s+)?WF(S[1-9]|[1-9][0-9])", stripped)
             if match:
-                current = int(match[1].lstrip("MS"))
+                current = int(match[1].lstrip("S"))
                 if current in seen:
-                    raise ValueError(f"Duplicate Deck {deck} structure: {stripped}")
+                    raise ValueError(f"Duplicate Deck 7 structure: {stripped}")
                 seen.add(current)
                 continue
-            # An asterisk in the identifier can precede a fixed-width card.
-            card = line[6:10].upper()
-            fixed = re.fullmatch(r"[A-Z][A-Z0-9]{3}", card)
-            if stripped.startswith("*") and not (line[:4].isspace() and fixed):
-                continue
-            if stripped in ("END", "NONE"):
+            # §§3.1.1–3.1.2 and 3.4.3: NONE omits the deck and FINI ends a
+            # category series; either may carry the optional identifier.
+            if stripped == "END" or re.fullmatch(r"(?:\S{1,2}\s+)?(NONE|FINI)", stripped):
                 current = None
                 continue
-            if deck == 2 and re.match(r"(?:\S{1,2}\s+)?EL", stripped):
-                current = None  # Unrecognised topology header.
+            card = line[6:10].upper()
+            fixed = re.fullmatch(r"[A-Z][A-Z0-9]{3}", card)
             yield current, card if fixed else stripped.split()[0], line
             if current is not None:
                 seen.add(current)
@@ -714,7 +688,7 @@ class AqwaDATFiles:
         matrix = np.zeros((len(dof_labels), len(dof_labels)), dtype=float)
         row_labels: List[str] = []
 
-        for owner, card, line in self._structure_records(deck_lines, 7):
+        for owner, card, line in self._structure_records(deck_lines):
             stripped = line.strip().upper()
             final_row = line[1:4].upper() == "END"
             tokens = stripped.split()

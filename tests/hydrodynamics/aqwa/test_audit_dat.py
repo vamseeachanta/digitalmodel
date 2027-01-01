@@ -144,7 +144,9 @@ def test_deck7_matrix_types(tmp_path):
     parser = AqwaDATFiles()
     result = parser.inspect_dat_file(path)
     assert result.drag_matrix is None
-    assert result.restoring == {"C33": 30000, "C44": 40000, "C55": 50000}
+    # LSTF is read as a matrix; it never supplies the AQ-03 restoring totals.
+    assert result.restoring == {}
+    assert parser._parse_deck7(stiffness.splitlines()[1:], "LSTF").matrix[3, 3] == 40000
     path.write_text(stiffness + matrix("FIDP", 100) + matrix("FIAM", 1000))
     result = parser.inspect_dat_file(path)
     assert result.drag_matrix.matrix[2, 2] == 300
@@ -219,7 +221,7 @@ def test_deck7_missing_coefficient_column():
         AqwaDATFiles()._parse_deck7(rows)
 
 
-@pytest.mark.parametrize("identifier", ["AB", "01", " A", "*X"])
+@pytest.mark.parametrize("identifier", ["AB", "01", " A"])
 def test_deck7_user_identifier_and_final_row(identifier):
     # AQWA 2025 R1, sections 11.2 and 11.3.1. The A2 field does not select the body.
     last = " END  LSTF         6" + "".join(f"{x:10.1f}" for x in (0, 0, 0, 0, 0, 42))
@@ -246,13 +248,11 @@ def test_deck7_malformed_record_refused(record):
 
 
 @pytest.mark.parametrize("missing", ["", "NaN", "bad"])
-def test_astf_missing_column(tmp_path, missing):
-    dat = tmp_path / "input.dat"
+def test_astf_missing_column(missing):
     rows = [f"      ASTF{i:10d}" + "       0.0" * 3 + f"{missing:>10}" + "       0.0" * 2
             for i in range(1, 7)]
-    dat.write_text("DECK 7\nWFS1\nLSTF 4 0 0 0 2e8 0 0\n" + "\n".join(rows))
     with pytest.raises(ValueError):
-        AqwaDATFiles().inspect_dat_file(dat, deck7_structure=np.int32(1))
+        AqwaDATFiles()._parse_deck7(["WFS1", *rows], "ASTF", np.int32(1))
 
 
 def test_deck6_database_copy_outside_fdr_is_refused():
@@ -261,8 +261,37 @@ def test_deck6_database_copy_outside_fdr_is_refused():
         AqwaDATFiles()._parse_deck6(lines, structure=2)
 
 
-def test_astf_without_lstf_is_not_a_total(tmp_path):
-    dat = tmp_path / "input.dat"
-    # Unrelated Deck 5 numbers cannot supply the base of an ASTF addition.
-    dat.write_text("DECK 5\n" + " 1.0" * 36 + "\nDECK 7\nWFS1\nASTF 4 0 0 0 1e8 0 0\n")
-    assert AqwaDATFiles().inspect_dat_file(dat).restoring == {}
+def _fidp(row, value, prefix="      "):
+    return f"{prefix}FIDP{row:10d}" + "".join(
+        f"{value if col == row else 0:10.3E}" for col in range(1, 7))
+
+
+@pytest.mark.parametrize("mark", ["*", "!", "/"])
+@pytest.mark.parametrize("column", [1, 3, 5])
+def test_deck7_indented_comment_is_not_data(mark, column):
+    # Aqwa 2025 R1 §3.1.4: the first nonblank character marks a comment.
+    comment = _fidp(4, -1e8, prefix=f"{mark:>{column}}".ljust(6))
+    lines = ["    AB    WFS1", _fidp(4, 1e8), comment, "END"]
+    assert AqwaDATFiles()._parse_deck7(lines).matrix[3, 3] == 1e8
+
+
+@pytest.mark.parametrize("terminator", [
+    "          NONE", "    07    NONE", "07 NONE", "          FINI", "    07    FINI",
+])
+def test_deck7_omission_and_series_end(terminator):
+    # Aqwa 2025 R1 §§3.1.1–3.1.2 and 3.4.3: NONE and FINI carry no matrix data.
+    lines = ["          WFS1", " END" + _fidp(3, 300)[4:], terminator]
+    assert AqwaDATFiles()._parse_deck7(lines).matrix[2, 2] == 300
+    assert AqwaDATFiles()._parse_deck7([terminator]) is None
+    with pytest.raises(ValueError, match="Missing Deck 7 structure"):
+        AqwaDATFiles()._parse_deck7([terminator, _fidp(3, 300)])
+
+
+def test_repository_deck7_none_with_identifier(tmp_path):
+    source = ROOT / "docs/domains/aqwa/examples/102_restart/11_wind/LIBR_NE.dat"
+    text = source.read_text(encoding="utf-8", errors="ignore")
+    head, tail = text.split("DECK  7", 1)
+    assert tail.splitlines()[2].rstrip() == "          NONE"
+    path = tmp_path / "LIBR_NE.dat"
+    path.write_text(head + "DECK  7" + tail.replace("          NONE", "    07    NONE", 1))
+    assert AqwaDATFiles().inspect_dat_file(path).drag_matrix is None

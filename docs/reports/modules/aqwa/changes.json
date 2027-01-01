@@ -32,6 +32,6 @@
   {
     "revision": "G",
     "date": "2027-01-01",
-    "change": "AQ-03 requires LIS or configured restoring totals when an internal tank or a specified metacentric height affects the selected structure or the record has no clear owner. Invalid totals raise an error."
+    "change": "AQ-03 takes restoring totals only from the LIS or the configuration and refuses missing or invalid totals. Deck 7 LSTF and ASTF no longer supply them, because an internal tank or a metacentric height card changes the solver's total; this supersedes the stiffness parts of revisions D to F. Deck 7 skips lines whose first nonblank character is *, ! or / and accepts NONE and FINI with an optional identifier."
   }
 ]
