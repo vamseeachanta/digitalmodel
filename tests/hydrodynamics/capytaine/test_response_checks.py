@@ -82,12 +82,23 @@ def test_units():
 
 
 def test_lid_union():
+    """A shared edge splits the grid at x=1 without trimming the wider panel."""
     cpt = pytest.importorskip("capytaine")
     vertices = np.array(
         [[0.0, 0, 0], [0, 1, 0], [2, 1, 0], [2, 0, 0], [0, 2, 0], [1, 2, 0], [1, 1, 0]]
     )
     mesh = cpt.Mesh(vertices, np.array([[0, 1, 2, 3], [1, 4, 5, 6]]))
-    assert merge_lid_cells(mesh, 2).faces_areas.sum() == pytest.approx(2 * 1 + 1 * 1)
+    # The 2 m × 1 m base and 1 m × 1 m tab share an edge of zero area.
+    np.testing.assert_allclose(sorted(mesh.faces_areas), [1.0, 2.0])
+    merged = merge_lid_cells(mesh, maximum_edge=2.0)
+    assert merged.faces_areas.sum() == pytest.approx(3.0)
+
+    # At a 1 m edge limit the three occupied squares exclude the top right.
+    split = merge_lid_cells(mesh, maximum_edge=1.0)
+    np.testing.assert_allclose(split.faces_areas, [1.0, 1.0, 1.0])
+    assert sorted(map(tuple, split.faces_centers)) == [
+        (0.5, 0.5, 0.0), (0.5, 1.5, 0.0), (1.5, 0.5, 0.0),
+    ]
 
 
 def drift():
