@@ -12,12 +12,20 @@ sources (#8730); the gate requires that review to cover every package source
 and to list each changed one. Every report with byte checks must name its
 revision, so dropping the key cannot skip them (#9788). The builder and report
 test change when the revision is repinned, so the package checks exclude them.
+An exact report must also bind every input its builder declares. The builder is
+read from the tree the manifest came from (the PR or main), so removing a source
+from the map cannot skip its byte check (#9788).
 """
 import hashlib
 import importlib.util
 import json
+import io
+import os
 import re
 import subprocess
+import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -27,7 +35,8 @@ MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
 # These reports bind the entire input set at one revision, including scenarios
-# and tests. Historical reviews with documented corrections have separate checks.
+# and tests, either directly or as a reviewed baseline with each later change
+# listed (#9675). Historical reviews with documented corrections have separate checks.
 EXACT_REPORTS = {
     "drilling", "foam_system", "jacket_topside", "marine_engineering", "process_diagrams",
     "process_piping", "subsea_pipeline", "technical_safety", "umbilicals", "well_access",
@@ -54,7 +63,58 @@ def report_manifests(root):
             data = subprocess.check_output(["git", "show", f"{MAIN}:{path}"], cwd=root)
         else:
             data = (root / path).read_bytes()
-        yield path, json.loads(data)
+        yield path, json.loads(data), "main" if path in crossed else "tree"
+
+
+# Runs in a child process so each tree's builders and helpers load on their own.
+DECLARED = r"""
+import importlib.util, json, sys
+from pathlib import Path
+out = {}
+for name in sys.argv[2:]:
+    path = Path(sys.argv[1], "scripts", "reports", f"build_{name}_module_report.py")
+    try:
+        spec = importlib.util.spec_from_file_location(f"declared_{name}", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        declared = module.kit.all_sources(module.SPEC) if hasattr(module, "SPEC") else module.SOURCES
+        assert all(isinstance(item, str) for item in declared), "declared inputs must be paths"
+        out[name] = sorted(declared)
+    except Exception as error:
+        out[name] = f"{type(error).__name__}: {error}"
+print(json.dumps(out))
+"""
+
+
+def declared_inputs(tree, names):
+    """Each builder's declared inputs, or the error that stopped the builder loading."""
+    if not names:
+        return {}
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    done = subprocess.run([sys.executable, "-c", DECLARED, str(tree), *sorted(names)], cwd=tree,
+                          capture_output=True, text=True, env=env)
+    assert done.returncode == 0, f"builder inputs could not be read: {done.stderr[-2000:]}"
+    return json.loads(done.stdout.splitlines()[-1])
+
+
+def main_declared_inputs(root, names):
+    """Declared inputs of main's builders, for manifests read from an intervening rebuild."""
+    if not names:
+        return {}
+    listed = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", MAIN, "--", "tests", "docs"], cwd=root, text=True)
+    present = [part for part in ("src/digitalmodel", "scripts/reports", "scripts/reusable", "examples/reporting")
+               if subprocess.run(["git", "cat-file", "-e", f"{MAIN}:{part}"], cwd=root).returncode == 0]
+    archive = subprocess.check_output(["git", "archive", MAIN, "--", *present], cwd=root)
+    with tempfile.TemporaryDirectory() as scratch:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(scratch, filter="data")
+        # Config builders check that named tests and documents exist; their bytes are not read.
+        for name in listed.splitlines():
+            placeholder = Path(scratch, name)
+            placeholder.parent.mkdir(parents=True, exist_ok=True)
+            placeholder.touch()
+        return declared_inputs(Path(scratch), names)
 
 
 def check_report_revisions(root):
@@ -63,7 +123,12 @@ def check_report_revisions(root):
     assert history.returncode == 0, "Fetch origin/main with its history before checking report revisions"
     commits = set(history.stdout.splitlines())
     invalid = []
-    for path, report in report_manifests(root):
+    manifests = list(report_manifests(root))
+    exact = {Path(path).parent.name: origin for path, _, origin in manifests
+             if Path(path).parent.name in EXACT_REPORTS and path.startswith("docs/reports/modules/")}
+    declared = {**declared_inputs(root, {name for name, origin in exact.items() if origin == "tree"}),
+                **main_declared_inputs(root, {name for name, origin in exact.items() if origin == "main"})}
+    for path, report, _ in manifests:
         for field in ("reviewed_source_revision", "source_revision"):
             if field in report:
                 revision = report[field]
@@ -82,6 +147,26 @@ def check_report_revisions(root):
             continue
         if name in EXACT_REPORTS:
             sources = report.get("sources")
+            # Check coverage before digests: an omitted input has no digest to compare.
+            inputs = declared.get(name)
+            if not isinstance(inputs, list) or not inputs:
+                invalid.append(f"{path} builder declares no readable inputs ({inputs})")
+            elif isinstance(sources, dict):
+                invalid.extend(f"{path} does not bind {source} declared by its builder"
+                               for source in inputs if source not in sources)
+            # A reviewed baseline (#9675) must cover the same inputs and list each change.
+            if "reviewed_sources" in report and isinstance(sources, dict):
+                reviewed = report["reviewed_sources"]
+                if not isinstance(reviewed, dict) or reviewed.keys() != sources.keys():
+                    invalid.append(f"{path} review must cover every bound source")
+                    continue
+                changed = {source for source in sources if sources[source] != reviewed[source]}
+                listed = report.get("changed_since_review", [])
+                if not isinstance(listed, list) or changed != set(listed):
+                    invalid.append(f"{path} changed_since_review must list {sorted(changed)}")
+                sources = reviewed
+            elif "changed_since_review" in report:
+                invalid.append(f"{path} lists changed_since_review without reviewed_sources")
         else:
             current = package_sources(report)
             sources = report.get("reviewed_sources", current)
@@ -165,7 +250,7 @@ def test_stale_review_in_pr_gate(tmp_path, monkeypatch, base, after, report, cro
     path = f"docs/reports/modules/{report}/manifest.json"
     # #5953 and #7331 changed the report themselves. The crossing PRs
     # still had the jacket manifest from before #5953 in their checkouts.
-    git("checkout", base if crossed else after, "--", path)
+    git("checkout", base if crossed else after, "--", path, *builder_paths(tmp_path, base if crossed else after))
     with pytest.raises(AssertionError, match=source) as failure:
         check_report_revisions(tmp_path)
     if report == "well_access":
@@ -173,11 +258,73 @@ def test_stale_review_in_pr_gate(tmp_path, monkeypatch, base, after, report, cro
 
     # Once the changed sources are on main a matching pin must pass.
     git("update-ref", MAIN, after)
-    git("checkout", after, "--", path)
+    git("checkout", after, "--", path, *builder_paths(tmp_path, after))
     manifest = json.loads((tmp_path / path).read_bytes())
     manifest["reviewed_source_revision"] = git("rev-parse", after).decode()
     (tmp_path / path).write_text(json.dumps(manifest), encoding="utf-8")
     check_report_revisions(tmp_path)
+
+
+def builder_paths(repo, revision):
+    """The builder directories present at a revision, for a sparse replay checkout."""
+    return [part for part in ("scripts/reports", "scripts/reusable", "examples/reporting")
+            if subprocess.run(["git", "cat-file", "-e", f"{revision}:{part}"], cwd=repo).returncode == 0]
+
+
+@pytest.mark.parametrize("head,pin,dropped,crossed", [
+    pytest.param("d827a93ce1", None, "src/digitalmodel/well_access/wed_calibration.py", False,
+                 id="9096-local"),
+    pytest.param("d827a93ce1", None, "src/digitalmodel/well_access/wed_calibration.py", True,
+                 id="9096-intervening"),
+    pytest.param("e4c792a66a", "b94bd5ddfb", "src/digitalmodel/base_configs/modules/well_access/"
+                 "intervention_demand_scenario.yml", False, id="revision-m-parent-pin"),
+    pytest.param("e4c792a66a", "b94bd5ddfb", "src/digitalmodel/base_configs/modules/well_access/"
+                 "intervention_demand_scenario.yml", True, id="revision-m-parent-pin-intervening"),
+])
+def test_gate_requires_every_declared_input(tmp_path, monkeypatch, head, pin, dropped, crossed):
+    """Removing the sole mismatched source must not turn a stale exact report into a pass."""
+    def git(*args, **kwargs):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, **kwargs).strip()
+
+    objects = subprocess.check_output(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=ROOT, text=True,
+    ).strip()
+    git("init", "-q")
+    monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects)
+    path = "docs/reports/modules/well_access/manifest.json"
+    manifest = json.loads(git("show", f"{head}:{path}"))
+    if pin:
+        manifest["reviewed_source_revision"] = git("rev-parse", pin, text=True)
+    revision = manifest["reviewed_source_revision"]
+    digest = hashlib.sha256(git("show", f"{revision}:{dropped}")).hexdigest()
+    # The dropped source is the only one the pinned revision does not hold.
+    assert manifest["sources"][dropped] != digest
+    others = {source: value for source, value in manifest["sources"].items() if source != dropped}
+    assert holds(lambda *args: subprocess.run(["git", *args], cwd=tmp_path, capture_output=True),
+                 revision, others)
+    manifest["sources"] = others
+    data = json.dumps(manifest).encode()
+    if crossed:
+        # An intervening rebuild on main carries the manifest; the PR checkout is its parent.
+        index = tmp_path / "index"
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        git("read-tree", head, env=env)
+        blob = git("hash-object", "-w", "--stdin", input=data, text=False).decode()
+        git("update-index", "--cacheinfo", f"100644,{blob},{path}", env=env)
+        tree = git("write-tree", env=env).decode()
+        rebuild = git("commit-tree", tree, "-p", head, "-m", "rebuild", env={
+            **env, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}).decode()
+        git("update-ref", MAIN, rebuild)
+        git("update-ref", "HEAD", head + "^")
+        git("checkout", head + "^", "--", path, *builder_paths(tmp_path, head + "^"))
+    else:
+        git("update-ref", MAIN, head)
+        git("update-ref", "HEAD", head)
+        git("checkout", head, "--", path, *builder_paths(tmp_path, head))
+        (tmp_path / path).write_bytes(data)
+    with pytest.raises(AssertionError, match=f"does not bind {re.escape(dropped)} declared by its builder"):
+        check_report_revisions(tmp_path)
 
 
 def kit():
@@ -374,8 +521,12 @@ def test_pipelay_limits_digest_changed_between_snapshot_and_review():
         assert hashlib.sha256(blob.stdout).hexdigest() == expected, revision
 
 
-def _gate_repo(tmp_path, report, manifest):
-    """One-commit repository on main holding a source file and the given manifest."""
+def _gate_repo(tmp_path, report, manifest, declared=("src/pkg/a.py",)):
+    """One-commit repository on main holding two sources, a builder and the given manifest.
+
+    The stub builder declares ``declared`` in the form the jacket and subsea
+    pipeline builders use, a module-level ``SOURCES`` list.
+    """
     def git(*args):
         return subprocess.check_output(
             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -386,6 +537,10 @@ def _gate_repo(tmp_path, report, manifest):
     for name, data in (("a.py", b"a = 1\n"), ("b.py", b"b = 1\n")):
         (tmp_path / "src/pkg").mkdir(parents=True, exist_ok=True)
         (tmp_path / "src/pkg" / name).write_bytes(data)
+    if declared is not None:
+        builder = tmp_path / f"scripts/reports/build_{report}_module_report.py"
+        builder.parent.mkdir(parents=True)
+        builder.write_text(f"SOURCES = {list(declared)!r}\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-qm", "sources")
     revision = git("rev-parse", "HEAD")
@@ -459,3 +614,53 @@ def test_gate_refuses_malformed_revision_in_byte_checked_report(tmp_path, revisi
         "reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A}})
     with pytest.raises(AssertionError, match="reviewed_source_revision="):
         check_report_revisions(tmp_path)
+
+
+def _exact(revision, sources=None, **extra):
+    return {"reviewed_source_revision": revision,
+            "sources": {"src/pkg/a.py": A, "src/pkg/b.py": B} if sources is None else sources, **extra}
+
+
+@pytest.mark.parametrize("declared,sources,match", [
+    pytest.param(("src/pkg/a.py", "src/pkg/b.py"), {"src/pkg/a.py": A}, "does not bind src/pkg/b.py",
+                 id="omitted-declared-input"),
+    pytest.param(("src/pkg/a.py", "src/pkg/b.py"), {}, "binds no reviewed sources", id="empty-map"),
+    pytest.param(None, None, "builder declares no readable inputs", id="builder-missing"),
+    pytest.param((), None, "builder declares no readable inputs", id="builder-declares-nothing"),
+    pytest.param((7,), None, "declared inputs must be paths", id="builder-declares-a-number"),
+])
+def test_gate_requires_the_builder_inputs(tmp_path, declared, sources, match):
+    """An exact report must bind every input its builder declares (#9788)."""
+    _gate_repo(tmp_path, "well_access", lambda revision: _exact(revision, sources), declared=declared)
+    with pytest.raises(AssertionError, match=match):
+        check_report_revisions(tmp_path)
+
+
+def test_gate_accepts_declared_inputs_with_extra_bound_sources(tmp_path):
+    # process_diagrams binds validate.py in its build spec beyond SPEC.sources.
+    _gate_repo(tmp_path, "process_diagrams", _exact, declared=("src/pkg/a.py",))
+    check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("extra,match", [
+    pytest.param({"reviewed_sources": {"src/pkg/a.py": A, "src/pkg/b.py": B},
+                  "changed_since_review": ["src/pkg/b.py"]}, None, id="listed-change"),
+    pytest.param({"reviewed_sources": {"src/pkg/a.py": A, "src/pkg/b.py": B},
+                  "changed_since_review": []}, "changed_since_review must list", id="unlisted-change"),
+    pytest.param({"reviewed_sources": {"src/pkg/a.py": A}, "changed_since_review": ["src/pkg/b.py"]},
+                 "review must cover every bound source", id="omitted-review"),
+    pytest.param({"reviewed_sources": {"src/pkg/a.py": A, "src/pkg/b.py": B2},
+                  "changed_since_review": []}, "does not hold src/pkg/b.py", id="stale-baseline"),
+    pytest.param({"changed_since_review": []}, "without reviewed_sources", id="list-without-baseline"),
+    pytest.param({"reviewed_sources": None, "changed_since_review": []}, "review must cover",
+                 id="baseline-not-a-map"),
+])
+def test_exact_report_with_reviewed_baseline(tmp_path, extra, match):
+    """process_piping keeps its reviewed baseline and lists later changes (#9675)."""
+    _gate_repo(tmp_path, "process_piping", lambda revision: _exact(
+        revision, {"src/pkg/a.py": A, "src/pkg/b.py": B2}, **extra), declared=("src/pkg/a.py", "src/pkg/b.py"))
+    if match is None:
+        check_report_revisions(tmp_path)
+    else:
+        with pytest.raises(AssertionError, match=match):
+            check_report_revisions(tmp_path)
