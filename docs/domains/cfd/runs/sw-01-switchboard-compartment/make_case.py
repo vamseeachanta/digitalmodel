@@ -135,7 +135,8 @@ def require_empty(case: Path) -> None:
 def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int) -> dict:
     """Write a named grid to a new or empty folder.
 
-    Film coefficients must be positive, emissivities in [0, 1] and current positive.
+    Film coefficients must be positive, emissivities in (0, 1] with view-factor radiation and in [0, 1]
+    with --no-radiation, and current positive.
     Iterations and ranks are positive integers. The rank split requires an even count.
     """
     case = Path(case)
@@ -149,8 +150,11 @@ def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int
     if not end.is_integer() or np_ % 2:
         raise ValueError("expected whole iterations and an even rank count")
     end, np_ = int(end), int(np_)
-    eps_w = validate.in_range("emissivity_enclosure", CFG["radiation"]["emissivity_enclosure"], 0, 1)
-    eps_b = validate.in_range("emissivity_bars", CFG["radiation"]["emissivity_bars"], 0, 1)
+    # viewFactor divides by the agglomerated emissivity (OpenFOAM v2606 viewFactor.C): zero only without it
+    on = RADIATION["on"]
+    eps_w = validate.in_range("emissivity_enclosure", CFG["radiation"]["emissivity_enclosure"], 0, 1,
+                              low_inclusive=not on)
+    eps_b = validate.in_range("emissivity_bars", CFG["radiation"]["emissivity_bars"], 0, 1, low_inclusive=not on)
     pw = bar_power()
     model = "viewFactor" if RADIATION["on"] else "none"
     lat = lattice(GRIDS[grid])

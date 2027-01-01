@@ -46,9 +46,10 @@ OUTPUT_EVERY = 10                  # function objects write every 10 iterations 
 GRIDS = ["coarse", "medium", "fine"]
 SENSITIVITY = {"eps_bars_0p1": "bar emissivity 0.1", "eps_bars_0p9": "bar emissivity 0.9",
                "i1600": "1600 A"}          # Table 4 prints each run's recorded power; no multiplier is claimed
-# The inputs each label names (make_case --eps-bars / --current); every other input is case.yaml's.
+# The inputs each label names (make_case --eps-bars / --current, and the i1600 exterior coefficients of the README
+# command); every other input is case.yaml's, on the coarse grid with its internal radiation model.
 SENSITIVITY_INPUTS = {"eps_bars_0p1": {"emissivity_bars": 0.1}, "eps_bars_0p9": {"emissivity_bars": 0.9},
-                      "i1600": {"current_a": 1600.0}}
+                      "i1600": {"current_a": 1600.0, "h_out_wall": 2.96, "h_out_roof": 4.20}}
 LEVELS = {"Tz0250": 0.25, "Tz0500": 0.5, "Tz0750": 0.75, "Tz0900": 0.9, "Tz0975": 0.975}
 SIGMA = 5.670374419e-8
 BASIS_INTEGRATED = "integrated exterior flux: wallHeatFlux of walls and roof, summed per sample, then averaged"
@@ -80,21 +81,44 @@ def recorded_current(setup: dict) -> float:
 def check_sensitivity(key: str, r: dict) -> None:
     """Refuse a sensitivity record unless its setup has the inputs its label names and case.yaml's otherwise.
 
-    Compared: bar current (recorded_current) and bar emissivity (validate.in_range 0 to 1), relative
-    tolerance 1e-6. An unknown key, a missing or malformed input raises SetupMismatch.
+    Compared with the expected values: grid name "coarse", the coarse per-region cells, the internal radiation
+    model of case.yaml (text, exact), bar current (recorded_current), bar and enclosure emissivity
+    (validate.in_range, 0 excluded, 1 included: the view-factor solver divides by them), ambient temperature,
+    exterior wall and roof coefficients (validate.positive) and the iterations (case.yaml
+    sensitivity_iterations), relative tolerance 1e-6. An unknown key, a missing or malformed input, or any
+    difference raises SetupMismatch; every difference is named.
     """
     if key not in SENSITIVITY_INPUTS:
         raise SetupMismatch(f"sensitivity case {key!r} names no inputs to check")
-    want = {"current_a": validate.positive("current_a", mc.CFG["busbars"]["current_a"]),
-            "emissivity_bars": validate.in_range("emissivity_bars", mc.CFG["radiation"]["emissivity_bars"], 0, 1),
-            **SENSITIVITY_INPUTS[key]}
+    cfg = mc.CFG
+    numbers = {"current_a": validate.positive("current_a", cfg["busbars"]["current_a"]),
+               "emissivity_bars": validate.in_range("emissivity_bars", cfg["radiation"]["emissivity_bars"], 0, 1,
+                                                    low_inclusive=False),
+               "emissivity_enclosure": validate.in_range("emissivity_enclosure",
+                                                         cfg["radiation"]["emissivity_enclosure"], 0, 1,
+                                                         low_inclusive=False),
+               "ambient_k": validate.positive("ambient_k", mc.T_AMB),
+               "h_out_wall": validate.positive("h_out_wall", cfg["outside"]["h_wall_w_m2k"]),
+               "h_out_roof": validate.positive("h_out_roof", cfg["outside"]["h_roof_w_m2k"]),
+               "iterations": validate.positive("iterations", cfg["grids"]["sensitivity_iterations"]),
+               **SENSITIVITY_INPUTS[key]}
     setup = r.get("setup") or {}
     try:
         got = {"current_a": recorded_current(setup),
-               "emissivity_bars": validate.in_range("emissivity_bars", setup["emissivity_bars"], 0, 1)}
+               **{k: validate.in_range(k, setup[k], 0, 1, low_inclusive=False)
+                  for k in ("emissivity_bars", "emissivity_enclosure")},
+               **{k: validate.positive(k, setup[k]) for k in ("ambient_k", "h_out_wall", "h_out_roof", "iterations")}}
+        cells = setup["cells"]
+        got_cells = {k: _whole(v) for k, v in cells.items()}
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise SetupMismatch(f"sensitivity case {key!r}: inputs not recorded or invalid ({exc})") from exc
-    bad = [f"{k} {got[k]:g}, label needs {v:g}" for k, v in want.items() if not math.isclose(got[k], v, rel_tol=1e-6)]
+    bad = [f"{k} {got[k]:g}, label needs {v:g}" for k, v in numbers.items() if not math.isclose(got[k], v, rel_tol=1e-6)]
+    for k, want in (("grid", "coarse"), ("radiation_model", cfg["radiation"]["model"])):
+        if not isinstance(setup.get(k), str) or setup[k] != want:
+            bad.append(f"{k} {setup.get(k)!r}, label needs {want!r}")
+    want_cells = mc.lattice(mc.GRIDS["coarse"]).counts()
+    if got_cells != want_cells:
+        bad.append(f"cells {cells!r}, the coarse grid has {want_cells!r}")
     if bad:
         raise SetupMismatch(f"sensitivity case {key!r} ({SENSITIVITY[key]}): " + "; ".join(bad))
 

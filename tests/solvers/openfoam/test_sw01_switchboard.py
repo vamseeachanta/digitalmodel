@@ -1307,7 +1307,7 @@ def test_sensitivity_setup_at_the_default_inputs_is_refused(tmp_path):
         with pytest.raises(r.SetupMismatch):
             r.regate(str(tmp_path))
         assert json.loads((tmp_path / "results.json").read_text()) == bad      # nothing published
-    right = _sensitivity_setup(tmp_path / "i", current_a=1600)
+    right = _generated(tmp_path / "i", h=(2.96, 4.20), current_a=1600)
     assert right["power"]["total_w"] == pytest.approx(237.644427, abs=1e-6)
     out["sensitivity_coarse"]["i1600"]["setup"] = right
     r.write_md(out, tmp_path / "results.md")
@@ -1335,6 +1335,94 @@ def test_published_sensitivity_setups_match_their_labels():
     for key, rec in out["sensitivity_coarse"].items():
         r.check_sensitivity(key, rec)
     assert r.recorded_current(out["sensitivity_coarse"]["i1600"]["setup"]) == pytest.approx(1600.0, rel=1e-12)
+
+
+def _generated(tmp_path, grid="coarse", radiation=True, h=(2.61, 3.81), **override):
+    """A setup as the generator records it for the given grid and radiation switch."""
+    mc = load("make_case")
+    mc.RADIATION["on"] = radiation
+    for k, v in override.items():
+        (mc.CFG["busbars"] if k == "current_a" else mc.CFG["radiation"])[k] = v
+    return mc.write(tmp_path / "case", grid, h[0], h[1], 1500, 4)
+
+
+def test_sensitivity_on_another_grid_or_without_radiation_is_refused(tmp_path):
+    """r5 point 1, the review's repros: eps_bars_0p1 generated with --grid fine (402 948 cells) and eps_bars_0p9
+    with --no-radiation passed the check and were published as coarse-grid emissivity sensitivities."""
+    r, out = load("reduce"), _windowed()
+    fine = _generated(tmp_path / "f", grid="fine", emissivity_bars=0.1)
+    assert sum(fine["cells"].values()) == 402948
+    off = _generated(tmp_path / "n", radiation=False, emissivity_bars=0.9)
+    assert off["radiation_model"] == "none"
+    for key, setup, named in (("eps_bars_0p1", fine, "grid 'fine'"), ("eps_bars_0p9", off, "radiation_model 'none'")):
+        bad = json.loads(json.dumps(out))
+        bad["sensitivity_coarse"][key]["setup"] = setup
+        with pytest.raises(r.SetupMismatch, match=named):
+            r.check_sensitivity(key, bad["sensitivity_coarse"][key])
+        (tmp_path / "results.json").write_text(json.dumps(bad), encoding="utf-8")
+        with pytest.raises(r.SetupMismatch):
+            r.regate(str(tmp_path))
+        assert json.loads((tmp_path / "results.json").read_text()) == bad      # nothing published
+    with pytest.raises(r.SetupMismatch, match="cells"):
+        r.check_sensitivity("eps_bars_0p1", {"setup": fine})
+
+
+@pytest.mark.parametrize("field, value", [("emissivity_enclosure", 0.5), ("ambient_k", 300.0), ("h_out_wall", 3.0),
+                                          ("h_out_roof", 4.0), ("iterations", 3000), ("grid", "medium"),
+                                          ("grid", None), ("radiation_model", True), ("cells", {"air": 98400}),
+                                          ("cells", {"air": True, "bars": 2376}), ("cells", [98400, 2376]),
+                                          ("emissivity_enclosure", 0.0), ("emissivity_bars", 0.0)])
+def test_sensitivity_fixed_inputs_must_be_case_yaml(tmp_path, field, value):
+    r = load("reduce")
+    setup = _generated(tmp_path, emissivity_bars=0.9)
+    r.check_sensitivity("eps_bars_0p9", {"setup": setup})
+    setup[field] = value
+    with pytest.raises(r.SetupMismatch):
+        r.check_sensitivity("eps_bars_0p9", {"setup": setup})
+
+
+def test_sensitivity_i1600_keeps_its_documented_exterior_coefficients(tmp_path):
+    """The 1 600 A run uses 2.96 and 4.20 W/m2/K (README command); at 2.61 / 3.81 it is not that run."""
+    r = load("reduce")
+    right = _generated(tmp_path / "a", h=(2.96, 4.20), current_a=1600)
+    r.check_sensitivity("i1600", {"setup": right})
+    wrong = _generated(tmp_path / "b", current_a=1600)
+    with pytest.raises(r.SetupMismatch, match="h_out_wall 2.61, label needs 2.96"):
+        r.check_sensitivity("i1600", {"setup": wrong})
+    with pytest.raises(r.SetupMismatch, match="h_out_wall 2.96, label needs 2.61"):
+        r.check_sensitivity("eps_bars_0p9", {"setup": _generated(tmp_path / "c", h=(2.96, 4.20), emissivity_bars=0.9)})
+
+
+def test_sensitivity_accepts_numpy_integer_counts(tmp_path):
+    r = load("reduce")
+    setup = _generated(tmp_path, emissivity_bars=0.1)
+    setup["cells"] = {k: np.int32(v) for k, v in setup["cells"].items()}
+    setup["iterations"] = np.int64(1500)
+    r.check_sensitivity("eps_bars_0p1", {"setup": setup})
+
+
+@pytest.mark.parametrize("key", ["emissivity_bars", "emissivity_enclosure"])
+def test_zero_emissivity_needs_radiation_off(tmp_path, key):
+    """r5 point 2: --eps-bars 0 wrote viewFactor with emissivity 0.0, which the v2606 solver divides by."""
+    mc = load("make_case")
+    mc.CFG["radiation"][key] = 0
+    with pytest.raises(ValueError, match=key):
+        mc.write(tmp_path / "on", "coarse", 2.61, 3.81, 1500, 4)
+    assert not (tmp_path / "on" / "case_setup.json").exists()
+    mc.RADIATION["on"] = False
+    assert mc.write(tmp_path / "off", "coarse", 2.61, 3.81, 1500, 4)[key] == 0.0
+    mc.RADIATION["on"] = True
+    mc.CFG["radiation"][key] = np.int32(1)
+    assert mc.write(tmp_path / "one", "coarse", 2.61, 3.81, 1500, 4)[key] == 1.0
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.nan, None, "0.5", np.timedelta64(1, "D"), 0.5 + 0j,
+                                 np.datetime64("2026-01-01"), -0.1, 1.1, np.ma.masked])
+def test_generator_refuses_invalid_emissivity(tmp_path, bad):
+    mc = load("make_case")
+    mc.CFG["radiation"]["emissivity_bars"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        mc.write(tmp_path / "case", "coarse", 2.61, 3.81, 1500, 4)
 
 
 def _suggest_case(tmp_path, wall_final):
