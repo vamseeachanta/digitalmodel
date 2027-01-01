@@ -164,6 +164,7 @@ class PowerLawSNCurve(SNCurveBase):
 
     # Set from the DNV class and environment row for non-tubular details.
     _dnv_thickness_exponent: Optional[float] = None
+    _dnv_identity: Optional[Tuple[str, str]] = None  # Class and environment, independent of display name.
 
     def __init__(
         self,
@@ -709,6 +710,7 @@ class StandardSNCurves:
                 cutoff_cycles=np.inf,
                 material=material,
             )
+            curve._dnv_identity = (key, env)
             curve._dnv_thickness_exponent = fc.k
             return curve
         p = _c203.BILINEAR[key]
@@ -731,6 +733,7 @@ class StandardSNCurves:
             m2=p.m2,
             knee_cycles=knee,
         )
+        curve._dnv_identity = (key, env)
         curve._dnv_thickness_exponent = p.k
         return curve
 
@@ -793,6 +796,7 @@ class StandardSNCurves:
             curve.standard_edition = params["standard_edition"]
             curve.curve_id = params.get("curve_id")
         if standard == "DNV":
+            curve._dnv_identity = (curve_class, "air")
             curve._dnv_thickness_exponent = _c203.BILINEAR[curve_class].k
         return curve
 
@@ -1112,6 +1116,7 @@ class ThicknessCorrection:
             citation_root=base_curve.citation_root,
             **second,
         )
+        corrected._dnv_identity = base_curve._dnv_identity
         corrected._dnv_thickness_exponent = base_curve._dnv_thickness_exponent
         return corrected
 

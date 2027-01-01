@@ -85,6 +85,8 @@ class MotionForecast:
     origin_time: float
     horizon: float
     metadata: Dict[str, object] = field(default_factory=dict)
+    # Harmonic derivatives in m/s or deg/s. Sample-only records use differences.
+    velocity: Optional[Dict[str, np.ndarray]] = None
 
     def significant(self, dof_name: str) -> float:
         """Significant (2*std) amplitude of a DOF over the record."""

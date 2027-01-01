@@ -101,6 +101,7 @@ UNCONFIRMED_SECTIONS: frozenset[str] = frozenset({
 })
 
 VALID_TOP_LEVEL_SECTIONS: frozenset[str] = CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
+_OBJECT_SECTIONS = {key.casefold(): key for key in ("Lines", "LineTypes", "Vessels", "VesselTypes")}
 
 # Valid top-level keys in include-file fragments (no section wrapper)
 VALID_FRAGMENT_TOP_LEVEL = {
@@ -182,6 +183,103 @@ def _check_water_depth(container, result, filename):
             Severity.ERROR, f"WaterDepth must be numeric, finite and positive, got {got}",
             file=filename, prop="WaterDepth",
         )
+
+
+def _collect_objects(data, result, filename):
+    """Keep all object lists in assignment order without modifying YAML aliases."""
+    model = {}
+    for key, section in data.items():
+        name = _OBJECT_SECTIONS.get(key.casefold()) if isinstance(key, str) else None
+        if name is None:
+            model[key] = section
+            continue
+        objects = model.setdefault(name, [])
+        if isinstance(section, list):
+            objects.extend(section)
+        else:
+            result.add(Severity.ERROR, f"{name} must be a list, got {type(section).__name__}",
+                       file=filename, prop=name)
+    return model
+
+
+def _known_names(data, section, result, filename):
+    """Only scalar names can identify objects in a cross-reference."""
+    names = set()
+    items = data.get(section)
+    if not isinstance(items, list):
+        return names
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict) or "Name" not in item:
+            continue
+        name = item["Name"]
+        if isinstance(name, (list, dict, set)):
+            result.add(Severity.ERROR, f"{section}[{idx}] Name must be a scalar",
+                       file=filename, prop="Name")
+        else:
+            names.add(name)
+    return names
+
+
+def _source_unit_selectors(raw_text: str) -> list | None:
+    """Read effective General UnitsSystem assignments from preflighted YAML text.
+
+    The caller has checked the alias graph and loaded the text with SafeLoader.
+    A non-mapping root has no selector list. Resolve merge conflicts by exact
+    YAML key before matching OrcaFlex names case-insensitively; within one
+    merge list the earlier mapping wins for case variants too. Keep repeated
+    explicit assignments in order, which constructing a dict would lose.
+    """
+    if not isinstance(raw_text, str):
+        raise TypeError("raw_text must be YAML text")
+    loader = yaml.SafeLoader(raw_text)
+    try:
+        root = loader.get_single_node()
+        if not isinstance(root, yaml.MappingNode):
+            return None
+
+        def pairs(node: yaml.MappingNode):
+            """Yield inherited string keys that survive, then all local assignments."""
+            local = []
+            merges = []
+            for key, value in node.value:
+                if key.tag == "tag:yaml.org,2002:merge":
+                    merges.append(value.value if isinstance(value, yaml.SequenceNode) else [value])
+                elif key.tag == "tag:yaml.org,2002:str":
+                    local.append((key.value, value))
+
+            # Local keys win over every source. Earlier mappings win within
+            # a merge sequence (https://yaml.org/type/merge.html).
+            # For repeated << directives the last directive wins in SafeLoader.
+            # The caller takes the last matching assignment, so a later
+            # source is yielded first; keys that differ only in letter case
+            # then also give way to the earlier mapping, as in SafeLoader's
+            # flatten_mapping, which reverses the merge sequence.
+            claimed = {key for key, _ in local}
+            inherited = []
+            for sources in reversed(merges):
+                group = []
+                for source in sources:
+                    # Claim keys only after reading the entire source so its
+                    # own repeated explicit assignments stay in order.
+                    kept = [(k, v) for k, v in pairs(source) if k not in claimed]
+                    group.append(kept)
+                    claimed.update(k for k, _ in kept)
+                inherited.append(group)
+            for group in reversed(inherited):
+                for kept in reversed(group):
+                    yield from kept
+            yield from local
+
+        selectors = []
+        for section, general in pairs(root):
+            if section.casefold() != "general" or not isinstance(general, yaml.MappingNode):
+                continue
+            for key, value in pairs(general):
+                if key.casefold() == "unitssystem":
+                    selectors.append(value)
+        return [loader.construct_object(value, deep=True) for value in selectors]
+    finally:
+        loader.dispose()
 
 
 def _add_source_issues(result, source_issues, filename):
@@ -409,7 +507,12 @@ def _source_order_issues(root: yaml.Node, fragment: bool):
     if fragment:
         return [(Severity.ERROR, "StageDuration", message)
                 for message in _stage_duration_issues(_source_pairs(root), general)]
-    sections = _source_pairs(root)
+    # Apply the same object section names as _collect_objects without
+    # collapsing repeated assignments or changing their order.
+    sections = [
+        (_OBJECT_SECTIONS.get(key.casefold(), key) if isinstance(key, str) else key, node)
+        for key, node in _source_pairs(root)
+    ]
     issues = []
     named = {"LineTypes", "Lines", "VesselTypes", "Vessels", "6DBuoys", "3DBuoys"}
     type_names: dict[yaml.Node, set[str]] = {}
@@ -540,6 +643,23 @@ class OrcaFlexYAMLValidator:
 
         root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
         self._check_include_paths(root, result, path)
+        units_selectors = None
+        if isinstance(data, dict):
+            units_selectors = _source_unit_selectors(raw_text)
+            # Judge singular sections against the keys as written, before
+            # mixed-case plural sections are merged under the canonical name.
+            self._check_singular_section_keys(data, result, filename)
+            data = _collect_objects(data, result, filename)
+            _check_water_depth(data, result, filename)
+            for prop in WAVE_TRAIN_ONLY_PROPERTIES:
+                if prop in data:
+                    result.add(
+                        Severity.ERROR,
+                        f"Wave property '{prop}' must be inside a WaveTrains list item, "
+                        f"not at the top level",
+                        file=filename, prop=prop,
+                    )
+
         fmt = self._detect_format(data)
         result.format_detected = fmt
         if fmt in ("flat", "fragment"):
@@ -556,7 +676,7 @@ class OrcaFlexYAMLValidator:
         if fmt == "flat":
             # Invalid names cannot safely enter reference sets.
             if not any(issue.property == "Name" for issue in result.errors):
-                self._validate_flat_format(data, result, filename)
+                self._validate_flat_format(data, result, filename, units_selectors=units_selectors)
         elif fmt == "include-based":
             self._validate_include_format(data, result, filename)
         elif fmt == "hybrid":
@@ -643,7 +763,10 @@ class OrcaFlexYAMLValidator:
     # Flat format validation
     # ------------------------------------------------------------------
 
-    def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
+    def _validate_flat_format(
+        self, data: dict, result: ValidationResult, filename: str, *,
+        units_selectors: list | None = None,
+    ) -> None:
         """Validate a flat model dictionary after checking all source object names."""
         for key in data:
             if key in UNCONFIRMED_SECTIONS:
@@ -656,6 +779,8 @@ class OrcaFlexYAMLValidator:
                 continue
             if key in VALID_TOP_LEVEL_SECTIONS or key == "BaseFile":
                 continue
+            if key in WAVE_TRAIN_ONLY_PROPERTIES:
+                continue  # already checked at the root
             # Check if it looks like a named object declaration (New: pattern)
             if key == "New":
                 continue
@@ -684,7 +809,7 @@ class OrcaFlexYAMLValidator:
         if "Lines" in data:
             self._validate_lines(data, result, filename)
 
-        for finding in validate_starting_shapes(data):
+        for finding in validate_starting_shapes(data, units_selectors=units_selectors):
             result.starting_shapes.append(finding)
             if finding.status != "PASS":
                 result.add(
@@ -693,9 +818,6 @@ class OrcaFlexYAMLValidator:
                     f"{finding.status}: {finding.message}",
                     file=filename, prop="StartingShape",
                 )
-
-        # Check for common singular-key mistakes
-        self._check_singular_section_keys(data, result, filename)
 
     # ------------------------------------------------------------------
     # Include-based format validation
@@ -771,20 +893,6 @@ class OrcaFlexYAMLValidator:
     def _validate_fragment(self, data: dict, result: ValidationResult, filename: str) -> None:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
-        _check_water_depth(data, result, filename)
-
-        # Check for wave properties at top level (valid only inside WaveTrains list)
-        for prop in WAVE_TRAIN_ONLY_PROPERTIES:
-            if prop in data:
-                result.add(
-                    Severity.ERROR,
-                    f"Wave property '{prop}' must be inside a WaveTrains list item, "
-                    f"not at the top level of a fragment",
-                    file=filename, prop=prop,
-                )
-
-        # Check for common singular-key mistakes (same as flat format checks)
-        self._check_singular_section_keys(data, result, filename)
 
         # Flag property names not in the known-good whitelists — these are
         # frequently typos (e.g. 'StageDurations' for 'StageDuration') or
@@ -929,13 +1037,7 @@ class OrcaFlexYAMLValidator:
             )
             return
 
-        # Collect known vessel type names for cross-referencing
-        known_types: set[str] = set()
-        vt_section = data.get("VesselTypes")
-        if isinstance(vt_section, list):
-            for vt in vt_section:
-                if isinstance(vt, dict) and "Name" in vt:
-                    known_types.add(vt["Name"])
+        known_types = _known_names(data, "VesselTypes", result, filename)
 
         for idx, vessel in enumerate(vessels):
             if not isinstance(vessel, dict):
@@ -1008,6 +1110,9 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="Lines",
             )
             return
+
+        for section in ("Vessels", "6DBuoys", "3DBuoys", "LineTypes"):
+            _known_names(data, section, result, filename)
 
         for idx, line in enumerate(lines):
             if not isinstance(line, dict):

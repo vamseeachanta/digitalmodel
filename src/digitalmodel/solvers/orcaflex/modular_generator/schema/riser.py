@@ -1092,10 +1092,13 @@ class Riser(BaseModel):
     def validate_link_references(self) -> "Riser":
         """Validate link connection object names reference existing entities."""
         valid_names = {"Anchored", self.vessel.name}
-        valid_names.update(buoy.name for buoy in self.buoys)
+        buoy_names = {buoy.name for buoy in self.buoys}
+        valid_names.update(buoy_names)
         valid_names.update(line.name for line in self.lines)
         for link in self.links:
             for conn in link.connections:
+                if conn.object_name in buoy_names:
+                    _require_finite([conn.x, conn.y, conn.z])
                 if conn.object_name not in valid_names:
                     raise ValueError(
                         f"Link '{link.name}' references unknown object "
@@ -1120,7 +1123,10 @@ class Riser(BaseModel):
         if clash:
             raise ValueError(f"Buoy names clash with vessel or line names: {sorted(clash)}")
         builtins = {"Free", "Fixed", "Anchored"}
+        reserved = {name.casefold() for name in builtins}
         for buoy in self.buoys:
+            if buoy.name.strip().casefold() in reserved:
+                raise ValueError(f"Buoy name '{buoy.name}' is a reserved connection")
             if buoy.connection not in builtins | {self.vessel.name}:
                 raise ValueError(
                     f"Buoy '{buoy.name}' connection '{buoy.connection}' must be "

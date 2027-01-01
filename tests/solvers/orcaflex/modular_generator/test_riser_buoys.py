@@ -675,3 +675,27 @@ def test_buoy_mass_volume_height_accept_numpy_reals(example, field, cast):
     value = getattr(ProjectInputSpec(**data).riser.buoys[0], field)
     assert type(value) is float
     assert value == pytest.approx(float(buoy[field]))
+
+
+def test_buoy_offset_is_a_fixed_load_estimate():
+    header = _header_text()
+    assert "fixed-load, tether-only estimate" in header
+    assert "about 18.5 m" in header and "about 0.4 m" in header
+    assert "coupled static equilibrium is not established" in header
+
+
+@pytest.mark.parametrize("name", ["Anchored", "FREE", "fIxEd"])
+def test_connection_keywords_cannot_name_buoys(name):
+    renamed = EXAMPLE.read_text(encoding="utf-8").replace("SupportBuoy", name)
+    with pytest.raises(ValidationError, match="reserved"):
+        ProjectInputSpec(**yaml.safe_load(renamed))
+
+
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_buoy_link_attachment_requires_finite_coordinates(example, axis, bad):
+    connection = example["riser"]["links"][0]["connections"][0]
+    assert connection["object_name"] == "SupportBuoy"
+    connection[axis] = bad
+    with pytest.raises(ValidationError, match="finite"):
+        ProjectInputSpec(**example)

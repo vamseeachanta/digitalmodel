@@ -45,6 +45,16 @@ def test_numpy_integer_counts_and_float_densities_accepted():
     assert got.setting_minimum_n == pytest.approx(ref.setting_minimum_n, rel=1e-15)
 
 
+@pytest.mark.parametrize("name, duration", [
+    ("tensioners", np.timedelta64(6, "h")),
+    ("tensioners", np.timedelta64(360, "m")),
+    ("failed", np.timedelta64(1, "h")),
+])
+def test_f35_durations_are_not_counts(name, duration):
+    with pytest.raises(ValueError, match=name):
+        _budget(**{name: duration})
+
+
 def test_zero_mud_density_is_a_seawater_free_bore():
     got = _budget(mud_density_kg_m3=0.0)
     assert math.isfinite(got.setting_minimum_n)

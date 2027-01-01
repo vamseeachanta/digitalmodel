@@ -8,5 +8,15 @@
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded utilisations for decisions and reject invalid inputs before export.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Require finite, nonnegative rigging mass in the workflow and lowering calculation. Check numeric inputs before conversion.",
+    "date": "2026-12-29",
+    "revision": "C"
+  },
+  {
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. Splash requires positive jumper mass and gravity, and permits zero lowering speed.",
+    "date": "2026-12-30",
+    "revision": "D"
   }
 ]

@@ -126,11 +126,11 @@
       "EI": 241585.52403105,
       "I": 0.0011679672624610197,
       "ID": 0.48895,
-      "MassPerUnitLength": 595.2755905511812,
+      "MassPerUnitLength": 595.2755905511813,
       "Name": "Buoyancy joint",
-      "OD": 0.924810289480352,
+      "OD": 0.9248102894803522,
       "SMYS": 551580.5834534689,
-      "buoyancy_diameter": 0.924810289480352,
+      "buoyancy_diameter": 0.9248102894803522,
       "drag_diameter": 1.3716,
       "internal_fluid_ID": 0.5048549519416443,
       "wet_weight_per_unit_length": 99.21259842519687
@@ -149,7 +149,7 @@
       "SMYS": 551580.5834534689,
       "buoyancy_diameter": 0.1143,
       "drag_diameter": 0.1143,
-      "internal_fluid_ID": 0.1539793167928732,
+      "internal_fluid_ID": 0.08889999999999999,
       "wet_weight_per_unit_length": 27.46407974457367
     },
     {
@@ -166,7 +166,7 @@
       "SMYS": 551580.5834534689,
       "buoyancy_diameter": 0.1143,
       "drag_diameter": 0.1143,
-      "internal_fluid_ID": 0.1539793167928732,
+      "internal_fluid_ID": 0.08889999999999999,
       "wet_weight_per_unit_length": 27.46407974457367
     }
   ]

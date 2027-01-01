@@ -444,3 +444,15 @@ class TestTorqueBalanceWithRealData:
         # Peak torques should be reasonable for typical well
         assert abs(result.upstroke_peak_torque) < 10000  # M-in-lbs
         assert abs(result.downstroke_peak_torque) < 10000
+
+
+def test_downstroke_only_has_no_counterbalance_estimate():
+    context = TestTorqueBalanceCalculator()._create_test_context()
+    card = context.surface_card
+    card.position = card.position[5:] + [card.position[0]]
+    card.load = card.load[5:] + [card.load[0]]
+    with pytest.raises(ValidationError, match="both strokes"):
+        estimate_optimal_counterbalance(context)
+    with pytest.raises(ValidationError, match="both strokes"):
+        calculate_torque_objective(context, 400)
+    assert "both strokes" in calculate_torque_balance(context).warning_message

@@ -52,6 +52,19 @@ def test_only_the_mutated_assertion_counts(tmp_path, monkeypatch):
         case()
 
 
+def test_shared_plug_inputs_only_change_on_selected_path():
+    from scripts.reports.build_well_barriers_module_report import calculate
+    from tests.reporting.test_well_barriers_module_report import assert_plug_oracle
+
+    result = calculate()
+    path = ["inputs", "plug_placement", "zones", 0, "reference_md_m"]
+    changed = oracle_tests.mutated_copy(result, path, "add", 100)
+    assert changed["inputs"]["plug_placement"]["zones"][0]["reference_md_m"] == 3100
+    assert changed["plug_placement"]["inputs"]["zones"][0]["reference_md_m"] == 3000
+    # The oracle reads only the second path, so this change must go undetected.
+    assert_plug_oracle(changed)
+
+
 def test_mutation_is_isolated():
     reference = {"rows": [{"value": 3}]}
     changed = oracle_tests.mutated_copy(reference, ["rows", 0, "value"], "multiply", 2)

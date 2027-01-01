@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import hashlib
-from html import unescape
 from html.parser import HTMLParser
 from http.client import HTTPException
 import importlib.util
@@ -52,7 +51,7 @@ _USER_AGENT = "digitalmodel-capabilities-surface-monitor"
 
 
 def _title(text: str) -> str:
-    return " ".join(unescape(text).split())
+    return " ".join(text.split())
 
 
 class SurfaceParser(HTMLParser):
@@ -72,7 +71,8 @@ class SurfaceParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """Collect active sections and navigation without interpreting scripts."""
-        attributes = {name: value or "" for name, value in attrs}
+        # HTML keeps the first occurrence of a repeated attribute.
+        attributes = {name: value or "" for name, value in reversed(attrs)}
         self.tags[tag] += 1
         inert = any(t in _INERT for t, _ in self.stack)
         if inert:
@@ -91,6 +91,8 @@ class SurfaceParser(HTMLParser):
             record = {"id": attributes.get("id", ""), "headings": []}
             self.sections.append(record)
         elif tag in _HEADINGS:
+            if any(t in _HEADINGS for t, _ in self.stack):
+                self.malformed = True
             section = next((r for t, r in reversed(self.stack) if t == "section"), None)
             record = {"section": section, "text": []}
         if tag in _TRACKED:
@@ -99,6 +101,10 @@ class SurfaceParser(HTMLParser):
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """Apply the same structural rules to explicitly self-closing elements."""
         self.handle_starttag(tag, attrs)
+        if tag in _INERT:
+            # A trailing slash cannot end script, style or template in HTML.
+            self.malformed = True
+            return
         self.handle_endtag(tag)
 
     def handle_data(self, data: str) -> None:
