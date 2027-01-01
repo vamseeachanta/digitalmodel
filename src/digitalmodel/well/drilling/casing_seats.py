@@ -572,8 +572,21 @@ def _differences(
     td_ft: float,
     step_ft: float,
 ) -> tuple[str, ...]:
+    """Compare generated seat rows at a positive finite TD and grid step (ft).
+
+    A failed top-down interval is diagnostic only. Report its cause before
+    comparing seat counts or locations, which require complete programmes.
+    """
+    td_ft = positive("TD", td_ft)
+    step_ft = positive("grid step", step_ft)
+    for rows, kind in ((bottom_up, BottomUpSeat), (top_down, TopDownSeat)):
+        if not isinstance(rows, tuple) or not all(isinstance(r, kind) for r in rows):
+            raise TypeError(f"expected a tuple of {kind.__name__} rows")
+    for row in top_down:
+        if row.criterion in ("interval_infeasible", "window_closed"):
+            return (f"top-down design is infeasible ({row.reason})",)
     bu = [r.seat_ft for r in bottom_up if r.criterion == "fracture_gradient"]
-    td_seats = [r for r in top_down if r.criterion != "td"]
+    td_seats = [r for r in top_down if r.criterion in ("pore_side", "fracture_side")]
     notes: list[str] = []
     if len(bu) != len(td_seats):
         notes.append(

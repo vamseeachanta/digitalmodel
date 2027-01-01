@@ -154,6 +154,47 @@ def test_clamped_fracture_ceiling_applies_up_to_mud_line(tmp_path):
     assert screen.available_window_ppg(mode, 5000) == float("-inf")
 
 
+def test_pore_head_above_seawater_rejects_first_section(tmp_path):
+    # Second reader's profile. SLB hydrostatic pressure, drilling definition:
+    # at 5025 ft the adjusted EMW is 8.55 - 0.75 * 25/250 + 0.3 = 8.775.
+    # This requires (8.775 * 5025 - 42750) / 25 ppg. Closer to the mud
+    # line the required weight grows without bound.
+    mode = "dual_gradient"
+    geometry = dict(water_depth_ft=np.int32(5000), air_gap_ft=0)
+    profile = dict(depths_ft=[5000, 5250], pore_emw_ppg=[8.55, 7.8],
+                   fracture_emw_ppg=[9.2, 9.2])
+    screen = DualGradientScreen(**geometry, window=DrillingWindow(**profile))
+    assert screen.mud_weight_bounds(mode, 5025)[0] == pytest.approx(53.775)
+    assert screen.bhp_dual_gradient(5025, 15.9) == pytest.approx(2243.67)
+    assert screen.bhp_dual_gradient(5025, 53.775) == pytest.approx(2292.9075)
+    out = router({"_config_dir_path": str(tmp_path), mode: {
+        "geometry": geometry, "window": profile, "step_ft": np.int32(250),
+    }})[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    design = saved["casing_design"][mode]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert design["seat_depths_ft"] == design["section_mud_weights_ppg"] == []
+    assert saved["casing_design"]["strings_saved_by_dgd"] is None
+    assert saved["min_window_ppg"][mode] is None
+    assert screen.available_window_ppg(mode, 5000) == float("-inf")
+
+
+def test_equal_pore_head_sets_right_hand_floor_with_air_gap():
+    # Water and pore heads both equal 40000 ft·ppg. Below the mud line,
+    # ((8 - 0.001*x)*(5000 + x) - 40000)/x = 3 - 0.001*x.
+    # The 2.5 ppg floor at TD alone would underbalance the whole interval.
+    screen = _screen(
+        water_depth_ft=4000, air_gap_ft=1000, seawater_emw_ppg=10,
+        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[7.7, 7.2],
+                              fracture_emw_ppg=[9, 9]),
+    )
+    design = screen.casing_design("dual_gradient", np.int32(500))
+    assert design.section_mud_weights_ppg == pytest.approx([3.0])
+    assert not design.window_violated
+    _assert_sections_inside_window(screen, design)
+
+
 def test_no_savings_when_seawater_exceeds_ceiling_below_mud_line(tmp_path):
     # At 5050 ft the head allowance is 0.052 * (8.45*5050 - 8.55*5000)
     # = -4.03 psi. Even the upper bound is -4.03/(0.052*50) = -1.55 ppg.
@@ -305,8 +346,10 @@ def test_mud_line_ceiling_allows_equal_seawater_head_with_air_gap():
     assert screen.min_available_window_ppg("dual_gradient") > 0
 
 
-def test_dgd_min_window_at_least_as_wide():
-    s = _screen()
+def test_dgd_min_window_at_least_as_wide_with_feasible_mud_line():
+    # The original profile clamps 8.6 + 0.3 ppg up to the mud line.
+    assert _screen().min_available_window_ppg("dual_gradient") == float("-inf")
+    s = _screen(window=_dgd_window())
     assert s.min_available_window_ppg("dual_gradient") >= s.min_available_window_ppg(
         "conventional"
     )
@@ -562,7 +605,11 @@ def test_example_input_yaml_parses_and_runs(tmp_path):
     assert cfg["basename"] == "dual_gradient"
     out = router(cfg)
     cd = out["dual_gradient"]["result"]["casing_design"]
-    assert cd["dual_gradient"]["n_strings"] < cd["conventional"]["n_strings"]
+    # At 6636.7 ft the pore head is (8.9 + 0.6 * 25/1950) * 6636.7
+    # = 59117.68 ft·ppg, above the 56102.535 ft·ppg seawater head.
+    assert cd["dual_gradient"]["window_violated"]
+    assert cd["dual_gradient"]["n_strings"] == 0
+    assert cd["strings_saved_by_dgd"] is None
 
 
 # Hydrostatic reference: SLB Energy Glossary, "hydrostatic pressure",
@@ -838,7 +885,9 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     win["fracture_emw_ppg"] = [8.6] + win["fracture_emw_ppg"]
     out = router(cfg)
     result = out["dual_gradient"]["result"]
-    assert result["casing_design"]["dual_gradient"]["n_strings"] == 2
+    # Prepending the rig floor does not change the mud-line head deficit.
+    assert result["casing_design"]["dual_gradient"]["n_strings"] == 0
+    assert result["casing_design"]["strings_saved_by_dgd"] is None
     first = result["pressure_profile"][0]
     assert first["depth_ft"] == 0.0
     assert first["emw_dual_gradient_ppg"] == 0.0

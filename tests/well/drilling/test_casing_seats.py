@@ -16,6 +16,7 @@ from digitalmodel.well.drilling.casing_seats import (
     SCREENING_BASIS,
     CasingPressureProfile,
     InfluxAboveShoeRefused,
+    _differences,
     _top_down_rows,
     compare_seat_methods,
     kick_tolerance,
@@ -458,10 +459,18 @@ def test_shared_shoe_with_disjoint_open_windows_reports_both_depths():
     # Pore + 0.3 and fracture - 0.3 leave two open but disjoint bands.
     assert screen.mud_weight_bounds("conventional", 5500) == pytest.approx((8.8, 9.4))
     assert screen.mud_weight_bounds("conventional", 6000) == pytest.approx((9.8, 10.4))
-    row = compare_seat_methods(sel, screen, step_ft=np.int32(500)).top_down[1]
+    result = compare_seat_methods(sel, screen, step_ft=np.int32(500))
+    seat, row = result.top_down
+    assert seat.seat_ft == 5500
+    # FG = 9.5 + 0.3 + 0.3 = 10.1 ppg, 0.4 of the way from 5500 to 6000 ft.
+    assert sel.seat_depths_ft == pytest.approx((5700,))
     assert row.criterion == "interval_infeasible"
     assert "9.80 ppg at 6,000 ft" in row.reason
     assert "9.40 ppg at 5,500 ft" in row.reason
+    note, = result.differences
+    assert "top-down design is infeasible" in note
+    assert row.reason in note
+    assert "seat count" not in note
 
 
 def test_locally_closed_window_identifies_one_governing_depth():
@@ -475,6 +484,9 @@ def test_locally_closed_window_identifies_one_governing_depth():
     assert row.criterion == "window_closed"
     assert "9.80 ppg at 5,500 ft" in row.reason
     assert "9.40 ppg at 5,500 ft" in row.reason
+    note, = _differences((), (row,), 5500, 500)
+    assert "top-down design is infeasible" in note
+    assert row.reason in note
 
 
 def test_methods_agree_when_single_section_reaches_td():
@@ -518,6 +530,17 @@ def test_comparison_refuses_different_td_and_bad_step():
     for step in (0.0, -250.0, math.nan):
         with pytest.raises(ValueError, match="grid step"):
             compare_seat_methods(sel, screen, step_ft=step)
+
+
+def test_difference_summary_refuses_invalid_depth_or_step():
+    sel, screen = comparison_inputs()
+    report = compare_seat_methods(sel, screen, step_ft=np.int32(250))
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, 0, -1,
+                np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="TD"):
+            _differences(report.bottom_up, report.top_down, bad, 250)
+        with pytest.raises((TypeError, ValueError), match="grid step"):
+            _differences(report.bottom_up, report.top_down, sel.td_ft, bad)
 
 
 def test_committed_synthetic_example_reports_both_methods():

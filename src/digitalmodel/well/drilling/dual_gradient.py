@@ -52,21 +52,19 @@ unrestricted band is the conventional band scaled by ``D / (D - Dml) > 1``::
 
     window_dgd(D) = window_conv(D) * D / (D - Dml)
 
-Only positive mud weights contribute to the available width. When seawater
-alone exceeds the fracture ceiling at the mud line, no positive mud weight
-can satisfy the shallow interval. Below the mud line a nonpositive upper
-bound also rules out a section. The screen keeps the finite deficit but
-reports no dual-gradient design or string savings in that case.
+Only positive mud weights contribute to the available width. The seawater
+head at the mud line must lie between the adjusted pore and fracture heads.
+Outside those limits no finite deep mud weight can satisfy the shallow
+interval. Below the mud line a nonpositive upper bound also rules out a
+section. In either case the screen withholds the design and string savings.
 
 The screen checks interior turning points of each transformed linear
 profile segment as well as the supplied depths and regular steps. If the
-profile starts below the mud line, its first fracture EMW holds up to the
-mud line, just as it does for individual pressure checks. At
-equal seawater and fracture heads it also checks the limiting ceiling
-just below the mud line. Seat placement remains a grid estimate: each
-section below a shoe must also hold its weight at that shoe, and a
-dual-gradient design with no such weight is rejected (a finer step may
-place the shoe where one exists).
+profile starts below the mud line, both first EMWs hold up to the mud
+line. When either adjusted head equals the seawater head, the first
+section must respect that bound's limit from below. Seat placement
+remains a grid estimate. Each section below a shoe must also hold its
+weight at that shoe. A finer step may place the shoe where a weight fits.
 
 Riser margin
 ------------
@@ -377,28 +375,39 @@ class DualGradientScreen:
     ) -> tuple[float, float]:
         """Admissible deep mud-weight band ``(lo, hi)`` at a depth, ppg.
 
-        ``lo`` keeps EMW above pore + kick margin; ``hi`` keeps EMW below
-        fracture - fracture margin. For DGD the conventional band is scaled
-        by ``D / (D - Dml)``; the seawater term acts over the water depth only.
+        Accept a finite depth (ft) and either conventional or dual_gradient.
+        The limits include kick and fracture margins. At the mud line use
+        the right-hand bounds for the first dual-gradient section. An empty
+        band (+inf, -inf) means seawater alone violates a pressure limit.
         """
+        if not isinstance(mode, str) or mode not in ("conventional", "dual_gradient"):
+            raise ValueError("mode must be 'conventional' or 'dual_gradient'")
         depth_ft = finite("depth_ft", depth_ft)
         lo_emw = self.window.pore_at(depth_ft) + self.kick_margin_ppg
         hi_emw = self.window.fracture_at(depth_ft) - self.fracture_margin_ppg
         if mode == "conventional":
             return lo_emw, hi_emw
-        if mode == "dual_gradient":
-            dml = self.mud_line_depth_ft
-            denom = depth_ft - dml
-            if denom <= 0:
-                # Deep mud cannot relieve excess seawater pressure at the mud line.
-                if denom == 0 and self._seawater_exceeds_ceiling():
-                    return float("inf"), float("-inf")
-                return float("-inf"), float("inf")
-            seawater = self.seawater_emw_ppg * self.water_depth_ft
-            lo = (lo_emw * depth_ft - seawater) / denom
-            hi = (hi_emw * depth_ft - seawater) / denom
-            return lo, hi
-        raise ValueError("mode must be 'conventional' or 'dual_gradient'")
+        x = depth_ft - self.mud_line_depth_ft
+        if x < 0:
+            return float("-inf"), float("inf")
+        water = self.seawater_emw_ppg * self.water_depth_ft
+        lower, upper = lo_emw * depth_ft, hi_emw * depth_ft
+        if x > 0:
+            return (lower - water) / x, (upper - water) / x
+        if not within_limit(lower, water) or not within_limit(water, upper):
+            return float("inf"), float("-inf")
+
+        # At equal heads the 1/x term cancels. The limit is the right
+        # derivative of adjusted head, EMW + depth * dEMW/dDepth.
+        end = next(d for d in self.window.depths_ft if d > depth_ft)
+        end_lo, end_hi = self.mud_weight_bounds("conventional", end)
+        scale = depth_ft / (end - depth_ft)
+        lo, hi = float("-inf"), float("inf")
+        if within_limit(water, lower):
+            lo = lo_emw + scale * (end_lo - lo_emw)
+        if within_limit(upper, water):
+            hi = hi_emw + scale * (end_hi - hi_emw)
+        return lo, hi
 
     def available_window_ppg(self, mode: str, depth_ft: float) -> float:
         """Width of the admissible mud-weight band at a depth, ppg (can be < 0)."""
@@ -406,26 +415,6 @@ class DualGradientScreen:
         if mode == "dual_gradient":
             lo = max(0.0, lo)
         return hi - lo
-
-    def _seawater_exceeds_ceiling(self) -> bool:
-        """Compare water head with the validated profile's clamped mud-line limit."""
-        top = self.mud_line_depth_ft
-        ceiling = self.window.fracture_at(top) - self.fracture_margin_ppg
-        return not within_limit(self.seawater_emw_ppg * self.water_depth_ft, ceiling * top)
-
-    def _mud_line_ceiling_limit(self) -> float:
-        """Limiting weight (ppg) below the mud line for the validated profile."""
-        top = self.mud_line_depth_ft
-        if self._seawater_exceeds_ceiling():
-            return float("-inf")
-        ceiling = self.window.fracture_at(top) - self.fracture_margin_ppg
-        head = self.seawater_emw_ppg * self.water_depth_ft
-        if not within_limit(ceiling * top, head):
-            return float("inf")
-        # Equal heads cancel the 1/x term, leaving a + b*Dml as x -> 0.
-        end = next(d for d in self.window.depths_ft if d > top)
-        slope = (self.window.fracture_at(end) - self.window.fracture_at(top)) / (end - top)
-        return ceiling + slope * top
 
     def min_available_window_ppg(
         self, mode: str, step_ft: float = 250.0
@@ -435,10 +424,7 @@ class DualGradientScreen:
         Include interior extrema and return -inf for an unbounded mud-line deficit.
         """
         grid = self._open_hole_grid(step_ft, mode)
-        worst = self._mud_line_ceiling_limit() if mode == "dual_gradient" else float("inf")
-        for d in grid:
-            worst = min(worst, self.available_window_ppg(mode, d))
-        return worst
+        return min(self.available_window_ppg(mode, d) for d in grid)
 
     # -- casing-string estimate -------------------------------------------
 
@@ -480,7 +466,7 @@ class DualGradientScreen:
         """Profile depths and positive finite steps (ft) below the mud line to TD.
 
         Conventional bounds are piecewise linear. For dual_gradient also
-        include critical depths between the supplied profile points.
+        include the mud line and critical depths between profile points.
         """
         if not isinstance(mode, str) or mode not in ("conventional", "dual_gradient"):
             raise ValueError("mode must be 'conventional' or 'dual_gradient'")
@@ -504,13 +490,14 @@ class DualGradientScreen:
             if self.mud_line_depth_ft < dp <= td:
                 grid.append(dp)
         if mode == "dual_gradient":
+            grid.append(self.mud_line_depth_ft)
             grid.extend(self._dual_gradient_extrema())
         return sorted(set(grid))
 
     def _interval_feasible(
         self, mode: str, depths: list[float]
     ) -> tuple[bool, float]:
-        """Check conventional or dual_gradient bounds at finite open-hole depths (ft).
+        """Check conventional or dual_gradient on a nonempty finite depth vector (ft).
 
         A leading mud-line depth constrains the first dual-gradient section
         by its right-hand limit. It cannot form a section by itself.
@@ -524,7 +511,7 @@ class DualGradientScreen:
         max_lo = float("-inf")
         min_hi = float("inf")
         if mode == "dual_gradient" and depths[0] == self.mud_line_depth_ft:
-            min_hi = self._mud_line_ceiling_limit()
+            max_lo, min_hi = self.mud_weight_bounds(mode, depths[0])
             depths = depths[1:]
             if not depths.size:
                 return False, min_hi
@@ -553,8 +540,6 @@ class DualGradientScreen:
         sets ``window_violated``.
         """
         grid = self._open_hole_grid(step_ft, mode)
-        if mode == "dual_gradient":
-            grid.insert(0, self.mud_line_depth_ft)
         n = len(grid)
         n_strings = 0
         seats: list[float] = []
