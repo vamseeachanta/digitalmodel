@@ -104,13 +104,33 @@ def _manifest():
 
 
 def test_reviewed_revision_holds_the_bound_source_bytes():
-    # #5921 after-merge read: the report named the pre-fix commit while binding
-    # the post-fix damage_accumulation.py digest.
+    # Main holds the reviewed baseline. The delivery check also verifies
+    # every current digest against the checkout that builds the report.
     module = builder()
+    manifest = _manifest()
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    changed = [p for p in reviewed if reviewed[p] != manifest["sources"][p]]
+    assert changed == manifest["changed_since_review"] == [
+        "src/digitalmodel/structural/fatigue/damage_accumulation.py",
+        "src/digitalmodel/structural/fatigue/sn_curves.py",
+    ]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, _manifest())
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_reviewed_revision_is_in_the_history_of_head():
+    # #7529: a squash merge leaves a branch-only commit out of main, and the
+    # main-after-merge clone, which fetches main only, then cannot find it.
+    module = builder()
+    revision = module.SPEC.reviewed_revision
+    if module.kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        if module.kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+            pytest.skip(f"{revision} is not in this shallow checkout")
+    ancestor = module.kit._git("merge-base", "--is-ancestor", revision, "HEAD")
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not in the history of HEAD"
 
 
 @pytest.mark.parametrize("revision", [
@@ -136,15 +156,28 @@ def test_wrong_or_malformed_revision_is_refused(revision):
 def test_source_missing_from_manifest_or_revision_is_refused():
     module = builder()
     manifest = _manifest()
-    sources = dict(manifest["sources"])
+    sources = dict(manifest["reviewed_sources"])
     sources.pop("src/digitalmodel/structural/fatigue/damage_accumulation.py")
     with pytest.raises(AssertionError, match="not bound"):
         module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=sources))
     spec = copy.copy(module.SPEC)
     spec.sources = [*spec.sources, "src/digitalmodel/structural/fatigue/no_such_module.py"]
-    sources = dict(manifest["sources"], **{spec.sources[-1]: "0" * 64})
+    sources = dict(manifest["reviewed_sources"], **{spec.sources[-1]: "0" * 64})
     try:
         with pytest.raises(AssertionError, match="does not exist"):
             module.kit.check_reviewed_revision(spec, dict(manifest, sources=sources))
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_latest_revision_row_names_the_bound_commit():
+    # audit 037 r3: revision I named the round-1 commit 1acc717 while the
+    # manifest bound a7e4ee2; the history must name the commit it binds.
+    module = builder()
+    short = module.SPEC.reviewed_revision[:7]
+    latest = module.SPEC.changes[-1]["change"]
+    assert short in latest, f"latest revision row does not name {short}: {latest}"
+    assert _manifest()["reviewed_source_revision"].startswith(short)
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert short in changes[-1]["change"]
+    assert "1acc717" not in (REPORT / "index.html").read_text(encoding="utf-8")

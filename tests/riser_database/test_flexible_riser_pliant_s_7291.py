@@ -10,10 +10,13 @@ docs/domains/orcaflex/examples/modular/A02/A02 Pliant S/includes/:
 
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 
 import pytest
 
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
 from digitalmodel.riser_database.flexible_riser_cases import (
     DATABASE_DIR,
     expand_cases,
@@ -76,6 +79,41 @@ def test_lower_line_tether_is_read_from_the_links():
     assert "tether" not in row
 
 
+@pytest.mark.parametrize("old, new", [
+    ("ReleaseStage: ~", "ReleaseStage: 1"),
+    ("55.4166666666667", "110"),  # Lower line is 9 + 95 m.
+    ("55.4166666666667", ".nan"),
+    ("141.7065337", ".inf"),
+    ("    - 141.7065337\n", ""),
+    ("Stiffness: 545e3", "Stiffness: .nan"),
+    ("Stiffness: 545e3", "Stiffness: 0"),
+    ("UnstretchedLength: 2.2", "UnstretchedLength: 0"),
+])
+def test_invalid_lower_tether_is_refused(tmp_path, old, new):
+    includes = shutil.copytree(SOURCE / "includes", tmp_path / "includes")
+    path = includes / "11_links.yml"
+    head, east = path.read_text(encoding="utf-8").split('10" tether East')
+    assert old in east
+    path.write_text(head + '10" tether East' + east.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ValueError):
+        extract_row(tmp_path, '10" upper East', lower_line_name='10" lower East')
+
+
+@pytest.mark.parametrize("end", ["End A", "End B"])
+def test_catalogue_tether_cannot_extend_past_lower_line(tmp_path, end):
+    directory = shutil.copytree(DATABASE_DIR, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    lower = next(r for r in data["records"] if r["id"] == EAST)["lower_line"]
+    lower["tether"].update(arclength_from=end, line_arclength_m=104)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    load_flexible_rows(directory)
+    lower["tether"]["line_arclength_m"] = 110
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="arclength"):
+        load_flexible_rows(directory)
+
+
 def test_steep_s_lower_line_has_no_tether():
     steep = ROOT / "docs/domains/orcaflex/examples/modular/A02/A02 Steep S"
     row = extract_row(steep, '10" upper East', lower_line_name='10" lower East')
@@ -104,12 +142,12 @@ def test_spot_values(rows):
     assert west["lower_line"]["end_a"]["position_on_buoy_m"] == pytest.approx([0.0, 2.0, 0.178])
 
 
-def test_cases_carry_the_tether_and_the_bridge_refuses(rows):
+def test_cases_carry_the_tether_to_the_bridge(rows):
     row = rows[EAST]
     waves = [{"name": "source", "height_m": 7.0, "period_s": 8.0}]
     cases = expand_cases([row], waves=waves, vessel_offsets_m=[0.0])
     assert cases[0]["geometry"]["configuration"] == "pliant_s"
     assert cases[0]["geometry"]["lower_line"]["tether"]["link"] == '10" tether East'
     assert cases[0]["geometry"]["lower_line"]["total_length_m"] == 104.0
-    with pytest.raises(ValueError, match="not established"):
-        to_modular_spec(cases[0])
+    spec = to_modular_spec(cases[0])
+    assert [link["name"] for link in spec["riser"]["links"]] == ['10" tether East']

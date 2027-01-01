@@ -102,6 +102,8 @@ def assess_pressure_design(inp: PressureDesignInput) -> PressureDesignResult:
     its algebraic rearrangement; utilisation is pressure demand/design pressure.
     A pressure-stage pass does not establish a pipeline integrity verdict.
     """
+    if not isinstance(inp, PressureDesignInput):
+        raise ValueError("inp must be a PressureDesignInput")
     if not inp.formula_applicable:
         return PressureDesignResult(
             inputs=inp,

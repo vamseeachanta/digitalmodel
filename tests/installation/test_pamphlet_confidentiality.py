@@ -67,3 +67,37 @@ def test_router_uses_extra_token_and_omits_withheld_operator(tmp_path):
     html = Path(cfg["outputs"]["pamphlet_html"]).read_text(encoding="utf-8")
     assert "withheld" not in html.lower()
     assert "Owner / operator" not in html
+
+
+def test_private_rao_source_file_stays_out_of_sidecar_and_html(tmp_path):
+    """Issue #2768: the convention record must not carry the solver file path.
+
+    RAOSet.source_file holds the solver path of a licensed host; the envelope
+    sidecar is embedded in the pamphlet page script, so the path must not
+    reach either. The record keeps only whether a path was declared.
+    """
+    rao = _synthetic_rao_set()
+    rao.source_file = "synthetic-path/vessel.lis"
+    rao.analysis_tool = "synthetic-path/solver"
+    artifact = _write_rao_artifact(tmp_path, rao)
+    envelopes = calc.compute_envelopes("vessel", ["transit"], [12.0], rao_artifact=artifact)
+    assert envelopes, "no envelope computed"
+    for env in envelopes.values():
+        conventions = env["citation_sidecar"]["conventions"]
+        assert conventions["source_file_declared"] is True
+        assert conventions["analysis_tool"] is None
+        assert "source_file" not in conventions
+        assert "synthetic-path" not in json.dumps(env)
+    cfg = yaml.safe_load(BASE_CONFIG.read_text())
+    cfg["installation_pamphlet"].update(
+        output_dir=str(tmp_path / "out"),
+        vessel_run_tokens=["synthetic-run"],
+        completed_runs=[{"run_id": "vessel", "input": "synthetic-run/input.yml",
+                         "rao_artifact": str(artifact)}],
+    )
+    result = router(cfg)["installation_pamphlet"]["result"]
+    assert result["rao_artifact"] == str(artifact)
+    html = Path(cfg["outputs"]["pamphlet_html"]).read_text(encoding="utf-8")
+    assert "source_file_declared" in html
+    assert "synthetic-path" not in html
+    assert "vessel.lis" not in html

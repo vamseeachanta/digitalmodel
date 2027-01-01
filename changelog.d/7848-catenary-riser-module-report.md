@@ -1,0 +1,1 @@
+- Module report for the `subsea/catenary_riser` static path, covering effective weight and the simple catenary (`docs/reports/modules/catenary_riser/`, #7848), with a builder and a rebuild test.

@@ -1,0 +1,1 @@
+- Free-span cases: `seabed_span_frequency_for_case` uses the DNV-RP-F105 (February 2006) Table 6-1 single span on seabed coefficients (C1 3.56, C2 4.0, p. 33) for seabed span frequencies with Leff from the recorded KV and KL (#7298).

@@ -53,7 +53,7 @@ Standards declared by source: DNV-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 8.353104168761017e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `synthetic_rope_mooring_fatigue/grid.parquet`: `a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9`
-- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `9aafc4f54b1e878ebc3e8918bdf9ab7588499ec59723882c3dfb6148cd1217e7`
+- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `fdcfd0dcd115b73af8fd372040a22258b94689094ca20fcaea7cb16bb65fbe21`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -61,22 +61,22 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 Rows: 2700; response: `utilisation`.
 Columns: outer_diameter, wall_thickness, effective_tension_kN, bending_moment_kNm, smys, utilisation.
-Standards declared by source: API-RP-2RD (2013).
+Standards declared by source: API-STD-2RD (2013).
 Interpolation validation: PASS; max_rel_error = 0.06073249884098285 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `code_check/grid.parquet`: `0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5`
-- Source SHA-256 `code_check/manifest.yaml`: `7c415316f13c1e5147a2214f8e84ac57d1f6c0108b3972674a9978384a4934c9`
+- Source SHA-256 `code_check/manifest.yaml`: `b6deb8249a4a5dafbe058c80be20a855ea12b8414bf776464395af597170adec`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
 ## Build
 
-Built from digitalmodel commit `d39e97ad6653b1f66296cd417c0136a58dbf7dbd` on 2026-12-24 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `d063a165a92054b2be13ac38f09e77656e1455be` on 2026-12-28 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
 | mooring_fatigue | DNVGL-OS-E301 | 2018-07 |
 | synthetic_rope_mooring_fatigue | DNV-OS-E301 | 2018-07 |
-| code_check | API-RP-2RD | 2013 |
+| code_check | API-STD-2RD | 2013 |
 
 Table: standards and editions declared by the source of each table.

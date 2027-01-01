@@ -834,15 +834,16 @@ class TestWellTestAnalysis:
         wta.add_test_data(2.0, 3100.0)
         assert len(wta.test_data) == 2
 
-    def test_test_data_sorted(self):
+    def test_test_data_keeps_insertion_order(self):
+        # The first record added is pwf, so storage must not reorder it
+        # behind an earlier shut-in time; the analysis sorts shut-in records.
         rp = _make_reservoir()
         wd = _make_well()
         wta = WellTestAnalysis(rp, wd)
         wta.add_test_data(5.0, 3200.0)
         wta.add_test_data(1.0, 3000.0)
         wta.add_test_data(3.0, 3100.0)
-        assert wta.test_data[0][0] == 1.0
-        assert wta.test_data[-1][0] == 5.0
+        assert wta.test_data == [(5.0, 3200.0), (1.0, 3000.0), (3.0, 3100.0)]
 
     def test_insufficient_data_raises(self):
         rp = _make_reservoir()
@@ -969,6 +970,226 @@ class TestBuildupRateAndProducingTime:
             wta.analyze_buildup_test(flow_rate_stb_d=bad, producing_time_hours=24.0)
         with pytest.raises(ValueError):
             wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=bad)
+
+
+def _horner_buildup_with_skin(skin, tp_hours, q_stb_d=100.0, k_md=50.0, p_star=4000.0):
+    """Ideal infinite-acting buildup whose first record is the flowing pressure.
+
+    pwf comes from the drawdown equation at the end of the flow period,
+    pwf = pi - m [log10(k tp/(phi mu ct rw^2)) - 3.23 + s/1.151],
+    independent of the Horner skin equation under test. The shut-in records
+    follow pws = p* - m log10((tp + dt)/dt) with p* = pi. Fixture rock,
+    fluids and well, and the module's ct = cw + cf + 1e-5.
+    """
+    rp = _make_reservoir()
+    wd = _make_well()
+    m = 162.6 * q_stb_d * 1.2 * 2.0 / (k_md * 50.0)
+    ct = 3e-6 + 3e-6 + 1e-5
+    log_term = np.log10(k_md * tp_hours / (0.20 * 2.0 * ct * 0.25 ** 2))
+    pwf = p_star - m * (log_term - 3.23 + skin / 1.151)
+    wta = WellTestAnalysis(rp, wd, flow_rate_stb_d=q_stb_d, producing_time_hours=tp_hours)
+    wta.add_test_data(0.001, float(pwf))
+    for dt in np.logspace(0, 2, 20):
+        wta.add_test_data(float(dt), p_star - m * np.log10((tp_hours + dt) / dt))
+    return wta
+
+
+# Flow efficiency (p* - pwf - dp_skin)/(p* - pwf), dp_skin = m s/1.151,
+# m = 15.6096 psi/cycle, log10(k/(phi mu ct rw^2)) = 8.096910013, p* = 4000 psi.
+# tp = 24 h,  s = -1.5: drawdown 77.172405 psi, ideal 97.515064 psi.
+# tp = 240 h, s = -1.5: drawdown 92.782005 psi, ideal 113.124664 psi.
+_FLOW_EFFICIENCY = {
+    (24.0, 2.0): 0.782382481394,
+    (24.0, 0.0): 1.0,
+    (24.0, -1.5): 1.263600161970,
+    (240.0, 2.0): 0.806603271452,
+    (240.0, 0.0): 1.0,
+    (240.0, -1.5): 1.219252197390,
+}
+
+
+class TestBuildupSkinUsesP1hr:
+    """Issue #5978: Horner skin uses p1hr, not the extrapolated p*."""
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, 0.0, -1.5])
+    def test_skin_recovered(self, skin, tp):
+        result = _horner_buildup_with_skin(skin, tp).analyze_buildup_test()
+        assert result["skin_factor"] == pytest.approx(skin, abs=1e-6)
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, 0.0, -1.5])
+    def test_flow_efficiency_from_pressures(self, skin, tp):
+        result = _horner_buildup_with_skin(skin, tp).analyze_buildup_test()
+        assert result["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(tp, skin)], rel=1e-9)
+
+    def test_stimulated_well_flow_efficiency_above_one(self):
+        fe = _horner_buildup_with_skin(-1.5, 24.0).analyze_buildup_test()["flow_efficiency"]
+        assert fe > 1.0
+
+    def test_review_repro_finite_tp_correction(self):
+        # Second reader's case: pwf from drawdown at tp = 24 h, s = 2.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[0] = (0.001, 3875.361391318627)
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    def test_pwf_above_p_star_raises(self):
+        wta = _horner_buildup_with_skin(2.0, 24.0)
+        wta.test_data[0] = (wta.test_data[0][0], 4100.0)
+        with pytest.raises(ValueError, match="drawdown"):
+            wta.analyze_buildup_test()
+
+    def test_numpy_int32_inputs(self):
+        ref = _horner_buildup_with_skin(2.0, 24.0)
+        wta = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=np.int32(100),
+                               producing_time_hours=np.int32(24))
+        wta.test_data = [(t, p) for t, p in ref.test_data]
+        assert wta.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -100.0])
+    def test_bad_flowing_pressure_raises(self, bad):
+        wta = _horner_buildup_with_skin(2.0, 24.0)
+        wta.test_data[0] = (wta.test_data[0][0], bad)
+        with pytest.raises(ValueError, match="flowing pressure"):
+            wta.analyze_buildup_test()
+
+    # Round 3, point 1: record 0 (pwf) is not a shut-in observation.
+    @pytest.mark.parametrize("n_records", [4, 5, 6, 7])
+    @pytest.mark.parametrize("skin", [2.0, -1.5])
+    def test_short_test_excludes_pwf_from_fit(self, skin, n_records):
+        w = _horner_buildup_with_skin(skin, 24.0)
+        w.test_data = w.test_data[:n_records]
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(skin, abs=1e-6)
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-9)
+        assert r["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(24.0, skin)], rel=1e-9)
+
+    def test_review_repro_six_records(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = w.test_data[:6]
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(0.782382481394, rel=1e-9)
+
+    def test_pwf_placeholder_time_does_not_matter(self):
+        ref = _horner_buildup_with_skin(2.0, 24.0)
+        ref.test_data = ref.test_data[:6]
+        for t0 in (0.0, 0.001, 0.5):
+            w = _horner_buildup_with_skin(2.0, 24.0)
+            w.test_data = [(t0, ref.test_data[0][1])] + ref.test_data[1:6]
+            assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    def test_one_distinct_shut_in_time_raises(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = [w.test_data[0], w.test_data[1], w.test_data[1]]
+        with pytest.raises(ValueError, match="two distinct shut-in times"):
+            w.analyze_buildup_test()
+
+    def test_three_records_two_shut_in_times(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = w.test_data[:3]
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    @pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+    def test_bad_shut_in_time_raises(self, bad):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[3] = (bad, w.test_data[3][1])
+        with pytest.raises(ValueError, match="shut-in times"):
+            w.analyze_buildup_test()
+
+    def test_nan_shut_in_pressure_raises(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[5] = (w.test_data[5][0], float("nan"))
+        with pytest.raises(ValueError, match="shut-in pressures"):
+            w.analyze_buildup_test()
+
+    # Round 3, point 2: drawdown within rounding of p* is zero drawdown.
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("pwf", [4000.0, 4100.0])
+    def test_zero_or_negative_drawdown_raises(self, pwf, tp):
+        w = _horner_buildup_with_skin(2.0, tp)
+        w.test_data[0] = (0.001, pwf)
+        with pytest.raises(ValueError, match="drawdown"):
+            w.analyze_buildup_test()
+
+    def test_small_real_drawdown_accepted(self):
+        # pwf 0.01 psi below p*: drawdown 0.01 psi is well above 4e-6 psi.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[0] = (0.001, 3999.99)
+        assert np.isfinite(w.analyze_buildup_test()["flow_efficiency"])
+
+    # Round 5, point 1: an ill-conditioned fit cannot resolve a zero drawdown.
+    @pytest.mark.parametrize("tp,dt0", [(5000.0, 99.0), (240.0, 96.0), (24.0, 1.0)])
+    def test_review_repro_close_times_zero_drawdown_raises(self, tp, dt0):
+        # Second reader's case: both readings on the line with p* = pwf =
+        # 4000 psi, 0.1 s apart. Before the fix FE was 12,547,763.87 at
+        # 5000 h and 25,235,175.17 at 240 h.
+        ref = _horner_buildup_with_skin(2.0, tp)
+        w = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                             producing_time_hours=tp)
+        w.add_test_data(0.0, 4000.0)
+        for dt in (dt0, dt0 + 0.1 / 3600):
+            w.add_test_data(dt, 4000.0 - 15.6096 * np.log10((tp + dt) / dt))
+        with pytest.raises(ValueError, match="drawdown"):
+            w.analyze_buildup_test()
+
+    def test_close_times_real_drawdown_accepted(self):
+        # Same 0.1 s spacing at 1 h, pwf 124.638609 psi below p*. Horner
+        # coordinates 1.1581e-5 apart give weights about +/-1.2071e5, so the
+        # bound is 1e-9 x (3875.36 + 2.4142e5 x 4000) = 0.966 psi, well
+        # below the drawdown.
+        tp = 24.0
+        w = WellTestAnalysis(_make_reservoir(), _make_well(),
+                             flow_rate_stb_d=np.int32(100),
+                             producing_time_hours=np.int32(24))
+        w.add_test_data(0.0, 3875.361391318627)
+        for dt in (1.0, 1.0 + 0.1 / 3600):
+            w.add_test_data(dt, 4000.0 - 15.6096 * np.log10((tp + dt) / dt))
+        r = w.analyze_buildup_test()
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-4)
+        assert np.isfinite(r["flow_efficiency"])
+
+    def test_equal_horner_coordinates_raise(self):
+        # Distinct times whose Horner coordinates round to the same value.
+        w = WellTestAnalysis(_make_reservoir(), _make_well(),
+                             flow_rate_stb_d=100.0, producing_time_hours=24.0)
+        w.add_test_data(0.0, 3875.0)
+        w.add_test_data(1e20, 4000.0)
+        w.add_test_data(2e20, 4000.0)
+        with pytest.raises(ValueError, match="Horner coordinates"):
+            w.analyze_buildup_test()
+
+    # Round 4, point 1: pwf is the first record added, whatever its time.
+    def test_review_repro_reading_before_placeholder(self):
+        # Second reader's case: a reading on the ideal line 1 s after
+        # shut-in, earlier than the 0.001 h pwf placeholder. Before the fix
+        # the sort made it pwf (3922.942917 psi): skin -1.508503, FE 1.265491.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        dt = 1.0 / 3600
+        w.add_test_data(dt, 4000 - 15.6096 * np.log10((24 + dt) / dt))
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(0.782382481394, rel=1e-9)
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-9)
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, -1.5])
+    @pytest.mark.parametrize("t_pwf", [0.0, 0.001, 50.0, 1e6, float("nan")])
+    def test_pwf_time_ignored_shut_in_any_order(self, skin, tp, t_pwf):
+        ref = _horner_buildup_with_skin(skin, tp)
+        pwf = ref.test_data[0][1]
+        shut_in = ref.test_data[1:]
+        w = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                             producing_time_hours=tp)
+        w.add_test_data(t_pwf, pwf)
+        for t, p in reversed(shut_in):
+            w.add_test_data(np.int32(t) if t == int(t) else t, p)
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(skin, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(tp, skin)], rel=1e-9)
 
 
 # ===========================================================================
@@ -1733,3 +1954,96 @@ def test_arps_fit_still_skips_zero_and_takes_numpy_integers():
     fit = _monthly_forecaster(ints).arps_decline_analysis()
     assert fit["initial_rate"] == pytest.approx(2500, rel=1e-3)
     assert fit["decline_rate"] == pytest.approx(0.30 / 365, rel=1e-2)
+
+
+class TestBuildupRefusesNumpyTimes:
+    """Round 5, point 1: a NumPy time must not be cast to a bare unit count."""
+
+    @staticmethod
+    def _buildup(make_dt):
+        w = WellTestAnalysis(_make_reservoir(), _make_well(), flow_rate_stb_d=100.0,
+                             producing_time_hours=24.0)
+        w.add_test_data(0.001, 3875.361391318627)
+        for dt in np.logspace(0, 2, 20):
+            w.add_test_data(make_dt(dt), 4000.0 - 15.6096 * np.log10((24 + dt) / dt))
+        return w
+
+    @pytest.mark.parametrize("make_dt", [
+        lambda dt: np.timedelta64(int(round(dt * 3600)), "s"),
+        lambda dt: np.timedelta64(int(round(dt * 60)), "m"),
+        lambda dt: np.timedelta64(int(round(dt)), "h"),
+        lambda dt: np.datetime64("2026-12-24") + np.timedelta64(int(round(dt * 3600)), "s"),
+        lambda dt: np.array(np.timedelta64(int(round(dt * 3600)), "s")),
+        lambda dt: np.bool_(True),
+        lambda dt: True,
+    ], ids=["td64_s", "td64_m", "td64_h", "dt64", "td64_0d", "bool_", "bool"])
+    def test_numpy_time_shut_in_raises(self, make_dt):
+        with pytest.raises(TypeError, match="shut-in time"):
+            self._buildup(make_dt).analyze_buildup_test()
+
+    def test_timedelta64_pressure_raises(self):
+        w = self._buildup(float)
+        w.test_data[5] = (w.test_data[5][0], np.timedelta64(3990, "s"))
+        with pytest.raises(TypeError, match="pressure"):
+            w.analyze_buildup_test()
+
+    def test_explicit_hours_conversion_works(self):
+        w = self._buildup(lambda dt: np.timedelta64(int(round(dt * 3600)), "s")
+                          / np.timedelta64(1, "h"))
+        r = w.analyze_buildup_test()
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-5)
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-3)
+
+    @pytest.mark.parametrize("make_dt", [np.float32, np.float64, np.int32],
+                             ids=["float32", "float64", "int32"])
+    def test_numpy_real_shut_in_times_accepted(self, make_dt):
+        w = self._buildup(lambda dt: make_dt(round(dt)) if make_dt is np.int32 else make_dt(dt))
+        r = w.analyze_buildup_test()
+        assert np.isfinite(r["skin_factor"])
+
+    def test_pwf_time_datetime64_ignored(self):
+        w = self._buildup(float)
+        w.test_data[0] = (np.datetime64("2026-12-24"), w.test_data[0][1])
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+
+class TestBuildupRateAndTpTypes:
+    """Round 6, point 1: rate and tp are type-checked like the records."""
+
+    @pytest.mark.parametrize("bad", [
+        True, np.bool_(True), np.timedelta64(86400000000000, "ns"),
+        np.datetime64("2026-12-24"), "100", np.complex128(100), np.ma.masked,
+        timedelta(hours=24), datetime(2026, 12, 24),
+    ], ids=["bool", "bool_", "td64_ns", "dt64", "str", "complex", "masked",
+            "timedelta", "datetime"])
+    @pytest.mark.parametrize("arg", ["flow_rate_stb_d", "producing_time_hours"])
+    def test_non_real_rate_or_tp_raises(self, arg, bad):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        kwargs = {"flow_rate_stb_d": 100.0, "producing_time_hours": 24.0, arg: bad}
+        with pytest.raises(TypeError, match=arg):
+            wta.analyze_buildup_test(**kwargs)
+
+    @pytest.mark.parametrize("bad", [True, np.timedelta64(24, "h")], ids=["bool", "td64"])
+    def test_non_real_tp_on_constructor_raises(self, bad):
+        ref = _ideal_horner_buildup(100.0, 24.0)
+        wta = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                               producing_time_hours=bad)
+        wta.test_data = list(ref.test_data)
+        with pytest.raises(TypeError, match="producing_time_hours"):
+            wta.analyze_buildup_test()
+
+    @pytest.mark.parametrize("arg", ["flow_rate_stb_d", "producing_time_hours"])
+    def test_none_still_reports_missing_input(self, arg):
+        wta = _ideal_horner_buildup(100.0, 24.0)
+        kwargs = {"flow_rate_stb_d": 100.0, "producing_time_hours": 24.0}
+        del kwargs[arg]
+        with pytest.raises(ValueError, match=f"{arg} is required"):
+            wta.analyze_buildup_test(**kwargs)
+
+    @pytest.mark.parametrize("bad", [None, np.ma.masked, np.complex128(3990), "3990"],
+                             ids=["none", "masked", "complex", "str"])
+    def test_non_real_record_raises(self, bad):
+        w = TestBuildupRefusesNumpyTimes._buildup(float)
+        w.test_data[5] = (w.test_data[5][0], bad)
+        with pytest.raises(TypeError, match="pressure"):
+            w.analyze_buildup_test()

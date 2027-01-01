@@ -1,0 +1,1 @@
+- Floating wind reliability checks all three coefficients on assignment and calculation, including NumPy booleans in copied scenarios (#7324).

@@ -4,29 +4,41 @@
 
 Comparator: every value is re-read here from the public Orcina A02 Steep S and
 A02 Pliant S model files held in this repository (06_vessels.yml and
-07_lines.yml; OrcaFlex SI units: m, deg, kN.m/rad; 1 kN.m/rad = 1000 N.m/rad).
+07_lines.yml). The line-end units are m, deg and kN.m/deg (Orcina, K02
+10MW fixed-bottom OWT, p. 6, line data, End connections stiffness).
 The source writes an infinite end bending stiffness as ``Infinity``; the
 catalogue holds it as the string ``infinite``.
 """
 
 import json
+import math
 import shutil
+from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
 from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.solvers.orcaflex.modular_generator.builders.riser_lines_builder import (
+    RiserLinesBuilder,
+)
+from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+from digitalmodel.subsea.umbilicals import steep_s_assembly
 from digitalmodel.subsea.umbilicals import umbilical_catalogue as uc
 
 ROOT = Path(__file__).resolve().parents[3]
 DIRECTORY = ROOT / "data/umbilicals"
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
-KN = 1000.0
+N_PER_KN = 1000.0
 CONN = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
         "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
 STIFF = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+CATALOGUE_STIFFNESS = "bending_stiffness_n_m_per_rad"
 ROWS = {
     "a02-umb-upper": ("A02/A02 Steep S", "Umb upper"),
     "a02-umb-lower": ("A02/A02 Steep S", "Umb lower"),
@@ -44,8 +56,12 @@ def _named(items, name):
     return item
 
 
-def _stiffness(value):
-    return "infinite" if value == "Infinity" else float(value) * KN
+def _stiffness(value: object) -> float | str:
+    """Convert a finite non-negative real kN.m/deg to finite N.m/rad, or map 'Infinity'."""
+    if isinstance(value, str) and value == "Infinity":
+        return "infinite"
+    per_degree = validate.non_negative("x stiffness (kN.m/deg)", value)
+    return validate.finite(CATALOGUE_STIFFNESS, per_degree * N_PER_KN * (180 / math.pi))
 
 
 @pytest.fixture(scope="module")
@@ -57,17 +73,130 @@ def catalogue():
 def test_end_connections_match_the_model(catalogue, row_id):
     folder, name = ROWS[row_id]
     line = _named(_model(folder, "07_lines.yml")["Lines"], name)
-    row = catalogue["configurations"][row_id]
+    _assert_end_connections_match(catalogue["configurations"][row_id], line)
+
+
+def _assert_end_connections_match(row, line):
+    """Compare an A02 catalogue row and model line, both ordered End A then End B.
+
+    Positions are finite xyz triples. In degrees, azimuth is in [0, 360),
+    declination in [0, 180] and gamma finite. Each x stiffness is non-negative
+    and finite or the fixed-end token. A blank y cell means the same as x.
+    """
     ends = row["end_connections"]
     assert [e["end"] for e in ends] == ["End A", "End B"]
-    for end, source, stiff in zip(ends, line[CONN], line[STIFF]):
+    for end, source, stiff in zip(ends, line[CONN], line[STIFF], strict=True):
         assert end["object"] == source[0]
-        assert end["position_m"] == source[1:4]
-        assert (end["azimuth_deg"], end["declination_deg"], end["gamma_deg"]) == tuple(source[4:7])
-        assert end["bending_stiffness_n_m_per_rad"] == _stiffness(stiff[0])
-        # y stiffness '~' in the source: same as x.
+        position = validate.finite_values("position_m", end["position_m"])
+        assert position.shape == (3,)
+        source_position = validate.finite_values("source position", source[1:4])
+        np.testing.assert_array_equal(position, source_position)
+        angles = [
+            validate.in_range("azimuth_deg", end["azimuth_deg"], 0, 360, high_inclusive=False),
+            validate.in_range("declination_deg", end["declination_deg"], 0, 180),
+            validate.finite("gamma_deg", end["gamma_deg"]),
+        ]
+        assert angles == [
+            validate.finite("source azimuth", source[4]),
+            validate.finite("source declination", source[5]),
+            validate.finite("source gamma", source[6]),
+        ]
+        assert len(stiff) == 2, "expected x and y stiffness columns"
         assert stiff[1] is None
+        expected = _stiffness(stiff[0])
+        actual = end[CATALOGUE_STIFFNESS]
+        if expected == "infinite":
+            assert isinstance(actual, str) and actual == expected
+        else:
+            # Allow the worked example rounded to six decimals, keeping zero exact.
+            assert validate.non_negative(CATALOGUE_STIFFNESS, actual) == pytest.approx(
+                expected, rel=1e-11, abs=0
+            )
     assert (ends[0]["object"], ends[1]["object"]) == (row["end_a"], row["end_b"])
+
+
+@pytest.fixture
+def pliant_lower(catalogue):
+    """Isolate synthetic changes from the shared catalogue and held model."""
+    row_id = "a02-pliant-s-umb-lower"
+    folder, name = ROWS[row_id]
+    line = _named(_model(folder, "07_lines.yml")["Lines"], name)
+    return deepcopy(catalogue["configurations"][row_id]), line
+
+
+def test_finite_stiffness_round_trip(pliant_lower):
+    row, line = pliant_lower
+    end = row["end_connections"][1]
+    line[STIFF][1][0] = np.int64(1)
+    # Synthetic 1 kN.m/deg gives 1000 * 180 / pi N.m/rad.
+    end[CATALOGUE_STIFFNESS] = _stiffness(line[STIFF][1][0])
+    assert end[CATALOGUE_STIFFNESS] == pytest.approx(57_295.77951308232, rel=1e-14)
+    connection = EndConnection(**steep_s_assembly._end(end))
+    assert RiserLinesBuilder._end_stiffness(connection) == pytest.approx(1.0, rel=1e-14)
+    end[CATALOGUE_STIFFNESS] = 57_295.779513
+    _assert_end_connections_match(row, line)
+
+
+def test_rejects_stiffness_converted_as_per_radian(pliant_lower):
+    row, line = pliant_lower
+    line[STIFF][1][0] = 1
+    row["end_connections"][1][CATALOGUE_STIFFNESS] = np.uint32(1000)
+    with pytest.raises(AssertionError, match="1000"):
+        _assert_end_connections_match(row, line)
+
+
+@pytest.mark.parametrize("table", [STIFF, CONN], ids=["stiffness", "connections"])
+def test_missing_end_b_cannot_hide_wrong_azimuth(pliant_lower, table):
+    row, line = pliant_lower
+    line[table].pop()
+    row["end_connections"][1]["azimuth_deg"] = 222
+    with pytest.raises(ValueError, match="zip"):
+        _assert_end_connections_match(row, line)
+
+
+@pytest.mark.parametrize("column", [0, 1], ids=["x", "y"])
+def test_rejects_missing_stiffness_column(pliant_lower, column):
+    row, line = pliant_lower
+    for pair in line[STIFF]:
+        pair.pop(column)
+    with pytest.raises(AssertionError, match="x and y stiffness"):
+        _assert_end_connections_match(row, line)
+
+
+def test_rejects_boolean_source_coordinate(pliant_lower):
+    row, line = pliant_lower
+    line[CONN][0][1] = False
+    with pytest.raises(ValueError, match="position"):
+        _assert_end_connections_match(row, line)
+
+
+def test_rejects_masked_source_angle(pliant_lower):
+    row, line = pliant_lower
+    line[CONN][1][4] = np.ma.array(10, mask=True)
+    with pytest.raises(TypeError, match="azimuth"):
+        _assert_end_connections_match(row, line)
+
+
+@pytest.mark.parametrize("field", ["azimuth_deg", CATALOGUE_STIFFNESS])
+def test_rejects_boolean_catalogue_zero(pliant_lower, field):
+    row, line = pliant_lower
+    end = row["end_connections"][0]
+    line[STIFF][0][0] = 0
+    end[CATALOGUE_STIFFNESS] = np.int32(0)
+    end[field] = np.bool_(False)
+    with pytest.raises(TypeError, match=field):
+        _assert_end_connections_match(row, line)
+
+
+@pytest.mark.parametrize("bad", [
+    False, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True),
+    np.nan, np.inf, 1e308, -1, None, timedelta(days=1), datetime(2026, 1, 1),
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j, np.complex128(1),
+    "1", "1x", "Infinity ", "infinite",
+])
+def test_rejects_invalid_source_stiffness(bad):
+    with pytest.raises((TypeError, ValueError), match="stiffness"):
+        _stiffness(bad)
 
 
 @pytest.mark.parametrize("row_id", sorted(ROWS))
@@ -163,3 +292,28 @@ def test_schema_rejects_a_negative_stiffness(tmp_path):
     _write(target, data)
     with pytest.raises(CatalogueValidationError):
         uc.load_umbilicals(target)
+
+
+@pytest.mark.parametrize("row_id", sorted(ROWS))
+def test_a02_rejects_wrong_frame(tmp_path, row_id):
+    target, data = _copy(tmp_path)
+    row = next(c for c in data["configurations"] if c["id"] == row_id)
+    # A02 lower End B is above the seabed (Steep S global z = -100 + 5 m).
+    end = row["end_connections"][0 if row_id.endswith("upper") else 1]
+    end["position_frame"] = "buoy"
+    _write(target, data)
+    with pytest.raises(CatalogueValidationError, match="frame"):
+        uc.load_umbilicals(target)
+
+
+@pytest.mark.parametrize("row_id, field", [
+    (row_id, field) for row_id in ROWS
+    for field in (["end_connections", "host"] if row_id.endswith("upper") else ["end_connections"])
+])
+def test_a02_requires_both_connections_and_upper_host(tmp_path, row_id, field):
+    target, data = _copy(tmp_path)
+    row = next(c for c in data["configurations"] if c["id"] == row_id)
+    del row[field]
+    _write(target, data)
+    with pytest.raises(CatalogueValidationError, match="required"):
+        uc.base_case_spec(row_id, target)

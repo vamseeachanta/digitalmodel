@@ -3,7 +3,14 @@
 Cited umbilical line types and the configurations that use them (#7296). Load
 them with `digitalmodel.subsea.umbilicals.umbilical_catalogue.load_umbilicals`;
 write a configuration as a solver-neutral case spec with `base_case_spec` and
-expand it with `expand_matrix`.
+expand it with `expand_matrix`. A sea water density axis is carried into each
+case's line type masses and arch buoy; axes on those derived values, the
+sections or the total length, and two axes where one path lies inside the
+other (`environment` and `environment.seawater_density_kg_per_m3`), are
+refused. `load_case_specs` puts the environmental load
+cases of `digitalmodel.data_systems.environmental_load_cases.generate_cases`
+into one configuration, with the caller's wave theory and current profile;
+vessel motion at the host end is not established.
 
 | Line type | Role | OD (m) | Mass in air (kg/m) | EI (kN m^2) | EA (MN) | MBR (m) |
 |---|---|---|---|---|---|---|
@@ -16,9 +23,11 @@ expand it with `expand_matrix`.
 
 Table 1. Line types in `data.json`, rounded here; `data.json` holds the
 source values converted to SI. MBR is the minimum bend radius stated in the
-source line type. Torsional stiffness is held for A03 only (80 kN m^2); the A04
-and C03 line types set GJ = 0, which leaves torsion out of the model, so it is
-recorded as not established. The A02 line type states no minimum bend radius.
+source line type. The line setting `IncludeTorsion` controls whether OrcaFlex
+uses the line type's torsional stiffness GJ. A03, A04 and C03 all disable
+torsion in `07_lines.yml`. A03 specifies 80 kN m^2 in `05_line_types.yml`.
+The catalogue records a zero GJ as stiffness not established. The A02 line
+type states no minimum bend radius.
 
 | Configuration | Shape | Water depth (m) | End A | End B | Sections (m) |
 |---|---|---|---|---|---|
@@ -30,8 +39,9 @@ recorded as not established. The A02 line type states no minimum bend radius.
 | `a02-pliant-s-umb-upper` | pliant S, upper line | 100 | FPSO | Arch (6D buoy) | 5 + 118 + 12 |
 | `a02-pliant-s-umb-lower` | pliant S, lower line | 100 | Arch (6D buoy) | Anchored | 9 + 95 |
 
-Table 2. Configurations in `data.json`. The shape follows the source line's
-section order: a buoyancy section between two bare sections is a lazy wave.
+Table 2. Configurations in `data.json`. The lazy-wave labels are catalogue
+assumptions. Lazy and steep waves can share the same section order. The
+distinction is not established here without the solved touchdown geometry.
 The two A02 rows are one steep-S umbilical: the upper line runs from the host
 to the mid-water arch buoy and the lower line from the arch to the seabed.
 Each A02 row holds the buoy as `arch_buoy` (6D lumped buoy `Arch`, 99 te,
@@ -46,7 +56,7 @@ OD 0.0945 m, 54.75 kg/m, EA 252.5e6 N; case specs add 47.561 kg/m submerged).
 Tether and bridle breaking load and the anchor type are not established. The two `a02-pliant-s` rows
 are the umbilical of the A02 Pliant S example, which uses the same `Umb` line
 type (`a02-umbilical`, field-by-field equal). Its lower line is held down near
-the anchor by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.4166666666668 m
+touchdown by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.4166666666668 m
 from End B, anchored at (141.3592373, 18.75400319, 4) m), held as the row's
 `tether`. Its arch buoy, tethers and bridles equal those of A02 Steep S
 (the tethers are named `Tether East` and `Tether West`).

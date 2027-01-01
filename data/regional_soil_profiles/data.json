@@ -6,7 +6,7 @@
     {
       "id": "gulf_of_mexico",
       "label": "Gulf of Mexico (US)",
-      "not_established": "only a generic normally consolidated design clay (source S03, grade C); no measured site profile, no sand row and no unit weight row"
+      "not_established": "only a generic normally consolidated design clay (source S03, grade C) whose Gulf of Mexico attribution is assumed: S03 Fig. 3 names no region. Fig. 1 shows Gulf of Mexico sites. No measured site profile, no sand row and no unit weight row"
     },
     {
       "id": "north_sea",
@@ -35,7 +35,7 @@
       "region": "norway_ngts",
       "soil_type": "clay",
       "sites": ["Onsøy", "Onsøy, Norway"],
-      "description": "NGTS Onsøy soft clay, Unit II: total unit weight, su in triaxial compression at 2-5 m and su ratio at 5-20 m",
+      "description": "NGTS Onsøy soft clay. Unit II ends at about 8 or 10.5 m depending on location (Sec 2.4). The site strength profile extends below Unit II, with triaxial compression su at 2 to 5 m (Eq 9a) and strength ratio at 5 < z <= 20 m (Eq 9b).",
       "parameters": {
         "total_unit_weight_kn_m3": "P02",
         "su_triaxial_compression_kpa": "P11",
@@ -66,8 +66,8 @@
       "id": "gom_generic_nc_clay",
       "region": "gulf_of_mexico",
       "soil_type": "clay",
-      "sites": ["Gulf of Mexico (generic)"],
-      "description": "Generic normally consolidated deepwater clay design profile, Gulf of Mexico: su at the mudline, su gradient and Atterberg limits",
+      "sites": ["Gulf of Mexico (generic; assumed)"],
+      "description": "Generic normally consolidated clay design profile from an MMS deepwater study where Fig. 1 shows Gulf of Mexico sites. S03 Fig. 3 names no region (Gulf of Mexico assumed): su at the mudline, su gradient and Atterberg limits",
       "parameters": {
         "su_mudline_kpa": "P30",
         "su_gradient_kpa_per_m": "P31",

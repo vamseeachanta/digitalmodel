@@ -252,3 +252,12 @@ def test_yaml_refuses_inconsistent_or_duplicate_correction_data(tmp_path, conten
     path.write_text(contents, encoding="utf-8", newline="\n")
     with pytest.raises(ValueError):
         CalibrationTable.from_yaml(path)
+
+
+def test_decimal_corrections_reach_empty_without_admitting_negative_depth():
+    table = corrected_table(trim_corrections_m=(-0.05,) * 3,
+                            list_corrections_m=(-0.0375,) * 3)
+    # 0.0875 - 0.05 - 0.0375 = 0 m, hence 0 m³ at 40 m².
+    assert table.volume_at_gauge(0.0875, trim_deg=1, list_deg=-2) == 0
+    with pytest.raises(ValueError):
+        table.volume_at_gauge(math.nextafter(0.0875, 0), trim_deg=1, list_deg=-2)

@@ -1,15 +1,24 @@
 """Closed-form factors: ASME VIII-1 (2019), Fig 2-7.1 and Table 2-7.1.
 
-The three-by-three Cramer solves below are algebraically the expanded
-cofactor expressions in Table 2-7.1 equations (18)-(27).
+The mapping of the three Cramer solves to Table 2-7.1 equations (18)-(27)
+is assumed pending licensed verification.
 """
 
 from math import log10
+
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite
 
 
 def flange_factors(K):
-    """Return the diameter-ratio factors T, U, Y and Z."""
+    """Return T, U, Y and Z for a finite diameter ratio K = A/B > 1."""
+    try:
+        finite("K", K)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if K <= 1:
+        raise ValueError(f"K must be > 1, got {K!r}")
+
     k2 = K * K
     numerator = k2 * (1 + 8.55246 * log10(K)) - 1
     return {

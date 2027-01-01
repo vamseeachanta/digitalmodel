@@ -1,0 +1,1 @@
+- `thermal.package_thermal.package_thermal_resistance_stack`: die-to-ambient conduction resistance network (R = t / (k A)) with junction temperature, per-layer split and margin; `package_warpage_screen`: Timoshenko bimetal curvature and warpage (#8060).

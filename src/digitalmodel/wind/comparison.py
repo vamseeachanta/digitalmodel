@@ -16,7 +16,8 @@ Steps per basis:
    profile is given and the conversion model is a
    :class:`~digitalmodel.wind.averaging.FroyaTypeModel`, the model's own height
    dependence is used;
-3. pressure and force (:mod:`digitalmodel.wind.loads`);
+3. pressure and force (:mod:`digitalmodel.wind.loads`), after the basis's
+   ``regime`` check, if any, on that final speed and pressure;
 4. vortex-shedding check at the evaluation-height speed
    (:mod:`digitalmodel.wind.vortex`), if the basis gives a Strouhal number.
 """
@@ -24,7 +25,7 @@ Steps per basis:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from digitalmodel.wind.averaging import ConversionModel, FroyaTypeModel, period_seconds
 from digitalmodel.wind.loads import wind_force
@@ -82,6 +83,11 @@ class WindBasis:
     scruton_limit: float | SourcedValue | None = None
     scruton_limit_min_reynolds: float | SourcedValue | None = None
     kinematic_viscosity: float | SourcedValue | None = None
+    #: Validity check of the force coefficient, called with the final speed at
+    #: the structure (m/s) and the dynamic pressure there (Pa); it raises
+    #: ``ValueError`` outside the coefficient's regime. It runs on the speed the
+    #: force uses, so it still holds when a run swaps the conversion model.
+    regime: Callable[[float, float], None] | None = None
 
 
 def _speed_at_structure(basis: WindBasis, design: DesignWind, structure: CylinderStructure) -> tuple[float, float]:
@@ -101,6 +107,8 @@ def _speed_at_structure(basis: WindBasis, design: DesignWind, structure: Cylinde
 def evaluate_basis(basis: WindBasis, design: DesignWind, structure: CylinderStructure) -> dict:
     u_ref, u_z = _speed_at_structure(basis, design, structure)
     load = wind_force(basis.rho, u_z, basis.force_coefficient, structure.projected_area, basis.factors)
+    if basis.regime is not None:
+        basis.regime(u_z, load.pressure)
     row: dict[str, object] = {
         "basis": basis.name,
         "period_s": period_seconds(basis.period),

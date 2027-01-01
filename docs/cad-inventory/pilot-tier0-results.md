@@ -1,7 +1,7 @@
 # Tier-0 License-Free CAD Pilot — results
 
 **Issue:** [#1015](https://github.com/vamseeachanta/digitalmodel/issues/1015) (epic [#1011](https://github.com/vamseeachanta/digitalmodel/issues/1011)) · validates the [OSS-package research](./oss-cad-packages-research.md) + [portability plan](./cad-portability-plan.md).
-**Where:** ace-linux-1, against **real** subsea-riser share files (de-identified here). **Privacy:** PUBLIC repo — neutral
+**Where:** the Linux development workstation, against **real** subsea-riser share files (de-identified here). **Privacy:** PUBLIC repo — neutral
 file names + generic part descriptions; no client geometry/derivatives committed.
 
 > **Verdict: the Tier-0 license-free stack is VALIDATED on real data.** pythonocc-core (OCCT 7.9) + ezdxf + trimesh

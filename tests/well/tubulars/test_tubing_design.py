@@ -173,6 +173,12 @@ class TestPistonForce:
 # ---------------------------------------------------------------------------
 # Orchestrated check
 # ---------------------------------------------------------------------------
+def test_tubing_rejects_packer_fluid_at_steel_density(n80_278_65):
+    well = TubingWell(td_ft=8_000.0, packer_fluid_ppg=65.4, reservoir_pressure_psi=5_000.0)
+    with pytest.raises(ValueError, match="mud_ppg"):
+        check_production_tubing(n80_278_65, 6.5, well)
+
+
 class TestCheckProductionTubing:
     @pytest.fixture
     def moderate_well(self) -> TubingWell:

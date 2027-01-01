@@ -33,6 +33,7 @@ is never assigned to permanent cement.</p>
 <tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
 <tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
 <tr><td>9</td><td>2026-12-24</td><td>Envelope count per state: an element unverified anywhere in the state is unverified in every envelope; a state passes when any element-disjoint set of the required size qualifies (issue 3831, follow-up to PR 6915).</td></tr>
+<tr><td>10</td><td>2026-12-25</td><td>Plug placement: raise only when the reference is shallower than the above-minimum; otherwise a required top above MD 0 is set to MD 0 and the base extends to the length-minimum (follow-up to PR 7047).</td></tr>
 </tbody>
 </table>
 
@@ -85,9 +86,13 @@ reference + below-minimum and top = min(reference - above-minimum, base -
 length-minimum). <code>check_plug_placement</code> reports
 <code>plug_length</code>, <code>above_reference</code> and
 <code>below_reference</code> (each limit inclusive within float round-off of
-64 machine epsilons of the largest depth involved). When the required top would
-lie above MD 0 (reference shallower than the above-minimum), no interval in the
-well meets the rule and both functions raise <code>ValueError</code>.
+64 machine epsilons of the largest depth involved). The rule needs the reference
+at or below the above-minimum (within round-off): when the reference is
+shallower than the above-minimum, no interval in the well meets the rule and
+both functions raise <code>ValueError</code>. When only base - length-minimum
+lies above MD 0, the required top is MD 0 and the base extends to the larger
+of reference + below-minimum and the length-minimum, which is still the
+shortest interval that meets all three limits.
 <code>flow_zone</code> builds the <code>FlowZone</code> for the
 permanent-barrier screen above. That screen has no below-reference criterion:
 the below-reference rule is checked only by <code>check_plug_placement</code>.
@@ -165,12 +170,15 @@ each WBE/mode pair has one event ID even when used on several connections.
 Assigning independent IDs to repeated appearances of the same physical failure
 would understate shared-event probability. Topology completeness and omitted
 failure modes require external review.</p>
-<pre>PFDavg = lambda_DU [1/h] * proof_test_interval [h] / 2
+<pre>x = lambda_DU [1/h] * proof_test_interval [h]
+PFDavg = 1 - (1 - exp(-x)) / x for x > 0, or 0 at x = 0
 P(path) = product of distinct event probabilities on that path
 P(sink | source demand) = Boolean union of minimal event sets
 ranking score = P(sink | source demand) * supplied consequence weight</pre>
 <p>The model assumes constant DU rates, full proof-test coverage, negligible
-restoration time and uniformly timed demands. The upper rate times interval
+restoration time and uniformly timed demands. The exponential failure model is
+an assumption and the PFDavg expression is its derivation over one interval;
+NUREG-0492 chapter XI gives only the first-order limit lambda_DU * tau / 2. The upper rate times interval
 must be at most 0.1 for unfailed events. Products of average PFDs additionally assume independent
 random test phases; synchronized testing can produce a different joint average.
 Permanently abandoned barriers without proof testing cannot use this formula
@@ -181,8 +189,7 @@ AC, the result is qA*(qB+qC-qB*qC), rather than a sum of path probabilities.
 Each minimal set retains one representative geometric route and its own PFD.
 Traversal and graph limits raise an error rather than return a partial ranking.</p>
 <p>Known failed elements use <code>known_failed=True</code> and probability 1.
-Their rate band and proof-test interval are retained as input metadata but are
-not evaluated; an observation of failure supersedes the rate approximation.
+Their observed state supersedes rate estimates. The ranking omits unused rate citations.
 Unknown data must not be entered as zero. Distinct event IDs require an explicit
 <code>independence_basis</code>. Repeated IDs remain shared. Distinct events
 with the same declared common-cause group are rejected; a specified common
@@ -244,7 +251,7 @@ current jurisdiction-specific values and applicability require supplied criteria
 <li>SINTEF <em>PDS Data Handbook</em>, 2021 edition, section 4.4.1.
 Reference only; no rates, intervals or mode fractions are reproduced.</li>
 <li><a href="https://www.nrc.gov/regulations-legislation/nureg-series-publications/publications-prepared-by-nrc-staff/sr0492">NRC Fault Tree Handbook, NUREG-0492, January 1981</a>,
-chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and periodic-test unavailability.</li>
+chapter VII; chapter XI pp.12–13 and equation XI-24: Boolean probability and the first-order periodic-test unavailability lambda * tau / 2.</li>
 <li><a href="https://www.iso.org/standard/63192.html">ISO 16530-1:2017, public scope</a>:
 life-cycle governance frame, including abandonment. No proprietary risk-ranking method is implemented.</li>
 <li><a href="https://patents.google.com/patent/US20160024896A1/en">US20160024896A1 public patent text</a>:

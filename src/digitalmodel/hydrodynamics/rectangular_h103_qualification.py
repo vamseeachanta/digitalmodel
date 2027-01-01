@@ -137,17 +137,17 @@ def flow_numbers(
     for name, limits in (("reynolds_range", reynolds_range), ("kc_range", kc_range)):
         if limits is not None and not isinstance(limits, SuppliedFlowRange):
             raise TypeError(f"{name} must be a SuppliedFlowRange or None")
-    validate.non_negative("speed_m_s", speed_m_s)
-    _positive("characteristic_length_m", characteristic_length_m)
+    speed_m_s = validate.non_negative("speed_m_s", speed_m_s)
+    characteristic_length_m = _positive("characteristic_length_m", characteristic_length_m)
     missing = []
-    for name, value in (
-        ("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s),
-        ("period_s", period_s),
-    ):
-        if value is None:
-            missing.append(name)
-        else:
-            _positive(name, value)
+    if kinematic_viscosity_m2_s is None:
+        missing.append("kinematic_viscosity_m2_s")
+    else:
+        kinematic_viscosity_m2_s = _positive("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s)
+    if period_s is None:
+        missing.append("period_s")
+    else:
+        period_s = _positive("period_s", period_s)
     # NASA Glenn, Reynolds Number (undated): Re=UD/nu; no fitted coefficient.
     reynolds = (
         None
@@ -226,9 +226,14 @@ def _axis_diagnostics(
     def _is_prism(ratio: float) -> bool:
         return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
 
+    # Stable only when both bounds sit on the side the legacy solver actually
+    # takes. The reported branch keeps the solver's strict rule, so a legacy
+    # ratio of 0.9999999999999998 (plate) with a bound on unity (prism) is
+    # sensitive: the branch changes across the range (follow-up to #7265).
+    on_branch = branch == "prism"
     sensitivity = (
         "BRANCH_STABLE"
-        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1])
+        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1]) == on_branch
         else "BRANCH_SENSITIVE"
     )
     # Existing get_translational_ca finite-height factor, applied on every
@@ -296,9 +301,12 @@ def qualify_rectangular_h103(
     ``streamwise_ratio_bounds`` is (c/b, c/a): the streamwise ratio with the
     longest and the shortest face side in place of the legacy sqrt(ab)
     reference, which lies between them. ``drag_branch_sensitivity`` is
-    BRANCH_SENSITIVE when the two ends fall on different sides of the legacy
-    plate/prism boundary (a ratio on unity, rel_tol=1e-9, is prism). These
-    bound the reference-width choice only; they are not drag coefficients.
+    BRANCH_STABLE only when both ends fall on the side of the reported
+    ``drag_branch`` (a bound on unity, rel_tol=1e-9, is prism), and
+    BRANCH_SENSITIVE otherwise. ``drag_branch`` keeps the legacy solver's
+    strict rule (plate below 1), so a legacy ratio just under unity with a
+    bound on unity is sensitive. These bound the reference-width choice only;
+    they are not drag coefficients.
 
     ``heave_correction_factor`` is the legacy finite-height factor
     1 + sqrt((1 - L^2)/(2(1 + L^2))), L = ``heave_lambda`` = sqrt(ab)/(c +
@@ -311,19 +319,26 @@ def qualify_rectangular_h103(
     horizontal use is established.
 
     Accepted domain: each dimension is a finite positive real scalar (Python
-    or NumPy; booleans, None, NaN, complex, text, dates and masked values are
-    refused by digitalmodel.common.validate.positive).
+    or NumPy, including NumPy integers and 0-d arrays; booleans, None, NaN,
+    inf, complex, text, dates, timedeltas, np.timedelta64 and masked values
+    are refused by digitalmodel.common.validate.positive). Extreme sizes
+    whose face area or ratios overflow or underflow (for example two sides of
+    2e154, or one side of 5e-324) raise ValueError "derived geometry".
 
     Example: qualify_rectangular_h103(length_m=8, width_m=2, height_m=1).
     These synthetic dimensions define geometry only; no engineering properties
     or applicability limits are assumed. Inspect status and each axis record.
     """
-    for name, value in (
-        ("length_m", length_m),
-        ("width_m", width_m),
-        ("height_m", height_m),
+    length_m = _positive("length_m", length_m)
+    width_m = _positive("width_m", width_m)
+    height_m = _positive("height_m", height_m)
+    for name, domain in (
+        ("plate_drag_domain", plate_drag_domain),
+        ("prism_drag_domain", prism_drag_domain),
+        ("added_mass_domain", added_mass_domain),
     ):
-        _positive(name, value)
+        if domain is not None and not isinstance(domain, FiniteLookupDomain):
+            raise TypeError(f"{name} must be a FiniteLookupDomain or None")
     faces = {
         "x": (width_m, height_m, length_m),
         "y": (length_m, height_m, width_m),
@@ -385,7 +400,8 @@ def beyond_table_sensitivity(
     sentinel_ratio; source is non-empty text naming the table. Scalars are
     checked by digitalmodel.common.validate.positive. For every finite input
     in this domain the legacy value is finite and lies between last_value and
-    limit_value. Above the sentinel the legacy call raises, so
+    limit_value; on the sentinel node it is limit_value exactly, as in
+    interp1d. Above the sentinel the legacy call raises, so
     legacy_linear_value is None.
     """
     r = validate.positive("ratio", ratio)
@@ -407,7 +423,13 @@ def beyond_table_sensitivity(
         # Divide first: the fraction lies in (0, 1], so the product cannot
         # overflow or underflow for finite inputs (the difference product can).
         fraction = (r - r_last) / (r_sentinel - r_last)
-        legacy = c_last + (c_inf - c_last) * fraction
+        # On the sentinel node return the node value, as interp1d does:
+        # c_last + (c_inf - c_last) * 1.0 rounds the difference and can land
+        # an ulp outside the bounds, or give 0.0 when c_last/c_inf > 2**53.
+        if fraction == 1.0:
+            legacy = c_inf
+        else:
+            legacy = c_last + (c_inf - c_last) * fraction
         deviation = abs(c_inf - legacy)
     low, high = min(c_last, c_inf), max(c_last, c_inf)
     return {

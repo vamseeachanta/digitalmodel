@@ -219,7 +219,9 @@ class MystranResultParser:
             if _is_block_boundary(lines[i]):
                 return i
             tok = lines[i].split()
-            is_row = len(tok) == 8 and tok[0].isdigit() and tok[1].isdigit()
+            is_row = bool(tok) and tok[0].isdigit()
+            if is_row and (len(tok) != 8 or not tok[1].isdigit()):
+                raise ValueError(f"Malformed F06 vector row for grid {tok[0]}")
             vals: list[float] = []
             if is_row:
                 try:

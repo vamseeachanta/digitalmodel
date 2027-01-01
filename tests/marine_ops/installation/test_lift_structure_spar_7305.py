@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.marine_ops.installation import lift_structure_cases
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     DATABASE_DIR,
     STANDARD_GRAVITY,
@@ -43,6 +44,10 @@ def test_row_equals_its_example_extraction(anchor):
     expected = extract_row(ROOT / F07, "Suction anchor")
     for key, value in expected.items():
         assert anchor[key] == value, key
+    # Both directions: an optional source field held in the row must also come
+    # out of the extraction, so a row cannot keep data the reader stopped reading.
+    for key in ("cylinders", "child_buoys"):
+        assert (key in anchor) == (key in expected), key
 
 
 def test_spot_values_from_f07(anchor):
@@ -72,8 +77,11 @@ def test_displaced_volume_is_the_cylinder_stack(anchor):
 
 
 def test_centre_of_volume_along_the_stack(anchor):
-    z = (CAP * 0.025 + math.pi / 4 * (25 - 4.9**2) * (0.95 * (0.05 + 0.475)
-         + sum(1.0 * (1.0 + 0.5 + k) for k in range(29)))) / VOLUME
+    # OrcaFlex lists spar cylinders top first: the 0.05 m cap (listed first)
+    # spans z = 29.95 to 30.00, where the slings attach (z = 30) and the cap
+    # child buoys sit (z = 29.975); the walls span z = 0 to 29.95 (#7514 read).
+    z = (CAP * 29.975 + WALL * 29.95 / 2) / VOLUME
+    assert z == pytest.approx(15.581786297956347, rel=1e-12)
     assert anchor["centre_of_volume_m"] == pytest.approx([0.0, 0.0, z], rel=1e-12)
 
 
@@ -153,3 +161,32 @@ def test_child_buoys_sit_at_the_top_cap(anchor):
     for child in anchor["child_buoys"]:
         z = child["position_on_parent_m"][2]
         assert anchor["height_m"] - 0.05 <= z <= anchor["height_m"]
+
+
+def test_docstrings_state_that_the_children_are_read():
+    # #7593 made extract_row read the F07 children; the module Limits list
+    # must not say they are not read, and extract_row must name the key.
+    module_doc = lift_structure_cases.__doc__
+    assert "dry stack only" not in module_doc
+    assert "are not read" not in module_doc
+    assert "child_buoys" in extract_row.__doc__
+
+
+def test_f07_assembly_includes_wet_child_mass(anchor):
+    case = expand_cases([anchor], sea_states=[{"name": "source"}], lowering_depths_m=[29.975])[0]
+    assert case["hand_checks"]["added_mass_kg"].startswith("not established")
+    for depth, wet in [(29.975, 0.5), (30.0, 1.0)]:
+        hydro = lift_structure_cases.assembly_lumped_hydrodynamics(
+            ROOT / F07, "Suction anchor", parent_depth_m=depth)
+        assert hydro["added_mass_kg"][2] == pytest.approx(wet * (578_900 + 72_410))
+    doc = lift_structure_cases.__doc__
+    assert "hand checks do not include the children" not in doc
+    assert "hand checks leave them out" not in doc
+
+
+def test_f07_cylinder_edits_are_local_to_one_case(anchor):
+    first, second = expand_cases([anchor], sea_states=[{"name": "source"}],
+                                 lowering_depths_m=[0, 20])
+    first["hydrodynamics"]["cylinders"][0]["added_mass_coefficient"][0] = 1.5
+    for source in (second["hydrodynamics"], anchor):
+        assert source["cylinders"][0]["added_mass_coefficient"][0] == 0.915

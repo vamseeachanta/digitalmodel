@@ -2,7 +2,7 @@
 # ABOUTME: capacity in DNV-RP-F101 Part B and RSTRENG; no 0.999 clamp.
 """Through-wall defects return a failure pressure of exactly 0 (#6035).
 
-Failure-pressure form (1 - d/t) / (1 - d/(t Q)) (Kiefner and Zelenak 2002,
+Failure-pressure form (1 - d/t) / (1 - d/(t Q)) (report 02-48, 2002,
 p. 6) and (1 - A/A0) / (1 - A/(A0 M)) (ORNL/TM-2019/1192, Eq. 2): both are 0
 at a relative loss of 1 when Q, M > 1.
 """
@@ -216,3 +216,18 @@ def test_dnv_part_b_near_full_branch_int32_and_nan_length():
     assert r.capacity_pressure_psi == pytest.approx(1.570166829369803, rel=1e-12)
     with pytest.raises(ValueError):
         dnv_f101_single_defect(20, 0.5, 0.4999, math.nan, 77500)
+
+
+def test_dnv_narrow_depth_preserves_remaining_wall():
+    # Report 02-48, p. 6. With t = 0.50000001 and d = 0.5 in, Q² = 1 + 31/(20t).
+    # Evaluating the depth form at 65 digits gives the pressure below. Casting
+    # t to the depth's float32 precision before subtraction erases the ligament.
+    r = dnv_f101_single_defect(20, 0.50000001, np.float32(0.5), 10, 77500)
+    assert r.capacity_pressure_psi == pytest.approx(0.0001570473239156, rel=1e-10)
+
+
+def test_rstreng_near_full_long_window():
+    # ORNL/TM-2019/1192, Eqs. 2 and 11. z = 30²/(24 × 0.5) = 75,
+    # M = 0.032 × 75 + 3.3 = 5.7. Pf = (62000/24) × 0.0002/(1 - 0.9998/5.7).
+    r = rstreng_effective_area(24, 0.5, [0, 30], [0.4999, 0.4999], 52000)
+    assert r.failure_pressure_psi == pytest.approx(0.6265690821666473, rel=1e-12)

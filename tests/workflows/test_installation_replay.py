@@ -175,3 +175,13 @@ def test_comparison_rejects_vacuous_or_missing_extrema(channel):
     row = {'channels': {'load': channel}}
     with pytest.raises(ValueError, match='minimum.*maximum'):
         replay.compare_metrics(row, row, {'absolute_tolerance': 0, 'relative_tolerance': 0})
+
+
+def test_difference_on_the_tolerance_edge_counts_as_passed():
+    # |0.1 + 0.2 - 0.2| is 0.10000000000000003 in binary; on the 0.1 edge it passes.
+    fresh = {'channels': {'sling': {'units': 'kN', 'minimum': 0.1 + 0.2, 'maximum': 1.0}}}
+    old = {'channels': {'sling': {'units': 'kN', 'minimum': 0.2, 'maximum': 1.0}}}
+    result = replay.compare_metrics(fresh, old, {'absolute_tolerance': 0.1, 'relative_tolerance': 0})
+    assert result['passed'] and all(row['passed'] for row in result['metrics'])
+    above = {'channels': {'sling': {'units': 'kN', 'minimum': 0.31, 'maximum': 1.0}}}
+    assert not replay.compare_metrics(above, old, {'absolute_tolerance': 0.1, 'relative_tolerance': 0})['passed']

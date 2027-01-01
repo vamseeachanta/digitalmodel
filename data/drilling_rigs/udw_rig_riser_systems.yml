@@ -1,0 +1,149 @@
+# Marine riser and riser tensioner rows of the nine cited drillships (#7293).
+# Read from the contractor spec sheets S3 to S5 of udw_rig_fleet_external.yml
+# (same URLs) on 2026-12-26. Each `as_published` string is the sheet's own
+# row text (pdftotext -layout, line breaks joined, curly quotes and the 1/2
+# glyph written in ASCII); the numbers beside it are
+# read from that string only. A field the row does not print is null.
+schema_version: 1
+data_class: REAL-EXTERNAL
+retrieved: '2026-12-26'
+rig_file: data/drilling_rigs/udw_rig_fleet_external.yml
+sources:
+- key: S3
+  url: https://deepwater.com/documents/rigspecs/deepwater%20atlas.pdf
+  http_last_modified: '2026-03-13'
+  sha256_prefix: ec746613e93c6023
+- key: S4
+  url: https://deepwater.com/documents/rigspecs/deepwater%20titan.pdf
+  http_last_modified: '2026-03-13'
+  sha256_prefix: 3fa74896e7b9dca6
+- key: S5
+  url_pattern: https://deepwater.com/documents/rigspecs/deepwater%20<rig>.pdf
+  http_last_modified: '2026-03-13'
+  sha256_prefix:
+    poseidon: 643f34bad190acbd
+    pontus: 0aa9f3a52fc45219
+    conqueror: 30db0479a37d5466
+    proteus: 9e4653ad181cdc0b
+    thalassa: c35498e313b4048d
+    invictus: b8d9aaf5f9a25a3e
+    asgard: fdb8422dd113c918
+limits:
+- The HTTP Last-Modified date of every sheet is 2026-03-13; the research note recorded other file dates on 2026-10-11. The sheets carry no printed revision, so a later edit is not excluded.
+- Nine drillships of one contractor; not a census of the fleet.
+- On every sheet the combined capacity is twice the tensioner count times the rating "each". The sheets do not say whether "each" means one dual unit or one of its two halves; the combined figure is the one stated.
+rigs:
+- rig: Deepwater Titan
+  source_key: S4
+  marine_riser:
+    as_published: 'NOV FT-H 21" OD Flanged. With 4" ID, 20,000 psi K/C lines, 4" ID booster line and 2ea conduit lines'
+    od_in: 21
+    connector: flanged
+    joint_length_ft: null
+    joint_rating_st: null
+    kill_choke_id_in: 4
+    kill_choke_rating_psi: 20000
+  riser_tensioners:
+    as_published: '4,000 kips combined capacity using eight (8) NOV WRT-250-D50PL dual riser tensioners rated at 125 st (113 mt) each, 50 ft. (15.2 m) Stroke'
+    count: 8
+    rating_each: {value: 125, unit: st}
+    combined_capacity: {value: 4000, unit: kips}
+    stroke_ft: 50
+    max_stroke_ft: null
+- rig: Deepwater Atlas
+  source_key: S3
+  marine_riser:
+    as_published: 'NOV FT-HC 21" OD Flanged. With 4 1/2" ID K/C lines, 4" ID booster line and 2ea conduit lines'
+    od_in: 21
+    connector: flanged
+    joint_length_ft: null
+    joint_rating_st: null
+    kill_choke_id_in: 4.5
+    kill_choke_rating_psi: null
+  riser_tensioners:
+    as_published: '4,000 kips combined capacity using eight (8) NOV WRT-250-D50PL dual riser tensioners rated at 250 kips each, 50 ft. (15.24 m) Stroke'
+    count: 8
+    rating_each: {value: 250, unit: kips}
+    combined_capacity: {value: 4000, unit: kips}
+    stroke_ft: 50
+    max_stroke_ft: null
+- rig: Deepwater Poseidon
+  source_key: S5
+  marine_riser: &load_king_h
+    as_published: 'Cameron Load King Riser 75 ft. (22.8 m) x 21" OD, with H class connectors and 4.5" ID 15,000 psi choke and kill lines'
+    od_in: 21
+    connector: H class
+    joint_length_ft: 75
+    joint_rating_st: null
+    kill_choke_id_in: 4.5
+    kill_choke_rating_psi: 15000
+  riser_tensioners: &dwrt_125
+    as_published: '2,000 st (1,814 mt) combined capacity using eight (8) NOV DWRT-250 dual riser tensioners rated at 125 st (113 mt) each tensioner with a maximum effective 50 ft. (15.2 m) stroke'
+    count: 8
+    rating_each: {value: 125, unit: st}
+    combined_capacity: {value: 2000, unit: st}
+    stroke_ft: 50
+    max_stroke_ft: null
+- rig: Deepwater Pontus
+  source_key: S5
+  marine_riser: *load_king_h
+  riser_tensioners: *dwrt_125
+- rig: Deepwater Conqueror
+  source_key: S5
+  marine_riser:
+    as_published: 'Cameron Load King Riser 75 ft. (23 m) x 21" OD, with H class connectors and 4.5" ID 15,000 psi choke and kill lines'
+    od_in: 21
+    connector: H class
+    joint_length_ft: 75
+    joint_rating_st: null
+    kill_choke_id_in: 4.5
+    kill_choke_rating_psi: 15000
+  riser_tensioners:
+    as_published: '4,000 kips combined capacity using eight (8) NOV DWRT-250 dual riser tensioners rated at 250 kips each tensioner with a maximum effective 50 ft. (15 m) Stroke'
+    count: 8
+    rating_each: {value: 250, unit: kips}
+    combined_capacity: {value: 4000, unit: kips}
+    stroke_ft: 50
+    max_stroke_ft: null
+- rig: Deepwater Proteus
+  source_key: S5
+  marine_riser: *load_king_h
+  riser_tensioners: *dwrt_125
+- rig: Deepwater Thalassa
+  source_key: S5
+  marine_riser: *load_king_h
+  riser_tensioners: *dwrt_125
+- rig: Deepwater Invictus
+  source_key: S5
+  marine_riser:
+    as_published: 'Cameron Load King 21", 1,750 st (1,587.5 mt) (H Class), 75 ft (23 m) long per joint'
+    od_in: 21
+    connector: H class
+    joint_length_ft: 75
+    joint_rating_st: 1750
+    kill_choke_id_in: null
+    kill_choke_rating_psi: null
+  riser_tensioners:
+    as_published: '8 x Aker MH Dual wireline riser tensioners, 125 st (113 mt) each. Total capacity 2,000 st (1,814 mt) with 12.5 ft (4 m) stroke 50 ft (15 m) max stroke.'
+    count: 8
+    rating_each: {value: 125, unit: st}
+    combined_capacity: {value: 2000, unit: st}
+    stroke_ft: 12.5
+    max_stroke_ft: 50
+- rig: Deepwater Asgard
+  source_key: S5
+  marine_riser:
+    as_published: 'Cameron Load King 21", 1,750 st (1,587.5 mt) (H Class), 75 ft (22.8 m) long per joint'
+    od_in: 21
+    connector: H class
+    joint_length_ft: 75
+    joint_rating_st: 1750
+    kill_choke_id_in: null
+    kill_choke_rating_psi: null
+  riser_tensioners:
+    as_published: '8 x Aker MH Dual wireline riser tensioners, 125 st (113 mt) each Total capacity 2,000 st (1,814 mt) with 12.5 ft (3.8 m) stroke 50 ft (15.2 m) max stroke'
+    count: 8
+    rating_each: {value: 125, unit: st}
+    combined_capacity: {value: 2000, unit: st}
+    stroke_ft: 12.5
+    max_stroke_ft: 50

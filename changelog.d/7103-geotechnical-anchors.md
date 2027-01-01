@@ -1,0 +1,1 @@
+- `geotechnical.anchors` refuses booleans (Python and NumPy), integers too large for a float, an overflowing result, an infinite capacity ratio and a soil or anchor type that is not text with ValueError (F38); the geotechnical module report revision T works the NAVFAC drag anchor power law and a synthetic suction caisson by hand (#7103). Earlier revisions' values are unchanged.

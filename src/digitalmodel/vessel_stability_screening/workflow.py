@@ -25,6 +25,8 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         name: synthetic box barge        # public/synthetic label only
         lbp_m: 100.0
         deck_edge_immersion_deg: 30.96   # or deck_edge_not_limiting: reason
+        half_freeboard_immersion_deg: 16.70  # 170.170 T; or
+                                         #   half_freeboard_not_limiting: reason
         downflooding_angle_deg: 35.0     # or downflooding_not_limiting: reason
       hydrostatics:
         table:                           # draft-indexed rows, or csv: path
@@ -55,10 +57,10 @@ Config schema (YAML basename ``vessel_stability_screening``)::
           # citation: {standard: ..., edition: ..., clause: ...}
           # (a changed value needs its own citation)
         weather_cfr_170_170:             # optional; ALL cited
-          wind_pressure_t_m2: 0.055     # P per service/edition (config)
+          wind_pressure_t_m2: 0.060836  # ocean service, LBP 100 m
           windage_area_m2: 600.0
           windage_lever_m: 5.0
-          max_heel_deg: 14.0             # rule value; deck edge caps it
+          max_heel_deg: 14.0             # rule value; half-freeboard angle caps it
           citation: {standard: "46 CFR 170.170", edition: "2024",
                      clause: "170.170(a)"}
       lifting:                           # optional crane-heel load case
@@ -129,7 +131,12 @@ the grounds in ``status_reasons``. Any failure gives ``fail``; so do a fluid GM
 or an initial righting arm that is not positive, whichever criteria are set.
 Otherwise a missing input gives ``not_evaluated``: an undeclared free surface,
 intact criteria that were not run and not excluded with a reason, or a
-downflooding or deck-edge angle that a check needs. Exclusions made with a
+downflooding, deck-edge or half-freeboard angle that a check needs (the
+170.170 weather check takes ``half_freeboard_immersion_deg`` or
+``half_freeboard_not_limiting``; without either, a deck-edge angle below
+``max_heel_deg`` is used as an upper bound on T, so its failure still gives
+``fail``; a half-freeboard input that contradicts a supplied deck-edge angle
+raises ValueError). Exclusions made with a
 reason are listed in ``excluded_checks``. Missing trim data does not change the
 status; ``trim_status`` says what was not evaluated.
 
@@ -172,6 +179,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     WeatherCriterion,
     WeightItem,
     build_loading_condition,
+    check_half_freeboard_against_deck_edge,
     governing_kg_limit,
     gz_from_kn,
     imo_intact_criteria,
@@ -209,6 +217,7 @@ def router(cfg: dict) -> dict:
     lbp_m = _opt_float(vessel, "lbp_m")
     downflooding = _opt_float(vessel, "downflooding_angle_deg")
     deck_edge = _opt_float(vessel, "deck_edge_immersion_deg")
+    half_freeboard = _opt_float(vessel, "half_freeboard_immersion_deg")
 
     failures: list[str] = []
     open_items: list[str] = []
@@ -248,11 +257,33 @@ def router(cfg: dict) -> dict:
             imo_intact_criteria(curve, equilibrium.gm_fluid_m, imo, downflooding)
         )
     if weather is not None:
-        criteria_results.append(
-            weather_criterion_cfr_170_170(
-                weather, condition.displacement_t, equilibrium.gm_fluid_m, deck_edge
-            )
+        half_reason = _not_limiting(vessel, "half_freeboard", half_freeboard, "vessel")
+        check_half_freeboard_against_deck_edge(
+            weather.max_heel_deg, deck_edge, half_freeboard, bool(half_reason)
         )
+        # Without the half-freeboard angle or a reason, a deck edge below
+        # max_heel_deg still bounds T from above (half the freeboard immerses
+        # first): a fail there is a real fail; a pass stays an open item.
+        bound = (
+            half_freeboard is None
+            and not half_reason
+            and deck_edge is not None
+            and deck_edge < weather.max_heel_deg
+        )
+        weather_row = weather_criterion_cfr_170_170(
+            weather,
+            condition.displacement_t,
+            equilibrium.gm_fluid_m,
+            half_freeboard_immersion_deg=deck_edge if bound else half_freeboard,
+        )
+        if bound:
+            weather_row = replace(
+                weather_row,
+                description=weather_row.description
+                + " (deck-edge angle: upper bound on T, half-freeboard angle "
+                "not supplied)",
+            )
+        criteria_results.append(weather_row)
     if lifting_case is not None:
         if curve is None:
             raise ValueError(
@@ -272,7 +303,8 @@ def router(cfg: dict) -> dict:
     for limit, angle, needed in (
         ("downflooding", downflooding,
          (curve is not None and imo_enabled) or lifting_case is not None),
-        ("deck_edge", deck_edge, weather is not None or lifting_case is not None),
+        ("deck_edge", deck_edge, lifting_case is not None),
+        ("half_freeboard", half_freeboard, weather is not None),
     ):
         evidence = _not_limiting(vessel, limit, angle, "vessel")
         if evidence:
@@ -303,6 +335,7 @@ def router(cfg: dict) -> dict:
         downflooding,
         deck_edge,
         imo_enabled,
+        half_freeboard,
     )
     failures += _kg_failures(settings, condition, kg_limits)
 
@@ -337,33 +370,6 @@ def router(cfg: dict) -> dict:
         for case in damage_results
         for c in case.criteria
     ]
-
-    outputs: dict[str, str] = {}
-    condition_csv = _output_path(cfg, settings, "loading_condition.csv")
-    _write_csv(condition_csv, condition_rows)
-    outputs["loading_condition_csv"] = _display_path(condition_csv)
-    equilibrium_csv = _output_path(cfg, settings, "equilibrium.csv")
-    _write_csv(equilibrium_csv, [equilibrium_row])
-    outputs["equilibrium_csv"] = _display_path(equilibrium_csv)
-    if criteria_rows:
-        criteria_csv = _output_path(cfg, settings, "criteria.csv")
-        _write_csv(criteria_csv, criteria_rows)
-        outputs["criteria_csv"] = _display_path(criteria_csv)
-    if gz_rows:
-        gz_csv = _output_path(cfg, settings, "gz_curve.csv")
-        _write_csv(gz_csv, gz_rows)
-        outputs["gz_curve_csv"] = _display_path(gz_csv)
-    if kg_rows:
-        kg_csv = _output_path(cfg, settings, "kg_limits.csv")
-        _write_csv(kg_csv, kg_rows)
-        outputs["kg_limits_csv"] = _display_path(kg_csv)
-    if damage_case_rows:
-        damage_csv = _output_path(cfg, settings, "damage_cases.csv")
-        _write_csv(damage_csv, damage_case_rows)
-        outputs["damage_cases_csv"] = _display_path(damage_csv)
-        damage_criteria_csv = _output_path(cfg, settings, "damage_criteria.csv")
-        _write_csv(damage_criteria_csv, damage_criteria_rows)
-        outputs["damage_criteria_csv"] = _display_path(damage_criteria_csv)
 
     summary = {
         "method": (
@@ -403,9 +409,23 @@ def router(cfg: dict) -> dict:
         "status_reasons": "; ".join(reasons),
         "screening_status": status,
     }
-    summary_csv = _output_path(cfg, settings, "summary.csv")
-    _write_csv(summary_csv, [summary])
-    outputs["summary_csv"] = _display_path(summary_csv)
+    tables = {
+        "loading_condition": condition_rows, "equilibrium": [equilibrium_row],
+        "criteria": criteria_rows, "gz_curve": gz_rows, "kg_limits": kg_rows,
+        "damage_cases": damage_case_rows, "damage_criteria": damage_criteria_rows,
+        "summary": [summary],
+    }
+    paths = {key: _output_path(cfg, settings, key + ".csv") for key, rows in tables.items() if rows}
+    source = settings["hydrostatics"].get("csv")
+    if source:
+        hydro = _config_dir(cfg) / source
+        if any(path.resolve() == hydro.resolve() or (path.exists() and path.samefile(hydro))
+               for path in paths.values()):
+            raise ValueError("output would overwrite the hydrostatics CSV")
+    outputs = {}
+    for key, path in paths.items():
+        _write_csv(path, tables[key])
+        outputs[key + "_csv"] = _display_path(path)
 
     cfg["vessel_stability_screening"] = {
         **settings,
@@ -461,7 +481,7 @@ def _hydrostatics(cfg: dict, settings: dict) -> HydrostaticTable:
             value = item.get(name)
             if value is None or value == "":
                 continue
-            kwargs[name] = float(value)
+            kwargs[name] = _number(value)
         for name in ("draft_m", "displacement_t", "km_m"):
             if name not in kwargs:
                 raise ValueError(f"hydrostatics row {i}: {name} is required")
@@ -490,7 +510,9 @@ def _loading_condition(
     items = []
     for i, item in enumerate(items_raw):
         label = f"loading_condition.items[{i}]"
-        fsm = 0.0 if item.get("fsm_t_m") is None else float(item["fsm_t_m"])
+        if _opt_float(item, "tcg_m") not in (None, 0.0):
+            raise ValueError(f"{label}.tcg_m must be zero for centreline loading")
+        fsm = 0.0 if item.get("fsm_t_m") is None else _number(item["fsm_t_m"])
         fs = item.get("free_surface")
         if fs is not None:
             if fsm:
@@ -546,7 +568,7 @@ def _gz_curve(
         return None, None
     if not isinstance(raw, dict):
         raise ValueError("vessel_stability_screening gz must be a mapping")
-    heels = [float(v) for v in raw.get("heel_deg") or []]
+    heels = [_number(v) for v in raw.get("heel_deg") or []]
     if not heels:
         raise ValueError("vessel_stability_screening gz.heel_deg is required")
     sources = [k for k in ("kn_m", "gz_m", "cross_curves") if raw.get(k) is not None]
@@ -556,16 +578,16 @@ def _gz_curve(
             "or cross_curves"
         )
     if raw.get("gz_m") is not None:
-        gz = [float(v) for v in raw["gz_m"]]
+        gz = [_number(v) for v in raw["gz_m"]]
         return GZCurve(heel_deg=tuple(heels), gz_m=tuple(gz)), None
     if raw.get("kn_m") is not None:
-        kn = [float(v) for v in raw["kn_m"]]
+        kn = [_number(v) for v in raw["kn_m"]]
     else:
         grid = raw["cross_curves"]
         kn = kn_at_displacement(
             heels,
-            [float(v) for v in grid.get("displacements_t") or []],
-            [[float(v) for v in row] for row in grid.get("kn_m") or []],
+            [_number(v) for v in grid.get("displacements_t") or []],
+            [[_number(v) for v in row] for row in grid.get("kn_m") or []],
             condition.displacement_t,
         )
     return gz_from_kn(heels, kn, condition.kg_fluid_m), (heels, kn)
@@ -603,6 +625,7 @@ def _not_limiting(raw: dict, limit: str, angle: float | None, label: str) -> str
 _ANGLE_KEYS = {
     "downflooding": "downflooding_angle_deg",
     "deck_edge": "deck_edge_immersion_deg",
+    "half_freeboard": "half_freeboard_immersion_deg",
 }
 
 
@@ -624,7 +647,7 @@ def _imo_criteria(raw: dict) -> ImoIntactCriteria:
         "gm0_min_m",
     ):
         if raw.get(name) is not None:
-            kwargs[name] = float(raw[name])
+            kwargs[name] = _number(raw[name])
     if raw.get("citation") is not None:
         kwargs["citation"] = _citation(raw.get("citation"), "criteria.imo_intact")
     return ImoIntactCriteria(**kwargs)
@@ -648,7 +671,7 @@ def _weather(settings: dict) -> WeatherCriterion | None:
         windage_lever_m=_req_float(
             raw, "windage_lever_m", f"{label}.windage_lever_m"
         ),
-        max_heel_deg=float(raw.get("max_heel_deg", 14.0)),
+        max_heel_deg=_number(raw.get("max_heel_deg", 14.0)),
         citation=_citation(raw.get("citation"), label),
     )
 
@@ -670,7 +693,7 @@ def _lifting(settings: dict) -> tuple[CraneHeelingCase | None, LiftingCriteria |
                 "hook_load_t with transverse_outreach_m, not both"
             )
         case = CraneHeelingCase(
-            name=name, heeling_moment_t_m=float(raw["heeling_moment_t_m"])
+            name=name, heeling_moment_t_m=_number(raw["heeling_moment_t_m"])
         )
     else:
         case = CraneHeelingCase.from_hook_load(
@@ -693,8 +716,8 @@ def _lifting(settings: dict) -> tuple[CraneHeelingCase | None, LiftingCriteria |
             "max_equilibrium_heel_deg",
             "lifting.criteria.max_equilibrium_heel_deg",
         ),
-        residual_area_ratio_min=None if ratio is None else float(ratio),
-        residual_range_limit_deg=float(
+        residual_area_ratio_min=None if ratio is None else _number(ratio),
+        residual_range_limit_deg=_number(
             crit_raw.get("residual_range_limit_deg", 40.0)
         ),
         citation=_citation(crit_raw.get("citation"), "lifting.criteria"),
@@ -714,6 +737,7 @@ def _max_kg(
     downflooding: float | None,
     deck_edge: float | None,
     imo_enabled: bool,
+    half_freeboard: float | None = None,
 ):
     raw = settings.get("max_kg")
     if raw is None or not _enabled(raw, "max_kg"):
@@ -724,6 +748,16 @@ def _max_kg(
             "gz.cross_curves) — a pre-corrected gz_m table cannot be re-based"
         )
     heels, kn = kn_pairs
+    half_freeboard_reason = _not_limiting(
+        settings.get("vessel") or {}, "half_freeboard", half_freeboard, "vessel"
+    )
+    if weather is not None and half_freeboard is None and not half_freeboard_reason:
+        raise ValueError(
+            "vessel_stability_screening max_kg with criteria.weather_cfr_170_170 "
+            "requires vessel.half_freeboard_immersion_deg or "
+            "vessel.half_freeboard_not_limiting (the deck-edge angle is not the "
+            "170.170 T)"
+        )
     limits = max_kg_screening(
         heels,
         kn,
@@ -735,6 +769,8 @@ def _max_kg(
         lifting=lifting_criteria,
         downflooding_angle_deg=downflooding,
         deck_edge_immersion_deg=deck_edge,
+        half_freeboard_immersion_deg=half_freeboard,
+        half_freeboard_not_limiting=half_freeboard_reason or None,
         tolerance_m=_kg_tolerance(settings),
         include_imo=imo_enabled,
     )
@@ -742,7 +778,7 @@ def _max_kg(
 
 
 def _kg_tolerance(settings: dict) -> float:
-    return float(settings["max_kg"].get("tolerance_m", 1e-4))
+    return _number(settings["max_kg"].get("tolerance_m", 1e-4))
 
 
 def _kg_failures(
@@ -797,7 +833,7 @@ def _damage_cases(
         if raw.get("criteria") is None
         else _damage_criteria(raw["criteria"], "damage_cases.criteria")
     )
-    rho = float(raw.get("water_density_t_m3", RHO_SEAWATER_T_M3))
+    rho = _number(raw.get("water_density_t_m3", RHO_SEAWATER_T_M3))
 
     results: list[DamageCaseResult] = []
     rows: list[dict[str, Any]] = []
@@ -822,12 +858,12 @@ def _damage_cases(
                 "hydrostatics)"
             )
 
-        limit_deg = _limit_angle(
-            case_raw, _opt_float(vessel, "downflooding_angle_deg")
-        )
+        vessel_opening = _opt_float(vessel, "downflooding_angle_deg")
+        opening = _opening_angle(case_raw, vessel_opening)
         not_limiting = _not_limiting(
-            case_raw, "downflooding", limit_deg, label
-        ) or (limit_deg is None and _text(vessel, "downflooding_not_limiting"))
+            case_raw, "downflooding", opening, label
+        ) or (opening is None and _text(vessel, "downflooding_not_limiting"))
+        limit_deg = _limit_angle(case_raw, vessel_opening)
         wind_moment = _opt_float(case_raw, "wind_heeling_moment_t_m")
 
         extra: dict[str, Any]
@@ -901,7 +937,7 @@ def _damage_cases(
         result = replace(
             parts[0], criteria=tuple(c for part in parts for c in part.criteria)
         )
-        if limit_deg is None and not not_limiting:
+        if opening is None and not not_limiting:
             result = replace(
                 result,
                 open_items=(*result.open_items, _missing_angle(label, "downflooding")),
@@ -950,7 +986,7 @@ def _damage_criteria(raw: Any, label: str) -> DamageCriteria:
         )
     citation = _citation(raw.get("citation"), label)
     kwargs = {
-        name: float(raw[name])
+        name: _number(raw[name])
         for name in _DAMAGE_THRESHOLDS
         if raw.get(name) is not None
     }
@@ -1010,7 +1046,7 @@ def _compartment(item: Any, label: str, rho: float) -> FloodedCompartment:
         fsm = rectangular_fsm_t_m(
             length_m=_req_float(fs, "length_m", f"{label}.free_surface.length_m"),
             breadth_m=_req_float(fs, "breadth_m", f"{label}.free_surface.breadth_m"),
-            density_t_m3=float(fs.get("density_t_m3", rho)),
+            density_t_m3=_number(fs.get("density_t_m3", rho)),
         )
     try:
         return FloodedCompartment(
@@ -1052,7 +1088,7 @@ def _damage_gz(raw: Any, label: str, kg_fluid_m: float | None) -> GZCurve | None
         return None
     if not isinstance(raw, dict):
         raise ValueError(f"vessel_stability_screening {label}.gz must be a mapping")
-    heels = [float(v) for v in raw.get("heel_deg") or []]
+    heels = [_number(v) for v in raw.get("heel_deg") or []]
     if not heels:
         raise ValueError(
             f"vessel_stability_screening {label}.gz.heel_deg is required"
@@ -1064,22 +1100,24 @@ def _damage_gz(raw: Any, label: str, kg_fluid_m: float | None) -> GZCurve | None
             "kn_m or gz_m"
         )
     if raw.get("gz_m") is not None:
-        gz = [float(v) for v in raw["gz_m"]]
+        gz = [_number(v) for v in raw["gz_m"]]
         return GZCurve(heel_deg=tuple(heels), gz_m=tuple(gz))
     if kg_fluid_m is None:
         raise ValueError(
             f"vessel_stability_screening {label}.gz.kn_m requires the "
             "damaged fluid KG (condition.kg_fluid_m for direct cases)"
         )
-    return gz_from_kn(heels, [float(v) for v in raw["kn_m"]], kg_fluid_m)
+    return gz_from_kn(heels, [_number(v) for v in raw["kn_m"]], kg_fluid_m)
+
+
+def _opening_angle(case_raw: dict, vessel_downflooding_deg: float | None) -> float | None:
+    angle = _opt_float(case_raw, "downflooding_angle_deg")
+    return vessel_downflooding_deg if angle is None else angle
 
 
 def _limit_angle(case_raw: dict, vessel_downflooding_deg: float | None) -> float | None:
-    """Least immersion-limit angle input for the case: per-case downflooding
-    (falls back to the vessel-level value) and margin-line immersion."""
-    downflooding = _opt_float(case_raw, "downflooding_angle_deg")
-    if downflooding is None:
-        downflooding = vessel_downflooding_deg
+    """Least supplied immersion angle after checking opening evidence."""
+    downflooding = _opening_angle(case_raw, vessel_downflooding_deg)
     margin_line = _opt_float(case_raw, "margin_line_immersion_deg")
     angles = [a for a in (downflooding, margin_line) if a is not None]
     return min(angles) if angles else None
@@ -1226,18 +1264,26 @@ def _lifting_row(result: LiftingResult) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 # Shared plumbing (sibling-module pattern)
 # --------------------------------------------------------------------------- #
+def _number(value: Any, label: str = "measurement") -> float:
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+        raise ValueError(f"vessel_stability_screening {label} cannot be boolean")
+    return float(value)
+
+
 def _req_float(source: dict, name: str, label: str) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"vessel_stability_screening {label} is required")
-    return float(value)
+    return _number(value, label)
 
 
 def _opt_float(source: dict, name: str) -> float | None:
     value = source.get(name)
     if value is None:
         return None
-    value = float(value)
+    value = _number(value, name)
+    if name in ("downflooding_angle_deg", "margin_line_immersion_deg") and value <= 0:
+        raise ValueError(f"{name} must be positive")
     if not math.isfinite(value):
         raise ValueError(f"vessel_stability_screening {name} must be finite")
     return value

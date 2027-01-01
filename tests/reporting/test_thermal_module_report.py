@@ -111,6 +111,7 @@ def assert_natick_oracle(n):
     for u, row in zip(n["inputs"]["sweep_current_m_s"], n["current_sweep"], strict=True):
         assert row["t_cold_aisle_c"] == pytest.approx(natick_hand(current=u)["t_ca"], rel=rel)
     assert n["f6_effectiveness_1_5"].startswith("ValueError")
+    assert n["f6_effectiveness_1_0"].startswith("ValueError") and "over-cools the gas" in n["f6_effectiveness_1_0"]
 
 
 def network_hand(re_, correlation):
@@ -262,6 +263,7 @@ def assert_cold_plate_oracle(c):
     assert c["f12_source_larger_than_plate"].startswith("ValueError")
     assert c["f12_negative_power"].startswith("ValueError")
     assert c["f13_high_flow_re"] > 2300
+    assert c["f13_refusal"].startswith("ValueError: laminar")
 
 
 def test_committed_results_match_hand_calculation():

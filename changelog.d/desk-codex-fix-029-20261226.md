@@ -1,0 +1,1 @@
+- Require formal analysis for straight runs, cited hydrant and pump duties for fire-water sizing, and balanced ring losses before reporting head. Ballast estimates now use transferred volume for time and integrated buoyancy for trim, reject inconsistent tables, and withhold list or trim at neutral stability.

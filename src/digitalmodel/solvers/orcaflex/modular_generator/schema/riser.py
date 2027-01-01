@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
+from digitalmodel.common import validate as _v
+
 from .riser_tensioner import RiserTensioner, validate_tensioners  # noqa: F401
 
 
@@ -52,7 +55,11 @@ class RiserLineType(BaseModel):
         min_bend_radius: Minimum bend radius (m). Optional.
         drag_coefficient: Drag coefficient or table name. Default 1.2.
         added_mass_coefficient: Added mass coefficient Ca. Default 1.0.
+        axial_added_mass_coefficient: Axial added mass coefficient Ca.
+            Default 0, the former hard-coded output.
         contact_diameter: Contact diameter for clash detection (m). Optional.
+        drag_diameter: Normal and axial drag diameter (m). Optional; None
+            writes the OrcaFlex default, the OD.
     """
 
     name: str = Field(..., min_length=1, description="Line type identifier")
@@ -81,6 +88,11 @@ class RiserLineType(BaseModel):
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
+    axial_added_mass_coefficient: float = Field(default=0, ge=0, description="Axial Ca")
+    drag_diameter: float | None = Field(
+        default=None, gt=0,
+        description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
+    )
 
     # Seabed friction (#3989); defaults reproduce the former hard-coded output.
     # The 0.5 default is uncited and unqualified for design use; see
@@ -142,30 +154,56 @@ class EndConnection(BaseModel):
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
             ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
         z_relative_to: For ``line`` only, and required there: the end of the
-            connected line, ``End A`` or ``End B``, that the position is
-            measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
-            bridle ends on the tethers of the public Orcina example "A02
-            Steep S", #7296). The position is then in that line's end axes.
+            connected (parent) line, ``End A`` or ``End B``, that z is measured
+            from (OrcaFlex ``ConnectionzRelativeTo``; for example the bridle
+            ends on the tethers of the public Orcina example "A02 Steep S",
+            #7296). For a ``line`` end, z is the arc length along the parent
+            line from that end, in [0, parent length]; OrcaFlex connects the
+            end at the parent node with the nearest arc length. x and y offset
+            the end from that node in the node's axes and must be 0 unless the
+            parent line has ``include_torsion`` (Orcina OrcaFlex help, "Object
+            connections", current web edition; the same rule in 11.6 is
+            assumed, not checked). The position of a ``line`` end takes three finite
+            real numbers (Python or NumPy integers or floats); booleans, None,
+            text, masked, complex and time values are refused.
         bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
             when it is given.
+        twisting_stiffness: End twisting stiffness (kN.m/rad), used by OrcaFlex
+            only when the line has ``include_torsion``. Default None (written
+            blank, as before); ``math.inf`` is written as ``Infinity``, as the
+            tower lines of the public Orcina example A03 "Jumper to high
+            tower" give it (#8207 after-merge read).
     """
+
+    # JSON writes an infinite stiffness as Infinity, not null, so a fixed end
+    # or an infinite twisting stiffness survives model_dump_json and reload.
+    model_config = ConfigDict(ser_json_inf_nan="constants")
 
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
     position: list[float] = Field(
-        ..., min_length=3, max_length=3, description="Position [x, y, z] (m)"
+        ..., min_length=3, max_length=3,
+        description="Position [x, y, z] (m); for a 'line' end, z is the arc length "
+                    "along the parent line from z_relative_to, and x, y offset the "
+                    "end in the nearest node's axes (0 unless the parent has torsion)",
     )
     azimuth: float = Field(default=0, ge=0, lt=360, description="Azimuth (deg)")
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
     z_relative_to: str | None = Field(
-        default=None, description="Line end the position is measured from (line only)")
+        default=None,
+        description="Parent line end ('End A' or 'End B') the arc length z is measured "
+                    "from (line only)")
     bending_stiffness_table: str | None = Field(
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
+    )
+    twisting_stiffness: float | None = Field(
+        default=None, ge=0,
+        description="End twisting stiffness (kN.m/rad); used only with include_torsion",
     )
 
     @model_validator(mode="after")
@@ -178,6 +216,39 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("twisting_stiffness", mode="before")
+    @classmethod
+    def validate_twisting_stiffness(cls, v):
+        """None, ``math.inf`` or a real, finite value >= 0 (kN.m/rad).
+
+        Checked before pydantic's float coercion, which reads True as 1.0 and
+        False as 0.0 (a YAML ``Yes`` would become a finite restraint).
+        Booleans, NumPy booleans, masked entries, NaN, -inf, complex and time
+        values are refused; text is left to pydantic's float parsing, which
+        refuses malformed text.
+        """
+        if v is None or isinstance(v, str):
+            return v
+        number = _v.real("twisting_stiffness", v)
+        if number == math.inf:
+            return number
+        return _v.non_negative("twisting_stiffness", number)
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def validate_line_position(cls, v, info):
+        """A ``line`` end position is three finite real numbers (#7696 after-merge read).
+
+        Checked before pydantic's float coercion, which would read True as
+        1.0 and "1" as 1.0. Other end types keep their former checks.
+        """
+        if info.data.get("type") != ConnectionType.LINE:
+            return v
+        numbers = _v.finite_values("line end position", v)
+        if numbers.shape != (3,):
+            raise ValueError(f"line end position must be [x, y, z], got shape {numbers.shape}")
+        return [float(c) for c in numbers]
 
     @field_validator("position")
     @classmethod
@@ -237,12 +308,27 @@ class EndStiffnessTable(BaseModel):
     Attributes:
         name: Variable-data source name.
         angle: Deflection angles (deg), strictly increasing from 0.
-        moment: Restoring moments (kN.m), one per angle, 0 at angle 0.
+        moment: Restoring moments (kN.m), one per angle, 0 at angle 0, none negative.
+
+    Both lists take finite, nonnegative real numbers; booleans, text, None,
+    masked, complex and time values are refused.
     """
 
     name: str = Field(..., min_length=1, description="Variable-data source name")
     angle: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
     moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @field_validator("angle", "moment", mode="before")
+    @classmethod
+    def validate_numbers(cls, values, info) -> list[float]:
+        """Every entry is a finite, nonnegative real number."""
+        if not isinstance(values, (list, tuple)):
+            raise ValueError(f"end stiffness table {info.field_name} must be a list")
+        try:
+            return [_v.non_negative(f"end stiffness table {info.field_name}[{i}]", v)
+                    for i, v in enumerate(values)]
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_table(self) -> "EndStiffnessTable":
@@ -282,6 +368,13 @@ class DragCoefficientTable(BaseModel):
     name: str = Field(..., min_length=1, description="Variable-data source name")
     reynolds_number: list[float] = Field(..., min_length=2, description="Reynolds number (-)")
     drag_coefficient: list[float] = Field(..., min_length=2, description="Normal Cd (-)")
+
+    @field_validator("reynolds_number", "drag_coefficient", mode="before")
+    @classmethod
+    def reject_booleans(cls, values):
+        if isinstance(values, (list, tuple)) and any(isinstance(v, bool) for v in values):
+            raise ValueError("drag table entries cannot be booleans")
+        return values
 
     @model_validator(mode="after")
     def validate_table(self) -> "DragCoefficientTable":
@@ -517,6 +610,64 @@ def _require_finite(v: list[float]) -> None:
         raise ValueError(f"Components must be finite, got {v}")
 
 
+def _buoy_scalar(check):
+    """Check a buoy scalar with ``digitalmodel.common.validate`` before pydantic.
+
+    Pydantic's strict float mode still turns a NumPy boolean into 0.0 or 1.0,
+    so the real-scalar check runs first. A Python or NumPy integer or float,
+    Decimal, Fraction or zero-dimensional numeric array must be finite and
+    pass ``check``. The check refuses booleans (including NumPy), masked
+    values, None, text, complex numbers, NaN, infinity, dates and time spans.
+    """
+    def _check(value, info):
+        try:
+            return check(f"buoy {info.field_name}", value)
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
+    return BeforeValidator(_check)
+
+
+_BuoyComponent = Annotated[float, _buoy_scalar(_v.finite)]
+_BuoyNonNegative = Annotated[float, _buoy_scalar(_v.non_negative)]
+_BuoyPositive = Annotated[float, _buoy_scalar(_v.positive)]
+
+
+class RiserBuoyAppliedLoad(BaseModel):
+    """One applied-load row of a lumped buoy (OrcaFlex SI units).
+
+    Each vector has three signed, finite real components.
+    Written as ``{Origin, Force, Moment}`` in ``GlobalAppliedLoads`` or
+    ``LocalAppliedLoads``; the axes of each row are those OrcaFlex defines
+    for that table.
+
+    Attributes:
+        origin: Point of application [x, y, z] (m).
+        force: Force [x, y, z] (kN).
+        moment: Moment [x, y, z] (kN.m).
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    origin: list[_BuoyComponent] = Field(..., description="Origin [x, y, z] (m)")
+    force: list[_BuoyComponent] = Field(..., description="Force [x, y, z] (kN)")
+    moment: list[_BuoyComponent] = Field(..., description="Moment [x, y, z] (kN.m)")
+
+    @field_validator("origin", "force", "moment")
+    @classmethod
+    def validate_vector3(cls, v: list[float]) -> list[float]:
+        _require_finite(v)
+        return _vector3(v)
+
+
+def _reject_buoy_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Buoy contact and damping values cannot be boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -524,7 +675,10 @@ class RiserBuoy(BaseModel):
     the data names follow the public example "A02 Lazy S simple". Riser line
     ends (``type: buoy``) and link endpoints may reference the buoy by name.
     Hydrodynamic and inertia inputs are required: there are no silent defaults
-    for drag, added mass or inertia.
+    for drag, added mass or inertia. Position, attitude and centre coordinates
+    accept signed finite reals. Inertia, drag, added mass, hydrodynamic mass,
+    fluid acceleration coefficients and contact area require non-negative
+    finite reals. Only the two vectors documented below allow blank components.
 
     Attributes:
         name: Buoy name.
@@ -536,12 +690,45 @@ class RiserBuoy(BaseModel):
         mass: Mass (te).
         moments_of_inertia: Moments of inertia about the buoy axes (te.m2).
         centre_of_mass: Centre of mass in buoy axes (m). Default origin.
-        volume: Displaced volume (m3).
+        volume: Displaced volume (m3), positive for a buoy.
+        non_displacing: Explicitly model a zero-volume connector with positive
+            mass, e.g. OrcaFlex 11.5e example B01, 6DBuoys / Tensioner Ring.
         height: Height used for partial immersion (m).
         centre_of_volume: Centre of volume in buoy axes (m). Default origin.
         drag_area: Drag area per buoy axis [x, y, z] (m2).
         drag_coefficient: Drag force coefficient per axis [x, y, z].
         added_mass_coefficient: Added mass coefficient per axis [x, y, z].
+        drag_area_moment: Optional drag area moment per buoy axis [x, y, z]
+            (m5). Emitted as ``DragAreaMoment`` only when given.
+        drag_moment_coefficient: Optional drag moment coefficient per axis.
+        hydrodynamic_inertia: Optional hydrodynamic inertia per axis
+            (te.m2), on which the added inertia coefficients act.
+        added_inertia_coefficient: Optional added inertia coefficient per axis.
+        unit_damping_force: Optional ``UnitDampingForce`` per buoy axis
+            (kN per m/s, OrcaFlex SI units).
+        unit_damping_moment: Optional ``UnitDampingMoment`` per buoy axis
+            (kN.m per rad/s, OrcaFlex SI units).
+        slam_area: Optional ``LumpedBuoySlamArea`` (m2).
+        slam_force_data_entry: Optional ``LumpedBuoySlamForceDataEntry``.
+        slam_force_data_exit: Optional ``LumpedBuoySlamForceDataExit``.
+        seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
+        damping_relative_to: Optional ``DampingRelativeTo``, the frame of the
+            unit damping: ``"Earth"`` or ``"Fluid"``.
+        hydrodynamic_mass: Optional ``HydrodynamicMass`` per buoy axis (te);
+            a component given as None is written as the OrcaFlex blank (``~``).
+        fluid_acceleration_force_coefficient: Optional
+            ``FluidAccelerationForceCoefficient`` per axis; None components as
+            for ``hydrodynamic_mass``.
+        global_applied_loads: Optional ``GlobalAppliedLoads`` rows.
+        local_applied_loads: Optional ``LocalAppliedLoads`` rows.
+        total_contact_area: Optional ``TotalContactArea`` (m2). Written only
+            when the spec gives the key; a given None is written as the
+            OrcaFlex blank (``~``).
+
+    The moment, damping, damping frame, hydrodynamic mass, fluid acceleration,
+    applied-load, slam, seabed friction and contact area fields are optional so
+    that existing specs emit the same rows; a buoy that does not give them gets
+    the OrcaFlex defaults for those data, which this generator does not state.
     """
 
     # Non-finite values would be copied unchanged into the OrcaFlex model.
@@ -549,31 +736,93 @@ class RiserBuoy(BaseModel):
 
     name: str = Field(..., min_length=1, description="Buoy name")
     connection: str = Field(default="Free", min_length=1, description="Connection")
-    position: list[float] = Field(..., description="Initial position [x, y, z] (m)")
-    attitude: list[float] = Field(default=[0, 0, 0], description="Attitude [rx, ry, rz] (deg)")
-    mass: float = Field(..., ge=0, description="Mass (te)")
-    moments_of_inertia: list[float] = Field(..., description="Moments of inertia (te.m2)")
-    centre_of_mass: list[float] = Field(default=[0, 0, 0], description="CoM (m)")
-    volume: float = Field(..., gt=0, description="Displaced volume (m3)")
-    height: float = Field(..., gt=0, description="Height (m)")
-    centre_of_volume: list[float] = Field(default=[0, 0, 0], description="CoV (m)")
-    drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
-    drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
-    added_mass_coefficient: list[float] = Field(..., description="Ca [x, y, z]")
+    position: list[_BuoyComponent] = Field(..., description="Initial position [x, y, z] (m)")
+    attitude: list[_BuoyComponent] = Field(default=[0, 0, 0], description="Attitude [rx, ry, rz] (deg)")
+    mass: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Mass (te)")
+    moments_of_inertia: list[_BuoyComponent] = Field(..., description="Moments of inertia (te.m2)")
+    centre_of_mass: list[_BuoyComponent] = Field(default=[0, 0, 0], description="CoM (m)")
+    volume: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Displaced volume (m3)")
+    non_displacing: bool = Field(default=False, strict=True)
+    height: _BuoyPositive = Field(..., strict=True, gt=0, description="Height (m)")
+    centre_of_volume: list[_BuoyComponent] = Field(default=[0, 0, 0], description="CoV (m)")
+    drag_area: list[_BuoyComponent] = Field(..., description="Drag area [x, y, z] (m2)")
+    drag_coefficient: list[_BuoyComponent] = Field(..., description="Cd [x, y, z]")
+    added_mass_coefficient: list[_BuoyComponent] = Field(..., description="Ca [x, y, z]")
+    drag_area_moment: list[_BuoyComponent] | None = Field(
+        default=None, description="Drag area moment [x, y, z] (m5)")
+    drag_moment_coefficient: list[_BuoyComponent] | None = Field(
+        default=None, description="Drag moment coefficient [x, y, z]")
+    hydrodynamic_inertia: list[_BuoyComponent] | None = Field(
+        default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
+    added_inertia_coefficient: list[_BuoyComponent] | None = Field(
+        default=None, description="Added inertia coefficient [x, y, z]")
+    unit_damping_force: list[_BuoyNumber] | None = Field(
+        default=None, description="Unit damping force [x, y, z] (kN per m/s)")
+    unit_damping_moment: list[_BuoyNumber] | None = Field(
+        default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
+    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNumber | None = Field(
+        default=None, ge=0, description="Slam force data, entry")
+    slam_force_data_exit: _BuoyNumber | None = Field(
+        default=None, ge=0, description="Slam force data, exit")
+    seabed_friction_coefficient: _BuoyNumber | None = Field(
+        default=None, ge=0, description="Seabed friction coefficient")
+    damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
+        default=None, description="Frame of the unit damping (DampingRelativeTo)")
+    hydrodynamic_mass: list[_BuoyComponent | None] | None = Field(
+        default=None, description="Hydrodynamic mass [x, y, z] (te); None is ~")
+    fluid_acceleration_force_coefficient: list[_BuoyComponent | None] | None = Field(
+        default=None, description="Fluid acceleration force coefficient [x, y, z]; None is ~")
+    global_applied_loads: list[RiserBuoyAppliedLoad] | None = Field(
+        default=None, description="Global applied loads (kN, kN.m)")
+    local_applied_loads: list[RiserBuoyAppliedLoad] | None = Field(
+        default=None, description="Local applied loads (kN, kN.m)")
+    total_contact_area: _BuoyComponent | None = Field(
+        default=None, ge=0, description="Total contact area (m2); a given None is ~")
+
+    @model_validator(mode="after")
+    def validate_displacement(self) -> "RiserBuoy":
+        if self.non_displacing:
+            if self.volume != 0 or self.mass <= 0:
+                raise ValueError("non_displacing connector needs zero volume and positive mass")
+        elif self.volume <= 0:
+            raise ValueError("buoy volume must be positive")
+        return self
+
+    @field_validator("hydrodynamic_mass", "fluid_acceleration_force_coefficient")
+    @classmethod
+    def validate_blank_vector3(cls, v: list[float | None] | None) -> list[float | None] | None:
+        """Three components, each None (OrcaFlex blank) or finite and >= 0."""
+        if v is None:
+            return v
+        _vector3(v)
+        given = [c for c in v if c is not None]
+        _require_finite(given)
+        if any(c < 0 for c in given):
+            raise ValueError(f"Components must be >= 0, got {v}")
+        return v
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
         "centre_of_volume", "drag_area", "drag_coefficient", "added_mass_coefficient",
+        "drag_area_moment", "drag_moment_coefficient", "hydrodynamic_inertia",
+        "added_inertia_coefficient", "unit_damping_force", "unit_damping_moment",
     )
     @classmethod
-    def validate_vector3(cls, v: list[float]) -> list[float]:
+    def validate_vector3(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         return _vector3(v)
 
     @field_validator("moments_of_inertia", "drag_area", "drag_coefficient",
-                     "added_mass_coefficient")
+                     "added_mass_coefficient", "drag_area_moment", "drag_moment_coefficient",
+                     "hydrodynamic_inertia", "added_inertia_coefficient",
+                     "unit_damping_force", "unit_damping_moment")
     @classmethod
-    def validate_non_negative(cls, v: list[float]) -> list[float]:
+    def validate_non_negative(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         if any(c < 0 for c in v):
             raise ValueError(f"Components must be >= 0, got {v}")
@@ -688,6 +937,41 @@ class RiserLine(BaseModel):
     def get_total_length(self) -> float:
         """Calculate total line length from sections."""
         return sum(s.length for s in self.sections)
+
+
+# Relative slack on the parent length for the end-placement bound: the
+# section lengths are summed in binary floating point, so 10.1 + 20.2 gives
+# 30.299999999999997 and the endpoint z = 30.3 would fall just outside.
+# The roundoff of that sum is 3.6e-15 m; the slack, 1e-9 of the length
+# (3.03e-8 m at 30.3 m, at least 1e-9 m), covers it with wide margin while
+# still refusing a z materially beyond the end of the parent.
+_ARC_LENGTH_RTOL = 1e-9
+
+
+def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine) -> None:
+    """Refuse a line end that OrcaFlex would snap to a node or reject.
+
+    Orcina OrcaFlex help, "Object connections" (current web edition; that
+    OrcaFlex 11.6 says the same is assumed, not checked): for a connection
+    to a line, z is the arc length along the parent from the end
+    ``z relative to`` names, and x, y may be non-zero only if the parent
+    line includes torsion.
+    Domain: ``end.position`` is three finite floats (``EndConnection``); the
+    parent length (sum of its section lengths) is finite and positive; z in
+    [0, L + 1e-9 max(1, L)] m, the slack absorbing roundoff in summing the
+    sections; x = y = 0 unless ``parent.include_torsion``.
+    """
+    x, y, z = end.position
+    length = _v.positive(f"Line '{parent.name}' length (m)", parent.get_total_length())
+    _v.in_range(
+        f"Line '{child}' end on '{parent.name}' z (arc length from "
+        f"{end.z_relative_to}, m; parent length {length!r})", z, 0.0,
+        length + _ARC_LENGTH_RTOL * max(1.0, length))
+    if not parent.include_torsion and (x != 0.0 or y != 0.0):
+        raise ValueError(
+            f"Line '{child}' end on '{parent.name}' has offset x={x}, y={y}: OrcaFlex "
+            f"allows a non-zero x or y only if the parent line includes torsion "
+            f"(set include_torsion on '{parent.name}' or use x = y = 0)")
 
 
 class Riser(BaseModel):
@@ -808,10 +1092,13 @@ class Riser(BaseModel):
     def validate_link_references(self) -> "Riser":
         """Validate link connection object names reference existing entities."""
         valid_names = {"Anchored", self.vessel.name}
-        valid_names.update(buoy.name for buoy in self.buoys)
+        buoy_names = {buoy.name for buoy in self.buoys}
+        valid_names.update(buoy_names)
         valid_names.update(line.name for line in self.lines)
         for link in self.links:
             for conn in link.connections:
+                if conn.object_name in buoy_names:
+                    _require_finite([conn.x, conn.y, conn.z])
                 if conn.object_name not in valid_names:
                     raise ValueError(
                         f"Link '{link.name}' references unknown object "
@@ -836,13 +1123,17 @@ class Riser(BaseModel):
         if clash:
             raise ValueError(f"Buoy names clash with vessel or line names: {sorted(clash)}")
         builtins = {"Free", "Fixed", "Anchored"}
+        reserved = {name.casefold() for name in builtins}
         for buoy in self.buoys:
+            if buoy.name.strip().casefold() in reserved:
+                raise ValueError(f"Buoy name '{buoy.name}' is a reserved connection")
             if buoy.connection not in builtins | {self.vessel.name}:
                 raise ValueError(
                     f"Buoy '{buoy.name}' connection '{buoy.connection}' must be "
                     f"one of {sorted(builtins)} or the vessel '{self.vessel.name}'"
                 )
         line_names = {line.name for line in self.lines}
+        lines_by_name = {line.name: line for line in self.lines}
         for line in self.lines:
             for end in (line.end_a, line.end_b):
                 if end.type != ConnectionType.LINE:
@@ -853,6 +1144,7 @@ class Riser(BaseModel):
                     raise ValueError(
                         f"Line '{line.name}' connects to '{end.name}', "
                         f"which is not a riser line {sorted(line_names)}")
+                _check_line_end_placement(line.name, end, lines_by_name[end.name])
         if self.buoys:
             for line in self.lines:
                 for end in (line.end_a, line.end_b):

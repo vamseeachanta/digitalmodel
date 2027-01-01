@@ -75,8 +75,8 @@ class AqwaUtilities:
     def run_aqwa_analysis_as_subprocess(self, cfg, input_file, process="subprocess"):
         """Return captured exit/MES evidence; execution requires explicit opt-in.
 
-        ``failure_kind`` is ``"license"`` when stdout, stderr or a .MES file
-        written by this run holds a licence denial (the ANSYS runner's shared
+        ``failure_kind`` is ``"license"`` when stdout, stderr, or a .MES or .LIS
+        file written by this run holds a licence denial (the ANSYS runner's shared
         class, #7050, without AQWA ``I?`` information lines such as the
         serial fall-back), checked ahead of the exit code; ``"solver_error"`` for
         any other non-zero exit or a MES status other than PASS; else None.
@@ -104,23 +104,23 @@ class AqwaUtilities:
         )
         errors, warnings = [], []
         status = "MISSING"
-        content = ""
+        mes_text = ""
         if mes_path.exists():
-            content = mes_path.read_text(encoding="utf-8", errors="strict")
-            errors = [line for line in content.splitlines() if re.search(r"\b(ERROR|FATAL)\b", line, re.I)]
-            warnings = [line for line in content.splitlines() if re.search(r"\bWARNING\b", line, re.I)]
+            mes_text = mes_path.read_text(encoding="utf-8", errors="strict")
+            errors = [line for line in mes_text.splitlines() if re.search(r"\b(ERROR|FATAL)\b", line, re.I)]
+            warnings = [line for line in mes_text.splitlines() if re.search(r"\bWARNING\b", line, re.I)]
             status = "FAIL" if errors or warnings else "PASS"
-            if not content.strip():
+            if not mes_text.strip():
                 status = "EMPTY"
             if before == mes_path.stat().st_mtime_ns:
                 status = "STALE"
         if hashlib.sha256(source.read_bytes()).hexdigest() != source_digest:
             raise ValueError("AQ-04: input digest changed during native execution")
         input_sha256 = {"dat": source_digest}
-        body_ids = set()
+        body_ids, lis_text = set(), ""
         if lis_path.exists() and lis_path.stat().st_mtime_ns != lis_before:
-            content = lis_path.read_text(encoding="utf-8", errors="replace")
-            for line in content.splitlines():
+            lis_text = lis_path.read_text(encoding="utf-8", errors="replace")
+            for line in lis_text.splitlines():
                 match = re.search(r"HYDRODYNAMICPARAMETERSFORSTRUCTURE(\d+)",
                                   re.sub(r"\s+", "", line.upper()))
                 if match:
@@ -128,7 +128,7 @@ class AqwaUtilities:
             input_sha256["lis"] = hashlib.sha256(lis_path.read_bytes()).hexdigest()
         license_failure = None
         for where, text in (("stdout", result.stdout), ("stderr", result.stderr),
-                            ("MES", "" if status == "STALE" else content)):
+                            ("MES", "" if status == "STALE" else mes_text), ("LIS", lis_text)):
             excerpt = aqwa_license_failure_excerpt(text or "")
             if excerpt is not None:
                 license_failure = f"AQWA {where} reported a licence failure: {excerpt!r}"

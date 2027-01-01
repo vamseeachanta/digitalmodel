@@ -1,0 +1,1 @@
+- `ttr_cases.to_modular_spec` writes an optional hinged keel joint (`keel_guide={..., "keel_joint_rotational_stiffness_kn_m_per_rad": k_r}`) as two lines, `TTR` and `TTR_Lower`, joined at the keel by a line end connection of bending stiffness `k_r` (zero is the free joint); sections, weight, tension and links equal the continuous line (#7292).

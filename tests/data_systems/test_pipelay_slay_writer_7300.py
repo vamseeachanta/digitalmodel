@@ -4,12 +4,14 @@
 
 Comparator: the E01 simple-geometry support path (origin, sections, supports) is
 re-read here from the public Orcina E01 model held in this repository
-(``06_vessels.yml``, Vessel1). The E02 tension is the winch ``Pipe Tensioner1``
-specified tension in its final stage (240 kN, ``12_winches.yml``), already
-checked by ``test_pipelay_installation_7300.py``.
+(``06_vessels.yml``, Vessel1). The E02 tension is the sum of the final-stage
+specified tensions of the two winches on the pipe, ``Pipe Tensioner1`` and
+``Pipe Tensioner2`` (2 x 240 = 480 kN, ``12_winches.yml``), already checked by
+``test_pipelay_installation_7300.py``.
 """
 
 import json
+import math
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -66,8 +68,13 @@ def test_e01_stinger_block_moves_the_origin_to_the_curve_start():
     # Source origin x = -30 m, path heading aft (orientation 180 deg): the curve
     # starts 20 m aft, at x = -50 m.
     assert stinger.origin_position == [-50.0, 0.0, 9.0]
-    assert [r.arc_length for r in stinger.rollers] == [0, 12, 24, 36, 48, 60, 72, 84]
-    assert {r.z_offset for r in stinger.rollers} == {1.0}
+    # Source curve arclengths 0, 12, ..., 84 m with a 1 m path-normal offset; the
+    # writer moves each roller so that a vertical offset lands on that position
+    # (test_pipelay_zoffset_7300.py): sin(theta') = (R + z) sin(theta) / R.
+    expected = [150.0 * math.asin(151.0 * math.sin(s / 150.0) / 150.0)
+                for s in (0, 12, 24, 36, 48, 60, 72, 84)]
+    assert [r.arc_length for r in stinger.rollers] == pytest.approx(expected, rel=1e-12)
+    assert stinger.rollers[0].z_offset == pytest.approx(1.0, rel=1e-12)
     assert {r.support_type for r in stinger.rollers} == {"U Support Single Section"}
     assert block["source"].startswith("Orcina")
 
@@ -89,7 +96,7 @@ def test_e01_generated_supports_hold_every_source_station_plus_the_path_origin()
 def test_e02_tensioner_block_is_the_set_tension_without_a_capacity():
     block = pipelay_cases.slay_tensioner("e02-hinged-stinger-piggyback")
     tensioner = Tensioner.model_validate(block["tensioner"])
-    assert tensioner.tension_value == pytest.approx(240.0)
+    assert tensioner.tension_value == pytest.approx(480.0)
     assert tensioner.capacity_kn is None
     assert tensioner.capacity_check()["status"] == "NOT_EVALUATED"
     assert any("not established" in note for note in block["notes"])

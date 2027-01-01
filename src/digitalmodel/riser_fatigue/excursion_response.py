@@ -22,7 +22,7 @@ Assumptions, all stated on the result source:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import MISSING, dataclass, replace
 from typing import Mapping
 
 import numpy as np
@@ -85,9 +85,9 @@ class RiserSection:
 def _clearances(values, offsets):
     if values is None:
         return dict.fromkeys(offsets)
-    if not isinstance(values, Mapping) or {str(k) for k in values} != set(offsets):
+    if not isinstance(values, Mapping) or set(values) != set(offsets):
         raise ValueError("interference clearance needs exactly the offset names")
-    return {str(k): _check(validate.finite, f"interference clearance {k}", v)
+    return {k: _check(validate.finite, f"interference clearance {k}", v)
             for k, v in values.items()}
 
 
@@ -142,6 +142,61 @@ def _stress(arc, row, weight, factor, section):
     return tuple(map(float, (tension / section.area_m2 + bending) / 1e6))
 
 
+def _shared(riser, offsets, section, station_spacing_m, touchdown_margin_m, source):
+    """Validated inputs that every layout of one screen shares."""
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("source must describe the input basis")
+    if not isinstance(riser, Mapping) or set(_RISER_KEYS) - set(riser):
+        raise ValueError(f"riser needs {', '.join(_RISER_KEYS)}")
+    riser = {k: _check(validate.positive, k, riser[k]) for k in _RISER_KEYS}
+    # The lazy-wave solver needs a hang-off angle strictly between 0 and 90 deg.
+    riser["hangoff_angle_deg"] = _check(
+        lambda name, value: validate.in_range(name, value, 0.0, 90.0, low_inclusive=False,
+                                              high_inclusive=False),
+        "hangoff_angle_deg", riser["hangoff_angle_deg"])
+    if not isinstance(offsets, Mapping) or not {"near", "far", "cross"} <= set(offsets):
+        raise ValueError("offsets need near, far and cross excursions")
+    if any(not isinstance(k, str) or not k.strip() for k in offsets):
+        raise ValueError("offset names must be nonempty strings")
+    offsets = {k: _offset(k, v) for k, v in offsets.items()}
+    if not isinstance(section, RiserSection):
+        raise ValueError("section must be a RiserSection")
+    step = _check(validate.positive, "station_spacing_m", station_spacing_m)
+    margin = _check(validate.non_negative, "touchdown_margin_m", touchdown_margin_m)
+    return riser, offsets, section, step, margin, source
+
+
+def _solve(layout, riser, offsets, section, step, margin, source, clearance):
+    """One layout's response from validated shared inputs; ValueError if none exists."""
+    weight = riser["submerged_weight_n_m"]
+    buoyed = layout.end_m - layout.buoyancy_start_m
+    factor = layout.total_net_buoyancy_N / (weight * buoyed)
+    if factor <= 1 or math.isclose(factor, 1.0, rel_tol=1e-9):
+        raise ValueError("module uplift does not exceed the riser weight it carries")
+    data = _fit(riser, factor, layout.buoyancy_start_m, buoyed)
+    rows = lazy_wave_offsets(data, list(offsets.values()))
+    total = rows[0]["suspended_length_m"] + rows[0]["grounded_length_m"]
+    count = total / step
+    count = round(count) if math.isclose(count, round(count), rel_tol=1e-9) else math.ceil(count)
+    arc = np.linspace(0.0, total, max(count, 1) + 1)
+    # Resolve the curvature jump on a common grid, even if every
+    # excursion touches down inside one regular station interval.
+    touchdowns = np.array([r["suspended_length_m"] for r in rows])
+    arc = np.unique(np.concatenate((arc, touchdowns, np.nextafter(touchdowns, 0),
+                                    np.nextafter(touchdowns, total))))
+    excursions = tuple(
+        ExcursionResponse(name, _stress(arc, row, weight, factor, section),
+                          row["top_tension_n"], row["sag_radius_m"], row["hog_radius_m"],
+                          row["hog_clearance_m"], clearance[name])
+        for name, row in zip(offsets, rows)
+    )
+    return CandidateResponse(
+        layout, tuple(map(float, arc)),
+        (max(0.0, min(touchdowns) - margin), min(total, max(touchdowns) + margin)),
+        excursions, f"{source}; {_ASSUMPTIONS}",
+    )
+
+
 def static_excursion_response(
     layout: BuoyancyLayout,
     riser: dict,
@@ -154,10 +209,15 @@ def static_excursion_response(
 ) -> CandidateResponse:
     """SCREEN-tier excursion stress and constraint metrics for one layout.
 
-    Accepted input: ``riser`` holds water_depth_m, submerged_weight_n_m,
-    grounded_length_m and hangoff_angle_deg (mean position), each finite and
-    positive. ``offsets`` maps excursion names, which shall include near, far
-    and cross, to a finite radial span change [m] or an {x_m, y_m} pair.
+    Accepted input: ``layout`` a BuoyancyLayout and ``section`` a
+    RiserSection. ``riser`` holds water_depth_m, submerged_weight_n_m and
+    grounded_length_m, each finite and positive, and hangoff_angle_deg (mean
+    position) finite and strictly between 0 and 90. ``offsets`` maps nonempty
+    string excursion names, which shall include near, far and cross, to a
+    finite radial span change [m] or an {x_m, y_m} pair of finite reals.
+    ``source`` is a nonempty string. Every number is checked with
+    digitalmodel.common.validate, so booleans, NaN, None, complex, time and
+    masked values and text are refused.
     station_spacing_m is finite positive (the grid spacing is at most this,
     and equals it when it divides the length within rel 1e-9);
     touchdown_margin_m is finite nonnegative and widens the touchdown range
@@ -170,40 +230,10 @@ def static_excursion_response(
     Raises:
         ValueError: malformed input, insufficient buoyancy, or no static shape.
     """
-    if not isinstance(source, str) or not source.strip():
-        raise ValueError("source must describe the input basis")
-    if not isinstance(riser, dict) or set(_RISER_KEYS) - set(riser):
-        raise ValueError(f"riser needs {', '.join(_RISER_KEYS)}")
-    riser = {k: _check(validate.positive, k, riser[k]) for k in _RISER_KEYS}
-    if not isinstance(offsets, dict) or not {"near", "far", "cross"} <= set(offsets):
-        raise ValueError("offsets need near, far and cross excursions")
-    offsets = {str(k): _offset(k, v) for k, v in offsets.items()}
-    step = _check(validate.positive, "station_spacing_m", station_spacing_m)
-    margin = _check(validate.non_negative, "touchdown_margin_m", touchdown_margin_m)
-    clearance = _clearances(interference_clearance_m, offsets)
-    weight = riser["submerged_weight_n_m"]
-    buoyed = layout.end_m - layout.buoyancy_start_m
-    factor = layout.total_net_buoyancy_N / (weight * buoyed)
-    if factor <= 1 or math.isclose(factor, 1.0, rel_tol=1e-9):
-        raise ValueError("module uplift does not exceed the riser weight it carries")
-    data = _fit(riser, factor, layout.buoyancy_start_m, buoyed)
-    rows = lazy_wave_offsets(data, list(offsets.values()))
-    total = rows[0]["suspended_length_m"] + rows[0]["grounded_length_m"]
-    count = total / step
-    count = round(count) if math.isclose(count, round(count), rel_tol=1e-9) else math.ceil(count)
-    arc = np.linspace(0.0, total, max(count, 1) + 1)
-    touchdowns = [r["suspended_length_m"] for r in rows]
-    excursions = tuple(
-        ExcursionResponse(name, _stress(arc, row, weight, factor, section),
-                          row["top_tension_n"], row["sag_radius_m"], row["hog_radius_m"],
-                          row["hog_clearance_m"], clearance[name])
-        for name, row in zip(offsets, rows)
-    )
-    return CandidateResponse(
-        layout, tuple(map(float, arc)),
-        (max(0.0, min(touchdowns) - margin), min(total, max(touchdowns) + margin)),
-        excursions, f"{source}; {_ASSUMPTIONS}",
-    )
+    if not isinstance(layout, BuoyancyLayout):
+        raise ValueError("layout must be a BuoyancyLayout")
+    shared = _shared(riser, offsets, section, station_spacing_m, touchdown_margin_m, source)
+    return _solve(layout, *shared, _clearances(interference_clearance_m, shared[1]))
 
 
 def screen_buoyancy_atlas(
@@ -223,29 +253,49 @@ def screen_buoyancy_atlas(
     Accepted input: as for static_excursion_response, plus
     interference_clearance_m mapping atlas case_id to that node's
     per-excursion clearances; a node left out keeps clearance NOT_EVALUATED
-    and stays unranked. A node with no static shape or insufficient uplift
-    stays in the result, unranked, with the refusal as its reason.
-    Malformed shared inputs raise for the whole atlas.
+    and stays unranked. ``atlas`` is an Atlas whose grid has unique nonempty
+    string case_id values and every required BuoyancyLayout column;
+    ``limits`` is ConstraintLimits and ``spectral_basis`` a SpectralBasis or
+    None. The shared inputs (riser, offsets, section, spacing, margin, source),
+    the grid, each node's layout and each clearance mapping are checked first;
+    a malformed one raises ValueError for the whole atlas. With them valid,
+    any ValueError from a node's own static solve (insufficient uplift, no
+    static shape, an excursion that does not converge or close, an exhausted
+    tail) keeps that node in the result, unranked, with the refusal as its
+    only reason.
     """
-    ids = {r.get("case_id") for r in atlas.grid.to_dict("records")}
+    shared = _shared(riser, offsets, section, station_spacing_m, touchdown_margin_m, source)
+    if not isinstance(atlas, Atlas):
+        raise ValueError("atlas must be an Atlas")
+    if not isinstance(limits, ConstraintLimits):
+        raise ValueError("limits must be ConstraintLimits")
+    if spectral_basis is not None and not isinstance(spectral_basis, SpectralBasis):
+        raise ValueError("spectral_basis must be a SpectralBasis or None")
+    records = atlas.grid.to_dict("records")
+    ids = [r.get("case_id") for r in records]
+    if not records or any(not isinstance(i, str) or not i.strip() for i in ids):
+        raise ValueError("atlas must contain nonempty string case_id values")
+    if len(ids) != len(set(ids)):
+        raise ValueError("atlas case_id values must be unique")
+    fields = BuoyancyLayout.__dataclass_fields__.values()
+    missing = [f.name for f in fields if f.default is MISSING and f.name not in atlas.grid]
+    if missing:
+        raise ValueError(f"atlas grid lacks layout columns {', '.join(missing)}")
     if not isinstance(interference_clearance_m, Mapping) or set(
         interference_clearance_m
-    ) - ids:
+    ) - set(ids):
         raise ValueError("interference clearance keys must be atlas case_id values")
-    shared = (riser, offsets, section, station_spacing_m, touchdown_margin_m, source)
     responses, refused = {}, {}
-    for record in atlas.grid.to_dict("records"):
+    for record in records:
         case_id = record["case_id"]
+        # A malformed layout or clearance is a caller error, as in rank_buoyancy_candidates.
         layout = BuoyancyLayout(
             **{k: record[k] for k in BuoyancyLayout.__dataclass_fields__ if k in record}
         )
-        clearance = interference_clearance_m.get(case_id)
-        _clearances(clearance, offsets)  # malformed clearance is a caller error
+        clearance = _clearances(interference_clearance_m.get(case_id), shared[1])
         try:
-            responses[case_id] = static_excursion_response(layout, *shared, clearance)
-        except ValueError as exc:
-            if "uplift does not exceed" not in str(exc) and "static lazy-wave" not in str(exc):
-                raise
+            responses[case_id] = _solve(layout, *shared, clearance)
+        except ValueError as exc:  # inputs are valid, so this node has no static response
             refused[case_id] = f"Static response not built: {exc}"
     result = rank_buoyancy_candidates(atlas, responses, limits, spectral_basis)
     rows = tuple(

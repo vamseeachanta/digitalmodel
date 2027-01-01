@@ -95,111 +95,111 @@ pipe_corroded_strength,dnv_f101,X65,20.0,0.5,0.3,2.0,2340.0,1.39,,ACCEPTABLE,Tru
 pipe_corroded_strength,dnv_f101,X65,20.0,0.5,0.3,4.0,2340.0,1.39,,UNACCEPTABLE,False,dnv_f101,True,,2024.7091,,,,,,,,
 pipe_corroded_strength,dnv_f101,X65,20.0,0.5,0.3,8.0,2340.0,1.39,,UNACCEPTABLE,False,dnv_f101,True,,1580.4237,,,,,,,,
 pipe_corroded_strength,dnv_f101,X65,20.0,0.5,0.3,16.0,2340.0,1.39,,UNACCEPTABLE,False,dnv_f101,True,,1290.5071,,,,,,,,
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.7536
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9883
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5442
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.7452
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.1304
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4824
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.3162
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.1178
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.5071
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.4904
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.6096
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.6592
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.7536
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9883
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.9144
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.9887
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.1304
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4824
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,1.2192
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.3183
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.5071
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.5601
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.5797
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.6096
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.6592
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.8401
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.8695
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.9144
-plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.9887
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,1.1201
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,1.1594
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,1.2192
-plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.3183
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.6863
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9883
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5442
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.7452
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.0294
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4824
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.3162
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.1178
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.3726
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.4904
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.4614
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.5303
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.6863
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9883
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.6921
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.7954
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.0294
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4824
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,0.9228
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.0606
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.3726
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.4003
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.4237
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.4614
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.5303
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.6004
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.6355
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.6921
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.7954
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,0.8005
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,0.8474
-plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,0.9228
-plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.0606
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.6863
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9883
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5442
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.7452
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.0294
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4824
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.3162
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.1178
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.3726
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.4904
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.4383
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.515
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.6863
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9883
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.6575
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.7726
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.0294
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4824
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,0.8767
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.0301
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.3726
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.373
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.3977
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.4383
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.515
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.5595
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.5966
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.6575
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.7726
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,0.746
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,0.7955
-plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,0.8767
-plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.0301
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.7535682964741846
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5441643497335893
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.745181066193048
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.1303524447112767
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.316246524600384
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.117771599289572
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.507136592948369
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883286994671786
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.490362132386096
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.6095812743894395
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.6591520836091388
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.7535682964741846
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.9143719115841594
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.9887281254137081
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.1303524447112767
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,1.219162548778879
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.3183041672182776
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.507136592948369
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.5600505238493182
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.579692586550501
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.6095812743894395
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.6591520836091388
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.8400757857739773
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.8695388798257515
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.9143719115841594
+plate_metal_loss,,Grade A,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.9887281254137081
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,1.1201010476986364
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,1.159385173101002
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,1.219162548778879
+plate_metal_loss,,Grade A,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.3183041672182776
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.686295266548262
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5441643497335893
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.745181066193048
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.029442899822393
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.316246524600384
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.117771599289572
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.372590533096524
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883286994671786
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.490362132386096
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.4614076063297417
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.530293591130356
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.686295266548262
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.6921114094946125
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.7954403866955341
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.029442899822393
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,0.9228152126594834
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.060587182260712
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.372590533096524
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.4002618876395847
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.4236750598273876
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.4614076063297417
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.530293591130356
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.600392831459377
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.6355125897410815
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.6921114094946125
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.7954403866955341
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,0.8005237752791694
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,0.8473501196547752
+plate_metal_loss,,AH36,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,0.9228152126594834
+plate_metal_loss,,AH36,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.060587182260712
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,0.0,0.0,1.15,0.686295266548262
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,12.0,100.0,2.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,4.0,0.0,1.15,1.5441643497335893
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,100.0,6.0,0.0,1.15,2.745181066193048
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,0.0,0.0,1.15,1.029442899822393
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,2.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,4.0,0.0,1.15,2.316246524600384
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,150.0,6.0,0.0,1.15,4.117771599289572
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,0.0,0.0,1.15,1.372590533096524
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,2.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,4.0,0.0,1.15,3.0883286994671786
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,12.0,200.0,6.0,0.0,1.15,5.490362132386096
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,0.0,0.0,1.15,0.438337909943453
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,2.0,0.0,1.15,0.5150493482843571
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,4.0,0.0,1.15,0.686295266548262
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,100.0,6.0,0.0,1.15,0.9882651838294971
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,0.0,0.0,1.15,0.6575068649151795
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,150.0,2.0,0.0,1.15,0.7725740224265356
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,4.0,0.0,1.15,1.029442899822393
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,150.0,6.0,0.0,1.15,1.4823977757442457
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,16.0,200.0,0.0,0.0,1.15,0.876675819886906
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,2.0,0.0,1.15,1.0300986965687142
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,4.0,0.0,1.15,1.372590533096524
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,16.0,200.0,6.0,0.0,1.15,1.9765303676589943
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,0.0,0.0,1.15,0.3730048391098032
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,2.0,0.0,1.15,0.39772510268993405
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,4.0,0.0,1.15,0.438337909943453
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,100.0,6.0,0.0,1.15,0.5150493482843571
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,0.0,0.0,1.15,0.5595072586647047
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,2.0,0.0,1.15,0.596587654034901
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,4.0,0.0,1.15,0.6575068649151795
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,150.0,6.0,0.0,1.15,0.7725740224265356
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,0.0,0.0,1.15,0.7460096782196064
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,2.0,0.0,1.15,0.7954502053798681
+plate_metal_loss,,EH40,,,,,,,,ACCEPTABLE,True,plate_buckling,,,,2400.0,800.0,20.0,200.0,4.0,0.0,1.15,0.876675819886906
+plate_metal_loss,,EH40,,,,,,,,UNACCEPTABLE,False,plate_buckling,,,,2400.0,800.0,20.0,200.0,6.0,0.0,1.15,1.0300986965687142

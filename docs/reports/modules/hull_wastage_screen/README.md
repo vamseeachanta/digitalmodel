@@ -9,8 +9,11 @@ hand. Revision D adds the CSV reader (`tm_csv.py`) and fixes finding F6 (IDs
 with surrounding whitespace). Revision E works the hull-girder global check
 (`global_screen`) by hand on a three-member section. Revision F adds the
 offline workflow (`workflow.py`). Revision G adds the stiffened-panel path of
-`buckling.py` (column and tripping) worked by hand. It records seven open
-findings and one fixed.
+`buckling.py` (column and tripping) worked by hand. Revision H fixes finding
+F9 (a fully consumed section member). Revision `I` fixes finding F8 (the workflow
+HTML revision row now comes from the configuration). Revision J documents the limits of the overwrite check.
+The report records six open
+findings and three fixed.
 
 Rebuild from the repository root:
 

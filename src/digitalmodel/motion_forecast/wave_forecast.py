@@ -12,8 +12,7 @@ into. This module provides linear-wave-theory synthesis/propagation only.
 Two honestly-named horizon functions:
 - ``coherence_horizon`` — an INDICATIVE bandwidth-limited coherence time, NOT the
   Deterministic Predictable Zone.
-- ``dpz_horizon`` — the rigorous group-velocity DPZ temporal width, which needs a
-  measurement aperture.
+- ``dpz_horizon`` — the group travel time across an upstream aperture.
 """
 
 from __future__ import annotations
@@ -72,18 +71,24 @@ def dpz_horizon(
     components: Sequence[WaveComponent], *,
     aperture: float, energetic_fraction: float = 0.9,
 ) -> float:
-    """Rigorous group-velocity DPZ temporal width (seconds).
+    """Deep-water horizon for an upstream observation ending at the target.
 
-    Over the **highest-energy components summing to** ``energetic_fraction`` of
-    variance, ``tau = aperture * (1/cg_min - 1/cg_max)`` with deep-water group
-    velocity ``cg = 0.5 g / omega`` (the spread in group-arrival times across the
-    measurement aperture; Naaijen 2018). For a unimodal sea (the JONSWAP caller)
-    that set is contiguous around the peak; a bimodal sea would span both peaks
-    and overstate the group spread.
+    The fastest group in the selected energy band crosses the available
+    upstream distance first (Naaijen, Appendix C, Eq. C.2). The aperture
+    is the observed fetch along each propagation direction in metres.
+
+    Raises:
+        ValueError: ``aperture`` not finite and positive, ``energetic_fraction``
+            outside (0, 1], or no wave energy.
     """
-    if aperture <= 0:
-        raise ValueError("aperture must be > 0 for the DPZ horizon")
-    comps = sorted(components, key=lambda c: 0.5 * c.amplitude**2, reverse=True)
+    # #7107 F16: NaN passed ``aperture <= 0`` and gave a NaN horizon; a fraction
+    # of 0 kept one component and gave a zero horizon.
+    if not (math.isfinite(float(aperture)) and aperture > 0):
+        raise ValueError(f"aperture must be finite and > 0 for the DPZ horizon, got {aperture!r}")
+    if not (math.isfinite(float(energetic_fraction)) and 0.0 < energetic_fraction <= 1.0):
+        raise ValueError(
+            f"energetic_fraction must lie in (0, 1], got {energetic_fraction!r}")
+    comps = sorted(components, key=lambda c: (-c.amplitude**2, c.omega))
     total = sum(0.5 * c.amplitude**2 for c in comps)
     if total <= 0:
         raise ValueError("no wave energy")
@@ -94,7 +99,7 @@ def dpz_horizon(
         if acc >= energetic_fraction * total:
             break
     cg = np.array([0.5 * GRAVITY / c.omega for c in band], dtype=float)
-    return float(aperture * (1.0 / cg.min() - 1.0 / cg.max()))
+    return float(aperture / cg.max())
 
 
 # ---- directional spreading --------------------------------------------------
@@ -113,7 +118,8 @@ def directional_spread(
         raise ValueError(f"s must be finite and >= 0, got {s!r}")
     d = ((np.asarray(headings, float) - mean_heading + 180.0) % 360.0) - 180.0  # [-180,180)
     w = np.cos(np.deg2rad(d) / 2.0) ** (2.0 * s)
-    w = np.where(np.abs(d) < 180.0, w, 0.0)
+    if s > 0:
+        w = np.where(np.abs(d) < 180.0, w, 0.0)
     total = w.sum()
     if total <= 0:
         raise ValueError("degenerate directional spread")
@@ -136,6 +142,11 @@ def synthesize_directional_forecast(
     amplitudes. Directional energy split ``a_ij = sqrt(2 S_i dω_i w_j)`` with
     ``sum_j w_j = 1`` preserves variance. Horizon from ``dpz_horizon`` when an
     ``aperture`` is given, else ``coherence_horizon``.
+
+    Raises:
+        ValueError: a non-finite or out-of-range ``hs``, ``tp``, ``gamma``,
+            ``dir_halfwidth``, ``spread_s`` or ``mean_heading``; ``n_freq`` or
+            ``n_dir`` not a whole number of 1 or more.
     """
     # #5364: refuse NaN and values with no physical meaning.
     # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
@@ -157,6 +168,12 @@ def synthesize_directional_forecast(
     v = float(spread_s)
     if not (math.isfinite(v) and v >= 0):
         raise ValueError(f"spread_s must be finite and >= 0, got {spread_s!r}")
+    # #7107 F14: n_freq = 0 returned a forecast with no components.
+    if isinstance(n_freq, bool) or not isinstance(n_freq, (int, np.integer)) or n_freq < 1:
+        raise ValueError(f"n_freq must be an integer >= 1, got {n_freq!r}")
+    # #7107 F15: with n_dir = 1 a NaN mean heading was put on every component.
+    if not math.isfinite(float(mean_heading)):
+        raise ValueError(f"mean_heading must be finite, got {mean_heading!r}")
     wp = 2.0 * np.pi / tp
     edges = np.linspace(0.4 * wp, 3.2 * wp, n_freq + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])

@@ -165,6 +165,7 @@ class ParallelFatigueProcessor:
         results = []
         failed_tasks = []
         task_errors = []
+        self.results, self.failed_tasks, self.processing_times = [], [], {}
         
         # Choose executor type
         executor_class = ThreadPoolExecutor if self.use_threading else ProcessPoolExecutor
@@ -248,28 +249,11 @@ class ParallelFatigueProcessor:
         Returns:
             Dictionary of results by configuration
         """
-        config_results = {}
-        
-        for config in config_names:
-            logger.info(f"Processing configuration: {config}")
-            
-            # Create tasks for this configuration
-            config_tasks = []
-            for strut in strut_nums:
-                for condition in conditions:
-                    task = ProcessingTask(
-                        config_name=config,
-                        strut_num=strut,
-                        condition=condition,
-                        task_id=f"{config}_S{strut}_FC{condition.id:03d}"
-                    )
-                    config_tasks.append(task)
-            
-            # Process configuration in parallel
-            config_results[config] = self.process_batch_parallel(config_tasks)
-        
-        return config_results
-    
+        return self._process_groups(
+            (config, self.create_tasks([config], strut_nums, conditions))
+            for config in config_names
+        )
+
     def process_by_strut(self,
                         config_names: List[str],
                         strut_nums: List[int],
@@ -285,28 +269,27 @@ class ParallelFatigueProcessor:
         Returns:
             Dictionary of results by strut number
         """
-        strut_results = {}
-        
-        for strut in strut_nums:
-            logger.info(f"Processing strut {strut}")
-            
-            # Create tasks for this strut
-            strut_tasks = []
-            for config in config_names:
-                for condition in conditions:
-                    task = ProcessingTask(
-                        config_name=config,
-                        strut_num=strut,
-                        condition=condition,
-                        task_id=f"{config}_S{strut}_FC{condition.id:03d}"
-                    )
-                    strut_tasks.append(task)
-            
-            # Process strut in parallel
-            strut_results[strut] = self.process_batch_parallel(strut_tasks)
-        
-        return strut_results
-    
+        return self._process_groups(
+            (strut, self.create_tasks(config_names, [strut], conditions))
+            for strut in strut_nums
+        )
+
+    def _process_groups(self, groups):
+        """Keep the complete run, including failures before the last group."""
+        grouped = {}
+        results, failed, times = [], [], {}
+        try:
+            for key, tasks in groups:
+                try:
+                    grouped[key] = self.process_batch_parallel(tasks)
+                finally:
+                    results.extend(self.results)
+                    failed.extend(self.failed_tasks)
+                    times.update(self.processing_times)
+        finally:
+            self.results, self.failed_tasks, self.processing_times = results, failed, times
+        return grouped
+
     def get_performance_metrics(self) -> Dict[str, Any]:
         """
         Get performance metrics from parallel processing
@@ -314,15 +297,18 @@ class ParallelFatigueProcessor:
         Returns:
             Dictionary of performance metrics
         """
-        if not self.processing_times:
+        if not self.results and not self.failed_tasks:
             return {}
-        
-        times = list(self.processing_times.values())
-        
         metrics = {
             'total_tasks': len(self.results) + len(self.failed_tasks),
             'successful_tasks': len(self.results),
             'failed_tasks': len(self.failed_tasks),
+        }
+        if not self.processing_times:
+            return metrics
+
+        times = list(self.processing_times.values())
+        metrics.update({
             'total_time': sum(times),
             'average_time': np.mean(times),
             'median_time': np.median(times),
@@ -331,7 +317,7 @@ class ParallelFatigueProcessor:
             'std_time': np.std(times),
             'num_workers': self.num_workers,
             'parallelization_efficiency': self._calculate_efficiency(times)
-        }
+        })
         
         return metrics
     
@@ -468,7 +454,8 @@ def parallel_fatigue_analysis(data_path: str,
                              configs: Optional[List[str]] = None,
                              struts: Optional[List[int]] = None,
                              adaptive: bool = False,
-                             show_progress: bool = True) -> Dict[str, Any]:
+                             show_progress: bool = True,
+                             stress_table_path: Optional[str] = None) -> Dict[str, Any]:
     """
     Convenience function for parallel fatigue analysis
     
@@ -480,6 +467,7 @@ def parallel_fatigue_analysis(data_path: str,
         struts: List of strut numbers to process
         adaptive: Use adaptive worker adjustment
         show_progress: Show progress bars
+        stress_table_path: Tension-stress lookup CSV (required to convert)
         
     Returns:
         Dictionary with results and metrics
@@ -487,7 +475,8 @@ def parallel_fatigue_analysis(data_path: str,
     # Create base processor
     base_processor = ReferenceSeaStateProcessor(
         data_path=data_path,
-        output_path=output_path
+        output_path=output_path,
+        stress_table_path=stress_table_path,
     )
     
     # Load conditions
@@ -549,6 +538,7 @@ if __name__ == "__main__":
     parser.add_argument('--adaptive', action='store_true', help='Use adaptive workers')
     parser.add_argument('--configs', nargs='+', help='Configurations to process')
     parser.add_argument('--struts', nargs='+', type=int, help='Strut numbers')
+    parser.add_argument('--stress-table', required=True, help='Tension-stress lookup CSV')
     
     args = parser.parse_args()
     
@@ -558,7 +548,8 @@ if __name__ == "__main__":
         num_workers=args.workers,
         configs=args.configs,
         struts=args.struts,
-        adaptive=args.adaptive
+        adaptive=args.adaptive,
+        stress_table_path=args.stress_table,
     )
     
     print(f"Processed {len(results['results'])} tasks")

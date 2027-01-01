@@ -112,19 +112,50 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
     return any(_has_dependencies(item, seen) for item in value)
 
 
-def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
+# Spellings of General UnitsSystem in this repository's OrcaFlex files
+# (SI, User, US); OrcaFlex names are compared case-insensitively.
+_UNITS_SYSTEMS = {"si": "SI", "us": "US", "user": "User"}
+
+
+def _mapping_unit_selectors(model: dict) -> list:
+    """UnitsSystem values in dictionary order (repeated keys already collapsed)."""
+    return [
+        value
+        for section, general in model.items()
+        if isinstance(section, str) and section.casefold() == "general"
+        and isinstance(general, dict)
+        for key, value in general.items()
+        if isinstance(key, str) and key.casefold() == "unitssystem"
+    ]
+
+
+def validate_starting_shapes(
+    model: dict, *, units_selectors: list | None = None,
+) -> list[StartingShapeFinding]:
     """Inspect explicitly user-specified lines in a flat model mapping.
 
     PASS applies only to the named check. NOT_EVALUATED is never geometric
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
+
+    ``units_selectors`` lists every General UnitsSystem value in source
+    assignment order; a file reader supplies it because building a dict keeps
+    a replaced key at its first position. The last value applies. Accepted
+    values are the strings SI, US and User in any letter case; any other value
+    (other text, null, numbers, booleans, collections) fails a ``units`` check
+    and leaves geometry NOT_EVALUATED. Without a selector the screen also
+    leaves geometry NOT_EVALUATED.
     """
     findings = []
     lines = model.get("Lines")
     if not isinstance(lines, list):
         return findings
-    general = model.get("General")
-    si = isinstance(general, dict) and general.get("UnitsSystem") == "SI"
+    if units_selectors is None:
+        units_selectors = _mapping_unit_selectors(model)
+    selector = units_selectors[-1] if units_selectors else None
+    units = (_UNITS_SYSTEMS.get(selector.casefold())
+             if isinstance(selector, str) else None)
+    unsupported = bool(units_selectors) and units is None
     unresolved = _has_dependencies(model)
     for index, line in enumerate(lines):
         if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":
@@ -136,10 +167,13 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
                 name, check, status, message, actual, limit,
             ))
 
+        if unsupported:
+            add("units", "FAIL", f"Unsupported General UnitsSystem {selector!r}; "
+                "expected SI, US or User")
         if unresolved:
             add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
             continue
-        _validate_line(line, si, add)
+        _validate_line(line, units == "SI", add)
     return findings
 
 
@@ -273,6 +307,7 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
         return
     offset = 0
     unresolved_precision = False
+    first_error = None
     for section, count in zip(sections, counts):
         section_length = fsum(chords[offset:offset + count])
         error = abs(section_length - section["Length"]) / section["Length"]
@@ -280,13 +315,19 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
             section_length, fsum(chord_roundoff[offset:offset + count]) + ulp(section_length),
             section["Length"], ulp(section["Length"]),
         )
-        if status == "FAIL":
-            add("sections", "FAIL", "Section polyline length differs from owning section",
-                error, ARC_LENGTH_RELATIVE_LIMIT)
+        # A later overflow must take precedence over a finite mismatch:
+        # only a finite geometry finding can be waived for a starting guess.
+        if not isfinite(error):
+            add("sections", "FAIL", "Section relative error exceeds finite range")
             return
+        if status == "FAIL" and first_error is None:
+            first_error = error
         unresolved_precision |= status == "NOT_EVALUATED"
         offset += count
-    if unresolved_precision:
+    if first_error is not None:
+        add("sections", "FAIL", "Section polyline length differs from owning section",
+            first_error, ARC_LENGTH_RELATIVE_LIMIT)
+    elif unresolved_precision:
         add("sections", "NOT_EVALUATED", "Coordinate precision is insufficient for the length limit")
     else:
         add("sections", "PASS", "Node count and each section polyline length agree")

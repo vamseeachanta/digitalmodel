@@ -1,0 +1,1 @@
+- The MCP contract table pins `microgrid_load_step_screen` (frequency nadir -0.389531 Hz at the tool example, by hand from the swing equation) and `generation_capacity_reliability` (LOLP 0.0396 for two 50 MW units at q = 0.02 and 60 MW), the two Deckhand-ported engines of #8065 that had no row. Both values are worked by hand in the table's source notes.

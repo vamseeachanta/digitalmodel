@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Adds the natick subsea data-centre vessel network: inventory, hand-calculated worked example with an independent quadrature of the end-cap area, and internal-convection and current sweeps. natick accepted impossible inputs: a heat exchanger effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea, a negative cap length gave a positive cap area, and a vessel shorter than its two caps lost hull area through a negative cylinder length. These inputs are now refused.",
+    "change": "Adds the natick subsea data-centre vessel network: inventory, hand-calculated worked example with an independent quadrature of the end-cap area, and internal-convection and current sweeps. natick accepted impossible inputs: a heat exchanger effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea, a negative cap length gave a positive cap area, and a vessel shorter than its two caps lost hull area through a negative cylinder length. These inputs are now refused. So are inputs for which the lumped hull path cools the gas below the sea (an effectiveness of 1.0, a 5 kW load or an internal h of 100 W/(m2 K) gave a cold aisle below a 10 C sea), and booleans.",
     "date": "2026-12-25",
     "revision": "B"
   },

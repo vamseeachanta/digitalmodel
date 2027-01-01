@@ -556,3 +556,39 @@ def test_select_skips_capacity_that_underflows_to_zero():
         angular_factor=math.ulp(0.0),
     )
     assert picks == []
+
+
+@pytest.mark.parametrize("row", ["F,M,cone,1000,2000,,500,1,200,80,60,cat",
+                                 "F,M,cone,1000,2000,,500,1200,80,60"])
+def test_shifted_catalogue_columns(tmp_path, row):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(",".join(FENDER_CATALOGUE_COLUMNS) + "\n" + row + "\n")
+    with pytest.raises(ValueError):
+        load_fender_catalogue(path)
+
+
+def test_duplicate_fender_margin():
+    from dataclasses import replace
+
+    base = load_fender_catalogue(FIXTURE)[0]
+    rows = [replace(base, rated_energy_knm=e) for e in (80, 120)]
+    with pytest.raises(ValueError, match="duplicate"):
+        fender_size_sensitivity(rows, base.fender_id, 100)
+
+
+def test_duplicate_reaction_header_cannot_mask_overload(tmp_path):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(
+        ",".join(FENDER_CATALOGUE_COLUMNS) + ",reaction_kn\n"
+        "GEN-PN-3,generic,pneumatic,2200,4000,50,400,1100,100,60,synthetic,1\n"
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        load_fender_catalogue(path)
+
+
+def test_clearance_pairing_identifies_manual_assumption():
+    from digitalmodel.hydrodynamics import berthing_energy as module
+
+    notes = module.__doc__
+    assert "Cc = 1.0" in notes and "assumed" in notes.lower()
+    assert "Trelleborg" in notes and "p. 27" in notes

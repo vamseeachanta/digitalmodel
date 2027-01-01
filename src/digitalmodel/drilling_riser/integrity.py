@@ -18,15 +18,40 @@ import math
 from typing import Dict, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import elastic_collapse_pressure
+from digitalmodel.common import validate as _v
 from digitalmodel.common._screening import at_limit, damage_sum, decimal_fraction
 from digitalmodel.drilling_riser.stackup import effective_tension, top_tension_required
 
 
-def _check(name: str, value: float, *, positive: bool = False) -> None:
-    """Refuse a non-finite or negative value, and zero when ``positive``."""
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+def _real(name: str, value: float) -> float:
+    """Return a finite real scalar; booleans and text raise ValueError naming ``name``."""
+    try:
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
+def _check(name: str, value: float, *, positive: bool = False) -> float:
+    """Return the validated float so products cannot wrap in a narrow integer dtype."""
+    number = _real(name, value)
+    if number < 0 or (positive and number == 0):
         kind = "positive" if positive else "non-negative"
         raise ValueError(f"{name} must be a finite, {kind} number, got {value}")
+    return number
+
+
+def _finite_result(name: str, value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite for these inputs (overflow)")
+    return value
+
+
+def _ratio(name: str, value) -> float:
+    """Convert an exact ratio to float; an overflow raises ValueError (F40)."""
+    try:
+        return _finite_result(name, at_limit(value))
+    except OverflowError:
+        raise ValueError(f"{name} is not finite for these inputs (overflow)") from None
 
 
 def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
@@ -51,10 +76,10 @@ def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
     Reference: vertical equilibrium of a uniform riser; [ABS] 5/5.5 step iv counts the same
     weights (riser, contents, buoyancy, auxiliary lines).
     """
-    _check("t_top", t_top)
-    _check("w_sub", w_sub)
-    _check("z", z)
-    return effective_tension(t_top, w_sub * z, 1)
+    t_top = _check("t_top", t_top)
+    w_sub = _check("w_sub", w_sub)
+    z = _check("z", z)
+    return _finite_result("effective tension", effective_tension(t_top, _finite_result("w_sub * z", w_sub * z), 1))
 
 
 def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
@@ -87,9 +112,9 @@ def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
     _check("D", D, positive=True)
     if t >= D / 2.0:
         raise ValueError(f"t must be below D / 2 = {D / 2.0}, got {t}")
-    if not 0.0 <= nu <= 0.5:
+    if not 0.0 <= _real("nu", nu) <= 0.5:
         raise ValueError(f"nu must be between 0 and 0.5, got {nu}")
-    return elastic_collapse_pressure(D, t, E, nu)
+    return _finite_result("collapse pressure", elastic_collapse_pressure(D, t, E, nu))
 
 
 def minimum_top_tension(
@@ -127,14 +152,16 @@ def minimum_top_tension(
     Reference: vertical equilibrium; load cases from [ABS] 6/3. No published source was found
     for the factored sum itself.
     """
-    _check("w_sub", w_sub)
-    _check("L", L)
-    _check("bop_weight", bop_weight)
-    if not math.isfinite(safety_factor) or safety_factor < 1.0:
+    w_sub = _check("w_sub", w_sub)
+    L = _check("L", L)
+    bop_weight = _check("bop_weight", bop_weight)
+    safety_factor = _real("safety_factor", safety_factor)
+    if safety_factor < 1.0:
         raise ValueError(
             f"safety_factor must be a finite number >= 1, got {safety_factor}"
         )
-    return top_tension_required(w_sub * L + bop_weight, safety_factor)
+    load = _finite_result("w_sub * L + bop_weight", w_sub * L + bop_weight)
+    return _finite_result("top tension", top_tension_required(load, safety_factor))
 
 
 def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
@@ -163,7 +190,7 @@ def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
     _check("a_steel", a_steel, positive=True)
     _check("f_y", f_y, positive=True)
     resistance = decimal_fraction(a_steel) * decimal_fraction(f_y)
-    return at_limit(decimal_fraction(t_eff) / resistance)
+    return _ratio("tensile utilization", decimal_fraction(t_eff) / resistance)
 
 
 def bending_moment_from_offset(t_eff: float, delta: float) -> float:
@@ -186,9 +213,9 @@ def bending_moment_from_offset(t_eff: float, delta: float) -> float:
 
     Reference: statics (force times lever arm).
     """
-    _check("t_eff", t_eff)
-    _check("delta", delta)
-    return t_eff * delta
+    t_eff = _check("t_eff", t_eff)
+    delta = _check("delta", delta)
+    return _finite_result("bending moment", t_eff * delta)
 
 
 def combined_loading_utilization(
@@ -225,7 +252,7 @@ def combined_loading_utilization(
     _check("M_allow", M_allow, positive=True)
     axial = decimal_fraction(t_eff) / decimal_fraction(t_allow)
     bending = decimal_fraction(M) / decimal_fraction(M_allow)
-    return at_limit(axial + bending)
+    return _ratio("combined utilization", axial + bending)
 
 
 def annual_fatigue_damage(
@@ -248,16 +275,23 @@ def annual_fatigue_damage(
         Annual fatigue damage (fraction of life per year); 0.0 for an empty sequence.
 
     Raises:
-        ValueError: If a value is outside its range; the message gives the sea state index.
+        ValueError: If a key is missing, a value is a boolean, text or outside its range, or
+            the damage overflows; the message gives the sea state index.
 
     Reference: [C203], linear cumulative damage (Palmgren-Miner).
     """
     fractions = []
     for i, ss in enumerate(sea_states):
+        for key in ("n_cycles", "N_f"):
+            if key not in ss:
+                raise ValueError(f"sea_states[{i}] has no '{key}'")
         _check(f"sea_states[{i}]['n_cycles']", ss["n_cycles"])
-        if not ss["N_f"] > 0:
-            raise ValueError(
-                f"sea_states[{i}]['N_f'] must be positive, got {ss['N_f']}"
-            )
-        fractions.append(ss["n_cycles"] / ss["N_f"])
-    return damage_sum(fractions)
+        name = f"sea_states[{i}]['N_f']"
+        try:
+            n_f = _v.real(name, ss["N_f"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        if not n_f > 0:
+            raise ValueError(f"{name} must be positive, got {ss['N_f']}")
+        fractions.append(_finite_result(f"sea_states[{i}] damage", ss["n_cycles"] / n_f))
+    return _finite_result("annual fatigue damage", damage_sum(fractions))

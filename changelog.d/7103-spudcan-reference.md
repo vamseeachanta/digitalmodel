@@ -1,0 +1,1 @@
+- Geotechnical: the `spudcan` number check refuses an integer too large for a float with ValueError (was OverflowError); module report revision AB works the clay and sand reference pressures by hand (#7103 F52).

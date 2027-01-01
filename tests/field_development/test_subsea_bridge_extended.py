@@ -306,9 +306,9 @@ class TestAnalogueMatching:
 
     def test_custom_weights(self, catalog):
         """Different weights should change the best match."""
-        # All depth weight → should match closest by depth
+        # Almost all depth weight → should match closest by depth
         match_depth = catalog.find_gom_analogue(
-            1067, 500000, depth_weight=1.0, capacity_weight=0.0
+            1067, 500000, depth_weight=0.999, capacity_weight=0.001
         )
         assert match_depth.field.name == "Ursa"  # 1067 m exact
 

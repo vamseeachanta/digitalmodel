@@ -64,6 +64,15 @@ HISTORICAL_NAME_PATTERNS = tuple(
     for name in HISTORICAL_EXCEPTIONS
 )
 
+# One alias kept in one file (issue 3197): the page's SHA-256 in
+# docs/audits/knowledge-pack-acceptance.json is current, and editing the page
+# would make that recorded acceptance evidence stale. Only this alias, only in
+# this exact file, is exempt.
+ALIAS_EXCEPTIONS = {
+    "docs/cad-inventory/ecosystem-and-automation-surface.md": DOCUMENTATION_HOSTS[4],
+}
+ALIAS_EXCEPTION_PATHS = {(ROOT / path).resolve(): alias for path, alias in ALIAS_EXCEPTIONS.items()}
+
 
 def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     candidates = [root] if root.is_file() else root.rglob("*")
@@ -83,7 +92,8 @@ def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
         searched = text
         if path.resolve() not in HISTORICAL_PATHS:
             searched = relative.casefold() + "\n" + text
-        if any(alias in searched for alias in aliases):
+        exempt = ALIAS_EXCEPTION_PATHS.get(path.resolve())
+        if any(alias in searched for alias in aliases if alias != exempt):
             offenders.append(relative)
     assert offenders == [], f"Internal workstation alias in: {offenders}"
 
@@ -181,21 +191,39 @@ def test_published_documentation_has_no_internal_host():
     assert (docs / "api/cfd/sloshing-cfd-study.html").is_file()
     assert (docs / "api/cfd/cfd-runtime-estimator.html").is_file()
     # Issue 3197: every documentation file is checked for the full alias set.
-    assert_no_internal_host(docs)
+    assert_no_internal_host(docs, DOCUMENTATION_HOSTS)
 
 
 def test_rendered_examples_have_no_internal_host():
-    assert_no_internal_host(ROOT / "examples")
+    assert_no_internal_host(ROOT / "examples", DOCUMENTATION_HOSTS)
 
 
 @pytest.mark.parametrize("folder", ("docs/plans/2026", "examples/reporting/old"))
-@pytest.mark.parametrize("alias", INTERNAL_HOSTS, ids=("retired", "shared", "primary", "gpu"))
+@pytest.mark.parametrize("alias", DOCUMENTATION_HOSTS,
+                         ids=tuple(f"alias-{i}" for i in range(len(DOCUMENTATION_HOSTS))))
 def test_full_alias_guard_rejects_a_new_historical_occurrence(tmp_path, folder, alias):
     page = tmp_path / folder / "notes.md"
     page.parent.mkdir(parents=True)
     page.write_text(f"Tests pass on {alias.upper()}.", encoding="utf-8")
     with pytest.raises(AssertionError, match="notes.md"):
-        assert_no_internal_host(tmp_path)
+        assert_no_internal_host(tmp_path, DOCUMENTATION_HOSTS)
+
+
+def test_alias_exception_covers_only_its_file_and_alias(tmp_path):
+    relative, alias = next(iter(ALIAS_EXCEPTIONS.items()))
+    page = ROOT / relative
+    assert page.is_file() and alias in page.read_text(encoding="utf-8").casefold()
+    audit = (ROOT / "docs/audits/knowledge-pack-acceptance.json").read_text(encoding="utf-8")
+    assert f'"{relative}": "' in audit
+    assert_no_internal_host(page, DOCUMENTATION_HOSTS)
+    other = next(a for a in DOCUMENTATION_HOSTS if a != alias)
+    copy = tmp_path / "copy.md"
+    copy.write_text(page.read_text(encoding="utf-8"), encoding="utf-8")
+    with pytest.raises(AssertionError, match="copy.md"):
+        assert_no_internal_host(copy, DOCUMENTATION_HOSTS)
+    copy.write_text(f"{alias} {other}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="copy.md"):
+        assert_no_internal_host(copy, DOCUMENTATION_HOSTS)
 
 
 def test_historical_exception_covers_only_the_exact_report_filename(tmp_path):

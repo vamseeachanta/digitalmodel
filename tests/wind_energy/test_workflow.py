@@ -39,6 +39,21 @@ def test_matches_stored_result(result):
     assert result["installation"]["vessel_days"] == gold["installation"]["vessel_days"]
 
 
+@pytest.mark.parametrize("basis", ["reference", "quantities", "multiyear"])
+def test_stored_peak_shear(basis):
+    # Airy depth integrals as in test_waves_depth_quadrature_6375, with
+    # Wheeler factor (1 + H cos(theta)/(2d)) at each of the 144 phases.
+    path = GOLDEN.with_name(f"fixed_bottom_{basis}_results.json")
+    cases = json.loads(path.read_text())["foundation"]["load"]["cases"]
+    for name, (peak, phase) in [
+        ("E-2 extreme turbulence + 50-year wave", (10054.100599, 315.0)),
+        ("E-3 extreme gust + 1-year wave", (8698.870829, 305.0)),
+    ]:
+        wave = cases[name]["wave"]
+        assert wave["base_shear_kn"] == pytest.approx(peak, abs=1e-5)
+        assert wave["shear_phase_deg"] == pytest.approx(phase)
+
+
 def test_energy_chain_is_consistent(result):
     e = result["energy"]
     wake = e["wakes"][e["main_wake_model"]]["wake_loss_pct"] / 100
@@ -84,10 +99,10 @@ def test_quantities_basis_matches_stored_result(quantities):
 def test_quantities_basis_raises_the_share_and_leaves_energy_alone(result, quantities):
     assert quantities["energy"] == result["energy"]
     assert quantities["foundation"]["mass_t"] == result["foundation"]["mass_t"]
-    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2894, abs=5e-5)
-    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3162, abs=5e-5)
-    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4859.7, abs=0.1)
-    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(114.1, abs=0.05)
+    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2917, abs=5e-5)
+    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3181, abs=5e-5)
+    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4878.9, abs=0.1)
+    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(114.5, abs=0.05)
     assert "cost_basis" not in result  # the reference output keeps its published form
 
 
@@ -103,3 +118,30 @@ def test_installation_is_compared_with_the_published_breakdown(quantities):
         d["total_usd_per_kw"])
     assert inst["port_months"] == pytest.approx(sum(c["elapsed_days"] for c in inst["campaign"]) / (365 / 12), abs=1e-3)
     assert inst["not_priced"]
+
+
+def test_foundation_counts_interpolated_generation(monkeypatch):
+    import numpy as np
+    from digitalmodel.wind_energy import workflow
+
+    # Report turbine, two hours at 4 m/s. Linear interpolation gives
+    # 200 * (4 - 3) / (5 - 3) = 100 kW per hour, or 200 kWh.
+    curve = workflow.PowerCurve([3, 5, 10, 15, 25], [0, 200, 1500, 2000, 2000], [0.8] * 5, 80, 80)
+    wind = np.array([3, 4, 4, 26])
+    assert curve.power(wind).sum() == 200
+    monkeypatch.setattr(workflow.PowerCurve, "iea_15mw", lambda: curve)
+    monkeypatch.setattr(workflow, "_hourly_hub_wind", lambda *args: wind)
+    cfg = load_config()
+    cfg["losses"]["availability"] = 0.0
+    cfg["farm"].update(rows=1, columns=1)
+
+    class FoundationReached(Exception):
+        pass
+
+    def check_hours(support, checks, hs, tp, running, diameters):
+        assert running.tolist() == [0, 1, 1, 0]
+        raise FoundationReached
+
+    monkeypatch.setattr(workflow, "size_tapered_monopile", check_hours)
+    with pytest.raises(FoundationReached):
+        run(cfg, cost_basis="foundation")

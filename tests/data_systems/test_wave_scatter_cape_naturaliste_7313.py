@@ -82,6 +82,18 @@ def test_station_and_basis(row):
     assert row["citation"]["page"].count(" 20") >= 11  # eleven yearly files listed
 
 
+def test_uncounted_years_name_the_instrument_of_each_source_file(row):
+    # Source global attribute ``instrument`` (AODN THREDDS .das): the seven files
+    # 2004-04-27 to 2010-02-10 name Datawell Waverider FL; the 2010-02-11 to
+    # 2010-12-31 file names the same Directional Waverider MK III as the eleven
+    # counted files, so 2010 is left out by the calendar window, not the instrument.
+    reason = row["not_established"][0]
+    assert "2004-2010 files name another instrument" not in reason
+    assert "up to 2010-02-10" in reason and "Waverider FL" in reason
+    assert "2010-02-11 to 2010-12-31" in reason and "MK III" in reason
+    assert "calendar window" in reason
+
+
 def test_zero_period_sample_is_skipped(tmp_path):
     netcdf4 = pytest.importorskip("netCDF4")
     path = tmp_path / "buoy.nc"

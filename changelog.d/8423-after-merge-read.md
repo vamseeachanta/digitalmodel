@@ -1,0 +1,2 @@
+- `data/on_bottom_stability` refuses again a gamma_SC below 1.0 for safety classes normal and high, in the schema and in the loader; only safety class low holds factors below 1 (after-merge read of #8423, #7297).
+- `load_f109_soil_friction` refuses a citation whose page does not start with `Page 14, Sec. 3.4.6` or that names a table, so `friction_coefficient_from_catalogue` cannot report a source the catalogue does not hold (#7297).

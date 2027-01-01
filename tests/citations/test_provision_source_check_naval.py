@@ -91,7 +91,7 @@ def test_ids_unique(audit):
 
 def test_meta_counts_match_rows(audit):
     check_counts(audit["meta"]["counts"], audit["provisions"])
-    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 5, "issue": 12, "assumed": 9}
+    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 6, "issue": 11, "assumed": 9}
 
 
 def test_issue_rows_name_an_issue_and_others_do_not(audit):
@@ -147,7 +147,6 @@ def test_single_source_rows_stay_assumed(rows, rid):
 @pytest.mark.parametrize(
     "rid, issue",
     [
-        ("stability.cfr170.weather", "#6054"),
         ("stability.modu2009.damage_example", "#6255"),
         ("hull.s11a.partial_factors", "#6254"),
         ("stability.cfr173.lifting_criteria", "#6177"),
@@ -164,6 +163,21 @@ def test_single_source_rows_stay_assumed(rows, rid):
 def test_disagreements_point_to_their_issue(rows, rid, issue):
     assert rows[rid]["verdict"] == "issue"
     assert rows[rid]["issue"] == issue
+
+
+def test_cfr170_weather_row_confirmed_after_6054_fix(rows):
+    """#6054 is fixed: T is the half-freeboard angle, so the row is confirmed."""
+    import inspect
+
+    from digitalmodel.naval_architecture.vessel_stability_screening import (
+        weather_criterion_cfr_170_170,
+    )
+
+    row = rows["stability.cfr170.weather"]
+    assert row["verdict"] == "confirmed" and "issue" not in row
+    assert "half_freeboard_immersion_deg" in inspect.signature(
+        weather_criterion_cfr_170_170
+    ).parameters
 
 
 def test_recorded_values_match_the_code():
@@ -190,14 +204,19 @@ def _check_values(row) -> dict[str, float]:
 
 
 def test_s11a_resistance_factor_finding_matches_the_code(rows):
-    """Point 1: gamma_R 1.1 passes a hogging case that 1.05 x 1.15 fails."""
+    """Point 1: gamma_R 1.1 passes a hogging case that 1.05 x 1.15 fails.
+
+    Since #6254 the default is the rule's 1.05 x 1.15; the finding's 1.1 is
+    supplied explicitly to reproduce the recorded check.
+    """
     from digitalmodel.naval_architecture.hull_girder_strength import ultimate_strength_check
 
     row = rows["hull.s11a.partial_factors"]
     assert row["verdict"] == "issue"
     assert any(s["seen"] == "opened" and "s11a" in s["url"] for s in row["sources"])
-    code = ultimate_strength_check(250000, 500000, 1000000)
-    rule = ultimate_strength_check(250000, 500000, 1000000, gamma_r=1.05 * 1.15)
+    code = ultimate_strength_check(250000, 500000, 1000000, gamma_r=1.1)
+    rule = ultimate_strength_check(250000, 500000, 1000000)
+    assert rule.gamma_r == pytest.approx(1.05 * 1.15, rel=1e-12)
     assert code.passes and not rule.passes
     values = _check_values(row)
     assert code.design_moment_kn_m == pytest.approx(values["1.0*250000 + 1.2*500000"])

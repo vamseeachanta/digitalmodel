@@ -29,6 +29,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from digitalmodel.common.validate import finite_values, positive
+
 COMMIT = "dd5feaaaa500ba7283140107806300d551cff0a7"
 R = "OpenFAST/r-test"
 CASE = "glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/"
@@ -89,28 +91,59 @@ def table(path: Path, header_word: str, columns: int) -> np.ndarray:
 
 
 def parallel(mass: float, centre: np.ndarray, inertia: np.ndarray, about: np.ndarray) -> np.ndarray:
-    r = centre - about
-    return inertia + mass * (np.dot(r, r) * np.eye(3) - np.outer(r, r))
+    """Shift a central inertia tensor to parallel axes through ``about``.
+
+    Mass is positive and finite (kg). Centre and about are finite real
+    3-vectors (m), and inertia is a finite real 3 by 3 tensor (kg m²).
+    """
+    try:
+        mass = positive("mass", mass)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    centre = finite_values("centre", centre)
+    about = finite_values("about", about)
+    inertia = finite_values("inertia", inertia)
+    if centre.shape != (3,) or about.shape != (3,):
+        raise ValueError("centre and about must each have three coordinates")
+    if inertia.shape != (3, 3):
+        raise ValueError("inertia must be a 3 by 3 tensor")
+
+    # Subtracting the axial square from a rounded dot product loses small
+    # transverse shifts and depends on whether the dot product uses FMA.
+    x, y, z = centre - about
+    shift = np.array([
+        [y * y + z * z, -x * y, -x * z],
+        [-x * y, x * x + z * z, -y * z],
+        [-x * z, -y * z, x * x + y * y],
+    ])
+    return inertia + mass * shift
 
 
-def components(raw: Path) -> list[dict]:
+def components(raw: Path, files: dict[str, str] | None = None) -> list[dict]:
     """Platform, tower, nacelle and rotor as rigid parts in platform axes (SWL origin).
 
     Tower, nacelle and rotor follow the method of extract_oc4_generator_data.py.
+    ``files`` maps ``elastodyn``, ``tower`` and ``blade`` to r-test paths; the
+    default is the OC3 case.
     """
-    ed = raw / Path(FILES["elastodyn"]).name
+    files = files or FILES
+
+    def src(key: str, where: str) -> str:
+        return f"{R}; {files[key]}; {where}; commit {COMMIT}"
+
+    ed = raw / Path(files["elastodyn"]).name
     top = value(ed, "TowerHt")
     base = value(ed, "TowerBsHt")
-    tw = table(raw / Path(FILES["tower"]).name, "HtFract", 2)
-    adjust_tower = value(raw / Path(FILES["tower"]).name, "AdjTwMa")
+    tw = table(raw / Path(files["tower"]).name, "HtFract", 2)
+    adjust_tower = value(raw / Path(files["tower"]).name, "AdjTwMa")
     z = base + tw[:, 0] * (top - base)
     density_tower = tw[:, 1] * adjust_tower
     tower_mass = float(_trapezoid(density_tower, z))
     tower_zc = float(_trapezoid(density_tower * z, z) / tower_mass)
     tower_iyy = float(_trapezoid(density_tower * (z - tower_zc) ** 2, z))
-    bl = table(raw / Path(FILES["blade"]).name, "BlFract", 3)
+    bl = table(raw / Path(files["blade"]).name, "BlFract", 3)
     tip, hub_r = value(ed, "TipRad"), value(ed, "HubRad")
-    adjust = value(raw / Path(FILES["blade"]).name, "AdjBlMs")
+    adjust = value(raw / Path(files["blade"]).name, "AdjBlMs")
     span = bl[:, 0] * (tip - hub_r)
     radius = hub_r + span
     density = bl[:, 2] * adjust
@@ -137,7 +170,8 @@ def components(raw: Path) -> list[dict]:
          "centre": [value(ed, "PtfmCMxt"), value(ed, "PtfmCMyt"), value(ed, "PtfmCMzt")],
          "inertia": [[rx, 0, 0], [0, ry, 0], [0, 0, rz]],
          "source": src("elastodyn", "PtfmMass, PtfmCMxt, PtfmCMyt, PtfmCMzt, PtfmRIner, "
-                                    "PtfmPIner, PtfmYIner; products of inertia not given")},
+                                    "PtfmPIner, PtfmYIner. PtfmXYIner, PtfmYZIner and "
+                                    "PtfmXZIner are zero")},
         {"name": "tower", "mass": tower_mass, "centre": [0.0, 0.0, tower_zc],
          "inertia": [[tower_iyy, 0, 0], [0, tower_iyy, 0], [0, 0, 0.0]],
          "source": src("tower", "AdjTwMa x HtFract,TMassDen integrated between TowerBsHt and "
@@ -158,10 +192,28 @@ def components(raw: Path) -> list[dict]:
 
 
 def aggregate(parts: list[dict]) -> dict:
-    mass = math.fsum(p["mass"] for p in parts)
-    centre = sum(p["mass"] * np.array(p["centre"]) for p in parts) / mass
-    inertia = sum(parallel(p["mass"], np.array(p["centre"]), np.array(p["inertia"], float),
-                           centre) for p in parts)
+    """Combine a nonempty list of parts with mass, centre and inertia as in parallel."""
+    if not isinstance(parts, list) or not parts:
+        raise ValueError("parts must be a nonempty list")
+    validated = []
+    for part in parts:
+        if not isinstance(part, dict) or not {"mass", "centre", "inertia"} <= part.keys():
+            raise ValueError("each part requires mass, centre and inertia")
+        try:
+            m = positive("mass", part["mass"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        position = finite_values("centre", part["centre"])
+        if position.shape != (3,):
+            raise ValueError("centre must have three coordinates")
+        validated.append((m, position, part["inertia"]))
+    mass = math.fsum(m for m, _, _ in validated)
+    centre = sum(m * r for m, r, _ in validated) / mass
+    inertia = sum(parallel(m, r, tensor, centre) for m, r, tensor in validated)
+    # Round the system diagonals once, after summation, to 10^-6 kg m²
+    # for reproducible YAML across the three platform extractors.
+    for axis in range(3):
+        inertia[axis, axis] = round(float(inertia[axis, axis]), 6)
     return {"mass": mass, "centre": centre, "inertia": inertia}
 
 

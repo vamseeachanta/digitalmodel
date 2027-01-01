@@ -1,0 +1,1 @@
+- Equipment seismic force Fp (ASCE 7-16 13.3) and equipment pad bearing, overturning, sliding and anchorage screen with IBC 2021 Table 1806.2 presumptive soil values (#8061).

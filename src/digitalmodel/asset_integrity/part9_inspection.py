@@ -17,6 +17,8 @@ from collections.abc import Mapping
 from datetime import date, datetime, timezone
 import math
 
+from digitalmodel.common.limits import within_limit
+
 
 # Kinds express data representation and geometric signs, not code acceptance.
 # Units are explicit; no pressure-to-stress or toughness correlation is assumed.
@@ -59,27 +61,29 @@ FIELD_SPECS = {
 
 # References are outstanding requirements, not resolved Citation sidecars.
 # They shall not be lifted into provenance as qualified calculation sources.
+ASSESSMENT = "API 579-1/ASME FFS-1"
 METHOD_REQUIREMENTS = (
-    ("fad", "Part 9: Level 2 failure assessment diagram", "2016",
+    ("fad", ASSESSMENT, "Part 9: Level 2 failure assessment diagram", "2016",
      "The shared crack_fad.fad_curve_api579_level2 exists; its edition, cutoff "
      "and applicability require source qualification for this workflow."),
-    ("partial_safety_factors", "Part 9: partial safety factors", "2016",
-     "Category-keyed factors and category selection require a verified table; "
-     "no unity factor or category is assumed."),
-    ("annex_c_k", "Annex C: stress intensity factor solutions", "2007",
+    ("partial_safety_factors", "Project assumption",
+     "Category-based factors (assumed proposal)", "not established",
+     "Partial safety factors were removed from the 2016 Level 2 procedure. "
+     "Any separate factor scheme needs an independently qualified basis."),
+    ("annex_c_k", ASSESSMENT, "Annex C: stress intensity factor solutions", "2007",
      "Cylinder longitudinal/circumferential and sphere influence coefficients, "
      "crack-front locations, interpolation and validity ranges are unqualified."),
-    ("annex_d_reference_stress", "Annex D: reference stress solutions", "2007",
+    ("annex_d_reference_stress", ASSESSMENT, "Annex D: reference stress solutions", "2007",
      "A geometry-matched reference-stress solution is required; plate stress "
      "and uncracked pressure stress shall not substitute for a cylinder solution."),
-    ("annex_e_residual", "Annex E: residual stress distributions", "2007",
+    ("annex_e_residual", ASSESSMENT, "Annex E: residual stress distributions", "2007",
      "Weld type, PWHT and pressure-test effects require a qualified profile "
      "and plasticity-interaction method; absent stress is not zero stress."),
-    ("growth", "Part 9: crack growth and assessment period", "2016",
+    ("growth", ASSESSMENT, "Part 9: crack growth and assessment period", "2016",
      "Growth parameters, threshold, environment and assessment period require "
      "qualification; remaining life and leak-before-break are not calculated."),
-    ("published_example", "Part 9: worked examples", "2016",
-     "No published-example benchmark has been qualified for this workflow."),
+    ("published_example", "API 579-2/ASME FFS-2", "Part 9, examples 9.1–9.10", "2009",
+     "Benchmark compatibility with the requested assessment edition is not established."),
 )
 
 
@@ -181,11 +185,11 @@ def _consistency_issues(observed, issues, as_of):
     if a is not None and t is not None and position != "through_wall":
         if a >= t:
             issue("flaw.depth_mm", "A sub-wall flaw requires depth less than wall thickness.")
-        elif uncertainty is not None and a + uncertainty >= t:
+        elif uncertainty is not None and within_limit(t, a + uncertainty):
             issue("flaw.sizing_uncertainty_mm", "Depth plus sizing uncertainty reaches the wall.")
         ligament = observed.get("flaw.ligament_mm")
         if position == "embedded" and ligament is not None:
-            if a + ligament + (uncertainty or 0) >= t:
+            if within_limit(t, a + ligament + (uncertainty or 0)):
                 issue("flaw.ligament_mm", "Embedded flaw requires a positive far ligament.")
     sy, su = observed.get("material.yield_mpa"), observed.get("material.ultimate_mpa")
     if sy is not None and su is not None and su < sy:
@@ -250,9 +254,8 @@ def assess_inspection(data: Mapping, *, as_of: date | None = None) -> dict:
     _conditional_fields(data, observed, issues)
     _consistency_issues(observed, issues, as_of)
     checks = [{"id": key, "status": "NOT_EVALUATED", "source_required": section,
-               "standard": "API 579-1/ASME FFS-1",
-               "edition": edition,
-               "reason": reason} for key, section, edition, reason in METHOD_REQUIREMENTS]
+               "standard": standard, "edition": edition, "reason": reason}
+              for key, standard, section, edition, reason in METHOD_REQUIREMENTS]
     return {
         "component_id": observed.get("component_id", "unspecified"),
         "assessment_type": "API579_PART9_INSPECTION_READINESS",

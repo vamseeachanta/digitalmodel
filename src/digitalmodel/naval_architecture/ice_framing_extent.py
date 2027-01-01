@@ -14,7 +14,8 @@ Table 4-6 (above UIWL / below LIWL, m):
 
 Where an upper bow ice belt is required (section 4.3.1: IA Super and IA at
 an open-water service speed of 18 kn or more), the strengthened framing
-extends at least to the top of that belt. Section 4.4.2.1 allows ordinary
+extends at least to the top of that belt. Pass the service speed only for
+frames inside that belt; the function cannot check the frame position. Section 4.4.2.1 allows ordinary
 scantlings for a transverse frame with less than 15 % of its span inside
 this zone. The 250 mm termination at a deck or tank top is not applied.
 """
@@ -64,10 +65,15 @@ def fsicr_framing_extent(
     LIWL <= UIWL (equal within rel_tol 1e-9 counts as equal);
     ``service_speed_kn`` None or finite and non-negative, 18 kn within
     rel_tol 1e-9 counting as 18 kn. Pass the speed only for frames inside
-    the upper bow ice belt (stem to at least 0.2 L abaft the forward
-    perpendicular). Booleans, NaN, infinity, complex, dates, timedeltas,
-    masked values and numeric text are refused. For IA Super bow the
-    lower limit is None and ``down_to_tank_top`` is True.
+    the upper bow ice belt (section 4.3.1: from the stem to the belt's aft
+    end, at least 0.2 L abaft the forward perpendicular); for a bow or
+    midbody frame aft of the belt's end, leave it None. The function cannot
+    check the frame position. The belt is never reported for the stern
+    region, so a stern frame is set by Table 4-6 alone. Booleans,
+    NaN, infinity, complex, dates, timedeltas, masked values and numeric
+    text are refused. For IA Super bow the
+    lower limit is None and ``down_to_tank_top`` is True; otherwise
+    ``lower_limit_m`` is negative when the framing reaches below the baseline.
     """
     belt = fsicr_ice_belt_extent(
         ice_class, region, uiwl_m, liwl_m, service_speed_kn=service_speed_kn

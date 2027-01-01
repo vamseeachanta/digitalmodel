@@ -1,14 +1,93 @@
 from dataclasses import asdict
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
     SNCurveParameters,
+    calculate_combined_damage,
 )
+
+
+YEAR = 31_557_600  # 365.25 days in seconds
+CURVE = SNCurveParameters("Synthetic", 12, 3)  # N = 10^12 / S^3 with S in MPa
+
+
+@pytest.mark.parametrize("curve,cycles", [
+    (SNCurveParameters("Synthetic", 12, np.uint8(3)), 100_000),
+    (SNCurveParameters("Synthetic", np.int64(19), 5), 100_000_000),
+    (SNCurveParameters("Synthetic", 12, 3, 16, np.uint8(5), 1e6), 100_000),
+])
+def test_scalar_curve_parameters_preserve_failure(curve, cycles):
+    # At 100 MPa, N = 10^6 (both branches at the knee) or 10^9.
+    calc = FatigueDamageCalculator(curve)
+    result = calc.calculate_fatigue_life([100], [cycles], YEAR)
+    assert result["annual_damage"] == pytest.approx(0.1)
+    assert result["fatigue_life_years"] == pytest.approx(10)
+    assert not result["passes_check"]  # 10 < 20 years
+
+
+@pytest.mark.parametrize("log_a,m", [(400.0, 3), (-400.0, 3), (12, 1000)])
+def test_unrepresentable_cycles_refused(log_a, m):
+    with pytest.raises(ValueError, match="cycles"):
+        FatigueDamageCalculator(SNCurveParameters("Synthetic", log_a, m)).cycles_to_failure(100)
+
+
+def test_empty_bins_do_not_establish_life():
+    calc = FatigueDamageCalculator(CURVE)
+    with pytest.raises(ValueError, match="stress_ranges"):
+        calc.calculate_fatigue_life([], [], YEAR)
+    assert calc.calculate_fatigue_life([0], [1], YEAR)["annual_damage"] == 0
+
+
+def test_decimal_duration():
+    # 100,000 / 1,000,000 per year, fully exposed.
+    calc = FatigueDamageCalculator(CURVE)
+    result = calc.calculate_fatigue_life([100], [100_000], Decimal(YEAR))
+    assert result["annual_damage"] == pytest.approx(0.1)
+
+
+def test_annual_scaling_cannot_pass_nan():
+    with pytest.raises(ValueError, match="time_duration"):
+        FatigueDamageCalculator(CURVE).calculate_fatigue_life([0], [1], 1e-310)
+
+
+@pytest.mark.parametrize("bins", [True, None, "1", [50, 150]])
+def test_histogram_requires_integer_bin_count(bins):
+    calc = FatigueDamageCalculator(CURVE)
+    calc.calculate_damage([100, 200], [100_000, 100_000])
+    with pytest.raises(ValueError, match="n_bins"):
+        calc.get_damage_histogram(bins)
+    # 100,000 * (100^3 + 200^3) / 10^12 = 0.9
+    assert calc.get_damage_histogram(2).damage.sum() == pytest.approx(0.9)
+
+
+@pytest.mark.parametrize("configs,weights", [
+    (None, None), ({"a": None}, None), ({"a": {}}, None),
+    ({"a": {"annual_damage": 0.1}}, True),
+])
+def test_combination_requires_damage_records(configs, weights):
+    with pytest.raises(ValueError, match="configurations|annual_damage|weights"):
+        calculate_combined_damage(configs, weights)
+
+
+def test_decimal_annual_damage():
+    result = calculate_combined_damage({"a": {"annual_damage": Decimal("0.1")}})
+    assert result["combined_fatigue_life"] == pytest.approx(10)  # 1 / 0.1
+
+
+@pytest.mark.parametrize("weights", [{"a": 100, "b": 0}, {"a": 0.75, "b": 0.75}])
+def test_configuration_exposure_cannot_exceed_one_year(weights):
+    configs = {key: {"annual_damage": 0.1} for key in weights}
+    with pytest.raises(ValueError, match="weight"):
+        calculate_combined_damage(configs, weights)
+    result = calculate_combined_damage(configs, {"a": 0.75, "b": 0.25})
+    assert result["combined_fatigue_life"] == pytest.approx(10)  # 1 / (0.075 + 0.025)
 
 
 @pytest.mark.parametrize(
@@ -145,3 +224,29 @@ def test_visualization_driver_requires_explicit_curve_for_legacy_run(tmp_path):
     assert list(stresses) == [100]
     calculator = FatigueDamageCalculator(SNCurveParameters(**parameters))
     assert calculator.cycles_to_failure(100) == pytest.approx(14.79, abs=0.01)
+
+
+def test_histogram_bins_keep_labels_sums_and_empty_bins():
+    """Grouping by bin code: no Interval hashing warning, same labels and sums."""
+    import warnings
+
+    calc = FatigueDamageCalculator(CURVE)
+    calc.calculate_damage([100, 200], [100_000, 100_000])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        hist = calc.get_damage_histogram(np.int32(3))
+    assert [str(b) for b in hist.stress_bin] == [
+        "(99.9, 133.333]", "(133.333, 166.667]", "(166.667, 200.0]"]
+    assert isinstance(hist.stress_bin.dtype, pd.CategoricalDtype)
+    # 100,000 * 100^3 / 10^12 = 0.1; middle bin empty; 100,000 * 200^3 / 10^12 = 0.8
+    assert hist.damage.tolist() == pytest.approx([0.1, 0.0, 0.8])
+    assert hist.cycles.tolist() == [100_000.0, 0.0, 100_000.0]
+    assert hist.damage_percent.tolist() == pytest.approx([10.0, 0.0, 80.0])
+
+
+@pytest.mark.parametrize("bins", [np.timedelta64(2), np.datetime64("2026-01-01")])
+def test_histogram_refuses_time_bin_counts(bins):
+    calc = FatigueDamageCalculator(CURVE)
+    calc.calculate_damage([100, 200], [100_000, 100_000])
+    with pytest.raises((TypeError, ValueError), match="n_bins"):
+        calc.get_damage_histogram(bins)

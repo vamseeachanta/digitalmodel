@@ -180,7 +180,7 @@ Each item needs its own plan and approval per `CLAUDE.md`. Ordered by value per 
 4. **Fairness gate** (S). In `quality_gates.py`: fail monohulls when `curvature_reliability == poor`,
    warn when `a_C_saddle` exceeds a per-`HullType` threshold seeded from the table above.
 5. **BRep route** (M). `freecad_hull.py` STEP -> HullProd native backend for catalog hulls;
-   record BRep vs mesh delta in provenance. Needs FreeCAD on the runner (ace-linux-2 candidate).
+   record BRep vs mesh delta in provenance. Needs FreeCAD on the runner (candidate: the second Linux development workstation).
 6. **Semi-sub handling** (M). Split OC4-type meshes into primitives at creases (columns, pontoons,
    braces) and screen per primitive, or restrict HullProd to paneling-quality use for these types.
 7. **Wiki and citation** (XS). Add HullProd to `${LLM_WIKI_PATH}/wikis/naval-architecture` sources and

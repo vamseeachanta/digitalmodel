@@ -37,10 +37,12 @@ from digitalmodel.hydrodynamics.seakeeping import (
     significant_amplitude,
     spectral_moments,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+from .alpha_factor import wave_alpha_factor
 from .envelope_numerics import (
     MAX_EXTRAPOLATED_ENERGY, extrapolated_fraction, finite_grid, heading_column, positive, spectrum,
-    validate_component, validate_operation,
+    response_evidence, validate_component, validate_operation,
 )
 
 DEFAULT_TP_RANGE_S = [round(4.0 + 0.5 * i, 1) for i in range(33)]  # 4.0 .. 20.0 s
@@ -235,6 +237,9 @@ def operation_envelope(
     hs_ref: float = 1.0,
     gamma: float = 3.3,
     hs_cap_m: float = _HS_CAP_M,
+    planned_operation_period_h=None,
+    design_hs_m=None,
+    forecast_level=None,
 ) -> EnvelopeResult:
     """Compute the Hs/Tp limiting-sea-state envelope for one operation.
 
@@ -243,15 +248,26 @@ def operation_envelope(
     (default: all RAO headings) and the operation's criteria DOFs.
 
     Numerical evaluation does not qualify the screening inputs. The citation
-    sidecar records the limits used and explicit standards evidence gaps;
-    alpha selection dependencies remain unknown (see envelope-basis.md).
+    sidecar records the limits used and standards, RAO convention and out-of-band
+    evidence gaps (envelope-basis.md).
+
+    Alpha selection (#6760): with ``planned_operation_period_h`` (T_POP, h) and
+    ``design_hs_m`` (m) given, the wave alpha comes from
+    ``alpha_factor.wave_alpha_factor`` (DNV-OS-H101, October 2011, Sec.4 B700,
+    Tables 4-1 to 4-3) and replaces the operation's catalogue alpha; its
+    citation record goes into ``alpha_source`` and
+    ``citation_sidecar.qualification``. ``forecast_level`` defaults to "C"
+    (Table 4-1, the lowest values). Both selection inputs or neither are
+    required; ``forecast_level`` alone is refused. With none given the
+    operation's unverified catalogue alpha is kept. Qualification stays
+    NOT_EVALUATED either way: the motion limits have no standard clause.
     """
-    op = resolve_operation(operation)
-    validate_operation(op)
+    op = validate_operation(resolve_operation(operation))  # Float alpha and limits.
+    selection = _select_alpha(planned_operation_period_h, design_hs_m, forecast_level)
     tps = finite_grid(DEFAULT_TP_RANGE_S if tp_range_s is None else tp_range_s,
                       'Tp', positive_values=True)
-    for value, name in ((hs_ref, 'Hs_ref'), (hs_cap_m, 'Hs cap'), (gamma, 'gamma')):
-        positive(value, name)
+    hs_ref, hs_cap_m, gamma = (positive(value, name) for value, name in (
+        (hs_ref, 'Hs_ref'), (hs_cap_m, 'Hs cap'), (gamma, 'gamma')))
     if gamma < 1:
         raise ValueError('gamma must be >= 1')
     if headings is not None:
@@ -259,21 +275,12 @@ def operation_envelope(
     for limit in op.limits:
         validate_component(_component_for(rao_set, limit.dof), limit.dof)
     spectra = WaveSpectra()
-    points = [_evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra)
+    alpha = op.alpha if selection is None else selection['value']
+    points = [_evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra, alpha)
               for tp in tps]
     return EnvelopeResult(
-        vessel=rao_set.vessel_name, operation=op.key, alpha=op.alpha, points=points,
-        alpha_source={
-            'status': 'unverified_screening', 'table_reference': None,
-            'basis': op.basis, 'value': op.alpha,
-            # Issue #2769 acceptance and audit #2747, section 12: these are
-            # alpha selection dependencies, not Tp or the spectral Hs_ref.
-            'dependencies': {
-                'planned_operation_period_h': None,
-                'design_hs_m': None,
-                'forecast_level': None,
-            },
-        },
+        vessel=rao_set.vessel_name, operation=op.key, alpha=alpha, points=points,
+        alpha_source=_alpha_source(op, selection),
         citation_sidecar={
             'source_sibling': 'generic', 'limits_status': 'unverified_screening',
             'reference': 'docs/envelope-basis.md',
@@ -285,24 +292,70 @@ def operation_envelope(
                  'unit': limit.unit}
                 for limit in op.limits
             ],
-            # No designation, edition, clause or table has been verified.
-            # A caller's basis string is descriptive, not qualification evidence.
-            'qualification': {
-                'status': 'NOT_EVALUATED',
-                'reason': 'Standard evidence and alpha selection inputs are unavailable.',
-                'standard_designation': None,
-                'standard_edition': None,
-                'motion_limit_clause': None,
-                'alpha_clause': None,
-                'alpha_table': None,
-                'evidence_reference': None,
-            },
+            # No standard evidence is verified; a caller's basis string is not evidence.
+            **response_evidence(rao_set, op, points),  # Issue #2768: conventions, out-of-band.
+            'qualification': _qualification(selection),
         },
     )
 
 
-def _evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra):
-    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma)
+def _select_alpha(planned_operation_period_h, design_hs_m, forecast_level):
+    """Return the selector record, or None when no selection input is given."""
+    given = (planned_operation_period_h is not None, design_hs_m is not None)
+    if not any(given):
+        if forecast_level is not None:
+            raise ValueError('forecast_level needs planned_operation_period_h and design_hs_m')
+        return None
+    if not all(given):
+        raise ValueError('alpha selection needs both planned_operation_period_h and design_hs_m')
+    return wave_alpha_factor(planned_operation_period_h, design_hs_m,
+                             'C' if forecast_level is None else forecast_level)
+
+
+def _alpha_source(op, selection):
+    if selection is None:
+        # Issue #2769 acceptance and audit #2747, section 12: these are
+        # alpha selection dependencies, not Tp or the spectral Hs_ref.
+        return {
+            'status': 'unverified_screening', 'table_reference': None,
+            'basis': op.basis, 'value': op.alpha,
+            'dependencies': {'planned_operation_period_h': None, 'design_hs_m': None,
+                             'forecast_level': None},
+        }
+    return {
+        'status': 'tabulated', 'table_reference': selection['alpha_table'],
+        'basis': (f"{selection['standard_designation']} {selection['standard_edition']}, "
+                  f"{selection['alpha_clause']}, {selection['alpha_table']}"),
+        'value': selection['value'],
+        'catalogue_value': op.alpha,
+        'dependencies': dict(selection['dependencies']),
+        'current_edition_status': selection['current_edition_status'],
+    }
+
+
+def _qualification(selection):
+    record = {
+        'status': 'NOT_EVALUATED',
+        'reason': 'Standard evidence and alpha selection inputs are unavailable.',
+        'standard_designation': None,
+        'standard_edition': None,
+        'motion_limit_clause': None,
+        'alpha_clause': None,
+        'alpha_table': None,
+        'evidence_reference': None,
+    }
+    if selection is not None:
+        record.update(
+            reason='Motion limits (table B6) have no standard clause or project basis.',
+            **{key: selection[key] for key in ('standard_designation', 'standard_edition',
+                                               'alpha_clause', 'alpha_table',
+                                               'evidence_reference')})
+    return record
+
+
+def _evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra, alpha):
+    components = [_component_for(rao_set, limit.dof) for limit in op.limits]
+    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma, components)
     best_hs, gov_dof, gov_hdg, excluded = hs_cap_m, 'cap', None, 0.
     for limit in op.limits:
         component = _component_for(rao_set, limit.dof)
@@ -311,7 +364,7 @@ def _evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra)
             s_ref = _significant_response(rao_at_hdg, omega, s_wave)
             if s_ref == 0:
                 continue  # Evaluated zero response is distinct from absent input.
-            hs_allow = op.alpha * hs_ref * limit.max_significant / s_ref  # Basis B2.
+            hs_allow = alpha * hs_ref * limit.max_significant / s_ref  # Basis B2.
             if not np.isfinite(hs_allow) or hs_allow <= 0:
                 raise ValueError('invalid forecast limit from response')
             if hs_allow < best_hs:

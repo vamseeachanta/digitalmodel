@@ -9,12 +9,18 @@ Temperature-dependent allowables are supplied by the caller, never inferred.
 from dataclasses import asdict
 from math import isfinite, pi, sin, sqrt
 from copy import deepcopy
+from numbers import Real
 
 from digitalmodel.common.limits import within_limit
 
 from .factors import flange_factors, hub_factors
 
 from digitalmodel.citations import Citation, validate_citation
+
+CLAUSE_NOTE = (
+    "Clause mappings, hub factors, stress limits and sketch-dependent neck bounds are assumed pending "
+    "licensed verification. Automated checks resolve page metadata only."
+)
 
 STRESS_CLAUSES = {
     "S_H": "App 2-7(a) eq. (8); App 2-8(a)(1)",
@@ -28,7 +34,7 @@ WIKI_PATH = "wikis/engineering-standards/wiki/standards/asme-sec-viii-div1-app2.
 
 
 def citations():
-    """Validate each clause before returning standards-derived results."""
+    """Check the reference page, code ID, publisher and revision for each locator."""
     sections = ["App 2-5(c) eq. (1)", "App 2-5(c) eq. (2)",
                 "App 2-5(d)", "App 2-5(e)", "Table 2-5.1", "Table 2-5.2",
                 "App 2-6; Table 2-6", "App 2-6 eq. (7)", "Fig 2-7.1", "Table 2-7.1",
@@ -38,7 +44,7 @@ def citations():
     for section in sections:
         citation = Citation(
             code_id="asme-viii-1-app2", publisher="ASME", revision="2019",
-            section=section, wiki_path=WIKI_PATH, source_sibling="generic",
+            section=section, note=CLAUSE_NOTE, wiki_path=WIKI_PATH, source_sibling="generic",
         )
         validate_citation(citation)
         result.append(asdict(citation))
@@ -154,14 +160,26 @@ def _number(value, name, *, zero_allowed=False):
         raise ValueError(f"{name} must be a finite number")
     try:
         number = float(value)
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError(f"{name} must be a finite number") from exc
     if not isfinite(number) or (number < 0 if zero_allowed else number <= 0):
         raise ValueError(f"{name} must be finite and {'nonnegative' if zero_allowed else 'positive'}")
     return number
 
 
+def _finite_real(value):
+    """True for a finite real number that is not a boolean; any sign."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return isfinite(float(value))
+    except OverflowError:
+        return False
+
+
 def _validated(settings):
+    if not isinstance(settings, dict):
+        raise ValueError("flange settings must be a mapping")
     data = deepcopy(settings)
     if data.get("flange_type") != "integral":
         raise ValueError("Only integral non-cast flanges are supported")
@@ -181,7 +199,8 @@ def _validated(settings):
         if type(count) is not int or count < 3:
             raise ValueError("bolts.count must be an integer >= 3")
         temperature = data["design"].get("temperature_F")
-        if temperature is not None and not isfinite(float(temperature)):
+        if temperature is not None and not _finite_real(temperature):
+            # A boolean is not a temperature (#7990 F1); null means unreported.
             raise ValueError("temperature_F must be finite or null if unreported")
     except (KeyError, TypeError) as exc:
         raise ValueError("Required flange inputs are missing or malformed") from exc

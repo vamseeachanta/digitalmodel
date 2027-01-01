@@ -51,7 +51,36 @@ def _pitting_report(check):
     )
 
 
-def _report(result):
+_DEFAULT_NOTE = "Initial analysis of the supplied representative thickness inputs."
+
+
+def _issue(block):
+    """Revision, ISO date and note of this issue; the run date only if none is given."""
+    issue = block.get("issue")
+    if issue is None:
+        return {"revision": "0", "date": date.today().isoformat(), "note": _DEFAULT_NOTE}
+    if not isinstance(issue, dict):
+        raise ValueError("issue must be a mapping of revision, date and note")
+    unknown = set(issue) - {"revision", "date", "note"}
+    if unknown:
+        raise ValueError(f"unknown issue keys: {', '.join(sorted(map(str, unknown)))}")
+    revision = issue.get("revision")
+    if isinstance(revision, bool) or not isinstance(revision, (str, int)) or not str(revision).strip():
+        raise ValueError("issue revision must be a nonempty string or integer")
+    issued = issue.get("date")
+    try:
+        if not isinstance(issued, str):
+            raise TypeError
+        issued = date.fromisoformat(issued)
+    except (TypeError, ValueError):
+        raise ValueError("issue date must be an ISO date string, YYYY-MM-DD") from None
+    note = issue.get("note", _DEFAULT_NOTE)
+    if not isinstance(note, str) or not note.strip():
+        raise ValueError("issue note must be a nonempty string")
+    return {"revision": str(revision).strip(), "date": issued.isoformat(), "note": note.strip()}
+
+
+def _report(result, issue):
     checks = result["checks"]
     rows = "".join(
         f"<tr><td>{escape(row['id'])}</td><td>{row['as_built_mm']:.3f}</td>"
@@ -104,8 +133,8 @@ def _report(result):
         + _details(result["sources"]) + _details(result.get("ingestion", {}))
         + '<h2>Revision history</h2><table><tr><th>Revision</th><th>Date</th>'
         '<th>What changed and why</th></tr>'
-        f'<tr><td>0</td><td>{date.today().isoformat()}</td>'
-        '<td>Initial analysis of the supplied representative thickness inputs.</td></tr></table>'
+        f"<tr><td>{escape(issue['revision'])}</td><td>{issue['date']}</td>"
+        f"<td>{escape(issue['note'])}</td></tr></table>"
         '</body></html>'
     )
 
@@ -122,9 +151,12 @@ def router(cfg):
     """Assess in memory and write the numeric record and escaped HTML analysis.
 
     The output directory is caller-controlled. Re-issues require retention of
-    previous output directories; this router produces an initial issue only.
+    previous output directories. The optional ``issue`` mapping (``revision``,
+    ``date`` as YYYY-MM-DD, ``note``) sets the HTML revision row; without it the
+    row is revision 0 dated with the run date.
     """
     block = cfg["hull_wastage_screen"]
+    issue = _issue(block)
     ingestion = None
     if "elements_csv" in block:
         if "elements" in block:
@@ -149,6 +181,6 @@ def router(cfg):
     if any(path.exists() for path in paths):
         raise FileExistsError("Use a fresh output directory to retain previous analysis revisions")
     paths[0].write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    paths[1].write_text(_report(result), encoding="utf-8")
+    paths[1].write_text(_report(result, issue), encoding="utf-8")
     block["result"] = result
     return cfg

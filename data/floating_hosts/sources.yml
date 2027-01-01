@@ -12,7 +12,7 @@ citations:
     fields:
     - LOA_m
     - beam_m
-    - depth_m
+    - height_m
     - displacement_t
     - year_built
     - owner_operator
@@ -102,7 +102,7 @@ citations:
     access_date: '2026-06-18'
     fields:
     - length_m
-    - beam_width_m
+    - beam_m
     - draft_operating_m
     - displacement_t
     - topsides_hull_weight_t

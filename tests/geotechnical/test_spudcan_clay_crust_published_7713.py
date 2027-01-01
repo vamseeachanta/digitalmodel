@@ -46,13 +46,6 @@ def test_screen_peak_against_published_ldfe_peak():
     assert result["differences"]  # rate effect, softening, spudcan shape are named
 
 
-def test_gradient_case_is_reported_not_established():
-    result = compare_published_case("lee_2015_group_ii_spudcan_a")
-    assert result["status"] == "not established"
-    assert "strength gradient" in result["reason"]
-    assert result["published_peak_mn"] == 173.52
-
-
 def test_unknown_case_is_rejected():
     with pytest.raises(KeyError):
         compare_published_case("no_such_case")

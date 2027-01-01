@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import math
+from collections.abc import Mapping, Set
 from pathlib import Path
 
 from .uniform_loss_envelope import (
@@ -29,7 +30,9 @@ GEOMETRIES_IN = ((12.75, 0.375), (16.0, 0.625), (20.0, 0.5), (30.0, 0.375))
 LENGTHS_IN = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
 WIDTH_FRACTIONS = (0.02, 0.10, 0.25, 0.50)
 FCA_PAIRS_IN = ((0.0, 0.0), (0.020, 0.020), (0.050, 0.050))
-LOWER_WALL_FRACTION = 0.20
+# Divide by five directly: 0.20 * 0.375 rounds above the 0.075 in FCA boundary.
+LOWER_WALL_DIVISOR = 5
+LOWER_WALL_FRACTION = 1 / LOWER_WALL_DIVISOR
 GRID_SHAPE = (16, 8)
 SPEC = "docs/plans/2026-10-06-issue-2287-uniform-local-loss-screening.md"
 
@@ -39,6 +42,18 @@ def _nonnegative(value):
         return type(value) in (int, float) and math.isfinite(value) and value >= 0
     except OverflowError:
         return False
+
+
+def _ordered_values(name, values):
+    # Map keys, set order and byte codes cannot assign pressures or FCA roles.
+    if isinstance(values, (Mapping, Set, str, bytes, bytearray)) or (
+        isinstance(values, memoryview) and values.itemsize == 1
+    ):
+        raise ValueError(f"{name} requires ordered values")
+    try:
+        return list(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} requires ordered values") from exc
 
 
 def _axis(extent, count):
@@ -66,12 +81,13 @@ def prepare_study(*, pressures_psi, fca_pairs_in=FCA_PAIRS_IN):
     or tmm, never used to alter current geometry or qualify an inversion.
     Nonpositive reduced search bounds are rejected before a result is returned.
     """
-    pressures = list(pressures_psi)
+    pressures = _ordered_values("pressures_psi", pressures_psi)
     if len(pressures) != len(GEOMETRIES_IN) or any(
         not _nonnegative(value) or value == 0 for value in pressures
     ):
         raise ValueError("Supply four finite positive pressures in geometry order")
-    pairs = [list(pair) for pair in fca_pairs_in]
+    pairs = [_ordered_values("fca_pairs_in", pair)
+             for pair in _ordered_values("fca_pairs_in", fca_pairs_in)]
     if not 1 <= len(pairs) <= len(FCA_PAIRS_IN):
         raise ValueError("Supply one to three distinct FCA pairs")
     if any(len(pair) != 2 or not all(_nonnegative(v) for v in pair) for pair in pairs):
@@ -79,7 +95,7 @@ def prepare_study(*, pressures_psi, fca_pairs_in=FCA_PAIRS_IN):
     if len({tuple(pair) for pair in pairs}) != len(pairs):
         raise ValueError("Duplicate FCA pairs are not permitted")
     if any(
-        sound >= wall or flaw >= LOWER_WALL_FRACTION * wall
+        sound >= wall or flaw >= wall / LOWER_WALL_DIVISOR
         for _, wall in GEOMETRIES_IN
         for sound, flaw in pairs
     ):
@@ -93,7 +109,7 @@ def prepare_study(*, pressures_psi, fca_pairs_in=FCA_PAIRS_IN):
             axial_length_in=length,
             width_fraction=width,
             pressure_psi=pressure,
-            lower_wall_in=LOWER_WALL_FRACTION * wall,
+            lower_wall_in=wall / LOWER_WALL_DIVISOR,
             upper_wall_in=wall,
             wall_tolerance_in=MAX_WALL_TOLERANCE_IN,
         )
@@ -154,6 +170,14 @@ def prepare_study(*, pressures_psi, fca_pairs_in=FCA_PAIRS_IN):
     return result
 
 
+def _unique_fields(pairs):
+    """Refuse repeated fields before JSON decoding discards an input."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate study configuration field")
+    return fields
+
+
 def main(argv=None):
     """Write strict deterministic JSON; reuse identical files, refuse replacement."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -161,7 +185,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        config = json.loads(args.config.read_text(encoding="utf-8"))
+        config = json.loads(
+            args.config.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields
+        )
         result = prepare_study(**config)
         payload = (json.dumps(result, indent=2, allow_nan=False) + "\n").encode("utf-8")
         if args.output.exists():

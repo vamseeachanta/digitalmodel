@@ -1,0 +1,28 @@
+source_type: dark_intelligence
+source_description: Public transcription of the single-layer pile example in tests/geotechnical/test_pile_capacity_dark_intel.py.
+category: geotechnical
+extracted_date: "2026-12-25"
+worked_examples:
+  - id: api_2geo_plugged_pile
+    description: Axial resistance of a plugged pile in firm clay
+    use_as_test: true
+    provenance_type: worked_example
+    source: dark-intelligence-api-rp-2geo-alpha-method.yaml via tests/geotechnical/test_pile_capacity_dark_intel.py
+    source_version: API RP 2GEO (2011) method, original example revision not established
+    source_section: Clay alpha method, Sec. 8.1.3. Coefficients checked against API RP 2A-WSD (2000), Eqs. 6.4.2-2 and 6.4.2-3.
+    inputs: {D: 1.0, L: 30.0, Su: 60.0, sigma_v: 150.0, Nc: 9.0, tip_condition: plugged}
+    input_units: {D: m, L: m, Su: kPa, sigma_v: kPa, Nc: '-', tip_condition: '-'}
+    outputs:
+      alpha: 0.7906
+      unit_skin_friction_kpa: 47.43
+      skin_friction_kn: 4470.56
+      end_bearing_kn: 424.12
+      total_capacity_kn: 4894.68
+    output_units: {alpha: '-', unit_skin_friction_kpa: kPa, skin_friction_kn: kN, end_bearing_kn: kN, total_capacity_kn: kN}
+    absolute_tolerance:
+      alpha: 0.001
+      unit_skin_friction_kpa: 0.01
+      skin_friction_kn: 0.5
+      end_bearing_kn: 0.5
+      total_capacity_kn: 1.0
+    tolerance_basis: Absolute limits retained from the published regression assertions for each component and the total.

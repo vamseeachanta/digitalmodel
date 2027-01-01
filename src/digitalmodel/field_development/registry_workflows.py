@@ -174,18 +174,17 @@ class FieldDevelopmentRegistryWorkflow:
 
         raw_override = params.get("capex_override")
         capex_override = (
-            {_host_type(k).value: float(v) for k, v in raw_override.items()}
+            {_host_type(k).value: v for k, v in raw_override.items()}
             if raw_override is not None else None
         )
         result = screen_concepts(
             spec, weights=weights, params_path=params_path, candidates=candidates,
             bsee_benchmark=bsee_benchmark, capex_override=capex_override,
         )
-        # Preserve the full-candidate sweep and its DEFAULT_WEIGHTS base row,
-        # even when candidates or main-run weights restrict the primary screen.
+        # Compare the primary recommendation with the full candidate set.
         sweep = weight_sensitivity_sweep(
             spec, params_path=params_path, bsee_benchmark=bsee_benchmark,
-            capex_override=capex_override,
+            capex_override=capex_override, weights=result.weights,
         )
         note_md = render_comparison_note(result, sweep)
         capex_mode = "derived"
@@ -197,7 +196,7 @@ class FieldDevelopmentRegistryWorkflow:
             )
         if all(r.gated for r in result.ranked):
             screening_status = "fail"
-        elif result.ranked[0].gated or len({row.winner for row in sweep}) > 1:
+        elif {row.winner for row in sweep} != {result.selected.value}:
             screening_status = "review"
         else:
             screening_status = "pass"
@@ -214,7 +213,7 @@ class FieldDevelopmentRegistryWorkflow:
             "capex_mode": capex_mode,
             "capex_override_input": raw_override,
             "screening_status": screening_status,
-            "selected_host": result.selected.value,
+            "selected_host": result.selected.value if result.selected else None,
             "governing_axis": result.governing_axis,
             "params_basis": result.params_basis,
             "rig_day_source": result.rig_day_source,

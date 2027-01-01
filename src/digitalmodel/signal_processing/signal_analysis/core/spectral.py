@@ -4,13 +4,19 @@ Spectral analysis implementation
 FFT and spectral analysis tools for signal processing.
 """
 
+import bisect
+import math
+
 import numpy as np
 import pandas as pd
 import scipy.signal
+import scipy.fft
 import scipy.fftpack
 from typing import Union, Tuple, Optional, Dict, Any
 import logging
 import warnings
+
+from digitalmodel.common import validate as _validate
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +44,21 @@ class SpectralAnalyzer:
         self.method = method
         self.last_spectrum = None
         
+    def _resolve_rate(self, sampling_rate):
+        """Rate for one call: the argument, else the constructor rate.
+
+        Only a missing rate (None) falls back to the constructor rate. An
+        explicit 0 used to be read as "not given" by ``sampling_rate or
+        self.sampling_rate`` and silently replaced (#7847).
+        """
+        fs = self.sampling_rate if sampling_rate is None else sampling_rate
+        if fs is None:
+            raise ValueError("Sampling rate must be provided")
+        # validate.positive refuses NaN, inf and <= 0 (ValueError) and any
+        # non-real scalar (TypeError): bool, NumPy bool, masked, complex,
+        # text, datetime and timedelta, np.timedelta64 included.
+        return _validate.positive("sampling_rate", fs)
+
     def compute_spectrum(self, signal: Union[list, np.ndarray],
                         sampling_rate: Optional[float] = None,
                         **kwargs) -> pd.DataFrame:
@@ -49,7 +70,13 @@ class SpectralAnalyzer:
         signal : array-like
             Input signal
         sampling_rate : float, optional
-            Sampling rate (uses self.sampling_rate if not provided)
+            Sampling rate in Hz; only None falls back to self.sampling_rate
+            (an explicit 0 is refused, #7847). Every method (fft, welch,
+            periodogram) accepts a finite positive real scalar: a Python or
+            NumPy int or float, Fraction or Decimal. It raises ValueError
+            for NaN, inf or <= 0, and TypeError for bool, NumPy bool,
+            masked, complex, text, datetime and timedelta values
+            (np.timedelta64 included), as digitalmodel.common.validate does.
         **kwargs
             Additional parameters for specific methods
             
@@ -58,10 +85,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             DataFrame with columns: frequency, magnitude, power, phase
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)
@@ -97,16 +121,30 @@ class SpectralAnalyzer:
         -------
         pd.DataFrame
             Spectrum DataFrame
-        """
-        # A NaN, infinite, zero or negative rate (or a timedelta64, which
-        # float() would read as its raw count) has no meaningful frequency
-        # axis; NaN would give NaN frequencies with finite magnitudes.
-        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
-            raise ValueError(
-                f"Sampling rate must be positive and finite, got {fs!r}"
-            )
 
-        # Detrend signal
+        Raises
+        ------
+        ValueError
+            For a NaN, infinite, zero or negative ``fs``, or a ``detrend``
+            other than 'none', 'mean' or 'linear'. A NaN or infinite sample
+            is not checked here: with detrend 'none' or 'mean' it
+            propagates to the spectrum, as main's tests for #5994 and
+            #6000 require; with the default 'linear', scipy's detrend
+            raises ValueError.
+        TypeError
+            For an ``fs`` that is not a real scalar (bool, NumPy bool,
+            masked, complex, text, datetime, timedelta).
+        """
+        # A NaN, infinite, zero or negative rate has no meaningful frequency
+        # axis; NaN would give NaN frequencies with finite magnitudes. A
+        # bool or np.timedelta64 (a NumPy integer) is not a rate at all.
+        fs = _validate.positive("sampling_rate", fs)
+
+        # Detrend signal; any other string used to mean "none" silently.
+        if detrend not in ('none', 'mean', 'linear'):
+            raise ValueError(
+                f"detrend must be 'none', 'mean' or 'linear', got {detrend!r}"
+            )
         if detrend == 'mean':
             signal = signal - np.mean(signal)
         elif detrend == 'linear':
@@ -249,99 +287,133 @@ class SpectralAnalyzer:
                            window_size: int,
                            overlap: float = 0.5,
                            sampling_rate: Optional[float] = None,
-                           window_function: str = 'hann') -> pd.DataFrame:
+                           window_function: Union[str, tuple] = 'hann') -> pd.DataFrame:
         """
         Compute window-averaged FFT for long signals
         
         Parameters
         ----------
         signal : array-like
-            Input signal
+            One-dimensional real samples. A NaN sample inside a complete
+            window makes every power and magnitude bin NaN. Trailing samples
+            that do not fill a complete window are discarded, as in
+            ``scipy.signal.welch``, so a NaN there does not reach the result.
         window_size : int
-            Size of each window
+            Positive number of samples per window, at most the record length
         overlap : float, default=0.5
-            Overlap fraction (0 to 1)
+            Fraction in [0, 1) leaving at least one sample per step.
+            The step is rounded down to a whole number of samples.
         sampling_rate : float, optional
-            Sampling rate
-        window_function : str
-            Window function name
+            Sampling rate in Hz, checked as in compute_spectrum (only None
+            falls back; ValueError for NaN, inf or <= 0, TypeError for a
+            non-real value)
+        window_function : str or tuple
+            SciPy window name or name with parameters, e.g. ('kaiser', 8.6).
             
         Returns
         -------
         pd.DataFrame
-            Averaged spectrum DataFrame
+            Averaged spectrum DataFrame. ``power`` is the one-sided PSD
+            (signal units squared per Hz), as ``scipy.signal.welch`` with
+            ``scaling='density'`` and no detrend.
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
-        
-        # Convert to numpy array
-        signal = np.asarray(signal)
-        
-        # Calculate step size
-        step = int(window_size * (1 - overlap))
-        
-        # Get window function
-        if window_function != 'boxcar':
-            window = scipy.signal.get_window(window_function, window_size)
-        else:
-            window = np.ones(window_size)
-        
-        # Initialize accumulator
-        accumulated_spectrum = None
-        num_windows = 0
-        
-        # Process windows
-        for start in range(0, len(signal) - window_size + 1, step):
-            # Extract window
-            windowed_signal = signal[start:start + window_size] * window
-            
-            # Compute FFT
-            fft = scipy.fftpack.fft(windowed_signal)
-            power = np.abs(fft) ** 2
-            
-            # Accumulate
-            if accumulated_spectrum is None:
-                accumulated_spectrum = power
-            else:
-                accumulated_spectrum += power
-            
-            num_windows += 1
-        
-        # Average
-        if num_windows > 0:
-            accumulated_spectrum /= num_windows
-        else:
-            raise ValueError("Signal too short for specified window size")
-        
-        # One-sided bins 0..window_size//2. fftfreq labels the even-window
-        # Nyquist bin -fs/2, so take |freq| to keep it as +fs/2.
+        fs = self._resolve_rate(sampling_rate)
+        # NumPy promotes booleans in a mixed list to numbers and drops masks.
+        if np.ma.is_masked(signal):
+            raise TypeError("signal must contain real, unmasked samples")
+        dtype = object if isinstance(signal, (list, tuple)) else None
+        signal = np.asarray(signal, dtype=dtype)
+        if signal.ndim == 1 and signal.dtype.kind == "O":
+            signal = np.fromiter(
+                (_validate.real("signal", x) for x in signal), dtype=float, count=len(signal)
+            )
+        if signal.ndim != 1 or signal.dtype.kind not in "iuf":
+            raise TypeError("signal must be a one-dimensional real array")
+        if np.isinf(signal).any():
+            raise ValueError("signal contains an infinite sample")
+
+        if isinstance(window_size, (bool, np.timedelta64)) or not isinstance(
+            window_size, (int, np.integer)
+        ):
+            raise TypeError("window_size must be an integer")
+        window_size = int(window_size)
+        if window_size < 1:
+            raise ValueError("window_size must be positive")
+        if window_size > len(signal):
+            raise ValueError("Signal too short for specified window_size")
+        overlap = _validate.in_range("overlap", overlap, 0, 1, high_inclusive=False)
+        # Round shared samples up, comparing in fractions at exact boundaries
+        # because 25 * 0.56 rounds just above 14 in binary floating point.
+        shared = round(window_size * overlap)
+        if overlap > shared / window_size:
+            shared += 1
+        step = window_size - shared
+        if step < 1:
+            raise ValueError("overlap must leave a step of at least one sample")
+        # Use the tuple form so SciPy cannot read a numeric string as Kaiser beta.
+        if isinstance(window_function, str):
+            window_function = (window_function,)
+        if (
+            not isinstance(window_function, tuple)
+            or not window_function
+            or not isinstance(window_function[0], str)
+        ):
+            raise TypeError("window_function requires a window name")
+        name, *params = window_function
+        try:
+            # SciPy's non-scalar options are cosine coefficients, an automatic
+            # exponential centre and the Taylor normalization flag.
+            if name in ("general_cosine", "general cosine") and len(params) == 1:
+                params = params[0]
+            elif name in ("exponential", "poisson") and params and params[0] is None:
+                params = params[1:]
+            elif name in ("taylor", "taylorwin") and len(params) == 3:
+                if not isinstance(params.pop(), (bool, np.bool_)):
+                    raise TypeError("Taylor normalization requires a boolean")
+            for param in params:
+                _validate.finite("window_function parameter", param)
+            with np.errstate(invalid="raise", divide="raise", over="raise"):
+                window = scipy.signal.get_window(window_function, window_size)
+                # A common scale cancels in both outputs. Remove it before squaring.
+                window = window / np.max(np.abs(window))
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ValueError("invalid window_function") from exc
+        gain = abs(window.sum())
+        if not np.isfinite(gain) or gain == 0:
+            raise ValueError("window_function must have finite nonzero coherent gain")
+
         n_bins = window_size // 2 + 1
-        freq = np.abs(scipy.fftpack.fftfreq(window_size, d=1/fs)[:n_bins])
+        df = fs / window_size
+        if df == 0:
+            raise ValueError("sampling_rate is too small for this window_size")
+        freq = np.arange(n_bins) * df
+
+        # Accumulate the root sum of squares without overflowing |X|**2.
+        starts = range(0, len(signal) - window_size + 1, step)
+        rms = np.zeros(n_bins)
+        for start in starts:
+            block = signal[start:start + window_size] * window
+            np.hypot(rms, np.abs(scipy.fft.rfft(block)), out=rms)
+        rms /= np.sqrt(len(starts))
+
+        # Only interior bins have a negative-frequency partner.
+        doubling = np.full(n_bins, 2.0)
+        doubling[0] = 1.0
+        if window_size % 2 == 0:
+            doubling[-1] = 1.0
+        # Coherent gain sum(w)/N (Harris 1978, Table I) applies to amplitude.
+        magnitude = rms * (doubling / gain)
+        # Welch density (#6160). Scale before squaring to avoid overflow
+        # in either |X|**2 or fs * sum(w**2) for representable results.
+        with np.errstate(over="ignore"):
+            power = (rms / np.sqrt(fs) * np.sqrt(doubling / np.sum(window**2))) ** 2
+        if np.isinf(power).any() or (np.isnan(power).any() and not np.isnan(signal).any()):
+            raise ValueError("signal power is outside the representable range")
 
         spectrum_df = pd.DataFrame({
-            'frequency': freq,
-            'power': accumulated_spectrum[:n_bins],
-            'magnitude': np.sqrt(accumulated_spectrum[:n_bins])
+            'frequency': freq, 'power': power, 'magnitude': magnitude
         })
-
-        # Normalize (one-sided): DC is not doubled, as in _compute_fft, and
-        # the even-window Nyquist bin has no negative twin either, so both
-        # get 1/N instead of 2/N.
-        # Divide by the window's coherent gain sum(w)/N so a tone's
-        # amplitude does not depend on the window (Harris 1978, Table I:
-        # Hann 0.50, rectangular 1.00).
-        scale = np.full(n_bins, 2 / window_size)
-        scale[0] = 1 / window_size
-        if window_size % 2 == 0:
-            scale[-1] = 1 / window_size
-        coherent_gain = window.sum() / window_size
-        spectrum_df['power'] *= scale / coherent_gain**2
-        spectrum_df['magnitude'] *= scale / coherent_gain
-        
-        logger.info(f"Computed window-averaged FFT with {num_windows} windows")
-        
+        logger.info(f"Computed window-averaged FFT with {len(starts)} windows")
         self.last_spectrum = spectrum_df
         return spectrum_df
     
@@ -355,14 +427,18 @@ class SpectralAnalyzer:
         Parameters
         ----------
         spectrum : pd.DataFrame, optional
-            Spectrum DataFrame (uses last_spectrum if not provided)
+            Spectrum with finite non-negative power (defaults to last_spectrum).
         threshold : float, optional
-            Minimum peak height threshold
+            Finite minimum peak height (inclusive)
         n_peaks : int, optional
-            Number of highest peaks to return
+            Non-negative number of highest peaks to return
         min_distance : float, optional
-            Minimum frequency distance between peaks, in Hz. Converted
-            to a bin count as ceil(min_distance / df), at least 1 bin.
+            Minimum frequency distance between peaks, in Hz. Measured on
+            the actual 'frequency' values, so it holds on uniform and
+            nonuniform grids alike. A gap equal to min_distance is kept.
+            The distance must be finite and positive. Stronger peaks win,
+            with the lower index first on ties. Gaps below min_distance
+            times (1 - 8 * 2**-52) are dropped to allow for rounding.
             
         Returns
         -------
@@ -379,42 +455,156 @@ class SpectralAnalyzer:
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
         
-        # scipy counts `distance` in samples; convert Hz to bins
-        distance_bins = None
-        if min_distance is not None:
-            min_distance = float(min_distance)
-            if not np.isfinite(min_distance) or min_distance <= 0:
-                raise ValueError(
-                    f"min_distance must be a positive finite frequency "
-                    f"in Hz, got {min_distance}")
-            if len(freq) > 1:
-                df = float(np.median(np.abs(np.diff(freq))))
-                distance_bins = max(1, int(np.ceil(round(min_distance / df, 9))))
+        height = None
+        if threshold is not None:
+            height = _validate.finite("threshold", threshold)
+            if isinstance(threshold, (np.generic, np.ndarray)):
+                threshold = threshold.item()
+        if n_peaks is not None:
+            if not pd.api.types.is_integer(n_peaks):
+                raise TypeError("n_peaks must be an integer")
+            if n_peaks < 0:
+                raise ValueError("n_peaks must be non-negative")
 
-        # Find peaks using scipy
-        peak_indices, peak_properties = scipy.signal.find_peaks(
-            power,
-            height=threshold,
-            distance=distance_bins
-        )
-        
+        # SciPy counts distance in samples. Apply the Hz rule separately
+        # because a single bin count cannot represent a nonuniform grid.
+        heights = _validate.non_negative_values("power", power)
+        # SciPy converts to binary64. Use dense ranks when that could
+        # merge distinct powers into a plateau or lower the threshold.
+        values = np.asarray(power)
+        scores = heights
+        if (values.dtype.kind == "O" or values.dtype.itemsize > 8
+                or (values.dtype.kind in "iu" and np.any(values > 2**53))
+                or threshold != height):
+            if values.dtype.kind == "O":
+                values = np.array([x.item() if isinstance(x, np.generic) else x
+                                   for x in values], dtype=object)
+            levels, scores = np.unique(values, return_inverse=True)
+            if len(levels) and levels[0] < 0:  # a negative may cast to -0.0
+                raise ValueError("power must be non-negative")
+            if threshold is not None:
+                height = bisect.bisect_left(levels.tolist(), threshold)
+        peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
+        if min_distance is not None:
+            peak_indices = self._select_peaks_by_hz(
+                peak_indices, freq, scores, min_distance)
+
         # Create peaks DataFrame
         peaks_df = pd.DataFrame({
             'frequency': freq[peak_indices],
             'power': power[peak_indices],
-            'magnitude': np.sqrt(power[peak_indices])
+            'magnitude': np.sqrt(heights[peak_indices])
         })
         
-        # Sort by power
-        peaks_df = peaks_df.sort_values('power', ascending=False)
+        # Numeric order is independent of a categorical column's ordering.
+        peaks_df = peaks_df.iloc[np.argsort(-scores[peak_indices], kind="stable")]
         
         # Limit number of peaks
         if n_peaks is not None:
             peaks_df = peaks_df.head(n_peaks)
         
         logger.info(f"Found {len(peaks_df)} peaks in spectrum")
-        
+
         return peaks_df
+
+    @staticmethod
+    def _exact_gap_frequencies(freq) -> list:
+        """Return Python integers or losslessly converted binary64 frequencies.
+
+        Integer columns (any NumPy integer type) become Python ints, so
+        gaps are exact integers and comparing them with the float cutoff
+        is exact; casting to binary64 would round values above 2**53 and
+        change the gaps. Other columns become binary64 floats; the cast
+        must not change any value, so a lossy conversion raises
+        ValueError, as do NaN or infinite values. The caller's output
+        still uses the original column values.
+        """
+        dtype = getattr(freq, "dtype", None)
+        if (isinstance(dtype, pd.api.extensions.ExtensionDtype)
+                and pd.api.types.is_integer_dtype(dtype)):
+            # Nullable Int: pandas < 2.2 converts it to object by default,
+            # so ask for the NumPy integer type directly.
+            if freq.isna().any():
+                raise ValueError(
+                    "min_distance needs finite values in the 'frequency' "
+                    "column; found NaN or infinite values")
+            freq = freq.to_numpy(dtype=getattr(dtype, "numpy_dtype", dtype.type))
+        raw = np.asarray(freq)
+        if raw.ndim != 1:
+            raise ValueError("frequency must be a one-dimensional column")
+        if raw.dtype.kind in "iu":
+            # Array coercion can hide a mask or a bool in a mixed sequence.
+            if dtype is None or np.ma.isMaskedArray(freq):
+                _validate.finite_values("frequency", freq)
+            return raw.tolist()
+        as_float = _validate.finite_values("frequency", freq)
+        # Compare each value as a Python number: NumPy rounds an integer
+        # scalar to float64 before comparing, which hides the loss.
+        if dtype is None:  # mixed sequences may already have rounded integers
+            raw = np.asarray(freq, dtype=object)
+        if raw.dtype != as_float.dtype and not all(
+                a == (int(x) if isinstance(x, np.integer) else x)
+                for a, x in zip(as_float.tolist(), raw.tolist())):
+            raise ValueError(
+                "min_distance needs 'frequency' values that convert to "
+                "binary64 floats without rounding; some values would "
+                "change, so the gaps between them would too")
+        return as_float.tolist()
+
+    def _select_peaks_by_hz(self, peak_indices: np.ndarray, freq,
+                            power: np.ndarray,
+                            min_distance: float) -> np.ndarray:
+        """Keep the strongest peaks at least ``min_distance`` Hz apart.
+
+        Greedy, as scipy's sample-distance rule: visit peaks from the
+        highest power down (ties: lower index first) and drop any peak
+        closer than ``min_distance`` Hz to one already kept. A gap equal
+        to ``min_distance`` is kept. A gap is dropped when it is below
+        ``min_distance * (1 - 8 * eps)``, eps = 2**-52, rounded once to
+        binary64: a relative allowance of 8 eps of ``min_distance``,
+        which for normal values is 8 to 16 ULPs of ``min_distance``
+        depending on where it sits in its power-of-two range (10 ULPs at
+        5 Hz, 12 at 3 Hz); at subnormal values the allowance can round
+        away, leaving the cutoff equal to ``min_distance``.
+        The allowance does not grow with the absolute frequency, so
+        translating a grid without changing its gaps does not change
+        which peaks are kept. ``freq`` holds Python ints (exact integer
+        gaps) or binary64 floats (the gap is the binary64 difference of
+        the two values; their own round-off is not absorbed).
+        """
+        given = min_distance
+        min_distance = _validate.positive("min_distance", given)
+        if isinstance(given, np.ndarray):
+            given = given[()]
+        if isinstance(given, (int, np.integer)) and int(min_distance) != int(given):
+            raise ValueError("min_distance must convert to binary64 without rounding")
+        freq = self._exact_gap_frequencies(freq)
+        if len(peak_indices) < 2:
+            return peak_indices
+
+        # Stable descending order without negating unsigned power values.
+        order = sorted(peak_indices, key=power.__getitem__, reverse=True)
+        # Python float arithmetic keeps integer comparisons exact and
+        # permits a subnormal cutoff even under NumPy's strict error mode.
+        cutoff = min_distance * (1.0 - 8 * math.ulp(1.0))
+
+        # Python int - int is exact and int < float compares exactly.
+        def too_close(a, b) -> bool:
+            return abs(a - b) < cutoff
+
+        # The nearest kept frequency on each side of a candidate is the
+        # closest one on that side, so checking those two is enough.
+        kept_freqs: list = []
+        kept: list = []
+        for i in order:
+            pos = bisect.bisect_left(kept_freqs, freq[i])
+            if pos > 0 and too_close(freq[i], kept_freqs[pos - 1]):
+                continue
+            if pos < len(kept_freqs) and too_close(freq[i], kept_freqs[pos]):
+                continue
+            kept_freqs.insert(pos, freq[i])
+            kept.append(i)
+        return np.sort(kept)
     
     def filter_spectrum(self, spectrum: Optional[pd.DataFrame] = None,
                        filter_type: str = 'bandpass',
@@ -526,11 +716,11 @@ class SpectralAnalyzer:
         # Set method for PSD
         self.method = method
         
-        # Compute spectrum
-        psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
-        
-        # Restore original method
-        self.method = original_method
+        # Compute spectrum; restore the method even when the input is refused
+        try:
+            psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
+        finally:
+            self.method = original_method
         
         # Ensure it's labeled as PSD
         if 'power' in psd.columns:

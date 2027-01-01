@@ -1,0 +1,1 @@
+- Wind-sea and swell significant heights from NDBC spectral density files, split at a caller frequency (#7313).

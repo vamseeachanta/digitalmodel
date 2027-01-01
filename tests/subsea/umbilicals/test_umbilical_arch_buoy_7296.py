@@ -6,6 +6,8 @@ Comparator: the held Orcina A02 Steep S and Pliant S model files,
 ``08_buoys.yml`` (6D buoy "Arch") and ``07_lines.yml`` (the Arch end of
 "Umb upper" and "Umb lower"), OrcaFlex SI units (m, te). Net buoyancy is a
 hand value: 147 m^3 x 1025 kg/m^3 - 99 te = 150,675 - 99,000 = 51,675 kg.
+The initial attitude (2.78721094375088, -1.7634032629383, 10 deg) is read
+from ``InitialAttitude`` of the same "Arch" rows.
 """
 
 import json
@@ -47,6 +49,7 @@ def _expected(folder, line_name, line_end):
         "mass_kg": buoy["Mass"] * 1000.0,
         "volume_m3": float(buoy["Volume"]),
         "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
         "line_end": line_end,
         "position_on_buoy_m": [float(v) for v in end[1:4]],
     }
@@ -102,3 +105,15 @@ def test_arch_buoy_must_be_the_line_end_it_names(tmp_path):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="arch buoy"):
         uc.load_umbilicals(directory)
+
+
+def test_arch_load_frames_in_catalogue_and_schema():
+    schema = json.loads((DIRECTORY / "schema.json").read_text(encoding="utf-8"))
+    fields = schema["properties"]["configurations"]["items"]["properties"]
+    hydro = fields["arch_buoy"]["properties"]["hydrodynamics"]
+    # OrcaFlex 6D buoys, Applied loads. Yaw rotates only the local load axes.
+    for text in (uc.__doc__, hydro["description"]):
+        description = " ".join(text.lower().split())
+        assert "global forces and moments use global axes" in description
+        assert "local forces and moments use buoy axes" in description
+        assert "both origins are relative to the buoy" in description

@@ -45,10 +45,10 @@ def test_ymlinput_uses_stream_fallback_on_composer_error(
     default_yml = tmp_path / "default.yml"
     default_yml.write_text("a: 1\n")
 
-    def raise_composer_error(_stream):
+    def raise_composer_error(_stream, **kwargs):
         raise yaml.composer.ComposerError("ctx", None, "problem", None)
 
-    monkeypatch.setattr(yu.yaml, "safe_load", raise_composer_error)
+    monkeypatch.setattr(yu.yaml, "load", raise_composer_error)
     monkeypatch.setattr(yu, "yml_read_stream", lambda _p: {"from_stream": True})
     cfg = yu.ymlInput(str(default_yml))
     assert cfg == {"from_stream": True}
@@ -83,7 +83,7 @@ def test_yml_read_stream_handles_non_generator_loader(
 ) -> None:
     stream_file = tmp_path / "stream.yml"
     stream_file.write_text("a: 1\n")
-    monkeypatch.setattr(yu.yaml, "safe_load_all", lambda _f: [{"a": 1}])
+    monkeypatch.setattr(yu.yaml, "load_all", lambda _f, **kwargs: [{"a": 1}])
     cfg = yu.yml_read_stream(str(stream_file))
     assert cfg == {}
 
@@ -340,3 +340,15 @@ def test_get_library_yaml_file_reads_local_file_when_present(tmp_path: Path) -> 
     yml.write_text("x: 10\n")
     data = ww.get_library_yaml_file({"filename": str(yml)})
     assert data["x"] == 10
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_library_rejects_ambiguous_design_pressure(tmp_path, monkeypatch, local):
+    data = b"design: {pressure: 2000, pressure: 1000}\n"
+    path = tmp_path / "design.yml"
+    if local:
+        path.write_bytes(data)
+    else:
+        monkeypatch.setattr(yu.pkgutil, "get_data", lambda *_: data)
+    with pytest.raises(ValueError, match="pressure"):
+        yu.WorkingWithYAML().get_library_yaml_file({"filename": str(path)})

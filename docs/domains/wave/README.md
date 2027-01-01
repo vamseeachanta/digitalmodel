@@ -1,6 +1,7 @@
 # Wave and wave-plus-current loads on unit members (#5003, wave phase)
 
 Code: `src/digitalmodel/wave_loads/`. Tests: `tests/wave_loads/`.
+[Module report](../../reports/modules/wave_loads/index.html): public API, worked example, reference-case spread and code-review findings.
 Method follows the wind-on-1 m² study (#4974) and the current phase
 (`docs/domains/current/README.md`): one unit reference case, each code's basis,
 the spread across codes, the step that causes it, and a lookup table.
@@ -25,9 +26,17 @@ instantaneous surface, with waves and current in line.
 |---|---|---|
 | Linear (Airy) | chart region "linear"; sensitivity rows | Wheeler stretching above still water level, or loads to still water level (`stretching="none"`) |
 | Stream function, order 18 (Fenton 1988) | chart regions "Stokes 5th" and "stream function" | Fourier solution of the full nonlinear steady wave; Newton iteration with height stepping; residual < 1e-8 |
-| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd`, `T_app = 2 pi / (omega - k V_I)`; `V_I` is the API effective in-line current `2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz` |
+| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd` and `T_app = 2 pi / (omega - k V_I)`. The API effective in-line current is `V_I = 2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz`. |
 
 Table: wave-kinematics methods in the module.
+
+`effective_inline_current` splits the integral at each tabulated depth in
+`profile.speed`, including every component of a nested `SumProfile`. For a
+plain callable, supply the depths of sharp changes in `breakpoints` so
+adaptive sampling picks up narrow peaks. Extra depths supplement the table.
+Pass finite, nonnegative depths in metres below still water. Omit the
+argument when there are no extra depths. Speeds at all sampled depths,
+including breakpoints within the water column, must be finite real numbers.
 
 The Stokes 5th region is evaluated with the stream-function solution. That
 solution converges to the exact steady wave that the 5th-order expansion
@@ -133,7 +142,7 @@ Table: reference-case spread across code rows (`codes.spread_summary`).
 | Kinematics factor: 1.0 / 0.85 | 1.259 | 1.276 |
 | Current profile: slab / 1/7 power law | 1.048 | 1.021 |
 | Doppler: with / without | 1.000 | 0.975 |
-| Coefficient rule: DNV rough (1/7 profile) / API rough (slab) | 0.954 | 0.979 |
+| Coefficient rule, DNV rough / API rough, both 1/7 profile | 1.000 | 1.000 |
 
 Table: spread by step for the reference case (`codes.spread_by_step`).
 
@@ -206,7 +215,8 @@ dimensionless form (`F_D' = F_D / (rho (H/T)² h / 2)`,
 | Case 7-B (h/L0 0.2, H/L0 0.06247), `L/L0` | 0.931 | 0.931 | 0.0 % |
 | Case 7-B, `F_D'` / `M_D'` at the crest | 8.601 / 6.988 | 8.598 / 6.986 | -0.03 % / -0.03 % |
 | Case 7-B, `F_I'` / `M_I'`, total acceleration Du/Dt, θ = 10° to 140° | e.g. 13.607 / 7.879 at 75° | 13.607 / 7.880 | within 0.1 % |
-| Case 7-B, table inertia maxima (local du/dt) over Dean's tabulated peaks | 13.607 / 8.352 | 14.258 / 8.830 | +4.8 % / +5.7 % |
+| Case 7-B, Du/Dt continuous peaks (`F_I'` at 67.3°, `M_I'` at 56.2°) over Dean's largest tabulated values (75°, 50°) | 13.607 / 8.352 | 13.737 / 8.428 | +1.0 % / +0.9 % |
+| Case 7-B, table inertia maxima (local du/dt) over Du/Dt continuous peaks | 13.737 / 8.428 (module, Du/Dt) | 14.258 / 8.830 | +3.8 % / +4.8 % |
 | Example 1 (H 31.78 ft, T 20 s, h 41 ft, breaking) | 242.39 (`F_D'`) | no convergence | not tabulated |
 
 Table: wave lookup table and generator against Dean (1974), dimensionless.
@@ -215,7 +225,11 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
 - The inertia columns use the local acceleration du/dt at a fixed point.
   Dean uses the total acceleration Du/Dt. With Du/Dt the module reproduces
   Dean's inertia force and moment. The table therefore holds du/dt inertia,
-  4.8 % (force) and 5.7 % (moment) above Dean's tabulated peaks for Case 7-B.
+  3.8 % (force) and 4.8 % (moment) above Dean's Du/Dt peaks for Case 7-B,
+  continuous peak against continuous peak (14.258 / 13.737, 8.830 / 8.428).
+  Against Dean's largest tabulated value the table is 4.8 % and 5.7 % higher;
+  Dean's phases sample 50° and 75° and miss the Du/Dt peaks near 67° (force)
+  and 56° (moment), which add about one percentage point.
   This module does not establish which acceleration a code requires; the
   project code basis governs.
 - Case 7-B: Dean's tables do not print `H/L0`. The value 0.06247 is the height
@@ -223,10 +237,17 @@ Table: wave lookup table and generator against Dean (1974), dimensionless.
   matches θ = 140° in every row (`eta/H` -0.345 and all forces), so it is read as 140°.
 - Example 1 is a breaking wave (`H/h` = 0.775). The order-18 solver does not
   converge there; the generator writes "no convergence" and no load. Orders
-  22 to 30 do converge, but their `F_D'` (386 to 426) and `F_I'` (451 to 742)
-  change with the order and do not approach Dean's 242.39 and 113.47, so that
-  wave is outside the table.
+  19 to 30 do not converge either: most raise, and the few that return a value
+  (which orders depends on the NumPy build and platform) carry the module's
+  `StreamFunctionOrderWarning` "not converged". Those values (`F_D'` about
+  386 to 430, `F_I'` 451 to 742) change with the order and do not approach
+  Dean's 242.39 and 113.47, so that wave is outside the table.
 
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.
 
 See [code spread](code-spread.md) for the same member run through the `code_sensitivity` framework (DNV-RP-C205, API RP 2A-WSD and ISO 19902), with Cd and Cm by KC, the kinematics factor and current blockage separated into physics and convention.
+
+## Continual improvement
+
+Compare the Doppler shift against measured waves and depth-resolved currents
+when paired observations become available.

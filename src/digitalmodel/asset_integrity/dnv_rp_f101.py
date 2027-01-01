@@ -144,6 +144,8 @@ def factored_depth_at_limit(factored_depth: float) -> bool:
     ``dnv_f101_combined_loading`` both use it.  At the limit the allowable
     pressure is zero, the depth flag is set and acceptance is False.
     """
+    if not _is_finite_number(factored_depth) or factored_depth < 0:
+        raise ValueError("factored_depth must be finite and nonnegative")
     return factored_depth >= 1.0 - FACTORED_DEPTH_LIMIT_TOL
 
 # ---------------------------------------------------------------------------
@@ -316,8 +318,9 @@ def length_correction_factor(D: float, t: float, L: float) -> float:
 
     ``Q = sqrt(1 + 0.31 * (L / sqrt(D*t))**2)``.
     """
+    _validate_geometry(D, t)
     _v.non_negative("L", L)
-    return math.sqrt(1.0 + 0.31 * (L / math.sqrt(D * t)) ** 2)
+    return math.sqrt(1.0 + 0.31 * (L / math.sqrt(float(D) * float(t))) ** 2)
 
 
 def _intact_pressure(t: float, f_u: float, D: float) -> float:
@@ -352,6 +355,8 @@ def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
     """f_u = SMTS - f_u,temp, DNV-RP-F101 (2010) Sec. 2.6."""
     if temperature_c is not None and not _is_finite_number(temperature_c):
         raise ValueError(f"temperature_c={temperature_c!r} must be finite when given.")
+    if temperature_c is not None and temperature_c < -273.15:
+        raise ValueError("temperature_c cannot be below absolute zero (-273.15 degC).")
     if smts_derating_psi is None:
         if temperature_c is not None and temperature_c > DERATING_START_C:
             raise ValueError(
@@ -366,7 +371,7 @@ def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
     return smts_psi - smts_derating_psi
 
 
-def _capacity(t: float, f_u: float, D: float, d: float, L: float) -> float:
+def _capacity(t: float, f_u: float, D: float, d: float, L: float, Q: float) -> float:
     """DNV-RP-F101 single-defect capacity for depth ``d`` and length ``L``.
 
     ``P0 (1 - d/t)/(1 - (d/t)/Q)``.  #6035: a through-wall defect (d >= t) has
@@ -376,14 +381,16 @@ def _capacity(t: float, f_u: float, D: float, d: float, L: float) -> float:
     Q - 1 from a rounded Q, cancels for a very short, nearly full-depth flaw.
     At or below 0.99 the direct form is kept, so those values are unchanged.
     """
-    u = (t - d) / t
-    if u <= 0.0:
+    # Keep the caller's double precision even when d is a narrow NumPy scalar.
+    d = float(d)
+    if d >= t:
         return 0.0
-    Q = length_correction_factor(D, t, L)
     dt = d / t
     if dt <= _NEAR_FULL_DEPTH:
         return _intact_pressure(t, f_u, D) * (1.0 - dt) / (1.0 - dt / Q)
-    q = 0.31 * L * L / (D * t)
+    u = (t - d) / t
+    L = float(L)
+    q = 0.31 * L * L / (float(D) * t)
     return _intact_pressure(t, f_u, D) * u * Q / (u + q / (Q + 1.0))
 
 
@@ -437,9 +444,10 @@ def dnv_f101_single_defect(
     _validate(D, t, d, L)
     _validate_strength_and_demand(smts_psi, maop_psi)
     f_u = _reduced_smts(smts_psi, temperature_c, smts_derating_psi)
-    dt = d / t
+    t = float(t)  # Promote before both d/t and the intact pressure product.
+    dt = float(d) / t
     Q = length_correction_factor(D, t, L)
-    p_cap = _capacity(t, f_u, D, d, L)
+    p_cap = _capacity(t, f_u, D, d, L, Q)
     f2_basis = None
     if usage_factor is None and operational_usage_factor is None:
         if modelling_factor is not None:
@@ -581,7 +589,8 @@ def dnv_f101_psf(
     if epsilon_d is not None and not _finite_in(epsilon_d, 0.0, math.inf):
         raise ValueError(f"epsilon_d={epsilon_d!r} must be finite and >= 0.")
     f_u = smts_psi
-    dt = d / t
+    t = float(t)
+    dt = float(d) / t
     from_table = [
         name for name, value in
         (("gamma_m", gamma_m), ("gamma_d", gamma_d), ("epsilon_d", epsilon_d))
@@ -618,7 +627,7 @@ def dnv_f101_psf(
     else:
         p_corr = gamma_m * intact * (1.0 - factored_depth) / (1.0 - factored_depth / Q)
         p_corr = max(p_corr, 0.0)
-    p_cap = _capacity(t, f_u, D, d, L)  # un-factored mean capacity, for reference
+    p_cap = _capacity(t, f_u, D, d, L, Q)  # un-factored mean capacity, for reference
     applicability = merge(
         flagged(
             DNV_F101_FACTORED_DEPTH_FLAG,
@@ -686,7 +695,8 @@ def dnv_f101_psf(
 def interaction_spacing_limit(D: float, t: float) -> float:
     """DNV-RP-F101 axial interaction limit: defects interact if the gap between
     them is shorter than ``2 * sqrt(D * t)``."""
-    return 2.0 * math.sqrt(D * t)
+    _validate_geometry(D, t)
+    return 2.0 * math.sqrt(float(D) * float(t))
 
 
 def dnv_f101_interacting(
@@ -703,6 +713,7 @@ def dnv_f101_interacting(
     Args:
         defects: list of ``(position_in, length_in, depth_in)`` tuples, where
             ``position_in`` is the axial start coordinate of each defect.
+            Axial intervals may touch but must not overlap.
         usage_factor: deprecated total F alias, as for
             :func:`dnv_f101_single_defect`. Omitted or None uses the legacy
             default F = 0.72 without a deprecation warning; an explicit numeric
@@ -733,12 +744,16 @@ def dnv_f101_interacting(
         raise ValueError("defects must be a non-empty sequence.")
 
     items = []
-    for pos, length, depth in defects:
+    for defect in defects:
+        try:
+            pos, length, depth = defect
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Each defect needs a position, length and depth") from exc
         if not _is_finite_number(pos):
             raise ValueError(f"defect position {pos!r} must be finite.")
         if not _is_finite_number(length) or length < 0:
             raise ValueError(f"defect length {length} must be >= 0.")
-        if not (0.0 <= depth <= t):
+        if not _is_finite_number(depth) or not (0.0 <= depth <= t):
             raise ValueError(f"defect depth {depth} must be in [0, t={t}].")
         items.append((float(pos), float(length), float(depth)))
     # Sort by axial start position.
@@ -747,6 +762,10 @@ def dnv_f101_interacting(
     lengths = np.array([it[1] for it in items], dtype=float)
     depths = np.array([it[2] for it in items], dtype=float)
     ends = starts + lengths
+    # The area sum counts each interval in full. Allow one rounding step
+    # at a shared endpoint (e.g. 0.1 + 0.2 versus 0.3).
+    if np.any(starts[1:] < np.nextafter(ends[:-1], -np.inf)):
+        raise ValueError("Axial defect intervals overlap; supply disjoint intervals.")
     limit = interaction_spacing_limit(D, t)
 
     candidates: List[dict] = []

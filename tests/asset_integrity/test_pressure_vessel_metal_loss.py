@@ -146,3 +146,8 @@ def test_chart_and_manifest_exclude_unqualified_thickness_reference(tmp_path):
         "src/digitalmodel/asset_integrity/pressure_vessel_metal_loss.py",
         "scripts/reporting/build_pressure_vessel_metal_loss.py",
     }
+
+
+def test_missing_shell_case():
+    with pytest.raises(ValueError, match="inputs"):
+        evaluate_shell_loss(None, 4)

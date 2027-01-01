@@ -12,6 +12,7 @@ import argparse
 import csv
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.wind import spread as sp
 from digitalmodel.wind.benchmark_report import _markdown, _style, render
 from digitalmodel.wind.sources import Register, load_register
@@ -91,10 +92,12 @@ def factor_range_table(results: dict[str, sp.SpreadResult]) -> str:
 
 def lookup_rows(reg: Register) -> list[dict[str, object]]:
     q = 0.5 * sp.RHO0 * REFERENCE_SPEED**2 / 1e3
+    reference = sp.lookup_table(reg, speeds=(REFERENCE_SPEED,))
     return [{"code": row.code, "setting": row.setting, "stated_period": row.stated,
              "K_min": row.k_min, "K_max": row.k_max,
-             f"F_min_kN_at_{REFERENCE_SPEED:g}_m_s": row.k_min * q, f"F_max_kN_at_{REFERENCE_SPEED:g}_m_s": row.k_max * q,
-             "models": "; ".join(row.models), "basis": row.note} for row in sp.lookup_table(reg)]
+             f"F_min_kN_at_{REFERENCE_SPEED:g}_m_s": ref.k_min * q,
+             f"F_max_kN_at_{REFERENCE_SPEED:g}_m_s": ref.k_max * q,
+             "models": "; ".join(row.models), "basis": row.note} for row, ref in zip(sp.lookup_table(reg), reference, strict=True)]
 
 
 def expanded_lookup_rows(reg: Register) -> list[dict[str, object]]:
@@ -208,23 +211,45 @@ def run_rows(result: sp.SpreadResult) -> list[dict[str, object]]:
              **{s.replace(" ", "_"): r.multipliers[s] for s in sp.STEPS}} for r in result.runs]
 
 
+def destinations(spread_page: Path, lookup_page: Path, keys) -> list[Path]:
+    """Both pages, then the run CSV and figure of each structure key, then the lookup CSV."""
+    spread_page, lookup_page = Path(spread_page), Path(lookup_page)
+    paths = [spread_page, lookup_page]
+    for key in keys:
+        target = spread_page.parent / FIGURES / f"spread-{key.replace('_', '-')}"
+        paths += [target.with_suffix(".csv"), target.with_suffix(".png")]
+    return [*paths, lookup_page.parent / LOOKUP_CSV]
+
+
 def write(spread_page: Path = SPREAD_PAGE, lookup_page: Path = LOOKUP_PAGE) -> None:
+    """Rewrite both pages and write the CSV files and figures (issue #2315).
+
+    ``spread_page`` and ``lookup_page`` are paths (``str`` or ``os.PathLike``) of
+    existing pages. Before any file is written or the figure folder is made, every
+    destination is compared with every other one by resolved, case-folded name and,
+    for existing files, by identity (``validate_output_paths``); a collision raises
+    ``ValueError``. Both pages are also rendered before either is written, so a page
+    with a missing block leaves both unchanged.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    spread_page, lookup_page = Path(spread_page), Path(lookup_page)
     reg = load_register()
-    spread_page.write_text(render(spread_page.read_text(encoding="utf-8"), spread_blocks(reg)), encoding="utf-8")
-    lookup_page.write_text(render(lookup_page.read_text(encoding="utf-8"), lookup_blocks(reg)), encoding="utf-8")
-    folder = spread_page.parent / FIGURES
-    folder.mkdir(exist_ok=True)
-    for key, result in sp.run_all(reg).items():
-        target = folder / f"spread-{key.replace('_', '-')}"
-        _write_csv(target.with_suffix(".csv"), run_rows(result))
-        spread_figure(plt, result, target.with_suffix(".png"))
-    _write_csv(lookup_page.parent / LOOKUP_CSV, expanded_lookup_rows(reg))
-
+    results = sp.run_all(reg)
+    paths = destinations(spread_page, lookup_page, results)
+    validate_output_paths(*paths)
+    spread_text = render(spread_page.read_text(encoding="utf-8"), spread_blocks(reg))
+    lookup_text = render(lookup_page.read_text(encoding="utf-8"), lookup_blocks(reg))
+    spread_page.write_text(spread_text, encoding="utf-8")
+    lookup_page.write_text(lookup_text, encoding="utf-8")
+    (spread_page.parent / FIGURES).mkdir(exist_ok=True)
+    for k, result in enumerate(results.values()):
+        _write_csv(paths[2 + 2 * k], run_rows(result))
+        spread_figure(plt, result, paths[3 + 2 * k])
+    _write_csv(paths[-1], expanded_lookup_rows(reg))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])

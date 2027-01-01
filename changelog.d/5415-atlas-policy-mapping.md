@@ -1,0 +1,1 @@
+- Atlas queries reject explicit non-mapping policies, including false, zero, null, an empty string and an empty list (#5415).

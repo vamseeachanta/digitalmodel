@@ -1,0 +1,1 @@
+- Seasonal and directional Hs-Tp fits validate all complete pairs. Directional fits reject invalid directions and duplicate hours. NDBC MWD refers to waves at the dominant period (#7287).

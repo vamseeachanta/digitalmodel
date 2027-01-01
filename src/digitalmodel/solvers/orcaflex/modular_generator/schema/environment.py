@@ -4,7 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+
+from digitalmodel.common import validate
 
 
 class Water(BaseModel):
@@ -45,6 +56,71 @@ class SeabedStiffness(BaseModel):
         return 0 if v is None else v
 
 
+NONLINEAR_MODEL = "Nonlinear soil model"
+# OrcaFlex SI units: m, te, kN. NonlinearSoil holds kPa, kPa/m and te/m3.
+_SI_SOIL_UNITS = {"LengthUnits": "m", "MassUnits": "te", "ForceUnits": "kN"}
+
+
+def require_si_soil_units(general: Any) -> None:
+    """Refuse nonlinear soil values in a model whose units are not kN, m, te.
+
+    Accepted domain: ``None`` or an empty mapping (the generator writes SI),
+    ``UnitsSystem: SI``, or ``UnitsSystem: User`` with LengthUnits ``m``,
+    MassUnits ``te`` and ForceUnits ``kN`` all stated. Any other unit system,
+    a missing or non-text unit, or a non-mapping input raises ValueError: no
+    unit conversion is applied, so a value would otherwise be written or read
+    in the wrong units (e.g. kPa read as Pa with ForceUnits N).
+    """
+    if general is None:
+        return
+    if not isinstance(general, dict):
+        raise ValueError("General properties must be a mapping")
+    system = general.get("UnitsSystem", "SI")
+    if system == "SI":
+        return
+    if system != "User":
+        raise ValueError(f"nonlinear_soil requires SI units (kN, m, te); UnitsSystem is {system!r}")
+    for key, unit in _SI_SOIL_UNITS.items():
+        if general.get(key) != unit:
+            raise ValueError(
+                f"nonlinear_soil requires {key} {unit!r}; the model has {general.get(key)!r} "
+                "and no unit conversion is applied"
+            )
+
+
+class NonlinearSoil(BaseModel):
+    """OrcaFlex 11.6b SI keys from docs/domains/orcaflex/risers/production/scr.yml,
+    Environment, lines 156-167. Assumed SI mapping of Randolph and Quiggin
+    (2009), OMAE2009-79259, Eqs (1)-(15). No solver defaults inferred.
+    """
+
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+    su_mudline_kpa: float = Field(ge=0, serialization_alias="SoilShearStrengthAtMudline")
+    su_gradient_kpa_per_m: float = Field(ge=0, serialization_alias="SoilShearStrengthGradient")
+    density_te_m3: float = Field(gt=0, serialization_alias="SoilDensity")
+    a: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParama")
+    b: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParamb")
+    f_b: float = Field(ge=0, serialization_alias="SoilBuoyancyFactor")
+    k_max: float = Field(gt=0, serialization_alias="SoilNormalisedMaximumStiffness")
+    f_suc: float = Field(ge=0, le=1, serialization_alias="SoilSuctionResistanceRatio")
+    lambda_suc: float = Field(gt=0, serialization_alias="SoilNormalisedSuctionDecayDistance")
+    lambda_rep: float = Field(ge=0, serialization_alias="SoilRepenetrationOffsetAfterUplift")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _scalar(cls, value: Any) -> float:
+        try:
+            return validate.finite("nonlinear soil parameter", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_validator(mode="after")
+    def _strength(self) -> NonlinearSoil:
+        if self.su_mudline_kpa == self.su_gradient_kpa_per_m == 0:
+            raise ValueError("nonlinear soil shear strength cannot be identically zero")
+        return self
+
+
 class Seabed(BaseModel):
     """
     Seabed properties including slope and soil characteristics.
@@ -59,10 +135,35 @@ class Seabed(BaseModel):
 
     slope: float = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
     stiffness: SeabedStiffness = Field(..., description="Soil stiffness parameters")
+    nonlinear_soil: NonlinearSoil | None = Field(
+        default=None, description="Nonlinear soil model (None: elastic seabed)",
+    )
     friction_coefficient: float | None = Field(
         default=None, ge=0, le=1.5,
         description="Pipeline seabed lateral friction (None: line-type default 0.5)",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nonlinear_inputs(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "nonlinear_soil" in data:
+            if data["nonlinear_soil"] is None:
+                # An elastic seabed's own dump; pydantic < 2.12 writes the key.
+                return {k: v for k, v in data.items() if k != "nonlinear_soil"}
+            stiffness = data.get("stiffness")
+            if isinstance(stiffness, SeabedStiffness):
+                stiffness = stiffness.model_dump(exclude_unset=True)
+            if not isinstance(stiffness, dict) or "shear" not in stiffness:
+                raise ValueError("nonlinear_soil requires explicit shear stiffness")
+            for key, value in (("shear", stiffness["shear"]), ("normal", stiffness.get("normal", 0)),
+                               ("slope", data.get("slope", 0))):
+                try:
+                    validate.finite(key, value)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            if stiffness.get("normal", 0) != 0:
+                raise ValueError("elastic normal stiffness conflicts with nonlinear_soil")
+        return data
 
     @field_validator("slope", mode="before")
     @classmethod
@@ -70,6 +171,19 @@ class Seabed(BaseModel):
         """Treat YAML null (~) as 0 for slope."""
         return 0 if v is None else v
 
+    @model_serializer(mode="wrap")
+    def _omit_elastic_soil(self, handler: SerializerFunctionWrapHandler) -> Any:
+        """Leave nonlinear_soil out of an elastic seabed's dump, as before the field existed."""
+        data = handler(self)
+        if isinstance(data, dict) and self.nonlinear_soil is None:
+            data.pop("nonlinear_soil", None)
+        return data
+
+
+# Serialization context that keeps an unset JONSWAP gamma in a dump; the
+# campaign override helper reads paths from this full shape.
+KEEP_UNSET_GAMMA_KEY = "keep_unset_wave_gamma"
+KEEP_UNSET_GAMMA = {KEEP_UNSET_GAMMA_KEY: True}
 
 # Spec and OrcaFlex spellings of the wave types the generator writes.
 WAVE_TYPE_MAP = {
@@ -160,6 +274,35 @@ class WaveTrain(BaseModel):
     gamma: float = Field(
         default=3.3, gt=1, le=7, description="JONSWAP gamma (typically 1-7)"
     )
+
+    @field_validator("gamma", mode="before")
+    @classmethod
+    def _gamma_scalar(cls, value: Any) -> float:
+        """Accept a real gamma in (1, 7]; refuse text, bool, time and complex values."""
+        try:
+            return validate.in_range("gamma", value, 1, 7, low_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_serializer(mode="wrap")
+    def _preserve_gamma_override(
+        self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
+    ) -> Any:
+        """Keep the default from overriding a raw JONSWAP gamma after reload.
+
+        A dump with ``context=KEEP_UNSET_GAMMA`` keeps the unset gamma, so
+        dotted-path campaign overrides can still find ``trains.N.gamma``.
+        """
+        data = handler(self)
+        context = info.context if isinstance(info.context, dict) else {}
+        if (
+            isinstance(data, dict)
+            and not context.get(KEEP_UNSET_GAMMA_KEY)
+            and native_wave_type(self.type) == "JONSWAP"
+            and "gamma" not in self.model_fields_set
+        ):
+            data.pop("gamma", None)
+        return data
 
     @property
     def is_spectral(self) -> bool:

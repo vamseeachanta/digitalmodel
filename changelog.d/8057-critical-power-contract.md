@@ -1,0 +1,1 @@
+- MCP contract row for critical_power_capacity_screen, the Deckhand port of the critical power capacity screen (#8057).

@@ -3,7 +3,7 @@
 <rect width="100%" height="100%" fill="#fbfcfd"/>
 <style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
 <text class="t" x="15" y="26">One hour of the same storm: what each averaging period means (m/s at 10 m)</text>
-<text x="15.0" y="46.0" class="s">Synthetic record: NPD (Froya) spectrum about the hourly mean, seed 0, 0.5 s steps. Simulated, not measured.</text>
+<text x="15.0" y="46.0" class="s">Synthetic record from the NPD (Froya) spectrum about the hourly mean, 0.5 s steps.</text>
 <line x1="70.0" x2="960.0" y1="300.0" y2="300.0" stroke="#d9dee5" stroke-width="1.0"/>
 <text x="62.0" y="304.0" class="s" text-anchor="end">10</text>
 <line x1="70.0" x2="960.0" y1="258.9" y2="258.9" stroke="#d9dee5" stroke-width="1.0"/>

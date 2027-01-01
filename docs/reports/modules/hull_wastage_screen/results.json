@@ -161,6 +161,15 @@
       "status": "ACCEPT"
     },
     "accept_local_status": "ACCEPT",
+    "consumed_section": {
+      "consumed_members": [
+        "bottom",
+        "deck",
+        "web"
+      ],
+      "reason": "Section contains a fully consumed member",
+      "status": "RENEW"
+    },
     "full_depth_web_refusal": "deck zone must match geometry above or crossing the 0.9D line",
     "incomplete_section": {
       "reason": "Contributing section completeness must be confirmed",
@@ -417,7 +426,7 @@
       "flange_thickness_mm": 0.0,
       "gamma_m": 1.15,
       "governing_mode": "column",
-      "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
+      "limitation": "Assumed DNV-RP-C201 (2010) Sec. 7.7.1 mapping for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
       "plate_utilization": 0.6380844420386732,
       "remaining_thickness_mm": 8.8,
       "section_area_mm2": 8360.0,
@@ -444,7 +453,7 @@
       "flange_thickness_mm": 0.0,
       "gamma_m": 1.15,
       "governing_mode": "column",
-      "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
+      "limitation": "Assumed DNV-RP-C201 (2010) Sec. 7.7.1 mapping for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
       "plate_utilization": 1.1485519956696117,
       "remaining_thickness_mm": 8.8,
       "section_area_mm2": 8360.0,
@@ -568,7 +577,16 @@
     }
   },
   "workflow": {
+    "bad_date_refusal": "issue date must be an ISO date string, YYYY-MM-DD",
+    "bad_date_wrote_files": false,
     "both_inputs_refusal": "Supply either elements or elements_csv, never both",
+    "configured_issue": {
+      "date": "2026-12-25",
+      "note": "Re-issue with a configured revision.",
+      "revision": "G"
+    },
+    "configured_row": true,
+    "configured_runs_identical": true,
     "element_status": "ACCEPT",
     "escaped_id": {
       "escaped": true,
