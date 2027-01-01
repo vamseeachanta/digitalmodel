@@ -76,7 +76,8 @@ def test_citation_record_and_numpy_integers():
     assert record["standard_designation"] == "DNV-OS-H101"
     assert record["standard_edition"] == "October 2011"
     assert record["dependencies"] == {"planned_operation_period_h": 24.0,
-                                      "design_hs_m": 4.0, "forecast_level": "B"}
+                                      "design_hs_m": 4.0, "forecast_level": "B",
+                                      "monitoring": False}
     assert type(record["dependencies"]["planned_operation_period_h"]) is float
 
 
@@ -114,3 +115,96 @@ def test_long_operation_halted_under_b506_uses_b703_period():
     assert "unrestricted" not in doc
     assert "B506" in doc and "B703" in doc
     assert "above 72 h is outside these tables" in doc
+
+
+# Monitoring, B709/B710 with D300 (#6760 item 3). Values from the public
+# October 2011 PDF: Table 4-4 rows 4/12/24 h are 0.9 0.95 1.0 1.0,
+# 0.72 0.84 0.87 0.88 and 0.66 0.77 0.80 0.82; Table 4-5 rows are
+# 0.9 0.95 1.0 1.0, 0.78 0.91 0.95 0.96 and 0.72 0.84 0.87 0.90.
+@pytest.mark.parametrize("level, period, hs, expected, table", [
+    ("C", 4, 1.0, 0.9, "Table 4-4"), ("B", 0.5, 6.0, 1.0, "Table 4-4"),
+    ("C", 12, 1.0, 0.72, "Table 4-4"), ("B", 12, 6.0, 0.88, "Table 4-4"),
+    ("C", 24, 2.0, 0.77, "Table 4-4"), ("C", 24, 10.0, 0.82, "Table 4-4"),
+    ("A", 4, 2.0, 0.95, "Table 4-5"), ("A", 12, 4.0, 0.95, "Table 4-5"),
+    ("A", 24, 6.0, 0.90, "Table 4-5"), ("A", 24, 1.0, 0.72, "Table 4-5"),
+])
+def test_monitoring_table_values(level, period, hs, expected, table):
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    record = wave_alpha_factor(period, hs, level, monitoring=True)
+    assert record["value"] == pytest.approx(expected, rel=0, abs=1e-12)
+    assert record["alpha_table"] == table
+    assert record["dependencies"]["monitoring"] is True
+    assert "D300" in record["alpha_clause"]
+
+
+@pytest.mark.parametrize("period, hs, expected", [
+    (4 + 1e-6, 2.0, 0.84),          # steps past the 4 h row to the 12 h row
+    (3.0, 3.0, 0.975),              # (0.95 + 1.0) / 2
+    (0.1 * 40, 1.5, 0.925),         # 4 h built from 0.1 steps stays on the 4 h row
+    (12, 1.5, 0.78),                # (0.72 + 0.84) / 2
+    (Decimal("4.000000000000001"), 2.0, 0.84),
+])
+def test_monitoring_rows_and_interpolation_by_hand(period, hs, expected):
+    assert _alpha(period, hs, "C", monitoring=True) == pytest.approx(expected, rel=0, abs=1e-12)
+
+
+@pytest.mark.parametrize("level, table, expected", [
+    ("C", "Table 4-1", 0.73), ("B", "Table 4-2", 0.77), ("A", "Table 4-3", 0.80)])
+def test_monitoring_above_24_hours_uses_the_forecast_table(level, table, expected):
+    """Table 4-4/4-5, T_POP > 24 h: according to Table 4-1, 4-2 or 4-3."""
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    record = wave_alpha_factor(24.000001, 4.0, level, monitoring=True)
+    assert record["value"] == pytest.approx(expected, rel=0, abs=1e-12)
+    assert record["alpha_table"] == table
+    assert record == {**wave_alpha_factor(24.000001, 4.0, level),
+                      "alpha_clause": record["alpha_clause"],
+                      "dependencies": {**record["dependencies"], "monitoring": True}}
+
+
+def test_monitoring_never_lowers_alpha_and_falls_with_period():
+    periods, heights = (2, 4, 8, 12, 18, 24, 30, 48, 72), (1.0, 1.7, 3.0, 5.5, 8.0)
+    for level in "ABC":
+        on = np.array([[_alpha(p, h, level, monitoring=True) for h in heights] for p in periods])
+        off = np.array([[_alpha(p, h, level) for h in heights] for p in periods])
+        assert (on >= off).all()
+        assert (np.diff(on, axis=0) <= 0).all() and (np.diff(on, axis=1) >= 0).all()
+
+
+def test_monitoring_default_is_off_and_recorded():
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    record = wave_alpha_factor(4, 2.0)
+    assert record["value"] == pytest.approx(0.76, rel=0, abs=1e-12)
+    assert record["dependencies"]["monitoring"] is False
+    assert "D300" not in record["alpha_clause"]
+
+
+@pytest.mark.parametrize("bad", [None, 1, 0, np.bool_(True), "True", 1.0, np.ma.masked,
+                                 float("nan"), [True]])
+def test_bad_monitoring_is_refused(bad):
+    with pytest.raises(TypeError, match="monitoring"):
+        _alpha(12, 2.0, "C", monitoring=bad)
+
+
+@pytest.mark.parametrize("period, hs, level, monitoring, expected", [
+    (12 * 0.1 * 10, 2.0, "C", False, 0.76),   # 12.000000000000002 h is on the 12 h row
+    (48 * 0.1 * 10, 2.0, "C", False, 0.68),   # 48.00000000000001 h is on the 48 h row
+    (72 + 1e-14, 2.0, "C", False, 0.63),  # on the 72 h limit, not above it
+    (24 * 0.1 * 10, 2.0, "C", True, 0.77),    # 24.000000000000004 h stays in Table 4-4
+    (12, 1 - 1e-12, "C", False, 0.65),    # on the 1 m limit, not below it
+    (np.float32(12.0), np.float32(2.0), "C", False, 0.76),
+])
+def test_binary_float_on_an_edge_counts_as_on_it(period, hs, level, monitoring, expected):
+    assert _alpha(period, hs, level, monitoring=monitoring) == pytest.approx(expected, rel=0, abs=1e-12)
+
+
+def test_exact_inputs_just_past_an_edge_are_not_snapped():
+    from fractions import Fraction
+
+    assert _alpha(Fraction(12 * 10**15 + 1, 10**15), 2.0) == pytest.approx(0.73, rel=0, abs=1e-12)
+    assert _alpha(Decimal("24.000000001"), 2.0, "C", monitoring=True) == pytest.approx(
+        0.71, rel=0, abs=1e-12)  # above 24 h: Table 4-1, 36 h row, 2 m
+    with pytest.raises(ValueError, match="design_hs_m"):
+        _alpha(12, Fraction(10**15 - 1, 10**15))

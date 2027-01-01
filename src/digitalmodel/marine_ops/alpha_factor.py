@@ -1,13 +1,17 @@
 """Wave alpha factor for weather-restricted marine operations (issue #2769).
 
 Values and clause numbers only, from DNV-OS-H101 "Marine Operations, General",
-October 2011, Sec.4 B700, Tables 4-1 to 4-3 (public PDF, EVIDENCE below).
+October 2011, Sec.4 B700, Tables 4-1 to 4-5 (public PDF, EVIDENCE below).
 DNV-ST-N001 has since replaced that standard; its tables were not checked
 here, so any match with the current edition is assumed, not verified.
 
 The forecast criterion is OP_WF = alpha * OP_LIM (B701). B702 makes the
 planned operation period T_POP the minimum time for selecting alpha.
 """
+
+import math
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 
@@ -38,9 +42,27 @@ _TABLES = {
                         (0.68, 0.78, 0.80, 0.84), (0.66, 0.75, 0.78, 0.81),
                         (0.61, 0.69, 0.75, 0.79))),
 }
+# B709/B710: forecasts calibrated by monitoring as D300 requires. Rows
+# T_POP <= 4, 12 and 24 h; above 24 h the forecast level's table applies.
+_MONITORED_TPOP_H = (4.0, 12.0, 24.0)
+_TABLE_4_4 = ("Table 4-4", ((0.9, 0.95, 1.0, 1.0), (0.72, 0.84, 0.87, 0.88),
+                            (0.66, 0.77, 0.80, 0.82)))
+_MONITORED = {"C": _TABLE_4_4, "B": _TABLE_4_4,
+              "A": ("Table 4-5", ((0.9, 0.95, 1.0, 1.0), (0.78, 0.91, 0.95, 0.96),
+                                  (0.72, 0.84, 0.87, 0.90)))}
+_BOUNDS_H = _TPOP_H + _MONITORED_TPOP_H
+_EXACT = (Decimal, Fraction)  # compared exactly, never snapped
 
 
-def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C"):
+def _on_edge(value, supplied, edges):
+    """Snap a binary float within rel 1e-9 of an edge onto it; Decimal, Fraction exact."""
+    if isinstance(supplied, _EXACT):
+        return value
+    return next((e for e in edges if math.isclose(value, e, rel_tol=1e-9)), value)
+
+
+def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C", *,
+                      monitoring=False):
     """Return the tabulated wave alpha factor with its citation record.
 
     Accepted domain: ``planned_operation_period_h`` (T_POP) a real number in
@@ -57,29 +79,42 @@ def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C
 
     T_POP selects the first row whose bound is at least T_POP (no interpolation
     between rows). Hs interpolates linearly between the 1, 2, 4 and 6 m columns,
-    and Hs above 6 m takes the 6 m column. The monitoring Tables 4-4 and 4-5
-    are not implemented.
+    and Hs above 6 m takes the 6 m column. A binary float within rel 1e-9 of a
+    row bound or limit counts as on it; Decimal and Fraction are compared exactly.
+
+    ``monitoring`` is True or False (no other type). True asserts forecasts
+    calibrated by monitoring as D300 requires: T_POP up to 24 h then uses
+    Table 4-4 (B709; levels B and C) or Table 4-5 (B710; level A), rows 4, 12
+    and 24 h; above 24 h the level's Table 4-1, 4-2 or 4-3 applies.
     """
     period = _v.positive("planned_operation_period_h", planned_operation_period_h)
+    period = _on_edge(period, planned_operation_period_h, _BOUNDS_H)
     # A higher-precision input can round down onto a row bound. Keep the
     # recorded float on the same side of that bound as the supplied period.
-    if period in _TPOP_H and planned_operation_period_h > int(period):
+    if (isinstance(planned_operation_period_h, _EXACT) and period in _BOUNDS_H
+            and planned_operation_period_h > int(period)):
         period = float(np.nextafter(period, np.inf))
     if period > _TPOP_H[-1]:
         raise ValueError(f"planned_operation_period_h exceeds 72 h, got {planned_operation_period_h!r}")
-    hs = _v.finite("design_hs_m", design_hs_m)
-    if design_hs_m < int(_HS_M[0]):
+    hs = _on_edge(_v.finite("design_hs_m", design_hs_m), design_hs_m, _HS_M)
+    if hs < _HS_M[0] or (isinstance(design_hs_m, _EXACT) and design_hs_m < int(_HS_M[0])):
         raise ValueError(f"design_hs_m must be at least 1 m (Table 4-1 Note 3), got {design_hs_m!r}")
     if not isinstance(forecast_level, str):
         raise TypeError(f"forecast_level must be 'A', 'B' or 'C', got {forecast_level!r}")
     if forecast_level not in _TABLES:
         raise ValueError(f"forecast_level must be 'A', 'B' or 'C', got {forecast_level!r}")
-    table, rows = _TABLES[forecast_level]
-    row = rows[next(i for i, bound in enumerate(_TPOP_H) if period <= bound)]
+    if type(monitoring) is not bool:
+        raise TypeError(f"monitoring must be True or False, got {monitoring!r}")
+    monitored = monitoring and period <= _MONITORED_TPOP_H[-1]
+    table, rows = (_MONITORED if monitored else _TABLES)[forecast_level]
+    bounds = _MONITORED_TPOP_H if monitored else _TPOP_H
+    row = rows[next(i for i, bound in enumerate(bounds) if period <= bound)]
+    clause = EVIDENCE["alpha_clause"] + (", B709, B710, D300" if monitoring else "")
     return {
+        **EVIDENCE,
         "value": float(np.interp(hs, _HS_M, row)),
         "alpha_table": table,
+        "alpha_clause": clause,
         "dependencies": {"planned_operation_period_h": period, "design_hs_m": hs,
-                         "forecast_level": str(forecast_level)},
-        **EVIDENCE,
+                         "forecast_level": str(forecast_level), "monitoring": monitoring},
     }

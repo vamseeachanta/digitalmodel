@@ -124,8 +124,12 @@ with T_POP from B703: forecast interval plus the time to reach the halted
 condition defined there. Design Hs of at least 1 m interpolates linearly between the 1,
 2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
 more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
-meteorologist at site) Table 4-3. The monitoring Tables 4-4 and 4-5 are not
-implemented. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
+meteorologist at site) Table 4-3. With `monitoring=True` (the caller asserts
+forecasts calibrated by monitoring as D300 requires) a T_POP up to 24 h uses
+Table 4-4 (B709; levels B and C) or Table 4-5 (B710; level A), rows 4, 12 and
+24 h; above 24 h the level's table applies. The envelope does not yet pass
+`monitoring`. A binary float within rel 1e-9 of a row bound or limit counts as
+on it. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
 values was not checked, so that match is assumed.
 
 `operation_envelope` and `envelope_for_operations` call this selector when

@@ -54,7 +54,8 @@ def test_selection_record_reaches_alpha_source_and_qualification():
     assert source["catalogue_value"] == 0.85
     assert source["table_reference"] == "Table 4-2"
     assert source["dependencies"] == {"planned_operation_period_h": 36.0,
-                                      "design_hs_m": 4.0, "forecast_level": "B"}
+                                      "design_hs_m": 4.0, "forecast_level": "B",
+                                      "monitoring": False}
     assert source["current_edition_status"] == "DNV-ST-N001 not checked; assumed"
     assert data["alpha"] == source["value"]
     qualification = data["citation_sidecar"]["qualification"]

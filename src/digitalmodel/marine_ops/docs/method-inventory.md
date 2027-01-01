@@ -30,6 +30,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 20 | 2026-12-27 | Add `alpha_factor.py` (wave alpha factor table selection, #2769); correct the stated total to 25 files and 163 definitions. |
 | 21 | 2026-12-30 | Add the `operation_envelope.py` helpers `_select_alpha`, `_alpha_source` and `_qualification` (the envelope calls the DNV-OS-H101 alpha selector, #6760) and the moved envelope lines; refresh the three `batch_envelope.py` lines that had drifted by one on main; correct the stated total to 166 definitions. |
 | 22 | 2026-12-30 | Refresh definition lines after the marine screening and monitoring corrections. |
+| 23 | 2026-12-31 | Add the `alpha_factor.py` helper `_on_edge` (a float on a row bound counts as on it) and the moved `wave_alpha_factor` line after the monitoring Tables 4-4 and 4-5 (#6760); correct the stated total to 167 definitions. |
 
 ## Evidence and search scope
 
@@ -82,7 +83,7 @@ source comparison. Formal registration of missing families remains open.
 |---|---|
 | `__init__.py` | 0 |
 | `_checks.py` | 5 |
-| `alpha_factor.py` | 1 |
+| `alpha_factor.py` | 2 |
 | `arps.py` | 4 |
 | `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
@@ -106,7 +107,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 25 direct files and 166 explicit definitions.
+Total: 25 direct files and 167 explicit definitions.
 
 ## Direct definitions
 
@@ -120,7 +121,8 @@ is checked against the source AST, including nested local functions and classes.
 | `_checks.py` | `non_negative` | 22 | Input checks | helper | not mapped |
 | `_checks.py` | `fraction` | 29 | Input checks | helper | not mapped |
 | `_checks.py` | `finite_all` | 36 | Input checks | helper | not mapped |
-| `alpha_factor.py` | `wave_alpha_factor` | 43 | alpha factor table selection | independent | not mapped |
+| `alpha_factor.py` | `_on_edge` | 57 | float edge snapping for alpha selection | independent | not mapped |
+| `alpha_factor.py` | `wave_alpha_factor` | 64 | alpha factor table selection | independent | not mapped |
 | `arps.py` | `_check` | 18 | Arps decline equations | helper | not mapped |
 | `arps.py` | `_log_decline` | 26 | Arps decline equations | helper | not mapped |
 | `arps.py` | `arps_rate` | 33 | Arps decline equations | independent | not mapped |
