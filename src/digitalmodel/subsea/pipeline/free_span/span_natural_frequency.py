@@ -85,8 +85,12 @@ def _validate_finite(name: str, value: float, *, minimum: float | None = None,
         if minimum is not None and number < validate.finite("minimum", minimum):
             raise ValueError(f"{name} must be >= {minimum}")
         return number
-    except TypeError as exc:
-        raise ValueError(str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        # Preserve the full domain in the error even when finiteness fails first.
+        bound = " and strictly positive" if strictly_positive else (
+            f" and >= {minimum}" if minimum is not None else ""
+        )
+        raise ValueError(f"{name} must be finite{bound}") from exc
 
 
 def _validate_span_input(inp: PipeSpanInput) -> None:
