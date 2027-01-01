@@ -1,0 +1,1 @@
+- `hydrodynamic_input_sets` in `subsea.on_bottom_stability.stability_cases` takes an optional `reference_height_m` and then gives each set's near-bed current at that height from its cited surface current by the DNV-RP-C205 (October 2010) Sec. 4.1.4.1 tidal power law (alpha 1/7); without it the near-bed current stays not established (#7297).
