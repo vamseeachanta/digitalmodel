@@ -1,35 +1,42 @@
 """DataFrame to Excel export for asset integrity reports."""
 
 import os
+import re
 import shutil
 import tempfile
+from contextlib import contextmanager
 
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
+from digitalmodel.common.validate import in_range
 
 # Excel and XlsxWriter refuse these characters in a worksheet title.
 _FORBIDDEN_TITLE_CHARACTERS = set('[]:*?/\\')
+# XML 1.0, section 2.2. Tab, line feed and carriage return are legal.
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _sheet_title(name):
-    """Return ``name`` if Excel accepts it as a worksheet title.
+    """Require a nonblank, XML-compatible string of 1 to 31 characters.
 
-    Accepted: a str of 1 to 31 characters, not blank, none of ``[]:*?/\\``,
-    neither starting nor ending with an apostrophe. Anything else, including
-    None, booleans, numbers and dates, raises ValueError.
+    Excel reserves History regardless of case and forbids ``[]:*?/\\``
+    and a leading or trailing apostrophe.
     """
     if not isinstance(name, str) or not name.strip():
         raise ValueError("SheetName must be a nonempty string")
+    in_range("SheetName length", len(name), 1, 31)
+    if name.casefold() == "history":
+        raise ValueError("SheetName 'History' is reserved by Excel")
+    if _INVALID_XML.search(name):
+        raise ValueError("SheetName contains an invalid XML character")
     if (
-        len(name) > 31
-        or _FORBIDDEN_TITLE_CHARACTERS.intersection(name)
+        _FORBIDDEN_TITLE_CHARACTERS.intersection(name)
         or name.startswith("'")
         or name.endswith("'")
     ):
         raise ValueError(
-            "SheetName must be at most 31 characters, without []:*?/\\ "
-            "and without a leading or trailing apostrophe"
+            "SheetName cannot contain []:*?/\\ or a leading or trailing apostrophe"
         )
     return name
 
@@ -48,32 +55,44 @@ def _single_sheet(df, data):
     return _sheet_title(data.get('SheetName'))
 
 
-def _write_replacing(path, write, keep_existing):
-    """Run ``write(target)`` on a temporary workbook, then replace ``path``.
+@contextmanager
+def _write_replacing(path, engine):
+    """Yield a binary stream and whether it holds an existing workbook.
 
-    A failure at any step leaves ``path`` as it was and removes the temporary
-    file. A caller-supplied stream is written directly.
+    Accept a local .xlsx path (.xlsm also for openpyxl) or a writable
+    binary stream. Only local files get atomic replacement. Caller-owned
+    streams are written directly and left open.
     """
+    if not isinstance(engine, str) or engine not in ("openpyxl", "xlsxwriter"):
+        raise ValueError("engine must be openpyxl or xlsxwriter")
     if not isinstance(path, (str, os.PathLike)):
-        return write(path)
-    path = os.fspath(path)
-    folder, base = os.path.split(os.path.abspath(path))
-    handle, temporary = tempfile.mkstemp(
-        prefix='.' + base + '.', suffix=os.path.splitext(base)[1], dir=folder
-    )
-    os.close(handle)
-    try:
-        if keep_existing and os.path.exists(path):
-            shutil.copy2(path, temporary)
-        else:
-            mask = os.umask(0)
-            os.umask(mask)
-            os.chmod(temporary, 0o666 & ~mask)
-        write(temporary)
+        if not callable(getattr(path, "write", None)):
+            raise ValueError("FileName must be a path or writable binary stream")
+        yield path, False
+        return
+    path = os.path.realpath(path)
+    folder, base = os.path.split(path)
+    # Passing a stream to pandas bypasses its filename extension check.
+    extensions = (".xlsx", ".xlsm") if engine == "openpyxl" else (".xlsx",)
+    if not base.lower().endswith(extensions):
+        raise ValueError(f"FileName has an invalid extension for {engine}")
+    existing = os.path.exists(path)
+    if existing and not os.access(path, os.W_OK):
+        raise PermissionError("FileName is not writable")
+    append = existing and engine == "openpyxl"
+    with tempfile.TemporaryDirectory(dir=folder) as staging:
+        temporary = os.path.join(staging, base)
+        # Own the handle. A failed pandas save can skip closing it, which
+        # prevents Windows from removing the temporary file.
+        with open(temporary, "w+b") as target:
+            if append:
+                with open(path, "rb") as source:
+                    shutil.copyfileobj(source, target)
+                target.seek(0)
+            yield target, append
+        if existing:
+            shutil.copymode(path, temporary)
         os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
 
 
 def _close_on_error(writer, df, name):
@@ -89,14 +108,14 @@ https://xlsxwriter.readthedocs.io/working_with_pandas.html
 def DataFrame_To_xlsx_xlsxwriter(df, data):
     """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``.
 
+    Accept a DataFrame or Series with at least one non-missing cell and
+    a valid worksheet title. Write to a local .xlsx path or binary stream.
     An existing file is replaced only after the new workbook is complete.
     """
     name = _single_sheet(df, data)
 
-    def write(target):
+    with _write_replacing(data['FileName'], 'xlsxwriter') as (target, _):
         _close_on_error(pd.ExcelWriter(target, engine='xlsxwriter'), df, name)
-
-    _write_replacing(data['FileName'], write, keep_existing=False)
 
 """
 References:
@@ -106,15 +125,14 @@ https://stackoverflow.com/questions/36814050/openpyxl-get-sheet-by-name
 def DataFrame_To_xlsx_openpyxl(df, data):
     """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
-    A new file is created. An existing workbook keeps its other sheets; a
-    sheet of the same name is replaced (#4349). The destination changes only
-    after the updated workbook is complete.
+    Accept a DataFrame or Series with at least one non-missing cell and
+    a valid worksheet title. Write to a local .xlsx or .xlsm path or a
+    binary stream. Existing files keep other sheets and are replaced only
+    after a successful save.
     """
     name = _single_sheet(df, data)
-    path = data['FileName']
-    existing = isinstance(path, (str, os.PathLike)) and os.path.exists(path)
 
-    def write(target):
+    with _write_replacing(data['FileName'], 'openpyxl') as (target, existing):
         if existing:
             writer = pd.ExcelWriter(
                 target, engine='openpyxl', mode='a', if_sheet_exists='replace'
@@ -125,7 +143,6 @@ def DataFrame_To_xlsx_openpyxl(df, data):
         title = next((key for key in writer.sheets if key.lower() == name.lower()), name)
         _close_on_error(writer, df, title)
 
-    _write_replacing(path, write, keep_existing=existing)
 """
 References:
 https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl

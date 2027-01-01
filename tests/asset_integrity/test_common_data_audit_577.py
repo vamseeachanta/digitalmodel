@@ -1,6 +1,8 @@
 """Hand checks for synthetic load, damage and survey records."""
 
 import json
+import os
+import stat
 
 import numpy as np
 import pandas as pd
@@ -179,7 +181,8 @@ def test_empty_survey_cannot_replace_readings(tmp_path, api, engine, table):
 @pytest.mark.parametrize(
     "name",
     ["UT/2026", "UT:A", "UT[1]", "U*T", "UT?", "U\\T", "'UT", "UT'", "U" * 32,
-     True, np.int32(1), np.timedelta64(1, "D"), 1.5],
+     True, np.int32(1), np.timedelta64(1, "D"), 1.5,
+     "History", "history", "hIsToRy", "U\x01T", "U\ufffeT", "U\ud800T"],
 )
 def test_excel_illegal_title_preserves_workbook(tmp_path, api, engine, name):
     path = tmp_path / "survey.xlsx"
@@ -205,19 +208,69 @@ def test_longest_legal_title_and_partial_table_are_written(tmp_path, engine):
     assert list(tmp_path.iterdir()) == [path]
 
 
-def test_writer_failure_after_opening_leaves_workbook(tmp_path, monkeypatch):
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_writer_failure_after_opening_leaves_workbook(tmp_path, monkeypatch, engine):
     # A late failure (here at close) must not reach the destination.
     path = tmp_path / "survey.xlsx"
     before = _populated_survey(path)
 
+    handles = []
+
     def broken_close(self):
+        handles.append(self._handles.handle)
         raise OSError("disk full")
 
-    # XlsxWriter truncates its target when it opens, before the late failure.
-    monkeypatch.setattr(pd.io.excel._xlsxwriter.XlsxWriter, "_save", broken_close)
+    monkeypatch.setattr(pd.io.excel._util.get_writer(engine), "_save", broken_close)
     with pytest.raises(OSError, match="disk full"):
-        writers.DataFrame_To_xlsx_xlsxwriter(
+        getattr(writers, "DataFrame_To_xlsx_" + engine)(
             pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="UT")
         )
+    # Windows cannot unlink a workbook while the failed writer still holds it.
+    assert handles[0].closed
     assert path.read_bytes() == before
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes and symlinks")
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_replacement_keeps_link_and_workbook_permissions(tmp_path, engine):
+    path = tmp_path / "survey.xlsx"
+    _populated_survey(path)
+    path.chmod(0o600)
+    link = tmp_path / "latest.xlsx"
+    link.symlink_to(path.name)
+    getattr(writers, "DataFrame_To_xlsx_" + engine)(
+        pd.DataFrame({"kN": [20]}), dict(FileName=link, SheetName="UT")
+    )
+    assert link.is_symlink()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert pd.read_excel(path)["kN"].tolist() == [20]
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_stream_staging_does_not_bypass_workbook_extension(tmp_path, engine):
+    path = tmp_path / "survey.txt"
+    path.write_bytes(b"original survey")
+    with pytest.raises(ValueError, match="extension"):
+        getattr(writers, "DataFrame_To_xlsx_" + engine)(
+            pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="UT")
+        )
+    assert path.read_bytes() == b"original survey"
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_read_only_workbook_is_not_replaced(tmp_path, engine):
+    path = tmp_path / "survey.xlsx"
+    before = _populated_survey(path)
+    path.chmod(stat.S_IREAD)
+    try:
+        if os.access(path, os.W_OK):
+            pytest.skip("current user can write read-only files")
+        with pytest.raises(PermissionError):
+            getattr(writers, "DataFrame_To_xlsx_" + engine)(
+                pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="UT")
+            )
+        assert path.read_bytes() == before
+        assert list(tmp_path.iterdir()) == [path]
+    finally:
+        path.chmod(stat.S_IREAD | stat.S_IWRITE)
