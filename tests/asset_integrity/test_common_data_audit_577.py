@@ -5,6 +5,7 @@ import os
 import stat
 from contextlib import nullcontext
 from io import BytesIO, StringIO
+from tempfile import NamedTemporaryFile, SpooledTemporaryFile
 from zipfile import ZipFile
 
 import numpy as np
@@ -325,6 +326,49 @@ def test_empty_stream_keeps_partial_readings(tmp_path, engine, memory):
         )
         back = pd.read_excel(stream, sheet_name="UT", index_col=0)
         pd.testing.assert_frame_equal(back, frame, check_dtype=False)
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize(
+    "factory, rollover",
+    [
+        (NamedTemporaryFile, False),
+        (SpooledTemporaryFile, False),
+        (SpooledTemporaryFile, True),
+    ],
+    ids=["named", "spooled", "rolled"],
+)
+def test_temporary_stream_round_trip(api, engine, factory, rollover):
+    frame = pd.DataFrame({"kN": [np.int32(20)], "missing": [np.nan]})
+    write = getattr(api, "DataFrame_To_xlsx_" + engine)
+    with factory(mode="w+b", suffix=".xlsx") as stream:
+        if rollover:
+            stream.rollover()
+        destination = dict(FileName=stream, SheetName="UT")
+        write(frame, destination)
+        assert not stream.closed
+        back = pd.read_excel(stream, sheet_name="UT", index_col=0)
+        pd.testing.assert_frame_equal(back, frame, check_dtype=False)
+
+        stream.seek(0)
+        before = stream.read()
+        stream.seek(0)
+        with pytest.raises(ValueError, match="empty stream"):
+            write(frame, destination)
+        assert stream.tell() == 0
+        assert stream.read() == before
+
+
+@pytest.mark.parametrize("factory", [NamedTemporaryFile, SpooledTemporaryFile])
+def test_temporary_text_stream_rejected(factory):
+    with factory(mode="w+", suffix=".xlsx") as stream:
+        with pytest.raises(ValueError, match="binary"):
+            writers.DataFrame_To_xlsx_openpyxl(
+                pd.Series([20]), dict(FileName=stream, SheetName="UT")
+            )
+        assert stream.tell() == 0
+        assert stream.read() == ""
 
 
 @pytest.mark.parametrize("api", [writers, SaveData()])

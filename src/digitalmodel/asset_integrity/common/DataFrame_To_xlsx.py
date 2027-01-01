@@ -6,7 +6,6 @@ import shutil
 import tempfile
 from collections.abc import Mapping
 from contextlib import contextmanager
-from io import BufferedIOBase, RawIOBase
 
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
@@ -65,24 +64,28 @@ def _write_replacing(path, engine):
     """Stage a local .xlsx for openpyxl or xlsxwriter, or yield an empty stream.
 
     Caller-owned binary streams must be writable, seekable and at offset
-    zero. They stay open and are written directly. Only paths get atomic
-    replacement. Neither engine writes macro-enabled workbooks here.
+    zero. A filename, when present, must end in .xlsx. Streams stay open
+    and are written directly. Only paths get atomic replacement.
     """
     if not isinstance(engine, str) or engine not in ("openpyxl", "xlsxwriter"):
         raise ValueError("engine must be openpyxl or xlsxwriter")
-    is_stream = isinstance(path, (BufferedIOBase, RawIOBase))
+    is_stream = all(
+        callable(getattr(path, method, None))
+        for method in ("write", "writable", "seekable", "tell", "seek")
+    )
     if not is_stream and not isinstance(path, (str, os.PathLike)):
         raise ValueError("FileName must be a local .xlsx path or empty binary stream")
     # pandas cannot check the extension when it receives an open handle.
     filename = getattr(path, "name", None) if is_stream else os.fspath(path)
-    if filename is not None:
+    # A spooled file rolled to disk can have a descriptor instead of a filename.
+    if filename is not None and type(filename) is not int:
         if not isinstance(filename, str) or not filename.lower().endswith(".xlsx"):
             raise ValueError("FileName must have the .xlsx extension")
         filename = os.path.realpath(filename)
         if not filename.lower().endswith(".xlsx"):
             raise ValueError("FileName target must have the .xlsx extension")
     if is_stream:
-        if path.closed or not path.writable() or not path.seekable():
+        if getattr(path, "closed", False) or not path.writable() or not path.seekable():
             raise ValueError("FileName stream must be writable and seekable")
         # A populated ZIP can start at offset zero. Check its full size
         # and restore the cursor before rejecting it.
@@ -90,6 +93,11 @@ def _write_replacing(path, engine):
         size = path.seek(0, os.SEEK_END)
         path.seek(0)
         in_range("FileName stream size (empty stream required)", size, 0, 0)
+        # Test byte support only after ruling out a populated stream.
+        try:
+            path.write(b"")
+        except TypeError as exc:
+            raise ValueError("FileName stream must be binary") from exc
         yield path, False
         return
     path = filename
