@@ -108,6 +108,8 @@ class Provenance(ReportDataModel):
                 "mandatory (#1019: a report is a view over a source, not a "
                 "copy). Declare at least one DataSource."
             )
+        if any(not source.identifier.strip() for source in self.sources):
+            raise ProvenanceError("Each source requires a nonblank identifier.")
         if not self.code_edition or not self.code_edition.strip():
             raise ProvenanceError("Report provenance requires code_edition.")
         if not self.validated_path:
