@@ -17391,7 +17391,7 @@
         "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
         "src/digitalmodel/parametric/generate.py": "7ba5366d1072a69d85161d89f13151f4cac6b311e1ecaa023704746454fa3b0f",
         "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
-        "src/digitalmodel/geotechnical/mudmat.py": "a20f3eb637c8da73bb9fcb3d786b5fdf130f17f658b255d71bff1d5aeef6ef35",
+        "src/digitalmodel/geotechnical/mudmat.py": "0cdd5a5ee42ae05ec450f2f63e2c0c844e8a1c63dd86bb85b2b83b8f37814edf",
         "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
       },
       "artifacts": {
