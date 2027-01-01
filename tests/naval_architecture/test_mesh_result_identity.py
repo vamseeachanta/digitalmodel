@@ -167,3 +167,31 @@ def test_result_with_array_convention_compares_and_copies():
                                    {"axis": np.array([0.0, 1.0, 0.0])})
     assert r != HydrostaticsResult({"V": Quantity(2.0, "m^3", "computed", "h")}, "h",
                                    {"axis": np.array([1.0, 0.0, 0.0])})
+
+
+def _nested(axis=None, inner_hash="h", inner_key="axis", reference_as_dict=False):
+    """A result whose conventions hold another result (review round 3)."""
+    q = {"V": Quantity(120.0, "m^3", "computed", "h")}  # 20 * 4 * 1.5 = 120 m^3
+    axis = np.array([2.0]) if axis is None else axis
+    ref = HydrostaticsResult(q, inner_hash, {inner_key: axis})
+    return HydrostaticsResult(q, "h", {"reference": dict(ref) if reference_as_dict else ref})
+
+
+@pytest.mark.parametrize("other", [
+    _nested(np.ma.array([2.0], mask=True)),     # nested measurement mask
+    _nested(inner_hash="other"),                # nested input hash
+    _nested(np.array([3.0])),                   # nested convention value
+    _nested(inner_key="origin"),                # nested convention key
+    _nested(reference_as_dict=True),            # a plain mapping is not a result
+])
+def test_nested_result_compares_its_own_hash_and_conventions(other):
+    a = _nested()
+    assert a != other and other != a
+    assert not (a == other) and not (other == a)
+
+
+@pytest.mark.parametrize("roundtrip", ROUNDTRIPS)
+def test_nested_result_equals_its_copy(roundtrip):
+    masked = _nested(np.ma.array([2.0], mask=True))
+    assert roundtrip(_nested()) == _nested()
+    assert roundtrip(masked) == masked

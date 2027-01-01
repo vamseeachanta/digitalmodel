@@ -73,6 +73,9 @@ containers or result conventions retain their masks. Equality checks dtype,
 shape and mask before comparing all stored values, including those under
 matching masks. An unmasked array matches an otherwise identical array
 with an all-false mask. A missing entry cannot match a recorded value.
+A `HydrostaticsResult` nested in conventions compares by its own equality:
+its quantities, input hash and conventions, including their masks. A plain
+mapping of the same quantities does not match it.
 
 For quantity values, equality checks recorded measurements with
 `digitalmodel.common.validate.finite` and `finite_values`. Invalid readings,

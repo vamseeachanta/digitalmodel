@@ -20,7 +20,9 @@ def _same(a, b, *, measurement: bool = False) -> bool:
 
     A measurement is a finite real scalar or array. Invalid measurements
     compare unequal. None, dates and times represent metadata. Nested arrays
-    must match in dtype, shape, mask and exact stored values.
+    must match in dtype, shape, mask and exact stored values. A nested
+    HydrostaticsResult compares by its own equality (quantities, input hash
+    and conventions), never as a plain mapping of quantities.
     """
     if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
         if not isinstance(a, np.ndarray) or not isinstance(b, np.ndarray):
@@ -43,6 +45,9 @@ def _same(a, b, *, measurement: bool = False) -> bool:
     if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
         return (type(a) is type(b) and len(a) == len(b)
                 and all(_same(x, y, measurement=measurement) for x, y in zip(a, b)))
+    if isinstance(a, HydrostaticsResult) or isinstance(b, HydrostaticsResult):
+        # Its mapping view lists quantities only; use its own full comparison.
+        return a.__class__ is b.__class__ and a == b
     if isinstance(a, Mapping) or isinstance(b, Mapping):
         return (isinstance(a, Mapping) and isinstance(b, Mapping) and a.keys() == b.keys()
                 and all(_same(a[k], b[k], measurement=measurement) for k in a))
