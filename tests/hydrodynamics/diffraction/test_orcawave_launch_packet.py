@@ -46,7 +46,11 @@ def _runner(spec_path, out, exe, packet=None, use_api=False):
 
 def _execute(runner):
     ok = MagicMock(returncode=0, stdout="", stderr="")
-    with patch("subprocess.run", return_value=ok) as run:
+    def calculate(cmd, **kwargs):
+        Path(cmd[1]).with_suffix(".owr").write_bytes(b"results")
+        return ok
+
+    with patch("subprocess.run", side_effect=calculate) as run:
         return runner.execute(), run
 
 
@@ -141,7 +145,8 @@ def _reporting_solver(tmp_path):
     path.parent.mkdir(exist_ok=True)
     path.write_text(
         f"#!{sys.executable}\n"
-        "import hashlib, os, sys\n"
+        "import hashlib, os, sys, pathlib\n"
+        "pathlib.Path(sys.argv[1]).with_suffix('.owr').write_bytes(b'results')\n"
         "print('cwd=' + os.getcwd())\n"
         "with open(sys.argv[1], 'rb') as f:\n"
         "    print('sha256=' + hashlib.sha256(f.read()).hexdigest())\n"
