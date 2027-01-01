@@ -17232,7 +17232,7 @@
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/pile-capacity.yaml": "dcd8ffe7e856aeb427a934e61a59077bb9cd35869e0814d60c8a579ce4cdf8a6",
         "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
-        "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
+        "src/digitalmodel/parametric/generate.py": "7ba5366d1072a69d85161d89f13151f4cac6b311e1ecaa023704746454fa3b0f",
         "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
         "src/digitalmodel/geotechnical/pile_capacity.py": "a5d74f7f313e2f15fbc14a69f7eab15ab0d6c7703d95c15995fd2dd29178cf97",
         "src/digitalmodel/geotechnical/piles.py": "b3e54df393a781234dd98260e26b213c7aeeaa0221e6c6b2d8a2bc09764b713e"
@@ -17299,9 +17299,9 @@
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/mudmat-bearing-capacity.yaml": "45209609655c9ee3b60f26c4530c869a0544db87ae26a14ee3e3b2d1dfaeea7f",
         "src/digitalmodel/parametric/refresh.py": "1cccb1e58b2af4b45e108859f36d451e2bc4279da82864c1770732ef5db2fcdd",
-        "src/digitalmodel/parametric/generate.py": "f0c18cade9ba8ae7c764d5bb2220af0640cabfcea8c5fd01735adccb19130f2a",
+        "src/digitalmodel/parametric/generate.py": "7ba5366d1072a69d85161d89f13151f4cac6b311e1ecaa023704746454fa3b0f",
         "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
-        "src/digitalmodel/geotechnical/mudmat.py": "122bc09ed7371e12e22d9a647346cea8d05b77fef69d7af703d051fe1405603d",
+        "src/digitalmodel/geotechnical/mudmat.py": "a20f3eb637c8da73bb9fcb3d786b5fdf130f17f658b255d71bff1d5aeef6ef35",
         "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
       },
       "artifacts": {
