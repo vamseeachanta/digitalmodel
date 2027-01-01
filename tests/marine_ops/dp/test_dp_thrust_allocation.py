@@ -365,9 +365,8 @@ def test_thrusters_must_be_thruster_objects(thrusters):
 # After-merge read of #7632.
 @pytest.mark.parametrize("d", [1.001e-4, 1.02e-4, 1.065e-4])
 def test_demand_just_past_the_widest_margin_gives_a_value(d):
-    # CHANGES 1: 150 + d needs 50 x d kN per thruster past its limit, under 1e-4 kN.
-    # Main raised "Inequality constraints incompatible" here. Each limit is exceeded by
-    # at most 1e-4 kN, so cost <= (100 + 1e-4)^2 + (50 + 1e-4)^2 = 12500.03.
+    # Sharing the excess equally adds d/2 per thruster. For increments u + v = d
+    # within 1e-4 kN each, the cost increase is 100d + 100u + u^2 + v^2 < 0.03.
     a = allocate_thrust(_pair(), (150.0 + d, 0.0, 0.0))
     assert a.feasible and _within_limits(a, {"T1": 100.0, "T2": 50.0})
     assert sum(f[0] for f in a.thrust_kN.values()) == pytest.approx(150.0 + d, abs=1e-9)
@@ -424,8 +423,8 @@ def test_sweep_across_the_old_runtime_error_band_never_raises():
 
 @pytest.mark.parametrize("d", [5.025e-5, 5.1e-5, 5.35e-5])
 def test_rate_limit_just_past_the_widest_margin_gives_a_value(d):
-    # CHANGES 1: 30 - d each falls 2 d short of 60 kN, under 1e-4 kN; main raised
-    # "Positive directional derivative for linesearch". Result (30, 30), cost 1800.
+    # Each shortfall d is under 1e-4 kN even though their sum 2d exceeds it.
+    # A 30 kN share per unit gives a cost of 1800.
     a = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
                         max_change_kN=(30.0 - d, 30.0 - d))
     assert a.feasible
@@ -492,3 +491,93 @@ def test_least_cost_accepts_numpy_integers_and_checks_shapes():
         _least_cost(np.zeros((1, 3)), np.ones(1), _A, np.ones(1), np.ones(2), 1e-6)
     with pytest.raises(ValueError, match="shape"):
         _least_cost(np.zeros((1, 2)), np.ones(1), _A, np.ones(1), np.array([1.0, 0.0]), 1e-6)
+
+
+# After-merge read of #8154.
+def test_releasing_one_thruster_preserves_sway_and_yaw_feasibility():
+    ts = [Thruster("A", 10, 0, 100), Thruster("B", -10, 0, 100)]
+    previous = {"A": (0, 50.00008), "B": (0, 0)}
+    # The previous sway misses by 0.00008 kN and 10 times that sway
+    # gives 500.0008 kN m, only 0.0004 kN m below the demanded yaw.
+    results = [allocate_thrust(ts, (0, 50, 500.0012), previous_kN=previous,
+                               max_change_kN=(rate, 0)) for rate in (0, 1)]
+    assert [a.feasible for a in results] == [True, True]
+    for a in results:
+        assert a.thrust_kN["B"] == (0, 0)
+        fx, fy = a.thrust_kN["A"]
+        assert abs(fx) <= 0.0001 and abs(fy - 50) <= 0.0001
+        assert abs(10 * fy - 500.0012) <= 0.0005000012
+    # Even 50.0001 kN gives only 500.001 kN m, short by 0.0006 kN m.
+    assert not allocate_thrust(ts, (0, 50, 500.0016), previous_kN=previous,
+                               max_change_kN=(1, 0)).feasible
+
+
+def test_tiny_rate_preserves_a_held_solution_when_exact_balance_exceeds_rate():
+    # Each component misses by 0.00009 kN. The exact vector would have to
+    # move sqrt(2) times that far, beyond the rate even with 0.0001 kN slack.
+    ts = [Thruster("A", 0, 0, 100)]
+    results = [allocate_thrust(ts, (0.00009, 0.00009, 0), previous_kN={"A": (0, 0)},
+                               max_change_kN=(rate,)) for rate in (0, 1e-9)]
+    assert [a.feasible for a in results] == [True, True]
+    assert math.hypot(*results[1].thrust_kN["A"]) <= 0.000100001
+
+
+def test_row_tolerances_at_the_last_reachable_yaw():
+    # At the largest permitted sway (50.0001 kN), yaw is 500.001 kN m.
+    # The demand can reach 500.001 / (1 - 1e-6) = 500.0015000015... kN m.
+    ts = [Thruster("A", 10, 0, 100)]
+    for yaw in (500.0011, 500.0015):
+        a = allocate_thrust(ts, (0, 50, yaw))
+        assert a.feasible
+        _, fy = a.thrust_kN["A"]
+        assert abs(fy - 50) <= 0.0001
+        assert abs(10 * fy - yaw) <= yaw * 1e-6
+    assert not allocate_thrust(ts, (0, 50, 500.001500002)).feasible
+
+
+def test_least_cost_uses_both_balance_rows_and_retains_the_weighted_minimum():
+    from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost
+
+    # 1.0006 = (10.011 - 0.005) / 10 <= x + y <= 1.001.
+    # Minimising x^2 + 3 y^2 splits the smallest sum in the ratio 3:1.
+    matrix = np.array([[1, 1], [10, 10]], dtype=np.int64)
+    z = _least_cost(np.empty((0, 2)), [], matrix, [1, 10.011], [1, 3], [0.001, 0.005])
+    assert z == pytest.approx([0.75045, 0.25015], abs=1e-8)
+
+
+@pytest.mark.parametrize("matrix", [
+    [[1, np.nan], [10, np.nan]],
+    np.ma.array([[1, 1], [10, 10]], mask=[[False, True], [False, True]]),
+])
+def test_least_cost_rejects_a_missing_balance_column(matrix):
+    from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost
+
+    with pytest.raises(ValueError, match="^a_eq"):
+        _least_cost(np.empty((0, 2)), [], matrix, [1, 10.011], [1, 3], [0.001, 0.005])
+
+
+def test_zero_integer_tolerance_allows_an_exact_split_despite_svd_roundoff():
+    from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost
+
+    # Both halves of one are exactly representable. The computed
+    # pseudoinverse can still give a sum just below one.
+    row = np.array([[1, 1]], dtype=np.uint64)
+    z = _least_cost(row, [2], row, [1], [1, 1], np.int32(0))
+    assert z is not None
+    assert z.sum() == 1
+    assert z == pytest.approx([0.5, 0.5], abs=1e-9)
+
+
+@pytest.mark.parametrize("factor", [np.int64(200), 1e-12])
+def test_scaling_all_weights_preserves_thrust_and_scales_cost(factor):
+    weights = np.array([1, 2, 3, 4], dtype=np.int32)
+    base = allocate_thrust(_four_azimuths(), (350, 0, 0), weights=weights)
+    scaled = allocate_thrust(_four_azimuths(), (350, 0, 0), weights=factor * weights)
+    assert base.feasible and scaled.feasible
+    for name in _NAMES:
+        assert scaled.thrust_kN[name] == pytest.approx(base.thrust_kN[name], abs=1e-6)
+    # Independent weighted least norm with five tight rows: the three
+    # balances and Fx + tan(2.5 deg) Fy = 100 for each of T1 and T2.
+    # With those rows C and right-hand side d, J = d' (C W^-1 C')^-1 d.
+    assert base.cost == pytest.approx(68631.589306, rel=1e-9)
+    assert scaled.cost == pytest.approx(factor * base.cost, rel=1e-9, abs=0)

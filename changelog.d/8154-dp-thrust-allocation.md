@@ -1,0 +1,1 @@
+- DP thrust allocation now checks each balance tolerance together with thrust and rate limits before rejecting a demand. Scaling all weights together preserves the allocation and scales the reported cost. A feasible start can still lead to `RuntimeError` if neither optimiser converges (after-merge read of #8154, #3929).
