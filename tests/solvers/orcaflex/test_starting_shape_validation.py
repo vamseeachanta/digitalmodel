@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.starting_shape_validation import (
+    _validate_lengths,
     validate_starting_shapes,
 )
 from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
@@ -862,3 +863,88 @@ def test_replacement_resizes_omitted_segment_columns(tmp_path):
     valid, checks = validate_edits(tmp_path, data, "LineType, Length: [[pipe, 10]]",
                                    "NumberOfSegments[1]: 2")
     assert checks["sections"].status == "PASS" and valid
+
+
+@pytest.mark.parametrize("replacement", [
+    "Length: [5]", "linetype: [pipe]", "NumberOfSegments: [1]", "TargetSegmentLength: [~]",
+])
+def test_single_column_replacement_deletes_section_before_edit(tmp_path, replacement):
+    data = edited()
+    data["Lines"][0][SECTIONS][1][1] = 55
+    valid, checks = validate_edits(tmp_path, data, replacement, "Length[2]: 5")
+    assert checks["table"].status == "FAIL" and not valid
+    assert "Length row 2 is outside the table" in checks["table"].message
+
+
+def test_single_column_replacement_keeps_only_surviving_cells(tmp_path):
+    # One 10 m section with two 5 m chords. The second count is deleted.
+    valid, checks = validate_edits(tmp_path, edited(), "Length: [10]", "NumberOfSegments[1]: 2")
+    assert valid and checks["sections"].status == "PASS"
+
+
+@pytest.mark.parametrize("explicit_count", [3, 2])
+def test_target_cannot_hide_too_few_chords(tmp_path, explicit_count):
+    # The first section needs at least one chord in addition to the explicit ones.
+    data = edited()
+    data["Lines"][0][SECTIONS][1][2] = explicit_count
+    valid, checks = validate_edits(tmp_path, data, "TargetSegmentLength: [5, ~]")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert "Node count" in checks["sections"].message
+
+
+@pytest.mark.parametrize("targets, expected", [
+    ("[~, 8]", (5 - 2) / 2),
+    ("[2, ~]", (8 - 5) / 8),
+])
+def test_target_preserves_explicit_section_at_either_end(tmp_path, targets, expected):
+    data = edited()
+    data["Lines"][0][SECTIONS] = [["pipe", 2, 1], ["pipe", 8, 1]]
+    valid, checks = validate_edits(tmp_path, data, f"TargetSegmentLength: {targets}")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert checks["sections"].actual == expected
+
+
+def test_explicit_tail_uses_the_last_chord_after_an_unknown_count():
+    data = edited(TargetSegmentLength=[2, None])
+    line = data["Lines"][0]
+    line[SHAPE].insert(1, [1.5, 2, 0])  # Chords now measure 2.5, 2.5 and 5 m.
+    line[SECTIONS] = [["pipe", 7.5, 0], ["pipe", 2.5, np.int32(1)]]
+    result = findings(data)
+    assert result["sections"].status == "FAIL"
+    assert result["sections"].actual == (5 - 2.5) / 2.5
+    line[SECTIONS] = [["pipe", 5, 0], ["pipe", 5, 1]]
+    assert findings(data)["sections"].status == "NOT_EVALUATED"
+
+
+def test_only_check_an_interior_section_when_its_boundaries_are_fixed():
+    data = edited(TargetSegmentLength=[3, None, 5])
+    line = data["Lines"][0]
+    line[SECTIONS] = [["pipe", 3, 1], ["pipe", 2, np.int32(1)], ["pipe", 5, 1]]
+    # Three sections and three chords force the middle chord to span 5 m.
+    line[SHAPE] = [[0, 0, 0], [0, 4, 0], [5, 4, 0], [6, 4, 0]]
+    line[CONNECTIONS][1] = ["Fixed", 6, 4, 0]
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+    assert result["sections"].actual == (5 - 2) / 2
+    # Now either target could take the extra chord. Do not guess the split.
+    line[SHAPE].insert(2, [3, 4, 0])
+    assert findings(data)["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), None, np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-31"), 1j, "bad", -1,
+])
+def test_invalid_chord_inputs_are_refused(value):
+    for lengths, errors, total in (([value], [0], 5), ([5], [value], 5), ([5], [0], value)):
+        with pytest.raises((TypeError, ValueError)):
+            _validate_lengths({}, lengths, errors, total, lambda *args: None)
+
+
+@pytest.mark.parametrize("lengths, errors", [([], []), ([5], []), ([[5]], [[0]])])
+def test_each_chord_needs_one_roundoff_bound(lengths, errors):
+    with pytest.raises(ValueError, match="one roundoff bound per chord"):
+        _validate_lengths({}, lengths, errors, 5, lambda *args: None)

@@ -30,7 +30,7 @@ from math import dist, fsum, isfinite, ulp
 from numbers import Integral
 from typing import Any, Iterable, Literal
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, non_negative, non_negative_values, positive
 
 # AQG r0 section 4 G0.6, C06 in solvers/orcaflex/docs/agent-pack.md:
 ARC_LENGTH_RELATIVE_LIMIT = 0.001  # 0.1 percent expressed as a fraction.
@@ -170,7 +170,7 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
 
     Combined rows and parallel columns are YAML lists. Indices are positive
     decimal row numbers. NumberOfSections accepts positive integer scalars.
-    A combined section table sets the row count for all section columns.
+    Replacing any section column sets the row count for all section columns.
     Newly added rows have no inferred values. End properties edit the first
     or second cell of their column even if connection names arrive later.
     Geometry checks validate final active cells (finite XYZ, positive lengths
@@ -194,9 +194,8 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                 if not match:
                     raise ValueError("Expected a one-based row index")
                 row = int(match[1])
-                size = len(line.get(column, {}))
-                if column in _SECTION_COLUMNS:
-                    size = line.get("NumberOfSections", size)
+                size = (line.get("NumberOfSections", 0) if column in _SECTION_COLUMNS
+                        else len(line.get(column, {})))
                 if not 1 <= row <= size:
                     raise ValueError(f"{column} row {row} is outside the table")
                 line.setdefault(column, {})[row] = value
@@ -218,6 +217,8 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                     raise ValueError("Expected a column array")
                 if column in _SHAPE:
                     parallel_shape.add(column)
+                if column in _SECTION_COLUMNS:
+                    section_count = len(value)
                 line[column] = dict(enumerate(value, 1))
             elif "," in key:
                 columns = [_canonical(c) for c in key.split(",")]
@@ -240,7 +241,7 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
                 line[column] = value
             if section_count is not None:
                 line["NumberOfSections"] = section_count
-                # A replacement also deletes rows in columns absent from its header.
+                # Orcina C_SetDataRowCount: all section columns share this size.
                 for field in _SECTION_COLUMNS:
                     if field in line and max(line[field], default=0) > section_count:
                         line[field] = {i: cell for i, cell in line[field].items()
@@ -287,11 +288,13 @@ def validate_starting_shapes(
     indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
     change one table cell. Whole columns replace earlier values by name.
     End properties apply as soon as their column exists. Two complete XYZ
-    encodings remain ambiguous. NumberOfSections and combined section tables
+    encodings remain ambiguous. NumberOfSections and whole section columns
     resize all section columns. Invalid or deleted row indices fail ``table``.
     XYZ cells must be finite real scalars. Explicit lengths must be positive
     YAML numbers, counts positive integers and active target lengths positive
     finite scalars. A null or tilde target selects the explicit count.
+    Automatic segmentation stays unresolved. The screen still checks the
+    minimum chord count and explicit sections with known boundaries.
     ``BaseFile`` and ``includefile`` in any letter case defer geometry.
 
     ``units_selectors`` lists every General UnitsSystem value in source
@@ -420,7 +423,18 @@ def _validate_line(line, si, add):
 
 
 def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
-    """Require positive YAML lengths and targets, and positive integer active counts."""
+    """Check an effective line and report findings through the add callback.
+
+    Chord lengths and their roundoff bounds are matching nonempty vectors
+    of finite nonnegative metres. The polyline total is finite and nonnegative.
+    Explicit sections require line type names, positive finite YAML lengths,
+    and positive finite targets or positive integer active counts when given.
+    """
+    chords = non_negative_values("chords", chords)
+    chord_roundoff = non_negative_values("chord_roundoff", chord_roundoff)
+    shape_length = non_negative("shape_length", shape_length)
+    if chords.ndim != 1 or not chords.size or chords.shape != chord_roundoff.shape:
+        raise ValueError("Expected one roundoff bound per chord and at least one chord")
     if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
@@ -476,22 +490,34 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     except (TypeError, ValueError) as exc:
         add("sections", "FAIL", str(exc))
         return
-    if any(n is None for n in counts):
-        add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
-        return
-    # Consecutive sections share a boundary node: N nodes = sum(nsegments) + 1.
-    # Compare chord counts instead, avoiding any tolerance on this exact count.
-    if sum(counts) != len(chords):
+    # Every positive-length section needs at least one chord. Only sections
+    # without an explicit count can absorb any remaining chords.
+    unknown = counts.count(None)
+    extra = len(chords) - sum(n or 1 for n in counts)
+    if extra < 0 or (extra and not unknown):
         add("sections", "FAIL", "Node count differs from owning line's segmentation")
         return
     offset = 0
+    seen_unknown = 0
     unresolved_precision = False
     first_error = None
     for section, count in zip(sections, counts):
-        section_length = fsum(chords[offset:offset + count])
+        if count is None:
+            seen_unknown += 1
+            offset += 1
+            # Past the last unknown, the remaining sections are fixed from end B.
+            if seen_unknown == unknown:
+                offset += extra
+            continue
+        span = slice(offset, offset + count)
+        offset += count
+        if extra and 0 < seen_unknown < unknown:
+            # The extra chords could fall on either side of this section.
+            continue
+        section_length = fsum(chords[span])
         error = abs(section_length - section["Length"]) / section["Length"]
         status = _length_status(
-            section_length, fsum(chord_roundoff[offset:offset + count]) + ulp(section_length),
+            section_length, fsum(chord_roundoff[span]) + ulp(section_length),
             section["Length"], ulp(section["Length"]),
         )
         # A later overflow must take precedence over a finite mismatch:
@@ -502,10 +528,11 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
         if status == "FAIL" and first_error is None:
             first_error = error
         unresolved_precision |= status == "NOT_EVALUATED"
-        offset += count
     if first_error is not None:
         add("sections", "FAIL", "Section polyline length differs from owning section",
             first_error, ARC_LENGTH_RELATIVE_LIMIT)
+    elif unknown:
+        add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
     elif unresolved_precision:
         add("sections", "NOT_EVALUATED", "Coordinate precision is insufficient for the length limit")
     else:
