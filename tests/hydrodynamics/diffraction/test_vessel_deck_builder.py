@@ -71,6 +71,25 @@ def test_deck_rejects_impossible_principal_moments_before_export(tmp_path, mass)
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.parametrize(
+    "missing, expected",
+    [
+        ("kxx_m", [10.5, 19, 20]),  # 0.35 × 30
+        ("kyy_m", [10, 20, 20]),  # 0.25 × 80
+        ("kzz_m", [10, 19, 20.8]),  # 0.26 × 80
+    ],
+)
+def test_free_floating_estimates_only_missing_axis(tmp_path, missing, expected):
+    record = _rec("Partial", "spar", loa=80, beam=30, draft=20, displ=None)
+    radii = {"kxx_m": 10, "kyy_m": 19, "kzz_m": 20}
+    record.raw_fields.update({key: value for key, value in radii.items() if key != missing})
+
+    deck = build_deck(record, tmp_path)
+
+    spec = DiffractionSpec.from_yaml(deck.spec_path)
+    assert spec.vessel.inertia.radii_of_gyration == expected
+
+
 def test_build_deck_parametric(tmp_path):
     res = build_deck(_rec("Test FPSO", "FPSO turret"), tmp_path)
     assert res is not None

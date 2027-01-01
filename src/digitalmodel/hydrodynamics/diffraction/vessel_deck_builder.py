@@ -30,7 +30,7 @@ from typing import Optional
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, positive, real
+from digitalmodel.common.validate import finite, finite_values, positive, real
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import FLAGS, read_gdf_panels
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
@@ -171,45 +171,44 @@ class DeckResult:
     notes: list[str] = field(default_factory=list)
 
 
-_GYRADII = ("kxx_roll", "kyy_pitch", "kzz_yaw")
+_GYRADII = {"kxx": "kxx_roll", "kyy": "kyy_pitch", "kzz": "kzz_yaw"}
 
 
 class InertiaTriangleError(ValueError):
     """A principal moment exceeds the sum of the other two moments."""
 
 
-def _estimated_radius(estimates: dict, name: str, record: Record) -> float:
-    """Return an estimated radius of gyration (m), or raise when there is none."""
-    if name not in estimates:
-        raise ValueError(
-            f"{record.name}: radius of gyration {name} is neither stated nor "
-            "estimable; beam and length are needed"
-        )
-    return estimates[name].value
-
-
 def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[str]]:
-    """Build explicit inertia when displacement is known, otherwise free-floating.
+    """Use the record's canonical dimensions in metres and displacement in tonnes.
 
-    In free-floating mode, displaced volume supplies the solver's mass.
+    Both modes retain finite positive radii in metres. Only absent axes and
+    database gap or estimate markers allow estimates from beam and LBP (or
+    LOA). Without displacement the solver obtains mass from displaced volume.
     """
     notes: list[str] = []
     mp = from_record(record)
-    if mp is not None and mp.mass_te and mp.mass_te > 0:
-        rog = [
-            mp.gyradii_m.get("kxx"),
-            mp.gyradii_m.get("kyy"),
-            mp.gyradii_m.get("kzz"),
-        ]
-        if any(v is None for v in rog):
-            # fall back to estimates for any missing axis
-            est = estimate_gyradii(
-                dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
-            )
-            rog = [
-                mp.gyradii_m.get(axis) or _estimated_radius(est, name, record)
-                for axis, name in zip(("kxx", "kyy", "kzz"), _GYRADII)
-            ]
+    # Mass properties already include per-axis estimates when mass is known.
+    estimates = {}
+    if mp is None and any(axis not in dims for axis in _GYRADII):
+        estimates = estimate_gyradii(
+            dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
+        )
+    rog = []
+    for axis, name in _GYRADII.items():
+        radius, marker, _ = record.dimension(axis)
+        if marker in ("missing", "gap", "estimated"):
+            if mp is not None:
+                radius = mp.gyradii_m.get(axis)
+            elif name in estimates:
+                radius = estimates[name].value
+            if radius is None:
+                raise ValueError(
+                    f"{record.name}: radius of gyration {name} is neither stated nor "
+                    "estimable; beam and length are needed"
+                )
+        rog.append(positive(axis, radius))
+
+    if mp is not None:
         if "vcg" in mp.gaps:
             notes.append(
                 "VCG unknown (CoG z defaulted to keel datum) — set before running"
@@ -232,23 +231,19 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
                 mode="explicit",
                 mass=mp.mass_te * 1000.0,  # tonnes -> kg
                 centre_of_gravity=[loa / 2.0 + cx, cy, cz - draft],
-                radii_of_gyration=[float(v) for v in rog],
+                radii_of_gyration=rog,
             ),
             "explicit",
             notes,
         )
     # No displacement: let the solver compute mass from displaced volume.
-    est = estimate_gyradii(
-        dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
-    )
-    rog = [_estimated_radius(est, name, record) for name in _GYRADII]
     notes.append("displacement unknown -> free_floating mode (mass from mesh volume)")
     return (
         VesselInertia(
             mode="free_floating",
             mass=1.0,
             centre_of_gravity=[0.0, 0.0, 0.0],
-            radii_of_gyration=[float(v) for v in rog],
+            radii_of_gyration=rog,
             cog_z=0.0,
         ),
         "free_floating",
@@ -268,9 +263,11 @@ def build_deck(
     """Prepare one OrcaWave diffraction deck for a vessel record.
 
     The record needs finite positive length, beam and draft in metres. Missing
-    or unusable dimensions return None. Supplied radii must be finite and
-    positive in metres. Missing radii and database gap or estimate markers
-    allow estimates. Impossible principal moments raise InertiaTriangleError
+    or unusable principal dimensions return None. Supplied LBP, depth and
+    radii (m) and displacement (t) must be finite and positive. Centre of
+    gravity coordinates (m) must be finite. Both mass modes estimate only
+    omitted radii or axes marked as gaps or estimates in the database.
+    Impossible principal moments raise InertiaTriangleError
     before creating the vessel directory.
 
     Periods (positive seconds) and headings (degrees) are nonempty, finite
@@ -317,12 +314,13 @@ def build_deck(
         draft = positive("draft", dims.get("draft"))
     except (TypeError, ValueError):
         return None
-    depth = dims.get("depth") or round(draft * 1.6, 2)
-
-    for axis in ("kxx", "kyy", "kzz"):
-        radius, marker, _ = record.dimension(axis)
+    # Refuse malformed optional values before the database applies defaults.
+    for key in ("lbp", "depth", "displacement", "lcg", "tcg", "vcg"):
+        value, marker, _ = record.dimension(key)
         if marker not in ("missing", "gap", "estimated"):
-            positive(axis, radius)
+            check = finite if key in ("lcg", "tcg", "vcg") else positive
+            check(key, value)
+    depth = dims.get("depth") or round(draft * 1.6, 2)
 
     inertia, mass_basis, inertia_notes = _inertia_for(record, dims)
     # I = m k². The common positive mass cancels even in free-floating mode.

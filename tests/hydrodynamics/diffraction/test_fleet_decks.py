@@ -101,27 +101,45 @@ def test_generate_fleet_decks_builds_and_skips(built_fleet):
 
 @pytest.mark.parametrize("mass", [{}, {"displacement_t": 160000}])
 def test_fleet_skips_impossible_inertia_and_indexes_later_decks(tmp_path, monkeypatch, mass):
-    # 67.08² - 16.1² - 64.5² = 80.2664 m², independent of mass.
+    # Estimated yaw exceeds the limit by 67.08² - 16.1² - 64.5² = 80.2664 m².
     rejected = _record("Invalid", "spar", loa_m=258, beam_m=46, draft_m=14, **mass)
+    # Supplied yaw exceeds it by 25² - 10² - 20² = 125 m².
+    impossible = _record(
+        "Impossible", "spar", loa_m=80, beam_m=30, draft_m=20,
+        kxx_m=10, kyy_m=20, kzz_m=25, **mass,
+    )
+    # The supplied 65 m yaw leaves 16.1² + 64.5² - 65² = 194.46 m².
+    valid = _record(
+        "Valid", "spar", loa_m=258, beam_m=46, draft_m=14,
+        kxx_m=16.1, kyy_m=64.5, kzz_m=np.int32(65), **mass,
+    )
     records = [
         _record("First", "spar", loa_m=80, beam_m=30, draft_m=20),
         rejected,
+        impossible,
+        valid,
         _record("Last", "spar", loa_m=80, beam_m=30, draft_m=20),
     ]
     monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: records)
 
     fleet = fleet_decks.generate_fleet_decks(tmp_path)
 
-    assert [deck.vessel for deck in fleet.decks] == ["First", "Last"]
-    assert not (tmp_path / rejected.vessel_id()).exists()
-    [(name, reason)] = fleet.skipped
-    assert name == rejected.name
-    assert "principal inertia triangle" in reason
-    index = json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))
-    assert index["n_built"] == index["n_placeholder"] == 2
-    assert [row["vessel"] for row in index["decks"]] == ["First", "Last"]
-    assert index["n_skipped"] == 1
-    assert index["skipped"] == [{"vessel": name, "reason": reason}]
+    expected = ["First", "Valid", "Last"]
+    assert [deck.vessel for deck in fleet.decks] == expected
+    spec = DiffractionSpec.from_yaml(fleet.decks[1].spec_path)
+    assert spec.vessel.inertia.radii_of_gyration == [16.1, 64.5, 65]
+    assert spec.vessel.inertia.mode == ("explicit" if mass else "free_floating")
+    assert [name for name, _ in fleet.skipped] == [rejected.name, impossible.name]
+    for record, (_, reason) in zip((rejected, impossible), fleet.skipped):
+        assert not (tmp_path / record.vessel_id()).exists()
+        assert "principal inertia triangle" in reason
+    index = json.loads(fleet.index_path.read_text(encoding="utf-8"))
+    assert index["n_built"] == index["n_placeholder"] == len(expected)
+    assert [row["vessel"] for row in index["decks"]] == expected
+    assert index["n_skipped"] == 2
+    assert index["skipped"] == [
+        {"vessel": name, "reason": reason} for name, reason in fleet.skipped
+    ]
 
 
 def test_fleet_propagates_other_builder_errors(tmp_path, monkeypatch):
@@ -159,6 +177,16 @@ BAD_NUMBERS = (
     True, np.bool_(True), np.ma.masked, np.nan, None, timedelta(days=1), datetime.min,
     np.timedelta64(1, "s"), np.datetime64("NaT"), 1j, "bad",
 )
+
+
+@pytest.mark.parametrize("field", ["lbp_m", "depth_m", "displacement_t", "lcg_m", "tcg_m", "vcg_m"])
+def test_supplied_deck_fields_cannot_silently_default(tmp_path, field):
+    record = _record("Malformed", "spar", loa_m=80, beam_m=30, draft_m=20, displacement_t=20000)
+    for bad in BAD_NUMBERS:
+        record.raw_fields[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field.split("_")[0]):
+            fleet_decks.build_deck(record, tmp_path)
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("bad", BAD_NUMBERS)
