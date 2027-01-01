@@ -53,3 +53,25 @@ def test_central_circle_must_fit_and_material_must_be_stable(radius, poisson):
     # Diameter <= b. Positive shear and bulk moduli require 1+nu > 0, 1-2nu > 0 (nu=0.5 is the incompressible limit).
     with pytest.raises(ValueError):
         PB.central_load_stress(1000, 10, 500, radius, 0.2, poisson)
+
+
+def test_self_weight_uses_full_product():
+    import numpy as np
+
+    # 7850 kg/m³ * 10 m/s² * 0.010 m = 785 Pa.
+    assert PB.plate_self_weight_pressure(0.01, np.int16(7850), np.int16(10)) == pytest.approx(785)
+
+
+def test_decimal_dimensions_use_the_validated_values():
+    from decimal import Decimal
+
+    # Same hand calculations as the uniform and central load cases above.
+    t = Decimal("10")
+    assert PB.uniform_load_stress(0.5, 0.01, Decimal("1000"), t) == pytest.approx(50)
+    assert PB.uniform_load_deflection(0.03, 0.01, 1000, 200000, t) == pytest.approx(1.5)
+    assert PB.central_load_deflection(0.1, 1000, 500, 200000, t) == pytest.approx(0.125)
+    assert PB.equivalent_load_radius(2, t) == pytest.approx(math.sqrt(106.4) - 6.75)
+    r = 1000 / (math.pi * math.e)
+    assert PB.central_load_stress(1000, t, 500, r, 0.2) == pytest.approx(22.5 / math.pi)
+    assert PB.patch_load_stress(1.5, 1000, t) == pytest.approx(15)
+    assert PB.deflection_limit(Decimal("1000")) == 5
