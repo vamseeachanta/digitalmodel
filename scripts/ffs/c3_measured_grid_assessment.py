@@ -19,9 +19,9 @@ Preparation of the measured grid, all stated in the output:
   reading inside that run.
 - Readings above the nominal wall are taken as nominal (no loss, no credit).
 - Unmeasured cells (blank in the scan) take the thinnest measured reading of
-  their own axial row inside the window. Every method here uses the deepest
-  loss of each row, so this fill changes no result; the script checks that by
-  rerunning with blanks set to nominal.
+  their own axial row inside the window for strength calculations only.
+  The script compares the full result against a nominal fill and counts
+  only original readings for measurement sufficiency.
 
 Usage, from the repository root with ``src`` on PYTHONPATH::
 
@@ -46,6 +46,7 @@ from digitalmodel.asset_integrity.corroded_pipe import (
     ASME_B318_CLASS1_SAFETY_FACTOR,
 )
 from digitalmodel.asset_integrity.dnv_rp_f101 import SMTS_PSI
+from digitalmodel.common.validate import non_negative_values, real_values
 
 MM_PER_IN = 25.4
 PSI_PER_MPA = 145.0377
@@ -85,6 +86,8 @@ def load_builder(root):
 def defect_window(grid_mm):
     nominal_mm = NOMINAL_WT_IN * MM_PER_IN
     flaw = grid_mm < nominal_mm * (1 - FLAW_LOSS)
+    if not flaw.any():
+        raise ValueError("no readings with more than 10% loss, local defect assessment not applicable")
     r0, c0 = np.unravel_index(np.nanargmin(grid_mm), grid_mm.shape)
     rows = flaw.any(axis=1)
     top = r0
@@ -118,9 +121,43 @@ def prepare(grid_mm, window, blank="row-minimum"):
     return patch, blanks, above
 
 
-def section_inputs(patch_mm, name):
+def length_confirmed(raw_mm):
+    """True when measured readings bound the loss run at both window ends.
+
+    ``raw_mm`` is the window as scanned, at least two rows by one column:
+    NaN marks an unmeasured cell; every other entry must be a finite reading
+    of at least zero millimetres. Booleans, complex, time, text, masked and
+    infinite entries are refused, and so is an object array, because its
+    None cells would read as blanks. Each end row needs a measurement. The
+    loss run spans the first to the last row holding a reading below the flaw
+    threshold. Each end needs its own evidence: in every column the first
+    measured reading must lie in a row before the run and the last in a row
+    after it, so a reading inside the run, or at the other end, cannot vouch
+    for a blank end cell. If loss could continue through blanks beyond this
+    window, leave the calculated length unconfirmed.
+    """
+    if np.asarray(raw_mm).dtype == object:
+        raise TypeError("raw_mm must be a numeric array; mark blanks with NaN")
+    raw = real_values("raw_mm", raw_mm)
+    if raw.ndim != 2 or raw.shape[0] < 2 or raw.shape[1] < 1:
+        raise ValueError("raw_mm must be a window of at least two rows")
+    measured = ~np.isnan(raw)
+    non_negative_values("raw_mm readings", raw[measured])
+    threshold = NOMINAL_WT_IN * MM_PER_IN * (1 - FLAW_LOSS)
+    if not measured[0].any() or not measured[-1].any():
+        return False
+    flaw_rows = np.flatnonzero((raw < threshold).any(axis=1))  # NaN compares False
+    run_start = flaw_rows[0] if flaw_rows.size else raw.shape[0]
+    run_end = flaw_rows[-1] if flaw_rows.size else -1
+    for present in measured.T:
+        rows = np.flatnonzero(present)
+        if not rows.size or rows[0] >= run_start or rows[-1] <= run_end:
+            return False
+    return True
+
+
+def section_inputs(patch_mm, name, width_mm, confirmed):
     positions_in = [i * AXIAL_PITCH_MM / MM_PER_IN for i in range(patch_mm.shape[0])]
-    pitch_in = math.pi * NOMINAL_OD_IN / CIRC_STATIONS
     return {
         "component_id": name,
         "data_origin": "measured UT C-scan, anonymized; see the fixture README",
@@ -134,15 +171,14 @@ def section_inputs(patch_mm, name):
         "usage_factor": ASME_B318_CLASS1_DESIGN_FACTOR,
         "axial_design_factor": ASME_B318_CLASS1_DESIGN_FACTOR,
         "axial_positions_in": positions_in,
-        "circumferential_width_in": (patch_mm.shape[1] - 1) * pitch_in,
-        # The full scan continues beyond both window ends with every reading
-        # inside the 10 % threshold, so the defect length is bounded.
-        "length_confirmed": True,
+        "circumferential_width_in": width_mm / MM_PER_IN,
+        # From the scan as measured, not the filled patch (length_confirmed).
+        "length_confirmed": bool(confirmed),
         "grid": (patch_mm / MM_PER_IN).tolist(),
     }
 
 
-def run(builder, data, rate_mm):
+def run(builder, data, rate_mm, measured_mask):
     component = FFSComponent(
         component_id=data["component_id"],
         design_code="B31.8",
@@ -158,7 +194,7 @@ def run(builder, data, rate_mm):
         "sensitivity_multipliers": SENSITIVITY,
         "interval_life_fraction": INTERVAL_FRACTION,
     }
-    return builder.evaluate_section(dict(data), component, cfg)
+    return builder.evaluate_section(dict(data), component, cfg, measured_mask=measured_mask)
 
 
 def summary(section):
@@ -213,6 +249,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--width-mm", type=float, help="Measured width for a single-column defect")
     args = parser.parse_args()
     root, out = args.root, args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -220,22 +257,38 @@ def main():
 
     grid_path = root / GRID
     grid_mm = pd.read_csv(grid_path, header=None).to_numpy(dtype=float)
-    window, deepest, other_rows = defect_window(grid_mm)
+    try:
+        window, deepest, other_rows = defect_window(grid_mm)
+    except ValueError as error:
+        parser.error(str(error))
+    top, bottom, left, right = window
+    measured_mask = np.isfinite(grid_mm[top : bottom + 1, left : right + 1])
+    if not measured_mask.any(axis=1).all():
+        parser.error("defect extent not established, a window row has no measurements")
+    if left == right:
+        width_mm = args.width_mm
+        if width_mm is None or not math.isfinite(width_mm) or width_mm <= 0:
+            parser.error("single-column defect requires a measured positive --width-mm")
+    else:
+        if args.width_mm is not None:
+            parser.error("--width-mm applies only to a single-column defect")
+        width_mm = (right - left) * math.pi * NOMINAL_OD_IN * MM_PER_IN / CIRC_STATIONS
+
+    raw_window = grid_mm[top : bottom + 1, left : right + 1]
+    try:
+        # A one-row window lies on both scan edges, so its length is open.
+        confirmed = raw_window.shape[0] > 1 and length_confirmed(raw_window)
+    except ValueError as error:
+        parser.error(str(error))
+
+    def evaluate(patch):
+        data = section_inputs(patch, "Measured section", width_mm, confirmed)
+        return summary(run(builder, data, RATE_MM_PER_YR, measured_mask))
+
     patch, blanks, above = prepare(grid_mm, window)
     check, _, _ = prepare(grid_mm, window, blank="nominal")
-    measured = summary(
-        run(builder, section_inputs(patch, "Measured section"), RATE_MM_PER_YR)
-    )
-    fill_check = summary(
-        run(builder, section_inputs(check, "Measured section"), RATE_MM_PER_YR)
-    )
-    keys = ("local_loss_rating_psi", "remaining_life_yr", "rsf")
-    fill_neutral = all(
-        math.isclose(measured[k], fill_check[k], rel_tol=1e-12) for k in keys
-    ) and all(
-        math.isclose(a["allowable_psi"], b["allowable_psi"], rel_tol=1e-12)
-        for a, b in zip(measured["methods"], fill_check["methods"])
-    )
+    measured = evaluate(patch)
+    fill_neutral = measured == evaluate(check)
 
     synthetic = summary(builder.evaluate(root)["sections"][0])
 
@@ -260,11 +313,7 @@ def main():
         "window_cols": [window[2], window[3]],
         "window_shape": list(patch.shape),
         "window_length_mm": (patch.shape[0] - 1) * AXIAL_PITCH_MM,
-        "window_width_mm": (patch.shape[1] - 1)
-        * math.pi
-        * NOMINAL_OD_IN
-        * MM_PER_IN
-        / CIRC_STATIONS,
+        "window_width_mm": width_mm,
         "window_blank_cells_filled": blanks,
         "window_above_nominal_set_to_nominal": above,
         "blank_fill_changes_no_result": fill_neutral,

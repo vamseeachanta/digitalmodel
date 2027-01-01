@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import collect, flagged, merge
-from digitalmodel.asset_integrity.pipeline_defect_screen_inputs import validate
+from digitalmodel.asset_integrity.pipeline_defect_screen_inputs import POSITIVE_FIELDS, validate
 from digitalmodel.asset_integrity.corroded_pipe import (
     b31g_original,
     modified_b31g,
@@ -243,20 +243,32 @@ def _flagged_with_known_failure(rows, failed, applicability, decision):
 
 
 def assess(inputs):
-    """Assess one UT thickness grid; flag any extrapolation before disposition."""
+    """Assess the named UT grid and positive pipe inputs checked by ``validate``.
+
+    An explicit false length confirmation applies even if a fill or wall cap
+    leaves both end rows at nominal thickness. Without a confirmation field,
+    the screen uses the loss at the grid boundaries.
+    """
     positions, grid, depths = validate(inputs)
+    # The downstream pressure methods expect native scalars. Convert only
+    # after validation so booleans and time values cannot turn into readings.
+    inputs = dict(inputs)
+    for key in (*POSITIVE_FIELDS, "usage_factor"):
+        inputs[key] = float(inputs[key])
     rows, applicability = _methods(inputs, positions, depths)
     limitations = [
         "The caller-defined grid window is assumed to bound one defect, including intact gaps.",
         "Above-nominal readings are rejected; mill-tolerance correction is not established in this screen.",
     ]
-    if np.any(depths[[0, -1]] > 0):
+    boundary_loss = np.any(depths[[0, -1]] > 0)
+    if boundary_loss or inputs.get("length_confirmed") is False:
         confirmed = inputs.get("length_confirmed", False)
-        note = "Loss reaches an axial grid boundary; " + (
-            "full defect length is caller confirmed."
-            if confirmed
-            else "full defect length is unconfirmed; engineering review required."
-        )
+        if confirmed:
+            note = "Loss reaches an axial grid boundary; full defect length is caller confirmed."
+        else:
+            note = "Full defect length is unconfirmed. Engineering review is required."
+            if boundary_loss:
+                note = "Loss reaches an axial grid boundary. " + note
         limitations.append(note)
         if not confirmed:
             boundary = flagged("DEFECT_LENGTH_UNCONFIRMED", note)

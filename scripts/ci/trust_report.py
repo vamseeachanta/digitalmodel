@@ -30,6 +30,7 @@ CRITERIA = ("At least 20 eligible merged PRs", "No P1 at a frozen head",
 PROVIDERS = r"Codex|Claude|Gemini|Agy|Hermes"
 TRAILER = re.compile(rf"^Co-Authored-By:\s*({PROVIDERS})\b", re.I | re.M)
 BYLINE = re.compile(rf"^(?:Implemented by\s+|Provider:\s*)({PROVIDERS})\b", re.I | re.M)
+FENCE_PLACEHOLDER = "[fenced block removed]"
 VERDICT = re.compile(r"^([\w-]+) review \((first provider|second provider|post-merge)\) at "
                      r"([a-f0-9]{7,40}):\s*(FAIL|CHANGES[- ]REQUESTED|PASS)\b", re.I)
 
@@ -135,15 +136,39 @@ def judgments(pr, as_of):
                        kind=match[4].upper().replace(" ", "-"), role=match[2].lower())
 
 
+def outside_fences(text):
+    """Ignore literal Markdown blocks, including unclosed and longer fences.
+
+    Each removed block leaves a placeholder line, so a byline label before
+    the block cannot reach a provider name after it across whitespace.
+    """
+    closing = None
+    lines = []
+    for line in text.splitlines():
+        if closing:
+            if closing.fullmatch(line):
+                closing = None
+        elif (match := re.match(r"^ {0,3}(`{3,}(?!`)|~{3,})(.*)$", line)) and not (
+            match[1][0] == "`" and "`" in match[2]
+        ):
+            closing = re.compile(r" {0,3}" + match[1] + match[1][0] + r"*[ \t]*")
+            lines.append(FENCE_PLACEHOLDER)
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
 def normalize_pulls(data):
     rows = []
     for pr in data["pulls"]:
         commits = pr["commits"]
         pinned = commits and len(commits) < 250 and commits[-1][0] == pr.get("head")
-        names = {p.casefold() for _, msg in commits for p in TRAILER.findall(msg.rstrip().rsplit("\n\n", 1)[-1])}
+        names = {p.casefold() for _, msg in commits
+                 for p in TRAILER.findall(outside_fences(msg).rstrip().rsplit("\n\n", 1)[-1])}
         byline_cutoff = min(pr["merged"] or data["as_of"], data["as_of"])
         if pr.get("updated") and pr["updated"] <= byline_cutoff:
-            names.update(p.casefold() for p in BYLINE.findall(pr["body"]) + TRAILER.findall(pr["body"]))
+            body = outside_fences(pr["body"])
+            names.update(p.casefold() for p in BYLINE.findall(body) + TRAILER.findall(body))
         lane, separator, _ = (pr["ref"] or "").partition("/")
         provider = names.pop().capitalize() if pinned and len(names) == 1 else None
         reviews = list(judgments(pr, data["as_of"]))
@@ -322,17 +347,30 @@ def render(report):
     return "\n".join(lines) + "\n"
 
 
+def replace_report(path, payload):
+    output = NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False)
+    temporary = Path(output.name)
+    try:
+        with output:
+            output.write(payload)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def replay(args):
     src = args.snapshots / "census.json"
     files = [src, args.out_json, args.out_md] + ([args.incidents] if args.incidents else [])
-    if len({p.resolve() for p in files}) != len(files):
+    if len({p.resolve() for p in files}) != len(files) or any(
+        p.samefile(q) for i, p in enumerate(files) if p.exists() for q in files[:i] if q.exists()
+    ):
         raise ValueError("snapshot, incidents and outputs need distinct paths")
     raw = src.read_bytes()
     snap = json.loads(raw)
     if snap["schema"] != SCHEMA:
         raise ValueError("unsupported census schema")
     incident_bytes = args.incidents.read_bytes() if args.incidents else b"[]"
-    incidents = json.loads(incident_bytes) if incident_bytes.strip() else []
+    incidents = json.loads(incident_bytes)
     if not isinstance(incidents, list):
         raise ValueError("incidents must be a JSON list")
     pulls = normalize_pulls(snap)
@@ -352,8 +390,8 @@ def replay(args):
                                      merged_main=sum(p["base"] == "main" and bool(p["merged_at"]) for p in rows),
                                      observed_defects=sum(len(p["defect_ids"]) for p in rows),
                                      eligible_merged=None, comparison=None)
-    args.out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    args.out_md.write_text(render(report), encoding="utf-8")
+    replace_report(args.out_json, json.dumps(report, indent=2) + "\n")
+    replace_report(args.out_md, render(report))
 
 
 def main(argv=None):

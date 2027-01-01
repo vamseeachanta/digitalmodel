@@ -23,6 +23,7 @@ def pytest_phases(block):
     launched = installed = None
     in_pytest = False
     summaries = []
+    attempts = 0
     for line in block.splitlines():
         stamp, _, msg = line.partition(" ")
         msg = msg.strip()
@@ -30,6 +31,10 @@ def pytest_phases(block):
             launched = stamp
         if launched is None:
             continue
+        if msg == "Running shard attempt":
+            attempts += 1
+            if attempts > 1:
+                return dict.fromkeys(result)
         if not in_pytest and INSTALL_END.match(msg):
             installed = stamp
         collected = re.match(r"^collected (\d+) items?\b", msg)

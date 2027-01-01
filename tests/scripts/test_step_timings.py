@@ -93,6 +93,8 @@ def test_fetch_and_resume_preserve_run_and_attempt(tmp_path, monkeypatch):
     """Simulate a quota break between metadata and logs."""
 
     def get(path):
+        if path == "actions/runs/7":
+            return b'{"status": "completed", "run_attempt": 2}'
         if "actions/jobs/" in path:
             raise subprocess.CalledProcessError(1, "gh", stderr=b"quota")
         row = dict(id=42, run_id=7, run_attempt=2, name="tests-specialized",
@@ -137,7 +139,8 @@ def test_retry_leaves_combined_gate_phase_times_unknown():
 def test_pending_run_is_visible_and_refreshes_on_resume(tmp_path, monkeypatch):
     run = {"id": 3, "workflow": "pr", "status": "queued"}
     (tmp_path / "index.json").write_text(json.dumps({"runs": [run]}))
-    responses = iter([{"status": "queued"}, {"status": "completed"}, {"jobs": [], "total_count": 0}])
+    empty = {"jobs": [], "total_count": 0}
+    responses = iter([empty, {"status": "queued"}, empty, {"status": "completed"}])
     monkeypatch.setattr(timing, "get", lambda _: json.dumps(next(responses)).encode())
     timing.save_run(tmp_path, run)
     assert timing.report(tmp_path)["pending_runs"] == [3]
@@ -197,3 +200,41 @@ def test_quiet_output_preserves_missing_collection_count():
         "2026-11-18T12:00:15Z tests/geotechnical/test_solver.py . [100%]",
         "2026-11-18T12:00:16Z Installed 99 packages in 5s"]
     assert solver_timing("\n".join(lines)) == dict(install_s=3.0, pytest_s=10.51, collected=None, passed=40)
+
+
+def test_rerun_after_indexing_is_pending_until_refetched(tmp_path, monkeypatch):
+    run = dict(id=1, workflow="sweep", status="completed", run_attempt=1)
+    (tmp_path / "index.json").write_text(json.dumps({"runs": [run]}))
+    first = dict(FIXTURE["snapshot"]["1.json"]["jobs"][0], run_attempt=1, status="completed")
+    second = dict(first, id=12, run_attempt=2, status="in_progress", conclusion=None,
+                  started_at="2026-11-17T00:01:00Z", completed_at=None)
+
+    def get(path):
+        if path == "actions/runs/1":
+            return json.dumps(dict(status=second["status"], run_attempt=2)).encode()
+        assert "jobs?filter=all" in path
+        return json.dumps(dict(jobs=[first, second], total_count=2)).encode()
+
+    monkeypatch.setattr(timing, "get", get)
+    monkeypatch.setattr(timing, "fetch_run_phases", lambda *args: None)
+    timing.save_run(tmp_path, run)
+    assert timing.report(tmp_path)["pending_runs"] == [1]
+    second.update(status="completed", conclusion="success", completed_at="2026-11-17T00:03:30Z")
+    timing.fetch(tmp_path, None, resume=True)
+    report = timing.report(tmp_path)
+    assert report["pending_runs"] == []
+    assert report["summary"]["sweep/one"]["wall_s"] == dict(n=2, unknown=0, median=100, p90=150)
+
+
+def test_cancelled_retry_does_not_borrow_first_summary():
+    from scripts.ci.geotechnical_timing import pytest_phases
+
+    log = "\n".join([*FIXTURE["retry"][:3],
+                     "2026-11-18T12:00:05Z Running shard attempt",
+                     "2026-11-18T12:00:06Z collected 20 items",
+                     FIXTURE["retry"][3],
+                     "2026-11-18T12:00:11Z Running shard attempt",
+                     "2026-11-18T12:00:12Z collected 1 item",
+                     "2026-11-18T12:00:42Z cancelled"])
+    assert all(value is None for value in pytest_phases(log).values())
+    assert all(value is None for value in shard_phases(log).values())

@@ -199,3 +199,25 @@ def test_screen_rejects_missing_thickness_even_with_valid_backing_data(reference
     reference["grid"] = np.ma.array(reference["grid"], mask=[[0, 0], [1, 0], [0, 0]])
     with pytest.raises(ValueError, match="grid"):
         assess(reference)
+
+
+def test_screen_numeric_inputs_preserve_measurement_types(reference):
+    reference["usage_factor"] = 1
+    expected = assess(reference)
+    reference.update(nominal_od_in=np.int32(30), usage_factor=np.int32(1),
+                     axial_positions_in=np.array([0, 4, 8], dtype=np.int32))
+    assert assess(reference)["decision"] == expected["decision"]
+    for invalid in (False, np.bool_(True), np.nan, None, np.ma.masked,
+                    np.timedelta64(4, "s"), np.datetime64("2020-01-01"), 1j, "bad"):
+        with pytest.raises(ValueError, match="nominal_od_in"):
+            assess(dict(reference, nominal_od_in=invalid))
+        with pytest.raises(ValueError, match="axial_positions_in"):
+            assess(dict(reference, axial_positions_in=[0, invalid, 8]))
+        with pytest.raises(ValueError, match="grid"):
+            assess(dict(reference, grid=[[0.3], [invalid], [0.3]]))
+
+
+def test_screen_refuses_boolean_array_cells_before_conversion(reference):
+    reference["grid"] = [[0.3], [np.array(False)], [0.3]]
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)

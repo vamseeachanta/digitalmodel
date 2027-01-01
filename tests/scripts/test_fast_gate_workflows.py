@@ -133,6 +133,8 @@ def test_page_check_selects_registered_generators_only():
     ("docs/api/structural/wall-thickness-3d-explorer.json", "build_wall_thickness_3d_page.py"),
     ("scripts/capabilities/build_wall_thickness_3d.py", "build_wall_thickness_3d_page.py"),
     ("docs/api/ffs/ffs-showcase.html", "ffs_showcase.py"),
+    ("tests/asset_integrity/test_data/real_inspection/ut_grid_scan-c_ds8.csv",
+     "build_riser_joint_explorer.py"),
     ("examples/workflows/pipeline-ffs-assessment/input.yml", "build_pipeline_ffs_report.py"),
     ("scripts/capabilities/self_elevating_monitoring.html.template", "build_self_elevating_monitoring.py"),
     ("docs/registry/workflows.yaml", "build_ffs_readiness.py"),

@@ -1,6 +1,7 @@
 """Offline replay of the report-only trial census."""
 import json
 import subprocess
+from argparse import Namespace
 
 import pytest
 
@@ -176,3 +177,77 @@ def test_commit_reuse_requires_same_repository_base_and_head():
     assert tool.commit_cache(prior, "owner/repo") == {(1, "a" * 40, "b" * 40): [["b" * 40, "message"]]}
     with pytest.raises(ValueError):
         tool.commit_cache(prior, "other/repo")
+
+
+@pytest.fixture
+def replay_files(tmp_path):
+    census = tmp_path / "census.json"
+    census.write_text(json.dumps(dict(schema=tool.SCHEMA, repository="example/repo",
+                                      history_since=day(1), since=day(1), until=day(9),
+                                      as_of=day(10), pulls=[])))
+    return Namespace(snapshots=tmp_path, out_json=tmp_path / "result.json",
+                     out_md=tmp_path / "result.md", incidents=tmp_path / "incidents.json")
+
+
+@pytest.mark.parametrize("output", ["out_json", "out_md"])
+def test_replay_preserves_hard_linked_evidence(replay_files, output):
+    args = replay_files
+    args.incidents.write_text("[]")
+    census = args.snapshots / "census.json"
+    original = census.read_bytes()
+    getattr(args, output).hardlink_to(census)
+    with pytest.raises(ValueError, match="distinct paths"):
+        tool.replay(args)
+    assert census.read_bytes() == original
+
+
+def test_replay_replaces_outputs_without_mutating_other_links(replay_files):
+    args = replay_files
+    args.incidents.write_text("[]")
+    args.out_md.write_text("previous")
+    previous = args.snapshots / "previous.md"
+    previous.hardlink_to(args.out_md)
+    tool.replay(args)
+    assert previous.read_text() == "previous"
+    assert args.out_md.read_text() != "previous"
+
+
+@pytest.mark.parametrize("payload", ["", "  \n"])
+def test_supplied_incidents_require_json(replay_files, payload):
+    args = replay_files
+    args.incidents.write_text(payload)
+    with pytest.raises(json.JSONDecodeError):
+        tool.replay(args)
+    assert not args.out_json.exists()
+    args.incidents.write_text("[]")
+    tool.replay(args)
+    assert json.loads(args.out_json.read_text())["reads"]["final"]["observed_defects"] == 0
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_fenced_provider_examples_are_not_evidence(fence):
+    head = "a" * 40
+    example = f"  {fence}text\nImplemented by Claude\n\nCo-Authored-By: Claude\n{fence}"
+    pr = dict(number=1, author="author", head=head, ref="ci/fix", base="main",
+              body=example, updated=day(3), opened=day(1), merged=day(4),
+              commits=[[head, "Work"]], reviews=[], comments=[])
+    data = dict(as_of=day(10), pulls=[pr])
+    assert tool.normalize_pulls(data)[0]["provider"] is None
+    pr.update(body=example + "\nImplemented by Codex",
+              commits=[[head, "Work\n\nCo-Authored-By: Codex"]])
+    assert tool.normalize_pulls(data)[0]["provider"] == "Codex"
+    pr.update(body="", commits=[[head, "Work\n\n" + example]])
+    assert tool.normalize_pulls(data)[0]["provider"] is None
+
+
+@pytest.mark.parametrize("body", [
+    "Provider:\n```text\nUnknown\n```\nCodex reviewed the change.",
+    "Implemented by\n~~~\nnobody\n~~~\nCodex reviewed the change.",
+    "Provider:\n```Unknown```\nCodex reviewed the change.",
+])
+def test_removed_fence_does_not_join_a_label_to_later_text(body):
+    head = "a" * 40
+    pr = dict(number=1, author="author", head=head, ref="ci/fix", base="main",
+              body=body, updated=day(3), opened=day(1), merged=day(4),
+              commits=[[head, "Work"]], reviews=[], comments=[])
+    assert tool.normalize_pulls(dict(as_of=day(10), pulls=[pr]))[0]["provider"] is None

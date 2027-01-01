@@ -56,16 +56,26 @@ def pages(path, key, **query):
 def save_run(folder, run):
     path = folder / f"{run['id']}.json"
     saved = json.loads(path.read_text()) if path.exists() else {}
-    refresh = run.get("status", "completed") != "completed" and saved.get("status") != "completed"
-    if refresh:
-        state = json.loads(get(f"actions/runs/{run['id']}"))["status"]
+    # A rerun can start after indexing, even for a completed index entry.
+    refresh = saved.get("status") != "completed" or any(
+        job["conclusion"] is None for job in saved["jobs"]
+    )
+    if not refresh:
+        jobs = saved["jobs"]
+    else:
+        endpoint = f"actions/runs/{run['id']}"
+        rows = pages(endpoint + "/jobs", "jobs", filter="all")
+        latest = json.loads(get(endpoint))
+        state = latest["status"]
+        if state == "completed" and (
+            any(job.get("status", "completed") != "completed" or job["conclusion"] is None
+                for job in rows)
+            or latest.get("run_attempt", 1) > max((job["run_attempt"] for job in rows), default=1)
+        ):
+            state = "in_progress"
         if state != "completed":
             path.write_text(json.dumps({"jobs": [], "status": state}))
             return
-    if saved and not refresh:
-        jobs = saved["jobs"]
-    else:
-        rows = pages(f"actions/runs/{run['id']}/jobs", "jobs", filter="all")
         jobs = [{k: job[k] for k in ("name", "id", "conclusion", "run_attempt",
                                      "started_at", "completed_at", "steps")}
                 for job in rows if re.fullmatch(r"(?:sweep-)?tests-[\w-]+", job["name"])]

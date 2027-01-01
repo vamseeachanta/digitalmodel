@@ -13,6 +13,7 @@ from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -807,3 +808,213 @@ def test_three_ffs_citations_across_all_surfaces(tmp_path):
         assert manifest["calculation_sources_sha256_lf"] == {
             name: builder.digest(ROOT / name) for name in builder.CALCULATION_SOURCES
         }
+
+
+ARTICLE = ROOT / "docs/articles/fitness-for-service-corroded-pipelines"
+
+
+@pytest.fixture
+def assess_scan(tmp_path, monkeypatch):
+    import sys
+    from scripts.ffs import c3_measured_grid_assessment as c3
+
+    grid = pd.read_csv(ROOT / c3.GRID, header=None)
+    path = tmp_path / "scan.csv"
+    monkeypatch.setattr(c3, "GRID", path)
+    monkeypatch.setattr(c3, "load_builder", lambda _: builder)
+
+    def assess(frame, *args):
+        frame.to_csv(path, index=False, header=False)
+        monkeypatch.setattr(sys, "argv", ["c3", "--root", str(ROOT), "--out", str(tmp_path), *args])
+        c3.main()
+        return json.loads((tmp_path / "measured-grid-results.json").read_text())
+
+    return grid, assess
+
+
+@pytest.mark.parametrize("rows,rsf", [(slice(244, None), 0.955668), (slice(None, 255), 0.950416)])
+def test_truncated_scan_cannot_confirm_length(assess_scan, rows, rsf):
+    grid, assess = assess_scan
+    result = assess(grid.iloc[rows])["measured"]
+    assert result["rsf"] == pytest.approx(rsf, abs=1e-6)
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+
+
+def test_imputed_cells_do_not_complete_a_measured_profile(assess_scan):
+    _, assess = assess_scan
+    grid = pd.DataFrame(22.0, index=range(7), columns=range(64))
+    grid.iloc[2, 25:27] = [19, None]
+    grid.iloc[3, 26] = 18
+    grid.iloc[4, 26:28] = [None, 19]
+    result = assess(grid)
+    assert result["measured"]["sufficiency_status"] == "TAKE_MORE"
+    assert result["measured"]["decision"] == "take more measurements"
+    assert result["blank_fill_changes_no_result"]
+
+
+@pytest.mark.parametrize("key,value", [("decision", "accept"), ("sufficiency_status", "TAKE_MORE")])
+def test_fill_check_includes_disposition(assess_scan, monkeypatch, key, value):
+    from scripts.ffs import c3_measured_grid_assessment as c3
+
+    grid, assess = assess_scan
+    summary = c3.summary
+    changes = iter([{}, {key: value}, {}])
+    monkeypatch.setattr(c3, "summary", lambda result: summary(result) | next(changes))
+    assert not assess(grid)["blank_fill_changes_no_result"]
+
+
+def test_scan_without_qualifying_loss(assess_scan, capsys):
+    grid, assess = assess_scan
+    with pytest.raises(SystemExit) as error:
+        assess(grid.iloc[:200])
+    assert error.value.code == 2
+    assert "no readings with more than 10% loss" in capsys.readouterr().err
+
+
+def test_single_station_requires_measured_width(assess_scan, capsys):
+    _, assess = assess_scan
+    grid = pd.DataFrame(22.225, index=range(10), columns=range(64))
+    grid.iloc[3:8, 22] = 18
+    with pytest.raises(SystemExit) as error:
+        assess(grid)
+    assert error.value.code == 2
+    assert "--width-mm" in capsys.readouterr().err
+    assert assess(grid, "--width-mm", "12")["window_width_mm"] == 12
+
+
+def test_adaptation_uses_assessment_rate_and_input_digest(tmp_path):
+    prompt = (ARTICLE / "reusable-prompts.md").read_text().split("## Adapt it")[1]
+    assert "pipeline-ffs-assessment/input.yml" in prompt
+    assert "corrosion_rate_in_per_yr" in prompt and "sha256_lf" in prompt
+    config = builder.WORKFLOW / "input.yml"
+    cfg = builder.load_yaml(ROOT / config)
+    for path in [config, *(Path(item["path"]) for item in cfg["sections"])]:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / path, tmp_path / path)
+    source = tmp_path / config
+    source.write_text(source.read_text().replace("corrosion_rate_in_per_yr: 0.005",
+                                                 "corrosion_rate_in_per_yr: 0.010"))
+    assert builder.evaluate(tmp_path)["sections"][0]["remaining_life_yr"] == pytest.approx(5.77199)
+
+
+def test_article_distinguishes_pressure_factors_from_capacity():
+    note = (ARTICLE / "method-and-data.md").read_text().split("5. DNV-RP-F101,")[1].split("\n6.")[0]
+    assert "capacity" in note and "January 2015" in note
+    assert "October 2010" in note and "§7.2" in note and "§8.2 Step 2" in note
+    assert "§4.2" in note and "§4.3.2 Step 2" in note
+    assert "0.9 × 0.72 = 0.648" in note
+    assert "assumed" not in note and "not available" not in note
+    method = next(row for row in builder.evaluate(ROOT)["sections"][0]["strength"]["methods"]
+                  if row["method"] == "DNV-RP-F101")
+    assert method["allowable_pressure_psi"] == pytest.approx(0.648 * method["capacity_pressure_psi"])
+
+
+@pytest.mark.parametrize("cells", [
+    [(254, 57)], [(254, 57), (250, 57)],
+    [(254, 57), (253, 57)], [(254, 57), (253, 57), (252, 57)],
+])
+def test_missing_reading_beyond_the_loss_does_not_confirm_length(assess_scan, cells):
+    grid, assess = assess_scan
+    grid = grid.iloc[:255].copy()
+    for cell in cells:
+        grid.iloc[cell] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+
+
+def test_full_scan_gap_reaches_the_window_edge(assess_scan):
+    grid, assess = assess_scan
+    assert grid.iloc[237:256, 59].isna().all()
+    assert grid.iloc[256, 59] == 19.854
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+    assert result["flaw_length_mm"] == pytest.approx(72)
+    assert result["rsf"] == pytest.approx(0.934325, abs=1e-6)
+    assert result == json.loads((ARTICLE / "data/measured-grid-results.json").read_text())["measured"]
+    # Removing the one flaw reading must not let column 59's far-end readings
+    # (rows 257-258) vouch for the blank first end (rows 237-239).
+    grid = grid.copy()
+    grid.iloc[256, 59] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+
+
+@pytest.mark.parametrize("only", ["far_end", "mid_run"])
+def test_reading_inside_or_beyond_the_run_cannot_vouch_for_a_blank_end(only):
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    window = np.full((6, 3), 22.0)
+    window[1:5, 0] = 15.0
+    window[:, 1] = np.nan
+    if only == "far_end":
+        window[5, 1] = 22.0
+    else:
+        window[3, 1] = 22.0
+    assert not length_confirmed(window)
+    assert not length_confirmed(window[::-1])
+    window[0, 1] = 22.0
+    window[5, 1] = 22.0
+    assert length_confirmed(window)
+
+
+def test_nominal_fill_cannot_hide_an_open_column(assess_scan):
+    grid, assess = assess_scan
+    # Only the end rows change. Both fills now present nominal ends to the screen.
+    grid.iloc[[239, 258], 57:64] = 22.225
+    grid.iloc[239, 59] = np.nan
+    result = assess(grid)["measured"]
+    assert result["decision"] == "escalate"
+    assert "DEFECT_LENGTH_UNCONFIRMED" in result["applicability"]["flags"]
+    assert all(not row["applicability_ok"] for row in result["methods"])
+    grid.iloc[239, 59] = 22.225
+    assert assess(grid)["measured"]["decision"] == "accept"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_stacked_blanks_need_a_sound_reading_beyond_the_loss(reverse):
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    window = np.full((4, 3), 22.0)
+    window[:2, 1] = np.nan
+    window[2, 1] = 15.0
+    scan = window[::-1] if reverse else window
+    assert not length_confirmed(scan)
+    # A sound reading in the same column closes the gap, even at the cutoff.
+    cutoff = 0.875 * 25.4 * 0.9  # 20.0025 mm, in the scan's conversion order
+    window[1, 1] = cutoff
+    assert length_confirmed(scan)
+    window[1, 1] = np.nextafter(cutoff, 0)
+    assert not length_confirmed(scan)
+
+
+def test_length_confirmed_input_domain():
+    from scripts.ffs.c3_measured_grid_assessment import length_confirmed
+
+    sound = np.full((3, 2), 22.0)
+    sound[1, 0] = 15.0
+    assert length_confirmed(sound)
+    assert length_confirmed(sound.astype(np.int32))
+    missing_column = sound.copy()
+    missing_column[:, 1] = np.nan
+    assert not length_confirmed(missing_column)
+    gap = sound.copy()
+    gap[0, 0] = np.nan
+    assert not length_confirmed(gap)
+    gap[0, 1] = np.nan
+    assert not length_confirmed(gap)
+    for bad in (np.where(sound > 0, True, False), sound.astype(complex),
+                np.ma.masked_array(sound, mask=sound < 20), sound[:1],
+                np.array([[np.inf, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([[-1.0, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([[None, 22.0], [15.0, 22.0], [22.0, 22.0]]),
+                np.array([["22", "22"], ["15", "22"], ["22", "22"]]),
+                np.full((3, 2), np.timedelta64(1, "s")),
+                np.full((3, 2), np.datetime64("2020-01-01")),
+                [[22], [np.bool_(True)], [22]], [[22], [False], [22]],
+                [[22], [np.timedelta64(1, "s")], [22]], [[22], ["bad"], [22]]):
+        with pytest.raises((TypeError, ValueError)):
+            length_confirmed(bad)

@@ -5302,6 +5302,7 @@
    "src/digitalmodel/asset_integrity/ffs_acceptance_curves.py",
    "src/digitalmodel/asset_integrity/ffs_lookup.py",
    "src/digitalmodel/asset_integrity/riser_joint_ffs.py",
+   "src/digitalmodel/asset_integrity/riser_joint_report.py",
    "src/digitalmodel/codes.py",
    "src/digitalmodel/common/__init__.py",
    "src/digitalmodel/common/limits.py",

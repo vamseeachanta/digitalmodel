@@ -12,6 +12,7 @@ Run:  python3 -m scripts... or  uv run python scripts/ffs/build_riser_joint_expl
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +25,8 @@ from digitalmodel.asset_integrity.riser_joint_ffs import (
     place_joint,
 )
 
+from digitalmodel.asset_integrity.riser_joint_report import _gate_coverage
+
 _REPO = Path(__file__).resolve().parents[2]
 _OUT = _REPO / "docs" / "api" / "ffs" / "riser-joint-acceptance-explorer.html"
 _FIX = _REPO / "tests" / "asset_integrity" / "test_data" / "real_inspection"
@@ -35,12 +38,8 @@ PRESSURES = [500.0, 1500.0, 3000.0]
 RATES_MM = [0.08, 0.12, 0.25]        # mm/yr — span of the real register
 DURATIONS = [0.0, 1.0, 3.0, 5.0]
 
-# the three fixture joints: measured min wall (mm) from the committed grids
-JOINTS = {
-    "J01 (severe)": {"wt_min_mm": 15.02, "scan": "scan A"},
-    "J02 (moderate)": {"wt_min_mm": 15.11, "scan": "scan B"},
-    "J03 (mild)": {"wt_min_mm": 15.42, "scan": "scan C"},
-}
+# Scan-to-joint mapping in examples/workflows/riser-joint-ffs/input.yml.
+SCANS = {"J01 (severe)": "a", "J02 (moderate)": "b", "J03 (mild)": "c"}
 
 
 def build_tables() -> dict:
@@ -72,20 +71,24 @@ def build_tables() -> dict:
                  .groupby("joint_id")["min_life_years"].min())
 
     placements = {}
-    for name, j in JOINTS.items():
+    joints = {}
+    for name, scan in SCANS.items():
         jid = name.split()[0]
+        grid = pd.read_csv(_FIX / f"ut_grid_scan-{scan}_ds8.csv", header=None, skip_blank_lines=False)
+        minimum = float(grid.min().min())
+        unmeasured = int(grid.isna().sum().sum())
+        joints[jid] = dict(label=name, scan=f"scan {scan.upper()}", wt_min_mm=minimum)
         for depth in (2500.0, 5000.0):
             for T in (1.0, 3.0, 5.0):
-                pl = place_joint(
-                    jid, float(main_life[jid]), j["wt_min_mm"] / MM,
+                pl = asdict(place_joint(
+                    jid, float(main_life[jid]), minimum / MM,
                     od_in=OD, grade=GRADE,
-                    campaign_water_depth_ft=depth, campaign_years=T)
-                placements[f"{jid}|{int(depth)}|{T:g}"] = {
-                    "joint": name, "min_life_years": round(pl.min_life_years, 2),
-                    "acceptable_depth_ft": pl.acceptable_depth_ft,
-                    "zones": pl.eligible_zones, "verdict": pl.verdict,
-                    "reason": pl.reason,
-                }
+                    campaign_water_depth_ft=depth, campaign_years=T))
+                _gate_coverage(pl, unmeasured, grid.size, {})
+                pl["joint"] = name
+                pl["min_life_years"] = round(pl["min_life_years"], 2)
+                pl["zones"] = pl.pop("eligible_zones")
+                placements[f"{jid}|{int(depth)}|{T:g}"] = pl
 
     flaws = pd.read_csv(_FIX / "flaw_register.csv")
     flaw_pts = [
@@ -102,7 +105,7 @@ def build_tables() -> dict:
         "pressures": [int(p) for p in PRESSURES],
         "rates_mm": RATES_MM, "durations": DURATIONS,
         "envelopes": envelopes, "depth_curve": depth_curve,
-        "joints": {k.split()[0]: dict(v, label=k) for k, v in JOINTS.items()},
+        "joints": joints,
         "placements": placements, "flaws": flaw_pts, "rollup": roll,
     }
 
@@ -184,6 +187,8 @@ Depth caps 0.85·WT (base metal) / 0.60·WT (weld) per the source integrity prog
 apply on top of the computed envelopes; campaign-end curves assess each depth at
 d + rate × duration. Collapse depth: API RP 1111 elastic/yield interaction at the
 measured minimum wall, design factor 0.70, fully-evacuated riser (most conservative).
+The downsampled scans contain blank cells. Placement requires full coverage
+unless measured stations already require repair.
 Zone margins (top/bottom 3×, mid 1×) are practice parameters pending a fatigue
 crack-growth clock (follow-up to digitalmodel#1270).</p>
 
@@ -257,7 +262,7 @@ function verdict(){
       <tr><td>joint</td><td><b>${j.label}</b> (${j.scan}, measured min wall
         ${wall})</td></tr>
       <tr><td>governing remaining life</td><td>${pl && num(pl.min_life_years) ? pl.min_life_years + " yr" : NE}</td></tr>
-      <tr><td>collapse-qualified depth</td><td>${pl && num(pl.acceptable_depth_ft) ? pl.acceptable_depth_ft.toLocaleString() + " ft" : NE}
+      <tr><td>collapse depth at measured stations</td><td>${pl && num(pl.acceptable_depth_ft) ? pl.acceptable_depth_ft.toLocaleString() + " ft" : NE}
         (evacuated basis)</td></tr>
       <tr><td>eligible string zones</td><td>${pl ? ((pl.zones||[]).join(", ") || "none") : NE}</td></tr>
     </table>`;

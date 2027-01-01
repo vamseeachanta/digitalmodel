@@ -276,6 +276,7 @@ GENERATORS = (
     Generator(
         "scripts/ffs/build_riser_joint_explorer.py",
         ("docs/api/ffs/riser-joint-acceptance-explorer.html",),
+        inputs=("tests/asset_integrity/test_data/real_inspection/",),
     ),
     Generator(
         "scripts/production_chemistry/build_scale_si_explorer.py",
@@ -444,7 +445,6 @@ def prepare_shadow(repo: Path, shadow: Path) -> None:
         if source.exists():
             shutil.copytree(source, shadow / name)
     for relative in (
-        "tests/asset_integrity/test_data/real_inspection",
         "tests/drilling_riser/fixtures",
     ):
         source = repo / relative
