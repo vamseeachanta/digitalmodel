@@ -1,1 +1,1 @@
-- Check the archived DTC force history against the published tank measurement and the KCS settling criteria before changing hulls.
+- Check the DTC and KCS force accounting and prepare a staged resistance comparison with a fitted DTC control and a mesh check before each solve.

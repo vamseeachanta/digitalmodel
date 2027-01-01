@@ -4,7 +4,7 @@
 v2606 case needs a writable run directory and working local MPI. The earlier
 DTC run misses the 0.2% drift limit in [PR #9294](https://github.com/vamseeachanta/digitalmodel/pull/9294)
 by 1.03 percentage points even though its final 400-iteration mean is within
-0.27% of the tank force. Hold the hull change and grid refinement.
+0.27% of the tank force. The [case chain and input checks](kcs-chain.md) are ready for desk review.
 
 Screening result. Verify with a qualified engineer before use.
 

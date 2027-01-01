@@ -26,16 +26,20 @@ COLUMNS = "Time total_x total_y total_z pressure_x pressure_y pressure_z viscous
 STL_SHA256 = "7fbb7c4441506587cab1fc7464ae6765dfc1df56322668fb208db54e56675f7a"
 
 
-def native_history(case):
-    """Guard the reference condition before reading native force output."""
+def check_tutorial(case, surface):
+    """Pin dictionaries and geometry independently of where the STL is staged."""
     for row in (ARCHIVE / "template-md5.txt").read_text().splitlines():
         checksum, name = row.split()
         data = (case / name).read_bytes()
         if hashlib.md5(data, usedforsecurity=False).hexdigest() != checksum:
             raise ValueError(f"v2606 tutorial mismatch in {name}")
-    surface = case / "constant/triSurface/DTC-scaled.stl.gz"
     if hashlib.sha256(surface.read_bytes()).hexdigest() != STL_SHA256:
         raise ValueError("DTC surface mismatch")
+
+
+def native_history(case):
+    """Guard the reference condition before reading native force output."""
+    check_tutorial(case, case / "constant/triSurface/DTC-scaled.stl.gz")
     return case / "postProcessing/forces/0/force.dat"
 
 
@@ -43,20 +47,27 @@ def read_history(path):
     """Require all 4,000 LTS samples. Reject swapped fields and broken restarts."""
     from digitalmodel.solvers.openfoam.force_cycle_average import analyse
 
+    return read_forces(path, 4000), analyse(path)
+
+
+def read_forces(path, steps):
+    """Validate a complete v2606 history and return whole-model x drag (N)."""
     with path.open() as stream:
         headers = [line[1:].split() for line in stream if line.startswith("#")]
     if [h for h in headers if h[:1] == ["Time"]] != [COLUMNS.split()]:
         raise ValueError("unexpected force columns")
     data = np.loadtxt(path, ndmin=2)
-    if data.shape != (4000, 10) or not np.array_equal(data[:, 0], np.arange(1, 4001)):
-        raise ValueError("expected iterations 1 through 4000 in order")
+    if data.shape != (steps, 10) or not np.array_equal(
+        data[:, 0], np.arange(1, steps + 1)
+    ):
+        raise ValueError(f"expected iterations 1 through {steps} in order")
     if not np.isfinite(data).all():
         raise ValueError("non-finite force")
     # Mid-plane symmetry and negative x flow. The CSV has six significant figures.
     forces = -2 * data[:, [1, 4, 7]]
     if not np.allclose(forces[:, 0], forces[:, 1] + forces[:, 2], rtol=2e-5, atol=2e-4):
         raise ValueError("pressure and viscous drag do not sum to total drag")
-    return forces, analyse(path)
+    return forces
 
 
 def archived_history():
@@ -72,7 +83,7 @@ def archived_history():
         return read_history(Path(out.name))
 
 
-def compare(forces, width):
+def window_stats(forces, width):
     """Two adjacent, non-overlapping windows, drift relative to the older mean."""
     if width <= 0 or 2 * width > len(forces):
         raise ValueError("need two complete windows")
@@ -88,8 +99,13 @@ def compare(forces, width):
         viscous_N=viscous,
         drift_pct=100 * abs(total - previous) / previous,
         scatter_pct=100 * latest[:, 0].std() / total,
-        error_pct=100 * (total / TANK_N - 1),
     )
+
+
+def compare(forces, width):
+    """Add the DTC tank comparison only for DTC reference runs."""
+    stats = window_stats(forces, width)
+    return dict(**stats, error_pct=100 * (stats["total_N"] / TANK_N - 1))
 
 
 def plot(forces, label, path):
