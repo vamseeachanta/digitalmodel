@@ -14,10 +14,14 @@ SCF (DNV-RP-C203 (2011) sections 2.2 and 2.3.3 keep the two apart), and then
 by the thickness factor (t / 25 mm)^k when the wall t exceeds 25 mm
 (DNV-RP-C203 (2011) equation (2.4.3)). k is the class value of Tables 2-1 to
 2-3 (0.20 for class D, Table A-9 detail 4, a circumferential butt weld made
-from both sides) unless the caller gives the weld detail's own exponent. Each
-bin's damage fraction n / N, with N from the DNV-RP-C203 (2011) S-N class
-(through :func:`digitalmodel.fatigue.sn_curves.get_sn_curve`), is summed with
-Miner's rule. The SCF is an input: the caller names its source (for example a
+from both sides) unless the caller gives the weld detail's own exponent.
+
+Miner's rule sums the bin damage fractions n / N. In air and seawater with
+cathodic protection, bins with fewer than 100,000 allowable cycles use the
+lower of the class N and the tabulated B1 N at the corrected stress range
+(DNV-RP-C203 (2011) sections 2.4.4 and 2.4.5). Free corrosion uses the
+single slope for all cycles (section 2.4.9, Table 2-3).
+The caller supplies the SCF and names its source (for example a
 weld or connector SCF from :mod:`digitalmodel.fatigue.scf_library`). Static
 single-modulus soil, no axial
 load and no dynamics, as in :mod:`conductor_response`. SI units.
@@ -95,8 +99,9 @@ def wellhead_conductor_fatigue(
     ``thickness_exponent`` is ``None`` (the class value of DNV-RP-C203 (2011)
     Tables 2-1 to 2-3) or a finite value in [0, 1] for the weld detail; the
     factor (t / 25 mm)^k applies only when the wall exceeds 25 mm.
-    NaN, infinity, None, booleans, complex, time values, masked entries and
-    text numbers are refused. Life is ``inf`` when the section has no damage.
+    Numeric inputs must be real. Except for the class default above, None,
+    NaN, infinity, booleans, complex, time values, masked entries and text
+    numbers are refused. Life is ``inf`` when the section has no damage.
     """
     shear = _v.non_negative_values("shear_ranges_n", shear_ranges_n)
     cycles = _v.non_negative_values("cycles_per_year", cycles_per_year)
@@ -133,15 +138,29 @@ def wellhead_conductor_fatigue(
               + decay * math.sin(b * x_peak) / b)
 
     def section(depth: float, m_unit: float) -> SectionFatigue:
+        """Evaluate a finite non-negative depth and lever arm, both in metres."""
+        depth = _v.non_negative("depth_m", depth)
+        m_unit = _v.non_negative("lever_arm_m", m_unit)
         nominal = shear * m_unit * (od / 2.0) / i / 1.0e6
         stress = thickness_correction(scf * nominal, t_mm, _c203.T_REF_WELDED_MM, k_t)
         loaded = (stress > 0.0) & (cycles > 0.0)
         damage = 0.0
         if loaded.any():
             table = pd.DataFrame({"stress_range": stress[loaded], "cycles": cycles[loaded]})
-            damage = miner_damage(table, curve).attrs["total_damage"]
+            bins = miner_damage(table, curve)
+            damage = bins.attrs["total_damage"]
+            allowable = bins["allowable_cycles"].to_numpy(copy=True)
+            low = allowable < 1e5
+            if environment != "free_corrosion" and low.any():
+                # Tables 2-1 and 2-2 specify the B1 limiting line directly.
+                # The shared bilinear curve adjusts its knee for rounding.
+                b1 = _c203.BILINEAR["B1"]
+                log_a = b1.log_a1_air if environment == "air" else b1.log_a1_cp
+                limit = 10.0**log_a / stress[loaded][low]**b1.m1
+                allowable[low] = np.minimum(allowable[low], limit)
+                damage = _v.non_negative("annual_damage", math.fsum(cycles[loaded] / allowable))
         life = math.inf if damage == 0.0 else 1.0 / (damage * dff)
-        return SectionFatigue(float(depth), float(m_unit), stress, float(damage), life)
+        return SectionFatigue(depth, m_unit, stress, float(damage), life)
 
     return WellheadFatigueResult(
         datum=section(0.0, h), critical=section(x_peak, m_peak),

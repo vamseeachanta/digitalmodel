@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.wellhead_fatigue import wellhead_conductor_fatigue
+from digitalmodel.fatigue.sn_curves import get_sn_curve
 
 _OD, _WT, _E, _K, _H = 0.762, 0.0254, 2.07e11, 5.0e6, 10.0
 _I = math.pi / 64.0 * (_OD**4 - (_OD - 2 * _WT) ** 4)
@@ -65,6 +66,52 @@ def test_datum_and_critical_section_match_hand_values():
     assert math.isclose(r.thickness_factor, 1.003180, rel_tol=1e-6)
 
 
+def test_c1_air_b1_limit_reverses_25_year_decision():
+    # DNV-RP-C203 (2011) Table A-9 detail 3, section 2.4.4 and Table 2-1.
+    # At 25 mm the stress needs no thickness correction. The B1 limit uses
+    # the tabulated first slope directly, without adjusting the B1 knee.
+    r = wellhead_conductor_fatigue(
+        shear_ranges_n=[430000], cycles_per_year=[750],
+        **{**_BASE, "wall_thickness_m": 0.025, "sn_class": "C1"})
+    assert r.critical.stress_ranges_mpa[0] == pytest.approx(523.26573087)
+    assert r.critical.life_years == pytest.approx(23.2836, abs=5e-5)
+    assert r.datum.life_years == pytest.approx(28.0057, abs=5e-5)
+    for section in (r.datum, r.critical):
+        allowable = 10**15.117 / section.stress_ranges_mpa[0]**4
+        assert section.annual_damage == pytest.approx(750 / allowable, rel=1e-12)
+
+
+def test_b1_limit_applies_bin_by_bin_before_miner_sum():
+    # Only the last three critical bins are governed by B1. The first two
+    # use the second C1 slope. The other bins use the first C1 slope.
+    r = wellhead_conductor_fatigue(
+        shear_ranges_n=np.arange(1, 21, dtype=np.int32) * 21500,
+        cycles_per_year=[1] * 19 + [750],
+        **{**_BASE, "wall_thickness_m": 0.025, "sn_class": "C1"})
+    assert r.critical.life_years == pytest.approx(23.1576608824, rel=1e-10)
+    assert r.datum.life_years == pytest.approx(27.8488629459, rel=1e-10)
+
+
+def test_b1_threshold_uses_allowable_cycles_at_each_section():
+    # Table 2-1 class C allows 102139 cycles at the datum and 88929
+    # at the peak. B1 gives fewer cycles at both but applies only below 1e5.
+    r = wellhead_conductor_fatigue(
+        shear_ranges_n=[290000], cycles_per_year=[1],
+        **{**_BASE, "wall_thickness_m": 0.025, "sn_class": "C"})
+    assert r.datum.life_years == pytest.approx(10**12.592 / 336.9786809182**3)
+    assert r.critical.life_years == pytest.approx(10**15.117 / 352.9001440752**4)
+
+
+def test_cp_uses_table_2_2_b1_only_where_more_restrictive():
+    # DNV-RP-C203 (2011) section 2.4.5 refers to the shape in 2.4.4.
+    # Both sections have N < 1e5. Only the peak is above the C/B1 crossing.
+    r = wellhead_conductor_fatigue(
+        shear_ranges_n=[440000], cycles_per_year=[750],
+        **{**_BASE, "wall_thickness_m": 0.025, "sn_class": "C", "environment": "seawater_cp"})
+    assert r.critical.life_years == pytest.approx(10**14.917 / 535.4347013555**4 / 750)
+    assert r.datum.life_years == pytest.approx(10**12.192 / 511.2779986345**3 / 750)
+
+
 _REVIEW_50MM = dict(
     shear_ranges_n=[100000], cycles_per_year=[100000], stand_off_m=10,
     soil_modulus_n_per_m2=5e6, outer_diameter_m=0.762, wall_thickness_m=0.050,
@@ -75,9 +122,12 @@ _REVIEW_50MM = dict(
 def test_50_mm_wall_thickness_correction_halves_life():
     # Class D, seawater with CP: (50/25)^0.20 = 1.148698; the critical stress
     # 68.1075 MPa becomes 78.2350 MPa, still below the CP knee
-    # 10^((11.764 - 6)/3) = 83.37 MPa, so N = 10^15.606 / S^5 and damage
+    # 10^((11.764 - 6)/3) = 83.43 MPa, so N = 10^15.606 / S^5 and damage
     # doubles (2^(0.20 * 5) = 2): 37.0255 -> 18.5127 and 27.5438 -> 13.7719 years.
+    knee = get_sn_curve("D", "seawater_cp").SD
+    assert round(knee, 2) == 83.43
     r = wellhead_conductor_fatigue(**_REVIEW_50MM)
+    assert r.critical.stress_ranges_mpa[0] < knee
     assert math.isclose(r.thickness_factor, 2.0**0.20, rel_tol=1e-12)
     assert math.isclose(r.critical.stress_ranges_mpa[0], 78.2350, abs_tol=5e-5)
     assert math.isclose(r.datum.life_years, 18.5127, abs_tol=5e-5)
