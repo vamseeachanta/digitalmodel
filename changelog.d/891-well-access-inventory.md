@@ -1,0 +1,1 @@
+- Well access (#891) now uses yearly BSEE production cohorts for 870 active wellbores. Report revision M updates H8 and the projected intervention rig-days.

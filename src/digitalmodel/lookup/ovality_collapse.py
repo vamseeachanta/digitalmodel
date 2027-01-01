@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import math
 from numbers import Integral
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY
 from digitalmodel.common import validate as _v
@@ -98,6 +98,16 @@ GRADES = {
 FLAGS = tuple(f"pass_{sc}" for sc in SAFETY_CLASSES) + tuple(f"api_pass_{r}" for r in API_ROUTES)
 
 
+def _node(name, raw):
+    value = _v.finite(name, raw)
+    # The inclusive bounds can conceal a violation when converted to float.
+    if name == "ovality" and value == 0 and raw < 0:
+        raise ValueError("ovality must be non-negative")
+    if name == "alpha_fab" and value == 1 and raw > 1:
+        raise ValueError("alpha_fab cannot exceed 1")
+    return value
+
+
 def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     """One cell (pressures in MPa).
 
@@ -105,15 +115,15 @@ def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     them (Python int, float, Fraction or Decimal; NumPy integer or float,
     including a 0-d array of one). Bool, None, text, complex, dates and
     durations (``np.timedelta64``) raise TypeError. Require D/t > 2, SMYS > 0,
-    0 <= ovality < 2 and 0 < alpha_fab <= 1. Reject unresolved comparisons.
+    0 <= ovality < 2 - 4/(D/t) and 0 < alpha_fab <= 1. Reject unresolved comparisons.
     """
     D_t = _v.positive("D_t", D_t)
     if D_t <= 2:
         raise ValueError("D_t must exceed 2")
     smys_mpa = _v.positive("smys_mpa", smys_mpa)
-    # D is the mean diameter, so D_min = D (1 - f0/2) must be positive.
-    ovality = _v.in_range("ovality", ovality, 0, 2, high_inclusive=False)
-    alpha_fab = _v.in_range("alpha_fab", alpha_fab, 0, 1, low_inclusive=False)
+    # The bore must be open at the minor diameter: D (1 - f0/2) > 2t.
+    ovality = _v.in_range("ovality", _node("ovality", ovality), 0, 2 - 4 / D_t, high_inclusive=False)
+    alpha_fab = _v.in_range("alpha_fab", _node("alpha_fab", alpha_fab), 0, 1, low_inclusive=False)
     try:
         return _pressures(D_t, ovality, smys_mpa, alpha_fab)
     except (OverflowError, ZeroDivisionError) as exc:
@@ -212,7 +222,13 @@ def build_table(
     grid = axes()
     for name, nodes in given.items():
         if nodes is not None:
-            grid[name] = [_v.finite(name, node) for node in nodes]
+            if isinstance(nodes, (str, bytes, bytearray, memoryview, Mapping)):
+                raise ValueError(f"{name} must be a sequence of numeric nodes")
+            try:
+                values = iter(nodes)
+            except TypeError as exc:
+                raise ValueError(f"{name} must be a sequence of numeric nodes") from exc
+            grid[name] = [_node(name, node) for node in values]
     table = sweep(
         cell,
         grid,

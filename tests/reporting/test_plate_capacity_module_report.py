@@ -351,3 +351,52 @@ def test_review_282_table_deflection_coefficients():
     for label, alpha in (("Navier series α", 0.004062352661), ("Galerkin α", 0.001265319088)):
         cell = page.split(f"<td>{label}", 1)[1].split("</td><td>", 1)[1].split("</td>", 1)[0]
         assert float(cell) == pytest.approx(alpha, rel=1e-6)
+
+
+def _bool_accepting(original):
+    """A revision A style coefficient: booleans pass as 1 and 0."""
+    def coefficient(aspect_ratio, *args, **kwargs):
+        if isinstance(aspect_ratio, (bool, np.bool_)):
+            return (float(aspect_ratio) + 1 / float(aspect_ratio or 1)) ** 2
+        return original(aspect_ratio, *args, **kwargs)
+    return coefficient
+
+
+def test_failed_f1_probe_writes_no_report(tmp_path, monkeypatch):
+    # Review of #7912, point 1: an older package must not yield a report saying F1 is fixed.
+    from digitalmodel.structural.plate_capacity import classical_elastic_buckling as ceb
+
+    monkeypatch.setattr(ceb, "plate_buckling_coefficient", _bool_accepting(ceb.plate_buckling_coefficient))
+    module = builder()
+    assert module.calculate(tmp_path / "calc")["f1_boolean_aspect_refused"] is False
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match="f1_boolean_aspect_refused must be True"):
+        module.build(tmp_path / "scratch", out)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("value", [
+    False, None, math.nan, 1, 1.0, np.bool_(True), np.int64(1), "True", "", [True],
+    np.ma.masked, np.timedelta64(1, "D"), complex(1, 0), "missing",
+])
+def test_f1_result_other_than_true_writes_no_report(tmp_path, monkeypatch, value):
+    module = builder()
+    original = module.calculate
+
+    def failed(scratch):
+        data = copy.deepcopy(original(scratch))
+        if isinstance(value, str) and value == "missing":
+            del data["f1_boolean_aspect_refused"]
+        else:
+            data["f1_boolean_aspect_refused"] = value
+        return data
+
+    monkeypatch.setattr(module, "calculate", failed)
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match="f1_boolean_aspect_refused must be True"):
+        module.build(tmp_path / "scratch", out)
+    assert not out.exists()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["f1_boolean_aspect_refused"] = None
+    with pytest.raises(ValueError, match="f1_boolean_aspect_refused must be True"):
+        module.sections(data)
