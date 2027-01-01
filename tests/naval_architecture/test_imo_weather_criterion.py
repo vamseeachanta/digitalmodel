@@ -8,6 +8,7 @@ Table values are the IS Code 2008 (Res. MSC.267(85)) Tables 2.3.4-1 to
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture import imo_weather_criterion as wc
@@ -345,3 +346,64 @@ def test_compliance_without_weather_inputs_is_not_evaluated(weather):
     assert report["overall_pass"] is False
     assert check_imo_weather(GZ_ANGLES, GZ_VALUES, 1.5, 100.0, 20.0, 6.0,
                              8000.0, 0.62, weather)["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("gm", [0, -0.1])
+def test_supplied_period_still_requires_positive_gm(gm):
+    result = wc.imo_weather_criterion(**worked_inputs(roll_period_s=15, gm_m=gm))
+    assert result["status"] == "NOT_EVALUATED"
+    assert "gm_m" in result["reason"]
+
+
+def test_weather_equilibrium_precedes_vanishing_stability():
+    result = wc.imo_weather_criterion(**worked_inputs(
+        heel_deg=list(range(0, 81, 10)), gz_m=[0, .17, .36, .52, .51, .31, 0, -.18, -.31],
+        displacement_t=10000, windage_lever_m=10, lwl_m=120, block_coefficient=.68,
+        kg_m=8, gm_m=1, deck_edge_immersion_deg=20, downflooding_angle_deg=50,
+        bilge_keel_area_m2=48, roll_period_s=15))
+    assert result["status"] == "PASS"
+    # Linear intercept on [0, 10] and trapezoids split at each GZ knot.
+    values = result["values"]
+    assert values["phi0_deg"] == pytest.approx(3.6266, abs=.0001)
+    assert values["area_a_m_rad"] == pytest.approx(.051418, abs=1e-6)
+    assert values["area_b_m_rad"] == pytest.approx(.223013, abs=1e-6)
+
+
+def test_windward_equilibrium_requires_a_bracket():
+    angles = [-5, 0, 10, 20, 30, 40, 50, 60]
+    gz = [.10, .23, .49, .78, .95, 1.03, .91, .61]
+    # IS Code 2.3.1-2.3.2. On [-10, -5], GZ rises 0.13 m in 5 degrees.
+    lever = 504 * 1200 * 8 / (1000 * 9.81 * 8000)
+    phi0 = -10 + (lever + .03) * 5 / .13
+    assert phi0 < angles[0] and lever < min(gz)
+    full = wc.imo_weather_criterion(**worked_inputs(
+        heel_deg=[-30, -20, -10] + angles, gz_m=[-.57, -.32, -.03] + gz))
+    assert full["status"] == "PASS"
+    assert full["values"]["phi0_deg"] == pytest.approx(phi0)
+    short = wc.imo_weather_criterion(**worked_inputs(heel_deg=angles, gz_m=gz))
+    assert short["status"] == "NOT_EVALUATED"
+    assert short["values"]["phi0_deg"] is None and not short["checks"]
+    assert "windward" in short["reason"]
+
+
+def test_weather_rejects_hidden_or_missing_values_and_accepts_integer_angles():
+    for bad in (np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+                np.ma.masked, np.bool_(True), True, 1j, np.nan, None, "bad"):
+        for key in ("gm_m", "wind_pressure_pa", "bilge_keel_area_m2"):
+            result = wc.imo_weather_criterion(**worked_inputs(**{key: bad}))
+            assert result["status"] == "NOT_EVALUATED"
+        result = wc.imo_weather_criterion(**worked_inputs(gz_m=[0, bad, *GZ_VALUES[2:]]))
+        assert result["status"] == "NOT_EVALUATED"
+    for missing in ([None] * len(GZ_ANGLES), np.ma.masked_all(len(GZ_ANGLES))):
+        result = wc.imo_weather_criterion(**worked_inputs(gz_m=missing))
+        assert result["status"] == "NOT_EVALUATED"
+    result = wc.imo_weather_criterion(**worked_inputs(
+        heel_deg=np.array(GZ_ANGLES, dtype=np.int32), displacement_t=np.int32(8000)))
+    assert result["status"] == "PASS"
+
+
+def test_masked_integer_heel_withholds_weather_decision():
+    angles = [0, np.ma.array(10, mask=True), *GZ_ANGLES[2:]]
+    result = wc.imo_weather_criterion(**worked_inputs(heel_deg=angles))
+    assert result["status"] == "NOT_EVALUATED"
+    assert "heel_deg" in result["reason"]

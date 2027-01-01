@@ -1,5 +1,6 @@
 """Provisional source-neutral packet and receipt preview; no authorization issuance."""
 import ntpath
+import re
 from datetime import datetime
 
 from ._canonical import bytes_hash, decimal, digest, fail, integer, sha, shape, text
@@ -128,6 +129,8 @@ def validate_packet(packet,request,runtime_profile,output_policy,geometry_bytes)
 
 def timestamp(value):
     text(value,40)
+    if not re.search(r'(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\Z', value):
+        fail()
     try:parsed=datetime.fromisoformat(value.replace('Z','+00:00'))
     except ValueError:fail()
     if parsed.tzinfo is None or parsed.utcoffset() is None:fail()

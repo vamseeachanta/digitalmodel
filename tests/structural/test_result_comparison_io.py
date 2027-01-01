@@ -204,3 +204,35 @@ def test_duplicate_member_id_cannot_hide_the_support_moment():
     assert [r["moment_i"] for r in result.member_forces] == pytest.approx([2000, 1000])
     with pytest.raises(ValueError, match="duplicate"):
         frame(result, solver_nodes=[1, 2, 3], nodes={1: "base"}, members={7: "beam"})
+
+
+@pytest.mark.parametrize("options", [
+    {"members": {True: "beam"}}, {"rotational": None},
+    {"solver_nodes": [1, 20], "nodes": {True: "tip"}},
+])
+def test_frame_mapping_cannot_alias_ids_or_silently_drop_moments(frame_result, options):
+    # Member 1 has 1000 N * 2 m = 2000 N m at its fixed end.
+    with pytest.raises(ValueError):
+        frame(frame_result, **options)
+
+
+@pytest.mark.parametrize("node,value", [(True, 3), (1, float("nan"))])
+def test_calculix_requires_integer_nodes_and_finite_displacements(node, value):
+    parsed = {"displacements": {1: {"dx": value}}}
+    with pytest.raises(ValueError):
+        calculix_displacements(parsed, nodes={node: "tip"}, length_unit="mm", frame="g", axes=["x"])
+
+
+def test_calculix_reaction_cannot_be_a_flag():
+    with pytest.raises(ValueError):
+        calculix_reactions({"reactions": [{"set": "A", "fy": True}]},
+                           sets={"A": "base"}, force_unit="N", frame="g", axes=["y"])
+
+
+@pytest.mark.parametrize("unit,frame_name", [("", "g"), ("m", "g"), ("N", "")])
+def test_dynamic_factor_needs_force_units_and_a_frame(unit, frame_name):
+    # 2 kN / 1000 N = 2, but 2 N / 1000 N = 0.002.
+    key = ResultKey("base", "force", "fy", "node")
+    with pytest.raises(ValueError):
+        dynamic_amplification({key: ResultValue(1000, unit, frame_name)},
+                              {key: ResultValue(2, unit, frame_name)})

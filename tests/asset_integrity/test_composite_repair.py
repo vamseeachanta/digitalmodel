@@ -256,6 +256,28 @@ def test_missing_repair_class_limits_are_refused():
         CompositeRepairParameters(max_pressure_psi_by_class=None)
 
 
+@pytest.mark.parametrize("field,override", [
+    ("max_pressure_psi_by_class", {"pressure_psi": 3000}),
+    ("max_temperature_f_by_class", {"temperature_f": 200}),
+])
+def test_recheck_mutable_repair_limits(field, override):
+    # Both demands exceed the practice limits of 2500 psi and 180 F respectively.
+    params = CompositeRepairParameters()
+    context = _repair_context(**override)
+    assert recommend_composite_repair(context, params=params).candidate_classes == []
+    getattr(params, field)["C"] = np.inf
+    with pytest.raises(ValueError, match=field):
+        recommend_composite_repair(context, params=params)
+
+
+def test_recheck_mutable_repair_pressure():
+    pressure = np.array(900.)
+    context = _repair_context(pressure_psi=pressure)
+    pressure[()] = -1
+    with pytest.raises(ValueError, match="pressure_psi"):
+        recommend_composite_repair(context)
+
+
 @pytest.mark.parametrize("life, interval", [(0.52, 0.26), (0.04, 0.02)])
 def test_summary_preserves_half_life_interval(life, interval):
     r = recommend_composite_repair(_repair_context(repair_life_yr=life))
