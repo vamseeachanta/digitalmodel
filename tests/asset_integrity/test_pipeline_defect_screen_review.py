@@ -10,6 +10,7 @@ import yaml
 
 from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
+from digitalmodel.common.validate import finite_values
 
 
 @pytest.fixture
@@ -252,3 +253,21 @@ def test_screen_rejects_missing_or_boolean_scalar_arrays(reference, key, values)
     reference[key] = values
     with pytest.raises(ValueError, match=key):
         assess(reference)
+
+
+@pytest.mark.parametrize("key", ["axial_positions_in", "grid"])
+def test_shared_validator_rejects_masked_integer_measurements(key):
+    if key == "axial_positions_in":
+        reading = np.ma.array(4, mask=False)
+        values = [0, reading, 8]
+        expected = [0, 4, 8]
+    else:
+        reading = np.ma.array(1, mask=False)
+        values = [[1], [reading], [1]]
+        expected = [[1], [1], [1]]
+
+    np.testing.assert_array_equal(finite_values(key, values), expected)
+    # Only the mask changes. NumPy dtype inference can raise MaskError here.
+    reading.mask = True
+    with pytest.raises(ValueError, match=key):
+        finite_values(key, values)
