@@ -233,7 +233,7 @@ VALIDATION_VERDICT_MODULES = {
     "maccamy_fuchs.py": "force = Criterion(",
     "referent_free_resistance.py": "if identity_residual <=",
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
-    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "sloshing_2d_analysis.py": "result = criterion.evaluate(",
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
@@ -446,3 +446,13 @@ def test_openfoam_modules_read_with_no_row(register):
         assert module not in listed, module
         assert module.rsplit("/", 1)[1] in header, module
         assert text in (ROOT / module).read_text(encoding="utf-8"), module
+
+
+def test_warm_start_alpha_volume_row_cites_the_shared_criterion(register):
+    """The A8 mapped alpha mass row cites ALPHA_VOLUME_MATCH, a shared operator (#7057)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/openfoam/warm_start/fields.py"]
+    lines = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()
+    assert "ALPHA_VOLUME_MATCH = Criterion(" in lines[row["line"] - 1], (row, lines[row["line"] - 1])
+    assert "alpha_volume_match(volume, expected_volume)" in "\n".join(lines)
+    assert row["class"] == "shared-operator", row
