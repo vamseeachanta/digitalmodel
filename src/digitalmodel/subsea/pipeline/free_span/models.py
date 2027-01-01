@@ -39,6 +39,10 @@ class PipeSpanInput:
     e_modulus_pa        Young's modulus [Pa]  (steel default: 207 GPa)
     steel_density_kgm3  pipe wall steel density [kg/m³]
 
+    effective_axial_force_N  tension positive [N]. Zero omits the increase in
+                            frequency from tension. Exclude compression before
+                            using zero as a lower bound on frequency.
+
     Contents
     --------
     content_density_kgm3  internal fluid density [kg/m³]
@@ -125,7 +129,6 @@ class PipeSpanInput:
     # --- axial force (F105 Eq 6.8-1 complete form) ---
     # Se > 0 = tensile (increases fn); Se < 0 = compressive (reduces fn)
     # Includes thermal contraction, internal pressure end-cap, residual tension.
-    # Default 0 is conservative (no tension to raise fn).
     effective_axial_force_N: float = 0.0
 
     # --- partial safety factors ---

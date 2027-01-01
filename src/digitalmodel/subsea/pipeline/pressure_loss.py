@@ -30,7 +30,7 @@ cbc = CommonBucklingCaculations()
 
 
 class Pressureloss:
-    """Calculate single-phase friction head using the retained rounded method."""
+    """Calculate single-phase friction head using unrounded SI inputs."""
 
     def __init__(self) -> None:
         """Initialize the stateless pressure-loss calculator."""
@@ -46,7 +46,7 @@ class Pressureloss:
         return cfg
 
     def get_pipe_data(self, cfg: dict[str, Any]) -> dict[str, Any]:
-        """Convert pipe dimensions to the retained rounded SI representation."""
+        """Convert pipe dimensions to SI before computing velocity and head."""
         water_depth = cfg["pipe_data"]["water_depth"]
         acceleration = cfg["pipe_data"]["acceleration"]
         inner_diameter = cfg["pipe_data"]["Nominal_Id"]
@@ -65,18 +65,18 @@ class Pressureloss:
         r = roughness
 
         w_in_meters = Q_(w, 'ft').to('m').magnitude
-        w_in_meters = round(float(w_in_meters), 1)
+        w_in_meters = float(w_in_meters)
         i_in_meters = Q_(i, 'inch').to('m').magnitude
-        i_in_meters = round(float(i_in_meters), 3)
+        i_in_meters = float(i_in_meters)
         r_in_meters = r * 0.001
 
         internal_area = sp.pi / 4 * (i_in_meters) ** 2
-        internal_area = round(float(internal_area), 4)
+        internal_area = float(internal_area)
         e_by_D = r_in_meters / i_in_meters
-        e_by_D = round(float(e_by_D), 5)
+        e_by_D = float(e_by_D)
 
         pipe_data = {
-            "acceleration": round(a, 2),
+            "acceleration": a,
             "depth_in_meters": w_in_meters,
             "inner_diameter": i_in_meters,
             "internal_area": internal_area,
@@ -97,7 +97,7 @@ class Pressureloss:
         d = d * 119.8264
         v = v * 0.001
 
-        fluid_properties = {"density": round(d, 2), "viscosity": v}
+        fluid_properties = {"density": d, "viscosity": v}
         return fluid_properties
 
     def flow_parameters(
@@ -124,21 +124,12 @@ class Pressureloss:
 
         fr = fr * 0.1589873 / 60
         U = fr / ia
-        # The flow regime is chosen on the full Reynolds number (#5414). The retained
-        # worksheet numbers below keep their rounding: U to 0.01 m/s and Re to 0.01.
-        # Before, the Re > 3000 choice used that rounded Re, so a flow just above 3000
-        # could take the laminar branch.
-        reynolds_full = float(U) * de * id / v
-        U = round(float(U), 2)
-        reynolds_number = (U * de * id) / v
-        reynolds_number = round(float(reynolds_number), 2)
-
+        # Darcy-Weisbach uses unrounded velocity, Reynolds number and factor.
+        reynolds_number = U * de * id / v
         friction_factor_laminar = 64 / reynolds_number
-        friction_factor_laminar = round(float(friction_factor_laminar), 3)
 
         a = -1.8
         b = 6.9
-        reynolds_number = round(reynolds_number, 2)
         d = pipe_data["e_by_D"]
         e = 3.7
         f = 1.11
@@ -148,35 +139,25 @@ class Pressureloss:
         expression_3 = (1 / expression_2) ** 2
 
         simplified_expression = sp.simplify(expression_3)
-        friction_factor_turbulent = simplified_expression.evalf()
-        friction_factor_turbulent = round(float(friction_factor_turbulent), 3)
-
-        turbulent = reynolds_full > 3000
-        if turbulent:
-            friction_loss = friction_factor_turbulent * dm / id * U**2 / 2 / ac
-            friction_loss = round(float(friction_loss), 2)
-
-        else:
-            friction_loss = friction_factor_laminar * dm / id * U**2 / 2 / ac
-
-        friction_loss_in_mpA = de * ac * friction_loss / 1000000
-
+        friction_factor_turbulent = float(simplified_expression.evalf())
+        turbulent = reynolds_number > 3000
+        factor = friction_factor_turbulent if turbulent else friction_factor_laminar
         kinetic_energy = U**2 / 2 / ac
-        kinetic_energy = round(float(kinetic_energy), 2)
+        friction_loss = factor * dm / id * kinetic_energy
         potential_energy = dm
         total_energy = kinetic_energy + potential_energy + friction_loss
         total_energy = round(float(total_energy), 2)
 
         flow_parameters = {
             "flow_rate": round(fr, 3),
-            "U": U,
-            "reynolds_number": reynolds_number,
+            "U": round(U, 2),
+            "reynolds_number": round(reynolds_number, 2),
             "flow_regime": "turbulent" if turbulent else "laminar",
             "friction_loss": friction_loss,
-            "friction_factor_laminar": friction_factor_laminar,
-            "friction_factor_turbulent": friction_factor_turbulent,
-            "kinetic_energy": kinetic_energy,
-            "potential_energy": potential_energy,
+            "friction_factor_laminar": round(friction_factor_laminar, 3),
+            "friction_factor_turbulent": round(friction_factor_turbulent, 3),
+            "kinetic_energy": round(kinetic_energy, 2),
+            "potential_energy": round(potential_energy, 1),
             "total_energy": total_energy,
         }
         return flow_parameters

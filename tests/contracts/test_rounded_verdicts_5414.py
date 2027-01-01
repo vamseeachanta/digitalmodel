@@ -112,7 +112,7 @@ def test_flow_just_above_re_3000_takes_the_turbulent_branch():
 
     inner = 0.1
     area = math.pi / 4 * inner**2
-    u_full = 0.03004  # Re = 3004 at 1000 kg/m3, 1 mPa s; U rounds to 0.03 and Re to 3000
+    u_full = 0.03004  # Re = 3004 at 1000 kg/m3, 1 mPa s; rounding U first would give Re = 3000
     flow_bpm = u_full * area * 60 / 0.1589873
     out = Pressureloss().flow_parameters(
         {"pipe_data": {"flow_rate": flow_bpm}},
@@ -120,10 +120,11 @@ def test_flow_just_above_re_3000_takes_the_turbulent_branch():
          "acceleration": 9.81, "e_by_D": 0.0001},
         {"density": 1000.0, "viscosity": 0.001},
     )
-    assert out["reynolds_number"] == 3000.0  # the retained worksheet value is unchanged
+    assert out["reynolds_number"] == 3004.0
     assert out["flow_regime"] == "turbulent"
-    turbulent = out["friction_factor_turbulent"] * 100.0 / inner * 0.03**2 / 2 / 9.81
-    assert out["friction_loss"] == pytest.approx(round(turbulent, 2), abs=0.006)
+    factor = (-1.8 * math.log10(6.9 / 3004 + (0.0001 / 3.7)**1.11))**-2
+    turbulent = factor * 100.0 / inner * u_full**2 / 2 / 9.81
+    assert out["friction_loss"] == pytest.approx(turbulent)
 
 
 # --- lateral buckling: an anchor length just outside the pipe is not taken as inside ---

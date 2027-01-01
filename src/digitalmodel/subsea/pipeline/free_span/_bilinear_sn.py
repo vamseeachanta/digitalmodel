@@ -35,6 +35,8 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
+from digitalmodel.common import validate as _v
+
 
 # =========================================================================
 # Bilinear S-N curve class
@@ -106,7 +108,7 @@ class BilinearSNCurve:
 
         Returns ``math.inf`` when *stress_mpa* ≤ CAFL.
         """
-        S = abs(stress_mpa)
+        S = _v.non_negative("stress_mpa", stress_mpa)
         if S <= self.params.fatigue_limit:
             return math.inf
         p = self.params
@@ -116,8 +118,11 @@ class BilinearSNCurve:
 
     def get_stress_range(self, cycles: float) -> float:
         """Stress range for a given cycle count (inverse)."""
-        if not math.isfinite(cycles) or cycles <= 0:
+        cycles = _v.real("cycles", cycles)
+        if cycles == math.inf:
             return self.params.fatigue_limit
+        if not cycles > 0:
+            raise ValueError("cycles must be positive")
         p = self.params
         if cycles <= p.N_transition:
             return (p.A1 / cycles) ** (1.0 / p.m1)
@@ -223,6 +228,11 @@ def get_sn_curve(
     curve = BilinearSNCurve(params, name=f"DNV-{key}-{env_key}")
 
     # --- thickness correction ---
+    thickness_ref_mm = _v.positive("thickness_ref_mm", thickness_ref_mm)
+    if thickness_exponent is not None:
+        thickness_exponent = _v.non_negative("thickness_exponent", thickness_exponent)
+    if thickness_mm is not None:
+        thickness_mm = _v.positive("thickness_mm", thickness_mm)
     if thickness_mm is not None and thickness_mm > thickness_ref_mm:
         if thickness_exponent is None:
             thickness_exponent = _class_thickness_exponent(key)

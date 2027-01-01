@@ -11,11 +11,12 @@ Date: 2025-01-15
 
 import sys
 import logging
+from copy import deepcopy
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
-import numpy as np
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.subsea.pipeline.calculations.pipe_properties import (
     calculate_geometric_properties,
@@ -187,7 +188,13 @@ class APISTD2RDAnalyzer:
 
     def run_nominal_wt_method1_analysis(self) -> List[pd.DataFrame]:
         """
-        Run nominal wall thickness Method 1 analysis.
+        Run a nonempty set of cases with consistent positive dimensions,
+        strengths, modulus and fabrication factor. Poisson's ratio is in
+        (0, 0.5). Each limit state selects a factor in (0, 1]. Pressures and
+        corrosion are nonnegative and corrosion must leave a positive wall.
+        All numeric inputs are finite. A case allowance, including zero,
+        overrides the geometry allowance. Pressure uses the remaining wall,
+        mechanical loads the nominal section. A failed run leaves no cases.
 
         Returns:
             List of DataFrames containing utilization results for each case
@@ -195,6 +202,7 @@ class APISTD2RDAnalyzer:
         Raises:
             ValueError: If required configuration is missing
         """
+        self.results.pop("method1_cases", None)
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
@@ -206,13 +214,19 @@ class APISTD2RDAnalyzer:
         if not data_cases:
             raise ValueError("No data cases found for Method 1 analysis")
 
-        utilization_dfs = []
+        cases = []
 
-        for case_index, case_data in enumerate(data_cases):
+        for case_index in range(len(data_cases)):
             logger.debug(f"Processing Method 1 case {case_index + 1}")
 
-            # Prepare input data for this case
-            input_data = self.config_manager.get_analysis_input_data(case_index)
+            # Keep later config edits from changing the factors behind a curve.
+            input_data = deepcopy(self.config_manager.get_analysis_input_data(case_index))
+
+            for key in ("OD", "ID", "t", "S", "U"):
+                input_data[key] = _v.positive(key, input_data[key])
+            # The configuration manager falls back to the geometry allowance
+            # when the case omits one; an explicit case value, zero included, wins.
+            corrosion = _v.non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
 
             # Calculate geometric properties
             geom_props = calculate_geometric_properties(
@@ -233,18 +247,11 @@ class APISTD2RDAnalyzer:
                 input_data['ID'],
                 input_data['S'],
                 input_data['U'],
-                input_data['CorrosionAllowance']
+                corrosion
             )
 
+            # Pressure resistance uses the remaining wall (Orcina API STD 2RD code check).
             collapse_data = self._collapse_pressures(input_data)
-            # Method 1 normalizes the differential by the governing resistance.
-            resistance = burst_pressure
-            net_external = input_data["externalPressure"] - input_data["internalPressure"]
-            if net_external > 0:
-                resistance = collapse_data["combined_collapse"]
-                factor = input_data["designFactors"]["internalPressure"][input_data["LimitState"]]
-                if net_external / resistance > factor:
-                    raise ValueError("External pressure exceeds the factored collapse resistance")
 
             # Calculate Method 1 limits and interaction curves
             method1_results = self.calculator.calculate_method1_limits(
@@ -252,11 +259,12 @@ class APISTD2RDAnalyzer:
                 input_data['ID'],
                 input_data['t'],
                 input_data['S'],
-                resistance,
+                burst_pressure,
                 input_data['designFactors'],
                 input_data['LimitState'],
                 input_data['internalPressure'],
-                input_data['externalPressure']
+                input_data['externalPressure'],
+                collapse_pressure=collapse_data["combined_collapse"],
             )
 
             # Generate interaction curves
@@ -267,24 +275,17 @@ class APISTD2RDAnalyzer:
                 method1_results['pressure_corrected_factor']
             )
 
-            utilization_dfs.append(interaction_df)
-
-            # Store results for this case
-            case_results = {
+            cases.append({
                 'input_data': input_data,
                 'burst_pressure': burst_pressure,
                 'collapse_data': collapse_data,
                 'method1_results': method1_results,
                 'interaction_curves': interaction_df
-            }
+            })
 
-            # Store in main results
-            if 'method1_cases' not in self.results:
-                self.results['method1_cases'] = []
-            self.results['method1_cases'].append(case_results)
-
+        self.results["method1_cases"] = cases
         logger.info(f"Method 1 analysis completed for {len(data_cases)} cases")
-        return utilization_dfs
+        return [case["interaction_curves"] for case in cases]
 
     def calculate_load_utilization(
         self,
@@ -292,7 +293,18 @@ class APISTD2RDAnalyzer:
         case_index: int = 0
     ) -> List[Dict[str, Any]]:
         """
-        Calculate utilization for applied loading conditions.
+        Calculate utilization for finite signed loads at nonnegative pressures.
+
+        Use a nonnegative integer case index. When both pressures are omitted,
+        use the selected case's pressures. An explicit pressure pair overrides
+        the case, with a missing side taken as zero. LoadCategory defaults to
+        the case's LimitState. Its design factor is a fraction in (0, 1].
+
+        Both methods report mechanical utilization against pressure-reduced
+        capacity. Orcina's API STD 2RD unity checks include the pressure term
+        in the reported ratio, so the numerical values can differ. At zero
+        reserve the result is unity without mechanical load and infinite with
+        any mechanical load.
 
         Args:
             loading_conditions: List of loading condition dictionaries
@@ -304,33 +316,30 @@ class APISTD2RDAnalyzer:
         Raises:
             ValueError: If case results not available
         """
-        if 'method1_cases' not in self.results or case_index >= len(self.results['method1_cases']):
+        index = _v.non_negative("case_index", case_index)
+        if not index.is_integer() or index >= len(self.results.get("method1_cases", [])):
             raise ValueError(f"Method 1 results for case {case_index} not available")
 
-        case_results = self.results['method1_cases'][case_index]
-        method1_data = case_results['method1_results']
-
+        case_results = self.results["method1_cases"][int(index)]
+        data = case_results["input_data"]
         utilization_results = []
-
         for i, condition in enumerate(loading_conditions):
-            # Determine pressure condition
-            internal_pressure = condition.get('InternalPressure', 0)
-            external_pressure = condition.get('ExternalPressure', 0)
-            load_category = condition.get('LoadCategory', 'design')
-
-            if internal_pressure >= external_pressure:
-                pressure_condition = "Internal OverPressure"
-                pressure_capacity = case_results['burst_pressure']
+            if "InternalPressure" in condition or "ExternalPressure" in condition:
+                internal_pressure = condition.get("InternalPressure", 0)
+                external_pressure = condition.get("ExternalPressure", 0)
             else:
-                pressure_condition = "External OverPressure"
-                pressure_capacity = case_results['collapse_data']['combined_collapse']
-
-            # Calculate pressure-corrected design factor
-            design_factor = case_results['input_data']['designFactors']['internalPressure'][load_category]
-            pressure_ratio = (internal_pressure - external_pressure) / pressure_capacity
-            if abs(pressure_ratio) > design_factor:
-                raise ValueError("Net pressure exceeds the factored resistance")
-            fd_pressure_corrected = np.sqrt(design_factor**2 - pressure_ratio**2)
+                internal_pressure = data["internalPressure"]
+                external_pressure = data["externalPressure"]
+            load_category = condition.get("LoadCategory", data["LimitState"])
+            method1_data = self.calculator.calculate_method1_limits(
+                data["OD"], data["ID"], data["t"], data["S"], case_results["burst_pressure"],
+                data["designFactors"], load_category, internal_pressure, external_pressure,
+                collapse_pressure=case_results["collapse_data"]["combined_collapse"],
+            )
+            fd_pressure_corrected = method1_data["pressure_corrected_factor"]
+            design_factor = data["designFactors"]["internalPressure"][load_category]
+            pressure_condition = ("Internal OverPressure" if internal_pressure >= external_pressure
+                                  else "External OverPressure")
 
             # Calculate utilization for applied loads
             applied_tension = condition.get('Tension', 0)
@@ -355,6 +364,7 @@ class APISTD2RDAnalyzer:
             )
 
             result = {
+                **condition,
                 'condition_index': i,
                 'pressure_condition': pressure_condition,
                 'design_factor': design_factor,
@@ -363,7 +373,6 @@ class APISTD2RDAnalyzer:
                 'utilization_method2': utilization_method2,
                 'applied_tension': applied_tension,
                 'applied_moment': applied_moment,
-                **condition
             }
 
             utilization_results.append(result)
@@ -375,7 +384,8 @@ class APISTD2RDAnalyzer:
 
         Accepted domain: OD, ID and t are finite real scalars above zero with
         t = (OD - ID) / 2 to within 1e-6 in (``validate_pipe_geometry``);
-        CorrosionAllowance is a finite real scalar of at least zero. Other
+        CorrosionAllowance is a finite real scalar of at least zero and below t
+        (the remaining wall t - CorrosionAllowance must stay above zero). Other
         inputs (booleans, NaN, None, timedelta, datetime, complex, text) and
         inconsistent geometry raise before any collapse calculation.
         """
@@ -392,7 +402,7 @@ class APISTD2RDAnalyzer:
         return self.calculator.calculate_collapse_pressure(
             od,
             bore,
-            wall - allowance,
+            positive("remaining wall", wall - allowance),
             input_data['S'],
             input_data['E'],
             input_data['Poissionsratio'],

@@ -15,7 +15,7 @@ Each reference value is computed in the test file from the published equation, n
 | `field_development.onshore_layout.darcy_weisbach_pressure_drop` | liquid | shared Swamee-Jain | rho g dz |
 | `process_piping.line_sizing.evaluate_line` | liquid | shared Swamee-Jain | rho g dz |
 | `process_piping.line_sizing.evaluate_line` | gas, horizontal | shared Swamee-Jain | rejected |
-| `subsea.pipeline.pressure_loss.Pressureloss` | liquid, vertical | Haaland (1983) form, rounded inputs | depth head |
+| `subsea.pipeline.pressure_loss.Pressureloss` | liquid, vertical | Haaland (1983) form | depth head |
 | `subsea.umbilicals.chemical_flow.friction_factor` | liquid | 64/Re, Blasius above Re 4000 | separate function |
 
 Table 1. Steady-flow functions validated here.
@@ -36,7 +36,7 @@ None of them is validated by this set.
 | V3c | Turbulent liquid, onshore function, 5 km, 0.1524 m bore | Darcy-Weisbach with Colebrook f | 3 % | 0.02 % below |
 | V4a | Isothermal gas, 5 MPa inlet, NPS 6, two flows (dp/p1 0.26) | RK4 integration of dp/dx = -(f G^2 RT/2Dp)/(1 - G^2 RT/p^2); Shapiro (1953), isothermal flow with friction | 1e-6 relative on outlet pressure | agreement about 1e-14 |
 | V4b | Gas small-drop limit, dp/p1 below 1e-3 | incompressible Darcy-Weisbach at inlet density | 1e-12 relative | exact |
-| V5 | `Pressureloss`, 6 in bore, 1000 ft vertical, 10 bbl/min, 10 ppg, 20 cP | Darcy-Weisbach with Colebrook f, unrounded SI conversion | 2 % on friction head | 6.32 m against 6.283 m (+0.6 %) |
+| V5 | `Pressureloss`, 6 in bore, 1000 ft vertical, 10 bbl/min, 10 ppg, 20 cP | Darcy-Weisbach with Colebrook f, unrounded SI conversion | 2 % on friction head | 6.244 m against 6.283 m (−0.6 %) |
 
 Table 2. Independent cases, sources, criteria and results.
 
@@ -50,11 +50,10 @@ The 30-point grid is a sample, not an exhaustive search of the fit range.
 At 0.065 m3/s through 20 km of NPS 6, dp/p1 is 0.097 and the branch under-predicts the integrated isothermal drop by 5.1 %.
 The docstring records the 10 % switch as project policy, not as an accuracy limit, so the code is unchanged; a lower switch threshold or always solving the isothermal equation needs an owner decision.
 
-**D2. `Pressureloss` intermediate rounding (not changed).**
-The retained method rounds the bore to 3 decimals in metres, the area to 4, velocity to 2 and the friction factor to 3.
-For the V5 case the friction head is 0.6 % above unrounded Colebrook and 1.2 % above unrounded Haaland.
-It also uses 64/Re up to Re 3000, where the other functions switch at 2300.
-Existing regression tests depend on the rounded values, so the method is unchanged.
+**D2. Friction factor approximation in `Pressureloss`.**
+The calculation now retains the full bore, area, velocity and friction factor through the head calculation.
+For V5, Haaland gives 6.244 m, 0.6 % below the Colebrook reference of 6.283 m.
+The calculation uses 64/Re up to Re 3000, where the other functions switch at 2300.
 
 **D3. Non-finite inputs propagated as NaN (fixed).**
 `infrastructure.utils.pipe_friction.swamee_jain_friction_factor` returned NaN for a NaN Reynolds number and accepted negative relative roughness.

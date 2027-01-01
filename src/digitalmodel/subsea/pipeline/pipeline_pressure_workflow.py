@@ -248,6 +248,7 @@ def api_combined_loading_check(
         DeprecationWarning,
         stacklevel=2,
     )
+    df_moment = _v.in_range("df_moment", df_moment, 0, 1, low_inclusive=False)
     _require_net_internal_pressure(p_i, p_e)
     d_i = D - 2.0 * t
     smys_pa = mat.SMYS * 1.0e6
@@ -339,6 +340,10 @@ def _min_wt_for_api_collapse(
 # Config-driven wall thickness sizing workflow
 # ---------------------------------------------------------------------------
 
+def _config_number(name, value):
+    return _v.finite(name, float(value) if isinstance(value, str) else value)
+
+
 class WallThicknessSizingWorkflow:
     """Config-driven wall thickness sizing workflow.
 
@@ -388,9 +393,9 @@ class WallThicknessSizingWorkflow:
             ``dnv_external_collapse``, ``dnv_propagating_buckle``.
         """
         cfg = self._cfg
-        D = float(cfg["outer_diameter_m"])
-        p_d = float(cfg["design_pressure_MPa"])
-        depth = float(cfg["depth_m"])
+        D = _config_number("outer_diameter_m", cfg["outer_diameter_m"])
+        p_d = _config_number("design_pressure_MPa", cfg["design_pressure_MPa"])
+        depth = _config_number("depth_m", cfg["depth_m"])
         grade = str(cfg["material"])
         safety_class = str(cfg.get("safety_class", "normal"))
         t_corr, fab_tol = _validate_sizing_allowances(
@@ -398,7 +403,7 @@ class WallThicknessSizingWorkflow:
         )
         hipps_check: dict[str, object] | None = None
         if "hipps_setpoint_MPa" in cfg:
-            setpoint = float(cfg["hipps_setpoint_MPa"])
+            setpoint = _config_number("hipps_setpoint_MPa", cfg["hipps_setpoint_MPa"])
             if not math.isfinite(setpoint) or setpoint <= 0:
                 raise ValueError("hipps_setpoint_MPa must be finite and positive")
             if not math.isfinite(p_d) or p_d <= 0:

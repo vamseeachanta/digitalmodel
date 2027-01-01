@@ -9,6 +9,8 @@ Date: 2025-01-15
 """
 
 import math
+from collections.abc import Mapping
+from types import EllipsisType
 from typing import Dict, Any, Union, Optional
 import logging
 import numpy as np
@@ -68,6 +70,7 @@ class APISTD2RDCalculations:
         if yield_strength <= 0 or ultimate_strength <= 0:
             raise ValueError("Strength values must be positive")
 
+        corrosion_allowance = _v.non_negative("corrosion_allowance", corrosion_allowance)
         # Adjust inner diameter for corrosion allowance if required
         id_effective = inner_diameter + (2 * corrosion_allowance if include_corrosion else 0)
 
@@ -147,7 +150,8 @@ class APISTD2RDCalculations:
         2RD, 2nd Ed, 2013, 5.3.3) and of API RP 1111 (2009) Eqs. (10) to (12),
         whose Annex D Table D.2 values follow from D = outside diameter. The
         inside diameter was used before and overstated p_c, by 27 % at D/t = 10.
-        ``inner_diameter`` is still validated but not used.
+        All inputs must be positive and finite, with Poisson's ratio below
+        0.5. The diameters bound the maximum permissible wall thickness.
 
         Args:
             outer_diameter: Outer diameter
@@ -161,12 +165,18 @@ class APISTD2RDCalculations:
         Returns:
             Dictionary containing collapse pressure components
         """
-        if any(val <= 0 for val in [outer_diameter, inner_diameter, wall_thickness,
-                                   yield_strength, elastic_modulus]):
-            raise ValueError("All input parameters must be positive")
+        outer_diameter = _v.positive("outer_diameter", outer_diameter)
+        inner_diameter = _v.positive("inner_diameter", inner_diameter)
+        wall_thickness = _v.positive("wall_thickness", wall_thickness)
+        yield_strength = _v.positive("yield_strength", yield_strength)
+        elastic_modulus = _v.positive("elastic_modulus", elastic_modulus)
+        fabrication_factor = _v.positive("fabrication_factor", fabrication_factor)
+        poisson_ratio = _v.in_range("poisson_ratio", poisson_ratio, 0, 0.5,
+                                    low_inclusive=False, high_inclusive=False)
 
-        if not 0 < poisson_ratio < 0.5:
-            raise ValueError("Poisson ratio must be between 0 and 0.5")
+        nominal_wall = (outer_diameter - inner_diameter) / 2
+        if not within_limit(wall_thickness, nominal_wall):
+            raise ValueError("wall_thickness exceeds the wall implied by the diameters")
 
         # Yield collapse pressure, on the outside diameter
         py = 2 * yield_strength * (wall_thickness / outer_diameter)
@@ -205,10 +215,17 @@ class APISTD2RDCalculations:
         design_factors: Dict[str, Dict[str, float]],
         limit_state: str,
         internal_pressure: float = 0.0,
-        external_pressure: float = 0.0
+        external_pressure: float = 0.0,
+        collapse_pressure: float | EllipsisType = ...,
     ) -> Dict[str, Any]:
         """
         Calculate Method 1 limits for API STD 2RD analysis.
+
+        Use positive finite nominal geometry, capacities and strength, and
+        nonnegative finite pressures. The selected limit state must name a
+        finite design factor in (0, 1]. At the pressure limit the only
+        admissible mechanical load is zero. Omit collapse_pressure only for
+        zero or net internal pressure.
 
         Args:
             outer_diameter: Outer diameter
@@ -220,10 +237,29 @@ class APISTD2RDCalculations:
             limit_state: Limit state for design factor selection
             internal_pressure: Internal pressure
             external_pressure: External pressure
+            collapse_pressure: Required for net external pressure, in the same units.
 
         Returns:
             Dictionary containing Method 1 calculation results
         """
+        outer_diameter = _v.positive("outer_diameter", outer_diameter)
+        inner_diameter = _v.positive("inner_diameter", inner_diameter)
+        wall_thickness = _v.positive("wall_thickness", wall_thickness)
+        if not math.isclose(outer_diameter - inner_diameter, 2 * wall_thickness):
+            raise ValueError("wall_thickness must match the nominal diameters")
+        yield_strength = _v.positive("yield_strength", yield_strength)
+        burst_pressure = _v.positive("burst_pressure", burst_pressure)
+        if collapse_pressure is not ...:
+            collapse_pressure = _v.positive("collapse_pressure", collapse_pressure)
+        if not isinstance(design_factors, Mapping) or not isinstance(
+            design_factors.get("internalPressure"), Mapping
+        ):
+            raise ValueError("design_factors must contain an internalPressure mapping")
+        factors = design_factors["internalPressure"]
+        if not isinstance(limit_state, str) or limit_state not in factors:
+            raise ValueError("unknown limit_state")
+        design_factor = _v.in_range("design_factor", factors[limit_state], 0, 1, low_inclusive=False)
+
         # Cross-sectional area
         area = (math.pi / 4) * (outer_diameter**2 - inner_diameter**2)
 
@@ -238,11 +274,21 @@ class APISTD2RDCalculations:
         mp_knm = (4 / math.pi) * my_knm
 
         # Pressure corrected design factor
-        pressure_diff = internal_pressure - external_pressure
-        pressure_ratio = pressure_diff / burst_pressure
-
-        design_factor = design_factors['internalPressure'][limit_state]
-        fd_pressure_corrected = math.sqrt(design_factor**2 - pressure_ratio**2)
+        pressure_diff = _v.non_negative("internal_pressure", internal_pressure) - _v.non_negative(
+            "external_pressure", external_pressure
+        )
+        resistance = collapse_pressure if pressure_diff < 0 else burst_pressure
+        if resistance is ...:
+            raise ValueError("collapse_pressure is required for net external pressure")
+        allowable = design_factor * resistance
+        if abs(pressure_diff) > allowable:
+            raise ValueError("pressure alone exceeds the factored resistance")
+        pressure_ratio = abs(pressure_diff) / resistance
+        if abs(pressure_diff) == allowable:
+            fd_pressure_corrected = 0.0
+        else:
+            fd_pressure_corrected = math.sqrt((design_factor - pressure_ratio) *
+                                              (design_factor + pressure_ratio))
 
         # Limiting values
         t_limiting = fd_pressure_corrected * ty_kn
@@ -278,6 +324,9 @@ class APISTD2RDCalculations:
         """
         Generate interaction curves for Method 1 and Method 2.
 
+        Capacities must be finite and positive, the corrected factor in
+        [0, 1], and the sample count an integer of at least two.
+
         Args:
             yield_tension: Yield tension capacity
             yield_moment: Yield moment capacity
@@ -288,54 +337,26 @@ class APISTD2RDCalculations:
         Returns:
             DataFrame containing interaction curve data
         """
-        pressure_corrected_factor = _v.non_negative(
-            "pressure_corrected_factor", pressure_corrected_factor
-        )
-        # Create tension array
-        t_array = np.linspace(-pressure_corrected_factor * yield_tension,
-                             pressure_corrected_factor * yield_tension,
-                             tension_steps)
+        yield_tension = _v.positive("yield_tension", yield_tension)
+        yield_moment = _v.positive("yield_moment", yield_moment)
+        plastic_moment = _v.positive("plastic_moment", plastic_moment)
+        factor = _v.in_range("pressure_corrected_factor", pressure_corrected_factor, 0, 1)
+        steps = _v.positive("tension_steps", tension_steps)
+        if not steps.is_integer() or steps < 2:
+            raise ValueError("tension_steps must be an integer of at least two")
 
-        # Method 1 curves (linear)
-        m_positive_method1 = []
-        m_negative_method1 = []
-
-        # Method 2 curves (circular)
-        m_positive_method2 = []
-        m_negative_method2 = []
-
-        for tension in t_array:
-            # Method 1 - Linear interaction
-            tension_ratio = abs(tension / yield_tension)
-            moment_capacity_1 = yield_moment * (pressure_corrected_factor - tension_ratio)
-
-            m_positive_method1.append(moment_capacity_1)
-            m_negative_method1.append(-moment_capacity_1)
-
-            # At the pressure limit the entire envelope reduces to the origin.
-            if pressure_corrected_factor == 0:
-                m_positive_method2.append(0.0)
-                m_negative_method2.append(0.0)
-                continue
-
-            # Method 2 - Circular interaction
-            normalized_tension = (tension / yield_tension) / pressure_corrected_factor
-            cos_term = math.cos((math.pi / 2) * normalized_tension)
-            moment_capacity_2 = plastic_moment * pressure_corrected_factor * cos_term
-
-            m_positive_method2.append(moment_capacity_2)
-            m_negative_method2.append(-moment_capacity_2)
-
-        # Create DataFrame
-        result_df = pd.DataFrame({
-            'tension': t_array,
-            'moment_positive_method1': m_positive_method1,
-            'moment_negative_method1': m_negative_method1,
-            'moment_positive_method2': m_positive_method2,
-            'moment_negative_method2': m_negative_method2
+        # Parameterize by normalized tension so that zero remaining capacity
+        # collapses both curves to the origin without dividing by the factor.
+        fraction = np.linspace(-1.0, 1.0, int(steps))
+        linear = yield_moment * factor * (1 - abs(fraction))
+        cosine = plastic_moment * factor * np.cos((math.pi / 2) * fraction)
+        return pd.DataFrame({
+            "tension": yield_tension * factor * fraction,
+            "moment_positive_method1": linear,
+            "moment_negative_method1": -linear,
+            "moment_positive_method2": cosine,
+            "moment_negative_method2": -cosine,
         })
-
-        return result_df
 
 
 def calculate_utilization(
@@ -347,7 +368,10 @@ def calculate_utilization(
     method: str = "method1"
 ) -> float:
     """
-    Calculate utilization ratio for applied loads.
+    Calculate utilization for finite signed loads and positive finite capacities.
+
+    The corrected factor must be in [0, 1]. Zero means pressure
+    alone uses the entire allowance (unity), so any mechanical load exceeds it.
 
     Args:
         applied_tension: Applied tension force
@@ -364,13 +388,14 @@ def calculate_utilization(
     Raises:
         ValueError: If method is not recognized
     """
-    _v.finite("applied_tension", applied_tension)
-    _v.finite("applied_moment", applied_moment)
-    _v.positive("yield_tension", yield_tension)
-    _v.positive("yield_moment", yield_moment)
-    _v.non_negative("pressure_corrected_factor", pressure_corrected_factor)
-    if pressure_corrected_factor == 0 and method.lower() in ("method1", "method2"):
-        # Pressure alone is at unity. No finite mechanical reserve remains.
+    applied_tension = _v.finite("applied_tension", applied_tension)
+    applied_moment = _v.finite("applied_moment", applied_moment)
+    yield_tension = _v.positive("yield_tension", yield_tension)
+    yield_moment = _v.positive("yield_moment", yield_moment)
+    pressure_corrected_factor = _v.in_range("pressure_corrected_factor", pressure_corrected_factor, 0, 1)
+    if not isinstance(method, str) or method.lower() not in ("method1", "method2"):
+        raise ValueError("Method must be 'method1' or 'method2'")
+    if pressure_corrected_factor == 0:
         return 1.0 if applied_tension == applied_moment == 0 else math.inf
     if method.lower() == "method1":
         # Linear interaction (Method 1)
@@ -378,14 +403,14 @@ def calculate_utilization(
         moment_term = abs(applied_moment) / yield_moment
         lhs = tension_term + moment_term
         utilization = lhs / pressure_corrected_factor
-    elif method.lower() == "method2":
-        # Circular interaction (Method 2)
-        tension_ratio = applied_tension / yield_tension
-        moment_ratio = applied_moment / yield_moment
-        lhs = math.sqrt(tension_ratio**2 + moment_ratio**2)
-        utilization = lhs / pressure_corrected_factor
     else:
-        raise ValueError("Method must be 'method1' or 'method2'")
+        # Check the same cosine envelope as generate_interaction_curves.
+        tension_ratio = abs(applied_tension) / (yield_tension * pressure_corrected_factor)
+        if tension_ratio >= 1.0 or applied_moment == 0:
+            return tension_ratio if applied_moment == 0 else math.inf
+        plastic_moment = 4 * yield_moment / math.pi
+        capacity = pressure_corrected_factor * plastic_moment * math.cos(math.pi * tension_ratio / 2)
+        utilization = abs(applied_moment) / capacity
 
     return utilization
 

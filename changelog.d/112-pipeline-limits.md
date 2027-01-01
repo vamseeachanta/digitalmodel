@@ -1,0 +1,1 @@
+- Check peak compression for single-pipe lateral buckling. Reject multi-pipe systems and restrained segments that require more axial friction than is available. Preserve adjacent stations on end friction lines and treat a null tension block as omitted. Correct pipe, pressure, flow, span and fatigue calculations and reject invalid geometry and design inputs.

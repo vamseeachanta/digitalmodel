@@ -27,6 +27,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 
@@ -34,10 +35,8 @@ def design_rectification(
     actual_span_m: float, allowable_span_m: float
 ) -> dict[str, Any]:
     """Minimum equal-spaced intermediate supports to bring sub-spans within allowable."""
-    if actual_span_m <= 0.0:
-        raise ValueError("actual_span_m must be positive")
-    if allowable_span_m <= 0.0:
-        raise ValueError("allowable_span_m must be positive")
+    actual_span_m = _v.positive("actual_span_m", actual_span_m)
+    allowable_span_m = _v.positive("allowable_span_m", allowable_span_m)
 
     if within_limit(actual_span_m, allowable_span_m):
         return {
@@ -50,6 +49,8 @@ def design_rectification(
         }
 
     sub_span_count = math.ceil(actual_span_m / allowable_span_m)
+    if within_limit(actual_span_m, (sub_span_count - 1) * allowable_span_m):
+        sub_span_count -= 1
     n_supports = sub_span_count - 1
     resulting_sub_span = actual_span_m / sub_span_count
     return {
@@ -88,7 +89,7 @@ def router(cfg: dict) -> dict:
             "no flow velocity and no effective compression: the F105 screens give no "
             "allowable span, so the span cannot be passed or rectified here"
         )
-    actual_span = float(settings.get("actual_span_length_m", inp.span_length_m))
+    actual_span = settings.get("actual_span_length_m", inp.span_length_m)
 
     rectification = design_rectification(actual_span, allowable_span)
     # An as-built span exceeding the allowable FAILS the screen; the rectification

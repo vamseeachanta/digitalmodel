@@ -42,6 +42,9 @@ def calculate_section_properties(outer_diameter: float, inner_diameter: float) -
     if inner_diameter >= outer_diameter:
         raise ValueError("Inner diameter must be less than outer diameter")
 
+    outer_diameter = float(outer_diameter)
+    inner_diameter = float(inner_diameter)
+
     # Cross-sectional area of pipe wall
     area_wall = (math.pi / 4) * (outer_diameter**2 - inner_diameter**2)
 
@@ -212,5 +215,7 @@ def validate_pipe_geometry(
     ):
         return False
 
+    if not outer_diameter > inner_diameter > 0 or wall_thickness <= 0:
+        return False
     expected_wall_thickness = (outer_diameter - inner_diameter) / 2
     return abs(wall_thickness - expected_wall_thickness) <= tolerance

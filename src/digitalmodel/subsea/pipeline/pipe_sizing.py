@@ -8,7 +8,7 @@ from digitalmodel.common import validate as _v
 class PipeSizing:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.cfg["equivalent_pipe"] = {}
+        self.cfg["equivalent_pipe"] = {"section_properties": {"pipe": {}}}
 
     def evaluate_pipe_system_properties(self):
         if self.cfg["Outer_Pipe"] != None:
@@ -20,34 +20,32 @@ class PipeSizing:
         self.system_properties()
 
     def pipe_properties(self, pipe_flag):
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-                + 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Design_WT"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Design_WT"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-            ) / 2
-
         self.pipe_section_properties(pipe_flag)
         self.get_fea_properties(pipe_flag)
 
     def pipe_section_properties(self, pipe_flag):
-        Ao = (math.pi / 4) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 2)
-        Ai = (math.pi / 4) * (self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] ** 2)
-        Io = (math.pi / 64) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 4)
-        Ii = (math.pi / 64) * (self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] ** 4)
-        Jo = (math.pi / 32) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 4)
-        Ji = (math.pi / 32) * (self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] ** 4)
+        geometry = self.cfg[pipe_flag]["Geometry"]
+        od, bore, wall = (
+            _v.positive(name, geometry[name]) if geometry.get(name) is not None else None
+            for name in ("Nominal_OD", "Nominal_ID", "Design_WT")
+        )
+        if (od, bore, wall).count(None) > 1:
+            raise ValueError("provide at least two of Nominal_OD, Nominal_ID and Design_WT")
+        if od is None:
+            od = bore + 2 * wall
+        elif bore is None:
+            bore = od - 2 * wall
+        elif wall is None:
+            wall = (od - bore) / 2
+        if not 0 < bore < od or not math.isclose(od - bore, 2 * wall):
+            raise ValueError("Nominal_OD must equal Nominal_ID + 2 * Design_WT with positive dimensions")
+        geometry.update(Nominal_OD=od, Nominal_ID=bore, Design_WT=wall)
+        Ao = (math.pi / 4) * (od ** 2)
+        Ai = (math.pi / 4) * (bore ** 2)
+        Io = (math.pi / 64) * (od ** 4)
+        Ii = (math.pi / 64) * (bore ** 4)
+        Jo = (math.pi / 32) * (od ** 4)
+        Ji = (math.pi / 32) * (bore ** 4)
 
         A = Ao - Ai
         I = Io - Ii
@@ -114,39 +112,21 @@ class PipeSizing:
         )
 
     def system_properties(self):
-        if self.cfg["Inner_Pipe"] != None:
-            bore = self.cfg["Outer_Pipe"]["Geometry"]["Nominal_ID"]
-            if self.cfg["Inner_Pipe"]["Geometry"]["Nominal_OD"] > bore:
-                raise ValueError("Inner_Pipe outside diameter exceeds Outer_Pipe bore")
-            MassPerUnitLength = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"][
-                    "MassPerUnitLength"
-                ]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"][
-                    "MassPerUnitLength"
-                ]
-            )
-            EI = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["EI"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["EI"]
-            )
-            EA = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["EA"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["EA"]
-            )
-            GJ = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["GJ"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["GJ"]
-            )
+        """Sum positive mass and stiffnesses for an inner pipe that fits the outer bore (contact allowed)."""
+        outer = self.cfg["Outer_Pipe"]["section_properties"]
+        if self.cfg["Inner_Pipe"] is None:
+            self.cfg["equivalent_pipe"]["section_properties"] = outer
+            return
 
-            self.cfg["equivalent_pipe"]["section_properties"]["pipe"].update(
-                {"MassPerUnitLength": MassPerUnitLength, "EI": EI, "EA": EA, "GJ": GJ}
-            )
-
-        else:
-            self.cfg["equivalent_pipe"]["section_properties"] = self.cfg["Outer_Pipe"][
-                "section_properties"
-            ]
+        inner = self.cfg["Inner_Pipe"]["section_properties"]["pipe"]
+        bore = _v.positive("outer pipe bore", outer["pipe"]["geometry"]["Nominal_ID"])
+        od = _v.positive("inner pipe OD", inner["geometry"]["Nominal_OD"])
+        if od > bore:
+            raise ValueError(f"Inner_Pipe outside diameter {od} exceeds Outer_Pipe bore {bore}")
+        self.cfg["equivalent_pipe"]["section_properties"]["pipe"] = {
+            key: _v.positive(key, outer["pipe"][key]) + _v.positive(key, inner[key])
+            for key in ("MassPerUnitLength", "EI", "EA", "GJ")
+        }
 
     def get_pipe_system_properties(self):
         self.evaluate_pipe_system_properties()
@@ -173,29 +153,18 @@ class PipeSizing:
         return cfg
 
     def insulationSectionProperties(self, cfg):
-        OD = (
-            cfg["geometry"]["NominalOD"]
-            + 2 * _v.non_negative(
-                "ExternalCoating.Thickness", cfg["geometry"]["ExternalCoating"]["Thickness"]
-            )
-        )
-        ID = cfg["geometry"]["NominalOD"]
-        data = {"OD": OD, "ID": ID}
-        cfg["InsulationSection"] = sectionProperties(data)
-
+        """Build the annulus on a positive pipe OD with finite nonnegative coating."""
+        bore = _v.positive("NominalOD", cfg["geometry"]["NominalOD"])
+        thickness = _v.non_negative("ExternalCoating.Thickness", cfg["geometry"]["ExternalCoating"]["Thickness"])
+        cfg["InsulationSection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 
     def buoyancySectionProperties(self, cfg):
-        OD = (
-            cfg["InsulationSection"]["OD"]
-            + 2 * _v.non_negative(
-                "UniformBuoyancy.Thickness", cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]["Thickness"]
-            )
-        )
-        ID = cfg["InsulationSection"]["OD"]
-        data = {"OD": OD, "ID": ID}
-        cfg["BuoyancySection"] = sectionProperties(data)
-
+        """Build the annulus on a positive insulated OD with finite nonnegative buoyancy thickness."""
+        bore = _v.positive("insulated OD", cfg["InsulationSection"]["OD"])
+        layer = cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]
+        thickness = _v.non_negative("UniformBuoyancy.Thickness", layer["Thickness"])
+        cfg["BuoyancySection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 
     def sectionProperties(self, data):

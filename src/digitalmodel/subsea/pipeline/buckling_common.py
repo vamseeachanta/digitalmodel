@@ -1,6 +1,8 @@
 """Common buckling calculation utilities for subsea pipelines."""
 
 # Standard library imports
+import math
+from collections.abc import Mapping
 
 # Third party imports
 from assetutilities.common.visualization.visualization_templates_matplotlib import (
@@ -8,12 +10,12 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 )
 from scipy import interpolate
 
-from digitalmodel.common.validate import non_negative
+from digitalmodel.common import validate as _v
 
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
-_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+_TENSION_FACTORS = {"lbf": 1.0, "kip": 1000.0}
 
 
 G_STANDARD = 9.80665  # m/s2
@@ -31,7 +33,7 @@ SUBMERGED_LOAD_BASES = {
 
 
 def submerged_weight_per_length(cfg):
-    """Submerged weight per length in lbf/in from ``system_properties`` mass in water.
+    """Convert a finite signed submerged load to lbf/in.
 
     ``pipeline.soil.submerged_load_basis`` must say whether the entry is a weight
     per length in lbf/in (``weight_per_length``; lb/in from lb/in^3 densities) or
@@ -48,23 +50,35 @@ def submerged_weight_per_length(cfg):
             f"g = {G_STANDARD} m/s2 and converted to lbf/in); got {basis!r}"
         )
     mass_in_water = cfg["pipeline"]["system_properties"]["mass"]["water"]["with_internal_fluid"]
-    return mass_in_water * SUBMERGED_LOAD_BASES[basis]
+    return _v.finite("submerged load", mass_in_water) * SUBMERGED_LOAD_BASES[basis]
+
+
+def contact_load(cfg):
+    """Normal load per length for unrestrained seabed contact, lbf/in."""
+    weight = submerged_weight_per_length(cfg)
+    if not math.isfinite(weight) or weight <= 0:
+        raise ValueError("seabed friction requires positive submerged weight")
+    return weight
 
 
 def get_tension(cfg, key):
     """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
 
-    ``key`` is ``lay_tension``, ``start`` or ``end``. A missing value is zero. A
-    value without a unit is taken in the force unit of pressure times area.
+    Read a finite signed lay_tension, start or end from a mapping. An absent
+    or null block and omitted forces default to zero. Units are lbf (default)
+    or kip.
     """
-    tension_cfg = cfg["pipeline"].get("tension") or {}
-    unit = tension_cfg.get("unit")
-    if unit not in _TENSION_FACTORS:
-        raise ValueError(
-            f"pipeline.tension.unit {unit!r} is not supported; use one of "
-            f"{[item for item in _TENSION_FACTORS if item]}"
-        )
-    return (tension_cfg.get(key) or 0.0) * _TENSION_FACTORS[unit]
+    if not isinstance(key, str) or key not in ("lay_tension", "start", "end"):
+        raise ValueError("unknown tension key")
+    tension_cfg = cfg["pipeline"].get("tension")
+    if tension_cfg is None:
+        return 0.0
+    if not isinstance(tension_cfg, Mapping):
+        raise ValueError("pipeline.tension must be a mapping or null")
+    unit = tension_cfg.get("unit", "lbf")
+    if not isinstance(unit, str) or unit not in _TENSION_FACTORS:
+        raise ValueError("pipeline.tension.unit must be lbf or kip")
+    return _v.finite(key, tension_cfg.get(key, 0.0)) * _TENSION_FACTORS[unit]
 
 
 class CommonBucklingCaculations:
@@ -83,16 +97,16 @@ class CommonBucklingCaculations:
 
         Basis: the normal force is system_properties mass in water read on the basis
         the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
-        a missing basis is refused.
+        a missing basis is refused. Both breakout coefficients must be
+        finite and nonnegative and the normal load must be positive.
         """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water = submerged_weight_per_length(cfg)
-        friction_cfg = cfg["pipeline"]["soil"]
-
+        normal = contact_load(cfg)
+        soil = cfg["pipeline"]["soil"]
         friction = {}
-        for axis in ("axial", "lateral"):
-            key = f"{axis}_breakout_friction_coeff"
-            friction[axis] = mass_in_water * non_negative(key, friction_cfg[key])
+        for direction in ("axial", "lateral"):
+            key = f"{direction}_breakout_friction_coeff"
+            coefficient = _v.non_negative(key, soil[key])
+            friction[direction] = _v.non_negative(direction, normal * coefficient)
         return friction
 
     def get_mesh(self, length):
@@ -169,44 +183,21 @@ class CommonBucklingCaculations:
         A = pipe_properties[0]["section"]["A"]
         Ai = pipe_properties[0]["section"]["Ai"]
 
-        pressure_internal = list(df["pressure_internal"])
-        pressure_external = list(df["pressure_external"])
-        zipped_items = list(zip(pressure_internal, pressure_external))
-        circumferential_stress_array = [
-            2 * (item[0] - item[1]) * Ai / A for item in zipped_items
+        ri = math.sqrt(Ai / math.pi)
+        ro = math.sqrt((Ai + A) / math.pi)
+        df["circumferential_stress"] = [
+            (pi * ri - po * ro) / (ro - ri)
+            for pi, po in zip(df["pressure_internal"], df["pressure_external"])
         ]
-        df["circumferential_stress"] = circumferential_stress_array
-
         return df
 
     def get_longitudinal_stress_fully_restrained(self, cfg, df):
-        """True pipe wall stress at full restraint, nu * hoop - E * alpha * dT.
-
-        This stress times the steel area is the true wall force N, not the
-        effective force that drives global buckling. See
-        ``get_longitudinal_force_fully_restrained``.
-        """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-
-        E = pipe_properties[0]["material"]["E"]
-        ThermalExpansionCoefficient = pipe_properties[0]["material"][
-            "ThermalExpansionCoefficient"
-        ]
-        Poissonsratio = pipe_properties[0]["material"]["Poissonsratio"]
-
-        differential_temperature = df["differential_temperature"]
-        circumferential_stress_array = df["circumferential_stress"]
-
-        zipped_array = list(zip(circumferential_stress_array, differential_temperature))
-        longitudinal_stress_fully_restrained = [
-            item[0] * Poissonsratio - E * ThermalExpansionCoefficient * item[1]
-            for item in zipped_array
-        ]
-        df["longitudinal_stress_mid_zone"] = longitudinal_stress_fully_restrained
-        df[
-            "longitudinal_stress_fully_restrained"
-        ] = longitudinal_stress_fully_restrained
-
+        """Mean axial wall stress including radial pressure and residual tension."""
+        self.get_longitudinal_force_fully_restrained(cfg, df)
+        area = cfg["pipeline"]["pipe_properties"][0]["section"]["A"]
+        stress = [force / area for force in df["true_wall_force_fully_restrained"]]
+        df["longitudinal_stress_mid_zone"] = stress
+        df["longitudinal_stress_fully_restrained"] = stress
         return df
 
     def get_longitudinal_force_fully_restrained(self, cfg, df):
@@ -219,35 +210,37 @@ class CommonBucklingCaculations:
         pressure less that at laying. Optional inputs in ``pipeline.tension``:
         ``lay_tension`` with its ``unit`` (kip, or the force unit of pressure
         times area when no unit is given) and ``internal_pressure_at_lay``. Both
-        default to zero, which gives the larger compression; F110 notes that
-        the internal pressure during installation is normally zero.
+        default to zero when omitted or when the entire block is null.
 
         Adds ``longitudinal_force_fully_restrained`` (S0) and
         ``true_wall_force_fully_restrained`` (stress times steel area).
+        A single pipe is required. Its two areas and E must be positive.
+        Pressures, differential temperature, lay tension, Poisson ratio
+        and expansion coefficient are signed. All scalars and column
+        entries must be finite reals.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
+        if len(pipe_properties) != 1:
+            raise ValueError("fully restrained force requires a single pipe")
         section = pipe_properties[0]["section"]
         material = pipe_properties[0]["material"]
-        A = section["A"]
-        tension_cfg = cfg["pipeline"].get("tension") or {}
+        A = _v.positive("A", section["A"])
+        Ai = _v.positive("Ai", section["Ai"])
+        E = _v.positive("E", material["E"])
+        alpha = _v.finite("ThermalExpansionCoefficient", material["ThermalExpansionCoefficient"])
+        nu = _v.finite("Poissonsratio", material["Poissonsratio"])
         lay_tension = get_tension(cfg, "lay_tension")
-        pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
+        tension_cfg = cfg["pipeline"].get("tension") or {}
+        pressure_at_lay = _v.finite("internal_pressure_at_lay", tension_cfg.get("internal_pressure_at_lay", 0))
+        pi = _v.finite_values("pressure_internal", df.get("pressure_internal"))
+        po = _v.finite_values("pressure_external", df.get("pressure_external"))
+        temperature = _v.finite_values("differential_temperature", df.get("differential_temperature"))
 
-        longitudinal_stress_fully_restrained = df[
-            "longitudinal_stress_fully_restrained"
-        ]
-        df["true_wall_force_fully_restrained"] = [
-            item * A for item in longitudinal_stress_fully_restrained
-        ]
-        df["longitudinal_force_fully_restrained"] = [
-            lay_tension
-            - (pressure - pressure_at_lay) * section["Ai"] * (1 - 2 * material["Poissonsratio"])
-            - A * material["E"] * material["ThermalExpansionCoefficient"] * temperature
-            for pressure, temperature in zip(
-                df["pressure_internal"], df["differential_temperature"]
-            )
-        ]
+        force = lay_tension - (pi - pressure_at_lay) * Ai * (1 - 2 * nu) - A * E * alpha * temperature
+        df["longitudinal_force_fully_restrained"] = force
 
+        # Recover wall force from effective force and the two pressure thrusts.
+        df["true_wall_force_fully_restrained"] = force + pi * Ai - po * (Ai + A)
         return df
 
     def get_water_depth(self, cfg, df):
