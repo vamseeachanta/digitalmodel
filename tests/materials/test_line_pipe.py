@@ -1,6 +1,7 @@
 # ABOUTME: Golden tests for the API 5L line-pipe catalog — ASME B36.10M OD /
 # ABOUTME: weight validation, schedule lookup, grade integration, query API.
 import math
+from decimal import Decimal
 
 import pytest
 
@@ -15,7 +16,39 @@ from digitalmodel.materials import (
     od_for_nps,
     wt_for_schedule,
 )
-from digitalmodel.materials.grades import MaterialGrade
+from digitalmodel.materials.grades import MaterialGrade, get
+
+
+def test_a25_registry_assumption_matches_nps_5():
+    """Pin the repository assumption independently of the float conversion."""
+    grade = get("A25")
+    assert get("L175") == grade
+    assert "D <= 141.3 mm" in grade.notes
+    od_in = Decimal(str(od_for_nps(5)))
+    assert od_in == Decimal("5.563")
+    od_mm = od_in * Decimal("25.4")
+    assert od_mm == Decimal("141.3002")
+    assert od_mm.quantize(Decimal("0.1")) == Decimal("141.3")
+    # Rounding explains the nominal size only. It must not widen the cutoff.
+    for name in ("A25", "L175"):
+        with pytest.raises(ValueError, match="A25"):
+            line_pipe(name, od_in=141.30021 / 25.4, wt_in=0.375)
+        with pytest.raises(ValueError, match="A25"):
+            line_pipe(name, nps=6, schedule="STD")
+
+
+def test_a25_diameter_limit():
+    # The catalog quotes nominal 141.3 mm as 5.563 in (141.3002 mm).
+    pipe = line_pipe("A25", nps=5, schedule="STD")
+    assert pipe.od_mm == pytest.approx(141.3002, abs=1e-10)
+    assert LinePipe(5.563, 0.375, get("L175")).od_in == 5.563
+    with pytest.raises(ValueError, match="A25"):
+        LinePipe(math.nextafter(5.563, math.inf), 0.375, get("L175"))
+    with pytest.raises(ValueError, match="A25"):
+        line_pipe("A25", nps=10, schedule="STD")
+    with pytest.raises(ValueError, match="A25"):
+        LinePipe(10.75, 0.365, get("L175"))
+    assert line_pipe("A25", od_in=141.3 / 25.4, wt_in=0.258).od_mm == pytest.approx(141.3)
 
 
 # --- ASME B36.10M outside diameters -------------------------------------------

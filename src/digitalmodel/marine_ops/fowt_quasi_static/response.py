@@ -67,6 +67,8 @@ def wave_statistics(omega: np.ndarray, rao: np.ndarray, density: np.ndarray,
     omega = _real_array(omega, "Frequencies")
     density = _real_array(density, "Spectral density")
     rao = _unmasked(rao, "RAO")  # complex RAOs are valid; only |RAO| enters the moments
+    # Prevent integer wraparound in both the magnitude and its square.
+    rao = rao.astype(np.result_type(rao.dtype, np.float64), copy=False)
     if not (np.all(np.isfinite(omega)) and np.all(np.isfinite(density))
             and np.all(density >= 0) and np.all(np.isfinite(rao))):
         raise ValueError("Frequencies, RAO and spectral density must be finite; density >= 0")

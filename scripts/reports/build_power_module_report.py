@@ -21,7 +21,8 @@ reviews datacenter/critical_power_capacity. Revision U closes F20 and F22;
 revision V reviews npv, irr and payback_year of datacenter/campus_economics
 and records F26; revision W reviews its cash_flows and breakeven_revenue;
 revision X reviews its sensitivity and the delay and later-generation paths of
-cash_flows and records F27 and F28."""
+cash_flows and records F27 and F28. Revision Y resolves
+droop saturation before accepting a residual power imbalance."""
 
 import argparse
 import ast
@@ -305,6 +306,13 @@ CHANGES = [{
         "years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): "
         "with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid "
         "one-year IT life makes sensitivity refuse the whole case. No module change; no published value change."
+    ),
+}, {
+    "revision": "Y", "date": "2027-01-01",
+    "change": (
+        "Subtract unsigned readings as floats, reject duration counts and check each "
+        "AVR before dispatch. Resolve saturation before testing the residual load. "
+        "At 1400 kW the sweep now gives 57.6 Hz and 400 kW on B to floating-point precision."
     ),
 }]
 SOURCES = [
@@ -1213,7 +1221,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>AVR: rating; droop; nominal voltage; voltage</td><td>600; 4; 480; 470.4</td><td>kVAR; %; V; V</td><td>[H]</td></tr>
 <tr><td>Target split for two 1000 kW machines</td><td>0.6; 0.4</td><td>-</td><td>[H]</td></tr>
 <tr><td>Average droop of recommendations</td><td>5</td><td>%</td><td>[S] module choice, a normalization choice with no design criterion established</td></tr>
-<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of the load within capacity</td></tr>
+<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of the load within capacity left after units at rating</td></tr>
 <tr><td>Load flow: slack voltage; line r; line x; charging; tap</td><td>1 at 0 rad; 0; 0.1; 0; 1</td><td>pu</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: PQ load at unity power factor</td><td>1, 2, 3, 4, 4.9, 5.5</td><td>pu on 100 MVA</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: mismatch tolerance; iteration cap</td><td>1e-6; 50</td><td>pu; -</td><td>[S] module defaults</td></tr>
@@ -1289,6 +1297,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Sensitivity</th><th>Case</th><th>Changed inputs</th><th>NPV at 10 % [USD million]</th><th>Change from base [USD million]</th></tr></thead><tbody>{campus_x_rows}</tbody></table>
 <p class="caption">Table 5n. Sensitivity rows of the H27 campus block, unfavourable case first (revision X) [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>Revision Y checks the saturation boundary [D, S, T]. At 60 Hz, a 10 kW unit with 1.4 % droop reaches its rating at 60 − 0.84 = 59.16 Hz. A 1 kW unit with 7 % droop then supplies 0.84 / 4.2 = 0.2 kW. At 10.207 kW the second unit must supply 0.207 kW, giving 60 − 4.2 × 0.207 = 59.1306 Hz. The permitted imbalance is 0.000207 kW. The solver compares the adjustable output directly with the remaining demand. Unless power balances exactly, bisection continues until both frequency bounds agree on the units at rating or are adjacent representable frequencies. In the latter case the lower frequency must meet the tighter tolerance.</p>
 <p>For revision X, the report test repeats H28 from the closed forms on the delivered results and on a fresh run, and a copy that ignores the later-contract factor fails it; on the revision W builder its three new tests failed. No module change [T].</p>
 <p>For revision W, the report test repeats H27 from the closed forms on the delivered results and on a fresh run; on the revision V builder its three new tests failed. No module change [T].</p>
 <p>For revision V, the report test repeats H26 and F26 from the closed forms on the delivered results and on a fresh run; on the revision U builder its three new tests failed. No module change [T].</p>
@@ -1491,6 +1500,10 @@ Revision X reviews `sensitivity` of `{MODULE_V}` and the delay and
 later-generation paths of `cash_flows` on the same block, all worked by hand.
 F27 is open: with one IT generation the later-contracts row equals the base
 case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
+
+Revision Y checks the saturation transition before applying the smaller of
+0.01 kW and 0.1 % of the remaining load. The 1400 kW sweep point now gives
+57.6 Hz, with 1000 kW on A and 400 kW on B to floating-point precision.
 
 Rebuild from the repository root:
 

@@ -13,7 +13,7 @@ def _finite_floats(values: Sequence[float]) -> list[float]:
     """Return the samples as floats; refuse booleans, non-real and overflow."""
     out = []
     for value in values:
-        # bool is an int subclass; a truth value is not a time or a pressure.
+        # Booleans and NumPy duration ticks can both pass as integers.
         if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
             raise TypeError(
                 f"timestamps and pressure must be real numbers, got {value!r}"
@@ -52,7 +52,7 @@ def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float
         Timestamp in seconds of the unique absolute peak.
 
     Raises:
-        TypeError: If a sample is a boolean or not a real number.
+        TypeError: If a sample is a boolean, NumPy duration or non-real value.
         ValueError: If arrays are empty, mismatched, nonfinite (an integer
             beyond the float range included), unordered after conversion to
             float, identically zero, or have tied absolute maxima.

@@ -64,6 +64,14 @@ CHANGES = [{
         "OD and scheduled wall and stores the tabulated dimensions. The NPS "
         "key remains exact. The worked example and wall sweep are unchanged."
     ),
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": (
+        "For A25/L175 the assumed registry limit of nominal 141.3 mm includes "
+        "NPS 5. Catalog and explicit outside diameters may reach 5.563 in "
+        "(141.3002 mm). Confirmation from the API 5L text is not established. "
+        "The sweep covers catalog entries only."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "grades.py", "line_pipe.py")
@@ -314,9 +322,9 @@ README = """# Materials module report
 
 The [module report](index.html) reviews `src/digitalmodel/materials` (the
 grade matrix and the API 5L line-pipe catalog), works X52 NPS 10 STD by hand
-and sweeps every NPS 10 schedule. It records four fixed findings on input
-validation, grade selection, the weight coefficient and product labels,
-and four open findings. It stores strengths and geometry only,
+and sweeps the NPS 10 schedules listed in the catalog. It records four fixed
+findings on input validation, grade selection, the weight coefficient and
+product labels, and four open findings. It stores strengths and geometry only,
 not code capacity.
 
 Rebuild from the repository root:

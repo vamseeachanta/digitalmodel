@@ -1,8 +1,9 @@
 {
   "report": "fowt-quasi-static-module-report",
-  "revision": "00",
-  "date": "2026-12-23",
+  "revision": "01",
+  "date": "2026-12-27",
   "changes": [
+    "Reject grounded solutions beyond lift-off, promote integer RAOs before squaring and distinguish the fixed-draft reaction from the applied load.",
     "First issue: public-method inventory, code review, worked example on the public VolturnUS-S basis, comparisons with published values and NOT_EVALUATED limits for the panel solution and code checks."
   ]
 }

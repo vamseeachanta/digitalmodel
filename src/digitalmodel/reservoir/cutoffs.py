@@ -9,7 +9,11 @@ is the sum of sample intervals (midpoint-bounded) of the flagged samples.
 
 from __future__ import annotations
 
+from math import ulp
+
 import numpy as np
+
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values
 
 
 def _arr(name: str, x) -> np.ndarray:
@@ -62,9 +66,17 @@ def net_to_gross(depth, flag) -> float:
 
 
 def pay_zones(depth, flag, min_thickness: float = 0.0) -> list[dict]:
-    """Contiguous flagged intervals as dicts top/base/thickness (>= min_thickness)."""
-    f = np.asarray(flag, dtype=bool)
-    d = _arr("depth", depth)
+    """Return contiguous intervals at or above the inclusive thickness limit.
+
+    Supply at least two strictly increasing finite real depths and matching
+    one-dimensional numeric 0/1 flags (convert boolean masks to integers).
+    The minimum is a finite nonnegative real in the same units as depth.
+    """
+    min_thickness = non_negative("min_thickness", min_thickness)
+    d = finite_values("depth", depth)
+    f = non_negative_values("flag", flag)
+    if np.any((f != 0) & (f != 1)):
+        raise ValueError("flag must contain only numeric 0 or 1")
     dz = sample_thickness(d)
     if f.shape != dz.shape:
         raise ValueError("flag and depth must have the same length")
@@ -76,7 +88,10 @@ def pay_zones(depth, flag, min_thickness: float = 0.0) -> list[dict]:
             start = i
         elif not on and start is not None:
             top, base = edges[start], edges[i]
-            if base - top >= min_thickness and base > top:
+            # Allow for decimal depths rounding on input, rounding of both
+            # midpoints and their difference, and the stated minimum.
+            tolerance = 3 * ulp(max(abs(top), abs(base))) + ulp(min_thickness)
+            if base - top >= min_thickness - tolerance and base > top:
                 zones.append({"top": float(top), "base": float(base),
                               "thickness": float(base - top)})
             start = None

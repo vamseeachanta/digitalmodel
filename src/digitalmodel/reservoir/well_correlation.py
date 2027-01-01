@@ -53,9 +53,9 @@ def thickness_trend(table: pd.DataFrame, x, upper: str, lower: str) -> dict:
     """Linear fit of zone thickness vs. well coordinate x (slope, intercept, n)."""
     x = pd.Series(x, dtype=float).reindex(table.index)
     t = table[lower] - table[upper]
-    ok = x.notna() & t.notna()
-    if ok.sum() < 2:
-        raise ValueError("need at least 2 wells with both picks and a coordinate")
+    ok = np.isfinite(x) & np.isfinite(t)
+    if x[ok].nunique() < 2:
+        raise ValueError("need at least 2 distinct finite coordinates with both picks")
     slope, intercept = np.polyfit(x[ok], t[ok], 1)
     return {"slope": float(slope), "intercept": float(intercept), "n": int(ok.sum())}
 

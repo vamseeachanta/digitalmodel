@@ -1,0 +1,1 @@
+- Reject grounded mooring solutions after lift-off and oversized A25 pipe, preserve integer response amplitudes, correct droop load sharing and reservoir checks, and clarify fixed-draft reactions, schedule coverage and pulse timing.

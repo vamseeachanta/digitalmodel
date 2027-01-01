@@ -38,8 +38,8 @@ from digitalmodel.marine_ops.fowt_quasi_static.workflow import load_basis
 ROOT = Path(__file__).resolve().parents[4]
 HERE = Path(__file__).resolve().parent
 REPORT_ID = "fowt-quasi-static-module-report"
-REVISION = "00"
-DATE = "2026-12-23"
+REVISION = "01"
+DATE = "2026-12-27"
 STYLE_SOURCE = "docs/reports/pipeline-ffs-assessment.html"
 BASIS = "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml"
 INPUT = "examples/workflows/fowt-volturnus-mooring/input.yml"
@@ -67,6 +67,8 @@ CHANGES = {
     "revision": REVISION,
     "date": DATE,
     "changes": [
+        "Reject grounded solutions beyond lift-off, promote integer RAOs before "
+        "squaring and distinguish the fixed-draft reaction from the applied load.",
         "First issue: public-method inventory, code review, worked example on the "
         "public VolturnUS-S basis, comparisons with published values and "
         "NOT_EVALUATED limits for the panel solution and code checks.",
@@ -270,7 +272,8 @@ def build(record: dict) -> str:
     damaged = "mooring.cases.line_1_removed"
 
     revisions = table(["Revision", "Date", "What changed and why"],
-                      [[REVISION, DATE, html.escape(CHANGES["changes"][0])]],
+                      [["00", "2026-12-23", html.escape(CHANGES["changes"][1])],
+                       [REVISION, DATE, html.escape(CHANGES["changes"][0])]],
                       "Table 1. Revision history.")
     api = table(["Function", "File", "Purpose", "Evidence in this report"], [
         ["<code>parallel_axis</code>, <code>aggregate</code>", "basis.py",
@@ -375,7 +378,7 @@ def build(record: dict) -> str:
         ("Report tests and hand checks", "tests/marine_ops/fowt_quasi_static/test_module_report.py"),
         ("Report builder", "docs/reports/modules/fowt_quasi_static/build_report.py"))],
         "Table 9. Repository records.")
-    changes = "".join(f"<li>{html.escape(c)}</li>" for c in CHANGES["changes"])
+    changes = f'<li>{html.escape(CHANGES["changes"][0])}</li>'
     not_evaluated = "".join(f"<li>{html.escape(item)}: NOT_EVALUATED.</li>" for item in record["not_evaluated"])
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -398,8 +401,9 @@ and the displaced volume from the published value by
 The system mass aggregated from the reference turbine repository components {ref(2)} exceeds the
 published system mass by {n("rigid_body.mass_difference_percent", 3)} %. The published mass
 balances buoyancy less the mooring load within
-{n("hydrostatics.balancing_mass_difference_percent", 2)} %, so the excess appears as a downward
-fixed-draft reaction (Table 5). The source of the mass difference is not established; the
+{n("hydrostatics.balancing_mass_difference_percent", 2)} %. At zero offset the downward resultant
+(Table 5) requires an upward reaction of {n("hydrostatics.vertical_imbalance_n", 6, -1e-6)} MN
+to hold draft fixed. The source of the mass difference is not established; the
 component-by-component comparison with the definition report has not been made.</p>
 <ul>
 <li>Under rated thrust at 0° heading the intact surge offset is {n(intact + ".offset_m.0")} m
@@ -443,7 +447,9 @@ draft. The union area is integrated over x from exact chord lengths.</p>
 <p>The inextensible grounded catenary follows Irvine (1981) {ref(3)}: with catenary parameter
 a = H/w, suspended length <span class="formula">s = √(z² + 2az)</span> and horizontal span of the
 suspended part <span class="formula">x_s = a·acosh(1 + z/a)</span>, the line length L and the
-horizontal anchor distance X satisfy <span class="formula">L − X = s − x_s</span>. The system
+horizontal anchor distance X satisfy <span class="formula">L − X = s − x_s</span>.
+At lift-off, s = L gives a = (L² − z²)/(2z). The grounded solution includes
+X = a·acosh(1 + z/a) at this limit and rejects larger spans. The system
 solution uses the elastic catenary with seabed contact of MoorPy 1.3.0 {ref(4)}. Equilibrium is
 solved in surge and sway only, at the published draft and zero heel; the vertical force and
 moments are reported as constraint reactions.</p>
@@ -510,7 +516,7 @@ result of the static screen; a transient line-break simulation is recommended be
 redundancy conclusion is drawn.</li>
 <li>The {n("rigid_body.mass_difference_percent", 3)} % mass excess should be resolved against the
 platform definition report before draft-sensitive results are used, since it appears directly
-as the vertical constraint reaction in Table 5.</li>
+in the net vertical force in Table 5.</li>
 <li>Code checks of line strength, offset and anchor load should be added with the governing code
 named in the case input; none is applied here.</li>
 </ul>

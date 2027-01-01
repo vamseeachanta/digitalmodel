@@ -113,6 +113,10 @@ later-generation paths of `cash_flows` on the same block, all worked by hand.
 F27 is open: with one IT generation the later-contracts row equals the base
 case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
 
+Revision Y checks the saturation transition before applying the smaller of
+0.01 kW and 0.1 % of the remaining load. The 1400 kW sweep point now gives
+57.6 Hz, with 1000 kW on A and 400 kW on B to floating-point precision.
+
 Rebuild from the repository root:
 
 ```sh

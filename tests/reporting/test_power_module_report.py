@@ -337,11 +337,13 @@ def test_wrong_ems_value_fails_oracle():
         assert_ems_oracle(case)
 
 
-def test_report_records_revision_q():
+def test_report_records_dispatch_and_saturation_revisions():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    q = next(c for c in changes if c["revision"] == "Q")
-    assert "F21" in q["change"]
+    revisions = {row["revision"]: row["change"] for row in changes}
+    assert "F21" in revisions["Q"]
+    assert "Resolve saturation" in revisions["Y"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "The permitted imbalance is 0.000207 kW" in text
     assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, fixed in revision U.</b>" in text
     assert "[H22]" in text and "Table 5f." in text
     assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
@@ -752,7 +754,7 @@ def test_later_generation_at_full_rate_fails_oracle():
 
 def test_report_records_revision_x():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "X" and "sensitivity" in changes[-1]["change"]
+    assert changes[-2]["revision"] == "X" and "sensitivity" in changes[-2]["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H28]" in text and "Table 5n." in text and "<b>F27, open.</b>" in text and "<b>F28, open.</b>" in text
     assert "Revision X reviews" in (REPORT / "README.md").read_text(encoding="utf-8")

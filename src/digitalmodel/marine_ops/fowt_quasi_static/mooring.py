@@ -24,12 +24,34 @@ if TYPE_CHECKING:
 
 def grounded_horizontal_tension(distance: float, rise: float, length: float,
                                  weight: float) -> float:
-    """Solve L-X=s-a acosh(1+z/a), s=sqrt(z²+2az), H=wa."""
+    """Return H = weight * a for a taut chain up to and including lift-off.
+
+    All inputs must be finite positive reals. Length must exceed rise (m),
+    and the span (m) must exceed length - rise. Weight is submerged N/m.
+    """
+    distance = positive("distance", distance)
+    rise = positive("rise", rise)
+    length = positive("length", length)
+    weight = positive("weight", weight)
+    if length <= rise or distance <= length - rise:
+        raise ValueError("Require length > rise and distance > length - rise")
+
+    # At lift-off s² = rise² + 2*a*rise = length². Test the supplied span
+    # directly so rounding in a numerical root cannot exclude the endpoint.
+    lift_a = (length**2 - rise**2) / (2 * rise)
+    lift_span = lift_a * math.acosh(1 + rise / lift_a)
+    if distance > lift_span:
+        raise ValueError("Chain has lifted off the seabed. Use a fully suspended solver.")
+
     def residual(a: float) -> float:
+        if a == 0:
+            return distance - (length - rise)
+        if a == lift_a:
+            return distance - lift_span
         suspended = math.sqrt(rise**2 + 2*a*rise)
         return suspended-a*math.acosh(1+rise/a)-(length-distance)
-    root: float = brentq(residual, 1e-6, 1e7)
-    return weight * root
+
+    return weight * brentq(residual, 0, lift_a)
 
 
 def mooring_system(basis: dict, removed: int | None = None,

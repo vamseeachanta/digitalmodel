@@ -23,5 +23,10 @@
     "change": "Exact comparisons rejected valid dimensions converted from millimetres. LinePipe now accepts a relative difference up to 1e-9 in the catalog OD and scheduled wall and stores the tabulated dimensions. The NPS key remains exact. The worked example and wall sweep are unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "For A25/L175 the assumed registry limit of nominal 141.3 mm includes NPS 5. Catalog and explicit outside diameters may reach 5.563 in (141.3002 mm). Confirmation from the API 5L text is not established. The sweep covers catalog entries only.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]

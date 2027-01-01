@@ -118,5 +118,10 @@
     "change": "Adds sensitivity and the delay and later-generation paths of cash_flows of datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late (IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid one-year IT life makes sensitivity refuse the whole case. No module change; no published value change.",
     "date": "2027-01-01",
     "revision": "X"
+  },
+  {
+    "change": "Subtract unsigned readings as floats, reject duration counts and check each AVR before dispatch. Resolve saturation before testing the residual load. At 1400 kW the sweep now gives 57.6 Hz and 400 kW on B to floating-point precision.",
+    "date": "2027-01-01",
+    "revision": "Y"
   }
 ]

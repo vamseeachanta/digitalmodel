@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.microgrid.droop_control import (
@@ -25,6 +26,77 @@ from digitalmodel.power.microgrid.droop_control import (
 
 def gen(gen_id, rated_kw, droop, iso=False):
     return Generator(gen_id, GovernorDroop(rated_kw, droop), AVRDroop(0.6 * rated_kw, 4.0), iso)
+
+
+def test_unsigned_readings_above_nominal_clip_to_zero():
+    # Steady droop (2f, 2g) gives negative power before clipping.
+    gov = GovernorDroop(1000, 4, np.uint16(60))
+    avr = AVRDroop(600, 4, np.uint16(480))
+    assert power_at_frequency(gov, np.uint16(61)) == 0
+    assert reactive_at_voltage(avr, np.uint16(485)) == 0
+
+
+def test_saturated_unit_leaves_small_residual_demand():
+    row = parallel_load_sharing([gen("A", 10, 1), gen("B", 1, 5)], 10.3)
+    # A saturates at 59.4 Hz. B carries 0.3 kW at 60 - 3 * 0.3 Hz.
+    a, b = row["gen_outputs"]
+    assert a["power_kw"] == 10
+    assert b["power_kw"] == pytest.approx(0.3, rel=0.001)
+    assert row["frequency_hz"] == pytest.approx(59.1, abs=0.0009)
+
+
+@pytest.mark.parametrize("load", [10.2, 10.200001, 10.207])
+def test_residual_tolerance_at_saturation_transition(load):
+    # Steady droop (2f): A reaches 10 kW after a 0.84 Hz drop. B then
+    # supplies 0.84 / 4.2 = 0.2 kW and takes all subsequent load increases.
+    row = parallel_load_sharing([gen("A", 10, 1.4), gen("B", 1, 7)], load)
+    a, b = row["gen_outputs"]
+    residual = load - 10
+    tolerance = 0.001 * residual
+    assert a["power_kw"] == 10
+    assert b["power_kw"] == pytest.approx(residual, abs=tolerance)
+    assert row["frequency_hz"] == pytest.approx(60 - 4.2 * residual, abs=4.2 * tolerance)
+    assert row["unserved_kw"] == 0
+
+
+def test_saturation_transition_with_integer_settings_and_offset():
+    # Both no-load speeds shift by 1 Hz. At 61 - 60 * 0.01 = 60.4 Hz,
+    # A is saturated and B produces 0.6 / 3 = 0.2 kW.
+    a = gen("A", np.int32(10), np.int32(1))
+    b = gen("B", np.int32(1), np.int32(5))
+    a.governor.no_load_freq_hz = b.governor.no_load_freq_hz = np.int32(61)
+    row = parallel_load_sharing([b, a], 10.2, np.int32(60))
+    assert row["frequency_hz"] == pytest.approx(60.4, abs=1e-12)
+    assert row["gen_outputs"][1]["power_kw"] == 10
+
+
+def test_residual_balance_survives_rounding_at_large_ratings():
+    # Synthetic precision check. Adding B to A rounds in steps of 1/64 kW,
+    # larger than the 0.00025 kW tolerance on B's quarter-kW residual.
+    row = parallel_load_sharing([gen("A", 1e14, 1.4), gen("B", 1, 7)], 1e14 + 0.25)
+    assert row["gen_outputs"][1]["power_kw"] == pytest.approx(0.25, abs=0.00025)
+
+
+def test_load_sharing_rechecks_durations_in_generator_records():
+    duration = np.timedelta64(1, "ns")
+    unit = gen("a", 10, 5)
+    for record, fields in (
+        (unit.governor, ("droop_percent", "rated_power_kw", "nominal_freq_hz", "no_load_freq_hz")),
+        (unit.avr, ("droop_percent", "rated_reactive_kvar", "nominal_voltage_v")),
+    ):
+        for field in fields:
+            original = getattr(record, field)
+            setattr(record, field, duration)
+            with pytest.raises(ValueError, match=field):
+                parallel_load_sharing([unit], 0)
+            setattr(record, field, original)
+
+
+def test_load_sharing_rechecks_mutated_avr():
+    a, b = gen("A", 1000, 4), gen("B", 500, 5)
+    a.avr.nominal_voltage_v = math.nan
+    with pytest.raises(ValueError, match="nominal_voltage_v"):
+        parallel_load_sharing([a, b], 900)
 
 
 @pytest.mark.parametrize("load", [math.nan, math.inf])
@@ -56,7 +128,7 @@ def test_recommend_refuses_bad_splits(splits):
         recommend_droop_settings([gen("a", 1000, 5), gen("b", 1000, 5)], splits)
 
 
-@pytest.mark.parametrize("bad", [None, True, False, "1", "", [], 10**400])
+@pytest.mark.parametrize("bad", [None, True, False, "1", "", [], 10**400, np.timedelta64(1, "ns")])
 def test_non_numeric_arguments_are_named(bad):
     a = gen("a", 1000, 5)
     with pytest.raises(ValueError, match="total_load_kw"):
