@@ -5,8 +5,8 @@
 Its synthetic ``heuristic_two_peak`` and deprecated alias ``torsethaugen``
 rescale the band when the unscaled m0 exceeds 1e-30 m².
 A caller states its convention with ``# Spectrum normalisation (#9110): <convention>``.
-A comment does not move the atlas code fingerprint (``ast-v2``). A caller
-whose raw bytes a published atlas record pins is listed in DEFERRED instead.
+For callers in DEFERRED, a published report or atlas binds the source bytes.
+The same marker heads a Markdown file beside each pinned caller.
 
 The scan checks static generator imports and qualified references in src/
 and examples/. Mixed imports and the runtime dispatcher can use both
@@ -97,7 +97,10 @@ def _spectrum_conventions(path: str, tree: ast.Module) -> set[str]:
                 if alias.name == BAND_MODULE:
                     conventions.add("band")
                 elif alias.name in (ORCA_MODULE, ORCA_PACKAGE):
-                    modules.add(alias.asname or alias.name)
+                    name = alias.asname or alias.name
+                    modules.add(name)
+                    if alias.name == ORCA_PACKAGE:
+                        modules.add(f"{name}.wave_spectrum")
         elif isinstance(node, ast.ImportFrom):
             module = _resolve(path, node)
             for alias in node.names:
@@ -105,6 +108,9 @@ def _spectrum_conventions(path: str, tree: ast.Module) -> set[str]:
                 if module in (BAND_MODULE, "digitalmodel.hydrodynamics"):
                     if name in ("WaveSpectra", "wave_spectra"):
                         conventions.add("band")
+                elif f"{module}.{name}" == ORCA_PACKAGE:
+                    package = alias.asname or name
+                    modules.update({package, f"{package}.wave_spectrum"})
                 elif module in (ORCA_MODULE, ORCA_PACKAGE):
                     if name == "wave_spectrum":
                         modules.add(alias.asname or name)
@@ -177,6 +183,16 @@ def test_caller_names_its_convention(path):
     assert set(stated) == {EXPECTED[path]}
 
 
+@pytest.mark.parametrize("path", sorted(DEFERRED))
+def test_pinned_caller_names_its_convention(path):
+    caller = ROOT / path
+    declaration = caller.with_suffix(".md")
+    assert declaration.is_file(), f"{caller.name} has no adjacent spectrum declaration"
+    text = declaration.read_text(encoding="utf-8")
+    assert MARKER.findall(text) == [DEFERRED[path][0]]
+    assert f"[{caller.name}]({caller.name})" in text
+
+
 def test_marker_words_match_the_libraries():
     assert wave_spectrum.SPECTRUM_NORMALIZATION == "analytic"
     assert wave_spectrum.BAND_NORMALIZED_GENERATORS == {"heuristic_two_peak", "torsethaugen"}
@@ -206,6 +222,10 @@ def test_resolve_relative_import():
         ("from digitalmodel.orcawave import jonswap", {"analytic"}),
         ("import digitalmodel.orcawave.wave_spectrum as ws\nws.heuristic_two_peak", {"band"}),
         ("from digitalmodel.orcawave import wave_spectrum as ws\nws.jonswap", {"analytic"}),
+        ("import digitalmodel.orcawave as ow\now.wave_spectrum.jonswap", {"analytic"}),
+        ("from digitalmodel import orcawave as ow\now.wave_spectrum.torsethaugen", {"band"}),
+        ("import digitalmodel.orcawave as ow\now.wave_spectrum.generate_spectrum",
+         {"analytic", "band"}),
     ],
 )
 def test_orcawave_generator_imports(tmp_path, monkeypatch, source, expected):
