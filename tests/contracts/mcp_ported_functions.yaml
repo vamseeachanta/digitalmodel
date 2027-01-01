@@ -406,10 +406,10 @@ functions:
   - path: digitalmodel.power.generator_sizing.generator_sizing_screen
     tool: generator_sizing_screen
     tool_file: mcp-server/tools/generator-sizing-screen.js
-    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
+    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, unit_rating_kva, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
     output: required_rated_kw
     expected: 2048.364153627311
-    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
+    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW / 1250 kVA nameplate units, n+1; 2048.364 kW on kW and 2560.455 kVA on kVA both need 3) and the initial step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % on 3 x 1250 kVA (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065); the nameplate kVA count and dip base are digitalmodel#9755
 
   - path: digitalmodel.power.generation_screens.microgrid_load_step_screen
     tool: microgrid_load_step_screen
@@ -733,3 +733,20 @@ functions:
     output: return
     expected: 125000.0
     source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, one cheek plate carries 500000 x 20 / 80 = 125000 N (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.well.drilling.masp.masp_screen
+    tool: surface_pressure_masp
+    tool_file: mcp-server/tools/surface-pressure-masp.js
+    parameters: [WD, TD, D_shoe, MW, FG, h_i, D_h, D_p, rho_i, rho_sw, dMW_ob, dFG, f_hc, P_app, air_gap_ft]
+    output: masp_psi
+    expected: 10920.0
+    source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
+
+  # Nested result: the reference call returns the best_thrust row, so output names its key.
+  - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
+    tool: wind_assist_thrust_and_heel
+    tool_file: mcp-server/tools/wind-assist-thrust-and-heel.js
+    parameters: [rig_type, area_m2, count, heel_lever_m, table, table_source, table_locator, ship_speed_mps, wind_reference, wind_speed_mps, wind_angle_deg, z_ref_m, rho, displacement_t, gm_m]
+    output: thrust_n
+    expected: 245000.00000000003
+    source: 'website parity, wind_assist_thrust_and_heel "two rotors in a 10 m/s beam apparent wind (the tool example)" (aceengineer-website#968, tests/parity/mcp-parity/wind_assist_thrust_and_heel.json first case, digitalmodel b5d22a69); the pinned value is best_thrust.thrust_n, the reference call returns the best_thrust row; two rotors of 250 m2, CL 2, 8 and 7 and CD 0.5, 2 and 6 at spin ratios 1, 2 and 3 (made-up table); by hand, q A = 0.5 x 1.225 x 10^2 x 500 = 30625 N and in a beam wind thrust = L, so spin ratio 2 gives 8 x 30625 = 245000 N; the call also checks the worst heel at spin ratio 3, 6 x 30625 x 15 = 2756250 N m (synthetic case, no rig data; aceengineer-website#901)'

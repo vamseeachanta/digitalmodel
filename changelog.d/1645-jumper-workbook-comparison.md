@@ -1,0 +1,1 @@
+- Added signed differences between jumper calculations and selected spreadsheet formula caches. The comparison leaves cache freshness unverified (#1645).
