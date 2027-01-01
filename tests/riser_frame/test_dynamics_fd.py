@@ -1136,3 +1136,16 @@ def test_scatter_group_scheduling_preserves_station_damage(monkeypatch):
     serial = fd.scatter_fatigue_damage(model, cell, **kw)
     assert parallel.drag_all_converged and serial.drag_all_converged
     assert parallel.damage_per_year_by_node == pytest.approx(serial.damage_per_year_by_node, rel=1e-12)
+
+
+def test_strength_solves_only_grids_used_in_refined_comparison(monkeypatch, warm_rao):
+    from unittest.mock import Mock
+
+    solve = Mock(wraps=fd.solve_frequency_domain)
+    monkeypatch.setattr(fd, "solve_frequency_domain", solve)
+    result = fd.run_dynamic_case("slwr", "operating", rao=warm_rao, compute_fatigue=False)
+    assert result.computed
+    # The initial 93 samples define 92 intervals. Each comparison uses
+    # the grids after one and two bisections, with no coarse-grid solve.
+    assert [call.args[1].size for call in solve.call_args_list] == [185, 369]
+    np.testing.assert_array_equal(solve.call_args_list[0].args[1], result.fd_extreme.omegas_rad_s[::2])

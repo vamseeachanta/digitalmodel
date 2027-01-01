@@ -62,8 +62,9 @@ south of the region. A missing required regional current gives a gap. Only
 an explicit configuration rule selects the operating current.
 
 The extreme response grid includes the wave peak and the in-band motion
-table frequencies. The solver halves the spacing two to five times, solving
-drag again each time. It reports strength only if peak rotation and every
+table frequencies. The solver halves the spacing two to five times. It
+solves drag independently on each refined grid and compares the two most
+recent responses. It reports strength only if peak rotation and every
 station demand change by at most 0.5% on the last halving. This is a spacing
 check over the modelled band. It does not bound the omitted spectral tails.
 A spectrum with positive variance only at zero frequency has no Rayleigh

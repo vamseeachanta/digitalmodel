@@ -3252,13 +3252,13 @@ def run_dynamic_case(
     omegas = np.union1d(omegas, [peak])
     u_curr = model.static_current_x_m_s if ctx.current_m_s is None else ctx.current_m_s
 
-    # Drag residual and energy balance qualify each solve, not the quadrature.
-    # Compare the actual station demands before assigning any strength status.
+    # The first admissible comparison uses the first and second refinements.
+    # Each starts with fresh drag, so neither needs a coarse-grid response.
     previous = None
+    fd = None
     why = ""
-    for step in range(EXTREME_GRID_REFINEMENTS + 1):
-        if step:
-            omegas = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
+    for _ in range(EXTREME_GRID_REFINEMENTS):
+        omegas = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
         s_eta = jonswap_spectrum(omegas, ctx.hs_m, ctx.tp_s, gamma=gam)
         fd = solve_frequency_domain(
             model, omegas, rao=top_rao, wave_spectrum_m2_s=s_eta, current_x_m_s=u_curr, mats=bm
@@ -3298,7 +3298,7 @@ def run_dynamic_case(
         response = np.array([max_dyn_rot_deg, *(v for row in demands for v in row.values())])
         if previous is not None:
             change = float(np.max(np.abs(response - previous) / np.maximum(np.abs(response), 1e-12)))
-            if step >= 2 and change <= EXTREME_GRID_REL_TOL:
+            if change <= EXTREME_GRID_REL_TOL:
                 break
         previous = response
     else:
@@ -3317,6 +3317,7 @@ def run_dynamic_case(
             wall_time_s=time.perf_counter() - t0,
         )
 
+    assert fd is not None
     fat_res: ScatterFatigueResult | None = None
     fat_reason = "wave fatigue computation disabled by caller"
     if compute_fatigue and model.pipe is not None:
