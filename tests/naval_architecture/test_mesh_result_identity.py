@@ -159,6 +159,14 @@ def test_result_refuses_conventions_that_are_not_a_mapping(conventions):
         HydrostaticsResult({}, "h", conventions)
 
 
+@pytest.mark.parametrize("axis", [np.array([2.0]), np.ma.array([2.0], mask=True)])
+def test_result_refuses_another_result_as_the_conventions_mapping(axis):
+    quantities = {"y": _array_quantity()}
+    reference = HydrostaticsResult(quantities, "run-a", {"axis": axis})
+    with pytest.raises(TypeError, match="conventions"):
+        HydrostaticsResult(quantities, "outer", conventions=reference)
+
+
 def test_result_with_array_convention_compares_and_copies():
     r = HydrostaticsResult({"V": Quantity(1.0, "m^3", "computed", "h")}, "h",
                            {"axis": np.array([1.0, 0.0, 0.0])})

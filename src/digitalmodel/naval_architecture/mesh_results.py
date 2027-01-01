@@ -103,6 +103,12 @@ class Quantity:
 
 @dataclass(frozen=True, slots=True)
 class HydrostaticsResult(Mapping):
+    """Map text keys to Quantity objects with a text input hash.
+
+    The conventions mapping may contain results as values. A result cannot
+    serve as the mapping itself because dict(result) drops its provenance.
+    """
+
     quantities: dict
     input_hash: str
     conventions: dict = field(default_factory=dict)
@@ -119,6 +125,8 @@ class HydrostaticsResult(Mapping):
         if not isinstance(self.input_hash, str):
             raise TypeError(f"input_hash must be text, got {type(self.input_hash).__name__}")
         conventions = object.__getattribute__(self, "conventions")
+        if isinstance(conventions, HydrostaticsResult):
+            raise TypeError("conventions cannot be a HydrostaticsResult directly")
         if not isinstance(conventions, Mapping):
             raise TypeError(f"conventions must be a mapping, got {type(conventions).__name__}")
         object.__setattr__(self, "quantities", dict(quantities))
