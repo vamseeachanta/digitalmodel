@@ -114,6 +114,7 @@
           "t_c_basis": "t_min",
           "t_c_basis_note": "API 579-1 (2021) Part 5 is not held in this repository; the lower RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)",
           "t_c_in": 0.5,
+          "t_min_in": 0.5,
           "t_mm_in": 0.2,
           "t_rd_in": 0.48888888888888893
         },
@@ -562,6 +563,7 @@
           "t_c_basis": "t_min",
           "t_c_basis_note": "API 579-1 (2021) Part 5 is not held in this repository; the lower RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)",
           "t_c_in": 0.5,
+          "t_min_in": 0.5,
           "t_mm_in": 0.3,
           "t_rd_in": 0.5
         },
@@ -857,9 +859,9 @@
     "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "e6360e343447f1f9fba7e104b85415ca4fbfa99862e393ca1a9f6f28def6f0b3",
     "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "134ebf0240c21713108ee8a7445b1f7b46f8d87f1ac9d3110bf0d80a8b65115e",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "1e9a2d3753ab290463d6d45b4427b0c0df163e6fd7243cf2f594ecd5d3571e48",
-    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "5a27dbda55daa55f82dd3ff2d5f743c1524229ec8996488c1e3906fbd44311ad",
-    "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "e650703682daad946d8fdda2f84dfc10b5994300a7d6e336abdc758c78faeafa",
-    "src/digitalmodel/asset_integrity/assessment/pitting.py": "61b378c852b3f23f4c892742d529c21a0ca762f2ee3431d79335a0d6d196d9e4",
+    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "6329000e78b2a63d59e54b5679acefdc5e491c0bcf872496f10f038817b00fd5",
+    "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "b991d76f4d369cfbec5368592906c1c445ebc8fc98a4a498b6e79b945526c580",
+    "src/digitalmodel/asset_integrity/assessment/pitting.py": "47b3957c259985a092d432f170b63af40498f2559300e601b5ee1d5297085d74",
     "src/digitalmodel/asset_integrity/circumferential_defect.py": "c8c200399081bfbbfc782477b34123e499894bc42f512ccf43ff1d7464aed473",
     "src/digitalmodel/asset_integrity/composite_repair.py": "3883615d7f1d890eaf211b40a8dd3443e692508fec85fe6b6313951f880e9f51",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "d4e5a8b3a1d7674cbd3e77769ac2af83350715f853c12e19dbd8a83ac09978cb",
