@@ -297,7 +297,7 @@
   }
  },
  "total_cells": 73179,
- "build_seconds": 632.0,
+ "build_seconds": 300.3,
  "hand_cells": [
   {
    "cell": "H1 NDBC scatter, Hs limit 2.0 m, no Tp limit",
@@ -473,8 +473,8 @@
    "abs_error_median_pct_points": 0.016697691449412203,
    "abs_error_p90_pct_points": 0.16679174124348878,
    "abs_error_max_pct_points": 2.9817595070322778,
-   "lookup_us": 95.23721333607682,
-   "direct_us": 2251.504093336886
+   "lookup_us": 67.48373999964012,
+   "direct_us": 1569.951263332996
   },
   "persistence_workability_pct": {
    "output": "workability_pct",
@@ -484,8 +484,8 @@
    "abs_error_median_pct_points": 0.2953566281460205,
    "abs_error_p90_pct_points": 1.307314137043818,
    "abs_error_max_pct_points": 5.003763057276046,
-   "lookup_us": 117.40762999806975,
-   "direct_us": 10918.322249994919
+   "lookup_us": 143.59335000070436,
+   "direct_us": 9352.518820942674
   },
   "access_usable_window_pct": {
    "output": "usable_window_pct",
@@ -495,8 +495,8 @@
    "abs_error_median_pct_points": 0.4771783171821866,
    "abs_error_p90_pct_points": 3.6024470509377267,
    "abs_error_max_pct_points": 10.754090717147356,
-   "lookup_us": 185.92216666850922,
-   "direct_us": 4129.395538754135
+   "lookup_us": 171.28000666654466,
+   "direct_us": 3464.570992243561
   }
  },
  "range_probes": [

@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "4467889d2d2599657456ba6ae7e17bd71cd0150801bb3116dcf6f0e15ae834c2",
     "changes.json": "72bb15175c04100126b6d47fe0d5445ee0dba02fb44a28dabaf2d849254cb2d8",
-    "index.html": "2d7ce928593c6c0cd43fef025c43a5ff1d87a7a4a066dd5f659aadd8638aebd8",
-    "results.json": "0784d5d417a97cedbecbef618121234b626238f746b831f993556fcd8759a0ea"
+    "index.html": "b37b557d0814b511eb415e53e515d9730e38df713b01600c72d939b6e3656902",
+    "results.json": "50f5a25e4fc4ded8fd7c512fc23c92d1bfdaf999e8a0ac140f77ea29431ac497"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -12,10 +12,10 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_power_module_report.py": "c0c20be7d5e5c78c9fa7c8ca7b1a22a1e8dcf08dad9f99c685947a9deddd7404",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
-    "src/digitalmodel/power/analysis/load_flow.py": "00cb93fcb5a1769127d27199d844203d1fba312485ece022d8e3f330839919bc",
+    "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
     "src/digitalmodel/power/datacenter/campus_economics.py": "738ffd0e85a8d85f6b69cf96da509fcc8c547e4978038c299e261de4f5748487",
-    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "a311360e244c8f8d364b17ea9fb70c6071dc36890b42d5bb4d0ab83f7f4d8245",
+    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "31a8b16e4d313e84151d17d323676907d97330e082eee4ba36516533b6aba8a4",
     "src/digitalmodel/power/datacenter/topology.py": "63a943ef86ef247f2806a5fb78343b7aa2244aa8199b2b4fb98b097e43721e61",
     "src/digitalmodel/power/datacenter/validator.py": "e28ee57121748cf8ed32005bd53e2a06b40b03cd8bbbea9d554dfe4a29107e8a",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",

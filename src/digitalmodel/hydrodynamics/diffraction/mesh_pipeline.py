@@ -21,6 +21,7 @@ Example usage::
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from loguru import logger
 
@@ -151,13 +152,7 @@ class MeshPipeline:
         Returns:
             Path to the written file.
         """
-        output_path = Path(output_path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        fmt_str = target_format.value
-        handler = _handler_for_format_str(fmt_str)
-        logger.info(f"Converting mesh to {fmt_str}: {output_path}")
-        return handler.write(mesh, output_path)
+        return self.convert_by_name(mesh, target_format.value, output_path)
 
     def convert_by_name(
         self,
@@ -182,6 +177,20 @@ class MeshPipeline:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
+        if target_format_name.lower() == "dat" and mesh.symmetry_plane:
+            from .mesh_preflight import FLAGS, expand_sector, validate_symmetry
+
+            # DAT stores only explicit panels. Weld the cut before writing.
+            plane = mesh.symmetry_plane.lower()
+            if plane not in ("x", "y", "xy") or not mesh.is_quad_mesh or (mesh.panels < 0).any():
+                raise ValueError("Unsupported symmetry sector for DAT conversion")
+            flags = (int("x" in plane), int("y" in plane))
+            declared = next(name for name, value in FLAGS.items() if value == flags)
+            sector = SimpleNamespace(vertices=mesh.vertices.copy(), panels=mesh.panels,
+                                     symmetry_flags=flags)
+            validate_symmetry(flags, declared, sector.vertices, sector.panels)
+            full = expand_sector(sector)
+            mesh = PanelMesh(vertices=full.vertices, panels=full.panels, name=mesh.name)
         handler = _handler_for_format_str(target_format_name)
         logger.info(
             f"Converting mesh to {target_format_name}: {output_path}"
@@ -237,8 +246,7 @@ class MeshPipeline:
             f"Preparing mesh for {solver}: "
             f"{mesh_path} -> {output_path} ({target_fmt_str})"
         )
-        handler = _handler_for_format_str(target_fmt_str)
-        return handler.write(mesh, output_path)
+        return self.convert_by_name(mesh, target_fmt_str, output_path)
 
     def validate(self, mesh: PanelMesh) -> MeshQualityReport:
         """Run quality checks on the mesh.

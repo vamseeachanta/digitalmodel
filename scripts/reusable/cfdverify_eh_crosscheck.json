@@ -1,0 +1,9 @@
+{
+  "name": "cfdverify_eh_crosscheck",
+  "need": "Cross-check a four-or-more-grid Eça–Hoekstra discretisation uncertainty against an independent open-source implementation.",
+  "replaces": "Setting up cfdverify by hand and working around its unit and weighting defects.",
+  "input": "None; the grid families are built in (ITTC JBC/KCS, committed sloshing record, manufactured families). Optional --json.",
+  "output": "Finest-grid uncertainty from both implementations with AGREE or NOT_ESTABLISHED per family, plus cfdverify defect diagnostics.",
+  "example": "PYTHONPATH=src python scripts/reusable/cfdverify_eh_crosscheck.py",
+  "minutes_saved_per_use": 0
+}

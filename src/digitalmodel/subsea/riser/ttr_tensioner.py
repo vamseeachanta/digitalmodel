@@ -54,7 +54,7 @@ def _state(stroke_m, nominal_tension_n, nominal_gas_pressure_pa, gas_volume_m3, 
     n = _positive("polytropic_exponent", polytropic_exponent)
     area = t0 / p0
     v = v0 - area * s
-    if v <= 0:
+    if v <= 0 or math.isclose(area * s, v0, rel_tol=1e-15):
         raise ValueError(
             f"stroke {s} m sweeps {area * s:.6g} m^3 and leaves gas volume {v:.6g} m^3; it must stay positive")
     return t0, area, v0, v, n

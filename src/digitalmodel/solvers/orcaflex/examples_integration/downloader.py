@@ -209,14 +209,19 @@ class OrcaflexExampleDownloader:
         filepath = category_dir / filename
         
         # Check if already downloaded
-        if filepath.exists():
+        if filepath.is_file() and filepath.stat().st_size:
+            entry = self.manifest["examples"].get(f"{example['category']}/{filename}", {})
+            if entry.get("checksum") and hashlib.md5(
+                    filepath.read_bytes(), usedforsecurity=False).hexdigest() != entry["checksum"]:
+                logger.error(f"Checksum mismatch: {filename}")
+                return False
             logger.info(f"Already downloaded: {filename}")
             return True
         
         logger.info(f"Downloading: {filename}")
         response = self._download_with_retry(example['url'])
         
-        if not response:
+        if not response or not response.content:
             logger.error(f"Failed to download: {filename}")
             return False
         
@@ -313,7 +318,7 @@ class OrcaflexExampleDownloader:
             with open(filepath, 'rb') as f:
                 current_checksum = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()
             
-            if current_checksum == info['checksum']:
+            if filepath.stat().st_size and current_checksum == info['checksum']:
                 results['valid'].append(filename)
             else:
                 results['corrupted'].append(filename)

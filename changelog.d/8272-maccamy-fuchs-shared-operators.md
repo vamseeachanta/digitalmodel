@@ -1,0 +1,1 @@
+- The MacCamy-Fuchs cylinder-loading force, phase and period gates (#1171) now use the shared `relative_error` and `absolute_residual` criterion operators and return their records under `gate.criteria`; tolerances unchanged (#8272).

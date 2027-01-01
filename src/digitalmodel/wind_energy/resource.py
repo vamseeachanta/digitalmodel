@@ -32,7 +32,15 @@ class Weibull:
     def pdf(self, u):
         u = np.asarray(u, dtype=float)
         x = np.clip(u, 0.0, None) / self.A
-        return (self.k / self.A) * x ** (self.k - 1.0) * np.exp(-(x**self.k))
+        # Beyond x**k = 1000 the tail is negligible. Avoid forming either
+        # power there, even for very concentrated measured distributions.
+        with np.errstate(divide="ignore"):
+            log_x = np.log(x)
+        tail = self.k * log_x > np.log(1000.0)
+        log_x = np.where(tail, 0.0, log_x)
+        log_power = 0.0 if self.k == 1 else (self.k - 1.0) * log_x
+        density = (self.k / self.A) * np.exp(log_power - np.exp(self.k * log_x))
+        return np.where(tail, 0.0, density)
 
     def cdf(self, u):
         u = np.asarray(u, dtype=float)

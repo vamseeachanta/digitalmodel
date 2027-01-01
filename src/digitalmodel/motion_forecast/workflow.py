@@ -65,7 +65,8 @@ def _build_rao(rao_cfg: Dict):
         fmt = rao_cfg.get("format", "orcaflex").lower()
         src = RAOSource.AQWA if fmt == "aqwa" else RAOSource.ORCAFLEX
         return GridRAO.from_file(rao_cfg["file"], src)
-    # analytic
+    if source != "analytic":
+        raise ValueError(f"unknown RAO source {source!r}")
     preset = rao_cfg.get("preset", "generic_vessel")
     if preset != "generic_vessel":
         raise ValueError(f"Unknown analytic RAO preset: {preset}")
@@ -112,6 +113,8 @@ def _build_forecast(sea: Dict):
 def router(cfg: Dict) -> Dict:
     """Run a motion forecast and write results back into ``cfg``."""
     mf = cfg.setdefault("motion_forecast", {})
+    for key in ("results", "decision", "measured_status", "reconciliation", "skill_summary"):
+        mf.pop(key, None)
     sea = mf.get("sea", {})
     rao_cfg = mf.get("rao", {})
     asset = mf.get("asset", {})
