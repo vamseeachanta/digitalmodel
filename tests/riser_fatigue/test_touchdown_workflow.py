@@ -83,15 +83,50 @@ def test_bad_counts_refused_then_knee_at_usage_limit(tmp_path, settings):
     ("scf", 0.999999998, 10000, 10),
     ("dff", 0.999999998, 40000, 1),
 ])
-def test_factor_below_one_refused(tmp_path, settings, key, value, cycles, dff):
+def test_yaml_factor_below_one_refused_before_export(tmp_path, settings, key, value, cycles, dff):
     tdp = settings["stations"][0]
-    settings.update(stations=[tdp], dff=dff)
+    settings.update(stations=[tdp], dff=dff, report={"html": True})
     tdp["wave"]["cycles"] = [cycles]
     (tdp if key == "scf" else settings)[key] = value
-    cfg = {"basename": NAME, NAME: settings, "_config_dir_path": str(tmp_path),
-           "Analysis": dict(analysis_root_folder=str(tmp_path), file_name="low")}
+    path = tmp_path / "low.yml"
+    path.write_text(yaml.safe_dump({"basename": NAME, NAME: settings}), encoding="utf-8")
     with pytest.raises(ValueError, match=f"{key} must be at least 1, got"):
-        engine(cfg=cfg, config_flag=False)
+        engine(inputfile=str(path))
+    assert not list(tmp_path.rglob("*.csv"))
+    assert not list(tmp_path.rglob("*.html"))
+
+
+@pytest.mark.parametrize("scf, dff, cycles, expected_dff", [
+    (0.999999999, 10, 10000, 10),
+    (1, 0.999999999, 40000, 1),
+])
+def test_yaml_factor_at_tolerance_exports_fail(tmp_path, settings, scf, dff, cycles, expected_dff):
+    tdp = settings["stations"][0]
+    settings.update(stations=[tdp], dff=dff, report={"html": True})
+    tdp["scf"] = scf
+    tdp["wave"]["cycles"] = [cycles]
+    path = tmp_path / "limit.yml"
+    path.write_text(yaml.safe_dump({"basename": NAME, NAME: settings}), encoding="utf-8")
+    result = engine(inputfile=str(path))[NAME]
+    assert result["screening_status"] == "fail"
+    # The assumed F1 high-stress branch applies at 60 MPa and unity SCF.
+    annual = cycles * 60**3 / 10**11.299
+    for output in ("profile_csv", "summary_csv"):
+        row = pd.read_csv(result[output]).iloc[-1]
+        assert (row["scf"], row["dff"]) == (1, expected_dff)
+        assert row["pass_fail"] == "FAIL"
+        assert row["usage_factor"] == pytest.approx(25 * annual * expected_dff)
+        assert row["fatigue_life_years"] == pytest.approx(1 / annual)
+    assert "FAIL" in Path(result["report_html"]).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("column", ["stress_ranges_mpa", "cycles"])
+def test_missing_histogram_column_refused(tmp_path, settings, column):
+    del settings["stations"][0]["wave"][column]
+    path = tmp_path / "missing.yml"
+    path.write_text(yaml.safe_dump({"basename": NAME, NAME: settings}), encoding="utf-8")
+    with pytest.raises(ValueError, match=column):
+        engine(inputfile=str(path))
     assert not list(tmp_path.rglob("*.csv"))
 
 
