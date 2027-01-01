@@ -70,6 +70,12 @@ UNRELATED_0075 = Counter({
     ("cathodic_protection/iccp_design.py", "anode_bed_design"): 1,  # anode diameter, m
     # standard deviation of relative depth; the fixture's depth is d/t = 0.80
     ("lookup/f101.py", "review_cases"): 1,
+    # UFC 4-159-03 Table 4-5 wind yaw moment variable a1 for a liner (25 Dec 2026)
+    ("tug/ufc_beam_coefficients.py", "<module>"): 1,
+    # standard air density, lb/ft^3 (STANDARD_AIR_DENSITY_LB_FT3, #8072, 25 Dec 2026)
+    ("thermal/rack_thermal_budget.py", "<module>"): 1,
+    # long-fiber reinforced plastic minimum wall, inches (Protolabs WALL_RANGE_IN, #8120)
+    ("specialized/manufacturing/dfm_check.py", "<module>"): 1,
 })
 
 

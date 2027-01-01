@@ -11,10 +11,11 @@ this is a declared procurement convention, not a structural design equation.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
+import re
 
 from digitalmodel.citations import Citation, validate_citation
 
@@ -29,7 +30,14 @@ UNITS = {
 
 
 def number(value: object, name: str, *, positive: bool = False) -> Decimal:
-    """Reject non-finite, negative and boolean input before arithmetic."""
+    """Reject non-finite, negative and boolean input before arithmetic.
+
+    A finite decimal outside the float range (above about 1.8e308, or nonzero
+    and below about 4.9e-324) is refused: exact arithmetic on such exponents
+    builds integers of that many digits (1E+1000000 took 13 s).
+    """
+    if isinstance(value, str) and re.search(r"(?<![0-9])_|_(?![0-9])", value):
+        raise ValueError(f"{name} must be a decimal number")
     try:
         result = Decimal(str(value))
     except (InvalidOperation, ValueError):
@@ -38,6 +46,9 @@ def number(value: object, name: str, *, positive: bool = False) -> Decimal:
         raise ValueError(
             f"{name} must be finite and {'positive' if positive else 'nonnegative'}"
         )
+    as_float = float(result)
+    if not isfinite(as_float) or (result != 0 and as_float == 0):
+        raise ValueError(f"{name} must be representable as a finite float")
     return result
 
 
@@ -163,8 +174,7 @@ def cost_bom(
     decimals = list(quantities.values()) + [
         number(rate.value, rate.component) for rate in rates.values()
     ]
-    with localcontext() as context:
-        context.prec = arithmetic_precision(decimals)
+    with localcontext(Context(prec=arithmetic_precision(decimals))):
         rows = []
         total = Decimal(0)
         for component, quantity in quantities.items():

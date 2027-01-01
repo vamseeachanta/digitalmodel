@@ -1,0 +1,1 @@
+- Umbilical catalogue: the A02 steep-S umbilical (`Umb upper`, 5 + 120 + 12 m; `Umb lower`, 8 + 32 + 5 m) and its line type, with value checks against the example model (part of #7296).

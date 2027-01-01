@@ -1,0 +1,1 @@
+- Add roll RAO re-damping (`marine_ops/marine_analysis/rao_modify.py`): SDOF peak fit and static-roll back-out, resampling with a phase-wrap option, amplitude-dependent damping with sway correction, and the spectrally consistent roll amplitude, pinned to three workbook golden cases (#7832).

@@ -187,3 +187,26 @@ def test_fully_missing_column_refused(column, which):
     depths, bond = (column, GOOD_BOND) if which == "depths" else (GOOD_DEPTHS, column)
     with pytest.raises(ValueError):
         assess_cement_bond(depths, bond, criteria())
+
+
+def test_negative_md_cannot_extend_bonded_run():
+    with pytest.raises(ValueError):
+        assess_cement_bond([-999.25, 1000, 1005], [.9] * 3, criteria(length=30))
+
+
+def test_middle_index_must_reach_the_minimum_to_join_both_segments():
+    depths = [2000, 2005, 2010]
+    rule = criteria(length=10)
+    result = assess_cement_bond(depths, [0.9, 0.8, 0.9], rule)
+    assert result.passes
+    assert result.longest_bonded_length == result.total_bonded_length == 10
+    eps = np.finfo(float).eps
+    for index in (0.7 + 0.1, 0.8 - 64 * eps, 0.8 - 65 * eps):
+        short = assess_cement_bond(depths, [0.9, index, 0.9], rule)
+        assert not short.passes
+        assert short.longest_bonded_length == short.total_bonded_length == 0
+
+
+def test_zero_index_cannot_meet_a_positive_minimum():
+    result = assess_cement_bond([0, 10], [0, 1], criteria(index=1e-15, length=10))
+    assert not result.passes and result.total_bonded_length == 0

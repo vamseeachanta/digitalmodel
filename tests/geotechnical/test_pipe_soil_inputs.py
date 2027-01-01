@@ -56,6 +56,9 @@ def test_methods_are_not_established_with_gap_named():
     assert {"vertical_embedment", "axial_friction", "lateral_friction",
             "touchdown_stiffness"} <= set(methods)
     assert all(m["status"] == "not established" and m["gap"] for m in methods.values())
+    touchdown = methods["touchdown_stiffness"]
+    assert "OMAE2009-79259" in touchdown["reference"]
+    assert "seabed_nonlinear_soil" in touchdown["reference"]
 
 
 def test_worked_matrix_case_count_and_traced_soil():

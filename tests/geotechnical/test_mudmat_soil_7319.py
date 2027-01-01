@@ -41,9 +41,6 @@ def test_mudmat_soil_gives_the_mudmat_input_dict_with_provenance():
 
 
 def test_profiles_without_the_needed_values_are_refused_with_the_gap_named():
-    with pytest.raises(MudmatSoilError, match="total_unit_weight_n_per_m3"):
-        mudmat_soil("gom_generic_nc_clay", water_unit_weight_kn_m3=GAMMA_W,
-                    water_unit_weight_source=GAMMA_W_SOURCE)
     with pytest.raises(MudmatSoilError, match="friction_angle_deg"):
         mudmat_soil("oysand_sandy_silt", water_unit_weight_kn_m3=GAMMA_W,
                     water_unit_weight_source=GAMMA_W_SOURCE)
@@ -72,6 +69,21 @@ def test_unknown_soil_is_refused():
     with pytest.raises(MudmatSoilError, match="unknown"):
         mudmat_soil("nowhere", water_unit_weight_kn_m3=GAMMA_W,
                     water_unit_weight_source=GAMMA_W_SOURCE)
+
+
+@pytest.mark.parametrize("sources, reason", [
+    ("sources:", "sources"),
+    ("sources:\n  S01:", "S01"),
+    ("sources:\n  S01:\n    locators:", "locator.*P02"),
+])
+def test_blank_source_mappings_raise_dataset_error(tmp_path, sources, reason):
+    from digitalmodel.geotechnical.mudmat_soil import DATA_DIR
+
+    for name in ("data.json", "schema.json"):
+        shutil.copy(DATA_DIR / name, tmp_path / name)
+    (tmp_path / "sources.yml").write_text(sources, encoding="utf-8")
+    with pytest.raises(MudmatSoilError, match=reason):
+        load_mudmat_soils(tmp_path)
 
 
 def test_a_row_outside_sources_yml_is_refused(tmp_path):

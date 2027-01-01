@@ -1,0 +1,1 @@
+- `expand_cases` in `subsea.on_bottom_stability.stability_cases` takes `pipe_coating="concrete"` to set each case's soil friction from the DNV-RP-F109 (2010) Sec. 3.4.6 catalogue (sand and rock 0.6, clay 0.2) with its source; caller friction stays reported as not established (#7297).

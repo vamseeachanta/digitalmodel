@@ -25,6 +25,18 @@ from digitalmodel.structural.offshore_resilience.minimum_facility import (
 # ---------------------------------------------------------------------------
 
 class TestMinimumFacilityPlatform:
+    @pytest.mark.parametrize("capacity", [0, -1, float("inf"), float("nan")])
+    def test_crane_requires_a_finite_positive_rating(self, capacity):
+        # The report's 120 + 80 = 200 t lift needs a known crane rating.
+        with pytest.raises(ValueError, match="max_crane_capacity_tonnes"):
+            MinimumFacilityPlatform(
+                platform_type="wellhead", topsides_weight_tonnes=120,
+                jacket_weight_tonnes=80, water_depth_range_ft=(100, 300),
+                installation_method=InstallationMethod.CRANE_BARGE,
+                max_crane_capacity_tonnes=capacity, well_slots=1,
+                design_life_years=20, expansion_capability=False,
+            )
+
     def test_wellhead_platform_basic_fields(self):
         """Wellhead platform stores all fields correctly."""
         p = MinimumFacilityPlatform(

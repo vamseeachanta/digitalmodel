@@ -1,0 +1,1 @@
+- `lumped_proportion_wet` and `lumped_loads_at_depth` scale buoyancy, added mass and drag by the proportion wet. Weight in water is dry weight minus scaled buoyancy (part of #7305).

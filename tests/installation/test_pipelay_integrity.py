@@ -106,6 +106,48 @@ def test_minimum_route_radius_invalid():
         minimum_route_radius(100_000.0, 0.5, 0.0)
 
 
+# Issue #7834 golden cases: (F [N], S, W [N/m], F_R [N/m], gamma, R_min, R_min with 2W).
+CURVED_LAY_CASES = [
+    (100_000.0, 0.5, 1000.0, 0.0, 1.0, 200.0, 100.0),
+    (80_000.0, 0.6, 500.0, 200.0, 1.3, 208.0, 130.0),
+    (250_000.0, 0.4, 2000.0, 100.0, 1.2, 333.333333, 176.470588),
+    (40_000.0, 0.8, 300.0, 50.0, 1.5, 206.896552, 113.207547),
+]
+
+
+@pytest.mark.parametrize("f, s, w, f_r, gamma, r_min, r_min_2w", CURVED_LAY_CASES)
+def test_minimum_route_radius_passive_resistance_and_safety_factor(
+    f, s, w, f_r, gamma, r_min, r_min_2w
+):
+    # R_min = gamma * F / (S * W + F_R)
+    kwargs = {"passive_resistance_per_length": f_r, "safety_factor": gamma}
+    assert minimum_route_radius(f, s, w, **kwargs) == pytest.approx(r_min, rel=1e-6)
+    assert minimum_route_radius(f, s, 2 * w, **kwargs) == pytest.approx(r_min_2w, rel=1e-6)
+
+
+def test_minimum_route_radius_defaults_unchanged():
+    assert minimum_route_radius(100_000.0, 0.5, 1000.0) == 200.0
+    assert minimum_route_radius(
+        100_000.0, 0.5, 1000.0, passive_resistance_per_length=0.0, safety_factor=1.0
+    ) == minimum_route_radius(100_000.0, 0.5, 1000.0)
+
+
+@pytest.mark.parametrize(
+    "kwargs, name",
+    [
+        ({"passive_resistance_per_length": -1.0}, "passive_resistance_per_length"),
+        ({"passive_resistance_per_length": math.inf}, "passive_resistance_per_length"),
+        ({"passive_resistance_per_length": math.nan}, "passive_resistance_per_length"),
+        ({"safety_factor": 0.99}, "safety_factor"),
+        ({"safety_factor": math.inf}, "safety_factor"),
+        ({"safety_factor": math.nan}, "safety_factor"),
+    ],
+)
+def test_minimum_route_radius_rejects_bad_resistance_and_factor(kwargs, name):
+    with pytest.raises(ValueError, match=name):
+        minimum_route_radius(100_000.0, 0.5, 1000.0, **kwargs)
+
+
 def test_route_radius_factor_of_safety():
     # planned 150 / min 100 = 1.5
     assert route_radius_factor_of_safety(150.0, 100.0) == pytest.approx(1.5)
@@ -119,9 +161,15 @@ def test_weld_repair_fraction_governs():
     assert weld_repair_allowable_length(1.0, 0.30) == pytest.approx(0.30)
 
 
-def test_weld_repair_minimum_governs():
-    # total 0.1 m, full 20% -> 0.02 m < 50 mm minimum -> floor at 0.05
-    assert weld_repair_allowable_length(0.1, 0.20) == pytest.approx(0.05)
+def test_review_crushing_factor():
+    with pytest.raises(ValueError, match="factor_of_safety"):
+        concrete_crushing_check(0.5, 100, 0.002, factor_of_safety=0.75)
+
+
+@pytest.mark.parametrize("length", [0.1, 0.19])
+def test_review_no_feasible_repair(length):
+    with pytest.raises(ValueError, match="minimum"):
+        weld_repair_allowable_length(length, 0.20)
 
 
 def test_weld_repair_invalid_fraction():
@@ -138,23 +186,10 @@ def test_is_weld_repair_acceptable():
     assert is_weld_repair_acceptable(0.04, 1.0, 0.30) is False  # under minimum
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="governing interpretation not established",
-    raises=pytest.fail.Exception,
-)
-def test_weld_repair_minimum_fraction_interpretation_unresolved():
-    """Record conflicting contracts without selecting an engineering criterion."""
-    # Synthetic lengths put the fractional limit below the minimum repair.
-    total_length, fraction, minimum = 1.0, 0.1, 0.2
-    allowable = weld_repair_allowable_length(total_length, fraction, minimum)
-    accepted = is_weld_repair_acceptable(
-        allowable, total_length, fraction, minimum
-    )
-    pytest.fail(
-        f"Returned allowable length {allowable:g} gives acceptance {accepted}; "
-        "governing interpretation not established"
-    )
+def test_review_repair_exact_minimum():
+    length = weld_repair_allowable_length(0.25, 0.2)
+    assert length == 0.05
+    assert is_weld_repair_acceptable(length, 0.25, 0.2)
 
 
 # --- 4. S-lay submerged weight and lay tension ------------------------------

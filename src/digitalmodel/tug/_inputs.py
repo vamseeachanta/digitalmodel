@@ -69,3 +69,18 @@ def _finite(name: str, value) -> float:
     if not math.isfinite(x):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return x
+
+
+def _checked(check, name: str, value) -> float:
+    """Apply a ``digitalmodel.common.validate`` scalar check after :func:`_number`.
+
+    ``check`` is ``finite``, ``positive`` or ``non_negative``. ``_number``
+    refuses booleans, text, None, complex, masked and multi-element arrays;
+    the check then refuses NumPy datetime and timedelta values and applies the
+    domain. Every refusal is a ValueError, as elsewhere in the package.
+    """
+    _number(name, value)
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc

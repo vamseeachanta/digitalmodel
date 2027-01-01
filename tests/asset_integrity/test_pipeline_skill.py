@@ -24,6 +24,7 @@ Coverage:
 """
 
 import math
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_skill import (
@@ -371,3 +372,70 @@ def test_yield_convergence_accepts_pressure_between_old_and_new_limits(
     ))
     assert result.wall_thickness_ok is True
     assert result.utilisation_ratio == round(hoop_mpa / (new_smys * 0.72), 6)
+
+
+def test_missing_pipeline_case():
+    with pytest.raises(ValueError, match="inp"):
+        pipeline_integrity(None)
+
+
+@pytest.mark.parametrize("wall", [50, 51])
+def test_pipeline_requires_positive_bore(wall):
+    # ID = 100 - 2*wall is 0 or -2 mm.
+    with pytest.raises(ValueError, match="wall_thickness_mm"):
+        _make(od=100, wt=wall, corr_depth=1)
+
+
+def test_pipeline_rejects_loss_beyond_wall():
+    # Remaining thickness = 10 - 11 = -1 mm. Full loss is tested separately.
+    with pytest.raises(ValueError, match="corrosion_depth_mm"):
+        _make(wt=10, corr_depth=11)
+
+
+@pytest.mark.parametrize("value", [np.bool_(True), np.array(True), np.array([1.0])])
+def test_design_factor_requires_real_scalar(value):
+    with pytest.raises(ValueError, match="design_factor"):
+        PipelineInput(500, 10, 18, "X65", 0, design_factor=value)
+
+
+def test_empty_grade_list():
+    with pytest.raises(ValueError, match="material_grade"):
+        _make(grade=[])
+
+
+@pytest.mark.parametrize("field,value", [("design_pressure_mpa", -10), ("wall_thickness_mm", 0)])
+def test_recheck_edited_pipeline_case(field, value):
+    case = _make(od=500, wt=10)
+    setattr(case, field, value)
+    with pytest.raises(ValueError, match=field):
+        pipeline_integrity(case)
+
+
+def test_hoop_stress_with_short_integer_inputs():
+    # Barlow hoop stress = 40*1000/(2*10) = 2000 MPa > 0.72*450 = 324 MPa.
+    result = pipeline_integrity(_make(od=np.int16(1000), wt=10, pressure=np.int16(40)))
+    assert result.summary["hoop_stress_mpa"] == 2000
+    assert result.wall_thickness_ok is False
+
+
+def test_no_corrosion_cannot_clear_failed_hoop_check():
+    # X65 nominal pressure limit = 2*450*0.72*10/500 = 12.96 MPa < 18 MPa.
+    result = pipeline_integrity(_make(od=500, wt=10, pressure=18))
+    assert result.wall_thickness_ok is False
+    assert result.ffs_safe_pressure_mpa is None
+    assert result.summary["ffs_safe_pressure_mpa"] is None
+
+
+@pytest.mark.parametrize("depth", [0, 0.1])
+def test_safe_pressure_preserves_low_design_demand(depth):
+    # The reported demand is 25.6 kPa, or 0.0256 MPa. 26 kPa adds 1.5625%.
+    result = pipeline_integrity(_make(od=500, wt=10, pressure=0.0256, corr_depth=depth))
+    assert result.ffs_safe_pressure_mpa == 0.0256
+    assert result.summary["ffs_safe_pressure_mpa"] == 0.0256
+
+
+@pytest.mark.parametrize("loss,verdict", [(7.999, "repair"), (8, "replace"), (8.001, "replace")])
+def test_replacement_at_eighty_percent_loss(loss, verdict):
+    # The skill's inclusive replacement threshold is 0.80 * 10 = 8 mm.
+    result = pipeline_integrity(_make(od=500, wt=10, corr_depth=loss))
+    assert result.ffs_verdict == verdict

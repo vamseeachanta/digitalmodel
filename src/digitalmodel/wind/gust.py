@@ -20,13 +20,12 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.wind.coefficients import FT, EN1991Profile
-from digitalmodel.wind.sources import Register
+from digitalmodel.wind.sources import Register, positive_number
 
 
 def _positive(**values: float) -> None:
     for name, value in values.items():
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and > 0, got {value}")
+        positive_number(value, name)
 
 
 def _admittance(eta: float) -> float:
@@ -54,6 +53,8 @@ class CsCd:
 def en1991_cscd(register: Register, profile: EN1991Profile, *, basic_speed: float, height: float,
                 width: float, natural_frequency: float, log_decrement: float) -> CsCd:
     """``cs cd`` of a vertical structure; ``log_decrement`` is the total (F.15)."""
+    _positive(basic_speed=basic_speed, height=height, width=width,
+              natural_frequency=natural_frequency, log_decrement=log_decrement)
     c = register["gust.en1991.annex_b"].require()
     peak = register["gust.en1991.peak"].require()
     zs = max(c["zs_over_h"] * height, profile.z_min)

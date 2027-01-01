@@ -17,7 +17,10 @@ a licensed solver. Engineering acceptance remains `NOT_EVALUATED`.
   landing phases. Missing cases, phase metrics, matching units, identifiers or
   a common nonblank solver version prevent an envelope. Extra/duplicate result
   cases and duplicate metrics are rejected. A known failure cannot substitute
-  for missing evidence.
+  for missing evidence. A reading with a missing or blank name, or a phase
+  outside splash, submerged and landing, withholds every comparison it could
+  belong to, and so withholds the case and the envelope. Response values must
+  be finite real numbers; booleans, text, dates, durations and NaN are refused.
 - The screened grid limit is the highest Hs in an uninterrupted sequence of
   passing levels starting at the lowest supplied Hs, with every supplied Tp and
   wave direction passing. All levels must have complete evidence.

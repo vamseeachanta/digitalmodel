@@ -1,0 +1,1 @@
+- Free span: `PipeSpanInput.concrete_stiffness_factor` (default 0) applies the DNV-RP-F105 (February 2006) concrete stiffness factor as an opt-in: `sqrt(1 + CSF)` on the natural frequency and `(1 + CSF)` on the critical buckling load (Sec. 6.7.2) and on the unit stress amplitude (Sec. 6.7.5), in the frequency, allowable-span and stress calculations (#7298).

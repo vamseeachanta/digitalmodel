@@ -111,8 +111,8 @@ def test_wang_reference_against_double_integral(wang_case):
 def comparison(wang_case):
     depth, _, reference = wang_case
     calculator = PassingShipCalculator(
-        VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.8),
-        VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.8),
+        VesselConfig(length=160, beam=20, draft=8, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
+        VesselConfig(length=120, beam=15, draft=6, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
         EnvironmentalConfig(water_depth=depth, water_density=DENSITY),
         CalculationConfig(accept_placeholder_depth_factor=True),
     )
@@ -144,13 +144,13 @@ def test_reported_differences(comparison):
 
 
 @pytest.mark.parametrize("component", COMPONENTS)
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="#4672: calculator scaling, yaw integrand and depth correction differ from Wang",
-)
-def test_calculator_agrees_with_wang(comparison, component):
-    """Run with --runxfail to enforce numerical agreement for every component."""
-    _, actual, reference = comparison
+def test_calculator_agrees_with_wang(comparison, component, request):
+    """Only the explicitly accepted finite-depth placeholder differs."""
+    depth, actual, reference = comparison
+    if depth is not None:
+        request.node.add_marker(pytest.mark.xfail(
+            strict=True, raises=AssertionError,
+            reason="#4672: finite-depth placeholder differs from image sum",
+        ))
     errors = _differences(actual, reference)[COMPONENTS.index(component)]
     assert np.all(np.abs(errors) <= TOLERANCE), errors

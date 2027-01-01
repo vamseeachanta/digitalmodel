@@ -1,0 +1,1 @@
+- `solve_ttr_keel_spring` takes a radial keel-guide clearance and a rotational stiffness for the keel joint; zero clearance and zero stiffness give the earlier results (#7292).

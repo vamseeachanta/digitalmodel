@@ -91,15 +91,15 @@ strain_range = np.linspace(0, 0.1, 100)
 curve = analyzer.generate_curve(
     MaterialModel.RAMBERG_OSGOOD,
     strain_range,
-    elastic_modulus=2.12e8,  # Pa
-    yield_strength=8.27e5,   # Pa
+    elastic_modulus=2.12e8,  # kPa (212 GPa)
+    yield_strength=8.27e5,   # kPa (827 MPa)
     k=0.002,
     n=18.85
 )
 
 # Calculate engineering properties
 properties = analyzer.calculate_engineering_properties(curve)
-print(f"Elastic modulus: {properties['elastic_modulus']/1e9:.1f} GPa")
+print(f"Elastic modulus: {properties['elastic_modulus']/1e6:.1f} GPa")  # input in kPa
 ```
 
 ### Nonlinear Analysis
@@ -156,7 +156,7 @@ Main class for pipe stress analysis under combined loading.
 
 **Methods:**
 - `calculate_pressure_stresses(internal_pressure, external_pressure=0)` - Pressure-induced stresses
-- `calculate_combined_stress(loading)` - Combined loading analysis
+- `calculate_combined_stress(loading, fibre=None)` - Combined loading analysis; checks both outer fibres and reports the governing one (`fibre=1` or `fibre=-1` gives a single fibre)
 - `calculate_maximum_tension(bending_moment)` - Maximum allowable tension
 - `generate_interaction_envelope(moment_range)` - Tension-moment envelope
 
@@ -174,8 +174,20 @@ Main class for nonlinear stress analysis with plasticity.
 
 **Methods:**
 - `solve_incremental_plasticity(total_strain, num_increments)` - Solve nonlinear problem
-- `calculate_plastic_work(solution)` - Calculate plastic work
+- `calculate_plastic_work(solution)` - Calculate plastic work per unit volume (J/m³)
 - `predict_failure(solution, failure_strain)` - Predict failure
+
+When saving only selected steps, retain `equivalent_plastic_strain_history`
+at those steps. Without it, supply every associated von Mises or Tresca
+backward-Euler update from zero plastic strain. The calculation checks paired
+stress and plastic strain histories but does not check step numbers for gaps.
+
+Consider a perfectly plastic coupon with axial stresses of +250, −250 and
++250 MPa and signed plastic strains of 0.001, 0 and 0.002. The reversal adds
+work because both stress and plastic flow change sign. The full history gives
+250 MPa × (0.001 + 0.001 + 0.002) = 1,000,000 J/m³. Keeping only steps 0 and 2
+without equivalent strain silently gives 500,000 J/m³. Keeping the accumulated
+equivalent strains of 0.001 and 0.004 at those steps preserves the full work.
 
 ### Material Models
 

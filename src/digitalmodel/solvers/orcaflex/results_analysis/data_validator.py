@@ -12,6 +12,11 @@ from typing import Dict, List, Optional, Tuple, Union, Set
 from dataclasses import dataclass, field
 from enum import Enum
 
+from decimal import Decimal
+
+from digitalmodel.common.validate import finite
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+
 from .component_classifier import classify_quantity
 import math
 import warnings
@@ -381,7 +386,17 @@ class DataValidator:
             
             if len(data) == 0:
                 continue
-            
+            if data.dtype.kind == 'c':
+                # A complex response has no order; it is refused, not judged.
+                not_evaluated.append(col)
+                issues.append(ValidationIssue(
+                    category=ValidationCategory.ENGINEERING_LIMITS,
+                    severity=Severity.INFO,
+                    message=f"Column '{col}' not evaluated: complex values",
+                    column=col,
+                ))
+                continue
+
             # Quantity and units from the column name (whole tokens): a
             # rotation or velocity is not judged as a displacement (#4958).
             info = classify_quantity(col)
@@ -457,7 +472,21 @@ class DataValidator:
                 if self.validation_level == ValidationLevel.STRICT:
                     total_checks += 1
                     typical_max = limits['typical_max']
-                    if abs(max_val) > typical_max or abs(min_val) > typical_max:
+                    record = self._typical_max_record(
+                        param_type, min_val, max_val, base_unit
+                    )
+                    if record is None:
+                        issues.append(ValidationIssue(
+                            category=ValidationCategory.ENGINEERING_LIMITS,
+                            severity=Severity.WARNING,
+                            message=f"Column '{col}' typical-maximum check not "
+                                   f"evaluated: non-finite value in range "
+                                   f"[{min_val:.2e}, {max_val:.2e}] {base_unit}",
+                            column=col,
+                            value_range=(min_val, max_val),
+                            metadata={'criterion': None},
+                        ))
+                    elif record['status'] == 'FAIL':
                         issues.append(ValidationIssue(
                             category=ValidationCategory.ENGINEERING_LIMITS,
                             severity=Severity.WARNING,
@@ -465,7 +494,8 @@ class DataValidator:
                                    f"range [{min_val:.2e}, {max_val:.2e}], "
                                    f"typical max: {typical_max:.2e} {base_unit}",
                             column=col,
-                            value_range=(min_val, max_val)
+                            value_range=(min_val, max_val),
+                            metadata={'criterion': record},
                         ))
                     else:
                         passed_checks += 1
@@ -477,6 +507,36 @@ class DataValidator:
             'not_evaluated': not_evaluated,
         }
     
+    def _typical_max_record(self, param_type, min_val, max_val, base_unit):
+        """Evaluate |governing - 0| <= typical_max with the shared operator.
+
+        The governing value is the column extreme of larger magnitude, in the
+        base unit of the limit. Each extreme must be a finite real scalar
+        (``validate.finite``); otherwise None is returned and the check is
+        not evaluated. A magnitude within ``rel_tol=1e-9`` of the limit counts
+        as on it, so float noise from the unit conversion does not warn.
+        """
+        try:
+            extremes = [finite('column extreme', v) for v in (min_val, max_val)]
+        except (TypeError, ValueError):
+            return None
+        governing = max(extremes, key=abs)
+        typical_max = self.ENGINEERING_LIMITS[param_type]['typical_max']
+        if math.isclose(abs(governing), typical_max, rel_tol=1e-9):
+            governing = math.copysign(typical_max, governing)
+        return Criterion(
+            operator='absolute_residual',
+            comparator='<=',
+            response_unit=base_unit,
+            limit=Quantity(Decimal(typical_max), base_unit),
+            source=f"DataValidator.ENGINEERING_LIMITS['{param_type}']['typical_max']"
+                   " (screening heuristic; no cited standard)",
+        ).evaluate(
+            Quantity(Decimal(governing), base_unit),
+            # Zero is the origin of the magnitude, not an engineering limit.
+            Quantity(Decimal(0), base_unit),
+        ).to_record()
+
     def _validate_unit_consistency(self, df: pd.DataFrame) -> Tuple[List[ValidationIssue], Dict]:
         """Validate unit consistency across columns"""
         issues = []

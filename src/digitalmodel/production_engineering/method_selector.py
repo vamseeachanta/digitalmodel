@@ -155,7 +155,9 @@ def select_vlp_correlation(regime: str, fluid_props: Mapping[str, object]) -> st
         ValueError: The regime is unknown.
         NotImplementedError: A published correlation or gas model is requested.
     """
-    if regime not in {"screening", "vertical_oil", "inclined_oil", "gas_condensate"}:
+    # A non-text regime (a list is unhashable) is unknown, not a TypeError (F14).
+    if not isinstance(regime, str) or regime not in {
+            "screening", "vertical_oil", "inclined_oil", "gas_condensate"}:
         raise ValueError(f"Unknown VLP regime: {regime}")
     if regime != "screening" or fluid_props.get("phase") != "oil":
         raise NotImplementedError(

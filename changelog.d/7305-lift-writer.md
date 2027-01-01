@@ -1,0 +1,1 @@
+- Lift structures: modular-generator writer from the neutral lowering case, structure held at its lowering depth (part of #7305).

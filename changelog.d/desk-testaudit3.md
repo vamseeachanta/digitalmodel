@@ -1,0 +1,1 @@
+- Strengthened regression tests for liquefaction, well design, production, cathodic protection, thermal calculations and field economics with hand calculations and boundary checks.

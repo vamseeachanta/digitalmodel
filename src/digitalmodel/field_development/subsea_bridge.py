@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.validate import in_range, positive
+
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -93,6 +95,40 @@ class AnalogueMatch:
     capacity_delta_bopd: int
 
 
+def _whole(name: str, value: object) -> int:
+    """Return ``value`` as an int when it is a whole number; refuse it otherwise.
+
+    A bool is not a number here, and a non-integral float is refused instead of
+    truncated (``int(85000.7)`` would silently give 85000). A string of digits,
+    as a JSON file may hold, is read with ``int``.
+    """
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if math.isfinite(value) and value.is_integer():
+            return int(value)
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            raise ValueError(f"{name} must be a whole number, got {value!r}") from None
+    raise ValueError(f"{name} must be a whole number, got {value!r}")
+
+
+def _field_from_entry(entry: dict) -> GoMField:
+    return GoMField(
+        name=str(entry["name"]),
+        operator=str(entry["operator"]),
+        water_depth_m=float(entry["water_depth_m"]),
+        host=str(entry["host"]),
+        year=_whole("year", entry["year"]),
+        capacity_bopd=_whole("capacity_bopd", entry["capacity_bopd"]),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Catalog
 # ---------------------------------------------------------------------------
@@ -119,6 +155,15 @@ class SubseaFieldCatalog:
                 "SubseaFieldCatalog requires at least one field. "
                 "Check that the JSON data file is not empty."
             )
+        for field in fields:
+            if not math.isfinite(field.water_depth_m):
+                raise ValueError("water_depth_m must be finite")
+            if field.water_depth_m <= 0:
+                raise ValueError(f"water_depth_m must be > 0, got {field.water_depth_m}")
+            # A count of barrels per day and a calendar year: whole numbers, never a bool.
+            if _whole("capacity_bopd", field.capacity_bopd) < 0:
+                raise ValueError(f"capacity_bopd must be >= 0, got {field.capacity_bopd}")
+            _whole("year", field.year)
         self._fields: list[GoMField] = list(fields)
 
     # ------------------------------------------------------------------
@@ -166,16 +211,7 @@ class SubseaFieldCatalog:
         fields = []
         for i, entry in enumerate(gom_list):
             try:
-                fields.append(
-                    GoMField(
-                        name=str(entry["name"]),
-                        operator=str(entry["operator"]),
-                        water_depth_m=float(entry["water_depth_m"]),
-                        host=str(entry["host"]),
-                        year=int(entry["year"]),
-                        capacity_bopd=int(entry["capacity_bopd"]),
-                    )
-                )
+                fields.append(_field_from_entry(entry))
             except KeyError as exc:
                 raise KeyError(
                     f"Field entry #{i} is missing required key {exc}. "
@@ -198,17 +234,7 @@ class SubseaFieldCatalog:
         gom_list = data.get("gom_fields", [])
         if not gom_list:
             raise KeyError("Dict does not contain a 'gom_fields' array.")
-        fields = [
-            GoMField(
-                name=str(e["name"]),
-                operator=str(e["operator"]),
-                water_depth_m=float(e["water_depth_m"]),
-                host=str(e["host"]),
-                year=int(e["year"]),
-                capacity_bopd=int(e["capacity_bopd"]),
-            )
-            for e in gom_list
-        ]
+        fields = [_field_from_entry(e) for e in gom_list]
         return cls(fields)
 
     # ------------------------------------------------------------------
@@ -274,6 +300,10 @@ class SubseaFieldCatalog:
         >>> catalog.query(water_depth_min_m=1500, water_depth_max_m=2500)
         >>> catalog.query(host_type="Semi")
         """
+        for name, bound in (("water_depth_min_m", water_depth_min_m),
+                            ("water_depth_max_m", water_depth_max_m)):
+            if bound is not None and not math.isfinite(bound):
+                raise ValueError(f"{name} must be finite")
         if (
             water_depth_min_m is not None
             and water_depth_max_m is not None
@@ -378,7 +408,7 @@ class SubseaFieldCatalog:
             Target production capacity in bopd (must be > 0).
         depth_weight : float
             Weight applied to the depth dimension (default 0.7).
-            Must be in (0, 1).
+            Must be in [0, 1].
         capacity_weight : float
             Weight applied to the capacity dimension (default 0.3).
             Must satisfy ``depth_weight + capacity_weight == 1.0``.
@@ -392,7 +422,7 @@ class SubseaFieldCatalog:
         ------
         ValueError
             If ``water_depth`` or ``production_capacity`` are not positive,
-            or if the weights do not sum to 1.0.
+            or if the weights are outside [0, 1] or do not sum to 1.0.
 
         Examples
         --------
@@ -400,16 +430,12 @@ class SubseaFieldCatalog:
         ...     water_depth=2200, production_capacity=100000
         ... )
         >>> match.field.name
-        'Whale'
+        'Appomattox'
         """
-        if water_depth <= 0:
-            raise ValueError(
-                f"water_depth must be positive, got {water_depth!r}."
-            )
-        if production_capacity <= 0:
-            raise ValueError(
-                f"production_capacity must be positive, got {production_capacity!r}."
-            )
+        water_depth = positive("water_depth", water_depth)
+        production_capacity = positive("production_capacity", production_capacity)
+        depth_weight = in_range("depth_weight", depth_weight, 0, 1)
+        capacity_weight = in_range("capacity_weight", capacity_weight, 0, 1)
         if not math.isclose(depth_weight + capacity_weight, 1.0, rel_tol=1e-6):
             raise ValueError(
                 f"depth_weight ({depth_weight}) + capacity_weight ({capacity_weight}) "
@@ -442,7 +468,8 @@ class SubseaFieldCatalog:
             field=best_field,
             score=round(max(0.0, best_score), 4),
             depth_delta_m=round(abs(best_field.water_depth_m - water_depth), 1),
-            capacity_delta_bopd=abs(best_field.capacity_bopd - int(production_capacity)),
+            # Rounded to the nearest barrel; int() truncated the target (99999.6 -> 99999).
+            capacity_delta_bopd=round(abs(best_field.capacity_bopd - production_capacity)),
         )
 
     # ------------------------------------------------------------------

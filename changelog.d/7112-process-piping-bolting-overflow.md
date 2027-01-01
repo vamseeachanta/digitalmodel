@@ -1,0 +1,1 @@
+- process_piping `check_bolt_up` refuses a bolt count too large for a float and finite inputs whose bolt-up loads or stresses overflow with ValueError (F12); module report revision L, no reported value changes (part of #7112).

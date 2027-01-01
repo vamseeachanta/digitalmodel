@@ -1,0 +1,1 @@
+- `subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint` screens a TTR with a tapered stress joint clamped at the wellhead: linear wall taper at constant bore, `EI(z)` and the joint's submerged weight in the tension profile, bending stress `M (OD/2) / I` at sections along the joint, checked against an independent `solve_bvp` solution (part of #7292).

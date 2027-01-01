@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>CalculiX plate-with-hole native qualification</title>
+<style>body{max-width:960px;margin:3rem auto;padding:0 1rem;font:16px/1.6 system-ui}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;border-bottom:1px solid #ccc;text-align:left}code{overflow-wrap:anywhere}</style>
+<h1>CalculiX plate-with-hole native qualification</h1>
+<p>Date: 2026-12-26. Scope: <a href="https://github.com/vamseeachanta/digitalmodel/issues/1675">issue 1675</a>, plan Job 2: run the existing plate, beam and design-table tests natively against the volume-only extraction from PR 4090. No source, test, tolerance or expected value changed. Receipt: <code>calculix-plate-native-qualification.json</code>.</p>
+<p>All seven required tests passed with no skips on CalculiX 2.23 (conda-forge build <code>pl5321h92dc11e_8</code>) and Gmsh 4.15.2 (<code>hc0d6055_13</code>), Python 3.12.16. The plate Kt is 2.987 against the infinite-plate reference of 3.0; the relative error is 0.43 % against the 5 % criterion of <code>test_plate_with_hole_kt</code>.</p>
+<h2>Test outcomes</h2>
+<table>
+<tr><th>Test</th><th>Criterion</th><th>Outcome</th></tr>
+<tr><td><code>TestFEMChain::test_plate_with_hole_kt</code></td><td>|Kt − 3.0| / 3.0 &lt; 0.05, domain study changes ≤ 5 %</td><td>passed</td></tr>
+<tr><td><code>TestFEMChain::test_solve_returns_success</code></td><td><code>status["success"] is True</code></td><td>passed</td></tr>
+<tr><td><code>TestFEMChain::test_cantilever_beam_b31_deflection</code></td><td>tip deflection error &lt; 1 % of PL³/3EI</td><td>passed</td></tr>
+<tr><td><code>TestDesignTableFEMMode::test_batch_fem_runs</code></td><td>≥ 3 rows, each Kt &gt; 0</td><td>passed</td></tr>
+<tr><td><code>TestDesignTableFEMMode::test_kt_monotonic_with_hole_ratio</code></td><td>Kt strictly rising with hole radius</td><td>passed</td></tr>
+<tr><td><code>TestDesignTableFEMMode::test_export_results_yaml</code></td><td>2 variations read back from YAML</td><td>passed</td></tr>
+<tr><td><code>test_generated_plate_exports_only_volume_elements</code></td><td>all nodes used, C3D4 present, no B31</td><td>passed</td></tr>
+</table>
+<p>Table 1. Native test outcomes, serial run, pytest cache disabled, fresh scratch temporary directories, 206.4 s.</p>
+<h2>Readback values</h2>
+<table>
+<tr><th>Case</th><th>Kt</th><th>Nodes</th><th>Elements</th></tr>
+<tr><td>Plate validation, 200 mm square, r = 10 mm</td><td>2.987</td><td>15,727</td><td>46,537</td></tr>
+<tr><td>Hole study, 400 mm square</td><td>2.948</td><td></td><td></td></tr>
+<tr><td>Hole study, 800 mm square</td><td>2.928</td><td></td><td></td></tr>
+<tr><td>Design table, r = 8 mm</td><td>2.975</td><td>23,887</td><td>70,662</td></tr>
+<tr><td>Design table, r = 10 mm</td><td>2.987</td><td>15,727</td><td>46,537</td></tr>
+<tr><td>Design table, r = 15 mm</td><td>3.096</td><td>7,272</td><td>21,369</td></tr>
+</table>
+<p>Table 2. Gross-section Kt = σxx at the hole / 100 MPa applied. The plate deck holds C3D4 elements only. The hole study changes by 1.34 % and 0.69 % between sides, and its 800 mm value is 2.41 % from 3.0 (status REFERENCE_MATCH).</p>
+<h2>Not established</h2>
+<ul>
+<li>Mesh convergence of the plate Kt: no mesh ladder was run.</li>
+<li>A finite-width (net-section) Kt comparison: the reference is the infinite-plate value.</li>
+<li>The cantilever tip-deflection value: the test asserts an error below 1 %; the value was not captured.</li>
+<li>Raw native outputs stayed in the ephemeral sandbox; the receipt keeps their SHA-256 digests only.</li>
+</ul>
+<p>Source and test files were hashed before the run and checked after it; all six digests were unchanged.</p>
+</html>

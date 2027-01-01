@@ -1,0 +1,9 @@
+{
+  "name": "buckpy_pilot",
+  "need": "Run a BuckPy lateral buckling workbook in a separate process.",
+  "replaces": "Setting up the pinned interpreter and starting the worker by hand.",
+  "input": "One probe or run request on standard input, as documented in buckpy_gpl_worker.py.",
+  "output": "JSON with package versions or deterministic buckles and route probability.",
+  "example": "python scripts/reusable/buckpy_pilot.py < request.json",
+  "minutes_saved_per_use": 0
+}

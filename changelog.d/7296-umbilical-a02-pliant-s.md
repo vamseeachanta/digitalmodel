@@ -1,0 +1,1 @@
+- Umbilical catalogue holds the A02 Pliant S umbilical pair (`a02-pliant-s-umb-upper`, `a02-pliant-s-umb-lower`) on the shared `a02-umbilical` line type (part of #7296).

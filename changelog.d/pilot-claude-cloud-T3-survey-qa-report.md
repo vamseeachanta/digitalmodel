@@ -1,0 +1,1 @@
+- Revision B of the `subsea.survey_qa` multibeam patch-test report checks a synthetic roll, pitch, yaw and latency example by hand. It records open findings on input coercion (F1), the apparent-depth error message (F2) and the 90° pitch returned on overflow (F3). The calculation module is unchanged.

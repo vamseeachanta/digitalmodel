@@ -205,8 +205,9 @@ def _lngc(displacement_t):
 
 
 def test_hl17_displacement_is_compared():
-    assert _lngc(90000.0).displacement_ratio == 1.0
-    assert _lngc(1.0).displacement_ratio == pytest.approx(1 / 90000)
+    """LNGC-250 at assumed Cb 0.75: 0.75 x 1.025 x 250 x 43 x 11.5 = 95 036.72 t (#6747)."""
+    assert _lngc(95036.71875).displacement_ratio == pytest.approx(1.0, rel=1e-12)
+    assert _lngc(1.0).displacement_ratio == pytest.approx(1 / 95036.71875)
     assert _lngc(None).displacement_ratio is None
 
 

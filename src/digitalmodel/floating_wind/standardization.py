@@ -53,8 +53,9 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.floating_wind.economics import (
     LCOEResult,
     ProjectEconomics,
@@ -88,15 +89,33 @@ _CAPEX_FIELDS = (
 )
 
 
+# #7105: an infinite reference count passed construction and failed later.
+_FINITE = ConfigDict(allow_inf_nan=False)
+
+
+def _refuse_bool(value: Any, name: str) -> Any:
+    """#7105 (F32): refuse a boolean where a number is expected (True is not 1)."""
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _check_components(components: list[str]) -> list[str]:
     unknown = set(components) - set(_CAPEX_FIELDS)
     if unknown:
         raise ValueError(f"unknown CAPEX component(s): {sorted(unknown)}")
+    # #7105 (F33): a component named twice took the discount twice.
+    repeated = sorted({c for c in components if components.count(c) > 1})
+    if repeated:
+        raise ValueError(f"CAPEX component(s) named more than once: {repeated}")
     return components
 
 
 class LearningCurve(BaseModel):
     """Wright's-law learning curve for fabrication CAPEX."""
+
+    model_config = _FINITE
 
     learning_rate: float = Field(
         0.90,
@@ -114,13 +133,22 @@ class LearningCurve(BaseModel):
         description="CAPEX components subject to the learning curve",
     )
 
+    @field_validator("learning_rate", "reference_units", mode="before")
+    @classmethod
+    def _number(cls, v: Any, info: Any) -> Any:
+        return _refuse_bool(v, info.field_name)
+
     @model_validator(mode="after")
     def _known(self) -> "LearningCurve":
         _check_components(self.components)
         return self
 
     def factor(self, cumulative_units: float) -> float:
-        """Cost multiplier on the learning components at ``cumulative_units``."""
+        """Cost multiplier on the learning components at ``cumulative_units``.
+
+        The count must be a finite number > 0; a boolean is refused (F31).
+        """
+        cumulative_units = _refuse_bool(cumulative_units, "cumulative_units")
         if cumulative_units <= 0.0:
             raise ValueError("cumulative_units must be > 0")
         return (cumulative_units / self.reference_units) ** math.log2(
@@ -131,6 +159,8 @@ class LearningCurve(BaseModel):
 class StandardizationDiscount(BaseModel):
     """Up-front fractional CAPEX reduction from spec standardization (JIP33)."""
 
+    model_config = _FINITE
+
     fraction: float = Field(
         0.0, ge=0.0, lt=1.0, description="Fractional reduction on target components"
     )
@@ -138,6 +168,11 @@ class StandardizationDiscount(BaseModel):
         default_factory=lambda: ["substructure", "installation", "development"],
         description="Standardized-scope components the discount applies to",
     )
+
+    @field_validator("fraction", mode="before")
+    @classmethod
+    def _number(cls, v: Any) -> Any:
+        return _refuse_bool(v, "fraction")
 
     @model_validator(mode="after")
     def _known(self) -> "StandardizationDiscount":

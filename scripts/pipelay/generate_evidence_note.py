@@ -15,18 +15,17 @@ from pathlib import Path
 
 import yaml
 
-from digitalmodel.pipelay.evidence import verify_evidence_manifest
+from digitalmodel._output_paths import validate_output_paths
+from digitalmodel.pipelay.evidence import evidence_paths, verify_evidence_manifest
 from digitalmodel.pipelay.workflow import router
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTE = ROOT / "src/digitalmodel/pipelay/docs/evidence-manifest.md"
+TEMPLATE = "examples/workflows/reel-lay-pipelay/input.yml"  # Relative to ROOT.
+ISSUED, SUMMARY = "issued", "screening.json"  # Bundle location under --work-dir.
 CATENARY = (
     "https://phys.libretexts.org/Bookshelves/Classical_Mechanics/"
     "Classical_Mechanics_(Tatum)/18%3A_The_Catenary"
-)
-TEXTBOOK = (
-    "https://www.sciencedirect.com/book/9780123868886/"
-    "subsea-pipeline-design-analysis-and-installation"
 )
 
 
@@ -40,7 +39,7 @@ def build_note(work_dir: Path) -> str:
     work_dir = work_dir.resolve()
     # Fail rather than overwrite an earlier example's evidence.
     work_dir.mkdir(parents=True, exist_ok=False)
-    template = ROOT / "examples/workflows/reel-lay-pipelay/input.yml"
+    template = ROOT / TEMPLATE
     settings = yaml.safe_load(template.read_text(encoding="utf-8"))["pipelay"]
     settings.pop("case")
     settings.pop("operability")
@@ -48,10 +47,10 @@ def build_note(work_dir: Path) -> str:
     diameter, radius, efficiency, span = 0.2, 10.0, 0.8, 8.0
     settings["pipe"]["outer_diameter"] = diameter
     settings["config"].update(
-        reel_core_radius_m=radius, straightener_efficiency=efficiency,
+        reel_core_radius_m=radius - diameter / 2, straightener_efficiency=efficiency,
         residual_out_of_straightness_span_m=span,
     )
-    settings["outputs"] = {"directory": "issued", "summary_json": "screening.json"}
+    settings["outputs"] = {"directory": ISSUED, "summary_json": SUMMARY}
     cfg = {"basename": "pipelay", "pipelay": settings}
     # Sorted strict JSON is the evidence input; YAML source bytes are not claimed.
     received = json.loads(json.dumps(cfg, sort_keys=True, allow_nan=False))
@@ -82,7 +81,7 @@ def build_note(work_dir: Path) -> str:
     revision = 1  # First issue of this generated note, not an engineering value.
     issued = date(2026, 10, 22)
     source_modified = date(2022, 8, 8)  # Opened catenary text's last-modified date.
-    textbook_year, force_section, geometry_section = 2014, "18.2", "18.3"
+    force_section, geometry_section = "18.2", "18.3"
     return f"""# Pipelay screening evidence manifest
 
 ## Summary
@@ -126,7 +125,8 @@ inputs, including the output locator, are shown:
 ## Method and worked answer
 
 The local derivation is [screening-basis.md](screening-basis.md), equations E5-E6:
-outer-fibre strain is half the diameter times curvature;
+R is the core radius plus half the coated diameter. The total nominal
+outer-fibre strain is half the steel diameter times curvature.
 residual curvature is the unrecovered fraction of reel curvature. Integrating a
 constant small-slope curvature over a symmetric span gives the sagitta expression.
 For this synthetic set the arithmetic is:
@@ -171,7 +171,9 @@ nested keys fail closed. Both changed artefacts can be reported together.
 Retain the whole bundle and use a fresh output destination for each issue. The
 existing destination overwrite behaviour is unchanged. Issuance is not a
 transactional archive: an interrupted write can leave an incomplete bundle,
-which verification refuses. A test-only hash in a test file is not an issued
+which verification refuses. The manifest is replaced before the input and
+nothing is rolled back, so a failed write keeps the previous input file and never
+deletes another writer's files. A test-only hash in a test file is not an issued
 manifest. The unsigned manifest cannot detect coordinated replacement of the
 manifest and its artefacts. No signer identity, timestamp, original source
 revision or protected chain of custody is established.
@@ -184,10 +186,7 @@ consistency checks of a static, inextensible, uniformly weighted flexible line.
 
 ## Sources and NOT_EVALUATED
 
-- [Bai and Bai, Subsea Pipeline Design, Analysis and Installation]({TEXTBOOK})
-  ({textbook_year}), chapters 5 and 6: inherited equation-form background in
-  `workflow.py`. Publisher access returned HTTP 403; chapter text and page
-  confirmation are NOT_EVALUATED. No inaccessible allowable is used.
+- [Local screening derivation](screening-basis.md), E5-E6, for first-wrap bending and residual curvature.
 - [Classical Mechanics, The Catenary]({CATENARY}), sections {force_section}
   and {geometry_section} (public text, last modified {source_modified.year}): force
   resolution, catenary parameter, arc length and tension identities were opened.
@@ -218,7 +217,25 @@ def main():
     args = parser.parse_args()
     if args.work_dir.resolve().is_relative_to(ROOT):
         parser.error("work-dir must be outside the repository")
-    args.output.write_text(build_note(args.work_dir), encoding="utf-8")
+    # The note is written last, after verification, so check it first against
+    # the template it reads and every bundle file, including the tamper copy.
+    # Names are compared case-folded and without the trailing periods and
+    # spaces Windows trims, so the check also covers files not yet created.
+    try:
+        summary, input_copy, manifest = evidence_paths(args.work_dir / ISSUED / SUMMARY)
+        tampered = input_copy.with_name(input_copy.name + ".tampered")
+        destinations = (
+            args.output, ROOT / TEMPLATE, summary, input_copy, manifest, tampered)
+        validate_output_paths(*destinations)
+    except ValueError:
+        parser.error("output must not be the template or a file of the bundle")
+    text = build_note(args.work_dir)
+    # Recheck the files that now exist, by identity, before the only write.
+    try:
+        validate_output_paths(*destinations)
+    except ValueError:
+        parser.error("output is the same file as the template or a bundle file")
+    args.output.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

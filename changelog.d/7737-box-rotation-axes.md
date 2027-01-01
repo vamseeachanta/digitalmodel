@@ -1,0 +1,1 @@
+- Box hydrodynamics now flags the difference between the workbook rotation axis and Lamb’s equatorial axis. The reference calculation covers oblate shapes and avoids negative inertia near a sphere. Workbook coefficients remain unchanged (#7737).

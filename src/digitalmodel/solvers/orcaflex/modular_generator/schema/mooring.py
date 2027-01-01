@@ -52,20 +52,22 @@ class MooringSegment(BaseModel):
         diameter: Nominal diameter (m).
         length: Segment length (m).
         grade: Chain grade (for chain segments only).
+        chain_construction: Selects the default chain mass coefficient when
+            no mass is supplied. Omission keeps the legacy coefficient.
         breaking_load: Minimum breaking load (kN). For wire/polyester.
         axial_stiffness: Override axial stiffness EA (kN).
         segment_length: FE mesh target segment length (m). Default 5.0.
         mass_per_length, fibre_density, drag_coefficient,
         added_mass_coefficient, property_basis: explicit rope data, required
         for hmpe and nylon (no material defaults, #3977). Chain, wire rope and
-        polyester take ``mass_per_length`` only, with its source in
-        ``property_basis``, in place of the router's mass coefficient (#7303);
-        the other three are refused for them, whose defaults are in the router.
+        polyester accept a mass override with its source in ``property_basis``
+        (#7303). They reject overrides of fibre density, drag and added mass.
     """
 
     type: MooringSegmentType = Field(..., description="Segment material type")
     diameter: float = Field(..., gt=0, description="Nominal diameter (m)")
     length: float = Field(..., gt=0, description="Segment length (m)")
+    chain_construction: Literal["studless", "studlink"] | None = None
     grade: ChainGrade | None = Field(default=None, description="Chain grade (chain only)")
     breaking_load: float | None = Field(default=None, gt=0, description="MBL (kN)")
     axial_stiffness: float | None = Field(default=None, gt=0, description="EA override (kN)")
@@ -77,7 +79,7 @@ class MooringSegment(BaseModel):
     )
 
     mass_per_length: float | None = Field(
-        default=None, gt=0,
+        default=None, gt=0, strict=True, allow_inf_nan=False,
         description="Dry mass per length (te/m); required for hmpe and nylon, optional with "
         "property_basis for chain, wire rope and polyester",
     )
@@ -129,6 +131,8 @@ class MooringSegment(BaseModel):
     @model_validator(mode="after")
     def validate_chain_grade(self) -> "MooringSegment":
         """Chain segments should have a grade."""
+        if self.type != MooringSegmentType.CHAIN and self.chain_construction is not None:
+            raise ValueError("chain_construction applies only to chain")
         if self.type == MooringSegmentType.CHAIN and self.grade is None:
             raise ValueError("Chain segments require 'grade' field")
         return self

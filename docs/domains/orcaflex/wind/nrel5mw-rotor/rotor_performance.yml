@@ -1,0 +1,182 @@
+description: 'Steady rotor performance of the NREL 5 MW reference turbine, derived from the ROSCO Cp and
+  Ct surfaces and controller inputs (part of #7307).'
+derivation: scripts/fowt/derive_nrel5mw_rotor_performance.py
+licence: Apache License 2.0 (ROSCO and OpenFAST/r-test LICENSE at the pinned revisions)
+source_sha256:
+  NREL/ROSCO@v2.10.2:Examples/Test_Cases/NREL-5MW/Cp_Ct_Cq.NREL5MW.txt: a8d9c2d88bd1d9073287256b042d7752d2202a01e611c08e283b9109504caf5b
+  NREL/ROSCO@v2.10.2:Examples/Test_Cases/NREL-5MW/DISCON.IN: 391b85ca00b2790debd0f17df3028c322370f89aca68cdbf6419b722f7475a2e
+  ? OpenFAST/r-test@dd5feaaaa500ba7283140107806300d551cff0a7:glue-codes/openfast/5MW_OC4Semi_Linear/NRELOffshrBsline5MW_OC4DeepCwindSemi_ElastoDyn.dat
+  : cbc370e5151625df2a4f1cab50ede39b8d6bd9a91747f362064e8821c288d699
+comparator:
+  class: none
+  statement: 'Derived table. No independent published steady-state table of the NREL 5 MW turbine was
+    read for this file; agreement with one is not established. The checks are internal invariants: rated
+    electrical power held above rated speed, rotor speed within its limits, region 2 at the controller
+    tip-speed ratio.'
+turbine:
+  hub_height:
+    value: 90.0000034
+    unit: m
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC4Semi_Linear/NRELOffshrBsline5MW_OC4DeepCwindSemi_ElastoDyn.dat;
+      TowerHt + Twr2Shft + |OverHang| sin(ShftTilt); rotor apex above SWL; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  hub_overhang:
+    value: -5.00000081
+    unit: m
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC4Semi_Linear/NRELOffshrBsline5MW_OC4DeepCwindSemi_ElastoDyn.dat;
+      OverHang cos(ShftTilt); negative is upwind of the tower axis; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  shaft_tilt:
+    value: 5.0
+    unit: degree
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC4Semi_Linear/NRELOffshrBsline5MW_OC4DeepCwindSemi_ElastoDyn.dat;
+      |ShftTilt|; OpenFAST gives -5 for an upwind rotor tilted up; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  rotor_radius:
+    value: 63.0
+    unit: m
+    source: NREL/ROSCO; Examples/Test_Cases/NREL-5MW/DISCON.IN; WE_BladeRadius; equals ElastoDyn TipRad;
+      tag v2.10.2
+  rated_electrical_power:
+    value: 5000000.0
+    unit: W
+    source: NREL/ROSCO; Examples/Test_Cases/NREL-5MW/DISCON.IN; VS_RtPwr; tag v2.10.2
+  rated_rotor_speed:
+    value: 12.1000092
+    unit: rpm
+    source: NREL/ROSCO; Examples/Test_Cases/NREL-5MW/DISCON.IN; PC_RefSpd / WE_GearboxRatio; tag v2.10.2
+  rated_wind_speed:
+    value: 11.452535
+    unit: m/s
+    source: 'derived: wind speed at which the Cp surface at rated rotor speed and fine pitch gives rated
+      electrical power'
+rotor_performance:
+  unit: per column
+  columns:
+  - wind speed m/s
+  - blade pitch degree
+  - rotor speed rpm
+  - rotor thrust N
+  - electrical power W
+  value:
+  - - 3.0
+    - 0.0
+    - 3.41046335
+    - 53488.9566
+    - 90683.6886
+  - - 4.0
+    - 0.0
+    - 4.54728409
+    - 95091.4734
+    - 214953.929
+  - - 5.0
+    - 0.0
+    - 5.68410511
+    - 148580.427
+    - 419831.892
+  - - 6.0
+    - 0.0
+    - 6.82092613
+    - 213955.815
+    - 725469.51
+  - - 7.0
+    - 0.0
+    - 7.95774715
+    - 291217.637
+    - 1152018.71
+  - - 8.0
+    - 0.0
+    - 9.09456818
+    - 380365.894
+    - 1719631.43
+  - - 9.0
+    - 0.0
+    - 10.2313892
+    - 481400.584
+    - 2448459.6
+  - - 10.0
+    - 0.0
+    - 11.3682102
+    - 594321.709
+    - 3358655.14
+  - - 11.0
+    - 0.0
+    - 12.1000092
+    - 702654.683
+    - 4453549.49
+  - - 11.452535
+    - 0.0
+    - 12.1000092
+    - 740251.055
+    - 5000000.0
+  - - 12.0
+    - 3.59874091
+    - 12.1000092
+    - 602657.779
+    - 5000000.0
+  - - 13.0
+    - 6.49540065
+    - 12.1000092
+    - 511300.072
+    - 5000000.0
+  - - 14.0
+    - 8.57973562
+    - 12.1000092
+    - 457569.211
+    - 5000000.0
+  - - 15.0
+    - 10.3449418
+    - 12.1000092
+    - 419348.474
+    - 5000000.0
+  - - 16.0
+    - 11.9643108
+    - 12.1000092
+    - 389249.639
+    - 5000000.0
+  - - 17.0
+    - 13.3776932
+    - 12.1000092
+    - 366461.978
+    - 5000000.0
+  - - 18.0
+    - 14.771942
+    - 12.1000092
+    - 346396.004
+    - 5000000.0
+  - - 19.0
+    - 16.0387468
+    - 12.1000092
+    - 330157.128
+    - 5000000.0
+  - - 20.0
+    - 17.3465273
+    - 12.1000092
+    - 315084.008
+    - 5000000.0
+  - - 21.0
+    - 18.4577462
+    - 12.1000092
+    - 303933.564
+    - 5000000.0
+  - - 22.0
+    - 19.6286992
+    - 12.1000092
+    - 292934.62
+    - 5000000.0
+  - - 23.0
+    - 20.8089476
+    - 12.1000092
+    - 282435.341
+    - 5000000.0
+  - - 24.0
+    - 21.7962363
+    - 12.1000092
+    - 275530.078
+    - 5000000.0
+  - - 25.0
+    - 22.8394187
+    - 12.1000092
+    - 268415.725
+    - 5000000.0
+  source: 'derived: NREL/ROSCO; Examples/Test_Cases/NREL-5MW/Cp_Ct_Cq.NREL5MW.txt; Cp and Ct surfaces,
+    bilinear; tag v2.10.2; NREL/ROSCO; Examples/Test_Cases/NREL-5MW/DISCON.IN; VS_RtPwr, PC_RefSpd, VS_MinOMSpd,
+    VS_TSRopt, PC_FinePit, VS_GenEff, WE_BladeRadius, WE_GearboxRatio, WE_RhoAir; tag v2.10.2; peak shaving
+    not applied'

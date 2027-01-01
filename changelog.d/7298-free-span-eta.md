@@ -1,0 +1,1 @@
+- Free-span cases carry the DNV-RP-F105 (2006) Table 2-2 damage limit eta in their criteria. Call `factors_from_catalogue` with `include_eta=True` to include it alongside the six screening factors, or `gamma_f_from_catalogue` for the Table 2-3 frequency factor alone (#7298).

@@ -210,6 +210,8 @@ class INPWriter:
             raise ValueError("Use add_pressure for distributed loading; only cload is supported here")
         if direction is not None:
             direction = tuple(map(_finite, direction))
+            if not any(direction) and magnitude != 0:
+                raise ValueError("Nonzero load requires a nonzero direction")
             if len(direction) != 3:
                 raise ValueError("Concentrated load direction requires three components")
         target = self._steps[-1]["loads"] if self._steps else self._loads
@@ -388,7 +390,7 @@ class INPWriter:
     def _write_nodes(self, lines: list[str]):
         lines.append("*NODE")
         for i, (x, y, z) in enumerate(self.nodes):
-            lines.append(f"{i + 1}, {x:.8E}, {y:.8E}, {z:.8E}")
+            lines.append(f"{i + 1}, {_ccx_field(x)}, {_ccx_field(y)}, {_ccx_field(z)}")
 
     def _write_elements(self, lines: list[str]):
         elem_id = 1
@@ -407,8 +409,12 @@ class INPWriter:
                 data["connectivity"], ccx_type, self.beam_node_order, len(self.nodes),
             )
             for row in connectivity:
-                node_refs = ", ".join(str(int(n) + 1) for n in row)
-                lines.append(f"{elem_id}, {node_refs}")
+                fields = [str(elem_id), *(str(int(n) + 1) for n in row)]
+                # CalculiX splitline.f accepts 16 entries per record.
+                if len(fields) > 16:
+                    lines.append(", ".join(fields[:16]) + ",")
+                    fields = fields[16:]
+                lines.append(", ".join(fields))
                 elem_id += 1
 
     def _write_node_sets(self, lines: list[str]):
@@ -446,7 +452,8 @@ class INPWriter:
             lines.append(f"{mat['E']}, {mat['nu']}")
             if "plastic" in mat:
                 lines.append("*PLASTIC")
-                lines.extend(f"{stress}, {strain}" for stress, strain in mat["plastic"])
+                lines.extend(f"{_ccx_field(stress)}, {_ccx_field(strain)}"
+                             for stress, strain in mat["plastic"])
 
     def _write_solid_sections(self, lines: list[str], sections):
         for section in sections:
@@ -478,13 +485,9 @@ class INPWriter:
             if not solid_ids:
                 return []
             return [{"elset": "EALL", "material": self._materials[0]["name"]}]
-        # CalculiX set names are case-insensitive: case variants form one set.
-        folded = {}
-        for name, ids in groups.items():
-            folded.setdefault(name.upper(), set()).update(ids)
         assigned = set()
         for section in self._solid_sections:
-            ids = folded.get(section["elset"].upper(), set())
+            ids = groups.get(section["elset"].upper(), set())
             if not ids or not ids <= solid_ids or assigned & ids:
                 raise ValueError("Solid section requires a nonempty, disjoint solid-only set")
             if section["material"] not in materials:
@@ -530,10 +533,10 @@ class INPWriter:
                     solid_ids.update(ids)
             eid += len(ids)
         for group in self._element_sets:
-            groups.setdefault(group["name"], set()).update(group["ids"])
+            groups.setdefault(group["name"].upper(), set()).update(group["ids"])
         assigned = set()
         for section in self._shell_sections:
-            ids = groups.get(section["elset"], set())
+            ids = groups.get(section["elset"].upper(), set())
             if not ids or not ids <= shell_ids or assigned & ids:
                 raise ValueError("Shell section requires a nonempty, disjoint shell-only set")
             if section["material"] not in {m["name"] for m in self._materials}:
@@ -544,7 +547,7 @@ class INPWriter:
         solid_sections = self._validate_solid_sections(groups, solid_ids)
         for step in self._steps:
             target = step["dat_stress_set"]
-            if target is not None and not groups.get(target):
+            if target is not None and not groups.get(target.upper()):
                 raise ValueError("DAT stress output requires a nonempty element set")
         self._validate_pressures(groups, shell_ids, kinds)
         return solid_sections
@@ -555,7 +558,7 @@ class INPWriter:
             if load["type"] != "pressure":
                 continue
             ids = ({int(load["set"]) - 1} if load["set"].isdigit()
-                   else groups.get(load["set"], set()))
+                   else groups.get(load["set"].upper(), set()))
             if not ids or not ids <= kinds.keys() or (ids & shell_ids and not ids <= shell_ids):
                 raise ValueError("Pressure requires a nonempty, unmixed element set")
             shell = ids <= shell_ids
@@ -611,24 +614,29 @@ class INPWriter:
         lines.append("*BOUNDARY")
         for bc in conditions:
             lines.append(
-                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {bc['value']}"
+                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {_ccx_field(bc['value'])}"
             )
 
     def _write_loads(self, lines: list[str], loads):
         for load in loads:
             if load["type"] == "pressure":
-                lines.extend(["*DLOAD", f"{load['set']}, {load['face']}, {load['magnitude']}"])
+                lines.extend(["*DLOAD",
+                              f"{load['set']}, {load['face']}, {_ccx_field(load['magnitude'])}"])
             if load["type"].lower() == "cload":
                 lines.append("*CLOAD")
                 direction = load.get("direction") or (1, 0, 0)
                 for dof_idx, component in enumerate(direction, start=1):
                     if component != 0:
                         mag = load["magnitude"] * component
-                        lines.append(f"{load['set']}, {dof_idx}, {mag}")
+                        lines.append(f"{load['set']}, {dof_idx}, {_ccx_field(mag)}")
 
 
 def _ccx_field(value) -> str:
     """Write a constant in at most 20 characters, as ccx reads it.
+
+    Used for material constants and for the *BOUNDARY, *CLOAD and *DLOAD
+    values. CalculiX 2.23 refused a 22-character *CLOAD value
+    (``-1.043964670300677E-13``) with ``*ERROR reading *CLOAD`` (#6788).
 
     CalculiX ``usermaterials.f`` reads each field as ``textpart(i)(1:20)``
     with ``f20.0``, so a longer ``repr`` is cut and misread without error

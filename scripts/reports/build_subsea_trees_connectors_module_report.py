@@ -17,13 +17,37 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "a4f93b328177edb8219ece82b12880f1c36064d4"
+REVIEWED_REVISION = "e17630103bf23dc12e81f62584118a3962b8c7e9"
+# These three files changed after the review. Keep the baseline available
+# to offline builds, which cannot read the revision from Git.
+REVIEWED_TREE_DIGESTS = {
+    "src/digitalmodel/subsea/trees/design_checks.py":
+        "272288cf1966570d70dd31f6c2c29a61c53653402ae4a804ad5bec1483ec74f1",
+    "src/digitalmodel/subsea/trees/pressure_control.py":
+        "0afba348e50af2bb31b6ffb9b78f71750064f58a03fc995724b0408320f84662",
+    "src/digitalmodel/subsea/trees/tree_catalog.py":
+        "0a29f5377811aa96a518a5e04978984b41eecbae516f6047fbf1d597034267a2",
+}
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
 BRAND = "docs/api/_assets/brand.css"
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
-            "Compare bending stress and port flow with supplied limits and identify the missing design evidence."}]
+            "Compare bending stress and port flow with supplied limits and identify the missing design evidence."},
+           {"revision": "B", "date": "2026-12-26", "change":
+            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."},
+           {"revision": "C", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 5ca2ebb6 (the merge of #8135), which holds the bound package bytes. The earlier revision 88bea35d is not a commit of main (#8557). No reported value changes."},
+           {"revision": "D", "date": "2026-12-26", "change":
+            "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
+           {"revision": "E", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
+            {"revision": "F", "date": "2026-12-26", "change":
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."},
+           {"revision": "G", "date": "2026-12-30", "change":
+            "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check."},
+           {"revision": "H", "date": "2026-12-30",
+            "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -77,7 +101,7 @@ def inventory():
     """Describe every public callable; inventories are not execution evidence."""
     rows = [
         ("trees/design_checks.py", "select_rated_working_pressure; tree_rating_check; TreeRatingResult",
-         "Design pressure and rating (psi), class and well temperatures (°F)",
+         "Design pressure and rating (psi), class, equipment exposure (°F) and qualified pressure for X/Y (psi)",
          "Discrete rating, pressure/temperature flags, margin (psi), utilization and passed",
          "INSPECTED ONLY. Embedded rating tables and qualification claims are not independently established."),
         ("trees/flow_capacity.py", "bore_capacity; BoreCapacity",
@@ -88,10 +112,10 @@ def inventory():
          "Separate production/annulus rates (m³/s), capacities, upstream pressure and supplied loss (Pa)",
          "Unclipped separate rates (m³/s), downstream pressure (Pa), within_capacity flag",
          "EXECUTED. Annulus capacity is absent only for zero annulus flow. Loss is supplied, not predicted."),
-        ("trees/pressure_control.py", "liquid_critical_drop; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
-         "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors",
-         "Critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
-         "INSPECTED ONLY. The liquid screen assumes no attached fittings. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution."),
+        ("trees/pressure_control.py", "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; reducer_resistance_coefficient; bernoulli_coefficient; piping_geometry_factor; combined_recovery_factor; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
+         "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, fitting K values, valve size (in) and pipe bore (same unit), vapour and critical pressure",
+         "FF, reducer K, KB, Fp, FLP, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
+         "INSPECTED ONLY. Fp and FLP follow from caller fitting K values (concentric reducer K and KB built in) or are supplied. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution."),
         ("trees/tree_catalog.py", "TreeEntry; TreeCatalog; TreeCatalog.get; TreeCatalog.select",
          "Caller HTTPS source, key, topology/orientation, bores/envelope (m), rating (Pa), range (°C), masses (kg), valve count",
          "Immutable records retrieved by key or filtered by orientation, bore and pressure",
@@ -101,13 +125,13 @@ def inventory():
          "Inner diameter (m), annular/bore areas (m²), second moment (m⁴), elastic modulus of section (m³)",
          "EXECUTED. The circular section assumes a homogeneous material."),
         ("connectors/bending_analysis.py", "bending_from_radius; BendingResult",
-         "PipeSection, positive radius (m), elastic modulus and explicit stress limit (Pa)",
+         "PipeSection, positive radius (m), elastic modulus, explicit stress limit (Pa) and optional minimum bend radius (m)",
          "Curvature (1/m), elastic stress (Pa), moment (N·m), utilization and passed",
          "EXECUTED. Linear elastic curvature with a finite stress limit. No contact, ovalization or flexible-layer response."),
         ("connectors/connector_design.py", "end_cap_force; verify_connector; ConnectorType; ConnectorMaterial; ConnectorCheckResult; ConnectorCheckResult.utilisation",
          "Section, material strength/modulus (Pa), pressure (Pa), axial/preload/seating forces (N), moment (N·m), seal diameter (m), usage factor and make-up type",
          "Pressure thrust, separating/residual force (N), stress/allowable (Pa), body/seal utilization, governing check, notes and passed",
-         "INSPECTED ONLY. Thin-wall hoop approximation, signed bending treatment, default factors and seal policy need engineering review."),
+         "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter. A welded connection uses its bore and refuses a seal diameter."),
         ("connectors/thermal_expansion.py", "thermal_expansion_load; ThermalResult",
          "Section, heated length (m), temperature change (K or °C difference), expansion coefficient (1/K), modulus (Pa), restraint fraction",
          "Thermal strain, free growth (m), fully restrained stress (Pa), fraction-scaled axial force (N)",
@@ -274,7 +298,7 @@ Production flow is <strong>{h['production_rate_m3_s']:.5f} m³/s</strong> agains
 <p>The trees package exposes rating-envelope, catalogue, liquid pressure-control and separate-port flow functions. The connectors package exposes circular section properties, connector load screening, thermal growth, elastic curvature, family metadata, fatigue assessment and offline structural export. The inventory below distinguishes executed helpers from source inspection.</p>
 <p>The two bores differ. The tree passes separate rates and a pressure to the field workflow. The connector requires its own geometry, material and loads. No pressure or thermal load is inferred from the tree example.</p>
 <div class="scroll"><table><thead><tr><th>Source and interface</th><th>Inputs and units</th><th>Outputs and units</th><th>Evidence and limits</th></tr></thead><tbody>{interfaces}</tbody></table></div>
-<p class="caption">Table A. Public function, class and property inventory at the reviewed source revision. Constructor validation methods are implementation details.</p>
+<p class="caption">Table A. Current public functions, classes and properties. Links open the reviewed baseline. Constructor validation methods are implementation details.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All calculation inputs below are synthetic assumptions selected for exact hand calculation [H1–H4]. They are not measured, catalogue, field or standards-derived data. The stress limit and flow coefficient are caller-supplied assumptions. No independent design basis is supplied for either.</p>
 <div class="scroll"><table><thead><tr><th>Input</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{input_rows(data)}</tbody></table></div>
@@ -307,11 +331,11 @@ Production flow is <strong>{h['production_rate_m3_s']:.5f} m³/s</strong> agains
 <tr><td>Network coupling</td><td>NOT_EVALUATED. Port handoff retains data but solves no pressure-flow or thermomechanical boundary problem.</td><td>Define interface units, geometry, losses, continuity and pressure/load mapping.</td></tr>
 <tr><td>Standards compliance</td><td>NOT_EVALUATED. Applicable editions, clauses, load combinations and acceptance basis are not established.</td><td>Establish the governing design basis and qualify equations, factors and rating data before design use.</td></tr>
 </tbody></table><p class="caption">Table D. Evidence needed beyond the static example.</p>
-<p>The combined connector check uses a thin-wall hoop approximation and signed bending contribution with caller/default policy factors. The synthetic thick annulus is used only for exact geometry and pure bending, never for that pressure model. A limiting-fibre envelope requires checking both bending signs. The bending helper defaults to an infinite allowable, so this case passes an explicit finite limit. Defaults and embedded rating-table claims are not independently qualified. No arithmetic correction or algorithm replacement is made by this report.</p>
+<p>The combined connector check evaluates both bending signs at the bore and outer surface with Lamé stresses for internal pressure. The worked example covers pure bending with no supplied minimum bend radius. The bending helper defaults to an infinite allowable, so this case passes an explicit finite limit. Defaults and embedded rating-table claims are not independently qualified. No arithmetic correction or algorithm replacement is made by this report.</p>
 <h2 id="s9">9. Way forward</h2>
 <p>Rebuild the tables and figure using the command in the accompanying README. Physical use remains conditional on qualified material, geometry, flow-coefficient and load data, plus an explicit acceptance basis. The rating, pressure-control, thermal and combined-stress interfaces should receive independent worked cases before their output is used for design. The separate fatigue, dynamic, network and standards gaps above should remain open.</p>
 <h2 id="s10">10. References and evidence</h2>
-<p>Reviewed package source revision: <code>{REVIEWED_REVISION}</code>. The inventory links target this exact revision. The manifest identifies the package and builder versions used here.</p>
+<p>Reviewed package source revision: <code>{REVIEWED_REVISION}</code>. The manifest lists files changed since review and records both the reviewed and current source digests.</p>
 <ul><li>[H1] Direct polar integration of circular/annular area and second moment, derived in the Method and Worked calculation sections.</li>
 <li>[H2] Linear strain and Hooke's law, integrated over the section as derived above. The stress limit is a synthetic input.</li>
 <li>[H3] Stipulated coefficient relation and direct bore-area integration, derived above.</li>
@@ -369,7 +393,13 @@ def build(output_dir):
     sources = source_evidence()
     files = {"index.html": render(data, sources), "results.json": json_text(data),
              "changes.json": json_text(CHANGES), "README.md": readme()}
+    reviewed = {path: REVIEWED_TREE_DIGESTS.get(path, digest)
+                for path, digest in sources.items() if path.startswith("src/digitalmodel/subsea/")}
+    shared = "src/digitalmodel/common/limits.py"
     manifest = {"schema_version": "1", "reviewed_source_revision": REVIEWED_REVISION,
+                "reviewed_sources": reviewed,
+                "changed_since_review": [path for path in reviewed if reviewed[path] != sources[path]],
+                "dependencies": {shared: sources.pop(shared)},
                 "case_status": data["status"], "sources": sources,
                 "files": {name: hashlib.sha256(text.encode("utf-8")).hexdigest()
                           for name, text in files.items()}}

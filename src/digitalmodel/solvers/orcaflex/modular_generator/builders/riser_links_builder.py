@@ -100,16 +100,24 @@ class RiserLinksBuilder(BaseBuilder):
             "LinkType": link_type_map[riser_link.link_type],
             "Connection, ConnectionX, ConnectionY, ConnectionZ, "
             "ConnectionzRelativeTo": connection_data,
-            "UnstretchedLength": riser_link.unstretched_length,
-            "Stiffness": riser_link.stiffness,
         }
+
+        if riser_link.length_tension is not None:
+            # Nonlinear spring as in the public example B01 "Drilling riser" (#7293).
+            link_def["LinearSpring"] = "No"
+            link_def["SpringLength, SpringTension"] = [
+                list(row) for row in riser_link.length_tension]
+        else:
+            link_def["UnstretchedLength"] = riser_link.unstretched_length
+            link_def["Stiffness"] = riser_link.stiffness
 
         if riser_link.link_type == LinkType.SPRING_DAMPER:
             # Native spring/damper data (public example "H03 Floating and stowed lines"):
             # a linear spring uses UnstretchedLength and Stiffness (kN/m).
-            link_def["LinearSpring"] = "Yes"
+            if riser_link.length_tension is None:
+                link_def["LinearSpring"] = "Yes"
             link_def["LinearDamper"] = "Yes"
-            link_def["DampingConstant"] = 0
+            link_def["DampingConstant"] = riser_link.damping
 
         if riser_link.release_stage is not None:
             link_def["ReleaseStage"] = riser_link.release_stage

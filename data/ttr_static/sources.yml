@@ -1,0 +1,57 @@
+schema_version: 1
+dataset_id: ttr_static
+dataset_revision: 1
+generated_at: "2026-12-27"
+criteria_document_id: ENG-ANALYSIS-CRITERIA
+criteria_revision: 1
+intended_use: Generic static screening only. Independent review and physical validation pending.
+verification_evidence_ref: tests/scripts/test_build_ttr_static.py
+csv_sha256: 6aa4d52d185762dd1245b5a48cb130191b8ed6615246954e5f70e68d76aecc5e
+publisher: digitalmodel
+revision: eceb40cd6ec04f9b019f36aed2b31260155fef6d
+retrieved: "2026-12-27"
+licence: MIT
+sources:
+  ttr-1000m:
+    title: Generic 1000 m top-tensioned riser exercise
+    path: examples/workflows/riser-worked-configurations/ttr-1000m.yml
+    sha256: 7d58c0249d53c9baeb5f728253a9d6ebdd6057e609116c8be5311dd5d5acaba4
+  ttr-1500m:
+    title: Generic 1500 m top-tensioned riser exercise
+    path: examples/workflows/riser-worked-configurations/ttr-1500m.yml
+    sha256: 20c17c6fb61aaa2f56e62531734fd7b5786a4f5401ba2a2c8365d878fc294635
+  ttr-2000m:
+    title: Generic 2000 m top-tensioned riser exercise
+    path: examples/workflows/riser-worked-configurations/ttr-2000m.yml
+    sha256: 1131614a8e74a03f405fefed6c5126601f4ac6e383d525fabc9e27413e5c1991
+  weight:
+    title: Static top-tensioned riser screen
+    path: src/digitalmodel/subsea/riser/ttr_screening.py
+    sha256: cb83293813f327ac4750b7eb4c1ff37faad40169774d05912bf5fffb2b94b6e5
+    locator: screen_ttr, submerged_weight_n_per_m, STANDARD_GRAVITY
+  beam:
+    title: Static pinned beam under linearly varying tension
+    path: src/digitalmodel/drilling_riser/riser_response.py
+    sha256: c890d99dbd3649aacc4eaa0bc197ebc1800b548c935acd7dbfc1667da7d0bb2d
+    locator: solve_static_response, SMALL_ANGLE_LIMIT_DEG
+study:
+  status: assumed
+  basis: >
+    Each row takes the OD, nominal wall and wall step from source_id and
+    the length and offset from the exercise matching water_depth_m.
+    All three exercises share steel and seawater densities, Young's modulus,
+    inner string, stroke capacity and minimum factor. Use nominal wall
+    and one step either side. Hold the inner string fixed for weight only.
+    Recombine the examples for sensitivity, with uniform drag in the
+    direction of offset in place of the exercises' fixed line load.
+  contents_kg_m3: [600, 850, 1050]
+  drag_coefficient: 1.0
+  currents_m_s: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
+  crossing_step_m_s: 0.001
+  tension_factors: [1.10, 1.20, 1.24, 1.25, 1.26, 1.40, 1.60]
+  rotation_limit_deg: 5
+  rationale: >
+    Bracket the exercise contents density of 850 kg/m3 with light and dense
+    fluids. Supplement its three trial factors with low base tension and
+    points either side of the minimum. The rotation limit is illustrative,
+    at half the beam's small-angle ceiling. No site or code limits assumed.

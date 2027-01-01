@@ -1,0 +1,1 @@
+- MoorDyn writer for the neutral case spec: regular (Airy) waves as WaveKin 7 with a wave_frequencies.txt (part of #7287).

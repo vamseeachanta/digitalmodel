@@ -1,0 +1,1 @@
+- Cooling redundancy and availability screen for data-center chillers, pumps, CDUs and towers (#8044).

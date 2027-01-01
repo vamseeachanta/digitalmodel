@@ -13,9 +13,16 @@ water depth is required.
 
 Covered structures (``structure.type``): ``riser`` (``Riser``: vessel, line
 types, lines, with per-line ``buoyancy_zone`` and ``clump_attachments`` and
-structure-level ``clump_types``, ``buoys``, ``links`` and ``tensioners``) and ``mooring`` (``MooringSystem`` plus the host vessel under
+structure-level ``clump_types``, ``buoys``, ``links``, ``tensioners``,
+``end_stiffness_tables`` and ``drag_tables``) and ``mooring`` (``MooringSystem`` plus the host vessel under
 ``generic``). ``analysis.solver`` must be ``orcaflex``. Wave and current
 headings are passed unchanged as the generator's ``direction`` (degrees).
+``environment.kinematic_viscosity_m2_s`` and
+``environment.reynolds_number_calculation`` go to the generator's
+``Environment.raw_properties`` overlay as ``KinematicViscosity`` and
+``ReynoldsNumberCalculation``. ``environment.wave.stream_order`` (Dean stream
+only) goes to ``raw_properties.WaveTrains[0].WaveStreamFunctionOrder``, because
+``WaveTrain`` has no stream-order field.
 """
 
 from __future__ import annotations
@@ -24,6 +31,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -42,8 +50,10 @@ _VESSEL = {
 }
 _END = {
     "type": None, "name": None, "position": "m", "azimuth": "deg", "declination": "deg",
-    "gamma": "deg", "bending_stiffness": "kn_m_rad",
+    "gamma": "deg", "bending_stiffness": "kn_m_rad", "bending_stiffness_table": None,
 }
+_END_STIFFNESS_TABLE = {"name": None, "angle": "deg", "moment": "kn_m"}
+_DRAG_TABLE = {"name": None, "reynolds_number": None, "drag_coefficient": None}
 _SECTION = {"line_type": None, "length": "m", "segment_length": "m"}
 _CONTENTS = {"density": "te_m3", "pressure": "kpa"}
 _RISER_LINE = {
@@ -76,6 +86,7 @@ _TENSIONER = {
     "arc_length": "m",
 }
 _SEGMENT = {
+    "chain_construction": None,
     "type": None, "diameter": "m", "length": "m", "grade": None, "breaking_load": "kn",
     "axial_stiffness": "kn", "segment_length": "m", "mass_per_length": "te_m",
     "drag_coefficient": None, "added_mass_coefficient": None,
@@ -91,12 +102,18 @@ _WAVE = {
     "theory": ("type", None), "height_m": ("height", "m"), "hs_m": ("height", "m"),
     "period_s": ("period", "s"), "tp_s": ("tp", "s"), "tz_s": ("tz", "s"),
     "heading_deg": ("direction", "deg"), "gamma": ("gamma", None),
-    "stream_order": ("stream_order", None),
 }
+# WaveTrain has no stream-order field (pydantic would drop it): the order goes
+# to raw_properties.WaveTrains[0].WaveStreamFunctionOrder, which the builder reads.
+_WAVE_RAW = {"stream_order": "WaveStreamFunctionOrder"}
 _CURRENT = {"surface_speed_m_s": "speed", "heading_deg": "direction", "profile": "profile"}
 _WIND = {"speed_m_s": "speed", "heading_deg": "direction"}
 _SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
            "shear_stiffness_kn_m_m2": "shear"}
+# Neutral environment keys written to Environment.raw_properties, which the
+# generator overlays from a whitelist of mode-independent OrcaFlex properties.
+_ENV_RAW = {"kinematic_viscosity_m2_s": "KinematicViscosity",
+            "reynolds_number_calculation": "ReynoldsNumberCalculation"}
 _SPECTRAL = {"jonswap", "pierson_moskowitz", "pierson-moskowitz", "torsethaugen", "ochi-hubble"}
 
 
@@ -132,17 +149,58 @@ def _items(obj: Any, where: str) -> list[Any]:
     return obj
 
 
-def _environment(env: dict[str, Any]) -> dict[str, Any]:
-    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind"}
+def _stream_order_trains(wave: dict[str, Any]) -> list[dict[str, Any]]:
+    """Raw ``WaveTrains`` base layer carrying ``wave['stream_order']`` (follow-up to #7379).
+
+    Accepted domain: a finite whole number >= 1 (Python or NumPy integer, or a
+    whole float) on a Dean stream wave. ``positive`` refuses Booleans, NumPy
+    Booleans, masked entries, NaN, inf, None, timedelta, datetime, complex and
+    text; a fraction or an order on another theory is refused here.
+    """
+    try:
+        order = positive("environment.wave.stream_order", wave["stream_order"])
+    except (TypeError, ValueError) as exc:
+        raise CaseSpecError(str(exc)) from None
+    if not order.is_integer():
+        raise CaseSpecError(f"environment.wave.stream_order must be a whole number, "
+                            f"got {wave['stream_order']!r}")
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+        native_wave_type,
+    )
+
+    theory = wave.get("theory")
+    if not isinstance(theory, str) or native_wave_type(theory) != "Dean stream":
+        raise CaseSpecError(f"environment.wave.stream_order applies to a dean_stream wave "
+                            f"only, not theory {theory!r}")
+    # The generator's own defaults for a train without a raw layer, plus the order.
+    return [{"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+             _WAVE_RAW["stream_order"]: int(order)}]
+
+
+def _number(name, value, check=finite):
+    try:
+        return check(name, value)
+    except (ValueError, TypeError) as exc:
+        raise CaseSpecError(str(exc)) from None
+
+
+def _environment(env: dict[str, Any], soil: dict[str, Any]) -> dict[str, Any]:
+    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind",
+             *_ENV_RAW}
     unknown = sorted(set(env) - known)
     if unknown:
         raise CaseSpecError(f"environment.{unknown[0]}: unknown key; expected one of {sorted(known)}")
     if "water_depth_m" not in env:
         raise CaseSpecError("environment.water_depth_m is required (no default depth)")
-    water = {"depth": env["water_depth_m"]}
+    water = {"depth": _number("water_depth_m", env["water_depth_m"])}
     if "water_density_te_m3" in env:
-        water["density"] = env["water_density_te_m3"]
+        water["density"] = _number("water_density_te_m3", env["water_density_te_m3"])
     seabed = _rename(env.get("seabed", {}), _SEABED, "environment.seabed")
+    seabed = {key: _number(f"seabed.{key}", value) for key, value in seabed.items()}
+    if "seabed_stiffness_pa_m" in soil:
+        if "normal" in seabed:
+            raise CaseSpecError("specify seabed normal stiffness only once")
+        seabed["normal"] = _number("soil.seabed_stiffness_pa_m", soil["seabed_stiffness_pa_m"]) / 1000
     out: dict[str, Any] = {
         "water": water,
         "seabed": {"stiffness": {k: seabed.pop(k) for k in ("normal", "shear") if k in seabed},
@@ -160,15 +218,40 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
             raise CaseSpecError(
                 f"environment.wave.{wrong}: a {'spectral' if spectral else 'regular'} wave "
                 f"({theory or 'no theory'}) takes {height_key}")
-        out["waves"] = {field: wave[key] for key, (field, _unit) in _WAVE.items() if key in wave}
-        unknown = sorted(set(wave) - set(_WAVE))
+        out["waves"] = {
+            field: wave[key] if key == "theory" else _number(f"wave.{key}", wave[key])
+            for key, (field, _unit) in _WAVE.items() if key in wave
+        }
+        unknown = sorted(set(wave) - set(_WAVE) - set(_WAVE_RAW))
         if unknown:
             raise CaseSpecError(f"environment.wave.{unknown[0]}: unknown key or unit; "
-                                f"expected one of {sorted(_WAVE)}")
+                                f"expected one of {sorted({*_WAVE, *_WAVE_RAW})}")
     if "current" in env:
-        out["current"] = _rename(env["current"], _CURRENT, "environment.current")
+        current = _rename(env["current"], _CURRENT, "environment.current")
+        if "profile" in current:
+            rows = _items(current["profile"], "current.profile")
+            if any(not isinstance(row, (tuple, list)) or len(row) != 2 for row in rows):
+                raise CaseSpecError("current.profile requires depth and factor pairs")
+            current["profile"] = [[_number("current.profile", v) for v in row] for row in rows]
+            if current["profile"][0] != [0, 1]:
+                raise CaseSpecError("current.profile must start at [0, 1]")
+        out["current"] = {k: v if k == "profile" else _number(f"current.{k}", v)
+                          for k, v in current.items()}
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
+    raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    if "KinematicViscosity" in raw:
+        raw["KinematicViscosity"] = _number(
+            "environment.kinematic_viscosity_m2_s", raw["KinematicViscosity"], positive)
+    if "ReynoldsNumberCalculation" in raw:
+        mode = raw["ReynoldsNumberCalculation"]
+        if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
+            raise CaseSpecError(
+                "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
+    if "stream_order" in env.get("wave", {}):
+        raw["WaveTrains"] = _stream_order_trains(env["wave"])
+    if raw:
+        out["raw_properties"] = raw
     return out
 
 
@@ -223,6 +306,15 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
         if key in structure:
             riser[key] = [_map(item, table, f"structure.{key}.{i}")
                           for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
+    if "end_stiffness_tables" in structure:
+        riser["end_stiffness_tables"] = [
+            _map(t, _END_STIFFNESS_TABLE, f"structure.end_stiffness_tables.{i}")
+            for i, t in enumerate(_items(structure["end_stiffness_tables"],
+                                         "structure.end_stiffness_tables"))]
+    if "drag_tables" in structure:
+        riser["drag_tables"] = [
+            _map(t, _DRAG_TABLE, f"structure.drag_tables.{i}")
+            for i, t in enumerate(_items(structure["drag_tables"], "structure.drag_tables"))]
     if "links" in structure:
         riser["links"] = [_link(link, f"structure.links.{i}")
                           for i, link in enumerate(_items(structure["links"], "structure.links"))]
@@ -272,7 +364,8 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     if kind not in ("riser", "mooring"):
         raise CaseSpecError(f"structure.type {kind!r} has no modular_generator bridge yet; "
                             "covered: riser, mooring")
-    riser_keys = {"clump_types", "buoys", "links", "tensioners"}
+    riser_keys = {"clump_types", "buoys", "links", "tensioners", "end_stiffness_tables",
+                  "drag_tables"}
     allowed = {"type", "vessel", "lines"} | (riser_keys if kind == "riser" else set())
     extra = sorted(set(case["structure"]) - allowed)
     if extra:
@@ -284,7 +377,7 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     meta.setdefault("operation", case["load_case"].get("name", "not established"))
     meta.setdefault("project", "not established")
     meta["structure"] = kind
-    data: dict[str, Any] = {"metadata": meta, "environment": _environment(case["environment"])}
+    data: dict[str, Any] = {"metadata": meta, "environment": _environment(case["environment"], case["soil"])}
     if kind == "riser":
         data["riser"] = _riser(case["structure"], case["line_types"])
     else:
@@ -299,6 +392,11 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
         raise CaseSpecError("analysis.duration_s: modular_generator Simulation has no total "
                             "duration field (it would be ignored); give stages_s")
     analysis = _rename(settings, {"time_step_s": "time_step", "stages_s": "stages"}, "analysis")
+    if "stages" in analysis:
+        analysis["stages"] = [_number("analysis.stages_s", v)
+                              for v in _items(analysis["stages"], "analysis.stages_s")]
+    if "time_step" in analysis:
+        analysis["time_step"] = _number("analysis.time_step_s", analysis["time_step"])
     if analysis:
         data["simulation"] = analysis
     return data

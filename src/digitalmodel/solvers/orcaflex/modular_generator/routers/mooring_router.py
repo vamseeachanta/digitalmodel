@@ -11,7 +11,6 @@ from typing import Any
 
 from ..schema.mooring import (
     EXPLICIT_FIBRE_TYPES,
-    ChainGrade,
     MooringLine,
     MooringSegment,
     MooringSegmentType,
@@ -31,7 +30,7 @@ from ..schema.simulation import Simulation
 # Mass (te/m) = mass_coeff * d^2   where d = diameter in mm
 #   (0.0219 kg/m is the stud link value of Orcina's "Chain" line type data;
 #    its studless value is 0.0199, chain_db_client.CHAIN_MASS_COEFFICIENTS.
-#    This table keeps 0.0219 with the studless EA below; see #4363.)
+#    The default remains 0.0219 when construction is unspecified.)
 # EA (kN) = ea_coeff * d^2 * 100   where d = diameter in mm
 #   (equivalent to 0.854e8 * d^2 kN with d in m; matches curated library
 #    component docs/domains/orcaflex/library/line_types/chain_76mm_r4.yml
@@ -209,7 +208,8 @@ class MooringRouter(BaseRouter):
         mbl = seg.breaking_load if seg.breaking_load else (
             db["mbl_coeff"] * d_mm ** 2 * (44 - 0.08 * d_mm)
         )
-        mass = self._mass(seg, db["mass_coeff"] * d_mm ** 2)
+        mass_coeff = 0.0199e-3 if seg.chain_construction == "studless" else db["mass_coeff"]
+        mass = self._mass(seg, mass_coeff * d_mm ** 2)
         ea = seg.axial_stiffness if seg.axial_stiffness else db["ea_coeff"] * d_mm ** 2 * 100
 
         # Chain OD for hydrodynamics = 2 * bar diameter (studless convention)
@@ -486,7 +486,8 @@ class MooringRouter(BaseRouter):
     def _linetype_name(seg: MooringSegment) -> str:
         """Generate a consistent line type name for deduplication.
 
-        Format: {type}_{diameter_mm}mm[_{grade}][_mbl{kN}][_ea{kN}][_mu{friction}].
+        Format: {type}_{diameter_mm}mm[_{grade}][_studless][_mbl{kN}]
+        [_ea{kN}][_m{te/m}][_mu{friction}].
         Each segment override that changes the exported line-type data is part
         of the name, so that de-duplication by name cannot merge it with the
         material default or with another override:
@@ -510,6 +511,8 @@ class MooringRouter(BaseRouter):
         if seg.type == MooringSegmentType.CHAIN:
             grade = seg.grade.value if seg.grade else "R3"
             name = f"chain_{d_mm}mm_{grade}"
+            if seg.chain_construction == "studless":
+                name += "_studless"
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             name = f"wire_{d_mm}mm"
         elif seg.type in (MooringSegmentType.HMPE, MooringSegmentType.NYLON):

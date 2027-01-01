@@ -128,3 +128,33 @@ def test_selection_keeps_all_high_fill_near_resonance_ties():
             replace(row, case_id="d", fill_fraction=.9, near_resonance=False)]
     assert [r.case_id for r in worst_fill_resonant_cases(rows)] == ["b", "c"]
     assert worst_fill_resonant_cases([]) == ()
+
+
+def test_volume_sample_on_the_limit_passes_inclusive_comparator():
+    """|100.7 - 100| / 100 = 0.007 exactly = 0.7 % limit; '<=' includes the limit.
+
+    Binary floating point gives 100 (100.7 - 100) / 100 = 0.7000000000000028,
+    which a float comparison reads as above the limit (#8980).
+    """
+    result = assess([(0, 100.0), (1, 100.7), (2, 100), (3, 100), (4, 100)],
+                    tolerance_pct=0.7)
+    assert result["checks"]["volume"] == "PASS"
+    assert result["max_abs_deviation_pct"] == pytest.approx(0.7)
+
+
+def test_volume_sample_just_above_the_limit_fails():
+    """|100.70001 - 100| / 100 = 0.0070001 > 0.007."""
+    result = assess([(0, 100.0), (1, 100.70001), (2, 100), (3, 100), (4, 100)],
+                    tolerance_pct=0.7)
+    assert result["checks"]["volume"] == "FAIL"
+
+
+def test_volume_criterion_provenance_is_recorded():
+    """Shared relative_error operator, inclusive comparator, limit 0.1 % = 1/1000."""
+    record = assess([(t, 100.0) for t in range(5)])["volume_criterion"]
+    assert record["operator"] == "relative_error"
+    assert record["comparator"] == "<="
+    assert record["response_unit"] == "m3"
+    assert record["limit"] == {"value": "1/1000", "unit": "1"}
+    assert record["reference_floor"] is None
+    assert "tolerance_pct" in record["source"]

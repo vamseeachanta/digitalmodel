@@ -1,0 +1,1 @@
+- `to_modular_spec_shared_can` combines the three catalogued A03 jumpers (Product N Out, Gas and Water) on one tower can. The other five A03 jumper loads are absent from this case (#7302).

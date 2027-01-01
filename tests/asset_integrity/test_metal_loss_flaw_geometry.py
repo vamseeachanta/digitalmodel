@@ -41,3 +41,8 @@ def test_invalid_footprint(length, width, angle):
 def test_footprint_is_frozen():
     with pytest.raises(FrozenInstanceError):
         FlawFootprint(0.08, 0.03, 0.0).orientation_rad = 0.1
+
+
+def test_missing_footprint():
+    with pytest.raises(ValueError, match="FlawFootprint"):
+        project_flaw_extents(None)

@@ -1,0 +1,1 @@
+- The A02 umbilical check converts OrcaFlex line-end stiffness from kN·m/deg to N·m/rad and requires both ends in each source table. The catalogue values are unchanged (follow-up to #7704).

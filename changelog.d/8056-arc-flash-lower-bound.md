@@ -1,0 +1,1 @@
+- `arc_flash_incident_energy_lee` no longer reports `within_ieee_1584_voltage_range=True` below 0.208 kV, and warns when the voltage is below the IEEE 1584-2018 range (#8056).

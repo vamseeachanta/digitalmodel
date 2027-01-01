@@ -229,3 +229,116 @@ class TestIntegration:
         assert errs[0] > errs[1] > errs[2], errs
         assert study.is_monotone()
         assert errs[-1] < 0.05, study.summary_table("tip deflection")
+
+
+@pytest.mark.parametrize("distribute", ["False", True])
+def test_invalid_distribution(tmp_path, distribute):
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_hex_mesh(1, .1, .1, 1, 1, 1)
+    if distribute is True:
+        chain._node_sets["TIP"] = []
+    with pytest.raises(ValueError):
+        chain.setup_analysis(dict(name="M", E=210e9, nu=.3),
+                             [dict(type="solid", element_type="Hexahedron 8")],
+                             [dict(node_set="TIP", magnitude=1000, distribute=distribute)], [])
+
+
+@pytest.mark.parametrize("kind", ["bar", "hex"])
+def test_signed_reference_error(tmp_path, monkeypatch, kind):
+    chain = MystranChain(tmp_path)
+    monkeypatch.setattr(chain, "solve", lambda: {"success": True})
+    monkeypatch.setattr(chain, "extract_results", lambda _: {
+        "tip_displacement": -.0001, "tip_displacement_mean": -.0001})
+    run = chain.run_cantilever_bar_validation if kind == "bar" else chain.run_cantilever_hex_validation
+    args = () if kind == "bar" else (1, 1, 1)
+    # Euler-Bernoulli, I = .1**4 / 12 and E = 210 GPa.
+    result = run(*args, P=-1000)
+    assert result["exact"] == pytest.approx(-.00019047619)
+    assert result["error_pct"] == pytest.approx(47.5)
+    with pytest.raises(ValueError):
+        run(*args, P=0)
+
+
+@pytest.mark.parametrize("output", [
+    "",
+    "D I S P L A C E M E N T S\n1 0 0 0 0 0 0 0\n",  # missing tip
+    "***ERROR 100\nD I S P L A C E M E N T S\n2 0 0 0 .0001 0 0 0\n",
+])
+def test_unusable_solution(tmp_path, monkeypatch, output):
+    from types import SimpleNamespace
+    from digitalmodel.solvers.mystran import fem_chain
+
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_bar_mesh(1, 1)
+    chain._bdf_path = tmp_path / "case.bdf"
+
+    def solve(*args, **kwargs):
+        (tmp_path / f"{chain.JOB_NAME}.F06").write_text(output)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(fem_chain, "find_mystran", lambda: "mystran")
+    monkeypatch.setattr(fem_chain.subprocess, "run", solve)
+    assert not chain.solve()["success"]
+    with pytest.raises(ValueError):
+        chain.extract_results()
+
+
+@pytest.mark.parametrize(("exit_code", "rows", "diagnostic"), [
+    (1, "1 0 0 0 0 0 0 0\n2 0 0 0 9 0", "Malformed F06 vector row for grid 2"),
+    (0, "1 0 0 0 0 0 0\n2 0 0 0 9 0 0", "Malformed F06 vector row for grid 1"),
+    (0, "1 0 0 0 0 0 0 0\n2 0 0 0 NaN 0 0 0", "grid 2 is not finite"),
+], ids=["truncated", "missing-r3-column", "nan"])
+def test_bad_f06_replaces_previous_success(tmp_path, monkeypatch, exit_code, rows, diagnostic):
+    from subprocess import CompletedProcess
+    from digitalmodel.solvers.mystran import fem_chain
+
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_bar_mesh(1, 1)
+    chain._bdf_path = tmp_path / "case.bdf"
+    f06 = tmp_path / f"{chain.JOB_NAME}.F06"
+    complete = "1 0 0 0 0 0 0 0\n2 0 0 0 9 0 0 0"
+    runs = iter([(0, complete), (exit_code, rows)])
+
+    def run(args, **kwargs):
+        code, table = next(runs)
+        f06.write_text(f"D I S P L A C E M E N T S\n{table}\n")
+        return CompletedProcess(args, code, stdout="", stderr="")
+
+    monkeypatch.setattr(fem_chain, "find_mystran", lambda: "mystran")
+    monkeypatch.setattr(fem_chain.subprocess, "run", run)
+    assert chain.solve()["success"] is True
+    failed = chain.solve(timeout=np.int32(60))
+    assert failed["success"] is False
+    assert diagnostic in failed["errors"][0]
+    assert chain._last_run == failed
+
+
+def test_extraction_rechecks_mesh_coverage(tmp_path, monkeypatch):
+    """Review round 2, point 4: a reparsed partial table must not hide the peak."""
+    from types import SimpleNamespace
+    from digitalmodel.solvers.mystran import fem_chain
+
+    rows = [f"{g} 0 0 0 {9 if g == 8 else 1} 0 0 0" for g in range(1, 9)]
+    f06 = tmp_path / f"{MystranChain.JOB_NAME}.F06"
+
+    def write(n):
+        f06.write_text("D I S P L A C E M E N T S\n" + "\n".join(rows[:n]) + "\n")
+
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_hex_mesh(1, .1, .1, 1, 1, 1)
+    chain._bdf_path = tmp_path / "case.bdf"
+    monkeypatch.setattr(fem_chain, "find_mystran", lambda: "mystran")
+    monkeypatch.setattr(fem_chain.subprocess, "run", lambda *a, **k: (
+        write(8), SimpleNamespace(returncode=0, stdout="", stderr=""))[1])
+    assert chain.solve()["success"]
+    assert chain.extract_results()["max_displacement"]["t3"] == pytest.approx(9)
+    write(7)
+    with pytest.raises(ValueError, match="differ from the requested mesh"):
+        chain.extract_results()
+
+    fresh = MystranChain(tmp_path)
+    fresh.create_cantilever_hex_mesh(1, .1, .1, 1, 1, 1)
+    with pytest.raises(ValueError, match="differ from the requested mesh"):
+        fresh.extract_results()
+    with pytest.raises(ValueError, match="without a mesh"):
+        MystranChain(tmp_path).extract_results()

@@ -1,0 +1,1 @@
+- Add the five-year NDBC 44008 (Nantucket) Hs-Tp scatter, 2019-2023, to `data/wave_scatter/`, counted from an hourly extract of the historical stdmet files built by `scripts/data/ndbc_stdmet_wave_hourly.py`; the extraction rule reproduces the held 2023 extract hour by hour (part of #7313).

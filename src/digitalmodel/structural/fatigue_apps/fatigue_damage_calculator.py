@@ -15,13 +15,16 @@ References:
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Tuple, List
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, replace
 import json
 import logging
 from math import log10
 from pathlib import Path
 
-from digitalmodel.common.validate import non_negative, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite, finite_values, in_range, non_negative, non_negative_values, positive,
+)
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.common.limits import within_limit
@@ -143,13 +146,34 @@ class FatigueDamageCalculator:
             scf: Stress Concentration Factor (default: 1.0)
             design_life_years: Design life in years for fatigue assessment
         """
-        self.sn_curve = sn_curve or self.CURVES['ABS_E_AIR']
+        self.sn_curve = self.CURVES['ABS_E_AIR'] if sn_curve is None else sn_curve
+        if not isinstance(self.sn_curve, SNCurveParameters):
+            raise TypeError("sn_curve must be SNCurveParameters")
+        if self.sn_curve.stress_units != "MPa":
+            raise ValueError("S-N coefficients must use MPa stress ranges")
+        # Use the validated floats. Fixed-width powers and unsigned negation
+        # can wrap before the stress-life equation is evaluated.
+        self.sn_curve = replace(
+            self.sn_curve, log_a1=finite("log_a1", self.sn_curve.log_a1),
+            m1=positive("m1", self.sn_curve.m1),
+        )
+        if self.sn_curve.threshold is None:
+            if self.sn_curve.log_a2 is not None or self.sn_curve.m2 is not None:
+                raise ValueError("A second S-N branch requires a cycle threshold")
+        else:
+            if self.sn_curve.log_a2 is None or self.sn_curve.m2 is None:
+                raise ValueError("A bilinear threshold requires both log_a2 and m2")
+            self.sn_curve = replace(
+                self.sn_curve, threshold=positive("threshold", self.sn_curve.threshold),
+                log_a2=finite("log_a2", self.sn_curve.log_a2),
+                m2=positive("m2", self.sn_curve.m2),
+            )
         for key, preset in _ABS_CURVES.items():
             if self.sn_curve == preset:
                 validate_citation(self.CURVE_CITATIONS[key], repo_root=self.CITATION_ROOT)
                 break
-        self.scf = scf
-        self.design_life_years = design_life_years
+        self.scf = positive("scf", scf)
+        self.design_life_years = positive("design_life_years", design_life_years)
         self.damage_results = []
         
         logger.info(f"Initialized fatigue calculator with {self.sn_curve.name} curve, SCF={scf}")
@@ -170,15 +194,19 @@ class FatigueDamageCalculator:
             Number of cycles to failure
         """
         # Apply stress concentration factor
-        stress = stress_range * self.scf
+        stress = non_negative("stress_range", stress_range) * self.scf
+        if stress == 0:
+            return float("inf")
         
         curve = self.sn_curve
-        n_failure = curve.a1 * (stress ** -curve.m1)
-        knee = curve.transition_cycles
-        if knee is not None and n_failure >= knee:
-            return curve.a2 * (stress ** -curve.m2)
-
-        return n_failure
+        try:
+            n_failure = curve.a1 * (stress ** -curve.m1)
+            knee = curve.transition_cycles
+            if knee is not None and n_failure >= knee:
+                n_failure = curve.a2 * (stress ** -curve.m2)
+        except OverflowError as exc:
+            raise ValueError("cycles_to_failure exceeds numeric range") from exc
+        return positive("cycles_to_failure", n_failure)
     
     def calculate_damage(self, stress_ranges: np.ndarray, 
                         cycle_counts: np.ndarray,
@@ -194,11 +222,11 @@ class FatigueDamageCalculator:
         Returns:
             Total fatigue damage (dimensionless)
         """
-        if len(stress_ranges) == 0:
-            return 0.0
-        non_negative_values("stress_ranges", stress_ranges)
-        non_negative_values("cycle_counts", cycle_counts)
-        non_negative("time_duration", time_duration)
+        stress_ranges = non_negative_values("stress_ranges", stress_ranges)
+        cycle_counts = non_negative_values("cycle_counts", cycle_counts)
+        if stress_ranges.ndim != 1 or stress_ranges.shape != cycle_counts.shape:
+            raise ValueError("Provide one cycle count per stress range")
+        time_duration = non_negative("time_duration", time_duration)
         
         total_damage = 0.0
         damage_contributions = []
@@ -226,7 +254,7 @@ class FatigueDamageCalculator:
         # Scale to annual damage if needed
         if time_duration > 0:
             seconds_per_year = 365.25 * 24 * 3600
-            scaling_factor = seconds_per_year / time_duration
+            scaling_factor = finite("time_duration scaling", seconds_per_year / time_duration)
             annual_damage = total_damage * scaling_factor
         else:
             annual_damage = total_damage
@@ -251,10 +279,12 @@ class FatigueDamageCalculator:
         Returns:
             Dictionary with fatigue life results
         """
-        positive("time_duration", time_duration)
-        non_negative("occurrence_weight", occurrence_weight)
+        time_duration = positive("time_duration", time_duration)
+        occurrence_weight = in_range("occurrence_weight", occurrence_weight, 0, 1)
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
+        if len(stress_ranges) == 0:
+            raise ValueError("stress_ranges must contain at least one bin to estimate life")
         
         # Apply occurrence weighting
         weighted_damage = damage * occurrence_weight
@@ -302,50 +332,64 @@ class FatigueDamageCalculator:
         uts = 500.0  # MPa
         yield_strength = 355.0  # MPa
         
-        corrected_ranges = np.zeros_like(stress_ranges)
-        
-        for i, (s_range, s_mean) in enumerate(zip(stress_ranges, mean_stresses)):
-            if method == 'goodman':
-                # Goodman correction
-                corrected = s_range / (1 - s_mean / uts)
-            elif method == 'gerber':
-                # Gerber parabolic correction
-                corrected = s_range / (1 - (s_mean / uts) ** 2)
-            elif method == 'soderberg':
-                # Soderberg correction (conservative)
-                corrected = s_range / (1 - s_mean / yield_strength)
-            else:
-                corrected = s_range
-            
-            corrected_ranges[i] = corrected
-        
-        return corrected_ranges
-    
+        ranges = non_negative_values("stress_ranges", stress_ranges)
+        means = finite_values("mean_stresses", mean_stresses)
+        if ranges.shape != means.shape:
+            raise ValueError("Provide one mean stress per stress range")
+        if method == 'goodman':
+            denominator = 1 - means / uts
+        elif method == 'gerber':
+            denominator = 1 - (means / uts) ** 2
+        elif method == 'soderberg':
+            denominator = 1 - means / yield_strength
+        else:
+            raise ValueError("Unknown mean stress correction method")
+        if np.any(denominator <= 0):
+            raise ValueError("Mean stress correction requires a positive denominator")
+        return ranges / denominator
+
     def get_damage_histogram(self, n_bins: int = 20) -> pd.DataFrame:
         """
         Get histogram of damage contributions
         
         Args:
-            n_bins: Number of histogram bins
+            n_bins: Number of histogram bins: a Python or NumPy integer >= 1.
+                Booleans, floats, text, None and np.timedelta64 are refused.
             
         Returns:
             DataFrame with damage histogram
         """
+        if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
+            raise ValueError("n_bins must be a positive integer")
+        # np.timedelta64 is a NumPy integer subclass; the shared check refuses it.
+        positive("n_bins", n_bins)
         if not self.damage_results:
             return pd.DataFrame()
         
         df = pd.DataFrame(self.damage_results)
         
-        # Create stress range bins
-        df['stress_bin'] = pd.cut(df['stress_range'], bins=n_bins)
-        
-        # Aggregate by bin
-        histogram = df.groupby('stress_bin').agg({
-            'cycles': 'sum',
-            'damage': 'sum',
-            'damage_percent': 'sum'
-        }).reset_index()
-        
+        # Create stress range bins. Group by the integer bin code, not by the
+        # Interval categorical: grouping by Interval categories makes pandas
+        # hash them through a string cast that emits a NumPy RuntimeWarning on
+        # some machines, which the repository's warnings-as-errors turns into
+        # a crash. Empty bins are kept with zero sums.
+        binned = pd.cut(df['stress_range'], bins=n_bins)
+        codes = binned.cat.codes
+        intervals = binned.cat.categories
+        sums = (
+            df[['cycles', 'damage', 'damage_percent']]
+            .groupby(codes.to_numpy())
+            .sum()
+            .reindex(range(len(intervals)), fill_value=0.0)
+        )
+        histogram = pd.DataFrame({
+            'stress_bin': pd.Categorical.from_codes(
+                range(len(intervals)), categories=intervals, ordered=True),
+            'cycles': sums['cycles'].to_numpy(dtype=float),
+            'damage': sums['damage'].to_numpy(dtype=float),
+            'damage_percent': sums['damage_percent'].to_numpy(dtype=float),
+        })
+
         return histogram
     
     def export_results(self, filename: str):
@@ -381,11 +425,13 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
     
     Args:
         configurations: Dictionary of configuration damages
-        weights: Optional weights for each configuration
+        weights: Optional fractions of a year, totalling at most one
         
     Returns:
         Combined fatigue life results
     """
+    if not isinstance(configurations, Mapping):
+        raise ValueError("configurations must map names to damage records")
     if not configurations:
         return {}
     
@@ -394,13 +440,24 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
         weights = {config: 1.0 / len(configurations) 
                   for config in configurations}
     
+    if not isinstance(weights, Mapping):
+        raise ValueError("weights must map configuration names to fractions")
+    if configurations.keys() != weights.keys():
+        raise ValueError("Provide one weight per configuration")
+
     # Calculate weighted damage
     total_annual_damage = 0.0
+    total_weight = 0.0
     
     for config, results in configurations.items():
-        weight = non_negative(f"weight of {config}", weights.get(config, 1.0))
-        non_negative(f"annual_damage of {config}", results['annual_damage'])
-        total_annual_damage += results['annual_damage'] * weight
+        if not isinstance(results, Mapping) or "annual_damage" not in results:
+            raise ValueError(f"Provide annual_damage for {config}")
+        weight = in_range(f"weight of {config}", weights[config], 0, 1)
+        total_weight += weight
+        damage = non_negative(f"annual_damage of {config}", results['annual_damage'])
+        total_annual_damage += damage * weight
+    if not within_limit(total_weight, 1.0):
+        raise ValueError("Configuration weights exceed one year")
     
     # Calculate combined fatigue life
     if total_annual_damage > 0:

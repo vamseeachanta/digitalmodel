@@ -26,8 +26,17 @@ Cases:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from decimal import Decimal
+from numbers import Real
 from typing import Any, Callable, Dict
+
+from digitalmodel.infrastructure.analysis_criteria import (
+    Criterion,
+    CriterionResult,
+    Quantity,
+)
 
 from .cylinder import (
     CYLINDER_RE100_CD,
@@ -182,16 +191,68 @@ class ValidationCase:
     domain: str
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    def criterion(self, quantity: str) -> Criterion:
+        """The known-answer gate for ``quantity`` as a shared ``relative_error`` criterion.
+
+        ``|measured - reference| / |reference| <= tolerance`` (NIST DLMF eq. 3.1.9,
+        via ``digitalmodel.infrastructure.analysis_criteria``). The response unit is
+        an opaque token naming the quantity: measured and reference share it, and no
+        unit conversion takes place. No denominator floor is declared, so a zero
+        reference is NOT_EVALUATED rather than compared as an absolute value.
+        """
+        if quantity not in self.reference:
+            raise KeyError(f"{self.name} has no reference for {quantity!r}")
+        cited = self.metadata.get("reference")
+        source = f"ValidationCase {self.name} tolerance"
+        if isinstance(cited, str) and cited.strip():
+            source += f"; reference: {cited.strip()}"
+        return Criterion(
+            operator="relative_error",
+            comparator="<=",
+            response_unit=f"unit of {quantity}",
+            limit=Quantity(_exact(self.tolerance, "tolerance"), "1"),
+            source=source,
+        )
+
+    def evaluate(self, quantity: str, measured: float) -> CriterionResult:
+        """Evaluate ``measured`` against the stored reference with the shared operator.
+
+        Raises ValueError for a boolean, non-numeric or non-finite measured value.
+        """
+        criterion = self.criterion(quantity)
+        unit = criterion.response_unit
+        return criterion.evaluate(
+            Quantity(_exact(measured, "measured"), unit),
+            Quantity(_exact(self.reference[quantity], "reference"), unit),
+        )
+
     def relative_error(self, quantity: str, measured: float) -> float:
-        """Relative error of ``measured`` against the stored reference value."""
-        ref = self.reference[quantity]
-        if ref == 0.0:
-            return abs(measured)
-        return abs(measured - ref) / abs(ref)
+        """Relative error of ``measured`` against the stored reference value.
+
+        Raises ValueError for a zero reference: a relative error is undefined there,
+        and the absolute value returned before (#8261) has the quantity's unit.
+        """
+        result = self.evaluate(quantity, measured)
+        if result.metric is None:
+            raise ValueError(f"{self.name} {quantity}: {result.reason}")
+        return float(result.metric)
 
     def within_tolerance(self, quantity: str, measured: float) -> bool:
-        """True iff ``measured`` matches the reference within ``tolerance``."""
-        return self.relative_error(quantity, measured) <= self.tolerance
+        """True iff the shared ``relative_error`` criterion passes (``<= tolerance``).
+
+        A zero reference is NOT_EVALUATED and returns False.
+        """
+        return self.evaluate(quantity, measured).status == "PASS"
+
+
+def _exact(value: Any, name: str) -> Decimal:
+    """The shortest decimal text of a finite real number, for an exact Quantity."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return Decimal(repr(number))
 
 
 # Registry of the foundational cases (Phase 2).

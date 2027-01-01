@@ -29,6 +29,16 @@ class TestPolynomialSolveByCoefficients:
         assert len(roots) == 1
         assert roots[0] == pytest.approx(2.0)
 
+    @pytest.mark.parametrize("coefficients", [
+        [True, -2j], [np.bool_(True), -2j], [np.array(True), -2j], [np.ma.masked, -2j],
+        np.ma.array([1, -2j], mask=[False, True]),
+    ])
+    def test_complex_coefficients_require_measured_values(self, coefficients):
+        # x - 2i = 0 only when both coefficients are known.
+        assert self._make().solve_by_coefficients([1, -2j])[0] == 2j
+        with pytest.raises(ValueError, match="coefficients"):
+            self._make().solve_by_coefficients(coefficients)
+
     def test_quadratic_two_real_roots(self):
         # x^2 - 5x + 6 = 0  → x = 2, x = 3
         poly = self._make()

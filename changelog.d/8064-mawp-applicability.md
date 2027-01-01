@@ -1,0 +1,1 @@
+- `pipe_flexibility_screen` no longer reports an ASME MAWP outside the applicability of B31.3 eq. (3a): a wall at or above D/6, or a resulting P/(S E) above 0.385, leaves the MAWP not established with the gap named, and the stress-range factor f is accepted up to the published maximum of 1.2 instead of being refused above 1.

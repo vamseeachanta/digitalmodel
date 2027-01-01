@@ -1,0 +1,1 @@
+- OpenFOAM cases can now be previewed, copied into compact records and compared by SHA-256 without changing the sources.

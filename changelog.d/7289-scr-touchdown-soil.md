@@ -1,0 +1,1 @@
+- Catalogue the SCR touchdown seafloor-riser P-y parameters of the 2006 MMS project 510 report (smooth and rough backbone fits and trench-width caps, the basin-test P-y parameters and the field-test seabed) in `data/scr_touchdown_soil`, with a loader and `scr_cases.touchdown_bearing_factor` for the capped backbone bearing factor over 0 < h/D < 0.5 (#7289).

@@ -5,13 +5,17 @@
 ROP Prediction Models
 =====================
 
-Bourgoyne-Young (1986): 8-parameter exponential model capturing formation
-strength, compaction, overbalance, WOB, RPM, bit wear, and jet impact.
+Bourgoyne-Young (1986), simplified implementation: 8-parameter exponential model
+for formation, compaction, overbalance, WOB, RPM, bit wear; f8 = exp(a8), a constant.
 
 Warren (1987): 2-parameter power law K*(WOB/d_b)^a * RPM^b, fitted via
 log-linear least squares regression from offset-well data.
 
 Both return RopPrediction dataclasses for consistent downstream handling.
+Both predict methods refuse NaN, infinite, boolean and text inputs and a
+non-finite rate (a Warren NaN once returned 0 ft/hr, #7856 F11). The WOB and
+RPM sensitivities divide by the actual finite-difference step when the lower
+point is clamped at zero (#7856 F12).
 """
 
 import math
@@ -28,10 +32,10 @@ class RopPrediction:
 
 class BourgoineYoungROP:
     """
-    Bourgoyne-Young 8-parameter ROP model.
+    Bourgoyne-Young 8-parameter ROP model (simplified implementation).
 
-    ROP = exp(a1) * f2(depth) * f3(depth) * f4(overbalance)
-          * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * f8(jet_impact)
+    ROP = exp(2.303*a1) * f2(depth) * f3(depth) * f4(overbalance)
+          * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * exp(a8)
 
     Parameters
     ----------
@@ -42,7 +46,7 @@ class BourgoineYoungROP:
     a5 : WOB per unit bit diameter exponent
     a6 : RPM exponent
     a7 : bit tooth wear coefficient
-    a8 : jet impact function coefficient
+    a8 : constant factor exp(a8); the published jet-force ratio is not modelled
     """
 
     def __init__(
@@ -127,7 +131,7 @@ class BourgoineYoungROP:
         # f7: bit tooth wear (tooth wear degrades cutting efficiency)
         f7 = math.exp(-self.a7 * bit_wear)
 
-        # f8: jet impact (default to 1.0 — a8 is jet enhancement term)
+        # f8: constant exp(a8); no jet-force input (simplified implementation)
         f8 = math.exp(self.a8)
 
         rop = f1 * f2 * f3 * f4 * f5 * f6 * f7 * f8
@@ -143,14 +147,17 @@ class BourgoineYoungROP:
         bit_wear: float,
         delta: float = 0.5,
     ) -> float:
-        """Return dROP/dWOB (ft/hr per klb) via finite difference."""
-        r_hi = self.predict(
-            depth_ft, wob_klb + delta, rpm, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        r_lo = self.predict(
-            depth_ft, max(0.0, wob_klb - delta), rpm, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (2.0 * delta)
+        """Return dROP/dWOB (ft/hr per klb) via finite difference.
+
+        Central difference over WOB +/- delta; when WOB < delta the lower
+        point is 0 klb and the step is WOB + delta. delta must be > 0.
+        """
+        delta = _positive_delta(delta)
+        hi, lo = wob_klb + delta, max(0.0, wob_klb - delta)
+        r_hi = self.predict(depth_ft, hi, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
+        r_lo = self.predict(depth_ft, lo, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
+        # divide by the actual step: below delta the lower point is clamped at 0
+        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (hi - lo)
 
     def sensitivity_rpm(
         self,
@@ -162,14 +169,17 @@ class BourgoineYoungROP:
         bit_wear: float,
         delta: float = 5.0,
     ) -> float:
-        """Return dROP/dRPM (ft/hr per RPM) via finite difference."""
-        r_hi = self.predict(
-            depth_ft, wob_klb, rpm + delta, bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        r_lo = self.predict(
-            depth_ft, wob_klb, max(0.0, rpm - delta), bit_dia_in, overbalance_kpsi, bit_wear
-        )
-        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (2.0 * delta)
+        """Return dROP/dRPM (ft/hr per RPM) via finite difference.
+
+        Central difference over RPM +/- delta; when RPM < delta the lower
+        point is 0 RPM and the step is RPM + delta. delta must be > 0.
+        """
+        delta = _positive_delta(delta)
+        hi, lo = rpm + delta, max(0.0, rpm - delta)
+        r_hi = self.predict(depth_ft, wob_klb, hi, bit_dia_in, overbalance_kpsi, bit_wear)
+        r_lo = self.predict(depth_ft, wob_klb, lo, bit_dia_in, overbalance_kpsi, bit_wear)
+        # divide by the actual step: below delta the lower point is clamped at 0
+        return (r_hi.rop_ft_hr - r_lo.rop_ft_hr) / (hi - lo)
 
 
 class WarrenROP:
@@ -210,8 +220,13 @@ class WarrenROP:
 
         Returns
         -------
-        RopPrediction with rop_ft_hr and model="warren"
+        RopPrediction with rop_ft_hr and model="warren". Each input must be
+        a finite int, float or NumPy real scalar; NaN, inf, None, booleans and
+        text are refused, and a non-finite product (e.g. a NaN K) raises.
         """
+        wob_klb, rpm, bit_dia_in = _real_numbers(
+            ("wob_klb", "rpm", "bit_dia_in"), (wob_klb, rpm, bit_dia_in)
+        )
         if wob_klb < 0.0:
             raise ValueError("wob_klb must be >= 0")
         if rpm < 0.0:
@@ -223,7 +238,7 @@ class WarrenROP:
             return RopPrediction(rop_ft_hr=0.0, model="warren")
 
         rop = self.K * (wob_klb / bit_dia_in) ** self.a * rpm ** self.b
-        return RopPrediction(rop_ft_hr=max(0.0, rop), model="warren")
+        return RopPrediction(rop_ft_hr=max(0.0, _finite(rop, "Warren", "K, a, b")), model="warren")
 
     @classmethod
     def fit_from_data(
@@ -309,17 +324,7 @@ def _by_inputs(*values: object) -> tuple[float, ...]:
     bool. Ranges: depth_ft >= 0, wob_klb >= 0, rpm >= 0, bit_dia_in > 0,
     bit_wear in [0, 1]; overbalance_kpsi may be negative (underbalance).
     """
-    import numbers
-
-    checked = []
-    for name, value in zip(_BY_INPUT_NAMES, values):
-        if isinstance(value, bool) or not isinstance(value, numbers.Real):
-            kind = type(value).__name__
-            raise TypeError(f"{name} must be a real number, not {kind}")
-        number = float(value)
-        if not math.isfinite(number):
-            raise ValueError(f"{name} must be finite, got {number!r}")
-        checked.append(number)
+    checked = _real_numbers(_BY_INPUT_NAMES, values)
     depth_ft, wob_klb, rpm, bit_dia_in, _, bit_wear = checked
     if depth_ft < 0.0:
         raise ValueError("depth_ft must be >= 0")
@@ -334,9 +339,37 @@ def _by_inputs(*values: object) -> tuple[float, ...]:
     return tuple(checked)
 
 
-def _finite(rop: float) -> float:
+def _real_numbers(names: Sequence[str], values: Sequence[object]) -> list[float]:
+    """Return values as floats; each must be a finite real number, not a bool.
+
+    Accepted: int, float or NumPy real scalar (numbers.Real). NumPy Booleans
+    are not numbers.Real and are refused with the Python bool.
+    """
+    import numbers
+
+    checked = []
+    for name, value in zip(names, values):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            kind = type(value).__name__
+            raise TypeError(f"{name} must be a real number, not {kind}")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"{name} must be finite, got {number!r}")
+        checked.append(number)
+    return checked
+
+
+def _positive_delta(delta: float) -> float:
+    """Return a finite, positive finite-difference step."""
+    (delta,) = _real_numbers(("delta",), (delta,))
+    if delta <= 0.0:
+        raise ValueError(f"delta must be > 0, got {delta!r}")
+    return delta
+
+
+def _finite(rop: float, model: str = "Bourgoyne-Young", coefficients: str = "a1-a8") -> float:
     """Return rop as a float; a NaN or inf product (bad coefficients) raises."""
     rop = float(rop)
     if not math.isfinite(rop):
-        raise ValueError(f"Bourgoyne-Young ROP is not finite ({rop!r}); check a1-a8")
+        raise ValueError(f"{model} ROP is not finite ({rop!r}); check {coefficients}")
     return rop

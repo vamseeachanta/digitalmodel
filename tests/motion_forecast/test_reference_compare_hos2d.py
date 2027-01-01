@@ -25,7 +25,7 @@ from digitalmodel.motion_forecast.wave_source import bin_spectrum
 
 G = GRAVITY
 TP = 10.0
-LAM_P = G * TP**2 / (2.0 * np.pi)            # 156.13 m deep-water peak wavelength
+LAM_P = G * TP**2 / (2.0 * np.pi)            # 156.08 m deep-water peak wavelength
 DT = 0.1
 EDGES = np.arange(0.0, 121.0, 30.0)
 

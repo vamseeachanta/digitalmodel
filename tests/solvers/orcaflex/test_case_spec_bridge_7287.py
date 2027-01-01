@@ -2,7 +2,10 @@
 
 The riser and mooring checks rebuild two checked-in modular specs from neutral
 case specs that carry the same numbers. The bridge must give the same validated
-ProjectInputSpec, so it neither drops nor changes a value.
+ProjectInputSpec, so it neither drops nor changes a value. The one exception is
+the wave stream order: the typed template drops its ``stream_order`` (WaveTrain
+has no such field), so the bridge writes it to ``raw_properties`` instead, and
+the riser check compares the built wave train (test_case_spec_stream_order_7379).
 """
 import copy
 from pathlib import Path
@@ -114,7 +117,12 @@ def test_riser_case_rebuilds_the_catenary_template():
     spec = to_modular_spec(RISER)
     reference = _reference(RISER_TEMPLATE)
     assert spec.riser.model_dump() == reference.riser.model_dump()
-    assert spec.environment.model_dump() == reference.environment.model_dump()
+    env, ref_env = spec.environment.model_dump(), reference.environment.model_dump()
+    assert env.pop("raw_properties") == {"WaveTrains": [
+        {"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+         "WaveStreamFunctionOrder": 5}]}
+    assert ref_env.pop("raw_properties") == {}
+    assert env == ref_env
     assert spec.simulation.model_dump() == reference.simulation.model_dump()
     assert spec.riser.line_types[0].mass_per_length == pytest.approx(0.1842262)
     assert spec.environment.waves.trains[0].period == 7
@@ -191,3 +199,34 @@ def test_duration_without_a_generator_field_is_refused():
         to_modular_spec(case)
     case["analysis"] = {"solver": "orcaflex", "stages_s": [8, 16]}
     assert to_modular_spec(case).simulation.stages == [8, 16]
+
+
+def test_profile_starts_at_reference_speed():
+    case = copy.deepcopy(RISER)
+    case["environment"]["current"].update(surface_speed_m_s=2, profile=[[0, .5], [100, .25]])
+    with pytest.raises(CaseSpecError, match="profile"):
+        to_modular_spec(case)
+
+
+def test_soil_normal_stiffness():
+    case = copy.deepcopy(MOORING)
+    del case["environment"]["seabed"]
+    case["soil"]["seabed_stiffness_pa_m"] = 3e6
+    assert to_modular_spec(case).environment.seabed.stiffness.normal == 3000  # N to kN
+
+
+@pytest.mark.parametrize("path, value", [
+    ("environment.wave.height_m", False), ("environment.wave.heading_deg", None),
+    ("analysis.stages_s", [8, float("nan")]),
+    ("environment.kinematic_viscosity_m2_s", 0),
+    ("environment.kinematic_viscosity_m2_s", -1e-6),
+])
+def test_explicit_bad_numbers(path, value):
+    case = copy.deepcopy(RISER)
+    node = case
+    *keys, field = path.split(".")
+    for key in keys:
+        node = node[key]
+    node[field] = value
+    with pytest.raises(CaseSpecError, match=field):
+        to_modular_spec(case)

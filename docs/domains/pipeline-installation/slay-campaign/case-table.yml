@@ -283,16 +283,16 @@ static_equilibrium_screen:
     S1 strain <= 1.10*D/(2R) with zero last-stinger-support force, lift-off arc
     within 5 m, departure within 3 degrees, and nonnegative grounded tension.
     Touchdown x, sag-bend strain and stiff closure are NOT_EVALUATED:
-    published reference pending, #2608. Their future comparison bands are
-    touchdown x within 10 m, sag-bend strain within 20 percent of Table B,
-    and stiff excess between 0 m and the 10 m lead; no reference is substituted.
+    published reference pending, #2608. No comparison tolerance is established
+    for these rows; no reference is substituted.
     This QA screen does not establish installation design acceptance.
   additional_static_suspects: Native bending/contact residuals require fresh
     readback. Anchored End B is one coated radius above the seabed. Torsion is
     excluded using the saved free-end form.
   previous_native_qa:
     d0-t0:
-      source: Dispatched solver-manager QA report; source record not accessible in this lane.
+      source: Dispatched solver-manager QA report; its source record is not retained in this repository.
+        analysis.html counts native runs on the regenerated inputs only and cites this outcome as historical.
       revision: beba96c933c3518af1dbeea21bc55a69b042a87c
       solver_version: OrcaFlex 11.6c
       native_status: statics not converged in OrcaFlex 11.6c, error 27, master and probe

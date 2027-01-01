@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Compare the evaluated cells of two fender design workbooks.
 
-Both workbooks are recalculated with the ``formulas`` package; every cell of
-the first (``before``) is compared with the same cell of the second
-(``after``). Numbers must agree to ``--rel`` (default exact), text and errors
+Both workbooks are recalculated with one engine: the ``formulas`` package
+(default) or, with ``--engine libreoffice``, headless LibreOffice run as an
+external program found on ``PATH`` with the forced-recalculation profile of
+``scripts/oss_pilots/libreoffice_recalc_crosscheck.py`` (never the cached
+values stored in the file). Every cell of the first (``before``) is compared
+with the same cell of the second (``after``). Numbers must agree to ``--rel`` (default exact), text and errors
 exactly. Sheets named with ``--skip-sheet`` (default README) are left out.
 Cells only in ``after`` are counted as added. Exit status 1 when a cell of
 ``before`` changed or disappeared.
@@ -11,20 +14,71 @@ Cells only in ``after`` are counted as added. Exit status 1 when a cell of
 Usage::
 
     python compare_workbook_cells.py before.xlsx after.xlsx [--skip-sheet README] [--rel 0]
+        [--engine formulas|libreoffice]
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import math
 import sys
+import tempfile
 import warnings
 from collections import Counter
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative
 
-def evaluate(path: Path) -> dict[str, object]:
-    """Every evaluated cell (``SHEET!A1`` -> value; errors as their text)."""
+ENGINES = ("formulas", "libreoffice")
+_PILOT = Path(__file__).resolve().parents[1] / "oss_pilots" / "libreoffice_recalc_crosscheck.py"
+
+
+def _libreoffice(path: Path) -> dict[str, object]:
+    """Every cell after a forced LibreOffice recalculation (formula cells always kept)."""
+    import openpyxl
+
+    pilot = sys.modules.get("libreoffice_recalc_crosscheck")
+    if pilot is None:
+        spec = importlib.util.spec_from_file_location("libreoffice_recalc_crosscheck", _PILOT)
+        pilot = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = pilot      # its dataclass looks itself up here
+        spec.loader.exec_module(pilot)
+    with tempfile.TemporaryDirectory(prefix="lo-cells-") as tmp:
+        book = pilot.recalculate(Path(path), Path(tmp))
+        formula = openpyxl.load_workbook(book, data_only=False)
+        value = openpyxl.load_workbook(book, data_only=True)
+        try:
+            out = {}
+            for ws in formula:
+                vs = value[ws.title]
+                for row in ws.iter_rows():
+                    for c in row:
+                        x = vs[c.coordinate].value
+                        if isinstance(c.value, str) and c.value.startswith("="):
+                            out[f"{ws.title.upper()}!{c.coordinate}"] = blank(x)
+                        elif x is not None:
+                            out[f"{ws.title.upper()}!{c.coordinate}"] = x
+            return out
+        finally:
+            formula.close()
+            value.close()
+
+
+def blank(x):
+    """openpyxl reads a cached empty text result as None; count it as ``""``."""
+    return "" if x is None else x
+
+
+def evaluate(path: Path, engine: str = "formulas") -> dict[str, object]:
+    """Every evaluated cell (``SHEET!A1`` -> value; errors as their text).
+
+    ``engine`` is ``"formulas"`` or ``"libreoffice"``; anything else is refused.
+    """
+    if not isinstance(engine, str) or engine not in ENGINES:
+        raise ValueError(f"engine must be one of {ENGINES}, got {engine!r}")
+    if engine == "libreoffice":
+        return _libreoffice(path)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         import formulas
@@ -60,9 +114,14 @@ def main(argv=None) -> int:
     ap.add_argument("after", type=Path)
     ap.add_argument("--skip-sheet", action="append", default=None)
     ap.add_argument("--rel", type=float, default=0.0)
+    ap.add_argument("--engine", choices=ENGINES, default="formulas")
     a = ap.parse_args(argv)
+    try:
+        a.rel = non_negative("--rel", a.rel)
+    except ValueError as exc:
+        ap.error(str(exc))
     skip = {s.upper() for s in (a.skip_sheet or ["README"])}
-    before, after = evaluate(a.before), evaluate(a.after)
+    before, after = evaluate(a.before, a.engine), evaluate(a.after, a.engine)
     keep = lambda k: k.split("!")[0] not in skip  # noqa: E731
     changed = [k for k in sorted(before) if keep(k) and k in after and not same(before[k], after[k], a.rel)]
     missing = [k for k in sorted(before) if keep(k) and k not in after]

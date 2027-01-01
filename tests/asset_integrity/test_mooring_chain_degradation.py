@@ -225,7 +225,7 @@ def test_report_escapes_input_and_preserves_config(cfg):
     assert "NOT_EVALUATED" in report
     assert "Remaining MBL" in report
     assert "RF=nan" not in report
-    assert "92.2 to 96.0" in report
+    assert "92.16 to 96.04" in report
 
 
 @pytest.mark.parametrize(
@@ -296,3 +296,20 @@ def test_engine_dispatch_without_solver_imports(cfg):
     assert namespace["cfg_base"]["mooring_chain_degradation"]["result"][
         "workflow_id"
     ] == ("mooring-chain-degradation-screen")
+
+
+def test_report_distinguishes_loss_from_limit(cfg):
+    # (100 - 99.61)/100 = 0.39%, greater than the operator's 0.36%.
+    inspection = cfg["mooring_chain_degradation"]["inspection"]
+    inspection["max_diameter_loss_fraction"] = 0.0036
+    inspection["readings"][0].update(diameter_a_mm=99.61, diameter_b_mm=99.61,
+                                     uncertainty_mm=0)
+    output = router(cfg)["mooring_chain_degradation"]
+    assert output["result"]["dimensions"]["samples"][0]["status"] == "EXCEEDS_LIMITS"
+    assert "Maximum diameter loss (%)</td><td>0.36" in output["report_html"]
+    assert "Diameter loss interval (%)</td><td>0.39 to 0.39" in output["report_html"]
+
+
+def test_empty_inspection_file():
+    with pytest.raises(ValueError, match="mooring_chain_degradation"):
+        router(None)

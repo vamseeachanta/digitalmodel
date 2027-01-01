@@ -320,7 +320,7 @@ def test_report_sources_are_includable_without_retaining_scratch():
     )]
     controls = ["docs/reports/modules/planing_hull/calculation.json",
                 "docs/reports/modules/planing_hull/unlisted.html",
-                "docs/reports/modules/unlisted_module/index.html"]
+                "docs/reports/modules/unlisted_module/scratch.html"]
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("GIT_")}
     env["GIT_CONFIG_GLOBAL"] = os.devnull
@@ -363,3 +363,51 @@ def test_historical_reference_is_not_a_rebuild_dependency(tmp_path, monkeypatch)
         after = build.source_digests(register)
         assert after[source["path"]] != before[source["path"]]
         before = after
+
+
+def test_review_282_harmonic_source():
+    from digitalmodel.hydrodynamics.planing_hull import solver
+
+    sources = json.loads((REPORT / "source_register.json").read_text(encoding="utf-8"))
+    locator = next(row["locator"] for row in sources["sources"] if row["id"] == "S")
+    assert solver._harmonics.__name__ in locator
+    assert "_nearest_freq_index" not in locator
+
+
+@pytest.mark.parametrize("statement", [
+    "fewer than five samples",
+    "contact half-width in metres",
+    "estimates only omitted mass and pitch inertia",
+    "restoring takes no speed argument",
+])
+def test_review_282_solver_scope(statement):
+    assert statement in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_review_282_contact_and_rank_match_report():
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.planing_hull import PlaningHullGeometry, PlaningStripModel, solver
+
+    # At unit slope and speed, c = pi*t/2. Differentiate rho*pi*c²/2 at unit speed.
+    hull = PlaningHullGeometry(length=3, beam=2, deadrise=45, chine_height=1, lcg=1.5)
+    strip = PlaningStripModel(hull, rho=1025)
+    for duration in (0.01, 0.04):
+        assert strip.half_wetted_beam(1, duration) == pytest.approx(math.pi * duration / 2)
+        load = 1025 * math.pi**3 * duration / 4
+        assert strip.water_entry_force_per_length(1, duration) == pytest.approx(load)
+
+    # Samples a quarter period apart lose the sin(2t) column.
+    t = np.arange(8) * np.pi / 2
+    y = np.cos(t + 0.4) + 0.2 * np.cos(2 * t - 0.7)
+    with pytest.raises(ValueError, match="rank-deficient"):
+        solver._harmonics(t, y, 1)
+    # Eight distinct phases resolve all five columns.
+    t = np.arange(8) * np.pi / 4
+    y = np.cos(t + 0.4) + 0.2 * np.cos(2 * t - 0.7)
+    first, second = solver._harmonics(t, y, 1)
+    assert first == pytest.approx((1, 0.4))
+    assert second == pytest.approx((0.2, -0.7))
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "bf36ec38cf" in page
+    assert "rank below five" in page

@@ -1,0 +1,32 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values were read from the free October 2010 PDF at the URL below (retrieved 2026-12-26).
+# One row per M* line of each table; the values follow the K* column heads in data.json.
+# Numerical values with clause and table locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f109-2010-table-3-9:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf"
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Page 18, Sec. 3.6 (absolute lateral static stability, Eq. (3.40))"
+    table: "Table 3-9"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause and table locators only, no text reproduced. Peak horizontal load coefficient C_Y* by M* (0 to 10) and K* (2.5 to >= 140)."
+  dnv-rp-f109-2010-table-3-10:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf"
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Page 18, Sec. 3.6 (absolute lateral static stability, Eq. (3.41))"
+    table: "Table 3-10"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause and table locators only, no text reproduced. Peak vertical load coefficient C_Z* by M* (0 to 10) and K* (<= 2.5 to >= 140)."

@@ -23,8 +23,11 @@ Features:
 """
 
 import argparse
+import hashlib
 import json
 import logging
+import math
+import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -35,6 +38,8 @@ from typing import Dict, List, Optional, Tuple, Any
 import yaml
 from tqdm import tqdm
 
+from digitalmodel.common import fast_yaml, validate as _validate
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -44,6 +49,72 @@ logger = logging.getLogger(__name__)
 
 # Concrete file formats written for each ``output_format`` value.
 _FORMATS_FOR = {'yml': ('yml',), 'dat': ('dat',), 'both': ('yml', 'dat')}
+
+
+def _digest(path: Path) -> bytes:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").digest()
+
+
+# Orcina webhelp, "Text data files" and "What's new in this version"
+# (text data files) list the include and parent directives. Names ignore case.
+_DEPENDENCY_KEYS = {"includefile", "basefile", "basefilenotracking", "restartingfrom"}
+
+
+def _model_digest(path: Path) -> Optional[bytes]:
+    """Digest of a model and every file it includes, or None if not established.
+
+    Accept a Path to a model. Assume binary .dat and .sim inputs are
+    self-contained. Read every referenced file as UTF-8 YAML regardless
+    of extension. Require nonblank, single-line string references. Resolve
+    paths from the referring file, as Orcina documents for main-file
+    includes and as assumed here for nested includes and parent files.
+    Unreadable or unparseable dependencies disable reuse.
+    """
+    if not isinstance(path, Path):
+        raise TypeError("path must be a Path")
+    if path.suffix.lower() in {".dat", ".sim"}:
+        return _digest(path) if path.is_file() else None
+
+    digests = hashlib.sha256()
+    pending, seen = [path], set()
+    while pending:
+        try:
+            current = pending.pop().resolve(strict=True)
+            if current in seen:
+                continue
+            if not current.is_file():
+                return None
+            seen.add(current)
+            data = current.read_bytes()
+            digests.update(os.fsencode(current) + b"\0" + hashlib.sha256(data).digest())
+            # Orcina's "Examples of setting data" allows repeated and nested
+            # IncludeFile entries. Constructing a dict loses earlier entries.
+            nodes = fast_yaml.compose_all(data.decode("utf-8-sig"))
+        except (OSError, ValueError, RuntimeError, yaml.YAMLError):
+            return None
+        visited = set()
+        while nodes:
+            node = nodes.pop()
+            if not isinstance(node, yaml.CollectionNode) or node in visited:
+                continue
+            visited.add(node)  # YAML aliases can refer back to a parent.
+            if isinstance(node, yaml.SequenceNode):
+                nodes.extend(node.value)
+                continue
+            for key, value in node.value:
+                if not isinstance(key, yaml.ScalarNode):
+                    return None
+                if key.value.casefold() not in _DEPENDENCY_KEYS:
+                    nodes.append(value)
+                    continue
+                if not isinstance(value, yaml.ScalarNode) or value.tag != "tag:yaml.org,2002:str":
+                    return None
+                name = value.value
+                if not name.strip() or any(c in name for c in "\0\r\n"):
+                    return None
+                pending.append(current.parent / name)
+    return digests.digest()
 
 
 class OrcFxAPIUnavailableError(RuntimeError):
@@ -68,7 +139,8 @@ class OrcaFlexConverterEnhanced:
                  validate: bool = True,
                  max_retries: int = 2,
                  parallel: bool = False,
-                 max_workers: int = 4):
+                 max_workers: int = 4,
+                 solver_threads: Optional[int] = None):
         """
         Initialize the enhanced converter.
 
@@ -83,7 +155,25 @@ class OrcaFlexConverterEnhanced:
             max_retries: Retries after the first attempt (0 = one attempt)
             parallel: Enable parallel processing
             max_workers: Maximum parallel workers
+            solver_threads: Native threads per model, passed to
+                ``Model(threadCount=...)`` and checked against the readback
+                before the file is loaded (#2130). A whole positive real
+                scalar; booleans, NaN, infinities, masked values, text,
+                complex values, datetimes and timedeltas are refused. None
+                keeps the OrcFxAPI default, which Orcina documents as the
+                number of processing cores; ``max_workers`` does not bound it.
         """
+        if solver_threads is not None:
+            number = _validate.positive("solver_threads", solver_threads)
+            whole = round(number)
+            # 0.1 * 3 * 10 counts as 3: a whole value within rel_tol=1e-9.
+            if whole < 1 or not math.isclose(number, whole, rel_tol=1e-9,
+                                             abs_tol=0.0):
+                raise ValueError(
+                    f"solver_threads must be a whole number, got {solver_threads!r}"
+                )
+            solver_threads = int(whole)
+        self.solver_threads = solver_threads
         self.input_dir = Path(input_dir) if input_dir else None
         self.output_dir = Path(output_dir) if output_dir else self.input_dir
         self.output_format = output_format.lower()
@@ -101,13 +191,13 @@ class OrcaFlexConverterEnhanced:
 
         # Initialize OrcFxAPI
         self.api_available = False
-        self.ofx = None
 
         if not use_mock:
             self._initialize_api()
 
         # Conversion tracking
         self.stats = self._zero_stats()
+        self._verified = {}
 
         # Create output directory if specified
         if self.output_dir:
@@ -134,13 +224,12 @@ class OrcaFlexConverterEnhanced:
         """Initialize and test OrcFxAPI connection."""
         try:
             import OrcFxAPI
-            self.ofx = OrcFxAPI
             self.api_available = True
 
             # Test API
-            model = self.ofx.Model()
+            model = OrcFxAPI.Model()
             try:
-                version = self.ofx.Version()
+                version = OrcFxAPI.Version()
                 logger.info(f"✓ OrcFxAPI connected (version: {version})")
             except:
                 logger.info("✓ OrcFxAPI connected")
@@ -165,21 +254,27 @@ class OrcaFlexConverterEnhanced:
         Convert a single OrcaFlex file.
 
         Args:
-            input_file: Source file path
-            output_file: Destination file path (auto-generated if None)
-            output_format: Override default output format
+            input_file: Nonblank text path or PathLike to a source file.
+            output_file: Same path domain for the destination, or None to
+                generate the path. A single path cannot be used for both formats.
+            output_format: 'yml', 'dat', 'both' or None for the configured format.
 
         Returns:
             Tuple of (success, output_path, error_message)
         """
+        paths = (input_file,) if output_file is None else (input_file, output_file)
+        for path in paths:
+            name = os.fspath(path)
+            if not isinstance(name, str) or not name.strip() or "\0" in name:
+                raise ValueError(f"Invalid file path: {path!r}")
         input_path = Path(input_file)
 
-        if not input_path.exists():
+        if not input_path.is_file():
             return False, None, f"File not found: {input_file}"
 
         # Determine output format
-        fmt = output_format or self.output_format
-        if fmt not in _FORMATS_FOR:
+        fmt = self.output_format if output_format is None else output_format
+        if not isinstance(fmt, str) or fmt not in _FORMATS_FOR:
             raise ValueError(f"Invalid output format: {fmt}")
 
         if output_file is not None:
@@ -208,11 +303,28 @@ class OrcaFlexConverterEnhanced:
         for out in outputs:
             out.parent.mkdir(parents=True, exist_ok=True)
 
-        # Check if already converted
-        if all(o.exists() and o.stat().st_size > 0 for o in outputs):
-            logger.debug(f"Skipping {input_path.name} - already exists")
-            self.stats['skipped'] += 1
-            return True, outputs[0], None
+        # A pre-existing file alone cannot establish which input produced it.
+        key = (input_path.resolve(), *(out.resolve() for out in outputs))
+        try:
+            source = _model_digest(input_path)
+            existing = any(out.exists() for out in outputs)
+            if existing:
+                # Diagnose invalid models even when this converter has no record of them.
+                if self.validate and not all(self._validate_file(out) for out in outputs):
+                    self.stats['validation_failed'] += 1
+                    return self._record_failure(input_path, "Invalid cached conversion", attempts=0)
+                verified = (source is not None and key in self._verified
+                            and all(out.is_file() for out in outputs)
+                            and self._verified[key] == (source, *map(_digest, outputs)))
+                if not verified:
+                    return self._record_failure(
+                        input_path, "Cannot verify existing conversion. Choose a new destination.", attempts=0,
+                    )
+                logger.debug(f"Skipping {input_path.name} - already exists")
+                self.stats['skipped'] += 1
+                return True, outputs[0], None
+        except OSError as error:
+            return self._record_failure(input_path, str(error), attempts=0)
 
         # Track input type
         input_ext = input_path.suffix[1:].lower()
@@ -241,8 +353,12 @@ class OrcaFlexConverterEnhanced:
                     # Validate if requested
                     if self.validate and not self._validate_file(out):
                         self.stats['validation_failed'] += 1
-                        logger.warning(f"Validation failed: {out.name}")
+                        return self._record_failure(
+                            input_path, f"Validation failed for {out.name}", attempts=attempt + 1,
+                        )
 
+                if source is not None:
+                    self._verified[key] = (source, *map(_digest, outputs))
                 self.stats['successful'] += 1
                 return True, outputs[0], None
 
@@ -293,8 +409,19 @@ class OrcaFlexConverterEnhanced:
             )
 
         try:
-            # Load model based on input file type
-            model = self.ofx.Model()
+            # Import in the worker so the converter carries no unpicklable module.
+            import OrcFxAPI
+
+            requested = self.solver_threads
+            model = OrcFxAPI.Model(
+                **({} if requested is None else {'threadCount': requested})
+            )
+            if requested is not None:
+                observed = int(model.threadCount)
+                if observed != requested:
+                    raise RuntimeError(
+                        f"OrcaFlex thread count {observed} != {requested}"
+                    )
 
             input_ext = input_file.suffix.lower()
             if input_ext == '.sim':
@@ -354,21 +481,29 @@ class OrcaFlexConverterEnhanced:
     def _validate_file(self, file_path: Path) -> bool:
         """Validate converted file."""
         try:
-            if file_path.suffix.lower() == '.yml':
-                # Validate YAML
-                with open(file_path, 'r') as f:
-                    data = yaml.safe_load(f)
+            if file_path.suffix.lower() in ('.yml', '.yaml'):
+                # Imported here: examples_integration imports this module.
+                from digitalmodel.solvers.orcaflex.examples_integration.analyzer import (
+                    validate_model,
+                )
+                from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 
+                data, _ = orcaflex_load(file_path)
                 if not isinstance(data, dict):
                     return False
-
-                # Check for OrcaFlex markers
-                if 'OrcaFlexModel' in data or 'General' in data:
-                    return file_path.stat().st_size > 100
-
-                return False
+                marker = data.get("OrcaFlexModel")
+                if isinstance(marker, dict) and marker.get("MockConversion"):
+                    # A mock output is accepted only in mock mode.
+                    return self.use_mock
+                # The same structural check as YamlConverter.validate_yaml.
+                validate_model(data)
+                return True
 
             else:  # .dat file
+                if not self.use_mock:
+                    with file_path.open("rb") as stream:
+                        if stream.read(13) == b"MOCK_DAT_FILE":
+                            return False
                 # Basic checks for binary files
                 return file_path.stat().st_size > 10
 
@@ -717,6 +852,9 @@ Examples:
                         help='Retries after the first attempt (0 = one attempt)')
     parser.add_argument('--parallel', action='store_true', help='Enable parallel processing')
     parser.add_argument('--workers', type=int, default=4, help='Number of parallel workers')
+    parser.add_argument('--solver-threads', type=int, default=None,
+                        help='Native OrcaFlex threads per model '
+                             '(default: OrcFxAPI default, all processing cores)')
     parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
 
     args = parser.parse_args()
@@ -732,7 +870,8 @@ Examples:
             output_format=args.output_format,
             use_mock=args.mock,
             validate=not args.no_validate,
-            max_retries=args.max_retries
+            max_retries=args.max_retries,
+            solver_threads=args.solver_threads
         )
 
         success, output, error = converter.convert_file(Path(args.input_file))
@@ -754,7 +893,8 @@ Examples:
             validate=not args.no_validate,
             max_retries=args.max_retries,
             parallel=args.parallel,
-            max_workers=args.workers
+            max_workers=args.workers,
+            solver_threads=args.solver_threads
         )
 
         results = converter.convert_batch(pattern=args.pattern)

@@ -4,7 +4,7 @@
 - crane summary rows: 11
 - RAO datasets: 26
 - metocean regions: 7
-- gyradii estimated: 105
+- gyradii estimated: 106
 - provenance violations: 0
 
 ## Provenance integrity
@@ -33,6 +33,7 @@ Gyradii are rarely public; these were filled from documented relations (see `gyr
 - Fatih (drillship): kxx <- estimated:kxx=0.35*beam
 - Fatih (drillship): kyy <- estimated:kyy=0.25*length_bp
 - Fatih (drillship): kzz <- estimated:kzz=0.26*length_bp
+- Thunder Horse PDQ: kxx <- estimated:kxx=0.35*beam
 - Thunder Horse PDQ: kyy <- estimated:kyy=0.25*length_bp
 - Thunder Horse PDQ: kzz <- estimated:kzz=0.26*length_bp
 - FSRU Independence: kxx <- estimated:kxx=0.35*beam

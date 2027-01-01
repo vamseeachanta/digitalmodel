@@ -10,7 +10,7 @@ helpers and back-compat adapters are provided for existing consumers.
 Standards covered:
   * API 5L / ISO 3183 line pipe — A25..X120 (PSL1 and PSL2).
   * IACS UR W11 hull structural steel — A/B/D/E, AH/DH/EH/FH 32/36/40.
-  * EN 10025-2 structural steel — S275/S355/S420.
+  * EN 10025-2 structural steel — S275/S355; S420 assumed (EN 10025-3/-4, unresolved).
 """
 from .grades import (
     MaterialGrade,

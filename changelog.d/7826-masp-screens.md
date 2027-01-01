@@ -1,0 +1,1 @@
+- Add static MASP screens for a vertical well (`well/drilling/masp.py`): influx shut-in surface pressure, mudline differential with the riser in sea water, partial and full evacuation, shoe-limited pressure, influx and annular volumes, and `masp_screen` naming the governing case (#7826).

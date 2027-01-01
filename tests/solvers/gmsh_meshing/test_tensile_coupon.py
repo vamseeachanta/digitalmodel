@@ -2,6 +2,7 @@
 
 import datetime
 import math
+from unittest.mock import Mock, call
 
 import numpy as np
 import pytest
@@ -58,6 +59,16 @@ def test_mesh_refuses_bad_size_and_geometry(bad):
         mesh_quarter_coupon(CouponGeometry(**COUPON), bad)
     with pytest.raises(TypeError):
         mesh_quarter_coupon(COUPON, 1.0)
+
+
+def test_mesh_refuses_live_session_before_any_mutation(monkeypatch):
+    gmsh = Mock()
+    gmsh.isInitialized.return_value = 1
+    monkeypatch.setattr("digitalmodel.solvers.gmsh_meshing.tensile_coupon._gmsh_module",
+                        lambda: gmsh)
+    with pytest.raises(RuntimeError, match="already initialized"):
+        mesh_quarter_coupon(CouponGeometry(**COUPON), 1.0)
+    assert gmsh.mock_calls == [call.isInitialized()]
 
 
 def test_gmsh_quad_mesh_covers_the_outline():

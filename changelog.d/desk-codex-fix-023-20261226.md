@@ -1,0 +1,1 @@
+- The lift screen rejects invalid limits and incomplete or reversed extrema. Lumped children require an explicit attitude. The F01 drag and F07 added-mass notes explain force direction and which checks include the children.

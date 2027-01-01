@@ -271,6 +271,24 @@ def _hidden_sequence_cell(item: object) -> bool:
     return False
 
 
+# np.str_ and np.bytes_ subclass str and bytes.
+_HIDDEN_OBJECT_CELLS = (
+    np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64,
+    str, bytes, bytearray, memoryview,
+)
+
+
+def _check_array_inputs(values: object) -> None:
+    """NumPy can discard units and masks even during dtype inference."""
+    if hasattr(values, "units"):
+        raise TypeError("convert quantities to the required units first")
+    if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
+        raise TypeError("masked entry")
+    if isinstance(values, (list, tuple)):
+        for item in values:
+            _check_array_inputs(item)
+
+
 def finite_values(name: str, values: object) -> np.ndarray:
     """Return a float array whose entries are all finite; negatives are allowed.
 
@@ -297,25 +315,39 @@ def finite_values(name: str, values: object) -> np.ndarray:
     refused, as are bytes and text dtypes. An object array is checked for
     ``np.timedelta64`` and ``np.datetime64`` cells as well, because
     ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes
-    ``numbers.Real``.
+    ``numbers.Real``. A text or bytes cell (``str``, ``bytes``,
+    ``bytearray``, ``memoryview`` and their NumPy forms) of an object array
+    or Series is refused too, as a text dtype is: the float cast would
+    parse ``"1"`` as 1.0 (#8419).
     """
     try:
+        numbers = real_values(name, values)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be finite numbers") from exc
+    bad = ~np.isfinite(numbers)
+    if bad.any():
+        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
+    return numbers
+
+
+def real_values(name: str, values: object) -> np.ndarray:
+    """As finite_values, but preserve NaN and infinity for elementwise comparisons."""
+    try:
+        _check_array_inputs(values)
         if np.iscomplexobj(values):
             raise TypeError("complex input")
-        if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
-            raise TypeError("masked entry")
         array = np.asarray(values)
         if array.dtype.fields is not None:
             raise TypeError("structured (record) array")
         if array.dtype.kind == "b":
             raise TypeError("boolean array")
         # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
+        # float() parses a text or bytes cell that spells a number (#8419).
         if array.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64))
-            or np.iscomplexobj(item)
+            isinstance(item, _HIDDEN_OBJECT_CELLS) or hasattr(item, "units") or np.iscomplexobj(item)
             for item in array.flat
         ):
-            raise TypeError("array, record, boolean, time or complex element")
+            raise TypeError("array, record, boolean, time, text, bytes or complex element")
         # A list or tuple that mixes booleans or time values with numbers casts
         # to a numeric dtype, so read its elements as objects to find them.
         # Anything with its own dtype (an ndarray, a Series) already shows a
@@ -331,10 +363,6 @@ def finite_values(name: str, values: object) -> np.ndarray:
         # number), and a bytes or text dtype is not a number at all.
         if array.dtype.kind not in "iufO":
             raise TypeError(f"{array.dtype} array")
-        numbers = np.asarray(array, dtype=float)
+        return np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be finite numbers") from exc
-    bad = ~np.isfinite(numbers)
-    if bad.any():
-        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
-    return numbers
+        raise ValueError(f"{name} must be real numbers without units or missing entries") from exc

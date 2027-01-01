@@ -7,12 +7,14 @@ Data flow::
     DiffractionSpec (spec.yml)
       -> OrcaWaveBackend.generate_single()  [existing, WRK-059]
       -> OrcaWaveRunner.prepare()           [generates files, copies mesh, validates]
-      -> OrcaWaveRunner.execute()           [invokes orcawave.exe or dry-run]
+      -> OrcaWaveRunner.execute()           [API, batch driver or dry-run]
       -> RunResult                          [status, paths, logs, duration]
 
 Modular file decision
 ---------------------
-OrcaWave batch mode requires a single ``.yml`` input file.  The runner always
+The default API path uses Diffraction.Calculate(). A subprocess driver
+must calculate the supplied model and write a fresh sibling .owr file.
+Opening a model alone does not establish a result. The runner always
 generates this single file for solver consumption via
 ``OrcaWaveBackend.generate_single()``.  When ``RunConfig.generate_modular`` is
 True (the default), modular section files are *also* generated alongside via
@@ -53,6 +55,7 @@ import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
 from digitalmodel.ansys.runner import license_failure_excerpt
+from digitalmodel.common.validate import finite, finite_values
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     hz_to_rad_per_s,
     radians_to_degrees,
@@ -462,13 +465,24 @@ class OrcaWaveRunner:
                        mesh paths). Optional.
 
         Returns a RunResult with status PREPARING (ready for execute).
+
+        ``output_dir`` is resolved to an absolute path here, once, so the
+        launch packet, the solver argv and the subprocess cwd name the same
+        files (#7262 follow-up): a relative deck path in argv would otherwise
+        be opened again relative to ``cwd=output_dir``.
         """
         output_dir = self._config.output_dir or Path("output")
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
+        output_dir = output_dir.resolve()
 
+        self._body_count = len(spec.get_bodies())
         spec_name = self._derive_spec_name(spec)
-        spec_dir = Path(spec_path).parent if spec_path else None
+        spec_dir = Path(spec_path).parent if spec_path is not None else None
+        if spec_path is not None and spec._source_path is None:
+            # A caller may supply an in-memory model alongside its source file.
+            spec = spec.model_copy()
+            spec._source_path = Path(spec_path).resolve()
 
         # Retain water depth from the spec for the post-Calculate() adapter.
         self._water_depth = self._spec_water_depth(spec)
@@ -480,26 +494,26 @@ class OrcaWaveRunner:
             water_depth=self._water_depth,
         )
 
-        # Package meshes first (copy ready formats, convert others via
-        # MeshPipeline) so the generated input references the packaged
-        # solver-ready filenames (#606).
-        spec_to_generate = spec
         if self._config.copy_mesh_files:
             spec_to_generate, mesh_files, quality_warnings = package_spec_meshes(
-                spec,
-                output_dir,
-                spec_dir=spec_dir,
-                solver="orcawave",
-                quality_gates=self._config.quality_gates,
+                spec, output_dir, spec_dir=spec_dir,
+                solver="orcawave", quality_gates=self._config.quality_gates,
             )
             self._result.mesh_files = mesh_files
             self._result.quality_warnings = quality_warnings
+        else:
+            # The runnable deck names basenames relative to its own directory.
+            # DF2 must read those files even for absolute source references.
+            spec_to_generate = spec.model_copy(deep=True)
+            for body in spec_to_generate.get_bodies():
+                geometry = body.vessel.geometry
+                if geometry.buoyancy_relative_tolerance is not None:
+                    geometry.mesh_file = str(output_dir / Path(geometry.mesh_file).name)
 
-        # Generate single input file (required for solver)
         input_file, modular_files = self._generate_input_files(
             spec_to_generate, output_dir
         )
-        self._result.input_file = input_file
+        self._result.input_file = input_file.resolve()
         self._result.preflight_reports = [
             dict(report) for report in self._backend.preflight_reports
         ]
@@ -545,6 +559,13 @@ class OrcaWaveRunner:
                 "set use_api=False to run it",
             )
 
+        if api and self._body_count > 1:
+            self._result.status = RunStatus.FAILED
+            self._result.error_message = "OrcFxAPI result extraction supports only a single body"
+            self._result.failure_kind = "solver_error"
+            self._mark_validation_skipped(self._result.error_message)
+            return self._result
+
         # Try OrcFxAPI Python binding first
         if api:
             return self._execute_via_api(start)
@@ -571,6 +592,10 @@ class OrcaWaveRunner:
                 return self._refuse_launch(start, str(exc))
             self._result.launch_packet = observed.to_dict()
 
+        # A GUI launch can exit successfully without calculating. Batch
+        # drivers must leave a new, nonempty results file beside the deck.
+        results_file = self._result.input_file.with_suffix(".owr")
+        previous = results_file.stat() if results_file.is_file() else None
         self._result.status = RunStatus.RUNNING
         return_code, stdout, stderr = self._invoke_solver(
             executable=exe,
@@ -589,12 +614,19 @@ class OrcaWaveRunner:
         # #7050: a licence denial is its own failure kind and outranks the
         # exit code, so a denial reported with exit code 0 still fails closed.
         licence_error = self._detect_licence_failure(stdout, stderr)
-        if licence_error is None and return_code == 0:
+        current = results_file.stat() if results_file.is_file() else None
+        fresh = current is not None and current.st_size > 0 and (
+            previous is None or current.st_mtime_ns != previous.st_mtime_ns
+            or current.st_ino != previous.st_ino
+        )
+        if licence_error is None and return_code == 0 and fresh:
+            self._result.owr_path = results_file
             self._result.status = RunStatus.COMPLETED
         else:
             self._result.status = RunStatus.FAILED
             self._result.error_message = (
-                licence_error or stderr or f"Exit code {return_code}"
+                licence_error or ("No fresh .owr results. Use OrcFxAPI Calculate or a batch driver."
+                                  if return_code == 0 else stderr or f"Exit code {return_code}")
             )
             self._result.failure_kind = (
                 "license" if licence_error else "solver_error"
@@ -613,7 +645,8 @@ class OrcaWaveRunner:
 
         Call after prepare(). Digests the staged input file and mesh files,
         the detected executable and the exact subprocess argv. Raises
-        RuntimeError before prepare() or when no executable is found.
+        RuntimeError before prepare() or when no executable is found, and
+        ValueError when the detected executable cannot be resolved.
         """
         if self._result is None or self._result.input_file is None:
             raise RuntimeError("prepare() must be called before launch_packet()")
@@ -653,11 +686,8 @@ class OrcaWaveRunner:
             return False
 
     def _execute_via_api(self, start: float) -> RunResult:
-        """Execute diffraction analysis using OrcFxAPI Python binding.
-
-        Loads the generated .yml input file into OrcFxAPI.Diffraction,
-        runs Calculate(), and saves results.
-        """
+        """Run a prepared single body from a finite monotonic start time in seconds."""
+        start = finite("start", start)
         import OrcFxAPI
 
         self._result.status = RunStatus.RUNNING
@@ -687,10 +717,6 @@ class OrcaWaveRunner:
             self._result.status = RunStatus.COMPLETED
             self._result.return_code = 0
             self._result.duration_seconds = elapsed
-            self._result.stdout = (
-                f"OrcFxAPI: Calculated {len(diffraction.frequencies)} "
-                f"frequencies x {len(diffraction.headings)} headings"
-            )
             # #611: expose real result paths instead of overloading log_file.
             # log_file stays None here (no subprocess log on the API path).
             self._result.owr_path = results_file
@@ -706,6 +732,11 @@ class OrcaWaveRunner:
                 data_file=data_file,
             )
             self._result.diffraction_results = results
+            grid = results.raos.surge
+            self._result.stdout = (
+                f"OrcFxAPI: Calculated {grid.frequencies.count} "
+                f"frequencies x {grid.headings.count} headings"
+            )
             self._run_validation(results, output_dir)
 
         except Exception as e:
@@ -797,25 +828,22 @@ class OrcaWaveRunner:
         owr_path: Path,
         data_file: Path,
     ) -> DiffractionResults:
-        """Build a :class:`DiffractionResults` from a live OrcFxAPI object.
+        """Read the live result, reloading unavailable arrays from the saved file.
 
-        Load-bearing assumption (unverified on this license-free host; tracked
-        on ``licensed-win-1`` / #610): result attributes are populated after
-        ``Calculate()`` without ``LoadResults()``. If the live attributes are
-        empty or raise, this method falls back to ``d.LoadResults(.owr)`` and
-        re-reads — acceptable because OrcFxAPI is already present on the success
-        path.
-
-        Attribute conventions mirror ``solver/report_extractors.py``:
-        ``frequencies`` are Hz (descending), ``addedMass`` / ``damping`` are
-        ``(nfreq, 6, 6)``, ``displacementRAOs`` are ``(nheading, nfreq, 6)``
-        complex (rad/m for rotations).
+        Both source paths must be Path objects naming files. The builder
+        checks the same single-body layout for live and reloaded arrays.
+        Missing, null or empty live arrays trigger one reload from the saved
+        .owr path.
         """
+        for name, path in (("owr_path", owr_path), ("data_file", data_file)):
+            if not isinstance(path, Path) or not path.name.strip() or "\0" in str(path):
+                raise ValueError(f"{name} must be a file path")
         try:
             self._read_live_attrs(diffraction)
         except (AttributeError, IndexError, TypeError, ValueError):
             # Live attributes missing/empty: reload from the just-saved .owr.
             diffraction.LoadResults(str(Path(owr_path).resolve()))
+            self._read_live_attrs(diffraction)
 
         return self._build_results_from_object(
             diffraction, source_files=[str(owr_path), str(data_file)]
@@ -823,36 +851,61 @@ class OrcaWaveRunner:
 
     @staticmethod
     def _read_live_attrs(diffraction: Any) -> None:
-        """Probe the load-bearing result attributes, raising if unavailable.
-
-        Raises one of (AttributeError/IndexError/TypeError/ValueError) when an
-        attribute is missing or empty, which triggers the .owr fallback.
-        """
-        freqs = np.asarray(diffraction.frequencies, dtype=float)
-        np.asarray(diffraction.headings, dtype=float)
-        am = np.asarray(diffraction.addedMass, dtype=float)
-        np.asarray(diffraction.damping, dtype=float)
-        np.asarray(diffraction.displacementRAOs)
-        if freqs.size == 0 or am.size == 0:
-            raise ValueError("Live OrcFxAPI result arrays are empty")
+        """Probe an OrcFxAPI object for nonempty arrays before validation."""
+        for name in ("frequencies", "headings", "addedMass", "damping", "displacementRAOs"):
+            values = getattr(diffraction, name)
+            if values is None or np.size(values) == 0:
+                raise ValueError(f"Live OrcFxAPI {name} is empty")
 
     def _build_results_from_object(
         self, diffraction: Any, source_files: list[str]
     ) -> DiffractionResults:
-        """Translate populated OrcFxAPI result arrays into DiffractionResults."""
+        """Read single-body OrcFxAPI arrays and a list of source filenames.
+
+        The C_GetDiffractionOutput layout uses nonempty vectors of positive
+        frequencies (Hz) and headings (degrees), two (nfreq, 6, 6) matrices
+        and (nheading, nfreq, 6) displacement RAOs. All values must be finite
+        and real except that RAOs may be complex NumPy phasors. The arrays
+        carry no version marker. A specific solver release is not established.
+        """
+        if not isinstance(source_files, list) or any(
+            not isinstance(name, str) or not name.strip() or "\0" in name
+            for name in source_files
+        ):
+            raise ValueError("source_files must be a list of nonempty filenames")
         vessel_name = self._result.spec_name or "OrcaWave_Vessel"
         water_depth = require_water_depth(self._water_depth)
         created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        # Frequencies (Hz, descending) -> rad/s ascending.
-        freq_hz = np.asarray(diffraction.frequencies, dtype=float)
+        freq_hz = finite_values("frequencies", diffraction.frequencies)
+        headings = finite_values("headings", diffraction.headings)
+        if freq_hz.ndim != 1 or not freq_hz.size or (freq_hz <= 0).any():
+            raise ValueError("frequencies must be a nonempty vector of positive Hz")
+        if headings.ndim != 1 or not headings.size:
+            raise ValueError("headings must be a nonempty vector")
+        n_freq, n_head = freq_hz.size, headings.size
+
+        added_mass = finite_values("addedMass", diffraction.addedMass)
+        damping = finite_values("damping", diffraction.damping)
+        raw_raos = diffraction.displacementRAOs
+        if isinstance(raw_raos, np.ndarray) and np.iscomplexobj(raw_raos):
+            finite_values("displacementRAOs.real", raw_raos.real)
+            finite_values("displacementRAOs.imag", raw_raos.imag)
+        else:
+            raw_raos = finite_values("displacementRAOs", raw_raos)
+
+        # Check before indexing. Sorting by frequency can silently drop extra rows.
+        for name, array, expected in (
+            ("addedMass", added_mass, (n_freq, 6, 6)),
+            ("damping", damping, (n_freq, 6, 6)),
+            ("displacementRAOs", raw_raos, (n_head, n_freq, 6)),
+        ):
+            if array.shape != expected:
+                raise ValueError(f"{name} expected shape {expected}, got {array.shape}")
+
         freq_rad_s = np.asarray(hz_to_rad_per_s(freq_hz), dtype=float)
         sort_idx = np.argsort(freq_rad_s)
         freq_rad_s = freq_rad_s[sort_idx]
-        headings = np.asarray(diffraction.headings, dtype=float)
-
-        n_freq = freq_rad_s.size
-        n_head = headings.size
 
         freq_data = FrequencyData(
             values=freq_rad_s.copy(),
@@ -869,14 +922,13 @@ class OrcaWaveRunner:
         )
 
         # Displacement RAOs: (nheading, nfreq, 6) complex -> (nfreq, nheading, 6)
-        raw_raos = np.asarray(diffraction.displacementRAOs)
         raw_raos = np.transpose(raw_raos, (1, 0, 2))[sort_idx, :, :]
         rotation_dofs = {DOF.ROLL, DOF.PITCH, DOF.YAW}
 
         rao_components: dict[str, RAOComponent] = {}
         for i, dof in enumerate(DOF):
             mag = np.abs(raw_raos[:, :, i])
-            phase = np.angle(raw_raos[:, :, i], deg=True)
+            phase = -np.angle(raw_raos[:, :, i], deg=True)
             if dof in rotation_dofs:
                 # OrcFxAPI rotation RAOs are rad/m; schema expects deg/m.
                 mag = np.asarray(radians_to_degrees(mag), dtype=float)
@@ -910,12 +962,8 @@ class OrcaWaveRunner:
         # The factor is uniform across all three coupling blocks: tonne->kg is
         # a mass conversion and the length exponent is identical on both sides.
         # kg/s and N.s/m are the same dimension, so damping takes it too.
-        added_mass_raw = tonnes_to_kg(
-            np.asarray(diffraction.addedMass, dtype=float)[sort_idx]
-        )
-        damping_raw = tonnes_to_kg(
-            np.asarray(diffraction.damping, dtype=float)[sort_idx]
-        )
+        added_mass_raw = tonnes_to_kg(added_mass[sort_idx])
+        damping_raw = tonnes_to_kg(damping[sort_idx])
         # A 6x6 matrix has THREE dimensionally distinct blocks, not two. The
         # linear-angular coupling block (rows 0-2 x cols 3-5 and its mirror) is
         # 18 of the 36 cells and carries its own dimension. Omitting it made
@@ -982,7 +1030,7 @@ class OrcaWaveRunner:
     def _extract_hydrostatics(
         diffraction: Any, vessel_name: str
     ) -> HydrostaticResults | None:
-        """Best-effort hydrostatics extraction; None if unavailable."""
+        """Reject nonfinite measurements when hydrostatics are available."""
         try:
             hs = diffraction.hydrostaticResults[0]
             # OrcaWave WebHelp, Data: Model, Units and Results: Hydrostatics
@@ -992,7 +1040,7 @@ class OrcaWaveRunner:
             # entire matrix by 1000; metre and radian factors stay unchanged.
             # Multiply out of place to preserve the native result array.
             restoring = np.asarray(hs["restoringMatrix"], dtype=float) * 1000.0
-            return HydrostaticResults(
+            hydro = HydrostaticResults(
                 vessel_name=vessel_name,
                 displacement_volume=float(hs["volume"]),
                 mass=tonnes_to_kg(float(hs["mass"])),
@@ -1005,6 +1053,11 @@ class OrcaWaveRunner:
             )
         except Exception:  # noqa: BLE001 - hydrostatics are optional
             return None
+        for value in (hydro.displacement_volume, hydro.mass, hydro.centre_of_gravity,
+                      hydro.centre_of_buoyancy, hydro.waterplane_area, hydro.stiffness_matrix):
+            if not np.isfinite(value).all():
+                raise ValueError("Nonfinite OrcaWave hydrostatics")
+        return hydro
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:
@@ -1040,8 +1093,10 @@ class OrcaWaveRunner:
         4. shutil.which("orcawave")
         """
         if self._config.executable_path is not None:
+            # Resolve the file exists() checked (against the process cwd), so
+            # the packet and the launch from cwd=output_dir name the same file.
             if self._config.executable_path.exists():
-                return self._config.executable_path
+                return self._config.executable_path.resolve()
             return None
 
         env_path = os.environ.get("ORCAWAVE_PATH")

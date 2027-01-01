@@ -1,0 +1,1 @@
+- Tp-by-direction tables (DPD by 30-degree MWD sector) for the eight NDBC wave scatter rows that hold MWD (part of #7313).

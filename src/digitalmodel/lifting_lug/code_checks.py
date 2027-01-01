@@ -93,8 +93,8 @@ class Padeye:
             if self.cheek_radius_mm is None:
                 raise ValueError("cheek_plate_radius_mm is required with cheek plates")
             _positive(self.cheek_radius_mm, "cheek_plate_radius_mm")
-            if self.cheek_radius_mm > self.outer_radius_mm:
-                raise ValueError("cheek_plate_radius_mm must not exceed outer_radius_mm")
+            if not self.hole_diameter_mm / 2 < self.cheek_radius_mm <= self.outer_radius_mm:
+                raise ValueError("cheek_plate_radius_mm must exceed hole radius and fit the padeye")
         if self.pin_diameter_mm > self.hole_diameter_mm:
             raise ValueError("pin_diameter_mm must not exceed hole_diameter_mm")
         if 2.0 * self.effective_radius_mm <= self.hole_diameter_mm:

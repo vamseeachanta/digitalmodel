@@ -527,7 +527,10 @@ def test_array_validators_refuse_booleans(check, values):
     np.ma.array([1.0, 2.0], mask=[False, True]),
     np.ma.masked,
     [1.0, np.ma.masked],
-], ids=["masked-entry", "masked-constant", "masked-constant-in-list"])
+    [np.ma.array([0.0, 0.0]), np.ma.array([1.0, 2.0], mask=[False, True])],
+    (np.ma.array([1.0, 2.0], mask=[True, False]),),
+], ids=["masked-entry", "masked-constant", "masked-constant-in-list",
+        "masked-row-in-list", "masked-row-in-tuple"])
 @pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
 def test_array_validators_refuse_a_masked_entry(check, values):
     # The mask hides a valid-looking 2.0; reading it would treat missing data as real.
@@ -541,6 +544,12 @@ def test_array_validators_accept_a_masked_array_without_masked_entries(check, ma
     result = check("x", np.ma.array([1.0, 2.0], mask=mask))
     assert type(result) is np.ndarray
     np.testing.assert_array_equal(result, [1.0, 2.0])
+
+
+@_ARRAY_VALIDATORS
+def test_array_validators_accept_unmasked_rows(check):
+    rows = [np.ma.array([0.0, 0.0]), np.ma.array([1.0, 2.0], mask=[False, False])]
+    np.testing.assert_array_equal(check("x", rows), [[0.0, 0.0], [1.0, 2.0]])
 
 
 @_ARRAY_VALIDATORS
@@ -669,3 +678,39 @@ def test_array_validators_check_a_float_series_without_a_per_cell_loop(check):
 def test_array_validators_still_refuse_bad_series(check, values):
     with pytest.raises(ValueError, match="x must be"):
         check("x", values)
+
+
+# Issue #8419: an object array or Series cast its text and bytes cells with
+# float(), so "1" passed as 1.0 while a str dtype or a list of text was refused.
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize("values", [
+    pd.Series(["1"] * 4),
+    np.array(["1", "2"], dtype=object),
+    np.array([1.0, "2"], dtype=object),
+    np.array([b"1.5"], dtype=object),
+    np.array([1.0, bytearray(b"2")], dtype=object),
+    np.array([np.str_("3"), 4.0], dtype=object),
+    np.array([np.bytes_(b"5")], dtype=object),
+    pd.Series([1.0, "2"]),
+    pd.Series(["1", "2"], dtype="string"),
+    pd.DataFrame({"a": [1.0, 2.0], "b": ["3", "4"]})["b"],
+    np.array([["1", 2.0], [3.0, 4.0]], dtype=object),
+    np.array([" nan "], dtype=object),
+], ids=["text-series", "text-object", "mixed-object", "bytes-object", "bytearray-last",
+        "np-str-first", "np-bytes", "mixed-series", "string-dtype", "frame-text-col",
+        "2d-first-cell", "nan-text"])
+def test_array_validators_refuse_text_and_bytes_cells(check, values):
+    with pytest.raises(ValueError, match="x must be finite numbers"):
+        check("x", values)
+
+
+@_ARRAY_VALIDATORS
+@pytest.mark.parametrize(("values", "expected"), [
+    (np.array([1, 2.5, np.int32(3)], dtype=object), [1.0, 2.5, 3.0]),
+    (pd.Series([Decimal("0.1"), Fraction(1, 4)]), [0.1, 0.25]),
+    (np.array([np.uint8(0)], dtype=object), [0.0]),
+], ids=["numeric-object", "decimal-fraction-series", "single-uint8"])
+def test_array_validators_still_accept_numeric_object_cells(check, values, expected):
+    result = check("x", values)
+    assert type(result) is np.ndarray and result.dtype == np.float64
+    np.testing.assert_array_equal(result, expected)

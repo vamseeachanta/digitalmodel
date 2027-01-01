@@ -41,6 +41,9 @@ def test_router_returns_explicit_blockers_and_readable_report(tmp_path):
     assert text.index("Screening verdict") < text.index("Revision history")
     assert text.index("Revision history") < text.index("Inspection sufficiency")
     assert all(check["reason"] in text for check in result["checks"])
+    assert "API 579-2/ASME FFS-2 (2009)" in text
+    assert "Project assumption" in text
+    assert "API 579-1/ASME FFS-1 (2016), Part 9: partial safety factors" not in text
     assert "COMPLETE_FOR_REVIEW" in text and "NOT_EVALUATED" in text
     assert "Intake completeness only" in text
 
@@ -145,3 +148,17 @@ def test_report_metadata_is_available_without_persistence():
     assert "report_html" not in result
     assert "NOT_EVALUATED" in cfg["part9_report"]["report_html"]
     assert "written_path" not in cfg["part9_report"]
+
+
+@pytest.mark.parametrize("value", [None, False, 0, "", float("nan"), []])
+def test_router_rejects_non_mapping_configuration(value):
+    with pytest.raises(ValueError, match="cfg"):
+        router(value)
+
+
+@pytest.mark.parametrize("value", [True, float("nan")])
+def test_report_directory_must_be_a_path(value):
+    cfg = config()
+    cfg["part9_report"]["output_dir"] = value
+    with pytest.raises(ValueError, match="output_dir"):
+        router(cfg)

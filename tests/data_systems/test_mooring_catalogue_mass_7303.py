@@ -5,8 +5,8 @@
 Expected masses are the catalogue values the bridge reads, not router defaults:
 - chain R4 studless 76 mm: 0.0199 x 76^2 = 114.9424 kg/m (data/mooring_chain,
   Orcina OrcaFlex help "Chain", studless); the router default is 0.0219 d^2;
-- wire and polyester: the MoorPy seed rows (``rope_properties``), each
-  ``mass_in_air_kg_per_m``.
+- MoorPy 1fb29f8, MoorProps_default.yaml lines 85-99, mass_d2 times d^2:
+  wire 5293 x 0.032^2 = 5.420032 kg/m, polyester 679 x 0.076^2 = 3.921904 kg/m.
 Polyester keeps the router's free-flooding displacement diameter,
 sqrt(4 m / (pi rho_f)) with rho_f = 1.38 te/m^3, now from the catalogue mass.
 """
@@ -46,15 +46,39 @@ def test_chain_line_type_uses_the_catalogue_studless_mass():
     assert leg[0]["mass_note"]["status"].startswith("OrcaFlex model uses the catalogue mass")
 
 
-@pytest.mark.parametrize("material, diameter", [("wire", 32.0), ("polyester", 76.0)])
-def test_rope_line_type_uses_the_catalogue_mass(material, diameter):
+@pytest.mark.parametrize("material, diameter, expected_kg_m", [
+    ("wire", 32.0, 5.420032),
+    ("polyester", 76.0, 3.921904),
+])
+def test_rope_line_type_uses_the_catalogue_mass(material, diameter, expected_kg_m):
     seg = rope.rope_segment(material, diameter, length_m=1400.0)
     catalogue_te_m = seg["properties"]["mass_in_air_kg_per_m"] / 1000.0
     props = _by_prefix(_line_types([seg]), "wire" if material == "wire" else "polyester")
     assert props["MassPerUnitLength"] == pytest.approx(catalogue_te_m)
+    assert props["MassPerUnitLength"] == pytest.approx(expected_kg_m / 1000.0)
     if material == "polyester":
+        assert POLYESTER_DEFAULTS["fibre_density_te_m3"] == pytest.approx(1.38)
         od = math.sqrt(4 * catalogue_te_m / POLYESTER_DEFAULTS["fibre_density_te_m3"] / math.pi)
         assert props["OD"] == pytest.approx(od)
+
+
+def test_composite_bridge_retains_construction_and_mass_sources():
+    leg = [rope.chain_segment("R4", 76.0, "studless", length_m=150.0),
+           rope.rope_segment("wire", 32.0, length_m=1200.0)]
+    case = rope.composite_spread_case(leg, water_depth_m=300.0, **LAYOUT)
+    chain, wire = rope.to_orcaflex(case).mooring.lines[0].segments
+    assert chain.chain_construction == "studless"
+    assert "OrcaFlex help: Chain" in chain.property_basis
+    assert "MoorProps_default.yaml" in wire.property_basis
+    assert chain.mass_per_length == pytest.approx(0.1149424)
+    assert wire.mass_per_length == pytest.approx(0.005420032)
+
+
+@pytest.mark.parametrize("mass", [True, math.inf])
+def test_cited_mass_must_be_a_finite_number(mass):
+    with pytest.raises(ValueError, match="mass_per_length"):
+        MooringSegment(type="chain", diameter=0.076, length=100.0, grade="R4",
+                       mass_per_length=mass, property_basis="synthetic test input")
 
 
 def test_chain_mass_override_needs_its_basis():

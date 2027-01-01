@@ -1,0 +1,17 @@
+[
+  {
+    "change": "Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Finding F3 now states the module's regime bounds (subcritical below 2 × 10⁵, supercritical above 3.5 × 10⁶): the worked example at Re = 5 × 10⁵ lies between them, not in the module's supercritical range. It cites Pasam et al. (2023) for the smooth-cylinder transition near 4 × 10⁵ and marks the regime as assumed. The checks now cover every published Reynolds number, Strouhal number and velocity. No computed value changed.",
+    "date": "2026-12-30",
+    "revision": "C"
+  }
+]

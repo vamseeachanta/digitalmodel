@@ -1,0 +1,1 @@
+- MCP pipe benchmarks (#6222) compare 97 captured cases across 14 tools and replay 96 against the Python functions. Six captured ovality cases overstate plastic collapse pressure by 4.17 %.

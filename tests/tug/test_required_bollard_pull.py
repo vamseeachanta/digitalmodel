@@ -11,7 +11,8 @@ import math
 import pytest
 
 from digitalmodel.tug.bollard_pull import WindPart, bollard_pull, required_bollard_pull
-from digitalmodel.tug.constants import REFLECTION_COEFFICIENTS
+from digitalmodel.marine_operations.towing.drift_force import Flow, drift_force
+from digitalmodel.tug.constants import AIR_DENSITY_T_M3, REFLECTION_COEFFICIENTS
 from digitalmodel.tug.towline import bridle_forces
 
 
@@ -42,7 +43,8 @@ def test_raked_barge_bollard_pull():
         gravity_m_s2=9.81,
     )
     # Compute in newtons. The wave load uses local g, the unit uses g0.
-    wind = 0.61 * 18**2 * (72 + 36 * 1.65)
+    # Air 1.222 kg/m3, DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101.
+    wind = 0.611 * 18**2 * (72 + 36 * 1.65)
     current = 512.5 * 1.3**2 * 60 * 0.8
     drift = 1025 * 9.81 * 3 * (0.67 * 2.4)**2
     tow = (wind + current + drift) / 9806.65
@@ -60,6 +62,22 @@ def test_raked_barge_bollard_pull():
     eyes = bridle_forces(result.tow_force_t, padeye_spacing_m=12, reach_m=8)
     for eye in eyes:
         assert eye.tension_t == pytest.approx(tow * 5 / 8)
+
+
+def test_air_density_matches_dnv_os_c301_b101():
+    """DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, p. 12: 1.222 kg/m3.
+
+    46 CFR 174.055(b) gives k = 0.0623 kgf s2/m4; 2 x 0.0623 x 9.80665 = 1.2219.
+    """
+    assert AIR_DENSITY_T_M3 == 0.001222
+    assert 2 * 0.0623 * 9.80665 / 1000 == pytest.approx(AIR_DENSITY_T_M3, abs=1e-7)
+
+
+def test_drift_force_default_air_density_follows_the_module():
+    wind = Flow((10.0, 0.0), area_m2=100.0, drag_coefficient=1.0)
+    still = Flow((0.0, 0.0), area_m2=0.0, drag_coefficient=0.0)
+    # 0.5 x 1.222 x 10^2 x 100 x 1 = 6110 N.
+    assert drift_force(current=still, wind=wind).wind_n[0] == pytest.approx(6110)
 
 
 def _wave_only(**overrides):
@@ -87,11 +105,11 @@ def test_wave_only_and_calm_water():
 def test_local_gravity_changes_drift_but_not_the_force_unit():
     result = _wave_only(gravity_m_s2=9.7, wind_parts=[WindPart(100, 1, 1)],
                         wind_speed_m_s=10, current_speed_m_s=2, tug_efficiency=0.8)
-    # 6100 N wind, 20500 N current, 1025 kg times local g drift.
-    assert result.wind_t == pytest.approx(6100 / 9806.65)
+    # 6110 N wind, 20500 N current, 1025 kg times local g drift.
+    assert result.wind_t == pytest.approx(6110 / 9806.65)
     assert result.current_t == pytest.approx(20500 / 9806.65)
     assert result.wave_drift_t == pytest.approx(9942.5 / 9806.65)
-    assert result.required_bp_t == pytest.approx(36542.5 / (9806.65 * 0.8))
+    assert result.required_bp_t == pytest.approx(36552.5 / (9806.65 * 0.8))
 
 
 @pytest.mark.parametrize(

@@ -78,9 +78,10 @@
     },
     {
       "citation": {
+        "clause": "S11.3.1.1",
         "clause_title": "not established from the opened catalogue metadata",
         "edition": "Rev.10, December 2020",
-        "implementation_edition": "Rev.7, 2010; edition equivalence not established",
+        "implementation_edition": "Rev.10, December 2020",
         "number": "IACS UR S11",
         "publisher": "IACS",
         "title": "Longitudinal Strength Standard"
@@ -88,7 +89,7 @@
       "key": "permissible_stress",
       "label": "not established",
       "name": "Permissible hull-girder bending stress",
-      "reason": "Numerical reproduction is not authorized by the opened publication terms. The catalogue edition differs from the implementation basis.",
+      "reason": "Numerical reproduction is not authorized by the opened publication terms. Material-factor applicability is not established.",
       "required_evidence": "Applicable edition and clause title, reproduction permission and material-factor applicability.",
       "source": "iacs_catalogue",
       "units": "MPa"
@@ -562,7 +563,7 @@
   "max_shear_t": -2487.5,
   "n_stations": 401,
   "qualified_allowables": 0,
-  "report_revision": "3",
+  "report_revision": "4",
   "strength_disposition": "not evaluated",
   "weight_t": 10000.0,
   "x_m": [

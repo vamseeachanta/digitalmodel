@@ -229,13 +229,27 @@ def test_an_edition_label_cannot_qualify_methods(inspection, edition):
     assert all(c["status"] == "NOT_EVALUATED" for c in result["checks"])
 
 
+def test_partial_factors_are_a_proposal_outside_2016_level_2():
+    check = assess_inspection({})["checks"][1]
+    assert check["standard"] == "Project assumption"
+    assert "removed" in check["reason"] and "2016 Level 2" in check["reason"]
+    assert "assumed" in check["source_required"]
+
+
+def test_part9_examples_come_from_the_example_manual():
+    check = assess_inspection({})["checks"][-1]
+    assert (check["standard"], check["edition"]) == ("API 579-2/ASME FFS-2", "2009")
+    assert "9.1–9.10" in check["source_required"]
+    assert "compatibility" in check["reason"] and "not established" in check["reason"]
+
+
 def test_annex_references_use_the_edition_of_the_lettered_annexes(inspection):
     result = assess_inspection(inspection)
     editions = {check["id"]: check["edition"] for check in result["checks"]}
     assert editions == {
-        "fad": "2016", "partial_safety_factors": "2016", "annex_c_k": "2007",
+        "fad": "2016", "partial_safety_factors": "not established", "annex_c_k": "2007",
         "annex_d_reference_stress": "2007", "annex_e_residual": "2007",
-        "growth": "2016", "published_example": "2016",
+        "growth": "2016", "published_example": "2009",
     }
     inspection["standard_edition"] = "2007"
     result = assess_inspection(inspection)
@@ -345,3 +359,22 @@ def test_future_inspection_rejection_is_stable_before_the_inspection_date(inspec
     second = assess_inspection(inspection, as_of=date(2026, 10, 23))
     assert first["measurement_sufficiency"]["status"] == "INSUFFICIENT_DATA"
     assert first == second
+
+
+@pytest.mark.parametrize("position,depth,field", [
+    ("external_surface", 8.2, "flaw.sizing_uncertainty_mm"),
+    ("embedded", 4.1, "flaw.ligament_mm"),
+])
+def test_decimal_wall_contact(inspection, position, depth, field):
+    # Hand check in mm: 8.2 + 0.1 = 4.1 + 4.1 + 0.1 = 8.300. No wall remains.
+    inspection["geometry"]["thickness_mm"] = 8.3
+    inspection["flaw"].update(position=position, depth_mm=depth, sizing_uncertainty_mm=0.1)
+    if position == "embedded":
+        inspection["flaw"]["ligament_mm"] = 4.1
+    result = assess_inspection(inspection)
+    assert result["verdict"] == "NOT_EVALUATED"
+    assert result["measurement_sufficiency"]["status"] == "INSUFFICIENT_DATA"
+    assert [item["field"] for item in result["measurement_sufficiency"]["issues"]] == [field]
+    # A 0.001 mm ligament remains when the uncertainty is reduced to 0.099 mm.
+    inspection["flaw"]["sizing_uncertainty_mm"] = 0.099
+    assert assess_inspection(inspection)["measurement_sufficiency"]["issues"] == []

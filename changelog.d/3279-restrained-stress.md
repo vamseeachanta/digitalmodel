@@ -1,0 +1,1 @@
+- Asset integrity (#3279 A86) now refuses unsupported loads in the four legacy restrained stress helpers. Minimum wall sizing uses the calculated wall to select the pressure equation and rejects impossible pipe dimensions.

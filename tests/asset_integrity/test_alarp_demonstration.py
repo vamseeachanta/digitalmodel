@@ -100,6 +100,13 @@ def test_risk_from_likelihood_consequence_negative_rejected():
         risk_from_likelihood_consequence(-1.0, 0.5)
 
 
+def test_risk_from_likelihood_consequence_overflow_rejected():
+    # 1e200 * 1e200 overflows a float; an infinite risk must not reach
+    # classify_risk as an ordinary number (module report safety_case, F1).
+    with pytest.raises(ValueError, match="finite"):
+        risk_from_likelihood_consequence(1e200, 1e200)
+
+
 # --------------------------------------------------------------------------- #
 # Gross-disproportion cost-benefit check
 # --------------------------------------------------------------------------- #
@@ -141,3 +148,15 @@ def test_gdf_zero_benefit_infinite_ratio_rules_out():
 def test_gdf_must_be_at_least_one():
     with pytest.raises(ValueError):
         gross_disproportion_check(cost=1.0, benefit=1.0, gdf=0.5)
+
+
+def test_irpa_is_a_probability():
+    # At most one death per individual. Scenario frequency is a separate quantity.
+    assert classify_risk(1).region is ALARPRegion.INTOLERABLE
+    with pytest.raises(ValueError, match="risk"):
+        classify_risk(1.2)
+
+
+def test_malformed_threshold_record():
+    with pytest.raises(ValueError, match="thresholds"):
+        classify_risk(1e-5, False)

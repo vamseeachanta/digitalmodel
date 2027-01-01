@@ -1,0 +1,1 @@
+- Add dry-gas well flowing bottom-hole pressure by the average temperature and z method and by two-step Cullender-Smith (`production_engineering/gas_well_bhp.py`), pinned to three workbook golden cases (#7836).

@@ -39,9 +39,9 @@ Table 1. Layers in the package and the existing modules they reuse.
 | Wake loss (Gaussian; Jensen) | 5.6%; 6.8% | not published separately | 40 turbines on a 7 D grid |
 | Total losses | 13.9% | 15.5% | Non-wake losses 8.8% (assumed split) |
 | Net capacity factor | 46.4% | 49.0% | |
-| Monopile | 9.1 m diameter, 102.000 mm wall, 2,036 t | IEA design: 10 m, 41.058 to 55.341 mm wall, 1,318 t | Strength under E-3 (gust) governs; f1 0.173 Hz |
-| Capital cost | 4,447 USD/kW | 5,411 USD/kW | 29% of the workflow total is bottom-up |
-| LCOE (FCR 6.76% real, OpEx 135 USD/kW-yr) | 107 USD/MWh | 117 USD/MWh | |
+| Monopile | 9.3 m diameter, 102.000 mm wall, 2,102 t | IEA design: 10 m, 41.058 to 55.341 mm wall, 1,318 t | Strength under E-3 (gust) governs with annular section modulus. f1 0.176 Hz |
+| Capital cost | 4,466 USD/kW | 5,411 USD/kW | 29% of the workflow total is bottom-up |
+| LCOE (FCR 6.76% real, OpEx 135 USD/kW-yr) | 108 USD/MWh | 117 USD/MWh | |
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.
 
@@ -67,17 +67,17 @@ python examples/wind_energy/multiyear_resource.py multiyear.json checks.json
 | Hub height mean wind speed | 9.34 m/s | 9.51 m/s | 8.44 to 10.36 m/s |
 | Gaussian wake loss | 5.58% | 5.27% | |
 | Net capacity factor | 46.4% | 47.8% | mean 47.5%, std 4.0 points, 42.0% to 53.4% |
-| LCOE (FCR) | 107.3 USD/MWh | 104.1 USD/MWh | mean 105.3, std 8.6, 93.2 to 118.4 USD/MWh |
+| LCOE (FCR) | 107.6 USD/MWh | 104.4 USD/MWh | mean 105.6, std 8.6, 93.5 to 118.8 USD/MWh |
 
 Table 3. Reference case on the single year and on the multi-year record;
 stored results `examples/wind_energy/fixed_bottom_multiyear_results.json`.
 
 | Case (multi-year basis) | Hub mean (m/s) | Net CF | LCOE (USD/MWh) |
 |---|---|---|---|
-| Base: shear exponent 0.10, anemometer 3.8 m | 9.51 | 47.8% | 104.1 |
-| Shear exponent 0.14 | 11.01 | 53.2% | 94.6 |
-| Anemometer height 5.0 m | 9.25 | 46.3% | 107.5 |
-| Only the 9 years with at least 90% of hours (mean of years) | | 49.9% | 100.2 |
+| Base: shear exponent 0.10, anemometer 3.8 m | 9.51 | 47.8% | 104.4 |
+| Shear exponent 0.14 | 11.01 | 53.2% | 94.8 |
+| Anemometer height 5.0 m | 9.25 | 46.3% | 107.8 |
+| Only the 9 years with at least 90% of hours (mean of years) | | 49.9% | 100.5 |
 
 Table 4. Sensitivities of the multi-year basis
 (`examples/wind_energy/fixed_bottom_multiyear_checks.json`).
@@ -126,7 +126,7 @@ The `quantities` basis changes these items and keeps every other input:
 - Offshore substation installation: the heavy lift vessel and one feeder, with
   the steps of ORBIT `OffshoreSubstationInstallation`.
 - Scour protection placement: rock mass per pile from the pile diameter (ORBIT
-  `ScourProtectionDesign`; 3,938 t at 9.1 m), two piles per trip. The rock
+  `ScourProtectionDesign`; 4,113 t at 9.3 m), two piles per trip. The rock
   itself stays in the 25 USD/kW allowance.
 - Crews ashore: hours of the port, landfall and onshore cable crews at the
   employer cost of construction labour (BLS, December 2023). Crew sizes and
@@ -142,12 +142,12 @@ as the other ORBIT rates in the case.
 
 | Quantity | reference | quantities |
 |---|---|---|
-| Share of capital cost built from quantities | 28.9% | 31.6% |
+| Share of capital cost built from quantities | 29.2% | 31.8% |
 | Offshore substation | 243.0 USD/kW (allowance) | 468.0 USD/kW (138.8 from quantities) |
 | Installation | 295.9 USD/kW (vessels only) | 406.5 USD/kW |
-| Capital cost | 4,447 USD/kW | 4,860 USD/kW |
-| LCOE (fixed charge rate) | 107.3 USD/MWh | 114.1 USD/MWh |
-| LCOE (discounted cross-check) | 103.4 USD/MWh | 109.9 USD/MWh |
+| Capital cost | 4,466 USD/kW | 4,879 USD/kW |
+| LCOE (fixed charge rate) | 107.6 USD/MWh | 114.5 USD/MWh |
+| LCOE (discounted cross-check) | 103.7 USD/MWh | 110.2 USD/MWh |
 
 Table 5. Reference and quantities cost bases, 2023 USD. Energy and foundation
 quantities are the same in both.

@@ -1,0 +1,1 @@
+- technical_safety: `summarise_unity_checks` reports the governing member or joint, any ties, and every item over the UC limit (default 1.0, UC equal to the limit within it) from solver-neutral damaged-state unity checks, and refuses an empty set, repeated ids and non-finite or negative UCs (#3840 item 4).

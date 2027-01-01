@@ -6,8 +6,7 @@ dive can start (or must be aborted) is the sea state at the splash zone: in the
 wave-affected upper water column the LARS / Tether Management System experiences
 snatch loads and the ROV experiences excessive excursion. Operators therefore
 publish a *limiting significant wave height* ``Hs_limit`` for launch and recovery
-(IMCA R 004 / IMCA R 015 LARS operability practice; consistent with the workability
-concept used throughout DNV-RP / API 17H intervention planning).
+based on qualified vessel, equipment and operating procedure evidence.
 
 This module provides the deterministic, public-standard core of that check on the
 bounding parameter the standards and operability tables are written in:
@@ -113,8 +112,13 @@ def seastate_operability(
     Raises
     ------
     ValueError
-        On negative ``hs``, non-positive ``hs_limit``, or ``alpha`` outside (0, 1].
+        On a non-finite input (an infinite ``hs_limit`` made every sea state
+        operable, #7988 F1), negative ``hs``, non-positive ``hs_limit``, or
+        ``alpha`` outside (0, 1].
     """
+    hs = _v.finite("hs", hs)
+    hs_limit = _v.finite("hs_limit", hs_limit)
+    alpha = _v.finite("alpha", alpha)
     if hs < 0.0:
         raise ValueError(f"hs must be >= 0, got {hs!r}")
     if hs_limit <= 0.0:
@@ -186,9 +190,8 @@ def scatter_operability(
         On non-positive ``hs_limit``, ``alpha`` outside (0, 1], an empty diagram,
         a negative ``hs`` or ``probability``, or a zero total probability.
     """
-    _v.non_negative("hs_limit", hs_limit)
-    for _i, _cell in enumerate(scatter_diagram):
-        _v.non_negative(f"scatter_diagram[{_i}].hs", _cell["hs"])
+    hs_limit = _v.non_negative("hs_limit", hs_limit)
+    alpha = _v.finite("alpha", alpha)
     if hs_limit <= 0.0:
         raise ValueError(f"hs_limit must be > 0, got {hs_limit!r}")
     if not (0.0 < alpha <= 1.0):
@@ -202,16 +205,15 @@ def scatter_operability(
     n_operable = 0
     n_total = 0
 
-    for cell in scatter_diagram:
-        hs = cell["hs"]
+    for i, cell in enumerate(scatter_diagram):
+        hs = _v.non_negative(f"scatter_diagram[{i}].hs", cell["hs"])
         prob = cell["probability"]
-        if hs < 0.0:
-            raise ValueError(f"scatter hs must be >= 0, got {hs!r}")
+        prob = _v.finite("scatter probability", prob)  # #7988 F2: NaN or inf gave a NaN percentage
         if prob < 0.0:
             raise ValueError(f"scatter probability must be >= 0, got {prob!r}")
         n_total += 1
         total_weight += prob
-        if hs <= hs_oplim:
+        if within_limit(hs, hs_oplim):  # same tie rule as seastate_operability (#7988 F3)
             operable_weight += prob
             n_operable += 1
 
@@ -269,8 +271,8 @@ def rao_based_operability(
     engine (#1358) to reconstruct vessel motion from a phased ``WaveForecast`` and
     the vessel ``rao``, evaluates the **vertical velocity at the ROV splash-zone /
     A-frame deployment point** (rigid-body lever arm), and compares its significant
-    amplitude to the rated velocity limit (snatch-load avoidance at the splash
-    zone; IMCA R 004 / R 015). Additive to and independent of the Hs screens.
+    amplitude to a caller-supplied limit. Require qualified evidence for that
+    limit. Snatch-load avoidance is not established by a velocity check alone.
 
     Parameters
     ----------
@@ -287,7 +289,16 @@ def rao_based_operability(
         Weather-forecast allowance (0 < alpha <= 1, default 1.0), applied as
         ``v_oplim = alpha * velocity_limit`` (same semantics as the Hs path).
     dt:
-        Reconstruction time step [s].
+        Requested grid step [s], finite and positive. Require at least two
+        intervals and four per shortest period after rounding the interval
+        count. Integrate over the full horizon independently of this grid.
+
+    Require a nonempty forecast with finite real origin, positive horizon,
+    finite end time, two reference coordinates and three offset coordinates.
+    Frequencies and amplitudes are nonnegative, phases and headings finite.
+    Depth is positive and finite in metres, or ``None`` or ``+inf`` for deep
+    water. The provider must return finite complex transfer coefficients.
+    Boolean, masked, time, complex and text values are invalid for real inputs.
 
     Returns
     -------
@@ -296,25 +307,81 @@ def rao_based_operability(
     Raises
     ------
     ValueError
-        On non-positive ``velocity_limit`` or ``alpha`` outside (0, 1].
+        On non-positive ``velocity_limit``, ``alpha`` outside (0, 1], or a
+        time step that does not resolve the highest component frequency.
     """
-    if velocity_limit <= 0.0:
-        raise ValueError(f"velocity_limit must be > 0, got {velocity_limit!r}")
-    if not (0.0 < alpha <= 1.0):
-        raise ValueError(f"alpha must be in (0, 1], got {alpha!r}")
+    import math
 
     import numpy as np
     from digitalmodel.motion_forecast import (
-        reconstruct_motion,
-        time_derivative,
-        vertical_motion_at,
+        WaveComponent, WaveForecast, reconstruct_motion, vertical_motion_at,
     )
 
-    motion = reconstruct_motion(forecast, rao, dt=dt)
-    z = vertical_motion_at(motion, deployment_offset)
-    v = time_derivative(motion.t, z)                 # signed vertical velocity
-    v_significant = 2.0 * float(np.std(v))
-    v_oplim = alpha * velocity_limit
+    velocity_limit = _v.positive("velocity_limit", velocity_limit)
+    alpha = _v.in_range("alpha", alpha, 0.0, 1.0, low_inclusive=False)
+    dt = _v.positive("dt", dt)
+    if not callable(getattr(rao, "H", None)):
+        raise TypeError("rao must provide H(dof, omega, heading)")
+    required = ("components", "horizon", "origin_time", "phase_reference_location", "water_depth")
+    if not all(hasattr(forecast, field) for field in required):
+        raise TypeError("forecast must provide the WaveForecast fields")
+    offset = _v.finite_values("deployment_offset", deployment_offset)
+    reference = _v.finite_values("phase_reference_location", forecast.phase_reference_location)
+    if offset.shape != (3,) or reference.shape != (2,):
+        raise ValueError("expected three deployment coordinates and two reference coordinates")
+    horizon = _v.positive("forecast horizon", forecast.horizon)
+    origin = _v.finite("origin_time", forecast.origin_time)
+    _v.finite("end time", origin + horizon)
+    depth = forecast.water_depth
+    if depth is not None:
+        depth = _v.real("water_depth", depth)
+        depth = None if depth == math.inf else _v.positive("water_depth", depth)
+    components = []
+    for c in forecast.components:
+        if not all(hasattr(c, field) for field in ("omega", "amplitude", "phase", "heading")):
+            raise TypeError("forecast components must provide the WaveComponent fields")
+        omega = _v.non_negative("component omega", c.omega)
+        amplitude = _v.non_negative("component amplitude", c.amplitude)
+        phase = _v.finite("component phase", c.phase)
+        heading = _v.finite("component heading", c.heading)
+        # Shift the time origin so small quadrature steps survive a large epoch.
+        phase += math.remainder(_v.finite("origin phase", omega * origin), math.tau)
+        components.append(WaveComponent(omega, amplitude, phase, heading))
+    if not components:
+        raise ValueError("forecast has no wave components")
+    omega_max = max(c.omega for c in components)
+    intervals = round(_v.finite("interval count", horizon / dt))
+    step = horizon / max(1, intervals)
+    if omega_max * step > math.pi / 2:
+        raise ValueError(
+            f"time step {step!r} s does not resolve omega {omega_max!r} rad/s; "
+            f"need step <= pi / (2 * omega) = {math.pi / (2 * omega_max)!r} s"
+        )
+
+    if intervals < 2:
+        raise ValueError("dt must resolve at least two intervals over the forecast")
+
+    class VelocityRAO:
+        def H(self, dof, omega, heading):
+            # Differentiate exp(i omega t) before summing the harmonics.
+            return 1j * omega * rao.H(dof, omega, heading)
+
+    # Over a quarter-period panel the fastest term in v² spans at most pi
+    # radians. Eight-point Gauss-Legendre integrates polynomials through
+    # degree 15. Weight the summed velocity before centring to retain beats
+    # and the nonzero mean over partial cycles.
+    panels = max(1, math.ceil(omega_max * horizon / (math.pi / 2)))
+    nodes, weights = np.polynomial.legendre.leggauss(8)
+    times = (np.arange(panels)[:, None] + (nodes + 1) / 2) * (horizon / panels)
+    waves = WaveForecast(components, horizon, phase_reference_location=tuple(reference),
+                         water_depth=depth)
+    rates = reconstruct_motion(waves, VelocityRAO(), t_grid=times.ravel(),
+                               dofs=("heave", "pitch", "roll"))
+    velocity = vertical_motion_at(rates, tuple(offset)).reshape(times.shape)
+    mean = np.average(velocity.mean(axis=0), weights=weights)
+    variance = np.average(((velocity - mean)**2).mean(axis=0), weights=weights)
+    v_significant = _v.finite("significant velocity", 2 * math.sqrt(variance))
+    v_oplim = _v.positive("operational velocity limit", alpha * velocity_limit)
     return RaoOperabilityResult(
         v_significant=v_significant,
         v_oplim=v_oplim,

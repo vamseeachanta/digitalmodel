@@ -1,0 +1,1 @@
+- Riser flexible-joint and stress-joint moment profile: shooting solve with a linear joint and the pseudo-static plus dynamic split for a non-linear joint (`riser/flex_joint_profile.py`, #7829).

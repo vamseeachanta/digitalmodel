@@ -1,0 +1,1 @@
+- `pile_load_displacement.head_displacement_at_load` stops its bisection on a relative bracket width only, so a small head load on a compressible pile with the tip almost at rest is established; on the #8324 case 3,769.9 kN gives 0.227460 m against the closed form 0.227463 m.

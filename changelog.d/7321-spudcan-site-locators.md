@@ -1,0 +1,1 @@
+- Record the Hossain et al. (2019) Site 3 field outcome (no punch-through, final embedment 1.0-1.6 m) and the Site 2 and Site 3 table and page locators in the spudcan penetration catalogue (#7321); the loader refuses a reversed observed penetration range.

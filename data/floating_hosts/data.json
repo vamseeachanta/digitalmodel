@@ -10,7 +10,7 @@
   },
   "conventions": {
     "null": "not established; never assumed zero",
-    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; values were not re-read from the source in this slice",
+    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; the source revision and locator of each held value of the Wikipedia rows are in reread.json",
     "loa_m": "length overall; for the semi-submersible row, the hull length the source gives",
     "draft_m": "operating draft as the source gives it",
     "estimates": "radii of gyration and centres of gravity in data/vessels are estimates and are not carried here"
@@ -37,7 +37,7 @@
       "principal_dimensions": {
         "loa_m": 292.2,
         "beam_m": 45.5,
-        "depth_m": 27.94,
+        "depth_m": null,
         "draft_m": null,
         "displacement_t": 193000.0
       },
@@ -49,6 +49,7 @@
         "terra_nova_fpso-1"
       ],
       "gaps": [
+        "depth_m",
         "draft_m",
         "fairlead_positions",
         "hang_off_positions",
@@ -205,7 +206,7 @@
       "host_type": "semi-submersible",
       "principal_dimensions": {
         "loa_m": 136.0,
-        "beam_m": null,
+        "beam_m": 112.0,
         "depth_m": null,
         "draft_m": 30.0,
         "displacement_t": 130000.0
@@ -218,7 +219,6 @@
         "thunder_horse_pdq-1"
       ],
       "gaps": [
-        "beam_m",
         "depth_m",
         "fairlead_positions",
         "hang_off_positions",

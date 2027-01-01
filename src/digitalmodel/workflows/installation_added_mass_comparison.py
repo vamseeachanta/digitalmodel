@@ -9,8 +9,39 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.workflows.installation_response_metrics import tension_event_metrics
 from digitalmodel.workflows.installation_added_mass_evidence import pinned_json, read_cases, reverify
+
+
+NOT_EVALUATED = 'not evaluated'
+
+
+def _number(value):
+    """The finite real value in ``value``, or None for a missing, boolean, text or nonfinite one."""
+    try:
+        return validate.finite('value', value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _cell(value, spec='.6g'):
+    """Display text: nonblank text as given, an integer in full, a finite real to ``spec``.
+
+    None, NaN, infinity, booleans (Python or NumPy), blank text and any other type read
+    'not evaluated'; they never show as nan, True, None or an empty cell.
+    """
+    if isinstance(value, str):
+        return value if value.strip() else NOT_EVALUATED
+    if isinstance(value, (int, np.integer)) and not isinstance(value, bool):
+        return str(int(value))
+    number = _number(value)
+    return NOT_EVALUATED if number is None else format(number, spec)
+
+
+def _quantity(value, unit, spec='.6g'):
+    text = _cell(value, spec)
+    return text if text == NOT_EVALUATED else f'{text} {unit}'
 
 
 def validate_coverage(bracket, identities):
@@ -142,7 +173,7 @@ def _rankings(cases):
             candidates = [dict(case_id=c['id'], source_case_index=c['source_case_index'],
                 hs_m=c['settings']['hs_m'], tp_s=c['settings']['tp_s'], object=r['object'], position=r['position'],
                 channel=r['channel'], value=r['metrics'][key]) for c in cases if c['factor']==factor
-                for r in c['channels'] if r['metrics'].get(key) is not None]
+                for r in c['channels'] if _number(r['metrics'].get(key)) is not None]
             select = min if key.startswith('minimum_') else max
             winner = select(candidates,key=lambda r:r['value']) if candidates else None
             if winner and 'peak_kN' in key:
@@ -162,10 +193,10 @@ def _findings(result):
     for row in result['rankings']:
         value=row['governing']
         if row['metric']=='maximum_tension_kN' and value:
-            paragraphs.append(f"Factor {row['factor']:g}: the largest retained tensile demand is {value['value']:.6g} kN at {value['object']} {value['position']}, {value['case_id']} (Hs {value['hs_m']:g} m, Tp {value['tp_s']:g} s). This is a demand comparison; no capacity acceptance is established.")
+            paragraphs.append(f"Factor {_cell(row['factor'])}: the largest retained tensile demand is {_quantity(value['value'], 'kN')} at {_cell(value['object'])} {_cell(value['position'])}, {_cell(value['case_id'])} (Hs {_quantity(value['hs_m'], 'm')}, Tp {_quantity(value['tp_s'], 's')}). This is a demand comparison; no capacity acceptance is established.")
         if row['metric']=='duration_filtered_uncensored_peak_kN' and value:
             event=value['event']
-            paragraphs.append(f"Factor {row['factor']:g}: the filtered 2 s post-exit peak is {value['value']:.6g} kN at {value['object']} {value['position']}, {value['case_id']}. The initiating event lasts {event['duration_s']:.9g} s and is classified {event['classification']}; duration resolution limited: {event['duration_resolution_limited']}. This is not evidence of a physical snap load.")
+            paragraphs.append(f"Factor {_cell(row['factor'])}: the filtered 2 s post-exit peak is {_quantity(value['value'], 'kN')} at {_cell(value['object'])} {_cell(value['position'])}, {_cell(value['case_id'])}. The initiating event lasts {_quantity(event['duration_s'], 's', '.9g')} and is classified {event['classification']}; duration resolution limited: {event['duration_resolution_limited']}. This is not evidence of a physical snap load.")
     return '<p>'+'</p><p>'.join(escape(text) for text in paragraphs)+'</p>'
 
 
@@ -186,18 +217,18 @@ def _summary_rows(rankings):
     for row in rankings:
         point=row['governing']
         if point is None:
-            rows.append([row['factor'],row['metric'],row['treatment'],'n/a',
-                         'No qualifying event','n/a','n/a','n/a','n/a','No post-exit peak'])
+            rows.append([row['factor'],row['metric'],row['treatment'],None,'No governing case',
+                         None,None,None,None,'No post-exit peak' if 'peak' in row['metric'] else 'No recorded value'])
             continue
         if point.get('interpretation'):
             rows.append([row['factor'],row['metric'],row['treatment'],point['value'],
-                         'No governing case','n/a','n/a','n/a','n/a',point['interpretation']])
+                         'No governing case',None,None,None,None,point['interpretation']])
             continue
         event=point.get('event')
         note=''
         if event:
             censored=any(event[k] for k in ('left_censored','right_censored','retension_window_censored'))
-            note=f"{event['classification']}; duration {event['duration_s']:.9g} s; resolution limited: {event['duration_resolution_limited']}; censored: {censored}; peak floored: {event['peak_floored']}"
+            note=f"{event['classification']}; duration {_quantity(event['duration_s'], 's', '.9g')}; resolution limited: {event['duration_resolution_limited']}; censored: {censored}; peak floored: {event['peak_floored']}"
         rows.append([row['factor'],row['metric'],row['treatment'],point['value'],point['case_id'],
                      point['hs_m'],point['tp_s'],point['object'],point['position'],note])
     return rows
@@ -206,7 +237,7 @@ def _summary_rows(rankings):
 def render_html(result):
     def table(headers, rows, caption):
         content = '<table><tr>'+''.join('<th>'+escape(h)+'</th>' for h in headers)+'</tr>'
-        content += ''.join('<tr>'+''.join('<td>'+escape(f'{v:.6g}' if isinstance(v,float) else str(v) if v is not None else 'Not available')+'</td>' for v in row)+'</tr>' for row in rows)
+        content += ''.join('<tr>'+''.join('<td>'+escape(_cell(v))+'</td>' for v in row)+'</tr>' for row in rows)
         return content+'</table><p>'+escape(caption)+'</p>'
     summary=_summary_rows(result['rankings'])
     body='<h1>Vertical added-mass diagnostic comparison</h1><p>Technical review; engineering acceptance NOT EVALUATED.</p>'
@@ -220,7 +251,7 @@ def render_html(result):
     body+='<h2>4 Validation and limitations</h2><ul>'+''.join('<li>'+escape(s)+'</li>' for s in result['limitations'])+'</ul>'
     body+='<h3>Solver warnings</h3><ul>'+''.join('<li>'+escape(r['id']+': '+w)+'</li>' for r in result['cases'] for w in r['warnings'])+'</ul>'
     body+='<h2>5 Results</h2>'+table(['Factor (1)','Metric','Treatment','Value (kN, s or m as identified)','Case ID','Hs (m)','Tp (s)','Component','Location','Event qualification'],summary,'Table 3. Governing observed response per factor. Post-exit maxima are not evidence of resolved snap loading. Only the explicitly duration-filtered rows apply the duration and censoring filter.')
-    body+='<h2>Appendix A Detailed component results</h2>'+table(['Composite case','Factor (1)','Component','Location','Metric','Value (kN, s or m as identified)','Absolute delta (same units)'],_detail_rows(result['comparisons']),'Table A-1. Same-channel comparisons. Not available indicates absent post-exit evidence, not zero.')
+    body+='<h2>Appendix A Detailed component results</h2>'+table(['Composite case','Factor (1)','Component','Location','Metric','Value (kN, s or m as identified)','Absolute delta (same units)'],_detail_rows(result['comparisons']),'Table A-1. Same-channel comparisons. Not evaluated indicates absent post-exit evidence or a missing value, not zero.')
     body+='<p>Event censoring counts, resolution flags, extraction windows and source digests are retained in <a href="comparison.json">comparison.json</a>.</p>'
     return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Added-mass comparison</title><style>body{font:14px Arial;margin:32px;color:#213547}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #bbc;padding:5px;vertical-align:top}th{background:#eef2f6}</style>'+body+'</html>'
 

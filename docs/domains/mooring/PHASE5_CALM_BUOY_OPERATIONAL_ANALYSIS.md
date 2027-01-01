@@ -312,7 +312,7 @@ When design basis is released, Project 2 will be expanded to include:
 
 ### Code Architecture
 
-**Module:** `src/digitalmodel/mooring/calm_buoy/html_report_generator.py`
+**Module:** formerly `src/digitalmodel/mooring/calm_buoy/html_report_generator.py`; no longer held in the repository
 
 **Key Classes:**
 - `CALMBuoyReportGenerator` — Main report orchestration

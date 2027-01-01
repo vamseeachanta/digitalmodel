@@ -580,7 +580,7 @@ Cross-platform:        ✅ Windows, Linux, macOS
 
 For questions about the CLI testing framework:
 1. Check the [complete documentation](CLI_TESTING_FRAMEWORK_COMPLETE.md)
-2. Review test examples in `tests/cli/`
+2. Review test examples in `tests/specialized/cli/`
 3. Check `conftest.py` for available fixtures
 4. Review this roadmap for planned enhancements
 

@@ -518,3 +518,112 @@ class TestMultipleDysfunctions:
         df = _make_df(10)
         result = det.detect(df)
         assert isinstance(result, list)
+
+
+@pytest.mark.parametrize("column", ["wob", "rpm", "rop", "time_s"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "50", ""])
+def test_washout_rejects_invalid_samples(column, bad):
+    df = _make_df(12)
+    df[column] = df[column].astype(object)
+    df.loc[0, column] = bad
+    with pytest.raises((ValueError, TypeError), match=column):
+        _detector()._detect_washout(df)
+
+
+def test_washout_at_ratio_limit_is_not_an_event():
+    df = _make_df(12)
+    df.loc[6:, "rop"] = 65.0  # 65 / 50 = 1.30
+    assert _detector()._detect_washout(df) == []
+
+
+@pytest.mark.parametrize("column", ["rop", "wob", "rpm", "time_s"])
+@pytest.mark.parametrize("missing", [math.nan, None, pd.NA, math.inf, -math.inf, True, "50", ""])
+def test_incomplete_washout_data_preserves_kick(column, missing):
+    df = _make_df(120)
+    df[column] = df[column].astype(object)
+    df.loc[10, column] = missing
+    df.loc[60:, "rop"] = 80.0  # 80 / 50 = 1.60 > 1.30
+    df.loc[80:, "flow_out"] = 660.0  # (660 - 600) / 600 = 10% > 5%
+    with pytest.warns(RuntimeWarning, match=column):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 60.0),
+        (DysfunctionType.KICK, 80.0)
+    ]
+
+
+def test_missing_sample_does_not_hide_washout_or_shift_baseline():
+    df = _make_df(120)
+    df.loc[10, "rop"] = math.nan
+    df.loc[60:, "rop"] = 80
+    with pytest.warns(RuntimeWarning, match="rop"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 60.0)
+    ]
+
+
+def test_insufficient_washout_baseline_warns_and_keeps_independent_kick():
+    df = _make_df(120)
+    df.loc[4:59, "rop"] = math.inf
+    df.loc[60:, "rop"] = 80
+    df.loc[80:, "flow_out"] = 660
+    with pytest.warns(RuntimeWarning, match="washout not evaluated"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.KICK, 80.0)
+    ]
+
+
+def test_washout_uses_five_complete_initial_rows_and_first_valid_event_time():
+    df = _make_df(12)
+    df.loc[0, "rpm"] = math.nan
+    df.loc[6:, "rop"] = 80
+    df.loc[6, "time_s"] = math.nan
+    with pytest.warns(RuntimeWarning, match="rpm.*time_s"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 7.0)
+    ]
+
+
+@pytest.mark.parametrize("column", ["rop", "wob", "rpm", "torque"])
+@pytest.mark.parametrize("bad", [math.inf, math.nan, None, True, "50", ""])
+def test_bit_balling_uses_complete_baseline_rows_without_moving_onset(column, bad):
+    df = _make_df(120)
+    df[column] = df[column].astype(object)
+    df.loc[10, column] = bad
+    df.loc[60:, ["rop", "torque"]] = [20.0, 9000.0]
+    df.loc[80:, "flow_out"] = 660
+    # Teale specific energy, same bit area. Convert ft/h to ft/min.
+    ratio = (20 + 120 * math.pi * 100 * 9000 / 20) / (20 + 120 * math.pi * 100 * 5000 / 50)
+    assert ratio == pytest.approx(4.49998, abs=1e-5)
+    with pytest.warns(RuntimeWarning, match=column):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.BIT_BALLING, 60.0),
+        (DysfunctionType.KICK, 80.0),
+    ]
+
+
+def test_bit_balling_keeps_its_own_window_and_excludes_whole_incomplete_row():
+    df = _make_df(120)
+    df.loc[0, ["rop", "wob"]] = [math.nan, 200.0]
+    df.loc[6:, ["rop", "torque"]] = [20.0, 9000.0]
+    df.loc[6, "time_s"] = math.nan
+    with pytest.warns(RuntimeWarning, match="bit balling uses complete rows"):
+        events = _detector(bit_balling_baseline_s=6).detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.BIT_BALLING, 7.0)
+    ]
+
+
+def test_unusable_bit_balling_baseline_warns_without_losing_kick():
+    df = _make_df(120)
+    df.loc[:59, "rop"] = math.nan
+    df.loc[80:, "flow_out"] = 660
+    with pytest.warns(RuntimeWarning, match="bit balling not evaluated"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.KICK, 80.0)
+    ]

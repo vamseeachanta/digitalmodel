@@ -24,6 +24,12 @@ class StressLine:
     peak: np.ndarray
 
 
+def _measurements(values):
+    if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat):
+        raise ValueError("Boolean values are not measurements")
+    return np.asarray(values, dtype=float)
+
+
 def linearize(distance, stress) -> StressLine:
     """Preserve force and first moment of the piecewise linear tensor field.
 
@@ -31,8 +37,8 @@ def linearize(distance, stress) -> StressLine:
     the outer bending amplitude is 3 times the thickness average of q*stress.
     Integrate that quadratic product exactly even on a nonuniform grid.
     """
-    x = np.asarray(distance, dtype=float)
-    s = np.asarray(stress, dtype=float)
+    x = _measurements(distance)
+    s = _measurements(stress)
     if x.ndim != 1 or len(x) < 2 or not np.isfinite(x).all() or np.any(np.diff(x) <= 0):
         raise ValueError("Supply increasing finite distances spanning the wall")
     if s.shape != (len(x), 6) or not np.isfinite(s).all():
@@ -50,7 +56,7 @@ def linearize(distance, stress) -> StressLine:
 
 def equivalent(stress):
     """Return von Mises and Tresca (principal spread) for each tensor."""
-    s = np.asarray(stress, dtype=float)
+    s = _measurements(stress)
     if s.shape[-1:] != (6,) or not np.isfinite(s).all():
         raise ValueError("Expected finite stress tensors with six components")
     principal = np.linalg.eigvalsh(s[..., [[0, 3, 5], [3, 1, 4], [5, 4, 2]]])
@@ -74,7 +80,7 @@ def elastic_checks(
     normals. Combine primary and secondary tensors at matching faces before
     taking invariants. Peak stresses are excluded.
     """
-    if not all(np.isfinite(v) and v > 0 for v in (allowable, s_ps)):
+    if not all(np.isfinite(v) and v > 0 for v in _measurements((allowable, s_ps))):
         raise ValueError("S and S_PS must be finite and positive")
 
     def faces(line):

@@ -4,6 +4,11 @@ The audit reads ``tests/fixtures/test_vectors`` only and prints a JSON summary. 
 checks what each record declares. It does not open a source or run a formula, so a
 record with complete metadata is not thereby verified.
 
+The literature_targets count includes all enabled literature records for
+comparison with earlier audits. Use numerical_targets for #161. It also
+requires unique IDs, traceable references, units, numerical answers and
+tolerances.
+
 Usage:
     python scripts/validation/audit_test_vector_coverage.py [--root DIR]
 
@@ -14,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -26,6 +32,13 @@ DOMAIN_TARGET = 10
 PRIORITY_DOMAINS = (
     "cathodic_protection", "hydrodynamics", "mooring_risers", "structural",
     "viv_pipeline_subsea",
+)
+# Apply the five-case floor to every other study, including the disciplines
+# previously grouped under drilling, mooring_risers and viv_pipeline_subsea.
+OTHER_DOMAINS = (
+    "asset_integrity", "diffraction", "drilling", "drilling_riser", "fatigue",
+    "geotechnical", "marine", "metocean_diffraction", "naval_architecture",
+    "pipelines", "production", "propeller", "subsea_risers", "thermal",
 )
 # Inventories of sources and constants, not collections of vectors.
 INVENTORIES = {"document_intelligence/high-value-sources.yaml", "shared_parameters.yaml"}
@@ -53,6 +66,58 @@ def missing_metadata(record: dict, source: dict) -> list[str]:
     return [name for name, present in checks.items() if not present]
 
 
+def _finite(value: Any) -> bool:
+    return type(value) is int or (isinstance(value, float) and math.isfinite(value))
+
+
+def _numeric(value: Any) -> bool:
+    return _finite(value) or (
+        isinstance(value, list) and bool(value) and all(_finite(x) for x in value)
+    )
+
+
+def _numerical_case(record: dict, source: dict) -> bool:
+    """Additional checks after the record passes missing_metadata."""
+    references = (record.get("source"), record.get("source_url"), source.get("source_url"))
+    if not any(isinstance(ref, str) and ref.strip() for ref in references):
+        return False
+    locators = ("printed_page", "pdf_page", "source_table", "source_section")
+    if not any(str(record.get(key) or "").strip() for key in locators):
+        return False
+    for field in ("input", "output"):
+        values, units = record[field + "s"], record[field + "_units"]
+        if not isinstance(values, dict) or not isinstance(units, dict):
+            return False
+        if values.keys() != units.keys() or not all(
+            isinstance(unit, str) and unit.strip() for unit in units.values()
+        ):
+            return False
+    # Inputs can also name a curve, material, or another worked example.
+    inputs = record["inputs"].values()
+    if not any(map(_numeric, inputs)) or not all(
+        _numeric(x) or (isinstance(x, str) and x.strip()) for x in inputs
+    ):
+        return False
+    outputs = record["outputs"]
+    if not all(_numeric(x) for x in outputs.values()):
+        return False
+    # Some cases specify absolute limits for zero outputs alongside a
+    # relative tolerance for the remaining quantities.
+    relative = record.get("tolerance")
+    if relative is not None and (
+        record.get("tolerance_kind") != "relative" or not _finite(relative) or relative < 0
+    ):
+        return False
+    absolute = record.get("absolute_tolerance")
+    if absolute is None:
+        return relative is not None
+    if not isinstance(absolute, dict):
+        return _finite(absolute) and absolute >= 0
+    return (absolute.keys() <= outputs.keys()
+            and (relative is not None or absolute.keys() == outputs.keys())
+            and all(_finite(x) and x >= 0 for x in absolute.values()))
+
+
 def _records(data: Any) -> tuple[list[Any], str | None]:
     """Return the worked examples, or say why the file does not give any."""
     if not isinstance(data, dict):
@@ -73,6 +138,7 @@ def audit(root: Path) -> dict[str, Any]:
     gaps: Counter = Counter()
     source_types: Counter = Counter()
     seen: dict[str, list[str]] = defaultdict(list)
+    candidates: dict[str, str] = {}
     diagnostics: list[dict[str, str]] = []
     unreadable: list[str] = []
 
@@ -92,7 +158,8 @@ def audit(root: Path) -> dict[str, Any]:
         if problem:
             report(name, problem)
             continue
-        domain = domains[name.split("/")[0] if "/" in name else "(root)"]
+        domain_name = name.split("/")[0] if "/" in name else "(root)"
+        domain = domains[domain_name]
         source_type = str(data.get("source_type", "not declared")).lower()
         for number, record in enumerate(records, start=1):
             where = f"{name}#{number}"
@@ -102,7 +169,8 @@ def audit(root: Path) -> dict[str, Any]:
             domain["records"] += 1
             source_types[source_type] += 1
             identifier = record.get("id")
-            if isinstance(identifier, str) and identifier:
+            has_id = isinstance(identifier, str) and bool(identifier.strip())
+            if has_id:
                 seen[identifier].append(where)
             else:
                 domain["without_id"] += 1
@@ -115,13 +183,21 @@ def audit(root: Path) -> dict[str, Any]:
                     domain["literature_test_enabled"] += 1
             missing = missing_metadata(record, data)
             gaps.update(missing)
-            if not missing and identifier:
+            if not missing and has_id:
                 domain["complete_metadata"] += 1
+                if (enabled is True and source_type in LITERATURE_TYPES
+                        and _numerical_case(record, data)):
+                    candidates[identifier] = domain_name
 
     for identifier, places in sorted(seen.items()):
         if len(places) > 1:
             report(", ".join(places), f"duplicate id {identifier}")
+            candidates.pop(identifier, None)
 
+    numerical = Counter(candidates.values())
+    numerical["total"] = len(candidates)
+    targets = {"total": TOTAL_TARGET, **dict.fromkeys(PRIORITY_DOMAINS, DOMAIN_TARGET),
+               **dict.fromkeys(OTHER_DOMAINS, 5)}
     fields = ("records", "test_enabled", "literature_test_enabled", "complete_metadata",
               "without_id")
     total = {field: sum(counts[field] for counts in domains.values()) for field in fields}
@@ -138,6 +214,10 @@ def audit(root: Path) -> dict[str, Any]:
                 ("total", TOTAL_TARGET, total["literature_test_enabled"]),
                 *((name, DOMAIN_TARGET, domains[name]["literature_test_enabled"])
                   for name in PRIORITY_DOMAINS))
+        },
+        "numerical_targets": {
+            name: {"target": target, "found": numerical[name], "met": numerical[name] >= target}
+            for name, target in targets.items()
         },
         "records_by_source_type": dict(sorted(source_types.items())),
         "records_missing_metadata": dict(sorted(gaps.items())),

@@ -173,6 +173,16 @@ no descending branch. That distinction is retained in the support-depth output.
 The two sand methods can predict different peak depths and capacity losses;
 no averaging or preferred prediction is inferred from this comparison.
 
+## Stiff crust over soft clay screen
+
+`geotechnical/spudcan_clay_crust.py` (#7713) applies the strong-over-weak clay
+punching branch above to a two-layer crust over soft clay. It reports both
+general-shear factors, 6.34 (inherited) and 6.05 (weak-layer paper), and the
+spread between them. The lower peak governs the punch-through flag. The 6.34
+branch equals `penetration_curve` for the same two layers. An optional crust
+cone factor scales the measured crust strength. The ISO 19905-1:2016 and SNAME
+T&RB 5-5A stiff-over-soft methods are reported as not established.
+
 ## Evidence and known limits
 
 The pre-change spudcan baseline comprised 47 passing tests. New tests use hand

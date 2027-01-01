@@ -1,0 +1,13 @@
+{
+  "document": "IMO MEPC.1/Circ.896 (14 Dec 2021), Annex, Appendix 2, Table 1",
+  "locator": "Appendix 2, Table 1, Annex page 23 (72 angles in three blocks of 24)",
+  "source_url": "https://wwwcdn.imo.org/localresources/en/OurWork/Environment/Documents/Air%20pollution/MEPC.1-Circ.896.pdf",
+  "pdf_sha256": "bed74335af8029b1c92537f5fd643f119e3c4997e8f95032f4a51f772754f6b6",
+  "csv": "src/digitalmodel/wind_propulsion/data/imo_circ896_global_wind_matrix.csv",
+  "csv_sha256": "07d3f69a11f31b3d72d5d2157865ffa89f32cacd1b5b8c36da5bd807bf8ad218",
+  "method": "pdftotext -layout, block-wise parse of the printed strings; independent of the parse that wrote the CSV",
+  "cells_compared": 1872,
+  "differences": [],
+  "printed_sum": "0.9960",
+  "open_top_bin_all_zero": true
+}

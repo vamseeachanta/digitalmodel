@@ -14,7 +14,9 @@ narrow_band_damage : Rayleigh-based narrow-band fatigue damage.
 
 from dataclasses import dataclass
 import math
-from digitalmodel.common.inputs import require_inputs
+
+from digitalmodel.common._screening import require_finite, require_non_negative, require_positive
+from digitalmodel.common.validate import non_negative_values
 
 
 @dataclass
@@ -52,11 +54,13 @@ def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
     ValueError
         If inputs are empty or mismatched in length.
     """
-    require_inputs(  # #5364
-        freqs=(freqs, 'nonnegative'),
-        spectrum=(spectrum, 'nonnegative'),
-        n=(n, 'nonnegative'),
-    )
+    freqs = non_negative_values("freqs", freqs)
+    spectrum = non_negative_values("spectrum", spectrum)
+    if freqs.ndim != 1 or spectrum.ndim != 1:
+        raise ValueError("freqs and spectrum must be one-dimensional")
+    n = require_non_negative("n", n)
+    if not n.is_integer():
+        raise ValueError("n must be a whole number")
     if len(freqs) == 0 or len(spectrum) == 0:
         raise ValueError("freqs and spectrum must be non-empty")
     if len(freqs) != len(spectrum):
@@ -64,14 +68,18 @@ def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
     if len(freqs) < 2:
         raise ValueError("Need at least 2 points for integration")
 
+    if (freqs[1:] <= freqs[:-1]).any():
+        raise ValueError("freqs must be strictly increasing")
     total = 0.0
-    for i in range(len(freqs) - 1):
-        f0, f1 = freqs[i], freqs[i + 1]
-        s0, s1 = spectrum[i], spectrum[i + 1]
-        y0 = (f0 ** n) * s0
-        y1 = (f1 ** n) * s1
-        total += 0.5 * (y0 + y1) * (f1 - f0)
-    return total
+    try:
+        for i in range(len(freqs) - 1):
+            f0, f1 = float(freqs[i]), float(freqs[i + 1])
+            y0 = (f0 ** n) * float(spectrum[i])
+            y1 = (f1 ** n) * float(spectrum[i + 1])
+            total += 0.5 * (y0 + y1) * (f1 - f0)
+    except OverflowError as exc:
+        raise ValueError("spectral moment out of range for n") from exc
+    return require_finite("spectral moment", total)
 
 
 def zero_crossing_period(m0: float, m2: float) -> float:
@@ -94,10 +102,8 @@ def zero_crossing_period(m0: float, m2: float) -> float:
     ValueError
         If m0 <= 0 or m2 <= 0.
     """
-    if m0 <= 0:
-        raise ValueError("m0 must be positive")
-    if m2 <= 0:
-        raise ValueError("m2 must be positive")
+    m0 = require_positive("m0", m0)
+    m2 = require_positive("m2", m2)
     return math.sqrt(m0 / m2)
 
 
@@ -118,13 +124,14 @@ def bandwidth_parameter(m0: float, m2: float, m4: float) -> float:
     float
         Bandwidth parameter (0 = narrow-band, 1 = wide-band).
     """
-    require_inputs(m0=(m0, 'positive'), m2=(m2, 'positive'), m4=(m4, 'positive'))  # #5364
-    ratio = m2 ** 2 / (m0 * m4)
-    # Clamp for numerical safety
-    val = 1.0 - ratio
-    if val < 0:
-        val = 0.0
-    return math.sqrt(val)
+    m0 = require_positive("m0", m0)
+    m2 = require_positive("m2", m2)
+    m4 = require_positive("m4", m4)
+    # Cauchy-Schwarz for 1 and f² under the spectral measure.
+    ratio = (m2 / math.sqrt(m0)) / math.sqrt(m4)
+    if ratio > 1.0 and not math.isclose(ratio, 1.0, rel_tol=1e-12):
+        raise ValueError("m2 squared must not exceed m0 times m4")
+    return math.sqrt(max(0.0, 1.0 - ratio * ratio))
 
 
 def narrow_band_damage(
@@ -164,19 +171,15 @@ def narrow_band_damage(
     FatigueDamageResult
         Damage, cycle count, and RMS stress range.
     """
-    require_inputs(  # #5364
-        m0=(m0, 'nonnegative'),
-        tz_seconds=(tz_seconds, 'positive'),
-        duration_seconds=(duration_seconds, 'nonnegative'),
-        sn_m=(sn_m, 'positive'),
-    )
+    m0 = require_non_negative("m0", m0)
+    tz_seconds = require_positive("tz_seconds", tz_seconds)
+    duration_seconds = require_non_negative("duration_seconds", duration_seconds)
+    sn_m = require_positive("sn_m", sn_m)
+    sn_log_a = require_finite("sn_log_a", sn_log_a)
     if m0 <= 0:
         return FatigueDamageResult(
             damage=0.0, cycles=0.0, stress_range_rms=0.0
         )
-
-    # S-N curve intercept
-    a = 10 ** sn_log_a
 
     # RMS stress range (Rayleigh parameter)
     stress_range_rms = 2.0 * math.sqrt(2.0 * m0)
@@ -185,8 +188,13 @@ def narrow_band_damage(
     n_cycles = duration_seconds / tz_seconds
 
     # Narrow-band damage using gamma function
-    gamma_factor = math.gamma(1.0 + sn_m / 2.0)
-    damage = (n_cycles / a) * (stress_range_rms ** sn_m) * gamma_factor
+    try:
+        a = 10.0 ** sn_log_a
+        gamma_factor = math.gamma(1.0 + sn_m / 2.0)
+        damage = (n_cycles / a) * (stress_range_rms ** sn_m) * gamma_factor
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("sn_log_a or sn_m out of range for damage") from exc
+    require_finite("damage", damage)
 
     return FatigueDamageResult(
         damage=damage,

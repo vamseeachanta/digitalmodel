@@ -114,7 +114,9 @@ def resume_case(tmp_path, monkeypatch):
     sim.write_text('simulation')
     solver = {'resolved_version': '11.6c', 'resolved_lib_path': 'original.dll'}
     previous = {'model_sha256': repro.compute_hash(source), 'simulation_sha256': repro.compute_hash(sim),
-                'code': {'git_revision': 'solve-revision'}, 'solver': solver, 'solver_version': '11.6c'}
+                'code': {'git_revision': 'solve-revision'}, 'solver': solver, 'solver_version': '11.6c',
+                'run_id': 'run', 'engineering_qualified': False, 'engineering_acceptance': 'NOT EVALUATED',
+                'limitations': ['diagnostic']}
     (output / 'run.json').write_text(json.dumps(previous))
     config = {'model': 'model.yml', 'model_sha256': previous['model_sha256'],
               'solver_version': '11.6c', 'extraction': {'period': [0, 11]}, 'limitations': ['diagnostic']}
@@ -228,3 +230,36 @@ def test_solve_launches_pinned_batch_child(tmp_path, monkeypatch):
     repro._solve(tmp_path / 'input.yml', tmp_path, 'pinned.dll', 10)
     assert commands[0][1:3] == ['-m', 'digitalmodel.workflows.orcaflex_reproduce']
     assert commands[0][-1] == '--batch-child'
+
+
+@pytest.mark.parametrize('key, value', [
+    ('engineering_qualified', True), ('engineering_qualified', 0), ('engineering_qualified', None),
+    ('engineering_acceptance', 'ACCEPTED'), ('engineering_acceptance', 'not evaluated'),
+    ('limitations', ['other']), ('run_id', 'other-run'), ('run_id', None)])
+def test_resume_receipt_cannot_shadow_pinned_fields(resume_case, key, value):
+    """Contract: issue 2141, dict.update trust-boundary audit case."""
+    request, output, cfg, previous = resume_case
+    previous[key] = value
+    (output / 'run.json').write_text(json.dumps(previous))
+    before = (output / 'run.json').read_bytes()
+    with pytest.raises(ValueError, match=f'Resume receipt {key}'):
+        repro.reproduce(request, output, postprocess_only=True)
+    assert (output / 'run.json').read_bytes() == before
+
+
+@pytest.mark.parametrize('key', ['engineering_qualified', 'engineering_acceptance', 'limitations', 'run_id'])
+def test_resume_receipt_missing_pinned_field_is_refused(resume_case, key):
+    request, output, cfg, previous = resume_case
+    del previous[key]
+    (output / 'run.json').write_text(json.dumps(previous))
+    with pytest.raises(ValueError, match=f'Resume receipt {key}'):
+        repro.reproduce(request, output, postprocess_only=True)
+
+
+@pytest.mark.parametrize('content', ['[]', '"run"', 'null'])
+def test_resume_receipt_must_be_a_mapping(resume_case, content):
+    request, output, cfg, previous = resume_case
+    (output / 'run.json').write_text(content)
+    with pytest.raises(ValueError, match='Resume receipt must be a JSON object'):
+        repro.reproduce(request, output, postprocess_only=True)
+

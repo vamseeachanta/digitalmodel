@@ -57,6 +57,7 @@ def _settings(**overrides):
             "name": "synthetic box barge",
             "lbp_m": 100.0,
             "deck_edge_immersion_deg": 30.9637565,
+            "half_freeboard_immersion_deg": 16.6992442,
             "downflooding_angle_deg": 40.0,
         },
         "hydrostatics": {"table": _hydro_rows()},

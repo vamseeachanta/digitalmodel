@@ -16,6 +16,8 @@ from typing import Dict, Optional, Tuple
 
 import yaml
 
+from digitalmodel.common.validate import finite
+
 from .derived import available_governing
 
 Offset = Tuple[float, float, float]
@@ -35,6 +37,9 @@ class Criterion:
     basis: str
     poi_offset: Offset
 
+    def __post_init__(self) -> None:
+        _validate(self.key, self)
+
     @property
     def warning_factor(self) -> float:
         """caution/limit — maps the two thresholds onto _check_criterion."""
@@ -47,7 +52,7 @@ def _validate(key: str, c: Criterion) -> None:
             f"criterion {key!r}: unknown governing {c.governing!r}; "
             f"available: {', '.join(available_governing())}"
         )
-    if not (0.0 < c.caution <= c.limit):
+    if not (0.0 < finite("caution", c.caution) <= finite("limit", c.limit)):
         raise ValueError(
             f"criterion {key!r}: require 0 < caution ({c.caution}) <= limit ({c.limit})"
         )
@@ -56,26 +61,27 @@ def _validate(key: str, c: Criterion) -> None:
 
 
 def _parse(raw: Dict) -> Dict[str, Criterion]:
-    crits = raw.get("criteria")
+    crits = raw.get("criteria") if isinstance(raw, dict) else None
     if not isinstance(crits, dict) or not crits:
         raise ValueError("criteria YAML must have a non-empty 'criteria' mapping")
     out: Dict[str, Criterion] = {}
     for key, d in crits.items():
         try:
+            if not isinstance(d["poi_offset"], (list, tuple)):
+                raise ValueError("poi_offset must be a sequence of three numbers")
             c = Criterion(
                 key=key,
                 label=str(d["label"]),
                 governing=str(d["governing"]),
-                caution=float(d["caution"]),
-                limit=float(d["limit"]),
+                caution=finite("caution", d["caution"]),
+                limit=finite("limit", d["limit"]),
                 unit=str(d["unit"]),
-                alpha=float(d.get("alpha", 1.0)),
+                alpha=finite("alpha", d.get("alpha", 1.0)),
                 basis=str(d.get("basis", "")),
-                poi_offset=tuple(float(x) for x in d["poi_offset"]),
+                poi_offset=tuple(finite("poi_offset", x) for x in d["poi_offset"]),
             )
         except (KeyError, TypeError, ValueError) as e:
             raise ValueError(f"criterion {key!r}: malformed ({e})") from e
-        _validate(key, c)
         out[key] = c
     return out
 

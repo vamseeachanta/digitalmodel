@@ -8,8 +8,18 @@ in W/(m K), and convection coefficients in W/(m2 K).
 
 from dataclasses import dataclass
 from math import fsum, isfinite, log, log1p, nextafter, pi, sqrt, tanh
-from numbers import Integral, Real
-from typing import Literal, SupportsIndex
+from numbers import Integral
+from typing import Callable, Literal, SupportsIndex
+
+from digitalmodel.common import validate
+
+# Input domain (#7323 after-merge read). Every numeric input is a Python or
+# NumPy real scalar (int, float, Fraction, Decimal, a NumPy integer or float,
+# or a 0-d numeric array) that converts to a finite float, checked by
+# digitalmodel.common.validate. Booleans, NumPy booleans, masked entries, NaN,
+# infinities, None, timedelta and datetime values (np.timedelta64 included),
+# complex values and text are refused with ValueError for every input. Each
+# function then refuses a non-finite result with ValueError.
 
 
 @dataclass(frozen=True)
@@ -22,73 +32,100 @@ class ConvectionResult:
     validity: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        _finite_result("nusselt", self.nusselt)
-        _finite_result("h_w_m2k", self.h_w_m2k)
+        for name in ("nusselt", "h_w_m2k"):
+            value = _scalar(validate.real, name, getattr(self, name))
+            _finite_result(name, value, nonzero=True)
+            if value < 0:
+                raise ValueError(f"{name} is negative for these inputs, got {value!r}")
+            object.__setattr__(self, name, value)
 
 
-def _real(name: str, value: float) -> None:
-    """Refuse bool and text; NumPy integers and floats pass."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
+def _scalar(
+    check: Callable[..., float], name: str, value: object, *args: object, **kwargs: bool
+) -> float:
+    """Run a common.validate scalar check; a refused type is a ValueError too."""
+    try:
+        return check(name, value, *args, **kwargs)
+    except TypeError:
+        raise ValueError(f"{name} must be a real number, got {value!r}") from None
 
 
-def _finite_result(name: str, value: float) -> float:
-    """Refuse an overflowed result from finite inputs."""
+def _finite_result(name: str, value: float, *, nonzero: bool = False) -> float:
+    """Refuse an overflowed result, or an underflowed 0, from finite inputs."""
     if not isfinite(value):
         raise ValueError(f"{name} is not finite for these inputs, got {value!r}")
+    if nonzero and value == 0:
+        raise ValueError(f"{name} underflows to 0 for these inputs; result is not finite")
     return value
 
 
-def _positive(**values: float) -> None:
-    """Check that each physical dimension or property is finite and positive."""
-    for name, value in values.items():
-        _real(name, value)
-        if not isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive, got {value!r}")
+def _positive(**values: object) -> list[float]:
+    """Return each physical dimension or property as a finite, positive float."""
+    return [_scalar(validate.positive, name, value) for name, value in values.items()]
 
 
-def _resistances(values: tuple[float, ...]) -> None:
+def _denominator(name: str, value: float) -> float:
+    """Refuse a product of positive inputs that underflows to 0 or overflows."""
+    if value == 0 or not isfinite(value):
+        raise ValueError(f"{name} is {value!r} for these inputs; result is not finite")
+    return value
+
+
+def _resistances(values: tuple[object, ...]) -> list[float]:
     """Require at least one finite, nonnegative passive resistance."""
-    for value in values:
-        _real("resistance", value)
-    if not values or any(not isfinite(value) or value < 0 for value in values):
+    if not values:
         raise ValueError("supply at least one resistance, all finite and nonnegative")
+    try:
+        return [_scalar(validate.non_negative, "resistance", value) for value in values]
+    except ValueError as exc:
+        raise ValueError(
+            f"supply at least one resistance, all finite and nonnegative ({exc})"
+        ) from None
 
 
 def series_resistance(*resistances: float) -> float:
     """Return R = sum(R_i) for successive elements at equal heat flow (ch. 3)."""
-    _resistances(resistances)
-    return fsum(resistances)
+    values = _resistances(resistances)
+    try:
+        total = fsum(values)
+    except OverflowError:
+        raise ValueError("series resistance is not finite for these inputs") from None
+    return _finite_result("series resistance", total)
 
 
 def parallel_resistance(*resistances: float) -> float:
     """Return 1/sum(1/R_i) for paths between the same two nodes (ch. 3)."""
-    _resistances(resistances)
-    smallest = min(resistances)
+    values = _resistances(resistances)
+    smallest = min(values)
     if smallest == 0:
         return 0.0
-    return smallest / fsum(smallest / value for value in resistances)
+    return smallest / fsum(smallest / value for value in values)
 
 
 def plane_wall_resistance(thickness: float, conductivity: float, area: float) -> float:
     """Return L/(k A) for 1D conduction through a uniform wall (ch. 3)."""
-    _positive(thickness=thickness, conductivity=conductivity, area=area)
-    conductance = float(conductivity) * float(area)
-    if conductance == 0:
-        raise ValueError("conductivity x area underflows to 0; result is not finite")
-    return _finite_result("plane wall resistance", float(thickness) / conductance)
+    thickness, conductivity, area = _positive(
+        thickness=thickness, conductivity=conductivity, area=area
+    )
+    conductance = _denominator("conductivity x area", conductivity * area)
+    return _finite_result("plane wall resistance", thickness / conductance, nonzero=True)
 
 
 def cylinder_resistance(
     inner_radius: float, outer_radius: float, conductivity: float, length: float
 ) -> float:
     """Return ln(r_o/r_i)/(2 pi k L) for radial shell conduction (ch. 3)."""
-    _positive(inner_radius=inner_radius, conductivity=conductivity, length=length)
-    _real("outer_radius", outer_radius)
-    if not isfinite(outer_radius) or outer_radius <= inner_radius:
+    inner_radius, conductivity, length = _positive(
+        inner_radius=inner_radius, conductivity=conductivity, length=length
+    )
+    outer_radius = _scalar(validate.finite, "outer_radius", outer_radius)
+    if outer_radius <= inner_radius:
         raise ValueError("outer_radius must be finite and greater than inner_radius")
-    return log1p((outer_radius - inner_radius) / inner_radius) / (
-        2 * pi * conductivity * length
+    denominator = _denominator("2 pi k L", 2 * pi * conductivity * length)
+    return _finite_result(
+        "cylinder resistance",
+        log1p((outer_radius - inner_radius) / inner_radius) / denominator,
+        nonzero=True,
     )
 
 
@@ -102,15 +139,17 @@ def fin_efficiency(
     same h and fluid temperature. Treating the cross section as isothermal
     requires a transverse Biot number h A_c/(k P) below 0.1.
     """
-    _positive(
+    height, width, thickness, conductivity, h = _positive(
         height=height, width=width, thickness=thickness, conductivity=conductivity, h=h
     )
-    width, thickness = float(width), float(thickness)
-    perimeter = 2 * (width + thickness)
-    biot = float(h) * (width / perimeter) * (thickness / float(conductivity))
+    perimeter = _finite_result("fin perimeter", 2 * (width + thickness))
+    biot = h * (width / perimeter) * (thickness / conductivity)
     if biot >= 0.1:
         raise ValueError(f"transverse Biot number must be below 0.1, got {biot:g}")
-    m_height = height * sqrt(h * perimeter / (conductivity * width * thickness))
+    denominator = _denominator("k w t", conductivity * width * thickness)
+    m_height = height * sqrt(h * perimeter / denominator)
+    if not isfinite(m_height) or m_height == 0:
+        raise ValueError(f"fin parameter m H is {m_height!r} for these inputs")
     return tanh(m_height) / m_height
 
 
@@ -131,21 +170,35 @@ def fin_array_resistance(
     N is a nonnegative integral scalar. Zero gives the bare-base
     resistance, 1/(h A_b).
     """
-    if (
-        isinstance(fin_count, bool)
-        or not isinstance(fin_count, Integral)
-        or fin_count < 0
-    ):
+    try:
+        _scalar(validate.non_negative, "fin_count", fin_count)
+    except ValueError as exc:
+        raise ValueError(f"fin_count must be a nonnegative integer ({exc})") from None
+    if not isinstance(fin_count, Integral):
         raise ValueError("fin_count must be a nonnegative integer")
-    _real("exposed_base_area", exposed_base_area)
-    if not isfinite(exposed_base_area) or exposed_base_area < 0:
-        raise ValueError("exposed_base_area must be finite and nonnegative")
+    count = int(fin_count)
+    exposed_base_area = _scalar(
+        validate.non_negative, "exposed_base_area", exposed_base_area
+    )
     effective_area = exposed_base_area
-    if fin_count:
+    if count:
         eta = fin_efficiency(height, width, thickness, conductivity, h)
-        effective_area += int(fin_count) * eta * 2 * (width + thickness) * height
-    _positive(effective_area=effective_area, h=h)
-    return 1 / (h * effective_area)
+        height, width, thickness = _positive(
+            height=height, width=width, thickness=thickness
+        )
+        effective_area += count * eta * 2 * (width + thickness) * height
+    else:
+        # The fin geometry is unused without fins but must still be a number.
+        for name, value in (
+            ("height", height),
+            ("width", width),
+            ("thickness", thickness),
+            ("conductivity", conductivity),
+        ):
+            _scalar(validate.non_negative, name, value)
+    effective_area, h = _positive(effective_area=effective_area, h=h)
+    conductance = _denominator("h x effective area", h * effective_area)
+    return _finite_result("fin array resistance", 1 / conductance)
 
 
 def node_temperature(ambient: float, heat_load: float, resistance: float) -> float:
@@ -155,33 +208,42 @@ def node_temperature(ambient: float, heat_load: float, resistance: float) -> flo
     be in K or degrees C on the same scale. Use bulk-fluid temperature in
     a duct. Supply the resistance from the desired base or junction to it.
     """
-    _resistances((resistance,))
-    for name, value in (("ambient", ambient), ("heat_load", heat_load)):
-        _real(name, value)
-        if not isfinite(value):
-            raise ValueError(f"{name} must be finite")
-    return _finite_result(
-        "node temperature", float(ambient) + float(heat_load) * float(resistance)
-    )
+    (resistance,) = _resistances((resistance,))
+    ambient = _scalar(validate.finite, "ambient", ambient)
+    heat_load = _scalar(validate.finite, "heat_load", heat_load)
+    return _finite_result("node temperature", ambient + heat_load * resistance)
 
 
 def _check(name: str, value: float, low: float, high: float | None = None) -> str:
     """Check a closed numerical range and retain the bounds and input for reporting."""
-    _real(name, value)
     limits = f"{name} >= {low:g}" if high is None else f"{low:g} <= {name} <= {high:g}"
-    if not isfinite(value) or value < low or (high is not None and value > high):
+    try:
+        number = _scalar(validate.finite, name, value)
+    except ValueError as exc:
+        raise ValueError(f"{name} outside validity range ({limits}): {exc}") from None
+    if number < low or (high is not None and number > high):
         raise ValueError(f"{name}={value!r} outside validity range ({limits})")
-    return f"{name}={value:g} ({limits})"
+    return f"{name}={number:g} ({limits})"
 
 
 def _duct_aspect_ratio(
     conductivity: float, hydraulic_diameter: float, length: float
 ) -> str:
     """Check L/Dh >= 10 as a turbulent entry-length screen (ch. 8)."""
-    _positive(
+    _, hydraulic_diameter, length = _positive(
         conductivity=conductivity, hydraulic_diameter=hydraulic_diameter, length=length
     )
     return _check("L/Dh", length / hydraulic_diameter, nextafter(10, 0))
+
+
+def _correlation_inputs(
+    reynolds: float, prandtl: float, conductivity: float, length: float
+) -> tuple[float, float, float, float]:
+    """Return Re, Pr, k and the length scale as checked floats."""
+    reynolds = _scalar(validate.finite, "Re", reynolds)
+    prandtl = _scalar(validate.finite, "Pr", prandtl)
+    conductivity, length = _positive(conductivity=conductivity, length=length)
+    return reynolds, prandtl, conductivity, length
 
 
 def dittus_boelter(
@@ -204,6 +266,9 @@ def dittus_boelter(
         _check("Re", reynolds, 10_000),
         _check("Pr", prandtl, 0.6, 160),
         _duct_aspect_ratio(conductivity, hydraulic_diameter, length),
+    )
+    reynolds, prandtl, conductivity, hydraulic_diameter = _correlation_inputs(
+        reynolds, prandtl, conductivity, hydraulic_diameter
     )
     if fluid_mode not in ("heating", "cooling"):
         raise ValueError("fluid_mode must be 'heating' or 'cooling' the fluid")
@@ -233,6 +298,9 @@ def gnielinski(
         _check("Pr", prandtl, 0.5, 2000),
         _duct_aspect_ratio(conductivity, hydraulic_diameter, length),
     )
+    reynolds, prandtl, conductivity, hydraulic_diameter = _correlation_inputs(
+        reynolds, prandtl, conductivity, hydraulic_diameter
+    )
     f_over_8 = (0.790 * log(reynolds) - 1.64) ** -2 / 8
     nu = (
         f_over_8
@@ -255,10 +323,15 @@ def flat_plate_laminar(
     100 < Re_L <= 5e5 and Pr >= 0.6. The lower limit screens out cases
     where the boundary-layer estimate delta99/L = 5/sqrt(Re_L) is at least 0.5.
     """
-    _positive(conductivity=conductivity, length=length)
-    _real("Re", reynolds)
-    if not 100 < reynolds <= 500_000:
-        raise ValueError(f"Re={reynolds!r} outside validity range (100 < Re <= 500000)")
+    reynolds, prandtl, conductivity, length = _correlation_inputs(
+        reynolds, prandtl, conductivity, length
+    )
+    try:
+        _scalar(validate.in_range, "Re", reynolds, 100, 500_000, low_inclusive=False)
+    except ValueError:
+        raise ValueError(
+            f"Re={reynolds!r} outside validity range (100 < Re <= 500000)"
+        ) from None
     checks = (f"Re={reynolds:g} (100 < Re <= 500000)", _check("Pr", prandtl, 0.6))
     nu = 0.664 * sqrt(reynolds) * prandtl ** (1 / 3)
     return ConvectionResult(
@@ -276,7 +349,9 @@ def flat_plate_turbulent(
     gradient. Table 7.7 gives 5e5 <= Re_L <= 1e8 and 0.6 <= Pr <= 60.
     Mean h = Nu_L k/L.
     """
-    _positive(conductivity=conductivity, length=length)
+    reynolds, prandtl, conductivity, length = _correlation_inputs(
+        reynolds, prandtl, conductivity, length
+    )
     checks = (
         _check("Re", reynolds, 500_000, 100_000_000),
         _check("Pr", prandtl, 0.6, 60),

@@ -60,6 +60,12 @@ def _panel(block, local, geometry, material, stress, gamma):
 
     nominal = evaluate("as_built_mm")
     current = evaluate("lower_bound_mm")
+    # At the Euler limit the solver reports a failed column with infinite utilization.
+    for result in (current, nominal):
+        column = result.details["column_result"].details
+        if column["N_Sd"] >= column["N_E"]:
+            return {"status": "RENEW", "governing_mode": "column",
+                    "reason": "Column load reaches or exceeds the Euler load"}
     modes = {"plate_utilization": float(current.plate_utilization),
              "column_utilization": float(current.column_utilization),
              "torsional_utilization": float(current.stiffener_utilization)}
@@ -75,7 +81,7 @@ def _panel(block, local, geometry, material, stress, gamma):
             "flange_thickness_mm": local[keys[2]]["lower_bound_mm"] if tee else 0.,
             "section_area_mm2": current.details["section"]["area_total"],
             "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
-            "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous "
+            "limitation": "Assumed DNV-RP-C201 (2010) Sec. 7.7.1 mapping for a continuous "
                           "stiffener with the Sec. 7.3 effective width. Torsional restraint at "
                           "frames. Uniform compression only, without lateral pressure."}
 
@@ -126,7 +132,13 @@ def plate_screen(block, local):
 
 
 def buckling_screen(block, local):
-    """Keep the single-case result shape and combine multiple load cases."""
+    """Keep the single-case result shape and combine multiple load cases.
+
+    Accepted domain: None, one case mapping or a nonempty list of them. Each
+    case's numbers pass ``number`` (common.validate): sigma_x_mpa >= 0 and,
+    when given, gamma_m > 0; booleans, NaN, None, masked, time and complex
+    values and text are refused. The echoed values are those checked floats.
+    """
     if block is None:
         return not_evaluated("Plate geometry, material, loads and capacity basis required")
     cases = block if isinstance(block, list) else [block]
@@ -136,7 +148,10 @@ def buckling_screen(block, local):
     for case in cases:
         result = plate_screen(case, local)
         results.append({"element_id": case["element_id"], "source": case["source"],
-                        "sigma_x_mpa": case["sigma_x_mpa"], "gamma_m": case.get("gamma_m"),
+                        # Echo the checked floats: number() accepts a 0-d array or a Decimal.
+                        "sigma_x_mpa": number(case, "sigma_x_mpa"),
+                        "gamma_m": (None if case.get("gamma_m") is None
+                                    else number(case, "gamma_m", positive=True)),
                         "code_qualified": False, **result})
     if isinstance(block, dict):
         return results[0]

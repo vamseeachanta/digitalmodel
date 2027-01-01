@@ -1,0 +1,1 @@
+- Free-span case matrix: optional sea states (Hs, Tp) add a last axis, and each case carries the wave-induced velocity Uw and period Tu at the pipe centre from the existing JONSWAP engine, which the screen then uses (slice of #7298).

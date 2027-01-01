@@ -16,6 +16,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import non_negative, positive
 from digitalmodel.naval_architecture.reference_constants import (
     RHO_SEAWATER_KG_M3 as RHO_SW,
@@ -124,13 +125,23 @@ def estimate_rig_hull_dimensions(
 
 
 def classify_rig_hull_geometry(loa_m: float, beam_m: float) -> str:
-    """Classify a hull family from measured LOA/beam geometry."""
-    if loa_m <= 0 or beam_m <= 0:
-        raise ValueError("loa_m and beam_m must be positive")
+    """Classify a hull family from measured LOA/beam geometry.
+
+    ``loa_m`` and ``beam_m`` must be finite real numbers greater than zero
+    (Python or NumPy); booleans, complex values, text and None are refused.
+    LOA/beam <= 2.5 is ``semi_sub`` and >= 3.0 is ``ship_shape``; a ratio
+    within rel_tol=1e-9 of either limit counts as on it.
+    """
+    loa_m = validate.positive("loa_m", loa_m)
+    beam_m = validate.positive("beam_m", beam_m)
     aspect_ratio = loa_m / beam_m
-    if aspect_ratio <= _SEMI_SUB_MAX_ASPECT_RATIO:
+    if aspect_ratio <= _SEMI_SUB_MAX_ASPECT_RATIO or math.isclose(
+        aspect_ratio, _SEMI_SUB_MAX_ASPECT_RATIO, rel_tol=1e-9
+    ):
         return "semi_sub"
-    if aspect_ratio >= _SHIP_MIN_ASPECT_RATIO:
+    if aspect_ratio >= _SHIP_MIN_ASPECT_RATIO or math.isclose(
+        aspect_ratio, _SHIP_MIN_ASPECT_RATIO, rel_tol=1e-9
+    ):
         return "ship_shape"
     return "ambiguous"
 
@@ -162,7 +173,12 @@ def validate_drilling_rig_hull_form(
         record.get("WATER_DEPTH_RATING_FT", record.get("MAX_WATER_DEPTH_FT"))
     )
     estimate = estimate_rig_hull_dimensions(rig_type, water_depth_ft=water_depth_ft)
-    draft_m = _coerce_positive_number(record.get("DRAFT_M"))
+    raw_draft = record.get("DRAFT_M")
+    draft_m = _coerce_positive_number(raw_draft)
+    if draft_m is None and raw_draft is not None and not (
+        isinstance(raw_draft, str) and not raw_draft.strip()
+    ):
+        return None
     if draft_m is None and estimate is not None:
         draft_m = estimate.draft_m
         dimension_confidence = estimate.confidence
@@ -247,21 +263,21 @@ def _matched_hull_family(hull_id: str) -> str:
 
 
 def _coerce_positive_number(value: Any) -> Optional[float]:
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, (int, float)):
-        result = float(value)
-        return result if result > 0 else None
+    """Return a finite positive float from a record cell, or None.
+
+    Accepts Python and NumPy real numbers and numeric text. NaN, infinity,
+    zero, negatives, booleans, complex values, masked entries and other
+    text give None, so one bad cell drops its record rather than the batch.
+    """
     if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
         try:
-            result = float(stripped)
+            value = float(value.strip())
         except ValueError:
             return None
-        return result if result > 0 else None
-    return None
+    try:
+        return validate.positive("value", value)
+    except (TypeError, ValueError):
+        return None
 
 
 def block_coefficient(
@@ -278,6 +294,8 @@ def block_coefficient(
     positive(lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m)
     non_negative(displacement_m3=displacement_m3)
     box_vol = lwl_m * beam_m * draft_m
+    if displacement_m3 > box_vol:
+        raise ValueError("displacement_m3 exceeds the bounding box volume")
     return displacement_m3 / box_vol
 
 
@@ -349,24 +367,35 @@ def displacement_from_cb(
     Delta = Cb * L * B * T * rho / 1000
     """
     positive(cb=cb, lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m, rho=rho)
+    if cb > 1:
+        raise ValueError("cb must not exceed 1")
     return cb * lwl_m * beam_m * draft_m * rho / 1000.0
 
 
 def froude_number(speed_ms: float, lwl_m: float) -> float:
     """Froude number Fn = V / sqrt(g * L)."""
+    try:
+        speed_ms = validate.non_negative("speed_ms", speed_ms)
+        lwl_m = validate.positive("lwl_m", lwl_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     return speed_ms / math.sqrt(9.81 * lwl_m)
 
 
 def wetted_surface_denny_mumford(
     displacement_m3: float,
-    lwl_m: float,
+    lbp_m: float,
+    draft_m: float,
 ) -> float:
-    """Wetted surface approximation (Denny-Mumford formula).
+    """Denny–Mumford wetted area (m²), using length between perpendiculars.
 
-    S = 1.7 * L * T + V/T  (simplified)
-    More practical: S ≈ 2.6 * sqrt(displacement * L)
+    US Naval Research Laboratory, ICAIS 2017, slide 7.
+    https://icais.org/archive/pdf/2017presentations/Tuesday/PM/1E/230_Moser.pdf#page=7
     """
-    return 2.6 * math.sqrt(displacement_m3 * lwl_m)
+    validate.positive("displacement_m3", displacement_m3)
+    validate.positive("lbp_m", lbp_m)
+    validate.positive("draft_m", draft_m)
+    return 1.7 * lbp_m * draft_m + displacement_m3 / draft_m
 
 
 def series_60_cr(cb: float, fn: float) -> float:
@@ -391,11 +420,13 @@ def series_60_cr(cb: float, fn: float) -> float:
     return max(cr, 0.0)
 
 
-def lcb_from_cb(cb: float) -> float:
-    """Approximate LCB position (% LWL fwd of midship) from Cb.
+def lcb_from_cb(cb: float, cm: float) -> float:
+    """Approximate LCB (% of length forward of midship) using Cp = Cb / Cm.
 
-    Empirical: LCB ≈ -13.5 + 19.4 * Cb (Harvald approximation).
-    Negative = aft of midship.
+    GIGA worked calculation, p. 6.
+    https://journal.unas.ac.id/giga/article/download/769/636#page=6
     """
-    positive(cb=cb)
-    return -13.5 + 19.4 * cb
+    cp = prismatic_coefficient(cb, cm)
+    if cp > 1 or cm > 1:
+        raise ValueError("lcb_from_cb requires cb <= cm <= 1")
+    return -13.5 + 19.4 * cp

@@ -9,9 +9,10 @@ license_status: metadata-and-paraphrased-clause-index
 
 # ASME VIII-1 Appendix 2
 
-Controlling reference: ASME BPVC Section VIII Division 1, 2019 Edition,
-Mandatory Appendix 2. This index contains original descriptions of clause
-locators; it does not reproduce or replace the licensed standard.
+The 2019 Appendix 2 locators, hub factor equations, stress limits and
+sketch-dependent neck bounds are **assumed pending licensed verification**.
+The automated check resolves the page and matches the code ID, publisher
+and revision. It does not verify sections or equations.
 
 | Locator | Calculation covered |
 | --- | --- |

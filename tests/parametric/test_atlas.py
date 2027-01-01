@@ -6,6 +6,7 @@ out-of-range never extrapolates, and an unknown categorical value escalates.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -447,3 +448,184 @@ def test_save_load_roundtrip(tmp_path):
     pd.testing.assert_frame_equal(reloaded.grid, atlas.grid)
     point = {"tension_range_kN": 275, "n_cycles": 2e5, "area_mm2": 6000, "sn_curve": "F"}
     assert reloaded.predict(point).value == pytest.approx(atlas.predict(point).value)
+
+
+def test_conflicting_chain_stress():
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_fatigue_bins
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "mooring_fatigue")
+    point = dict(sn_curve="DNVGL-OS-E301:studless_chain", tension_range_kN=800,
+                 area_mm2=8000, n_cycles=100000, design_life_years=20, dff=3)
+    # 100 MPa, Miner damage = 100000 * 100³ / 6e10.
+    assert atlas.predict(point).value == pytest.approx(5 / 3)
+    result = _handle_fatigue_bins(atlas, dict(point, stress_MPa=20))
+    assert result["in_range"] is False
+
+
+@pytest.mark.parametrize("load,area", [(-160, -8000), (160, 0), (True, 50)])
+def test_invalid_chain_coordinates(load, area):
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "mooring_fatigue")
+    assert not atlas.predict(dict(sn_curve="DNVGL-OS-E301:studless_chain",
+                                  tension_range_kN=load, area_mm2=area, n_cycles=1e5)).in_range
+
+
+@pytest.mark.parametrize("scf", [True, "1"])
+def test_invalid_dimension_cannot_receive_fatigue_verdict(scf):
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_annual_damage
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "riser_fatigue")
+    point = dict(scf=scf, viv_stress_scale=1, design_life_years=20, dff=3)
+    assert not _handle_annual_damage(atlas, point)["in_range"]
+
+
+def _rope(cycles, **kwargs):
+    axes = [Axis("tension_range_kN", grid=[2000]), Axis("MBL_kN", grid=[5000]),
+            Axis("n_cycles", grid=cycles)]
+    return generate_atlas("synthetic_rope_mooring_fatigue", "linear", "damage", axes, **kwargs)
+
+
+@pytest.mark.parametrize("cycles", [[1e6, 1e4], [-1, 1e5], [0, 1e5]])
+def test_invalid_rope_grid(cycles):
+    with pytest.raises(ValueError):
+        _rope(cycles)
+
+
+def test_build_id_tracks_response_inputs(tmp_path):
+    template = tmp_path / "case.yml"
+    template.write_text("case: 1")
+    a = _rope([1e4, 1e6], input_template=template)
+    b = _rope([1e4, 1e6], input_template=template, response_kwargs={"tn_intercept": .1295})
+    assert b.grid.damage.iloc[-1] == pytest.approx(2 * 1e6 * .4**13.46 / .259)
+    template.write_text("case: 2")
+    c = _rope([1e4, 1e6], input_template=template)
+    assert len({a.atlas_id, b.atlas_id, c.atlas_id}) == 3
+
+
+def test_unbounded_life_is_not_a_numeric_knot():
+    axes = [Axis("current_wall_thickness_mm", grid=[10]),
+            Axis("corrosion_rate_mm_yr", grid=[0, .1])]
+    with pytest.raises(ValueError, match="corrosion_rate"):
+        generate_atlas("inspection_planning", "linear", "life", axes)
+
+
+def test_weather_centres_detect_and_refine():
+    from math import exp
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    args = ("weather_window", "linear", "operability_pct",
+            [Axis("hs_limit_m", grid=[2, 2.5, 3, 3.5, 4]),
+             Axis("required_window_hours", grid=[12, 24, 36, 48, 72])])
+    point = dict(hs_limit_m=2.25, required_window_hours=60)
+    direct = 100 * 3222 / 8760 * exp(-60 / 34.3)
+    coarse = generate_atlas(*args)
+    assert not coarse.validation["passes"]
+    assert coarse.local_error(point) >= .1318
+    fine = generate_atlas_adaptive(*args)
+    assert fine.validation["passes"]
+    assert fine.predict(point).value == pytest.approx(direct, rel=.01)
+
+
+@pytest.mark.parametrize("durations", [[12, 24, 36, 48, 60, 72], [72]])
+def test_weather_validation_detects_errors_at_duration_bounds(durations):
+    axes = [Axis("hs_limit_m", grid=[2, 2.25, 2.5, 3, 3.5, 4]),
+            Axis("required_window_hours", grid=durations)]
+    old = generate_atlas("weather_window", "linear", "operability_pct", axes)
+    assert not old.validation["passes"]
+    for hs in (2.15, 2.73):
+        point = dict(hs_limit_m=hs, required_window_hours=72)
+        direct = RESPONSE_FUNCS["weather_window"](point)
+        error = old.predict(point).value / direct - 1
+        assert old.local_error(point) >= error > .10
+    samples = old.validation["worst_samples"]
+    assert any(sample["point"]["required_window_hours"] == 72 for sample in samples)
+    assert len({tuple(sample["point"].values()) for sample in samples}) == len(samples)
+    if len(durations) > 1:
+        assert any(60 < s["point"]["required_window_hours"] < 72
+                   and s["rel_error"] > .10 for s in samples)
+
+
+def test_weather_published_band_includes_persistence_at_long_windows():
+    from math import exp
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_value
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "weather_window")
+    assert atlas.validation["passes"] and atlas.max_rel_error <= .10
+    # Count 3 h samples and runs independently of analyse_persistence.
+    # The mean window is rounded to 0.1 h before the exponential model.
+    for hs, hours, runs in [(2.15, 2940, 91), (2.73, 4884, 106)]:
+        for duration in (72, 12, 60, 68):
+            point = dict(hs_limit_m=hs, required_window_hours=np.int32(duration))
+            expected = 100 * hours / 8760 * exp(-duration / round(hours / runs, 1))
+            result = _handle_value(atlas, point)
+            assert result["value"] == pytest.approx(expected, rel=.10)
+            low, high = result["confidence"]["band"]
+            assert low <= expected <= high
+
+
+def test_weather_inputs_are_positive_real_scalars():
+    response = RESPONSE_FUNCS["weather_window"]
+    point = dict(hs_limit_m=np.int32(2), required_window_hours=np.int32(72))
+    assert response(point) > 0
+    for name in point:
+        for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                    np.datetime64("2000-01-01"), 1+0j, "wrong", 0, -1):
+            with pytest.raises((TypeError, ValueError)):
+                response({**point, name: bad})
+
+
+def test_weather_validation_controls():
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    args = ("weather_window", "linear", "operability_pct",
+            [Axis("hs_limit_m", grid=[2]), Axis("required_window_hours", grid=[12, 24])])
+    assert generate_atlas_adaptive(*args, max_rounds=np.int32(0)).validation["passes"]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2000-01-01"), 1+0j, "wrong", -1):
+        with pytest.raises((TypeError, ValueError)):
+            generate_atlas_adaptive(*args, max_rounds=bad)
+        with pytest.raises((TypeError, ValueError)):
+            generate_atlas(*args, tolerance=bad)
+    with pytest.raises(ValueError):
+        generate_atlas_adaptive(*args, max_rounds=1.5)
+
+
+@pytest.mark.parametrize("adaptive", [False, True])
+@pytest.mark.parametrize("hours", [72, np.int32(72)])
+def test_single_point_weather_grid_has_no_validation_evidence(adaptive, hours):
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    build = generate_atlas_adaptive if adaptive else generate_atlas
+    axes = [Axis("hs_limit_m", grid=[2.15]), Axis("required_window_hours", grid=[hours])]
+    result = build("weather_window", "linear", "operability_pct", axes)
+    assert len(result.grid) == 1
+    assert result.validation["passes"] is False
+    assert result.validation["n_holdout"] == 0
+    assert result.validation["worst_samples"] == []
+    assert "refinement_point" not in result.validation
+    if adaptive:
+        assert result.validation["densification_log"] == []
+
+
+def test_weather_grid_requires_both_numeric_axes():
+    for name in ("hs_limit_m", "required_window_hours"):
+        with pytest.raises(ValueError, match="axes"):
+            generate_atlas("weather_window", "linear", "operability_pct", [Axis(name, grid=[2])])
+        for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                    np.datetime64("2000-01-01"), 1+0j, "wrong", 0, -1):
+            axes = [Axis("hs_limit_m", grid=[2]), Axis("required_window_hours", grid=[72])]
+            next(ax for ax in axes if ax.name == name).grid[0] = bad
+            with pytest.raises((TypeError, ValueError)):
+                generate_atlas("weather_window", "linear", "operability_pct", axes)
+
+
+def test_weather_edition_matches_dnv_archive():
+    from digitalmodel.parametric import refresh
+
+    # DNV service documents archive, identifier DNV-RP-H103:201402.
+    standard = {"id": "DNV-RP-H103", "edition": "2014-02"}
+    assert standard in refresh.STANDARDS["weather_window"]
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "weather_window")
+    assert atlas.provenance["standards"] == refresh.STANDARDS["weather_window"]
+    assert atlas.atlas_id == refresh.content_fingerprint("weather-window")[:12]
