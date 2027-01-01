@@ -91,7 +91,7 @@ def _completed(model, api, detail: dict, prefix: str = "") -> None:
         raise ValueError("dynamics must be complete and in SimulationStopped state")
 
 
-def _history_proof(line, api, detail: dict, prefix: str = "") -> int:
+def _history_proof(line, api, detail: dict, prefix: str = "") -> list[float]:
     history = line.TimeHistory("Effective Tension", api.Period(1), api.oeEndA)
     if len(history) < 2:
         raise ValueError("dynamic history requires at least two samples")
@@ -101,7 +101,7 @@ def _history_proof(line, api, detail: dict, prefix: str = "") -> int:
         round(min(values), 3), round(max(values), 3)
     ]
     detail[prefix + "dynamic_finite"] = True
-    return len(values)
+    return values
 
 
 def _solve_orcaflex(api, work_dir: Path, detail: dict) -> None:
@@ -129,8 +129,8 @@ def _solve_orcaflex(api, work_dir: Path, detail: dict) -> None:
         model.RunSimulation()
         _thread_proof(model, "solve", detail)
         _completed(model, api, detail)
-        _history_proof(line, api, detail)
-        _saved_proof(model, api, work_dir, detail)
+        history = _history_proof(line, api, detail)
+        _saved_proof(model, api, work_dir, detail, history)
     finally:
         line = None
         model = None
@@ -151,7 +151,7 @@ def _prepare_orcaflex_output(work_dir: Path) -> None:
             )
 
 
-def _saved_proof(model, api, work_dir: Path, detail: dict) -> None:
+def _saved_proof(model, api, work_dir: Path, detail: dict, history) -> None:
     reader = line = None
     try:
         detail["stage"] = "save_data"
@@ -174,9 +174,8 @@ def _saved_proof(model, api, work_dir: Path, detail: dict) -> None:
         _thread_proof(reader, "simulation_reader", detail)
         line = reader["SmokeTestLine"]
         _completed(reader, api, detail, "reloaded_")
-        count = _history_proof(line, api, detail, "reloaded_")
-        if count != detail["dynamic_samples"]:
-            raise ValueError("reloaded history sample count differs from solve")
+        if _history_proof(line, api, detail, "reloaded_") != history:
+            raise ValueError("reloaded history differs from solve")
     finally:
         line = None
         reader = None
@@ -264,7 +263,7 @@ def run_probes(solvers, work_root: Path, include_host: bool = False) -> dict:
     report = {
         "python": sys.executable,
         "results": results,
-        "ok": all(r["ok"] for r in results),
+        "ok": bool(results) and all(r["ok"] for r in results),
     }
     # Hostnames are private deployment data in this fleet - opt in explicitly.
     if include_host:

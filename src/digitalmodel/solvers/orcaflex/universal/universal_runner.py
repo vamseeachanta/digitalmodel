@@ -127,11 +127,15 @@ class UniversalOrcaFlexRunner:
         # already honours, so unlicensed development has one documented switch
         # across the package. This is an EXPLICIT request, not an inference
         # from a failed import -- the distinction is the whole point of D5.
+        if not isinstance(mock_mode, bool):
+            raise ValueError("mock_mode must be a boolean")
         self.mock_mode = mock_mode or _mock_mode_requested()
         self._max_workers_given = max_workers is not None
         self.max_workers = 30 if max_workers is None else max_workers
         self.license_timeout = license_timeout
         self.verbose = verbose
+        if not isinstance(analysis_type, str):
+            raise ValueError("analysis_type must be text")
         self.analysis_type = analysis_type.lower()
         
         # Validate analysis type
@@ -271,13 +275,15 @@ class UniversalOrcaFlexRunner:
         # Values from the configuration file; arguments override them (#4957)
         if config_file:
             config = self._load_config(config_file)
-            analysis_type = analysis_type or config.pop('analysis_type', None)
+            if analysis_type is None:
+                analysis_type = config.get('analysis_type')
             if simulation_time is None:
                 simulation_time = config.pop('simulation_time', None)
             pattern = pattern if pattern is not None else config.get('pattern')
             input_directory = input_directory or config.get('input_directory')
             output_directory = output_directory or config.get('output_directory')
-            models = models or config.get('models')
+            if models is None:
+                models = config.get('models')
             recursive = config.get('recursive') if recursive is None else recursive
             parallel = config.get('parallel') if parallel is None else parallel
             if exclude_patterns is None:
@@ -295,7 +301,7 @@ class UniversalOrcaFlexRunner:
         parallel = True if parallel is None else bool(parallel)
         
         # Use provided analysis_type or default from init
-        current_analysis_type = analysis_type or self.analysis_type
+        current_analysis_type = self.analysis_type if analysis_type is None else analysis_type
         if current_analysis_type not in ['static', 'dynamic', 'both']:
             raise ValueError(f"Invalid analysis_type: {current_analysis_type}")
         
@@ -316,7 +322,7 @@ class UniversalOrcaFlexRunner:
         
         # Discover models to process
         excluded: List[Dict] = []
-        if models:
+        if models is not None:
             # Specific models provided
             model_files = [self.path_resolver.resolve_path(m) for m in models]
             logger.info(f"Processing {len(model_files)} specified models")

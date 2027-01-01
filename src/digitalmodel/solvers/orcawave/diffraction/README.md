@@ -113,6 +113,12 @@ uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --co
 - Handle errors
 
 ### Phase 3: Results Processing
+- With `--vessel-name`, the converter selects `[vessel].h5` or the matching
+  `[vessel]_hydrodynamics.xlsx` or `[vessel].xlsx` workbook. A database's
+  optional `vessel_name` must agree with its filename. A directory containing
+  only other vessels' databases or workbooks fails conversion and packaging.
+- Use `csv_outputs/` for a single vessel in a directory without named sources.
+  CSV has no vessel identity, so the caller supplies the name.
 - Convert to OrcaFlex format
 - Generate visualizations
 - Export to multiple formats
@@ -134,13 +140,13 @@ uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --co
 - `compact_[vessel]_vessel_type.yml` - Simplified format
 
 ### Hydrodynamic Data
-- `[vessel]_hydrodynamics.xlsx` - Spreadsheet with all coefficients
+- `[vessel]_hydrodynamics.xlsx` - Radiation matrices and vessel properties. This workbook supplies no excitation loads, so wave loading stays off.
 - `[vessel].h5` - HDF5 database
 - `csv_outputs/` - Individual CSV files
 
 ### Reports
 - `validation_report_*.txt` - Geometry validation
-- `conversion_report.txt` - OrcaFlex conversion
+- `conversion_report.txt` - The package includes this summary when `[vessel]_conversion_report.txt` exists for the selected vessel.
 - `final_report_*.txt` - Complete workflow summary
 
 ## Configuration Variables

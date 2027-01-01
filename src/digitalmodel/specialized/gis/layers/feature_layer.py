@@ -195,6 +195,16 @@ class FeatureLayer:
     # Export methods
     # ------------------------------------------------------------------
 
+    def _geographic_data(self):
+        """Return WGS84 coordinates under the layer's original column names."""
+        if self._crs.epsg_code == 4326:
+            return self._data
+        data = self._data.copy()
+        transformer = CoordinateTransformer(self._crs, CRSDefinition.wgs84())
+        data[self._lon_col], data[self._lat_col] = transformer.transform_points(
+            data[self._lon_col].tolist(), data[self._lat_col].tolist())
+        return data
+
     def to_geojson(self, file_path: str | Path) -> Path:
         """Export this layer to a GeoJSON file.
 
@@ -209,7 +219,7 @@ class FeatureLayer:
             The resolved path of the written file.
         """
         features = GeoJSONHandler.dataframe_to_features(
-            self._data,
+            self._geographic_data(),
             lon_col=self._lon_col,
             lat_col=self._lat_col,
         )
@@ -230,7 +240,7 @@ class FeatureLayer:
             The resolved path of the written file.
         """
         features = KMLHandler.dataframe_to_features(
-            self._data,
+            self._geographic_data(),
             lon_col=self._lon_col,
             lat_col=self._lat_col,
         )

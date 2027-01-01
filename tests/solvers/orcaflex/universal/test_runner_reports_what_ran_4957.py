@@ -246,6 +246,26 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
 
 
 
+def test_explicit_mock_flag_is_boolean():
+    with pytest.raises(ValueError, match="mock_mode"):
+        UniversalOrcaFlexRunner(mock_mode="false")
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_empty_selection_cannot_overwrite_results(api, tmp_path, configured):
+    path = _file(tmp_path)
+    cfg = _config(tmp_path, f"processing:\n  models: ['{path}']\n") if configured else None
+    out = UniversalOrcaFlexRunner(tmp_path).run(models=[], config_file=cfg)
+    assert out.total == 0 and not api.made
+
+
+def test_false_analysis_is_not_statics(api, tmp_path):
+    with pytest.raises(ValueError, match="analysis_type"):
+        UniversalOrcaFlexRunner(tmp_path).run(
+            models=[_file(tmp_path)], analysis_type=False, simulation_time=120)
+    assert not api.made
+
+
 def test_merge_preserves_model_settings(api, tmp_path):
     wrapper, general = _wrapper(tmp_path, OrcaFlexConfig().merge(OrcaFlexConfig(name="renamed")))
     wrapper.run_static_analysis()

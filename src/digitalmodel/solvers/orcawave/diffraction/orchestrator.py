@@ -43,7 +43,7 @@ class OrcaWaveOrchestrator:
         
         Args:
             config_path: Path to configuration file
-            vessel_name: Name of vessel configuration to use
+            vessel_name: Optional nonblank, single-component vessel identifier
             dry_run: If True, validate but don't execute
         """
         self.module_dir = Path(__file__).parent
@@ -52,11 +52,17 @@ class OrcaWaveOrchestrator:
         self.results_dir = self.module_dir / "results"
         
         # Set vessel name
+        if vessel_name is not None and (
+            not isinstance(vessel_name, str) or not vessel_name.strip()
+            or Path(vessel_name).name != vessel_name or vessel_name == ".."
+            or "$" in vessel_name or "\\" in vessel_name
+        ):
+            raise ValueError("Invalid vessel name")
         self.vessel_name = vessel_name or "generic_vessel"
         
         # Load configuration
         if config_path:
-            self.config_path = Path(config_path)
+            self.config_path = Path(config_path).resolve()
         elif vessel_name:
             # Create vessel-specific config from template
             self.config_path = self._create_vessel_config(vessel_name)
@@ -64,6 +70,18 @@ class OrcaWaveOrchestrator:
             self.config_path = self.config_dir / "base_diffraction_config.yml"
         
         self.config = self._load_config()
+        vessel = self.config.get("analysis", {}).get("vessel", {})
+        configured = vessel.get("name")
+        if configured == "${VESSEL_NAME}":
+            vessel["name"] = self.vessel_name
+        elif "name" in vessel:
+            if (not isinstance(configured, str) or not configured.strip()
+                    or Path(configured).name != configured or configured == ".."
+                    or "$" in configured or "\\" in configured):
+                raise ValueError("Invalid configured vessel name")
+            if vessel_name is not None and configured != vessel_name:
+                raise ValueError("Requested and configured vessel names differ")
+            self.vessel_name = configured
         self.dry_run = dry_run
         self.start_time = None
         self.workflow_state = {
@@ -321,29 +339,78 @@ class OrcaWaveOrchestrator:
         return True
     
     def _phase5_packaging(self) -> bool:
-        """Phase 5: Package results for delivery"""
+        """Package converter output for a nonblank, single-component vessel name.
+
+        The main VesselType and optional compact General mapping must both
+        identify the configured vessel. Named sources must include this vessel.
+        Verify any HDF5 identity and include only its conversion report.
+        """
         
         logger.info("\n" + "=" * 60)
         logger.info("PHASE 5: Results Packaging")
         logger.info("=" * 60)
         
-        # Create deliverable package
+        # Setup already scopes results_dir in a full run. Standalone
+        # conversion and packaging both use the original results_dir.
+        root = self.results_dir
+        name = self.config.get("analysis", {}).get("vessel", {}).get("name", self.vessel_name)
+        if (not isinstance(name, str) or not name.strip() or name != self.vessel_name
+                or Path(name).name != name or name == ".." or "$" in name or "\\" in name):
+            logger.error("Invalid or conflicting vessel name")
+            return False
+        vessel = root / "orcaflex" / f"{name}_vessel_type.yml"
+        compact = vessel.with_name("compact_" + vessel.name)
+        verified = {}
+        for path, section in ((vessel, "VesselType"), (compact, "General")):
+            if path == compact and not path.exists():
+                continue
+            try:
+                payload = path.read_bytes()
+                document = yaml.safe_load(payload)
+            except (OSError, yaml.YAMLError, UnicodeError) as exc:
+                logger.error("Cannot read vessel file %s: %s", path, exc)
+                return False
+            identity = document.get(section) if isinstance(document, dict) else None
+            if not isinstance(identity, dict) or identity.get("Name") != name:
+                logger.error("Expected vessel %s in %s", name, path)
+                return False
+            verified[path.name] = payload
+
+        database = root / f"{name}.h5"
+        workbook = root / f"{name}_hydrodynamics.xlsx"
+        if not workbook.is_file():
+            workbook = root / f"{name}.xlsx"
+        if not (database.is_file() or workbook.is_file()) and (
+                any(root.glob("*.h5")) or any(root.glob("*.xlsx"))):
+            logger.error("No source file for vessel %s", name)
+            return False
+        if database.is_file():
+            import h5py
+
+            try:
+                with h5py.File(database, "r") as source:
+                    identity = source.attrs.get("vessel_name", name)
+                    if isinstance(identity, bytes):
+                        identity = identity.decode("utf-8")
+                    if not isinstance(identity, str) or identity != name:
+                        logger.error("Expected vessel %s in %s", name, database)
+                        return False
+            except (OSError, ValueError) as exc:
+                logger.error("Cannot verify vessel in %s: %s", database, exc)
+                return False
+
         package_dir = self.results_dir / f"{self.vessel_name}_package_{datetime.now():%Y%m%d_%H%M%S}"
-        package_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Copy essential files
-        files_to_package = [
-            "*.yml",  # OrcaFlex vessel types
-            "*.xlsx",  # Excel results
-            "*.h5",    # HDF5 database
-            "validation_report*.txt",
-            "conversion_report.txt"
-        ]
-        
-        for pattern in files_to_package:
-            for file in self.results_dir.glob(pattern):
+        package_dir.mkdir(parents=True)
+        for filename, payload in verified.items():
+            (package_dir / filename).write_bytes(payload)
+        report = vessel.parent / f"{name}_conversion_report.txt"
+        if report.is_file():
+            shutil.copy2(report, package_dir / "conversion_report.txt")
+        files = [workbook, database, *(root / "validation").glob("validation_report*.txt")]
+        for file in files:
+            if file.is_file():
                 shutil.copy2(file, package_dir)
-        
+
         # Create README
         readme_content = self._generate_package_readme()
         (package_dir / "README.md").write_text(readme_content)
@@ -668,6 +735,8 @@ class OrcaWaveOrchestrator:
 
 ## Contents
 
+The main vessel type is required. Other files are included when available.
+
 ### OrcaFlex Files
 - `{vessel_name}_vessel_type.yml` - Main vessel type for OrcaFlex import
 - `compact_{vessel_name}_vessel_type.yml` - Compact format for direct import
@@ -678,7 +747,7 @@ class OrcaWaveOrchestrator:
 
 ### Reports
 - `validation_report_*.txt` - Geometry validation results
-- `conversion_report.txt` - OrcaFlex conversion summary
+- `conversion_report.txt` - OrcaFlex conversion summary when available for this vessel
 
 ## Usage
 

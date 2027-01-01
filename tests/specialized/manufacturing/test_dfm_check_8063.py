@@ -151,3 +151,12 @@ def test_refuses_missing_field_unknown_type_and_process():
     with pytest.raises(TypeError):
         cad_feature_feasibility_check([{"type": "draft", "angle_deg": 1, "texture": 3}],
                                       "injection_moulding")
+
+
+@pytest.mark.parametrize("texture,minimum", [("light", 3), ("heavy", 5)])
+def test_required_texture_draft(texture, minimum):
+    # Protolabs, Draft Angle Guidelines for Injection Molding, textured surfaces.
+    for angle, feasible in [(minimum - 1, False), (minimum, True)]:
+        feature = {"type": "draft", "angle_deg": angle, "texture": texture}
+        result = cad_feature_feasibility_check([feature], "injection_moulding")
+        assert result["feasible"] is feasible

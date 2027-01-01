@@ -133,3 +133,15 @@ def test_native_handles_not_retained_after_return(tmp_path, fake_api, operation)
     assert fake_api.references
     assert all(reference() is None for reference in fake_api.references)
     json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize("middle", [0.5, 99.99999])
+def test_full_precision_readback(tmp_path, fake_api, middle):
+    fake_api.history = [1, 100, 3]
+    fake_api.reader_history = [1, middle, 3]
+    assert_failure(check_orcaflex(tmp_path))
+
+
+def test_no_solvers_is_no_pass(tmp_path):
+    from digitalmodel.solvers.smoke.probes import run_probes
+    assert run_probes([], tmp_path)["ok"] is False

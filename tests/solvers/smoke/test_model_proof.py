@@ -22,7 +22,12 @@ def proof():
                                "line_position": {key: [0, 1] for key in "XYZ"},
                                "buoy_position": {key: 1 for key in "XYZ"},
                                "end_tensions": {key: 1 for key in "AB"}},
-                    "units": {"times": "s"}, "frames": {"positions": "global"}})
+                    "units": {"times": "s", "positions": "m", "line_arclength": "m",
+                              "tensions": "kN", "buoy_rotation_2": "degrees"},
+                    "frames": {"positions": "global Cartesian; buoy origin",
+                               "buoy_rotation_2": "global-axis orientation, not dynamic local pitch",
+                               "sea_surface_z": "global elevation at buoy origin",
+                               "line_arclength": "from End A"}})
 
 
 def test_complete_proof_and_exact_readback(proof):
@@ -56,3 +61,20 @@ def test_incomplete_or_nonfinite_results_rejected(proof, mutation):
         del results["static"]["end_tensions"]["A"]
     with pytest.raises(ValueError):
         validate_report(proof, "solve", "a" * 64)
+
+
+@pytest.mark.parametrize("group,key,value", [
+    ("units", "tensions", "N"), ("frames", "positions", "local"),
+    ("static", "line_arclength", [0, -620]),
+])
+def test_corrupt_proof(proof, group, key, value):
+    proof["results"][group][key] = value
+    with pytest.raises(ValueError):
+        validate_report(proof, "solve", "a" * 64)
+
+
+@pytest.mark.parametrize("value", [False, "0"])
+def test_nonnumeric_tension(value):
+    from digitalmodel.solvers.smoke.model_results import scalar
+    with pytest.raises(ValueError):
+        scalar(value)

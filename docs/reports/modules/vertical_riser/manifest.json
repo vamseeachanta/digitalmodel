@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "4a7d0fca18b02ce70536cfac724ad47e5093edf7e5cfa2246152352acb0f4f15",
-    "changes.json": "2a8172b5c3d86bf95c15b1f407a4bc50aa9f07056472043372d9b51fc3c9be9a",
-    "index.html": "ef16f305f68c9f0752341ad346a65a0de9443585bd7776389951180ac88cc3c8",
+    "changes.json": "37221f398fdb5863d8fb6adea10ad2abf43f817eae656c2ac17088d27190c55c",
+    "index.html": "51e5998764aff692896ff8106bc72b798eb652207d10374873a372176c655bcf",
     "results.json": "76fc057337ee7beb4fa58e546097e14c260881cc4bd85e8d70190c1c076e8e5d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,9 +10,9 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_vertical_riser_module_report.py": "e6d369578c3d43633e93bb7006940e53ba1afc9c341731ce7a5795bc4e0dcd29",
+    "scripts/reports/build_vertical_riser_module_report.py": "bbe1e7e5e8a6144075954250a0172259e75a8ec3af06df1378075f62eed6e8b0",
     "src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml": "f0a4bbf5aabbc0f8e9c0f70eb9ec2fb1246ae20398ac6affe53f9612204acb18",
-    "src/digitalmodel/specialized/custom/PipeSizing.py": "7eb1b5547b6d59725105a928c0966a8ca5e93eef5910869de301dfd489c3d63c",
+    "src/digitalmodel/specialized/custom/PipeSizing.py": "6b5a761d81ed10fe9523a06f56c503d76b78259389509fe3e16b3762d9fa7030",
     "src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md": "95acb1223e338d8892bf17499c517880cea051bf44315055cc571ea928a3ebfe",
     "src/digitalmodel/subsea/vertical_riser/vertical_riser.py": "04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487",
     "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "4d01cde45f6d1b578131f7e0898a2bf8f9e49f8c213e961b95776b2ada659109",

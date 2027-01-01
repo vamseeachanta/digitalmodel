@@ -64,7 +64,7 @@ def _members(node_sets, count):
         if not ids or any(not isinstance(i, (int, np.integer)) or isinstance(i, bool)
                           or not 0 <= i < count for i in ids):
             raise ValueError(f"Node set {key!r} needs zero-based node indices inside the mesh")
-        sets[key] = [int(i) for i in ids]
+        sets[key] = list(dict.fromkeys(map(int, ids)))
     return sets
 
 

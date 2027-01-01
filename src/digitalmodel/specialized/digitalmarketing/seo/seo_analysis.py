@@ -1,7 +1,5 @@
 """SEO Analysis module for comprehensive website SEO evaluation."""
 
-import os
-import glob
 import datetime
 import json
 import logging
@@ -87,7 +85,6 @@ class SEOAnalysis:
             self.logger.info(f"Running seoaudit on {url}")
             seo_audit = self.get_seo_audit(url)
             seo_analysis['seo_audit'] = seo_audit
-            self._cleanup_seo_audit_outputs()
 
         seo_rank = self._calculate_seo_rank(seo_analysis)
         seo_analysis['seo_rank'] = seo_rank
@@ -225,10 +222,3 @@ class SEOAnalysis:
             'false_count': int(false_count),
             'seo_audit_rank': seo_audit_rank
         }
-
-    def _cleanup_seo_audit_outputs(self):
-        """Remove temporary SEO audit output files."""
-        for filename in glob.glob("seo_audit_*.json"):
-            os.remove(filename)
-        for filename in glob.glob("seo_audit_*.html"):
-            os.remove(filename)

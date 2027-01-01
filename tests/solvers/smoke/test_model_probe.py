@@ -207,7 +207,7 @@ def test_incomplete_history_fails_even_with_full_times(setup_probe):
     assert not model_probe.run_phase(manifest, out, "solve", api)["ok"]
 
 
-@pytest.mark.parametrize("mutation", ["missing", "type", "static_nonfinite"])
+@pytest.mark.parametrize("mutation", ["missing", "type", "static_nonfinite", "boolean", "negative_grid"])
 def test_inventory_and_static_contract_failures(setup_probe, mutation):
     manifest, out, api = setup_probe
     def create(**kw):
@@ -216,6 +216,10 @@ def test_inventory_and_static_contract_failures(setup_probe, mutation):
             model.objects.pop()
         elif mutation == "type":
             model["Mooring"].type = ObjectType.Buoy6D
+        elif mutation == "negative_grid":
+            model["Mooring"].RangeGraph = lambda *args: SimpleNamespace(X=[0, -620], Mean=[1, 2])
+        elif mutation == "boolean":
+            model["Mooring"].StaticResult = lambda *args: False
         else:
             model["Mooring"].StaticResult = lambda *args: float("inf")
         return model

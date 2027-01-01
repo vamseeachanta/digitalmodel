@@ -6,6 +6,8 @@ Validates that YAML files have proper UTF-8 BOM encoding for OrcaFlex compatibil
 """
 
 import os
+import tempfile
+import shutil
 import sys
 from pathlib import Path
 from typing import List, Tuple
@@ -30,7 +32,11 @@ class BOMValidator:
         """
         try:
             with open(filepath, 'rb') as f:
-                first_bytes = f.read(6)
+                content = f.read()
+                if b"\0" in content:
+                    return False, "Unexpected NUL in UTF-8 YAML"
+                content.decode("utf-8")
+                first_bytes = content[:6]
 
             if first_bytes.startswith(BOMValidator.DOUBLE_BOM):
                 return False, "DOUBLE BOM detected (ef bb bf ef bb bf)"
@@ -41,6 +47,18 @@ class BOMValidator:
 
         except Exception as e:
             return False, f"Error reading file: {e}"
+
+    @staticmethod
+    def _replace(filepath, content):
+        path = Path(filepath)
+        with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+            temporary = Path(staging) / path.name
+            temporary.write_bytes(content)
+            if not BOMValidator.check_file(temporary)[0]:
+                return False
+            shutil.copymode(path, temporary)
+            os.replace(temporary, path)
+            return True
 
     @staticmethod
     def fix_double_bom(filepath: str) -> bool:
@@ -61,9 +79,7 @@ class BOMValidator:
                 # Remove first BOM, keep second
                 content = content[3:]
 
-                with open(filepath, 'wb') as f:
-                    f.write(content)
-                return True
+                return BOMValidator._replace(filepath, content)
 
             return False
 
@@ -90,9 +106,7 @@ class BOMValidator:
                 # Add BOM
                 content = BOMValidator.SINGLE_BOM + content
 
-                with open(filepath, 'wb') as f:
-                    f.write(content)
-                return True
+                return BOMValidator._replace(filepath, content)
 
             return False
 

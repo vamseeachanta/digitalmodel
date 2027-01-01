@@ -7,10 +7,10 @@ import traceback
 import pandas as pd
 from sqlalchemy import text
 
-from common.data import transform_df_datetime_to_str, transform_df_None_to_NULL
-from common.database import get_db_connection, get_db_properties_for_service
-from common.finance_components_analysis import FinanceAnalysis
-from common.finance_components_get_data import FinanceGetData
+from digitalmodel.infrastructure.utils.visualization.data_extraction import transform_df_datetime_to_str, transform_df_None_to_NULL
+from digitalmodel.infrastructure.utils.database import get_db_connection, get_db_properties_for_service
+from .finance_components_analysis import FinanceAnalysis
+from .finance_components_get_data import FinanceGetData
 
 script_working_dir = os.getcwd()
 if 'tests' in script_working_dir:
@@ -34,7 +34,7 @@ class FinanceComponents():
             self.status = {}
 
     def valid_ticker(self, ticker=None):
-        return self.fdata.valid_ticker()
+        return self.fdata.valid_ticker(ticker)
 
     def get_data_dict(self):
         df_data_array = getattr(self.fdata, 'stock_data_array', [None])

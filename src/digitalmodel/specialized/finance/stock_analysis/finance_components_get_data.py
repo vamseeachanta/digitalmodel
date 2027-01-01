@@ -2,11 +2,9 @@ import datetime
 import json
 
 import pandas as pd
-import yfinance as yf
-from finvizfinance.quote import finvizfinance
-from yahoo_fin.stock_info import tickers_dow, tickers_nasdaq, tickers_sp500
 
-from common.finance_components_get_SEC_data import SECDataForm, SECDataTicker
+from digitalmodel.common import validate
+from .finance_components_get_SEC_data import SECDataForm, SECDataTicker
 
 sec_ticker = SECDataTicker()
 
@@ -39,16 +37,35 @@ class FinanceGetData():
         self.option_data = {}
 
     def valid_ticker(self, ticker=None):
-        return True
+        """Require a nonblank symbol and at least one finite positive real close."""
+        if not isinstance(ticker, str) or not ticker.strip():
+            return False
+        history = self.get_EOD_data_from_yfinance(ticker.strip())
+        if not isinstance(history, pd.DataFrame) or "Close" not in history:
+            return False
+        for close in history["Close"]:
+            try:
+                validate.positive("Close", close)
+            except (TypeError, ValueError):
+                continue
+            return True
+        return False
 
     def get_data(self, cfg=None):
+        """Use the current or supplied config. Fresh analysis takes one ticker without whitespace."""
         if cfg is not None:
             self.cfg = cfg
 
         if not self.cfg['database']['data_exists']:
+            stocks = self.cfg.stocks
+            if len(stocks) != 1:
+                raise ValueError("Fresh analysis requires exactly one stock")
+            ticker = stocks[0].get("ticker")
+            if not isinstance(ticker, str) or not ticker or any(c.isspace() for c in ticker):
+                raise ValueError("Expected a nonempty ticker without whitespace")
             self.get_stock_price_data()
             self.get_stats()
-            self.insider_df = self.get_insider_information()
+            self.insider_df = self.get_insider_information(self.company_info["stock_ticker"])
             self.get_ratings()
             self.get_options_data()
 
@@ -66,6 +83,7 @@ class FinanceGetData():
     def get_insider_information_from_finviz(self, stock_ticker):
         self.status['insider']['finviz'] = {}
         try:
+            from finvizfinance.quote import finvizfinance
             self.fv_ticker = finvizfinance(stock_ticker)
             insider_info_finviz = self.fv_ticker.TickerInsideTrader()
             current_year = datetime.datetime.now().year
@@ -138,6 +156,7 @@ class FinanceGetData():
         df.head()
 
     def get_data_from_yfinance(self, ticker=None):
+        import yfinance as yf
         self.stock_data_array = []
         period = self.cfg.get('period', '5y')
         for stock_info in self.cfg.stocks:
@@ -152,6 +171,7 @@ class FinanceGetData():
 
     def get_EOD_data_from_yfinance(self, ticker):
         period = self.cfg.get('period', '5y')
+        import yfinance as yf
         yf_ticker = yf.Ticker(str(ticker))
         company_info = yf_ticker.info
         df = yf_ticker.history(period=period)
@@ -171,8 +191,8 @@ class FinanceGetData():
             num_years = ((df.date.max() - df.date.min()).days / 365.25).__round__(1)
             start_time = df['date'].iloc[-1] + datetime.timedelta(days=-365)
             df_temp = df[df['date'] > start_time].copy()
-            fiftyTwoWeekLow = df_temp.close.max()
-            fiftyTwoWeekHigh = df_temp.close.min()
+            fiftyTwoWeekLow = df_temp.get("low", df_temp.close).min()
+            fiftyTwoWeekHigh = df_temp.get("high", df_temp.close).max()
         elif self.cfg['source'] == 'yfinance':
             num_years = ((df.index.max() - df.index.min()).days / 365.25).__round__(1)
             fiftyTwoWeekLow = self.yf_ticker.info['fiftyTwoWeekLow']
@@ -222,24 +242,27 @@ class FinanceGetData():
             self.stock_data_array.append(df)
 
     def get_sec_data(self, ticker):
-        sec_form4 = self.sec_form.get_sec_form_data(ticker, cfg_sec={})
+        sec_form4 = self.sec_form.get_sec_form_data(ticker, cfg_sec={"filing_type": "4"})
         sec_data = {'sec_form4': sec_form4}
         return sec_data
 
     def get_tickers_dow(self):
+        from yahoo_fin.stock_info import tickers_dow
         tickers = tickers_dow()
         return tickers
 
     def get_tickers_nasdaq(self):
+        from yahoo_fin.stock_info import tickers_nasdaq
         tickers = tickers_nasdaq()
         return tickers
 
     def get_tickers_sp500(self):
+        from yahoo_fin.stock_info import tickers_sp500
         tickers = tickers_sp500()
         return tickers
 
     def get_insider_information(self, ticker):
-        insider_info_finviz = self.get_insider_information_from_finviz()
+        insider_info_finviz = self.get_insider_information_from_finviz(ticker)
         sec_data = self.get_sec_data(ticker)
         sec_form4 = sec_data.get('sec_form4')
         if len(sec_form4) > 0:
@@ -256,38 +279,34 @@ class FinanceGetData():
 
     def insider_data_clean_and_add_share_ratio(self, insider_df):
         insider_df.drop(['SEC Form 4', 'Insider_id'], axis=1, inplace=True, errors='ignore')
-        insider_df['start_shares'] = 0
-        insider_df['share_holding_ratio'] = 0
-        insider_df['average_cost'] = 0
-
-        for row_index in range(0, len(insider_df)):
-            df_temp = insider_df.iloc[[row_index]]
-            start_shares, share_holding_ratio, average_cost = self.sec_data_get_economic_analysis_for_subset_df(
-                df_temp)
-            insider_df['start_shares'].iloc[row_index] = start_shares
-            insider_df['share_holding_ratio'].iloc[row_index] = share_holding_ratio
-            insider_df['average_cost'].iloc[row_index] = average_cost
+        columns = ["start_shares", "share_holding_ratio", "average_cost"]
+        insider_df[columns] = [
+            self.sec_data_get_economic_analysis_for_subset_df(insider_df.iloc[[i]])
+            for i in range(len(insider_df))
+        ]
 
         return insider_df
 
     def sec_data_get_economic_analysis_for_subset_df(self, df):
-        end_shares = df['#Shares Total'].iloc[0]
-        noShares = df['#Shares'].sum()
-        if df['Transaction'].iloc[-1] in ['Sell', 'Sale']:
-            start_shares = df['#Shares Total'].iloc[-1] + noShares
+        """Use finite signed Form 4 changes or nonnegative provider share counts."""
+        totals = validate.non_negative_values("#Shares Total", df["#Shares Total"])
+        counts = validate.non_negative_values("#Shares", df["#Shares"])
+        end_shares = totals[0]
+        if "ShareChange" in df:
+            change = validate.finite_values("ShareChange", df["ShareChange"]).sum()
         else:
-            start_shares = df['#Shares Total'].iloc[-1] - noShares
+            change = -counts.sum() if df["Transaction"].iloc[-1] in ("Sell", "Sale") else counts.sum()
+        start_shares = totals[-1] - change
 
         if start_shares > 0:
-            share_holding_ratio = (end_shares / start_shares).__round__(2)
+            share_holding_ratio = end_shares / start_shares
         else:
             share_holding_ratio = 1.01
 
-        try:
-            average_cost = (df['#Shares'] * df['Cost']).sum() / df['#Shares'].sum()
-            average_cost = round(average_cost, 3)
-        except:
-            average_cost = None
+        average_cost = None
+        if counts.sum() and not df["Cost"].isna().all():
+            costs = validate.non_negative_values("Cost", df["Cost"])
+            average_cost = round((counts * costs).sum() / counts.sum(), 3)
 
         return start_shares, share_holding_ratio, average_cost
 
@@ -311,6 +330,7 @@ class FinanceGetData():
         return sec_ticker_data
 
     def get_yf_institutions(self, ticker):
+        import yfinance as yf
         self.yf_ticker = yf.Ticker(str(ticker))
         institutional_holders = self.yf_ticker.get_institutional_holders()
         major_holders = self.yf_ticker.get_major_holders()
