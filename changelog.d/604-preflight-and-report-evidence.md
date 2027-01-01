@@ -1,0 +1,1 @@
+- Check the deck mesh, body coordinates and GDF records before diffraction runs, reject malformed report metadata and correct the published engineering checks and sources.
