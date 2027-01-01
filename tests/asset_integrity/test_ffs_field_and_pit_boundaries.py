@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from digitalmodel.asset_integrity.assessment import MeasurementSufficiency, pitting
+from digitalmodel.asset_integrity.assessment import Level2Engine, MeasurementSufficiency, pitting
 
 GEOMETRY = dict(nominal_od_in=12.0, nominal_wt_in=0.5, t_min_in=0.3)
 
@@ -416,8 +416,6 @@ def test_pit_allowance_refuses_non_real_values(bad):
 # --- Round 3: a Level 2 record from another grid cannot clear --------------
 
 def _stale_level2_case():
-    from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
-
     engine = Level2Engine(assessment_type="GML", **GEOMETRY, rsf_a=0.9)
     grid = pd.DataFrame(np.full((5, 5), 0.46))
     grid[0] = np.nan
@@ -530,3 +528,109 @@ def test_pitted_cells_cannot_exceed_valid_readings(count):
     # Three valid readings cannot hold more than three pitted cells.
     with pytest.raises(ValueError, match="total_valid_cells"):
         pitting.screen_pitting_level1(c, t_min_in=0.1)
+
+
+def test_lml_engine_accept_cannot_move_from_one_row_to_five():
+    old = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8, dtype=np.int32))
+    current = old.copy()
+    old.iloc[3, 1:6] = 0.4
+    current.iloc[1:6, 3] = 0.4
+    engine = Level2Engine("LML", **GEOMETRY)
+    short, long = engine.evaluate(old), engine.evaluate(current)
+    # Both means are (44 x 0.500 + 5 x 0.400) / 49. Only the axial span changes.
+    # M = sqrt(1 + 0.48 (1.285 L)^2 / (11.4 x 0.300)), RSF = 0.8 / (1 - 0.2/M).
+    assert [r["flaw_length_in"] for r in (short, long)] == [1, 5]
+    assert [r["rsf"] for r in (short, long)] == pytest.approx([0.975854568, 0.866486971])
+    assert field(old, "LML", level2=dict(short, flaw_length_in=np.int32(1))).status == "SUFFICIENT"
+    assert field(current, "LML", level2=long).status == "ESCALATE"
+    stale = field(current, "LML", level2=short)
+    assert stale.status == "ESCALATE"
+    assert "axial" in " ".join(stale.reasons).lower()
+
+
+def test_lml_extent_includes_sound_rows_and_uses_physical_pitch():
+    grid = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(7) * 0.25)
+    grid.iloc[[1, 5], 2:5] = 0.4
+    record = Level2Engine("LML", **GEOMETRY).evaluate(grid)
+    # Rows 1 through 5 span five pitches, including three intervening sound rows.
+    assert record["flaw_length_in"] == 5 * 0.25
+    assert field(grid, "LML", level2=record).status == "SUFFICIENT"
+    short = dict(record, flaw_length_in=2 * 0.25)
+    assert field(grid, "LML", level2=short).status == "ESCALATE"
+    del record["flaw_length_in"]
+    assert field(grid, "LML", level2=record).status == "ESCALATE"
+
+
+@pytest.mark.parametrize("index", [
+    pd.RangeIndex(7), [1, 2, 3, 4, 5, 6, 8], [1, 2, 3, np.nan, 5, 6, 7],
+    pd.Index([True, 2, 3, 4, 5, 6, 7], dtype=object), pd.timedelta_range(1, periods=7),
+])
+def test_lml_engine_length_requires_physical_coordinates(index):
+    grid = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8))
+    grid.iloc[3, 1:6] = 0.4
+    record = Level2Engine("LML", **GEOMETRY).evaluate(grid)
+    grid.index = index
+    assert field(grid, "LML", level2=record).status == "ESCALATE"
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "ns"),
+    np.datetime64("2026-01-01"), 1+0j, "1 in", 0, -1,
+])
+def test_lml_engine_length_requires_positive_inches(bad):
+    grid = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8))
+    grid.iloc[3, 1:6] = 0.4
+    record = Level2Engine("LML", **GEOMETRY).evaluate(grid)
+    with pytest.raises(ValueError, match="flaw_length_in"):
+        field(grid, "LML", level2=dict(record, flaw_length_in=bad))
+
+
+@pytest.mark.parametrize("level", [1, 2])
+def test_serialized_pit_minimum_must_match_maximum_depth(level):
+    summary = pitting.characterize_pit_field(
+        pd.DataFrame([[0.08, 0.44, 0.44, 0.5]]), 0.5, row_spacing_in=1.0,
+    ).to_dict()
+    # Mean (0.080 + 2 x 0.440) / 3 = 0.320 in. The deepest ligament is
+    # (0.500 - 0.420) / 0.500 = 0.16, below 0.20 even without the pit list.
+    assert summary["max_pit_depth_in"] == pytest.approx(0.42)
+    assert summary["t_avg_pit_in"] == pytest.approx(0.32)
+    actual = pitting.PitFieldCharacterization(**summary)
+    assert not actual.pits
+    stale = replace(actual, t_min_pit_in=0.32)
+    if level == 1:
+        assert pitting.screen_pitting_level1(actual, t_min_in=0.3)["verdict"] == "FAIL_LEVEL_1"
+        with pytest.raises(ValueError, match="max_pit_depth_in"):
+            pitting.screen_pitting_level1(stale, t_min_in=0.3)
+    else:
+        result = pitting.assess_pitting_level2_equivalent_lta(actual, **GEOMETRY)
+        assert result["verdict"] == "NOT_EVALUATED"
+        assert "pitting.nonuniform_depth" in result["applicability"].flags
+        with pytest.raises(ValueError, match="max_pit_depth_in"):
+            pitting.assess_pitting_level2_equivalent_lta(stale, **GEOMETRY)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, np.timedelta64(0, "ns"),
+    np.datetime64("2026-01-01"), 0j, "0.3", -0.1, 0.2,
+])
+def test_maximum_pit_depth_is_checked_even_with_pit_records(bad):
+    with pytest.raises(ValueError, match="max_pit_depth_in"):
+        pitting.screen_pitting_level1(replace(_one_pit(), max_pit_depth_in=bad), t_min_in=0.1)
+
+
+@pytest.mark.parametrize("pitch", [1.0, np.int32(1)])
+def test_lml_coordinator_explicit_pitch_establishes_physical_coordinates(pitch):
+    from digitalmodel.asset_integrity.assessment import FFSComponent, assess_component
+
+    grid = np.full((7, 7), 0.5)
+    grid[3, 1:6] = 0.44
+    component = FFSComponent("PIPE", "B31.8", 16.0, 0.5, 300.0, smys_psi=52000,
+                             corrosion_rate_in_per_yr=0.001)
+    result = assess_component(component, grid, force_type="LML", row_spacing_in=pitch)
+    assert result.level2["flaw_length_in"] == pitch  # one degraded row
+    assert result.sufficiency_status == "SUFFICIENT"
+
+
+def test_pit_summary_cannot_claim_a_fractional_reading():
+    with pytest.raises(ValueError, match="total_valid_cells"):
+        pitting.screen_pitting_level1(replace(_one_pit(), total_valid_cells=1.5), t_min_in=0.1)

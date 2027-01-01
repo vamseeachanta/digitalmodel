@@ -46,6 +46,8 @@ from digitalmodel.common import validate
 from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 from .ffs_router import below_wall_cutoff
+from .grid_parser import GridParser
+from .level2_engine import Level2Engine, _FLAW_THRESHOLD_RATIO
 from .screening_report import numeric_grid
 
 # RSF below which the component is in repair/replace territory — more field
@@ -137,10 +139,14 @@ class MeasurementSufficiency:
                 Optional t_mm_in is nonnegative; before SUFFICIENT is granted
                 it must equal the grid minimum less the Level 1 fca_in (the
                 coordinator's FCA, also applied by the pitting equivalent
-                LTA). A record without t_mm_in (ratio only) is accepted.
-                For GML and LML, a record with t_mm_in is a Level2Engine
-                record; on a grid with unmeasured cells the engine does not
-                issue ACCEPT, so such a record escalates (not evaluated).
+                LTA). Ratio-only results need neither minimum nor length.
+                GML and LML engine records require a complete grid for
+                clearance. LML engine records require a minimum and a finite
+                positive flaw_length_in. On a nonuniform grid the length must
+                match the full span of degraded rows (one pitch if none).
+                Pitch requires finite, uniformly increasing physical DataFrame
+                row coordinates in inches. Unverifiable geometry withholds
+                clearance. A uniform wall passing Level 1 is length-independent.
                 Nonfinite rsf means strength was not evaluated and escalates
                 without requiring a margin.
 
@@ -167,10 +173,17 @@ class MeasurementSufficiency:
             )
             rsf = validate.real("level2_result['rsf']", level2_result.get("rsf"))
             margin_in = level1_result.get("margin_in")
+            level2_min = flaw_length = None
+            if atype == "LML" and "flaw_length_in" in level2_result:
+                flaw_length = validate.positive(
+                    "level2_result['flaw_length_in']", level2_result["flaw_length_in"]
+                )
             if math.isfinite(rsf):
                 validate.in_range("level2_result['rsf']", rsf, 0.0, 1.0)
                 if "t_mm_in" in level2_result:
-                    validate.non_negative("level2_result['t_mm_in']", level2_result["t_mm_in"])
+                    level2_min = validate.non_negative(
+                        "level2_result['t_mm_in']", level2_result["t_mm_in"]
+                    )
                 margin_in = validate.finite("level1_result['margin_in']", margin_in)
             elif margin_in is not None:
                 margin_in = validate.real("level1_result['margin_in']", margin_in)
@@ -340,18 +353,35 @@ class MeasurementSufficiency:
                                                "resolve conflicting Level 2 results")],
                 )
             # A Level 2 record from another grid must not authorize clearance.
-            if "t_mm_in" in level2_result:
-                expected = metrics["min_thickness_in"] - fca
-                reported = float(level2_result["t_mm_in"])  # validated above
-                if not math.isclose(reported, expected, rel_tol=LIMIT_REL_TOL):
+            if level2_min is not None:
+                if not math.isclose(level2_min, measured - fca, rel_tol=LIMIT_REL_TOL):
                     raise ValueError(
                         "level2_result t_mm_in disagrees with the grid minimum and FCA"
                     )
-            # The engine withholds ACCEPT when any cell is unmeasured, so an
-            # engine ACCEPT (it carries t_mm_in) cannot describe this grid.
-            if (atype in {"GML", "LML"} and "t_mm_in" in level2_result
-                    and metrics["n_readings"] < arr.size):
+                if atype in {"GML", "LML"} and metrics["n_readings"] < arr.size:
+                    return unevaluated_strength()
+            if atype == "LML" and (level2_min is None) != (flaw_length is None):
+                reasons.append("The Level 2 record needs both minimum wall and axial length.")
                 return unevaluated_strength()
+            # With a uniform passing wall, Rt is one on both engine bases.
+            if flaw_length is not None and np.any(arr != measured):
+                if not isinstance(grid_df, pd.DataFrame) or GridParser.axial_labels_generated(grid_df):
+                    reasons.append("The grid lacks physical axial coordinates.")
+                    return unevaluated_strength()
+                try:
+                    coordinates = validate.finite_values("axial coordinates", grid_df.index)
+                    pitch = Level2Engine._infer_spacing(coordinates)
+                except ValueError:
+                    reasons.append("The grid does not establish a uniform axial pitch.")
+                    return unevaluated_strength()
+                # Match the engine's gross-wall mask before FCA. Include sound
+                # rows between the first and last flawed rows in the span.
+                flaw = below_wall_cutoff(arr, nominal_wt_in, _FLAW_THRESHOLD_RATIO)
+                rows = np.flatnonzero(flaw.any(axis=1))
+                span = int(rows[-1] - rows[0] + 1) if rows.size else 1
+                if not math.isclose(flaw_length, span * pitch, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The Level 2 axial flaw length disagrees with the grid.")
+                    return unevaluated_strength()
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
