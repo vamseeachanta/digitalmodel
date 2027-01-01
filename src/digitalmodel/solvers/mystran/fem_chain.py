@@ -289,6 +289,9 @@ class MystranChain:
     def solve(self, timeout: float = 300.0) -> dict:
         """Run MYSTRAN. Returns dict with ``success``, ``message``, ``errors``.
 
+        Malformed F06 output fails the run and records the parser diagnostic
+        in ``errors``, even when MYSTRAN exits with code zero.
+
         Domain (issue 3040): ``timeout`` in seconds is a finite real > 0
         (Python or NumPy), checked before stale outputs are removed. Booleans,
         text, None, NaN, infinity, masked, complex and time values are refused.
@@ -315,7 +318,12 @@ class MystranChain:
         f06 = parser.find_output("F06")
         errors: list[str] = []
         if f06 is not None:
-            errors = self._result_errors(parser.parse_f06())
+            try:
+                summary = parser.parse_f06()
+            except ValueError as exc:
+                errors.append(str(exc))
+            else:
+                errors = self._result_errors(summary)
         # MYSTRAN exits 0 even on FATAL errors; inspect stdout and F06.
         success = (
             result.returncode == 0

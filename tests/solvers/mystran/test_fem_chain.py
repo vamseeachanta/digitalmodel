@@ -283,6 +283,36 @@ def test_unusable_solution(tmp_path, monkeypatch, output):
         chain.extract_results()
 
 
+@pytest.mark.parametrize(("exit_code", "rows", "diagnostic"), [
+    (1, "1 0 0 0 0 0 0 0\n2 0 0 0 9 0", "Malformed F06 vector row for grid 2"),
+    (0, "1 0 0 0 0 0 0\n2 0 0 0 9 0 0", "Malformed F06 vector row for grid 1"),
+    (0, "1 0 0 0 0 0 0 0\n2 0 0 0 NaN 0 0 0", "grid 2 is not finite"),
+], ids=["truncated", "missing-r3-column", "nan"])
+def test_bad_f06_replaces_previous_success(tmp_path, monkeypatch, exit_code, rows, diagnostic):
+    from subprocess import CompletedProcess
+    from digitalmodel.solvers.mystran import fem_chain
+
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_bar_mesh(1, 1)
+    chain._bdf_path = tmp_path / "case.bdf"
+    f06 = tmp_path / f"{chain.JOB_NAME}.F06"
+    complete = "1 0 0 0 0 0 0 0\n2 0 0 0 9 0 0 0"
+    runs = iter([(0, complete), (exit_code, rows)])
+
+    def run(args, **kwargs):
+        code, table = next(runs)
+        f06.write_text(f"D I S P L A C E M E N T S\n{table}\n")
+        return CompletedProcess(args, code, stdout="", stderr="")
+
+    monkeypatch.setattr(fem_chain, "find_mystran", lambda: "mystran")
+    monkeypatch.setattr(fem_chain.subprocess, "run", run)
+    assert chain.solve()["success"] is True
+    failed = chain.solve(timeout=np.int32(60))
+    assert failed["success"] is False
+    assert diagnostic in failed["errors"][0]
+    assert chain._last_run == failed
+
+
 def test_extraction_rechecks_mesh_coverage(tmp_path, monkeypatch):
     """Review round 2, point 4: a reparsed partial table must not hide the peak."""
     from types import SimpleNamespace
