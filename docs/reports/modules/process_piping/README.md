@@ -27,6 +27,10 @@ Revision AB withholds the H19 exemption without an edition-confirmed
 factor. Revision AD uses fixed-anchor movement in H18 and rejects
 anchor distances shorter than the longest leg minus the remaining pipe.
 Revision AE corrects the H18 force units and leg-length grouping.
+Revision AF records the floater input checks, loop hydraulics and report test changes.
+Rebuilding requires Git history for the reviewed revision. The manifest
+compares `reviewed_sources` at that revision with `sources` in this build
+and lists the differing files in `changed_since_review`.
 All inputs are synthetic. Code values and physical validation are
 `NOT_EVALUATED`.
 
