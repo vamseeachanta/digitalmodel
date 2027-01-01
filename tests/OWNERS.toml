@@ -1694,6 +1694,7 @@ tests = [
   "tests/signal_processing/signal_analysis/test_signal_integration.py",
   "tests/signal_processing/signal_analysis/test_spectral_filter_values.py",
   "tests/signal_processing/signal_analysis/test_white_noise_psd_hand_values.py",
+  "tests/signal_processing/time_series/test_agent_pack.py",
   "tests/signal_processing/time_series/test_component_values.py",
   "tests/signal_processing/time_series/test_csv_window_fft.py",
   "tests/signal_processing/time_series/test_sample_fft.py",
