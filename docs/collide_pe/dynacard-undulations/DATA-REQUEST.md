@@ -21,7 +21,7 @@ unknown. Keep well records and raw files private. Use the
 | G1 | Rod tally or last workover ticket (reopened) | [ ] | | Check the weight of the installed string against the measured loads. |
 | G2 | Load-cell make, model, last calibration and zeroing conditions | [ ] | | Distinguish a zero offset from a scale error. |
 | G3 | Hours pumped on the production day | [ ] | | Separate downtime from a shortfall during pumping. |
-| G4 | Tubing inside diameter and anchor status | [ ] | | Account for tubing movement and annular clearance. |
+| G4 | Tubing inside diameter, anchor status and bottom-section inclination | [ ] | | Account for tubing movement and use rod clearance and inclination to check for buckling. |
 | G5 | Fluid level with depth reference | [ ] | | Set net lift and check the peak load against the static load. |
 | G6 | Oil gravity and formation volume factor | [ ] | | Compare production and displacement at the same fluid conditions. |
 | G7 | Fluid viscosity or bottomhole temperature | [ ] | | Estimate damping along the rod string. |
@@ -119,11 +119,18 @@ undetermined rather than guess.
 This is the piece both commenters in the thread asked for, and the only way to
 separate pump-off from gas interference from a worn pump.
 
-### 4. Tubing ID and anchor status
+### 4. Tubing ID, anchor status and bottom-section inclination
 
-Tubing size (2-3/8 in, 2-7/8 in …) and whether the tubing is **anchored**.
+Give the tubing inside diameter in inches and say whether the tubing is
+**anchored**. Nominal size (2-3/8 in, 2-7/8 in …) alone cannot establish
+the clearance between the rod and the tubing.
 Unanchored tubing breathes with the rod string and changes both the card shape
 and the effective plunger stroke.
+
+For the buckling check, give the inclination of the bottom rod section in
+degrees from vertical. If the angle varies, send a directional survey with
+measured depths in feet and inclinations in degrees covering the full
+section down to the pump.
 
 ### 5. Fluid level above the pump
 
@@ -223,7 +230,7 @@ the timing check can use measured timestamps.
 |---|---|---|
 | A | G1–G3 | Check card consistency, reconcile the load datum and compare production with hours pumped. |
 | B | G4–G7 | Calculate the downhole card and fillage. Compare the geometric evidence for pump-off, gas interference and wear. |
-| C | G8–G10 | Compare torque with the gearbox rating and check counterbalance, power demand, rod loading and buckling. |
+| C | G8–G10 | Compare torque with the gearbox rating and check counterbalance, power demand and rod loading. Use G4 to screen for sinusoidal and helical buckling. If inclination is unknown or any part of the bottom rod section is vertical, report both verdicts as undetermined. |
 | D | G11–G13 | Compare the calculated card with the controller card, measure variation across strokes and look for trends across dates. |
 
 Stage A remains open until the tally and calibration reconcile the loads

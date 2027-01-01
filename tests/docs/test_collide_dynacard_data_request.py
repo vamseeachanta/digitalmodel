@@ -189,6 +189,27 @@ def test_gap_matrix_tracks_each_request_with_evidence_and_purpose():
     assert "reopened" in rows[0].lower()
 
 
+def test_g4_requests_bottom_section_inclination_for_buckling():
+    text = DOC.read_text(encoding="utf-8").lower()
+    row = next(line for line in text.splitlines() if line.startswith("| g4 |"))
+    evidence = row.split("|")[2]
+    assert "tubing inside diameter" in evidence
+    assert "bottom-section inclination" in evidence
+    request = text.split("### 4. ")[1].split("### 5. ")[0]
+    assert "degrees from vertical" in request
+    assert "directional survey" in request
+    assert "bottom rod section" in request
+
+
+def test_stage_c_withholds_buckling_verdicts_for_unknown_or_vertical_sections():
+    text = DOC.read_text(encoding="utf-8").lower()
+    stage = next(line for line in text.splitlines() if line.startswith("| c |"))
+    assert "inclination is unknown" in stage
+    assert "vertical" in stage
+    assert "sinusoidal and helical buckling" in stage
+    assert "undetermined" in stage
+
+
 def test_roadmap_assigns_each_gap_to_its_first_stage():
     text = DOC.read_text(encoding="utf-8")
     stages = re.findall(r"^\| ([A-D]) \| ([^|]+) \| (.+) \|$", text, re.MULTILINE)
