@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, NamedTuple
 
@@ -151,6 +152,28 @@ def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
         )
 
 
+class ReservedInputs:
+    """Protect input paths, including missing files, symlinks and hard links."""
+
+    def __init__(self, paths: set[Path]) -> None:
+        self._paths = {path.resolve() for path in paths}
+        self._identities = set()
+        for path in self._paths:
+            if path.is_file():
+                stat = path.stat()
+                self._identities.add((stat.st_dev, stat.st_ino))
+
+    def __contains__(self, path: Path) -> bool:
+        """Compare a proposed output path by name and existing file identity."""
+        if path.resolve() in self._paths:
+            return True
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            return False
+        return (stat.st_dev, stat.st_ino) in self._identities
+
+
 class _DestinationNames:
     """Unique packaged filenames per distinct source (#606).
 
@@ -270,7 +293,11 @@ def package_spec_meshes(
     links. Reuse a link to the same mesh or a byte-identical copy, including
     an unchanged conversion. Keep the filename case and lowercase the format.
     Resolve conflicts ignoring case with deterministic ``_2``/``_3`` suffixes
-    and rewrite the corresponding spec references.
+    and rewrite the corresponding spec references. Packaging creates only
+    new mesh files, so an existing entry, including a link to an input or to
+    another job's mesh, is never written. The quality and provenance reports
+    are refused before any mesh is written if they would overwrite the source
+    YAML or a mesh input.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
     geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
@@ -283,7 +310,7 @@ def package_spec_meshes(
     carries them).
 
     If packaging raises, the conversion staging folder
-    ``_mesh_convert_tmp`` is kept with any partial output, a
+    ``_mesh_convert_tmp_*`` is kept with any partial output, a
     ``mesh_packaging_failed.json`` marker (exception type, message, meshes
     packaged before the failure) is written into it, and the original
     exception is re-raised. On success the staging folder is removed.
@@ -325,8 +352,22 @@ def package_spec_meshes(
     packaged: list[Path] = []
     provenance: list[dict[str, Any]] = []
     gate_results: list[Any] = []
+    sources = [resolve_mesh_path(slot.mesh_file, spec_dir) for slot in _iter_mesh_slots(spec)]
+    inputs = set(sources)
+    if spec._source_path is not None:
+        inputs.add(spec._source_path)
+    reserved = ReservedInputs(inputs)
+    if quality_gates:
+        from digitalmodel.hydrodynamics.diffraction.quality_gates import QUALITY_REPORT_FILENAME
+
+        if output_dir / QUALITY_REPORT_FILENAME in reserved:
+            raise ValueError("Quality report would overwrite a mesh input")
+    conversions = _CONVERTIBLE_EXTENSIONS - ready
+    if any(p.suffix.lower() in conversions for p in sources):
+        if output_dir / PROVENANCE_FILENAME in reserved:
+            raise ValueError("Provenance report would overwrite a mesh input")
     dest_names = _DestinationNames(output_dir)
-    convert_dir = output_dir / "_mesh_convert_tmp"
+    convert_dir = None
 
     try:
         for slot in _iter_mesh_slots(packaged_spec):
@@ -349,7 +390,8 @@ def package_spec_meshes(
                 # Convert into a staging dir, then move to the (collision-free)
                 # final name: converting straight into output_dir could clobber
                 # an already-packaged mesh with the same stem (#606).
-                convert_dir.mkdir(parents=True, exist_ok=True)
+                if convert_dir is None:
+                    convert_dir = Path(tempfile.mkdtemp(prefix="_mesh_convert_tmp_", dir=output_dir))
                 converted = pipeline.prepare_for_solver(
                     source, solver, convert_dir
                 )
@@ -388,10 +430,11 @@ def package_spec_meshes(
     except BaseException as exc:
         # Keep the staging folder as evidence of the failed conversion
         # (#2124): mark it failed and re-raise the original exception.
-        if convert_dir.is_dir():
+        if convert_dir is not None and convert_dir.is_dir():
             _mark_failed(convert_dir, exc, packaged)
         raise
-    shutil.rmtree(convert_dir, ignore_errors=True)
+    if convert_dir is not None:
+        shutil.rmtree(convert_dir, ignore_errors=True)
 
     if provenance:
         (output_dir / PROVENANCE_FILENAME).write_text(
