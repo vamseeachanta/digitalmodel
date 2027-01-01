@@ -1,9 +1,8 @@
 """Unsupported bottom-area fraction for a bottom-founded barge (issue #6494, group D).
 
-ABS Requirements for Data Centers for Marine and Offshore Applications
-(October 2026), 2/22: 20 % of the bottom bearing area is taken as
-unsupported (scour). Clause number and value only. The soil and load inputs
-below are synthetic test inputs, not project data.
+The 20 % unsupported share and its attribution to ABS 2/22 are assumed.
+The clause text could not be verified. These synthetic cases apply the
+share to the effective area after accounting for eccentricity.
 """
 
 import datetime
@@ -31,8 +30,10 @@ def calculate(**overrides):
     return mudmat_bearing_capacity(**(inputs | overrides))
 
 
-def test_abs_2_22_fraction_is_twenty_percent():
+def test_assumed_unsupported_fraction():
     assert ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION == 0.20
+    doc = " ".join(mudmat_bearing_capacity.__doc__.split())
+    assert "calculator assumes the share applies to the effective area" in doc
 
 
 def test_undrained_capacity_on_supported_area_by_hand():

@@ -60,11 +60,11 @@ ABS Requirements for Data Centers for Marine and Offshore Applications
 support (``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``): assumed. The ABS
 announcement confirms the publication, but the clause text was not read at a
 public or held source, so the clause number, the 20 % value and its scope are
-unconfirmed. ABS does not say how 2/22 combines with the effective-area
-method, as far as is known; applying the share to A' rather than to the gross
-area B * L is this module's interpretation. The structural analysis of the
-barge for the foundation effect (also attributed to 2/22, assumed) is not done
-by this screen.
+unconfirmed. Pending verification, the calculator assumes the share applies
+to the effective area A' after the eccentricity correction. For a centred
+load, A' equals the gross area B * L. This screen does not analyse the
+structural response of the barge to foundation loads. The attribution of
+that structural check to 2/22 is also assumed.
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity";
@@ -298,21 +298,21 @@ def mudmat_bearing_capacity(
     ``digitalmodel.common.validate``; only ``undrained_shear_strength_kpa``,
     ``friction_angle_deg`` and ``interface_friction_angle_deg`` may be None.
     bool, np.bool_, NaN, infinity, masked values, timedelta, datetime,
-    np.timedelta64, np.datetime64, complex values and text raise ValueError,
-    as does a ``condition`` that is not the text "undrained" or "drained".
+    np.timedelta64, np.datetime64, complex values and text are refused.
+    A non-real ``unsupported_area_fraction`` raises TypeError.
 
     ``unsupported_area_fraction`` is a real number in [0, 1): the share of the
-    effective area taken as unsupported. It defaults to 0. Pass
-    ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for an ABS
-    data-centre barge on a broad mat type support, 2/22 (assumed: clause text
-    not read). B', L' and the shape and depth factors are not changed; the
-    inclination factors use the supported area, so q_ult can fall under a
-    horizontal load: it does in clay and in drained soil with c' > 0, but not
-    in drained soil with c' = 0, where the inclination factors do not depend
-    on the area and only the capacity q_ult * A_s falls. ``effective_area_m2``
-    stays A'; ``supported_area_m2`` is (1 - fraction) * A'. Taking the share of
-    A' rather than of B * L is an interpretation: ABS does not say how 2/22
-    combines with the effective area.
+    effective area taken as unsupported. It defaults to 0. The attribution of
+    ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) to ABS 2/22 is
+    assumed pending verification of the clause. B', L' and the shape and
+    depth factors are unchanged. The inclination factors use the supported
+    area, so q_ult can fall under a horizontal load in clay and in drained
+    soil with c' > 0. In drained soil with c' = 0, the inclination factors
+    are independent of area. In that case only the capacity q_ult * A_s
+    falls as the unsupported share increases. ``effective_area_m2``
+    stays A'. The calculator assumes the share applies to the effective area
+    after the eccentricity correction, so ``supported_area_m2`` is
+    (1 - fraction) * A'.
     """
     unsupported_area_fraction = validate.in_range(
         "unsupported_area_fraction", unsupported_area_fraction, 0.0, 1.0,
