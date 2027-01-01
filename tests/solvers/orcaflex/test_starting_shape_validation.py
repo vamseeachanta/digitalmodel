@@ -79,8 +79,8 @@ def test_repository_d04_example_passes_file_validation():
     assert not any(f.status == "FAIL" for f in result.starting_shapes)
 
 
-def test_repository_installation_model_is_rejected_only_for_arc_length():
-    """An existing installation model flips validity under the C06 screen.
+def test_repository_installation_model_fails_arc_and_single_target_section():
+    """The one 0.4 m section spans the full chord (0.4/0.4 = 1).
 
     This records the existing ERROR policy while its applicability to
     stretched starting shapes awaits a maintainer decision. No solver
@@ -95,9 +95,14 @@ def test_repository_installation_model_is_rejected_only_for_arc_length():
     assert result.errors
     assert all(issue.property == "StartingShape" for issue in result.errors)
     failures = [f for f in result.starting_shapes if f.status == "FAIL"]
-    assert [f.check for f in failures] == ["arc_length"]
-    assert failures[0].actual > failures[0].limit
-    assert failures[0].limit == pytest.approx(0.001)
+    assert [f.check for f in failures] == ["arc_length", "sections"]
+    # Step1.yml, lines 6688-6689. Subtract the printed XYZ coordinates
+    # before rounding to binary64, then apply OpenStax 2.2 and C06.
+    chord = (0.3844311481792**2 + 0.000005086280402395**2 + 0.111994161829178**2)**0.5
+    for failure in failures:
+        assert failure.actual == pytest.approx((chord - 0.4) / 0.4)
+        assert failure.actual > failure.limit
+        assert failure.limit == pytest.approx(0.001)
 
 
 def test_missing_table_is_distinct_from_bad_table(model):
@@ -735,7 +740,9 @@ def test_partial_table_overwrites_indexed_length(tmp_path):
                                    "Length, TargetSegmentLength: [[5, 5], [55, 5]]")
     assert not valid
     assert checks["arc_length"].actual == pytest.approx((60 - 10) / 60)
-    assert checks["sections"].status == "NOT_EVALUATED"
+    # The targets require 5/5 + 55/5 = 12 chords, but the shape has two.
+    assert checks["sections"].status == "FAIL"
+    assert "Node count" in checks["sections"].message
 
 
 def test_parallel_count_overwrites_combined_table(tmp_path):
@@ -890,6 +897,106 @@ def test_interior_section_defers_when_one_placement_passes():
     assert result["arc_length"].status == "PASS"
     assert result["sections"].status == "NOT_EVALUATED"
 
+
+@pytest.mark.parametrize("targets", [True, False])
+def test_adjacent_sections_need_one_common_placement(tmp_path, targets):
+    # Chords 5, 2, 5, 2, 5 sum to 19 m. No adjacent pair measures 2, 2.
+    # With omitted end counts either offset is possible. With targets the
+    # ends take 5/5 = 1 and 10/5 = 2 chords (Orcina, Line data: Structure).
+    data = edited()
+    line = data["Lines"][0]
+    line[SHAPE] = [[x, 0, 0] for x in (0, 5, 7, 12, 14, 19)]
+    line[CONNECTIONS][1] = ["Fixed", 19, 0, 0]
+    line[SECTIONS] = [["pipe", 5], ["pipe", 2, 1], ["pipe", 2, 1], ["pipe", 10]]
+    if targets:
+        line[SECTIONS][0].append(1)
+        line[SECTIONS][-1].append(2)
+        line["TargetSegmentLength"] = [5, None, None, 5]
+    valid, checks = validate_edits(tmp_path, data)
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert checks["sections"].actual == (5 - 2) / 2
+
+
+def test_later_section_cannot_move_back_across_an_unknown_count():
+    # The first 2 m span needs chord three, the second needs chord four.
+    # An intervening section must consume at least one chord of its own.
+    data = edited()
+    line = data["Lines"][0]
+    line[SHAPE] = [[x, 0, 0] for x in (0, 5, 12, 14, 16, 23, 28)]
+    line[SECTIONS] = [["pipe", 5], ["pipe", 2, 1], ["pipe", 14],
+                      ["pipe", 2, 1], ["pipe", 5]]
+    line[CONNECTIONS][1] = ["Fixed", 28, 0, 0]
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+    assert result["sections"].actual == (7 - 2) / 2
+
+
+def test_adjacent_sections_can_share_a_later_placement():
+    # The first two chords total 8 m. Chords three and four fit together.
+    data = edited()
+    line = data["Lines"][0]
+    line[SHAPE] = [[x, 0, 0] for x in (0, 5, 8, 10, 12, 17)]
+    line[SECTIONS] = [["pipe", 8], ["pipe", 2, np.int32(1)], ["pipe", 2, 1], ["pipe", 5]]
+    line[CONNECTIONS][1] = ["Fixed", 17, 0, 0]
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("targets", ["[2, 8]", "[4, 16]"])
+def test_targets_cannot_hide_forced_section_lengths(tmp_path, targets):
+    # Two positive sections and two chords force one chord apiece.
+    # At half-integer ratios the choice of rounding cannot change this.
+    data = edited()
+    data["Lines"][0][SECTIONS] = [["pipe", 2, 1], ["pipe", 8, 1]]
+    valid, checks = validate_edits(tmp_path, data, f"TargetSegmentLength: {targets}")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert checks["sections"].actual == (5 - 2) / 2
+
+
+@pytest.mark.parametrize("target", [2.5, 3])
+def test_targets_require_three_chords_even_with_two_supplied(tmp_path, target):
+    # Orcina Structure gives one chord plus 5/2.5 = 2 or 5/3 nearest 2.
+    data = edited()
+    data["Lines"][0][SECTIONS] = [["pipe", 5, 1], ["pipe", 5, 2]]
+    valid, checks = validate_edits(tmp_path, data, f"TargetSegmentLength: [5, {target}]")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
+    assert "Node count" in checks["sections"].message
+
+
+def test_target_without_segment_count_column_overrides_geometry_guess():
+    data = edited()
+    line = data["Lines"][0]
+    del line[SECTIONS]
+    line.update(LineType=["pipe", "pipe"], Length=[5, 5],
+                TargetSegmentLength=[np.int32(5), np.int32(1)])
+    # 5/5 + 5/1 = 6, even without a NumberOfSegments column.
+    assert findings(data)["sections"].status == "FAIL"
+
+
+def test_target_ratio_overflow_is_a_section_failure():
+    result = findings(edited(TargetSegmentLength=[5e-324, 5]))
+    assert result["sections"].status == "FAIL"
+    assert "TargetSegmentLength" in result["sections"].message
+
+
+@pytest.mark.parametrize("nodes", [[0, 0.3], [0, 0.15, 0.3]])
+def test_decimal_half_segment_does_not_impose_a_tie_break(nodes):
+    # 0.3/0.2 = 1.5 in decimal, one ulp below 1.5 in binary64.
+    data = edited(TargetSegmentLength=[0.2])
+    line = data["Lines"][0]
+    line[SECTIONS] = [["pipe", 0.3, 0]]
+    line[SHAPE] = [[x, 0, 0] for x in nodes]
+    line[CONNECTIONS][1] = ["Fixed", 0.3, 0, 0]
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "NOT_EVALUATED"
+
+
 @pytest.mark.parametrize("value", [
     True, np.bool_(False), None, np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
     np.datetime64("2026-12-31"), 1j, "bad", np.int32(1),
@@ -960,7 +1067,14 @@ def test_explicit_tail_uses_the_last_chord_after_an_unknown_count():
     line[SECTIONS] = [["pipe", 7.5, 0], ["pipe", 2.5, np.int32(1)]]
     result = findings(data)
     assert result["sections"].status == "FAIL"
+    # 7.5/2 = 3.75 rounds to four. With the tail that needs five chords.
+    assert "Node count" in result["sections"].message
+    # With 7.5/3 = 2.5 the available chords force two before the tail.
+    line["TargetSegmentLength"][0] = 3
+    result = findings(data)
+    assert result["sections"].status == "FAIL"
     assert result["sections"].actual == (5 - 2.5) / 2.5
+    line["TargetSegmentLength"][0] = 2
     line[SECTIONS] = [["pipe", 5, 0], ["pipe", 5, 1]]
     assert findings(data)["sections"].status == "NOT_EVALUATED"
 
@@ -976,9 +1090,11 @@ def test_only_check_an_interior_section_when_its_boundaries_are_fixed():
     assert result["arc_length"].status == "PASS"
     assert result["sections"].status == "FAIL"
     assert result["sections"].actual == (5 - 2) / 2
-    # Now either target could take the extra chord. Do not guess the split.
+    # The exact target ratios 3/3 and 5/5 leave no room for a fourth chord.
     line[SHAPE].insert(2, [3, 4, 0])
-    assert findings(data)["sections"].status == "NOT_EVALUATED"
+    result = findings(data)
+    assert result["sections"].status == "FAIL"
+    assert "Node count" in result["sections"].message
 
 
 @pytest.mark.parametrize("value", [

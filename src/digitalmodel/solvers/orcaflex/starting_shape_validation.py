@@ -293,8 +293,10 @@ def validate_starting_shapes(
     XYZ cells must be finite real scalars. Explicit lengths must be positive
     YAML numbers, counts positive integers and active target lengths positive
     finite scalars. A null or tilde target selects the explicit count.
-    Automatic segmentation stays unresolved. The screen still checks the
-    minimum chord count and explicit sections with known boundaries.
+    A target determines the nearest positive segment count. Both choices
+    remain possible within one ulp of a tie. Sections share boundary nodes.
+    A contradiction fails even with automatic or missing counts. Only fully
+    explicit segmentation can earn a sections PASS.
     ``BaseFile`` and ``includefile`` in any letter case defer geometry.
 
     ``units_selectors`` lists every General UnitsSystem value in source
@@ -429,6 +431,8 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     of finite nonnegative metres. The polyline total is finite and nonnegative.
     Explicit sections require line type names, positive finite YAML lengths,
     and positive finite targets or positive integer active counts when given.
+    Null and "~" select the count. An omitted count leaves at least one
+    chord per section. The input line contains one-based effective columns.
     """
     chords = non_negative_values("chords", chords)
     chord_roundoff = non_negative_values("chord_roundoff", chord_roundoff)
@@ -469,79 +473,90 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
                "Polyline length compared with owning line's unstretched section sum")
     add("arc_length", status, message, error, ARC_LENGTH_RELATIVE_LIMIT)
 
-    # Orcina Structure: in each section a target length takes precedence over
-    # NumberOfSegments. Rounding and automatic segmentation are deferred, but
-    # an invalid active count in another section still fails.
-    counts = []
+    # Orcina Structure: a target overrides the count in its own row.
+    # Nearest-integer rounding is specified, but the tie rule is not.
+    bounds = []
     try:
         for section in sections:
             target = section.get("TargetSegmentLength")
             if target is not None and not (isinstance(target, str) and target == "~"):
-                positive("TargetSegmentLength", target)
-                counts.append(None)
+                target = positive("TargetSegmentLength", target)
+                ratio = finite("Length / TargetSegmentLength", section["Length"] / target)
+                whole = int(ratio)
+                fraction = ratio - whole
+                # Allow one ulp for a decimal tie such as 0.3 / 0.2.
+                low = max(1, whole + (fraction > 0.5 + ulp(ratio)))
+                high = max(1, whole + (fraction >= 0.5 - ulp(ratio)))
+                bounds.append((low, high, "target"))
             elif "NumberOfSegments" in section:
                 count = section["NumberOfSegments"]
                 positive("NumberOfSegments", count)
                 if not isinstance(count, Integral):
                     raise ValueError("Segment counts must be positive integers")
-                counts.append(int(count))
+                bounds.append((int(count), int(count), "explicit"))
             else:
-                counts.append(None)
+                bounds.append((1, len(chords), "missing"))
     except (TypeError, ValueError) as exc:
         add("sections", "FAIL", str(exc))
         return
-    # Every positive-length section needs at least one chord. Only sections
-    # without an explicit count can absorb any remaining chords.
-    unknown = counts.count(None)
-    extra = len(chords) - sum(n or 1 for n in counts)
-    if extra < 0 or (extra and not unknown):
+
+    minimum = sum(low for low, _, _ in bounds)
+    maximum = sum(high for _, high, _ in bounds)
+    if not minimum <= len(chords) <= maximum:
         add("sections", "FAIL", "Node count differs from owning line's segmentation")
         return
-    offset = 0
-    seen_unknown = 0
+
+    # Only a reachable end node can start the next section. Reserve enough
+    # chords for the remaining rows, including any fixed span at end B.
+    starts = {0}
     unresolved_precision = False
-    first_error = None
-    for section, count in zip(sections, counts):
-        if count is None:
-            seen_unknown += 1
-            offset += 1
-            # Past the last unknown, the remaining sections are fixed from end B.
-            if seen_unknown == unknown:
-                offset += extra
-            continue
-        start = offset
-        offset += count
-        # Between two unknown sections the extra chords could fall on either
-        # side, so every start from the minimum to minimum + extra is feasible.
-        shifts = extra if extra and 0 < seen_unknown < unknown else 0
-        results = []
-        for begin in range(start, start + shifts + 1):
-            span = slice(begin, begin + count)
-            section_length = fsum(chords[span])
-            results.append((
-                abs(section_length - section["Length"]) / section["Length"],
-                _length_status(
-                    section_length, fsum(chord_roundoff[span]) + ulp(section_length),
-                    section["Length"], ulp(section["Length"]),
-                ),
-            ))
-        if shifts and any(status != "FAIL" for _, status in results):
-            # Some feasible placement could pass: defer to the segmentation.
-            continue
-        error = min(value for value, _ in results)
-        # A later overflow must take precedence over a finite mismatch:
-        # only a finite geometry finding can be waived for a starting guess.
-        if not isfinite(error):
-            add("sections", "FAIL", "Section relative error exceeds finite range")
-            return
-        status = "FAIL" if shifts else results[0][1]
-        if status == "FAIL" and first_error is None:
-            first_error = error
-        unresolved_precision |= status == "NOT_EVALUATED"
-    if first_error is not None:
+    first_error = {}
+    for section, (low, high, source) in zip(sections, bounds):
+        minimum -= low
+        maximum -= high
+        earliest = len(chords) - maximum
+        latest = len(chords) - minimum
+        if source == "missing":
+            # A missing count can bridge any positive span. Compare its
+            # length only if both boundaries are forced by the other rows.
+            first = max(min(starts) + 1, earliest)
+            if len(starts) > 1 or first < latest:
+                starts = range(first, latest + 1)
+                continue
+
+        ends = set()
+        failed = set()
+        best_error = float("inf")
+        expected = section["Length"]
+        for begin in starts:
+            for end in range(max(begin + low, earliest), min(begin + high, latest) + 1):
+                span = slice(begin, end)
+                length = fsum(chords[span])
+                error = abs(length - expected) / expected
+                status = _length_status(
+                    length, fsum(chord_roundoff[span]) + ulp(length), expected, ulp(expected),
+                )
+                if status == "FAIL" or not isfinite(error):
+                    failed.add(end)
+                    best_error = min(best_error, error)
+                else:
+                    ends.add(end)
+                    unresolved_precision |= status == "NOT_EVALUATED"
+        if not ends:
+            # Keep checking after a mismatch. Overflow is a data error and
+            # cannot be waived as a finite starting-guess discrepancy.
+            if not isfinite(best_error):
+                add("sections", "FAIL", "Section relative error exceeds finite range")
+                return
+            first_error.setdefault(source, best_error)
+        starts = ends or failed
+
+    if first_error:
+        # Keep the explicit discrepancy when a target span also fails.
+        error = first_error.get("explicit", next(iter(first_error.values())))
         add("sections", "FAIL", "Section polyline length differs from owning section",
-            first_error, ARC_LENGTH_RELATIVE_LIMIT)
-    elif unknown:
+            error, ARC_LENGTH_RELATIVE_LIMIT)
+    elif any(source != "explicit" for _, _, source in bounds):
         add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
     elif unresolved_precision:
         add("sections", "NOT_EVALUATED", "Coordinate precision is insufficient for the length limit")
