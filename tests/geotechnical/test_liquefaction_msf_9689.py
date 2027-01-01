@@ -1,11 +1,12 @@
 """#9689 (F36): MSF uses the Youd et al. (2001) Eq. 24 constant 10**2.24.
 
-Source: Caltrans Geotechnical Manual, Liquefaction Evaluation (January 2020),
-Appendix B, Step 7: "From Youd et al (2001) equation (24) MSF = 10^2.24/Mw^2.56";
-it prints MSF 1.19 at Mw 7.0 and 0.97 at Mw 7.6.
+Caltrans Geotechnical Manual, Liquefaction Evaluation (January 2020)
+prints MSF 1.19 at Mw 7.0 in Appendix A, Step 10 (p. 14). Appendix B,
+Step 7 (p. 19) gives 0.97 at Mw 7.6 and attributes the formula to
+Youd et al. (2001), Eq. 24.
 
-By hand: 10**2.24 = 173.780083; 7**2.56 = 145.698 -> MSF(7.0) = 1.192749;
-7.5**2.56 = 173.842 -> MSF(7.5) = 0.999639;
+By hand: 10**2.24 = 173.780083; 7**2.56 = 145.697 -> MSF(7.0) = 1.192749;
+7.5**2.56 = 173.843 -> MSF(7.5) = 0.999639;
 7.6**2.56 = 179.839 -> MSF(7.6) = 0.966312. The module used 174 (1.194258, 1.000904, 0.967534).
 """
 
@@ -27,7 +28,7 @@ from digitalmodel.geotechnical.liquefaction import (
 def test_msf_hand_values(mw, msf, printed):
     assert magnitude_scaling_factor(mw) == pytest.approx(msf, abs=5e-7)
     assert magnitude_scaling_factor(mw) == pytest.approx(10**2.24 / mw**2.56, rel=1e-12)
-    if printed is not None:  # Caltrans Appendix B prints two decimals.
+    if printed is not None:  # Caltrans rounds both worked examples to two decimals.
         assert round(magnitude_scaling_factor(mw), 2) == printed
 
 

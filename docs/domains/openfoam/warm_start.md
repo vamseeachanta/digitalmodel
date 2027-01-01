@@ -80,6 +80,14 @@ tolerances from a standard. Exact arithmetic moves one boundary: a speed hop fro
 1.0 to 1.1 m/s is exactly 10 % and now passes, where binary floating point gave
 0.10000000000000009 and refused it.
 
+The A8 mapped alpha mass check of a geometry hop uses the same operator
+(`ALPHA_VOLUME_MATCH` in `warm_start/fields.py`, #7057): the resharpened water volume
+against the expected flat-water volume (reference), inclusive at the unchanged 0.5 %,
+no denominator floor. A zero or non-finite expected volume, or a non-finite mapped
+volume, is NOT_EVALUATED and refuses the hop; before #7057 a NaN on either side passed
+and the field was rewritten. Exact arithmetic moves one boundary: 0.603 against 0.6 is
+exactly 0.5 % and now passes, where binary floating point gave 0.0050000000000000044.
+
 `--source-settled-override "REASON"` is an explicit operator exception for A1.
 Plans render A1 as `OVERRIDDEN`; preparations/runs record the reason in markers,
 the YAML history, and the TSV ledger. It never overrides another admissibility

@@ -22,6 +22,7 @@ NaN sigma_v', "fail" for a NaN required factor, and TypeError or KeyError for a
 malformed layer list. Each is now ValueError.
 """
 
+import datetime
 import math
 
 import numpy as np
@@ -148,3 +149,20 @@ def test_f35_layer_value_is_refused(key, bad):
 def test_f35_malformed_layers_are_refused(bad):
     with pytest.raises(ValueError, match="layer"):
         assess_liquefaction(0.25, 7.0, bad)
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(7), np.timedelta64(7, "ns"), np.timedelta64("NaT"),
+    np.datetime64("2020-01-01"), datetime.datetime(2020, 1, 1), datetime.timedelta(days=7),
+    True, np.bool_(True), np.ma.masked, np.ma.array(7, mask=True), NAN, INF, None, "7m", 7j,
+])
+def test_assess_refuses_non_numeric_inputs_in_every_field(bad):
+    for name in ("pga_g", "magnitude", "required_factor_of_safety", "k_sigma"):
+        args = dict(pga_g=0.25, magnitude=7.0, layers=LAYERS)
+        args[name] = bad
+        with pytest.raises(ValueError, match=name):
+            assess_liquefaction(**args)
+    for key in LAYERS[0]:
+        layer = dict(LAYERS[0], **{key: bad})
+        with pytest.raises(ValueError, match=key):
+            assess_liquefaction(0.25, 7.0, [layer])

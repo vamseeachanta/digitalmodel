@@ -382,8 +382,11 @@ CHANGES = [{
         "Liquefaction Evaluation (January 2020), Appendix B, in place of 174. MSF at Mw 7.0 "
         "falls from 1.194258 to 1.192749 and the three worked factors of safety fall "
         "by 0.126 % (0.784572 to 0.783580, 1.484916 to 1.483039, 14.684467 to "
-        "14.665907); the screening statuses are unchanged. A magnitude whose MSF "
-        "leaves the float range, and a NumPy timedelta64, now raise ValueError."
+        "14.665907). The screening statuses are unchanged. The magnitude power "
+        "and MSF must fit in positive finite floats. assess_liquefaction now "
+        "accepts finite Decimal inputs in the same domains as floats. A NumPy "
+        "timedelta64 magnitude or other numeric field supplied as a time interval "
+        "raises ValueError."
     ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",

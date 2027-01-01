@@ -165,7 +165,7 @@
     "revision": "AG"
   },
   {
-    "change": "F36 fixed (#9689): magnitude_scaling_factor uses 10^2.24 = 173.780 from Youd et al. (2001) Eq. 24, as given in the Caltrans Geotechnical Manual, Liquefaction Evaluation (January 2020), Appendix B, in place of 174. MSF at Mw 7.0 falls from 1.194258 to 1.192749 and the three worked factors of safety fall by 0.126 % (0.784572 to 0.783580, 1.484916 to 1.483039, 14.684467 to 14.665907); the screening statuses are unchanged. A magnitude whose MSF leaves the float range, and a NumPy timedelta64, now raise ValueError.",
+    "change": "F36 fixed (#9689): magnitude_scaling_factor uses 10^2.24 = 173.780 from Youd et al. (2001) Eq. 24, as given in the Caltrans Geotechnical Manual, Liquefaction Evaluation (January 2020), Appendix B, in place of 174. MSF at Mw 7.0 falls from 1.194258 to 1.192749 and the three worked factors of safety fall by 0.126 % (0.784572 to 0.783580, 1.484916 to 1.483039, 14.684467 to 14.665907). The screening statuses are unchanged. The magnitude power and MSF must fit in positive finite floats. assess_liquefaction now accepts finite Decimal inputs in the same domains as floats. A NumPy timedelta64 magnitude or other numeric field supplied as a time interval raises ValueError.",
     "date": "2026-12-31",
     "revision": "AH"
   }

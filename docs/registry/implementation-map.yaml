@@ -27249,47 +27249,47 @@ families:
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
-    body_sha256: b0217ba130012b38d6ea52763daaba8b14517eefaafa66e8c96d199dd6cb2e7b
+    file_sha256: b4487f17d0317bf30e79cbb02824d8e67b453cd2893be98c26169bd34c20a21b
+    body_sha256: e1544fd9cec97ec68b05f98bd58fcd2300d5148287a83cae28b2a772def646ed
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 262
+    line: 275
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
+    file_sha256: b4487f17d0317bf30e79cbb02824d8e67b453cd2893be98c26169bd34c20a21b
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 285
+    line: 298
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
+    file_sha256: b4487f17d0317bf30e79cbb02824d8e67b453cd2893be98c26169bd34c20a21b
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 312
+    line: 325
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
+    file_sha256: b4487f17d0317bf30e79cbb02824d8e67b453cd2893be98c26169bd34c20a21b
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 458
+    line: 471
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: ed47bab216b807f9f03434525db7b9ae5e7157b58739a61d4f3a2a6c30c787e5
+    file_sha256: b4487f17d0317bf30e79cbb02824d8e67b453cd2893be98c26169bd34c20a21b
     body_sha256: c72234b5aeaecc13db73cb273ce9972b882297132e97db03997c706fe4135af8
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
@@ -27359,7 +27359,7 @@ families:
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 499cbeb56db4e78bfc3c8bb9a8ab18d5e04bdb9720e74ed750b8ffb85b80975d
+    file_sha256: e3c476e0ea3bf60e7083719054d65aa7af29051b7ef415bdedfeecc052fd0ade
     body_sha256: 8d57325e379ecbb7bec60e3c033a52563ffe842e48948f5a020e2c663cfba457
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27369,38 +27369,38 @@ families:
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 499cbeb56db4e78bfc3c8bb9a8ab18d5e04bdb9720e74ed750b8ffb85b80975d
+    file_sha256: e3c476e0ea3bf60e7083719054d65aa7af29051b7ef415bdedfeecc052fd0ade
     body_sha256: db50bcf098a45855e3bd12239769003494f9ee19ead6bc1cd1aebb6191dcdad1
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 116
+    line: 117
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 499cbeb56db4e78bfc3c8bb9a8ab18d5e04bdb9720e74ed750b8ffb85b80975d
+    file_sha256: e3c476e0ea3bf60e7083719054d65aa7af29051b7ef415bdedfeecc052fd0ade
     body_sha256: 9e0ab8ee091dc3bd5a0d13313482c9237417d3a656a38ce1d7775a634d0b1e7f
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 128
+    line: 129
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 499cbeb56db4e78bfc3c8bb9a8ab18d5e04bdb9720e74ed750b8ffb85b80975d
+    file_sha256: e3c476e0ea3bf60e7083719054d65aa7af29051b7ef415bdedfeecc052fd0ade
     body_sha256: 9056f93621a077c2bc2478d8fe9c4aabd03d67c15f90f4a4d63e78183f9dad1e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 141
+    line: 142
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 499cbeb56db4e78bfc3c8bb9a8ab18d5e04bdb9720e74ed750b8ffb85b80975d
-    body_sha256: c3d10c654bb93fbd27e689aead328c9481ddab7a0836586720cee1d9c9659397
+    file_sha256: e3c476e0ea3bf60e7083719054d65aa7af29051b7ef415bdedfeecc052fd0ade
+    body_sha256: ff690e89e3af3734301ce924a9d83c361b3cd187aa30535304f18adf8aa68f90
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
@@ -42865,42 +42865,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/composite_repair.py
   symbol: _validate_class_limits
-  line: 325
+  line: 337
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_strength
-  line: 434
+  line: 474
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 440
+  line: 480
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_flaw_length
-  line: 449
+  line: 489
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_geometry
-  line: 457
+  line: 497
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate
-  line: 464
+  line: 507
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -43558,7 +43558,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/data_procurement/metocean/api_clients/gebco_subset.py
   symbol: _validate_geometry
-  line: 97
+  line: 101
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44958,7 +44958,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
   symbol: validate_citations
-  line: 1140
+  line: 1151
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50397,7 +50397,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
   symbol: triangular_section_drag_coefficient
-  line: 799
+  line: 810
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50922,14 +50922,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/rainflow_cycles.py
   symbol: RainflowCycle
-  line: 15
+  line: 19
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/rainflow_cycles.py
   symbol: count_cycles
-  line: 98
+  line: 113
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51580,7 +51580,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/rainflow_cycles.py
   symbol: RainflowCycle
-  line: 15
+  line: 19
   families:
   - *a71442a175b
   disposition: needs_review
@@ -54093,14 +54093,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Polynomial.solve_using_sympy
-  line: 27
+  line: 30
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Scipy_Interpolation.solve_y_for_X
-  line: 45
+  line: 48
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -58685,7 +58685,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/corroded_pipe.py
   symbol: _validate_demand
-  line: 440
+  line: 480
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61149,7 +61149,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/sling_load_components.py
   symbol: sling_force_components
-  line: 75
+  line: 76
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

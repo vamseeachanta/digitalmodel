@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
+
 KEEP_FIELDS = ("alpha.water", "U", "p_rgh", "k", "omega", "nut")
 DROP_FIELDS = ("phi", "alphaPhi0.water", "rDeltaT", "p")
 
@@ -487,13 +489,57 @@ def _read_internal(path: Path) -> np.ndarray:
     return values
 
 
+#: Opaque unit token of the A8 volumes: the unit of ``cell_volumes`` (a cell count
+#: when it is omitted); value and reference share it, nothing is converted.
+ALPHA_VOLUME_UNIT = "cell_volumes-unit"
+
+#: A8: the resharpened water volume is within 0.5 % of the expected flat-water volume.
+ALPHA_VOLUME_MATCH = Criterion(
+    operator="relative_error",
+    comparator="<=",
+    response_unit=ALPHA_VOLUME_UNIT,
+    limit=Quantity("0.005", "1"),
+    source="warm_start mapped alpha mass A8 (docs/domains/openfoam/warm_start.md): "
+           "resharpened water volume within 0.5 % of the expected volume; repository rule, "
+           "not from a standard",
+)
+
+
+def _exact_volume(value) -> Quantity | None:
+    """A finite number as an exact Quantity at its shortest decimal text; None otherwise."""
+    if value is None or isinstance(value, bool):
+        return None
+    value = float(value)
+    if not np.isfinite(value):
+        return None
+    return Quantity(repr(value), ALPHA_VOLUME_UNIT)
+
+
+def alpha_volume_match(volume, expected_volume) -> CriterionResult:
+    """Evaluate ``ALPHA_VOLUME_MATCH`` on the resharpened volume against the expected one (reference).
+
+    No denominator floor: a zero expected volume, or a non-finite volume, is
+    NOT_EVALUATED and refuses A8 (#7057).
+    """
+    return ALPHA_VOLUME_MATCH.evaluate(_exact_volume(volume), _exact_volume(expected_volume))
+
+
 def resharpen_alpha(path: Path, expected_volume: float, cell_volumes=None) -> float:
-    """Clip/reinitialise alpha at its 0.5 iso-surface and enforce the 0.5% mass gate."""
+    """Clip/reinitialise alpha at its 0.5 iso-surface and enforce the A8 0.5 % mass gate.
+
+    The gate is ``ALPHA_VOLUME_MATCH``, the shared ``relative_error`` operator
+    (NIST DLMF 1.2.8, eq. 3.1.9) in exact arithmetic, inclusive at 0.5 %. Only a
+    PASS rewrites the field; FAIL and NOT_EVALUATED raise ``ValueError``.
+    """
     alpha = np.asarray(_read_internal(path), dtype=float)
     sharp = (np.clip(alpha, 0, 1) >= .5).astype(float)
-    volumes = np.ones(len(sharp)) if cell_volumes is None else np.asarray(cell_volumes)
+    volumes = np.ones(len(sharp)) if cell_volumes is None else np.asarray(cell_volumes, dtype=float)
     volume = float(np.sum(sharp * volumes))
-    if abs(volume - expected_volume) / max(abs(expected_volume), 1e-12) > .005:
-        raise ValueError(f"A8 alpha mass differs by {abs(volume-expected_volume)/abs(expected_volume):.3%} (>0.5%)")
+    result = alpha_volume_match(volume, expected_volume)
+    if result.status != "PASS":
+        if result.metric is None:
+            raise ValueError(f"A8 alpha mass not evaluated ({result.reason}): "
+                             f"volume {volume!r}, expected {expected_volume!r}")
+        raise ValueError(f"A8 alpha mass differs by {float(result.metric):.3%} (>0.5%)")
     _replace_internal(path, sharp, False)
     return volume

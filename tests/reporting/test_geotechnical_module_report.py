@@ -1066,6 +1066,7 @@ def assert_liquefaction_oracle(data):
     msf = 10**2.24 / s["magnitude"] ** 2.56
     assert lq["msf"] == pytest.approx(msf, rel=1e-12)
     rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
+    assert len(lq["layers"]) == len(s["layers"]) == len(rd_hand)
     for given, got in zip(s["layers"], lq["layers"]):
         z, n = given["depth_m"], given["N1_60cs"]
         rd = rd_hand[z]
@@ -1094,6 +1095,13 @@ def test_api_replay_liquefaction_matches_hand_values():
 def test_wrong_liquefaction_value_fails_oracle():
     data = builder().calculate()
     data["liquefaction"]["layers"][1]["csr"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
+def test_missing_liquefaction_result_fails_oracle():
+    data = builder().calculate()
+    data["liquefaction"]["layers"].pop()
     with pytest.raises(AssertionError):
         assert_liquefaction_oracle(data)
 

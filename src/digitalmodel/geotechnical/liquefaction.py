@@ -98,7 +98,8 @@ def magnitude_scaling_factor(magnitude: float) -> float:
     """MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001, Eq. 24; 0.999639 at Mw 7.5).
 
     Accepts a finite, positive real Mw (Python or NumPy real, Decimal, Fraction)
-    whose MSF is a finite float; anything else raises ValueError (#9689).
+    whose power Mw**2.56 and MSF fit in finite positive floats. Invalid
+    inputs raise ValueError (#9689).
     """
     try:
         magnitude = validate.positive("magnitude", magnitude)
@@ -145,17 +146,24 @@ def assess_liquefaction(
     required_factor_of_safety: float = 1.2,
     k_sigma: float = 1.0,
 ) -> LiquefactionResult:
-    """Per-layer factor of safety against liquefaction triggering."""
-    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
-    k_sigma = _number("k_sigma", k_sigma, minimum=0.0, strict=True)
-    pga_g = _number("pga_g", pga_g, minimum=0.0, strict=True)
-    msf = magnitude_scaling_factor(magnitude)  # refuses what it refuses (#9689)
-    magnitude = validate.positive("magnitude", magnitude)
-    required_factor_of_safety = _number(
-        "required_factor_of_safety", required_factor_of_safety, minimum=0.0, strict=True)
+    """Compute a factor of safety for each layer in a nonempty sequence of mappings.
+
+    All numeric inputs are finite real scalars. PGA, magnitude, required factor of
+    safety, k_sigma and both stresses must be positive. Depth and N1_60cs
+    must be nonnegative. The magnitude power and MSF must fit in floats.
+    """
+    try:
+        k_sigma = validate.positive("k_sigma", k_sigma)
+        pga_g = validate.positive("pga_g", pga_g)
+        magnitude = validate.positive("magnitude", magnitude)
+        required_factor_of_safety = validate.positive(
+            "required_factor_of_safety", required_factor_of_safety)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if isinstance(layers, (str, bytes, Mapping)) or not isinstance(layers, Sequence) or not layers:
         raise ValueError("layers must be a non-empty list")
 
+    msf = magnitude_scaling_factor(magnitude)
     results: list[LayerResult] = []
     for index, layer in enumerate(layers):
         if not isinstance(layer, Mapping):
@@ -163,11 +171,14 @@ def assess_liquefaction(
         missing = [key for key in _LAYER_KEYS if key not in layer]
         if missing:
             raise ValueError(f"layer {index} is missing {', '.join(missing)}")
-        depth = _number(f"layer {index} depth_m", layer["depth_m"], minimum=0.0)
-        sigma_v = _number(f"layer {index} sigma_v_kpa", layer["sigma_v_kpa"])
-        sigma_v_eff = _number(f"layer {index} sigma_v_eff_kpa", layer["sigma_v_eff_kpa"])
-        # #6299: NaN gave a NaN factor of safety reported as "fail".
-        n1_60cs = _number(f"layer at {depth} m: N1_60cs", layer["N1_60cs"])
+        try:
+            depth = validate.non_negative(f"layer {index} depth_m", layer["depth_m"])
+            sigma_v = validate.positive(f"layer {index} sigma_v_kpa", layer["sigma_v_kpa"])
+            sigma_v_eff = validate.positive(
+                f"layer {index} sigma_v_eff_kpa", layer["sigma_v_eff_kpa"])
+            n1_60cs = validate.non_negative(f"layer {index} N1_60cs", layer["N1_60cs"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
         rd = stress_reduction_factor(depth)
         csr = cyclic_stress_ratio(pga_g, sigma_v, sigma_v_eff, rd)
