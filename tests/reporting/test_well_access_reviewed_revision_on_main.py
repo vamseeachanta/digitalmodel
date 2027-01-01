@@ -50,8 +50,9 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     ref = main_ref(kit)
-    # KeyError is a LookupError, so a missing revision would otherwise skip.
+    # KeyError is a LookupError. Check both required fields before the shallow-history skip.
     assert "reviewed_source_revision" in manifest, "the manifest names no reviewed revision"
+    assert isinstance(manifest.get("sources"), dict) and manifest["sources"], "the manifest binds no sources"
     try:
         kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -64,13 +65,20 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
 
 
-def test_missing_revision_fails_rather_than_skips(tmp_path, monkeypatch):
-    """KeyError is a LookupError; a manifest without the key must not skip (#9788)."""
+@pytest.mark.parametrize("field,reason", [
+    ("reviewed_source_revision", "names no reviewed revision"),
+    ("sources", "binds no sources"),
+])
+def test_missing_review_field_fails_rather_than_skips(tmp_path, monkeypatch, field, reason):
+    """Neither missing field may be mistaken for an unavailable Git revision."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    del manifest["reviewed_source_revision"]
+    del manifest[field]
     stripped = tmp_path / "manifest.json"
     stripped.write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setitem(globals(), "MANIFEST", stripped)
     monkeypatch.setitem(globals(), "main_ref", lambda kit: MAIN)
-    with pytest.raises(AssertionError, match="names no reviewed revision"):
-        test_reviewed_revision_is_on_main_and_holds_the_bound_bytes()
+    try:
+        with pytest.raises(AssertionError, match=reason):
+            test_reviewed_revision_is_on_main_and_holds_the_bound_bytes()
+    except pytest.skip.Exception:
+        pytest.fail(f"missing {field} skipped the revision check")
