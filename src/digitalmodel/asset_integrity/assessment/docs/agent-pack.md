@@ -11,7 +11,7 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+Accuracy update. Statements marked `main 205ab782a` were checked on 2026-12-18. The citation marked `PR 7543 at 7ece37045e` was checked at that revision. Unmarked citations use the code revision above.
 
 ## 1. Purpose and scope
 
@@ -340,7 +340,7 @@ Test file inventory (counts are collected parameterized cases; tests beyond this
 - `tests/asset_integrity/test_pitting.py`: 36 cases. [tests/asset_integrity/test_pitting.py:L1-L20]
 - `tests/asset_integrity/test_pitting_workflow.py`: 35 cases. [tests/asset_integrity/test_pitting_workflow.py:L1-L20]
 - `tests/asset_integrity/test_rbi_screening.py`: 27 cases. [tests/asset_integrity/test_rbi_screening.py:L1-L20]
-- `tests/asset_integrity/test_synthetic_riser_scan_fixtures.py`: 9 cases. [tests/asset_integrity/test_synthetic_riser_scan_fixtures.py:L1-L20]
+- `tests/asset_integrity/test_synthetic_riser_scan_fixtures.py`: 9 cases. [tests/asset_integrity/test_synthetic_riser_scan_fixtures.py:L1-L20] (PR 7543 at 7ece37045e)
 - `tests/asset_integrity/test_rerate_wiring.py`: 6 cases. [tests/asset_integrity/test_rerate_wiring.py:L1-L20]
 - `tests/asset_integrity/test_riser_joint_ffs.py`: 12 cases. [tests/asset_integrity/test_riser_joint_ffs.py:L1-L20]
 - `tests/materials/test_ffs_material_library.py`: 33 cases. [tests/materials/test_ffs_material_library.py:L1-L20]
