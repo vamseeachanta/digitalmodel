@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.hydrodynamics.hull_library import parametric_rao_pilot as pilot
-from digitalmodel.hydrodynamics.hull_library.parametric_rao_report import REPEATABILITY_LIMIT, build_lookup
+from digitalmodel.hydrodynamics.hull_library.parametric_rao_report import build_lookup, heave_limit
 from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,13 +20,20 @@ INPUT = ROOT / "examples/hydrodynamics/parametric_rao"
 def build(records, basis, criteria, receipt, reference, convergence, output):
     """Build compact retained coefficients, database, lookup and a byte manifest."""
     output.mkdir(parents=True, exist_ok=True)
-    db = RAODatabase()
     for record in records:
         pilot.validate_physical_points(record, basis)
+    baseline = records[0]
+    heading = baseline["heading_deg"].index(0)
+    sample_indices = [baseline["omega_rad_s"].index(w) for w in reference["omega_rad_s"]]
+    response = np.abs(np.array(baseline["rao_real"]) + 1j*np.array(baseline["rao_imag"]))
+    benchmark = pilot.compare_heave(response[sample_indices, heading, 2], reference, criteria)
+    limit = heave_limit(benchmark, convergence)
+    db = RAODatabase()
+    for record in records:
         entry = pilot.database_entry(record)
         entry.metadata.update({
             "readiness_status": "partial",
-            "repeatability_limit": REPEATABILITY_LIMIT,
+            "repeatability_limit": limit,
             "intended_use": "Discrete pilot lookup; design use remains unverified",
             "heading_convention": "wave propagation angle measured counterclockwise from +x",
             "benchmark_qualified_dofs": ["Heave"] if entry.variation_id == "box_00" else [],
@@ -35,11 +42,6 @@ def build(records, basis, criteria, receipt, reference, convergence, output):
         db.store(entry)
     database_path = output / "pilot.parquet"
     db.save_to_disk(database_path)
-    baseline = records[0]
-    heading = baseline["heading_deg"].index(0)
-    sample_indices = [baseline["omega_rad_s"].index(w) for w in reference["omega_rad_s"]]
-    response = np.abs(np.array(baseline["rao_real"]) + 1j*np.array(baseline["rao_imag"]))
-    benchmark = pilot.compare_heave(response[sample_indices, heading, 2], reference, criteria)
     revisions = json.loads((INPUT / "revisions.json").read_text())
     results = {"revision": revisions[-1]["revision"], "basis": {key: value for key, value in basis.items() if key != "sources"}, "criteria": criteria, "solver_version": records[0]["solver_version"], "summary": f'{len(records)} discrete hull variants are solved with Capytaine. Six motion amplitudes and phases are stored for each unmasked frequency and heading; the lookup is read from the database. Data readiness is partial; design use remains unverified.',
                "benchmark": benchmark, "convergence": convergence, "records": records}
