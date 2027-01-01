@@ -1,4 +1,4 @@
-"""Box barge shell model for CalculiX from the slice 1 inputs (#9477, slice 2).
+"""Box barge shell model for CalculiX and MYSTRAN from the slice 1 inputs (#9477, slice 2).
 
 The hull is a closed rectangular box of S4 shells on the plate midlines:
 deck at ``depth_m``, bottom at the keel, two sides and two end bulkheads.
@@ -17,9 +17,12 @@ the loads balance, so the reactions should be near zero. ``SUP_A`` and
 ``SUP_B`` sit at the deck corners at x = 0 and ``SUP_C`` at the port deck
 corner at x = L, so vertical deflection is relative to the ends.
 
+``write_box_barge_inp`` writes the CalculiX input and ``write_box_barge_bdf``
+the same model as a MYSTRAN deck (CQUAD4 shells, one PSHELL per plate).
+
 This module writes the input only. No solve is run here: the comparison of
 moment, shear, deck stress and deflection against slice 1, with three mesh
-sizes, needs a CalculiX run and is not established by these checks.
+sizes, needs CalculiX and MYSTRAN runs and is not established by these checks.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.solvers.calculix.inp_writer import INPWriter
+from digitalmodel.solvers.mystran.bdf_writer import BDFWriter
 
 from .hull_girder_screening import (
     G_M_S2,
@@ -254,4 +258,45 @@ def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
         name = f"N{node + 1}"
         writer.add_node_set(name, [int(node)])
         writer.add_load(name, "cload", float(model.nodal_force_z_n[node]), (0, 0, 1))
+    return writer.write(Path(path))
+
+
+QUAD4_TYPES = ("MITC4", "MITC4+", "MIN4", "MIN4T")
+
+
+def write_box_barge_bdf(
+    model: BoxBargeShellModel, path: Path, quad4_type: str = "MITC4"
+) -> Path:
+    """Write the same model as a MYSTRAN SOL 101 deck (CQUAD4, one PSHELL per plate).
+
+    Grids, elements (ids and node order, so the shell normals), plate
+    thicknesses, the six support freedoms and the nodal loads are those of
+    ``write_box_barge_inp``: element i of the .inp is CQUAD4 i here. Values
+    are written to 8 significant figures; the tests hold the written loads to
+    a balance below 1e-7 of the displacement in force and moment. ``quad4_type`` is recorded as PARAM QUAD4TYP;
+    MITC4 is the default because the Scordelis-Lo benchmark in
+    ``solvers.mystran.scordelis_lo`` met its 2 % band with it (issue #6790).
+    No MYSTRAN run is made here.
+    """
+    if quad4_type not in QUAD4_TYPES:
+        raise ValueError(f"quad4_type must be one of {QUAD4_TYPES}, got {quad4_type!r}")
+    barge = model.barge
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
+    blocks = {
+        f"Quadrilateral 4:{plate}": {
+            "connectivity": model.connectivity[model.element_sets[plate]],
+            "element_ids": list(model.element_sets[plate]),
+        }
+        for plate in PLATES
+    }
+    writer = BDFWriter(model.nodes, blocks, title="box barge still water (#9477)")
+    writer.add_param("QUAD4TYP", quad4_type)
+    writer.add_material("STEEL", barge.youngs_modulus_pa, barge.poissons_ratio)
+    for plate in PLATES:
+        writer.add_shell_section(f"Quadrilateral 4:{plate}", "STEEL", thickness[plate])
+    for _, node, dofs in model.supports:
+        writer.add_spc([node], "".join(str(d) for d in dofs))
+    for node in np.flatnonzero(model.nodal_force_z_n):
+        writer.add_force([int(node)], float(model.nodal_force_z_n[node]), (0.0, 0.0, 1.0))
     return writer.write(Path(path))

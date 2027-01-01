@@ -13,6 +13,7 @@ import pytest
 from digitalmodel.naval_architecture.box_barge_shell_model import (
     BoxBargeShellInput,
     build_box_barge_shell_model,
+    write_box_barge_bdf,
     write_box_barge_inp,
 )
 from digitalmodel.naval_architecture.hull_girder_screening import (
@@ -166,3 +167,68 @@ def test_unbalanced_strips_are_refused():
     data = {**BARGE.__dict__, "strips": (LoadStrip(32.0, 40.0, 38.0),)}
     with pytest.raises(ValueError):
         build_box_barge_shell_model(BoxBargeShellInput(**data), 8, 4, 2)
+
+
+def _bdf_cards(text: str, card: str) -> list[list[str]]:
+    return [line.split(",") for line in text.splitlines() if line.startswith(card + ",")]
+
+
+@pytest.mark.parametrize("mesh", MESHES)
+def test_mystran_deck_is_the_calculix_model(mesh, tmp_path):
+    """Same grids, shells, plate thicknesses, supports and loads as the .inp."""
+    model = build_box_barge_shell_model(BARGE, *mesh)
+    text = write_box_barge_bdf(model, tmp_path / "box_barge.bdf").read_text()
+
+    grids = _bdf_cards(text, "GRID")
+    assert len(grids) == len(model.nodes)
+    xyz = np.array([[float(v) for v in g[3:6]] for g in grids])
+    np.testing.assert_allclose(xyz, model.nodes, rtol=1e-7, atol=1e-9)
+
+    quads = _bdf_cards(text, "CQUAD4")
+    assert len(quads) == len(model.connectivity)
+    by_id = {int(q[1]): q for q in quads}
+    assert sorted(by_id) == list(range(1, len(model.connectivity) + 1))
+    # Element i of the .inp is element i here, with the same node order (normal).
+    for i, row in enumerate(model.connectivity):
+        assert [int(g) for g in by_id[i + 1][3:7]] == [int(n) + 1 for n in row]
+
+    pid_thickness = {int(p[1]): float(p[3]) for p in _bdf_cards(text, "PSHELL")}
+    thickness = {"DECK": BARGE.deck_thickness_m, "BOTTOM": BARGE.bottom_thickness_m,
+                 "SIDES": BARGE.side_thickness_m, "ENDS": BARGE.end_bulkhead_thickness_m}
+    for plate, ids in model.element_sets.items():
+        for e in ids:
+            assert pid_thickness[int(by_id[e + 1][2])] == thickness[plate]
+
+    assert _bdf_cards(text, "MAT1") == [["MAT1", "1", "2.06E+11", "", "0.3", "0.0"]]
+
+    spc = {(int(s[3]), s[2]) for s in _bdf_cards(text, "SPC1")}
+    expected = {(node + 1, "".join(str(d) for d in dofs)) for _, node, dofs in model.supports}
+    assert spc == expected
+
+    forces = _bdf_cards(text, "FORCE")
+    fz = np.zeros(len(model.nodes))
+    for f in forces:
+        assert [float(v) for v in f[5:8]] == [0.0, 0.0, 1.0]
+        fz[int(f[2]) - 1] += float(f[4])
+    np.testing.assert_allclose(fz, model.nodal_force_z_n, rtol=1e-7, atol=1e-6)
+    # Written to 8 significant figures, the loads still balance in force and moment.
+    displacement_n = still_water_from_strips(STRIPS).displacement_t * 1000 * G_M_S2
+    assert abs(fz.sum()) < 1e-7 * displacement_n
+    assert abs((fz * model.nodes[:, 0]).sum()) < 1e-7 * displacement_n * BARGE.length_m
+
+
+def test_mystran_deck_case_control_and_formulation(tmp_path):
+    model = build_box_barge_shell_model(BARGE, 8, 4, 2)
+    text = write_box_barge_bdf(model, tmp_path / "box_barge.bdf").read_text()
+    lines = text.splitlines()
+    assert lines[1:3] == ["SOL 101", "CEND"]
+    for line in ("SPC = 1", "LOAD = 1", "DISP = ALL", "STRESS = ALL", "SPCFORCE = ALL",
+                 "PARAM,QUAD4TYP,MITC4"):
+        assert line in lines
+    assert lines[-1] == "ENDDATA"
+
+
+def test_mystran_deck_refuses_an_unknown_formulation(tmp_path):
+    model = build_box_barge_shell_model(BARGE, 8, 4, 2)
+    with pytest.raises(ValueError, match="quad4_type"):
+        write_box_barge_bdf(model, tmp_path / "x.bdf", quad4_type="QUAD8")

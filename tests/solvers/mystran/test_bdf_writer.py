@@ -358,3 +358,51 @@ def test_fractional_grid_id(tmp_path, tet_mesh):
     writer.add_solid_section("Tetrahedron 4", "M")
     with pytest.raises(ValueError):
         _write(writer, tmp_path)
+
+
+class TestLabelledShellBlocks:
+    """One element type in several labelled blocks, each with its own PSHELL (#9477)."""
+
+    @staticmethod
+    def _two_plate_writer(ids=((1,), (0,))):
+        nodes = np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0],
+                          [0, 1, 0], [1, 1, 0], [2, 1, 0]], dtype=float)
+        blocks = {
+            "Quadrilateral 4:THICK": {"connectivity": [[1, 2, 5, 4]],
+                                      "element_ids": list(ids[0])},
+            "Quadrilateral 4:THIN": {"connectivity": [[0, 1, 4, 3]],
+                                     "element_ids": list(ids[1])},
+        }
+        w = BDFWriter(nodes, blocks)
+        w.add_material("STEEL", 2.06e11, 0.3)
+        w.add_shell_section("Quadrilateral 4:THICK", "STEEL", 0.02)
+        w.add_shell_section("Quadrilateral 4:THIN", "STEEL", 0.01)
+        return w
+
+    def test_each_label_gets_its_own_pshell_and_the_given_ids(self, tmp_path):
+        lines = _write(self._two_plate_writer(), tmp_path)
+        assert "PSHELL,1,1,0.02,1,,1" in lines
+        assert "PSHELL,2,1,0.01,1,,1" in lines
+        # Explicit 0-based ids are written 1-based, whatever the block order.
+        assert "CQUAD4,2,1,2,3,6,5" in lines
+        assert "CQUAD4,1,2,1,2,5,4" in lines
+
+    def test_duplicate_element_ids_are_refused(self, tmp_path):
+        with pytest.raises(ValueError, match="element id"):
+            self._two_plate_writer(ids=((0,), (0,))).write(tmp_path / "dup.bdf")
+
+    def test_ids_on_some_blocks_only_are_refused(self, tmp_path):
+        w = self._two_plate_writer()
+        del w.elements["Quadrilateral 4:THIN"]["element_ids"]
+        with pytest.raises(ValueError, match="element_ids"):
+            w.write(tmp_path / "mixed.bdf")
+
+    def test_id_count_must_match_the_rows(self, tmp_path):
+        w = self._two_plate_writer(ids=((1, 2), (0,)))
+        with pytest.raises(ValueError, match="element_ids"):
+            w.write(tmp_path / "count.bdf")
+
+    def test_unknown_base_type_is_refused(self):
+        w = BDFWriter(np.zeros((1, 3)), {})
+        with pytest.raises(ValueError, match="Unsupported"):
+            w.add_shell_section("Quadrilateral 9:DECK", "STEEL", 0.01)
