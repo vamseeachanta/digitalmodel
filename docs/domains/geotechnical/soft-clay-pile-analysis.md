@@ -74,10 +74,14 @@ gamma_average' = sigma' / z, for z > 0
 ```
 
 The 2.5 D lower limit on zr is the minimum that API RP 2A-WSD 6.8.2
-recommends (about 2.5 pile diameters); it is the default.
-`soft_clay_py(..., api_xr_minimum=False)` drops it and uses
-zr = 6 D / (gamma_average' D / su + J), as defined with no minimum in
-FHWA/RD-85/106 (March 1986) Eq. 3.22 and DNV-OS-J101 (2011) App. F B201.
+recommends (about 2.5 pile diameters); it is the default. That statement
+rests on a held-copy check (`citations/edition_evidence.yaml`,
+`api-rp-2a-wsd-2000-pile-soil`, text layer) and is not confirmed at a public
+source. `soft_clay_py(..., api_xr_minimum=False)` drops it and uses
+zr = 6 D / (gamma_average' D / su + J), the Matlock form with no minimum in
+[FHWA/RD-85/106 (March 1986), p. 78](https://rosap.ntl.bts.gov/view/dot/68484/dot_68484_DS1.pdf#page=78).
+That DNV-OS-J101 (2011) App. F B201 gives the same form is assumed: the
+clause was not read at a public or held source.
 That option is a choice against the API recommendation: where the formula
 gives zr below 2.5 D, the cyclic tail at z < 2.5 D is larger than the API
 basis gives (+54 % at su = 5 kPa, gamma' = 8 kN/m3, J = 0.5, D = 2 m,

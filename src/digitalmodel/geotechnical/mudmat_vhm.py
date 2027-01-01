@@ -88,6 +88,7 @@ su_gradient_kpa_per_m finite and > 0; roughness in [0, 1]; friction_angle_deg
 and interface_friction_angle_deg in [0, 90); effective_cohesion_kpa finite and
 >= 0 (unused null cohesion is omitted for undrained soil);
 skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or False;
+unsupported_area_fraction (optional geometry key, default 0) in [0, 1);
 condition "undrained" or "drained"; resistance factors finite and >= 1.
 Python and NumPy real numbers are accepted (np.int64, np.float32 included);
 booleans, NumPy booleans, None, NaN, infinities, masked entries, complex,
@@ -101,6 +102,14 @@ groundhog 0.15.0 ``verticalcapacity_undrained_api`` to 1e-6
 second-implementation check, not a validation. Under a moment the sliding
 limit here is A' su_base on the effective area; groundhog's sliding uses the
 full base area. Which one the API RP 2GEO clause takes is not established.
+
+Unsupported bottom area (optional): a geometry key ``unsupported_area_fraction``
+is passed to :func:`mudmat_bearing_capacity`, which takes that share of the
+effective area A' as unsupported; the vertical capacity, the sliding
+resistance and the inclination factors use the supported area. The passive
+surcharge restored for a mobilised skirt uses the supported area too. A
+linear-su soil or a load case with ``torsion_knm`` does not apply the share,
+so a non-zero share there raises ValueError instead of being dropped.
 
 Torsion (optional, undrained only): a load case with ``torsion_knm`` also
 gets torsion_sliding_utilisation from :func:`digitalmodel.geotechnical.
@@ -254,6 +263,7 @@ def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
         friction_angle_deg=soil.get("friction_angle_deg"),
         effective_cohesion_kpa=soil.get("effective_cohesion_kpa", 0.0),
         interface_friction_angle_deg=soil.get("interface_friction_angle_deg"),
+        unsupported_area_fraction=base.get("unsupported_area_fraction", 0.0),
     )
     if not passive:
         return result
@@ -261,7 +271,7 @@ def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
     # term at the physical base level with the same shape and inclination.
     surcharge = (soil["submerged_unit_weight_kn_m3"] * depth * result.Nq
                  * result.shape_factors["sq"] * result.inclination_factors["iq"])
-    return _LinearSuCapacity(result.vertical_capacity_kn + surcharge * result.effective_area_m2,
+    return _LinearSuCapacity(result.vertical_capacity_kn + surcharge * result.supported_area_m2,
                              result.sliding_capacity_kn, tuple(result.notes))
 
 
@@ -312,7 +322,29 @@ def _checked_base(base: Any) -> dict[str, Any]:
     if "skirt_reaction_coefficient" in base:
         out["skirt_reaction_coefficient"] = in_range(
             "skirt_reaction_coefficient", base["skirt_reaction_coefficient"], 1.0, 6.0)
+    if "unsupported_area_fraction" in base:
+        out["unsupported_area_fraction"] = in_range(
+            "unsupported_area_fraction", base["unsupported_area_fraction"], 0.0, 1.0,
+            high_inclusive=False)
     return out
+
+
+def _refuse_unsupported_area(base: dict[str, Any], soil: dict[str, Any],
+                             torsion: float | None) -> None:
+    """Refuse an unsupported area share on a path that does not apply it.
+
+    The share is applied by :func:`mudmat_bearing_capacity` only. The linear-su
+    capacity and the Dunne (2016) torsion check take the whole effective base,
+    so a share there would be dropped silently and could report a false pass.
+    """
+    if base.get("unsupported_area_fraction", 0.0) == 0.0:
+        return
+    if _is_linear_su(soil):
+        raise ValueError("unsupported_area_fraction is not applied with a linear-su soil "
+                         "(su_gradient_kpa_per_m); set it to 0 or use a uniform su")
+    if torsion is not None:
+        raise ValueError("unsupported_area_fraction is not applied in the torsion check; "
+                         "set it to 0 or omit torsion_knm")
 
 
 def _checked_soil(soil: Any) -> dict[str, Any]:
@@ -454,6 +486,7 @@ def vh_envelope(
     torsion = abs(finite("torsion_knm", torsion_knm))
     if torsion > 0.0:
         _torsion(soil, {"torsion_knm": torsion})
+    _refuse_unsupported_area(base, soil, torsion if torsion > 0.0 else None)
 
     def v_max(horizontal: float) -> float | None:
         return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other, torsion)
@@ -564,6 +597,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     base = _checked_base(case["geometry"])
     soil = _checked_soil(case["soil"])
     load = _checked_load(case["load_case"])
+    _refuse_unsupported_area(base, soil, _torsion(soil, load))
     result = _evaluate_unfactored({**case, "geometry": base, "soil": soil, "load_case": load})
     if factors is None:
         return result

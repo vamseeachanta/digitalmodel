@@ -44,14 +44,22 @@ share of the effective area A' as unsupported, for scour under a
 bottom-founded barge. The supported area A_s = (1 - fraction) * A' carries
 the load: it sets the vertical capacity q_ult * A_s, the adhesion or cohesion
 term of the sliding resistance and the area in the inclination factors.
-q_ult keeps B' and L', so the bearing pressure is not changed. ABS
-Requirements for Data Centers for Marine and Offshore Applications (October
-2026), 2/22, takes 20 % of the bottom bearing area of a broad mat type support
-(``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``). ABS does not say how 2/22
-combines with the effective-area method; applying the share to A' rather than
-to the gross area B * L is this module's interpretation. 2/22 also asks for the
-foundation effect in the structural analysis of the barge, which this screen
-does not do.
+The effective dimensions B' and L', and so the shape and depth factors, are
+not changed. The inclination factors use A_s, so under a horizontal load the
+bearing pressure q_ult is lower than with the full area; at H = 0 it is not
+changed. Example: B = 3 m, L = 4 m, D = 0, su = 25 kPa, V = 800 kN,
+H = 120 kN: q_ult falls from 131.161 kPa (share 0) to 126.173 kPa (share
+0.20), as ic falls from 0.5 + 0.5*sqrt(0.6) to 0.5 + 0.5*sqrt(0.5).
+ABS Requirements for Data Centers for Marine and Offshore Applications
+(October 2026), 2/22, 20 % of the bottom bearing area of a broad mat type
+support (``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION``): assumed. The ABS
+announcement confirms the publication, but the clause text was not read at a
+public or held source, so the clause number, the 20 % value and its scope are
+unconfirmed. ABS does not say how 2/22 combines with the effective-area
+method, as far as is known; applying the share to A' rather than to the gross
+area B * L is this module's interpretation. The structural analysis of the
+barge for the foundation effect (also attributed to 2/22, assumed) is not done
+by this screen.
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity";
@@ -77,7 +85,8 @@ STANDARD = "DNV-RP-C212 / Brinch Hansen (1970); drained sq: Vesic (1973)"
 
 # ABS Requirements for Data Centers for Marine and Offshore Applications
 # (October 2026), 2/22: bottom-founded barge with a broad mat type support,
-# share of the bottom bearing area taken as unsupported (scour).
+# share of the bottom bearing area taken as unsupported (scour). Assumed: the
+# clause text was not read at a public or held source; the value is unconfirmed.
 ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION = 0.20
 
 
@@ -290,7 +299,10 @@ def mudmat_bearing_capacity(
     ``unsupported_area_fraction`` is a real number in [0, 1): the share of the
     effective area taken as unsupported. It defaults to 0. Pass
     ``ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`` (0.20) for an ABS
-    data-centre barge on a broad mat type support, 2/22. ``effective_area_m2``
+    data-centre barge on a broad mat type support, 2/22 (assumed: clause text
+    not read). B', L' and the shape and depth factors are not changed; the
+    inclination factors use the supported area, so q_ult falls under a
+    horizontal load. ``effective_area_m2``
     stays A'; ``supported_area_m2`` is (1 - fraction) * A'. Taking the share of
     A' rather than of B * L is an interpretation: ABS does not say how 2/22
     combines with the effective area.
@@ -410,7 +422,7 @@ def mudmat_bearing_capacity(
         notes.append(
             f"{unsupported_area_fraction:.0%} of the effective area taken as "
             f"unsupported; supported area {area_supported:.3f} m2 "
-            "(ABS data centers 2/22 takes 20 %)"
+            "(ABS data centers 2/22, 20 %: assumed, clause text not read)"
         )
     bearing_b, bearing_l = sorted((b_eff, l_eff))
 
