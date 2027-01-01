@@ -7,6 +7,7 @@ REVISIONS = (
     ("1", "2026-11-12", "Independent named-section stress comparison and radius/status assertions added."),
     ("2", "2026-11-13", "Diagnostic quantisation and deterministic noise ties added for portable regeneration; report percentage precision corrected."),
     ("3", "2026-11-13", "Closure envelope ties use diagnostic resolution and declared offset order; raw violations remain controlling."),
+    ("4", "2026-12-30", "Distinguish diagnostic quantisation from exported coordinate precision."),
 )
 
 
@@ -261,9 +262,10 @@ def render_report(data):
              "stress-range proxy, not fatigue damage. A governing offset is selected by the smallest signed margin divided "
              "by the absolute limit (floor 1e-12); ties retain offset order. Each constraint also retains its own controlling "
              "offset, because one offset need not control every limit. All four offset rows and input hashes are in "
-             "[scr-slwr-results.json](scr-slwr-results.json). Floats are serialized to six significant figures; comparator "
-             "dispositions use unrounded values. Diagnostic differences use a resolution of 1e-8 percentage points; "
-             "closure residuals, closure margins and shape coordinates use 1e-8 m, below the 1e-6 m closure criterion. "
+             "[scr-slwr-results.json](scr-slwr-results.json). Comparator dispositions use unrounded values. "
+             "The builder quantises differences to 1e-8 percentage points and closure residuals, closure margins "
+             "and shape coordinates to 1e-8 m before six-significant-figure JSON rounding. Recomputing closure "
+             "from exported spans and grounded lengths can exceed the 1e-6 m criterion through rounding alone. "
              "The closure envelope selects the smallest margin at that diagnostic resolution; raw violations precede "
              "passes on a tie, then declared offset order resolves ties with the same status. "
              "Other calculated values retain calculation precision before six-significant-figure serialization. "
