@@ -1,0 +1,1 @@
+- Box barge shell model: side flat-bar longitudinals (`SideFlatBarLongitudinal`) as beam members along a side ring node, web horizontal (beam orientation global y), added to the hull girder section as horizontal webs (#9477).

@@ -227,6 +227,9 @@
        "type": "null"
       }
      ]
+    },
+    "hydrodynamics": {
+     "$ref": "#/$defs/hydrodynamics"
     }
    }
   },
@@ -348,6 +351,229 @@
      "minProperties": 1,
      "additionalProperties": {
       "$ref": "#/$defs/citation"
+     }
+    }
+   }
+  },
+  "hydrodynamics": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "citation_id",
+    "locator",
+    "simple_coefficients",
+    "axial_coefficients",
+    "members",
+    "filled_members",
+    "marine_growth"
+   ],
+   "properties": {
+    "citation_id": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "locator": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "simple_coefficients": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "cd",
+      "cd_mg",
+      "ca",
+      "ca_mg",
+      "cp",
+      "cp_mg",
+      "ax_cd",
+      "ax_cd_mg",
+      "ax_ca",
+      "ax_ca_mg",
+      "ax_cp",
+      "ax_cp_mg",
+      "cb",
+      "cb_mg"
+     ],
+     "properties": {
+      "cd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cd_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ca": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ca_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cp": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cp_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_cd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_cd_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_ca": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_ca_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_cp": {
+       "type": "number",
+       "minimum": 0
+      },
+      "ax_cp_mg": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cb": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cb_mg": {
+       "type": "number",
+       "minimum": 0
+      }
+     }
+    },
+    "axial_coefficients": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "cd",
+       "ca",
+       "cp"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "cd": {
+        "type": "number",
+        "minimum": 0
+       },
+       "ca": {
+        "type": "number",
+        "minimum": 0
+       },
+       "cp": {
+        "type": "number",
+        "minimum": 0
+       }
+      }
+     }
+    },
+    "members": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "joint_1",
+       "joint_2",
+       "coefficient_model"
+      ],
+      "properties": {
+       "id": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "joint_1": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "joint_2": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "coefficient_model": {
+        "enum": [
+         "simple"
+        ]
+       }
+      }
+     }
+    },
+    "filled_members": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "members",
+       "free_surface_z_m",
+       "fill_density_kg_m3"
+      ],
+      "properties": {
+       "members": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "free_surface_z_m": {
+        "type": "number"
+       },
+       "fill_density_kg_m3": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     }
+    },
+    "marine_growth": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "z_m",
+       "thickness_m",
+       "density_kg_m3"
+      ],
+      "properties": {
+       "z_m": {
+        "type": "number"
+       },
+       "thickness_m": {
+        "type": "number",
+        "minimum": 0
+       },
+       "density_kg_m3": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
      }
     }
    }

@@ -9,6 +9,7 @@ Abaqus-format .inp files for CalculiX ccx solver.
 
 import math
 import re
+from numbers import Real
 from pathlib import Path
 from typing import Optional
 
@@ -210,6 +211,8 @@ class INPWriter:
             raise ValueError("Use add_pressure for distributed loading; only cload is supported here")
         if direction is not None:
             direction = tuple(map(_finite, direction))
+            if not any(direction) and magnitude != 0:
+                raise ValueError("Nonzero load requires a nonzero direction")
             if len(direction) != 3:
                 raise ValueError("Concentrated load direction requires three components")
         target = self._steps[-1]["loads"] if self._steps else self._loads
@@ -271,6 +274,8 @@ class INPWriter:
         section_type: str,
         dimensions: tuple,
         direction: tuple = (0.0, 0.0, 1.0),
+        offset1: float = 0.0,
+        offset2: float = 0.0,
     ):
         """Add a beam section definition.
 
@@ -283,7 +288,14 @@ class INPWriter:
             dimensions: Nonempty vector of positive finite real parameters.
                 RECT: (width, height), CIRC: (diameter,), PIPE: (outer_r, thickness).
                 BOX: (a, b, t1, t2, t3, t4). One wall may be zero for a U or C.
-            direction: Three finite real components of a nonzero direction vector.
+            direction: Normal direction vector for the beam cross-section.
+                Supply three finite real components with at least one nonzero.
+            offset1, offset2: Position of the reference line (the nodes)
+                relative to the beam axis, in units of the section thickness
+                in the local 1- and 2-direction. CalculiX 2.22 manual, 7.3
+                *BEAM SECTION: 0.5 puts the reference line on the positive
+                surface of the beam, -0.5 on the negative one. Written as
+                OFFSET1 and OFFSET2 only when not zero.
 
         CIRC takes a diameter, not a radius; values are serialized unchanged.
         PIPE retains outer radius and wall thickness. Issue #1676's approved
@@ -316,7 +328,13 @@ class INPWriter:
             raise ValueError("direction must be a nonzero three-component vector")
         if not isinstance(material, str) or material not in {m["name"] for m in self._materials}:
             _name(material)
+        for name, value in (("offset1", offset1), ("offset2", offset2)):
+            if (isinstance(value, bool) or not isinstance(value, Real)
+                    or not np.isfinite(value)):
+                raise ValueError(f"Beam section {name} must be a finite number")
         self._beam_sections.append({
+            "offset1": float(offset1),
+            "offset2": float(offset2),
             "elset": _name(elset),
             "material": material,
             "section_type": shape,
@@ -415,7 +433,7 @@ class INPWriter:
     def _write_nodes(self, lines: list[str]):
         lines.append("*NODE")
         for i, (x, y, z) in enumerate(self.nodes):
-            lines.append(f"{i + 1}, {x:.8E}, {y:.8E}, {z:.8E}")
+            lines.append(f"{i + 1}, {_ccx_field(x)}, {_ccx_field(y)}, {_ccx_field(z)}")
 
     def _write_elements(self, lines: list[str]):
         elem_id = 1
@@ -434,8 +452,12 @@ class INPWriter:
                 data["connectivity"], ccx_type, self.beam_node_order, len(self.nodes),
             )
             for row in connectivity:
-                node_refs = ", ".join(str(int(n) + 1) for n in row)
-                lines.append(f"{elem_id}, {node_refs}")
+                fields = [str(elem_id), *(str(int(n) + 1) for n in row)]
+                # CalculiX splitline.f accepts 16 entries per record.
+                if len(fields) > 16:
+                    lines.append(", ".join(fields[:16]) + ",")
+                    fields = fields[16:]
+                lines.append(", ".join(fields))
                 elem_id += 1
 
     def _write_node_sets(self, lines: list[str]):
@@ -473,7 +495,8 @@ class INPWriter:
             lines.append(f"{mat['E']}, {mat['nu']}")
             if "plastic" in mat:
                 lines.append("*PLASTIC")
-                lines.extend(f"{stress}, {strain}" for stress, strain in mat["plastic"])
+                lines.extend(f"{_ccx_field(stress)}, {_ccx_field(strain)}"
+                             for stress, strain in mat["plastic"])
 
     def _write_solid_sections(self, lines: list[str], sections):
         for section in sections:
@@ -505,13 +528,9 @@ class INPWriter:
             if not solid_ids:
                 return []
             return [{"elset": "EALL", "material": self._materials[0]["name"]}]
-        # CalculiX set names are case-insensitive: case variants form one set.
-        folded = {}
-        for name, ids in groups.items():
-            folded.setdefault(name.upper(), set()).update(ids)
         assigned = set()
         for section in self._solid_sections:
-            ids = folded.get(section["elset"].upper(), set())
+            ids = groups.get(section["elset"].upper(), set())
             if not ids or not ids <= solid_ids or assigned & ids:
                 raise ValueError("Solid section requires a nonempty, disjoint solid-only set")
             if section["material"] not in materials:
@@ -523,10 +542,14 @@ class INPWriter:
 
     def _write_beam_sections(self, lines: list[str]):
         for bs in self._beam_sections:
-            lines.append(
+            head = (
                 f"*BEAM SECTION, ELSET={bs['elset']}, "
                 f"MATERIAL={bs['material']}, SECTION={bs['section_type']}"
             )
+            for name in ("offset1", "offset2"):
+                if bs.get(name, 0.0):
+                    head += f", {name.upper()}={bs[name]!r}"
+            lines.append(head)
             lines.append(", ".join(str(d) for d in bs["dimensions"]))
             lines.append(", ".join(str(v) for v in bs["direction"]))
 
@@ -557,10 +580,10 @@ class INPWriter:
                     solid_ids.update(ids)
             eid += len(ids)
         for group in self._element_sets:
-            groups.setdefault(group["name"], set()).update(group["ids"])
+            groups.setdefault(group["name"].upper(), set()).update(group["ids"])
         assigned = set()
         for section in self._shell_sections:
-            ids = groups.get(section["elset"], set())
+            ids = groups.get(section["elset"].upper(), set())
             if not ids or not ids <= shell_ids or assigned & ids:
                 raise ValueError("Shell section requires a nonempty, disjoint shell-only set")
             if section["material"] not in {m["name"] for m in self._materials}:
@@ -571,7 +594,7 @@ class INPWriter:
         solid_sections = self._validate_solid_sections(groups, solid_ids)
         for step in self._steps:
             target = step["dat_stress_set"]
-            if target is not None and not groups.get(target):
+            if target is not None and not groups.get(target.upper()):
                 raise ValueError("DAT stress output requires a nonempty element set")
         self._validate_pressures(groups, shell_ids, kinds)
         return solid_sections
@@ -582,7 +605,7 @@ class INPWriter:
             if load["type"] != "pressure":
                 continue
             ids = ({int(load["set"]) - 1} if load["set"].isdigit()
-                   else groups.get(load["set"], set()))
+                   else groups.get(load["set"].upper(), set()))
             if not ids or not ids <= kinds.keys() or (ids & shell_ids and not ids <= shell_ids):
                 raise ValueError("Pressure requires a nonempty, unmixed element set")
             shell = ids <= shell_ids
