@@ -1,0 +1,1 @@
+- Both Cummins forecasts reject unresolved excitation, missing force responses and malformed phase origins, and stop at the predictable horizon. Coupled forecasts require ordered DOF names. Both paths convert rotations from solver radians to degrees in `MotionForecast` (#1358).
