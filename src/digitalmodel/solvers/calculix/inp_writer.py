@@ -9,6 +9,7 @@ Abaqus-format .inp files for CalculiX ccx solver.
 
 import math
 import re
+from numbers import Real
 from pathlib import Path
 from typing import Optional
 
@@ -273,6 +274,8 @@ class INPWriter:
         section_type: str,
         dimensions: tuple,
         direction: tuple = (0.0, 0.0, 1.0),
+        offset1: float = 0.0,
+        offset2: float = 0.0,
     ):
         """Add a beam section definition.
 
@@ -283,6 +286,12 @@ class INPWriter:
             dimensions: Section dimensions tuple (depends on section_type).
                 RECT: (width, height), CIRC: (diameter,), PIPE: (outer_r, thickness).
             direction: Normal direction vector for the beam cross-section.
+            offset1, offset2: Position of the reference line (the nodes)
+                relative to the beam axis, in units of the section thickness
+                in the local 1- and 2-direction. CalculiX 2.22 manual, 7.3
+                *BEAM SECTION: 0.5 puts the reference line on the positive
+                surface of the beam, -0.5 on the negative one. Written as
+                OFFSET1 and OFFSET2 only when not zero.
 
         CIRC takes a diameter, not a radius; values are serialized unchanged.
         PIPE retains outer radius and wall thickness. Issue #1676's approved
@@ -291,7 +300,13 @@ class INPWriter:
         compatibility policy. PIPE requires B32R: construct the writer with
         quadratic_beam_type="B32R" and quadratic beam elements.
         """
+        for name, value in (("offset1", offset1), ("offset2", offset2)):
+            if (isinstance(value, bool) or not isinstance(value, Real)
+                    or not np.isfinite(value)):
+                raise ValueError(f"Beam section {name} must be a finite number")
         self._beam_sections.append({
+            "offset1": float(offset1),
+            "offset2": float(offset2),
             "elset": elset,
             "material": material,
             "section_type": section_type.upper(),
@@ -499,10 +514,14 @@ class INPWriter:
 
     def _write_beam_sections(self, lines: list[str]):
         for bs in self._beam_sections:
-            lines.append(
+            head = (
                 f"*BEAM SECTION, ELSET={bs['elset']}, "
                 f"MATERIAL={bs['material']}, SECTION={bs['section_type']}"
             )
+            for name in ("offset1", "offset2"):
+                if bs.get(name, 0.0):
+                    head += f", {name.upper()}={bs[name]!r}"
+            lines.append(head)
             lines.append(", ".join(str(d) for d in bs["dimensions"]))
             lines.append(", ".join(str(v) for v in bs["direction"]))
 
