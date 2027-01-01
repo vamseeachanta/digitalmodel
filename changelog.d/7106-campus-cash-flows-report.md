@@ -1,0 +1,1 @@
+- Power module report revision W (#7106): `cash_flows` and `breakeven_revenue` of `power/datacenter/campus_economics` worked by hand for one synthetic 10 MW block (tax -17.6, -9.4, 5.224 and 4.024 USD million; break-even revenue 10.206476 USD million per MW a year at 10 %). No module change.
