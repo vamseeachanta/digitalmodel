@@ -81,12 +81,31 @@ def test_form_reference_links_back_to_pilot_page():
     assert re.search(r"\[[^\]]+\]\(parametric-rao-pilot\.md\)", form_page)
 
 
+def test_heave_limits_match_retained_native_responses():
+    records = json.loads((OUTPUT / "results.json").read_text())["records"]
+    box = next(r for r in records if r["case"]["case_id"] == "box_00")
+    native = json.loads((OUTPUT / "convergence-native.json").read_text())
+    middle, fine = sorted(native, key=lambda r: r["panel_count"])[-2:]
+    assert middle["geometry_sha256"] == box["geometry_sha256"]
+
+    def heave(record):
+        i, j = record["omega_rad_s"].index(1.32), record["heading_deg"].index(0)
+        return abs(complex(record["rao_real"][i][j][2], record["rao_imag"][i][j][2]))
+
+    delta = abs(heave(fine) - heave(middle))
+    repeat = abs(heave(middle) - heave(box)) / heave(box)
+    for text in (read_page(), (OUTPUT / "lookup.html").read_text(encoding="utf-8")):
+        assert f"{delta:.5e} m/m" in text
+        assert f"{100 * delta / heave(fine):.3f} %" in text
+        assert f"{100 * repeat:.3f} %" in text
+
+
 def test_lookup_limitations_remain_visible():
     text = " ".join(read_page().split())
     for limitation in (
         "Box sway-roll reciprocity remains unresolved",
         "box beam-sea roll is not mesh-qualified",
-        "1.3 %", "0.46 %", "cause is not established",
+        "cause is not established",
         "does not discriminate at 1.32 rad/s",
         "not usable for operations", "No measured loading",
     ):

@@ -733,3 +733,11 @@ functions:
     output: return
     expected: 125000.0
     source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, one cheek plate carries 500000 x 20 / 80 = 125000 N (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.well.drilling.masp.masp_screen
+    tool: surface_pressure_masp
+    tool_file: mcp-server/tools/surface-pressure-masp.js
+    parameters: [WD, TD, D_shoe, MW, FG, h_i, D_h, D_p, rho_i, rho_sw, dMW_ob, dFG, f_hc, P_app, air_gap_ft]
+    output: masp_psi
+    expected: 10920.0
+    source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
