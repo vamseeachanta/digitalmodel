@@ -96,3 +96,19 @@ def test_inputs_are_checked():
 def test_point_outside_hull(change):
     with pytest.raises(ValueError):
         code_sensitivity(MODULE, {**CASE, "sea": "oblique", **change}, ABS)
+
+
+def test_abs_oblique_takes_both_weather_sides_like_csr():
+    # Table 1A is written for waves from starboard. A port point with waves from port is the
+    # mirror of the starboard point with waves from starboard (the hull is symmetric about the
+    # centreline), so the ABS envelope at offset -20 m must equal the one at +20 m, as the CSR
+    # row already does with its P and S cases. Before the fix: 10.4349 at -20 m, 11.2907 at +20 m.
+    port = code_sensitivity(MODULE, {**CASE, "sea": "oblique", "offset_starboard_m": -20.0}, ABS)
+    stbd = code_sensitivity(MODULE, {**CASE, "sea": "oblique", "offset_starboard_m": 20.0}, ABS)
+    assert port["codes"][0]["value"] == pytest.approx(stbd["codes"][0]["value"], rel=1e-12)
+    assert port["codes"][0]["value"] == pytest.approx(11.2907, abs=5e-4)
+    assert port["codes"][0]["notes"][0].startswith("governing case LC7 with waves from port ")
+    assert port["spread_ratio"] == pytest.approx(stbd["spread_ratio"], rel=1e-12)
+    # On the centreline both sides give the same total; the starboard-written case is reported.
+    centre = code_sensitivity(MODULE, {**CASE, "sea": "oblique", "offset_starboard_m": 0.0}, ABS)
+    assert centre["codes"][0]["notes"][0].startswith("governing case LC7 (of ")

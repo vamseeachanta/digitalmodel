@@ -134,3 +134,11 @@ def test_amjig_getter_template_matches_crosswalk():
     assert t["code_id"] == AMJIG_CODE_ID
     assert t["revision"] == row["registry_revision"]
     assert t["wiki_path"] == row["wiki_path"]
+
+
+def test_riser_guide_distinguishes_factor_source_from_assumed_locator():
+    guide = (REPO / "docs/riser_database.md").read_text(encoding="utf-8")
+    assembly = guide.split("## Assembly engine", 1)[1].split("## ", 1)[0]
+    assert "ABS Guidance Notes on Drilling Riser Analysis (2017), Eq. (3.2)" in assembly
+    assert "1.05 for weight and 0.96 for uplift" in assembly
+    assert "API RP 16Q (1993) §3.3 attribution is assumed" in " ".join(assembly.split())

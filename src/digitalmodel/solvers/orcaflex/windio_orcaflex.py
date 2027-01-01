@@ -113,7 +113,8 @@ def dropped_couplings(stiffness: np.ndarray) -> dict[str, float]:
 def _stations(blade: WindioBlade) -> np.ndarray:
     """Grid of the structural tables, filled in with that of the outer shape."""
     grid = list(blade.stiffness.grid)
-    for table in (blade.mass, blade.chord, blade.twist, blade.thickness):
+    for table in (blade.mass, blade.chord, blade.twist, blade.thickness,
+                  blade.section_offset_x, blade.section_offset_y):
         for g in table.grid:
             if min(abs(g - k) for k in grid) > _MIN_GRID_STEP:
                 grid.append(g)
