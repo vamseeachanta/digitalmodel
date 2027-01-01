@@ -166,8 +166,10 @@ def sections(data):
         "Every value equals an independent hand calculation. The choice between continuing, raising "
         "the topside and decommissioning is not made by the engine; API RP 2A-WSD C17.6.2 conformance "
         "is not established (section 8).</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>, with no code change in "
-        "this report. The engine sits on the fixed-platform fitness-for-service line, catalog entry "
+        f"<p>The reviewed source revision is <code>{SPEC.reviewed_revision}</code>. "
+        "Since that revision, the example loader and screen [X] reject invalid paths and incomplete "
+        "platform inputs. The example tests [T4] cover these checks. The worked results are unchanged.</p>"
+        "<p>The engine sits on the fixed-platform fitness-for-service line, catalog entry "
         "<code>upstream-offshore-fixed</code>, mechanism \"scour, subsidence, marine growth beyond "
         "design\", engine <code>air-gap</code>, status <code>engine</code> [C]. It is geometry and "
         "supplied-coefficient drag only: the caller supplies every elevation, the crest height, the "
@@ -219,8 +221,9 @@ def sections(data):
         "F = 0.5 × 1025 × 2.5 × 8² × 28 = 2 296 000 N = 2296.0 kN at 13.8 + 0.35 = 14.150 m.</p>",
         "<p>The report test [Q] compares a fresh run and the delivered results with H1 to H4 at a "
         "relative 1e-12. A negative control regenerates a consistent report with a wrong force and "
-        "requires the hand checks to fail. Two clean builds must give identical bytes, every manifest "
-        "digest is read back and every bound source must equal its bytes at the reviewed revision. The "
+        "requires the hand checks to fail. Two clean builds must give identical bytes. The test checks "
+        "every manifest digest and pins [X] and [T4] separately. All other calculation sources and "
+        "tests must match the reviewed revision. The "
         "engine's own tests [T1] to [T4] assert the same hand values and the input refusals "
         "(datum mismatch, non-finite, boolean and negative magnitudes, unordered labels).</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in "

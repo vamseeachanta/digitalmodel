@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from numbers import Integral
 from typing import Iterable
 
+import numpy as np
+
 from digitalmodel.common.validate import finite
 
 
@@ -33,7 +35,8 @@ def count_reversals(reversals: Iterable[float], indices: Iterable[int]) -> list[
     previous_index = -1
     rising = None
     for raw, index in zip(reversals, indices, strict=True):
-        if not isinstance(index, Integral) or isinstance(index, bool) or index <= previous_index:
+        if (not isinstance(index, Integral) or isinstance(index, (bool, np.timedelta64))
+                or index <= previous_index):
             raise ValueError("reversal indices must be strictly increasing nonnegative integers")
         previous_index = index
         # Convert before subtraction so unsigned sensor readings cannot wrap.
