@@ -24,7 +24,9 @@ The GZ curve is used as piecewise linear in heel, so areas and intercepts are
 exact for the tabulated points. ``phi0 - phi1`` is normally negative (heel to
 windward). A curve that starts at 0 deg with ``GZ(0) = 0`` is extended to
 windward by symmetry, ``GZ(-phi) = -GZ(phi)``; a curve with a heel offset
-must supply its own windward points.
+must supply its own windward points. Without a bracket for the steady
+equilibrium, a curve already above the wind lever at its windward end
+cannot establish a failure.
 
 Every input is required. Missing, non-finite or out-of-domain data returns
 ``NOT_EVALUATED`` with the reason, consistent with the fail-closed audit
@@ -35,8 +37,10 @@ approved stability booklet governs.
 from __future__ import annotations
 
 import math
-from numbers import Real
 
+from numpy.ma import MaskError
+
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 
@@ -198,36 +202,20 @@ def _first_crossing(angles, gz, lever, start, upward=True) -> float | None:
     def f(phi):
         return _gz(angles, gz, phi) - lever
 
-    def hit(v):
-        return v >= 0.0 if upward else v < 0.0
-
-    # Upward search may stop at the start; the downward search starts at the
-    # lw2 intercept itself, where rounding can leave GZ - lw2 a hair below 0,
-    # so it looks only for a crossing past the start.
-    if upward and hit(f(start)):
-        return start
+    # A positive ordinate at the first knot does not establish a crossing.
+    # The downward search starts at lw2, allowing for roundoff there.
     nodes = [start] + [a for a in angles if a > start]
     for a, b in zip(nodes, nodes[1:]):
         fa, fb = f(a), f(b)
         if not upward and fa < 0.0:
             fa = 0.0
-        if hit(fb):
-            if fb == fa:
-                return b
+        crosses = (fa <= 0 <= fb and fa < fb) if upward else fb < 0
+        if crosses:
             return a + (0.0 - fa) / (fb - fa) * (b - a)
     return None
 
 
 # -- result helpers ---------------------------------------------------------------
-
-
-def _finite(value) -> bool:
-    if not isinstance(value, Real) or isinstance(value, bool):
-        return False
-    try:
-        return math.isfinite(value)
-    except OverflowError:
-        return False
 
 
 def not_evaluated(reason: str, **values) -> dict:
@@ -248,18 +236,20 @@ def _row(key, description, value, required, comparison, unit) -> dict:
 
 
 def _curve(heel_deg, gz_m):
-    """Validated, windward-covering curve, or a reason string."""
-    if not (isinstance(heel_deg, (list, tuple)) and isinstance(gz_m, (list, tuple))):
-        return "heel_deg and gz_m must be sequences"
-    if len(heel_deg) != len(gz_m) or len(heel_deg) < 3:
-        return "heel_deg and gz_m need equal lengths and at least 3 points"
-    if not all(_finite(v) for v in (*heel_deg, *gz_m)):
+    """Require paired finite real vectors with at least three increasing angles."""
+    try:
+        heel = validate.finite_values("heel_deg", heel_deg)
+        gz = validate.finite_values("gz_m", gz_m)
+    except (TypeError, ValueError, MaskError):
         return "heel_deg and gz_m must be finite numbers"
-    angles, values = [float(a) for a in heel_deg], [float(v) for v in gz_m]
+    if heel.ndim != 1 or gz.ndim != 1 or heel.size != gz.size or heel.size < 3:
+        return "heel_deg and gz_m need equal lengths and at least 3 points"
+    angles, values = heel.tolist(), gz.tolist()
     if any(b <= a for a, b in zip(angles, angles[1:])):
         return "heel_deg must be strictly increasing"
     if angles[0] > 0.0:
         return "GZ curve must start at or below 0 deg"
+    search_start = angles[0]
     if angles[0] == 0.0:
         if abs(values[0]) > _GZ_ZERO_TOL_M:
             return ("GZ(0) is not zero (heel offset): supply windward points "
@@ -267,7 +257,7 @@ def _curve(heel_deg, gz_m):
         mirrored = [(-a, -v) for a, v in zip(angles[1:], values[1:])][::-1]
         angles = [a for a, _ in mirrored] + angles
         values = [v for _, v in mirrored] + values
-    return angles, values
+    return angles, values, search_start
 
 
 # -- criterion ------------------------------------------------------------------------
@@ -296,6 +286,10 @@ def imo_weather_criterion(
 ) -> dict:
     """Evaluate IS Code 2008 Part A 2.3 for one loading condition.
 
+    Numeric inputs must be finite real values. Scalars must be positive
+    except that keel area may be zero. CB cannot exceed one. The curve
+    needs at least three paired ordinates in strictly increasing heel order.
+
     Args:
         heel_deg, gz_m: GZ curve [deg, m], free-surface corrected.
         displacement_t: displacement Delta [t].
@@ -313,7 +307,7 @@ def imo_weather_criterion(
             value of 50 or more removes it from phi2.
         bilge: ``"round"`` or ``"sharp"``.
         bilge_keel_area_m2: Ak for a round bilge (0 when there are no bilge
-            or bar keels). Ignored for a sharp bilge.
+            or bar keels). Optional for a sharp bilge.
         roll_period_s: natural roll period T [s]; estimated when None.
         wind_pressure_pa: P [N/m2]; a value other than 504 needs
             ``wind_pressure_basis`` naming the Administration acceptance.
@@ -323,42 +317,43 @@ def imo_weather_criterion(
         ``values`` (levers, factors, angles and areas) and ``checks`` (the
         phi0 limit and b >= a rows).
     """
-    scalars = {
-        "displacement_t": displacement_t, "windage_area_m2": windage_area_m2,
-        "windage_lever_m": windage_lever_m, "lwl_m": lwl_m, "beam_m": beam_m,
-        "draft_m": draft_m, "block_coefficient": block_coefficient,
-        "kg_m": kg_m, "gm_m": gm_m,
-        "deck_edge_immersion_deg": deck_edge_immersion_deg,
-        "downflooding_angle_deg": downflooding_angle_deg,
-        "wind_pressure_pa": wind_pressure_pa,
-    }
-    invalid = [k for k, v in scalars.items() if not _finite(v)]
-    positive = ("displacement_t", "windage_area_m2", "windage_lever_m", "lwl_m",
-                "beam_m", "draft_m", "kg_m", "deck_edge_immersion_deg",
-                "downflooding_angle_deg", "wind_pressure_pa")
-    invalid += [k for k in positive if k not in invalid and scalars[k] <= 0.0]
-    if "block_coefficient" not in invalid and not 0.0 < block_coefficient <= 1.0:
-        invalid.append("block_coefficient")
-    if bilge not in ("round", "sharp"):
-        invalid.append("bilge")
-    elif bilge == "round" and not (_finite(bilge_keel_area_m2)
-                                   and bilge_keel_area_m2 >= 0.0):
-        invalid.append("bilge_keel_area_m2")
-    if roll_period_s is not None and not (_finite(roll_period_s) and roll_period_s > 0.0):
-        invalid.append("roll_period_s")
-    if invalid:
-        return not_evaluated("Missing or invalid inputs: " + ", ".join(invalid))
-    if (wind_pressure_pa != STANDARD_WIND_PRESSURE_PA
-            and not (isinstance(wind_pressure_basis, str) and wind_pressure_basis.strip())):
+    if not isinstance(bilge, str) or bilge not in ("round", "sharp"):
+        return not_evaluated("bilge must be 'round' or 'sharp'")
+    try:
+        displacement_t = validate.positive("displacement_t", displacement_t)
+        windage_area_m2 = validate.positive("windage_area_m2", windage_area_m2)
+        windage_lever_m = validate.positive("windage_lever_m", windage_lever_m)
+        lwl_m = validate.positive("lwl_m", lwl_m)
+        beam_m = validate.positive("beam_m", beam_m)
+        draft_m = validate.positive("draft_m", draft_m)
+        block_coefficient = validate.in_range(
+            "block_coefficient", block_coefficient, 0, 1, low_inclusive=False)
+        kg_m = validate.positive("kg_m", kg_m)
+        gm_m = validate.positive("gm_m", gm_m)
+        deck_edge_immersion_deg = validate.positive(
+            "deck_edge_immersion_deg", deck_edge_immersion_deg)
+        downflooding_angle_deg = validate.positive(
+            "downflooding_angle_deg", downflooding_angle_deg)
+        wind_pressure_pa = validate.positive("wind_pressure_pa", wind_pressure_pa)
+        if bilge == "round" or bilge_keel_area_m2 is not None:
+            bilge_keel_area_m2 = validate.non_negative(
+                "bilge_keel_area_m2", bilge_keel_area_m2)
+        if roll_period_s is not None:
+            roll_period_s = validate.positive("roll_period_s", roll_period_s)
+    except (TypeError, ValueError) as exc:
+        return not_evaluated(str(exc))
+    if wind_pressure_basis is not None and (
+        not isinstance(wind_pressure_basis, str) or not wind_pressure_basis.strip()
+    ):
+        return not_evaluated("wind_pressure_basis must be nonempty text")
+    if wind_pressure_pa != STANDARD_WIND_PRESSURE_PA and wind_pressure_basis is None:
         return not_evaluated(
             f"wind_pressure_pa={wind_pressure_pa:g} differs from 504 N/m2 "
             "without a wind_pressure_basis (Administration acceptance)")
-    if roll_period_s is None and gm_m <= 0.0:
-        return not_evaluated("gm_m must be > 0 to estimate the roll period")
     curve = _curve(heel_deg, gz_m)
     if isinstance(curve, str):
         return not_evaluated(curve)
-    angles, gz = curve
+    angles, gz, search_start = curve
 
     # Levers and roll-back angle.
     lw1 = wind_lever_lw1_m(wind_pressure_pa, windage_area_m2, windage_lever_m,
@@ -403,9 +398,15 @@ def imo_weather_criterion(
 
     # phi0: first upward crossing of lw1. If none within the covered range,
     # the curve must cover the phi0 limit to show the limit is exceeded.
-    phi0 = _first_crossing(angles, gz, lw1, angles[0])
+    # The mirrored side supplies roll-back area only. Beyond vanishing
+    # stability it can have positive GZ even before the upright crossing.
+    phi0 = _first_crossing(angles, gz, lw1, search_start)
     values["phi0_deg"] = phi0
     if phi0 is None:
+        if _gz(angles, gz, search_start) >= lw1:
+            return not_evaluated(
+                "GZ curve does not bracket the steady-wind equilibrium. "
+                "Supply more windward points.", **values)
         if angles[-1] < phi0_limit:
             return not_evaluated(
                 f"GZ curve ends at {angles[-1]:g} deg below the phi0 limit "
