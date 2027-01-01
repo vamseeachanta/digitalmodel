@@ -21,6 +21,8 @@ OPAQUE_STEPS = {
     # 22 Dec 2026: docs, parametric-atlas-drift, pr-base-change, pr-docs-atlas, pr-fast,
     # quality-gates and store-data-tests lost only their draft conditions; no command changed.
     "pr-docs-atlas": "5d59f79228cc101bd17b",
+    # Pinned OCP wheels and a native import. The direct pytest command selects STEP cases.
+    "step-bindings": "ce84986d007a952f16eb",
     # Compares the published capabilities page with the census file; runs no test.
     "capabilities-surface-monitor": "f460ea90974492a19c61",
     "capability-card-links": "b4c79fdcf50f26fadb50",
