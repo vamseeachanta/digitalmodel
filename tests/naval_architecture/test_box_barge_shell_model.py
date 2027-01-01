@@ -617,3 +617,81 @@ def test_mystran_deck_refuses_offset_longitudinals(tmp_path):
 def test_offset_longitudinals_with_concentric_frames_are_refused():
     with pytest.raises(ValueError, match="frame"):
         BoxBargeShellInput(**{**FRAMED.__dict__, "offset_longitudinals": True})
+
+
+# --- plate-stiffener offset of the transverse frames (#9477 slice 2) ---
+
+OFFSET_FRAMED = BoxBargeShellInput(
+    **{**FRAMED.__dict__, "offset_longitudinals": True, "offset_frames": True})
+# frame web 0.300 m on deck 0.012, bottom 0.014 and sides 0.011 m (hand values)
+FRAME_OFFSET1 = {"DECK": 0.5 + 0.006 / 0.3, "BOTTOM": -(0.5 + 0.007 / 0.3),
+                 "STBD": 0.5 + 0.0055 / 0.3, "PORT": -(0.5 + 0.0055 / 0.3)}
+
+
+def test_offset_frames_split_each_ring_into_four_plate_sets():
+    n_y, n_z = 4, 2
+    model = build_box_barge_shell_model(OFFSET_FRAMED, 8, n_y, n_z)
+    concentric = build_box_barge_shell_model(FRAMED, 8, n_y, n_z)
+    nodes = model.nodes
+    for k in range(1, len(FRAMES) + 1):
+        rows = {p: model.beam_connectivity[model.beam_sets[f"FRAME{k}_{p}"]]
+                for p in FRAME_OFFSET1}
+        assert {p: len(r) for p, r in rows.items()} == {
+            "DECK": n_y, "BOTTOM": n_y, "STBD": n_z, "PORT": n_z}
+        assert np.allclose(nodes[rows["DECK"].ravel(), 2], OFFSET_FRAMED.depth_m)
+        assert np.allclose(nodes[rows["BOTTOM"].ravel(), 2], 0.0)
+        assert np.allclose(nodes[rows["STBD"].ravel(), 1], OFFSET_FRAMED.breadth_m / 2)
+        assert np.allclose(nodes[rows["PORT"].ravel(), 1], -OFFSET_FRAMED.breadth_m / 2)
+        # the same ring beams as the concentric model, only regrouped
+        same = np.vstack([concentric.beam_connectivity[concentric.beam_sets[f"FRAME{k}_{p}"]]
+                          for p in ("DB", "SIDES")])
+        assert sorted(map(tuple, np.vstack(list(rows.values())))) == sorted(map(tuple, same))
+        assert f"FRAME{k}_DB" not in model.beam_sets
+    assert len(model.beam_connectivity) == len(concentric.beam_connectivity)
+
+
+def test_offset_frames_write_signed_offset1_in_web_heights(tmp_path):
+    model = build_box_barge_shell_model(OFFSET_FRAMED, 8, 4, 2)
+    lines = write_box_barge_inp(model, tmp_path / "f.inp").read_text().splitlines()
+    orient = {"DECK": "0.0, 0.0, 1.0", "BOTTOM": "0.0, 0.0, 1.0",
+              "STBD": "0.0, 1.0, 0.0", "PORT": "0.0, 1.0, 0.0"}
+    for k in range(1, len(FRAMES) + 1):
+        for part, hand in FRAME_OFFSET1.items():
+            name = f"FRAME{k}_{part}"
+            head = [i for i, line in enumerate(lines)
+                    if line.startswith(f"*BEAM SECTION, ELSET={name},")]
+            assert len(head) == 1
+            assert float(lines[head[0]].rsplit("OFFSET1=", 1)[1]) == pytest.approx(hand, rel=1e-12)
+            assert lines[head[0] + 2] == orient[part]
+            assert model.beam_offsets[name] == pytest.approx(hand, rel=1e-12)
+
+
+def test_offset_frames_leave_the_hull_girder_section_unchanged():
+    offset = build_box_barge_shell_model(OFFSET_FRAMED, 16, 8, 4)
+    plain = build_box_barge_shell_model(OFFSET, 16, 8, 4)
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert offset.section[key] == plain.section[key], key
+
+
+def test_mystran_deck_refuses_offset_frames(tmp_path):
+    unstiffened = BoxBargeShellInput(**{**BARGE.__dict__, "frames": FRAMES, "offset_frames": True})
+    model = build_box_barge_shell_model(unstiffened, 8, 4, 2)
+    assert set(model.beam_offsets) == {f"FRAME{k}_{p}" for k in (1, 2, 3) for p in FRAME_OFFSET1}
+    with pytest.raises(ValueError, match="offset"):
+        write_box_barge_bdf(model, tmp_path / "f.bdf")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"offset_frames": True},                                   # frames offset, longitudinals not
+     {"offset_frames": "yes", "offset_longitudinals": True},
+     ],
+)
+def test_mixed_or_bad_frame_offsets_are_refused(change):
+    with pytest.raises(ValueError, match="offset"):
+        BoxBargeShellInput(**{**FRAMED.__dict__, **change})
+
+
+def test_offset_frames_without_frames_are_refused():
+    with pytest.raises(ValueError, match="frame"):
+        BoxBargeShellInput(**{**OFFSET.__dict__, "offset_frames": True})
