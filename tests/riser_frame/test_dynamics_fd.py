@@ -54,10 +54,12 @@ def warm_rao():
 
 @pytest.fixture(scope="module")
 def operating_results(warm_rao):
-    # Warm one-time static screen / solver imports before timing cases.
+    # Warm the same static adapter caches as the task runner. Repeating
+    # all four fatigue solves here would consume most of the CI timeout.
+    ctx = sea_state("operating", "gom-west-central-deepwater")
     out = {}
     for kind in SUPPORTED_TYPES:
-        _ = fd.run_dynamic_case(kind, "operating", rao=warm_rao)
+        fd.build_model_from_adapter(kind, ctx)
         out[kind] = fd.run_dynamic_case(kind, "operating", rao=warm_rao)
     return out
 
