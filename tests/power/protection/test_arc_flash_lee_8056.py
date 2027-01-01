@@ -6,6 +6,7 @@ import datetime
 import json
 import math
 from decimal import Decimal
+from functools import partial
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ import pytest
 from digitalmodel.power.protection.arc_flash import (
     CAL_PER_CM2_IN_J,
     LEE_CONSTANT_J,
+    arc_flash_incident_energy,
     arc_flash_incident_energy_lee,
     as_dict,
 )
@@ -86,7 +88,8 @@ def test_numpy_and_decimal_inputs_match_float():
     [
         0.0, -1.0, math.nan, math.inf, None, True, np.bool_(True), "34.5", 1 + 2j,
         datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1), np.ma.masked,
-        np.array([1.0, 2.0]),
+        np.timedelta64(1, "D"), np.datetime64("2026-01-01"), "not a number",
+        np.array([1.0, 2.0]), np.full((3, 1), np.nan), np.ma.masked_all((3, 1)),
     ],
 )
 def test_refuses_bad_input_for_every_field(field, bad):
@@ -95,11 +98,22 @@ def test_refuses_bad_input_for_every_field(field, bad):
         arc_flash_incident_energy_lee(**kwargs)
 
 
-def test_refuses_overflow_and_underflow():
+@pytest.mark.parametrize(
+    "screen",
+    [
+        arc_flash_incident_energy_lee,
+        partial(arc_flash_incident_energy, gap_mm=104, electrode_config="VOA"),
+    ],
+    ids=["standalone", "dispatcher"],
+)
+def test_refuses_overflow_and_underflow(screen):
     with pytest.raises(ValueError):
-        arc_flash_incident_energy_lee(**{**CASE, "bolted_fault_current_ka": 1e308})
+        screen(**{**CASE, "bolted_fault_current_ka": 1e308})
     with pytest.raises(ValueError):
-        arc_flash_incident_energy_lee(**{**CASE, "working_distance_mm": 1e200})
+        screen(**{**CASE, "working_distance_mm": 1e200})
+    # The rounded energy is still 1e-323 J/cm², but dividing by 4.184 gives zero.
+    with pytest.raises(ValueError, match="incident_energy_cal_per_cm2"):
+        screen(**{**CASE, "working_distance_mm": 3.7e165})
 
 
 def test_as_dict_is_json_serialisable_with_units_in_keys():
