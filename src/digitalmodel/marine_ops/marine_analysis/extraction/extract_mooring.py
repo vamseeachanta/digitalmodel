@@ -21,16 +21,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common import validate
+
 
 def _holds_number(value) -> bool:
-    """A real number or numeric text; a boolean, date or time is not a number."""
-    if isinstance(value, (bool, np.bool_, np.timedelta64)):
+    """Accept finite real properties, including decimal or scientific Excel text."""
+    try:
+        if isinstance(value, str):
+            value = pd.to_numeric(value.strip(), errors="raise")
+        validate.finite("component property", value)
+    except (ValueError, TypeError):
         return False
-    if isinstance(value, numbers.Real):
-        return not pd.isna(value)
-    if isinstance(value, str):
-        return pd.notna(pd.to_numeric(value.strip() or None, errors='coerce'))
-    return False
+    return True
 
 
 def _component_cell(value):
@@ -39,13 +41,8 @@ def _component_cell(value):
 
 
 def _component_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Require a numeric property regardless of the table's sheet offset."""
-    properties = [name for name in df.columns if any(
-        token in str(name).lower() for token in ("diameter", "breaking", "weight", "mbl", "stiffness")
-    )]
-    if not properties:
-        properties = list(df.columns[:3])
-    keep = df[properties].astype(object).apply(lambda col: col.map(_holds_number))
+    """Keep rows with a finite numeric property anywhere in the component table."""
+    keep = df.astype(object).apply(lambda col: col.map(_holds_number))
     return df[keep.any(axis=1)].reset_index(drop=True)
 
 
@@ -180,6 +177,8 @@ def extract_wire_database(excel_path: str, output_csv: str,
         )
 
         df = _component_rows(df)
+        if df.empty:
+            return 0
 
         # Save to CSV with all columns
         df.to_csv(output_csv, index=False)
@@ -252,6 +251,8 @@ def extract_line_database(excel_path: str, output_csv: str,
         )
 
         df = _component_rows(df)
+        if df.empty:
+            return 0
 
         # Save to CSV
         df.to_csv(output_csv, index=False)

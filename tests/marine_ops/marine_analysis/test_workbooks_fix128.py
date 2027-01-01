@@ -15,6 +15,8 @@ from digitalmodel.marine_ops.marine_analysis.extraction import extract_mooring a
 from digitalmodel.marine_ops.marine_analysis.extraction import extract_ocimf as ocimf
 
 OUTPUT = Path("data/marine_engineering/hydrodynamic")
+REAL_REPORT = hydro.HydrodynamicCoefficientExtractor.generate_html_report
+REAL_CURVES = hydro.HydrodynamicCoefficientExtractor.plot_frequency_response_curves
 
 
 @pytest.fixture(autouse=True)
@@ -200,3 +202,103 @@ def test_empty_ocimf_preserves_export(tmp_path):
     with pytest.raises(ValueError, match="No OCIMF"):
         ocimf.extract_ocimf_database(source, output)
     assert output.read_bytes() == b"previous export"
+
+
+@pytest.mark.parametrize("cli", [False, True])
+def test_demo_isolation(cli, monkeypatch):
+    book([.1] + [12000] * 12, [.8] + [12000] * 12)
+    cls = hydro.HydrodynamicCoefficientExtractor
+    monkeypatch.setattr(cls, "generate_html_report", REAL_REPORT)
+    monkeypatch.setattr(cls, "plot_frequency_response_curves", REAL_CURVES)
+    assert hydro.main(["--excel", "your_file.xlsx"]) == 0
+    report = Path("docs/hydro_coefficients_extraction_report.html")
+    chart = Path("charts/phase2/frequency_response_curves.png")
+    measured = {path: path.read_bytes() for path in (
+        report, report.parent / chart, OUTPUT / "frequencies.csv",
+        OUTPUT / "added_mass_omega_0.1000.csv",
+    )}
+    if cli:
+        assert hydro.main(["--demo"]) == 0
+    else:
+        ex = cls("your_file.xlsx")
+        ex.run_complete_extraction(demo=True)
+    for path, original in measured.items():
+        assert path.read_bytes() == original, path
+    demo = report.parent / "demo" / report.name
+    assert "synthetic" in demo.read_text().lower()
+    assert "synthetic" not in report.read_text().lower()
+    assert f'src="{chart.as_posix()}"' in demo.read_text()
+    assert (demo.parent / chart).read_bytes() != measured[report.parent / chart]
+    sample = pd.read_csv(OUTPUT / "demo/added_mass_omega_0.1000.csv", index_col=0)
+    assert sample.iloc[2, 2] == pytest.approx(8000 + 2000 * np.exp(-.1))
+    if not cli:
+        ex.extract_from_excel()
+        assert ex.output_dir == OUTPUT and ex.chart_dir == report.parent / chart.parent
+
+
+@pytest.mark.parametrize("row,field", [(5, "CXw"), (23, "CYw"), (42, "CMw"),
+                                        (60, "CXc"), (110, "CYc"), (149, "CMc")])
+def test_missing_section_preserves_database(row, field):
+    ws = coefficients()
+    for r in (row, row + 1):
+        for col in (2, 3):
+            ws.cell(r, col).value = None
+    ws.parent.save("incomplete.xlsx")
+    previous = Path("loads.csv")
+    previous.write_bytes(b"previous")
+    with pytest.raises(ValueError, match=field):
+        ocimf.extract_ocimf_database("incomplete.xlsx", previous)
+    assert previous.read_bytes() == b"previous"
+
+
+@pytest.mark.parametrize("sheet,extract", [("Mooring Wire Data (2)", mooring.extract_wire_database),
+                                           ("Mooring Line Data", mooring.extract_line_database)])
+def test_component_properties_and_empty_export(sheet, extract):
+    ws = openpyxl.Workbook().active
+    ws.title = sheet
+    ws.append(["Diameter", "Mass per metre", "Minimum break load", "Empty"])
+    ws.append(["mm", "kg/m", "kN"])
+    ws.parent.save("units.xlsx")
+    ws.append(["76 mm", 25.3, 5000])
+    ws.parent.save("rope.xlsx")
+    path = Path("rope.csv")
+    assert extract("rope.xlsx", path, strict=True) == 1
+    assert pd.read_csv(path).iloc[0, :3].tolist() == ["76 mm", 25.3, 5000]
+    saved = path.read_bytes()
+    assert extract("units.xlsx", path, strict=True) == 0
+    assert path.read_bytes() == saved
+
+
+def test_component_numeric_domain():
+    values = [np.int32(1), np.inf, "inf", True, np.bool_(False), np.ma.masked, np.nan,
+              None, np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1j, "invalid"]
+    frame = pd.DataFrame({"Diameter": values, "Empty": None}, dtype=object)
+    assert mooring._component_rows(frame)["Diameter"].tolist() == [1]
+
+
+def test_coefficient_numeric_domains():
+    ex = hydro.HydrodynamicCoefficientExtractor("unused.xlsx")
+    valid = [np.int32(1)] * 13
+    ex.parse_coefficient_matrices(pd.DataFrame([valid], dtype=object))
+    for bad in (np.timedelta64(1, "D"), np.datetime64("2020-01-01"), True, np.bool_(False),
+                np.ma.masked, np.nan, np.inf, None, 1j, "invalid"):
+        for i in (0, 1, 12):
+            row = valid.copy()
+            row[i] = bad
+            with pytest.raises(hydro.HydroExtractionError):
+                ex.parse_coefficient_matrices(pd.DataFrame([row], dtype=object))
+
+
+def test_ocimf_numeric_domains():
+    for extract, row in ((ocimf.extract_wind_coefficients, 5),
+                         (ocimf.extract_current_coefficients, 149)):
+        for col in (1, 2):
+            ws = coefficients()
+            ws.cell(row, col)._value = np.int32(1)
+            assert not extract(ws).empty
+            for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(1, "D"),
+                        np.datetime64("2020-01-01"), 1j, "invalid"):
+                # Inject raw cell values before Excel can coerce their types.
+                ws.cell(row, col)._value = bad
+                with pytest.raises((TypeError, ValueError)):
+                    extract(ws)

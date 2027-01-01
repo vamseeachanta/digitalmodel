@@ -41,10 +41,7 @@ def example_2_custom_visualizations():
     print("EXAMPLE 2: Custom Visualizations")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     extractor.create_sample_data()
 
@@ -63,7 +60,7 @@ def example_2_custom_visualizations():
     # 4. Natural periods
     extractor.plot_natural_periods()
 
-    print("\nAll visualizations saved to docs/charts/phase2/")
+    print("\nAll visualizations saved to docs/demo/charts/phase2/")
 
 
 def example_3_analyze_specific_frequency():
@@ -72,10 +69,7 @@ def example_3_analyze_specific_frequency():
     print("EXAMPLE 3: Analyze Specific Frequency")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     extractor.create_sample_data()
 
@@ -102,7 +96,7 @@ def example_3_analyze_specific_frequency():
     extractor.plot_heatmap_at_frequency(omega, 'added_mass')
     extractor.plot_heatmap_at_frequency(omega, 'damping')
 
-    print(f"\nHeatmaps saved to docs/charts/phase2/")
+    print(f"\nHeatmaps saved to docs/demo/charts/phase2/")
 
 
 def example_4_compare_frequencies():
@@ -111,10 +105,7 @@ def example_4_compare_frequencies():
     print("EXAMPLE 4: Compare Multiple Frequencies")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     extractor.create_sample_data()
 
@@ -142,10 +133,7 @@ def example_5_export_for_analysis():
     print("EXAMPLE 5: Export for External Analysis")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     extractor.create_sample_data()
 
@@ -193,10 +181,7 @@ def example_6_create_animations():
     print("EXAMPLE 6: Create Animations")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     extractor.create_sample_data()
 
@@ -219,10 +204,7 @@ def example_7_complete_pipeline():
     print("EXAMPLE 7: Complete Pipeline")
     print("=" * 80)
 
-    extractor = HydrodynamicCoefficientExtractor(
-        excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic/demo'
-    )
+    extractor = HydrodynamicCoefficientExtractor(excel_path='sample_data.xlsx')
 
     # Run complete extraction with all outputs
     extractor.run_complete_extraction(demo=True)
@@ -230,8 +212,8 @@ def example_7_complete_pipeline():
     print("\nComplete pipeline executed!")
     print("Check the following outputs:")
     print("  - CSV data files: data/marine_engineering/hydrodynamic/demo/")
-    print("  - Visualization charts: docs/charts/phase2/")
-    print("  - HTML report: docs/hydro_coefficients_extraction_report.html")
+    print("  - Visualization charts: docs/demo/charts/phase2/")
+    print("  - HTML report: docs/demo/hydro_coefficients_extraction_report.html")
 
 
 def main():

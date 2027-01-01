@@ -26,6 +26,8 @@ import sys
 from typing import Dict, List, Tuple, Optional
 import warnings
 
+from digitalmodel.common import validate
+
 warnings.filterwarnings('ignore')
 
 # Configuration
@@ -49,14 +51,14 @@ class HydrodynamicCoefficientExtractor:
 
         Args:
             excel_path: Path to Excel file containing Damping sheet
-            output_dir: Output directory for charts and data
+            output_dir: CSV root. Synthetic files go in its demo subdirectory.
             strict: Retained for compatibility. Workbook errors always raise
                 HydroExtractionError. Use create_sample_data for demonstrations.
         """
         self.strict = strict
         self.excel_path = Path(excel_path)
-        self.output_dir = Path(output_dir) if output_dir else Path('data/marine_engineering/hydrodynamic')
-        self.chart_dir = Path('docs/charts/phase2')
+        self._csv_root = Path(output_dir) if output_dir else Path('data/marine_engineering/hydrodynamic')
+        self._demo = False
 
         # Create output directories
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -67,6 +69,18 @@ class HydrodynamicCoefficientExtractor:
         self.added_mass_matrices = {}  # freq -> 6x6 array
         self.damping_matrices = {}     # freq -> 6x6 array
         self.periods = []
+
+    @property
+    def output_dir(self) -> Path:
+        return self._csv_root / "demo" if self._demo else self._csv_root
+
+    @property
+    def report_dir(self) -> Path:
+        return Path("docs/demo" if self._demo else "docs")
+
+    @property
+    def chart_dir(self) -> Path:
+        return self.report_dir / "charts/phase2"
 
     def extract_from_excel(self, sheet_name: str = 'Damping'):
         """
@@ -98,6 +112,12 @@ class HydrodynamicCoefficientExtractor:
     def create_sample_data(self):
         """Create sample hydrodynamic coefficient data for demonstration."""
         print("Generating sample hydrodynamic coefficient data...")
+
+        self._demo = True
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.chart_dir.mkdir(parents=True, exist_ok=True)
+        self.added_mass_matrices = {}
+        self.damping_matrices = {}
 
         # Generate frequency range (0.1 to 3.0 rad/s, 84 points)
         self.frequencies = np.linspace(0.1, 3.0, 84)
@@ -145,7 +165,7 @@ class HydrodynamicCoefficientExtractor:
         print(f"   Period range: {self.periods[-1]:.2f} - {self.periods[0]:.2f} s")
 
     def parse_coefficient_matrices(self, df: pd.DataFrame):
-        """Parse coefficient matrices from DataFrame."""
+        """Require a positive angular frequency and 12 or 72 finite real coefficients per row."""
         print("🔍 Parsing coefficient matrices...")
 
         if df.empty:
@@ -156,12 +176,8 @@ class HydrodynamicCoefficientExtractor:
         added, damping = {}, {}
         for row_number, row in enumerate(df.itertuples(index=False, name=None), 2):
             try:
-                if any(isinstance(v, (bool, np.bool_)) for v in row):
-                    raise ValueError("Boolean coefficient or frequency")
-                values = np.asarray(row, dtype=float)
-                if not np.isfinite(values).all() or values[0] <= 0:
-                    raise ValueError("Expected positive frequency and finite coefficients")
-                omega = values[0]
+                values = validate.finite_values("frequency and coefficients", row)
+                omega = validate.positive("angular frequency", values[0])
                 if omega in added:
                     raise ValueError(f"Duplicate frequency {omega}")
                 if len(values) == 73:
@@ -173,6 +189,7 @@ class HydrodynamicCoefficientExtractor:
                 raise HydroExtractionError(f"Invalid coefficient row {row_number}: {exc}") from exc
 
         # Commit only after both matrices are available at every frequency.
+        self._demo = False
         self.added_mass_matrices, self.damping_matrices = added, damping
         self.frequencies = np.array(list(added))
         self.periods = 2 * np.pi / self.frequencies
@@ -551,7 +568,7 @@ class HydrodynamicCoefficientExtractor:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hydrodynamic Coefficient Extraction Report</title>
+    <title>{{TITLE}}</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -669,7 +686,7 @@ class HydrodynamicCoefficientExtractor:
 </head>
 <body>
     <div class="header">
-        <h1>🌊 Hydrodynamic Coefficient Extraction Report</h1>
+        <h1>🌊 {{TITLE}}</h1>
         <div class="subtitle">Frequency-Dependent Added Mass and Damping Analysis</div>
         <div class="subtitle">Generated: {{DATE}}</div>
     </div>
@@ -824,12 +841,17 @@ extractor.generate_html_report()
 </html>
 """
 
+        title = "Hydrodynamic Coefficient Extraction Report"
+        if self._demo:
+            title = "Synthetic demonstration — " + title
+        html_content = html_content.replace("{{TITLE}}", title)
+
         # Replace date
         from datetime import datetime
         html_content = html_content.replace('{{DATE}}', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
 
         # Save HTML report
-        report_path = Path('docs/hydro_coefficients_extraction_report.html')
+        report_path = self.report_dir / 'hydro_coefficients_extraction_report.html'
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(html_content, encoding='utf-8')
 
@@ -873,7 +895,7 @@ extractor.generate_html_report()
         print(f"   ✓ Generated {len(key_freqs) * 2} heatmaps")
 
         # Generate HTML report
-        self.generate_html_report()
+        report_path = self.generate_html_report()
 
         print("\n" + "=" * 80)
         print("✅ EXTRACTION COMPLETE!")
@@ -881,7 +903,7 @@ extractor.generate_html_report()
         print(f"\n📂 Outputs:")
         print(f"   Data: {self.output_dir}/")
         print(f"   Charts: {self.chart_dir}/")
-        print(f"   Report: docs/hydro_coefficients_extraction_report.html")
+        print(f"   Report: {report_path}")
         print("\n" + "=" * 80)
 
 
@@ -898,7 +920,7 @@ def main(argv=None):
     parser.add_argument('--sheet', type=str, default='Damping',
                        help='Sheet name containing coefficient data')
     parser.add_argument('--output', type=str, default=None,
-                       help='Output directory for data files')
+                       help='CSV root (demo files use a demo subdirectory)')
     parser.add_argument('--no-sample', action='store_true',
                        help='Require --excel (retained for compatibility)')
 
@@ -910,7 +932,7 @@ def main(argv=None):
     # Create extractor
     extractor = HydrodynamicCoefficientExtractor(
         excel_path=args.excel if args.excel else 'sample_data.xlsx',
-        output_dir=args.output or ("data/marine_engineering/hydrodynamic/demo" if args.demo else None),
+        output_dir=args.output,
         strict=True,
     )
 

@@ -55,8 +55,8 @@ class ValidationReport:
 
 class PhaseConvention(Enum):
     """Phase convention used in RAO data."""
-    ORCINA = "orcina"          # Phase lag from wave crest (OrcaFlex, OrcaWave)
-    ISO_6954 = "iso_6954"      # Phase lead over wave elevation (AQWA, WAMIT)
+    ORCINA = "orcina"          # Phase lag from wave crest (OrcaFlex, OrcaWave, AQWA)
+    ISO_6954 = "iso_6954"      # Phase lead over wave elevation (WAMIT)
     UNKNOWN = "unknown"
 
 
@@ -665,34 +665,15 @@ class RAODataValidators:
                 elif convention_lower in ('lags', 'lag', 'lagging'):
                     return PhaseConvention.ORCINA
 
-        # Priority 2: File extension heuristics
-        if not source_file:
-            return PhaseConvention.ORCINA  # Default to Orcina
-
-        source_lower = source_file.lower()
-
-        # AQWA .lis files use phase lead
-        if source_lower.endswith('.lis'):
-            return PhaseConvention.ISO_6954
-
-        # WAMIT output files use phase lead
-        if source_lower.endswith(('.out', '.1', '.2', '.3', '.4')):
-            return PhaseConvention.ISO_6954
-
-        # OrcaFlex/OrcaWave files typically use Orcina convention
-        # But may have explicit override in data (checked above)
-        if source_lower.endswith(('.yml', '.yaml', '.dat', '.sim')):
+        # Aqwa Theory Manual §1.3 defines positive phase as lag. A listing
+        # takes precedence over any solver name in its parent directories.
+        source = (source_file or "").lower()
+        if source.endswith(('.lis', '.yml', '.yaml', '.dat', '.sim')):
             return PhaseConvention.ORCINA
-
-        # Check for OrcaWave in path (uses Orcina)
-        if 'orcawave' in source_lower or 'orcaflex' in source_lower:
-            return PhaseConvention.ORCINA
-
-        # Check for AQWA or WAMIT in path
-        if 'aqwa' in source_lower or 'wamit' in source_lower:
+        if source.endswith(('.out', '.1', '.2', '.3', '.4')):
             return PhaseConvention.ISO_6954
-
-        # Default to Orcina for unknown sources
+        if 'wamit' in source and 'orcawave' not in source and 'orcaflex' not in source:
+            return PhaseConvention.ISO_6954
         return PhaseConvention.ORCINA
 
     def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Optional[str]:
@@ -741,7 +722,8 @@ class RAODataValidators:
         Headings and phases are finite real angles. Amplitudes are finite
         and nonnegative. Periods are positive seconds, or the declared
         frequencies are nonnegative Hz or rad/s (zero means infinite period).
-        Rotation checks assume amplitudes normalized by maximum wave slope.
+        Each heading occurs once (omitted means zero). Rotations require
+        maximum wave slope normalization, assumed if the unit is absent.
 
         Supports two OrcaFlex formats:
         1. Standard format: RAODirection, RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, ...
@@ -784,6 +766,8 @@ class RAODataValidators:
             periods = {}
             for entry in raos_list:
                 heading = validate.finite("direction", entry.get("RAODirection", entry.get("Direction", 0)))
+                if heading in periods:
+                    raise ValueError(f"Repeated RAO direction {heading}")
                 key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
                 if key:
                     rows = validate.finite_values("displacement RAOs", entry[key])
@@ -802,6 +786,9 @@ class RAODataValidators:
                 if (grid.ndim != 1 or not grid.size or amps.shape != phases.shape
                         or amps.shape != (len(names), grid.size)):
                     raise ValueError("Expected matching coordinates, amplitudes and phases")
+                wave_unit = entry.get("RAOWaveUnit", conventions.get("RAOWaveUnit", "maximum slope"))
+                if "roll" in names and wave_unit != "maximum slope":
+                    raise ValueError(f"Expected maximum slope for rotational RAOWaveUnit, got {wave_unit!r}")
                 if angles == "radians":
                     phases = validate.finite_values("phases in degrees", np.rad2deg(phases))
                 if axis in ("frequency (Hz)", "frequency (rad/s)"):

@@ -235,3 +235,41 @@ def test_quality_tolerances_and_unknown_hull():
         data(rows(45, [60] + [1, 0] * 6)), vessel_type=VesselType.UNKNOWN
     )
     assert all(check.dof != "yaw" for check in report.phase_checks)
+
+
+def test_aqwa_lags_and_explicit_leads():
+    # Aqwa Theory Manual §1.3. Following waves propagate along +x.
+    lag = rows(0, [60, 1, 90, 0, 0, 1, 0, 0, 0, 1, -90, 0, 0])
+    lead = rows(0, [60, 1, -90, 0, 0, 1, 0, 0, 0, 1, 90, 0, 0])
+    for source in ("ship.lis", "AQWA/results", "wamit/ship.LIS"):
+        assert quality(lag, source_file=source).overall_status == "PASS"
+        assert quality(lead, source_file=source).overall_status == "FAIL"
+    assert quality(lead, source_file="ship.lis",
+                   phase_convention=PhaseConvention.ISO_6954).overall_status == "PASS"
+    report = RAODataValidators().validate_displacement_rao_quality(
+        data(lead, RAOPhaseConvention="leads"), source_file="ship.lis", vessel_type=VesselType.SHIP
+    )
+    assert report.overall_status == quality(lead, source_file="ship.3").overall_status == "PASS"
+
+
+def test_quality_requires_slope_normalization():
+    p = math.sqrt(.5)
+    entry = rows(45, [60, p, 90, p, 90, 1, 0, p, 90, p, -90, .5, 180])
+    check = RAODataValidators().validate_displacement_rao_quality
+    assert check(data(entry, RAOWaveUnit="maximum slope"),
+                 vessel_type=VesselType.SHIP).overall_status == "PASS"
+    for unit in ("steepness", "amplitude", "invalid", None, True, np.nan):
+        report = check(data(entry, RAOWaveUnit=unit), vessel_type=VesselType.SHIP)
+        assert not report.validation.is_valid, unit
+        assert "RAOWaveUnit" in str(report.validation.errors)
+        assert not report.phase_checks and not report.peak_checks
+
+
+def test_repeated_direction_cannot_hide_a_peak():
+    first = heave(np.int32(0), (5, 16, 25), (.2, 1.6, 1))
+    second = heave(0, (5, 10, 25), (.2, 1.4, 1))
+    assert quality(first).overall_status == "FAIL"
+    for entries in ((first, second), (second, first), (second, second)):
+        report = quality(*entries)
+        assert not report.validation.is_valid
+        assert not report.peak_checks and not report.phase_checks

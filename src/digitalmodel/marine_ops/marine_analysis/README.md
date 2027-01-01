@@ -19,12 +19,17 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 
 ## Displacement RAO inputs
 
-The quality check sorts each heading separately. It accepts positive periods
-in seconds or nonnegative frequencies in Hz or rad/s. Zero frequency denotes
-the long-wave limit. Headings are in degrees. Supply a finite, nonnegative
+The quality check sorts each heading separately and rejects repeated headings.
+An omitted heading defaults to zero degrees. Use positive periods in seconds
+or nonnegative frequencies in Hz or rad/s. Zero frequency denotes the
+long-wave limit. Supply a finite heading in degrees, a finite nonnegative
 amplitude and a finite phase in degrees or radians for every observation.
-The check compares rotations normalized by maximum wave slope. For oblique
-yaw it assumes slender ship and FPSO hulls. At 45° the reference amplitude
+For rotations the quality check assumes maximum wave slope when the wave
+unit is omitted. It rejects any other declared normalization before comparison.
+[Aqwa listings](https://ansyshelp.ansys.com/public/Views/Secured/corp/v242/en/aqwa_thy/aqwathy_dirandangle_conv.html)
+use positive phase lag. An explicit phase convention takes precedence.
+For oblique yaw the check assumes slender ship and FPSO hulls.
+At 45° the reference amplitude
 is 0.5 with 180° lag. Other hull classes omit the oblique yaw comparison.
 See [Orcina’s long-wave limits](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltheory,RAOqualitychecks.htm).
 
@@ -231,22 +236,25 @@ Options:
   --input PATH    Input Excel workbook; must exist (required)
   --output PATH   Output directory (default: tests/outputs/extraction)
 
-ocimf writes <output>/ocimf_database.csv; mooring writes chain, wire and line
-property CSVs into <output>. hydro writes frequency and coefficient CSVs into
-<output>; its charts and HTML report go to docs/charts/phase2/ and docs/ under
-the current folder.
+```
 
-Hydro exits 1 without substituting sample data if the workbook is unreadable
-or the damping sheet has no finite numeric frequencies. Flags are skipped.
-Mooring exits 1 when any of the three sheets cannot be read or gives no
-components. A wire or line row counts
-as a component only when one of its first three cells is a number (a numeric
-cell or numeric text such as " 76 " or "1e3"). A date, a time, a TRUE/FALSE
-flag and NaN do not count. This skips text-only units, notes, date stamps,
-flags, blank rows and values with embedded units ("160 mm"). A note led by an
-integer ([1, "From catalogue"]) and text "inf" do count.
+OCIMF needs at least one finite observation in each wind and current
+section before replacing `<output>/ocimf_database.csv`. The outer join
+retains unmatched headings and vessel types with gaps.
 
-Examples:
+Hydro requires positive frequencies and complete finite coefficient pairs.
+Measured CSVs go to `<output>`, charts to `docs/charts/phase2/` and the HTML
+report to `docs/`. An unreadable workbook fails without sample substitution.
+The standalone hydro CLI (`--demo`) and Python sample generation put synthetic
+CSVs in `<output>/demo/` and both report and charts under `docs/demo/`.
+
+Mooring exits 1 if a sheet cannot be read or yields no components.
+Wire and line exports keep rows with a finite number or numeric text in
+any column. A unit-bearing label such as "76 mm" can accompany a numeric
+mass or load. A numeric footnote can also count. Dates, flags, blanks and
+nonfinite values do not count. Empty wire or line results leave existing exports intact.
+
+```bash
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
   python -m digitalmodel.marine_ops.marine_analysis extract --type hydro --input coefficients.xlsx
 ```
