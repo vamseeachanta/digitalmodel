@@ -47,7 +47,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 from digitalmodel.common import validate  # noqa: E402
 from scripts.reports.module_report_kit import ARTIFACTS, json_text  # noqa: E402
-from scripts.reusable._guarded_replace import Conflict, guarded_replace  # noqa: E402
+from scripts.reusable._guarded_replace import Conflict, LateSave, guarded_replace  # noqa: E402
 
 
 def read_request(path):
@@ -265,14 +265,27 @@ def check_bundle(folder, expected, builder=None):
 
 
 def swap(path, expected, data):
-    kept = guarded_replace(path, expected, data, "the advance")
+    """Replace an existing report or builder path given its old and new bytes."""
+    try:
+        kept = guarded_replace(path, expected, data, "the advance")
+    except LateSave as exc:
+        # The caller only registers rollback once swap returns. Undo this
+        # install too, provided the new file has not itself been edited.
+        conflicts = []
+        restore(path, data, expected, conflicts)
+        if conflicts:
+            raise Conflict(f"{exc}. {conflicts[0]}") from exc
+        raise
     if kept:
         print(f"Previous {path.name} kept at {kept}", file=sys.stderr)
 
 
 def restore(path, written, original, conflicts):
+    """Restore original bytes over written bytes at path, appending conflicts to a list."""
     try:
-        swap(path, written, original)
+        kept = guarded_replace(path, written, original, "the advance")
+        if kept:
+            print(f"Previous {path.name} kept at {kept}", file=sys.stderr)
     except (Conflict, OSError) as exc:
         conflicts.append(str(exc))
 

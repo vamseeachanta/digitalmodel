@@ -336,6 +336,28 @@ def test_save_immediately_before_swap(report, monkeypatch, rollback):
     assert path.read_bytes() == saved
 
 
+def test_late_save_after_install_rolls_back_the_whole_bundle(report, monkeypatch):
+    monkeypatch.setattr(tool, "ROOT", report)
+    (report / CALC).write_text(CAPACITY.format(80), encoding="utf-8")
+    before = snapshot(report)
+    results = report / BUNDLE / "results.json"
+    link = tool.os.link
+    saved = b'{"capacity": 84}'
+
+    def save_after_install(src, dst, *args, **kwargs):
+        link(src, dst, *args, **kwargs)
+        if dst == results and results.read_bytes() != before[results]:
+            # Write through the displaced name to simulate an editor's open handle.
+            (old,) = results.parent.glob(".recovery-*/results.json")
+            old.write_bytes(saved)
+
+    monkeypatch.setattr(tool.os, "link", save_after_install)
+    with pytest.raises(tool.Conflict, match="Late save retained"):
+        tool.advance(report / "revision.yaml", False)
+    assert snapshot(report) == before
+    assert saved in [p.read_bytes() for p in results.parent.glob(".recovery-*/results.json")]
+
+
 @pytest.mark.parametrize("target", [BUNDLE / "results.json", BUILDER])
 def test_verify_publication_before_success(report, monkeypatch, target):
     monkeypatch.setattr(tool, "ROOT", report)

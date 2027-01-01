@@ -9,6 +9,10 @@ class Conflict(ValueError):
     """The destination changed during publication or rollback."""
 
 
+class LateSave(Conflict):
+    """The replacement was installed before the displaced file changed."""
+
+
 def guarded_replace(path, expected, data, operation="publication"):
     """Claim the old file by rename, then link without clobbering a new arrival.
 
@@ -57,7 +61,7 @@ def guarded_replace(path, expected, data, operation="publication"):
                     raise Conflict(f"{message}. Copy retained at {old}") from exc
                 raise
             if old.read_bytes() != expected:
-                raise Conflict(f"Late save retained at {old}")
+                raise LateSave(f"Late save retained at {old}")
             # Keep the displaced file. A writer that still holds it open can
             # save at any later moment, and deleting the only name would lose
             # that save. Remove the directory after closing editors.
