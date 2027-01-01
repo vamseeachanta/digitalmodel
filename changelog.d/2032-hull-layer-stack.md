@@ -1,0 +1,1 @@
+- Add `hull_layer_stack`: absolute snappyHexMesh layer-stack thickness and its ratios to the outer cell, with the refinement level that meets a stated cell-to-final-layer ratio (part of #2032).
