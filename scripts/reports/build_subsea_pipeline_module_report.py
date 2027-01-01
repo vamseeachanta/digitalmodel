@@ -33,6 +33,16 @@ PACK = f"{PACKAGE}/docs/agent-pack.md"
 STYLE = ["docs/api/_assets/brand.css", "docs/api/cfd/turbulent-flat-plate-verification.html"]
 SOURCES = [*REVIEWED.values(), f"{PACKAGE}/free_span/models.py",
            "src/digitalmodel/common/_screening.py", PACK, *TESTS, REPORT_TEST, *STYLE]
+# SHA-256 of the package files at REVIEWED_REVISION. The report can be
+# rebuilt without Git history. The review test reads the original blobs.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/common/_screening.py": "5e4eecbc6695121dd69a2b7ea59916767c4a7ac006f3972684b50b079fb4e4a9",
+    PACK: "493bcdff705660432a82cd904ab290b8c443f8b345a0508f44d28cb5d2740574",
+    f"{PACKAGE}/free_span/models.py": "526a4562c36456d8442bcc03cad6b3a092a893ec7d99a50f5f07717f08c2fe2e",
+    REVIEWED["span_natural_frequency"]: "b03b701904e271f5fea8b327db3ef73d83d6b34fda35100e9ba15e39f2688b54",
+    REVIEWED["simplified_checks"]: "fd11f40453debea4f11106fef184d1b22b62109f964c0ff695bdc160bd06c111",
+    REVIEWED["thermal_expansion"]: "3628ac26e1485bce830405b72559e02f533e6a9d7a9dfeba00e0c3ad2bba6f2d",
+}
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3313: public API inventory of the pressure and "
             "local-buckling screen, the free-span natural frequency and free thermal growth, "
@@ -184,7 +194,34 @@ def _rows(values):
 
 
 def render(data):
-    """Render every result cell from the canonical results."""
+    """Render the complete calculation mapping with finite real scalar values."""
+    from digitalmodel.common import validate
+
+    # Keep the input table in calculation order even when reading sorted JSON.
+    fields = {
+        "inputs": INPUTS,
+        "pressure": ("burst_capacity_Pa", "containment_utilisation", "local_buckling_utilisation",
+                     "von_mises_Pa", "buckle_arrest_expression_N"),
+        "span": ("EI_Nm2", "effective_mass_kg_per_m", "critical_compressive_load_N",
+                 "fn_inline_Hz", "fn_crossflow_Hz"),
+    }
+    if not isinstance(data, dict) or data.keys() != fields.keys() | {"thermal_growth_m"}:
+        raise ValueError("Report data requires inputs, pressure, span and thermal_growth_m")
+    for section, keys in fields.items():
+        values = data[section]
+        if not isinstance(values, dict):
+            raise ValueError(f"{section} must be a mapping of field names to numbers")
+        if mismatch := values.keys() ^ set(keys):
+            raise ValueError(f"Missing or unexpected {section} fields {mismatch}")
+    try:
+        data = {
+            **{section: {key: validate.finite(key, data[section][key]) for key in keys}
+               for section, keys in fields.items()},
+            "thermal_growth_m": validate.finite("thermal_growth_m", data["thermal_growth_m"]),
+        }
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / STYLE[0]).read_text(encoding="utf-8"), flags=re.S)
     exemplar = (ROOT / STYLE[1]).read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
@@ -225,7 +262,8 @@ def render(data):
 <p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
+<p>The original review used revision <code>{REVIEWED_REVISION}</code>. The manifest records its package file digests in <code>reviewed_sources</code>, the files used for this build in <code>sources</code> and the package files that differ in <code>changed_since_review</code>. The current span model rejects boolean and complex inputs. The worked example still uses the product of separate axial and sag factors.</p>
+<p><code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the free-span frequency approximation [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
 <table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody>{inventory()}</tbody></table>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic SI values: a 323.9 mm × 15.9 mm line pipe with 450 MPa yield and 535 MPa tensile strength. The partial factors are the package defaults (γ_m = 1.15, γ_SCPC = 1.05, γ_SC = 1.138, α_U = 0.96, α_fab = 0.85), which the package itself marks as not checked against the standard. The span uses the <code>PipeSpanInput</code> defaults for steel (207 GPa, 7850 kg/m³) and sea water (1025 kg/m³).</p>
@@ -247,7 +285,7 @@ def render(data):
 <table><thead><tr><th>Span and thermal quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{span_rows}</tbody></table>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>No defect requiring a code change was found in the functions in scope. Observations, without a change:</p>
+<p>The following observations describe the original review. The hand checks in section 6 use the current build.</p>
 <ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
 <li>O2. <code>buckle_arrest_capacity</code> returns a force in N, not a pressure, and its coefficient 10.7 has no qualified source; it is reported here only as the value of the expression and should not be compared with a pressure.</li>
 <li>O3. [F] codes C1 = 9.87 for pinned-pinned ends where its comment reads π² (9.8696); the coded value is 0.004 % higher, and so is the frequency. The value is kept so that existing results are unchanged.</li>
@@ -265,6 +303,8 @@ def render(data):
 <li>[H1] to [H6]: hand calculations in section 5.</li></ul>
 <p>Source register bound by the manifest:</p><ul>{references}</ul>
 <details id="changes-panel"><summary>Change history</summary><pre>{html.escape(json_text(CHANGES))}</pre><a href="changes.json">Machine-readable change history</a></details>
+<h3>Continual improvement</h3>
+<p>Check the axial and sag coefficients for each support against the February 2006 edition of DNV-RP-F105 before using the approximation for a compliance decision.</p>
 <script id="calculation" type="application/json">{payload}</script>
 </main></body></html>
 """
@@ -303,7 +343,7 @@ a rebuild.
 
 
 def build(scratch, output_dir):
-    """Write deterministic deliverables, then bind their exact bytes."""
+    """Build from a scratch directory outside the checkout into a writable directory."""
     data = canonical_results(calculate(scratch))
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -311,13 +351,16 @@ def build(scratch, output_dir):
                "changes.json": json_text(CHANGES), "README.md": readme()}
     for name, content in outputs.items():
         (output_dir / name).write_text(content, encoding="utf-8", newline="\n")
+    sources = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES}
     manifest = {
         "schema_version": 1,
         "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
         "reviewed_source_revision": REVIEWED_REVISION,
+        "reviewed_sources": REVIEWED_SOURCES,
+        "changed_since_review": sorted(p for p, digest in REVIEWED_SOURCES.items() if digest != sources[p]),
         "generator": Path(__file__).resolve().relative_to(ROOT).as_posix(),
         "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
+        "sources": sources,
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},
     }
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
