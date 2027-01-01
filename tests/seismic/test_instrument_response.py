@@ -1,0 +1,132 @@
+"""Instrument-response removal from poles and zeros (#1186)."""
+
+import math
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+
+from digitalmodel.seismic.instrument_response import paz_response, remove_response
+
+TWO_PI = 2.0 * math.pi
+# Velocity seismometer, 1 Hz natural frequency, damping 0.707 (textbook form).
+W0, H = TWO_PI * 1.0, 0.707
+SEIS_ZEROS = [[0.0, 0.0], [0.0, 0.0]]
+SEIS_POLES = [[-H * W0, W0 * math.sqrt(1 - H**2)], [-H * W0, -W0 * math.sqrt(1 - H**2)]]
+
+
+def test_single_pole_matches_hand_value_at_corner():
+    # a0 = a, pole -a at 1 Hz corner: H(1 Hz) = a / (i*a + a) = 1/(1+i) = 0.5 - 0.5i.
+    a = TWO_PI
+    h = paz_response([0.0, 1.0], [], [[-a, 0.0]], a0=a, sensitivity=1.0)
+    assert h[0] == pytest.approx(1.0 + 0.0j, rel=1e-12)
+    assert h[1] == pytest.approx(0.5 - 0.5j, rel=1e-12)
+
+
+def test_seismometer_is_flat_above_corner_and_zero_at_dc():
+    # s^2 / (s^2 + 2*h*w0*s + w0^2) -> 1 as f -> inf; times S*a0 = 1500 * 1.
+    h = paz_response([0.0, 1.0, 1000.0], SEIS_ZEROS, SEIS_POLES, a0=1.0, sensitivity=1500.0)
+    assert h[0] == 0.0
+    # At f0: s^2 / (2*h*w0*s) = i*w0 / (2*h*w0) = i / (2*h) = 0.70721i.
+    assert h[1] == pytest.approx(1500.0j / (2 * H), rel=1e-12)
+    assert abs(h[2]) == pytest.approx(1500.0, rel=1e-5)
+
+
+def test_round_trip_recovers_ground_motion():
+    dt, n = 0.01, 1000
+    t = np.arange(n) * dt
+    ground = np.sin(TWO_PI * 0.5 * t) + 0.3 * np.cos(TWO_PI * 7.0 * t)
+    response = paz_response(np.fft.rfftfreq(n, dt), SEIS_ZEROS, SEIS_POLES,
+                            a0=1.0, sensitivity=1500.0)
+    counts = np.fft.irfft(np.fft.rfft(ground) * response, n=n)
+    recovered = remove_response(dt, counts, SEIS_ZEROS, SEIS_POLES,
+                                a0=1.0, sensitivity=1500.0, water_level_db=60.0)
+    np.testing.assert_allclose(recovered, ground, atol=1e-9)
+
+
+def test_water_level_raises_small_response_keeping_phase():
+    # Single pole at 1 Hz with a0 = a: |H(0)| = 1 is the max; 6.0206 dB = 2x down.
+    # Floor 0.5. At f = 2 Hz |H| = 1/sqrt(5) = 0.4472 < 0.5, so divide by 0.5 e^(i*arg H).
+    dt, n = 0.125, 8  # FFT bins 0, 1, 2, 3, 4 Hz
+    a = TWO_PI
+    record = np.zeros(n)
+    record[1] = 1.0
+    out = remove_response(dt, record, [], [[-a, 0.0]], a0=a, sensitivity=1.0,
+                          water_level_db=20.0 * math.log10(2.0))
+    h2 = a / (TWO_PI * 2.0j + a)
+    expected_bin = np.fft.rfft(record)[2] / (0.5 * h2 / abs(h2))
+    assert np.fft.rfft(out)[2] == pytest.approx(expected_bin, rel=1e-12)
+    # At 1 Hz |H| = 0.7071 is above the floor and is divided as is.
+    h1 = a / (TWO_PI * 1.0j + a)
+    assert np.fft.rfft(out)[1] == pytest.approx(np.fft.rfft(record)[1] / h1, rel=1e-12)
+
+
+def test_zero_response_line_is_removed():
+    # Zeros at origin make H(0) = 0; ObsPy sets that inverse to 0, so the mean goes.
+    # The record 3, 2, 2, ... has mean 2.01; the 1 on the first sample is kept.
+    dt, n = 0.01, 100
+    record = np.full(n, 2.0)
+    record[0] = 3.0
+    out = remove_response(dt, record, SEIS_ZEROS, SEIS_POLES, a0=1.0,
+                          sensitivity=1.0, water_level_db=40.0)
+    assert abs(np.fft.rfft(out)[0]) < 1e-12
+    assert out.mean() == pytest.approx(0.0, abs=1e-12)
+    assert np.abs(out).max() > 0.1
+
+
+def test_numpy_integer_inputs_accepted():
+    out = remove_response(np.int32(1), np.array([1, -1, 2, 0], dtype=np.int32),
+                          np.zeros((0, 2), dtype=np.int32), np.array([[-6, 0]], dtype=np.int32),
+                          a0=np.int32(6), sensitivity=np.int64(1), water_level_db=np.int32(60))
+    assert out.shape == (4,) and np.isfinite(out).all()
+
+
+BAD_VALUES = [float("nan"), True, np.bool_(True), None, 1 + 2j, "1.0",
+              timedelta(seconds=1), datetime(2026, 1, 1)]
+BAD_ARRAYS = [[1.0, float("nan")], [1.0, True], [1.0, None], [1.0, 1j], ["1", "2"],
+              np.ma.masked_array([1.0, 2.0], mask=[False, True]),
+              np.array([1, 2], dtype="timedelta64[s]")]
+
+
+def _call(**overrides):
+    kwargs = dict(time_step_s=0.01, record=[1.0, 2.0, 0.0, -1.0], zeros=[[0.0, 0.0]],
+                  poles=[[-1.0, 1.0], [-1.0, -1.0]], a0=1.0, sensitivity=1.0, water_level_db=60.0)
+    kwargs.update(overrides)
+    return remove_response(**kwargs)
+
+
+@pytest.mark.parametrize("name", ["time_step_s", "a0", "sensitivity", "water_level_db"])
+@pytest.mark.parametrize("value", BAD_VALUES + [0.0, -1.0, float("inf")])
+def test_scalar_inputs_refused(name, value):
+    with pytest.raises((TypeError, ValueError)):
+        _call(**{name: value})
+
+
+@pytest.mark.parametrize("name", ["record", "zeros", "poles"])
+@pytest.mark.parametrize("value", BAD_ARRAYS)
+def test_array_inputs_refused(name, value):
+    if name != "record":
+        value = [value]
+    with pytest.raises((TypeError, ValueError)):
+        _call(**{name: value})
+
+
+@pytest.mark.parametrize("overrides", [
+    {"poles": [[0.0, 1.0], [0.0, -1.0]]},  # on the imaginary axis (real part exactly 0)
+    {"poles": [[1e-12, 0.0]]},  # unstable
+    {"zeros": [[0.0, 1.0]]},  # unpaired complex zero
+    {"poles": [[-1.0, 1.0], [-1.0, -1.1]]},  # pair that is not conjugate
+    {"zeros": [[0.0, 0.0, 0.0]]},  # not (real, imaginary)
+    {"zeros": [0.0, 0.0]},  # flat, not rows
+    {"record": [1.0]},  # one sample
+    {"record": [[1.0, 2.0], [3.0, 4.0]]},  # not 1-D
+    {"record": [float("nan")] * 4},  # fully missing
+])
+def test_malformed_inputs_refused(overrides):
+    with pytest.raises(ValueError):
+        _call(**overrides)
+
+
+def test_negative_frequency_refused():
+    with pytest.raises(ValueError):
+        paz_response([-1.0, 1.0], [], [[-1.0, 0.0]], a0=1.0, sensitivity=1.0)

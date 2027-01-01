@@ -28,8 +28,8 @@ Method (#1186), in the order applied:
    median curve inside the band is reported separately.
 
 Not done here (open in #1186): the SESAME (2004) reliability and clear-peak
-criteria, frequency-domain window rejection, and instrument-response
-deconvolution. The SESAME threshold table was not checked against the
+criteria and frequency-domain window rejection. Poles-and-zeros response
+removal is in ``instrument_response``; apply it to each component first. The SESAME threshold table was not checked against the
 original guideline document, so no criterion is evaluated or implied.
 """
 
