@@ -215,3 +215,8 @@ def test_example_mesh_encloses_the_stated_mass():
     assert report.consistent and report.outward and not report.inverted_panels
     mass = DiffractionSpec.from_yaml(EXAMPLE / "spec.yml").vessel.inertia.mass
     assert 1025.0 * report.volume == pytest.approx(mass, rel=1e-3)
+
+
+def test_inclusive_frequency_limits():
+    assert second_order_frequencies([0.4, 0.8], "sum", max_frequency=1.2) == pytest.approx([0.8, 1.2])
+    assert second_order_frequencies([0.3, 0.6], "sum", min_frequency=0.9) == pytest.approx([0.9, 1.2])
