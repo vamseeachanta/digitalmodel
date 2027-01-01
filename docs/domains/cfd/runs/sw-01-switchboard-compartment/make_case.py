@@ -14,7 +14,6 @@ where the floor surface is not counted).
 
 usage:
     python make_case.py <case> --grid coarse [--start-from <case>] [--h-wall 2.6 --h-roof 3.4] [--run]
-    python make_case.py <case> --more 1000            # continue a run (runs were split into slots under 10 min)
     python make_case.py --suggest-h <finished case>   # outside coefficients from its wall temperatures
 """
 
@@ -41,7 +40,7 @@ GRIDS = CFG["grids"]["scale"]
 W, D, H = (CFG["enclosure_m"][k] for k in ("width", "depth", "height"))
 BAR_T, BAR_W, BAR_Z0, BAR_Z1 = (CFG["busbars"][k] for k in ("thickness_m", "width_m", "z_bottom_m", "z_top_m"))
 PITCH = CFG["busbars"]["pitch_m"]
-T_AMB = CFG["ambient_c"] + 273.15
+T_AMB = validate.positive("ambient_k", validate.finite("ambient_c", CFG["ambient_c"]) + 273.15)
 SIGMA = 5.670374419e-8
 AIR = CFG["air"]
 RADIATION = {"on": True}       # --no-radiation: diagnostic switch; no such run is reported in the README
@@ -94,10 +93,13 @@ def air_props(t_k: float) -> dict:
     return {"nu": nu, "alpha": nu / AIR["pr"], "k": k, "beta": 1 / t_k}
 
 
-def h_vertical(t_wall: float, height: float = H) -> float:
-    """Churchill and Chu (1975), whole range, vertical plate."""
-    p = air_props(0.5 * (t_wall + T_AMB))
-    ra = 9.81 * p["beta"] * abs(t_wall - T_AMB) * height**3 / (p["nu"] * p["alpha"])
+def h_vertical(t_wall: float, height: float = H, *, ambient_k: float = T_AMB) -> float:
+    """Churchill and Chu (1975) for positive finite wall and ambient temperatures (K) and height (m)."""
+    t_wall = validate.positive("T_walls", t_wall)
+    ambient_k = validate.positive("ambient_k", ambient_k)
+    height = validate.positive("height", height)
+    p = air_props(0.5 * (t_wall + ambient_k))
+    ra = 9.81 * p["beta"] * abs(t_wall - ambient_k) * height**3 / (p["nu"] * p["alpha"])
     nu = (0.825 + 0.387 * ra ** (1 / 6) / (1 + (0.492 / AIR["pr"]) ** (9 / 16)) ** (8 / 27)) ** 2
     return nu * p["k"] / height
 
@@ -124,21 +126,22 @@ def nu_roof(ra: float) -> float:
     return 0.54 * ra**0.25 if ra < mid else 0.15 * ra ** (1 / 3)
 
 
-def h_roof(t_wall: float) -> float:
-    """Roof coefficient for a positive finite temperature in kelvin within the range of nu_roof."""
+def h_roof(t_wall: float, *, ambient_k: float = T_AMB) -> float:
+    """Positive finite roof and ambient temperatures (K) giving Ra within the range of nu_roof."""
     t_wall = validate.positive("T_roof", t_wall)
+    ambient_k = validate.positive("ambient_k", ambient_k)
     length = W * D / (2 * (W + D))
-    p = air_props(0.5 * (t_wall + T_AMB))
-    ra = 9.81 * p["beta"] * abs(t_wall - T_AMB) * length**3 / (p["nu"] * p["alpha"])
+    p = air_props(0.5 * (t_wall + ambient_k))
+    ra = 9.81 * p["beta"] * abs(t_wall - ambient_k) * length**3 / (p["nu"] * p["alpha"])
     return nu_roof(ra) * p["k"] / length
 
 
 # --------------------------------------------------------------------------- case files
 def require_empty(case: Path) -> None:
-    """A fresh run writes only into a new or empty folder; continue an existing run with --more."""
+    """Accept only a path to a new or empty case directory."""
     case = Path(case)
     if case.exists() and (not case.is_dir() or any(case.iterdir())):
-        raise FileExistsError(f"{case} is not empty; a fresh run needs a new folder (continue a run with --more)")
+        raise FileExistsError(f"{case} is not empty. A fresh run needs a new or empty folder")
 
 
 def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int) -> dict:
@@ -336,13 +339,19 @@ def install_fields(case: Path) -> None:
 
 
 def execute(case: Path, np_: int, start_from: Path | None) -> dict:
-    """Mesh, map a coarser solution if given, decompose, agglomerate, view factors, solve; write manifest.json."""
+    """Run a fresh case on a positive even number of ranks, optionally mapping a source case directory."""
     import time
 
     case, wall = Path(case), {}
+    ranks = validate.positive("ranks", np_)
+    if ranks % 2:
+        raise ValueError("ranks must be an even integer")
+    np_ = int(ranks)
+    if start_from is not None:
+        start_from = Path(start_from)
     old = sorted(case.glob("processor*"))
     if old:
-        raise FileExistsError(f"{old[0]} exists: execute() is for a fresh case; continue a run with --more")
+        raise FileExistsError(f"{old[0]} exists. execute() requires a fresh case")
     for n, cmd in enumerate(MESH):
         wall[cmd.split()[0]] = of.foam(cmd, case, f"log.mesh{n}")
     tag_view_factor_patches(case)
@@ -432,64 +441,35 @@ def history(case: Path, name: str) -> list[list[float]]:
     return [rows[k] for k in sorted(rows)]
 
 
-def last_row(case: Path, name: str) -> list[float]:
-    return history(case, name)[-1]
-
-
-def latest_time(case: Path) -> int:
-    return max(int(float(d.name)) for d in (Path(case) / "processor0").iterdir() if re.fullmatch(r"[0-9.]+", d.name))
-
-
-def proceed(case: Path, add: int, np_: int) -> dict:
-    """Run ``add`` more iterations from the latest time (runs are split to fit the job's time slots)."""
-    import time
-
-    case = Path(case)
-    end = latest_time(case) + add
-    cd = case / "system/controlDict"
-    txt = re.sub(r"\nendTime [^;]*;", f"\nendTime {end};", cd.read_text(encoding="utf-8"))
-    txt = re.sub(r"\nwriteInterval [^;]*;", f"\nwriteInterval {end};", txt)
-    cd.write_text(txt, encoding="utf-8")
-    n = 1
-    while (case / f"log.solver.{n}").exists():    # an unused suffix: of.foam opens its log with "w"
-        n += 1
-    t = time.time()
-    of.foam(f"mpirun --bind-to none -np {np_} chtMultiRegionSimpleFoam -parallel", case, f"log.solver.{n}", check=False)
-    dt = time.time() - t
-    log = (case / f"log.solver.{n}").read_text(encoding="utf-8", errors="replace")
-    m = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
-    steps = len(re.findall(r"^Time = ", log, re.M))
-    m["steps"] += steps
-    m["wall_s"]["solver"] = round(m["wall_s"]["solver"] + dt, 1)
-    m["finished"] = m["finished"] and bool(re.search(r"^Finalising parallel run", log, re.M)) and "FOAM FATAL" not in log
-    m["us_per_cell_step"] = round(1e6 * m["wall_s"]["solver"] / m["steps"] / m["cells_total"], 3)
-    m["restarts"] = m.get("restarts", 0) + 1
-    (case / "manifest.json").write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
-    return m
-
-
 def suggest_h(case: Path) -> dict:
-    """Outside coefficients from the wall and roof temperatures of one finished case at its final iteration.
+    """Read a finished case directory with a positive whole step count.
 
-    Accepted: a manifest with finished true and a positive whole step count, and for T_walls and T_roof a final
-    row (restart timeline of history) at exactly that iteration with a positive finite temperature in K
-    (validate.positive). Anything else raises ValueError: no coefficient from readings of different iterations.
+    Require positive finite temperatures in kelvin for the recorded ambient
+    and for both surfaces at that final step. The roof must be in range.
     """
-    man = json.loads((Path(case) / "manifest.json").read_text(encoding="utf-8"))
-    steps = man.get("steps")
-    if man.get("finished") is not True or isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0:
-        raise ValueError(f"{Path(case).name}: not a finished run (finished {man.get('finished')!r}, steps {steps!r})")
+    case = Path(case)
+    man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+    try:
+        steps = validate.positive("steps", man.get("steps"))
+    except TypeError as exc:
+        raise ValueError(f"{case.name}: invalid step count") from exc
+    if man.get("finished") is not True or not steps.is_integer():
+        raise ValueError(f"{case.name}: not a finished run with a whole step count")
+    setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    ta = validate.positive("ambient_k", setup.get("ambient_k"))
     temps = {}
     for name in ("T_walls", "T_roof"):
-        row = last_row(case, name)
-        if len(row) < 2 or row[0] != steps:
-            raise ValueError(f"{Path(case).name}/{name}: last reading at {row[0]:g}, not the final iteration {steps}")
-        temps[name] = validate.positive(name, row[1])
+        rows = history(case, name)
+        if not rows or len(rows[-1]) != 2 or rows[-1][0] != steps:
+            raise ValueError(f"{case.name}/{name}: expected time and temperature at iteration {steps:g}")
+        temps[name] = validate.positive(name, rows[-1][1])
     tw, tr = temps["T_walls"], temps["T_roof"]
-    return {"T_walls_C": tw - 273.15, "T_roof_C": tr - 273.15, "h_wall": h_vertical(tw), "h_roof": h_roof(tr)}
+    return {"T_walls_C": tw - 273.15, "T_roof_C": tr - 273.15,
+            "h_wall": h_vertical(tw, ambient_k=ta), "h_roof": h_roof(tr, ambient_k=ta)}
 
 
 def main():
+    """Generate a fresh named grid with write's input limits, or inspect one finished case with suggest_h."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("case", type=Path, nargs="?")
     ap.add_argument("--grid", choices=list(GRIDS))
@@ -503,20 +483,18 @@ def main():
     ap.add_argument("--no-radiation", action="store_true", help="diagnostic: no radiation inside the enclosure")
     ap.add_argument("--eps-bars", type=float, help="sensitivity: bar emissivity instead of case.yaml")
     ap.add_argument("--current", type=float, help="sensitivity: bar current (A) instead of case.yaml")
-    ap.add_argument("--more", type=int, help="continue an existing run by this many iterations")
     a = ap.parse_args()
     if a.suggest_h:
         print(json.dumps(suggest_h(a.suggest_h), indent=1))
         return
-    if a.more:
-        print(json.dumps(proceed(a.case, a.more, a.np), indent=1))
-        return
+    if a.case is None or a.grid is None:
+        ap.error("a new case directory and --grid are required")
     RADIATION["on"] = not a.no_radiation
     if a.eps_bars is not None:
         CFG["radiation"]["emissivity_bars"] = a.eps_bars
     if a.current is not None:
         CFG["busbars"]["current_a"] = a.current
-    end = a.end or CFG["grids"]["iterations"][a.grid]
+    end = a.end if a.end is not None else CFG["grids"]["iterations"][a.grid]
     print(json.dumps(write(a.case, a.grid, a.h_wall, a.h_roof, end, a.np), indent=1))
     if a.run:
         print(json.dumps(execute(a.case, a.np, a.start_from), indent=1))

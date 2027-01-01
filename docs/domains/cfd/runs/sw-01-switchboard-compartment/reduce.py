@@ -287,8 +287,9 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     """Reduce a finished run directory at a positive whole step count.
 
     Require finite final-window readings and positive finite power, exterior
-    coefficients, ambient and mean surface temperatures (K). The roof
-    recommendation is optional when its Rayleigh number is out of range.
+    coefficients, recorded ambient and mean surface temperatures (K).
+    Use the run's ambient for rises, losses and both recommendations.
+    The roof recommendation is optional when its Rayleigh number is out of range.
     """
     expected_steps = _whole(expected_steps)
     if expected_steps is None or expected_steps <= 0:
@@ -298,7 +299,7 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
     check_manifest(man, expected_steps, case.name)
     end = expected_steps
-    ta = validate.positive("ambient_k", setup["ambient_k"])
+    ta = validate.positive("ambient_k", setup.get("ambient_k"))
     p = validate.positive("total_w", setup["power"]["total_w"])
     for key in ("h_out_wall", "h_out_roof"):
         validate.positive(key, setup[key])
@@ -320,11 +321,11 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     estimate = q_w + q_r
     radiated = estimate - setup["h_out_wall"] * a_w * (t_w - ta) - setup["h_out_roof"] * a_r * (t_r - ta)
     out["outside"] = {"wall_rise_K": t_w - ta, "roof_rise_K": t_r - ta, "loss_walls_W": q_w, "loss_roof_W": q_r,
-                      "h_wall_suggested": mc.h_vertical(t_w),
+                      "h_wall_suggested": mc.h_vertical(t_w, ambient_k=ta),
                       "h_wall_used": setup["h_out_wall"], "h_roof_used": setup["h_out_roof"],
                       "radiative_part_of_loss": radiated / estimate if estimate else None}
     try:
-        out["outside"]["h_roof_suggested"] = mc.h_roof(t_r)
+        out["outside"]["h_roof_suggested"] = mc.h_roof(t_r, ambient_k=ta)
     except mc.RoofCorrelationOutOfRange as exc:
         out["outside"]["h_roof_suggested"] = None
         out["outside"]["h_roof_suggested_reason"] = str(exc)
@@ -482,7 +483,9 @@ def grid_study(res: dict) -> dict:
 
 
 def figure(res: dict, runs: Path, path: Path) -> None:
-    """Panel (a) from the stored means; panel (b) from the fine-grid cut written at the final iteration only.
+    """Plot finite air and IEC rises from three grids and the final fine-grid cut to a PNG path.
+
+    Require a runs directory with finite x, y, z, T rows and positive cut and recorded ambient temperatures (K).
 
     The IEC line is the 5.3.5.2 characteristic between 0.5 h and 1.0 h; below 0.5 h the method gives no value
     (the curve flattens towards zero), so none is drawn.
@@ -491,6 +494,15 @@ def figure(res: dict, runs: Path, path: Path) -> None:
     raw = [q for q in (runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw") if _whole(_float(q.parent.name)) == end]
     if not raw:
         raise MissingInput(f"{runs}/fine: no cut/{end}/T_mid.raw for panel (b); published results left unchanged")
+    fine = res["fine"]
+    ta = validate.positive("ambient_k", fine["setup"].get("ambient_k"))
+    d = validate.finite_values("fine cut", np.loadtxt(raw[-1], comments="#", ndmin=2))
+    if d.shape[1] != 4 or len(d) < 3 or (d[:, 3] <= 0).any():
+        raise ValueError("fine cut requires at least three x, y, z, T rows with positive temperatures in K")
+    heights = list(LEVELS.values())
+    rises = {g: validate.finite_values("air rise", [res[g]["air_rise_K"][f"{z:g}"]["mean"] for z in heights])
+             for g in GRIDS}
+    iec_rise = validate.finite_values("IEC rise", [fine["iec"]["dt_0p5_K"], fine["iec"]["dt_1p0_K"]])
     import matplotlib
 
     matplotlib.use("Agg")
@@ -498,18 +510,14 @@ def figure(res: dict, runs: Path, path: Path) -> None:
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(8.0, 3.6), gridspec_kw={"width_ratios": [1, 1.1]})
     for g, style in zip(GRIDS, (":", "--", "-")):
-        z = [0.0] + list(LEVELS.values())
-        v = [0.0] + [res[g]["air_rise_K"][f"{q:g}"]["mean"] for q in LEVELS.values()]
-        a.plot(v[1:], z[1:], style, marker="o", ms=3, label=f"CFD {g}")
-    i = res["fine"]["iec"]
-    a.plot([i["dt_0p5_K"], i["dt_1p0_K"]], [0.5, 1.0], "k-", lw=2, label="IEC TR 60890 (calc.)")
+        a.plot(rises[g], heights, style, marker="o", ms=3, label=f"CFD {g}")
+    a.plot(iec_rise, [0.5, 1.0], "k-", lw=2, label="IEC TR 60890 (calc.)")
     a.set_xlabel("Air temperature rise (K)")
     a.set_ylabel("Height / enclosure height")
     a.set_ylim(0, 1)
     a.legend(fontsize=7, loc="lower right")
     a.set_title("(a) Plane-averaged air rise", fontsize=9)
-    d = np.loadtxt(raw[-1], comments="#")
-    sc = b.tricontourf(d[:, 0], d[:, 2], d[:, 3] - mc.T_AMB, levels=np.linspace(0, 30, 31), cmap="inferno",
+    sc = b.tricontourf(d[:, 0], d[:, 2], d[:, 3] - ta, levels=np.linspace(0, 30, 31), cmap="inferno",
                        extend="max")
     fig.colorbar(sc, ax=b, label="Rise (K)")
     b.set_aspect("equal")

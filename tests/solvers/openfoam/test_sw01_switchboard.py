@@ -1552,27 +1552,152 @@ def test_suggest_h_at_the_final_iteration(tmp_path):
             mc.suggest_h(fine)
 
 
-def test_proceed_never_overwrites_an_existing_solver_log(tmp_path, monkeypatch):
-    """Point 4: log.solver and log.solver.2 exist, log.solver.1 was archived: two matches must not reuse .2."""
+# --------------------------------------------------------------------------- PR 9670, final round
+@pytest.mark.parametrize("source", ["reduce", "suggest"])
+def test_cooling_uses_the_recorded_ambient(tmp_path, source):
+    """At 40 °C, case.yaml air properties give wall and roof Ra of 405408470 and 2022086.
+
+    With Nu = 93.030781 and 20.363089 (README ref. 10), h = Nu k/L for L = 1 and 0.15 m.
+    """
+    r, case = load("reduce"), fake_run(tmp_path)
+    setup = case / "case_setup.json"
+    setup.write_text(json.dumps({**json.loads(setup.read_text()), "ambient_k": 313.15}))
+    for name, temp in (("T_walls", 318.685091), ("T_roof", 321.437451)):
+        _dat(case / f"postProcessing/air/{name}/0/surfaceFieldValue.dat",
+             [f"{t} {temp}" for t in r.window_times(3000)])
+    if source == "reduce":
+        outside = r.reduce_case(case, np.int32(3000))["outside"]
+        assert outside["wall_rise_K"] == pytest.approx(5.535091)
+        assert outside["roof_rise_K"] == pytest.approx(8.287451)
+        coefficients = outside["h_wall_suggested"], outside["h_roof_suggested"]
+    else:
+        got = r.mc.suggest_h(case)
+        coefficients = got["h_wall"], got["h_roof"]
+    assert coefficients == pytest.approx((2.568271, 3.747715), abs=1e-6)
+
+
+def test_cooling_scalar_domains():
+    import datetime
+
+    mc = load("make_case")
+    for bad in (True, np.bool_(True), np.ma.masked, np.ma.array(313, mask=True), None, np.nan, np.inf,
+                np.timedelta64(313, "D"), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
+                datetime.datetime(2026, 1, 1), 313 + 0j, "invalid", "313", np.array([313]), 0, -1):
+        with pytest.raises((TypeError, ValueError)):
+            mc.h_vertical(bad)
+        with pytest.raises((TypeError, ValueError)):
+            mc.h_vertical(318, height=bad)
+        for correlation in (mc.h_vertical, mc.h_roof):
+            with pytest.raises((TypeError, ValueError), match="ambient_k"):
+                correlation(318, ambient_k=bad)
+    assert mc.h_vertical(np.int32(318), np.int32(1), ambient_k=np.int32(313)) == pytest.approx(2.49296254)
+    assert mc.h_roof(np.int32(321), ambient_k=np.int32(313)) == pytest.approx(3.71736699)
+
+
+def test_suggest_h_requires_recorded_ambient_and_surface_columns(tmp_path):
+    mc, case = load("make_case"), fake_run(tmp_path)
+    setup = case / "case_setup.json"
+    for record in [{}, *({"ambient_k": v} for v in (None, True, "invalid", np.nan, 0, -1))]:
+        setup.write_text(json.dumps(record))
+        with pytest.raises((ValueError, TypeError), match="ambient_k"):
+            mc.suggest_h(case)
+    setup.write_text(json.dumps({"ambient_k": TA}))
+    for rows in ([], [str(t) for t in range(10, 3001, 10)]):
+        _dat(case / "postProcessing/air/T_roof/0/surfaceFieldValue.dat", rows)
+        with pytest.raises(ValueError, match="T_roof"):
+            mc.suggest_h(case)
+
+
+def test_figure_subtracts_the_fine_run_ambient(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    from matplotlib.axes import Axes
+
+    r, res = load("reduce"), _stored()["grids"]
+    res["fine"]["setup"]["ambient_k"] = 313.15
+    _dat(tmp_path / "fine/postProcessing/air/cut/3000/T_mid.raw",
+         ["0 0.3 0 313.15", "0.6 0.3 0 318.15", "0 0.3 1 323.15"])
+    plot = Axes.tricontourf
+    rises = []
+
+    def capture(ax, x, z, rise, **kwargs):
+        rises.extend(rise)
+        return plot(ax, x, z, rise, **kwargs)
+
+    monkeypatch.setattr(Axes, "tricontourf", capture)
+    r.figure(res, tmp_path, tmp_path / "profiles.png")
+    assert rises == pytest.approx([0, 5, 10])
+
+
+def test_figure_rejects_invalid_inputs_before_plotting(tmp_path):
+    r, res = load("reduce"), _stored()["grids"]
+    _cut(tmp_path / "fine")
+    path = tmp_path / "profiles.png"
+    for bad in (True, np.bool_(True), np.ma.masked, None, np.nan, np.timedelta64(1, "D"),
+                np.datetime64("2026-01-01"), 1j, "invalid"):
+        res["fine"]["setup"]["ambient_k"] = bad
+        with pytest.raises((ValueError, TypeError), match="ambient_k"):
+            r.figure(res, tmp_path, path)
+        res["fine"]["setup"]["ambient_k"] = TA
+        res["fine"]["air_rise_K"]["0.5"]["mean"] = bad
+        with pytest.raises(ValueError, match="air rise"):
+            r.figure(res, tmp_path, path)
+        res["fine"]["air_rise_K"]["0.5"]["mean"] = np.int32(10)
+    for temp in ("", "nan", "0", "-1", "invalid"):
+        _dat(tmp_path / "fine/postProcessing/air/cut/3000/T_mid.raw",
+             [f"{x} 0.3 {z} {temp}" for x, z in ((0, 0), (0, 1), (0.6, 0))])
+        with pytest.raises(ValueError):
+            r.figure(res, tmp_path, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("sw01", [False, True], ids=["unrelated", "finished-two-rank"])
+def test_more_is_refused_without_changing_the_case(tmp_path, monkeypatch, sw01):
     mc = load("make_case")
     case = tmp_path / "case"
-    (case / "system").mkdir(parents=True)
-    (case / "processor0/2800").mkdir(parents=True)
-    (case / "system/controlDict").write_text("x\nendTime 2800;\nwriteInterval 2800;\n")
-    (case / "manifest.json").write_text(json.dumps({"steps": 2800, "finished": True, "cells_total": 10,
-                                                    "wall_s": {"solver": 1.0}}))
-    for n in ("log.solver", "log.solver.2"):
-        (case / n).write_text(f"keep {n}\n")
-    used = []
+    if sw01:
+        setup = mc.write(case, "fine", 2.61, 3.81, 800, 2)
+        (case / "processor1/800").mkdir(parents=True)
+        manifest = dict(steps=800, finished=True, ranks=2, cells_total=sum(setup["cells"].values()),
+                        wall_s={"solver": 1.0})
+        (case / "manifest.json").write_text(json.dumps(manifest))
+    else:
+        (case / "system").mkdir(parents=True)
+        (case / "system/controlDict").write_text("application simpleFoam;\nendTime 2400;\nwriteInterval 100;\n")
+    (case / "processor0/800").mkdir(parents=True)
+    for name in ("log.solver", "log.solver.2"):
+        (case / name).write_text(f"keep {name}\n")
+    before = {p: p.read_bytes() for p in case.rglob("*") if p.is_file()}
+    calls = []
 
-    def fake_foam(cmd, c, log, check=True):
-        used.append(log)
-        assert not (Path(c) / log).exists()
-        (Path(c) / log).write_text("Time = 2801\nFinalising parallel run\n")
-        return 0.0
+    def failed_launch(cmd, directory, log, check=True):
+        calls.append(cmd)
+        (directory / log).write_text("FOAM FATAL\n")
 
-    monkeypatch.setattr(mc.of, "foam", fake_foam)
-    mc.proceed(case, 1, 4)
-    mc.proceed(case, 1, 4)
-    assert used == ["log.solver.1", "log.solver.3"]
-    assert [(case / n).read_text() for n in ("log.solver", "log.solver.2")] == ["keep log.solver\n", "keep log.solver.2\n"]
+    monkeypatch.setattr(mc.of, "foam", failed_launch)
+    monkeypatch.setattr(sys, "argv", ["make_case.py", str(case), "--more", "900"])
+    with pytest.raises(SystemExit) as error:
+        mc.main()
+    assert error.value.code == 2
+    assert not calls
+    assert {p: p.read_bytes() for p in case.rglob("*") if p.is_file()} == before
+
+
+def test_fresh_run_refuses_invalid_counts_before_launch(tmp_path, monkeypatch):
+    mc = load("make_case")
+    monkeypatch.setattr(mc.of, "foam", lambda *args, **kwargs: pytest.fail("unexpected launch"))
+    for ranks in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(2, "D"),
+                  np.datetime64("2026-01-01"), 2j, "invalid", 0, 1, 2.5):
+        with pytest.raises((TypeError, ValueError), match="ranks"):
+            mc.execute(tmp_path, ranks, None)
+    monkeypatch.setattr(sys, "argv", ["make_case.py", str(tmp_path), "--grid", "fine", "--end", "0"])
+    with pytest.raises(ValueError, match="end"):
+        mc.main()
+    assert not list(tmp_path.iterdir())
+
+
+def test_configured_ambient_is_validated_before_conversion(monkeypatch):
+    mc = load("make_case")
+    for value in (True, None, "invalid", np.nan, -273.15):
+        monkeypatch.setattr(mc.yaml, "safe_load", lambda text: dict(mc.CFG, ambient_c=value))
+        with pytest.raises((TypeError, ValueError), match="ambient"):
+            load("make_case")
