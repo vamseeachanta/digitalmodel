@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.solvers.openfoam.hull_layer_stack import (
+    LayerStack,
     absolute_layer_stack,
     level_for_cell_to_final_ratio,
     stack_against_cell,
@@ -140,3 +141,31 @@ def test_ratio_functions_refuse_non_stack():
         stack_against_cell((0.002, 2, 3), 0.028)
     with pytest.raises(TypeError):
         level_for_cell_to_final_ratio(0.112, None, 3.5)
+
+
+def test_issue_2032_one_in_plane_pass_is_not_enough():
+    """0.328 / 2 = 0.164 m; 0.164 / 0.022878609408 = 7.1683 > 3.5841 (0.082 m).
+
+    So route 1 needs two extra refineMesh passes, not one.
+    """
+    s = absolute_layer_stack(6.385e-3, 1.2, 8)
+    target = 0.082 / s.final_layer_thickness
+    assert math.isclose(stack_against_cell(s, 0.164).cell_to_final, 7.168268, rel_tol=1e-6)
+    assert math.isclose(target, 3.584134, rel_tol=1e-6)
+    assert level_for_cell_to_final_ratio(0.328, s, target)[0] == 2
+    assert level_for_cell_to_final_ratio(0.328, s, 7.168268 * (1 + 1e-6))[0] == 1
+
+
+@pytest.mark.parametrize("bad", BAD_SCALARS + [np.timedelta64(1, "s")])
+@pytest.mark.parametrize("field", range(5))
+def test_layer_stack_constructor_refuses_bad_fields(bad, field):
+    """A hand-built stack with NaN final layer used to loop forever."""
+    args = [0.002, 2.0, 3, 0.008, 0.014]
+    args[field] = bad
+    with pytest.raises((TypeError, ValueError)):
+        LayerStack(*args)
+
+
+def test_layer_stack_constructor_refuses_fractional_layers():
+    with pytest.raises(ValueError, match="whole number"):
+        LayerStack(0.002, 2.0, 2.5, 0.008, 0.014)

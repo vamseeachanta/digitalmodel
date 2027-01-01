@@ -33,13 +33,25 @@ __all__ = [
 
 @dataclass(frozen=True)
 class LayerStack:
-    """Requested absolute stack; thicknesses in metres."""
+    """Requested absolute stack; thicknesses in metres.
+
+    Every field must be finite and positive, and ``n_layers`` a whole number,
+    so a hand-built stack cannot send the level search into an endless loop
+    (NaN never compares below a limit).
+    """
 
     first_layer_thickness: float
     expansion_ratio: float
     n_layers: int
     final_layer_thickness: float
     total_thickness: float
+
+    def __post_init__(self):
+        for name in ("first_layer_thickness", "expansion_ratio",
+                     "final_layer_thickness", "total_thickness"):
+            positive(name, getattr(self, name))
+        if not positive("n_layers", self.n_layers).is_integer():
+            raise ValueError(f"n_layers must be a whole number, got {self.n_layers!r}")
 
 
 @dataclass(frozen=True)
@@ -97,8 +109,11 @@ def stack_against_cell(stack: LayerStack, cell_size) -> StackAgainstCell:
 def level_for_cell_to_final_ratio(background_cell_size, stack: LayerStack, max_cell_to_final):
     """Lowest refinement level whose cell is at most ``max_cell_to_final`` final layers.
 
-    Level ``L`` halves the background cell ``L`` times (snappy and refineMesh
-    both split hexes in two per direction). A ratio within rel_tol 1e-9 of the
+    Level ``L`` halves the background cell ``L`` times. A snappy level splits
+    a hex in two in every direction. A ``refineMesh`` pass splits only the
+    directions its dict selects (the ``hull_resistance`` template selects x
+    and y), so ``L`` such passes halve the in-plane size ``L`` times and leave
+    the z size alone; the returned cell is then the in-plane size. A ratio within rel_tol 1e-9 of the
     limit counts as meeting it. Both numbers must be finite and positive.
     Returns ``(level, cell_size)``.
     """

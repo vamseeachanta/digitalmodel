@@ -15,7 +15,9 @@ limit.
 ## The #2032 case
 
 Spec: 8 layers, `expansionRatio 1.2`, `firstLayerThickness 6.385e-3` m, so the
-final layer is 0.0229 m and the stack is 0.1053 m.
+final layer is 0.0229 m and the stack is 0.1053 m. The hull row is the
+level-0 hull of the #2032 runs; main now sets hull refinement to `(1, 1)`
+under #2033.
 
 | patch | level | cell (m) | cell : first | cell : final | stack : cell | coverage |
 |---|---|---|---|---|---|---|
@@ -38,7 +40,24 @@ cell size is the missing evidence.
 ## Sizing route 1
 
 With the #2032 spec and a 0.328 m level-0 hull cell, the rudder's ratio
-(3.6) needs level 2, a 0.082 m cell. Route 1 in the issue reaches it with a
-seventh `topoSet` + `refineMesh` stage around the hull, leaving snappy's hull
-level at 0. That stage, and hull coverage above 80 % at a stated y+, are not
-yet built or measured.
+(3.58) needs level 2, a 0.082 m cell: 0.328 / 2^2 = 0.082 m. Route 1 in the
+issue reaches it with extra `topoSet` + `refineMesh` stages around the hull,
+leaving snappy's hull level at 0.
+
+Each stage runs `refineMesh` once (`runner.py`, one call per
+`topoSetDict.<i>`), and `templates/hull_resistance/system/refineMeshDict`
+selects only `tan1 tan2`, that is x and y. So one pass halves the in-plane
+size once:
+
+| extra passes | in-plane cell (m) | cell : final |
+|---|---|---|
+| 0 | 0.328 | 14.34 |
+| 1 | 0.164 | 7.17 |
+| 2 | 0.082 | 3.58 |
+
+Reaching 0.082 m therefore takes two extra in-plane passes (a seventh and an
+eighth stage), not one. Those passes leave the z size at 0.328 m, so on faces
+whose normal is mostly z (the flat bottom) the cell outside the stack is not
+made smaller by them; whether two in-plane passes are enough there is not
+known. The route is untested: the stages, and hull coverage above 80 % at a
+stated y+, are not yet built or measured.
