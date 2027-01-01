@@ -548,7 +548,7 @@ class TestConversionFailureKeepsEvidence:
             )
 
         assert caught.value is boom
-        staging = out / "_mesh_convert_tmp"
+        staging, = out.glob("_mesh_convert_tmp_*")
         assert (staging / "hull.gdf").read_text() == "partial"
         marker = json.loads((staging / mesh_packaging.FAILED_MARKER).read_text())
         assert marker["status"] == "failed"
@@ -594,4 +594,73 @@ class TestConversionFailureKeepsEvidence:
         )
         assert [p.name for p in packaged] == ["hull.gdf"]
         assert (out / "hull.gdf").read_text() == "converted"
-        assert not (out / "_mesh_convert_tmp").exists()
+        assert not list(out.glob("_mesh_convert_tmp*"))
+
+
+@pytest.mark.parametrize("first,second", [
+    ("a/hull.gdf", "out/hull.gdf"),
+    ("a/Hull.gdf", "b/hull.gdf"),
+    ("out/_mesh_convert_tmp/source.gdf", "b/hull.gdf"),
+])
+def test_package_preserves_sources(tmp_path, first, second):
+    sources = [tmp_path / first, tmp_path / second]
+    for index, path in enumerate(sources, 1):
+        path.parent.mkdir(parents=True)
+        path.write_text(str(index))
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(first, second))
+    _, paths, _ = package_spec_meshes(spec, tmp_path / "out", tmp_path, quality_gates=False)
+    assert [p.read_text() for p in sources] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert len({p.name.casefold() for p in paths}) == 2
+
+
+def test_package_reserves_hardlinked_sources(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_text("1")
+    b.write_text("2")
+    (out / a.name).hardlink_to(b)
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+    assert [p.read_text() for p in (a, b)] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert [ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == ["a_2.gdf", "b.gdf"]
+
+
+@pytest.mark.parametrize("quality_gates", [True, False])
+def test_linked_destinations_keep_distinct_hulls(tmp_path, quality_gates):
+    fixture = Path(__file__).resolve().parents[3] / "examples/hydrodynamics/diffraction/unit_box_rao/unit_box.gdf"
+    shallow = fixture.read_bytes()
+    deep = shallow.replace(b"-1.000000", b"-2.000000")
+    assert shallow != deep
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_bytes(shallow)
+    b.write_bytes(deep)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / a.name).hardlink_to(a)
+    (out / "a_2.gdf").write_bytes(b"old mesh")
+    (out / b.name).hardlink_to(out / "a_2.gdf")
+
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=quality_gates)
+
+    assert [out / ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == paths
+    assert [p.read_bytes() for p in paths] == [shallow, deep]
+    assert not paths[0].samefile(paths[1])
+    assert [a.read_bytes(), b.read_bytes()] == [shallow, deep]
+
+
+def test_quality_report_cannot_truncate_mesh_input(tmp_path):
+    source = tmp_path / "hull.gdf"
+    original = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+    source.write_bytes(original)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "mesh_quality_report.json").hardlink_to(source)
+    spec = DiffractionSpec.model_validate(_spec_data())
+    with pytest.raises(ValueError, match="mesh input"):
+        package_spec_meshes(spec, out, tmp_path)
+    assert source.read_bytes() == original
+    assert not (out / source.name).exists()
