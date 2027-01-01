@@ -41,9 +41,10 @@
 #     underside (z -103 m) to the seabed (z -500 m), assuming the Anchored
 #     link z is measured from the seabed (to be confirmed by a licensed load);
 #     unstretched 397 / (1 + 896.9 / 780000) = 396.544 m.
-#   Net horizontal load on the buoy 150 - 66.5 = 83.5 kN towards -x is
-#     resisted by tether inclination (about 4.5 kN/m), so the buoy is expected
-#     to move about 18.5 m towards -x in statics and to drop about 0.4 m.
+#   The fixed-load, tether-only estimate holds the initial horizontal load
+#     at 150 - 66.5 = 83.5 kN towards -x. Tether stiffness of about 4.5 kN/m
+#     gives about 18.5 m towards -x and a drop of about 0.4 m. Both catenary
+#     loads change as the buoy moves, so coupled static equilibrium is not established.
 #
 # Generate:
 #   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
