@@ -3,7 +3,8 @@ revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
 revision G swab and surge case with the F7 probe, the revision I primary
 cementing case with the F8 probe, the revision L pore-pressure case with
-the F10 probe and the revision M safe-window and calibration case (#7856)."""
+the F10 probe, the revision M safe-window and calibration case and the
+revision N rate-of-penetration case with the F11 and F12 probes (#7856)."""
 
 from dataclasses import asdict
 
@@ -33,6 +34,7 @@ from digitalmodel.well.drilling.rig_calcs import (
     pipe_capacity,
     pump_output,
 )
+from digitalmodel.well.drilling.rop_models import BourgoineYoungROP, WarrenROP
 from digitalmodel.well.drilling.swab_surge import SwabSurge
 
 MASP_UNITS = {
@@ -91,6 +93,23 @@ UNITS = {
     "m_loss": "ppg",
     "dECD": "ppg",
     "PP_meas": "ppg",
+    "D_rop": "ft",
+    "W_b": "klb",
+    "N_r": "rpm",
+    "d_b": "in",
+    "dP_ob": "kpsi",
+    "h_w": "fraction",
+    "a1": "-",
+    "a2": "-",
+    "a3": "-",
+    "a4": "1/kpsi",
+    "a5": "-",
+    "a6": "-",
+    "a7": "-",
+    "a8": "-",
+    "K_wr": "-",
+    "a_wr": "-",
+    "b_wr": "-",
 }
 
 
@@ -368,6 +387,55 @@ def safe_window_case(PP50, PP_sig, FG50, FG_sig, m_kick, m_loss, dECD, PP_meas):
     }
 
 
+def rop_case(D_rop, W_b, N_r, d_b, dP_ob, h_w, a1, a2, a3, a4, a5, a6, a7, a8, K_wr, a_wr, b_wr):
+    """Bourgoyne-Young (module form) and Warren power-law ROP at one assumed
+    point, the WOB slope above and below the finite-difference step (F12), a
+    Warren fit that recovers its own K, a, b from four exact points, and the
+    F11 probe (a NaN WOB). All inputs and coefficients are assumed."""
+    by = BourgoineYoungROP(a1, a2, a3, a4, a5, a6, a7, a8)
+    point = {"depth_ft": D_rop, "rpm": N_r, "bit_dia_in": d_b,
+             "overbalance_kpsi": dP_ob, "bit_wear": h_w}
+    rop = by.predict(wob_klb=W_b, **point).rop_ft_hr
+    low = 0.2
+    # F12 probe: the former divisor 2 delta (delta 0.5 klb) over the clamped step.
+    old = (by.predict(wob_klb=low + 0.5, **point).rop_ft_hr
+           - by.predict(wob_klb=0.0, **point).rop_ft_hr) / (2 * 0.5)
+    warren = WarrenROP(K_wr, a_wr, b_wr)
+    wobs, rpms = [10.0, 20.0, 30.0, 40.0], [60.0, 120.0, 90.0, 150.0]
+    fit = WarrenROP.fit_from_data(
+        wobs, rpms, [d_b] * 4, [warren.predict(w, n, d_b).rop_ft_hr for w, n in zip(wobs, rpms)])
+    try:
+        warren.predict(float("nan"), N_r, d_b)
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a NaN WOB (F11)")
+    return {
+        "rop_by_ft_hr": rop,
+        "rop_by_sens_wob": by.sensitivity_wob(wob_klb=W_b, **point),
+        "rop_by_sens_wob_low": by.sensitivity_wob(wob_klb=low, **point),
+        "f12_old_sens_wob_low": old,
+        "rop_warren_ft_hr": warren.predict(W_b, N_r, d_b).rop_ft_hr,
+        "rop_fit_K": fit.K,
+        "rop_fit_a": fit.a,
+        "rop_fit_b": fit.b,
+        "f11_warren_nan_refusal": refusal,
+    }
+
+
+ROP_UNITS = {
+    "rop_by_ft_hr": "ft/hr",
+    "rop_by_sens_wob": "ft/hr per klb",
+    "rop_by_sens_wob_low": "ft/hr per klb",
+    "f12_old_sens_wob_low": "ft/hr per klb",
+    "rop_warren_ft_hr": "ft/hr",
+    "rop_fit_K": "-",
+    "rop_fit_a": "-",
+    "rop_fit_b": "-",
+    "f11_warren_nan_refusal": "exception",
+}
+
+
 WINDOW_UNITS = {
     "sw_static_low_ppg": "ppg",
     "sw_static_high_ppg": "ppg",
@@ -496,6 +564,7 @@ RESULT_UNITS = {
     **CEMENTING_UNITS,
     **PORE_UNITS,
     **WINDOW_UNITS,
+    **ROP_UNITS,
 }
 
 FUNCTIONS = {
@@ -511,4 +580,5 @@ FUNCTIONS = {
     "cementing_case": cementing_case,
     "pore_pressure_case": pore_pressure_case,
     "safe_window_case": safe_window_case,
+    "rop_case": rop_case,
 }

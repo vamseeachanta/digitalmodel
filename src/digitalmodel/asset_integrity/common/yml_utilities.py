@@ -220,10 +220,10 @@ class WorkingWithYAML():
         library_yaml_filename = cfg['filename']
         if os.path.isfile(library_yaml_filename):
             with open(library_yaml_filename, 'r') as ymlfile:
-                library_yaml = yaml.safe_load(ymlfile)
+                library_yaml = yaml.load(ymlfile, Loader=_InputLoader)
         else:
             data = pkgutil.get_data(library_name, cfg['filename'])
-            library_yaml = yaml.safe_load(data)
+            library_yaml = yaml.load(data, Loader=_InputLoader)
 
         return library_yaml
 
