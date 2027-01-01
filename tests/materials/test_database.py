@@ -483,7 +483,7 @@ def test_key_lookup_does_not_reenter_grade_reconciliation(database, monkeypatch)
 
 # Pack locators: [path:Lx-Ly] resolves at the assigned revision, and
 # [path@<hash>:Lx-Ly] is a historical locator at the PR #2741 merge, kept
-# where the cited text no longer exists at the assigned revision (issue #6120).
+# as evidence for findings that have since changed (issue #6120).
 _PACK_CITATION = re.compile(r"\[([^\]\s@]+)(?:@([a-f0-9]{40}))?:L(\d+)-L(\d+)\]")
 
 
@@ -545,6 +545,10 @@ def test_pack_historical_citations_resolve_at_the_pr_2741_merge():
     ("src/digitalmodel/materials/line_pipe.py", 412, 463, "def line_pipe("),
     ("src/digitalmodel/materials/line_pipe.py", 356, 364, "def available_schedules("),
     ("src/digitalmodel/materials/line_pipe.py", 186, 266, "def __post_init__("),
+    ("src/digitalmodel/materials/line_pipe.py", 262, 266,
+     'if self.grade.standard != "API 5L":'),
+    ("docs/registry/implementation-map.yaml", 24416, 24422,
+     "- id: api-5ct-5l-grade-tables"),
     ("tests/materials/test_grade_matrix.py", 25, 67,
      "def test_api_5l_published_values("),
 ])

@@ -26,10 +26,9 @@ are one-based, inclusive locators at the code revision above, including
 citations to tests, documentation and generated map metadata (re-anchored
 under issue #6120). A citation tagged `[path@<hash>:Lx-Ly]`, with the hash below, is one of the
 historical locators at the PR #2741 merge
-(`b4c10284fa7d28398e6fa02c262c219c0fec8fef`); it is kept where the cited text
-no longer exists at the code revision because the finding was later changed or
-fixed. Finding text records the earlier review and was not re-audited when the
-locators moved. To read a cited file, use
+(`b4c10284fa7d28398e6fa02c262c219c0fec8fef`). These citations preserve
+evidence for findings that later changed, even where individual lines stayed
+the same. Moving the citations did not include a full audit of the findings. To read a cited file, use
 `digitalmodel.legacy_evidence.read_evidence(root, revision, path)` with the
 repository root as a `Path`, the revision and the cited path. Missing history
 fails the provenance tests rather than skipping them. This establishes repository traceability;
@@ -49,7 +48,7 @@ original-standard qualification remains pending.
 | 7 | 2026-12-26 | Assigned the PR #6121 merge as the reachable source revision; the grade source is unchanged and locator re-anchoring remains pending (#2778, #6120). |
 | 8 | 2026-12-29 | Refreshed the digest for the historical pipeline adapter documentation (#1147). The grade matrix is unchanged. |
 | 9 | 2026-12-30 | Assigned the PR #9385 merge as the reachable source revision (#9615); the grade source is unchanged and locator re-anchoring remains pending (#2778, #6120). |
-| 10 | 2026-12-31 | Re-anchored the locators at the PR #9385 merge; nine locators whose cited text no longer exists there stay tagged at the PR #2741 merge (#6120). |
+| 10 | 2026-12-31 | Re-anchored untagged citations at the PR #9385 merge. Nine tagged citations preserve historical evidence at the PR #2741 merge (#6120). |
 
 ## 1. Purpose and scope
 
@@ -59,7 +58,7 @@ The registry contains API 5L, IACS UR W11, EN 10025-2, S420 (product standard un
 
 The FFS routines estimate ferritic-steel toughness and create monotonic tensile curves; creep and fatigue curves are excluded, and recorded assessment temperature does not derate material properties. [src/digitalmodel/materials/ffs_material_library.py:L10-L45] [src/digitalmodel/materials/ffs_material_library.py:L51-L52] [src/digitalmodel/materials/ffs_material_library.py:L576-L580]
 
-The line-pipe factory returns geometry and a reference string, with no product-standard or material-class check after grade lookup; its API 5L label therefore does not establish product qualification. [src/digitalmodel/materials/line_pipe.py:L324-L329] [src/digitalmodel/materials/line_pipe.py:L439-L463]
+After grade lookup, `line_pipe` constructs a `LinePipe`. Its `__post_init__` requires a `MaterialGrade` and raises `ValueError` if `grade.standard` differs from `"API 5L"`. The resulting API 5L reference describes the grade and geometry. It does not establish product qualification. [src/digitalmodel/materials/line_pipe.py:L439-L463] [src/digitalmodel/materials/line_pipe.py:L262-L266] [src/digitalmodel/materials/line_pipe.py:L324-L329]
 
 ## 2. Inputs and outputs
 
@@ -69,7 +68,7 @@ The line-pipe factory returns geometry and a reference string, with no product-s
 | --- | --- | --- | --- |
 | `get(name)`, `by_standard(standard)` | Text; no spatial frame | Canonical names, aliases and case normalization; standard query uses substring matching; neither has a default name | [src/digitalmodel/materials/grades.py:L262-L299] |
 | `smts_mpa(name, psl=...)`, database `lookup` | MPa; PSL token | Default PSL2; API requests for absent PSL1 or unknown PSL tokens raise ValueError; non-API grades keep their canonical value | [src/digitalmodel/materials/grades.py:L307-L324] [src/digitalmodel/materials/database.py:L79-L86] |
-| `line_pipe(grade, nps/od_in, schedule/wt_in)` | Geometry in inches | Exactly one diameter route and one wall route; schedule requires NPS; wall positive and less than half the OD; dimensions have no defaults | [src/digitalmodel/materials/line_pipe.py:L186-L266] [src/digitalmodel/materials/line_pipe.py:L412-L463] |
+| `line_pipe(grade, nps/od_in, schedule/wt_in)` | Geometry in inches | API 5L grade name or `MaterialGrade`. Supply one diameter and one wall thickness. A schedule requires NPS. Dimensions must be finite and positive, with wall thickness less than half the OD. | [src/digitalmodel/materials/line_pipe.py:L186-L266] [src/digitalmodel/materials/line_pipe.py:L412-L463] |
 | `MaterialGrade` construction | MPa, kg/m³, dimensionless Poisson ratio | Elastic/density/class defaults in source; frozen record has no post-init value validation | [src/digitalmodel/materials/grades.py:L28-L98] |
 | `lower_bound_toughness` | J, °C, mm, MPa; Pint quantities converted | Method defaults to auto, class to ferritic; reference routes require temperature and yield; method-specific reference thickness, fractile, cap and scope constants remain in source | [src/digitalmodel/materials/ffs_material_library.py:L84-L114] [src/digitalmodel/materials/ffs_material_library.py:L216-L230] [src/digitalmodel/materials/ffs_material_library.py:L267-L372] |
 | `TrueStressStrainCurve` | MPa, °C; true/plastic strain dimensionless | Positive moduli/strengths; exponent strictly between 0 and 1; explicit uniform ultimate true strain required; temperature default is recorded only | [src/digitalmodel/materials/ffs_material_library.py:L399-L456] |
@@ -158,7 +157,7 @@ Gate applicability follows AQG r0, section 10, Python calculations, with G5 requ
 | C07 | G1 | Import and execute `grades`, `load_database`, `line_pipe`, `lower_bound_toughness` and `TrueStressStrainCurve` through all collected materials nodes: 0 collection errors and 0 failed nodes, count | `python -m pytest tests/materials/ -q -rA -p no:cacheprovider`; imports are the actual Python load route. [tests/materials/test_database.py:L12-L15] [tests/materials/test_ffs_material_library.py:L25-L35] |
 | C08 | G2 | `TrueStressStrainCurve.stress_from_plastic_strain` and `stress` return 450 MPa at V2 inputs within 1e-8 MPa; `lower_bound_toughness().k_mat_mpa_sqrt_m` meets V3–V6 anchors within 1% | V2–V6 test nodes in section 4; hardening-removal mutation fails both true/engineering-input cases. V1 remains an endpoint regression. [#2730](https://github.com/vamseeachanta/digitalmodel/issues/2730) |
 | C09 | G5 | `normalised_source_digest` equals pinned provenance and load flag is true: 0 digest mismatches, count | `tests/materials/test_database.py::test_provenance_pins_the_repository_source`, `tests/materials/test_database.py::test_source_drift_requires_refreshed_provenance`; line-ending and deliberate-drift tests exercise detection. [tests/materials/test_database.py:L78-L88] [tests/materials/test_database.py:L399-L430] |
-| C10 | G5 | `load_database` outputs match `grades.get` strengths/citations; PSL1 output provenance names 46th edition, clause 9.3.1: 0 mismatches | `tests/materials/test_database.py::test_values_and_citations_equal_the_source_records`; `tests/materials/test_audit_regressions.py::test_psl1_si_minima_and_table_provenance`. Pack citation ranges resolve at the historical locator anchor (PR #2741 merge); no licensed qualification is inferred. |
+| C10 | G5 | `load_database` outputs match `grades.get` strengths/citations; PSL1 output provenance names 46th edition, clause 9.3.1: 0 mismatches | `tests/materials/test_database.py::test_values_and_citations_equal_the_source_records`; `tests/materials/test_audit_regressions.py::test_psl1_si_minima_and_table_provenance`. Untagged citations resolve at the PR #9385 merge. Only hash-tagged historical citations resolve at the PR #2741 merge. These checks establish repository traceability only. |
 | C11 | G1 | `TrueStressStrainCurve.table(n_points=25)` and `plastic_table(n_points=10)` have exactly 25/10 rows and no descending stress/strain pairs | `tests/materials/test_ffs_material_library.py::test_curve_table_for_solver_decks`; a missing interior plastic row fails `len(plastic) == 10`. [#2729](https://github.com/vamseeachanta/digitalmodel/issues/2729) |
 | C12 | G0 | `lower_bound_toughness` auto method route and tagged-unit equivalence: 0 method mismatches; relative toughness difference ≤ 1e-6, dimensionless | `tests/materials/test_ffs_material_library.py::test_toughness_auto_method_selection`, `tests/materials/test_ffs_material_library.py::test_toughness_tagged_quantities_are_converted`. [tests/materials/test_ffs_material_library.py:L192-L227] |
 | C13 | G1 | `LinePipe.weight_kg_m` and `weight_lb_ft` fixed-density conversion consistency: relative differences ≤ 1e-12 and ≤ 1e-6, dimensionless; kg/m and lb/ft quantities | R1. [tests/materials/test_line_pipe.py:L59-L64] |
@@ -195,7 +194,7 @@ rg -n 'except|continue|return|float\(|int\(|\.get\(|None|0\.0|0\.05|1970|write|c
 | S11 line-pipe density | Weight uses fixed source density regardless of grade. [src/digitalmodel/materials/line_pipe.py:L171-L172] [src/digitalmodel/materials/line_pipe.py:L303-L306] | C13 characterizes fixed-density behavior; no detection check exists for product-density mismatch; issue pending (1) |
 | S12 `available_schedules` | Unsupported NPS returns an empty list via empty-dict default. [src/digitalmodel/materials/line_pipe.py:L356-L364] | no detection check exists; issue pending (1) |
 | S13 `wt_for_schedule` | Missing table and unknown schedule raise rather than silently default. [src/digitalmodel/materials/line_pipe.py:L395-L409] | C03; guarded behavior |
-| S14 `LinePipe.__post_init__`, factory | Comparison-only checks admit NaN; any grade is accepted before an API 5L label is built. [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L153-L160] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L218-L223] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L297-L321] | C03 covers ordinary errors; no detection check exists for non-finite/product inputs; issue pending (1) |
+| S14 `LinePipe.__post_init__`, factory | Historical finding at #2741. Comparison checks admitted NaN and the factory could label a non-API grade as API 5L. [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L153-L160] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L218-L223] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L297-L321] | At #9385, regression tests cover rejection of non-finite dimensions and non-API grades. [tests/materials/test_line_pipe.py:L193-L202] [tests/materials/test_review_findings_7119.py:L56-L65] |
 | S15 `_edition` | No edition regex match produces None. [src/digitalmodel/materials/database.py:L89-L92] | C06; intentional unknown metadata; #1204 |
 | S16 database lookup | `MaterialDatabase.lookup` validates product level through `grades.smts_mpa` before index selection | C15; unsupported requests raise; [#2726](https://github.com/vamseeachanta/digitalmodel/issues/2726) |
 | S17 database digest flag | Direct indexes default to false; loader still returns records when digest drifts. [src/digitalmodel/materials/database.py:L38-L39] [src/digitalmodel/materials/database.py:L60-L68] [src/digitalmodel/materials/database.py:L123-L143] | C09; callers must inspect flag; #1204 |
@@ -274,8 +273,9 @@ signals = [
 ]
 ```
 
-Source locators in this pack refer to the historical locator anchor, including map
-metadata; no completeness or zero-miss claim is made for the generated map.
+Read untagged citations, including map metadata, at the PR #9385 merge.
+Use the PR #2741 merge only for historical citations tagged with its hash.
+The generated map does not establish complete coverage.
 
 Map follow-up: pipe dimensions and section properties, IACS/EN/ASTM registry families, toughness/Charpy-transition/Master Curve/ASME routes and the tensile constitutive model need explicit family coverage or association; metadata projection and the delegated Charpy route will remain classified as helpers where applicable, issue pending (4). [src/digitalmodel/materials/line_pipe.py:L39-L321] [src/digitalmodel/materials/grades.py:L174-L242] [src/digitalmodel/materials/ffs_material_library.py:L197-L213] [src/digitalmodel/materials/ffs_material_library.py:L303-L372] [src/digitalmodel/materials/ffs_material_library.py:L477-L560]
 
@@ -295,7 +295,7 @@ Historical revision-1 receipt: 212 materials tests passed, with 0 failures/skips
 
 Historical revision-2 receipt: `python -m pytest tests/materials -q -p no:cacheprovider` passes 245 nodes, with 0 failures/skips. The starting materials suite passed 238 nodes. Before documentation corrections, the database suite produced 2 expected failures and 93 passes. Configured-revision tests cover matching normalized bytes, altered bytes and missing Git history. Materials plus structure tests pass 299 nodes; the structure validator passes 18,053 paths. Licensed API verification and independent review remain pending.
 
-Historical revision-3 receipt (not the current code pin; the shipped revision is now null): `python -m pytest tests/materials tests/repo_structure -q -rA -p no:cacheprovider` passes 301 nodes, with no failures or skips: 247 materials and 54 structure tests. Materials counts by file: database 97, audit 49, FFS 33, grade matrix 29 and line pipe 39. The structure validator passes 18,138 paths. The source revision then pinned was a main ancestor and its normalized grade-source digest matched the digest then recorded. Configured-revision checks retained altered-byte and unavailable-history rejection; the assertions added then guarded assigned provenance, pack locator resolution and CI history. Original-source qualification and independent review remain pending.
+Historical revision-3 receipt: `python -m pytest tests/materials tests/repo_structure -q -rA -p no:cacheprovider` passes 301 nodes, with no failures or skips: 247 materials and 54 structure tests. Materials counts by file: database 97, audit 49, FFS 33, grade matrix 29 and line pipe 39. The structure validator passes 18,138 paths. The source revision then pinned was a main ancestor and its normalized grade-source digest matched the digest then recorded. Configured-revision checks retained altered-byte and unavailable-history rejection; the assertions added then guarded assigned provenance, pack locator resolution and CI history. Original-source qualification and independent review remain pending.
 
 ### Open items
 
@@ -305,7 +305,7 @@ Historical revision-3 receipt (not the current code pin; the shipped revision is
 | U1 | UNVERIFIED: original qualification of grade values, dimensions and physical defaults; publisher sources and editions have not been checked here; existing values stay referenced rather than reproduced. [docs/domains/materials/database-gaps.html:L41-L70] | #1204 and issue pending (3); materials maintainer |
 | U2 | UNVERIFIED: correspondence of toughness coefficients and published-anchor tests to the named original publications; only the repository statements were inspected. [src/digitalmodel/materials/ffs_material_library.py:L123-L165] [tests/materials/test_ffs_material_library.py:L5-L17] | issue pending (3); engineering calculations quality manager |
 | U3 | UNVERIFIED: calibrated, independent end-to-end FFS material assessment example; V1 covers a synthetic boundary; V2–V6 are formula anchors, not calibrated end-to-end assessments. [tests/materials/test_ffs_material_library.py:L269-L297] | issue pending (3); engineering calculations quality manager |
-| Input guards | S01 grade identity corrected under #2727; remaining S02/S04–S14 gaps concern product labels, finite geometry and catalogue fallback. [src/digitalmodel/materials/grades.py:L262-L299] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L153-L160] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L297-L321] | issue pending (1); materials maintainer |
+| Input guards | S01 grade identity was corrected under #2727. S02 and S04–S13 cover lookup, default and conversion behavior. The S14 geometry and grade findings are historical (#2741). [src/digitalmodel/materials/grades.py:L262-L299] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L153-L160] [src/digitalmodel/materials/line_pipe.py@b4c10284fa7d28398e6fa02c262c219c0fec8fef:L297-L321] | issue pending (1); materials maintainer |
 | FFS guards | S26/S29/S31–S35 gaps concerning unused reference inputs, cap/yield/thickness scope and finite evaluator/table inputs. [src/digitalmodel/materials/ffs_material_library.py:L281-L291] [src/digitalmodel/materials/ffs_material_library.py:L348-L372] [src/digitalmodel/materials/ffs_material_library.py:L477-L560] | issue pending (2); materials maintainer |
 | Metadata and links | Null editions, grade-to-S–N associations, standards-registry and structural-shape links, original rights and dimensional-source readiness. [docs/domains/materials/database-gaps.html:L41-L86] | #1204; materials maintainer |
 | Historical convergence | Consumer-specific snapshots require an explicit engineering-basis decision before convergence. [src/digitalmodel/materials/grades.py:L391-L400] | #1147; materials maintainer |
