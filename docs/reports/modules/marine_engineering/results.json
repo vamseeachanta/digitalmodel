@@ -1,5 +1,5 @@
 {
-  "anchor_radius_m": 976.512943,
+  "anchor_radius_m": 976.5129432,
   "balanced_warnings": [],
   "balanced_zero_load_residual_N": 0.0,
   "calm_buoy_fatigue": {
@@ -56,7 +56,7 @@
       "sn_curve_nan_range": "ValueError"
     }
   },
-  "f1_one_sided_anchor_radius_m": 976.512943,
+  "f1_one_sided_anchor_radius_m": 976.5129432,
   "f1_one_sided_balanced": false,
   "f1_one_sided_intact_lines_past_anchor": [
     "L1",
@@ -65,7 +65,7 @@
     "L4"
   ],
   "f1_one_sided_min_safety_factor": 13.5929722,
-  "f1_one_sided_offset_m": 1776.90921,
+  "f1_one_sided_offset_m": 1776.909213,
   "f1_one_sided_warning_count": 6,
   "f1_one_sided_zero_load_residual_N": 2805832.35,
   "force_polygon_residual_N": 0.0,
@@ -151,47 +151,47 @@
     "water_depth": 200.0
   },
   "intact": {
-    "L3_fairlead_tension_N": 1229913.89,
+    "L3_fairlead_tension_N": 1229913.886,
     "governing_line": "L3",
     "lines": [
       {
-        "H": 554529.383,
-        "T": 839529.382,
-        "grounded": 579.784845,
+        "H": 554529.3827,
+        "T": 839529.3824,
+        "grounded": 579.7848447,
         "line": "L1"
       },
       {
-        "H": 715637.621,
+        "H": 715637.6206,
         "T": 1000637.62,
-        "grounded": 533.743779,
+        "grounded": 533.7437789,
         "line": "L2"
       },
       {
-        "H": 944913.886,
-        "T": 1229913.89,
-        "grounded": 475.139843,
+        "H": 944913.8862,
+        "T": 1229913.886,
+        "grounded": 475.1398432,
         "line": "L3"
       },
       {
-        "H": 715637.621,
+        "H": 715637.6206,
         "T": 1000637.62,
-        "grounded": 533.743779,
+        "grounded": 533.7437789,
         "line": "L4"
       }
     ],
-    "min_safety_factor": 6.50452043,
-    "offset_x_m": 6.35894272,
-    "offset_y_m": 7.59852016e-15,
-    "stiffness_along_load_N_per_m": 66432.6155
+    "min_safety_factor": 6.504520432,
+    "offset_x_m": 6.358942718,
+    "offset_y_m": 0.0,
+    "stiffness_along_load_N_per_m": 66432.61553
   },
   "l3_removed_L1_slack": true,
-  "l3_removed_offset_x_m": 152.520301,
-  "worst_case_min_safety_factor": 5.18748251,
+  "l3_removed_offset_x_m": 152.5203014,
+  "worst_case_min_safety_factor": 5.187482507,
   "worst_line_to_lose": "L3",
   "zero_load_horizontal_tension_N": [
-    715000.0,
-    715000.0,
-    715000.0,
-    715000.0
+    715000.0001,
+    715000.0001,
+    715000.0001,
+    715000.0001
   ]
 }

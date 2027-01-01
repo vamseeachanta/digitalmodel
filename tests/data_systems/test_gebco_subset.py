@@ -202,3 +202,11 @@ def test_fixture_digest_survives_autocrlf_checkout(tmp_path, monkeypatch):
     grid = load(target / "subset.asc", target / "provenance.json")
     assert grid.elevation_m.shape == (4, 4)
     assert all(p.read_bytes() == data for p, data in before.items())
+
+
+def test_negative_elevation_alone_does_not_establish_submergence(subset_copy):
+    text = (FIXTURE / "subset.asc").read_text().replace("-4226", "-86", 1)
+    grid = load(*subset_copy(text))
+    assert grid.valid_mask[0, 0] and grid.depth_m[0, 0] == 86
+    contract = type(grid).depth_m.__doc__
+    assert "submerged" in contract and "vertical datum" in contract
