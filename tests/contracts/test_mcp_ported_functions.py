@@ -1190,6 +1190,22 @@ def _masp_screen(fn):
     )
 
 
+def cement_string():
+    from digitalmodel.well.drilling.cementing import PrimaryCementing
+
+    return PrimaryCementing(**CEMENT_EXAMPLE)
+
+
+def _plan(fn):
+    # aceengineer-website #834 tool example: cement top 8000 ft, 500 ft of spacer.
+    return fn(cement_string(), target_top_of_cement_ft=8000.0, spacer_length_ft=500.0)
+
+
+def _top_of_cement_ft(fn):
+    # The same string with 139.7 bbl of slurry placed (website parity case 2).
+    return fn(cement_string(), 139.7)
+
+
 WIND_ASSIST_EXAMPLE = dict(
     # aceengineer-website #901 tool example (made-up table): two rotors of 250 m2 in a
     # 10 m/s apparent beam wind, side force 15 m above the heel reference.
