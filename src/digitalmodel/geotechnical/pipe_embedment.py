@@ -566,13 +566,16 @@ def static_embedment_method1(
     F is established only for x = rho B / su0 <= 10. With a small su_mudline
     x exceeds 10 over a stretch of shallow z and falls below it deeper (x is
     at most 2/(sqrt(2) - 1) = 4.83 at z = D/2). The search therefore uses
-    F(min(x, 10)), a lower bound because F rises with x, and the result is
-    refused only if x > 10 at the root, or if Qv with the assumed upper bound
-    F = 1.847 (the rough fit's limit) could reach W in the x > 10 stretch
-    below the root, where the crossing would not be established. When the
-    final bracket straddles x = 10, W is compared with Qv at that boundary:
-    a W above it is refused (the root lies past the boundary), a W at or
-    below it gives a root on the x <= 10 side.
+    F(min(x, 10)), a lower bound because F rises with x. A root where
+    x > 10 is refused.
+
+    When the final bracket straddles x = 10, the solver compares W with Qv
+    at that boundary. At the shallow crossing, W <= Qv gives a root on the
+    x <= 10 side and W > Qv is refused. At the deep crossing, W < Qv puts
+    the lower-bound root in the x > 10 stretch. Even a root at or beyond
+    the deep crossing is refused if Qv could reach W earlier in that stretch.
+    The solver checks this using the assumed upper bound F = 1.847 (the
+    rough fit's limit) at the deep crossing.
 
     Accepted domain: as :func:`undrained_method1_resistance_kn_per_m`, with
     the submerged weight positive (``validate.positive``).
