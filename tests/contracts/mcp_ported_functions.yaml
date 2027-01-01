@@ -701,3 +701,43 @@ functions:
     output: return
     expected: 0.6115324675324676
     source: 'website parity, barge_longitudinal_strength "Barrass and Derrett, Fig. 51.3, four holds with an illustrative section" (tests/parity/mcp-parity/barge_longitudinal_strength.json case 1, digitalmodel cc916f79); 32 m barge, four 8 m holds, weight 33, 45, 39, 35 t/m on buoyancy 38 t/m (Barrass and Derrett, Ship Stability for Masters and Mates, 6th ed., Fig. 51.3, pp. 439-441); illustrative section 0.1 m2 bottom at 0 m, 0.1 m2 deck at 4 m, 0.06 m2 sides at 2 m with 0.08 m4 own inertia, test allowable 10 MPa (fictitious); by hand, the larger of the deck and bottom stress over the caller''s allowable, 6.1153 / 10 = 0.6115, the tool''s utilisation (digitalmodel#9477)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_bearing_stress
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [load, pin, layers]
+    output: return
+    expected: 69.44444444444444
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, f_p = 500000 / (90 x 80) = 69.444 MPa (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_pullout_shear_area
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [hole, layers]
+    output: return
+    expected: 18880.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, A_s = 2 [(180 - 47) x 40 + 2 x (150 - 47) x 20] = 2 x (5320 + 4120) = 18880 mm2, the geometric two-plane area with no allowable (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.padeye_net_tension_area
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [hole, layers]
+    output: return
+    expected: 18880.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, A_n = (360 - 94) x 40 + 2 x (300 - 94) x 20 = 10640 + 8240 = 18880 mm2, the full width with no AISC D3 width limit or allowable (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.lifting_lug.padeye_checks.cheek_plate_load
+    tool: padeye_check
+    tool_file: mcp-server/tools/padeye-check.js
+    parameters: [load, cheek_thickness, layers]
+    output: return
+    expected: 125000.0
+    source: 'website parity, padeye_check "hand check of aceengineer-website #837: 500 kN, 90 mm pin, 94 mm hole, main plate R 180 x 40, two cheeks R 150 x 20 (the tool example)" (tests/parity/mcp-parity/padeye_check.json first case, digitalmodel 7509dabf); N and mm, T = 40 + 2 x 20 = 80 mm; by hand, one cheek plate carries 500000 x 20 / 80 = 125000 N (synthetic case, no project data; aceengineer-website#837)'
+
+  - path: digitalmodel.well.drilling.masp.masp_screen
+    tool: surface_pressure_masp
+    tool_file: mcp-server/tools/surface-pressure-masp.js
+    parameters: [WD, TD, D_shoe, MW, FG, h_i, D_h, D_p, rho_i, rho_sw, dMW_ob, dFG, f_hc, P_app, air_gap_ft]
+    output: masp_psi
+    expected: 10920.0
+    source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
