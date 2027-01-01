@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "777b19430193f362e47293f145818d3816338db2781a96d812bd6677a4cd7efe",
     "changes.json": "c9dcff0c328e2f8d62ebd6e39d7ebd0a2300fa660aa7799d3679463993fcb112",
-    "index.html": "2f38d0fa148093b7e6a26c5a8b4702e9bdab6a8aca81883f971a0d673b8383f2",
+    "index.html": "6f7851793a7f034cb6248c4f739c8c43cf07b69ff28c53e3cc7cb25859eac9e8",
     "results.json": "e5c179d5a94290b3068dfe0670c10c4e135562e2a9179b7fdc7beb485595c4cb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -15,8 +15,8 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/common/_screening.py": "c8b36338bac313c4ceb0a373b52c00e48ff37f916e8dd9fe4e36acd60b290250",
     "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "3506a7d5d7f1f258f19ddf95bf0d018d06e4ecebb015c4a95cedb5ea05800c13",
-    "src/digitalmodel/subsea/pipeline/free_span/models.py": "7499cf47726a53f1783a727f86d62dd21bc801917176ba5658dffc8f54183de8",
-    "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "ce3caaaadca7c2cc665d1c9bce7be5ce50934bbde143631952629da138204438",
+    "src/digitalmodel/subsea/pipeline/free_span/models.py": "e67215429c757eef88e3cfb2b179da128fa93dc8b2b9afc8a0b63cc26bea3641",
+    "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "f504b3d70c0d421a21a79c7b19b991f4bee6fb8af73929d6ca9093b08d83ac59",
     "src/digitalmodel/subsea/pipeline/simplified_checks.py": "fb1089c2cfb395249c3078075f23d9c35db6853f73c6fa3fa8406ff7aaee880d",
     "src/digitalmodel/subsea/pipeline/thermal_expansion.py": "3628ac26e1485bce830405b72559e02f533e6a9d7a9dfeba00e0c3ad2bba6f2d",
     "tests/reporting/test_subsea_pipeline_module_report.py": "e6bf04050f707f77ae56d051ae2a9f9ca79cbc1168769a7652d8c84ae33d9e94",
