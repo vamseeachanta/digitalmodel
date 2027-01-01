@@ -1,14 +1,14 @@
 """HT-05 closed-form checks on the channel pressure drop, before any CFD result is read.
 
-1. Shah and London (1978): f Re polynomial and K(inf) for a rectangular duct, as in
-   ``ht05_cold_plate.friction``, checked against the exact series for f Re.
+1. Shah and London (1978) Eq. 341 for f Re, checked against the series from Eqs. 333 and 340.
+   The entrance term uses the Steinke and Kandlikar (2005) K(inf) fit (Eq. 3.18 in the HT-05 references).
 2. The same fully developed flow solved with the finite-volume stencil the solver uses
    (cell-centred, wall gradient taken over half a cell) on each grid's cells across
-   the channel. The ratio of its flow to the exact flow at the same pressure gradient
-   is the pressure-drop error that the grid alone gives in the developed length.
+   the channel. At fixed flow, the developed pressure-drop ratio
+   is the reciprocal of the flow ratio at fixed pressure gradient.
 3. The developed Nusselt number (H1) on the same cells, against Shah and London's fit.
 4. When results.json exists: each grid's computed pressure drop split into that developed part
-   and the rest, which is the entrance increment the grid resolves (Shah and London: K(inf) term);
+   and the remainder, an estimate of the entrance increment compared with the K(inf) term,
    and the wetted-wall-to-inlet resistance scaled by that grid's Nusselt error (an estimate).
 
 usage: ht05_closed_form.py   (prints JSON)
@@ -18,20 +18,28 @@ from __future__ import annotations
 
 import json
 import math
+import operator
 
 import numpy as np
 
 import ht05_cold_plate as h
+from digitalmodel.common.validate import in_range, positive
 
 
 def series_f_re(alpha: float, terms: int = 200) -> float:
-    """Exact f Re (Fanning) of laminar flow in a rectangle, aspect ratio alpha <= 1 (Shah and London eq. 341)."""
-    s = sum(math.tanh((2 * n + 1) * math.pi / (2 * alpha)) / (2 * n + 1) ** 5 for n in range(terms))
+    """Fanning f Re from Shah and London Eqs. 333 and 340 for 0 < alpha <= 1 and a positive term count."""
+    alpha = in_range("alpha", alpha, 0, 1, low_inclusive=False)
+    positive("terms", terms)
+    s = sum(math.tanh((2 * n + 1) * math.pi / (2 * alpha)) / (2 * n + 1) ** 5 for n in range(operator.index(terms)))
     return 24 / ((1 + alpha) ** 2 * (1 - 192 * alpha / math.pi**5 * s))
 
 
 def fv_matrix(width: float, height: float, nw: int, nh: int) -> tuple[np.ndarray, float]:
-    """Cell-centred Laplacian on uniform cells, wall value zero taken half a cell away; returns (A, cell area)."""
+    """Laplacian and cell area for positive finite lengths and positive integer counts, zero wall value."""
+    width, height = positive("width", width), positive("height", height)
+    positive("nw", nw)
+    positive("nh", nh)
+    nw, nh = operator.index(nw), operator.index(nh)
     dx, dy = width / nw, height / nh
     n = nw * nh
     a = np.zeros((n, n))
@@ -50,15 +58,17 @@ def fv_matrix(width: float, height: float, nw: int, nh: int) -> tuple[np.ndarray
 
 
 def nu_h1_polynomial(alpha: float) -> float:
-    """Shah and London Nusselt number, rectangular duct, H1 condition, four walls heated."""
+    """Shah and London H1 Nusselt number for 0 < alpha <= 1, four heated walls."""
+    alpha = in_range("alpha", alpha, 0, 1, low_inclusive=False)
     return 8.235 * (1 - 2.0421 * alpha + 3.0853 * alpha**2 - 2.4765 * alpha**3 + 1.0578 * alpha**4
                     - 0.1861 * alpha**5)
 
 
 def fv_nu_h1(width: float, height: float, nw: int, nh: int) -> float:
-    """Developed Nusselt number (H1: uniform axial flux, uniform wall temperature round the duct) on the FV grid."""
+    """Developed H1 Nusselt number for positive lengths and positive integer grid counts."""
+    width, height = positive("width", width), positive("height", height)
     a, area = fv_matrix(width, height, nw, nh)
-    u = np.linalg.solve(a, np.full(nw * nh, area))
+    u = np.linalg.solve(a, np.full(a.shape[0], area))
     theta = np.linalg.solve(a, area * u / u.mean())
     bulk = (u * theta).sum() / u.sum()
     dh = 2 * width * height / (width + height)
@@ -66,16 +76,18 @@ def fv_nu_h1(width: float, height: float, nw: int, nh: int) -> float:
 
 
 def fv_ratio(width: float, height: float, nw: int, nh: int) -> float:
-    """Mean velocity of -lap(u) = 1 on the FV grid over the exact mean (>1: pressure drop under-predicted)."""
+    """FV over exact mean velocity for positive lengths and positive integer grid counts."""
     a, area = fv_matrix(width, height, nw, nh)
-    u = np.linalg.solve(a, np.full(nw * nh, area))
+    u = np.linalg.solve(a, np.full(a.shape[0], area))
     return u.mean() / exact_mean(width, height)
 
 
 def exact_mean(width: float, height: float, terms: int = 200) -> float:
-    """Exact mean velocity of -lap(u) = 1 on a width x height rectangle (series)."""
+    """Mean velocity of -lap(u) = 1 for positive finite lengths and a positive integer term count."""
+    width, height = positive("width", width), positive("height", height)
+    positive("terms", terms)
     a, b = min(width, height) / 2, max(width, height) / 2
-    s = sum(math.tanh((2 * n + 1) * math.pi * b / (2 * a)) / (2 * n + 1) ** 5 for n in range(terms))
+    s = sum(math.tanh((2 * n + 1) * math.pi * b / (2 * a)) / (2 * n + 1) ** 5 for n in range(operator.index(terms)))
     return a**2 / 3 * (1 - 192 * a / (math.pi**5 * b) * s)
 
 
@@ -102,7 +114,7 @@ def main() -> None:
                               "nu_h1_fv": nu, "nu_h1_error_pct": 100 * (nu / out["nu_h1_polynomial"] - 1),
                               "fv_flow_over_exact": ratio, "developed_dp_error_pct": 100 * (1 / ratio - 1),
                               "expected_dp_pa": dp,
-                              "expected_error_against_shah_london_pct": 100 * (dp / ref["dp_with_entrance_pa"] - 1)}
+                              "expected_error_with_entrance_pct": 100 * (dp / ref["dp_with_entrance_pa"] - 1)}
     record = h.DOC / "results.json"
     if record.is_file():  # split each computed pressure drop into developed flow on its grid and entrance
         for name, run in json.loads(record.read_text(encoding="utf-8"))["grids"].items():

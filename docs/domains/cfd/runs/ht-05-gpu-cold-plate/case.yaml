@@ -33,5 +33,5 @@ relaxation: {p_rgh: 0.5, U: 0.6, h: 0.8}
 decomposition: [6, 1, 1]
 reference:
   r_junction_to_inlet_k_w: 0.07265   # resistance network of draft PR 4745 (Lee spreading, Hausen entrance, fin efficiency)
-  friction: Shah and London (1978), laminar rectangular duct, fully developed friction plus K(inf)
+  friction: Shah and London (1978) developed friction plus Steinke and Kandlikar (2005) K(inf)
 pass: {grid_uncertainty_resistance_pct: 2.0, pressure_drop_pct: 5.0, heat_balance_pct: 0.5}

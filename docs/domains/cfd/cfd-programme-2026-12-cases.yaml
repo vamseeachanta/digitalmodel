@@ -206,10 +206,10 @@ cases:
     assigned_machine: M3
     benchmark: Resistance network and Shah and London friction (draft PR 4745)
     pass_criterion: Grid uncertainty on junction-to-inlet resistance at most 2 %; pressure drop within 5 % of Shah
-      and London with entrance loss (it is -17 % on the coarse grid); heat balance within 0.5 %
+      and London friction plus Steinke and Kandlikar entrance loss (it is -17 % on the coarse grid); heat balance within 0.5 %
     status: 'run 31 Dec 2026, four grids: passed. Grid uncertainty on resistance 0.50 % on medium, fine and extra fine
-      (observed order 1.82, limit 2 %; 3.8 % with no order on the coarser three); pressure drop -2.1 % against Shah
-      and London on the extra-fine grid (limit 5 %); heat balance 0.001 %; resistance 0.01 % below the hand network;
+      (observed order 1.82, limit 2 %; 3.8 % with no order on the coarser three); pressure drop -2.1 % against the combined
+      channel reference on the extra-fine grid (limit 5 %); heat balance 0.001 %; resistance 0.01 % below the hand network;
       see runs/ht-05-gpu-cold-plate'
     first_ten_order: 5
   - id: HT-06
@@ -229,8 +229,9 @@ cases:
     benchmark: Own resolved model, after HT-03 and HT-05 pass
     pass_criterion: Porous model within 5 % of the resolved model on resistance and pressure drop at three flows
       (hours are for one); manifold flow split reported
-    status: 'run 22 Dec 2026: porous within 0.72 % of resolved on resistance at 1.0, 1.5 and 2.0 L/min (pass); pressure drop within 4.2 % of the fine grid, but resolved grid uncertainty 9 to 18 %, so not established; resolved reference not yet validated (HT-03 and HT-05 not yet passed); resolved fin-block pressure drop is low by a known
-      -4.4 % on the fine grid (8 cells across a channel); runs/ht-06-production-cold-plate'
+    status: 'run 22 Dec 2026: porous within 0.72 % of resolved on resistance at 1.0, 1.5 and 2.0 L/min (pass); pressure drop within 4.2 % of the fine grid, but resolved grid uncertainty 9 to 18 %, so not established; resolved reference not yet validated (HT-05 passed, HT-03 still outside limits).
+      Fine-grid developed channel friction error is -4.4 % on 8 x 20 cells. Applying it to total fin-block pressure
+      drop in developing flow is an estimate; runs/ht-06-production-cold-plate'
     first_ten_order: 6
     note: A vendor flow and resistance curve turns this into a validation; none is public in a usable form.
   - id: HT-07

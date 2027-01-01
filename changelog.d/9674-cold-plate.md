@@ -1,0 +1,1 @@
+- Correct the cold-plate pressure references, distinguish developed friction from total losses and protect HT-03 sensitivity reports from empty or invalid input.

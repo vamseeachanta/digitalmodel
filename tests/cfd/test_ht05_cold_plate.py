@@ -1,4 +1,4 @@
-"""HT-05 cold plate: the case is written from its YAML; the stored three-grid record agrees with it.
+"""HT-05 cold plate: the case is written from its YAML; the stored four-grid record agrees with it.
 
 No solver runs here.
 """
@@ -9,6 +9,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,7 +89,7 @@ def test_coarse_grid_deficit_is_the_stencil():
 
 
 def test_stored_record_matches_meshes_and_verdict():
-    """results.json holds the three grids meshed here, and its verdict follows its own numbers."""
+    """results.json holds the four grids meshed here, and its verdict follows its own numbers."""
     rec = json.loads((ht05.DOC / "results.json").read_text(encoding="utf-8"))
     assert {g: r["manifest"]["cells"] for g, r in rec["grids"].items()} == {g: MESHED[g] for g in rec["grids"]}
     unc = rec["grid_study"]["r_junction_to_inlet"]["uncertainty_pct"]
@@ -139,3 +140,61 @@ def test_stored_study_reproduces_from_the_grids():
     assert stored["uncertainty_pct"] == pytest.approx(again["uncertainty_pct"], rel=1e-3)
     assert stored["uncertainty_pct"] == pytest.approx(0.502, abs=0.001)  # limit 2 %
     assert all(rec["checks_on_fine_grid"].values())
+
+
+def test_duct_numeric_domains():
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "invalid", 0, -1):
+        for fn, args in ((cf.series_f_re, [0.2, 5]), (cf.nu_h1_polynomial, [0.2]),
+                         (cf.exact_mean, [1, 2, 5]), (cf.fv_matrix, [1, 2, 2, 3]),
+                         (cf.fv_ratio, [1, 2, 2, 3]), (cf.fv_nu_h1, [1, 2, 2, 3])):
+            for i in range(len(args)):
+                with pytest.raises((TypeError, ValueError)):
+                    fn(*args[:i], bad, *args[i + 1:])
+        with pytest.raises((TypeError, ValueError)):
+            ht05.study_grids({"fine": {"manifest": {"cells": bad}}})
+        for group, key in (("geometry_mm", "channel_width"), ("geometry_mm", "fin_height"),
+                           ("geometry_mm", "length"), ("geometry_mm", "channels"),
+                           ("water", "rho"), ("water", "mu")):
+            with pytest.raises((TypeError, ValueError)):
+                ht05.friction({**CFG, group: {**CFG[group], key: bad}})
+        with pytest.raises((TypeError, ValueError)):
+            ht05.friction({**CFG, "flow_l_min": bad})
+    for fn in (cf.series_f_re, cf.nu_h1_polynomial):
+        with pytest.raises(ValueError):
+            fn(1.1)
+    assert cf.series_f_re(1, np.int32(200)) == pytest.approx(14.22708, abs=1e-5)
+    assert cf.fv_ratio(1, 1, np.int32(1), np.int32(1)) == pytest.approx(0.125 / cf.exact_mean(1, 1))
+
+
+def test_split_at_validates_numeric_fields():
+    part = (0, 1, "channel", np.int32(9))
+    for bad in (np.nan, np.inf, True, np.bool_(False), np.ma.masked, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError)):
+            ht05.split_at([part], bad)
+        for i in (0, 1, 3):
+            with pytest.raises((TypeError, ValueError)):
+                ht05.split_at([(*part[:i], bad, *part[i + 1:])], 0.5)
+    assert ht05.split_at([part], 0.5) == [(0, 0.5, "channel", 5), (0.5, 1, "channel", 5)]
+    assert ht05.split_at([part], 1) == [part]
+    assert ht05.split_at([], 0) == []
+
+
+def test_combined_pressure_reference(capsys):
+    cf.main()
+    computed = json.loads(capsys.readouterr().out)
+    stored = json.loads((ht05.DOC / "closed_form.json").read_text())
+    for name, grid in computed["grids"].items():
+        expected = 100 * (grid["expected_dp_pa"] / computed["dp_with_entrance_pa"] - 1)
+        assert grid["expected_error_with_entrance_pct"] == pytest.approx(expected)
+        assert stored["grids"][name]["expected_error_with_entrance_pct"] == pytest.approx(expected)
+
+
+def test_plot_rejects_incomplete_record(tmp_path):
+    rec = json.loads((ht05.DOC / "results.json").read_text())
+    for run in rec["grids"].values():
+        run["resistance_parts_k_w"]["copper_base_and_fins"] = np.nan
+    with pytest.raises(ValueError, match="copper_base_and_fins"):
+        ht05.plot(CFG, rec, tmp_path)
+    assert not (tmp_path / "grid_study.png").exists()

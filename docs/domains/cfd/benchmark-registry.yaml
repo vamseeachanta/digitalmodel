@@ -139,7 +139,7 @@ entries:
     data_licence: not applicable
     quantities: [junction-to-inlet resistance, pressure drop]
     reference:
-      - {quantity: pressure drop, value: Shah and London with entrance loss, uncertainty: not stated in the record}
+      - {quantity: pressure drop, value: Shah and London friction plus Steinke and Kandlikar entrance loss, uncertainty: not stated in the record}
     pass_criterion: Grid uncertainty on resistance at most 2 %; pressure drop within 5 %; heat balance within 0.5 %
     status: passed
     last_run:
@@ -148,7 +148,7 @@ entries:
       mesh_cells: [240180, 809490, 2644065, 8053500]
       machine_class: C
       recorded: '2026-12-31'
-      result: grid uncertainty on resistance 0.50 % on the three finest grids (observed order 1.82; limit 2 %); pressure drop -2.1 % against Shah and London on the finest grid; heat balance 0.001 %; resistance 0.01 % below the hand network
+      result: grid uncertainty on resistance 0.50 % on the three finest grids (observed order 1.82; limit 2 %); pressure drop -2.1 % against the combined channel reference on the finest grid; heat balance 0.001 %; resistance 0.01 % below the hand network
       record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json
     evidence:
       - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [grid_study, r_junction_to_inlet, uncertainty_pct], max: 2.0}

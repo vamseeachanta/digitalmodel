@@ -11,7 +11,7 @@
 - **The solver is not the cause.** An unheated run gives the laminar friction of duct theory (Section 4). Heat balances to within 0.6 %.
 - **The paper's own model misses the same limits.** Its temperatures are within 4.4 % of this work and it, too, reads above the thermocouples. The 5 % limit is tighter than the source achieved.
 - **Pressure drop is the open question.** The computed channel alone, with no inlet or outlet loss, already reaches the measured total at Re 890. See Section 3.
-- **One change at a time (Section 3.1, 31 Dec 2026).** Twelve coarse-grid runs tested the set-up items one by one. No single item explains either miss. Channel width is the only item that moves the pressure drop by more than 10 points: a channel 5 % wider (243 µm) removes 11 to 12 % of the channel pressure drop. Together with a sharp-edged inlet loss, all three flows come within 10 % (5.5, 9.1 and 5.3 %). Neither the 5 % width nor the sharp-edged coefficient is documented in the paper, so this is not established. The temperature miss stays a miss: no item brings T2 at Re 890 and 1454 below +12 %, and the wider channel makes it about 2 points worse.
+- **One change at a time (Section 3.1, 31 Dec 2026).** Twelve coarse-grid runs tested the set-up items one by one. No single item explains either miss. Widening the channel from 231 to 243 µm was the only tested set-up change that reduced total pressure-drop error by more than 10 percentage points at all three flows. With both loss coefficients at 1, the reductions were 13.76, 13.43 and 12.49 points at Re 226, 890 and 1454 respectively. Channel pressure drop fell by 11 to 12 %. Together with a sharp-edged inlet loss, all three flows come within 10 % (5.5, 9.1 and 5.3 %). Neither the 5 % width nor the sharp-edged coefficient is documented in the paper, so this is not established. The temperature miss stays a miss: no item brings T2 at Re 890 and 1454 below +12 %, and the wider channel makes it about 2 points worse.
 - **Use.** Temperatures from this method are 1 to 14 % high on this benchmark. No correction is recommended until the pressure gap is explained, because both depend on the true channel size and flow.
 
 ## 1. Case
@@ -116,8 +116,8 @@ Table 5a. One-change runs, coarse grid. Channel Δp and rise columns are changes
 - **Inlet and outlet losses** cannot explain the gap at low flow. At Re 226 the computed channel alone is 10.9 % above the measured total.
 - **Property variation** is not the cause. Viscosity falling with temperature is already in the baseline. Without it the pressure drop doubles at Re 226, so leaving it out moves the result the wrong way.
 - **Developing flow** is in the model and matches theory. It is not a set-up error.
-- **Reading of the data.** The paper defines Re on the inlet velocity and the viscosity at the measured inlet temperature (its Eq. 2). Its flow range, 93.5 to 1136.4 ml/min for Re 139 to 1672, gives an inlet of 15.0 to 15.3 °C. Fig. 7a, although labelled T_th − T_in, lies a constant 17.0, 16.4 and 14.6 K above Fig. 6a, so Fig. 7a is read as the absolute temperature and the offsets as the inlet temperatures of those three tests. With 15 °C instead, the pressure gap grows at Re 226 and 890, so this reading does not explain it.
-- **Channel size** is the only lever of the right size for the pressure drop, at −11 to −12 % for +5 % width. It makes the temperatures worse, however, so it cannot explain both misses at once. The paper gives the width as 231 µm without a tolerance and the depth as 712 µm in the text and 713 µm in Table 1.
+- **Reading of the data.** The paper defines Re on the inlet velocity and the viscosity at the measured inlet temperature (its Eq. 2). Its flow range, 93.5 to 1136.4 ml/min for Re 139 to 1672, gives an inlet of 15.0 to 15.3 °C. The reduction assumes that Fig. 7a gives absolute temperatures despite its T_th − T_in label. The inferred offsets from Fig. 6a (17.0, 16.4 and 14.6 K) are assumed inlet temperatures in °C. With 15 °C instead, the pressure gap grows at Re 226 and 890, so this reading does not explain it.
+- **Channel size** reduces channel pressure drop by 11 to 12 % for about 5 % extra width. Other changes can increase the error substantially. At Re 226 the total pressure-drop error rises from +21.74 % to +35.17 % with a 15 °C inlet and to +129.23 % with constant properties. It makes the temperatures worse, however, so it cannot explain both misses at once. The paper gives the width as 231 µm without a tolerance and the depth as 712 µm in the text and 713 µm in Table 1.
 - **Verdict.** The pressure drop is a miss with a plausible but unproven cause: a channel some 5 % wider than drawn, plus an inlet loss coefficient nearer 0.5 than 1. The temperature rise is a miss without an identified cause in these five items; the paper's own model has the same miss.
 
 At Re 890 and 1454 this work is also above the paper's predicted pressure drop, by 6 and 19 %. The paper's grid had 22 × 43 nodes over the whole unit cell, too coarse for the inlet region; that is a likely cause but has not been tested.
@@ -169,7 +169,9 @@ python reduce.py <runs> results && python plot.py <runs> results
 
 The one-change runs (Section 3.1) are reproduced with `python make_case.py <runs>/sens_w243_re890 --re 890 --grid coarse --width-um 243 --run` (or `--t-in 15`, `--const-props`) and `python sensitivity.py <runs> results`.
 
-Run HT-05 with the same settings; its check is theory, which this method meets. For a second measured micro-channel case, choose one that reports channel dimensions with tolerances and plenum geometry.
+The reducer requires a finished coarse baseline and four finite thermocouple readings per included run. Missing or unfinished variants are skipped. A missing directory, no finished baseline or an invalid row leaves both reports intact.
+
+HT-05 has since passed its check against theory. For a second measured micro-channel case, choose one that reports channel dimensions with tolerances and plenum geometry.
 
 ## References
 

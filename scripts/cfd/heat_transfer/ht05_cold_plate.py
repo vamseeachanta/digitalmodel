@@ -1,8 +1,8 @@
 """HT-05: conjugate heat transfer in a 700 W GPU cold plate, grid study.
 
 Builds the case from ``docs/domains/cfd/runs/ht-05-gpu-cold-plate/case.yaml``,
-runs it with OpenFOAM v2606 and compares the pressure drop with Shah and
-London and the junction-to-inlet resistance with a hand-calculated network.
+runs it with OpenFOAM v2606 and compares the pressure drop with duct friction plus
+entrance loss and the junction-to-inlet resistance with a hand-calculated network.
 The model is half the plate; heat flows and forces below are for the half.
 
 With four grids the study uses the three finest, and the checks are made on the finest.
@@ -18,10 +18,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import operator
 from pathlib import Path
 
 import htlib as ht
 import yaml
+from digitalmodel.common.validate import finite, non_negative_values, positive
 
 DOC = ht.RUNS_DOC / "ht-05-gpu-cold-plate"
 SOLIDS = ("die", "tim", "copper")
@@ -34,17 +36,26 @@ def load() -> dict:
 
 
 def friction(cfg: dict) -> dict:
-    """Channel pressure drop: Shah and London f Re and K(inf) for a rectangular duct."""
+    """Shah and London f Re (Eq. 341) plus Steinke and Kandlikar K(inf).
+
+    Require positive finite dimensions, flow, density and viscosity and a positive
+    integer channel count. The short side defines the aspect ratio.
+    """
     g, w = cfg["geometry_mm"], cfg["water"]
-    a = g["channel_width"] / g["fin_height"]
-    area = g["channel_width"] * g["fin_height"] * MM**2
-    dh = 2 * area / ((g["channel_width"] + g["fin_height"]) * MM)
-    v = cfg["flow_l_min"] / 60000 / (g["channels"] * area)
-    re = w["rho"] * v * dh / w["mu"]
+    width, height = positive("channel_width", g["channel_width"]), positive("fin_height", g["fin_height"])
+    length = positive("length", g["length"])
+    positive("channels", g["channels"])
+    channels = operator.index(g["channels"])
+    rho, mu = positive("rho", w["rho"]), positive("mu", w["mu"])
+    a = min(width, height) / max(width, height)
+    area = width * height * MM**2
+    dh = 2 * area / ((width + height) * MM)
+    v = positive("flow_l_min", cfg["flow_l_min"]) / 60000 / (channels * area)
+    re = rho * v * dh / mu
     f_re = 24 * (1 - 1.3553 * a + 1.9467 * a**2 - 1.7012 * a**3 + 0.9564 * a**4 - 0.2537 * a**5)
     k_inf = 0.6796 + 1.2197 * a + 3.3089 * a**2 - 9.5921 * a**3 + 8.9089 * a**4 - 2.9959 * a**5
-    head = 0.5 * w["rho"] * v**2
-    developed = 4 * f_re / re * g["length"] * MM / dh * head
+    head = 0.5 * rho * v**2
+    developed = 4 * f_re / re * length * MM / dh * head
     return {"velocity_m_s": v, "reynolds": re, "dh_m": dh, "f_re": f_re, "k_inf": k_inf,
             "dp_developed_pa": developed, "dp_with_entrance_pa": developed + k_inf * head}
 
@@ -67,14 +78,21 @@ def strips(cfg: dict, n: dict) -> list[tuple[float, float, str, int]]:
 def split_at(parts: list[tuple[float, float, str, int]], edge: float) -> list[tuple[float, float, str, int]]:
     """Put a grid line on ``edge``: the strip it cuts becomes two, each rounded up to whole cells.
 
+    The edge and increasing strip endpoints must be finite, with a positive integer cell count.
     Where the edge already lies on a grid line (coarse and medium) the mesh is unchanged; on the fine
     grid the die edge cut a channel of 9 cells in the middle of a cell, which made the die 0.2 % too wide.
     """
+    edge = finite("edge", edge)
     out = []
     for y0, y1, kind, cells in parts:
+        y0, y1 = finite("y0", y0), finite("y1", y1)
+        if y1 <= y0:
+            raise ValueError("strip endpoints must increase")
+        positive("cells", cells)
+        cells = operator.index(cells)
         if y0 + 1e-9 < edge < y1 - 1e-9:
             share = (edge - y0) / (y1 - y0) * cells
-            out += [(y0, edge, kind, math.ceil(share - 1e-6)), (edge, y1, kind, math.ceil(cells - share - 1e-6))]
+            out += [(y0, edge, kind, max(1, math.ceil(share - 1e-6))), (edge, y1, kind, max(1, math.ceil(cells - share - 1e-6)))]
         else:
             out.append((y0, y1, kind, cells))
     return out
@@ -340,8 +358,13 @@ def reduce_case(case: Path, cfg: dict) -> dict:
 
 
 def study_grids(runs: dict) -> list[str]:
-    """The three finest finished grids, coarsest first."""
-    return sorted(runs, key=lambda g: runs[g]["manifest"]["cells"])[-3:]
+    """Select up to three finest grids by positive integer cell count, coarsest first."""
+    counts = {}
+    for name, run in runs.items():
+        cells = run["manifest"]["cells"]
+        positive("cells", cells)
+        counts[name] = operator.index(cells)
+    return sorted(runs, key=counts.__getitem__)[-3:]
 
 
 def reduce(root: Path, dest: Path = DOC) -> None:
@@ -372,26 +395,36 @@ def reduce(root: Path, dest: Path = DOC) -> None:
 
 
 def plot(cfg: dict, out: dict, dest: Path = DOC) -> None:
+    """Plot a nonempty set of grids with positive counts and references and finite nonnegative results."""
+    runs = out["grids"]
+    if not runs:
+        raise ValueError("no HT-05 grids to plot")
+    names, spots = list(runs), range(len(runs))
+    study_grids(runs)  # validate cell counts for all tick labels
+    theory = positive("dp_with_entrance_pa", out["theory"]["dp_with_entrance_pa"])
+    network = positive("r_junction_to_inlet_k_w", cfg["reference"]["r_junction_to_inlet_k_w"])
+    pressures = non_negative_values("pressure_drop_pa", [r["pressure_drop_pa"] for r in runs.values()])
+    labels = {"die": "Die", "interface_layer": "Interface layer", "copper_base_and_fins": "Copper base and fins",
+              "wetted_wall_to_inlet": "Wetted wall to inlet water"}
+    parts = {key: non_negative_values(key, [r["resistance_parts_k_w"][key] for r in runs.values()])
+             for key in labels}
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    runs = out["grids"]
-    names, spots = list(runs), range(len(runs))
     fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    left.plot(spots, [r["pressure_drop_pa"] for r in runs.values()], "o-", color=ht.SERIES[0], label="CFD")
-    left.axhline(out["theory"]["dp_with_entrance_pa"], color=ht.TEXT, ls="--", lw=1.2, label="Shah and London")
+    left.plot(spots, pressures, "o-", color=ht.SERIES[0], label="CFD")
+    left.axhline(theory, color=ht.TEXT, ls="--", lw=1.2, label="Duct friction + entrance loss")
     left.set_ylabel("Channel pressure drop (Pa)")
     left.set_ylim(0, None)
     left.legend(frameon=False, loc="lower right")
-    labels = {"die": "Die", "interface_layer": "Interface layer", "copper_base_and_fins": "Copper base and fins",
-              "wetted_wall_to_inlet": "Wetted wall to inlet water"}
     floor = [0.0] * len(names)
     for color, (key, label) in zip(ht.SERIES, labels.items()):
-        part = [r["resistance_parts_k_w"][key] for r in runs.values()]
+        part = parts[key]
         right.bar(spots, part, 0.55, floor, color=color, label=label, edgecolor="white")
         floor = [a + b for a, b in zip(floor, part)]
-    right.axhline(cfg["reference"]["r_junction_to_inlet_k_w"], color=ht.TEXT, ls="--", lw=1.2, label="Hand network, total")
+    right.axhline(network, color=ht.TEXT, ls="--", lw=1.2, label="Hand network, total")
     right.set_ylabel("Resistance, junction to inlet (K/W)")
     right.set_ylim(0, 0.12)
     right.legend(frameon=False, fontsize=8, loc="upper left", ncols=2)

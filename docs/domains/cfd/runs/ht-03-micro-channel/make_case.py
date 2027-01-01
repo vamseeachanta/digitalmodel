@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import operator
 import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "src"))
+from digitalmodel.common.validate import in_range, positive  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import ofcase as of  # noqa: E402
@@ -36,11 +40,13 @@ D_H = 4 * (2 * W_CH * H_CH) / (2 * (2 * W_CH + H_CH))
 FLOWS = {226: 17.0, 890: 16.4, 1454: 14.6}
 Q_EFF = 100e4
 PITCH = 2 * (W_RIB + W_CH)
+_DEFAULT_INLET = object()
 
 
 def set_channel_width(width):
-    """Channel width in metres at the paper's pitch: the slot saw cuts wider, the rib gets thinner."""
+    """Set a finite channel width in metres strictly between zero and the pitch."""
     global W_CH, W_RIB, D_H
+    width = in_range("width", width, 0, PITCH, low_inclusive=False, high_inclusive=False)
     W_CH, W_RIB = width / 2, PITCH / 2 - width / 2
     D_H = 4 * (2 * W_CH * H_CH) / (2 * (2 * W_CH + H_CH))
 
@@ -103,12 +109,22 @@ def solid(kappa, rho, cp):
                         "thermodynamics": {"Hf": 0, "Cp": cp}, "equationOfState": {"rho": rho}}}
 
 
-def write(case, re, grid, end=None, np_=5, unheated=False, t_in_c=None, const_props=False):
-    """Write one case. ``t_in_c`` overrides the inlet temperature (the flow follows from Re at that
-    temperature, as the paper defines Re); ``const_props`` fixes viscosity and conductivity at the inlet."""
+def write(case, re, grid, end=600, np_=5, unheated=False, t_in_c=_DEFAULT_INLET, const_props=False):
+    """Write a case for a listed Re and grid, positive integer steps and ranks, and boolean switches.
+
+    The default inlet follows FLOWS. An override in °C must lie in the property fit (283–375 K).
+    """
     case = Path(case)
-    end = end or {"coarse": 600, "medium": 600, "fine": 600}[grid]
-    t_in_c = FLOWS[re] if t_in_c is None else t_in_c
+    for name, count in (("Re", re), ("end", end), ("np", np_)):
+        positive(name, count)
+    re, end, np_ = map(operator.index, (re, end, np_))
+    if re not in FLOWS or grid not in GRIDS:
+        raise ValueError("unknown HT-03 flow or grid")
+    if not isinstance(unheated, bool) or not isinstance(const_props, bool):
+        raise TypeError("unheated and const_props must be boolean switches")
+    if t_in_c is _DEFAULT_INLET:
+        t_in_c = FLOWS[re]
+    t_in_c = in_range("t_in_c", t_in_c, 283 - 273.15, 375 - 273.15)
     t_in = t_in_c + 273.15
     u_in = re * mu(t_in) / (RHO * D_H)
     power = 0.0 if unheated else Q_EFF * AREA_TOP
@@ -239,14 +255,14 @@ def main():
     ap.add_argument("--grid", choices=GRIDS, required=True)
     ap.add_argument("--start-from", type=Path, help="finished coarser case whose fields start this run")
     ap.add_argument("--unheated", action="store_true", help="no heat: friction check against laminar duct theory")
-    ap.add_argument("--end", type=int)
+    ap.add_argument("--end", type=int, default=600)
     ap.add_argument("--np", type=int, default=5)
     ap.add_argument("--run", action="store_true")
-    ap.add_argument("--t-in", type=float, help="inlet temperature, deg C (default: the value in FLOWS)")
+    ap.add_argument("--t-in", type=float, default=_DEFAULT_INLET, help="inlet temperature, deg C (default: the value in FLOWS)")
     ap.add_argument("--width-um", type=float, help="channel width at the paper's pitch (default 231)")
     ap.add_argument("--const-props", action="store_true", help="viscosity and conductivity fixed at the inlet")
     a = ap.parse_args()
-    if a.width_um:
+    if a.width_um is not None:
         set_channel_width(a.width_um * 1e-6)
     print(write(a.case, a.re, a.grid, a.end, a.np, a.unheated, a.t_in, a.const_props))
     if a.run:
