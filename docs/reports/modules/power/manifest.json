@@ -1,21 +1,21 @@
 {
   "artifacts": {
-    "README.md": "4467889d2d2599657456ba6ae7e17bd71cd0150801bb3116dcf6f0e15ae834c2",
-    "changes.json": "72bb15175c04100126b6d47fe0d5445ee0dba02fb44a28dabaf2d849254cb2d8",
-    "index.html": "ce6954a15d0ac90e729d84fc2d08ae0d6cfcbc57c4c07f2a03fa3f0c6a692a12",
-    "results.json": "0784d5d417a97cedbecbef618121234b626238f746b831f993556fcd8759a0ea"
+    "README.md": "9a56e3784d444db5590874d976489442526aa0bb151e3a98881d139fed92b742",
+    "changes.json": "efba0ec047e24a94ec28d260de069ef83f4ff134149ed003de6df72d063c6c8b",
+    "index.html": "d13494947f36e015fbc813178b04f2174ac23122436993c9811cdd586705be93",
+    "results.json": "25cd74788a4d762259f350d0a749d87e524d2015e0df0a29e7d5241a78549810"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "c0c20be7d5e5c78c9fa7c8ca7b1a22a1e8dcf08dad9f99c685947a9deddd7404",
+    "scripts/reports/build_power_module_report.py": "864e95cb102e4056d71a863bce273b54b490f31db20bf33758ba99d41e53e594",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
     "src/digitalmodel/power/datacenter/campus_economics.py": "738ffd0e85a8d85f6b69cf96da509fcc8c547e4978038c299e261de4f5748487",
-    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "a311360e244c8f8d364b17ea9fb70c6071dc36890b42d5bb4d0ab83f7f4d8245",
+    "src/digitalmodel/power/datacenter/critical_power_capacity.py": "31a8b16e4d313e84151d17d323676907d97330e082eee4ba36516533b6aba8a4",
     "src/digitalmodel/power/datacenter/topology.py": "63a943ef86ef247f2806a5fb78343b7aa2244aa8199b2b4fb98b097e43721e61",
     "src/digitalmodel/power/datacenter/validator.py": "e28ee57121748cf8ed32005bd53e2a06b40b03cd8bbbea9d554dfe4a29107e8a",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
@@ -49,6 +49,6 @@
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
     "tests/power/protocols/test_goose_binding_inputs_7106.py": "d3c2898fea799cf0b067cc14a84f2606832b8ec7ff4788bb718e09acf2381185",
     "tests/power/protocols/test_iec61850_goose.py": "abdb54e20d1142c2742f482cdf4f0581507a13dd4f3f03dbfab72c74aac5cc93",
-    "tests/reporting/test_power_module_report.py": "34d7067a3a0b8195336619e69b83fb196d5543fb4c1596f9ac25f6f1b368a7dc"
+    "tests/reporting/test_power_module_report.py": "119585b259a7470840a3121a2d85657103a4b6796ceae023196a4e46f415d988"
   }
 }

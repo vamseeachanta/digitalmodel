@@ -129,7 +129,7 @@ CHANGES = [{
         "design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), "
         "modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity "
         "17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t "
-        "0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change."
+        "0.82 and MAOP 5 MPa both B31G verdicts are withheld (limit 0.80). No defect found; no code change."
     ),
 }, {
     "revision": "L", "date": "2026-12-28",
@@ -167,7 +167,10 @@ CHANGES = [{
         "R60 design factor from 50 t as assumed. The lift calculations are unchanged."
     ),
 }, {
-    "revision": "Q", "date": "2026-12-30",
+    "revision": "Q", "date": "2026-12-31",
+    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
+}, {
+    "revision": "R", "date": "2026-12-30",
     "change": (
         "The Morison comparison uses steady Cd for U > 0.4 u_m (assumed option). "
         "It interpolates wake factors between smooth and rough surfaces, rejects conflicting "
@@ -1245,7 +1248,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
 <li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002, BS 6349-4 and Ueda velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
-<li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. It withholds a B31G verdict past d/t 0.80. This revision found no defect in it [S].</li>
+<li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. Above d/t 0.80, B31G withholds numerical passes and retains failures. This revision found no defect in it [S].</li>
 <li>The mooring_line_fatigue adapter refuses an unknown component, a non-positive (or boolean, NaN or infinite) diameter, tension range, cycle rate or life, a mean load ratio outside [0, 1) and a d<sub>F</sub> outside [0, 1]. It applies one constant-amplitude block. This revision found no defect in it [S].</li>
 <li>NOT_EVALUATED: independent verification of NORSOK M-001 Rev. 4 (2004) 4.3.4 and DNV-OS-J101 (2007) Sec. 11 B200. The clause status in the splash results records the register's earlier check.</li>
 <li>NOT_EVALUATED: the API RP 2SK (2005) Table 3 constants, the ORQ breaking strength of API Spec 2F and the DNV-OS-E301 (2008/2009) Table F1 constants and F402 factor against the printed editions (held by <code>mooring_fatigue.curves</code> and the adapter; the editions were not reopened), the DNVGL-OS-E301 (2018) fatigue safety factor (not public), wire rope and connecting-link rows, fibre ropes, out-of-plane bending and variable-amplitude spectra.</li>

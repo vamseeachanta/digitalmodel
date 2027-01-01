@@ -23,5 +23,10 @@
     "change": "Reviewed revision rebound from the pre-squash branch commit 8d7cb738, which is not a commit of main, to its squash commit ba85b4dd on main (#9588). All 17 bound sources have the same bytes at both commits; no computed value changed.",
     "date": "2026-12-30",
     "revision": "E"
+  },
+  {
+    "change": "Correct the knowledge pack's mesh loader description and the checks cited for damping, lid elevation and table headings. Computed results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "F"
   }
 ]

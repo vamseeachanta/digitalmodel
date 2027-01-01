@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Review the corroded_pipe adapter and work it by hand on a 508 x 12.7 mm pipe with one defect 5.08 mm deep (d/t 0.4) and 254 mm long (z = 10), SMYS 358.5 MPa, SMTS 455 MPa, design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity 17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t 0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change.",
+    "change": "Review the corroded_pipe adapter and work it by hand on a 508 x 12.7 mm pipe with one defect 5.08 mm deep (d/t 0.4) and 254 mm long (z = 10), SMYS 358.5 MPa, SMTS 455 MPa, design factor 0.72, modified B31G chosen: original B31G 11.427 MPa (failure 15.870, M 3), modified 11.661 MPa (failure 16.197, M 2.634), DNV-RP-F101 Part B 11.305 MPa (capacity 17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t 0.82 and MAOP 5 MPa both B31G verdicts are withheld (limit 0.80). No defect found; no code change.",
     "date": "2026-12-28",
     "revision": "K"
   },
@@ -80,8 +80,13 @@
     "revision": "P"
   },
   {
+    "change": "Correct the B31G depth screen in section 8. The pressure results are unchanged.",
+    "date": "2026-12-31",
+    "revision": "Q"
+  },
+  {
     "change": "The Morison comparison uses steady Cd for U > 0.4 u_m (assumed option). It interpolates wake factors between smooth and rough surfaces, rejects conflicting surface labels at both endpoints and limits supplied psi to (0, 2]. The number of depth points per panel grows with the square root of kd above a minimum of 64. The worked case retains its peak shears.",
     "date": "2026-12-30",
-    "revision": "Q"
+    "revision": "R"
   }
 ]

@@ -150,8 +150,13 @@
     "revision": "AD"
   },
   {
-    "change": "The manifest records the bound digests at the reviewed revision under reviewed_sources and lists the files that differ under changed_since_review: floater_screen.py, whose ring_main_mesh changes outside this report's scope, and this report's test. No reported value changes.",
+    "change": "H18 gives 3 E D δ in N rather than N/m, groups the required-leg quotient as √[4.725864 × 10⁹ / (205 × 10⁶)] and labels the growth row with its temperature rise ΔT = 130 °C. No reported value changes.",
     "date": "2026-12-31",
     "revision": "AE"
+  },
+  {
+    "change": "The manifest records the bound digests at the reviewed revision under reviewed_sources and lists the files that differ under changed_since_review: floater_screen.py, whose ring_main_mesh changes outside this report's scope, and this report's test. No reported value changes.",
+    "date": "2026-12-31",
+    "revision": "AF"
   }
 ]
