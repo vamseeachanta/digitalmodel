@@ -28,9 +28,13 @@ defines the binary symmetry indices and the stored half or quarter surface:
 A mismatch names both flags and the declared symmetry. Malformed flags refuse.
 Every GDF declaration, including `symmetry: none`, requires a readable mesh at
 generation time. Path-only generation with a missing GDF is unsupported; stage
-the mesh before generating either single or modular inputs. Missing or invalid
-GDFs refuse before native inputs are written. This requirement verifies stored
-symmetry and does not establish buoyancy qualification. Matrix and roundtrip
+the mesh before generating either single or modular inputs. Both readers check finite
+ULEN above 10⁻⁵ (WAMIT v7.4 §6.1), finite positive GRAV, panel count, finite
+coordinates and vertex repetition. A triangle may repeat one adjacent vertex
+pair, including the last and first vertices. These checks and stored symmetry
+alone establish neither panel quality nor buoyancy. For DF2 each body needs
+three finite position and attitude components. With copying disabled, the
+OrcaWave runner evaluates DF2 on the mesh beside the runnable deck. Matrix and roundtrip
 controls stage synthetic GDFs without claiming a qualified hydrodynamic model.
 The AQWA mesh reader requires the `.gdf` suffix. An existing declared GDF with
 a different or missing suffix is refused with its filename and the suffix
