@@ -26,6 +26,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
 from digitalmodel.common.validate import finite_values, positive
@@ -60,23 +61,67 @@ def _v(node: dict) -> Any:
     return node["value"]
 
 
-def _radiation_rows(hydro: dict, *, require_screened: bool = False) -> list:
-    """Radiation rows by period: the screened full matrices or the reduced table.
+# Positive periods retained by extract_iea15_generator_data.read_wamit1 at
+# e4993d6. Pin the sequence independently of the supplied table and its labels.
+_IEA15_PERIODS_S = (
+    2.371015, 2.416611, 2.463995, 2.513275, 2.564567, 2.617995, 2.673697,
+    2.855994, 2.922413, 2.991994, 3.06497, 3.141594, 3.222148, 3.306941,
+    3.396318, 3.49066, 3.590393, 3.695993, 3.807992, 3.926992, 4.053669,
+    4.188791, 4.333232, 4.48799, 4.654212, 4.83322, 5.026549, 5.235988,
+    5.46364, 5.711987, 5.983986, 6.283185, 6.613878, 6.981316, 7.391982,
+    7.853981, 8.37758, 8.975978, 9.666438, 10.47197, 11.42397, 12.56637,
+    13.96263,
+)
 
-    The screened table is required when ``require_screened`` is set (the IEA
-    15 MW design sets it, so it does not depend on the data's labels), when the
-    reduced table is labelled a diagnostic subset, or when the data carries a
-    screened table at all. Otherwise the reduced, axisymmetric table is used.
+
+def _radiation_rows(hydro: dict, *, require_screened: bool = False) -> list:
+    """Read positive periods and finite real coefficients from a hydrodynamics mapping.
+
+    A boolean flag selects the pinned IEA table even without coverage metadata.
+    Screened rows require reciprocal 6x6 matrices and passive mirrored damping.
+    Other designs supply eleven real values per reduced row, including the period.
     """
+    if not isinstance(require_screened, bool):
+        raise TypeError("require_screened must be a boolean")
     table = hydro["radiation_by_period_nondimensional"]
-    if (require_screened or table.get("coverage") == "diagnostic subset"
-            or "screened_radiation_nondimensional" in hydro):
-        screened = (hydro.get("screened_radiation_nondimensional") or {}).get("value")
-        if not isinstance(screened, list) or not screened or any(
-                not isinstance(row, list) or len(row) != 3 for row in screened):
-            raise ValueError("IEA 15 MW radiation requires screened source matrices")
-        return screened
-    return table["value"]
+    if (not require_screened and table.get("coverage") != "diagnostic subset"
+            and "screened_radiation_nondimensional" not in hydro):
+        rows = table["value"]
+        for row in rows:
+            if finite_values("reduced radiation row", row).shape != (11,):
+                raise ValueError("reduced radiation rows require 11 values")
+            positive("radiation period", row[0])
+        return rows
+
+    screened = hydro.get("screened_radiation_nondimensional")
+    rows = screened.get("value") if isinstance(screened, dict) else None
+    if not isinstance(rows, list) or any(not isinstance(row, list) or len(row) != 3 for row in rows):
+        raise ValueError("IEA 15 MW radiation requires screened source matrices")
+    periods = tuple(positive("radiation period", row[0]) for row in rows)
+    if periods != _IEA15_PERIODS_S:
+        raise ValueError("screened radiation periods must match the pinned IEA 15 MW sequence")
+
+    # Repeat the extractor's dimensional checks at the reference density.
+    # Both directions matter for reciprocity. OrcaFlex mirrors the upper
+    # triangle, so passivity must be checked on that symmetric matrix.
+    for period, (_, mass, damping) in zip(periods, rows):
+        for label, matrix, factor in (("added mass", mass, 1.025),
+                                      ("damping", damping, 1.025 * math.tau / period)):
+            name = f"radiation {label} at {period:g} s"
+            values = finite_values(name, matrix)
+            if values.shape != (6, 6):
+                raise ValueError(f"{name} must be 6x6, got shape {values.shape}")
+            dimensional = values * factor
+            if not np.isfinite(dimensional).all():
+                raise ValueError(f"{name} overflows at the reference density")
+            scale = np.sqrt(np.abs(dimensional.diagonal()))
+            if np.any(np.abs(dimensional - dimensional.T) > 0.01 * np.outer(scale, scale) + 1e-9):
+                raise ValueError(f"{name} fails reciprocity")
+            if label == "damping":
+                eigenvalues = np.linalg.eigvalsh(dimensional, UPLO="U")
+                if not np.isfinite(eigenvalues).all() or eigenvalues[0] < 0:
+                    raise ValueError(f"{name} fails passivity")
+    return rows
 
 
 def _expand(row: list) -> tuple[list[list[float]], list[list[float]]]:
@@ -106,27 +151,28 @@ def _dimensional(matrix: list[list[float]], rho: float, factor: float = 1.0) -> 
 def radiation_entries(data: dict, rho: float, *, require_screened: bool = False) -> list[dict]:
     """Dimensional radiation entries, infinite frequency first.
 
-    Accepted domain: each period is a finite real number > 0 and each added-mass
-    and damping matrix is 6x6 of finite real numbers (``digitalmodel.common.validate``
-    ``positive`` and ``finite_values``). Booleans, None, NaN, complex, datetime,
-    timedelta and text are refused.
+    The generator data mapping must supply a unit WAMIT length scale, finite
+    6x6 infinite-frequency added mass and valid radiation rows. Density in
+    te/m³ and periods in seconds must be finite positive reals. The boolean
+    require_screened flag enforces the IEA period and matrix checks.
     """
     hydro = data["hydrodynamics"]
-    if _v(hydro["wamit_length_scale"]) != 1.0:
+    rho = positive("water_density", rho)
+    if positive("WAMIT length scale", _v(hydro["wamit_length_scale"])) != 1.0:
         raise ValueError("conversion assumes WAMITULEN = 1 m")
+    infinite = finite_values("infinite-frequency added mass",
+                             _v(hydro["added_mass_infinite_frequency_nondimensional"]))
+    if infinite.shape != (6, 6):
+        raise ValueError("infinite-frequency added mass must be 6x6")
     entries = [{
         "period": 0.0,
-        "added_mass": _dimensional(_v(hydro["added_mass_infinite_frequency_nondimensional"]), rho),
+        "added_mass": _dimensional(infinite.tolist(), rho),
         "damping": [[0.0] * 6 for _ in range(6)],
     }]
     for row in _radiation_rows(hydro, require_screened=require_screened):
         period = positive("radiation period", row[0])
         omega = 2.0 * math.pi / period
         a, b = _expand(row)
-        for label, matrix in (("added mass", a), ("damping", b)):
-            values = finite_values(f"radiation {label} at {period:g} s", matrix)
-            if values.shape != (6, 6):
-                raise ValueError(f"radiation {label} at {period:g} s must be 6x6, got shape {values.shape}")
         entries.append({"period": period,
                         "added_mass": _dimensional(a, rho),
                         "damping": _dimensional(b, rho, omega)})

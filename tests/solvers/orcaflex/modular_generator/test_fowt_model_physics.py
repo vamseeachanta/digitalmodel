@@ -10,6 +10,7 @@ import copy
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -18,6 +19,7 @@ from digitalmodel.floating_wind.iea15_orcaflex_spec import (
     build_spec,
     hull_length,
     load_sources,
+    radiation_entries,
     thrust_at,
 )
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
@@ -294,13 +296,75 @@ def test_iea15_refuses_invalid_radiation_periods(sources, period):
         build_spec(basis, data)
 
 
-def test_iea15_accepts_numpy_integer_period(sources):
-    import numpy as np
-
+@pytest.mark.parametrize("edit", ["missing", "duplicate", "substitute", "extra", "swap"])
+def test_iea15_requires_pinned_radiation_periods(sources, edit):
     basis, data = copy.deepcopy(sources)
-    data["hydrodynamics"]["screened_radiation_nondimensional"]["value"][0][0] = np.int32(3)
-    periods = [e["period"] for e in build_spec(basis, data)["fowt"]["hull"]["radiation"]]
-    assert 3.0 in periods
+    rows = data["hydrodynamics"]["screened_radiation_nondimensional"]["value"]
+    if edit == "missing":
+        rows.pop()
+    elif edit == "duplicate":
+        rows[1] = rows[0]
+    elif edit == "substitute":
+        rows[10][0] = np.int32(3)
+    elif edit == "extra":
+        rows.append(rows[-1])
+    else:
+        rows[1], rows[2] = rows[2], rows[1]
+    with pytest.raises(ValueError, match="screened.*period"):
+        build_spec(basis, data)
+
+
+def test_reduced_radiation_accepts_numpy_integer_period(sources):
+    _, data = copy.deepcopy(sources)
+    hydro = data["hydrodynamics"]
+    del hydro["screened_radiation_nondimensional"]
+    reduced = hydro["radiation_by_period_nondimensional"]
+    reduced.pop("coverage")
+    reduced["value"] = [[np.int32(3), *reduced["value"][0][1:]]]
+    assert radiation_entries(data, np.int32(1))[1]["period"] == 3.0
+
+
+@pytest.mark.parametrize("edit", ["yaw", "coupling", "lower"])
+def test_iea15_rechecks_screened_matrices(sources, edit):
+    basis, data = copy.deepcopy(sources)
+    rows = data["hydrodynamics"]["screened_radiation_nondimensional"]["value"]
+    if edit == "yaw":
+        rows[0][2][5][5] *= -1
+    elif edit == "coupling":
+        # Positive diagonal, symmetric off-diagonal, negative principal minor.
+        b = rows[-1][2]
+        b[0][1] = b[1][0] = 2 * math.sqrt(b[0][0] * b[1][1])
+    else:
+        rows[10][1][4][0] *= -1
+    with pytest.raises(ValueError, match="passiv|reciprocity"):
+        build_spec(basis, data)
+
+
+@pytest.mark.parametrize("field", ["rho", "scale", "infinite", "damping"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2000-01-01"), 1 + 0j, "bad",
+])
+def test_radiation_rejects_non_numeric_inputs(sources, field, bad):
+    _, data = copy.deepcopy(sources)
+    hydro = data["hydrodynamics"]
+    if field == "scale":
+        hydro["wamit_length_scale"]["value"] = bad
+    elif field == "infinite":
+        hydro["added_mass_infinite_frequency_nondimensional"]["value"][3][2] = bad
+    elif field == "damping":
+        hydro["screened_radiation_nondimensional"]["value"][-1][2][3][2] = bad
+    with pytest.raises((TypeError, ValueError)):
+        radiation_entries(data, bad if field == "rho" else 1.025)
+
+
+def test_radiation_rejects_missing_column(sources):
+    basis, data = copy.deepcopy(sources)
+    matrix = data["hydrodynamics"]["added_mass_infinite_frequency_nondimensional"]["value"]
+    for row in matrix:
+        row.pop()
+    with pytest.raises(ValueError, match="6x6"):
+        build_spec(basis, data)
 
 
 @pytest.mark.parametrize("cell", [float("nan"), None, True, "1.0"])
