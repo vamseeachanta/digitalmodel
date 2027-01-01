@@ -35,6 +35,7 @@ from typing import Optional
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction import (
     DiffractionResults,
     AddedMassSet,
@@ -192,6 +193,13 @@ class CausalityChecker(ValidatorInterface):
                 "Causality not evaluated: added-mass and damping frequency "
                 "grids do not match"
             )
+            return report
+        # A short grid warrants a warning only if its coefficients are usable.
+        try:
+            for sample in am_matrices + dp_matrices:
+                finite_values("coefficients", sample.matrix)
+        except ValueError as exc:
+            report.add_error(f"Causality not evaluated: {exc}")
             return report
         if len(am_freqs) < MIN_KK_FREQUENCIES:
             report.add_warning(

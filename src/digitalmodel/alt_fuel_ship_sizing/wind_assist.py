@@ -31,6 +31,7 @@ scales with dynamic pressure), reaching zero in a calm.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from math import fsum, isfinite
 from numbers import Real
@@ -65,8 +66,14 @@ class ThrustMatrix:
     tws_mps: tuple[float, ...]
     twa_deg: tuple[float, ...]
     thrust_kn: tuple[tuple[float, ...], ...]  # [i_tws][j_twa]
+    ship_speed_mps: float | None = None  # set for matrices derived from a sail polar
 
     def __post_init__(self) -> None:
+        if self.ship_speed_mps is not None:
+            speed = _finite("ship_speed_mps", self.ship_speed_mps)
+            if speed < 0:
+                raise ValueError("ship_speed_mps must be non-negative")
+            object.__setattr__(self, "ship_speed_mps", speed)
         # Copy even direct list inputs so later edits cannot invalidate the grid.
         object.__setattr__(self, "tws_mps", _vector("tws_mps", self.tws_mps))
         object.__setattr__(self, "twa_deg", _vector("twa_deg", self.twa_deg))
@@ -224,6 +231,12 @@ def wind_assist_saving(
         )
 
     speed_mps = ship_speed_kn * KNOT_MPS
+    if matrix.ship_speed_mps is not None:
+        # One ulp covers multiplying by 1852 before dividing by 3600.
+        exact = abs(matrix.ship_speed_mps - speed_mps) <= math.ulp(speed_mps)
+        rounded = matrix.ship_speed_mps == round(speed_mps, 3)
+        if matrix.ship_speed_mps == 0 or not (exact or rounded):
+            raise ValueError("sail thrust matrix was generated for a different ship speed")
     bins: list[WindAssistBinResult] = []
     divisor = max(1.0, total_probability)
     for item in wind_rose:

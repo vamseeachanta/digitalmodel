@@ -163,7 +163,7 @@ def test_related_quantity_cannot_replace_governing_load():
 
 def test_statistics_align_by_time_when_samples_are_missing():
     pressure = rows([120, 5], column="pressure")
-    pressure.StartTime = [T1, "2020-01-01 02:00:00"]
+    pressure.StartTime = pressure.EndTime = [T1, "2020-01-01 02:00:00"]
     data = pd.concat([rows([10, 20]), pressure])
     result = make_db().format_table_statistics_df(data, dict(PLOT_CFG, y=["load", "pressure"]))
     # Only 01:00 has both measurements.
@@ -237,3 +237,92 @@ def test_parsed_bounds_clear_the_whole_fractional_second():
     # Readings at 00:15 and 01:45 fall in the 00:00 and 01:00 hourly bins.
     assert [(s.hour, e.hour) for s, e in windows] == [(0, 1), (1, 2)]
     assert all(s.nanosecond == 0 for s, _ in windows)
+
+
+PRESSURE = dict(EVENT_CFG, table_name="T", column_name="pressure")
+BOTH = dict(PLOT_CFG, y=["load", "pressure"])
+
+
+def test_peak_uses_the_same_repeat_even_after_ranking():
+    # In acquisition order the two (load, pressure) pairs are (10, 5), (100, 120).
+    data = pd.concat([rows([10, 100]), rows([5, 120], column="pressure")])
+    data["StartTime"] = T0
+    data["EndTime"] = T1
+    assert _rank(data, related=[PRESSURE]).pressure_maximum.tolist() == [120]
+    # A missing second measurement cannot be filled from the first run.
+    result = _rank(data.iloc[:-1], related=[PRESSURE])
+    assert pd.isna(result.pressure_maximum.iloc[0])
+    assert result.attrs["unknown_statistics"][0]["column"] == "pressure_maximum"
+
+
+@pytest.mark.parametrize("boundary", ["end", "tick"])
+def test_peak_and_plot_use_the_exact_measurement_window(boundary):
+    # Only the last pressure covers the load's interval, so (100, 120) governs.
+    data = pd.concat([rows([100]), rows([5, 120], column="pressure")])
+    data["StartTime"] = T0
+    data["EndTime"] = T1
+    if boundary == "end":
+        data["EndTime"] = [T1, "2020-01-01 00:30:00", T1]
+    else:
+        # SQL datetime2(7) ticks differ by 100 ns.
+        data["StartTime"] = [T0 + ".0000002", T0 + ".0000001", T0 + ".0000002"]
+    result = _rank(data, related=[PRESSURE])
+    assert result.pressure_maximum.tolist() == [120]
+    plot_df = make_db().format_table_statistics_df(data, BOTH)
+    assert plot_df.dropna()[["load", "pressure"]].values.tolist() == [[100, 120]]
+
+
+def test_reversed_measurement_interval_cannot_supply_a_peak():
+    data = rows([100])
+    data["StartTime"] = T1  # 00:00 - 01:00 = -1 hour
+    with pytest.raises(ValueError, match="EndTime"):
+        _rank(data)
+    with pytest.raises(ValueError, match="EndTime"):
+        make_db().format_table_statistics_df(data, PLOT_CFG)
+
+
+@pytest.mark.parametrize("dtype", ["FLOAT", "real", "int", "bigint", "decimal"])
+@pytest.mark.parametrize("bad", [True, "", "error", np.inf])
+def test_numeric_plot_statistics_require_finite_measurements(dtype, bad):
+    with pytest.raises((TypeError, ValueError), match="load"):
+        plot([bad], data_type=dtype)
+
+
+def test_bigint_text_preserves_the_peak_and_its_pressure():
+    # SQL text for 2**53 and 2**53 + 1. Only the latter has pressure 120.
+    data = pd.concat([rows(["9007199254740992", "9007199254740993"], data_type="bigint"),
+                      rows([5, 120], column="pressure")])
+    result = _rank(data, related=[PRESSURE])
+    assert result.pressure_maximum.tolist() == [120]
+    assert result.load_maximum.iloc[0] == 2**53 + 1
+
+
+def test_bigint_text_after_a_gap_remains_exact():
+    data = pd.concat([rows(["9007199254740993"], data_type="bigint"),
+                      rows([5], column="pressure")])
+    data["StartTime"] = data["EndTime"] = [T1, T0]
+    result = make_db().format_table_statistics_df(data, BOTH)
+    assert pd.isna(result.load.iloc[0])
+    assert result.load.iloc[1] == 2**53 + 1
+
+
+def test_numeric_plot_text_has_numeric_order():
+    # The lexicographic maximum would be "9".
+    assert plot(["9", "100"], data_type="FLOAT").load.max() == 100
+
+
+@pytest.mark.parametrize("statistic", ["minimum", "mean"])
+def test_empty_related_table_without_its_statistic_keeps_the_peak(statistic):
+    # The query returned only 'maximum'; related table B has no rows at all.
+    result = _rank(rows([100]), related=[dict(PRESSURE, table_name="B", statistic=statistic)])
+    label = "pressure_" + statistic
+    assert result.load_maximum.tolist() == [100]
+    assert result[label].iloc[0] is None
+    assert result.attrs["unknown_statistics"] == [
+        {"column": label, "StartTime": START0,
+         "reason": "no pressure {} statistic for this event".format(statistic)}]
+
+
+def test_empty_governing_table_without_its_statistic_has_no_events():
+    data = rows([1]).iloc[:0].drop(columns="maximum")
+    assert _rank(data).empty

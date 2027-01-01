@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction import mesh_packaging
@@ -21,7 +22,8 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     package_spec_meshes,
 )
-from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner
+from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner, RunConfig
+from digitalmodel.hydrodynamics.diffraction.quality_gates import MeshQualityError
 
 
 def _spec_data(mesh_file: str = "hull.gdf") -> dict:
@@ -39,6 +41,33 @@ def _spec_data(mesh_file: str = "hull.gdf") -> dict:
         "frequencies": {"input_type": "frequency", "values": [0.5, 1.0]},
         "wave_headings": {"values": [0.0, 90.0]},
     }
+
+
+@pytest.mark.parametrize("omitted", [0, 2, 3])
+def test_runner_blocks_crossed_panel_without_buoyancy_check(tmp_path, omitted):
+    """Reverse the open box after crossing the side at y=0."""
+    fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    panels = np.loadtxt(fixture, skiprows=4).reshape(-1, 4, 3)
+    x, y, z = panels.transpose(2, 0, 1)
+    edge = (y == 0) & (z == 0)
+    x[edge] = 0.75 * (1 - x[edge])
+    remaining = np.delete(panels, omitted, axis=0)[:, [0, 3, 2, 1]]
+    np.savetxt(
+        tmp_path / "hull.gdf", remaining.reshape(-1, 3), fmt="%f",
+        header=f"Open box\n1 9.81\n0 0\n{len(remaining)}", comments="",
+    )
+    spec = DiffractionSpec.model_validate(_spec_data())
+    assert spec.vessel.geometry.buoyancy_relative_tolerance is None
+    out = tmp_path / "out"
+    runner = OrcaWaveRunner(RunConfig(output_dir=out, dry_run=True))
+    reason = f"crossed edges in wetted panel {0 if omitted == 0 else 1}"
+    with pytest.raises(MeshQualityError, match=reason):
+        runner.prepare(spec, spec_path=tmp_path / "spec.yml")
+
+    report, = json.loads((out / "mesh_quality_report.json").read_text())
+    assert report["status"] == "FAIL"
+    assert any(reason in issue for issue in report["blocking"])
+    assert not (out / "TestVessel.yml").exists()
 
 
 def _multibody_spec_data(mesh_a: str, mesh_b: str) -> dict:
@@ -242,6 +271,124 @@ class TestDestinationCollisions:
         assert packaged_spec.bodies[1].vessel.geometry.mesh_file == "mesh_2.gdf"
         assert {p.name for p in packaged} == {"mesh.gdf", "mesh_2.gdf"}
 
+    def test_hard_link_and_occupied_suffix_preserved(self, tmp_path):
+        # Same-name hulls need two slots. The 2 m draft hull already in slot 2
+        # belongs to neither input and must survive the copy.
+        fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+        shallow = fixture.read_bytes()
+        deep = shallow.replace(b"-1.000000", b"-2.000000")
+        assert shallow != deep
+        source = tmp_path / "a.gdf"
+        source.write_bytes(shallow)
+        other = tmp_path / "other" / source.name
+        other.parent.mkdir()
+        other.write_bytes(shallow.replace(b"-1.000000", b"-3.000000"))
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / source.name).hardlink_to(source)
+        preserved = out / "a_2.gdf"
+        preserved.write_bytes(deep)
+        spec = DiffractionSpec.model_validate(_multibody_spec_data("a.gdf", "other/a.gdf"))
+
+        _, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+
+        assert preserved.read_bytes() == deep
+        assert paths == [out / "a.gdf", out / "a_3.gdf"]
+        assert paths[0].samefile(source)
+        assert paths[1].read_bytes() == other.read_bytes()
+
+    @pytest.mark.parametrize("quality_gates", [True, False])
+    @pytest.mark.parametrize("third_name", ["a_2.gdf", "A_3.gdf"])
+    @pytest.mark.parametrize("linked", [True, False])
+    def test_suffix_then_basename_keeps_each_hull(
+        self, tmp_path, quality_gates, third_name, linked
+    ):
+        """A later basename cannot take a skipped or assigned suffix."""
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        inputs = ["one/a.gdf", "two/a.gdf", f"three/{third_name}"]
+        hulls = [box.replace(b"-1.000000", f"-{d}.000000".encode()) for d in (1, 2, 3)]
+        for name, hull in zip(inputs, hulls):
+            path = tmp_path / name
+            path.parent.mkdir()
+            path.write_bytes(hull)
+        out = tmp_path / "out"
+        out.mkdir()
+        occupied = out / "a_2.gdf"
+        if linked:
+            occupied.hardlink_to(tmp_path / inputs[1])
+        else:
+            occupied.write_bytes(box)
+        original = occupied.read_bytes()
+        data = _multibody_spec_data(*inputs[:2])
+        data["bodies"].append({"vessel": _spec_data(inputs[2])["vessel"]})
+        spec = DiffractionSpec.model_validate(data)
+
+        packaged, paths, _ = package_spec_meshes(
+            spec, out, tmp_path, quality_gates=quality_gates
+        )
+
+        assert [(tmp_path / name).read_bytes() for name in inputs] == hulls
+        assert occupied.read_bytes() == original
+        assert paths[1] == (occupied if linked else out / "a_3.gdf")
+        if linked:
+            assert paths[1].samefile(tmp_path / inputs[1])
+        # The package must still resolve to three files on a case-insensitive volume.
+        assert len({path.name.casefold() for path in paths}) == 3
+        assert [out / b.vessel.geometry.mesh_file for b in packaged.bodies] == paths
+        assert [path.read_bytes() for path in paths] == hulls
+
+    @pytest.mark.parametrize("quality_gates", [True, False])
+    def test_uppercase_copy_keeps_name_and_uses_gdf_format(self, tmp_path, quality_gates):
+        box = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+        (tmp_path / "a.gdf").write_bytes(box)
+        spec = DiffractionSpec.model_validate(_spec_data("a.gdf"))
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "A.GDF").write_bytes(box)
+
+        packaged, paths, _ = package_spec_meshes(
+            spec, out, tmp_path, quality_gates=quality_gates
+        )
+
+        assert [path.name for path in paths] == ["A.GDF"]
+        assert packaged.vessel.geometry.mesh_file == "A.GDF"
+        assert packaged.vessel.geometry.mesh_format.value == "gdf"
+        assert paths[0].read_bytes() == box
+
+    def test_repeated_conversion_reuses_only_identical_output(self, tmp_path):
+        fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.dat"
+        source = tmp_path / fixture.name
+        source.write_bytes(fixture.read_bytes())
+        spec = DiffractionSpec.model_validate(_spec_data(source.name))
+        out = tmp_path / "out"
+        _, first, _ = package_spec_meshes(spec, out, tmp_path)
+        original = first[0].read_bytes()
+
+        _, repeat, _ = package_spec_meshes(spec, out, tmp_path)
+        assert repeat == first == [out / "sample_box.gdf"]
+        source.write_bytes(source.read_bytes().replace(b"-1.000000", b"-2.000000"))
+        _, changed, _ = package_spec_meshes(spec, out, tmp_path)
+        assert changed == [out / "sample_box_2.gdf"]
+        assert changed[0].read_bytes() != original
+        assert first[0].read_bytes() == original
+
+    def test_repeat_packaging_reuses_unchanged_copies_only(self, tmp_path):
+        """Preparing an approved launch again must keep the same inputs."""
+        spec = DiffractionSpec.model_validate(_multibody_spec_data("a.gdf", "two/a.gdf"))
+        (tmp_path / "a.gdf").write_bytes(b"one")
+        (tmp_path / "two").mkdir()
+        other = tmp_path / "two/a.gdf"
+        other.write_bytes(b"two")
+        out = tmp_path / "out"
+        _, first, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        _, repeat, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        assert repeat == first == [out / "a.gdf", out / "a_2.gdf"]
+        other.write_bytes(b"new")
+        _, changed, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+        assert changed == [first[0], out / "a_3.gdf"]
+        assert first[1].read_bytes() == b"two"
+        assert changed[1].read_bytes() == b"new"
+
     def test_same_file_referenced_twice_is_fine(self, tmp_path: Path):
         """Two references to the SAME file are not a collision."""
         (tmp_path / "mesh.gdf").write_text("shared")
@@ -401,7 +548,7 @@ class TestConversionFailureKeepsEvidence:
             )
 
         assert caught.value is boom
-        staging = out / "_mesh_convert_tmp"
+        staging, = out.glob("_mesh_convert_tmp_*")
         assert (staging / "hull.gdf").read_text() == "partial"
         marker = json.loads((staging / mesh_packaging.FAILED_MARKER).read_text())
         assert marker["status"] == "failed"
@@ -447,4 +594,73 @@ class TestConversionFailureKeepsEvidence:
         )
         assert [p.name for p in packaged] == ["hull.gdf"]
         assert (out / "hull.gdf").read_text() == "converted"
-        assert not (out / "_mesh_convert_tmp").exists()
+        assert not list(out.glob("_mesh_convert_tmp*"))
+
+
+@pytest.mark.parametrize("first,second", [
+    ("a/hull.gdf", "out/hull.gdf"),
+    ("a/Hull.gdf", "b/hull.gdf"),
+    ("out/_mesh_convert_tmp/source.gdf", "b/hull.gdf"),
+])
+def test_package_preserves_sources(tmp_path, first, second):
+    sources = [tmp_path / first, tmp_path / second]
+    for index, path in enumerate(sources, 1):
+        path.parent.mkdir(parents=True)
+        path.write_text(str(index))
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(first, second))
+    _, paths, _ = package_spec_meshes(spec, tmp_path / "out", tmp_path, quality_gates=False)
+    assert [p.read_text() for p in sources] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert len({p.name.casefold() for p in paths}) == 2
+
+
+def test_package_reserves_hardlinked_sources(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_text("1")
+    b.write_text("2")
+    (out / a.name).hardlink_to(b)
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+    assert [p.read_text() for p in (a, b)] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert [ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == ["a_2.gdf", "b.gdf"]
+
+
+@pytest.mark.parametrize("quality_gates", [True, False])
+def test_linked_destinations_keep_distinct_hulls(tmp_path, quality_gates):
+    fixture = Path(__file__).resolve().parents[3] / "examples/hydrodynamics/diffraction/unit_box_rao/unit_box.gdf"
+    shallow = fixture.read_bytes()
+    deep = shallow.replace(b"-1.000000", b"-2.000000")
+    assert shallow != deep
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_bytes(shallow)
+    b.write_bytes(deep)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / a.name).hardlink_to(a)
+    (out / "a_2.gdf").write_bytes(b"old mesh")
+    (out / b.name).hardlink_to(out / "a_2.gdf")
+
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=quality_gates)
+
+    assert [out / ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == paths
+    assert [p.read_bytes() for p in paths] == [shallow, deep]
+    assert not paths[0].samefile(paths[1])
+    assert [a.read_bytes(), b.read_bytes()] == [shallow, deep]
+
+
+def test_quality_report_cannot_truncate_mesh_input(tmp_path):
+    source = tmp_path / "hull.gdf"
+    original = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+    source.write_bytes(original)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "mesh_quality_report.json").hardlink_to(source)
+    spec = DiffractionSpec.model_validate(_spec_data())
+    with pytest.raises(ValueError, match="mesh input"):
+        package_spec_meshes(spec, out, tmp_path)
+    assert source.read_bytes() == original
+    assert not (out / source.name).exists()
