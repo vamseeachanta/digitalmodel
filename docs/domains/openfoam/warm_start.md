@@ -68,6 +68,18 @@ the `FoamFile` header and compares parsed dictionary entries, so formatting-only
 changes to `fvSchemes` or `fvSolution` do not refuse a hop; a real mismatch reports
 its first differing entry.
 
+The A1 fit-vs-cycle agreement, the A6 speed difference and the A7 cell-count fallback
+use the shared `relative_error` operator of `digitalmodel.infrastructure.analysis_criteria`
+(NIST DLMF 1.2.8, eq. 3.1.9), `|value - reference| / |reference|`, in exact arithmetic
+on the shortest decimal text of each number (#7056). The references are the cycle total
+(A1, 1e-9 N denominator floor), the source speed (A6, no floor: a zero source speed
+refuses A6) and the target cell count (A7, no floor). The limits are unchanged: 2 % for
+A1, `--max-du` (default 10 %) for a speed hop, 1e-6 for a geometry hop and 10 % for A7;
+all three comparisons are inclusive. They are this tool's admissibility rules, not
+tolerances from a standard. Exact arithmetic moves one boundary: a speed hop from
+1.0 to 1.1 m/s is exactly 10 % and now passes, where binary floating point gave
+0.10000000000000009 and refused it.
+
 `--source-settled-override "REASON"` is an explicit operator exception for A1.
 Plans render A1 as `OVERRIDDEN`; preparations/runs record the reason in markers,
 the YAML history, and the TSV ledger. It never overrides another admissibility
