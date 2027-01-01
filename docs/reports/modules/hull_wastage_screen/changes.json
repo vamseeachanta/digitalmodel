@@ -43,5 +43,10 @@
     "change": "Fixes finding F8: the router takes the HTML revision row from an optional issue mapping (revision, ISO date, note) in the configuration. Two runs of the revision A CSR plate with the same issue give identical HTML bytes, and an issue with a non-ISO date or an unknown key is refused before any file is written. Without the mapping the row is still revision 0 dated with the run date. No status changes.",
     "date": "2026-12-26",
     "revision": "I"
+  },
+  {
+    "change": "Limits the overwrite check to sequential calls and records the need for separate output folders for concurrent writers.",
+    "date": "2026-12-27",
+    "revision": "J"
   }
 ]
