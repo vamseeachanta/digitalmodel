@@ -38,6 +38,13 @@ class BDFWriter:
         "Hexahedron 20": ("CHEXA", 20),
     }
 
+    # Gmsh node ordering diagrams to Nastran CTETRA and CHEXA.
+    # CHEXA midsides run around the bottom, up the sides, then around the top.
+    _NODE_ORDER = {
+        "Tetrahedron 10": [0, 1, 2, 3, 4, 5, 6, 7, 9, 8],
+        "Hexahedron 20": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 9,
+                          10, 12, 14, 15, 16, 18, 19, 17],
+    }
     _BAR_CARDS = {"CBAR"}
     _SHELL_CARDS = {"CTRIA3", "CQUAD4"}
     _SOLID_CARDS = {"CTETRA", "CHEXA"}
@@ -156,7 +163,7 @@ class BDFWriter:
         dofs = "".join(sorted(set(str(dofs))))
         if not dofs or any(c not in "123456" for c in dofs):
             raise ValueError(f"Invalid DOF string: {dofs!r}")
-        self._spcs.append((dofs, [int(n) for n in node_ids], float(value)))
+        self._spcs.append((dofs, _indices(node_ids), float(value)))
 
     def add_force(
         self,
@@ -166,7 +173,7 @@ class BDFWriter:
     ) -> None:
         """Apply a FORCE of ``magnitude`` along ``direction`` at each node."""
         self._forces.append(
-            ([int(n) for n in node_ids], float(magnitude), tuple(direction))
+            (_indices(node_ids), float(magnitude), _unit_vector(direction))
         )
 
     def add_moment(
@@ -177,7 +184,7 @@ class BDFWriter:
     ) -> None:
         """Apply a MOMENT of ``magnitude`` about ``direction`` at each node."""
         self._moments.append(
-            ([int(n) for n in node_ids], float(magnitude), tuple(direction))
+            (_indices(node_ids), float(magnitude), _unit_vector(direction))
         )
 
     def set_outputs(
@@ -227,16 +234,21 @@ class BDFWriter:
         for etype, block in self.elements.items():
             card, npn = self.ELEMENT_MAP[_base_type(etype)]
             pid = self._properties[etype]
-            conn = np.asarray(block["connectivity"], dtype=int)
+            conn = np.asarray(block["connectivity"], dtype=object)
             if conn.ndim != 2 or conn.shape[1] != npn:
                 raise ValueError(
                     f"{etype}: expected {npn} nodes per element, got shape {conn.shape}"
                 )
+            base = _base_type(etype)
+            if base in self._NODE_ORDER:
+                conn = conn[:, self._NODE_ORDER[base]]
             given = block.get("element_ids")
             for k, row in enumerate(conn):
                 if given is not None:
                     eid = int(given[k]) + 1
-                gids = [str(int(g) + 1) for g in row]
+                ids = _indices(row)
+                _check_ids(ids, len(self.nodes), etype)
+                gids = [str(g + 1) for g in ids]
                 if card in self._BAR_CARDS:
                     ox, oy, oz = self._orientation[etype]
                     lines.append(
@@ -339,6 +351,23 @@ class BDFWriter:
 # ----------------------------------------------------------------------
 # Module helpers
 # ----------------------------------------------------------------------
+
+def _indices(values):
+    ids = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise ValueError("Grid indices must be integers")
+        ids.append(int(value))
+    return ids
+
+
+def _unit_vector(direction):
+    vector = np.asarray(direction, dtype=float)
+    norm = np.linalg.norm(vector)
+    if vector.shape != (3,) or not np.isfinite(norm) or not norm:
+        raise ValueError("Load direction requires a finite nonzero three-vector")
+    return tuple(vector / norm)
+
 
 def _base_type(element_type: str) -> str:
     """gmsh type name of a block key, without any ``:label``."""
