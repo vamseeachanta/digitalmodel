@@ -259,3 +259,16 @@ def test_campaign_sweep_keeps_unset_axial_drag_cell(spec_only, tmp_path):
         objects = yaml.safe_load(
             (run_dir / "includes" / "20_generic_objects.yml").read_text(encoding="utf-8"))
     assert objects["LineTypes"][0]["Cd"] == [1.2, None, None]
+
+
+@pytest.mark.parametrize("native,cells", [
+    ("Cd", [1.1, None, 0.008, 0.02]),
+    ("Ca", [1.0, None, 0.0, 0.02]),
+    ("EI", [120.0, None, 150.0]),
+])
+def test_oversized_edited_template_is_rejected(native, cells, tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    upgraded["generic"]["line_types"][0]["properties"][native] = cells
+    upgraded["riser"]["line_types"][0]["drag_coefficient"] = 1.5
+    with pytest.raises(ValueError, match=native):
+        _generated(upgraded, tmp_path / "oversized")
