@@ -10,7 +10,7 @@
 
 Table 1. Fine grids, whole plate at 1000 W. Resistance is the mean heater temperature minus the inlet temperature, per watt. Details in [results.md](results.md).
 
-This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass. HT-05 passed on 31 December 2026 (four grids); HT-03 has not passed. No measured curve for this design was available for the comparison.
+This comparison of two models leaves the resolved reference unverified. The programme requires both HT-03 and HT-05 to pass. HT-03 misses its measurement limits. HT-05 meets its numerical limits, but matching operating conditions and settling remain unverified. No measured curve for this design was available for the comparison.
 
 **What the resolved reference is worth (31 Dec 2026, after the HT-05 and HT-03 work).**
 

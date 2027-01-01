@@ -1,6 +1,6 @@
 # HT-05: GPU cold plate, 700 W, four-grid study
 
-**The recorded HT-05 results meet the pre-run limits on the original monitors. The later checks on operating conditions, wall heat flows and pressure-drop drift remain unverified. On the three finest grids the junction-to-inlet resistance converges at an observed order of 1.82, and its grid uncertainty is 0.50 % against the 2 % limit (it was 3.8 %, with no order, on the three coarser grids). On the finest grid the pressure drop is 2.1 % below the duct reference against a 5 % limit, and the heat balance closes to 0.001 % against 0.5 %.**
+**HT-05 meets all three numerical limits. A registry pass is not established.** The original setups and monitor histories are unavailable to verify matching operating conditions and settling. On the three finest grids, junction-to-inlet resistance has an observed order of 1.82 and grid uncertainty of 0.50 % against the 2 % limit. On the extra-fine grid, pressure drop is 2.08 % below the duct reference against a 5 % limit and heat imbalance is 0.0013 % against 0.5 %.
 
 | Criterion | Limit | Before: coarse, medium, fine (30 Dec) | Now: medium, fine, extra fine (31 Dec) |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Table 1. Programme limits (case list, HT-05), unchanged, and the runs of 30 and 
 - **The resistance agrees with the hand network.** On the extra-fine grid it is 0.07264 K/W, 0.01 % below the network value of 0.07265 K/W. Extrapolated to zero cell size it is 0.07294 K/W, 0.39 % above the network.
 - **The pressure drop agrees with theory.** The extrapolated value, 557.9 Pa, is 0.31 % above the combined reference (556.2 Pa). On the extra-fine grid, developed friction is 1.44 % low. Keeping the full entrance term would give a total deficit of 1.29 %. The computed total is 2.08 % low.
 - **Refinement trend.** The extra-fine grid refines the fine grid by 13/9 in each direction, rounded to whole cells. Each resistance step about halves: 0.84 % from medium to fine and 0.39 % from fine to extra fine. The wetted-wall-to-water part, which showed order 0.21 on the coarser three grids, now shows 1.88.
-- **No miss remains against a limit.** What is not shown here is accuracy against hardware: HT-05 checks the method against theory (Section 6).
+- **Scope.** These comparisons with theory do not establish accuracy against hardware (Section 6).
 
 ## 1. Case
 
@@ -55,7 +55,7 @@ The coarse grid stays in the record and the figure. On coarse, medium and fine t
 | Junction mean / maximum (°C) | 80.00 / 85.60 | 80.23 / 86.59 | 80.65 / 87.41 | 80.85 / 87.77 | |
 | Heat balance | 0.0005 % | 0.0006 % | 0.0009 % | 0.0013 % | |
 
-Table 3. Reported means over the last 500 iterations. The largest recorded drift between the last two 500-iteration means was 0.0 % (limit 0.1 %). The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
+Table 3. Reported means over the last 500 iterations. The largest drift reported for the original monitors (Section 4) between the last two 500-iteration means was 0.0 % (limit 0.1 %). The record is [results.json](results.json), with a summary in [summary.csv](summary.csv).
 
 | Quantity | Coarse, medium, fine: order | Uncertainty | Medium, fine, extra fine: order | Uncertainty | Extrapolated |
 |---|---:|---:|---:|---:|---:|
@@ -111,7 +111,7 @@ The closed form predicted the extra-fine developed errors before the run (−1.4
 
 - **Mesh.** All four regions pass `checkMesh` on every grid with zero non-orthogonality. Outside the interface layer the maximum aspect ratio is 3.70372 in fine-grid water, die and copper. The split channel gives (50/225 mm)/(0.300/5 mm) ≈ 3.70370. The interface layer reaches 10.
 - **Settling.** The original reducer reported zero maximum drift across inlet and outlet pressure, temperatures, outlet mass flow and drag. It stored final wall heat means and the pressure drop without checking drift in either. The original case setups and monitor histories were unavailable for review. The summaries cannot establish matching operating conditions, complete windows or settling on every wall and on the pressure difference.
-- **Registry evidence.** The pass covers the pre-run criteria in Section 7. For medium, fine and extra fine the registry reads the iteration counts, four mesh results per grid and `largest_drift_pct` directly from [results.json](results.json). It also checks the grid selection, resistance uncertainty and all three numerical verdicts. The original record predates `study_status`. The later reducer (Section 8) has not been run on these cases.
+- **Registry evidence.** The [registry](../../benchmark-registry.yaml) classifies partial evidence as `not run`. The four runs took place. Their manifests list 4000 iterations each and the mesh results cover all four regions. The three true flags in `checks_on_fine_grid` describe the numerical comparisons in Table 8. The original record has no `study_status`. Establishing a pass requires the case setups and monitor histories for a new reduction under Section 8.
 - **Heat balance.** The water carries the 350 W of the half model to within 0.0013 %.
 - **Grid refinement.** Fine to extra fine targets 13/9 before rounding (Table 7). From medium to fine, fin cells go 3 to 4 and half-fin cells 2 to 2, while most directions go up by 1.5. The three finest grids show orders of 1.7 to 2.0. The reason for the missing resistance order on the coarser grids is not established.
 - **Reproduction.** The stored resistance uncertainty is 0.501929 %. Applying `htlib.gci` to the rounded per-grid values gives 0.50154 %. Both round to 0.50 %, as checked in `tests/cfd/test_ht05_cold_plate.py`.
@@ -135,9 +135,9 @@ python scripts/cfd/heat_transfer/ht05_closed_form.py > docs/domains/cfd/runs/ht-
 - **Half model and symmetry.** The plate is modelled in half, with the die centred; a die off centre needs the full model.
 - **Single operating point.** One flow (1.5 L/min) and one power (700 W). Other points need their own runs or HT-06's porous model.
 
-## 7. Fourth grid setup and pre-run pass criteria
+## 7. Fourth grid setup and pre-run criteria, 31 December 2026
 
-The grid choice, numerical limits and settling rule below were recorded before the extra-fine run in `e581db5494`. Table 8 includes the subsequent results. Section 4 lists the evidence available for this run.
+Commit `e581db5494` recorded the grid choice, numerical limits and settling rule before the extra-fine run. Table 8 gives those limits. Section 2 reports the results and Section 4 describes what the original reducer checked.
 
 ### Set-up
 
@@ -168,25 +168,25 @@ Table 7. Cells in each direction. Small counts cannot take 13/9 exactly; the nea
 
 The limits are those of the programme, unchanged. The study uses the three finest grids (medium, fine and extra fine) and `htlib.gci` as it stands; the checks are made on the extra-fine grid.
 
-| Criterion | Limit | Passes when | Result |
-|---|---|---|---|
-| Grid uncertainty on junction-to-inlet resistance | 2 % | `grid_study.r_junction_to_inlet.uncertainty_pct` ≤ 2.0. With an observed monotone order this is the GCI (factor 1.25, order capped at 2). Without one it is 3 × the spread of the three values, which is at least about 3 × 0.84 % = 2.5 % (the medium-to-fine step alone), so the case then fails. | 0.50, monotone, order 1.82: passes |
-| Channel pressure drop against duct friction plus entrance loss | 5 % | \|`pressure_drop_error_pct`\| ≤ 5.0 on the extra-fine grid | 2.08: passes |
-| Heat balance | 0.5 % | `heat_balance_pct` ≤ 0.5 on the extra-fine grid | 0.0013: passes |
+| Criterion | Limit | Numerical check |
+|---|---|---|
+| Grid uncertainty on junction-to-inlet resistance | 2 % | `grid_study.r_junction_to_inlet.uncertainty_pct` ≤ 2.0. With an observed monotone order this is the GCI (factor 1.25, order capped at 2). Without one it is 3 × the spread of the three values, which is at least about 3 × 0.84 % = 2.5 % (the medium-to-fine step alone), so the case then fails. |
+| Channel pressure drop against duct friction plus entrance loss | 5 % | \|`pressure_drop_error_pct`\| ≤ 5.0 on the extra-fine grid |
+| Heat balance | 0.5 % | `heat_balance_pct` ≤ 0.5 on the extra-fine grid |
 
-Table 8. Pass criteria for the four-grid study, with the result added after the run.
+Table 8. Numerical criteria recorded before the fourth run. The original settling requirement follows verbatim.
 
 > The run is valid only if it completes its 4000 iterations, all four regions pass `checkMesh`, and the settled values (mean of the last 500 iterations) drift by less than 0.1 % from the 500 before; otherwise it is reported as not settled, not as passed. No setting is changed to make the case pass. If a criterion fails, HT-05 is reported as failed, with the numbers.
 
-## 8. Reducer checks added after the run
+## 8. Reducer checks added after the run, 1 January 2027 (UTC)
 
-The following checks apply to new reductions. The original four-grid results were recorded in `0fc3c3b320` before these checks were added.
+The original four-grid record (`0fc3c3b320`, 31 December 2026) predates these checks. They apply to new reductions. The changes covered window completeness and study status (`b0978baaeb`), grid identity and pressure-drop drift (`bac5ec15ec`), then operating conditions and individual wall heat histories (`a4771e9630`).
 
 Every case must record its own grid name and cell counts in `case_setup.json`. Its solver, heater power, flow, inlet temperature, geometry, water properties and solid properties must match [case.yaml](case.yaml) before reduction. Counts for other grids and reporting settings may differ. Each manifest must match the hand count for its grid (240 180, 809 490, 2 644 065 or 8 053 500 cells).
 
 Each deciding grid must complete 4000 iterations and pass `checkMesh` in all four regions. Pressure, temperature, mass flow, drag and wall heat flow each need a finite sample every 10 iterations in the final two 500-iteration windows. The reducer checks the heater (`bottom` on the die) and both sides of the die–interface, interface–copper and copper–water contacts. It tracks the heat integral and drag separately on `water_to_copper`. Every monitor and the pressure drop (inlet mean minus outlet mean in each window) must drift by less than 0.1 % relative to the final mean.
 
-The current reducer sets `study_status` to `valid` only for the declared triplet with all settling checks satisfied. Only then can the numerical checks in Table 8 pass. A complete pair of windows ending early, a short run, a failed mesh check or excessive drift gives `not settled`. A different set of grids gives `diagnostic`. Neither status can pass. With fewer than three grids the reducer omits the grid study and verdict flags. With no manifests, a mismatched setup or cell count, a missing heat patch, gaps in the windows, malformed monitor data or invalid plot values, reduction stops before replacing the reports.
+The current reducer sets `study_status` to `valid` only for the declared triplet with all settling checks satisfied. Only then can the reducer set the numerical flags for Table 8 to true. A complete pair of windows ending early, a short run, a failed mesh check or excessive drift gives `not settled`. A different set of grids gives `diagnostic`. Neither status can pass. With fewer than three grids the reducer omits the grid study and verdict flags. With no manifests, a mismatched setup or cell count, a missing heat patch, gaps in the windows, malformed monitor data or invalid plot values, reduction stops before replacing the reports.
 
 ## References
 
@@ -198,5 +198,5 @@ The current reducer sets `study_status` to `valid` only for the declared triplet
 
 - Keep refinement ratios close across directions and check the observed order for each quantity.
 - Run the stencil closed form before any cold-plate run, so that the expected grid deficit is known first and the cells across a channel are chosen from it (about 13 across for a 1 to 2 % developed friction error in this channel).
-- Fix the study grids and pass criteria in writing before the deciding run, as Section 7 did.
+- Retain the case setups and both monitor windows with each study so the settling checks can be repeated.
 - Compare the resolved method with a measured cold-plate curve when one is available; theory agreement does not establish accuracy against hardware.

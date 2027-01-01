@@ -113,7 +113,7 @@ def test_write_interval_from_yaml(tmp_path):
 
 
 def test_stored_study_reproduces_from_the_grids():
-    """The stored grid study is htlib.gci on the three finest stored grids; HT-05 passes on them."""
+    """The three finest grids reproduce the numerical resistance check."""
     rec = json.loads((ht05.DOC / "results.json").read_text(encoding="utf-8"))
     names = ht05.study_grids(rec["grids"])
     assert rec["study_grids"] == names == ["medium", "fine", "extra_fine"]
@@ -127,24 +127,16 @@ def test_stored_study_reproduces_from_the_grids():
     assert all(rec["checks_on_fine_grid"].values())
 
 
-def test_original_study_uses_recorded_evidence(tmp_path):
-    """The original reduction predates study_status. Its summaries must stand on their own."""
+def test_original_study_has_no_registry_pass():
+    """The original numerical checks cannot establish setup identity or wall settling."""
     from digitalmodel.solvers.openfoam import benchmark_registry as registry
 
     entry = next(e for e in registry.load_registry()["entries"] if e["id"] == "HT-05")
     rec = json.loads((ht05.DOC / "results.json").read_text())
     assert "study_status" not in rec
-    assert all(e.ok for e in registry.check_evidence(entry))
-
-    # A typed verdict and unchanged numerical flags cannot replace missing drift data.
-    rec["study_status"] = "valid"
-    for run in rec["grids"].values():
-        del run["largest_drift_pct"]
-    path = tmp_path / entry["last_run"]["record"]
-    path.parent.mkdir(parents=True)
-    path.write_text(json.dumps(rec))
-    failures = {e.select for e in registry.check_evidence(entry, tmp_path) if not e.ok}
-    assert failures == {f"grids.{name}.largest_drift_pct" for name in rec["study_grids"]}
+    assert entry["status"] == "not run"
+    assert entry["last_run"] is None
+    assert not entry.get("evidence")
 
 
 def test_duct_numeric_domains():
@@ -207,12 +199,9 @@ def test_plot_rejects_incomplete_record(tmp_path):
 
 @pytest.fixture
 def study(tmp_path, monkeypatch):
-    """Replay the recorded grid values without solver fields, through the real verdict and registry."""
-    from digitalmodel.solvers.openfoam import benchmark_registry as registry
-
-    entry = next(e for e in registry.load_registry()["entries"] if e["id"] == "HT-05")
+    """Exercise the reducer verdict with synthetic changes to the four summaries."""
     runs = json.loads((ht05.DOC / "results.json").read_text())["grids"]
-    dest = (tmp_path / entry["last_run"]["record"]).parent
+    dest = tmp_path / "out"
 
     def replay():
         for name in runs:
@@ -222,7 +211,7 @@ def study(tmp_path, monkeypatch):
                 case.mkdir(parents=True, exist_ok=True)
                 marker.write_text("{}")
         ht05.reduce(tmp_path, dest)
-        return json.loads((dest / "results.json").read_text()), registry.check_evidence(entry, tmp_path)
+        return json.loads((dest / "results.json").read_text())
 
     monkeypatch.setattr(ht05, "reduce_case", lambda case, cfg: runs[case.name])
     return runs, dest, replay
@@ -233,17 +222,13 @@ def test_unsettled_study_cannot_pass(study, problem):
     runs, _, replay = study
     if problem in ht05.REGIONS:
         runs["fine"]["mesh"][problem]["mesh_ok"] = False
-        selector = f"grids.fine.mesh.{problem}.mesh_ok"
     elif problem == "iterations":
         runs["medium"]["manifest"]["iterations"] = 3000
-        selector = "grids.medium.manifest.iterations"
     else:
         runs["extra_fine"]["largest_drift_pct"] = 0.1 if problem == "at limit" else 0.2
-        selector = "grids.extra_fine.largest_drift_pct"
-    out, evidence = replay()
+    out = replay()
     assert not any(out["checks_on_fine_grid"].values())
     assert out["study_status"] == "not settled"
-    assert any(not e.ok and e.select == selector for e in evidence)
 
 
 @pytest.mark.parametrize("missing", ["medium", "fine", "extra_fine", "coarse"])
@@ -252,10 +237,8 @@ def test_only_declared_triplet_can_pass(study, missing):
     runs["extra_fine"]["manifest"]["iterations"] = np.int32(4000)
     runs["extra_fine"]["largest_drift_pct"] = 0.099
     runs.pop(missing)
-    out, evidence = replay()
+    out = replay()
     valid = missing == "coarse"
-    assert all(e.ok for e in evidence) is valid
-    assert [e.ok for e in evidence if e.select == "study_grids"] == [valid]
     assert out["study_status"] == ("valid" if valid else "diagnostic")
     assert all(flag is valid for flag in out["checks_on_fine_grid"].values())
 

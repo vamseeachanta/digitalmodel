@@ -184,7 +184,7 @@ The reducer checks each finished case against the coarse baseline settings at th
 
 At least one finished baseline and four finite thermocouple readings per included run are required. Missing or unfinished variants are skipped. If the runs directory is missing, no baseline has finished or a row is invalid, the reducer leaves both reports intact.
 
-HT-05 has since passed its check against theory. For a second measured micro-channel case, choose one that reports channel dimensions with tolerances and plenum geometry.
+HT-05 meets the numerical limits against theory. Its operating conditions and settling remain unverified. For a second measured micro-channel case, choose one that reports channel dimensions with tolerances and plenum geometry.
 
 ## References
 

@@ -1,6 +1,6 @@
 # Proposal: cold-plate lookup table from HT-05 and HT-06
 
-**Answer.** A table of cold-plate thermal resistance and pressure drop against flow, fin pitch and heat flux needs about 98 runs and about 25 solver-hours on 4 ranks. 75 of the runs are porous-model runs, and 23 are resolved runs that anchor and check them. This is a proposal: no run has been made. It should start only after two conditions are met. First, HT-05 meets its limits on the extra-fine grid. Second, the resolved pressure-drop grid study of HT-06 has enough cells across a channel (Section 3).
+**Answer.** A table of cold-plate thermal resistance and pressure drop against flow, fin pitch and heat flux needs about 98 runs and about 25 solver-hours on 4 ranks. 75 of the runs are porous-model runs, and 23 are resolved runs that anchor and check them. This is a proposal: no run has been made. It should start only after two conditions are met. First, HT-05 needs a registry pass. Second, the resolved pressure-drop grid study of HT-06 has enough cells across a channel (Section 3).
 
 ## 1. What the table gives
 
@@ -37,7 +37,7 @@ The porous coefficients for each pitch come from duct theory, as in HT-06 (Shah 
 
 ## 3. Conditions before running
 
-- **HT-05 passes.** Met on 31 December 2026 on four grids: resistance grid uncertainty 0.50 %, pressure drop −2.1 % against duct friction plus entrance loss. It is the check of the resolved method against theory, not hardware (runs/ht-05-gpu-cold-plate).
+- **HT-05 remains open.** The four-grid record meets the numerical limits, with 0.50 % resistance uncertainty and −2.1 % pressure error. The original setups and monitor histories are needed to verify matching conditions and settling before the lookup study can start.
 - **More cells across the channel for pressure drop.** HT-05 shows that a grid with 4, 6, 9 or 13 cells across a channel loses 12.9, 6.3, 2.9 and 1.4 % of the developed friction. That is a property of the second-order stencil, and the closed form gives it exactly (`scripts/cfd/heat_transfer/ht05_closed_form.py`). For HT-06 the predicted developed friction errors on 4, 6 and 8 cells across are −13.7, −7.2 and −4.4 % for its 0.300 mm channel. Total fin-block pressure bias remains unestablished. The anchors should use about 8, 12 and 16 cells across, and the 0.4 mm pitch gets the same counts.
 - **The measured accuracy is stated with the table.** On the one measured water case (HT-03), this method's thermocouple temperatures are 1 to 14 % high and its pressure drop 23 to 29 % high. Neither miss has an identified cause. Until a measured cold-plate curve is available, the table is a model-to-model product and carries that band.
 
