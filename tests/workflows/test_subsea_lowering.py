@@ -709,3 +709,122 @@ def test_report_accepts_numpy_limit(basis, limit):
     result["screened_hs_limit_m"] = limit
     text = _summary_text(build_report(basis, result, date="2026-12-26"))
     assert "Screened grid Hs limit: 1 m." in text
+
+
+@pytest.mark.parametrize("duplicate", ["Environment:\n", "  WaterDepth: 60\n"])
+def test_duplicate_model_keys_cannot_discard_depth(basis, tmp_path, duplicate):
+    from digitalmodel.workflows.subsea_lowering import prepare_models
+
+    source = tmp_path / "source.yml"
+    source.write_text(
+        "General: {UnitsSystem: SI}\nEnvironment:\n  WaterDepth: 50\n"
+        + duplicate
+        + "  WaveTrains:\n    - Name: Sea\n      WaveType: JONSWAP\n"
+        "      WaveJONSWAPParameters: Partially specified\n      WaveGamma: 1\n"
+    )
+    basis["model_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="duplicate"):
+        prepare_models(basis, source, tmp_path / "models")
+    assert not (tmp_path / "models").exists()
+
+
+def test_swapped_sea_states_withhold_phase_comparisons(basis):
+    data = records(basis)
+    for key in ("sea_state", "metrics"):
+        data[0][key], data[12][key] = data[12][key], data[0][key]
+    result = assess_sweep(basis, data)
+    for index in (0, 12):
+        checks = result["cases"][index]["checks"]
+        assert len(checks) == 3
+        assert all(c["status"] == "NOT_EVALUATED" and c["value"] is None for c in checks)
+    assert result["cases"][13]["checks"][0]["status"] == "FAIL"
+    assert result["screened_hs_limit_m"] is None
+
+
+@pytest.mark.parametrize("change", ["basis_id", "limit", "model"])
+def test_report_rejects_a_superseded_basis(basis, change):
+    result = assess_sweep(basis, records(basis))
+    assert result["screened_hs_limit_m"] == 1
+    if change == "basis_id":
+        basis["basis_id"] = "rev2"
+    elif change == "model":
+        basis["model_sha256"] = "b" * 64
+    else:
+        for criterion in basis["criteria"]:
+            criterion["limit"]["value"] = 60
+        assert assess_sweep(basis, records(basis))["screening_status"] == "FAIL"
+    with pytest.raises(ValueError, match="basis"):
+        build_report(basis, result, date="2026-12-26")
+
+
+@pytest.mark.parametrize("missing", ["metrics", "name", "phase", "unit", "value"])
+def test_incomplete_metrics_withhold_the_envelope(basis, missing):
+    data = records(basis)
+    if missing == "metrics":
+        data[0]["metrics"] = None
+    else:
+        del data[0]["metrics"][0][missing]
+    result = assess_sweep(basis, data)
+    assert result["cases"][0]["checks"][0]["status"] == "NOT_EVALUATED"
+    assert result["screening_status"] == "NOT_EVALUATED"
+    assert result["screened_hs_limit_m"] is None
+
+
+@pytest.mark.parametrize(
+    "extra, withheld",
+    [
+        # Review round 2: 120 kN with no phase exceeds all three 100 kN limits.
+        ({"name": "hook_tension", "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"name": "hook_tension", "phase": None, "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"name": "hook_tension", "phase": "Splash", "unit": "kN", "value": 120}, [0, 1, 2]),
+        ({"phase": "landing", "unit": "kN", "value": 120}, [2]),
+        ({"name": "", "phase": "splash", "unit": "kN", "value": 120}, [0]),
+        ({"unit": "kN", "value": 120}, [0, 1, 2]),
+        ("hook_tension 120 kN", [0, 1, 2]),
+    ],
+)
+def test_unassigned_reading_withholds_passing_comparisons(basis, extra, withheld):
+    data = records(basis)
+    data[0]["metrics"].append(extra)
+    result = assess_sweep(basis, data)
+    checks = result["cases"][0]["checks"]
+    for index, check in enumerate(checks):
+        if index in withheld:
+            assert check["status"] == "NOT_EVALUATED" and check["value"] is None
+        else:
+            assert check["status"] == "PASS" and check["value"] == 80
+    assert result["cases"][0]["status"] == "NOT_EVALUATED"
+    assert result["levels"][0]["status"] == "NOT_EVALUATED"
+    assert result["screening_status"] == "NOT_EVALUATED"
+    assert result["screened_hs_limit_m"] is None
+
+
+def test_unrelated_named_reading_keeps_the_envelope(basis):
+    data = records(basis)
+    data[0]["metrics"].append({"name": "offlead_angle", "unit": "deg", "value": 3})
+    result = assess_sweep(basis, data)
+    assert result["screening_status"] == "PASS"
+    assert result["screened_hs_limit_m"] == 1
+
+
+@pytest.mark.parametrize("value", [np.int32(80), np.float32(80.0), np.int64(80)])
+def test_numpy_response_values_are_compared(basis, value):
+    data = records(basis)
+    data[0]["metrics"][0]["value"] = value
+    result = assess_sweep(basis, data)
+    assert result["cases"][0]["checks"][0] == {
+        **result["cases"][0]["checks"][0], "status": "PASS", "value": 80.0
+    }
+    assert result["screened_hs_limit_m"] == 1
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, np.bool_(True), np.timedelta64(80, "s"), np.datetime64("2026-12-31"),
+     80 + 0j, "80", float("inf"), np.float64("nan"), np.ma.masked],
+)
+def test_non_real_response_values_are_refused(basis, value):
+    data = records(basis)
+    data[0]["metrics"][0]["value"] = value
+    with pytest.raises(ValueError):
+        assess_sweep(basis, data)
