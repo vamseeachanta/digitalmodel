@@ -15,7 +15,8 @@ Commands are read as shell tokens with comments removed, so a pin inside a trail
 requirement (which excludes 0.2) and is not read as the pin. A workflow ``run:`` value is read
 as its YAML scalar, so every line of a folded command is checked. Each invocation on the
 same shell line needs its own pin, including commands in parenthesized groups.
-An embedded ``#`` in a dependency URL stays part of the argument.
+An embedded ``#`` in a dependency URL stays part of the argument. The guard refuses
+unquoted shell redirections and compares dependency names without regard to case.
 """
 
 from pathlib import Path
@@ -61,7 +62,8 @@ UV_RUN = re.compile(r"(?<![\w-])uv\s+(?:-.*\s+)?run(?![\w-])")
 # Leave ordinary words to shlex. Keep a $(...) reference through its first
 # closing parenthesis or end of line so an incomplete reference is visible.
 SHELL_BOUNDARY = re.compile(
-    r"""(?P<literal>'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.|\$\([^)\n]*\)?)"""
+    r"""(?P<literal>'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.|\$\([^)\n]*\)?"""
+    r"""|(?P<redirect>&?[<>]&?))"""  # Keep the ampersand in 2>&1 and &>file.
     r"""|(?:^|[ \t])#.*|[;&|()]+(?:#.*)?""", re.MULTILINE
 )
 
@@ -139,12 +141,15 @@ def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
 
     Accept one shell command (str) with literal option names and executable.
     Read short aliases as long names. Return None for comments or no ``uv run``.
-    Refuse unknown options, unbalanced quotes and ambiguous variable expansions.
+    Refuse redirections, unknown options, unbalanced quotes and ambiguous expansions.
     """
     if not isinstance(command, str):
         raise TypeError(f"command must be str, not {type(command).__name__}")
     if command.lstrip().startswith("#"):
         return None
+    # A redirection can precede more uv options. Never treat it as the executable.
+    if any(match["redirect"] for match in SHELL_BOUNDARY.finditer(command)):
+        raise ValueError(f"unsupported shell redirection in uv command: {command}")
     tokens = shlex.split(command)
     for start, token in enumerate(tokens):
         if token.lstrip("@`") != "uv":
@@ -214,14 +219,15 @@ def _with_values(options: list[tuple[str, str | None]]) -> list[str]:
 
 
 def _installs_assetutilities(command: str) -> bool:
-    """assetutilities comes in directly, or as a dependency of digitalmodel itself."""
+    """Check one literal uv command (str) for a direct or project install."""
     options = _uv_run_options(command)
     if options is None or ("--no-project", None) not in options:
         return False
     if any(name == "--with-editable" for name, _ in options):
         return True
     return any(value.rstrip("/") == "." or re.match(r"\./?\[", value)
-               or value.startswith("assetutilities") for value in _with_values(options))
+               or re.match(r"assetutilities(?![\w.-])", value, flags=re.IGNORECASE)
+               for value in _with_values(options))
 
 
 def _wkhtmltopdf_pins(command: str) -> list[str]:
@@ -594,6 +600,33 @@ def test_agents_command_checks_later_install(monkeypatch):
     command = f"uv run --no-project --with pytest python -V && {UNPINNED}"
     monkeypatch.setitem(globals(), "_agents_test_command", lambda: command)
     assert [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"] == [UNPINNED]
+
+
+def test_agents_command_keeps_mixed_case_install(monkeypatch):
+    first = (
+        "uv run --no-project --with 'AssetUtilities @ "
+        "git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' "
+        "python -c 'import assetutilities'"
+    )
+    second = "uv run --no-project --with . --with wkhtmltopdf==0.2 python -m pytest"
+    monkeypatch.setitem(globals(), "_agents_test_command", lambda: f"{first} && {second}")
+    commands = [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"]
+    assert [_pins_locked_wkhtmltopdf(cmd, "0.2") for cmd in commands] == [False, True]
+    assert commands == [first, second]
+
+
+@pytest.mark.parametrize("redirect", ["2>uv.log", "2>&1", "&>uv.log", "<input"])
+def test_redirection_cannot_hide_a_conflicting_pin(tmp_path, redirect):
+    readme = tmp_path / "README.md"
+    command = (
+        "uv run --no-project --with . --with wkhtmltopdf==0.2,pytest "
+        f"{redirect} --with wkhtmltopdf==0.1 python -m pytest"
+    )
+    readme.write_text(command, encoding="utf-8")
+    candidate, = [cmd for cmd in _file_commands(readme) if _selected(cmd)]
+    with pytest.raises(ValueError, match="redirection"):
+        _pins_locked_wkhtmltopdf(candidate, "0.2")
+    assert _pins_locked_wkhtmltopdf(f"{PINNED} '{redirect}'", "0.2")
 
 
 def test_agents_command_checks_parenthesized_pipeline(monkeypatch):
