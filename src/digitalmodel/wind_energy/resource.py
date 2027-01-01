@@ -32,11 +32,22 @@ class Weibull:
     def pdf(self, u):
         u = np.asarray(u, dtype=float)
         x = np.clip(u, 0.0, None) / self.A
-        return (self.k / self.A) * x ** (self.k - 1.0) * np.exp(-(x**self.k))
+        # Beyond x**k = 1000 the tail is negligible. Avoid forming either
+        # power there, even for very concentrated measured distributions.
+        with np.errstate(divide="ignore"):
+            log_x = np.log(x)
+        tail = self.k * log_x > np.log(1000.0)
+        log_x = np.where(tail, 0.0, log_x)
+        log_power = 0.0 if self.k == 1 else (self.k - 1.0) * log_x
+        density = (self.k / self.A) * np.exp(log_power - np.exp(self.k * log_x))
+        return np.where(tail, 0.0, density)
 
     def cdf(self, u):
         u = np.asarray(u, dtype=float)
-        return 1.0 - np.exp(-((np.clip(u, 0.0, None) / self.A) ** self.k))
+        # Once (u/A)**k reaches 40, the CDF rounds to one in float64.
+        with np.errstate(divide="ignore"):
+            log_power = self.k * np.log(np.clip(u, 0.0, None) / self.A)
+        return -np.expm1(-np.exp(np.minimum(log_power, np.log(40.0))))
 
     def scaled(self, factor: float) -> "Weibull":
         """Same shape, scale multiplied (a power law shear factor)."""
@@ -78,6 +89,9 @@ def _clean(speeds) -> np.ndarray:
 def fit_weibull_moments(speeds) -> Weibull:
     """Method of moments: match the mean and standard deviation exactly."""
     u = _clean(speeds)
+    # A rounded sample mean can give identical readings a nonzero std.
+    if u.min() == u.max():
+        raise ValueError("identical wind speeds have no finite Weibull shape factor")
     cv = u.std(ddof=0) / u.mean()
     lo, hi = 0.2, 20.0
 

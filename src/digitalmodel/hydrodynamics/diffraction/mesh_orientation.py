@@ -242,7 +242,7 @@ def _triangle_terms(
 
 
 def _directed_edges(panel: Sequence[int]) -> list[tuple[int, int]]:
-    idx = list(panel)
+    idx = _corners(panel)
     edges = []
     for k in range(len(idx)):
         a, b = idx[k], idx[(k + 1) % len(idx)]
@@ -383,7 +383,7 @@ def _waterplane_area(
     verts = np.asarray(vertices, dtype=float)
     total = 0.0
     for p, panel in enumerate(panels):
-        idx = list(panel)
+        idx = _corners(panel)
         if signs[p] < 0:
             idx = idx[::-1]
         for a, b in _directed_edges(idx):
@@ -406,6 +406,9 @@ def orientation_report(
     z_tol = non_negative("z_tol", z_tol)
     tri_vecs, tri_cens, tri_owner = _triangle_terms(mesh.vertices, mesh.panels)
     panels = [_corners(panel) for panel in mesh.panels]
+    areas = np.bincount(tri_owner, weights=np.linalg.norm(tri_vecs, axis=1), minlength=len(panels))
+    if np.any(areas <= _AREA_FLOOR):
+        raise UnreliableOrientation("zero-area panel in wetted mesh")
     vertices = np.asarray(mesh.vertices, dtype=float)
     flip, components, boundary, non_manifold, boundary_keys = _consistency_flips(panels)
 

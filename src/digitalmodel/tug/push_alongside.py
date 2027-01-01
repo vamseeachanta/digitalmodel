@@ -134,9 +134,15 @@ def tug_push_alongside(
 ) -> dict:
     """Size the pushes and give the feasible wind interval for a specified fleet.
 
-    Use non-negative lateral coefficients and signed resisting yaw coefficients
-    about midships (positive for bow away from the tugs). Both wind bounds are
-    None for an unspecified fleet or, with a warning, an infeasible fleet.
+    Supply finite real scalars. Length, bollard pull and densities are positive.
+    Speeds, areas and lateral coefficients are non-negative. Yaw coefficients
+    are signed about midships (positive for bow away from the tugs). Positions
+    lie on the ship, forward ahead of aft. Push fraction is in (0, 1] within
+    the limit tolerance. Tug counts are non-negative integers or None.
+
+    A calm load just over capacity within the verdict tolerance counts as
+    capacity for the wind bound. Both bounds are None for an unspecified
+    fleet or, with a warning, an infeasible fleet.
     """
     length = _num("ship_length_m", ship_length_m, positive=True)
     vw = _num("wind_speed_m_s", wind_speed_m_s, non_negative=True)
@@ -240,16 +246,20 @@ def tug_push_alongside(
         # Intersect 0 <= a V² + b <= cap at both positions with V² >= 0.
         low, high = 0.0, math.inf
         for a, b, n in ((a_fwd, b_fwd, n_fwd), (a_aft, b_aft, n_aft)):
-            cap = n * capacity_tf * TF_N
+            cap_tf = n * capacity_tf
+            # Match the verdict's division order at the tolerance boundary.
+            calm_fits = within_limit((b / TF_N) / cap_tf, 1.0) if cap_tf else b <= 0
             if a == 0:
-                if b < 0 or not within_limit(b, cap):
+                if b < 0 or not calm_fits:
                     high = -1.0
                     break
                 continue
             # A current load within the verdict's 1e-9 tolerance of capacity
             # counts as at capacity, so a passing fleet keeps V = 0 in its
             # range (#9641, as in the website port, aceengineer-website #680).
-            b_cap = min(b, cap) if within_limit(b, cap) else b
+            # Only the capacity bound is clamped; the zero-push bound uses b.
+            cap = cap_tf * TF_N
+            b_cap = min(b, cap) if calm_fits else b
             lower, upper = sorted((-b / a, (cap - b_cap) / a))
             low, high = max(low, lower), min(high, upper)
         if low <= high:
