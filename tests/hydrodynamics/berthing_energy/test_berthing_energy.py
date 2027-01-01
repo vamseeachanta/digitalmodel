@@ -574,3 +574,21 @@ def test_duplicate_fender_margin():
     rows = [replace(base, rated_energy_knm=e) for e in (80, 120)]
     with pytest.raises(ValueError, match="duplicate"):
         fender_size_sensitivity(rows, base.fender_id, 100)
+
+
+def test_duplicate_reaction_header_cannot_mask_overload(tmp_path):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(
+        ",".join(FENDER_CATALOGUE_COLUMNS) + ",reaction_kn\n"
+        "GEN-PN-3,generic,pneumatic,2200,4000,50,400,1100,100,60,synthetic,1\n"
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        load_fender_catalogue(path)
+
+
+def test_clearance_pairing_identifies_manual_assumption():
+    from digitalmodel.hydrodynamics import berthing_energy as module
+
+    notes = module.__doc__
+    assert "Cc = 1.0" in notes and "assumed" in notes.lower()
+    assert "Trelleborg" in notes and "p. 27" in notes

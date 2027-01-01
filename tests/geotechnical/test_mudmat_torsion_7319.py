@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.mudmat_torsion import horizontal_torsion_sliding
-from digitalmodel.geotechnical.mudmat_vhm import evaluate_case, expand_cases
+from digitalmodel.geotechnical.mudmat_vhm import evaluate_case, expand_cases, vh_envelope
 
 ARGS = {"width_b_m": 1.0, "length_l_m": 2.0, "su_kpa": 1.0,
         "horizontal_load_kn": 1.0, "torsion_knm": 1.0}
@@ -134,3 +134,63 @@ def test_case_matrix_torsion_refusals():
     for value in (math.nan, True, "5"):
         with pytest.raises((TypeError, ValueError), match=r"\btorsion_knm must"):
             _case(CLAY, torsion_knm=value)
+
+
+def test_factored_horizontal_load_at_fixed_torsion():
+    case = _case(CLAY, horizontal_kn=300, torsion_knm=500)
+    case["resistance_factors"] = {"bearing": 1.2, "sliding": 1.5, "source": "synthetic"}
+    result = evaluate_case(case)
+    # Interface integration on the ray T/H = 500/450 gives Hc = 410.329 kN.
+    assert result["status"] == "pass" and result["status_factored"] == "fail"
+    assert result["torsion_sliding_utilisation_factored"] == pytest.approx(450 / 410.329, rel=2e-6)
+
+
+def test_offset_across_horizontal_load_requires_torsion_reference():
+    # At e_L = 800/800 = 1 m the additive transfer changes T from 200 to 450 kNm.
+    case = _case(CLAY, horizontal_kn=250, moment_other_axis_knm=800, torsion_knm=200)
+    with pytest.raises(ValueError, match="reference"):
+        evaluate_case(case)
+    with pytest.raises(ValueError, match="reference"):
+        vh_envelope(case["geometry"], CLAY, moment_other_axis_knm=800, torsion_knm=200)
+
+
+def test_nearly_balanced_couple_uses_square_torsion_capacity():
+    result = _run(width_b_m=5, length_l_m=5, su_kpa=20,
+                  horizontal_load_kn=3 * 55.2 - 165.6, torsion_knm=828)
+    capacity = 20 * 5**3 * (math.sqrt(2) + math.asinh(1)) / 6
+    assert result["utilisation"] == pytest.approx(828 / capacity, rel=1e-12)
+    assert result["torsion_path_capacity_knm"] == pytest.approx(capacity, rel=1e-12)
+
+
+def test_nearly_translating_base_uses_second_moment():
+    # Mean x² = B²/12. At large y0, T/H approaches mean x² / y0.
+    result = _run(torsion_knm=1e-6)
+    assert result["rotation_centre_m"] == pytest.approx(1 / (12 * 1e-6), rel=1e-8)
+
+
+def test_zero_strength_has_no_torsional_resistance():
+    case = _case({**CLAY, "undrained_shear_strength_kpa": 0}, torsion_knm=50)
+    result = evaluate_case(case)
+    assert result["status"] == "fail"
+    assert result["torsion_sliding_utilisation"] == math.inf
+
+
+@pytest.mark.parametrize("torsion", [3 * 55.2 - 165.6, np.float64(1e-6), 50.0, 828.0, 955.0])
+def test_returned_capacities_lie_on_the_load_ray(torsion):
+    # Second-reader round 2, point 1: T_c / H_c = T / H on the radial path.
+    # 3 x 55.2 - 165.6 = 2.842e-14 kNm; H_c = 500 kN, so T_c = 2.842e-14 x 1.25.
+    result = _run(width_b_m=5, length_l_m=5, su_kpa=20, horizontal_load_kn=400,
+                  torsion_knm=torsion)
+    t_c, h_c = result["torsion_path_capacity_knm"], result["horizontal_capacity_kn"]
+    assert t_c * 400 == pytest.approx(torsion * h_c, rel=1e-12, abs=0)
+    assert result["utilisation"] == pytest.approx(400 / h_c, rel=1e-12, abs=0)
+    assert result["utilisation"] == pytest.approx(torsion / t_c, rel=1e-12, abs=0)
+
+
+def test_cancelled_torque_capacity_follows_the_sliding_capacity():
+    torsion = 3 * 55.2 - 165.6
+    result = _run(width_b_m=5, length_l_m=5, su_kpa=20, horizontal_load_kn=400,
+                  torsion_knm=torsion)
+    assert result["utilisation"] == pytest.approx(0.8, rel=1e-12, abs=0)
+    assert result["torsion_path_capacity_knm"] == pytest.approx(torsion * 1.25, rel=1e-9, abs=0)
+    assert result["torsion_path_capacity_knm"] == pytest.approx(3.5527136788e-14, rel=1e-9, abs=0)

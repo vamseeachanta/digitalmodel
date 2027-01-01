@@ -315,7 +315,10 @@ def test_blank_condition_headers(tmp_path, monkeypatch, reader):
     monkeypatch.chdir(tmp_path)
     path = tmp_path / "input/fatigue_conditions.csv"
     path.parent.mkdir()
-    path.write_text("Row,Occurrence (%),,\n7,100,,\n")
+    path.write_text(
+        "Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%),,\n"
+        "7,10,90,0.5,2.7,90,100,,\n"
+    )
     if reader == "reference":
         conditions = reference.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
     elif reader == "strut":

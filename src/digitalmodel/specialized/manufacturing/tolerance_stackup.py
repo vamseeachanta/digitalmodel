@@ -40,12 +40,11 @@ Design-for-manufacture feature checks (issue #8063 item 2) are in
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 from numbers import Real
 from typing import Any, Mapping, Sequence
 
 import numpy as np
-
-from digitalmodel.common.limits import within_limit, within_limit_each
 
 __all__ = [
     "SCREENING_NOTICE",
@@ -114,15 +113,15 @@ def _link(i: int, raw: Any, sigma_level: float) -> dict[str, Any]:
         raise TypeError(f"link {i} must be a mapping")
     name = str(raw.get("name", f"link {i + 1}"))
     nominal = _number(f"{name} nominal", raw.get("nominal"))
-    if "tol" in raw and ("plus" in raw or "minus" in raw):
-        raise ValueError(f"{name} must specify either tol or plus and minus")
     if "tol" in raw:
+        if "plus" in raw or "minus" in raw:
+            raise ValueError(f"{name} cannot combine tol with plus or minus")
         plus = minus = _number(f"{name} tol", raw["tol"], minimum=0.0)
     else:
         plus = _number(f"{name} plus", raw.get("plus"), minimum=0.0)
         minus = _number(f"{name} minus", raw.get("minus"), minimum=0.0)
     direction = raw.get("direction", 1)
-    if isinstance(direction, bool) or direction not in (1, -1):
+    if isinstance(direction, (bool, np.bool_)) or direction not in (1, -1):
         raise ValueError(f"{name} direction must be +1 or -1")
     dist = str(raw.get("distribution", "normal")).strip().lower()
     if dist not in DISTRIBUTIONS:
@@ -151,7 +150,8 @@ def _link(i: int, raw: Any, sigma_level: float) -> dict[str, Any]:
 
 def _normal_out_of_spec(mu: float, s: float, lo: float | None, hi: float | None) -> float:
     if s == 0.0:
-        return 100.0 if _within(mu, mu, lo, hi) is False else 0.0
+        out = (lo is not None and mu < lo) or (hi is not None and mu > hi)
+        return 100.0 if out else 0.0
     frac = 0.0
     if lo is not None:
         frac += 0.5 * math.erfc((mu - lo) / (s * math.sqrt(2.0)))
@@ -163,7 +163,7 @@ def _normal_out_of_spec(mu: float, s: float, lo: float | None, hi: float | None)
 def _within(lo_v: float, hi_v: float, lo: float | None, hi: float | None) -> bool | None:
     if lo is None and hi is None:
         return None
-    return (lo is None or within_limit(lo, lo_v)) and (hi is None or within_limit(hi_v, hi))
+    return (lo is None or lo_v >= lo) and (hi is None or hi_v <= hi)
 
 
 def tolerance_stackup_1d(
@@ -202,18 +202,19 @@ def tolerance_stackup_1d(
         raise ValueError("upper_spec must exceed lower_spec")
 
     links = [_link(i, raw, k_default) for i, raw in enumerate(dimension_chain)]
-    nominal = sum(lk["direction"] * lk["nominal"] for lk in links)
-    wc_max = sum(
-        lk["direction"] * (lk["nominal"] + (lk["plus"] if lk["direction"] > 0 else -lk["minus"]))
-        for lk in links
-    )
-    wc_min = sum(
-        lk["direction"] * (lk["nominal"] + (-lk["minus"] if lk["direction"] > 0 else lk["plus"]))
-        for lk in links
-    )
+    # Sum drawing dimensions in decimal before comparing inclusive endpoints.
+    centre = low = high = Decimal(0)
+    for lk in links:
+        d = lk["direction"]
+        value = d * Decimal(str(lk["nominal"]))
+        plus, minus = Decimal(str(lk["plus"])), Decimal(str(lk["minus"]))
+        centre += value
+        low += value - (minus if d > 0 else plus)
+        high += value + (plus if d > 0 else minus)
+    nominal, wc_min, wc_max = float(centre), float(low), float(high)
     worst = {"min": wc_min, "max": wc_max, "within_spec": _within(wc_min, wc_max, lo, hi)}
 
-    mean = sum(lk["direction"] * lk["mean"] for lk in links)
+    mean = float((low + high) / 2)
     rss_half = math.sqrt(sum(lk["half_band"] ** 2 for lk in links))
     sigma = math.sqrt(sum(lk["sigma"] ** 2 for lk in links))
     rss = {
@@ -233,7 +234,7 @@ def tolerance_stackup_1d(
         contrib[lk["name"]] = contrib.get(lk["name"], 0.0) + share
 
     warnings: list[str] = []
-    if any(lk["distribution"] != "normal" for lk in links):
+    if not math.isclose(rss_half, 3 * sigma, rel_tol=1e-14):
         warnings.append(
             "RSS limits use the half-bands; gap sigma uses each link's own distribution "
             "(the RSS band is then not 3 gap sigma)"
@@ -264,8 +265,11 @@ def tolerance_stackup_1d(
             else:
                 x = rng.triangular(m - t, m, m + t, n) if t > 0 else np.full(n, m)
             gap += lk["direction"] * x
-        if sigma == 0:
-            mc_mean, mc_std = mean, 0.0
+        if low == high:
+            gap.fill(mean)
+        minimum, maximum = float(gap.min()), float(gap.max())
+        if minimum == maximum:
+            mc_mean, mc_std = minimum, 0.0
         else:
             mc_mean, mc_std = float(gap.mean()), float(gap.std(ddof=1))
         pct = {f"{p:g}": float(v) for p, v in zip(PERCENTILES, np.percentile(gap, PERCENTILES))}
@@ -273,17 +277,17 @@ def tolerance_stackup_1d(
         if lo is not None or hi is not None:
             bad = np.zeros(n, dtype=bool)
             if lo is not None:
-                bad |= ~within_limit_each(lo, gap)
+                bad |= gap < lo
             if hi is not None:
-                bad |= ~within_limit_each(gap, hi)
+                bad |= gap > hi
             out = 100.0 * float(bad.mean())
         result["monte_carlo"] = {
             "samples": n,
             "seed": seed,
             "mean": mc_mean,
             "std": mc_std,
-            "min": float(gap.min()),
-            "max": float(gap.max()),
+            "min": minimum,
+            "max": maximum,
             "percentiles": pct,
             "percent_out_of_spec": out,
             "capability": process_capability(mc_mean, mc_std, lo, hi),
