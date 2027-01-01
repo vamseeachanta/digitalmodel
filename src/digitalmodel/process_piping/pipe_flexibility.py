@@ -576,10 +576,12 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         )
 
     if not governing.adequate:
+        # An actionable lower bound must still pass when used as printed.
+        minimum_leg_m = math.ceil(governing.required_leg_length_m * 1000) / 1000
         notes.append(
             "Guided-cantilever utilisation "
             f"{governing.utilisation:.2f} > 1 on the {governing.leg_length_m:g} m leg: "
-            f"at least {governing.required_leg_length_m:.2f} m is required, or an "
+            f"at least {minimum_leg_m:.3f} m is required, or an "
             "expansion loop or joint."
         )
     notes.append(

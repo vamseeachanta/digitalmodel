@@ -1,0 +1,1 @@
+- The process piping report (#7112, follow-up to #8161) uses fixed-anchor movement for the H18 criterion and developed growth for leg loads. The printed minima of 3.101 mm wall and 4.802 m leg pass the screen. The report also distinguishes square and cube failures in the leg checks.

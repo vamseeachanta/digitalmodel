@@ -384,6 +384,7 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     assert set(reviewed) == set(sources)
     assert manifest["changed_since_review"] == [
         "src/digitalmodel/process_piping/floater_screen.py",
+        "src/digitalmodel/process_piping/pipe_flexibility.py",
         module.SPEC.report_test,
     ]
     try:
@@ -403,13 +404,17 @@ def test_missing_reviewed_revision_stops_before_delivery(tmp_path, monkeypatch):
     assert not output.exists()
 
 
-def test_revision_af_follows_h18_correction():
+def test_h18_revisions_bracket_floater_input_checks():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [row["revision"] for row in changes[-2:]] == ["AE", "AF"]
-    assert "H18" in changes[-2]["change"]
-    assert "floater" in changes[-1]["change"]
+    revisions = [row["revision"] for row in changes]
+    start = revisions.index("AE")
+    assert revisions[start:start + 3] == ["AE", "AF", "AG"]
+    assert "H18" in changes[start]["change"]
+    assert "floater" in changes[start + 1]["change"]
+    assert "H18" in changes[start + 2]["change"]
     for name in ("README.md", "index.html"):
-        assert "Revision AF" in (REPORT / name).read_text(encoding="utf-8")
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "Revision AF" in text and "Revision AG" in text
 
 
 def test_not_evaluated_list_does_not_contradict_the_net1_check():
