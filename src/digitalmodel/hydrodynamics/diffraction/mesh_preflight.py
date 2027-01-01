@@ -62,6 +62,14 @@ def read_gdf_panels(file_path: Path) -> tuple[tuple[int, int], np.ndarray]:
     if len(lines) < 3:
         raise ValueError(f"{file_path.name}: incomplete GDF header")
     try:
+        ulen, grav = map(float, lines[0].split()[:2])
+        if not (np.isfinite(ulen) and ulen > 1e-5 and np.isfinite(grav) and grav > 0):
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError(
+            f"{file_path.name}: invalid GDF ULEN/GRAV, expected finite ULEN > 1e-5 and GRAV > 0"
+        ) from exc
+    try:
         flags = parse_symmetry_flags(lines[1])
     except ValueError as exc:
         raise ValueError(f"{file_path.name}: {exc}") from exc
@@ -234,6 +242,9 @@ def buoyancy_preflight(spec, spec_dir=None):
     """
     reports = []
     for body in spec.get_bodies():
+        for name, vector in (("position", body.position), ("attitude", body.attitude)):
+            if len(vector) != 3 or not np.isfinite(vector).all():
+                raise ValueError(f"Body {name} requires three finite coordinates")
         geometry = body.vessel.geometry
         tolerance = geometry.buoyancy_relative_tolerance
         report = {"check": "DF2", "body": body.vessel.name, "status": "NOT_EVALUATED"}
