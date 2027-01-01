@@ -124,3 +124,44 @@ def test_springs_past_the_last_point_hold_a_constant_tail():
     tributary = np.full(51, 0.2)
     tributary[[0, -1]] = 0.1
     assert np.sum(out["reaction"] * tributary) == pytest.approx(50.0, rel=1e-9)
+
+
+@needs_opensees
+def test_solve_keeps_the_callers_opensees_model():
+    """The second reader's repro: a model the caller has open survives a solve."""
+    import openseespy.opensees as ops
+
+    ops.wipe()
+    ops.model("basic", "-ndm", 2, "-ndf", 3)
+    ops.node(901, 0.0, 0.0)
+    try:
+        spring = Curve((0, 1), (0, 10000), "kN/m", True)
+        out = solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
+        assert out["deflection"][0] > 0.0
+        assert 901 in ops.getNodeTags()
+        with pytest.raises(RuntimeError):  # a failed solve keeps it too
+            solve_py_pile(4.0, 1.0e5, (Curve((0.0, 0.01), (0.0, 10.0), "kN/m", True),) * 41,
+                          head_shear=60.0)
+        assert ops.getNodeTags() == [901]
+    finally:
+        ops.wipe()
+
+
+def test_solve_never_touches_the_callers_opensees_module(monkeypatch):
+    """Runs without openseespy: the parent process's OpenSees module is never called."""
+    import sys
+    import types
+
+    calls = []
+    fake = types.ModuleType("openseespy.opensees")
+    fake.__getattr__ = lambda name: (lambda *a, **k: calls.append(name))
+    package = types.ModuleType("openseespy")
+    package.opensees = fake
+    monkeypatch.setitem(sys.modules, "openseespy", package)
+    monkeypatch.setitem(sys.modules, "openseespy.opensees", fake)
+    spring = Curve((0, 1), (0, 10000), "kN/m", True)
+    try:
+        solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
+    except ImportError:  # no openseespy for the isolated solve
+        pass
+    assert calls == []

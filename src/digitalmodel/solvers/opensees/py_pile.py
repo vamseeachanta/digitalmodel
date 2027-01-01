@@ -11,9 +11,19 @@ The springs are nonlinear elastic: the response follows the origin-loading
 backbone, with no unloading or cyclic hysteresis. A descending backbone can
 have more than one equilibrium or none; a solve that does not converge raises
 RuntimeError.
+
+OpenSees keeps one global model per process. The solve runs in a fresh Python
+process (``_py_pile_worker``), so a model, analysis objects or recorders the
+caller has open in this process are left as they were, also when the solve
+fails.
 """
 
 from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -22,11 +32,37 @@ from digitalmodel.geotechnical.py_curves import Curve
 from digitalmodel.solvers.opensees.pile_chain import _bending, _check
 
 MAX_STEPS = 1000
-# Newton stops when the displacement increment is 1e-12 of the step's first.
-NEWTON_RTOL = 1e-12
+# Newton stops when the norm of the displacement increment is below 1e-12
+# times the largest backbone breakpoint (m). A relative test (increment over
+# the step's first) cannot pass at small loads: ElasticMultiLinear round-off
+# leaves increments near eps * breakpoint, a ratio of 5e-12 in the second
+# reader's 2 m, 1 kN repro. Head-load balance is checked afterwards to 1e-8.
+NEWTON_TOL = 1e-12
 NEWTON_ITERATIONS = 100
 # Spring reactions read back from the backbones must balance the head loads.
 BALANCE_RTOL = 1e-8
+
+
+_WORKER = Path(__file__).with_name("_py_pile_worker.py")
+_RESULT = "PY_PILE_RESULT "
+
+
+def _run_worker(job: dict) -> dict:
+    """Solve ``job`` in a fresh Python process so the caller's OpenSees model survives."""
+    proc = subprocess.run([sys.executable, str(_WORKER)], input=json.dumps(job),
+                          capture_output=True, text=True, check=False)
+    lines = [ln for ln in proc.stdout.splitlines() if ln.startswith(_RESULT)]
+    if not lines:
+        raise RuntimeError(f"OpenSees p-y worker exited with code {proc.returncode} "
+                           f"and no result: {proc.stderr[-500:]}")
+    out = json.loads(lines[-1][len(_RESULT):])
+    if out.get("error") == "import":
+        raise ImportError(f"openseespy cannot be imported: {out.get('message')}")
+    if out.get("error") == "converge":
+        raise RuntimeError("OpenSees p-y analysis did not converge")
+    if "error" in out:
+        raise RuntimeError(f"OpenSees p-y worker failed: {out.get('message')}")
+    return out
 
 
 def _curves(curves) -> tuple[Curve, ...]:
@@ -72,45 +108,20 @@ def solve_py_pile(length, EI, curves, head_shear=0.0, head_moment=0.0, n_steps=1
     if shear == 0.0 and moment == 0.0:
         zero = np.zeros(n + 1)
         return {"z": z, "deflection": zero, "rotation": zero.copy(), "moment": zero.copy(), "reaction": zero.copy()}
-    import openseespy.opensees as ops
-
-    ops.wipe()
-    try:
-        ops.model("basic", "-ndm", 2, "-ndf", 3)
-        ops.geomTransf("Linear", 1)
-        for i, x in enumerate(z, start=1):
-            ops.node(i, float(x), 0.0)
-            ops.fix(i, 1, 0, 0)
-        for e in range(1, n + 1):
-            ops.element("elasticBeamColumn", e, e, e + 1, 1.0, EI, 1.0, 1)
-        for i, curve in enumerate(curves):
-            if max(curve.resistances) <= 0.0:
-                continue
-            y = np.array(curve.displacements_m[1:] + (2.0 * curve.displacements_m[-1],))
-            p = np.array(curve.resistances[1:] + (curve.resistances[-1],)) * tributary[i]
-            strain = np.concatenate([-y[::-1], [0.0], y]).tolist()
-            stress = np.concatenate([-p[::-1], [0.0], p]).tolist()
-            anchor, tag = n + 2 + i, n + 1 + i
-            ops.node(anchor, float(z[i]), 0.0)
-            ops.fix(anchor, 1, 1, 1)
-            ops.uniaxialMaterial("ElasticMultiLinear", tag, 0.0, "-strain", *strain, "-stress", *stress)
-            ops.element("zeroLength", tag, anchor, i + 1, "-mat", tag, "-dir", 2)
-        ops.timeSeries("Linear", 1)
-        ops.pattern("Plain", 1, 1)
-        ops.load(1, 0.0, shear, moment)
-        ops.system("BandGeneral")
-        ops.numberer("RCM")
-        ops.constraints("Plain")
-        ops.test("RelativeNormDispIncr", NEWTON_RTOL, NEWTON_ITERATIONS)
-        ops.algorithm("Newton")
-        ops.integrator("LoadControl", 1.0 / steps)
-        ops.analysis("Static")
-        if ops.analyze(steps) != 0:
-            raise RuntimeError("OpenSees p-y analysis did not converge")
-        deflection = np.array([ops.nodeDisp(i, 2) for i in range(1, n + 2)])
-        rotation = np.array([ops.nodeDisp(i, 3) for i in range(1, n + 2)])
-    finally:
-        ops.wipe()
+    springs = []
+    for i, curve in enumerate(curves):
+        if max(curve.resistances) <= 0.0:
+            continue
+        y = np.array(curve.displacements_m[1:] + (2.0 * curve.displacements_m[-1],))
+        p = np.array(curve.resistances[1:] + (curve.resistances[-1],)) * tributary[i]
+        springs.append([i, np.concatenate([-y[::-1], [0.0], y]).tolist(),
+                        np.concatenate([-p[::-1], [0.0], p]).tolist()])
+    tol = NEWTON_TOL * max(max(map(abs, spring[1])) for spring in springs)
+    job = {"z": z.tolist(), "EI": EI, "springs": springs, "shear": shear, "moment": moment,
+           "steps": steps, "tol": tol, "iterations": NEWTON_ITERATIONS}
+    out = _run_worker(job)
+    deflection = np.array(out["deflection"], dtype=float)
+    rotation = np.array(out["rotation"], dtype=float)
     if not (np.isfinite(deflection).all() and np.isfinite(rotation).all()):
         raise RuntimeError("OpenSees result is not finite")
     p = np.array([c.resistance_at(float(y)) for c, y in zip(curves, deflection)])
