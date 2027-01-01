@@ -9,6 +9,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -16,6 +17,7 @@ from digitalmodel.solvers.orcaflex.yaml_validator import (
     OrcaFlexYAMLValidator,
     Severity,
     ValidationResult,
+    _source_unit_selectors,
     validate_orcaflex_yaml,
 )
 
@@ -36,8 +38,174 @@ def tmp_yaml(tmp_path):
 
 
 # -----------------------------------------------------------------------
-# Valid flat YAML
+# Flat YAML
 # -----------------------------------------------------------------------
+
+
+# Inputs that repeat a key with identical spelling. The strict profile
+# refuses them before parsing; the default profile reads the last value.
+_EXACT_REPEATS = {
+    "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
+    "General: {UnitsSystem: US}\ngeneral: {UnitsSystem: US}\nGeneral: {UnitsSystem: SI}",
+    "General: {UnitsSystem: SI, UnitsSystem: User}",
+    "<<: {General: {UnitsSystem: US}}\n<<: {general: {UnitsSystem: SI}}",
+}
+
+
+def _exact_repeat(text):
+    return text in _EXACT_REPEATS
+
+
+@pytest.mark.parametrize("raw", [
+    b"General: {UnitsSystem: SI}", True, np.bool_(True), np.int32(1),
+    np.ma.masked, float("nan"), None, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-30"), 1j,
+])
+def test_unit_source_requires_yaml_text(raw):
+    with pytest.raises(TypeError, match="raw_text"):
+        _source_unit_selectors(raw)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+class TestMixedCaseSections:
+    @pytest.mark.parametrize("general", [
+        "General: {UnitsSystem: SI}\ngeneral: {StageDuration: [10]}",
+        "general: {UnitsSystem: SI}\nGeneral: {StageDuration: [10]}",
+        "General: {UnitsSystem: US, unitsSystem: SI}",
+        # Only the inherited lowercase block is replaced. SI still applies.
+        "<<: {General: {UnitsSystem: SI}, general: {UnitsSystem: US}}\n"
+        "general: {StageDuration: [10]}",
+        # Within a merge list the earlier mapping wins, also for keys that
+        # differ only in letter case (https://yaml.org/type/merge.html).
+        "<<: [{General: {UnitsSystem: SI}}, {general: {UnitsSystem: US}}]",
+        "<<: [{General: {UnitsSystem: SI}}, {General: {UnitsSystem: US}}]",
+        "General: {<<: [{UnitsSystem: SI}, {unitssystem: US}]}",
+        "General: {<<: [{UnitsSystem: SI}, {UnitsSystem: US}]}",
+        "a: &a {General: {UnitsSystem: SI}}\nb: &b {general: {UnitsSystem: US}}\n<<: [*a, *b]",
+        # A later << directive still wins over an earlier one.
+        "<<: {General: {UnitsSystem: US}}\n<<: {general: {UnitsSystem: SI}}",
+        # A replaced key keeps its first dict position; the source order wins.
+        "General: {<<: {UnitsSystem: US}, unitsSystem: US, UnitsSystem: SI}",
+        "General: {UnitsSystem: SI, unitsSystem: US, UnitsSystem: SI}",
+        "General: {UnitsSystem: US}\ngeneral: {UnitsSystem: US}\nGeneral: {UnitsSystem: SI}",
+        # OrcaFlex compares names case-insensitively.
+        "General: {UnitsSystem: SI, unitsSystem: si}",
+        "General: {UnitsSystem: sI}",
+    ])
+    def test_effective_units_for_geometry(self, tmp_yaml, strict, general):
+        # G0.6: (110 - 100) / 100 = 10%, exceeding the 0.1% limit.
+        path = tmp_yaml(general + "\n" + self.LINE)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        if strict and _exact_repeat(general):
+            # The strict profile refuses a repeated exact key before parsing.
+            assert not result.valid and not result.starting_shapes
+            return
+        arc, = (f for f in result.starting_shapes if f.check == "arc_length")
+        assert not result.valid and arc.status == "FAIL"
+        assert arc.actual == pytest.approx(0.10)
+        assert arc.limit == pytest.approx(0.001)
+
+    LINE = textwrap.dedent("""\
+        Lines:
+        - Name: L
+          StaticsStep1: User specified
+          StartingShapeX, StartingShapeY, StartingShapeZ:
+          - [0, 0, 0]
+          - [110, 0, 0]
+          LineType, Length, NumberOfSegments:
+          - [Chain, 100, 1]
+    """)
+
+    @pytest.mark.parametrize("general", [
+        "<<: {General: {UnitsSystem: SI}}\nGeneral: {StageDuration: [10]}",
+        "General: {StageDuration: [10]}\n<<: {General: {UnitsSystem: SI}}",
+        "<<: {<<: {General: {UnitsSystem: SI}}, General: {StageDuration: [10]}}",
+        "<<: [{General: {StageDuration: [10]}}, {General: {UnitsSystem: SI}}]",
+        "Defaults: &d {General: {UnitsSystem: .nan}}\n<<: *d\nGeneral: {}",
+    ])
+    def test_replaced_general_supplies_no_units(self, tmp_yaml, strict, general):
+        # An exact 100 m match still needs an effective SI selector.
+        path = tmp_yaml(general + "\n" + self.LINE.replace("110", "100"))
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        checks = {f.check: f.status for f in result.starting_shapes}
+        assert result.valid and "units" not in checks
+        assert checks["arc_length"] == "NOT_EVALUATED"
+        assert checks["sections"] == "NOT_EVALUATED"
+
+    @pytest.mark.parametrize("value", [
+        "Metric", "S I", "'SI '", "~", "1", "true", ".nan", "[SI]", "{SI: 1}", "2026-12-30",
+    ])
+    def test_unsupported_units_rejected(self, tmp_yaml, strict, value):
+        path = tmp_yaml(f"General: {{UnitsSystem: SI, unitsSystem: {value}}}\n" + self.LINE)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        units, = (f for f in result.starting_shapes if f.check == "units")
+        arc, = (f for f in result.starting_shapes if f.check == "arc_length")
+        assert not result.valid and units.status == "FAIL"
+        assert arc.status == "NOT_EVALUATED"
+
+    @pytest.mark.parametrize("general", [
+        "General: {UnitsSystem: SI, unitsSystem: us}",
+        "General: {UnitsSystem: SI, UnitsSystem: User}",
+        "General: {StageDuration: [10]}",
+        # The earlier merge entry (US) wins over a case variant (SI).
+        "<<: [{General: {UnitsSystem: US}}, {general: {UnitsSystem: SI}}]",
+        "General: {<<: [{UnitsSystem: US}, {unitssystem: SI}]}",
+    ])
+    def test_non_si_units_not_evaluated(self, tmp_yaml, strict, general):
+        path = tmp_yaml(general + "\n" + self.LINE)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        if strict and _exact_repeat(general):
+            assert not result.valid and not result.starting_shapes
+            return
+        checks = {f.check: f.status for f in result.starting_shapes}
+        assert "units" not in checks
+        assert checks["arc_length"] == "NOT_EVALUATED"
+
+    @pytest.mark.parametrize(("singular", "plural", "bad"), [
+        ("Line", "lines", "StaticsStep1: User specified"),
+        ("VesselType", "vesseltypes", "ReferenceOrigin: [0, 0, 0]"),
+        ("LineType", "linetypes", "OD: 0.1"),
+        ("Vessel", "vessels", "VesselType: T"),
+    ])
+    def test_singular_section_kept_beside_lowercase_plural(
+            self, tmp_yaml, strict, singular, plural, bad):
+        path = tmp_yaml(f"{singular}: [{{Name: A, {bad}}}]\n{plural}: [{{Name: B}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(i.property == singular for i in result.errors)
+
+    def test_singular_with_exact_plural_unchanged(self, tmp_yaml, strict):
+        path = tmp_yaml("Line: [{Name: A}]\nLines: [{Name: B}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not any(i.property == "Line" for i in result.errors)
+
+    @pytest.mark.parametrize(("section", "bad", "prop"), [
+        ("Lines", "StaticsStep1: User specified", "StartingShape"),
+        ("VesselTypes", "ReferenceOrigin: [0, 0, 0]", "ReferenceOrigin"),
+    ])
+    @pytest.mark.parametrize("lower_first", [True, False])
+    def test_earlier_object_checked(self, tmp_yaml, strict, section, bad, prop, lower_first):
+        first, second = (section.lower(), section) if lower_first else (section, section.lower())
+        path = tmp_yaml(f"{first}: [{{Name: A, {bad}}}]\n{second}: [{{Name: B}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(issue.property == prop for issue in result.errors)
+
+    @pytest.mark.parametrize("objects", ["", "Lines: [{Name: L}]"])
+    def test_top_level_wave_errors(self, tmp_yaml, strict, objects):
+        path = tmp_yaml("general: {UnitsSystem: SI}\nWaveHs: 2.5\nWaterDepth: -2\n" + objects)
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert {i.property for i in result.errors} == {"WaveHs", "WaterDepth"}
+
+    @pytest.mark.parametrize("kind", ["Line", "Vessel"])
+    @pytest.mark.parametrize("lower", [True, False])
+    def test_collection_type_name(self, tmp_yaml, strict, kind, lower):
+        section = kind.lower() if lower else kind
+        path = tmp_yaml(f"{kind}Types: [{{Name: [T]}}]\n{section}s: [{{Name: A, {kind}Type: T}}]")
+        result = validate_orcaflex_yaml(path, strict_profile=strict)
+        assert not result.valid
+        assert any(f"{kind}Types[0]" in i.message and "Name" in i.message for i in result.errors)
 
 
 class TestValidFlatYAML:
