@@ -108,6 +108,11 @@ one synthetic 10 MW block: the yearly capital, revenue, power, other cost and
 tax (-17.6, -9.4, 5.224 and 4.024 USD million) and a break-even revenue of
 10.206476 USD million per MW a year at 10 %, all worked by hand.
 
+Revision X reviews `sensitivity` of `datacenter/campus_economics` and the delay and
+later-generation paths of `cash_flows` on the same block, all worked by hand.
+F27 is open: with one IT generation the later-contracts row equals the base
+case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
+
 Rebuild from the repository root:
 
 ```sh
