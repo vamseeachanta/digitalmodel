@@ -20,8 +20,13 @@
     "revision": "D"
   },
   {
-    "change": "Accept full fender and dent energies at floating-point precision. State the unmanned volume exemption and the scope of edition checks.",
-    "date": "2026-12-27",
+    "change": "Resolve strength knots on the integrated temperature curve and check for rupture between samples. The linear example still gives 144.244 s.",
+    "date": "2026-12-29",
     "revision": "E"
+  },
+  {
+    "change": "Accept full fender and dent energies at floating-point precision. State the unmanned volume exemption and the scope of edition checks.",
+    "date": "2026-12-31",
+    "revision": "F"
   }
 ]

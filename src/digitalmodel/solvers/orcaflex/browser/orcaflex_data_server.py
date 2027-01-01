@@ -7,6 +7,7 @@ Enhanced with Excel collation file support for dynamic UI configuration
 import os
 import json
 import glob
+import numpy as np
 import pandas as pd
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
@@ -16,6 +17,9 @@ from excel_reader import ExcelCollationReader, get_excel_config, DEFAULT_CONFIG
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import multiprocessing
 import time
+
+from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex.results_analysis.component_classifier import UNIT_TABLE, extract_unit
 
 app = Flask(__name__)
 
@@ -345,7 +349,7 @@ def load_csv():
         # Add metadata
         data['metadata'] = {
             'rows': len(df),
-            'duration': data['time'][-1] if data['time'] else 0,
+            'duration': data['time'][-1] - data['time'][0] if data['time'] else 0,
             'dt': data['time'][1] - data['time'][0] if len(data['time']) > 1 else None
         }
         
@@ -557,7 +561,7 @@ def get_data():
             
             # Add metadata about data duration
             if data['time']:
-                data['metadata']['duration'] = data['time'][-1] if data['time'] else 0
+                data['metadata']['duration'] = data['time'][-1] - data['time'][0] if data['time'] else 0
                 data['metadata']['dt'] = data['time'][1] - data['time'][0] if len(data['time']) > 1 else None
         
         return jsonify(data)
@@ -636,59 +640,58 @@ def get_file_patterns(vessel_type):
         return jsonify({'vessel_type': vessel_type, 'patterns': []})
 
 def process_single_strut_file(file_path):
-    """Process a single strut file to find max force - used for parallel processing"""
+    """Read a strut CSV path and return the largest force magnitude in N.
+
+    Each force channel needs finite real observations in N, kN (also KN)
+    or MN. Bare component and statistic labels default to N, as does a
+    separate N token followed only by statistic tokens. Unknown unit
+    suffixes and missing observations invalidate the entire scan.
+    """
     try:
         df = pd.read_csv(file_path)
         filename = os.path.basename(file_path)
-        
+
         # Check if this is a summary file (dm* prefix) - particularly *strut_dyn.csv files
         is_summary = filename.lower().startswith('dm')
         is_strut_dyn = 'strut_dyn' in filename.lower()
-        
-        # Find force columns - for summary files, look for 'max' columns
-        force_cols = []
-        max_force = 0
+
+        # The dashboard reports N. Legacy unlabelled channels use N.
+        max_force = -1
         max_col = None
-        max_row_idx = None
         fe_filename = None
-        
-        if is_summary:
-            # For summary files, look for columns with 'max' in the name
-            for col in df.columns:
-                col_lower = col.lower()
-                if 'max' in col_lower and ('force' in col_lower or 'fx' in col_lower or 'fy' in col_lower or 'fz' in col_lower or 'strut' in col_lower or 'tension' in col_lower):
-                    if df[col].dtype in ['float64', 'int64']:
-                        # Find the row with the maximum value
-                        col_max_idx = df[col].abs().idxmax()
-                        col_value = df[col].abs().iloc[col_max_idx]
-                        
-                        if col_value > max_force:
-                            max_force = col_value
-                            max_col = col
-                            max_row_idx = col_max_idx
-            
-            # If we found a max and this is a strut_dyn file, get the fe_filename
-            if max_row_idx is not None and is_strut_dyn:
-                # Look for fe_filename column which contains the .sim basename
-                if 'fe_filename' in df.columns:
-                    fe_filename = df.loc[max_row_idx, 'fe_filename']
-                    print(f"Found max force in row {max_row_idx}, fe_filename: {fe_filename}")
-        else:
-            # For time series files, scan all force columns
-            for col in df.columns:
-                col_lower = col.lower()
-                if 'force' in col_lower or 'fx' in col_lower or 'fy' in col_lower or 'fz' in col_lower:
-                    if df[col].dtype in ['float64', 'int64']:
-                        force_cols.append(col)
-            
-            # Get max absolute force across all force columns
-            for col in force_cols:
-                col_max = df[col].abs().max()
-                if col_max > max_force:
-                    max_force = col_max
-                    max_col = col
-        
-        if max_force > 0:
+        named = r"force|tension|f[xyz]" + (r"|strut" if is_summary else "")
+        # A separate upper-case N token may sit among the statistic tokens
+        # (strut_force_N_max); extract_unit reads N only as the last token.
+        bare_label = (rf"(?i:{named})[a-zA-Z0-9]*"
+                      r"(?:[\s_]+(?:(?i:min|max|global|local|[xyz])|\d+|N))*$")
+        for col in df:
+            label = col.lower()
+            # Component names can carry descriptors on either side (GlobalFx, FxLocal).
+            if not re.search(named, label):
+                continue
+            if re.search(r"time|stress|moment", label):
+                continue
+            if is_summary and not re.search(r"min|max", label):
+                continue
+            symbol = extract_unit(col)
+            if symbol is None and re.search(bare_label, col.strip()):
+                symbol = "N"
+            # Preserve the distinction between MN and mN before looking up the factor.
+            if symbol not in {"N", "kN", "KN", "MN"}:
+                raise ValueError(f"Unknown force unit in {col}")
+            scale = UNIT_TABLE[symbol.lower()][1]
+            values = validate.finite_values(col, df[col])
+            if not values.size:
+                raise ValueError(f"Incomplete force data in {col}")
+            index = np.abs(values).argmax()
+            peak = validate.finite(col, abs(float(values[index])) * scale)
+            if peak > max_force:
+                max_force = peak
+                max_col = col
+                if is_strut_dyn and 'fe_filename' in df:
+                    fe_filename = df['fe_filename'].iloc[index]
+
+        if max_col is not None:
             # Extract configuration from filename
             parts = filename.upper().replace('.CSV', '').split('_')
             config = {
@@ -700,7 +703,7 @@ def process_single_strut_file(file_path):
             }
             
             # Add fe_filename if available (from strut_dyn files)
-            if fe_filename:
+            if pd.notna(fe_filename) and fe_filename:
                 config['fe_filename'] = fe_filename
                 config['sim_basename'] = os.path.splitext(fe_filename)[0] if fe_filename else None
                 print(f"Configuration includes sim basename: {config['sim_basename']}")
@@ -735,10 +738,10 @@ def process_single_strut_file(file_path):
                     config['tide'] = 'lwl'
                 
                 # Extract environment details
-                if '_col_' in filename.lower() or 'colinear' in filename.lower():
-                    config['envType'] = 'colinear'
-                elif '_ncl_' in filename.lower() or 'non' in filename.lower():
+                if '_ncl_' in filename.lower() or 'non' in filename.lower():
                     config['envType'] = 'non-colinear'
+                elif '_col_' in filename.lower() or 'colinear' in filename.lower():
+                    config['envType'] = 'colinear'
                 
                 # Extract heading if present
                 heading_match = re.search(r'_(\d{3})deg', filename.lower())
@@ -785,9 +788,8 @@ def process_single_strut_file(file_path):
         
         return None
         
-    except Exception as e:
-        print(f"Error processing {file_path}: {e}")
-        return None
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Incomplete force scan in {os.path.basename(file_path)}") from exc
 
 @app.route('/api/max_strut_force')
 def get_max_strut_force_config():
@@ -844,7 +846,7 @@ def get_max_strut_force_config():
         # Use up to 20 cores for maximum performance
         max_workers = min(20, len(strut_files))
         max_config = None
-        max_force = 0
+        max_force = -1
         
         print(f"Using {max_workers} parallel workers (available cores: {multiprocessing.cpu_count()})")
         
@@ -861,8 +863,8 @@ def get_max_strut_force_config():
                     if result and result['max_force'] > max_force:
                         max_force = result['max_force']
                         max_config = result
-                except Exception as e:
-                    print(f"Error processing {file_path}: {e}")
+                except Exception:
+                    return jsonify({"error": f"Incomplete force scan in {os.path.basename(file_path)}"}), 422
         
         if max_config:
             # Now find all related files with the same configuration

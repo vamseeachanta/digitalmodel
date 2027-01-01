@@ -236,7 +236,9 @@ class PipeGeometry:
         """
         self.validate_remaining_wall()
         t1 = self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
-        if t1 <= 0:
+        # Rounding the product can leave one floating-point step of nominal
+        # wall when the decimal deductions consume the entire section.
+        if t1 <= math.ulp(self.wall_thickness):
             raise ValueError(
                 "Corroded, fabrication-reduced wall thickness t1 must be positive"
             )
@@ -275,6 +277,9 @@ class PipeMaterial:
         return cls(**fields)
 
     def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
         for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
             setattr(self, field_name, finite(field_name, getattr(self, field_name)))
         self.fabrication_type = FabricationType(self.fabrication_type)
@@ -446,12 +451,20 @@ class WallThicknessAnalyzer:
     # DNV-ST-F101 checks
     # ------------------------------------------------------------------
 
+    def _validate_inputs(self) -> None:
+        # Callers can update the same section and loads between checks.
+        self.geometry.validate()
+        self.geometry.validate_remaining_wall()
+        self.material.validate()
+        self.loads.validate()
+
     def check_pressure_containment(self) -> tuple[float, Dict[str, float]]:
         """DNV-ST-F101 Sec 5 D401 — pressure containment (burst).
 
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         t1 = self.geometry.t1
         D = self.geometry.outer_diameter
         smys = self.material.smys
@@ -505,6 +518,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.DNV_ST_F101)
         return strategy._check_collapse(
             self.geometry, self.material, self.loads, self.factors
@@ -554,6 +568,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.DNV_ST_F101)
         return strategy._check_propagation_buckling(
             self.geometry, self.material, self.loads, self.factors
@@ -567,6 +582,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self._validate_inputs()
         D = self.geometry.outer_diameter
         t2 = self.geometry.t2
         smys = self.material.smys
@@ -638,7 +654,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_burst(self.geometry, self.material, self.loads)
 
@@ -648,7 +664,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_collapse(self.geometry, self.material, self.loads)
 
@@ -658,7 +674,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        self.geometry.validate_remaining_wall()
+        self._validate_inputs()
         strategy = self._strategy_for(DesignCode.API_RP_1111)
         return strategy._check_propagation(self.geometry, self.material, self.loads)
 
@@ -694,8 +710,7 @@ class WallThicknessAnalyzer:
 
     def perform_analysis(self) -> WallThicknessResult:
         """Run all applicable design checks for the selected code."""
-        self.geometry.validate_remaining_wall()
-        self.loads.validate()
+        self._validate_inputs()
         strategy = self._strategy_for(self.code)
         raw_results = strategy.run_checks(self.geometry, self.material, self.loads, self.factors)
 

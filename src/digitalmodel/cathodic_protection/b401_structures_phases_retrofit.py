@@ -36,13 +36,30 @@ def retrofit_result(
     proposed = mapping(item.get("proposed_anode"), "retrofit.proposed_anode")
     utilization, mass_provenance = _validate_inputs(item, proposed, edition, installed_mass, measured)
     shortfall = max(future - max(usable, 0.0), 0.0)
-    gross = shortfall / utilization
+    capacity = float(family["capacity_Ah_kg"])
+    if "material" in proposed and "capacity_Ah_kg" not in proposed:
+        raise ValueError("specify capacity_Ah_kg for the proposed material")
+    proposed_capacity = number(
+        proposed.get("capacity_Ah_kg", capacity), "proposed capacity", positive=True
+    )
     existing_output, output_basis = _existing_output(
         item, family, remaining_count, usable, edition
     )
-    counts = _counts(item, proposed, gross, existing_output)
+    hours = float(item["future_life_years"]) * kernel.HOURS_PER_YEAR
+    sustained = min(existing_output, max(usable, 0.0) * capacity / hours)
+    # Credit only the charge the existing anodes can both hold and deliver.
+    credited = sustained * hours / capacity
+    charge_shortfall = max(future - credited, 0.0)
+    gross = charge_shortfall * capacity / (utilization * proposed_capacity)
+    # After depletion the additions alone must carry the final peak.
+    existing = {"initial": existing_output, "final": 0.0 if shortfall else existing_output}
+    counts = _counts(item, proposed, gross, existing)
+    proposed_output = min(float(proposed[f"current_output_{case}_A"]) for case in existing)
+    counts["count_by_mean_output"] = kernel.anodes_for_current(
+        max(float(item["future_mean_current_A"]) - sustained, 0.0), proposed_output
+    )
     recommended = max(counts.values())
-    checks = _combined_checks(item, proposed, existing_output, recommended)
+    checks = _combined_checks(item, proposed, existing, recommended)
     return {
         "family": name,
         "basis": item["remaining_mass_basis"],
@@ -56,6 +73,8 @@ def retrofit_result(
         "raw_usable_balance_kg": usable,
         "future_usable_mass_required_kg": future,
         "mass_shortfall_kg": shortfall,
+        "existing_deliverable_mass_kg": credited,
+        "charge_shortfall_Ah": charge_shortfall * capacity,
         "additional_gross_mass_kg": gross,
         **counts,
         "recommended_additional_count": recommended,
@@ -100,6 +119,8 @@ def _balances(
         measured, "measured remaining mass"
     )
     usable = physical - installed * (1.0 - float(family["utilization_factor"]))
+    if abs(usable) <= 1e-12 * installed:
+        usable = 0.0
     future = kernel.mass_consumed(
         number(item.get("future_mean_current_A"), "retrofit future demand"),
         number(item.get("future_life_years"), "retrofit future life", positive=True),
@@ -193,7 +214,7 @@ def _counts(
     item: Mapping[str, Any],
     proposed: Mapping[str, Any],
     gross: float,
-    existing_output: float,
+    existing_output: Mapping[str, float],
 ) -> dict[str, int]:
     mass = number(proposed.get("individual_mass_kg"), "retrofit anode mass", positive=True)
     mass_count = kernel.anode_count(gross, mass) if gross else 0
@@ -206,7 +227,7 @@ def _counts(
             positive=True,
         )
         values[f"count_by_{case}_output"] = kernel.anodes_for_current(
-            max(demand - existing_output, 0.0), per_anode
+            max(demand - existing_output[case], 0.0), per_anode
         )
     return values
 
@@ -214,17 +235,18 @@ def _counts(
 def _combined_checks(
     item: Mapping[str, Any],
     proposed: Mapping[str, Any],
-    existing: float,
+    existing: float | Mapping[str, float],
     count: int,
 ) -> dict[str, Any]:
     checks: dict[str, Any] = {}
     for case in ("initial", "final"):
         demand = number(item.get(f"future_{case}_current_A"), f"future {case} demand")
         added = count * float(proposed[f"current_output_{case}_A"])
-        total = existing + added
+        credit = existing[case] if isinstance(existing, Mapping) else existing
+        total = credit + added
         checks[case] = {
             "demand_A": demand,
-            "existing_output_A": existing,
+            "existing_output_A": credit,
             "proposed_output_A": added,
             "total_output_A": total,
             "result": "PASS" if within_limit(demand, total) else "FAIL",

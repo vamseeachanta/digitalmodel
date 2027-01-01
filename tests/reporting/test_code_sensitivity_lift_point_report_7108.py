@@ -68,3 +68,26 @@ def test_report_binds_lift_point_as_revision_e():
     assert "5.4 Lift-point member in axial tension" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert "E" in [entry["revision"] for entry in changes]
+
+
+def test_offshore_dynamic_factor_uses_three_tonne_minimum():
+    from digitalmodel.lifting_lug.code_checks import n001_dynamic_factor
+
+    for mass in (1, 3):
+        assert n001_dynamic_factor(mass, "offshore") == pytest.approx(2.443376, abs=5e-7)
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"{N001}: Table 16-1 (assumed)" in html
+    assert "1 + 0.25 (100 / max(mass, 3))^0.5" in html
+
+
+def test_r60_design_factor_levels_off_at_fifty_tonnes():
+    from digitalmodel.lifting_lug.code_checks import dnv_273_load_factors
+
+    for mass in (50, 100):
+        design = dnv_273_load_factors(mass, "R60")[0].value
+        assert design == pytest.approx(2.2)
+        assert design * 1.4 == pytest.approx(3.08)
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"{D273}: Table 3-4 (assumed)" in html
+    assert "1.4 + 0.8 (50 / mass)^0.5 below 50 t, 2.2 at and above 50 t" in html
+    assert "R60 design factor decreases as mass rises to 50 t and stays at 2.2 thereafter" in html

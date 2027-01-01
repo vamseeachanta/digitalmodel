@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="f2d62ddb679ec0555beb5476094e57f57b0ac566",
+    reviewed_revision="0eb09a54e4bf1487f5ed4da506405fb387fe5e71",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -46,7 +46,10 @@ SPEC = kit.ReportSpec(
               "of #6208), which holds the bound bytes. Revision C named branch commit "
               "b558a764, which the squash merge dropped, so the reviewed-revision tests "
               "failed on main (#8783). No reported value changes."},
-             {"revision": "E", "date": "2026-12-27", "change":
+             {"revision": "E", "date": "2026-12-29", "change":
+              "Resolve strength knots on the integrated temperature curve and check "
+              "for rupture between samples. The linear example still gives 144.244 s."},
+             {"revision": "F", "date": "2026-12-31", "change":
               "Accept full fender and dent energies at floating-point precision. State the "
               "unmanned volume exemption and the scope of edition checks."}],
     readme_intro=("inventories the public screening API of\n"

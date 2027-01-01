@@ -94,7 +94,9 @@ class TestMeshPipelineIntegration:
             assert dat_path.stat().st_size > 0
 
             loaded = pipeline.load(dat_path)
-            assert loaded.n_panels == mesh.n_panels
+            # DAT has no cut flags. The generated starboard half is mirrored.
+            assert mesh.symmetry_plane == "y" and loaded.symmetry_plane is None
+            assert loaded.n_panels == 2 * mesh.n_panels
 
     def test_tanker_mesh_validates(self):
         """Tanker mesh (complex hull form) passes validation."""

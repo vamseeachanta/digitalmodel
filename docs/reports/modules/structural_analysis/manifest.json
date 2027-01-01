@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "48c0b5e4603af75c467a44a9b0b699d2eeddf31fa86f6014a9fe9ede2d47a1ff",
-    "index.html": "692e660ca71a1dd4104acc4af9229ceebadfdc440c6376da67c16011ad0368cc",
+    "index.html": "6c15ae0867102d8b7f1966e40f8e2a069906eaf9a70fc8762f2fdf58bbbd4cfc",
     "results.json": "9c97a7db64296773047738b4fdf863ba053f30236d30c3fa10045bd36b3c7fc6"
   },
   "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The files listed under sources, hashed at the commit that carries this manifest, are the current calculation source; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision, reviewed_sources holds the package digests at the reviewed revision and changed_since_review lists the package files that differ.",
@@ -26,7 +26,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_structural_analysis_module_report.py": "6736f18d5a88a8e66d670a4850085d42094e6f9b89cd008831a1a126af077200",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "e3a4b83b5725331fd29419587fad9b0c79b4fed09830534da0e4dd4d01e3c343",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "2fa25d2ed57a3d222ace90d16c622aa49be88bddde42cdacaeecdffc8370a9a3",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
