@@ -255,3 +255,23 @@ def test_pump_redundancy_with_an_assisting_supply_is_refused():
         fire_water_demand(deluge_zones=zones, rate_basis=BASIS, ring_main=network,
                           remote_pressure_required_kpa=700.0, pump_systems=pumps,
                           redundancy=redundancy)
+
+
+def test_duplicate_elevation_cannot_reduce_pump_head():
+    mesh = dict(PIPE, pipes=_pipes([(0, 1, 50)]), supply_node=0, offtakes_m3_h={1: 360})
+    result = ring_main_mesh(**mesh, node_elevations_m={0: 10, 1: 30})
+    head = 700000 / (1025 * G) + result["head_loss_m"] + result["elevation_change_m"]
+    assert head == pytest.approx(89.9032, abs=0.0001)
+    with pytest.raises(ValueError, match="duplicate.*node_elevations_m"):
+        ring_main_mesh(**mesh, node_elevations_m={0: 10, "0": 10, 1: 30})
+
+
+def test_parallel_loops_with_small_direct_pipe_converge():
+    pipes = _pipes([(0, 1, 50), (0, 2, 50), (2, 1, 50), (0, 3, 50), (3, 1, 50)])
+    pipes[0]["inner_diameter_m"] = 0.065
+    result = ring_main_mesh(**PIPE, pipes=pipes, supply_node=0, offtakes_m3_h={1: 360})
+    # Colebrook losses equal on the direct pipe and each 100 m path.
+    assert [p["flow_m3_h"] for p in result["pipes"]] == pytest.approx(
+        [4.340970] + [177.829515] * 4, abs=1e-6)
+    assert result["head_loss_m"] == pytest.approx(0.141804, abs=1e-6)
+    assert result["loop_head_residual_m"] <= 1e-10

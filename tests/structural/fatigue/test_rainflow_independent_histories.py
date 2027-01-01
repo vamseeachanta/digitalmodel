@@ -184,3 +184,12 @@ def test_monotonic_history_has_only_two_reversals():
     assert [(c.range_value, c.count) for c in count_cycles(history)] == [(20, 0.5)]
     with pytest.raises(ValueError):
         count_reversals(history, range(3))
+
+
+def test_durations_cannot_index_rainflow_samples():
+    import numpy as np
+    from digitalmodel.structural.rainflow_cycles import count_reversals
+
+    # The peak 10 is at sample index 1. A time offset cannot index the record.
+    with pytest.raises(ValueError, match="indices"):
+        count_reversals([0, 10, 0], np.arange(3).astype("timedelta64[s]"))

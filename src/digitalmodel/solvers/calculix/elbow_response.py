@@ -116,7 +116,8 @@ def peak_moment(
         raise ValueError("No positive moment; give the moment taken positive")
     i = mom.index(peak)
     drop = _finite((peak - mom[-1]) / peak, "post_peak_drop")
-    passed = drop > tol
+    limit = peak * (1 - tol)
+    passed = mom[-1] < limit and (tol == 0 or not math.isclose(mom[-1], limit, rel_tol=1e-15))
     if not passed:
         drop = 0.0
     return PeakMoment(i, rot[i], peak, passed, drop)
