@@ -4,7 +4,7 @@ Validates the full round-trip:
   .xlsx fixture → RAOData extraction → DiffractionResults → OrcaFlex export
   → re-read exported data → compare against source within tolerance.
 
-Uses committed fixtures from licensed-win-1 (no OrcFxAPI required).
+Uses committed workbook fixtures (no OrcFxAPI required).
 
 Traceability: #1766, #1605
 Acceptance criteria:
@@ -133,15 +133,18 @@ class TestFullExportRoundTrip:
         assert len(df) >= 50
 
     def test_rao_csv_amplitude_matches_source(self):
-        """Verify exported RAO amplitudes match source within 1% tolerance."""
+        """The box stores rotations in rad/m and the CSV reports deg/m."""
         csv_path = self.outputs["rao_csv"]
         df = pd.read_csv(csv_path)
 
         for j, heading in enumerate(self.rao.directions):
             for i, dof in enumerate(DOF):
                 column = f"{dof.name.title()}_Mag_H{heading:.1f}"
+                expected = self.rao.amplitudes[:, j, i]
+                if dof in (DOF.ROLL, DOF.PITCH, DOF.YAW):
+                    expected = np.rad2deg(expected)
                 np.testing.assert_allclose(
-                    df[column], self.rao.amplitudes[:, j, i],
+                    df[column], expected, equal_nan=False,
                     rtol=AMPLITUDE_REL_TOL, atol=5e-7,  # CSV rounds to six decimals
                 )
 
@@ -193,25 +196,16 @@ class TestDofLevelValidation:
         ],
     )
     def test_dof_amplitude_round_trip(self, dof, dof_idx):
-        """Each DOF's amplitude in DiffractionResults matches source RAOData."""
+        """Check every box sample in the units of the exported component."""
         comp = self.results.raos.get_component(dof)
-        source = self.rao.amplitudes[:, :, dof_idx]
-        exported = comp.magnitude
-
-        # Compare shapes
-        assert exported.shape == source.shape, (
-            f"{dof.name}: shape mismatch {exported.shape} vs {source.shape}"
-        )
-
-        # Compare values within tolerance
-        mask = source > 1e-8
-        if mask.any():
-            rel_diff = np.abs(exported[mask] - source[mask]) / source[mask]
-            max_diff = np.max(rel_diff)
-            assert max_diff < AMPLITUDE_REL_TOL, (
-                f"{dof.name}: max relative amplitude difference = "
-                f"{max_diff*100:.4f}% exceeds {AMPLITUDE_REL_TOL*100}%"
-            )
+        expected = self.rao.amplitudes[:, :, dof_idx]
+        if dof in (DOF.ROLL, DOF.PITCH, DOF.YAW):
+            assert self.rao.rotation_unit == "rad/m"
+            assert comp.unit == "deg/m"
+            expected = np.rad2deg(expected)
+        else:
+            assert comp.unit == "m/m"
+        np.testing.assert_allclose(comp.magnitude, expected, rtol=AMPLITUDE_REL_TOL, equal_nan=False)
 
     @pytest.mark.parametrize(
         "dof,dof_idx",
@@ -357,3 +351,18 @@ class TestCrossFormatConsistency:
             assert max_diff < AMPLITUDE_REL_TOL, (
                 f"Pipeline vs native heave amplitude differ by {max_diff*100:.4f}%"
             )
+
+
+@pytest.mark.parametrize("unit", ["t", "kg"])
+def test_bridge_declared_units(unit):
+    import numpy as np
+    from digitalmodel.hydrodynamics.models import RAOData
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import HydroCoefficients
+    from digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex import rao_data_to_diffraction_results
+    rao = RAOData(np.array([1.]), np.array([0.]), np.full((1, 1, 6), 0.4), np.zeros((1, 1, 6)))
+    rao.rotation_unit = "rad/m"
+    mass = np.full((1, 6, 6), 2.)
+    coeff = HydroCoefficients(rao.frequencies, mass, mass, mass_unit=unit)
+    result = rao_data_to_diffraction_results(rao, coeff, water_depth=50)
+    assert result.added_mass.matrices[0].matrix[0, 0] == (2000 if unit == "t" else 2)
+    assert result.raos.roll.magnitude[0, 0] == pytest.approx(22.9183118)

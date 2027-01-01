@@ -88,6 +88,122 @@ def test_barge_fig_51_3_rows_agree_with_the_hand_integration():
     assert barge_table_row("weld_strength_aisc.utilization")["expected"] == pytest.approx(stress / 10.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/padeye-check.js (website
+# #890, merged 31 Dec 2026): every function the tool ports has a row here.
+PADEYE_PORTED_FROM = [
+    "digitalmodel.lifting_lug.padeye_checks.padeye_bearing_stress",
+    "digitalmodel.lifting_lug.padeye_checks.padeye_pullout_shear_area",
+    "digitalmodel.lifting_lug.padeye_checks.padeye_net_tension_area",
+    "digitalmodel.lifting_lug.padeye_checks.cheek_plate_load",
+]
+
+
+def test_every_padeye_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "padeye_check"]
+    assert sorted(paths) == sorted(PADEYE_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_padeye_rows_agree_with_the_hand_check():
+    # aceengineer-website #837 tool example: 500 kN, 90 mm pin, 94 mm hole, one
+    # main plate R 180 x 40 mm, two cheek plates R 150 x 20 mm (N, mm).
+    # T = 40 + 2 x 20 = 80 mm; f_p = 500000 / (90 x 80) = 69.444 MPa;
+    # A_s = 2 [(180 - 47) 40 + 2 (150 - 47) 20] = 2 (5320 + 4120) = 18880 mm2;
+    # A_n = (360 - 94) 40 + 2 (300 - 94) 20 = 10640 + 8240 = 18880 mm2;
+    # one cheek plate carries 500000 x 20 / 80 = 125000 N.
+    rows = {e["path"].rsplit(".", 1)[1]: e["expected"] for e in ENTRIES if e["tool"] == "padeye_check"}
+    assert rows["padeye_bearing_stress"] == pytest.approx(500000.0 / (90.0 * 80.0), rel=1e-12)
+    assert rows["padeye_pullout_shear_area"] == pytest.approx(2.0 * (133.0 * 40.0 + 2.0 * 103.0 * 20.0), rel=1e-12)
+    assert rows["padeye_net_tension_area"] == pytest.approx(266.0 * 40.0 + 2.0 * 206.0 * 20.0, rel=1e-12)
+    assert rows["cheek_plate_load"] == pytest.approx(500000.0 * 20.0 / 80.0, rel=1e-12)
+
+
+# portedFrom of aceengineer-website mcp-server/tools/surface-pressure-masp.js
+# (website #884, merged 30 Dec 2026; aceengineer-website#835).
+MASP_PORTED_FROM = ["digitalmodel.well.drilling.masp.masp_screen"]
+
+
+def test_every_masp_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert sorted(paths) == sorted(MASP_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_masp_row_agrees_with_the_hand_check():
+    # aceengineer-website #835 tool example (made up): WD 5000 ft, TD 20000 ft,
+    # shoe 15000 ft, MW 14 ppg, overbalance 0.5 ppg, influx 1000 ft of 3 ppg.
+    # P_bh = 0.052 x 13.5 x 20000 = 14040 psi; full evacuation to 3 ppg gas
+    # leaves 14040 - 0.052 x 3 x 20000 = 10920 psi at surface, the largest of
+    # shut-in 52, partial 3255.2 and full 10920 psi.
+    [row] = [e for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert row["output"] == "masp_psi"
+    assert row["expected"] == pytest.approx(0.052 * 13.5 * 20000.0 - 0.052 * 3.0 * 20000.0, rel=1e-12)
+
+
+def test_masp_reference_call_is_governed_by_full_evacuation():
+    # The pinned masp_psi is the full-evacuation case of the tool example, not
+    # shut-in (52 psi) or partial evacuation (3255.2 psi).
+    result = CALLS["masp_screen"](resolve("digitalmodel.well.drilling.masp.masp_screen"))
+    assert result.governing_case == "full_evacuation"
+    assert result.masp_psi == result.masp_full_psi
+    assert result.shut_in_surface_psi == pytest.approx(0.052 * ((14.0 - 3.0) * 1000.0 - 0.5 * 20000.0), rel=1e-12)
+
+
+WIND_ASSIST_PORTED_FROM = ["digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen"]
+
+
+def test_every_wind_assist_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "wind_assist_thrust_and_heel"]
+    assert sorted(paths) == sorted(WIND_ASSIST_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_wind_assist_row_agrees_with_the_hand_check():
+    # q A = 0.5 x 1.225 x 10^2 x 500 = 30,625 N. In a beam wind thrust = L and side force = D,
+    # so spin ratio 2 gives the most thrust, 8 x 30,625 = 245,000 N, and spin ratio 3 the
+    # worst heeling moment, 6 x 30,625 x 15 = 2,756,250 N m.
+    [row] = [e for e in ENTRIES if e["tool"] == "wind_assist_thrust_and_heel"]
+    qa = 0.5 * 1.225 * 10.0**2 * 500.0
+    assert row["output"] == "thrust_n"
+    assert row["expected"] == pytest.approx(8.0 * qa, rel=1e-12)
+    fn = resolve(row["path"])
+    result = fn(**WIND_ASSIST_EXAMPLE)
+    assert result["best_thrust"]["setting"] == 2.0
+    assert result["worst_heel"]["setting"] == 3.0
+    assert result["worst_heel"]["heel_moment_nm"] == pytest.approx(6.0 * qa * 15.0, rel=1e-12)
+
+
+# portedFrom of aceengineer-website mcp-server/tools/cement-volumes.js
+# (website #887, merged 1 Jan 2027; aceengineer-website#834). The tool names the
+# class; its result comes from two methods, one row each.
+CEMENT_PORTED_FROM = "digitalmodel.well.drilling.cementing.PrimaryCementing"
+CEMENT_EXAMPLE = dict(
+    # aceengineer-website #834 tool example (made up): 9-5/8 in casing, 8.681 in
+    # bore, in a 12.25 in hole; shoe 10000 ft, collar 9920 ft, 20 % excess.
+    hole_diameter_in=12.25, casing_od_in=9.625, casing_id_in=8.681,
+    shoe_depth_ft=10000.0, float_collar_depth_ft=9920.0, annular_excess_fraction=0.2,
+)
+
+
+def test_every_cement_tool_method_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "cement_volumes"]
+    assert sorted(paths) == [f"{CEMENT_PORTED_FROM}.plan", f"{CEMENT_PORTED_FROM}.top_of_cement_ft"]
+
+
+def test_cement_rows_agree_with_the_hand_check():
+    # Capacity (pi / 4) d^2 x 12 / 9702 bbl/ft, d in inches (42 gal x 231 in^3 = 9702 in^3).
+    # Annulus (12.25 - 9.625)(12.25 + 9.625) = 57.421875 in^2 over 2000 ft with 20 % excess,
+    # plus the 80 ft shoe track of 8.681^2 = 75.359761 in^2:
+    # slurry = c (1.2 x 57.421875 x 2000 + 75.359761 x 80), c = 3 pi / 9702 = 9.71411e-4.
+    c = 3.0 * math.pi / 9702.0
+    rows = {e["path"].rsplit(".", 1)[1]: e for e in ENTRIES if e["tool"] == "cement_volumes"}
+    assert rows["plan"]["output"] == "total_slurry_bbl"
+    assert rows["plan"]["expected"] == pytest.approx(
+        c * (1.2 * 57.421875 * 2000.0 + 8.681**2 * 80.0), rel=1e-12)
+    assert rows["plan"]["expected"] == pytest.approx(139.731, abs=5e-4)
+    # 139.7 bbl placed: top = 10000 - (139.7 - track) / (1.2 x annular) ft.
+    track, annulus = c * 8.681**2 * 80.0, 1.2 * c * 57.421875
+    assert rows["top_of_cement_ft"]["expected"] == pytest.approx(
+        10000.0 - (139.7 - track) / annulus, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -508,7 +624,8 @@ def _generator_sizing_screen(fn):
     # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
     result = fn(
         [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
-        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        unit_rating_kw=1000.0, unit_rating_kva=1250.0,
+        altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
         temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
     )
     assert (result["units_running"], result["units_total"]) == (3, 4)
@@ -1040,6 +1157,72 @@ def _bending_stress_mpa(fn):
 
 def _utilization(fn):
     return fn(1920.0 / 7.0 * 9.81 / 440.0, 10.0)
+
+
+def padeye_example_layers():
+    from digitalmodel.lifting_lug.padeye_checks import PlateLayer
+
+    # aceengineer-website #837 tool example: main plate R 180 x 40, two cheeks R 150 x 20 (mm).
+    return [PlateLayer(180.0, 40.0, 1), PlateLayer(150.0, 20.0, 2)]
+
+
+def _padeye_bearing_stress(fn):
+    return fn(500000.0, 90.0, padeye_example_layers())
+
+
+def _padeye_pullout_shear_area(fn):
+    return fn(94.0, padeye_example_layers())
+
+
+def _padeye_net_tension_area(fn):
+    return fn(94.0, padeye_example_layers())
+
+
+def _cheek_plate_load(fn):
+    return fn(500000.0, 20.0, padeye_example_layers())
+
+def _masp_screen(fn):
+    # aceengineer-website #835 tool example (made up): ft, ppg, in, psi.
+    return fn(
+        WD=5000.0, TD=20000.0, D_shoe=15000.0, MW=14.0, FG=15.0, h_i=1000.0,
+        D_h=12.25, D_p=5.0, rho_i=3.0, rho_sw=8.5, dMW_ob=0.5, dFG=0.0,
+        f_hc=0.33, P_app=0.0, air_gap_ft=0.0,
+    )
+
+
+def cement_string():
+    from digitalmodel.well.drilling.cementing import PrimaryCementing
+
+    return PrimaryCementing(**CEMENT_EXAMPLE)
+
+
+def _plan(fn):
+    # aceengineer-website #834 tool example: cement top 8000 ft, 500 ft of spacer.
+    return fn(cement_string(), target_top_of_cement_ft=8000.0, spacer_length_ft=500.0)
+
+
+def _top_of_cement_ft(fn):
+    # The same string with 139.7 bbl of slurry placed (website parity case 2).
+    return fn(cement_string(), 139.7)
+
+
+WIND_ASSIST_EXAMPLE = dict(
+    # aceengineer-website #901 tool example (made-up table): two rotors of 250 m2 in a
+    # 10 m/s apparent beam wind, side force 15 m above the heel reference.
+    rig_type="rotor_sail", area_m2=250.0, count=2, heel_lever_m=15.0,
+    table=[
+        {"setting": 1.0, "cl": 2.0, "cd": 0.5},
+        {"setting": 2.0, "cl": 8.0, "cd": 2.0},
+        {"setting": 3.0, "cl": 7.0, "cd": 6.0},
+    ],
+    table_source="hand-calculation table (made up)", table_locator="tool example",
+    ship_speed_mps=0.0, wind_reference="apparent", wind_speed_mps=10.0, wind_angle_deg=90.0,
+)
+
+
+def _thrust_and_heel_screen(fn):
+    # The row with the most thrust; the nested result is checked field by field below.
+    return fn(**WIND_ASSIST_EXAMPLE)["best_thrust"]
 
 
 CALLS = {

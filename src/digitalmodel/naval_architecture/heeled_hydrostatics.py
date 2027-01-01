@@ -68,6 +68,8 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 from .mesh_clipping import (_cap_area_vector, _check_physical_faces, _clip_keep_below,
                             _closure_check)
 from .mesh_geometry import MeshContractError, _SNAP_REL, _tetra_moments
@@ -180,7 +182,7 @@ def section_at(mesh: TriMesh, normal: Sequence[float], offset_m: float) -> Secti
     """Submerged body of ``mesh`` below the plane ``normal . p = offset_m`` (normal unit, up).
 
     Returns state ``"dry"`` (nothing below) or ``"submerged"`` (the plane does not cut the
-    hull; the whole body is below) without integrals for the waterplane; raises
+    hull; only closed components are below) without integrals for the waterplane; raises
     :class:`MeshContractError` if the capped cut fails the closure or volume checks.
     """
     if not isinstance(mesh, TriMesh):
@@ -197,7 +199,7 @@ def section_at(mesh: TriMesh, normal: Sequence[float], offset_m: float) -> Secti
     if faces.shape[0] == 0:
         return Section(n, d, 0.0, None, None, "dry")
     if boundary.shape[0] == 0:
-        vol, centroid = _total_volume(mesh)
+        vol, centroid = _tetra_moments(verts, faces, None)
         return Section(n, d, vol, centroid, None, "submerged")
     _check_physical_faces(verts, faces, art)
     wp = _waterplane(verts, boundary, n)
@@ -248,6 +250,13 @@ def _solve_offset(mesh: TriMesh, normal: np.ndarray, target: float,
         f"(normal {normal.tolist()}, last offset {d!r} m)")
 
 
+def _kg(name: str, value: float) -> float:
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise MeshContractError(str(exc)) from exc
+
+
 @dataclass(frozen=True)
 class FloatingPosition:
     """Equilibrium of the hull at one heel for a given displacement and centre of gravity.
@@ -271,6 +280,7 @@ class FloatingPosition:
     mesh_digest: str
 
     def gz_m(self, kg_m: float) -> float:
+        kg_m = _kg("kg_m", kg_m)
         return self.kn_m - kg_m * math.sin(math.radians(self.heel_deg))
 
 
@@ -317,6 +327,8 @@ def float_at(
     With ``free_trim`` the trim angle is solved so that B and G share a vertical; otherwise it
     is held at ``trim_angle_deg`` (positive by the head) and only the volume is matched.
     """
+    if not isinstance(free_trim, bool):
+        raise MeshContractError("free_trim must be boolean")
     phi = math.radians(_check_heel(heel_deg))
     rho = _check_rho(rho_t_m3)
     xa, length = _longitudinal_frame(mesh, x_ap, lpp)
@@ -345,14 +357,14 @@ def float_at(
             break
         exh = _horizontal_x(n)
         lever = float((sec.buoyancy_centre - g) @ exh)
-        if abs(lever) <= lever_tol:
-            break
         # d(lever)/d(theta) at constant volume = I_L,F / V + n.(B - G)  (BM_L - BG along n)
         slope = sec.waterplane.i_long_m4 / sec.volume_m3 + float(n @ (sec.buoyancy_centre - g))
         if not slope > 0.0:
             raise MeshContractError(
                 f"no stable free-trim equilibrium at heel {heel_deg!r} deg: "
                 f"d(lever)/d(trim) = {slope!r} m")
+        if abs(lever) <= lever_tol:
+            break
         step = max(-_MAX_TRIM_STEP_RAD, min(_MAX_TRIM_STEP_RAD, -lever / slope))
         theta += step
         if abs(theta) >= 0.5 * math.pi:
@@ -372,7 +384,7 @@ def float_at(
     return FloatingPosition(
         heel_deg=math.degrees(phi),
         trim_angle_deg=math.degrees(theta),
-        trim_by_stern_m=-length * math.tan(theta),
+        trim_by_stern_m=float(length * n[0] / n[2]) if abs(n[2]) > 1e-12 else math.inf,
         displacement_t=disp,
         volume_m3=sec.volume_m3,
         plane_normal=n,
@@ -459,6 +471,7 @@ class KNTable:
                                   [list(r) for r in self.kn_m], displacement_t)
 
     def gz_curve(self, displacement_t: float, kg_fluid_m: float) -> GZCurve:
+        kg_fluid_m = _kg("kg_fluid_m", kg_fluid_m)
         return gz_from_kn(list(self.heel_deg), self.kn_at(displacement_t), kg_fluid_m)
 
     def to_dict(self) -> dict:
@@ -525,7 +538,7 @@ def cross_curves(
         grid.append(tuple(p.kn_m for p in ordered))
         positions.append(ordered)
     return KNTable(tuple(heels), tuple(disps), tuple(grid), tuple(lcgs), float(vcg_m),
-                   bool(free_trim), rho, mesh.source_digest, tuple(positions))
+                   free_trim, rho, mesh.source_digest, tuple(positions))
 
 
 def _level_keel_lcb(mesh: TriMesh, volume: float, xa: float) -> float:

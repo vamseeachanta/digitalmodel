@@ -10,6 +10,8 @@ the largest independently computed force in these cases. This is not a field
 accuracy threshold.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -373,3 +375,13 @@ def test_derived_weight_update_requires_reconstruction():
     # A newly supplied coupling-inclusive weight takes precedence.
     values["weight_per_foot"] = 9
     assert RodSection(**values).weight_per_foot == 9
+
+
+def test_overtravel_note_identifies_the_stroke_criterion():
+    note = Path(__file__).resolve().parents[4] / (
+        "src/digitalmodel/marine_ops/artificial_lift/dynacard/gibbs-transfer.md"
+    )
+    text = note.read_text(encoding="utf-8")
+    paragraph = text.split("Elastic overtravel is allowed.")[1].split("\n\n")[0]
+    assert "#1857" in paragraph and "#1855" not in paragraph
+    assert "wave solution" in paragraph

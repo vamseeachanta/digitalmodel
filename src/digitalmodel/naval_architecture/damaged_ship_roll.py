@@ -31,7 +31,6 @@ from digitalmodel.solvers.openfoam.sloshing_coupling_models import (
 from . import tank_sloshing
 from .compartment_flooding import LostBuoyancyResult
 from .damage_stability import interpolate_gz
-from .damage_stability_screening import damage_gz_analysis
 from .seakeeping import G, encounter_frequency, natural_roll_period
 from .tank_gauging.free_surface import rectangular_free_surface_moment_kg_m
 from .vessel_stability_screening import GZCurve
@@ -60,7 +59,14 @@ class BargeDamping:
 
 @dataclass(frozen=True)
 class DamagedRollResult:
-    """Peak excursion and fundamental moments. Shares use the sum of magnitudes."""
+    """Peak excursion and fundamental moments. Shares use the sum of magnitudes.
+
+    linear_valid is True only for the GM-only answer: the largest roll over
+    restoring 0.9-1.1 x GM (linear_band_deg) times harmonic_factor, including
+    mean heel and higher harmonics within the screening envelope. With a GZ
+    table roll_amplitude_deg is always the integrated roll and the linear
+    amplitude is a diagnostic.
+    """
 
     natural_period_s: float
     encounter_period_s: float
@@ -70,6 +76,8 @@ class DamagedRollResult:
     linear_limit_deg: float
     linear_amplitude_deg: float
     linear_valid: bool
+    linear_band_deg: tuple[float, float] | None
+    harmonic_factor: float | None
     integrated_amplitude_deg: float | None
     roll_amplitude_deg: float
     vanishing_angle_deg: float | None
@@ -111,7 +119,17 @@ def _stability(
     linear_limit_deg,
     limit_angle_deg,
 ):
-    """Use the existing damaged range analysis. A truncated table need not vanish."""
+    """Find the first end of positive GZ for upright, piecewise-linear roll.
+
+    Displacement, GM and supplied angle limits are positive finite scalars.
+    Supply GM and a verified linear limit, an upright lost-buoyancy result,
+    or a GZ curve with optional GM. The curve needs at least three paired
+    finite real heel and arm values, strictly increasing heels from 0 to at
+    most 180 degrees, zero upright arm (within 1e-10 m) and positive first slope.
+    Return GM, curve, linear limit, vanishing angle, range end and its name.
+    """
+    displacement_t = validate.positive("displacement_t", displacement_t)
+    limit_name = "limit_angle_deg"
     if limit_angle_deg is not None:
         limit_angle_deg = validate.positive("limit_angle_deg", limit_angle_deg)
     if lost_buoyancy is not None:
@@ -119,15 +137,24 @@ def _stability(
             raise ValueError("lost_buoyancy already supplies damaged GM and GZ")
         if not isinstance(lost_buoyancy, LostBuoyancyResult):
             raise ValueError("lost_buoyancy must be a LostBuoyancyResult")
-        if not math.isclose(lost_buoyancy.displacement_t, displacement_t):
+        lost_mass = validate.positive(
+            "lost displacement_t", lost_buoyancy.displacement_t
+        )
+        if not math.isclose(lost_mass, displacement_t):
             raise ValueError("displacement_t differs from lost_buoyancy")
-        if lost_buoyancy.equilibrium_heel_deg != 0:
+        heel = validate.finite(
+            "equilibrium_heel_deg", lost_buoyancy.equilibrium_heel_deg
+        )
+        if heel != 0:
             raise ValueError("lost_buoyancy needs a stable upright equilibrium")
         gz_curve = lost_buoyancy.gz_curve
-        damaged_gm_m = lost_buoyancy.gm_m
+        damaged_gm_m = validate.positive("damaged_gm_m", lost_buoyancy.gm_m)
         opening = lost_buoyancy.downflooding_angle_deg
         if opening is not None:
-            limit_angle_deg = min(limit_angle_deg or opening, opening)
+            opening = validate.positive("downflooding_angle_deg", opening)
+            if limit_angle_deg is None or opening < limit_angle_deg:
+                limit_angle_deg = opening
+                limit_name = "the lost_buoyancy downflooding angle"
 
     if gz_curve is None:
         if damaged_gm_m is None or linear_limit_deg is None:
@@ -136,11 +163,18 @@ def _stability(
             )
         gm = validate.positive("damaged_gm_m", damaged_gm_m)
         limit = validate.positive("linear_limit_deg", linear_limit_deg)
-        return gm, None, limit, None, limit_angle_deg
+        return gm, None, limit, None, limit_angle_deg, limit_name
 
     if linear_limit_deg is not None:
         raise ValueError("linear_limit_deg is derived from the GZ curve")
-    if not isinstance(gz_curve, GZCurve) or abs(gz_curve.gz_m[0]) > 1e-10:
+    if not isinstance(gz_curve, GZCurve):
+        raise ValueError("gz_curve must be a GZCurve")
+    angles = validate.non_negative_values("heel_deg", gz_curve.heel_deg)
+    arms = validate.finite_values("gz_m", gz_curve.gz_m)
+    if angles.ndim != 1 or arms.ndim != 1:
+        raise ValueError("heel_deg and gz_m must be vectors")
+    gz_curve = GZCurve(tuple(angles.tolist()), tuple(arms.tolist()))
+    if abs(gz_curve.gz_m[0]) > 1e-10:
         raise ValueError("GZ curve must have upright equilibrium")
     if gz_curve.heel_deg[-1] > 180:
         raise ValueError("GZ curve must end within 180 degrees")
@@ -150,12 +184,21 @@ def _stability(
     gm = validate.positive("damaged_gm_m", damaged_gm_m)
     if gz_curve.gz_m[1] <= 0:
         raise ValueError("GZ curve must be stable at zero")
-    analysis = damage_gz_analysis(gz_curve, displacement_t, static_heel_deg=0.0)
-    end = validate.positive("positive GZ range", analysis.range_end_deg)
-    vanish = end if min(gz_curve.gz_m[1:]) <= 0 else None
-    if limit_angle_deg is not None:
-        end = min(end, validate.positive("limit_angle_deg", limit_angle_deg))
-    return gm, gz_curve, _linear_limit(gz_curve, gm), vanish, end
+    end, name = gz_curve.heel_deg[-1], "the end of the GZ table"
+    vanish = None
+    for i in range(2, len(arms)):
+        if arms[i] <= 0:
+            # Invert just the first descending segment that reaches zero.
+            # Order the two arms low to high, including an exact zero knot.
+            vanish = validate.positive(
+                "positive GZ range",
+                np.interp(0, (arms[i], arms[i - 1]), (angles[i], angles[i - 1])),
+            )
+            end, name = vanish, "the angle of vanishing stability"
+            break
+    if limit_angle_deg is not None and limit_angle_deg < end:
+        end, name = limit_angle_deg, limit_name
+    return gm, gz_curve, _linear_limit(gz_curve, gm), vanish, end, name
 
 
 def _damping(damping, stiffness, inertia, gm, period, speed):
@@ -272,24 +315,122 @@ class _Equation:
         return solution, float(peak)
 
 
-def _steady_roll(equation: _Equation, natural_period_s: float):
-    """Start at rest. Require three repeat cycles, then extract the first harmonic."""
+def _steady_roll(equation: _Equation, natural_period_s: float, start=(0.0, 0.0)):
+    """Settle a roll equation with positive periods, starting at rest by default.
+
+    Use finite real SI inputs. Weight, inertia, damping, frequency and angle
+    limit are positive, excitation is nonnegative and extra stiffness is signed.
+    Supply paired GZ vectors at nonnegative heels, and a finite (angle in rad,
+    rate in rad/s) pair inside the angle limit. Require three repeat cycles
+    relative to the cycle peak, then extract the first harmonic.
+    """
+    if not isinstance(equation, _Equation):
+        raise ValueError("equation must be a roll equation")
+    natural_period_s = validate.positive("natural_period_s", natural_period_s)
+    if not isinstance(equation.curve, GZCurve):
+        raise ValueError("equation requires a GZCurve")
+    angles = validate.non_negative_values("heel_deg", equation.curve.heel_deg)
+    arms = validate.finite_values("gz_m", equation.curve.gz_m)
+    if angles.ndim != 1 or arms.ndim != 1:
+        raise ValueError("heel_deg and gz_m must be vectors")
+    equation = _Equation(
+        curve=GZCurve(tuple(angles.tolist()), tuple(arms.tolist())),
+        weight=validate.positive("weight", equation.weight),
+        inertia=validate.positive("inertia", equation.inertia),
+        damping=validate.positive("damping", equation.damping),
+        stiffness=validate.finite("stiffness", equation.stiffness),
+        excitation=validate.non_negative("excitation", equation.excitation),
+        omega=validate.positive("omega", equation.omega),
+        bound_rad=validate.positive("bound_rad", equation.bound_rad),
+    )
     period = math.tau / equation.omega
     if not 0.1 <= period / natural_period_s <= 10:
         raise ValueError("encounter period outside integration limits")
     step = min(period, natural_period_s) / 32
-    state = np.zeros(2)
+    state = validate.finite_values("start", start)
+    if state.shape != (2,) or not strictly_below(abs(state[0]), equation.bound_rad):
+        raise ValueError(
+            "start must be an angle and rate inside the roll validity limit"
+        )
     repeats = 0
     for _ in range(300):
         solution, peak = equation.cycle(state, step)
         final = solution.y[:, -1]
         error = math.hypot(final[0] - state[0], (final[1] - state[1]) / equation.omega)
-        repeats = repeats + 1 if error <= 1e-8 + 1e-5 * peak else 0
+        # An absolute angle floor can accept a transient in near-following seas.
+        repeats = repeats + 1 if error <= 1e-5 * peak else 0
         if repeats == 3:
             samples = solution.sol(np.arange(256) * period / 256)[0]
             return peak, complex(np.fft.rfft(samples)[1] * 2 / len(samples))
         state = final
     raise ValueError("steady periodic roll not established within 300 cycles")
+
+
+BAND = (0.9, 1.1)
+# Energy gives rms(rate) <= M/(sqrt(2) * total damping). In a period the
+# distance travelled is at least twice the span and at most Te * rms(rate).
+# Span bounds absolute heel only if the response crosses upright.
+SPAN_PER_RESONANT = math.pi / math.sqrt(2)
+
+
+def _band_roll(stiffness, rest, damping_omega, moment):
+    """Largest and smallest |M/Z| for restoring c*C, c in BAND (radians).
+
+    Z(c) = c C + rest + i damping_omega with rest = K - J Omega^2. |Z|^2 is
+    quadratic in c, so the smallest amplitude lies at an end of the band and
+    the largest at an end or at the undamped resonance c = -rest/C inside it.
+    """
+    factors = [*BAND]
+    tuned = -rest / stiffness
+    if BAND[0] < tuned < BAND[1]:
+        factors.append(tuned)
+    rolls = [
+        abs(moment / complex(c * stiffness + rest, damping_omega)) for c in factors
+    ]
+    return min(rolls[:2]), max(rolls)
+
+
+HARMONIC_LIMIT = 0.5
+
+
+def _harmonic_share(stiffness, effective_stiffness, damping, inertia, omega):
+    """Bound mean heel plus higher harmonics as a fraction of peak roll.
+
+    Both stiffnesses, total damping, inertia and frequency are positive finite
+    SI scalars. Normalize impedance by C. The mean has Parseval weight one,
+    each real harmonic has weight one half. See the report for the tail bound.
+    """
+    stiffness = validate.positive("stiffness", stiffness)
+    omega = validate.positive("omega", omega)
+    static = validate.positive("effective_stiffness", effective_stiffness) / stiffness
+    mass = validate.positive("inertia", inertia) * omega**2 / stiffness
+    drag = validate.positive("damping", damping) * omega / stiffness
+    cutoff = 400
+    total = math.fsum(
+        1 / ((static - mass * n**2) ** 2 + (drag * n) ** 2) for n in range(2, cutoff)
+    )
+    # For n >= cutoff, use the imaginary part, or the real part if already
+    # past resonance. Integrate the decreasing majorant from cutoff - 1.
+    tail = 1 / (drag**2 * (cutoff - 1))
+    gap = mass - static / cutoff**2
+    if gap > 0:
+        tail = min(tail, 1 / (3 * gap**2 * (cutoff - 1) ** 3))
+    return 0.1 * math.sqrt(1 / static**2 + 2 * (total + tail))
+
+
+def _governing_limit(end, end_name, wall_limit):
+    """Return (bound in rad, sentence naming the limit that governs)."""
+    limits = [(math.radians(15), "the assumed 15 deg small-motion limit")]
+    if end is not None:
+        limits.append((math.radians(end), f"{end_name} {end:.3f} deg"))
+    limits.append(
+        (
+            wall_limit,
+            f"the assumed wall-rise limit {math.degrees(wall_limit):.3f} deg "
+            "at 20% of floodwater depth",
+        )
+    )
+    return min(limits)
 
 
 def damaged_ship_roll(
@@ -311,12 +452,18 @@ def damaged_ship_roll(
 ) -> DamagedRollResult:
     """Regular deep-water wave. Heading 0 following, 90 beam, 180 head seas.
 
+    All numeric inputs are finite real scalars. Height and speed are nonnegative,
+    heading is in [0, 180]. Displacement, wave period, effective inertia or
+    radius, GM, supplied limits, damping ratio and floodwater fields are positive.
+    Permeability is at most one. GZ requires paired finite heel and arm vectors.
     Provide one effective inertia basis, and damping as a fraction of critical,
     SI components or barge screening inputs (g=9.81). Use damaged hydrostatics
     on the same displacement basis. Supply a symmetric GZ table, a lost-buoyancy
     result, or fluid GM with an independently verified 10% linear limit. Pass
     any earlier downflooding limit as limit_angle_deg. Without GZ the end of
-    positive stability cannot be inferred. See the report for assumed limits.
+    positive stability cannot be inferred. With negative slosh stiffness and
+    forcing, verify the band through the governing angle or supply GZ. The
+    GM-only bound covers encounter-periodic roll inside the assumed limits.
     """
     try:
         mass = 1000 * validate.positive("displacement_t", displacement_t)
@@ -343,7 +490,7 @@ def damaged_ship_roll(
         else:
             radius = validate.positive("effective_radius_m", effective_radius_m)
             inertia = mass * radius**2
-        gm, curve, linear_limit, vanish, end = _stability(
+        gm, curve, linear_limit, vanish, end, end_name = _stability(
             displacement_t,
             damaged_gm_m,
             gz_curve,
@@ -400,30 +547,116 @@ def damaged_ship_roll(
     wall_limit = (
         0.4 * float(floodwater.depth_m) / float(floodwater.breadth_m) / abs(gain)
     )
-    bound = min(math.radians(min(end or 90, 15)), wall_limit)
+    bound, limit_name = _governing_limit(end, end_name, wall_limit)
+    total_damping = baseline_damping + coefficient.damping
+    # This limits peak-to-peak travel even when the mean heel is nonzero.
+    span_deg = math.degrees(SPAN_PER_RESONANT * abs(wave_nm) / (omega * total_damping))
     integrated = None
-    peak = abs(response)
-    if not within_limit(linear, linear_limit):
-        if curve is None:
-            raise ValueError("linear_limit_deg exceeded, supply the damaged GZ curve")
+    band = None
+    harmonic = None
+    if curve is None:
+        # GM only: the GZ may lie anywhere in the verified +-10% band, so solve
+        # the harmonic balance over restoring 0.9 C to 1.1 C, resonance included.
+        low, high = _band_roll(
+            stiffness,
+            coefficient.stiffness - inertia * omega**2,
+            omega * total_damping,
+            wave_nm,
+        )
+        band = (math.degrees(low), math.degrees(high))
+        if not within_limit(band[1], linear_limit):
+            raise ValueError(
+                f"linear roll over restoring 0.9 to 1.1 x GM reaches {band[1]:.3f} deg, "
+                f"above linear_limit_deg {linear_limit:.3f} deg; "
+                "supply the damaged GZ curve"
+            )
+        if not strictly_below(span_deg, linear_limit):
+            raise ValueError(
+                f"near resonance: the energy bound {span_deg:.3f} deg on the roll "
+                f"span reaches linear_limit_deg {linear_limit:.3f} deg, so a "
+                "larger roll cannot be excluded; supply the damaged GZ curve"
+            )
+        share = 0.0
+        if wave_nm:
+            if not strictly_below(-coefficient.stiffness, BAND[0] * stiffness):
+                raise ValueError(
+                    "lower restoring band cannot exclude nonzero mean heel. "
+                    "Please supply the damaged GZ curve"
+                )
+            share = _harmonic_share(
+                stiffness,
+                stiffness + coefficient.stiffness,
+                total_damping,
+                inertia,
+                omega,
+            )
+        if not strictly_below(share, HARMONIC_LIMIT):
+            raise ValueError(
+                f"near a superharmonic resonance: mean and higher harmonics may reach {share:.3f} "
+                f"of the peak (limit {HARMONIC_LIMIT}); supply the damaged GZ curve"
+            )
+        # Positive GZ ensures a return through upright for K >= 0. For K < 0
+        # the verified lower slope must dominate -K throughout the envelope.
+        if wave_nm and coefficient.stiffness < 0 and math.radians(linear_limit) < bound:
+            raise ValueError(
+                f"nonzero mean heel cannot be excluded beyond linear_limit_deg "
+                f"{linear_limit:.3f} deg up to {limit_name}; supply the damaged GZ curve"
+            )
+        harmonic = 1 / (1 - share)
+        peak = math.radians(band[1] * harmonic)
+        if not within_limit(math.degrees(peak), linear_limit):
+            raise ValueError(
+                f"roll with harmonic allowance {math.degrees(peak):.3f} deg is above "
+                f"linear_limit_deg {linear_limit:.3f} deg; supply the damaged GZ curve"
+            )
+    elif wave_nm:
+        # Using the same solver throughout removes the artificial switch only.
         equation = _Equation(
             curve,
             mass * G,
             inertia,
-            baseline_damping + coefficient.damping,
+            total_damping,
             coefficient.stiffness,
             wave_nm,
             omega,
             bound,
         )
-        peak, response = _steady_roll(equation, period)
+        try:
+            peak, response = _steady_roll(equation, period)
+        except ValueError as exc:
+            if "validity limit" in str(exc):
+                raise ValueError(
+                    f"integrated roll reaches {limit_name}, which governs"
+                ) from exc
+            raise
         integrated = math.degrees(peak)
-        warnings = (
-            *warnings,
-            "Linear amplitude exceeds the 10% GZ limit. Use integrated roll.",
+        # On each piece the total restoring moment is affine. Check both
+        # knots and the (possibly interpolated) end of the screening range.
+        end_deg = min(math.degrees(bound), curve.heel_deg[-1])
+        restoring_positive = all(
+            strictly_below(-coefficient.stiffness * math.radians(a), mass * G * z)
+            for a, z in zip(curve.heel_deg[1:], curve.gz_m[1:])
+            if a < end_deg
+        ) and strictly_below(
+            -coefficient.stiffness * math.radians(end_deg),
+            mass * G * curve.gz_at(end_deg),
         )
+        if not restoring_positive:
+            warnings = (
+                *warnings,
+                f"Roll from rest. Total restoring may reverse by {limit_name}. "
+                "A larger steady roll about a nonzero mean heel may coexist.",
+            )
+        elif not strictly_below(span_deg, math.degrees(bound)):
+            warnings = (
+                *warnings,
+                f"Roll from rest. The energy bound {span_deg:.3f} deg on the roll "
+                f"span reaches {limit_name}. A larger steady roll may coexist.",
+            )
+    else:
+        peak, integrated = 0.0, 0.0
     if not strictly_below(peak, bound):
-        raise ValueError("roll reaches GZ, downflooding or small-motion validity limit")
+        raise ValueError(f"roll reaches {limit_name}, which governs")
     if end is None:
         warnings = (
             *warnings,
@@ -444,7 +677,9 @@ def damaged_ship_roll(
         damping_ratio=ratio,
         linear_limit_deg=linear_limit,
         linear_amplitude_deg=linear,
-        linear_valid=integrated is None,
+        linear_valid=band is not None,
+        linear_band_deg=band,
+        harmonic_factor=harmonic,
         integrated_amplitude_deg=integrated,
         roll_amplitude_deg=math.degrees(peak),
         vanishing_angle_deg=vanish,

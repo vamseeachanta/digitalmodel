@@ -34,12 +34,12 @@
       "sha256": "bce1a510a280a49e71c6ce75468b8d6b2e2f66df519d5c152f863956d456095c"
     },
     "lookup.html": {
-      "bytes": 91888,
-      "sha256": "12ec642e3ad93f33aaa9d37b12f6b726225fcb5d3bc335691dbc3d68d8826ad7"
+      "bytes": 91841,
+      "sha256": "cdcdbdb08efa2ab117dc26d506dcd1576c61b8a7c4fa902afa0046f58c435a8a"
     },
     "pilot.parquet": {
-      "bytes": 44995,
-      "sha256": "de39af74381da79f7cbc29bbf60a580ca24beaa7f2dbcb59d0a29d63811ee099"
+      "bytes": 45648,
+      "sha256": "f36e991558fea25ace0274e14f60ca7143bd8b0bde6454ea51a46d3d2e1ba055"
     },
     "results.json": {
       "bytes": 505497,

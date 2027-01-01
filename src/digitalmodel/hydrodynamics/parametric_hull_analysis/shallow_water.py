@@ -11,11 +11,13 @@ this module provides:
 
 from __future__ import annotations
 
+import math
 from decimal import Decimal
 from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.validate import finite_values
 
 from .models import (
@@ -31,6 +33,10 @@ from .models import (
 
 
 _MIN_FITTED_H_OVER_T = 1.05
+# Upper end of the fit. Above it the factor is 1.0, so the factor steps down
+# at this limit (#6743); the source table that would set the limit is not
+# checked here.
+_MAX_FITTED_H_OVER_T = 5.0
 
 
 def dnv_shallow_water_factor(
@@ -52,6 +58,17 @@ def dnv_shallow_water_factor(
     dof : str
         Degree of freedom: 'heave', 'surge', 'sway', 'roll', 'pitch'.
 
+    Accepted input: *h_over_T* is a real scalar (Python or NumPy, including
+    integer types) of at least 1.05, or +inf for infinite depth; *dof* is a
+    str.  A ratio within a relative 1e-9 of 1.05 or 5 counts as on that
+    limit, so decimal inputs such as 0.21 / 0.2 are accepted.
+
+    The fit is not 1 at its upper limit h/T = 5, so the factor steps down
+    just above it: heave 1 + 0.4/4**0.8 = 1.131951 to 1.0 (-11.7 %), sway
+    1 + 0.3/4**0.75 = 1.106066 to 1.0 (-9.6 %).  Whether the source table
+    ends at h/T = 5 is not established; the licensed DNV-RP-C205 text is
+    needed to choose the limit or the fit (#6743).
+
     Returns
     -------
     float
@@ -59,6 +76,9 @@ def dnv_shallow_water_factor(
 
     Raises
     ------
+    TypeError
+        If h/T is not a real scalar (bool, None, complex, text, masked,
+        datetime or timedelta), or if *dof* is not a str.
     ValueError
         If h/T is NaN or below 1.05 (the lower end of the fit; h/T <= 1 is a
         grounded hull), or if *dof* has no fitted coefficients (HL-09).
@@ -77,21 +97,28 @@ def dnv_shallow_water_factor(
         "pitch":  (0.35, 0.80),
     }
 
+    if not isinstance(dof, str):
+        raise TypeError(f"dof must be a str, got {dof!r}")
     dof_lower = dof.lower()
     if dof_lower not in _coefficients:
         raise ValueError(
             f"dof must be one of {sorted(_coefficients)}, got {dof!r}"
         )
-    if not h_over_T >= _MIN_FITTED_H_OVER_T:
+    ratio = validate.real("h_over_T", h_over_T)
+    if math.isclose(ratio, _MIN_FITTED_H_OVER_T, rel_tol=1e-9):
+        ratio = _MIN_FITTED_H_OVER_T
+    elif math.isclose(ratio, _MAX_FITTED_H_OVER_T, rel_tol=1e-9):
+        ratio = _MAX_FITTED_H_OVER_T
+    if not ratio >= _MIN_FITTED_H_OVER_T:
         raise ValueError(
             f"h_over_T must be >= {_MIN_FITTED_H_OVER_T} (the fitted range; "
             f"h/T <= 1 is a grounded hull), got {h_over_T!r}"
         )
-    if h_over_T > 5.0:
+    if ratio > _MAX_FITTED_H_OVER_T:
         return 1.0
 
     a, b = _coefficients[dof_lower]
-    factor = 1.0 + a / (h_over_T - 1.0) ** b
+    factor = 1.0 + a / (ratio - 1.0) ** b
 
     return factor
 
@@ -104,8 +131,8 @@ def validate_shallow_water_results(
 ) -> dict[str, float]:
     """Compare Capytaine finite-depth BEM against DNV analytical factors.
 
-    Computes the ratio of mean heave added mass between shallow and deep
-    water Capytaine results, and compares against the DNV-RP-C205
+    Computes the mean of the matched shallow-to-deep heave added-mass ratios for
+    Capytaine results, and compares against the DNV-RP-C205
     analytical correction factor.
 
     Parameters
@@ -123,8 +150,8 @@ def validate_shallow_water_results(
     least the draft; heave added mass diagonals that are finite at every
     frequency (NaN, infinity, Boolean, masked, time and complex entries raise
     ValueError or TypeError); optional ``omegas`` finite, distinct and one per
-    sample, matching between the two results. A deep-water heave sample of
-    zero makes the comparison unavailable (NaN ratio and error).
+    sample, matching between the two results. A deep-water heave magnitude
+    at or below 1e-10 makes the comparison unavailable (NaN ratio and error).
 
     Returns
     -------

@@ -9,11 +9,24 @@ from math import ceil
 from .rao_database import RAODatabase
 
 
-REPEATABILITY_LIMIT = (
-    "Retained box values at 1.32 rad/s repeat to about 1.3 %; "
-    "two records with identical mesh digests differ by 0.46 % there. "
-    "The cause is not established."
-)
+def heave_limit(benchmark, convergence):
+    """Compare the repeated pilot mesh and finest pair at the same frequency."""
+    if not benchmark or not convergence or 1.32 not in benchmark["omega_rad_s"]:
+        return "Repeatability at 1.32 rad/s is not established."
+    i = benchmark["omega_rad_s"].index(1.32)
+    box = benchmark["actual_heave_m_per_m"][i]
+    middle, fine = (row[i] for row in convergence["heave_m_per_m"][-2:])
+    if box == 0 or fine == 0:
+        return "Relative heave differences at 1.32 rad/s are undefined for a zero reference amplitude."
+    delta = abs(fine - middle)
+    bound = convergence["criterion_m_per_m"]
+    return (
+        f"At 1.32 rad/s the repeated box heave differs by {100 * abs(middle - box) / box:.3f} % "
+        "of the box_00 amplitude. The cause is not established. "
+        f"The finest-pair change is {delta:.5e} m/m ({100 * delta / fine:.3f} % of the finest amplitude). "
+        f"The {bound:g} m/m bound "
+        f"{'does not discriminate' if delta <= bound else 'is exceeded'} at 1.32 rad/s."
+    )
 
 
 def comparison_graph(entries):
@@ -88,6 +101,7 @@ def build_lookup(database_path, revisions, results):
         for r in results.get("records", []) if r.get("interior_mode_omega_rad_s") is not None
     ) or "no box estimates in the supplied records"
     band_reason = results.get("basis", {}).get("irregular_frequency_band_reason", "")
-    document.append(f'<h2>Basis and limits</h2><p>Linear, inviscid, zero-speed potential flow; rigid bodies; no viscous or mooring damping. The box uses the merged reference loading and scaled gyradii; the analytic ship uses homogeneous closed-body inertia about its uniform-density volume centroid, evaluated with waterplane-origin tetrahedral integrals and the parallel-axis theorem. These are pilot design assumptions, not measured loading conditions. All forms are fore-aft symmetric. Coordinates use x along the hull, y across the beam and z upward, with waterline z=0. Headings are wave propagation angles measured counterclockwise from +x; 0 deg is the matched longitudinal case. No lid is used to retain the reference condition. Identified response points removed from the Parquet response arrays and the graphs: {escape(masked)}. Negative diagonal radiation damping or negative heave added mass also requires masking. The box estimate uses omega^2 = g*k*coth(k*T), k = pi*sqrt(1/L^2 + 1/B^2). Lowest box interior-mode estimates: {escape(modes)}. {escape(band_reason)} Masked native coefficients and diagnostic responses remain flagged in the retained JSON; they are unqualified for design use. {escape(REPEATABILITY_LIMIT)} The 0.02 m/m convergence bound does not discriminate at 1.32 rad/s; the measured finest-pair change is 8.9e-5 m/m (1.3 % of the amplitude). Hydrostatic stiffness uses face-centre quadrature, whereas ship inertia uses exact polyhedral integrals. Box sway-roll reciprocity remains unresolved; box beam-sea roll is not mesh-qualified. Range coverage is limited to the listed discrete dimensions and frequencies. Roll resonance and independent experimental qualification remain outside this pilot.</p>')
+    limit = heave_limit(results.get("benchmark"), results.get("convergence"))
+    document.append(f'<h2>Basis and limits</h2><p>Linear, inviscid, zero-speed potential flow; rigid bodies; no viscous or mooring damping. The box uses the merged reference loading and scaled gyradii; the analytic ship uses homogeneous closed-body inertia about its uniform-density volume centroid, evaluated with waterplane-origin tetrahedral integrals and the parallel-axis theorem. These are pilot design assumptions, not measured loading conditions. All forms are fore-aft symmetric. Coordinates use x along the hull, y across the beam and z upward, with waterline z=0. Headings are wave propagation angles measured counterclockwise from +x; 0 deg is the matched longitudinal case. No lid is used to retain the reference condition. Identified response points removed from the Parquet response arrays and the graphs: {escape(masked)}. Negative diagonal radiation damping or negative heave added mass also requires masking. The box estimate uses omega^2 = g*k*coth(k*T), k = pi*sqrt(1/L^2 + 1/B^2). Lowest box interior-mode estimates: {escape(modes)}. {escape(band_reason)} Masked native coefficients and diagnostic responses remain flagged in the retained JSON; they are unqualified for design use. {escape(limit)} Hydrostatic stiffness uses face-centre quadrature, whereas ship inertia uses exact polyhedral integrals. Box sway-roll reciprocity remains unresolved; box beam-sea roll is not mesh-qualified. Range coverage is limited to the listed discrete dimensions and frequencies. Roll resonance and independent experimental qualification remain outside this pilot.</p>')
     document.append('<script>function filterCases(){document.querySelectorAll(".case,.comparison-line").forEach(e=>{let hide=["form","length_m","beam_m","draft_m"].some(k=>{let v=document.getElementById(k).value;return v && e.getAttribute("data-"+k)!==v;});e.style.display=hide?"none":"";});}document.querySelectorAll("select").forEach(e=>e.addEventListener("change",filterCases));</script></html>\n')
     return "".join(document)

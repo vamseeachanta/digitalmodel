@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs; no diffraction solver is run.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -184,7 +185,7 @@ def calculate(scratch):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the canonical result mapping returned by calculate()."""
     lk, v, mo, acc = data["lookup"], data["validation"], data["motions"], data["acc_vertical_m_s2"]
     areas, cb = data["box_areas_m2"], data["builtin_cb"]
     refusal = data["lookup_refused"]
@@ -221,7 +222,10 @@ def sections(data):
     ])
     return [
         f"<p>The nearest-hull lookup, panel mesh scaler, RAO database query and RAO-based motion screen of <code>hydrodynamics/hull_library</code> reproduce independent hand values on synthetic inputs: lookup scores {lk[0]['score']:.6f}, {lk[1]['score']:.6f} and {lk[2]['score']:.6f} [H1], exact face areas of a scaled box [H2], inclusive range queries [H3], heave significant amplitude {mo['heave_sig']:.6f} m = Hs/2 for a unit heave RAO [H4] and the pitch lever-arm acceleration ratio 0.3 in rad/m and deg/m [H5]. All three findings are fixed on main. F1 specifies signed draft (#6847 and #7220), F2 uses stated block coefficients (#6853) and F3 documents the lookup refusal (#6848). The built-in displacement ratios are screening estimates. Screening result. Verify with a qualified engineer before use. Diffraction results, mesh convergence and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds hull profiles, panel mesh generators, scalers and refiners, a nearest-hull lookup, RAO stores and a catalog that turns RAOs into spectral motions. This report checks four modules on the decision path hull form → mesh → RAO → motion. Mesh generation, decimation, B-rep surfaces, column-pontoon forms and RAO extraction are covered by the knowledge pack [A], the panel-scaling example [W] and the module tests, not here.</p><p>The table lists positional method parameters. The functions <code>closest_hull</code> and <code>validate_scaled_mesh</code> take <code>catalog</code> and <code>waterline_z</code> by keyword only, respectively. Both <code>compute_motions</code> and <code>compute_accelerations</code> also take keyword-only limits <code>max_uncovered_m0_fraction</code> (default 0.05) and <code>heading_tolerance_deg</code> (default 22.5°). The supplied grid spans the response band and the heading matches exactly.</p>{inventory}",
+        f"<p>The reviewed baseline is <code>{SPEC.reviewed_revision}</code>. "
+        "This report uses the current files under <code>sources</code> in the manifest. "
+        "Compare their hashes with <code>reviewed_sources</code> or see <code>changed_since_review</code> for the list of differences.</p>"
+        f"<p>The package holds hull profiles, panel mesh generators, scalers and refiners, a nearest-hull lookup, RAO stores and a catalog that turns RAOs into spectral motions. This report checks four modules on the decision path hull form → mesh → RAO → motion. Mesh generation, decimation, B-rep surfaces, column-pontoon forms and RAO extraction are covered by the knowledge pack [A], the panel-scaling example [W] and the module tests, not here.</p><p>The table lists positional method parameters. The functions <code>closest_hull</code> and <code>validate_scaled_mesh</code> take <code>catalog</code> and <code>waterline_z</code> by keyword only, respectively. Both <code>compute_motions</code> and <code>compute_accelerations</code> also take keyword-only limits <code>max_uncovered_m0_fraction</code> (default 0.05) and <code>heading_tolerance_deg</code> (default 22.5°). The supplied grid spans the response band and the heading matches exactly.</p>{inventory}",
         "<p>All inputs are synthetic; no vessel data are used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Lookup target", "L 260 m, B 44 m, T 13 m, Δ 100 000 t", "Synthetic, near FPSO-260"),
@@ -260,11 +264,26 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from synthetic inputs using an external scratch path and an output directory."""
     if output_dir == "" or Path(output_dir).resolve() == kit.ROOT:
         raise ValueError("Specify an output directory distinct from the checkout root")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep builds reproducible without Git history. The report test verifies
+    # every baseline digest against the pinned main commit.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = sources | {
+        f"{PACKAGE}/rao_database.py":
+            "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
+        SPEC.report_test:
+            "9c8e7c554588c6b4f1ba96447cd1fa622408ed73965d222022ddd26b09a26dbc",
+    }
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(p for p in sources if sources[p] != reviewed[p])
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

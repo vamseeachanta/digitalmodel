@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no BEM solver is run.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -104,7 +105,7 @@ def calculate(scratch):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the canonical result mapping returned by calculate()."""
     e, sf, dcls = data["encounter_rad_s"], data["shallow_factor"], data["depth_classes"]
     numbers = kit.number_rows([
         ("Deep-water k at ω = 0.6 rad/s", f'{data["deep_k_per_m"]:.6f}', "1/m", "[F, H1]"),
@@ -128,7 +129,10 @@ def sections(data):
     ])
     return [
         f"<p>The dispersion, encounter-frequency, depth-class and shallow-water-factor functions of <code>hydrodynamics/parametric_hull_analysis</code> reproduce independent hand values: the deep-water and finite-depth wave numbers [H1], encounter frequencies {e['180']:.6f}, {e['90']:.6f} and {e['0']:.6f} rad/s in head, beam and following seas at 5 m/s [H2], the PIANC h/T classes inside the bands and the package's local convention at three band edges [H3] and the shallow-water added-mass fit [H4]. Fix F1: <code>wave_number</code> refused no gravity value; g = 0 gave infinite wave numbers. Fix F5: the passing-ship sweep reduced the hull library's parameter labels such as <code>length_scale=0.9</code> to <code>scale</code>. Open finding F2: the shallow-water factor steps from {sf['heave 5']:.3f} to {sf['heave 5.0001']:.3f} at h/T = 5 (#6743); F6: two passing-ship sweep settings were ignored; main corrected them in #6775 (#6744). BEM results, passing-ship forces, squat and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The parametric BEM sweep solves RAOs at zero forward speed only. Separate functions provide forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p>{inventory}",
+        f"<p>The reviewed baseline is <code>{SPEC.reviewed_revision}</code>. "
+        "This report uses the current files under <code>sources</code> in the manifest. "
+        "Compare their hashes with <code>reviewed_sources</code> or see <code>changed_since_review</code> for the list of differences.</p>"
+        f"<p>The parametric BEM sweep solves RAOs at zero forward speed only. Separate functions provide forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p>{inventory}",
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Gravity g", "9.81 m/s² (package default)", "[F]"),
@@ -168,9 +172,36 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from synthetic inputs using an external scratch path and an output directory."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep builds reproducible without Git history. The report test verifies
+    # every baseline digest against the pinned main commit.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = sources | {
+        "src/digitalmodel/hydrodynamics/hull_library/parametric_hull.py":
+            "df83c05234db1c9bf42a41aeff6fbd91b8f798d670d8c487d98b720ada2a2ede",
+        "src/digitalmodel/hydrodynamics/hull_library/profile_schema.py":
+            "31cad96b9175f0783cd0ba9c7e716f78e1875b3889751dd47f251eee1ebb8157",
+        f"{PACKAGE}/forward_speed.py":
+            "687065f9e6404ddd11b4a3bffbf67afd4b52efb7a3d4ba9c8a48fa43f6c83cbe",
+        f"{PACKAGE}/models.py":
+            "ba981ec96ba6925fa4362a86f849dc6d853ab4b0631ea63937f14d380fb5ded7",
+        f"{PACKAGE}/passing_ship_sweep.py":
+            "d80fefdce61c2a0d815327ee0f315c3c3f0368e8d8cb59413fc02ca7bfca38bb",
+        f"{PACKAGE}/shallow_water.py":
+            "beac136b0d3de460c80f5f6d242bf42b3d08934056ac48440386c03d18806e54",
+        f"{PACKAGE}/sweep.py":
+            "ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a",
+        SPEC.report_test:
+            "d607da0e9af6aa23f32cc1da03910eeb65ba0e3f9843e82db0bac4e6e62a8525",
+    }
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(p for p in sources if sources[p] != reviewed[p])
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

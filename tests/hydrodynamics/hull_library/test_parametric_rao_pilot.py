@@ -529,10 +529,14 @@ def test_repeatability_limits_are_visible_and_retained_in_metadata():
     results = json.loads((output / "results.json").read_text())
     revisions = json.loads(REVISIONS.read_text())
     html = build_lookup(output / "pilot.parquet", revisions, results)
-    for text in ("1.3 %", "0.46 %", "cause is not established",
+    for text in ("1.436 %", "0.279 %", "cause is not established",
                  "does not discriminate", "face-centre quadrature",
                  "beam-sea roll is not mesh-qualified"):
         assert text in html
+    # Perturb only the final sample to distinguish a live comparison from fixed text.
+    results["convergence"]["heave_m_per_m"][-1][-1] = 0.01
+    changed = build_lookup(output / "pilot.parquet", revisions, results)
+    assert "33.374 %" in changed
     assert "uses 0.5%" in html
     assert "0.03 %" in revisions[2]["change"]
     assert "cause is not established" in revisions[2]["change"]
@@ -544,7 +548,7 @@ def test_repeatability_limits_are_visible_and_retained_in_metadata():
     db.load_from_disk(output / "pilot.parquet")
     for entry in db.query({}):
         assert "cause is not established" in entry.metadata["repeatability_limit"]
-        assert "0.46 %" in entry.metadata["repeatability_limit"]
+        assert "0.279 %" in entry.metadata["repeatability_limit"]
 
 
 def test_retained_records_remain_bound_to_basis_and_implementation():
