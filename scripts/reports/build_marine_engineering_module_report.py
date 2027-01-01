@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import dataclasses
 from pathlib import Path
 import sys
 
@@ -23,11 +24,11 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="2310cac86ea93834eefbe0559fe040ea14d97e3a",
+    reviewed_revision="fcba79c8563fac883084e2cec94f98845159c08c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
-             CATENARY, "src/digitalmodel/common/validate.py",
+             CATENARY,
              "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py",
              "tests/marine_ops/marine_engineering/test_spread_independent.py",
              "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py",
@@ -413,7 +414,9 @@ def stored(data):
 def build(scratch, output_dir):
     """Write to a directory path using a scratch directory outside the checkout."""
     data = calculate(scratch)
-    kit.build(SPEC, stored(data), sections(data), output_dir)
+    # Bind the shared validator used by stored() separately from the reviewed package.
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
+    kit.build(build_spec, stored(data), sections(data), output_dir)
 
 
 if __name__ == "__main__":
