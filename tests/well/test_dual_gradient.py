@@ -174,25 +174,31 @@ def test_section_requires_strictly_positive_mud(fracture, upper):
 
 
 @pytest.mark.parametrize("step", [np.int32(500), 100])
-def test_interior_fracture_minimum_limits_positive_weight(step):
-    # Synthetic profile from the second reader. The SLB two-column balance
+def test_interior_fracture_minimum_limits_positive_weight(step, tmp_path):
+    # Synthetic profile from the second reader. Applying SLB's field-unit
+    # hydrostatic equation separately to the water and mud columns
     # gives U(x) = 13.555 + 0.001*x + 25/x, x in ft below the mud line.
     # The last two terms are equal at the minimum, x = sqrt(25/0.001).
-    screen = _screen(
-        water_depth_ft=5000, air_gap_ft=0,
-        window=DrillingWindow(depths_ft=[5000, 5500], pore_emw_ppg=[7.4, 7.4],
-                              fracture_emw_ppg=[8.855, 9.355]),
-    )
+    mode = "dual_gradient"
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {"depths_ft": [5000, 5500], "pore_emw_ppg": [7.4, 7.4],
+                   "fracture_emw_ppg": [8.855, 9.355]},
+        "step_ft": step,
+    }}
+    out = router(cfg)[mode]
+    result = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))["result"]
+    assert result == out["result"]
+    design = result["casing_design"][mode]
+    assert not design["window_violated"]
+    assert design["n_strings"] == 1
+    assert design["seat_depths_ft"] == [5500]
+    weight, = design["section_mud_weights_ppg"]
+    # At 5150 ft, fracture EMW is 8.855 + 150 * 0.001 before the margin.
+    assert 0.052 * (8.55 * 5000 + weight * 150) <= 0.052 * 8.705 * 5150
     expected = 13.555 + 2 * (0.001 * 25) ** 0.5
-    design = screen.casing_design("dual_gradient", step)
-    assert not design.window_violated
-    assert design.seat_depths_ft == [5500]
-    weight, = design.section_mud_weights_ppg
-    assert screen.bhp_dual_gradient(5150, weight) <= 0.052 * 8.705 * 5150
     assert weight == pytest.approx(expected, rel=1e-12)
-    assert screen.min_available_window_ppg("dual_gradient", step) == pytest.approx(
-        expected, rel=1e-12,
-    )
+    assert result["min_window_ppg"][mode] == pytest.approx(expected, rel=1e-12)
 
 
 def test_equal_head_caps_weight_at_the_mud_line_limit():
