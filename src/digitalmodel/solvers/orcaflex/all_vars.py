@@ -21,9 +21,16 @@ of_objects = OrcaFlexObjects()  # noqa
 
 class AllVars:
     def __init__(self, cfg=None):
-        pass
+        # Paths written in this run, including calls that bypass router().
+        self._written = set()
 
     def router(self, cfg):
+        """Run one export from a configuration mapping.
+
+        When enabled, input_files.sim must be a list or tuple of nonblank
+        text paths or PathLike objects with distinct case-insensitive stems.
+        """
+        self._written.clear()
         orcaflex_license_flag = ou.is_orcaflex_available()
         if not orcaflex_license_flag:
             print("Orcaflex license not available.")
@@ -38,6 +45,24 @@ class AllVars:
             return cfg
 
         sim_files = cfg["file_management"]["input_files"]["sim"]
+        # Exports are named by file stem in one result folder, so storm/case.sim
+        # and calm/case.sim would overwrite each other. Refuse before writing.
+        if not isinstance(sim_files, (list, tuple)):
+            raise TypeError("sim must be a list or tuple of paths")
+        stems = {}
+        for sim_file in sim_files:
+            if not isinstance(sim_file, (str, os.PathLike)):
+                raise TypeError(f"sim file must be a path, got {sim_file!r}")
+            path = os.fspath(sim_file)
+            stem = os.path.splitext(os.path.basename(path))[0]
+            if not isinstance(path, str) or not stem.strip() or "\0" in path:
+                raise ValueError(f"Invalid sim file path: {sim_file!r}")
+            if stem.casefold() in stems:
+                raise ValueError(
+                    f"{stems[stem.casefold()]} and {sim_file} share the export label "
+                    f"{stem!r}; give the simulation files distinct names"
+                )
+            stems[stem.casefold()] = sim_file
         var_data_all_files = []
         for fileIndex in range(0, len(sim_files)):
             file_name = sim_files[fileIndex]
@@ -167,9 +192,17 @@ class AllVars:
             if not var_data_df.empty:
                 result_folder = cfg["Analysis"]["result_folder"]
                 file_name = cfg["Analysis"]["file_name_for_overwrite"]
-                output_name = f"{file_name}_{object_type}_var_data.csv"
+                file_label = var_data_df["file_label"].iloc[0]
+                output_name = f"{file_name}_{file_label}_{object_type}_var_data.csv"
                 output_file = os.path.join(result_folder, output_name)
+                key = os.path.normcase(os.path.abspath(output_file))
+                if key in self._written:
+                    raise ValueError(
+                        f"{output_name} was already written in this run; "
+                        "two simulations share the export label"
+                    )
                 var_data_df.to_csv(output_file, index=False)
+                self._written.add(key)
                 logger.info(
                     f"Saved variable data for {object_type} " f"to {output_name}"
                 )
