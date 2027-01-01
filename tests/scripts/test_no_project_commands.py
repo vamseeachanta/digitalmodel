@@ -13,7 +13,8 @@ Commands are read as shell tokens with comments removed, so a pin inside a trail
 ``# ...`` comment or after the executable (where uv never sees it) does not count. A
 ``--with`` value is split at commas as uv splits it, so ``wkhtmltopdf==0.2,!=0.2`` stays one
 requirement (which excludes 0.2) and is not read as the pin. A workflow ``run:`` value is read
-as its YAML scalar, so every line of a folded command is checked.
+as its YAML scalar, so every line of a folded command is checked. Each invocation on the
+same shell line needs its own pin, even when the first one uses global options.
 """
 
 from pathlib import Path
@@ -54,8 +55,13 @@ FLAG_OPTIONS = {
 ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-links",
            "--no_workspace": "--no-project"}
 NO_PROJECT_SPELLINGS = ("--no-project", "--no_workspace")
-# ``uv run``, also with global options between them (``uv -q run``, ``uv --directory . run``).
-UV_RUN = re.compile(r"(?<![\w-])uv(?:\s+-\S*(?:\s+[^\s-]\S*)?)*\s+run(?![\w-])")
+# Leave global options (including quoted paths with spaces) to the shell token parser.
+UV_RUN = re.compile(r"(?<![\w-])uv\s+(?:-.*\s+)?run(?![\w-])")
+# Preserve quoted and escaped text verbatim for shlex. Only unquoted operators
+# and shell comments end a command, even when there is no space around an operator.
+SHELL_BOUNDARY = re.compile(
+    r"""(?P<literal>'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.)|(?<!\S)#.*|[;&|]+"""
+)
 
 
 def _locked_wkhtmltopdf() -> str:
@@ -73,13 +79,8 @@ def _agents_test_command() -> str:
 
 
 def _docstring_commands(path: Path) -> list[str]:
-    """Each line holding ``uv run`` and a ``--no-project`` spelling, continuations joined.
-
-    Whether ``--no-project`` is a ``uv run`` option is decided later from the shell tokens.
-    """
-    joined = re.sub(r"\\\n\s*", " ", path.read_text(encoding="utf-8"))
-    return [" ".join(line.split()) for line in joined.splitlines()
-            if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
+    """Collect candidate invocations from a Path to a UTF-8 source or document."""
+    return _shell_commands(path.read_text(encoding="utf-8"))
 
 
 def _workflow_commands(path: Path) -> list[str]:
@@ -106,9 +107,10 @@ def _workflow_commands(path: Path) -> list[str]:
 
 
 def _shell_commands(text: str) -> list[str]:
-    """Each shell line holding ``uv run`` and a ``--no-project`` spelling, continuations joined."""
+    """Split shell text (str) into candidate invocations before parsing their options."""
     joined = re.sub(r"\\\n\s*", " ", text)
-    return [" ".join(line.split()) for line in joined.splitlines()
+    separated = SHELL_BOUNDARY.sub(lambda match: match["literal"] or "\n", joined)
+    return [" ".join(line.split()) for line in separated.splitlines()
             if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
 
 
@@ -210,7 +212,13 @@ def _wkhtmltopdf_pins(command: str) -> list[str]:
 
 
 def _pins_locked_wkhtmltopdf(command: str, locked: str) -> bool:
-    return _wkhtmltopdf_pins(command) == [f"{PACKAGE}=={locked}"]
+    """Check each invocation in shell text against a dotted numeric lock version (str)."""
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", locked):
+        raise ValueError("locked must be a numeric release version")
+    commands = _shell_commands(command)
+    return bool(commands) and all(
+        _wkhtmltopdf_pins(part) == [f"{PACKAGE}=={locked}"] for part in commands
+    )
 
 
 # Files listed in #6156 after #6215. Those with no command that installs assetutilities
@@ -233,7 +241,7 @@ FOLLOW_UP_FILES = (
 
 
 def _commands() -> list[tuple[str, str]]:
-    found = [("AGENTS.md test_command", _agents_test_command())]
+    found = [("AGENTS.md test_command", cmd) for cmd in _shell_commands(_agents_test_command())]
     paths = [ROOT / "README.md", ROOT / "Makefile",
              ROOT / "src" / "digitalmodel" / "cathodic_protection" / "README.md",
              *sorted((ROOT / "scripts" / "oss_pilots").glob("*.py")),
@@ -484,3 +492,46 @@ def test_guarded_workflow_command_is_the_whole_run_value():
     assert [command for name, command in COMMANDS if name.startswith(rel)] == [
         " ".join(run.split()) for run in runs]
 
+
+PINNED = "uv -q run --no-project --with wkhtmltopdf==0.2 --with . python -V"
+UNPINNED = "uv run --no-project --with . python -m pytest"
+
+
+def test_one_pin_cannot_cover_two_invocations():
+    assert not _pins_locked_wkhtmltopdf(f"{PINNED} && {UNPINNED}", "0.2")
+
+
+@pytest.mark.parametrize("operator", [" && ", "||", ";", "|", "&"])
+def test_docstring_checks_each_invocation(tmp_path, operator):
+    source = tmp_path / "README.md"
+    first = PINNED + r""" '&&' "a;b|c" \&"""
+    source.write_text(f"{first}{operator}{UNPINNED} # && {PINNED}\n", encoding="utf-8")
+    commands = _file_commands(source)
+    assert commands == [first, UNPINNED]
+    assert [_pins_locked_wkhtmltopdf(cmd, "0.2") for cmd in commands] == [True, False]
+
+
+def test_folded_workflow_checks_each_invocation(tmp_path):
+    workflow = tmp_path / "w.yml"
+    workflow.write_text(f"run: >-\n  {PINNED} &&\n  {UNPINNED}\n", encoding="utf-8")
+    commands = _file_commands(workflow)
+    assert commands == [PINNED, UNPINNED]
+    assert [_pins_locked_wkhtmltopdf(cmd, "0.2") for cmd in commands] == [True, False]
+
+
+@pytest.mark.parametrize("locked", [None, True, float("nan"), "0.2,!=0.2"])
+def test_invalid_locked_version_is_refused(locked):
+    with pytest.raises((TypeError, ValueError)):
+        _pins_locked_wkhtmltopdf(PINNED, locked)
+
+
+def test_agents_command_checks_later_install(monkeypatch):
+    command = f"uv run --no-project --with pytest python -V && {UNPINNED}"
+    monkeypatch.setitem(globals(), "_agents_test_command", lambda: command)
+    assert [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"] == [UNPINNED]
+
+
+def test_quoted_global_option_does_not_hide_second_invocation():
+    second = 'uv --directory "dir && name" run --no-project --with . python -V'
+    assert _shell_commands(f"{PINNED} && {second}") == [PINNED, second]
+    assert not _pins_locked_wkhtmltopdf(f"{PINNED} && {second}", "0.2")
