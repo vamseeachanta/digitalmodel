@@ -1,0 +1,1 @@
+- The source-locator formatter (`prettier` 4.0.0-alpha.8) is installed with `npm ci` from `config/source-locators-node/package-lock.json` in the four test workflows, with a Dependabot entry on a 7-day cooldown; a contract test forbids `--no-package-lock` installs in workflows (#9815).
