@@ -1,0 +1,1 @@
+- `generator_sizing_screen` counts running units on nameplate kVA as well as kW and takes the voltage dip on the running units' nameplate kVA through the new keyword `unit_rating_kva`; without it the count and the dip are not established, and the dip is reported as the initial dip before excitation recovery, not an upper bound (#9755).
