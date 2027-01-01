@@ -111,6 +111,10 @@ def rack_floor_load_screen(
 ) -> dict[str, Any]:
     """Uniform, single-rack and peak row utilisation on a one-way slab.
 
+    Only a simply supported slab can clear the screen. For continuous slabs
+    and cantilevers the single-rack and row ratios are simple-span comparisons
+    only. Detailed analysis is required even if the thickness check passes.
+
     Every supplied number must be a positive finite real scalar, including
     both entries of the one-dimensional ``footprint_m`` pair (depth, width).
     Depth must not exceed ``aisle_pitch_m``. The ``support`` string must be a key
@@ -154,6 +158,8 @@ def rack_floor_load_screen(
                        "basis": EDITION_BASIS["deflection"]})
 
     reasons = []
+    if support != "simply_supported":
+        reasons.append("concentrated and row moments assume a simply supported slab")
     if _exceeds(u_uniform, 1.0):
         reasons.append("uniform load above allowance")
     elif u_row > u_conc and _exceeds(u_row, 1.0):
