@@ -164,8 +164,8 @@ cases:
     pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
     status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less;
-      one-change runs 31 Dec 2026 find no single set-up cause (channel width the only lever of the right size for the
-      pressure drop); both misses stay misses; see runs/ht-03-micro-channel'
+      in the one-change runs of 31 Dec 2026 only widening the channel reduces total pressure-drop error by more than
+      10 percentage points at all three flows. Temperature errors increase and both limits remain unmet; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04

@@ -105,7 +105,7 @@ entries:
       record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json
     evidence:
       - {record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json, select: 'runs[Re=890,grid=fine].dp_error_pct', min: 10.0}
-    note: One-change runs (results/sensitivity.json, 31 Dec 2026) find no single set-up item that explains either miss; channel width is the only lever of the right size for the pressure drop and makes the temperatures worse.
+    note: One-change runs (results/sensitivity.json, 31 Dec 2026) find no single set-up item that explains either miss; only widening the channel reduces total pressure-drop error by more than 10 percentage points at every flow, and it worsens the temperature errors.
 
   - id: HT-04
     case_class: chip_cooling
@@ -155,7 +155,7 @@ entries:
       - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, pressure_drop], equals: true}
       - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, heat_balance], equals: true}
       - {record: docs/domains/cfd/runs/ht-05-gpu-cold-plate/results.json, select: [checks_on_fine_grid, grid_uncertainty_resistance], equals: true}
-    note: Study on medium, fine and extra fine (fine x 13/9 in every direction), chosen before the run. On coarse, medium and fine the resistance showed no order (3.8 %). A check against theory, not hardware.
+    note: Study on medium, fine and extra fine (fine x 13/9 rounded to whole cells), chosen before the run. On coarse, medium and fine the resistance showed no order (3.8 %). A check against theory, not hardware.
 
   - id: HT-06
     case_class: chip_cooling
