@@ -8,6 +8,7 @@ Only public package functions run; no licensed solver is used.
 """
 from math import pi, sqrt
 from pathlib import Path
+import json
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Added resistance module analysis",
     subtitle="Reflection, radiated energy in head seas, spectral mean and constant-power speed loss",
     package=PACKAGE,
-    reviewed_revision="cc73875feef544a9c0da21738d9483e1d04fcdee",
+    reviewed_revision="d450f24c235b0115c7bd493a2d5fe4e12f424e49",
     builder="scripts/reports/build_added_resistance_module_report.py",
     report_test="tests/reporting/test_added_resistance_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -267,7 +268,7 @@ def sections(data):
         "so total added resistance and design margins remain NOT_EVALUATED. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The screening core of <code>hydrodynamics/added_resistance</code> reproduces independent hand values for a synthetic 100 m ship at 6 m/s in head seas: the STAWAVE-1 coefficient C = {c:.3f} N/m² and resistance {ra:.3f} N at Hs 1.5 m [H1]; the constant equivalent regular response K = 8C [H2], whose spectral mean over a finite Pierson-Moskowitz band returns the G-1 value, {data['spectral_mean_n']:.3f} N, to 1e-12 [H3]; added shaft power {data['added_shaft_power_w']:.3f} W at η 0.7; and a constant-power speed loss of {data['speed_loss_m_s']:.6f} m/s on a supplied calm-water curve [H4]. The heading and wave-height gates return NOT_EVALUATED with their reasons.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the input models, STAWAVE-1 reflection screening, spectral integration, propulsion, the Gerritsma-Beukelman radiated-energy route (<code>energy</code>) and a synthetic example (<code>example</code>).</p>{inventory}",
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. The current models, reflection and propulsion code checks heading and acceleration limits and converts integer inputs before arithmetic. The manifest records both sets of source digests. The package holds the input models, STAWAVE-1 reflection screening, spectral integration, propulsion, the Gerritsma-Beukelman radiated-energy route (<code>energy</code>) and a synthetic example (<code>example</code>).</p>{inventory}",
         "<p>H1–H5 and H7 use assumed inputs. H6 uses a separate public simulation [M7]. "
         "Each case has its own speed, wave and fluid properties.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -350,9 +351,32 @@ def sections(data):
 
 
 def build(scratch, output_dir):
-    """Write the five deliverables."""
+    """Build from an external scratch directory and an output directory (paths or text)."""
+    for directory in (scratch, output_dir):
+        if not isinstance(directory, (str, Path)) or not str(directory).strip():
+            raise ValueError("Expected nonempty scratch and output directory paths")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # As in the Capytaine report, keep the reviewed main commit reproducible
+    # after squash and bind the files used by this build independently.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/models.py"] = (
+        "7c2a533e9358a420e33e8119360107d7245d98994a4f02bfffae8e446575265f"
+    )
+    reviewed[f"{PACKAGE}/propulsion.py"] = (
+        "4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91"
+    )
+    reviewed[f"{PACKAGE}/reflection.py"] = (
+        "c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
