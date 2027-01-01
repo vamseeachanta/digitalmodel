@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 import pytest
 
-from digitalmodel.structural.fe.deck_patch import DeckPatch
+from digitalmodel.structural.fe.deck_patch import DeckPatch, build_mesh
 from digitalmodel.structural.fe.deck_patch_results import (
     beam_section_stress, pedestal_far_field, read_frd_stress, solve_calculix,
     web_bottom_stress,
@@ -270,3 +270,107 @@ def test_pedestal_refuses_missing_axial_stress(bad):
     stress[:, 2] = bad
     with pytest.raises(ValueError, match="finite"):
         pedestal_far_field(patch, xyz, stress, 600)
+
+
+def test_frd_nonradial_shell_normals_preserve_midside_peak(tmp_path):
+    patch = _patch(length=11000.05, n_bays=22, pedestal=(10250.05, 10250.05, 125, 960, 24),
+                   pedestal_load=_LOAD)
+    mesh = build_mesh(patch, 4)
+    centre = np.array(patch.pedestal[:2])
+    ring = mesh.nodes[mesh.nodes[:, 2] == 600, :2] - centre
+    assert len(ring) == 16
+    # The chord normal bisects the adjacent corner radii. At each corner
+    # the two quadratic edge normals average to the radial direction by symmetry.
+    rows = []
+    for i, point in enumerate(ring):
+        normal = ring[i - 1] + ring[(i + 1) % len(ring)] if i % 2 else point
+        normal = normal / np.linalg.norm(normal)
+        extra = 16 if np.allclose(point, 125 * np.array([-2, -1]) / math.sqrt(5)) else 0
+        for offset in (-12, 12):
+            x, y = point + offset * normal
+            sigma = (-2e5 / (2 * math.pi * 125 * 24)
+                     + (5.82e7 * x + 4.108e7 * y) / (math.pi * 125**3 * 24) - extra)
+            rows.append((len(rows) + 1, (*(centre + (x, y)), 600), (0, 0, sigma, 0, 0, 0)))
+    path = tmp_path / "expanded.frd"
+    path.write_text(_frd(rows))
+    result = pedestal_far_field(patch, *read_frd_stress(path), np.int32(600))
+    # The FRD rounds the two face magnitudes to 80.7282 and 92.0534 MPa.
+    peak = (80.7282 + 92.0534) / 2
+    beam = (2e5 / (2 * math.pi * 125 * 24)
+            + math.hypot(5.82e7, 4.108e7) / (math.pi * 125**2 * 24))
+    assert result["n_node_pairs"] == 16
+    assert result["beam_peak_mpa"] == pytest.approx(beam)
+    assert result["fe_node_peak_mpa"] == pytest.approx(peak)
+    assert result["node_peak_rel_diff"] == pytest.approx(peak / beam - 1)
+    assert result["node_peak_rel_diff"] > 0.05
+
+
+def test_frd_checks_declared_coordinate_count(tmp_path):
+    rows = _section(_tall())
+    path = tmp_path / "short.frd"
+    # Drop the same eight IDs from all blocks, leaving the original 2C header.
+    lines = _frd(rows).splitlines()
+    path.write_text("\n".join(line for line in lines
+                              if not line.startswith(" -1") or int(line[3:13]) % 8))
+    with pytest.raises(ValueError, match="coordinate count"):
+        read_frd_stress(path)
+
+
+def test_pedestal_rejects_symmetric_holes_even_with_consistent_header(tmp_path):
+    patch = _tall()
+    path = tmp_path / "holes.frd"
+    path.write_text(_frd([row for row in _section(patch) if row[0] % 8]))
+    with pytest.raises(ValueError, match="coverage"):
+        pedestal_far_field(patch, *read_frd_stress(path), 600)
+
+
+def test_pedestal_requires_midsides_at_every_through_thickness_node():
+    patch = _tall()
+    _, xyz, stress = zip(*_section(patch))
+    # Only corner pairs remain. Each corner also has a mid-wall node in
+    # the expanded quadratic solid, so this cannot be a coarser section.
+    inner, outer = np.split(np.array(xyz), 2)
+    xyz = np.vstack([inner[::2], outer[::2], (inner[::2] + outer[::2]) / 2])
+    with pytest.raises(ValueError, match="coverage"):
+        pedestal_far_field(patch, xyz, np.zeros((len(xyz), 6), dtype=np.int32), 600)
+
+
+def test_isolated_section_checked_against_mesh_refinement():
+    patch = _tall()
+    _, xyz, stress = zip(*_section(patch))
+    result = pedestal_far_field(patch, xyz, stress, 600, per_bay=np.int32(8))
+    assert result["n_node_pairs"] == 32
+    # Every other station is itself a complete coarser grid.
+    with pytest.raises(ValueError, match="coverage"):
+        pedestal_far_field(patch, xyz[::2], stress[::2], 600, per_bay=8)
+    for bad in (0, -1, 8.5, True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+                np.timedelta64(8, "s"), np.datetime64("2025-01-01"), 8 + 0j, "8", "invalid"):
+        with pytest.raises((TypeError, ValueError), match="per_bay"):
+            pedestal_far_field(patch, xyz, stress, 600, per_bay=bad)
+
+
+def test_frd_refuses_duplicate_coordinate_id(tmp_path):
+    rows = _section(_tall())
+    path = tmp_path / "duplicate.frd"
+    lines = _frd(rows).splitlines()
+    lines.insert(2, lines[2])
+    path.write_text("\n".join(lines))
+    with pytest.raises(ValueError, match="duplicate FRD coordinate"):
+        read_frd_stress(path)
+
+
+def test_vertical_midside_section_checked_against_top_ring():
+    patch = _tall()
+    _, xyz, _ = zip(*_section(patch))
+    inner, outer = np.split(np.array(xyz), 2)
+    top = np.vstack([inner, outer, (inner[::2] + outer[::2]) / 2])
+    top[:, 2] = 960
+    # Halfway up a vertical edge, the ring has only the corner directions.
+    edge = np.vstack([inner[::2], outer[::2]])
+    edge[:, 2] = 570
+    coords = np.vstack([top, edge])
+    result = pedestal_far_field(patch, coords, np.zeros((len(coords), 6)), 570)
+    assert result["n_node_pairs"] == 16
+    partial = np.vstack([top, edge[::2]])
+    with pytest.raises(ValueError, match="coverage"):
+        pedestal_far_field(patch, partial, np.zeros((len(partial), 6)), 570)

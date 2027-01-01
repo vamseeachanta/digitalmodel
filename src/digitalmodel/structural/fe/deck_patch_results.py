@@ -19,7 +19,8 @@ two results with their criteria:
 
 The FRD stresses are read at the shell's expanded 3D nodes (the deck's
 default ``*NODE FILE`` / ``*EL FILE`` output). Faces lie at mid-surface
-+- t/2. The mean of the two faces is the membrane value. Rows written with
++- t/2 along the shell normal, which need not be radial. The mean of the
+two faces is the membrane value. Rows written with
 ``OUTPUT=2D`` are not used here: on CalculiX 2.23 their circumferential mean
 for the pedestal differed from P/A, so they are not taken as membrane stress.
 """
@@ -51,11 +52,17 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
 
     Accept a path to an ASCII deck-patch FRD with finite coordinates and
     six finite stresses per node. The last STRESS block must cover the
-    full coordinate inventory. Rows are returned in increasing node id.
+    full coordinate inventory declared by the 2C header. Rows are returned
+    in increasing node id.
     """
     nodes, stress, block, closed = {}, None, None, True
+    declared = None
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.startswith("    2C"):
+            fields = line.split()
+            if declared is not None or len(fields) < 2 or not fields[1].isdecimal():
+                raise ValueError("invalid FRD coordinate count")
+            declared = int(fields[1])
             block = "nodes"
         elif line.startswith(" -4"):
             block = line.split()[1]
@@ -67,6 +74,8 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
             block = None
         elif line.startswith(" -1") and block == "nodes":
             n, xyz = _record(line, 3)
+            if n in nodes:
+                raise ValueError("duplicate FRD coordinate node")
             nodes[n] = xyz
         elif line.startswith(" -1") and block == "STRESS":
             n, s = _record(line, 6)
@@ -75,6 +84,8 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError("FRD holds no STRESS block")
     if not closed:
         raise ValueError("FRD STRESS block is not terminated (truncated file)")
+    if len(nodes) != declared:
+        raise ValueError(f"FRD coordinate count mismatch: expected {declared}, got {len(nodes)}")
     if any(n not in nodes for n in stress):
         raise ValueError("FRD stress node without coordinates")
     # Dropping unstressed coordinates can leave a symmetric ring without
@@ -126,7 +137,7 @@ def beam_section_stress(patch: DeckPatch, z: float) -> dict:
             "mx_nmm": mx_s, "my_nmm": my_s}
 
 
-def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
+def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float, *, per_bay=...) -> dict:
     """FE membrane sigma_zz at height z against ``beam_section_stress``.
 
     Accept a DeckPatch with a pedestal, finite real z strictly inside its
@@ -140,9 +151,17 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     |beam| (None when that beam term is zero: pure bending or pure axial); peak |max|sigma| FE - beam| / beam, all over the fitted terms.
     A zero beam peak leaves all peak-normalised measures undefined (None).
     Each node requires exactly one opposite-face match within 1 degree.
-    The complete ring has four matching quadrants. Face pairs are averaged
-    at their mean angle; ``node_peak_rel_diff`` compares their largest
-    magnitude with the beam peak and ``max_node_dev_rel`` is the largest
+    The face midpoint must lie on the projected square grid of build_mesh.
+    At a corner level the mid-wall nodes independently give the expected
+    number of pairs. At vertical midsides the top ring gives that count.
+    Supply the positive whole-number ``per_bay`` used by
+    ``build_mesh`` for an independent check of the section height and count
+    on isolated face data. Without it, a face-only section may also use
+    uniform angles and cannot distinguish a complete coarser mesh from a
+    finer one decimated to the same stations.
+
+    Face stresses are averaged at their mean angle. ``node_peak_rel_diff``
+    compares their largest magnitude with the beam peak and ``max_node_dev_rel`` is the largest
     |node - beam(theta)| over the beam peak. The fit hides higher harmonics;
     the node values do not. ``node_dev_harmonics_rel`` splits node - beam
     into cos/sin k theta amplitudes, k = 0 .. 4, over the beam peak, and
@@ -152,8 +171,12 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     (5.89 % at plate_t 10 mm, 0.41 % at 80 mm), so base-plate flexibility is
     its main source on this deck.
     """
-    cx, cy, r, _, t = _pedestal(patch)
+    cx, cy, r, h, t = _pedestal(patch)
     z = validate.finite("z", z)
+    if per_bay is not ...:
+        per_bay = validate.positive("per_bay", per_bay)
+        if not per_bay.is_integer():
+            raise ValueError("per_bay must be a positive integer")
     beam = beam_section_stress(patch, z)
     xyz = validate.finite_values("xyz", xyz)
     stress = validate.finite_values("stress", stress)
@@ -163,47 +186,93 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
         raise ValueError("stress must be an (n, 6) array")
     if len(stress) != len(xyz):
         raise ValueError("xyz and stress need the same number of rows")
-    rho = np.hypot(xyz[:, 0] - cx, xyz[:, 1] - cy)
-    # FRD rounds each coordinate to six significant digits. Bound radial
-    # error by the norm of the two half-unit rounding errors.
+    xy = xyz[:, :2] - (cx, cy)
+    rho = np.linalg.norm(xy, axis=1)
+    # FRD rounds each coordinate to six significant digits.
     rounding = 0.5 * 10.0 ** (np.floor(np.log10(np.maximum(abs(xyz), 1.0))) - 5)
-    radial_tol = _TOL + np.hypot(rounding[:, 0], rounding[:, 1])
+    tol = _TOL + np.hypot(rounding[:, 0], rounding[:, 1])
     level = np.abs(xyz[:, 2] - z) < _TOL + rounding[:, 2]
-    if np.any(level & (radial_tol >= t / 2)):
+    if np.any(level & (tol >= t / 2)):
         raise ValueError("ambiguous pedestal face coverage at FRD precision")
-    coefs, residual, count, faces = [], 0.0, 0, []
-    for face in (r - t / 2, r + t / 2):
-        sel = level & (np.abs(rho - face) < radial_tol)
-        if sel.sum() < 3:
-            raise ValueError(f"no pedestal nodes at z = {z} on radius {face}")
-        th = np.arctan2(xyz[sel, 1] - cy, xyz[sel, 0] - cx)
+
+    # Account for every row at this height. The expanded solid has a
+    # through-thickness node at each corner, but none at edge midsides.
+    # Filtering by r +/- t/2 first can discard both faces of a tilted normal.
+    inner = np.flatnonzero(level & (rho < r - tol))
+    outer = np.flatnonzero(level & (rho > r + tol))
+    if not len(inner) and not len(outer):
+        raise ValueError(f"no pedestal nodes at z = {z}")
+    if (len(inner) < 3 or len(inner) != len(outer)
+            or np.any(level & (abs(rho - r) > t / 2 + tol))):
+        raise ValueError(f"incomplete pedestal face coverage at z = {z}")
+    theta = np.arctan2(xy[:, 1], xy[:, 0])
+    gap = np.abs(np.angle(np.exp(1j * (theta[inner, None] - theta[outer]))))
+    matches = gap < math.radians(1.0)
+    if not (np.all(matches.sum(axis=0) == 1) and np.all(matches.sum(axis=1) == 1)):
+        raise ValueError(f"incomplete or ambiguous pedestal face coverage at z = {z}")
+    outer = outer[matches.argmax(axis=1)]
+
+    # +/- t/2 along any unit normal cancels at the Cartesian midpoint.
+    # The distance between the faces must still be the wall thickness.
+    mid = (xy[inner] + xy[outer]) / 2
+    error = tol[inner] + tol[outer]
+    span = np.linalg.norm(xy[outer] - xy[inner], axis=1)
+    if np.any(abs(span - t) > error):
+        raise ValueError(f"invalid pedestal face coverage at z = {z}")
+
+    n = len(inner)
+    midwall = abs(rho - r) <= tol
+    corners = np.count_nonzero(level & midwall)
+    top = np.abs(xyz[:, 2] - h) < _TOL + rounding[:, 2]
+    top_corners = np.count_nonzero(top & midwall)
+    if (n % 4 or (corners and n != 2 * corners)
+            or (top_corners and n != top_corners * (2 if corners else 1))):
+        raise ValueError(f"incomplete pedestal ring coverage at z = {z}")
+    if per_bay is not ...:
+        # Same element spans and ceil convention as build_mesh.half_steps.
+        # A vertical midside level contains only the circumferential corners.
+        size = patch.bay_spacing / per_bay
+        along = max(1, math.ceil(2 * (r / 1.2) / size - 1e-9))
+        up = max(1, math.ceil(h / size - 1e-9))
+        k = round(z / h * (2 * up))
+        expected_count = 4 * along * (1 if k % 2 else 2)
+        if n != expected_count or not 0 < k < 2 * up or abs(z - h * k / (2 * up)) >= _TOL:
+            raise ValueError(f"incomplete pedestal mesh coverage at z = {z}")
+
+    # build_mesh projects equal steps along each side of a square onto
+    # the circle. Match one midpoint to each expected station, including
+    # the wrap at -pi. Quarter-turn symmetry alone misses repeated holes.
+    side = n // 4
+    i = np.arange(n)
+    grid = np.arctan(2 * (i % side) / side - 1) + (i // side) * math.pi / 2
+    angle = np.arctan2(mid[:, 1], mid[:, 0])
+    # Cut the sorted circle halfway between the last and first stations.
+    start = (grid[-1] - 2 * math.pi + grid[0]) / 2
+    order = np.argsort((angle - start) % (2 * math.pi))
+    expected = r * np.column_stack((np.cos(grid), np.sin(grid)))
+    if np.any(np.linalg.norm(mid[order] - expected, axis=1) > error[order] / 2):
+        # Uniformly spaced face-only rings are also used for analytical fields.
+        uniform = angle[order[0]] + i * (2 * math.pi / n)
+        expected = r * np.column_stack((np.cos(uniform), np.sin(uniform)))
+        if per_bay is not ... or corners or top_corners or np.any(
+                np.linalg.norm(mid[order] - expected, axis=1) > (error[order] + error[order[0]]) / 2):
+            raise ValueError(f"incomplete pedestal ring coverage at z = {z}")
+
+    coefs, residual = [], 0.0
+    for sel in (inner, outer):
+        th = theta[sel]
         basis = np.c_[np.ones_like(th), np.cos(th), np.sin(th)]
         c, *_ = np.linalg.lstsq(basis, stress[sel, 2], rcond=None)
         coefs.append(c)
         residual = max(residual, float(np.max(np.abs(basis @ c - stress[sel, 2]))))
-        count += int(sel.sum())
-        faces.append((th, stress[sel, 2]))
-    (th_in, s_in), (th_out, s_out) = faces
-    gap = np.abs(np.angle(np.exp(1j * (th_in[:, None] - th_out[None, :]))))
-    matches = gap < math.radians(1.0)
-    if not (np.all(matches.sum(axis=0) == 1) and np.all(matches.sum(axis=1) == 1)):
-        raise ValueError(f"incomplete or ambiguous pedestal face coverage at z = {z}")
-    pair = matches.argmax(axis=1)
-    th_m = np.angle(np.exp(1j * th_in) + np.exp(1j * th_out[pair]))
-    s_m = (s_in + s_out[pair]) / 2
-    # The square grid also requires quarter-turn symmetry. This geometric
-    # check alone cannot detect identical gaps in all four quadrants.
-    angles = np.sort(th_m)
-    quarter = np.roll(angles, -len(angles) // 4) - angles
-    if len(angles) % 4 or np.any(np.abs(np.angle(np.exp(1j * (quarter - math.pi / 2))))
-                                 >= math.radians(1.0)):
-        raise ValueError(f"incomplete pedestal ring coverage at z = {z}")
+    th_m = np.angle(np.exp(1j * theta[inner]) + np.exp(1j * theta[outer]))
+    s_m = (stress[inner, 2] + stress[outer, 2]) / 2
     beam_m = beam["axial_mpa"] + beam["cos_mpa"] * np.cos(th_m) + beam["sin_mpa"] * np.sin(th_m)
     harmonics, harm_residual = _deviation_harmonics(th_m, s_m - beam_m)
     a, b, c = np.mean(coefs, axis=0)
     bend_fe, bend_beam = math.hypot(b, c), math.hypot(beam["cos_mpa"], beam["sin_mpa"])
     peak_fe, peak_beam = abs(a) + bend_fe, abs(beam["axial_mpa"]) + bend_beam
-    return {"z_mm": float(z), "n_nodes": count,
+    return {"z_mm": float(z), "n_nodes": 2 * n,
             "fe_axial_mpa": float(a), "fe_cos_mpa": float(b), "fe_sin_mpa": float(c),
             "beam_axial_mpa": beam["axial_mpa"], "beam_cos_mpa": beam["cos_mpa"],
             "beam_sin_mpa": beam["sin_mpa"],
@@ -211,7 +280,7 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "bending_rel_diff": _rel(math.hypot(b - beam["cos_mpa"], c - beam["sin_mpa"]), bend_beam),
             "fe_peak_mpa": peak_fe, "beam_peak_mpa": peak_beam,
             "peak_rel_diff": _rel(peak_fe - peak_beam, peak_beam),
-            "max_fit_residual_mpa": residual, "n_node_pairs": len(pair),
+            "max_fit_residual_mpa": residual, "n_node_pairs": n,
             "fe_node_peak_mpa": float(np.max(np.abs(s_m))),
             "node_peak_rel_diff": _rel(float(np.max(np.abs(s_m))) - peak_beam, peak_beam),
             "max_node_dev_rel": _rel(float(np.max(np.abs(s_m - beam_m))), peak_beam),
