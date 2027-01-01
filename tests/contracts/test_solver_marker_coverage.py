@@ -21,11 +21,13 @@ collection, cannot be deselected and is reported on its own, marker or not.
 Limits: reaches through ``src`` helpers are not traced, so tests that reach the
 solver only through a ``src`` helper are marked by hand; fixtures are matched by literal names,
 autouse and usefixtures, and helpers by name.  A fixture decorator is ``fixture`` or
-``yield_fixture`` under any name imported or assigned from pytest.  A subscripted mark
+``yield_fixture`` imported or assigned from pytest, including ``functools.partial``
+with literal fixture options. A subscripted mark
 list counts only when its literal list and integer index resolve to a solver mark. Lists
-with starred elements receive no credit. Bindings are tracked in source order,
-without tracing mutations through aliases or conditional control flow.
-A class body's own ``def``s count as helpers for the calls that body makes.  ``scripts/ci/orcfxapi_reach_audit.py``
+with starred elements receive no credit. Straight-line item or slice writes
+invalidate the whole list, and unpacked names lose their previous credit.
+Method calls and conditional mutations are not tracked. Module and class
+functions count as helpers even when named like tests. ``scripts/ci/orcfxapi_reach_audit.py``
 finds the ``src``-helper reaches at run time with a recording stand-in for
 OrcFxAPI (#5278).
 """
@@ -57,7 +59,7 @@ def _is_api_call(node: ast.AST) -> bool:
 
 # Freeze the meaning of each element when its list is created. Never look up
 # the original expression again (it may now refer to the list itself).
-Mark = bool | tuple[bool, ...]
+Mark = bool | list[bool]
 
 
 def _mark_value(node: ast.expr, bindings: dict[str, Mark]) -> Mark:
@@ -70,14 +72,14 @@ def _mark_value(node: ast.expr, bindings: dict[str, Mark]) -> Mark:
         # The position of a starred expression is not its expanded length.
         if any(isinstance(item, ast.Starred) for item in node.elts):
             return False
-        return tuple(_mark_value(item, bindings) is True for item in node.elts)
+        return [_mark_value(item, bindings) is True for item in node.elts]
     if isinstance(node, ast.Subscript):
         marks = _mark_value(node.value, bindings)
         index = node.slice
         negative = isinstance(index, ast.UnaryOp) and isinstance(index.op, ast.USub)
         if negative:
             index = index.operand
-        if not isinstance(marks, tuple) or not isinstance(index, ast.Constant) or type(index.value) is not int:
+        if not isinstance(marks, list) or not isinstance(index, ast.Constant) or type(index.value) is not int:
             return False
         i = -index.value if negative else index.value
         return -len(marks) <= i < len(marks) and marks[i]
@@ -140,19 +142,27 @@ FIXTURE_DECORATORS = frozenset({"fixture", "yield_fixture"})
 FixtureOptions = tuple[str | None, bool]
 
 
-def _fixture_options(expr: ast.expr, aliases: dict[str, FixtureOptions]) -> FixtureOptions | None:
-    """Resolve a bare or configured fixture decorator, including literal name and autouse."""
-    target = expr.func if isinstance(expr, ast.Call) else expr
-    if isinstance(target, ast.Name):
-        options = aliases.get(target.id)
-    elif isinstance(target, ast.Attribute) and target.attr in FIXTURE_DECORATORS:
-        options = (None, False)
-    else:
+def _fixture_options(expr: ast.expr, aliases: dict[str, FixtureOptions],
+                     partials: set[str]) -> FixtureOptions | None:
+    """Resolve a decorator AST using visible fixture aliases and partial imports."""
+    if isinstance(expr, ast.Name):
+        return aliases.get(expr.id)
+    if isinstance(expr, ast.Attribute) and expr.attr in FIXTURE_DECORATORS:
+        return None, False
+    if not isinstance(expr, ast.Call):
         return None
-    if options is None or not isinstance(expr, ast.Call):
-        return options
+    target = expr.func
+    if expr.args and (
+        isinstance(target, ast.Name) and target.id in partials
+        or isinstance(target, ast.Attribute) and target.attr == "partial"
+    ):
+        target = expr.args[0]
+    options = _fixture_options(target, aliases, partials)
+    if options is None:
+        return None
     keywords = {kw.arg: kw.value.value for kw in expr.keywords if isinstance(kw.value, ast.Constant)}
-    return keywords.get("name"), bool(keywords.get("autouse"))
+    name, autouse = options
+    return keywords.get("name", name), bool(keywords.get("autouse", autouse))
 
 
 def _usefixtures(marks) -> set[str]:
@@ -296,56 +306,73 @@ class Module:
 
     @classmethod
     def parse(cls, path: Path) -> "Module":
+        """Read a UTF-8 Python source file and bind its module and class scopes."""
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         mod = cls(path, tree, _api_names(tree))
-        mod._bind(tree, {}, {name: (None, False) for name in FIXTURE_DECORATORS})
+        mod._bind(tree, {}, {name: (None, False) for name in FIXTURE_DECORATORS}, set())
         return mod
 
     def _bind(self, scope: ast.Module | ast.ClassDef, marks: dict[str, Mark],
-              aliases: dict[str, FixtureOptions]) -> None:
+              aliases: dict[str, FixtureOptions], partials: set[str]) -> None:
         """Evaluate straight-line module and class bindings in source order.
 
+        Each scope receives its visible mark, fixture and partial bindings.
         Decorators run at definition time. Pytest reads the final pytestmark of
         each scope after import, including marks assigned after the tests.
         """
         for node in scope.body:
-            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in {"pytest", "_pytest"}:
+            if isinstance(node, ast.ImportFrom):
+                source = (node.module or "").split(".")[0]
                 for alias in node.names:
-                    if alias.name in FIXTURE_DECORATORS:
+                    if node.module == "functools" and alias.name == "partial":
+                        partials.add(alias.asname or alias.name)
+                    elif source in {"pytest", "_pytest"} and alias.name in FIXTURE_DECORATORS:
                         aliases[alias.asname or alias.name] = (None, False)
             elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 value = _mark_value(node.value, marks)
-                options = _fixture_options(node.value, aliases)
+                options = _fixture_options(node.value, aliases, partials)
                 for target in targets:
+                    # Do not simulate unpacking or list edits. Clear the shared
+                    # list in place so aliases (including pytestmark) lose credit.
+                    for part in ast.walk(target):
+                        match part:
+                            case ast.Name(id=name, ctx=ast.Store()):
+                                marks.pop(name, None)
+                                aliases.pop(name, None)
+                                partials.discard(name)
+                            case ast.Subscript(value=ast.Name(id=name), ctx=ast.Store()):
+                                previous = marks.get(name)
+                                if isinstance(previous, list):
+                                    previous.clear()
                     if isinstance(target, ast.Name):
                         marks[target.id] = value
-                        if options is None:
-                            aliases.pop(target.id, None)
-                        else:
+                        if options is not None:
                             aliases[target.id] = options
             elif isinstance(node, (*FUNCS, ast.ClassDef)):
                 for decorator in node.decorator_list:
                     if _mark_value(decorator, marks) is True:
                         self.marked.add(node)
-                    options = _fixture_options(decorator, aliases)
+                    options = _fixture_options(decorator, aliases, partials)
                     if options is not None:
                         self.fixture_defs[node] = options
                 if isinstance(node, ast.ClassDef):
                     local = marks.copy()
                     local.pop("pytestmark", None)
-                    self._bind(node, local, aliases.copy())
+                    self._bind(node, local, aliases.copy(), partials.copy())
                 marks.pop(node.name, None)
                 aliases.pop(node.name, None)
+                partials.discard(node.name)
         applied = marks.get("pytestmark", False)
-        if applied is True or isinstance(applied, tuple) and any(applied):
+        if applied is True or isinstance(applied, list) and any(applied):
             self.marked.add(scope)
 
     def _close(self, defs, helpers, fixtures):
         return _close(defs, self.api, helpers, fixtures, self.fixture_defs)
 
     def _defs(self, body: list[ast.stmt]) -> dict[str, ast.AST]:
-        return {n.name: n for n in body if isinstance(n, FUNCS) and not n.name.startswith("test")}
+        """Index all direct function definitions in a module or class statement list."""
+        return {n.name: n for n in body if isinstance(n, FUNCS)}
 
     def reaching_fixtures(self, outer: set[str]) -> set[str]:
         return self._close(self._defs(self.tree.body), set(), outer)[1]
@@ -364,8 +391,7 @@ class Module:
 
         def callable_helpers(scope):
             if scope not in scope_helpers:
-                local = {n.name: n for n in scope.body if isinstance(n, FUNCS)}
-                scope_helpers[scope] = self._close(local, helpers, fixtures)[0]
+                scope_helpers[scope] = self._close(self._defs(scope.body), helpers, fixtures)[0]
             return scope_helpers[scope]
 
         lines = {
@@ -669,6 +695,17 @@ def test_collection_calls_reaching_helper_before_deselection(tmp_path):
     ]
 
 
+def test_marked_test_called_during_collection(tmp_path):
+    body = (
+        "@pytest.mark.solver\ndef test_model(): return OrcFxAPI.Model()\n"
+        "@pytest.mark.solver\n@pytest.mark.parametrize('model', [test_model()])\n"
+        "def test_again(model): pass\n"
+    )
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == [
+        "tests/test_m.py:10 calls OrcFxAPI at import time"
+    ]
+
+
 @pytest.mark.parametrize("options, decorator, argument", [
     ("autouse=True", "", ""),
     ("", "@pytest.mark.usefixtures('factory')\n", ""),
@@ -782,6 +819,30 @@ def test_configured_fixture_alias(tmp_path, options, request_args):
         "tests/conftest.py": GATED + definition,
         "tests/test_m.py": f"def test_free({request_args}): pass\n",
     }) == ["test_free"]
+
+
+@pytest.mark.parametrize("setup, argument", [
+    ("from functools import partial\nfx = partial(pytest.fixture, scope='module')", "factory"),
+    ("import functools\nfx = functools.partial(pytest.fixture, name='model')", "model"),
+    ("from functools import partial as bind\nfx = bind(pytest.fixture, autouse=True)", ""),
+])
+def test_partial_fixture_in_conftest(tmp_path, setup, argument):
+    assert _scan_text(tmp_path, {
+        "tests/conftest.py": GATED + f"{setup}\n@fx\ndef factory(): return OrcFxAPI.Model()\n",
+        "tests/test_m.py": f"def test_free({argument}): pass\n",
+    }) == ["test_free"]
+
+
+@pytest.mark.parametrize("assignment, decorator", [
+    ("marks = [pytest.mark.solver]\nmarks[0] = pytest.mark.slow", "marks[0]"),
+    ("mark = pytest.mark.solver\nmark, other = pytest.mark.slow, pytest.mark.solver", "mark"),
+    ("pytestmark = [pytest.mark.solver]\npytestmark[:] = [pytest.mark.slow]", "pytest.mark.slow"),
+    ("mark = pytest.mark.solver\npair = (None, (pytest.mark.slow,))\n[_, (mark,)] = pair", "mark"),
+    ("marks = [pytest.mark.solver]\npytestmark = marks\nmarks[0] = pytest.mark.slow", "pytest.mark.slow"),
+])
+def test_assignment_discards_stale_solver_credit(tmp_path, assignment, decorator):
+    body = f"{assignment}\n@{decorator}\ndef test_a(): OrcFxAPI.Model()\n"
+    assert _scan_text(tmp_path, {"tests/test_m.py": GATED + body}) == ["test_a"]
 
 
 @pytest.mark.parametrize("before, after, expected", [
