@@ -1,0 +1,1 @@
+- Add `drilling_riser.wellhead_fatigue.wellhead_conductor_fatigue`: fatigue life at the wellhead datum and the critical conductor section from a riser shear-range histogram, a given SCF and a DNV-RP-C203 (2011) S-N class (part of #813).
