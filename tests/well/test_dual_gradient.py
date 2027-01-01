@@ -8,6 +8,7 @@ test that does NOT go through engine.py.
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -126,6 +127,76 @@ def test_seawater_above_fracture_ceiling_has_no_finite_minimum(step, tmp_path):
     assert saved["casing_design"][mode]["window_violated"]
     assert saved["casing_design"][mode]["n_strings"] == 0
     assert saved["casing_design"]["strings_saved_by_dgd"] is None
+
+
+def test_no_savings_when_seawater_exceeds_ceiling_below_mud_line(tmp_path):
+    # At 5050 ft the head allowance is 0.052 * (8.45*5050 - 8.55*5000)
+    # = -4.03 psi. Even the upper bound is -4.03/(0.052*50) = -1.55 ppg.
+    mode = "dual_gradient"
+    cfg = {"_config_dir_path": str(tmp_path), mode: {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {
+            "depths_ft": [5000, 5050, 10000],
+            "pore_emw_ppg": [8.1, 8.1, 11],
+            "fracture_emw_ppg": [8.9, 8.75, 14],
+        },
+        "step_ft": 50,
+    }}
+    out = router(cfg)[mode]
+    saved = json.loads(Path(out["summary_json"]).read_text(encoding="utf-8"))
+    assert saved["result"] == out["result"]
+    assert saved["result"]["min_window_ppg"][mode] == pytest.approx(-1.55)
+    designs = saved["result"]["casing_design"]
+    assert not designs["conventional"]["window_violated"]
+    assert designs[mode]["window_violated"]
+    assert designs[mode]["n_strings"] == 0
+    assert designs[mode]["seat_depths_ft"] == []
+    assert designs[mode]["section_mud_weights_ppg"] == []
+    assert designs["strings_saved_by_dgd"] is None
+
+
+@pytest.mark.parametrize("fracture, upper", [(7.425, 0), (7.925, 3)])
+def test_section_requires_strictly_positive_mud(fracture, upper):
+    # At TD, (fracture - 0.3)*6 - 8.55*5 gives 0 or 3 ppg.
+    screen = _screen(
+        water_depth_ft=np.int32(5000), air_gap_ft=0,
+        window=DrillingWindow(depths_ft=[5000, 6000], pore_emw_ppg=[6, 6],
+                              fracture_emw_ppg=[9, fracture]),
+    )
+    design = screen.casing_design("dual_gradient", step_ft=np.int32(1000))
+    if upper == 0:
+        assert design.window_violated
+        assert design.section_mud_weights_ppg == []
+    else:
+        assert not design.window_violated
+        weight, = design.section_mud_weights_ppg
+        assert 0 < weight <= upper
+
+
+def test_router_validates_numeric_inputs_before_conversion(tmp_path):
+    cfg = {"_config_dir_path": str(tmp_path), "dual_gradient": {
+        "geometry": {"water_depth_ft": 5000, "air_gap_ft": 0},
+        "window": {"depths_ft": [5000, 5050], "pore_emw_ppg": [8, 8],
+                   "fracture_emw_ppg": [9, 10]},
+        "step_ft": 50,
+    }}
+    settings = cfg["dual_gradient"]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "D"), np.datetime64("2026-01-01"),
+                np.complex128(1), "bad"):
+        settings["step_ft"] = bad
+        with pytest.raises((TypeError, ValueError), match="step_ft"):
+            router(cfg)
+    settings["step_ft"] = np.int32(50)
+    for column in ([None, None], [True, 10], np.ma.array([9, 10], mask=[0, 1])):
+        settings["window"]["fracture_emw_ppg"] = column
+        with pytest.raises((TypeError, ValueError), match="fracture_emw_ppg"):
+            router(cfg)
+    settings["window"]["fracture_emw_ppg"] = np.array([9, 10], dtype=np.int32)
+    summary = Path(router(cfg)["dual_gradient"]["summary_json"])
+    saved = json.loads(summary.read_text(encoding="utf-8"))
+    assert saved["step_ft"] == 50
+    assert saved["window"]["fracture_emw_ppg"] == [9, 10]
 
 
 def test_mud_line_ceiling_allows_equal_seawater_head_with_air_gap():

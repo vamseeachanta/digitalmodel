@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7c708a4a78ce3b539e95dc6b366356009437c59c078629a81bd393b5cbb99f5c",
     "changes.json": "82fa536765fbf72d9586bd11ecc1c0b3ba6e054be94588660bd799c436593075",
-    "index.html": "aef9b00cb4e5fdf194e9986c0b984b63ef14a852d51e341533ac9490823b66a3",
+    "index.html": "cd2fb94e990a7f6007a047e0bc3a0db535bc98468c8ab945773211c6e4c58819",
     "results.json": "d61fb61bdcfbc44e3f98756db1874fcade4cef7f4241388c4a0446880c4835cc"
   },
   "config_sha256": "191449bc07d5c103c42432afb98db66c959404e5d80ff7e0bcd7a028d07d2fd4",
@@ -24,7 +24,7 @@
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
     "src/digitalmodel/well/drilling/casing_seats.py": "41664d258fa704555a01586dadf8f0665e4dc15c4ea534507c55f89ab2da5771",
     "src/digitalmodel/well/drilling/cementing.py": "ae5fd9257106f997442f89e0d55b63865b0c33e15d75ccbcbc3ad361b9a36c04",
-    "src/digitalmodel/well/drilling/dual_gradient.py": "5e20606c9febaea2b771bbdd62760e8d6338e6f6543c3e7cc512b126c70986e2",
+    "src/digitalmodel/well/drilling/dual_gradient.py": "0cff455602c2c344a709b5070fdf34e052ed610d0cbd1cf53ff98e28e2adb7b0",
     "src/digitalmodel/well/drilling/hydraulics.py": "296aa6f8d2cfe9f234eee31aa210655b6204643b8d028c5c97146b2cedf4d3f5",
     "src/digitalmodel/well/drilling/masp.py": "df39bf6cc1cccf7b87c286fc8f592d336e41c98ef379132e6de9fe2b3b79a00f",
     "src/digitalmodel/well/drilling/pore_pressure.py": "4e1204f9393903823a02710b85d4d1929b2d94d3f14ed6fddbeda309f3da33b6",
