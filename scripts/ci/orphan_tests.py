@@ -27,7 +27,8 @@ OPAQUE_STEPS = {
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "0af977b47e8a9060459b",
+    # The link checker pins netmask alongside markdown-link-check. Test selection is unchanged.
+    "docs": "13150d3daa53b65e6030",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
