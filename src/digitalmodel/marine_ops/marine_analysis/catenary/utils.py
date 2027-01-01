@@ -8,6 +8,8 @@ and common conversions for catenary analysis.
 import numpy as np
 
 from digitalmodel.marine_ops._checks import positive
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import _finite
+from numbers import Real
 from typing import Union, Tuple
 
 
@@ -34,7 +36,7 @@ def safe_sinh(x: Union[float, np.ndarray], max_arg: float = 700.0) -> Union[floa
     if np.isnan(x).any():
         raise ValueError("x must not be NaN")
     if isinstance(x, np.ndarray):
-        result = np.zeros_like(x)
+        result = np.zeros_like(x, dtype=float)
         mask_small = np.abs(x) <= max_arg
         mask_large_pos = x > max_arg
         mask_large_neg = x < -max_arg
@@ -76,7 +78,7 @@ def safe_cosh(x: Union[float, np.ndarray], max_arg: float = 700.0) -> Union[floa
     if np.isnan(x).any():
         raise ValueError("x must not be NaN")
     if isinstance(x, np.ndarray):
-        result = np.zeros_like(x)
+        result = np.zeros_like(x, dtype=float)
         mask_small = np.abs(x) <= max_arg
         mask_large = np.abs(x) > max_arg
 
@@ -121,6 +123,16 @@ def validate_catenary_inputs(
     message : str
         Error message if invalid, empty string if valid
     """
+    try:
+        _finite("length", length)
+        _finite("horizontal_span", horizontal_span)
+        _finite("vertical_span", vertical_span)
+        _finite("weight_per_length", weight_per_length)
+        if not isinstance(ea_stiffness, Real) or ea_stiffness != np.inf:
+            _finite("ea_stiffness", ea_stiffness)
+    except ValueError as exc:
+        return False, str(exc)
+
     if length <= 0:
         return False, "Length must be positive"
 
@@ -139,6 +151,8 @@ def validate_catenary_inputs(
     if np.isinf(ea_stiffness) and length < straight_dist:
         return False, f"Length {length:.2f}m is less than straight distance {straight_dist:.2f}m"
 
+    if np.isinf(ea_stiffness) and length == straight_dist:
+        return False, "Length must exceed straight distance for an inextensible catenary"
     return True, ""
 
 
@@ -251,7 +265,9 @@ def touchdown_point(
     x_touchdown : float or None
         Horizontal distance to touchdown, or None if no touchdown
     """
-    if water_depth <= 0:
+    if _finite("catenary_param", catenary_param) <= 0:
+        raise ValueError("catenary_param must be positive")
+    if _finite("water_depth", water_depth) <= 0:
         return None
 
     arg = water_depth / catenary_param + 1.0

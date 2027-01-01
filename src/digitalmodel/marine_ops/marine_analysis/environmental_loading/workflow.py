@@ -94,6 +94,9 @@ class OCIMFWorkflow:
         if "result_json" not in output_cfg:
             return
         path = _resolve_path(cfg, output_cfg["result_json"])
+        database = _resolve_path(cfg, cfg["ocimf"]["database"])
+        if path.resolve() == database.resolve() or (path.exists() and path.samefile(database)):
+            raise ValueError("result_json would overwrite the coefficient database")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         cfg.setdefault("outputs", {})["result_json"] = str(path)

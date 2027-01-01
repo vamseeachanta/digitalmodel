@@ -35,6 +35,8 @@ from functools import lru_cache
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import _finite
+
 FORMULA = (
     "elastic catenary per segment with H constant and V rising by w L; "
     "grounded part frictionless at tension H"
@@ -62,7 +64,7 @@ class LineSegment:
     def __post_init__(self) -> None:
         for attr in ("length", "weight_per_length", "ea", "mbl"):
             value = getattr(self, attr)
-            if not (isinstance(value, (int, float)) and math.isfinite(value) and value > 0):
+            if _finite(attr, value) <= 0:
                 raise ValueError(f"segment {self.name!r}: {attr} must be a positive number, got {value!r}")
 
 
@@ -143,6 +145,10 @@ def forward(segments: list[LineSegment], h: float, v_fairlead: float, profile_po
     The line is walked from the fairlead down; once the vertical force is used
     up, the rest lies on the bed.
     """
+    if not segments:
+        raise ValueError("segments: at least one segment is required")
+    if _finite("h", h) <= 0 or _finite("v_fairlead", v_fairlead) < 0:
+        raise ValueError("forward requires h > 0 and v_fairlead >= 0")
     pieces, anchor_v = _pieces(segments, v_fairlead)
     # integrate from the anchor up
     x = z = 0.0
@@ -219,9 +225,9 @@ def solve_line(
     """
     if not segments:
         raise ValueError("segments: at least one segment is required")
-    if not (horizontal_span > 0):
+    if _finite("horizontal_span", horizontal_span) <= 0:
         raise ValueError(f"horizontal_span must be positive, got {horizontal_span!r}")
-    if not (vertical_span > 0):
+    if _finite("vertical_span", vertical_span) <= 0:
         raise ValueError(f"vertical_span must be positive, got {vertical_span!r}")
     total_w = sum(s.weight_per_length * s.length for s in segments)
     total_len = sum(s.length for s in segments)
@@ -272,6 +278,13 @@ def solve_line(
         )
     governing = min(states, key=lambda s: s.safety_factor)
     grounded = sum(s.grounded_length for s in states)
+    if slack and profile is not None:
+        # The bed path is non-unique. Show one fold with two equal legs
+        # taking up the surplus, then a vertical hang at the fairlead.
+        turn = (grounded + horizontal_span) / 2
+        hanging = pz[pz > 0]
+        px = np.r_[0., turn, horizontal_span, np.full(hanging.size, horizontal_span)]
+        pz = np.r_[0., 0., 0., hanging]
     return MultiSegmentResult(
         horizontal_tension=h,
         vertical_tension_fairlead=v_f,
@@ -292,7 +305,10 @@ def span_for_fairlead_tension(
     segments: list[LineSegment], vertical_span: float, fairlead_tension: float
 ) -> float:
     """Horizontal anchor-to-fairlead span at which the fairlead tension equals the target."""
-    if not (fairlead_tension > 0):
+    if not segments:
+        raise ValueError("segments: at least one segment is required")
+    _finite("vertical_span", vertical_span)
+    if _finite("fairlead_tension", fairlead_tension) <= 0:
         raise ValueError(f"pretension must be positive, got {fairlead_tension!r}")
     total_len = sum(s.length for s in segments)
     total_w = sum(s.weight_per_length * s.length for s in segments)

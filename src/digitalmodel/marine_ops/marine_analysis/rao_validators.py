@@ -16,9 +16,11 @@ Extended with displacement RAO quality checks for:
 from typing import List, Optional, Dict, Any, Tuple
 from enum import Enum
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from datetime import datetime
+
+from digitalmodel.common import validate
 
 
 @dataclass
@@ -53,8 +55,8 @@ class ValidationReport:
 
 class PhaseConvention(Enum):
     """Phase convention used in RAO data."""
-    ORCINA = "orcina"          # Phase lag from wave crest (OrcaFlex, OrcaWave)
-    ISO_6954 = "iso_6954"      # Phase lead over wave elevation (AQWA, WAMIT)
+    ORCINA = "orcina"          # Phase lag from wave crest (OrcaFlex, OrcaWave, AQWA)
+    ISO_6954 = "iso_6954"      # Phase lead over wave elevation (WAMIT)
     UNKNOWN = "unknown"
 
 
@@ -136,95 +138,36 @@ class LongPeriodExpectation:
     tolerance_phase: float = 10.0  # +/-10 degrees
 
 
-# Long period expectations by heading (Orcina convention)
-# Phase convention: phase lag from wave crest until maximum positive excursion
-# Direction convention: 0° = head seas (waves from bow), 180° = following seas
-# This matches the standard OC4/WAMIT convention
-LONG_PERIOD_EXPECTATIONS_ORCINA: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    # 0° = Head seas: waves from ahead, Surge/Heave/Pitch active
-    # 90° = Beam seas: waves from starboard, Sway/Heave/Roll active
-    # 180° = Following seas: waves from stern, Surge/Heave/Pitch active
-    # 270° = Beam seas: waves from port, Sway/Heave/Roll active
-    'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, -90.0, True),    # Head seas: max surge 90° before crest
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, 90.0, True), # Following: max surge 90° after crest
-        90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),   # Beam: no surge
-        270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False), # Beam: no surge
-    },
-    'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),      # Head: no sway
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),  # Following: no sway
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, 90.0, True),  # Beam from port
-    },
-    'heave': {
-        0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase with wave
-        180.0: LongPeriodExpectation('heave', 180.0, 1.0, 0.0, True),
-        90.0: LongPeriodExpectation('heave', 90.0, 1.0, 0.0, True),
-        270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
-    },
-    'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),      # Head: no roll
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),  # Following: no roll
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, -90.0, True),   # Beam from starboard
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, 90.0, True),  # Beam from port
-    },
-    'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, 90.0, True),     # Head seas: bow up 90° after crest
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, -90.0, True),# Following: bow up 90° before crest
-        90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),   # Beam: no pitch
-        270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False), # Beam: no pitch
-    },
-    'yaw': {
-        0.0: LongPeriodExpectation('yaw', 0.0, 0.0, 0.0, False),       # Yaw negligible at long periods
-        180.0: LongPeriodExpectation('yaw', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('yaw', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('yaw', 270.0, 0.0, 0.0, False),
-    },
-}
+# Orcina vessel theory, RAO quality checks. Wave direction is measured
+# from +x. Rotations use wave slope and phases are lags unless specified.
+def _expectation(dof, heading, convention):
+    """Long-wave limit for a finite heading in degrees, assuming a slender hull for yaw."""
+    heading = validate.finite("heading", heading)
+    angle = np.deg2rad(heading % 360)
+    projection = {
+        'surge': np.cos(angle), 'sway': np.sin(angle), 'heave': 1.0,
+        'roll': np.sin(angle), 'pitch': -np.cos(angle), 'yaw': np.sin(2 * angle) / 2,
+    }[dof]
+    amplitude = abs(projection) if abs(projection) > 1e-14 else 0.0
+    phase = 0.0
+    if amplitude and dof == 'yaw':
+        phase = 180.0 if projection > 0 else 0.0
+    elif amplitude and dof != 'heave':
+        phase = 90.0 if projection > 0 else -90.0
+        if convention == PhaseConvention.ISO_6954:
+            phase = -phase
+    return LongPeriodExpectation(dof, heading, amplitude, phase, amplitude > 0)
 
-# Long period expectations by heading (ISO 6954 convention)
-# Phase convention: phase lead over wave elevation (AQWA, WAMIT)
-# Relationship: phase_iso = -phase_orcina
-# Direction convention: 0° = head seas (same as Orcina)
-LONG_PERIOD_EXPECTATIONS_ISO: Dict[str, Dict[float, LongPeriodExpectation]] = {
-    'surge': {
-        0.0: LongPeriodExpectation('surge', 0.0, 1.0, 90.0, True),     # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('surge', 180.0, 1.0, -90.0, True),# Following seas
-        90.0: LongPeriodExpectation('surge', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('surge', 270.0, 0.0, 0.0, False),
-    },
-    'sway': {
-        0.0: LongPeriodExpectation('sway', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('sway', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('sway', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('sway', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'heave': {
-        0.0: LongPeriodExpectation('heave', 0.0, 1.0, 0.0, True),      # Heave in phase (same for both)
-        180.0: LongPeriodExpectation('heave', 180.0, 1.0, 0.0, True),
-        90.0: LongPeriodExpectation('heave', 90.0, 1.0, 0.0, True),
-        270.0: LongPeriodExpectation('heave', 270.0, 1.0, 0.0, True),
-    },
-    'roll': {
-        0.0: LongPeriodExpectation('roll', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('roll', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('roll', 90.0, 1.0, 90.0, True),    # Beam from starboard (ISO = -Orcina)
-        270.0: LongPeriodExpectation('roll', 270.0, 1.0, -90.0, True), # Beam from port
-    },
-    'pitch': {
-        0.0: LongPeriodExpectation('pitch', 0.0, 1.0, -90.0, True),    # Head seas (ISO = -Orcina)
-        180.0: LongPeriodExpectation('pitch', 180.0, 1.0, 90.0, True), # Following seas
-        90.0: LongPeriodExpectation('pitch', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('pitch', 270.0, 0.0, 0.0, False),
-    },
-    'yaw': {
-        0.0: LongPeriodExpectation('yaw', 0.0, 0.0, 0.0, False),
-        180.0: LongPeriodExpectation('yaw', 180.0, 0.0, 0.0, False),
-        90.0: LongPeriodExpectation('yaw', 90.0, 0.0, 0.0, False),
-        270.0: LongPeriodExpectation('yaw', 270.0, 0.0, 0.0, False),
-    },
-}
+
+def _cardinal_table(convention):
+    return {
+        dof: {h: _expectation(dof, h, convention) for h in (0., 90., 180., 270.)}
+        for dof in ('surge', 'sway', 'heave', 'roll', 'pitch', 'yaw')
+    }
+
+
+LONG_PERIOD_EXPECTATIONS_ORCINA = _cardinal_table(PhaseConvention.ORCINA)
+LONG_PERIOD_EXPECTATIONS_ISO = _cardinal_table(PhaseConvention.ISO_6954)
 
 # Default for backward compatibility (Orcina/OrcaFlex)
 LONG_PERIOD_EXPECTATIONS = LONG_PERIOD_EXPECTATIONS_ORCINA
@@ -272,7 +215,7 @@ class PeakDetectionResult:
     peak_frequency: float  # rad/s
     is_within_expected_range: bool
     expected_range: Tuple[float, float]
-    amplification_factor: float  # peak amplitude / long period amplitude
+    amplification_factor: Optional[float]  # peak amplitude / long period amplitude
     status: str  # 'PASS', 'WARNING', 'FAIL'
     message: str
 
@@ -502,22 +445,10 @@ class RAODataValidators:
                 )
                 report.add_suggestion(f"Verify {dof} RAO values are reasonable for the vessel type")
             
-            # Check for negative amplitudes and auto-fix them
-            negative_count = np.sum(amplitude < 0)
-            if negative_count > 0:
-                # Auto-fix by taking absolute value (amplitudes should always be positive)
-                rao_data.raos[dof]['amplitude'] = np.abs(amplitude)
-                report.add_warning(
-                    f"Fixed {negative_count} negative amplitude values in {dof} RAO data "
-                    f"by taking absolute value (amplitudes must be non-negative)"
-                )
-                report.add_suggestion(
-                    f"Review the source data parsing for {dof} - negative amplitudes "
-                    "may indicate parsing errors in the input file"
-                )
-            
-            # Check for extremely large amplitude values that suggest parsing errors
-            amplitude = rao_data.raos[dof]['amplitude']  # Get updated amplitude after abs fix
+            if np.any(amplitude < 0):
+                report.add_error(f"Negative amplitude in {dof} RAO data")
+                continue
+
             extreme_threshold = 1000.0  # Any amplitude > 1000 is likely a parsing error
             extreme_count = np.sum(amplitude > extreme_threshold)
             if extreme_count > 0:
@@ -541,6 +472,10 @@ class RAODataValidators:
                 report.add_error(f"Missing phase data for {dof}")
                 continue
             
+            if not np.all(np.isfinite(phase)):
+                report.add_error(f"Nonfinite phase data for {dof}")
+                continue
+
             # Phase should be in degrees, typically -180 to 180 or 0 to 360
             if np.any(phase < -360) or np.any(phase > 360):
                 report.add_warning(f"Phase values for {dof} outside expected range [-360, 360] degrees")
@@ -633,8 +568,8 @@ class RAODataValidators:
             source_file: Path to source file for reporting.
             vessel_type: Optional vessel type override. If None, auto-detect.
             phase_convention: Phase convention (ORCINA or ISO_6954). If None, auto-detect from file.
-            amplitude_tolerance: Tolerance for amplitude checks (fraction, default 5%).
-            phase_tolerance: Tolerance for phase checks (degrees, default 10°).
+            amplitude_tolerance: Finite nonnegative fractional error (default 5%).
+            phase_tolerance: Finite nonnegative angular error in degrees (default 10°).
 
         Returns:
             DisplacementRAOQualityReport with all check results.
@@ -651,6 +586,8 @@ class RAODataValidators:
 
         # Extract RAO data from OrcaFlex structure
         try:
+            amplitude_tolerance = validate.non_negative("amplitude_tolerance", amplitude_tolerance)
+            phase_tolerance = validate.non_negative("phase_tolerance", phase_tolerance)
             extracted = self._extract_orcaflex_raos(rao_data)
             if extracted is None:
                 report.validation.add_error("Could not extract RAO data from input structure")
@@ -671,10 +608,10 @@ class RAODataValidators:
             report.vessel_type_confidence = 1.0
 
         # Get vessel characteristics
-        characteristics = VESSEL_CHARACTERISTICS.get(
-            vessel_type,
-            VESSEL_CHARACTERISTICS[VesselType.SHIP]
-        )
+        characteristics = VESSEL_CHARACTERISTICS.get(vessel_type)
+        if characteristics is None:
+            # Keep the fallback period ranges without assuming a slender hull.
+            characteristics = replace(VESSEL_CHARACTERISTICS[VesselType.SHIP], vessel_type=VesselType.UNKNOWN)
         report.long_period_threshold = characteristics.long_period_threshold
 
         # Validate long period phase angles using appropriate expectations
@@ -728,34 +665,15 @@ class RAODataValidators:
                 elif convention_lower in ('lags', 'lag', 'lagging'):
                     return PhaseConvention.ORCINA
 
-        # Priority 2: File extension heuristics
-        if not source_file:
-            return PhaseConvention.ORCINA  # Default to Orcina
-
-        source_lower = source_file.lower()
-
-        # AQWA .lis files use ISO 6954 convention
-        if source_lower.endswith('.lis'):
-            return PhaseConvention.ISO_6954
-
-        # WAMIT output files use ISO 6954 convention
-        if source_lower.endswith(('.out', '.1', '.2', '.3', '.4')):
-            return PhaseConvention.ISO_6954
-
-        # OrcaFlex/OrcaWave files typically use Orcina convention
-        # But may have explicit override in data (checked above)
-        if source_lower.endswith(('.yml', '.yaml', '.dat', '.sim')):
+        # Aqwa Theory Manual §1.3 defines positive phase as lag. A listing
+        # takes precedence over any solver name in its parent directories.
+        source = (source_file or "").lower()
+        if source.endswith(('.lis', '.yml', '.yaml', '.dat', '.sim')):
             return PhaseConvention.ORCINA
-
-        # Check for OrcaWave in path (uses Orcina)
-        if 'orcawave' in source_lower or 'orcaflex' in source_lower:
-            return PhaseConvention.ORCINA
-
-        # Check for AQWA or WAMIT in path
-        if 'aqwa' in source_lower or 'wamit' in source_lower:
+        if source.endswith(('.out', '.1', '.2', '.3', '.4')):
             return PhaseConvention.ISO_6954
-
-        # Default to Orcina for unknown sources
+        if 'wamit' in source and 'orcawave' not in source and 'orcaflex' not in source:
+            return PhaseConvention.ISO_6954
         return PhaseConvention.ORCINA
 
     def _find_phase_convention_in_data(self, data: Dict[str, Any]) -> Optional[str]:
@@ -798,8 +716,15 @@ class RAODataValidators:
     def _extract_orcaflex_raos(
         self,
         rao_data: Dict[str, Any]
-    ) -> Optional[Tuple[np.ndarray, np.ndarray, Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]]]:
+    ) -> Optional[Tuple[Dict[float, np.ndarray], np.ndarray, Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]]]:
         """Extract RAO arrays from OrcaFlex YAML structure.
+
+        Headings and phases are finite real angles. Amplitudes are finite
+        and nonnegative. Periods are positive seconds, or the declared
+        frequencies are nonnegative Hz or rad/s (zero means infinite period).
+        Each heading occurs once (omitted means zero) with distinct wave
+        coordinates within that heading. Rotations require
+        maximum wave slope normalization, assumed if the unit is absent.
 
         Supports two OrcaFlex formats:
         1. Standard format: RAODirection, RAOPeriodOrFrequency, RAOSurgeAmp, RAOSurgePhase, ...
@@ -833,42 +758,42 @@ class RAODataValidators:
                 dof: {} for dof in dof_names
             }
 
-            # OrcaFlex vessel conventions apply to both table layouts.
-            axis = vessel_types[0].get("WavesReferredToBy", "period (s)")
-            angles = vessel_types[0].get("RAOPhaseUnitsConvention", "degrees")
+            conventions = {**rao_data, **vessel_types[0], **draughts[0], **disp_raos}
+            axis = conventions.get("WavesReferredToBy", "period (s)")
+            angles = conventions.get("RAOPhaseUnitsConvention", "degrees")
             if angles not in ("degrees", "radians"):
                 raise ValueError(f"Unknown RAOPhaseUnitsConvention {angles!r}")
 
-            periods = None
-            headings = set()
+            periods = {}
             for entry in raos_list:
-                heading = float(entry.get("RAODirection", entry.get("Direction", 0)))
-                headings.add(heading)
+                heading = validate.finite("direction", entry.get("RAODirection", entry.get("Direction", 0)))
+                if heading in periods:
+                    raise ValueError(f"Repeated RAO direction {heading}")
                 key = next((k for k in entry if "RAOPeriodOrFreq" in k), None)
                 if key:
-                    rows = np.asarray(entry[key], dtype=float)
+                    rows = validate.finite_values("displacement RAOs", entry[key])
                     if rows.ndim != 2 or rows.shape[1] < 13:
                         raise ValueError("Incomplete displacement RAO row")
                     grid = rows[:, 0]
-                    amplitudes = rows[:, 1:13:2].T
+                    amps = validate.non_negative_values("amplitudes", rows[:, 1:13:2].T)
                     phases = rows[:, 2:13:2].T
                     names = dof_names
                 else:
-                    grid = np.asarray(entry["Period"], dtype=float)
-                    amplitudes = np.asarray(entry["Amplitude"], dtype=float)
-                    names = ["heave"] if amplitudes.ndim == 1 else dof_names
-                    amplitudes = np.atleast_2d(amplitudes)
-                    phases = np.atleast_2d(np.asarray(entry["Phase"], dtype=float))
-
-                if (grid.ndim != 1 or not grid.size or amplitudes.shape != phases.shape
-                        or amplitudes.shape[1:] != grid.shape or not np.isfinite(amplitudes).all()
-                        or not np.isfinite(phases).all()):
-                    raise ValueError("Expected matching samples with finite amplitudes and phases")
+                    grid = validate.finite_values("wave coordinates", entry["Period"])
+                    amps = validate.non_negative_values("amplitudes", entry["Amplitude"])
+                    phases = validate.finite_values("phases", entry["Phase"])
+                    names = ["heave"] if amps.ndim == 1 else dof_names
+                    amps, phases = np.atleast_2d(amps), np.atleast_2d(phases)
+                if (grid.ndim != 1 or not grid.size or amps.shape != phases.shape
+                        or amps.shape != (len(names), grid.size)):
+                    raise ValueError("Expected matching coordinates, amplitudes and phases")
+                wave_unit = entry.get("RAOWaveUnit", conventions.get("RAOWaveUnit", "maximum slope"))
+                if "roll" in names and wave_unit != "maximum slope":
+                    raise ValueError(f"Expected maximum slope for rotational RAOWaveUnit, got {wave_unit!r}")
                 if angles == "radians":
-                    phases = np.rad2deg(phases)
+                    phases = validate.finite_values("phases in degrees", np.rad2deg(phases))
                 if axis in ("frequency (Hz)", "frequency (rad/s)"):
-                    if not np.isfinite(grid).all() or (grid < 0).any():
-                        raise ValueError("Expected finite nonnegative wave frequencies")
+                    grid = validate.non_negative_values("wave frequencies", grid)
                     scale = 1 if axis == "frequency (Hz)" else 2 * np.pi
                     grid = np.divide(scale, grid, out=np.full_like(grid, np.inf), where=grid != 0)
                 elif axis != "period (s)":
@@ -876,23 +801,22 @@ class RAODataValidators:
                 if not (grid > 0).all():
                     raise ValueError("Expected positive wave periods")
 
-                # All checks index a shared period axis. Sort each heading's
-                # observations with its own coordinates before comparing grids.
                 order = np.argsort(grid)
-                if periods is not None and not np.array_equal(periods, grid[order]):
-                    raise ValueError("Inconsistent period grids across headings")
-                periods = grid[order]
-                for dof, amp, phase in zip(names, amplitudes, phases):
+                sorted_grid = grid[order]
+                if (sorted_grid[1:] == sorted_grid[:-1]).any():
+                    raise ValueError(f"Repeated wave coordinate at direction {heading}")
+                periods[heading] = sorted_grid
+                for dof, amp, phase in zip(names, amps, phases):
                     rao_arrays[dof][heading] = amp[order], phase[order]
 
-            return periods, np.array(sorted(headings)), rao_arrays
+            return periods, np.array(sorted(periods)), rao_arrays
 
-        except (KeyError, ValueError, TypeError) as exc:
-            raise ValueError(f"Invalid displacement RAOs: {exc}") from exc
+        except (KeyError, TypeError, ValueError) as e:
+            raise ValueError(f"Invalid displacement RAOs: {e}") from e
 
     def _detect_vessel_type(
         self,
-        periods: np.ndarray,
+        periods: Dict[float, np.ndarray],
         rao_arrays: Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]]
     ) -> Tuple[VesselType, float]:
         """Auto-detect vessel type from RAO peak characteristics.
@@ -914,7 +838,7 @@ class RAODataValidators:
                 idx = np.argmax(amp)
                 if amp[idx] > max_amplitude:
                     max_amplitude = amp[idx]
-                    peak_period = periods[idx] if idx < len(periods) else 0.0
+                    peak_period = periods[heading][idx]
 
         if peak_period == 0.0:
             return VesselType.UNKNOWN, 0.0
@@ -948,7 +872,7 @@ class RAODataValidators:
 
     def _validate_long_period_phases(
         self,
-        periods: np.ndarray,
+        periods: Dict[float, np.ndarray],
         headings: np.ndarray,
         rao_arrays: Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]],
         characteristics: VesselTypeCharacteristics,
@@ -959,7 +883,7 @@ class RAODataValidators:
         """Validate phase angles at long periods against expected values.
 
         Args:
-            periods: Array of wave periods.
+            periods: Sorted wave periods by heading.
             headings: Array of wave headings.
             rao_arrays: Dictionary of RAO data by DOF and heading.
             characteristics: Vessel type characteristics.
@@ -973,52 +897,14 @@ class RAODataValidators:
         results = []
         long_period_threshold = characteristics.long_period_threshold
 
-        # Get expectations for the appropriate phase convention
-        expectations_dict = get_long_period_expectations(phase_convention)
-
-        # Find indices of long period data
-        long_period_mask = periods >= long_period_threshold
-        if not np.any(long_period_mask):
-            # No long period data available - use longest available period
-            longest_idx = np.argmax(periods)
-            long_period_mask = np.zeros_like(periods, dtype=bool)
-            long_period_mask[longest_idx] = True
-
-        long_period_indices = np.where(long_period_mask)[0]
-
         for dof, dof_data in rao_arrays.items():
-            if dof not in expectations_dict:
-                continue
-
-            dof_expectations = expectations_dict[dof]
-
-            for heading in headings:
-                if heading not in dof_data:
+            for heading, (amp_array, phase_array) in dof_data.items():
+                # Orcina's oblique yaw limit assumes a slender vessel.
+                if (dof == "yaw" and heading % 90
+                        and characteristics.vessel_type not in (VesselType.SHIP, VesselType.FPSO)):
                     continue
-
-                amp_array, phase_array = dof_data[heading]
-
-                # Find nearest cardinal heading for expectations
-                nearest_cardinal = self._find_nearest_heading(heading, list(dof_expectations.keys()))
-                if nearest_cardinal is None:
-                    continue
-
-                expectation = dof_expectations[nearest_cardinal]
-                if dof == "yaw" and heading % 90:
-                    # Orcina RAO quality checks, slender hulls with rotations
-                    # normalized by wave slope. Other hulls have no such limit.
-                    if characteristics.vessel_type not in (VesselType.SHIP, VesselType.FPSO):
-                        continue
-                    projection = np.sin(2 * np.deg2rad(heading)) / 2
-                    expectation = LongPeriodExpectation(
-                        dof, heading, abs(projection), 180.0 if projection > 0 else 0.0, True
-                    )
-
-                # Get values at longest available period
-                idx = long_period_indices[-1]  # Use longest period
-                if idx >= len(amp_array):
-                    continue
-
+                expectation = _expectation(dof, heading, phase_convention)
+                idx = -1  # Each heading is sorted by increasing period.
                 actual_amplitude = amp_array[idx]
                 actual_phase = self._normalize_phase(phase_array[idx])
 
@@ -1056,10 +942,15 @@ class RAODataValidators:
                         status = 'FAIL'
                         message = f"Inactive {dof} at {heading}° has unexpected amplitude {actual_amplitude:.3f}"
 
+                if periods[heading][idx] < long_period_threshold:
+                    if status == 'PASS':
+                        status = 'WARNING'
+                    message += " (insufficient long-period coverage)"
+
                 results.append(PhaseCheckResult(
                     dof=dof,
                     heading=heading,
-                    period=periods[idx],
+                    period=periods[heading][idx],
                     actual_amplitude=actual_amplitude,
                     actual_phase=actual_phase,
                     expected_amplitude=expected_amplitude,
@@ -1074,7 +965,7 @@ class RAODataValidators:
 
     def _detect_and_validate_peaks(
         self,
-        periods: np.ndarray,
+        periods: Dict[float, np.ndarray],
         headings: np.ndarray,
         rao_arrays: Dict[str, Dict[float, Tuple[np.ndarray, np.ndarray]]],
         characteristics: VesselTypeCharacteristics
@@ -1115,16 +1006,19 @@ class RAODataValidators:
                     continue
 
                 # Get the dominant peak (highest amplitude)
-                dominant_idx = max(peak_indices, key=lambda i: amp_array[i])
-                peak_period = periods[dominant_idx]
+                dominant_idx, end = max(peak_indices, key=lambda pair: amp_array[pair[0]])
+                grid = periods[heading]
+                peak_period = (grid[dominant_idx] + grid[end]) / 2
                 peak_amplitude = amp_array[dominant_idx]
 
                 # Calculate frequency
                 peak_frequency = 2 * np.pi / peak_period if peak_period > 0 else 0.0
 
                 # Get long period amplitude for amplification factor
-                long_period_amp = amp_array[-1] if len(amp_array) > 0 else 1.0
-                amplification_factor = peak_amplitude / long_period_amp if long_period_amp > 0 else float('inf')
+                long_period_amp = amp_array[-1]
+                amplification_factor = None
+                if long_period_amp > 0 and np.isfinite(long_period_amp):
+                    amplification_factor = peak_amplitude / long_period_amp
 
                 # Check if within expected range
                 is_within = expected_range[0] <= peak_period <= expected_range[1]
@@ -1192,31 +1086,6 @@ class RAODataValidators:
         else:
             return ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
 
-    def _find_nearest_heading(
-        self,
-        heading: float,
-        cardinal_headings: List[float]
-    ) -> Optional[float]:
-        """Find the nearest cardinal heading for expectations lookup."""
-        if not cardinal_headings:
-            return None
-
-        # Normalize input heading
-        heading = heading % 360
-
-        min_diff = float('inf')
-        nearest = None
-
-        for cardinal in cardinal_headings:
-            diff = abs(heading - cardinal)
-            # Handle wraparound
-            diff = min(diff, 360 - diff)
-            if diff < min_diff:
-                min_diff = diff
-                nearest = cardinal
-
-        return nearest
-
     @staticmethod
     def _normalize_phase(phase: float) -> float:
         """Normalize phase angle to -180 to 180 degrees."""
@@ -1226,13 +1095,15 @@ class RAODataValidators:
         return phase
 
     @staticmethod
-    def _find_peaks(arr: np.ndarray) -> List[int]:
-        """Simple peak detection for 1D array.
-
-        Returns indices of local maxima.
-        """
+    def _find_peaks(arr: np.ndarray) -> List[Tuple[int, int]]:
+        """Return inclusive bounds of local maxima, including flat tops."""
         peaks = []
-        for i in range(1, len(arr) - 1):
-            if arr[i] > arr[i-1] and arr[i] > arr[i+1]:
-                peaks.append(i)
+        i = 1
+        while i < len(arr) - 1:
+            start = i
+            while i + 1 < len(arr) and arr[i + 1] == arr[start]:
+                i += 1
+            if i + 1 < len(arr) and arr[start - 1] < arr[start] > arr[i + 1]:
+                peaks.append((start, i))
+            i += 1
         return peaks

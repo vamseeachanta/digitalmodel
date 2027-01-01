@@ -18,7 +18,7 @@ Lazy-wave risers use buoyancy modules to create a wave-like configuration:
 3. Touchdown: Final catenary section to seabed
 
 The configuration is solved by:
-- Deriving the hang-off bend radius from the hang-off vertical span and departure angle
+- Deriving the catenary parameter from the hang-off vertical span and departure angle
 - Computing the remaining bend radii from weight ratios
 - Calculating arc lengths and horizontal distances for each segment
 - Summing total forces and geometry
@@ -54,12 +54,10 @@ net-heavy: no hog bend can form and there is no lazy-wave configuration to repor
 Such a configuration is rejected rather than silently folded onto its mirror image
 by ``abs()`` (issue #1949, defect 1).
 
-Hang-off bend radius
---------------------
-There is exactly one bend radius at hang-off and it is *derived* from the hang-off
-vertical span and the departure angle. It is reused verbatim for the sag and
-touchdown segments and for the force balance. It is not a free input; supplying an
-inconsistent value is rejected (issue #1949, defect 3).
+Hang-off geometry
+-----------------
+The legacy hangoff_bend_radius field stores the vertex radius a = H/w.
+The local hang-off radius is a / sin(q)^2 for departure q from vertical.
 
 References:
 ----------
@@ -67,12 +65,13 @@ Legacy implementation: catenaryMethods.py sagHogEquation (lines 93-153)
                       catenaryMethods.py lazyWaveCatenaryEquation (lines 156-194)
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from numbers import Real
 from typing import Optional, List, Dict, Any
 import math
 
 
-#: Relative tolerance when checking a caller-supplied hang-off bend radius against
+#: Relative tolerance when checking a caller-supplied catenary parameter against
 #: the value derived from (vertical span, departure angle).
 BEND_RADIUS_REL_TOL = 1e-6
 
@@ -90,27 +89,35 @@ class LazyWaveConfigurationError(ValueError):
     """
 
 
+def _check_scalar(name, value):
+    # Keep this module standalone for the source-pinned analytical riser replay.
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+        raise LazyWaveConfigurationError(f"{name} must be a finite number, got {value}.")
+
+
 def derive_hangoff_bend_radius(vertical_span: float, hangoff_angle: float) -> float:
-    """Bend radius of the hang-off catenary section.
+    """Vertex radius a = H/w of the hang-off catenary section.
 
     The catenary through a departure angle ``q`` from the vertical, descending a
-    vertical span ``d``, has bend radius::
+    vertical span ``d``, has parameter::
 
-        R = d * cos(90 - q) / (1 - cos(90 - q))
+        a = d * cos(90 - q) / (1 - cos(90 - q))
 
-    This is the only bend radius at hang-off; the sag and touchdown segments reuse
-    it and the force balance is built on it.
+    For y = a cosh(x/a), the curvature radius is a (1 + slope²).
+    At hang-off the slope magnitude is cot(q).
 
     Parameters:
         vertical_span (float): Vertical drop from hang-off to the sag bend [m].
         hangoff_angle (float): Departure angle from the vertical [degrees].
 
     Returns:
-        float: Bend radius [m].
+        float: Vertex radius [m].
 
     Raises:
         LazyWaveConfigurationError: If the span or angle is outside the valid range.
     """
+    _check_scalar("hangoff_angle", hangoff_angle)
+    _check_scalar("vertical_span", vertical_span)
     if not 0.0 < hangoff_angle < 90.0:
         raise LazyWaveConfigurationError(
             f"hangoff_angle must be strictly between 0 and 90 degrees from the "
@@ -150,8 +157,7 @@ class LazyWaveSegment:
 class LazyWaveConfiguration:
     """Complete lazy-wave riser configuration.
 
-    Validated on construction: an instance of this class is always a physically
-    realisable lazy-wave configuration that closes on the seabed. Invalid input
+    Validated on construction and again at solve time. Invalid input
     raises :class:`LazyWaveConfigurationError`.
 
     Attributes:
@@ -174,7 +180,7 @@ class LazyWaveConfiguration:
         vertical_distance (float): Vertical span from the hang-off point down to
             the seabed [m]. Drives the hang-off section and the water-depth
             closure. Must exceed ``sag_bend_elevation``.
-        hangoff_bend_radius (Optional[float]): Bend radius at hang-off [m].
+        hangoff_bend_radius (Optional[float]): Catenary parameter a [m].
             Derived from (``vertical_distance - sag_bend_elevation``,
             ``hangoff_angle``) when omitted, which is the normal usage. If a value
             is supplied it is checked against the derived one and an inconsistent
@@ -199,6 +205,12 @@ class LazyWaveConfiguration:
         """
         return self.vertical_distance - self.sag_bend_elevation
 
+    @property
+    def local_hangoff_radius(self) -> float:
+        """Local curvature radius at the fairlead [m]."""
+        a = derive_hangoff_bend_radius(self.hangoff_vertical_span, self.hangoff_angle)
+        return a / math.sin(math.radians(self.hangoff_angle))**2
+
     def __post_init__(self) -> None:
         for name in (
             "hangoff_angle", "hangoff_below_msl", "hog_bend_above_seabed",
@@ -206,10 +218,9 @@ class LazyWaveConfiguration:
             "weight_with_buoyancy", "vertical_distance", "hangoff_bend_radius",
         ):
             value = getattr(self, name)
-            if value is not None and not math.isfinite(value):
-                raise LazyWaveConfigurationError(
-                    f"{name} must be a finite number, got {value}."
-                )
+            if name == "hangoff_bend_radius" and value is None:
+                continue
+            _check_scalar(name, value)
 
         if self.weight_without_buoyancy <= 0.0:
             raise LazyWaveConfigurationError(
@@ -254,6 +265,9 @@ class LazyWaveConfiguration:
                 f"the configuration cannot close on the seabed."
             )
 
+        if self.hog_bend_above_seabed > self.vertical_distance + self.hangoff_below_msl:
+            raise LazyWaveConfigurationError("hog_bend_above_seabed exceeds the water depth")
+
         derived = derive_hangoff_bend_radius(
             vertical_span=self.hangoff_vertical_span,
             hangoff_angle=self.hangoff_angle,
@@ -266,7 +280,7 @@ class LazyWaveConfiguration:
                 f"supplied hangoff_bend_radius {self.hangoff_bend_radius} m is "
                 f"inconsistent with the {derived} m derived from a "
                 f"{self.hangoff_vertical_span} m hang-off span at "
-                f"{self.hangoff_angle} degrees. The hang-off bend radius is not a "
+                f"{self.hangoff_angle} degrees. The vertex bend radius is not a "
                 f"free parameter; omit it and it will be derived."
             )
 
@@ -355,6 +369,9 @@ class LazyWaveSolver:
         T = hypot(Fh, Fv) = w*(a + d). Fh = w*a is the horizontal component;
         adding it to w*S does not give the vertical component (issue #2044).
         """
+
+        # Revalidate mutable inputs and derive a fresh a for this solve.
+        config = replace(config, hangoff_bend_radius=None)
 
         # Step 1: Hang-off to Sag Section
         # Uses standard catenary equation with departure angle q
@@ -478,7 +495,7 @@ class LazyWaveSolver:
         The vertical span ``d`` is the drop from the hang-off point to the sag bend,
         ``vertical_distance - sag_bend_elevation``. It is *not* ``hangoff_below_msl``,
         which positions the hang-off relative to the waterline and plays no part in
-        the geometry (issue #1949, defect 2). The bend radius is the single derived
+        the geometry (issue #1949, defect 2). The parameter a is the single derived
         value carried on the configuration (issue #1949, defect 3).
 
         Parameters:

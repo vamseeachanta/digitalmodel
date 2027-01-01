@@ -29,6 +29,7 @@ from typing import Dict, Any, Optional
 import warnings
 import math
 import numpy as np
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import _finite
 
 # Import modern solvers from catenary.solver module
 # (The new catenary module structure will be created later)
@@ -121,9 +122,20 @@ def _force_based_method(data: Dict[str, Any]) -> Dict[str, Any]:
         CatenaryCalculator,
     )
 
+    for name in ("F", "w", "d"):
+        _finite(name, data[name])
     result = CatenaryCalculator().calculate(data.copy())
     result["W"] = result["w"] * result["S"]
     return result
+
+
+def _positive_input(name, value):
+    try:
+        if _finite(name, value) > 0:
+            return value
+    except ValueError:
+        pass
+    raise ValueError(f"{name} must be positive and finite, got {value}")
 
 
 def _angle_based_method(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -150,14 +162,13 @@ def _angle_based_method(data: Dict[str, Any]) -> Dict[str, Any]:
     Note: The legacy code uses (90 - q) which converts from angle-from-vertical
           to angle-from-horizontal.
     """
-    q = data["q"]
+    q = _finite("q", data["q"])
     d = data["d"]
 
     # Validate inputs
     if not 0 <= q <= 90:
         raise ValueError(f"Angle q must be between 0 and 90 degrees, got {q}")
-    if not (math.isfinite(d) and d > 0):
-        raise ValueError(f"Vertical distance d must be positive and finite, got {d}")
+    _positive_input("Vertical distance d", d)
 
     # Convert angle (legacy uses 90 - q)
     angle_rad = math.radians(90 - q)
@@ -232,13 +243,11 @@ def catenaryForces(data: Dict[str, Any]) -> Dict[str, Any]:
 
     weight_per_length = data["weightPerUnitLength"]
     S = data["S"]
-    q = data["q"]
+    q = _finite("q", data["q"])
 
     # Validate inputs
-    if not (math.isfinite(weight_per_length) and weight_per_length > 0):
-        raise ValueError(f"weightPerUnitLength must be positive and finite, got {weight_per_length}")
-    if not (math.isfinite(S) and S > 0):
-        raise ValueError(f"Arc length S must be positive and finite, got {S}")
+    _positive_input("weightPerUnitLength", weight_per_length)
+    _positive_input("Arc length S", S)
     if not 0 <= q <= 90:
         raise ValueError(f"Angle q must be between 0 and 90 degrees, got {q}")
 

@@ -21,16 +21,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common import validate
+
 
 def _holds_number(value) -> bool:
-    """A real number or numeric text; a boolean, date or time is not a number."""
-    if isinstance(value, (bool, np.bool_, np.timedelta64)):
+    """Accept finite real properties, including decimal or scientific Excel text."""
+    try:
+        if isinstance(value, str):
+            value = pd.to_numeric(value.strip(), errors="raise")
+        validate.finite("component property", value)
+    except (ValueError, TypeError):
         return False
-    if isinstance(value, numbers.Real):
-        return not pd.isna(value)
-    if isinstance(value, str):
-        return pd.notna(pd.to_numeric(value.strip() or None, errors='coerce'))
-    return False
+    return True
 
 
 def _component_cell(value):
@@ -39,8 +41,8 @@ def _component_cell(value):
 
 
 def _component_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Rows with a number in one of their first 3 cells."""
-    keep = df.iloc[:, 0:3].astype(object).apply(lambda col: col.map(_holds_number))
+    """Keep rows with a finite numeric property anywhere in the component table."""
+    keep = df.astype(object).apply(lambda col: col.map(_holds_number))
     return df[keep.any(axis=1)].reset_index(drop=True)
 
 
@@ -65,7 +67,7 @@ def extract_chain_database(excel_path: str, output_csv: str) -> int:
     print(f"\n[*] Extracting Chain Database...")
 
     # Read from row 22 (0-indexed = 21) which is the header
-    # Skip row 23 which has units
+    # Read force units from row 23
     df = pd.read_excel(
         excel_path,
         sheet_name='Mooring Chain Data',
@@ -73,7 +75,7 @@ def extract_chain_database(excel_path: str, output_csv: str) -> int:
         engine='openpyxl'
     )
 
-    # Drop the units row (first row after header)
+    units = df.iloc[0]
     df = df.iloc[1:].reset_index(drop=True)
 
     # Remove completely empty rows
@@ -100,11 +102,13 @@ def extract_chain_database(excel_path: str, output_csv: str) -> int:
     # Remove rows where key fields are missing
     df = df.dropna(subset=['diameter_mm', 'mbl_n'])
 
-    # Convert MBL from N to kN
-    df['mbl_kn'] = df['mbl_n'] / 1000
-
-    # Convert EA from N to kN
-    df['ea_kn'] = df['ea_n'] / 1000
+    for column, field in (("Minimum Breaking Strength", "mbl"), ("E*A Value", "ea")):
+        unit = str(units[column]).strip().lower()
+        if unit not in ("n", "kn"):
+            raise ValueError(f"Unsupported force unit for {column}: {unit}")
+        newtons = pd.to_numeric(df[field + "_n"]) * (1000 if unit == "kn" else 1)
+        df[field + "_n"] = newtons
+        df[field + "_kn"] = newtons / 1000
 
     # Save to CSV
     df.to_csv(output_csv, index=False)
@@ -168,15 +172,13 @@ def extract_wire_database(excel_path: str, output_csv: str,
             excel_path,
             sheet_name='Mooring Wire Data (2)',
             header=header_row,
-            converters={i: _component_cell for i in range(min(3, len(df.columns)))},
+            converters={i: _component_cell for i in range(len(df.columns))},
             engine='openpyxl'
         )
 
-        # A component row holds a number in one of its first 3 columns; a
-        # units row (in any units), a footnote, a date stamp, a TRUE/FALSE
-        # flag or a blank row does not.
-        # Unit text elsewhere in a data row ("76 mm") does not drop the row.
         df = _component_rows(df)
+        if df.empty:
+            return 0
 
         # Save to CSV with all columns
         df.to_csv(output_csv, index=False)
@@ -244,15 +246,13 @@ def extract_line_database(excel_path: str, output_csv: str,
             excel_path,
             sheet_name='Mooring Line Data',
             header=header_row,
-            converters={i: _component_cell for i in range(min(3, len(df.columns)))},
+            converters={i: _component_cell for i in range(len(df.columns))},
             engine='openpyxl'
         )
 
-        # A component row holds a number in one of its first 3 columns; a
-        # units row (in any units), a footnote, a date stamp, a TRUE/FALSE
-        # flag or a blank row does not.
-        # Unit text elsewhere in a data row ("76 mm") does not drop the row.
         df = _component_rows(df)
+        if df.empty:
+            return 0
 
         # Save to CSV
         df.to_csv(output_csv, index=False)

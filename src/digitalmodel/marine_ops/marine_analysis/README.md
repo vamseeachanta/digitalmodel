@@ -17,6 +17,31 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 - **Visualization**: Specialized visualization tools for marine engineering data
 - **Analysis**: General analysis utilities for marine engineering datasets
 
+## Displacement RAO inputs
+
+The quality check sorts each heading separately. It rejects repeated headings
+and repeated periods or frequencies within a heading, even for identical rows.
+Different headings can share a period. A duplicate within one heading makes
+`report.validation.is_valid` false and `report.overall_status` `UNKNOWN`.
+The report lists the input error and skips all phase and peak checks.
+An omitted heading defaults to zero degrees. Use positive periods in seconds
+or nonnegative frequencies in Hz or rad/s. Zero frequency denotes the
+long-wave limit. Supply a finite heading in degrees, a finite nonnegative
+amplitude and a finite phase in degrees or radians for every observation.
+For rotations the quality check assumes maximum wave slope when the wave
+unit is omitted. It rejects any other declared normalization before comparison.
+[Aqwa listings](https://ansyshelp.ansys.com/public/Views/Secured/corp/v242/en/aqwa_thy/aqwathy_dirandangle_conv.html)
+use positive phase lag. An explicit phase convention takes precedence.
+For oblique yaw the check assumes slender ship and FPSO hulls.
+At 45° the reference amplitude
+is 0.5 with 180° lag. Other hull classes omit the oblique yaw comparison.
+See [Orcina’s long-wave limits](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltheory,RAOqualitychecks.htm).
+
+The unified YAML reader returns rotations in degrees per metre. It accepts
+wave-amplitude normalization (the default) and rejects steepness and slope
+ratios, which require wavelength information for conversion.
+See [Orcina’s unit conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CConventions.htm).
+
 ## Module Structure
 
 ```
@@ -76,8 +101,7 @@ print(results.summary())
 
 # Extract OCIMF data
 from digitalmodel.marine_ops.marine_analysis.extraction import extract_ocimf
-extractor = extract_ocimf.OCIMFExtractor()
-data = extractor.extract_vessel('tanker_vlcc')
+data = extract_ocimf.extract_ocimf_database("database.xlsx", "ocimf_database.csv")
 
 # Run validation
 from digitalmodel.marine_ops.marine_analysis.validation import validate_phase2
@@ -215,22 +239,30 @@ Options:
   --input PATH    Input Excel workbook; must exist (required)
   --output PATH   Output directory (default: tests/outputs/extraction)
 
-ocimf writes <output>/ocimf_database.csv; mooring writes chain, wire and line
-property CSVs into <output>. hydro writes frequency and coefficient CSVs into
-<output>; its charts and HTML report go to docs/charts/phase2/ and docs/ under
-the current folder.
+```
 
-Hydro exits 1 without substituting sample data if the workbook is unreadable
-or the damping sheet has no finite numeric frequencies. Flags are skipped.
-Mooring exits 1 when any of the three sheets cannot be read or gives no
-components. A wire or line row counts
-as a component only when one of its first three cells is a number (a numeric
-cell or numeric text such as " 76 " or "1e3"). A date, a time, a TRUE/FALSE
-flag and NaN do not count. This skips text-only units, notes, date stamps,
-flags, blank rows and values with embedded units ("160 mm"). A note led by an
-integer ([1, "From catalogue"]) and text "inf" do count.
+OCIMF trims vessel names and matches wind and current by vessel and heading.
+The CSV includes only rows with a positive displacement and all six finite
+coefficients. Displacement assumes 300,000 tonnes at a ratio of one.
+The extractor leaves `<output>/ocimf_database.csv` intact if no complete
+row exists or the database reader rejects the table. The returned DataFrame
+also includes unmatched observations for inspection. A wind row without
+current readings stays out of the CSV even when it has a displacement.
+A current row without a matching wind row has no displacement.
 
-Examples:
+Hydro requires positive frequencies and complete finite coefficient pairs.
+Measured CSVs go to `<output>`, charts to `docs/charts/phase2/` and the HTML
+report to `docs/`. An unreadable workbook fails without sample substitution.
+The standalone hydro CLI (`--demo`) and Python sample generation put synthetic
+CSVs in `<output>/demo/` and both report and charts under `docs/demo/`.
+
+Mooring exits 1 if a sheet cannot be read or yields no components.
+Wire and line exports keep rows with a finite number or numeric text in
+any column. A unit-bearing label such as "76 mm" can accompany a numeric
+mass or load. A numeric footnote can also count. Dates, flags, blanks and
+nonfinite values do not count. Empty wire or line results leave existing exports intact.
+
+```bash
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
   python -m digitalmodel.marine_ops.marine_analysis extract --type hydro --input coefficients.xlsx
 ```
@@ -281,7 +313,7 @@ python -m digitalmodel.marine_ops.marine_analysis analyze [OPTIONS]
 
 Options:
   --input PATH    Excel workbook to analyze (required); the JSON report is
-                  written beside it as <stem>_analysis.json
+                  written beside it as <filename>_analysis.json
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx

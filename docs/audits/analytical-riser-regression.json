@@ -3,7 +3,25 @@
   "status": "PASS",
   "readiness": "ASSUMED_ANALYTICAL_ONLY",
   "source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
-  "utility_sha256": "270b39953464d604475513b0834ae34d99b50501e16e3e63ee260bd090d76caf",
+  "utility_sha256": "90a1f583035d8f04f58e4a7cdcbda0e87ba9359ab09d31f985be1009f7c2e459",
+  "reviewed_sources": {
+    "docs/domains/risers/scr-slwr-coverage-2026-10.md": "022d4780febb38b9919502ec2b85b544b008b581b09d690eb49d0a5e99b17180",
+    "tests/fixtures/test_vectors/mooring_risers/scr_slwr_generic_cases.json": "0bec18e98cafd840a898b7e23da15e0eb2bbf96b7a4fd1518e16b79e0a231459",
+    "docs/benchmarks/catenary_closed_form/benchmark.json": "33d652a450b54f1a955a2e284dd3258b64b96fc70a908161b7d67bf2762f9765",
+    "docs/benchmarks/catenary_closed_form/README.md": "c91d4224550021e315f779223b1138008a50548667838212d0f366b999ac476a",
+    "docs/benchmarks/catenary_closed_form/inputs/MANIFEST.json": "b8fa51937f9eb97ffafa32d236b2d709e82d9afd2dbd0586e3c7ecac935fba61",
+    "docs/benchmarks/catenary_closed_form/inputs/catenary_c1_plain.yml": "4ce6ad1d6ff54202a002e11cea15fd09125d27fe5bcef655032e2bac77425ffe",
+    "docs/benchmarks/catenary_closed_form/inputs/catenary_c2_elastic.yml": "5588487fb36e425acebb521ac5b925446b3207d87a52d50d6d5eb837e6cfd560",
+    "LICENSE": "abe9282066701ba45ec516e77329e14f5e27e5ae462fd1fd23fe9f62e27d4d91",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py": "e94a62720173c6fe406cebaaf2391ce2e1945cbfa6ee7d41c23e1fa300f7ae7f",
+    "docs/benchmarks/catenary_closed_form/catenary_hand_values.py": "ec0a7c5262873566d28c77fa0271086f3f22d83d0a7f5c4b09e65ecfe14a1197",
+    "src/digitalmodel/orcaflex/riser_config.py": "8e7f7da59642a0a932e72423df37efdaa4bffe86f9fe31ca82e782614028b47f"
+  },
+  "changed_since_review": [
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py"
+  ],
   "counts": {
     "assumed_attempted": 4,
     "assumed_completed": 4,
@@ -161,14 +179,14 @@
     },
     "SCR_INTERFACE": {
       "path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-      "sha256": "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
-      "bytes": 21766,
+      "sha256": "affeec25a5b5f98cbdbed9d3ba422bfdd656afc8726f3d2c2c2a77029ee6dd9a",
+      "bytes": 21899,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "SLWR_INTERFACE": {
       "path": "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
-      "sha256": "e94a62720173c6fe406cebaaf2391ce2e1945cbfa6ee7d41c23e1fa300f7ae7f",
-      "bytes": 29804,
+      "sha256": "9c12e5be83bd5ea77dd8163cc56ed6663ebc53112f25beb1052fe0943bf488bc",
+      "bytes": 30484,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "INTEGRATION_INTERFACE": {
@@ -184,7 +202,7 @@
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     }
   },
-  "method": "SCR angle geometry and complementary-angle forces; five-segment SLWR; independent RK4 shooting against stored closed forms, C1 inextensible and C2 elastic. N internally, m and degrees; kN comparison boundary. Source revision identifies the last commit affecting pinned analytical sources; digests identify the replayed bytes.",
+  "method": "SCR angle geometry and complementary-angle forces; five-segment SLWR; independent RK4 shooting against stored closed forms, C1 inextensible and C2 elastic. N internally, m and degrees; kN comparison boundary. Source revision identifies the reviewed baseline. Source identities give the exact bytes replayed, including the files changed since review.",
   "limits": [
     "Assumed source cases; no measured or qualified installation result.",
     "Four distinct assumed cases and two separate integration comparisons; no native solver was executed.",

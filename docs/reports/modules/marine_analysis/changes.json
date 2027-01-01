@@ -18,5 +18,10 @@
     "change": "Force records retain the angle datum. Both dictionary wrappers identify missing required fields with ValueError (F1).",
     "date": "2026-12-30",
     "revision": "D"
+  },
+  {
+    "change": "The manifest distinguishes the reviewed source at fcba79c8 from the updated simplified.py used for this calculation. The worked results are unchanged.",
+    "date": "2026-12-31",
+    "revision": "E"
   }
 ]

@@ -8,6 +8,8 @@ pure calculation, export FUNCTIONS (public name to callable) with UNITS (argumen
 to unit) and RESULT_UNITS (result to unit) in its own module. A callable returns a scalar or a flat result mapping.
 No import paths, Python expressions or output paths are accepted from YAML.
 
+For files changed since reviewed_revision, reviewed_digests maps declared source
+paths to their lowercase SHA-256 digests at that revision. Other sources are unchanged.
 Ranges constrain inputs, including overrides. Use min/max for closed bounds
 and gt/lt for open bounds. Optional samples give one-at-a-time sweeps. For a
 sweep chart use {vary: input_name, result: output_name} instead of a list.
@@ -103,6 +105,9 @@ class Config(StrictModel):
     title: Text
     subtitle: Text
     reviewed_revision: Annotated[str, Field(pattern=r"^[a-f0-9]{40}$")]
+    reviewed_digests: dict[Text, Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]] = Field(
+        default_factory=dict
+    )
     changes: list[Revision] = Field(min_length=1)
     report_test: Text
     sources: dict[Text, Text] = Field(min_length=1)
@@ -183,6 +188,8 @@ class Report:
         self.digest = hashlib.sha256(raw).hexdigest()
         cfg = self.cfg = Config.model_validate(yaml.load(raw, Loader=Loader))
         sources = [source(p) for p in cfg.sources]
+        if cfg.reviewed_digests.keys() - cfg.sources.keys():
+            raise ValueError("Reviewed digests must refer to declared sources")
         self.calls = []
         used = set()
         for key, overrides in cfg.functions.items():
@@ -311,9 +318,16 @@ class Report:
             f"<li>{kit.source_link(p)} — {escape(desc)}</li>"
             for p, desc in cfg.sources.items()
         )
+        revision = f"<p>Reviewed source revision <code>{cfg.reviewed_revision}</code></p>"
+        if cfg.reviewed_digests:
+            changed = ", ".join(f"<code>{escape(p)}</code>" for p in sorted(cfg.reviewed_digests))
+            revision = (
+                f"<p>Reviewed baseline <code>{cfg.reviewed_revision}</code>. "
+                f"Changed since review: {changed}. The manifest identifies the sources used for this calculation.</p>"
+            )
         return [
             prose(cfg.summary, data),
-            f"<p>Reviewed source revision <code>{cfg.reviewed_revision}</code></p>"
+            revision
             + (kit.inventory(self.spec.package, inventory) if inventory else ""),
             prose(cfg.basis, data)
             + kit.table(
@@ -395,6 +409,12 @@ class Report:
             (stage / "README.md").write_bytes(guide.encode())
             manifest = stage / "manifest.json"
             record = json.loads(manifest.read_bytes())
+            if self.cfg.reviewed_digests:
+                current = record["sources"]
+                if any(current[p] == d for p, d in self.cfg.reviewed_digests.items()):
+                    raise ValueError("Only changed sources belong in reviewed_digests")
+                record["reviewed_sources"] = current | self.cfg.reviewed_digests
+                record["changed_since_review"] = sorted(self.cfg.reviewed_digests)
             record["config_sha256"] = self.digest
             record["slug"] = self.cfg.slug
             record["artifacts"]["README.md"] = hashlib.sha256(

@@ -82,7 +82,7 @@ def _visualize(args):
 
 def _analyze(args):
     from .analysis import excel_analyzer
-    # The analyzer writes <stem>_analysis.json beside the workbook.
+    # The analyzer writes <filename>_analysis.json beside the workbook.
     return 0 if excel_analyzer.analyze_excel_file(args.input) is not None else 1
 
 

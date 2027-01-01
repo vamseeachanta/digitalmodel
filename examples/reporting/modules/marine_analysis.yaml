@@ -2,12 +2,15 @@ slug: "marine_analysis"
 title: "Marine analysis module analysis"
 subtitle: "Closed-form simplified catenary: angle route, force route and fairlead forces"
 reviewed_revision: "fcba79c8563fac883084e2cec94f98845159c08c"
+reviewed_digests:
+  src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py: "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a"
 report_test: "tests/reporting/test_marine_analysis_module_report.py"
 changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered)."}
   - {"revision": "B", "date": "2026-12-27", "change": "F2 closed for #7846: solve_catenary_dict refuses a q or X given with F that the force route does not reproduce within 0.0005 m, and keeps one that does, so a solved record can be solved again. The hand values H1 to H3 are unchanged."}
   - {"revision": "C", "date": "2026-12-29", "change": "Revision B missed a conflicting q when angle_from_vertical_deg was also supplied. The force route now checks both angles independently (#7846, F2). The hand values H1 to H3 are unchanged."}
   - {"revision": "D", "date": "2026-12-30", "change": "Force records retain the angle datum. Both dictionary wrappers identify missing required fields with ValueError (F1)."}
+  - {"revision": "E", "date": "2026-12-31", "change": "The manifest distinguishes the reviewed source at fcba79c8 from the updated simplified.py used for this calculation. The worked results are unchanged."}
 sources:
   src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py: "[S] Closed-form catenary. Angle from vertical (deg), depth (m), weight (N/m) and tension (N) give geometry (m) and forces (N)."
   tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py: Angle datum checks

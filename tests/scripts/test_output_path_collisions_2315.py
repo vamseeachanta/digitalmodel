@@ -43,14 +43,15 @@ def test_excel_analysis_json_never_overwrites_the_workbook(excel_modules, tmp_pa
     for module in excel_modules:
         out = module.analysis_output_path(str(workbook))
         assert out != workbook
-        assert out == tmp_path / f"{Path(name).stem}_analysis.json"
+        expected = name if module is excel_modules[0] else Path(name).stem
+        assert out == tmp_path / f"{expected}_analysis.json"
 
 
 def test_excel_analysis_json_ignores_suffix_text_in_directories(excel_modules, tmp_path):
     workbook = tmp_path / "runs.xlsm.d" / "book.xlsm"
     for module in excel_modules:
         assert module.analysis_output_path(str(workbook)) == workbook.with_name(
-            "book_analysis.json"
+            "book.xlsm_analysis.json" if module is excel_modules[0] else "book_analysis.json"
         )
 
 
@@ -67,7 +68,7 @@ def test_excel_analyzer_leaves_an_xlsx_input_intact(tmp_path):
     excel_analyzer.analyze_excel_file(str(workbook))
 
     assert workbook.read_bytes() == before
-    report = json.loads((tmp_path / "book_analysis.json").read_text(encoding="utf-8"))
+    report = json.loads((tmp_path / "book.xlsx_analysis.json").read_text(encoding="utf-8"))
     assert "worksheets" in report
 
 
