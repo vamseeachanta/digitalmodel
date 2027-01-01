@@ -65,5 +65,11 @@ def test_script_uses_its_own_column_material(monkeypatch, col):
     assert r["λ_p"] == pytest.approx(0.525 * s_over_t * math.sqrt(f / e), rel=1e-12)
     # Transverse resistance uses the column's k4 (the H script read k4_I).
     t_over_l = 0.05 / 8.0
-    expected = (1.3 * t_over_l * math.sqrt(e / f) + k4 * (1 - 1.3 * t_over_l * math.sqrt(e / f))) * f * r["Kp1"]
+    # At 40 m the pressure exceeds 2 f (t/s)^2. Evaluate the reduction
+    # independently so a wrong yield strength in Kp also fails this check.
+    pressure = (101325 + 1025 * 40 * 9.81) * 0.000145038 / 1000
+    kp = 1 - (0.05 * s_over_t - 0.75) * (pressure / f - 2 / s_over_t**2)
+    assert r["Kp"] == pytest.approx(kp, rel=1e-12)
+    a = 1.3 * t_over_l * math.sqrt(e / f)
+    expected = (a + k4 * (1 - a)) * f * kp
     assert r["σy_R"] == pytest.approx(expected, rel=1e-12), up

@@ -78,6 +78,8 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
+from digitalmodel.common import validate
+
 __all__ = [
     "PSF_TO_KPA",
     "IBC_TABLE_1806_2",
@@ -136,9 +138,20 @@ def _num(name: str, value: Any, *, positive: bool = False, nonneg: bool = False)
 
 
 def presumptive_soil_values(soil_class: int) -> dict:
-    """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values."""
-    if isinstance(soil_class, bool) or soil_class not in IBC_TABLE_1806_2:
-        raise ValueError("soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)")
+    """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values.
+
+    Accepted input: a real scalar (Python or NumPy integer or float, Decimal)
+    equal to a whole number from 1 to 5. Booleans, time values, masked, complex,
+    NaN, None and text are refused.
+    """
+    msg = "soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)"
+    try:
+        number = validate.in_range("soil_class", soil_class, 1, 5)
+    except ValueError as exc:
+        raise ValueError(msg) from exc
+    if not number.is_integer():
+        raise ValueError(msg)
+    soil_class = int(number)
     row = dict(IBC_TABLE_1806_2[soil_class])
     row["soil_class"] = soil_class
     row["vertical_kpa"] = row["vertical_psf"] * PSF_TO_KPA
@@ -220,36 +233,53 @@ def equipment_pad_bearing_check(
     nominal wind force ``W`` for ``"wind"``. ``force_height_m`` is its height
     above the pad base (soil contact); anchor uplift uses the same lever.
     ``eccentricity_m`` is the static offset of the equipment weight from the pad
-    centre along ``L``, taken in the direction of the lateral force.
+    centre along ``L``. Seismic and wind loads reverse, so its sign is ignored:
+    the checks take ``|e|``, the offset towards the leeward toe, which is the
+    adverse direction for bearing and overturning, so +e and -e give the same
+    result.
+
+    Accepted inputs (``digitalmodel.common.validate``): equipment_weight_kn > 0;
+    pad_dims_m two finite values, each > 0; soil_allowable_bearing_kpa None or
+    > 0; soil_class None or a whole number 1 to 5; lateral_force_kn,
+    force_height_m and pad_weight_kn >= 0; sds None or >= 0 (needed for
+    seismic, and checked whenever given); eccentricity_m finite, either sign;
+    anchor_spacing_m None or > 0; lateral_load the text "seismic" or "wind".
+    Booleans, NumPy booleans, masked entries, NaN, infinity, timedelta,
+    datetime, complex values and text are refused for every numeric input.
     """
-    we = _num("equipment_weight_kn", equipment_weight_kn, positive=True)
-    if isinstance(pad_dims_m, (str, bytes)) or len(pad_dims_m) != 2:
+    we = validate.positive("equipment_weight_kn", equipment_weight_kn)
+    try:
+        dims = validate.finite_values("pad_dims_m", pad_dims_m)
+    except ValueError as exc:
+        raise ValueError("pad_dims_m must be (L, B), two finite numbers") from exc
+    if dims.shape != (2,):
         raise ValueError("pad_dims_m must be (L, B)")
-    length = _num("pad length", pad_dims_m[0], positive=True)
-    width = _num("pad width", pad_dims_m[1], positive=True)
-    wpad = _num("pad_weight_kn", pad_weight_kn, nonneg=True)
-    h_force = _num("lateral_force_kn", lateral_force_kn, nonneg=True)
-    lever = _num("force_height_m", force_height_m, nonneg=True)
-    ecc = _num("eccentricity_m", eccentricity_m)
-    if lateral_load not in ("seismic", "wind"):
+    length = validate.positive("pad length", dims[0])
+    width = validate.positive("pad width", dims[1])
+    wpad = validate.non_negative("pad_weight_kn", pad_weight_kn)
+    h_force = validate.non_negative("lateral_force_kn", lateral_force_kn)
+    lever = validate.non_negative("force_height_m", force_height_m)
+    ecc = abs(validate.finite("eccentricity_m", eccentricity_m))
+    if not isinstance(lateral_load, str) or lateral_load not in ("seismic", "wind"):
         raise ValueError("lateral_load must be 'seismic' or 'wind'")
+    s = None if sds is None else validate.non_negative("sds", sds)
+    d_anchor = None if anchor_spacing_m is None else validate.positive("anchor_spacing_m", anchor_spacing_m)
 
     soil = None
     if soil_class is not None:
         soil = presumptive_soil_values(soil_class)
     if soil_allowable_bearing_kpa is not None:
-        allowable = _num("soil_allowable_bearing_kpa", soil_allowable_bearing_kpa, positive=True)
+        allowable = validate.positive("soil_allowable_bearing_kpa", soil_allowable_bearing_kpa)
         allowable_source = "user supplied"
     elif soil is not None:
         allowable = soil["vertical_kpa"]
-        allowable_source = "IBC 2021 Table 1806.2, class %d" % soil_class
+        allowable_source = "IBC 2021 Table 1806.2, class %d" % soil["soil_class"]
     else:
         raise ValueError("give soil_allowable_bearing_kpa or soil_class")
 
     if lateral_load == "seismic":
-        if sds is None:
+        if s is None:
             raise ValueError("sds is needed for lateral_load='seismic'")
-        s = _num("sds", sds, nonneg=True)
         k_bear, k_stab, k_h = 1.0 + 0.14 * s, 0.6 - 0.14 * s, 0.7
         combos = {"bearing": "ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
                   "stability": "ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh"}
@@ -263,10 +293,10 @@ def equipment_pad_bearing_check(
     m_lat = h_f * lever
 
     # Bearing: worst of gravity alone (D) and the lateral combination.
-    gravity = _pressure(dead, we * ecc if ecc >= 0 else -we * ecc, length, width)
+    gravity = _pressure(dead, we * ecc, length, width)
     p_b = k_bear * dead
     m_b = m_lat + k_bear * we * ecc
-    lateral = _pressure(p_b, abs(m_b), length, width)
+    lateral = _pressure(p_b, m_b, length, width)
     cases = [("D", gravity), (combos["bearing"], lateral)]
     if any(c["q_max_kpa"] is None for _, c in cases):
         gov_name, gov = next((n, c) for n, c in cases if c["q_max_kpa"] is None)
@@ -309,8 +339,8 @@ def equipment_pad_bearing_check(
                    "required_ratio": 1.0, "basis": basis, "combination": combos["stability"]}
 
     anchorage = None
-    if anchor_spacing_m is not None:
-        d = _num("anchor_spacing_m", anchor_spacing_m, positive=True)
+    if d_anchor is not None:
+        d = d_anchor
         t = max(m_lat / d - k_stab * we / 2.0, 0.0)
         anchorage = {"tension_per_side_kn": t, "shear_kn": h_f, "anchor_spacing_m": d,
                      "combination": combos["stability"],

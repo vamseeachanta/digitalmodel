@@ -20,11 +20,21 @@
 # eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
 # --end 2020-12-31T23:00:00Z; 32 zero-period samples skipped; sha256 listed in the
 # citation page field).
+# Row dotwa-albany-04-2011-2020: counts from data/wave_scatter/series/
+# dotwa_albany_04_2011_2020_hourly.csv, built by scripts/data/dotwa_wave_hourly.py from the
+# eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
+# --end 2020-12-31T23:00:00Z; 14 zero-period samples skipped; sha256 listed in the
+# citation page field).
 # Row dotwa-exmouth-2006-2009, component_direction: swell and wind-sea Hs by peak
 # direction from data/wave_scatter/series/dotwa_exmouth_2006_2009_components_hourly.csv,
 # built by scripts/data/dotwa_waverider_components_hourly.py from the four Waverider
 # FV01 files of deployment EXM52 (same --start and --end as the row's extract). The
 # DoT WA WAVE-PARAMETERS files of all three DoT WA rows hold no direction variable.
+# Row dotwa-albany-04-2011-2020, component_direction: the same tables from
+# data/wave_scatter/series/dotwa_albany_04_2011_2017_components_hourly.csv, built by the
+# same script from the seven Waverider FV01 files of deployment ALB5002 (--start
+# 2011-01-01T00:00:00Z --end 2017-12-31T15:00:00Z). The FV01 collection ends there, so
+# the tables cover that window of the row (window_start_utc, window_end_utc).
 # Spectral wind-sea/swell split (#7313): data/wave_scatter/series/ndbc_44008w2023_swden_20230101.txt
 # holds the 1 Jan 2023 rows of https://www.ndbc.noaa.gov/data/historical/swden/44008w2023.txt.gz
 # (fetched 27 Dec 2026, sha256 74d80d82e57f62d68c4d9cdc3b67496987961ae621a297e1fb554c229622edeb),
@@ -217,6 +227,28 @@ citations:
     revision: "FV01 files as fetched 27 Dec 2026"
     date: "2026-12-27"
     page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; hourly extract in data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py with --start 2005-01-01T00:00:00Z --end 2010-12-31T15:00:00Z; file sha256 (with the file start time): 5d71e2197acd5467d927e954f463d048daa335f1f16052b91beb48719e3bb57e 20041231T164500Z; c2729ef2dc2517aaa4d176700a4d917a5d4afb4cf5bb0dc18f3c62ff53405d4e 20051231T160700Z; d6e7848aca5eb618f08c74a8530894c7787aa89af3eab4b84d78b779f6c87456 20061231T160400Z; 3d9f080425e64454b78b89d8bdf5ad3b8afc99e2c807d9d7a7720735f92219f7 20071231T161000Z; e833efdf60ff7abbacfe196a2431ca31216223bcbe9f78fedfffbb3bdbc5e316 20081231T160700Z; 81129895c1446af2ffbdcec5aabeae3093291181b115aaa64b7a23e94c264522 20091231T161000Z"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-albany-04-2011-2020:
+    title: "Wave buoys measurements at Albany 04, delayed-mode wave parameters, files 2010-12-31 to 2020-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/ALBANY-04/"
+    catalogue_number: "DOT-WA_20101231_ALBANY-04_DM_WAVE-PARAMETERS_END-20111231.nc to DOT-WA_20201231_ALBANY-04_DM_WAVE-PARAMETERS_END-20211031.nc"
+    revision: "Delayed-mode (DM) files as fetched 1 Jan 2027"
+    date: "2027-01-01"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the eleven files carries flag 1); global attributes site_name Albany 04, instrument Datawell Directional Waverider MK III, geospatial_lat_min -35.198043, geospatial_lon_min 117.721955, water_depth 60.0; the files 2005-07-26 to 2008-09-02 name Datawell Waverider FL and are not counted; hourly extract in data/wave_scatter/series/dotwa_albany_04_2011_2020_hourly.csv; file sha256 (with the file start date): bfedd377aea4a7830856be6a8c44eb30d2488f5ecf333a95edcc85a5d85eb112 20101231; 34e14abbc6ed15115238575fff6c8514b934c3fd2ee8c951a3e8e3aeff29c038 20111231; 4617efbf74b43b21f60da93b7b4aa3ae5ce10ff07febc4b5991fd5cf48ef869a 20121231; f03926c12553ea59d7ec7e4eee04ad6feb0248ed40725b7d31c5ff6f7e57d618 20131231; bbb47fef8898f9f6b7a5b2cb39036d1acfb4f3ebd047568e2f57802f83e2a16b 20141231; ee53dd93c0885c41ec80d9fd428edef56c02daab54db9941ac599c15992be638 20151231; 08e31c3a413d6ae63097edb9b62845ce075ad6742a7bb0c8a1ce9f2a415e761c 20161231; 5133e30de5d6bc59612d7bf51f3f0f6cc4341d79d9cac138d1ee585b9a9f62da 20171231; 9d8ee20ec342717be114db4ce3509c3a6940b2f5b51ba7fb2378d8b36f4e9b1e 20181231; 756f570f82a2e21ad05e4f46c66ae20f9a706df6273b67f258d8b8b03d42828d 20191231; 02c99f055024c29cafa8668cf7fa212043ca1e4e173a16f7892062689b79739f 20201231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-albany-04-waverider-fv01-2011-2017:
+    title: "Waverider buoys measurements at Albany 04 (deployment ALB5002), delayed-mode FV01 files 2010-12-31 to 2017-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/Waverider_Buoys/DELAYED/Albany_04/ALB50/"
+    catalogue_number: "DOT-WA_W_20101231T161800Z_ALB50_WAVERIDER_FV01_END-20111231T153300Z.nc to DOT-WA_W_20161231T162500Z_ALB50_WAVERIDER_FV01_END-20171231T150800Z.nc"
+    revision: "FV01 files as fetched 1 Jan 2027; the collection lists no ALB50 file after 2017-12-31T15:08Z"
+    date: "2027-01-01"
+    page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; global attributes site_name Albany 04, deployment_code ALB5002, geospatial_lat_min -35.198056, geospatial_lon_min 117.721944, water_depth 60.0; hourly extract in data/wave_scatter/series/dotwa_albany_04_2011_2017_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py with --start 2011-01-01T00:00:00Z --end 2017-12-31T15:00:00Z; file sha256 (with the file start time): 463385f74e904319caa28084cbc93e09c072bf8111d65528e98d04bce4bb16f3 20101231T161800Z; 341aca1a27401734187aeb5785c9ee58bdb32d896c78e62fce4d109d5aec7cc7 20111231T160300Z; 53832a18e746ceaf45c1cd9280f55ccf8f111e22a666dd46f76d8463cbc834e5 20121231T161000Z; 2bf708de9023a518140d5909807ef448e2015530e8c788dfbe1f0e09bce66b14 20131231T161400Z; a33052217af713b6ba84615dff9ca24b3501114f98b9eaa3bfe482038024e1f9 20141231T161300Z; 42304c180047db0a8b17f302cdf5c8e2c3be6eab23516b52258f98d4d906b025 20151231T161500Z; e263983bdaa497bf810bbda29b1a0eebb0c929370993f09e2b07648c640edc75 20161231T162500Z"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."

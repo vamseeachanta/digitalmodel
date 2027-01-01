@@ -12,17 +12,11 @@ step fetches; when that ref is absent (a checkout with no origin remote) HEAD is
 used. A local clone should fetch main first: a stale origin/main can make the
 test skip or fail there.
 
-Limit, by design: when a change binds source bytes that main does not hold yet,
-no main commit can hold them before the merge, so the test skips on that pull
-request and detects the fault after the merge: in the "Main after merge" run
-(main-after-merge.yml), which reruns the merge commit's fast-gate selection on
-every push to main and fetches main's history for it, and in the nightly Full
-Matrix Sweep (full-matrix-sweep.yml). A change that binds bytes main already
-holds is checked before the merge.
+The reviewed baseline and build have separate digests. Check the baseline
+against main even while the branch contains changes awaiting review.
 
 The test calls check_reviewed_revision, so fast_gate.needs_history fetches the
-history for its shard. Kept out of the report test because that file is a bound
-source: editing it would change the digest the revision must hold.
+history for its shard.
 """
 import hashlib
 import importlib.util
@@ -74,11 +68,25 @@ def check_revision_on_main(kit, manifest, ref):
         f"{revision} is not an ancestor of {ref}; name a commit of main that holds the bound bytes"
 
 
+def reviewed_manifest():
+    """Check the current delivery independently of the reviewed main revision."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert reviewed.keys() == manifest["sources"].keys()
+    changed = []
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+        if digest != reviewed[path]:
+            changed.append(path)
+    assert sorted(changed) == manifest["changed_since_review"]
+    return dict(manifest, sources=reviewed)
+
+
 def test_reviewed_revision_holds_every_manifest_source():
     """The revision shown to readers must hold every source bound by the manifest."""
     module = builder()
     kit = module.kit
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = reviewed_manifest()
     sources = kit.all_sources(module.SPEC)
     assert set(manifest["sources"]) == set(sources)
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
@@ -94,13 +102,10 @@ def test_reviewed_revision_holds_every_manifest_source():
 def test_reviewed_revision_is_an_ancestor_of_main():
     module = builder()
     kit = module.kit
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = reviewed_manifest()
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
-        pytest.skip(f"this change binds source bytes {ref} does not hold yet; "
-                    "ancestry is checked after the merge, in the Main after merge run")
     check_revision_on_main(kit, manifest, ref)
     kit.check_reviewed_revision(module.SPEC, manifest)
 
@@ -108,7 +113,7 @@ def test_reviewed_revision_is_an_ancestor_of_main():
 def test_9633_merged_sources_on_main():
     """Check the #9618 squash against the report even if main's files later change."""
     kit = builder().kit
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = reviewed_manifest()
     revision = "57a051936feb79f0002e276e265b0e1eae996193"
     assert manifest["reviewed_source_revision"] == revision
     assert len(manifest["sources"]) == 16
@@ -117,6 +122,12 @@ def test_9633_merged_sources_on_main():
     if main_ref(kit) != MAIN:
         pytest.skip("origin/main is unavailable")
     check_revision_on_main(kit, manifest, MAIN)
+    # Replay the first-parent path from the main tip fetched for #9208.
+    # The distance stays fixed even as origin/main advances.
+    main_at_review = "c92f1c02de4c0edc4e6e7d2786df3b6cfe4c6133"
+    ancestor = kit._git("rev-parse", "--verify", f"{main_at_review}~122")
+    assert ancestor.returncode == 0, ancestor.stderr
+    assert ancestor.stdout.strip() == revision.encode("ascii")
     assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
 
 

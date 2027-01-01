@@ -21,6 +21,10 @@ class BDFWriter:
     insertion order.
 
     Element blocks use gmsh type names as keys, e.g. ``"Hexahedron 8"``.
+    A key may carry a label after a colon, e.g. ``"Quadrilateral 4:DECK"``,
+    so one element type can sit in several blocks, each with its own
+    property. A block may give ``"element_ids"`` (0-based, one per row, written
+    1-based); then every block must give them and no id may repeat.
     """
 
     # gmsh element name -> (Nastran card, nodes per element)
@@ -34,6 +38,13 @@ class BDFWriter:
         "Hexahedron 20": ("CHEXA", 20),
     }
 
+    # Gmsh node ordering diagrams to Nastran CTETRA and CHEXA.
+    # CHEXA midsides run around the bottom, up the sides, then around the top.
+    _NODE_ORDER = {
+        "Tetrahedron 10": [0, 1, 2, 3, 4, 5, 6, 7, 9, 8],
+        "Hexahedron 20": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 9,
+                          10, 12, 14, 15, 16, 18, 19, 17],
+    }
     _BAR_CARDS = {"CBAR"}
     _SHELL_CARDS = {"CTRIA3", "CQUAD4"}
     _SOLID_CARDS = {"CTETRA", "CHEXA"}
@@ -152,7 +163,7 @@ class BDFWriter:
         dofs = "".join(sorted(set(str(dofs))))
         if not dofs or any(c not in "123456" for c in dofs):
             raise ValueError(f"Invalid DOF string: {dofs!r}")
-        self._spcs.append((dofs, [int(n) for n in node_ids], float(value)))
+        self._spcs.append((dofs, _indices(node_ids), float(value)))
 
     def add_force(
         self,
@@ -162,7 +173,7 @@ class BDFWriter:
     ) -> None:
         """Apply a FORCE of ``magnitude`` along ``direction`` at each node."""
         self._forces.append(
-            ([int(n) for n in node_ids], float(magnitude), tuple(direction))
+            (_indices(node_ids), float(magnitude), _unit_vector(direction))
         )
 
     def add_moment(
@@ -173,7 +184,7 @@ class BDFWriter:
     ) -> None:
         """Apply a MOMENT of ``magnitude`` about ``direction`` at each node."""
         self._moments.append(
-            ([int(n) for n in node_ids], float(magnitude), tuple(direction))
+            (_indices(node_ids), float(magnitude), _unit_vector(direction))
         )
 
     def set_outputs(
@@ -221,15 +232,23 @@ class BDFWriter:
         lines.append("$ --- elements ---")
         eid = 1
         for etype, block in self.elements.items():
-            card, npn = self.ELEMENT_MAP[etype]
+            card, npn = self.ELEMENT_MAP[_base_type(etype)]
             pid = self._properties[etype]
-            conn = np.asarray(block["connectivity"], dtype=int)
+            conn = np.asarray(block["connectivity"], dtype=object)
             if conn.ndim != 2 or conn.shape[1] != npn:
                 raise ValueError(
                     f"{etype}: expected {npn} nodes per element, got shape {conn.shape}"
                 )
-            for row in conn:
-                gids = [str(int(g) + 1) for g in row]
+            base = _base_type(etype)
+            if base in self._NODE_ORDER:
+                conn = conn[:, self._NODE_ORDER[base]]
+            given = block.get("element_ids")
+            for k, row in enumerate(conn):
+                if given is not None:
+                    eid = int(given[k]) + 1
+                ids = _indices(row)
+                _check_ids(ids, len(self.nodes), etype)
+                gids = [str(g + 1) for g in ids]
                 if card in self._BAR_CARDS:
                     ox, oy, oz = self._orientation[etype]
                     lines.append(
@@ -275,12 +294,13 @@ class BDFWriter:
     # ------------------------------------------------------------------
 
     def _card_for(self, element_type: str) -> str:
-        if element_type not in self.ELEMENT_MAP:
+        base = _base_type(element_type)
+        if base not in self.ELEMENT_MAP:
             raise ValueError(
                 f"Unsupported element type {element_type!r}; "
                 f"supported: {sorted(self.ELEMENT_MAP)}"
             )
-        return self.ELEMENT_MAP[element_type][0]
+        return self.ELEMENT_MAP[base][0]
 
     def _new_pid(self, element_type: str) -> int:
         if element_type in self._properties:
@@ -303,6 +323,7 @@ class BDFWriter:
                 raise ValueError(
                     f"No section/property defined for element type {etype!r}"
                 )
+        self._validate_element_ids()
         n = len(self.nodes)
         for _, ids, _ in self._spcs:
             _check_ids(ids, n, "SPC")
@@ -310,9 +331,48 @@ class BDFWriter:
             _check_ids(ids, n, "load")
 
 
+    def _validate_element_ids(self) -> None:
+        given = [("element_ids" in block) for block in self.elements.values()]
+        if not any(given):
+            return
+        if not all(given):
+            raise ValueError("element_ids must be given for every block or for none")
+        seen: set[int] = set()
+        for etype, block in self.elements.items():
+            ids = [int(i) for i in block["element_ids"]]
+            if len(ids) != len(block["connectivity"]):
+                raise ValueError(f"{etype}: element_ids must have one id per row")
+            for i in ids:
+                if i < 0 or i in seen:
+                    raise ValueError(f"{etype}: element id {i} is negative or repeated")
+                seen.add(i)
+
+
 # ----------------------------------------------------------------------
 # Module helpers
 # ----------------------------------------------------------------------
+
+def _indices(values):
+    ids = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise ValueError("Grid indices must be integers")
+        ids.append(int(value))
+    return ids
+
+
+def _unit_vector(direction):
+    vector = np.asarray(direction, dtype=float)
+    norm = np.linalg.norm(vector)
+    if vector.shape != (3,) or not np.isfinite(norm) or not norm:
+        raise ValueError("Load direction requires a finite nonzero three-vector")
+    return tuple(vector / norm)
+
+
+def _base_type(element_type: str) -> str:
+    """gmsh type name of a block key, without any ``:label``."""
+    return element_type.split(":", 1)[0]
+
 
 def _f(x: float) -> str:
     """Format a float for free-field bulk data (MYSTRAN accepts long tokens)."""
