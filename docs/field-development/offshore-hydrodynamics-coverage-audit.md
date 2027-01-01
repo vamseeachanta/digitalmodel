@@ -4,7 +4,7 @@
 
 [Issue #1802](https://github.com/vamseeachanta/digitalmodel/issues/1802) · [Domain #1797](https://github.com/vamseeachanta/digitalmodel/issues/1797) · 2026-12-17 · source `5bb297bb397c` plus the CSV-to-motion integration test in this change.
 
-In the nine requested modules, tests covered **1,204/1,271 statements (94.7%)** and **357/414 branches (86.2%)** across 463 distinct test calls. These measures include five expected failures. One module meets the STRONG rubric for its stated task. Eight are PARTIAL. The audit also covers two overlapping spectral modules, ten adjacent implementations and two related public repositories.
+In the original audit snapshot, tests of the nine requested modules covered 1,204/1,271 statements (94.7%) and 357/414 branches (86.2%) across 463 distinct test calls. These measures include five expected failures. The nine rows of the table now sum to **1,327/1,425 statements (93.1%)** and **418/501 branches (83.4%)** because five rows were measured again later (see the coverage table). Test calls are not summed, since one case can reach several modules. One module meets the STRONG rubric for its stated task. Eight are PARTIAL. The audit also covers two overlapping spectral modules, ten adjacent implementations and two related public repositories.
 
 ## Rubric
 
@@ -18,7 +18,7 @@ H numbers below point to the [R2 topic index](../research/hydrodynamics-academic
 
 ## Coverage table
 
-The six OrcaWave rows were measured again for FIX 083 with Python 3.12.16 and the command below. The rerun had 1,483 passes, five skips and four expected failures. The other rows, totals and ranked gaps describe the original audit snapshot.
+The six OrcaWave rows were measured again for FIX 083 with Python 3.12.16 and the command below. The rerun had 1,483 passes, five skips and four expected failures. The `orcawave/hydro_coefficients.py` row was measured again on 2026-12-31 for #9112 with the same Python version and command, after its native excitation export was added. The other rows, the snapshot totals and ranked gaps describe the original audit snapshot.
 
 Paths start at `src/digitalmodel/`. The **Direct** column counts primary test files / `test_*` definitions before parametrization. The **Names** column gives the fraction of public top-level functions and classes referenced as Python names or attributes in those files. Imports alone do not count. Methods are discussed below. The primary suite mirrors the module path under `tests/` with a `test_` filename prefix, except for the explicit mappings in [the audit test](../../tests/docs/test_hydrodynamics_coverage_audit.py).
 
@@ -28,7 +28,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 |---|---|---|---|---|---|---|---|---|
 | CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 66 | 163/168 (97.0%) | 52/57 (91.2%) | STRONG |
 | Response moments and extremes | `orcawave/motion_statistics.py` | ISO 2631-1, ISO 8041 for MSI | 1/17 | 7/12 (58.3%) | 62 | 159/186 (85.5%) | 53/77 (68.8%) | PARTIAL |
-| Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 54 | 134/141 (95.0%) | 56/62 (90.3%) | PARTIAL |
+| Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/18 | 11/14 (78.6%) | 64 | 154/167 (92.2%) | 64/76 (84.2%) | PARTIAL |
 | Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 94 | 179/189 (94.7%) | 53/59 (89.8%) | PARTIAL |
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/15 | 5/8 (62.5%) | 74 | 128/130 (98.5%) | 18/20 (90.0%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/10 (70.0%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
@@ -47,7 +47,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Radiation and diffraction solve | `hydrodynamics/capytaine/solver.py` | DNV-RP-C205 §§7.1, 7.2.1 | 3/10 | 2/2 (100.0%) | 14 | 63/127 (49.6%) | 20/52 (38.5%) | PARTIAL |
 | Coupled motion RAOs | `hydrodynamics/capytaine/rao.py` | DNV-RP-C205 §7.2.5 | 2/12 | 1/2 (50.0%) | 64 | 53/69 (76.8%) | 20/24 (83.3%) | PARTIAL |
 | Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/26 | 4/4 (100.0%) | 39 | 207/214 (96.7%) | 67/78 (85.9%) | PARTIAL |
-| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
+| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/23 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 121 | 167/168 (99.4%) | 57/58 (98.3%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
@@ -78,7 +78,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `HydroMatrix6x6.finite_matrix` enforces shape and finiteness. `to_numpy`, `ExcitationForceVector` and `HydroCoefficients` support `interpolate_matrix_at_frequency` (sorted matrices) and `interpolate_excitation_at_frequency` (complex forces at the closest heading within 0.5°). The latter filters and sorts for every query.
 - `to_native_added_mass`, `from_native_added_mass` and `to_native_damping` handle dimensional rows. `to_wamit_added_mass`, `from_wamit_added_mass` and `to_wamit_damping` raise. The docstrings explain WAMIT 7.5 conventions and the principal-axis assumptions in `create_hydrostatic_restoring`. Only heave, roll and pitch diagonal restoring entries are populated.
-- The [worked interpolation example](../examples/hydro-coefficient-interpolation.md), parser tests and `test_pack_gates.py` check affine matrices, bad rows, reciprocity and damping. The FIX 083 tests cover zero matrices and closely spaced excitation headings. R2 H3/H23/H24 concern generating coefficients. This module handles supplied values.
+- The [worked interpolation example](../examples/hydro-coefficient-interpolation.md), parser tests and `test_pack_gates.py` check affine matrices, bad rows, reciprocity and damping. `to_native_excitation` and `from_native_excitation` preserve the supplied rows, force and moment axes, units and signed phases. Tests cover sparse loads, incomplete rows, zero matrices, close frequencies and closely spaced excitation headings. R2 H3/H23/H24 concern generating coefficients. This module handles supplied values.
 
 ### `orcawave/wave_spectrum.py`
 

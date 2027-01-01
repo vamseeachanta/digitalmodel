@@ -230,6 +230,37 @@ class TestSeabedPressure:
             got, np.array([0.0, 101325.0]) + 1025.0 * 9.80665 * 100.0, rtol=1e-12
         )
 
+    @pytest.mark.parametrize(
+        "surface", [[101325.0], (101325.0,), [np.int32(101325)]]
+    )
+    def test_list_surface_pressure_accepted_9695(self, surface):
+        # 101325 + 1025 * 9.80665 * 100 = 101325 + 1005181.625 (#9695).
+        got = seabed_pressure(1025, 100, surface_pressure=surface)
+        np.testing.assert_allclose(got, [1_106_506.625], rtol=1e-12)
+
+    def test_list_surface_pressure_elementwise_9695(self):
+        got = seabed_pressure(1025.0, [0.0, 100.0], surface_pressure=[0.0, 101325.0])
+        np.testing.assert_allclose(got, [0.0, 1_106_506.625], rtol=1e-12)
+
+    @pytest.mark.parametrize("surface", [[], (), np.array([])])
+    def test_empty_surface_pressure_refused_9695(self, surface):
+        with pytest.raises(ValueError, match="surface_pressure"):
+            seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    @pytest.mark.parametrize(
+        "surface", [[float("nan")], [None], ["1"], [True], [1j], [np.timedelta64(1)]]
+    )
+    def test_bad_list_surface_pressure_refused_9695(self, surface):
+        with pytest.raises(ValueError, match="surface_pressure"):
+            seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    @pytest.mark.parametrize("name", ["density", "height"])
+    def test_list_density_and_height_accepted_9695(self, name):
+        kwargs = {"density": 1025.0, "height": 100.0}
+        kwargs[name] = [kwargs[name]]
+        got = seabed_pressure(surface_pressure=101325.0, **kwargs)
+        np.testing.assert_allclose(got, [1_106_506.625], rtol=1e-12)
+
 
 class TestPipelinePressureBasis:
     """Independent arithmetic from the synthetic inputs in the basis note.
