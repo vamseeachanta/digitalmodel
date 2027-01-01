@@ -396,7 +396,8 @@ def reproduction_verdicts(rep: dict) -> list[dict]:
         ("5", "Table 1 eq. 35 + end factor, high rakes (0.20)", "printed_table_value", rep["t1_eq35_end_factor"], 0.20, "partly (rakes not modelled)"),
         ("6", "Table 1 sectional formula, sigma 0.999, high rakes (0.59)", "printed_table_value", rep["t1_sectional_s0999"], 0.59, "no (raked ends dominate)"),
         ("7", "Table 1 sectional formula, sigma 0.99, reduced rakes (0.225)", "printed_table_value", rep["t1_sectional_s099_R197"], 0.225, "no (station data not printed)"),
-        ("8", "Barge 16.9 ft, zero speed, eq. 35 eddy part against total without keels (14 %, pp. 930-931)",
+        ("8", "Barge 16.9 ft, zero speed, eq. 35 eddy part against total without keels "
+         "(14 %, pp. 930-931; without-keels reading assumed)",
          "partial_vs_measured_total", 100 * rep["d169_eddy"], 14.0, "no (inertia, KG not printed)"),
     ]
     cont = rep["container"]

@@ -545,8 +545,10 @@ def test_irregular_sea_iteration_is_an_assumption():
 def test_eq35_eddy_part_against_no_keel_total():
     study = _study()
     row = next(r for r in study.reproduction_verdicts(study.reproduction()) if r["row"] == "8")
-    # Chakrabarti (2001), pp. 930-931 gives the total without keels.
+    # Chakrabarti (2001), pp. 930-931: about 14 % total without keels and
+    # about 18 % with (publisher page not opened, so the label says assumed).
     assert row["reference"] == 14.0
+    assert "assumed" in row["item"]
     assert row["calculated"] == pytest.approx(18.3078, abs=0.0001)
     assert "eddy" in row["item"] and "total" in row["item"]
     assert row["quantity"] == "partial_vs_measured_total"
@@ -559,3 +561,18 @@ def test_period_cannot_use_a_one_sided_damping_band():
     with pytest.raises(rb.RollDampingDataError, match="quantity"):
         rb.verdict("natural_period", 5, 10,
                    criteria={"natural_period": bands["partial_vs_measured_total"]})
+
+
+def test_no_keel_reading_of_14_percent_matches_a_bare_hull_total():
+    """Independent cross-check that 14 % is a bare-hull total, not with keels.
+
+    Journee and Massie (2001) eq. 7.174 for a bare rectangular barge, G at the
+    waterline: kappa = 0.0013 (B/T)**2 + 0.5 phi_a. The derrick barge is
+    120 ft by 16.9 ft, phi_a = 10 deg: 0.0013 x 50.42 + 0.5 x 0.17453
+    = 0.06555 + 0.08727 = 0.15282, i.e. 15.3 %. That is 1.3 points from 14 %
+    and 2.7 points from the 18 % with-keels total, so the 14 % fits no keels.
+    """
+    ratio = 120.0 / 16.9
+    bare_pct = 100 * (0.0013 * ratio**2 + 0.5 * math.radians(10))
+    assert bare_pct == pytest.approx(15.282, abs=0.001)
+    assert abs(bare_pct - 14.0) < abs(bare_pct - 18.0)
