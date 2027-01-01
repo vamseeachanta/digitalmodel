@@ -81,6 +81,7 @@ from typing import Any, Sequence
 import numpy as np
 from scipy import optimize, stats
 
+from digitalmodel.common import validate
 from digitalmodel.parametrics.case_spec import CaseSpecError, hs_tp_conditional_quantile
 
 HS_METHODS = {"mm": "method of moments", "mle": "maximum likelihood"}
@@ -108,17 +109,15 @@ def _sigma(h, b0, b1, b2):
 
 
 def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
+    # Domain: finite real values (validate.finite_values: no booleans, masked
+    # entries, NaN, time values, complex values or text), then above zero.
     try:
-        if any(isinstance(v, (bool, np.bool_)) for seq in (hs, tp) for v in seq):
-            raise TypeError("boolean measurement")
-        h = np.asarray(hs, dtype=float)
-        t = np.asarray(tp, dtype=float)
-    except (TypeError, ValueError):
-        raise CaseSpecError("hs and tp must be sequences of numbers") from None
+        h = validate.finite_values("hs", hs)
+        t = validate.finite_values("tp", tp)
+    except (TypeError, ValueError) as error:
+        raise CaseSpecError(f"hs and tp must be finite sequences of numbers: {error}") from None
     if h.ndim != 1 or h.shape != t.shape:
         raise CaseSpecError("hs and tp must be one-dimensional and of equal length")
-    if not (np.all(np.isfinite(h)) and np.all(np.isfinite(t))):
-        raise CaseSpecError("hs and tp must be finite")
     if np.any(h <= 0) or np.any(t <= 0):
         raise CaseSpecError("hs and tp must be positive")
     return h, t
@@ -144,18 +143,27 @@ def fit_hs_tp_joint_model(
     join = lower_tail_join_probability
     if not isinstance(lower_tail_slope, str) or lower_tail_slope not in TAIL_SLOPES:
         raise CaseSpecError(f"lower_tail_slope must be one of {sorted(TAIL_SLOPES)}")
-    if join is not None and (isinstance(join, bool) or not isinstance(join, (int, float))
-                             or not math.isfinite(join) or not 2 * TAIL_STEP <= join < 1.0):
-        raise CaseSpecError(f"lower_tail_join_probability must be a number in "
-                            f"[{2 * TAIL_STEP:g}, 1)")
-    if hs_method not in HS_METHODS:
+    if join is not None:
+        try:
+            join = validate.in_range("lower_tail_join_probability", join, 2 * TAIL_STEP, 1.0,
+                                     high_inclusive=False)
+        except (TypeError, ValueError):
+            raise CaseSpecError(f"lower_tail_join_probability must be a number in "
+                                f"[{2 * TAIL_STEP:g}, 1)") from None
+    if not isinstance(hs_method, str) or hs_method not in HS_METHODS:
         raise CaseSpecError(f"hs_method must be one of {sorted(HS_METHODS)}")
-    if not (isinstance(bin_width_m, (int, float)) and not isinstance(bin_width_m, bool)
-            and math.isfinite(bin_width_m)
-            and bin_width_m > 0):
-        raise CaseSpecError("bin_width_m must be finite and positive")
-    if isinstance(min_bin_count, bool) or not isinstance(min_bin_count, int) or min_bin_count < 2:
+    try:
+        bin_width_m = validate.positive("bin_width_m", bin_width_m)
+    except (TypeError, ValueError):
+        raise CaseSpecError("bin_width_m must be finite and positive") from None
+    try:
+        count = validate.finite("min_bin_count", min_bin_count)
+    except (TypeError, ValueError):
+        count = None
+    # validate refuses booleans and time values first; np.timedelta64 is an np.integer.
+    if count is None or not isinstance(min_bin_count, (int, np.integer)) or count < 2:
         raise CaseSpecError("min_bin_count must be an integer of at least 2")
+    min_bin_count = int(min_bin_count)
 
     # Decimal boundaries such as 0.30/0.10 can land one ulp below an integer.
     q = h / bin_width_m
@@ -287,10 +295,16 @@ def _months(months: Sequence[int] | None) -> list[int] | None:
         values = list(months)
     except TypeError:
         raise CaseSpecError("months must be a sequence of calendar months 1 to 12") from None
-    if (not values or any(isinstance(m, bool) or not isinstance(m, int) or not 1 <= m <= 12
-                          for m in values) or len(set(values)) != len(values)):
-        raise CaseSpecError("months must be distinct integers 1 to 12, at least one")
-    return sorted(values)
+    message = "months must be distinct integers 1 to 12, at least one"
+    try:
+        # validate refuses booleans and time values first; np.timedelta64 is an np.integer.
+        numbers = [validate.in_range("month", m, 1, 12) for m in values]
+    except (TypeError, ValueError):
+        raise CaseSpecError(message) from None
+    if (not values or any(not isinstance(m, (int, np.integer)) for m in values)
+            or len(set(numbers)) != len(numbers)):
+        raise CaseSpecError(message)
+    return sorted(int(m) for m in numbers)
 
 
 def _sectors(sectors: Sequence[float] | None) -> list[float] | None:
@@ -307,11 +321,13 @@ def _sectors(sectors: Sequence[float] | None) -> list[float] | None:
     except TypeError:
         raise CaseSpecError(message) from None
     centres = [width * k for k in range(round(360.0 / width))]
-    if (not values or len(set(values)) != len(values)
-            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v not in centres
-                   for v in values)):
+    try:
+        numbers = [validate.in_range("sector", v, 0.0, 360.0 - width) for v in values]
+    except (TypeError, ValueError):
+        raise CaseSpecError(message) from None
+    if not numbers or len(set(numbers)) != len(numbers) or any(v not in centres for v in numbers):
         raise CaseSpecError(message)
-    return sorted(float(v) for v in values)
+    return sorted(numbers)
 
 
 def _sector_of(deg: float) -> float:
@@ -359,13 +375,13 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
     sector: dict[Any, float | None] = {}
     if heading is not None:
         direction_rows = wave_scatter.read_hourly_direction(direction_path)
-        if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
-            raise CaseSpecError(f"{direction_path}: direction file hours differ from {path}")
-        for row in direction_rows:
-            hour, deg = row["time_utc"], row["mwd_deg"]
-            if hour in sector:
-                raise CaseSpecError(f"{direction_path}: duplicate direction timestamp {hour}")
-            sector[hour] = None if deg is None else _sector_of(deg)
+        # The catalogue's pairing check, before any hour is filtered (#7794).
+        try:
+            paired = wave_scatter.paired_direction_hours(rows, direction_rows)
+        except (TypeError, ValueError) as error:
+            raise CaseSpecError(f"{direction_path} with {path}: {error}") from None
+        for row, deg in paired:
+            sector[row["time_utc"]] = None if deg is None else _sector_of(deg)
     missing = sum(1 for r in every if heading is not None and sector[r["time_utc"]] is None)
     pairs = [(r["hs_m"], r["tp_s"]) for r in every
              if (season is None or r["time_utc"].month in season)

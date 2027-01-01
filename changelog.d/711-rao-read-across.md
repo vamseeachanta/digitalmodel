@@ -1,0 +1,1 @@
+- RAO read-across workflow (`rao-read-across`) is in the registry with two bundled synthetic vessel files; RAO plots are now written inside the result folder instead of beside it (#711).

@@ -135,3 +135,22 @@ def test_one_shape_for_gravity_patch():
     beam = _base(sds=0, footprint_m=(1, 2), shortlist_count=1)["beam"]
     assert beam["required_zx_in3"] == pytest.approx(1.67 * 43750 / (50 * 6.894757293e6 * IN3))
     assert [s["zx_in3"] for s in beam["shortlist"]] == [33.2]
+
+
+@pytest.mark.parametrize("name", ["W14", "W14xNaN", "W14x0", "W14x-2", "HSS4x4x1/2"])
+def test_shortlist_requires_w_shape_weight(tmp_path, name):
+    path = tmp_path / "shapes.yaml"
+    path.write_text(CATALOG.read_text().replace("W14x22:", f"{name}:"))
+    with pytest.raises(ValueError, match="designation"):
+        _base(catalog_path=path)
+
+
+@pytest.mark.parametrize("bad", [{"k_des": 7}, {"k_des": 0.2}, {"tw": 5}])
+def test_shortlist_requires_physical_web(tmp_path, bad):
+    # Clear depth 13.7 - 2(7) = -0.3 in cannot satisfy a compactness check.
+    shapes = yaml.safe_load(CATALOG.read_text())["shapes"]
+    shapes["W14x22"].update(bad)
+    path = tmp_path / "shapes.yaml"
+    path.write_text(yaml.safe_dump({"shapes": shapes}))
+    with pytest.raises(ValueError, match="W14x22"):
+        _base(catalog_path=path)
