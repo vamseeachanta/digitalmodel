@@ -44,7 +44,10 @@ class Weibull:
 
     def cdf(self, u):
         u = np.asarray(u, dtype=float)
-        return 1.0 - np.exp(-((np.clip(u, 0.0, None) / self.A) ** self.k))
+        # Once (u/A)**k reaches 40, the CDF rounds to one in float64.
+        with np.errstate(divide="ignore"):
+            log_power = self.k * np.log(np.clip(u, 0.0, None) / self.A)
+        return -np.expm1(-np.exp(np.minimum(log_power, np.log(40.0))))
 
     def scaled(self, factor: float) -> "Weibull":
         """Same shape, scale multiplied (a power law shear factor)."""
@@ -86,6 +89,9 @@ def _clean(speeds) -> np.ndarray:
 def fit_weibull_moments(speeds) -> Weibull:
     """Method of moments: match the mean and standard deviation exactly."""
     u = _clean(speeds)
+    # A rounded sample mean can give identical readings a nonzero std.
+    if u.min() == u.max():
+        raise ValueError("identical wind speeds have no finite Weibull shape factor")
     cv = u.std(ddof=0) / u.mean()
     lo, hi = 0.2, 20.0
 

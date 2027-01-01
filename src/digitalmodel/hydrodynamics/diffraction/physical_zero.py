@@ -163,7 +163,8 @@ def _binding_reasons(
     if extraction is None:
         reasons.append("EXTRACTION_RECORD_MISSING")
         return reasons
-    if not extraction.extractor_revision.strip():
+    revision = extraction.extractor_revision
+    if not isinstance(revision, str) or not revision.strip():
         reasons.append("EXTRACTOR_REVISION_MISSING")
     if native_output is None:
         reasons.append("NATIVE_OUTPUT_MISSING")

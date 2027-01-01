@@ -1,0 +1,1 @@
+- Correct short-wave Morison loads and signed instantaneous forces. Reject invalid grid inputs, unknown sea states, closed pipe bores and out-of-range collapse inputs.
