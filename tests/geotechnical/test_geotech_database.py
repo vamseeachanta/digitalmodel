@@ -21,9 +21,9 @@ P02	Unit II clay (and top of Unit IV)	Total unit weight	16.2	kN/m3	As P01	Onsøy
 P03	Unit III clay	Total unit weight	around 17.8	kN/m3	As P01	Onsøy	below Unit II; about 5.5 m thick (south-central), about 9 m (south-east)	S01	Sec 4.2	BY	A
 P04	All units	Unit weight of solid particles	27.1 (best estimate)	kN/m3	Laboratory	Onsøy	whole profile	S01	Sec 4.3	BY	A
 P05	Unit II clay	Plasticity index	typically around 44	%	Atterberg limits	Onsøy	as P02	S01	Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4	BY	A
-P06	Unit II clay	Water content	typically 70	%	Laboratory	Onsøy	as P02	S01	Sec 3	BY	A
-P07	Unit III clay	Plasticity index	typically about 27	%	Atterberg limits	Onsøy	as P03	S01	Sec 3	BY	A
-P08	Unit III clay	Water content	about 45	%	Laboratory	Onsøy	as P03	S01	Sec 3	BY	A
+P06	Unit II clay	Water content	typically 70	%	Laboratory	Onsøy	as P02	S01	Sec 2.4	BY	A
+P07	Unit III clay	Plasticity index	typically about 27	%	Atterberg limits	Onsøy	as P03	S01	Sec 2.4	BY	A
+P08	Unit III clay	Water content	about 45	%	Laboratory	Onsøy	as P03	S01	Sec 2.4	BY	A
 P09	Soft clay profile	Overconsolidation ratio	largely 1.3 to 1.8	-	Oedometer tests on block samples, best-estimate profile	Onsøy	3-20 m	S01	Sec 5.2, Eq 3	BY	A
 P10	Soft clay profile	Apparent preconsolidation stress	6.9 (z + 4.54), z in m	kPa	Best-estimate fit to oedometer data	Onsøy	3-20 m	S01	Eq 3	BY	A
 P11	Soft clay, upper	Undrained shear strength, triaxial compression	15.8	kPa	Anisotropically consolidated triaxial compression, emphasis on block samples	Onsøy	2-5 m	S01	Eq 9a	BY	A
@@ -93,8 +93,8 @@ S14	"Suction Caissons: Finite Element Studies", MMS Project 362 (only the header
 S15	Marine Data Exchange (UK offshore wind survey data), terms-of-use page	https://www.marinedataexchange.co.uk/content/info/terms-of-use	Bespoke: "non-exclusive non-transferable licence (without the right to sublicense)"; digital copies must not be provided to third parties. Not redistributable
 S16	EMODnet Geology landing page	https://emodnet.ec.europa.eu/en/geology	Terms page could not be opened (HTTP 403): "terms not stated" until someone reads it
 S17	WSDOT Geotechnical Design Manual M 46-03, Chapter 5	wsdot.wa.gov	Read; no typical-value tables were found in the extracted text, so it supplies no rows"""
-GOM_ASSUMED = ("S03 Fig. 3 names no region; Gulf of Mexico is assumed from the "
-               "report's site data (after-merge read of #7450)")
+GOM_ASSUMED = ("S03 Fig. 3 names no region; Gulf of Mexico is assumed from "
+               "Fig. 1 site data (after-merge read of #7450)")
 DEVIATIONS = [
     {"row_id": "P57", "field": "test_or_derivation_method",
      "reason": "source terms forbid copying text"},
@@ -104,7 +104,9 @@ DEVIATIONS = [
     {"row_id": "P05", "field": "locator",
      "reason": 'the note\'s "Sec 3" is wrong; the value is printed in Sec 2.4 and Sec 4.4 '
                "(after-merge read of #7450)"},
-] + [{"row_id": row, "field": "site_or_region", "reason": GOM_ASSUMED}
+] + [{"row_id": row, "field": "locator", "reason": "S01 gives the typical value in Sec 2.4"}
+     for row in ("P06", "P07", "P08")] + [
+    {"row_id": row, "field": "site_or_region", "reason": GOM_ASSUMED}
      for row in ("P30", "P31", "P32", "P33")]
 # Original-cell digests preserve the comparison without retaining restricted wording.
 NOTE_CELL_DIGESTS = {
@@ -112,6 +114,7 @@ NOTE_CELL_DIGESTS = {
     ('P60', 'value_or_range'): "5d50f6a4a8f896a2ffe4087af89b3f4ee281f4f7ad9e6c185af5c2b02f7a1c5e",
     # Research-note cells corrected after the read of #7450 (P05 locator, P30-P33 region).
     ('P05', 'locator'): "da33558d0e6924701698b52cb391e8ae3452641dae38c85b1f6c85cec3dad3dc",
+    **{(row, "locator"): sha256(b"Sec 3").hexdigest() for row in ("P06", "P07", "P08")},
     ('P30', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
     ('P31', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
     ('P32', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",

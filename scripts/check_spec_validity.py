@@ -24,13 +24,20 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputS
 class UniqueKeyLoader(yaml.SafeLoader):
     """Reject repeated mapping keys while retaining safe YAML constructors."""
 
-    def construct_mapping(self, node, deep=False):
-        """Check explicit keys before the safe loader expands merge keys."""
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._checked = set()
+
+    def flatten_mapping(self, node):
+        """PyYAML visits each merge source here, before expanding its keys."""
+        if node in self._checked:
+            return  # An alias may now contain legitimate inherited overrides.
+        self._checked.add(node)
         keys = set()
         for key_node, _ in node.value:
             key = (
                 "<<" if key_node.tag == "tag:yaml.org,2002:merge"
-                else self.construct_object(key_node, deep=deep)
+                else self.construct_object(key_node)
             )
             try:
                 if key in keys:
@@ -44,7 +51,7 @@ class UniqueKeyLoader(yaml.SafeLoader):
                     "while constructing a mapping", node.start_mark,
                     "unhashable mapping key", key_node.start_mark,
                 ) from None
-        return super().construct_mapping(node, deep=deep)
+        super().flatten_mapping(node)
 
 
 def source_line(source, location):

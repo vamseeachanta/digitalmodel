@@ -7,7 +7,7 @@ water 2.5 m and crest 12.0 m above it, all on the label "LAT (invented)";
 required clearance 1.5 m. Clearance = 18.0 - S - 2.5 - 12.0 = 3.5 - S and
 margin = 2.0 - S. Supplied subsidence 0.0, 0.4, 1.0, 1.6, 2.3, 2.9, 3.6, 4.2 m
 at 1995, 2000, ..., 2030 gives the first sampled breach at 2015 (S = 2.3,
-margin -0.8 m) and a required lift of 2.2 m governed by 2030 (S = 4.2).
+margin -0.3 m) and a required lift of 2.2 m governed by 2030 (S = 4.2).
 Wave in deck at 2030: lowered underside 13.8 m, crest 14.5 m, inundation
 0.7 m, area 0.7 x 40 = 28 m2, F = 0.5 x 1025 x 2.5 x 8^2 x 28 = 2 296 000 N
 = 2296.0 kN at 13.8 + 0.35 = 14.15 m.

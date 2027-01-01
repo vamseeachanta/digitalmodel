@@ -308,6 +308,9 @@ class APISTD2RDCalculations:
         Returns:
             DataFrame containing interaction curve data
         """
+        pressure_corrected_factor = _v.non_negative(
+            "pressure_corrected_factor", pressure_corrected_factor
+        )
         # Create tension array
         t_array = np.linspace(-pressure_corrected_factor * yield_tension,
                              pressure_corrected_factor * yield_tension,
@@ -328,6 +331,12 @@ class APISTD2RDCalculations:
 
             m_positive_method1.append(moment_capacity_1)
             m_negative_method1.append(-moment_capacity_1)
+
+            # At the pressure limit the entire envelope reduces to the origin.
+            if pressure_corrected_factor == 0:
+                m_positive_method2.append(0.0)
+                m_negative_method2.append(0.0)
+                continue
 
             # Method 2 - Circular interaction
             normalized_tension = (tension / yield_tension) / pressure_corrected_factor
@@ -369,7 +378,8 @@ def calculate_utilization(
         method: Analysis method ("method1" or "method2")
 
     Returns:
-        Utilization ratio
+        Utilization ratio. At zero reserve, pressure alone gives unity
+        and any nonzero mechanical load gives infinite utilization.
 
     Raises:
         ValueError: If method is not recognized
@@ -378,7 +388,10 @@ def calculate_utilization(
     _v.finite("applied_moment", applied_moment)
     _v.positive("yield_tension", yield_tension)
     _v.positive("yield_moment", yield_moment)
-    _v.positive("pressure_corrected_factor", pressure_corrected_factor)
+    _v.non_negative("pressure_corrected_factor", pressure_corrected_factor)
+    if pressure_corrected_factor == 0 and method.lower() in ("method1", "method2"):
+        # Pressure alone is at unity. No finite mechanical reserve remains.
+        return 1.0 if applied_tension == applied_moment == 0 else math.inf
     if method.lower() == "method1":
         # Linear interaction (Method 1)
         tension_term = abs(applied_tension) / yield_tension

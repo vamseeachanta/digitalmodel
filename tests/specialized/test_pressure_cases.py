@@ -95,15 +95,13 @@ def test_overpressure_replaces_passing_case(pipe, tmp_path):
     pipe.run_nominal_wt_method1_analysis()
     case = pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]
     case["ExternalPressure"] = np.int32(4000)
-    curves, = pipe.run_nominal_wt_method1_analysis()
-    result = pipe.results["method1_cases"][0]["method1_results"]
-    # 0.8 * 6000 * (7500 / 0.91) / hypot(6000, 7500 / 0.91).
-    assert result["pressure_limit"] == pytest.approx(3880.590291)
-    assert result["pressure_check_pass"] is False
-    assert result["tension_check_pass"] is False
-    assert result["limiting_tension"] is None and curves.empty
-    assert pipe.get_analysis_summary()["method1_analysis_summary"]["pressure_check_pass"] is False
+    # 4000 psi exceeds 0.8 * 6000 * (7500 / 0.91) / hypot(6000, 7500 / 0.91)
+    # = 3880.590291 psi. Main refuses external overpressure in Method 1.
     with pytest.raises(ValueError, match="pressure"):
+        pipe.run_nominal_wt_method1_analysis()
+    assert "method1_cases" not in pipe.results
+    assert "method1_analysis_summary" not in pipe.get_analysis_summary()
+    with pytest.raises(ValueError):
         pipe.calculate_load_utilization([{"Tension": 1}])
 
 
@@ -121,14 +119,13 @@ def test_dated_yaml_replaces_passing_curve(pipe, tmp_path):
     )
     pipe.load_configuration(tmp_path / "pipe.yml", update)
     assert pipe.config["created_date"] == date(2026, 12, 27)
-    curve_data, = pipe.run_nominal_wt_method1_analysis()
-    assert curve_data.empty
+    with pytest.raises(ValueError, match="pressure"):
+        pipe.run_nominal_wt_method1_analysis()
     pipe.export_results(tmp_path)
     summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
-    assert summary["results_available"] == ["method1_cases"]
+    assert summary["results_available"] == []
     assert summary["configuration"]["created_date"] == date(2026, 12, 27)
-    assert summary["method1_analysis_summary"]["pressure_check_pass"] is False
-    assert not curve.read_text().strip()
+    assert "method1_analysis_summary" not in summary
 
 
 @pytest.mark.parametrize("metadata", [np.nan, object()])
@@ -209,7 +206,9 @@ def test_pressure_boundary_and_overloaded_condition(pipe, rounded):
     curves, = pipe.run_nominal_wt_method1_analysis()
     limits = pipe.results["method1_cases"][0]["method1_results"]
     assert limits["pressure_check_pass"] is True
-    assert limits["limiting_tension"] == 0 and curves.empty
+    # Main: at the pressure limit the envelope reduces to the origin.
+    assert limits["limiting_tension"] == 0
+    assert not curves.empty and (curves == 0).all().all()
 
 
 def test_invalid_rerun_discards_previous_results(pipe):
@@ -255,18 +254,14 @@ def test_variable_wall_rejects_incomplete_ranges(pipe):
 def test_corroded_collapse(pipe):
     pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0].update(
         CorrosionAllowance=0.1, ExternalPressure=np.int32(3000))
-    curve, = pipe.run_nominal_wt_method1_analysis()
-    case, = pipe.results["method1_cases"]
+    # 3000 psi exceeds 0.8 * 3169.227422 = 2535.381938 psi; main refuses it.
+    with pytest.raises(ValueError, match="pressure"):
+        pipe.run_nominal_wt_method1_analysis()
     # Orcina API STD 2RD, API RP 1111 option. t_min / OD = 0.4 / 10.
-    collapse = case["collapse_data"]
+    collapse = pipe.run_collapse_analysis()
     assert collapse["yield_collapse"] == pytest.approx(4800)
     assert collapse["elastic_collapse"] == pytest.approx(4219.780220)
     assert collapse["combined_collapse"] == pytest.approx(3169.227422)
-    assert pipe.run_collapse_analysis() == collapse
-    result = case["method1_results"]
-    assert result["pressure_limit"] == pytest.approx(2535.381938)
-    assert result["pressure_check_pass"] is False and curve.empty
-    assert result["limiting_tension"] is None
 
 
 def test_material_variability(pipe):
@@ -332,21 +327,28 @@ def test_export_keeps_both_analyses(pipe, tmp_path, burst_first):
     geometry["NominalWT"] = [1, 0.75]
     method = pipe.run_nominal_wt_method1_analysis
     burst = pipe.run_variable_wt_burst_analysis
-    first, second = (burst, method) if burst_first else (method, burst)
-    first()
-    second()
+    if burst_first:
+        burst()
+        method()
+    else:
+        # The 0.5 in wall cannot carry 4000 psi external; main refuses it.
+        with pytest.raises(ValueError, match="pressure"):
+            method()
+        burst()
     pipe.export_results(tmp_path)
     summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
-    assert set(summary["results_available"]) == {"method1_cases", "variable_wt_burst"}
-    assert summary["method1_analysis_summary"]["pressure_check_pass"] is burst_first
-    assert bool(curve.read_text().strip()) is burst_first
+    expected = {"method1_cases", "variable_wt_burst"} if burst_first else {"variable_wt_burst"}
+    assert set(summary["results_available"]) == expected
+    if burst_first:
+        assert summary["method1_analysis_summary"]["pressure_check_pass"] is True
+        assert curve.read_text().strip()
     # 0.45 * (60000 + 75000) * ln(10 / (10 - 2 * 1)).
     with (tmp_path / "variable_wt_burst_results.csv").open() as stream:
         assert float(next(csv.DictReader(stream))["Pb"]) == pytest.approx(13555.970742)
     geometry["NominalWT"] = [np.int32(1), 0.75]
     geometry["DesignWT"] = float(geometry["DesignWT"])
     pipe.config["material"]["SMYS"] = np.int32(60000)
-    assert set(pipe.results) == {"method1_cases", "variable_wt_burst"}
+    assert set(pipe.results) == expected
     geometry["NominalWT"][0] = True
     assert not pipe.results
 

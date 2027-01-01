@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
-    "change": "PipeSizing now checks main pipe dimensions before computing section properties. The worked joint results are unchanged.",
+    "change": "Apply auxiliary bores only to flagged components. Select extreme-only loading and validate joint properties.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "PipeSizing now checks main pipe dimensions before computing section properties. The worked joint results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

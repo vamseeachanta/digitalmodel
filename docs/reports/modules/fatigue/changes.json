@@ -68,5 +68,30 @@
     "change": "Reviewed source revision e4b68435e6 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "N"
+  },
+  {
+    "change": "Reviewed source revision 6a3b62e635 retains revision N and adds the spectral checks from audit 035. Static spectra give zero cyclic range. Each mode needs a damping ratio and any supplied participation factors must be finite and real. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "O"
+  },
+  {
+    "change": "Record main commit 108c064c81 for revision O after the squash merge of #8738. The bound package and worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "P"
+  },
+  {
+    "change": "Branch commit 00f7863b5f includes audit 036. It was merged at https://github.com/vamseeachanta/digitalmodel/commit/13233f892e8880f3adc4f145e8d87bb240929c11. Rainflow rejects masked samples and warns when omitting floating NaN or infinity, including in object histories. Histograms retain single ranges and clear prior counts. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked results are unchanged.",
+    "date": "2026-12-29",
+    "revision": "Q"
+  },
+  {
+    "change": "Record main commit 13233f892e for revision Q after the squash merge of #8731. The bound sources and worked results are unchanged.",
+    "date": "2026-12-30",
+    "revision": "R"
+  },
+  {
+    "change": "Audit 594 updates damage_accumulation.py and sn_curves.py from baseline 13233f892e. Repeated stress levels now share a count in two nonlinear damage models, including a histogram indexed by stress range or held in a narrow integer column. DNV curves retain their class and environment for reports. Stress histories use floating-point arithmetic. The worked example is unchanged.",
+    "date": "2026-12-30",
+    "revision": "S"
   }
 ]

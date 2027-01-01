@@ -62,6 +62,27 @@ def test_box_midbody_section_and_lengthened_wave_moment():
     assert r.passes is True
 
 
+def test_coaming_requires_above_deck_geometry():
+    # UR S5 effective distance (22 - 9.681818) * (0.9 + 0.2 * 8/30)
+    # gives 248.982 MPa > 175/0.72 MPa. The centroid alone gives 239.968.
+    elements = _box()[1:]
+    for side in ("port", "stbd"):
+        elements.extend([
+            SectionElement.horizontal(side + " deck", 7, 0.030, 20),
+            SectionElement.vertical(side + " bulkhead", 20, 0.012, 10),
+            SectionElement.vertical(side + " coaming", 2, 0.025, 21),
+        ])
+    with pytest.raises(ValueError, match="above.*deck"):
+        _check(elements=elements, still_water_hogging_kn_m=1_400_000)
+
+
+@pytest.mark.parametrize("grade", [460, 500])
+def test_unsupported_s11_material_factor(grade):
+    # 269.886 MPa would pass with k=0.62, outside UR S4 Rev.4.
+    with pytest.raises(ValueError, match="yield_mpa"):
+        _check(yield_mpa=grade, still_water_hogging_kn_m=2_000_000)
+
+
 def test_moment_exactly_at_permissible_passes_and_just_above_fails():
     # Mild steel: 175 MPa * Z * 1e3 = total hogging moment at the limit.
     at_limit = 175.0 * Z_BOX * 1e3 - 1778400.0

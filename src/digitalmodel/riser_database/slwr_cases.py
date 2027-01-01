@@ -41,6 +41,14 @@ Limits:
   it as a riser ``end_stiffness_tables`` entry (kN.m) named at End A, which
   the modular generator emits as OrcaFlex variable data, as in the example. The example's End B ``Infinity`` x-bending entry is not carried: End B is
   written pinned.
+- Lining and seabed friction are held per line type, as in the example: the
+  flex joint has no lining or coating, the straked and bare sections a
+  0.01 ft lining; every line type has lateral friction 0.5 and axial 0.3,
+  except the buoyed section, whose axial ``~`` means its lateral 0.5.
+  Each case holds its friction once, in ``soil["friction"]``, as its own copy;
+  the bridge reads it from there.
+- Catalogue schema version 2 holds lining thickness and friction per line
+  type. Version 1 held one scalar for each; a version-1 catalogue is refused.
 - Touchdown soil is linear elastic stiffness only; soil type is not
   established. Waves other than the example's own are parametric inputs,
   not site data.
@@ -70,6 +78,8 @@ from digitalmodel.data_systems.engineering_databases import (
 DATABASE = "steel_lazy_wave_risers"
 ROOT = Path(__file__).resolve().parents[3]
 DATABASE_DIR = ROOT / "data" / DATABASE
+# Version 2: lining thickness and seabed friction per line type (#7372).
+SCHEMA_VERSION = 2
 
 # Exact unit factors: ft, lb (avoirdupois) and kip (1000 lbf).
 FT = 0.3048
@@ -93,7 +103,11 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "pipe.youngs_modulus_pa": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "E"), KSF),
     "pipe.poisson_ratio": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "PoissonRatio"), 1.0),
     "pipe.smys_pa": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "APIRP2RDSMYS"), KSF),
-    "lining.thickness_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "LiningThickness"), FT),
+    "lining.thickness_m.flex_joint": (
+        _LT, ("LineTypes", ("Name", "Flex joint"), "LiningThickness"), FT),
+    "lining.thickness_m.straked": (
+        _LT, ("LineTypes", ("Name", "Lazy Straked"), "LiningThickness"), FT),
+    "lining.thickness_m.bare": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "LiningThickness"), FT),
     "lining.density_kg_m3": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "LiningMaterialDensity"), PCF),
     "coating_bare.thickness_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "CoatingThickness"), FT),
     "coating_bare.density_kg_m3": (
@@ -155,10 +169,11 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "contents.pressure_pa": (_LINE[0], (_LINE[1], _LINE[2], "ContentsPressure"), KSF),
     "seabed.normal_stiffness_n_m_m2": (_ENV, ("Environment", "SeabedNormalStiffness"), KIP_PER_FT3),
     "seabed.shear_stiffness_n_m_m2": (_ENV, ("Environment", "SeabedShearStiffness"), KIP_PER_FT3),
-    "seabed.lateral_friction": (
-        _LT, ("LineTypes", ("Name", "Lazy Bare"), "SeabedLateralFrictionCoefficient"), 1.0),
-    "seabed.axial_friction": (
-        _LT, ("LineTypes", ("Name", "Lazy Bare"), "SeabedAxialFrictionCoefficient"), 1.0),
+    **{f"seabed.friction.{kind}.{direction}": (
+        _LT, ("LineTypes", ("Name", name), f"Seabed{key}FrictionCoefficient"), 1.0)
+       for name, kind in (("Flex joint", "flex_joint"), ("Lazy Straked", "straked"),
+                          ("Lazy Bare", "bare"), ("Lazy Buoyed", "buoyed"))
+       for direction, key in (("lateral", "Lateral"), ("axial", "Axial"))},
     "source_environment.water_density_kg_m3": (_ENV, ("Environment", "Density"), PCF),
     "source_environment.wave.height_m": (_ENV, (
         "Environment", "WaveTrains", ("Name", "Wave"), "WaveHeight"), FT),
@@ -184,21 +199,39 @@ def _read_include(source_dir: Path, name: str) -> dict[str, Any]:
     return yaml.safe_load(text)
 
 
+# OrcaFlex help, "Line types: Friction data" (Orcina): "The axial friction
+# coefficient may be set to '~', meaning that the lateral friction coefficient
+# is used for all directions of motion."
+_TILDE_MEANS = {"SeabedAxialFrictionCoefficient": "SeabedLateralFrictionCoefficient"}
+
+
 def source_value(source_dir: str | Path, field: str) -> float:
-    """Return the example value for a ``SOURCE_FIELDS`` entry, in SI units."""
+    """Return the example value for a ``SOURCE_FIELDS`` entry, in SI units.
+
+    The value read shall be a finite real number or numeric text (YAML 1.1
+    reads ``15e-6`` as text); malformed text, booleans and NaN are refused.
+    An axial seabed friction of ``~`` resolves to the line type's lateral coefficient, as OrcaFlex does.
+    """
     include, path, factor = SOURCE_FIELDS[field]
     value: Any = _read_include(Path(source_dir), include)
+    parent: Any = None
     for part in path:
         if part == "_connection":
             part = _CONNECTION_KEY
+        parent = value
         if isinstance(part, tuple):
             key, wanted = part
             value = next(item for item in value if item.get(key) == wanted)
         else:
             value = value[part]
-    # PyYAML reads some source exponents (e.g. 15e-6) as strings.
+    if value is None and path[-1] in _TILDE_MEANS:
+        value = parent[_TILDE_MEANS[path[-1]]]
     if isinstance(value, str):
-        value = float(value)
+        # YAML 1.1 reads a float written without a dot (15e-6) as text.
+        try:
+            value = float(value)
+        except ValueError:
+            raise ValueError(f"{field} must be a number, got {value!r}") from None
     check = _v.positive if field == "water_depth_m" else _v.finite
     return check(field, value) * factor
 
@@ -281,6 +314,10 @@ def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
         Draft202012Validator.check_schema(schema)
         if schema["properties"]["database"]["const"] != DATABASE:
             raise CatalogueValidationError("schema database does not match request")
+        if schema["properties"]["schema_version"].get("const") != SCHEMA_VERSION:
+            raise CatalogueValidationError(
+                f"catalogue schema version shall be {SCHEMA_VERSION}: version 1 held one "
+                "lining thickness and one friction pair, not one per line type")
         data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
                           object_pairs_hook=_unique_pairs)
         sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
@@ -316,6 +353,9 @@ def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         if row["pipe"]["inner_diameter_m"] >= row["pipe"]["outer_diameter_m"]:
             raise CatalogueValidationError("pipe inner diameter must be below outer diameter")
+        if any(2 * thickness >= row["pipe"]["inner_diameter_m"]
+               for thickness in row["lining"]["thickness_m"].values()):
+            raise CatalogueValidationError("lining shall leave a bore inside the pipe ID")
         table = row["flex_joint_stiffness"]
         angles, moments = table["angle_deg"], table["moment_n_m"]
         if (len(angles) != len(moments) or angles[0] != 0 or moments[0] != 0
@@ -335,32 +375,59 @@ def _ring(inner_d: float, thickness: float) -> float:
     return math.pi / 4 * ((inner_d + 2 * thickness) ** 2 - inner_d**2)
 
 
+_HOMOGENEOUS_KINDS = ("flex_joint", "straked", "bare")
+
+
 def homogeneous_line_properties(row: dict[str, Any], kind: str) -> dict[str, float]:
     """Mass, stiffness and diameters of a steel section with its layers.
 
-    ``kind`` is ``bare``, ``straked`` or ``flex_joint`` (the flex joint is
-    bare steel with the lining, as in the example). Coatings sit outside the
-    steel OD and the lining inside the steel ID, as for an OrcaFlex
+    ``kind`` is ``bare``, ``straked`` or ``flex_joint``. Each kind takes its
+    own lining thickness (``row["lining"]["thickness_m"][kind]``); in the A05
+    example the flex joint has no lining and no coating. Coatings sit outside
+    the steel OD and the lining inside the steel ID, as for an OrcaFlex
     homogeneous pipe line type; EA and EI are those of the steel alone.
+
+    Accepted domain: OD, ID, steel density, E, lining density and each
+    coating thickness and density are finite and positive real scalars
+    (Python or NumPy), lining thickness is finite and non-negative, ID is
+    below OD and the bore left by the lining is positive. Booleans, NaN,
+    None, timedelta, datetime, complex, masked and text values are refused.
+
+    Raises:
+        KeyError: a required field is missing.
+        TypeError: a value is not a real scalar.
+        ValueError: ``kind`` is unknown or a value is outside the domain.
     """
+    if not isinstance(kind, str) or kind not in _HOMOGENEOUS_KINDS:
+        raise ValueError(f"kind must be one of {_HOMOGENEOUS_KINDS}, got {kind!r}")
     pipe, lining = row["pipe"], row["lining"]
-    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
+    od = _v.positive("pipe outer_diameter_m", pipe["outer_diameter_m"])
+    id_ = _v.positive("pipe inner_diameter_m", pipe["inner_diameter_m"])
+    if id_ >= od:
+        raise ValueError("pipe inner diameter must be below outer diameter")
+    steel_density = _v.positive("pipe steel_density_kg_m3", pipe["steel_density_kg_m3"])
+    youngs = _v.positive("pipe youngs_modulus_pa", pipe["youngs_modulus_pa"])
+    lining_density = _v.positive("lining density_kg_m3", lining["density_kg_m3"])
+    lining_t = _v.non_negative(f"lining thickness_m {kind}", lining["thickness_m"][kind])
+    bore = id_ - 2 * lining_t
+    if bore <= 0:
+        raise ValueError(f"{kind} lining {lining_t} m leaves no bore in ID {id_} m")
     steel_area = math.pi / 4 * (od**2 - id_**2)
-    mass = pipe["steel_density_kg_m3"] * steel_area
-    bore = id_ - 2 * lining["thickness_m"]
-    mass += lining["density_kg_m3"] * _ring(bore, lining["thickness_m"])
+    mass = steel_density * steel_area + lining_density * _ring(bore, lining_t)
     layers = {"bare": [row["coating_bare"]], "straked": row["coating_straked"],
               "flex_joint": []}[kind]
     outer = od
     for layer in layers:
-        mass += layer["density_kg_m3"] * _ring(outer, layer["thickness_m"])
-        outer += 2 * layer["thickness_m"]
+        thickness = _v.positive(f"{kind} coating thickness_m", layer["thickness_m"])
+        density = _v.positive(f"{kind} coating density_kg_m3", layer["density_kg_m3"])
+        mass += density * _ring(outer, thickness)
+        outer += 2 * thickness
     return {
         "outer_diameter_m": outer,
         "inner_diameter_m": bore,
         "mass_per_length_kg_m": mass,
-        "axial_stiffness_n": pipe["youngs_modulus_pa"] * steel_area,
-        "bending_stiffness_nm2": pipe["youngs_modulus_pa"] * math.pi / 64 * (od**4 - id_**4),
+        "axial_stiffness_n": youngs * steel_area,
+        "bending_stiffness_nm2": youngs * math.pi / 64 * (od**4 - id_**4),
         "stress_od_m": od,
         "stress_id_m": id_,
     }
@@ -515,7 +582,8 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                                             else "parametric input, not site data"),
                             "current": "not included",
                         },
-                        "soil": dict(row["seabed"]),
+                        # The case's only friction copy; deep so that edits stay in it.
+                        "soil": deepcopy(row["seabed"]),
                         "load_case": {"type": "regular_wave", "wave": wave["name"],
                                       "contents": condition["name"]},
                         "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
@@ -529,7 +597,16 @@ FLEX_JOINT_TABLE_NAME = "Flexjoint Stiffness"  # A05 02_var_data.yml table name
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
-    """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
+    """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN).
+
+    Each line type takes its own seabed friction coefficients (A05: 0.5
+    lateral for all, 0.3 axial except the buoyed section, whose ``~`` means
+    0.5), read from ``case["soil"]["friction"][line type]``, the case's one
+    friction record. Friction coefficients shall be finite, non-negative real
+    scalars (``validate.non_negative``);
+    the kinematic viscosity shall be positive and the End A table entries
+    non-negative. Other values pass to ``ProjectInputSpec`` validation.
+    """
     geometry, materials, env = case["geometry"], case["materials"], case["environment"]
     hang_off, soil = geometry["hang_off"], case["soil"]
     end_a_table = geometry["end_a_bending_stiffness"]
@@ -549,8 +626,10 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "drag_diameter": props["drag_diameter_m"],
             "added_mass_coefficient": props["added_mass_coefficient"],
             "axial_added_mass_coefficient": props["axial_added_mass_coefficient"],
-            "seabed_lateral_friction": soil["lateral_friction"],
-            "seabed_axial_friction": soil["axial_friction"],
+            "seabed_lateral_friction": _v.non_negative(
+                f"{name} seabed_lateral_friction", soil["friction"][name]["lateral"]),
+            "seabed_axial_friction": _v.non_negative(
+                f"{name} seabed_axial_friction", soil["friction"][name]["axial"]),
             "stress_od": props["stress_od_m"],
             "stress_id": props["stress_id_m"],
         })
