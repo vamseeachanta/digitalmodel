@@ -3,10 +3,14 @@
 import json
 import os
 import stat
+from contextlib import nullcontext
+from io import BytesIO
+from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
 import pytest
+import xlsxwriter
 
 from digitalmodel.asset_integrity.common import DataFrame_To_xlsx as writers
 from digitalmodel.asset_integrity.common.data import ReadData, SaveData, Transform, TransformData
@@ -256,6 +260,83 @@ def test_stream_staging_does_not_bypass_workbook_extension(tmp_path, engine):
             pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="UT")
         )
     assert path.read_bytes() == b"original survey"
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("memory", [False, True], ids=["file", "bytesio"])
+def test_populated_stream_is_untouched(tmp_path, api, engine, memory):
+    path = tmp_path / "survey.xlsx"
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        pd.DataFrame({"kN": [10]}).to_excel(writer, sheet_name="UT")
+        pd.DataFrame({"kN": [70]}).to_excel(writer, sheet_name="Control")
+    before = path.read_bytes()
+    with BytesIO(before) if memory else path.open("r+b") as stream:
+        with pytest.raises(ValueError, match="FileName"):
+            getattr(api, "DataFrame_To_xlsx_" + engine)(
+                pd.DataFrame({"kN": [20]}), dict(FileName=stream, SheetName="ut")
+            )
+        assert stream.tell() == 0
+        assert stream.read() == before
+
+
+@pytest.mark.parametrize(
+    "data",
+    [True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+     np.datetime64("2026-01-01"), 1j, "survey.xlsx", np.int32(1)],
+)
+def test_writer_requires_destination_mapping(data):
+    with pytest.raises(ValueError, match="data"):
+        writers.DataFrame_To_xlsx_openpyxl(pd.Series([np.int32(7)]), data)
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("memory", [False, True], ids=["file", "bytesio"])
+def test_empty_stream_keeps_partial_readings(tmp_path, engine, memory):
+    frame = pd.DataFrame({
+        "kN": pd.Series([np.int32(7), pd.NA, np.int32(9)], dtype="Int32"),
+        "missing": [np.nan] * 3,
+    })
+    with BytesIO() if memory else (tmp_path / "survey.xlsx").open("w+b") as stream:
+        getattr(writers, "DataFrame_To_xlsx_" + engine)(
+            frame, dict(FileName=stream, SheetName="UT")
+        )
+        back = pd.read_excel(stream, sheet_name="UT", index_col=0)
+        pd.testing.assert_frame_equal(back, frame, check_dtype=False)
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_macro_workbook_is_untouched(tmp_path, api, engine):
+    path = tmp_path / "survey.xlsm"
+    payload = b"synthetic project"
+    with xlsxwriter.Workbook(path) as workbook:
+        workbook.add_vba_project(BytesIO(payload), is_stream=True)
+        workbook.add_worksheet("UT").write("A1", 10)
+        workbook.add_worksheet("Control").write("A1", 70)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="extension"):
+        getattr(api, "DataFrame_To_xlsx_" + engine)(
+            pd.DataFrame({"kN": [20]}), dict(FileName=path, SheetName="ut")
+        )
+    assert path.read_bytes() == before
+    with ZipFile(path) as archive:
+        assert archive.read("xl/vbaProject.bin") == payload
+        assert b"application/vnd.ms-excel.sheet.macroEnabled.main+xml" in archive.read(
+            "[Content_Types].xml"
+        )
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("handle", [False, True], ids=["path", "file"])
+def test_no_new_macro_workbook(tmp_path, engine, handle):
+    path = tmp_path / "survey.XLSM"
+    with path.open("w+b") if handle else nullcontext(path) as target:
+        with pytest.raises(ValueError, match="extension"):
+            getattr(writers, "DataFrame_To_xlsx_" + engine)(
+                pd.DataFrame({"kN": [20]}), dict(FileName=target, SheetName="UT")
+            )
+    assert path.read_bytes() == b"" if handle else not path.exists()
 
 
 @pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])

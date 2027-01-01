@@ -4,7 +4,9 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Mapping
 from contextlib import contextmanager
+from io import BufferedIOBase, RawIOBase
 
 import pandas as pd
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
@@ -45,37 +47,51 @@ def _single_sheet(df, data):
     """Check the table and title before any workbook is opened.
 
     ``df`` must be a DataFrame or Series holding at least one non-missing
-    cell; an empty or fully missing table would replace a populated survey
-    sheet with no readings.
+    cell. The ``data`` mapping supplies FileName and a valid SheetName.
     """
     if not isinstance(df, (pd.DataFrame, pd.Series)):
         raise ValueError("df must contain a table")
     if df.size == 0 or bool(df.isna().to_numpy().all()):
         raise ValueError("df must contain at least one reading")
+    if not isinstance(data, Mapping):
+        raise ValueError("data must map FileName and SheetName")
     return _sheet_title(data.get('SheetName'))
 
 
 @contextmanager
 def _write_replacing(path, engine):
-    """Yield a binary stream and whether it holds an existing workbook.
+    """Stage a local .xlsx for openpyxl or xlsxwriter, or yield an empty stream.
 
-    Accept a local .xlsx path (.xlsm also for openpyxl) or a writable
-    binary stream. Only local files get atomic replacement. Caller-owned
-    streams are written directly and left open.
+    Caller-owned binary streams must be writable, seekable and at offset
+    zero. They stay open and are written directly. Only paths get atomic
+    replacement. Neither engine writes macro-enabled workbooks here.
     """
     if not isinstance(engine, str) or engine not in ("openpyxl", "xlsxwriter"):
         raise ValueError("engine must be openpyxl or xlsxwriter")
-    if not isinstance(path, (str, os.PathLike)):
-        if not callable(getattr(path, "write", None)):
-            raise ValueError("FileName must be a path or writable binary stream")
+    is_stream = isinstance(path, (BufferedIOBase, RawIOBase))
+    if not is_stream and not isinstance(path, (str, os.PathLike)):
+        raise ValueError("FileName must be a local .xlsx path or empty binary stream")
+    # pandas cannot check the extension when it receives an open handle.
+    filename = getattr(path, "name", None) if is_stream else os.fspath(path)
+    if filename is not None:
+        if not isinstance(filename, str) or not filename.lower().endswith(".xlsx"):
+            raise ValueError("FileName must have the .xlsx extension")
+        filename = os.path.realpath(filename)
+        if not filename.lower().endswith(".xlsx"):
+            raise ValueError("FileName target must have the .xlsx extension")
+    if is_stream:
+        if path.closed or not path.writable() or not path.seekable():
+            raise ValueError("FileName stream must be writable and seekable")
+        # A populated ZIP can start at offset zero. Check its full size
+        # and restore the cursor before rejecting it.
+        in_range("FileName stream position", path.tell(), 0, 0)
+        size = path.seek(0, os.SEEK_END)
+        path.seek(0)
+        in_range("FileName stream size (empty stream required)", size, 0, 0)
         yield path, False
         return
-    path = os.path.realpath(path)
+    path = filename
     folder, base = os.path.split(path)
-    # Passing a stream to pandas bypasses its filename extension check.
-    extensions = (".xlsx", ".xlsm") if engine == "openpyxl" else (".xlsx",)
-    if not base.lower().endswith(extensions):
-        raise ValueError(f"FileName has an invalid extension for {engine}")
     existing = os.path.exists(path)
     if existing and not os.access(path, os.W_OK):
         raise PermissionError("FileName is not writable")
@@ -109,8 +125,9 @@ def DataFrame_To_xlsx_xlsxwriter(df, data):
     """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``.
 
     Accept a DataFrame or Series with at least one non-missing cell and
-    a valid worksheet title. Write to a local .xlsx path or binary stream.
-    An existing file is replaced only after the new workbook is complete.
+    a valid worksheet title. FileName must be a local .xlsx path or an
+    empty, writable, seekable binary stream at offset zero. Named streams
+    also require .xlsx. A successful save replaces the entire local file.
     """
     name = _single_sheet(df, data)
 
@@ -126,9 +143,10 @@ def DataFrame_To_xlsx_openpyxl(df, data):
     """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
     Accept a DataFrame or Series with at least one non-missing cell and
-    a valid worksheet title. Write to a local .xlsx or .xlsm path or a
-    binary stream. Existing files keep other sheets and are replaced only
-    after a successful save.
+    a valid worksheet title. FileName must be a local .xlsx path or an
+    empty, writable, seekable binary stream at offset zero. Named streams
+    also require .xlsx. Existing files keep their other sheets and are
+    replaced only after a successful save.
     """
     name = _single_sheet(df, data)
 
