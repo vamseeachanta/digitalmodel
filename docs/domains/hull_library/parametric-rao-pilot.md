@@ -102,10 +102,11 @@ Open-source reproduction and head-sea heave panel sensitivity only
 
 The lookup's **Basis and limits** section also records the unresolved limitations.
 Box sway-roll reciprocity remains unresolved; box beam-sea roll is not mesh-qualified.
-Retained box values at 1.32 rad/s repeat to about 1.3 %; two records with identical
-mesh digests differ by 0.46 % there. The cause is not established. The convergence
-bound does not discriminate at 1.32 rad/s: the recorded finest-pair change is
-8.9e-5 m/m, or 1.3 % of the amplitude. Hydrostatic stiffness uses face-centre
+In revision 3 the two 1,460-panel head-sea heave records with identical mesh
+digests differ by 0.279 % of the `box_00` amplitude at 1.32 rad/s. The cause is not established.
+The 0.02 m/m convergence bound does not discriminate at 1.32 rad/s.
+The change from 1,460 to 3,285 panels is 9.70691e-05 m/m, or 1.436 % of the
+finest amplitude. Hydrostatic stiffness uses face-centre
 quadrature whereas ship inertia uses exact polyhedral integrals.
 
 Only the two listed headings and discrete frequencies are covered. Graph segments
