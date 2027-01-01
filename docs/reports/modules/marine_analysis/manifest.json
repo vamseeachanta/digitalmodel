@@ -1,17 +1,29 @@
 {
   "artifacts": {
     "README.md": "7e39100d3388e785c858fa065dc517efccb641d93531421b50184218a2b7199e",
-    "changes.json": "d5bb3f50a6ea20bbf6c06f366c06c5b1969338cc77b727a7fc5c9da024001505",
-    "index.html": "a3834083885e520f8bb9f5b018772531ab7f26afddabfcb8eafe554cf877211a",
+    "changes.json": "52ad0f9efa1ce3335e974d45ab933c8bb44193460decd666763c0bcf2205f7b9",
+    "index.html": "805be979a315369ceeb81f11d74bdb24feffa1d38bda93242d075ec0ef555ab0",
     "results.json": "f01c475c8a35045985f3d6bae26a0d27504315ccc7732a2ec5385dcdda541a17"
   },
-  "config_sha256": "e842a5211d905ee3ed8ada58ff53c6aa0994f1eb71e86f44c1280f2fdf6b5e26",
+  "changed_since_review": [
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py"
+  ],
+  "config_sha256": "8779bef9e81f5b04136f331de39b21ee4321412ba6dbe80f587544d39b7c9c3a",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
-  "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
+  "generator_sha256": "7d9c649f81f7776d71de758ad744bf1946b9d8a097d99b0e39d7a3420b9fba26",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "806cba9207da308e13d8565a3983916ec88dac75",
+  "reviewed_source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
+  "reviewed_sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reusable/report_functions/marine_analysis.py": "eb6535c4d383d30a1d0532b00ce78fc997ac10ae6609add4b37164ebb1e8e1a2",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py": "19ef0d31e10ea015f1adef7df534458167931a142000e14fb4ad7a4c407c3bcf",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py": "43fadb2163d779bfaa5f05e70e6f8ff17e60639fe261fa48332e1cbd3ca98650",
+    "tests/reporting/test_marine_analysis_module_report.py": "780530c219b70560045eebfc8d61a52a73002288b9318c4b114b62488a461843"
+  },
   "schema_version": 1,
   "slug": "marine_analysis",
   "sources": {

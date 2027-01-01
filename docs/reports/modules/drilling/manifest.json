@@ -8,7 +8,7 @@
   "config_sha256": "df767439111727990a5f01cd2300151f7d4fdeaabf44d9d68c0762f8c433cdb9",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
-  "generator_sha256": "9c3bd6681a2cf492b3cccd9ca958a6b78702f03651e26fff2481d0074954ee17",
+  "generator_sha256": "7d9c649f81f7776d71de758ad744bf1946b9d8a097d99b0e39d7a3420b9fba26",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "1e57b0f6aab6f29327eb2010dace39a9beb3e50c",

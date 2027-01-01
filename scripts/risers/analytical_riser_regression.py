@@ -16,7 +16,6 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
 import sys
 from types import ModuleType
 from typing import Any, NotRequired, TypedDict
@@ -350,18 +349,12 @@ def validate_closed(document: dict[str, Any]) -> list[dict[str, Any]]:
     return cases
 
 
-def source_revision(root: Path) -> str:
-    """Read the last analytical-source commit without inherited Git bindings.
-
-    Commits affecting only the adapter, tests or reports do not change this
-    identity. Source digests remain authoritative for the replayed bytes.
-    """
-    environment = {key: value for key, value in os.environ.items()
-                   if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"}}
-    paths = [pin["path"] for pin in PINS.values()]
-    result = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%H", "--", *paths],
-                            capture_output=True, text=True, encoding="utf-8", check=True, env=environment)
-    return result.stdout.strip()
+# The baseline survives squash merges. PINS bind the replayed inputs.
+REVIEWED_REVISION = "fcba79c8563fac883084e2cec94f98845159c08c"
+REVIEWED_DIGESTS = {
+    PINS["SCR_INTERFACE"]["path"]: "f4621f423097a621e73c449384492c97967b9282601d45271897b6d96d1d7e9a",
+    PINS["SLWR_INTERFACE"]["path"]: "e94a62720173c6fe406cebaaf2391ce2e1945cbfa6ee7d41c23e1fa300f7ae7f",
+}
 
 
 def run(root: Path) -> dict[str, Any]:
@@ -392,15 +385,19 @@ def run(root: Path) -> dict[str, Any]:
         comparisons.append({"id": case["case"], "form": case["governing_form"],
                             "status": aggregate(checks), "checks": checks,
                             "inputs": case, "readback": result})
-    return assemble(root, blobs, assumed, comparisons)
+    return assemble(blobs, assumed, comparisons)
 
 
-def assemble(root: Path, blobs: dict[str, bytes], assumed: list[dict[str, Any]],
+def assemble(blobs: dict[str, bytes], assumed: list[dict[str, Any]],
              comparisons: list[dict[str, Any]]) -> dict[str, Any]:
-    """Bind completed results and counts without claiming native qualification."""
+    """Bind verified input bytes and completed case and comparison records."""
+    current = {pin["path"]: hashlib.sha256(blobs[key]).hexdigest() for key, pin in PINS.items()}
+    reviewed = current | REVIEWED_DIGESTS
     return {
         "schema_version": 1, "status": aggregate({row["id"]: row for row in assumed + comparisons}),
-        "readiness": "ASSUMED_ANALYTICAL_ONLY", "source_revision": source_revision(root),
+        "readiness": "ASSUMED_ANALYTICAL_ONLY", "source_revision": REVIEWED_REVISION,
+        "reviewed_sources": reviewed,
+        "changed_since_review": sorted(p for p in current if current[p] != reviewed[p]),
         "utility_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "counts": {"assumed_attempted": len(assumed), "assumed_completed": len(assumed),
                    "assumed_passed": sum(row["status"] == "PASS" for row in assumed),
@@ -412,10 +409,10 @@ def assemble(root: Path, blobs: dict[str, bytes], assumed: list[dict[str, Any]],
                               "change": "Initial source-bound analytical replay to separate regression evidence from native qualification."},
                              {"revision": 1, "date": "2026-10-25",
                               "change": "Check every local arc, requested sag/hog elevation and interface continuity to reject compensating errors and stale geometry; use maintainer terminology."}],
-        "sources": {key: {"path": pin["path"], "sha256": hashlib.sha256(blobs[key]).hexdigest(),
+        "sources": {key: {"path": pin["path"], "sha256": current[pin["path"]],
                           "bytes": len(blobs[key]), "freshness": "Pinned bytes verified at replay; upstream freshness unverified"}
                     for key, pin in PINS.items()},
-        "method": "SCR angle geometry and complementary-angle forces; five-segment SLWR; independent RK4 shooting against stored closed forms, C1 inextensible and C2 elastic. N internally, m and degrees; kN comparison boundary. Source revision identifies the last commit affecting pinned analytical sources; digests identify the replayed bytes.",
+        "method": "SCR angle geometry and complementary-angle forces; five-segment SLWR; independent RK4 shooting against stored closed forms, C1 inextensible and C2 elastic. N internally, m and degrees; kN comparison boundary. Source revision identifies the reviewed baseline. Source identities give the exact bytes replayed, including the files changed since review.",
         "limits": ["Assumed source cases; no measured or qualified installation result.",
                    "Four distinct assumed cases and two separate integration comparisons; no native solver was executed.",
                    "Segment arcs, signed depth, requested sag/hog elevations, interface continuity and global force are recomputed without solver pass flags or prepared geometry.",
@@ -432,7 +429,7 @@ def assemble(root: Path, blobs: dict[str, bytes], assumed: list[dict[str, Any]],
 def metadata(report: dict[str, Any]) -> dict[str, Any]:
     """Whitelist public evidence and omit all input/result/residual payloads."""
     keys = ("schema_version", "status", "readiness", "source_revision", "utility_sha256",
-            "counts", "criteria", "blockers", "revision_history", "sources", "method", "limits")
+            "reviewed_sources", "changed_since_review", "counts", "criteria", "blockers", "revision_history", "sources", "method", "limits")
     public = {key: report[key] for key in keys}
     for group in ("assumed", "comparisons"):
         public[group] = [{key: row[key] for key in ("id", "status", "family" if group == "assumed" else "form")}
@@ -448,7 +445,9 @@ def render_html(public: dict[str, Any]) -> str:
     sections = []
     for title, key in (("Revision history", "revision_history"), ("Criteria", "criteria"),
                        ("Analytical outcomes", "assumed"), ("Integration comparisons", "comparisons"),
-                       ("Qualification gaps and next inputs", "blockers"), ("Source identities", "sources"),
+                       ("Qualification gaps and next inputs", "blockers"),
+                       ("Reviewed baseline", "source_revision"), ("Changed since review", "changed_since_review"),
+                       ("Source identities", "sources"),
                        ("Known limits", "limits")):
         sections.append(f"<h2>{title}</h2><pre>{escaped(json.dumps(public[key], indent=2))}</pre>")
     return ("<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\">"

@@ -12,7 +12,6 @@ import re
 import shlex
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -375,30 +374,24 @@ def test_committed_metadata_matches_generator(replay):
     public = regression.metadata(replay)
     rebuild = "Rebuild: uv run --no-project python scripts/risers/analytical_riser_regression.py --root . --metadata-only --out-dir docs/audits"
     saved = json.loads((ROOT / "docs/audits/analytical-riser-regression.json").read_text(encoding="utf-8"))
-    # The recorded commit is informative: a squash merge gives the last source change
-    # a new id. The pinned digests, checked by the replay, identify the source bytes.
-    revision = saved["source_revision"]
-    assert re.fullmatch("[0-9a-f]{40}", revision)
-    public["source_revision"] = revision
+    assert re.fullmatch("[0-9a-f]{40}", saved["source_revision"])
     assert saved == public, rebuild
     assert (ROOT / "docs/audits/analytical-riser-regression.html").read_text(encoding="utf-8") == regression.render_html(public), rebuild
 
 
-def test_source_history_identity_survives_deliverable_commit(monkeypatch, tmp_path):
-    calls = []
-    head, source_commit = "a" * 40, "c" * 40
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
-        monkeypatch.setenv(key, str(tmp_path / key.lower()))
-
-    def git_read(command, **options):
-        calls.append(command)
-        assert not {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"} & set(options["env"])
-        return SimpleNamespace(stdout=(source_commit if "log" in command else head) + "\n")
-
-    monkeypatch.setattr(regression.subprocess, "run", git_read)
-    before = regression.source_revision(ROOT)
-    head = "b" * 40
-    after = regression.source_revision(ROOT)
-    assert before == after == source_commit
-    assert all(pin["path"] in calls[0] for pin in regression.PINS.values())
-    assert "scripts/risers/analytical_riser_regression.py" not in calls[0]
+def test_source_history_identity_survives_deliverable_commit(replay, monkeypatch):
+    # Replay must reproduce the reviewed baseline even outside a Git checkout.
+    monkeypatch.setenv("GIT_DIR", "missing")
+    public = regression.metadata(replay)
+    assert public["source_revision"] == "fcba79c8563fac883084e2cec94f98845159c08c"
+    sources = {row["path"]: row["sha256"] for row in public["sources"].values()}
+    reviewed = public["reviewed_sources"]
+    assert sources.keys() == reviewed.keys()
+    assert sorted(p for p in sources if sources[p] != reviewed[p]) == public["changed_since_review"] == [
+        regression.PINS[key]["path"] for key in ("SLWR_INTERFACE", "SCR_INTERFACE")
+    ]
+    page = regression.render_html(public)
+    assert public["source_revision"] in page
+    assert "Changed since review" in page
+    assert "last commit affecting" not in page
+    assert regression.metadata(regression.run(ROOT)) == public
