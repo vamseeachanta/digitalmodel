@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import (
     TYPE_CHECKING,
     Dict,
@@ -47,12 +47,15 @@ from typing import (
     Tuple,
 )
 
+import numpy as np
+
 from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
     _storage_roundoff,
     _triangle_area,
     check_surface,
+    enclosed_volume,
     orient_consistently,
     write_stl,
 )
@@ -131,10 +134,17 @@ def prepare_appendage(
     Supply a nonblank single file stem without a colon as the region name,
     a signed x or y axis and a boolean ``force`` flag.
 
+    Each closed edge-connected component must enclose measurable volume at
+    float32 render-mesh precision. Closed components within one appendage
+    require non-overlapping box interiors. This can exclude separate shapes
+    with overlapping bounds until cavity containment is supported.
+
     ``force`` mirrors the hull gate: an appendage that is not closed is
     refused, because snappyHexMesh's inside/outside test on an open surface
     silently keeps the interior.
     """
+    from scipy.cluster.hierarchy import DisjointSet
+
     # Imported here, not at module scope: ``hull_ingest`` imports this module,
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
@@ -182,7 +192,16 @@ def prepare_appendage(
             f"every triangle of appendage {name!r} was degenerate after welding"
         )
 
+    if len({tuple(sorted(tri)) for tri in tris}) != len(tris):
+        raise ValueError(f"appendage {name!r} has duplicate faces")
+    # Only welding may identify distinct vertices. If the surface check's
+    # decimal keys merge even one pair, its closure and winding would refer
+    # to a different mesh from the one used for volume and export.
     check = check_surface(tris)
+    if check.vertex_count != len({p for tri in tris for p in tri}):
+        raise hull_ingest.NotWatertightError(
+            f"appendage {name!r} has an unresolved seam after welding"
+        )
     if not check.closed and not force:
         raise hull_ingest.NotWatertightError(
             f"appendage {name!r} is not closed: {check.open_edge_count} open "
@@ -196,10 +215,61 @@ def prepare_appendage(
             "Options: raise weld_tolerance= if the gaps are numerical; repair "
             "the body in CAD; or drop the layer from the ingest."
         )
-    if check.closed:
-        tris = orient_consistently(
-            tris, require_volume=True, weld_displacements=movements
+
+    # Layers may contribute separate solids, even with opposite windings.
+    # Sharing a vertex alone does not join two shells.
+    components = DisjointSet(range(len(tris)))
+    first_face = {}
+    for i, (a, b, c) in enumerate(tris):
+        for u, v in ((a, b), (b, c), (c, a)):
+            edge = (u, v) if u < v else (v, u)
+            components.merge(i, first_face.setdefault(edge, i))
+
+    closed_bounds = []
+    precision = np.finfo(np.float32)
+    relative_step = float(precision.eps)
+    minimum_step = float(precision.smallest_subnormal) * scale_to_m
+    for indices in components.subsets():
+        order = sorted(indices)
+        shell = [tris[i] for i in order]
+        if not check.closed and not check_surface(shell).closed:
+            continue  # force permits this open component only
+        lo, hi = _bounds(shell)
+        # Orienting a cavity outward would add its volume. Only give shells
+        # independent windings when their boxes establish separation.
+        if any(
+            all(a < d and c < b for a, b, c, d in zip(lo, hi, low, high))
+            for low, high in closed_bounds
+        ):
+            raise ValueError(
+                f"appendage {name!r} has overlapping component bounds "
+                "and may contain nested shells"
+            )
+        closed_bounds.append((lo, hi))
+        # Check this shell against source rounding, arithmetic roundoff and
+        # its own welding movement.
+        shell = orient_consistently(
+            shell, require_volume=True,
+            weld_displacements=[movements[i] for i in order],
         )
+        volume = enclosed_volume(shell, hi[2])
+        # Rhino stores float32 even when the reader returns Python floats.
+        # Bound one source step per axis in metres before translation, sweep
+        # the box faces by those steps, then allow for the float64 flux sum.
+        dx, dy, dz = (b - a for a, b in zip(lo, hi))
+        ux, uy, uz = (
+            max(relative_step * max(abs(a), abs(b)), minimum_step)
+            for a, b in zip(lo, hi)
+        )
+        coordinate_error = ux * dy * dz + uy * dx * dz + uz * dx * dy
+        roundoff = coordinate_error + len(shell) * math.ulp(dx * dy * dz)
+        if not math.isfinite(volume) or volume <= roundoff:
+            raise ValueError(
+                f"each component of appendage {name!r} must enclose "
+                "positive volume above roundoff"
+            )
+        for i, face in zip(order, shell):
+            tris[i] = face
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri
@@ -211,16 +281,54 @@ def prepare_appendage(
     )
 
 
+def _check_destinations(out: Path, filenames: Sequence[str]) -> None:
+    """Require simple, distinct output names and file identities before writing."""
+    seen_names = set()
+    seen_paths = set()
+    seen_files = set()
+    for filename in filenames:
+        path = PureWindowsPath(filename)
+        if (path.name != filename or path.is_reserved() or ":" in filename
+                or filename in {"", ".", "..", ".stl"} or "\0" in filename):
+            raise ValueError("each STL must have a simple filename")
+        destination = out / filename
+        # A symlink can point at a hull that has not been written yet.
+        resolved = str(destination.resolve()).casefold()
+        if filename.casefold() in seen_names or resolved in seen_paths:
+            raise ValueError(f"{filename!r} collides with another region output")
+        seen_names.add(filename.casefold())
+        seen_paths.add(resolved)
+        try:
+            info = destination.stat()
+        except FileNotFoundError:
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen_files:
+            raise ValueError(f"{filename!r} collides with another region output")
+        seen_files.add(identity)
+
+
 def write_region_stls(
     regions: Sequence[PreparedRegion], out_dir: Path | str
 ) -> Tuple[PreparedRegion, ...]:
     """Emit one STL per region and return the regions with their file names.
 
-    The hull region is NOT written here; ``ingest_triangles`` already wrote it
-    under the caller's chosen ``stl_name`` and re-writing it would give two
-    files a chance to differ.
+    Accept prepared regions with finite XYZ triangles and distinct simple
+    output names in one directory. Skip the hull because ``ingest_triangles``
+    already wrote it under the caller's chosen ``stl_name``.
     """
     out = Path(out_dir)
+    _check_destinations(out, [
+        r.stl_file if r.role == HULL else f"{r.name}.stl" for r in regions
+    ])
+    for region in regions:
+        if not isinstance(region.name, str) or not region.name.strip():
+            raise ValueError("region name must be nonempty text")
+        vertices = validate.finite_values(
+            "region vertices", [p for tri in region.triangles for p in tri]
+        )
+        if vertices.shape[1:] != (3,) or any(len(tri) != 3 for tri in region.triangles):
+            raise ValueError("each region requires triangles with three XYZ vertices")
     out.mkdir(parents=True, exist_ok=True)
     placed: List[PreparedRegion] = []
     for region in regions:

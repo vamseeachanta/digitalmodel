@@ -1,0 +1,1 @@
+- Damaged roll (#9478) uses the integrated peak from rest for forced GZ cases and warns when a larger response may coexist. GM-only estimates include mean heel and higher harmonics. The screen requests GZ if it cannot establish a return through upright within the governing angle.
