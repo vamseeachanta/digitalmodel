@@ -667,6 +667,11 @@ def test_report_records_revision_w():
 PV10 = 1.1**-2.5 + 1.1**-3.5  # mid-year factors of indices 2 and 3 at 10 %
 
 
+def npv_mid_year_10pct(flows):
+    """Mid-year NPV at 10 %, year 1 at index 0, written out independently of the module."""
+    return sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(flows))
+
+
 def assert_campus_paths_oracle(cx):
     """H28: delay and later-generation paths of cash_flows and the sensitivity rows by hand (revision X)."""
     # Later generation: second IT buy of 50 in index 3, revenue 4 x 0.75 x 10 = 30 in indices 4 and 5.
@@ -696,7 +701,7 @@ def assert_campus_paths_oracle(cx):
     assert b["tax_mm"] == pytest.approx([-17.6, -9.4, -0.9, 4.024], abs=1e-12)
     assert b["net_mm"] == pytest.approx([-82.4, -40.6, 0.9, 26.596], abs=1e-12)
     # Sensitivity rows on the H27 block, NPV at 10 %.
-    base = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate([-82.4, -40.6, 25.396, 26.596]))
+    base = npv_mid_year_10pct([-82.4, -40.6, 25.396, 26.596])
     assert cx["base_npv_10pct_mm"] == pytest.approx(base, abs=1e-9)
     s = cx["sensitivity"]
     assert set(s) == set(cx["sensitivity_order"])
@@ -709,7 +714,7 @@ def assert_campus_paths_oracle(cx):
     assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base - 6.4 * PV10, base + 6.4 * PV10], abs=1e-9)
     # Capital x 1.2 or 0.8: capex 20 and 10 more in indices 0 and 1, deductions 20 % of 88, 47, 4.5, 10.5 more.
     delta = [-20 + 0.2 * 17.6, -10 + 0.2 * 9.4, 0.2 * 0.9, 0.2 * 2.1]
-    dpv = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(delta))
+    dpv = npv_mid_year_10pct(delta)
     rows = s["All capital, 20 % higher or lower"]
     assert [r["changed"] for r in rows] == [
         {"facility_rate_mm_per_mw": pytest.approx(10 * f), "it_rate_mm_per_mw": pytest.approx(5 * f)} for f in (1.2, 0.8)]
@@ -721,13 +726,12 @@ def assert_campus_paths_oracle(cx):
     (row,) = s["Later contracts, 20 % lower"]
     assert row["changed"] == {"later_revenue_factor": pytest.approx(0.8)}
     assert row["npv_10pct_mm"] == pytest.approx(base, abs=1e-12)
-    npv_of = lambda flows: sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(flows))  # noqa: E731
     (row,) = s["Power one year late"]
     assert row["changed"] == {"delay_years": 1}
-    assert row["npv_10pct_mm"] == pytest.approx(npv_of([-82.4, 0.6, -40.6, 25.396, 25.996]), abs=1e-9)
+    assert row["npv_10pct_mm"] == pytest.approx(npv_mid_year_10pct([-82.4, 0.6, -40.6, 25.396, 25.996]), abs=1e-9)
     (row,) = s["Power one year late, IT already bought"]
     assert row["changed"] == {"delay_years": 1, "delay_it_already_bought": True}
-    assert row["npv_10pct_mm"] == pytest.approx(npv_of([-82.4, -40.6, 0.9, 26.596]), abs=1e-9)
+    assert row["npv_10pct_mm"] == pytest.approx(npv_mid_year_10pct([-82.4, -40.6, 0.9, 26.596]), abs=1e-9)
     # F28: a valid one-year IT life makes the IT-already-bought row invalid, and sensitivity refuses.
     assert cx["f28_one_year_life"] == "ValueError: the delay must be shorter than the IT life"
 
