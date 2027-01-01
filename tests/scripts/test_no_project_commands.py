@@ -114,7 +114,8 @@ def _shell_commands(text: str) -> list[str]:
     Make expands references before the shell runs. Keep each name as one word
     without executing Make. Refuse more complex expressions in candidate lines.
     """
-    joined = re.sub(r"\\\n\s*", " ", text)
+    # A shell continuation contributes no space, even inside a --with value.
+    joined = re.sub(r"\\\n", "", text)
     separated = SHELL_BOUNDARY.sub(lambda match: match["literal"] or "\n", joined)
     commands = []
     for line in separated.splitlines():
@@ -426,6 +427,18 @@ def test_docstring_parser_joins_continued_lines(tmp_path):
     source.write_text('"""\n    uv run --no-project \\\n        --with x==1 \\\n        python a.py\n"""\n',
                       encoding="utf-8")
     assert _docstring_commands(source) == ["uv run --no-project --with x==1 python a.py"]
+
+
+def test_continued_requirement_list_keeps_both_pins(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "uv run --no-project --with . --with wkhtmltopdf==0.2,\\\n"
+        "wkhtmltopdf==0.1 python -m pytest\n",
+        encoding="utf-8",
+    )
+    command, = [cmd for cmd in _file_commands(readme) if _selected(cmd)]
+    assert not _pins_locked_wkhtmltopdf(command, "0.2")
+    assert _wkhtmltopdf_pins(command) == ["wkhtmltopdf==0.2", "wkhtmltopdf==0.1"]
 
 
 # Review round 2 of #9702, point 1: uv keeps a comma that comes before a version operator
