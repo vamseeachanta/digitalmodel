@@ -27,6 +27,15 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
+}, {
+    "revision": "C", "date": "2026-12-30",
+    "change": (
+        "Finding F3 now states the module's regime bounds (subcritical below 2 × 10⁵, supercritical above "
+        "3.5 × 10⁶): the worked example at Re = 5 × 10⁵ lies between them, not in the module's supercritical "
+        "range. It cites Pasam et al. (2023) for the smooth-cylinder transition near 4 × 10⁵ and marks the "
+        "regime as assumed. The checks now cover every published Reynolds number, Strouhal number and velocity. "
+        "No computed value changed."
+    ),
 }]
 MANIFEST_HEADER = {
     "schema_version": 1,
@@ -209,7 +218,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, fixed.</b> <code>analyze_with_profile</code> had no surface-condition input, so <code>analyze_member</code> always took the smooth Strouhal number: a rough member gave St 0.20 instead of 0.21 along a profile. A <code>surface_condition</code> argument, default smooth, is now passed through [S, T].</li>
 <li><b>F2, fixed.</b> <code>shedding_frequency</code> accepted True as a diameter, velocity or Strouhal number and returned a frequency. Booleans now raise ValueError, as <code>strouhal_from_reynolds</code> already does for Re (#6233) [S, T].</li>
-<li><b>F3, open.</b> The Strouhal number is constant for every Re ≥ 1000. The module's own comment notes that St varies in the supercritical range; the critical transition is not represented. The worked example at Re = 5 × 10⁵ lies in that range, so its St is the module table value and its agreement with measured data is not established.</li>
+<li><b>F3, open.</b> The Strouhal number is constant for every Re ≥ 1000. The module's comment names subcritical flow as Re &lt; 2 × 10⁵ and supercritical flow as Re &gt; 3.5 × 10⁶, where St can vary; it names no regime between those bounds, and no regime change is represented. The worked example, Re = 1.0 × 0.5 / 1.0e-6 = 5 × 10⁵, lies between the two bounds, not in the module's supercritical range. Pasam et al. (2023) place the smooth-cylinder supercritical regime at Re ≳ 4 × 10⁵ and state that the transition Reynolds numbers depend on the turbulence intensity of the incoming flow and on surface roughness; roughness lowers the critical Reynolds number [P]. The regime at Re = 5 × 10⁵ is therefore assumed, not established: on that classification a smooth cylinder in low-turbulence flow lies just above the transition, and roughness or turbulence moves the transition. The example uses the module table value St = 0.20 for every regime; its agreement with measured data is not established.</li>
 <li><b>F4, open.</b> The Strouhal table (0.20, 0.21, 0.17, 0.16) and the default kinematic viscosity 1.19 × 10⁻⁶ m²/s carry no cited source in the module [S]. Callers should supply cited values.</li>
 <li><b>F5, open.</b> <code>dominant_shedding_frequency</code> is the maximum along the length, which is the frequency at the fastest point, not a mode-weighted or power-in frequency [S].</li>
 <li><b>F6, recorded.</b> In <code>analyze_with_profile</code> the depth is the distance along the member from a top at the surface; an inclined member or a top below the surface is not represented. The docstring now says so [S].</li>
@@ -223,6 +232,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The two test files named in section 6.</li>
+<li>[P] A. Pasam, D. Tudball Smith, J. D. Holmes, D. Burton and M. C. Thompson, "The influence of surface roughness on postcritical flow over circular cylinders revisited", <i>Journal of Fluid Mechanics</i> 975, A36 (2023), <a href="https://doi.org/10.1017/jfm.2023.846">doi:10.1017/jfm.2023.846</a>; regime bounds from its introduction.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>

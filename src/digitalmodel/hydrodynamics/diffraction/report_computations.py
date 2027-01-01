@@ -41,8 +41,8 @@ def compute_stability(
 ) -> Dict[str, Optional[float]]:
     """Compute stability parameters from hydrostatic data.
 
-    GM_T = C(4,4) / (rho * g * V)  for roll
-    GM_L = C(5,5) / (rho * g * V)  for pitch
+    GM_i = (Cii - C3i² / C33) / (rho * g * V) for roll and pitch.
+    Eliminate heave at constant displacement (OrcaWave, Hydrostatics).
     BM_T = I_xx / V
     BM_L = I_yy / V
     KB   = z_B (from CoB z-coordinate)
@@ -70,9 +70,16 @@ def compute_stability(
         return result
 
     rho_g_v = rho * g * V
-    c44, c55 = float(C[3][3]), float(C[4][4])
-    result["gm_transverse"] = c44 / rho_g_v if math.isfinite(c44) else None
-    result["gm_longitudinal"] = c55 / rho_g_v if math.isfinite(c55) else None
+    c33 = float(C[2][2])
+    for axis, key in ((3, "gm_transverse"), (4, "gm_longitudinal")):
+        stiffness = float(C[axis][axis])
+        coupling = float(C[2][axis])
+        if coupling:
+            if not math.isfinite(c33) or c33 <= 0:
+                continue
+            stiffness -= coupling * coupling / c33
+        if math.isfinite(stiffness):
+            result[key] = stiffness / rho_g_v
     if hydrostatics.Lxx is not None:
         result["bm_transverse"] = hydrostatics.Lxx / V
     if hydrostatics.Lyy is not None:
