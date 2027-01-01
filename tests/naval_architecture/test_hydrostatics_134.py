@@ -165,6 +165,35 @@ def test_scribanti_integral():
     assert result.screening_status == "fail"
 
 
+@pytest.mark.parametrize("end", [np.int32(29), 39])
+def test_short_plot_keeps_fixed_angle_areas(end):
+    result = lc.run_loading_computer(dict(
+        hull=dict(length_m=100, beam_m=10, depth_m=10),
+        weight_items=[dict(name="ship", weight_t=5000, lcg_m=50, vcg_m=3, length_m=80)],
+        water_density_t_m3=1, max_heel_deg=end, heel_step_deg=np.int32(5),
+        downflooding_angle_deg=np.int32(45),
+    ))["intact_stability"]
+    assert result["angles_deg"][-1] == end
+    assert result["imo_check"]["status"] == "not_evaluated"
+    # T = 5, BM = 100/60, GM = 5/2 + 5/3 - 3. Independently integrate
+    # the assumed wall-sided arm by midpoint quadrature in radians.
+    for angle in (30, 40):
+        step = math.radians(angle) / 10000
+        phi = (np.arange(10000) + 0.5) * step
+        area = step * np.sum((7/6 + 5/6 * np.tan(phi)**2) * np.sin(phi))
+        assert result[f"area_0_{angle}_m_rad"] == pytest.approx(area, abs=1e-9)
+
+
+def test_fixed_areas_require_full_physical_interval():
+    eq = equilibrium(50, 3)
+    for limited in (lc.intact_stability(equilibrium(54, 3)),
+                    lc.intact_stability(eq, downflooding_angle_deg=30)):
+        assert limited.area_0_30_m_rad is not None
+        assert limited.area_0_40_m_rad is None
+    unknown = lc.intact_stability(replace(eq, beam_m=None))
+    assert unknown.area_0_30_m_rad is unknown.area_0_40_m_rad is None
+
+
 def test_clarke_mass_term():
     d = me.clarke_derivatives(200, 32, 10, 0.8)
     args = [d[k] for k in ("Yv", "Nr", "Nv", "Yr", "m")]

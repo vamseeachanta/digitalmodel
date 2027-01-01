@@ -190,8 +190,8 @@ class IntactStability:
     gz_m: list[float]
     max_gz_m: float
     angle_max_gz_deg: float
-    area_0_30_m_rad: float
-    area_0_40_m_rad: float
+    area_0_30_m_rad: float | None
+    area_0_40_m_rad: float | None
     imo_check: dict
     screening_status: str
     # NA-02: heel at which the wall-sided formula stops being valid
@@ -386,8 +386,10 @@ def intact_stability(
     Use a box equilibrium, maximum heel in (0, 90) degrees and a positive
     step. Give a positive downflooding angle or a nonblank reason that no
     opening limits the curve. Without either, a pass is withheld (#2597).
-    The requested plot may extend past the validity limit. Only valid points
-    support the IMO criteria.
+    Fixed-angle areas use the full interval regardless of plot length.
+    They are unavailable beyond the wall-sided or supplied downflooding
+    limit, or when wall-sided validity is unknown. Only the valid portion
+    of the requested plot supports the IMO criteria.
     """
     if not isinstance(eq, Equilibrium):
         raise TypeError("eq must be an Equilibrium")
@@ -409,14 +411,16 @@ def intact_stability(
         c = math.cos(math.radians(angle_deg))
         return eq.gm_t_m * (1 - c) + 0.5 * eq.bm_t_m * (1 / c + c - 2)
 
-    area_30 = area_to(min(30, angles[-1]))
-    area_40 = area_to(min(40, angles[-1]))
+    limit = wall_sided_validity_limit_deg(eq)
+    area_limit = limit or 0.0
+    if downflooding_angle_deg is not None:
+        area_limit = min(area_limit, downflooding_angle_deg)
+    area_30 = area_to(30) if within_limit(30, area_limit) else None
+    area_40 = area_to(40) if within_limit(40, area_limit) else None
+
     # Evaluate the valid curve independently of the plotting grid. In
     # particular, interpolating at 30 degrees must never use an invalid arm.
-    limit = wall_sided_validity_limit_deg(eq)
-    valid_end = min(max_heel_deg, limit or 0.0)
-    if downflooding_angle_deg is not None:
-        valid_end = min(valid_end, downflooding_angle_deg)
+    valid_end = min(max_heel_deg, area_limit)
     check_angles = [a for a in (0.0, 30.0, 40.0) if a < valid_end] + [valid_end]
     if valid_end <= 0:
         # No usable heel interval. The checker still supplies the GM row

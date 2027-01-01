@@ -174,6 +174,35 @@ def test_flat_appendage_after_mm_conversion(tmp_path: Path) -> None:
     assert not (tmp_path / "fin.stl").exists()
 
 
+@pytest.mark.parametrize("inner_first", [False, True])
+def test_nested_shells_refused_before_displacement(tmp_path: Path, inner_first: bool) -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    # At z = 3, adding the inner 8 × 3 × 2 m shell would exceed the
+    # 10 × 4 × 3 m outer envelope by 48 m³. Winding cannot identify a void.
+    outer = closed_box((0, 10), (-2, 2), (0, 4))
+    inner = closed_box((1, 9), (-1.5, 1.5), (0.5, 2.5))
+    tris = inner + outer if inner_first else outer + [face[::-1] for face in inner]
+    with pytest.raises(ValueError, match="nested"):
+        ingest_triangles(tris, tmp_path, units_in="m", forward="+x", draft_m=3)
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="nested"):
+        orient_consistently(tris, require_volume=True)
+
+
+def test_disjoint_shell_inside_bounds_is_allowed() -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume, orient_consistently
+
+    # The tetrahedron ends at x + y + z = 6. The cube starts at 9,
+    # inside its coordinate bounds but entirely outside the solid.
+    a, b, c, d = (0, 0, 0), (6, 0, 0), (0, 6, 0), (0, 0, 6)
+    tetra = [(a, c, b), (a, b, d), (a, d, c), (b, c, d)]
+    cube = closed_box((3, 4), (3, 4), (3, 4))
+    tris = np.array(tetra + [face[::-1] for face in cube], dtype=np.int32)
+    oriented = orient_consistently(tris, quantise=np.int32(9), require_volume=True)
+    assert enclosed_volume(oriented, 6) == pytest.approx(6**3 / 6 + 1)
+
+
 def test_solid_fin_cannot_mask_a_flat_component(tmp_path: Path) -> None:
     # The 4 m³ fin exposes 7 m²; its top lies in the waterplane z = 3.
     # A separate double-sided square adds 2 m².

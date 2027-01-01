@@ -390,10 +390,10 @@ def orient_consistently(
     The fix does not depend on any block's convention. On a closed manifold,
     two triangles sharing an edge are consistently oriented exactly when they
     traverse that shared edge in OPPOSITE directions, so orientation propagates
-    across each connected component from its own seed. That fixes consistency;
-    each component's own enclosed volume then fixes its sense, since outward
-    normals give a positive volume, so two shells with opposite source
-    windings both come out outward.
+    across each connected component from its own seed. Each disjoint shell's
+    signed volume fixes its outward sense. Shells must be non-intersecting.
+    Nested shells are refused because winding alone cannot establish whether
+    the inner surface represents a cavity.
     """
     digits = validate.non_negative("quantise", quantise)
     if not digits.is_integer():
@@ -430,6 +430,7 @@ def orient_consistently(
 
     flipped = [False] * len(faces)
     seen = [False] * len(faces)
+    shells = []
     for seed in range(len(faces)):
         if seen[seed]:
             continue
@@ -466,12 +467,32 @@ def orient_consistently(
 
         if require_volume:
             _require_volume(component, math.fsum(movement_terms))
+        shells.append(members)
         volume = math.fsum(
             (-1 if flipped[i] else 1) * _flux_z(tris[i], 0.0) for i in members
         )
         if volume < 0:
             for i in members:
                 flipped[i] = not flipped[i]
+
+    if len(shells) > 1:
+        from .solid_occlusion import SolidIndex
+
+        # Only an enclosing box can contain another shell. Confirm against
+        # the actual surface so disjoint bodies in a concavity remain valid.
+        bounds = []
+        for shell in shells:
+            points = coords[shell].reshape(-1, 3)
+            bounds.append((points.min(axis=0), points.max(axis=0)))
+        for outer, (lo, hi) in zip(shells, bounds):
+            solid = None
+            for inner, (a, b) in zip(shells, bounds):
+                if inner is outer or np.any(a < lo) or np.any(b > hi):
+                    continue
+                if solid is None:
+                    solid = SolidIndex([tris[i] for i in outer])
+                if any(solid.contains(tris[i][0]) for i in inner):
+                    raise ValueError("nested shells have ambiguous displacement")
 
     return [(tri[2], tri[1], tri[0]) if flipped[i] else tri for i, tri in enumerate(tris)]
 

@@ -122,8 +122,12 @@ For intact stability, the same box has GM = 19/6 m. The isolated IS08 initial-GM
 criterion is tested below, at and above its published minimum. The other criteria
 are not independently qualified by these tests. The requested heel plot can
 extend beyond deck immersion or bilge emergence at either end. The IMO
-screen uses only the valid interval. A missing limit leaves the GZ criteria
-unevaluated. The initial GM check remains independent.
+screen uses only the valid part of the requested plot. The reported 30° and
+40° areas integrate to their named angles even on a shorter plot. An area
+is unavailable (`null`) if the wall-sided limit is unknown or if that limit
+or a supplied downflooding angle falls short of the named angle. A missing
+wall-sided limit leaves the GZ criteria unevaluated. The initial GM check
+remains independent.
 
 For a fully flooded centred compartment 4 m long and spanning the beam, the
 lost-buoyancy relation in S20 section 4.7.1 preserves mass and effective displaced
