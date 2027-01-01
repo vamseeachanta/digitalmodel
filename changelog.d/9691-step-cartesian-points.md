@@ -1,1 +1,1 @@
-- The STEP reader refuses any Cartesian point with an unreadable or non-finite coordinate, a two-coordinate 3D placement or vertex point, and a line point whose coordinate count differs from its direction, before transfer (#9691).
+- Before transfer, the STEP reader rejects unreadable or non-finite Cartesian coordinates, missing placement, vertex or line points, and points with the wrong dimension on placements, vertices, lines, trimmed curves and B-spline surfaces. Valid 2D pcurves remain supported (#9691).

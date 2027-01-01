@@ -45,55 +45,124 @@ def _unit(name: str) -> LengthUnit | None:
 
 
 def _check_step_points(model) -> None:
-    """Refuse STEP Cartesian points that OCCT would transfer wrongly or crash on.
+    """Validate a parsed STEP model before transfer.
 
-    Every CARTESIAN_POINT shall load without error and have finite
-    coordinates (an infinite line point crashes the native transfer).
-    AXIS2_PLACEMENT_3D and AXIS1_PLACEMENT locations and VERTEX_POINT
-    geometry shall have three coordinates (a two-coordinate plane location
-    silently drops the face). A LINE point shall have as many coordinates as
-    its direction, so parameter-space pcurve lines keep two.
+    Cartesian coordinates must be finite reals. Required point references
+    must resolve. Placements and vertices in 3D and all B-spline surface
+    poles require XYZ. Lines and Cartesian trims follow their curve dimension
+    (XY in parameter space). Numeric trim parameters must be finite.
     """
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
+        StepGeom_Axis2Placement2d,
         StepGeom_Axis2Placement3d,
+        StepGeom_BSplineSurface,
         StepGeom_CartesianPoint,
+        StepGeom_Conic,
         StepGeom_Line,
+        StepGeom_Pcurve,
+        StepGeom_SurfaceCurve,
+        StepGeom_TrimmedCurve,
     )
-    from OCP.StepShape import StepShape_VertexPoint
+    from OCP.StepShape import StepShape_EdgeCurve, StepShape_VertexPoint
 
-    from digitalmodel.common.validate import finite_values, in_range
+    from digitalmodel.common.validate import (
+        finite,
+        finite_values,
+        in_range,
+        non_negative,
+    )
 
-    def count(point, low: int, high: int) -> None:
-        if isinstance(point, StepGeom_CartesianPoint):
-            in_range("STEP point coordinate count", point.NbCoordinates(), low, high)
+    def count(point, dimension: int) -> None:
+        """Require a Cartesian point with the specified curve or surface dimension."""
+        if not isinstance(point, StepGeom_CartesianPoint):
+            raise ValueError("Missing required STEP Cartesian point")
+        in_range(
+            "STEP point coordinate count", point.NbCoordinates(), dimension, dimension
+        )
 
     try:
-        for i in range(1, model.NbEntities() + 1):
+        trims = []
+        pcurves = set()
+        trims_3d = set()
+        total = model.NbEntities()
+        non_negative("STEP entity count", total)
+        for i in range(1, total + 1):
             entity = model.Value(i)
             if isinstance(entity, StepGeom_CartesianPoint):
                 if model.IsErrorEntity(i):
                     raise ValueError("STEP point coordinates could not be read")
+                size = entity.NbCoordinates()
+                in_range("STEP point coordinate count", size, 1, 3)
                 finite_values(
                     "STEP point coordinates",
-                    [
-                        entity.CoordinatesValue(j)
-                        for j in range(1, entity.NbCoordinates() + 1)
-                    ],
+                    [entity.CoordinatesValue(j) for j in range(1, size + 1)],
                 )
             elif isinstance(
                 entity, (StepGeom_Axis2Placement3d, StepGeom_Axis1Placement)
             ):
-                count(entity.Location(), 3, 3)
+                count(entity.Location(), 3)
+            elif isinstance(entity, StepGeom_Axis2Placement2d):
+                count(entity.Location(), 2)
             elif isinstance(entity, StepShape_VertexPoint):
-                count(entity.VertexGeometry(), 3, 3)
+                count(entity.VertexGeometry(), 3)
             elif isinstance(entity, StepGeom_Line):
                 vector = entity.Dir()
                 direction = vector.Orientation() if vector else None
                 if direction is None:
                     raise ValueError("STEP line has no direction")
                 size = direction.NbDirectionRatios()
-                count(entity.Pnt(), size, size)
+                in_range("STEP line dimension", size, 2, 3)
+                count(entity.Pnt(), size)
+            elif isinstance(entity, StepGeom_BSplineSurface):
+                poles = entity.ControlPointsList()
+                if poles is None or model.IsErrorEntity(i):
+                    raise ValueError("Unreadable STEP surface control points")
+                for row in range(poles.LowerRow(), poles.UpperRow() + 1):
+                    for col in range(poles.LowerCol(), poles.UpperCol() + 1):
+                        count(poles.Value(row, col), 3)
+            elif isinstance(entity, StepGeom_Pcurve):
+                representation = entity.ReferenceToCurve()
+                if representation is not None and representation.Items() is not None:
+                    pcurves.update(
+                        item
+                        for item in representation.Items()
+                        if isinstance(item, StepGeom_TrimmedCurve)
+                    )
+            elif isinstance(entity, (StepGeom_SurfaceCurve, StepShape_EdgeCurve)):
+                curve = (
+                    entity.Curve3d()
+                    if isinstance(entity, StepGeom_SurfaceCurve)
+                    else entity.EdgeGeometry()
+                )
+                if isinstance(curve, StepGeom_TrimmedCurve):
+                    trims_3d.add(curve)
+            elif isinstance(entity, StepGeom_TrimmedCurve):
+                if model.IsErrorEntity(i) or entity.BasisCurve() is None:
+                    raise ValueError("Unreadable STEP trimmed curve")
+                trims.append(entity)
+
+        # A PCURVE may follow its trimmed curve in the file. Resolve the
+        # dimension only after checking every line and collecting pcurves.
+        for curve in trims:
+            basis = curve.BasisCurve()
+            dimension = 2 if curve in pcurves else 3
+            if isinstance(basis, StepGeom_Line):
+                dimension = basis.Pnt().NbCoordinates()
+            elif isinstance(basis, StepGeom_Conic):
+                dimension = 2 if basis.Position().Axis2Placement2d() else 3
+            if curve in pcurves and dimension != 2:
+                raise ValueError("STEP pcurve has a 3D basis")
+            if curve in trims_3d and dimension != 3:
+                raise ValueError("STEP 3D edge has a 2D trim")
+            for endpoint in (curve.Trim1(), curve.Trim2()):
+                if endpoint is None or not endpoint.Length():
+                    raise ValueError("Missing STEP trim endpoint")
+                for selection in endpoint:
+                    if selection.CaseMember():
+                        finite("STEP trim parameter", selection.ParameterValue())
+                    else:
+                        count(selection.CartesianPoint(), dimension)
     except (TypeError, ValueError) as exc:
         raise CadReadError(f"Invalid STEP point coordinate: {exc}") from exc
 

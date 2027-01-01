@@ -183,6 +183,123 @@ def test_step_finite_points_still_read(tmp_path, owner):
     assert tuple(map(max, zip(*shape.points))) == pytest.approx((1, 2, 3))
 
 
+@pytest.mark.parametrize(
+    "owner", [PLANE, VERTEX, LINE3D, PCURVE], ids=["plane", "vertex", "line", "pcurve"]
+)
+def test_step_missing_required_point(tmp_path, forbid_transfer, owner):
+    import re
+
+    path = box(tmp_path / "missing.step")
+    text = path.read_text()
+    start, end = re.search(owner, text).span(1)
+    path.write_text(text[:start] + "$" + text[end:])
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def _trimmed_box(path, owner, start=None, end=None):
+    """Wrap the first edge or pcurve line without reusing its point as a trim."""
+    import re
+
+    text = box(path).read_text()
+    line = text.rindex("LINE(", 0, re.search(owner, text).start(1))
+    if start is None:
+        trim = (
+            "TRIMMED_CURVE('',#900,(PARAMETER_VALUE(0.)),"
+            "(PARAMETER_VALUE(3000.)),.T.,.PARAMETER.);"
+        )
+    else:
+        trim = (
+            "TRIMMED_CURVE('',#900,(#901),(#902),.T.,.CARTESIAN.);\n"
+            f"#901 = CARTESIAN_POINT('',({start}));\n"
+            f"#902 = CARTESIAN_POINT('',({end}));"
+        )
+    path.write_text(text[:line] + trim + "\n#900 = " + text[line:])
+    return path
+
+
+@pytest.mark.parametrize(
+    "owner,start,end",
+    [
+        (LINE3D, "0.,0.", "0.,0.,3000."),
+        (LINE3D, "0.,0.,0.", "0.,0."),
+        (PCURVE, "0.,0.", "3000.,0.,0."),
+    ],
+    ids=["xy-start", "xy-end", "xyz-pcurve"],
+)
+def test_step_wrong_trim_dimension(tmp_path, forbid_transfer, owner, start, end):
+    path = _trimmed_box(tmp_path / "trim.step", owner, start, end)
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def test_step_2d_trim_cannot_supply_3d_curve(tmp_path, forbid_transfer):
+    import re
+
+    path = _trimmed_box(tmp_path / "shared.step", PCURVE, "0.,0.", "3000.,0.")
+    text = path.read_text()
+    trim = re.search(r"(#\d+) = TRIMMED_CURVE", text)[1]
+    # Share the valid XY trim with the 3D curve of the same edge.
+    path.write_text(re.sub(r"(?<=SURFACE_CURVE\('',)#\d+", trim, text, count=1))
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("start", ["$", "PARAMETER_VALUE(1.E+999)"])
+def test_step_invalid_trim_select(tmp_path, forbid_transfer, start):
+    path = _trimmed_box(tmp_path / "select.step", LINE3D)
+    path.write_text(path.read_text().replace("PARAMETER_VALUE(0.)", start))
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def _spline_box(path, last):
+    """Replace the first plane with a bilinear patch spanning the YZ face."""
+    import re
+
+    text = box(path).read_text()
+    plane = re.search(r"PLANE\('',#\d+\);", text)[0]
+    patch = f"""B_SPLINE_SURFACE_WITH_KNOTS('',1,1,((#901,#902),(#903,#904)),
+.UNSPECIFIED.,.F.,.F.,.F.,(2,2),(2,2),(0.,2000.),(0.,3000.),.UNSPECIFIED.);
+#901 = CARTESIAN_POINT('',(0.,0.,0.));
+#902 = CARTESIAN_POINT('',(0.,0.,3000.));
+#903 = CARTESIAN_POINT('',(0.,2000.,0.));
+#904 = CARTESIAN_POINT('',({last}));"""
+    path.write_text(text.replace(plane, patch, 1))
+    return path
+
+
+def test_step_xy_surface_control_point(tmp_path, forbid_transfer):
+    path = _spline_box(tmp_path / "spline.step", "0.,2000.")
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+def test_step_missing_surface_column(tmp_path, forbid_transfer):
+    path = _spline_box(tmp_path / "column.step", "0.,2000.,3000.")
+    path.write_text(path.read_text().replace(",#902)", ",$)").replace(",#904)", ",$)"))
+    with pytest.raises(CadReadError, match="coordinate"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("case", ["edge", "pcurve", "parameters", "surface"])
+def test_step_valid_trim_or_spline(tmp_path, case):
+    path = tmp_path / "valid.step"
+    if case == "surface":
+        _spline_box(path, "0.,2000.,3000.")
+    elif case == "parameters":
+        _trimmed_box(path, LINE3D)
+    elif case == "edge":
+        _trimmed_box(path, LINE3D, "0.,0.,0.", "0.,0.,3000.")
+    else:
+        _trimmed_box(path, PCURVE, "0.,0.", "3000.,0.")
+    shape = read_cad(path)
+    assert len(shape.entities) == 12  # Two triangles per rectangular face.
+    assert set(shape.points) == {
+        (x, y, z) for x in (0, 1) for y in (0, 2) for z in (0, 3)
+    }
+
+
 def test_iges_name_must_agree_with_flag(tmp_path):
     path = surface(tmp_path / "conflict.igs")
     path.write_text(path.read_text().replace(",1.,2,2HMM,", ",1.,1,2HMM,"))
