@@ -52,7 +52,22 @@ pass. Every row records the solver linearisation limits in `notes`.
 Re-running a task replaces its rows and retains other tasks' columns, including
 review notes. A nonempty results file needs unique, nonblank column names,
 a `task_id` column and a nonblank task ID on each complete row. The writer
-rejects incompatible tables before replacing the file.
+rejects incompatible tables and unclosed quotes before replacing the file.
+
+### Environment and strength checks
+
+The Gulf of Mexico selection is an assumed proxy. The catalogue pairs NDBC
+42002 scatter with API West-Central extremes even though the station lies
+south of the region. A missing required regional current gives a gap. Only
+an explicit configuration rule selects the operating current.
+
+The extreme response grid includes the wave peak and the in-band motion
+table frequencies. The solver halves the spacing two to five times, solving
+drag again each time. It reports strength only if peak rotation and every
+station demand change by at most 0.5% on the last halving. This is a spacing
+check over the modelled band. It does not bound the omitted spectral tails.
+A spectrum with positive variance only at zero frequency has no Rayleigh
+extreme and is refused.
 
 ### Wave fatigue checks
 
@@ -60,7 +75,10 @@ Each drag solve starts from the undisturbed wave velocity. At each station,
 the solver checks the annual damage change when widening the frequency band
 and when halving the spacing. Both changes must be at most 1% of the new
 damage, using a floor of one millionth of the largest station damage. Each
-check gets up to five steps. If either check fails or drag fails to converge,
+check gets up to five steps. The solver keeps in-band motion-table frequencies,
+adds points near natural frequencies in a retained high-frequency extension
+and requires at least two spacing halvings. The default lazy-wave mesh uses
+240 elements. If either check fails or drag fails to converge,
 the wave fatigue field stays blank and its reason records the failure.
 
 With more than 16 occupied cells, the default groups adjacent wave-height

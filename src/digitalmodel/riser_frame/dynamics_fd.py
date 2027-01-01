@@ -2008,6 +2008,9 @@ def rayleigh_mpm(
 
     ``response_psd`` is one-sided per angular frequency ``S_x(omega)``
     [unit^2 s / rad]; ``N = duration_s / Tz`` with ``Tz = 2 pi sqrt(m0 / m2)``.
+    Require matching nonnegative finite vectors, strictly increasing frequencies
+    (at least two), and positive finite duration. A DC-only signal has no
+    oscillatory extreme. A zero spectrum gives zero response.
     Basis: Longuet-Higgins (1952) narrow-band Rayleigh peak distribution.
     """
     w = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
@@ -2019,7 +2022,9 @@ def rayleigh_mpm(
         raise ValueError("omegas_rad_s must be strictly increasing")
     m0 = float(_trapezoid(psd, w))
     m2 = float(_trapezoid(psd * (w**2), w))
-    if m0 <= 0.0 or m2 <= 0.0:
+    if m0 > 0.0 and m2 == 0.0:
+        raise ValueError("Rayleigh extreme requires oscillatory energy for nonzero variance")
+    if m0 == 0.0:
         return RayleighExtreme(m0=max(m0, 0.0), m2=max(m2, 0.0), rms=0.0, tz_s=None,
                                n_cycles=0.0, mpm_amplitude=0.0, duration_s=dur)
     rms = math.sqrt(m0)
@@ -2177,6 +2182,10 @@ class ScatterFatigueResult:
     linearisation_limits: tuple[str, ...] = LINEARISATION_LIMITS
 
 
+#: Halve the extreme-response spacing until all reported demands change by <= 0.5%.
+EXTREME_GRID_REL_TOL = 0.005
+EXTREME_GRID_REFINEMENTS = 5
+
 #: Largest relative change of any nodal fatigue damage accepted when the frequency grid is halved.
 DEFAULT_FATIGUE_GRID_REL_TOL = 0.01
 #: Relative drag-linearisation tolerance of every scatter sea state.
@@ -2219,7 +2228,9 @@ def scatter_fatigue_damage(
     Every cell always uses its own JONSWAP spectrum for damage.
 
     Test a wider band at both ends, retaining it when damage changes
-    materially or an occupied peak lies outside. Then halve intervals. Each
+    materially or an occupied peak lies outside. Keep motion-table breakpoints
+    in each tested band. Require at least two spacing halvings to avoid
+    accepting an accidentally small first change. Each
     check allows up to ``max_grid_refinements`` steps (nonnegative integer).
     Both must change yearly damage by at most the positive ``grid_rel_tol``
     relative to the new value at every requested node, with a floor of
@@ -2235,6 +2246,12 @@ def scatter_fatigue_damage(
     ``current_x_m_s`` finite; ``gamma`` in [1, 7]; ``omegas_rad_s`` when given
     a finite, non-negative, strictly increasing 1-D grid of at least two points.
     """
+    if not isinstance(model, RiserBeamModel) or (mats is not None and not isinstance(mats, BeamMatrices)):
+        raise TypeError("expected RiserBeamModel and optional BeamMatrices")
+    if not isinstance(scatter, WaveScatterTable):
+        raise TypeError("scatter must be a WaveScatterTable")
+    if rao is not None and not isinstance(rao, TopMotionRAO):
+        raise TypeError("rao must be a TopMotionRAO")
     if not isinstance(linearise_per_hs_bin, bool):
         raise TypeError("linearise_per_hs_bin must be boolean")
     if model.pipe is None:
@@ -2269,6 +2286,11 @@ def scatter_fatigue_damage(
     n_refine = _non_negative_int("max_grid_refinements", max_grid_refinements)
 
     cells = scatter.nonzero_cells()
+    # The interpolated motion changes slope at each knot. Uniform halving
+    # alone can miss a narrow peak on successive grids.
+    knots = rao.frequencies_rad_s if rao is not None else np.empty(0)
+    if n_refine:
+        omegas = np.union1d(omegas, knots[(knots >= omegas[0]) & (knots <= omegas[-1])])
 
     # Group cells into Hs bands (merging adjacent upper Hs rows within 22 % relative Hs width)
     # when linearising per Hs band; every (Hs, Tp) cell is still integrated with its own JONSWAP spectrum.
@@ -2345,12 +2367,13 @@ def scatter_fatigue_damage(
                         dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
         return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv
 
+    original_hi = omegas[-1]
     dmg_year, all_conv = _damage_on_grid(omegas)
     range_change = grid_change = math.nan
     peak_min = two_pi / max(tp for _, tp, _ in cells)
     peak_max = two_pi / min(tp for _, tp, _ in cells)
     for widen in (True, False):
-        for _ in range(n_refine):
+        for step in range(n_refine):
             if widen:
                 # Include both flanks of every occupied spectral peak even
                 # when the starting band misses the entire sea state.
@@ -2358,11 +2381,19 @@ def scatter_fatigue_damage(
                 hi = max(2 * omegas[-1], 2 * peak_max)
                 left = np.linspace(lo, omegas[0], 9)[:-1] if lo < omegas[0] else []
                 right = np.linspace(omegas[-1], hi, 65)[1:]
-                trial = np.concatenate((left, omegas, right))
+                trial = np.union1d(np.concatenate((left, omegas, right)), knots[(knots >= lo) & (knots <= hi)])
             else:
-                trial = np.empty(2 * omegas.size - 1)
-                trial[::2] = omegas
-                trial[1::2] = 0.5 * (omegas[:-1] + omegas[1:])
+                # Seed the retained high-frequency extension at its natural
+                # frequencies before halving. A uniform tail can straddle an
+                # axial resonance even when two coarse integrals agree.
+                if step == 0 and omegas[-1] > original_hi:
+                    free = np.ix_(bm.free_dofs, bm.free_dofs)
+                    eigenvalues = eigh(bm.K[free], bm.M[free], eigvals_only=True,
+                                       subset_by_value=(original_hi**2, omegas[-1]**2))
+                    offsets = np.array([0.0005, 0.001, 0.003, 0.01])
+                    extra = np.outer(np.sqrt(eigenvalues), 1 + np.r_[-offsets, 0, offsets])
+                    omegas = np.union1d(omegas, extra[(extra > original_hi) & (extra < omegas[-1])])
+                trial = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
             dmg_new, conv_new = _damage_on_grid(trial)
             floor = 1e-6 * max(max(dmg_new.values()), 1e-300)
             change = max(abs(dmg_new[n] - dmg_year[n]) / max(dmg_new[n], floor) for n in nodes)
@@ -2376,9 +2407,9 @@ def scatter_fatigue_damage(
             else:
                 grid_change = change
             omegas, dmg_year = trial, dmg_new
-            if not widen and change <= rel_tol:
+            if not widen and step >= 1 and change <= rel_tol:
                 break
-    grid_converged = all_conv and range_change <= rel_tol and grid_change <= rel_tol
+    grid_converged = n_refine >= 2 and all_conv and range_change <= rel_tol and grid_change <= rel_tol
 
     dmg_design = {n: val * (life * dff_val) for n, val in dmg_year.items()}
     return ScatterFatigueResult(
@@ -2438,7 +2469,8 @@ def _vertical_graded_grid(length: float, peak_z: float, n_elements: int) -> tupl
         n_low = min(n_low, max(1, n_elements - 4))
         n_hi = n_elements - n_low
         s_low = _graded_segment_nodes(0.0, peak_z, n_low, mode="both", beta=1.4)
-        s_hi = _graded_segment_nodes(peak_z, length, n_hi, mode="both", beta=1.8)
+        # Resolve the rapidly decaying wave velocity near the surface.
+        s_hi = _graded_segment_nodes(peak_z, length, n_hi, mode="both")
         return np.concatenate([s_low, s_hi[1:]]), n_low
     s = _graded_segment_nodes(0.0, length, n_elements, mode="both", beta=1.8)
     return s, _nearest_node(s, peak_z)
@@ -2928,7 +2960,7 @@ UNSUPPORTED_TYPE_REASONS: Mapping[str, str] = {
         "dynamics are not held in the worked configuration"
     ),
     "umbilical_cable": (
-        "bending stiffness EI, axial stiffness EA and cable conductor/armour fatigue model are "
+        "bending stiffness EI and the cable conductor/armour fatigue model are "
         "not established for the catalogue set"
     ),
     "jumper": (
@@ -2943,7 +2975,7 @@ DEFAULT_ELEMENTS_BY_TYPE: Mapping[str, int] = {
     "drilling": 80,
     "ttr": 60,
     "scr": 80,
-    "slwr": 120,
+    "slwr": 240,
 }
 
 
@@ -2958,14 +2990,26 @@ def build_model_from_adapter(
 ) -> tuple[RiserBeamModel | None, str | None]:
     """Build a :class:`RiserBeamModel` about the static shape of one ``riser_frame`` adapter.
 
+    Use a known type and SeaState, nonnegative current and hydrodynamic
+    coefficients, positive SCF and an integer mesh count >= 4 (SLWR >= 16).
     Returns ``(model, None)`` when supported and statically valid, or
     ``(None, reason)`` when the type or load case cannot be computed honestly.
     """
-    if riser_type not in TYPE_IDS:
+    if not isinstance(ctx, SeaState):
+        raise TypeError("ctx must be a SeaState")
+    if not isinstance(riser_type, str) or riser_type not in TYPE_IDS:
         raise ValueError(f"unknown riser type {riser_type!r}; known: {', '.join(TYPE_IDS)}")
     default_n = DEFAULT_ELEMENTS_BY_TYPE.get(riser_type, 80)
     n_el = _positive_int("n_elements", default_n if n_elements is None else n_elements, minimum=4)
     scf_val = validate.positive("scf", scf)
+    if cd_normal is not None:
+        cd_normal = validate.non_negative("cd_normal", cd_normal)
+    if ca_normal is not None:
+        ca_normal = validate.non_negative("ca_normal", ca_normal)
+    if ctx.current_gap:
+        return None, ctx.current_gap
+    if ctx.current_m_s is not None:
+        validate.non_negative("load-case current", ctx.current_m_s)
     if riser_type in UNSUPPORTED_TYPE_REASONS:
         return None, UNSUPPORTED_TYPE_REASONS[riser_type]
     if riser_type == "drilling":
@@ -3022,7 +3066,7 @@ def _gap_result_row(riser_type: str, ctx: SeaState, reason: str, extra_notes: tu
         values={},
         reasons={name: clean for name in ADAPTER_FIELDS},
         environment_applied=False,
-        notes=(*extra_notes, "Linearisation limits: " + "; ".join(LINEARISATION_LIMITS)),
+        notes=(*ctx.sources, *extra_notes, "Linearisation limits: " + "; ".join(LINEARISATION_LIMITS)),
     )
 
 
@@ -3055,16 +3099,6 @@ def _extreme_von_mises(
     return max(rd.von_mises_from_principal(sa, s_h, s_r) for sa in candidates)
 
 
-def _validate_factors_mapping(factors: Mapping[str, float] | None) -> dict[str, float]:
-    """Check factors through ``digitalmodel.common.validate`` (accepting NumPy scalars) then catalogue."""
-    if factors is None:
-        return {}
-    if not isinstance(factors, Mapping):
-        raise TypeError(f"factors must be a mapping, got {type(factors).__name__}")
-    coerced = {k: validate.positive(f"factor {k}", v) for k, v in factors.items()}
-    return check_factors(coerced)
-
-
 def run_dynamic_case(
     riser_type: str,
     load_case_id: str,
@@ -3094,7 +3128,7 @@ def run_dynamic_case(
     Writes station results into :class:`digitalmodel.riser_frame.result_table.ResultRow`
     entries. Any case that cannot be computed honestly (unsupported riser type,
     unmodelled event, invalid static small-angle shape, non-converged drag, or
-    excessive dynamic rotation) returns a ``not computed`` row with the reason,
+    unconverged response grid or excessive dynamic rotation) returns a ``not computed`` row with the reason,
     never zero and never a pass.
 
     Use catalogue identifiers and positive factors, finite heading (degrees),
@@ -3128,7 +3162,7 @@ def run_dynamic_case(
     t0 = time.perf_counter()
     cat = catalogue()
     where = site_id or cat["sites"][0]["id"]
-    supplied = _validate_factors_mapping(factors)
+    supplied = check_factors(factors)
     ctx = sea_state(load_case_id, where)
     dur = validate.positive("storm_duration_s", storm_duration_s)
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
@@ -3170,32 +3204,72 @@ def run_dynamic_case(
             wall_time_s=time.perf_counter() - t0,
         )
 
-    omegas = default_wave_frequencies(model, mats=bm, modal=modal)
-    s_eta = jonswap_spectrum(omegas, ctx.hs_m, ctx.tp_s, gamma=gam)
+    assert model.pipe is not None
+    base = default_wave_frequencies(model, mats=bm, modal=modal)
+    peak = 2 * math.pi / validate.positive("tp_s", ctx.tp_s)
+    knots = top_rao.frequencies_rad_s
+    omegas = np.union1d(base, knots[(knots >= base[0]) & (knots <= base[-1])])
+    omegas = np.union1d(omegas, [peak])
     u_curr = model.static_current_x_m_s if ctx.current_m_s is None else ctx.current_m_s
-    fd = solve_frequency_domain(
-        model, omegas, rao=top_rao, wave_spectrum_m2_s=s_eta, current_x_m_s=u_curr, mats=bm
-    )
-    if not fd.drag_converged:
-        why = f"Morison drag linearisation did not converge in {fd.drag_iterations} iterations (residual {fd.drag_residual:.3g})"
-        row = _gap_result_row(riser_type, ctx, why)
-        return DynamicCaseOutput(
-            riser_type=riser_type, load_case=ctx.load_case, site=ctx.site, computed=False,
-            reason=why, rows=(row,), modal=modal, fd_extreme=fd, fatigue=None,
-            wall_time_s=time.perf_counter() - t0,
-        )
 
-    # Check dynamic small-angle linearisation bound across all nodes
-    max_dyn_rot_deg = 0.0
-    for node in range(model.n_nodes):
-        rot_psd = np.abs(fd.rotation_rao[:, node]) ** 2 * s_eta
-        rot_mpm_deg = math.degrees(rayleigh_mpm(omegas, rot_psd, dur).mpm_amplitude)
-        max_dyn_rot_deg = max(max_dyn_rot_deg, rot_mpm_deg)
-    if max_dyn_rot_deg > DYNAMIC_SMALL_ANGLE_LIMIT_DEG:
+    # Drag residual and energy balance qualify each solve, not the quadrature.
+    # Compare the actual station demands before assigning any strength status.
+    previous = None
+    why = ""
+    for step in range(EXTREME_GRID_REFINEMENTS + 1):
+        if step:
+            omegas = np.union1d(omegas, 0.5 * (omegas[:-1] + omegas[1:]))
+        s_eta = jonswap_spectrum(omegas, ctx.hs_m, ctx.tp_s, gamma=gam)
+        fd = solve_frequency_domain(
+            model, omegas, rao=top_rao, wave_spectrum_m2_s=s_eta, current_x_m_s=u_curr, mats=bm
+        )
+        if not fd.drag_converged:
+            why = (f"Morison drag linearisation did not converge in {fd.drag_iterations} iterations "
+                   f"(residual {fd.drag_residual:.3g})")
+            break
+
+        rotations = [
+            math.degrees(rayleigh_mpm(omegas, np.abs(rot) ** 2 * s_eta, dur).mpm_amplitude)
+            for rot in fd.rotation_rao.T
+        ]
+        max_dyn_rot_deg = max(rotations)
+        assert fd.axial_stress_midwall_plus_rao_pa_per_m is not None
+        assert fd.axial_stress_midwall_minus_rao_pa_per_m is not None
+        demands = []
+        for st in model.stations:
+            ni = st.node_index
+            tension, moment, plus, minus = (
+                rayleigh_mpm(omegas, np.abs(transfer[:, ni]) ** 2 * s_eta, dur).mpm_amplitude
+                for transfer in (fd.tension_rao_n_per_m, fd.moment_rao_nm_per_m,
+                                 fd.axial_stress_midwall_plus_rao_pa_per_m, fd.axial_stress_midwall_minus_rao_pa_per_m)
+            )
+            values = {
+                "tension_n": st.static_tension_n + tension,
+                "bending_moment_nm": abs(st.static_moment_nm) + moment,
+                "von_mises_pa": _extreme_von_mises(model.pipe, st, max(plus, minus)),
+            }
+            if st.static_angle_deg is not None:
+                values["angle_deg"] = abs(st.static_angle_deg) + rotations[ni]
+            if st.static_clearance_m is not None:
+                dz = rayleigh_mpm(omegas, np.abs(fd.disp_z_rao[:, ni]) ** 2 * s_eta, dur)
+                values["clearance_m"] = st.static_clearance_m - dz.mpm_amplitude
+            demands.append(values)
+
+        response = np.array([max_dyn_rot_deg, *(v for row in demands for v in row.values())])
+        if previous is not None:
+            change = float(np.max(np.abs(response - previous) / np.maximum(np.abs(response), 1e-12)))
+            if step >= 2 and change <= EXTREME_GRID_REL_TOL:
+                break
+        previous = response
+    else:
+        why = f"extreme frequency grid did not converge at {omegas.size} frequencies"
+
+    if not why and max_dyn_rot_deg > DYNAMIC_SMALL_ANGLE_LIMIT_DEG:
         why = (
             f"dynamic MPM rotation {max_dyn_rot_deg:.2f} deg exceeds the "
             f"{DYNAMIC_SMALL_ANGLE_LIMIT_DEG:g} deg linearisation limit; nonlinear time-domain solver required"
         )
+    if why:
         row = _gap_result_row(riser_type, ctx, why)
         return DynamicCaseOutput(
             riser_type=riser_type, load_case=ctx.load_case, site=ctx.site, computed=False,
@@ -3212,7 +3286,7 @@ def run_dynamic_case(
             model, scat, rao=top_rao, sn_slope=sn_slope, sn_intercept=sn_intercept,
             sn_class=sn_class, sn_environment=sn_environment,
             design_life_years=design_life_years, dff=dff, current_x_m_s=u_curr,
-            gamma=gam, omegas_rad_s=omegas, mats=bm,
+            gamma=gam, omegas_rad_s=base, mats=bm,
         )
         if not fat_res.drag_all_converged:
             fat_reason = "Morison drag linearisation did not converge for all scatter sea states"
@@ -3225,10 +3299,6 @@ def run_dynamic_case(
             )
             fat_res = None
 
-    assert model.pipe is not None
-    assert fd.axial_stress_midwall_plus_rao_pa_per_m is not None
-    assert fd.axial_stress_midwall_minus_rao_pa_per_m is not None
-
     factor_id = design_case_factor_id(ctx.load_case)
     limit_note = "Linearisation limits: " + "; ".join(LINEARISATION_LIMITS)
     rao_note = f"top motion RAO: {top_rao.source}" + (
@@ -3237,30 +3307,8 @@ def run_dynamic_case(
     sea_note = f"wave Hs={ctx.hs_m:.3g} m, Tp={ctx.tp_s:.3g} s, storm={dur:g} s, T1={modal.periods_s[0]:.3g} s"
 
     out_rows: list[ResultRow] = []
-    for st in model.stations:
+    for st, values in zip(model.stations, demands, strict=True):
         ni = st.node_index
-        t_mpm = rayleigh_mpm(omegas, np.abs(fd.tension_rao_n_per_m[:, ni]) ** 2 * s_eta, dur).mpm_amplitude
-        m_mpm = rayleigh_mpm(omegas, np.abs(fd.moment_rao_nm_per_m[:, ni]) ** 2 * s_eta, dur).mpm_amplitude
-        ang_mpm_deg = math.degrees(
-            rayleigh_mpm(omegas, np.abs(fd.rotation_rao[:, ni]) ** 2 * s_eta, dur).mpm_amplitude
-        )
-        sp_mpm = rayleigh_mpm(
-            omegas, np.abs(fd.axial_stress_midwall_plus_rao_pa_per_m[:, ni]) ** 2 * s_eta, dur
-        ).mpm_amplitude
-        sm_mpm = rayleigh_mpm(
-            omegas, np.abs(fd.axial_stress_midwall_minus_rao_pa_per_m[:, ni]) ** 2 * s_eta, dur
-        ).mpm_amplitude
-        sa_mpm = max(sp_mpm, sm_mpm)
-
-        t_ext = st.static_tension_n + t_mpm
-        m_ext = abs(st.static_moment_nm) + m_mpm
-        vm_ext = _extreme_von_mises(model.pipe, st, sa_mpm)
-
-        values: dict[str, float] = {
-            "tension_n": t_ext,
-            "bending_moment_nm": m_ext,
-            "von_mises_pa": vm_ext,
-        }
         reasons: dict[str, str] = {
             "viv_fatigue_damage": "VIV fatigue is outside the wave frequency-domain solver",
         }
@@ -3271,28 +3319,21 @@ def run_dynamic_case(
         elif factor_id not in supplied:
             reasons["von_mises_utilisation"] = f"factor {factor_id} not supplied; no citation getter holds it"
         else:
-            values["von_mises_utilisation"] = vm_ext / rd.basic_allowable_stress(
+            values["von_mises_utilisation"] = values["von_mises_pa"] / rd.basic_allowable_stress(
                 model.pipe.yield_strength_pa, supplied[factor_id]
             )
 
-        if st.static_angle_deg is not None:
-            ang_ext = abs(st.static_angle_deg) + ang_mpm_deg
-            values["angle_deg"] = ang_ext
-            if st.angle_limit_deg is not None:
-                checks["flex_joint_max_angle"] = ang_ext / st.angle_limit_deg
-        else:
+        if "angle_deg" not in values:
             reasons["angle_deg"] = "angle check is defined at end stations only"
-
-        if st.static_clearance_m is not None:
-            dz_mpm = rayleigh_mpm(omegas, np.abs(fd.disp_z_rao[:, ni]) ** 2 * s_eta, dur).mpm_amplitude
-            values["clearance_m"] = st.static_clearance_m - dz_mpm
-        else:
+        elif st.angle_limit_deg is not None:
+            checks["flex_joint_max_angle"] = values["angle_deg"] / st.angle_limit_deg
+        if "clearance_m" not in values:
             reasons["clearance_m"] = "no clearance model at this station"
 
         if st.tension_limit_n is not None:
-            checks["top_tension"] = t_ext / st.tension_limit_n
+            checks["top_tension"] = values["tension_n"] / st.tension_limit_n
         if st.min_bend_radius_m is not None:
-            curvature_ext = m_ext / model.pipe.ei_nm2
+            curvature_ext = values["bending_moment_nm"] / model.pipe.ei_nm2
             checks["bend_radius"] = st.min_bend_radius_m * curvature_ext
 
         if fat_res is not None:
@@ -3301,8 +3342,10 @@ def run_dynamic_case(
             reasons["wave_fatigue_damage"] = fat_reason
 
         row_notes = (
+            *ctx.sources,
             *model.notes,
             sea_note,
+            f"extreme response: {omegas.size} frequencies, change on halving spacing {change:.3%}",
             rao_note,
             (
                 f"wave fatigue: {fat_res.sn_basis}, scatter {fat_res.scatter_id}, "

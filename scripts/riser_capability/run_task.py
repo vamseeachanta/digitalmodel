@@ -171,7 +171,8 @@ def _write_result_rows(csv_path: Path, task_id: str, res: fd.DynamicCaseOutput) 
     """Replace one nonblank task ID in a Path with uniquely named CSV columns.
 
     Require a DynamicCaseOutput with finite nonnegative runtime and a task_id
-    column in any existing nonempty table. Retain other tasks and their fields.
+    column in any existing nonempty table. Parse quoting strictly before
+    replacing rows. Retain other tasks and their fields.
     """
     if not isinstance(task_id, str) or not task_id.strip():
         raise ValueError("task_id must be nonblank text")
@@ -186,7 +187,7 @@ def _write_result_rows(csv_path: Path, task_id: str, res: fd.DynamicCaseOutput) 
     kept: list[dict[str, Any]] = []
     if csv_path.is_file():
         with csv_path.open("r", encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
+            reader = csv.DictReader(handle, strict=True)
             headers = reader.fieldnames
             if headers is not None:
                 if "task_id" not in headers or len(headers) != len(set(headers)) or not all(h.strip() for h in headers):

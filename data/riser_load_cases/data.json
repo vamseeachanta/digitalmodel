@@ -82,7 +82,7 @@
   "sites": [
     {
       "id": "gom-west-central-deepwater",
-      "label": "US Gulf of Mexico, west central, deep water",
+      "label": "Assumed proxy for the deepwater Gulf of Mexico. NDBC 42002 lies south of the API West-Central region. The catalogue pairs its wave scatter with regional extremes because the station record has none. Regional current values are assumed from the repository transcription.",
       "wave_scatter_id": "ndbc-42002-2019-2023",
       "regional_metocean_id": "gom_west_central",
       "citation_ids": ["ndbc-42002-stdmet-2019-2023", "api_2int_met_2007"]

@@ -976,3 +976,129 @@ def test_r3_rejects_invalid_solver_inputs_even_when_unused():
             fd.run_dynamic_case("drilling", "accidental", compute_fatigue=bad)
         with pytest.raises((ValueError, TypeError)):
             fd.solve_frequency_domain(model, [1], compute_energy=bad)
+
+
+def test_r4_1_missing_regional_current_never_selects_operating_current(monkeypatch):
+    from digitalmodel.riser_frame import load_cases, runner
+
+    read = load_cases._record
+    region = read(load_cases.REGIONAL, "regions", "gom_west_central")
+    series = region["extremes"].pop("surface_current_m_s")
+    monkeypatch.setattr(load_cases, "_record", lambda path, key, row: (
+        region if path == load_cases.REGIONAL else read(path, key, row)
+    ))
+    for case in ("extreme", "survival"):
+        rows = runner.run(["hybrid_tower_slor", "scr"], [case])
+        assert len(rows) == 2 and all(r.static_status == NOT_COMPUTED for r in rows)
+        assert all("current" in r.reasons["tension_n"] and not r.values for r in rows)
+        output = fd.run_dynamic_case("scr", case, compute_fatigue=False)
+        assert not output.computed and "current" in output.reason
+    assert runner.run(["hybrid_tower_slor"], ["operating"])[0].static_status == "pass"
+
+    region["extremes"]["surface_current_m_s"] = series
+    at = region["return_periods_years"].index(100)
+    for bad in (np.nan, None, True, np.bool_(True), np.ma.masked, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1j, "bad", -1):
+        series[at] = bad
+        with pytest.raises((TypeError, ValueError)):
+            sea_state("extreme", "gom-west-central-deepwater")
+    series[at] = np.int32(2)
+    assert sea_state("extreme", "gom-west-central-deepwater").current_m_s == 2
+
+
+def test_r4_2_scr_long_period_strength_matches_fine_grid(monkeypatch, warm_rao):
+    from digitalmodel.riser_frame import load_cases
+
+    # Hs = 1.1 + 0.9 * (2.1 - 1.1) = 2 m, Tp = (17 + 19) / 2 = 18 s.
+    record = dict(id="long", hs_edges_m=[1.1, 2.1], tp_edges_s=[17, 19], counts=[[1]])
+    monkeypatch.setattr(load_cases, "_record", lambda *_: record)
+    result = fd.run_dynamic_case("scr", "operating", factors={CF_OPERATING: 0.66},
+                                 rao=warm_rao, compute_fatigue=False)
+    td = next(row for row in result.rows if row.station == "touchdown")
+    assert td.static_status == "fail"
+    # Uniform 2001-point reference on [0.15, 3.2] rad/s, same RAO and drag solve.
+    assert td.values["bending_moment_nm"] == pytest.approx(128754.12, rel=0.001)
+    assert td.values["von_mises_pa"] == pytest.approx(198.283e6, rel=0.001)
+    assert td.values["von_mises_utilisation"] == pytest.approx(1.00590, rel=0.001)
+    assert set(warm_rao.frequencies_rad_s) <= set(result.fd_extreme.omegas_rad_s)
+    monkeypatch.setattr(fd, "EXTREME_GRID_REFINEMENTS", 0)
+    gap = fd.run_dynamic_case("scr", "operating", rao=warm_rao, compute_fatigue=False)
+    assert not gap.computed and "frequency" in gap.reason
+    assert gap.rows[0].static_status == NOT_COMPUTED
+
+
+def test_r4_3_heave_breakpoints_match_axial_bar():
+    model = _vertical_pinned_beam()
+    cell = fd.WaveScatterTable("one", [1.5, 2.5], [11, 13], [[1]])
+    motion = fd.TopMotionRAO([0.15, 0.45, 0.48, 0.51, 1, 1.5], np.zeros(6),
+                             [0.01, 0.005, 0.015, 0.005, 0.0005, 0], np.zeros(6))
+    result = fd.scatter_fatigue_damage(model, cell, rao=motion, node_indices=[np.int32(0)])
+    # Independent uniform axial bar with prescribed top heave and fixed bottom.
+    w = np.linspace(0.15, 3.2, 100001)
+    k = w * math.sqrt(170 / model.pipe.ea_n)
+    heave = np.interp(w, motion.frequencies_rad_s, motion.heave_m_per_m.real)
+    stress = 207e9 * k * heave / np.sin(k * 100)
+    reference = fd.spectral_fatigue_dirlik(w, stress, fd.jonswap_spectrum(w, 2, 12), **_sn_args())
+    assert result.grid_converged and result.drag_all_converged
+    assert result.damage_per_year_by_node[0] == pytest.approx(reference.damage_per_year, rel=0.01)
+    limited = fd.scatter_fatigue_damage(model, cell, rao=motion, node_indices=[0], max_grid_refinements=1)
+    assert not limited.grid_converged
+
+
+def test_r4_4_unclosed_quote_cannot_swallow_another_task(tmp_path, warm_rao):
+    path = tmp_path / "results.csv"
+    original = b'task_id,station,review_note\nscr,td,"pending\nprior,hang-off,retain this\n'
+    path.write_bytes(original)
+    result = fd.run_dynamic_case("scr", "operating", rao=warm_rao, compute_fatigue=False)
+    with pytest.raises((ValueError, csv.Error)):
+        _load_run_task_module()._write_result_rows(path, "scr", result)
+    assert path.read_bytes() == original
+
+
+def test_r4_5_cable_gap_only_names_missing_properties():
+    output = fd.run_dynamic_case("umbilical_cable", "operating")
+    assert not output.computed and "axial" not in output.reason and "EA" not in output.reason
+    assert "bending stiffness" in output.reason and "fatigue" in output.reason
+
+
+def test_r4_6_assumed_proxy_appears_in_catalogue_matrix_and_results(warm_rao):
+    from digitalmodel.riser_frame import runner
+
+    rows = runner.run(["scr"], ["operating", "extreme"])
+    for case in ("operating", "extreme"):
+        rows.extend(fd.run_dynamic_case("scr", case, rao=warm_rao, compute_fatigue=False).rows)
+    for text in (fd.catalogue()["sites"][0]["label"], runner.render(rows), *(r.flat()["notes"] for r in rows)):
+        assert "assumed proxy" in text.lower() and "42002" in text and "West-Central" in text
+
+
+def test_r4_7_dc_only_has_no_rayleigh_extreme():
+    w = np.arange(3, dtype=np.int32)
+    with pytest.raises(ValueError, match="oscillatory"):
+        fd.rayleigh_mpm(w, [2, 0, 0])
+    for spectrum, rms in (([0, 0, 0], 0), ([0, 1, 0], 1), ([0, 0, 2], 1)):
+        assert fd.rayleigh_mpm(w, spectrum).rms == rms
+
+
+def test_r4_metocean_inputs_validate_before_numeric_conversion():
+    from digitalmodel.riser_frame import load_cases
+
+    record = dict(id="one", hs_edges_m=[1, 3], tp_edges_s=[11, 13], counts=[[np.int32(1)]])
+    bad_values = (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                  np.datetime64("2020-01-01"), 1j, "bad")
+    for bad in bad_values:
+        for field, values in (("hs_edges_m", [bad, 3]), ("tp_edges_s", [bad, 13]), ("counts", [[bad]])):
+            with pytest.raises((TypeError, ValueError)):
+                load_cases.hs_at_non_exceedance({**record, field: values}, 0.5)
+        with pytest.raises((TypeError, ValueError)):
+            load_cases.hs_at_non_exceedance(record, bad)
+        with pytest.raises((TypeError, ValueError)):
+            load_cases.check_factors({CF_OPERATING: bad})
+        for key in ("duration_s", "omegas_rad_s", "response_psd"):
+            args = dict(omegas_rad_s=[0, 1, 2], response_psd=[0, 1, 0], duration_s=100)
+            args[key] = bad if key == "duration_s" else [0, bad, 2]
+            with pytest.raises((TypeError, ValueError)):
+                fd.rayleigh_mpm(**args)
+    with pytest.raises((TypeError, ValueError)):
+        load_cases.hs_at_non_exceedance({**record, "counts": np.ma.masked_all((1, 1))}, 0.5)
+    assert load_cases.hs_at_non_exceedance(record, 0.5) == (2, 12)
+    assert load_cases.check_factors({CF_OPERATING: np.int32(1)})[CF_OPERATING] == 1

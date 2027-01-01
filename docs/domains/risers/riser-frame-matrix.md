@@ -19,7 +19,9 @@ No adapter applies waves: the Hs and Tp of each load case are computed but no st
 | Umbilical and dynamic cable | part | no | no | no | part | part | no | no | no | pass/not computed | not computed |
 | Jumper | part | no | no | no | part | part | no | no | no | pass/not computed | not computed |
 
-Table 1. Result fields computed by riser type, over the four load cases at the gom-west-central-deepwater site.
+Table 1. Result fields computed by riser type, over the four load cases at the gom-west-central-deepwater selection.
+
+Assumed proxy for the deepwater Gulf of Mexico. NDBC 42002 lies south of the API West-Central region. The catalogue pairs its wave scatter with regional extremes because the station record has none. Regional current values are assumed from the repository transcription.
 
 ## Operating rows
 
@@ -85,3 +87,7 @@ Table 2. Operating rows; '-' is not computed (reasons in the row). Ratios use th
 PYTHONPATH=src python -m digitalmodel.riser_frame.runner --check
 PYTHONPATH=src python -m pytest tests/riser_frame -q
 ```
+
+## Continual improvement
+
+Replace the geographic proxy when co-located wave scatter and extremes are available.

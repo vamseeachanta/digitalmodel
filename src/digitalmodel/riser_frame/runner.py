@@ -21,7 +21,7 @@ from typing import Callable, Iterable, Mapping
 from digitalmodel.common import validate
 from digitalmodel.drilling_riser.riser_response import SMALL_ANGLE_LIMIT_DEG
 from digitalmodel.riser_frame import adapters
-from digitalmodel.riser_frame.load_cases import ROOT, catalogue, check_factors, sea_state
+from digitalmodel.riser_frame.load_cases import ROOT, catalogue, check_factors, sea_state, site as catalogue_site
 from digitalmodel.riser_frame.result_table import ADAPTER_FIELDS, FIELDS, NOT_COMPUTED, ResultRow, make_row
 
 PAGE = ROOT / "docs" / "domains" / "risers" / "riser-frame-matrix.md"
@@ -80,7 +80,7 @@ TYPE_IDS = tuple(t.id for t in TYPES)
 def _gap_row(kind: RiserType, ctx, reason: str) -> ResultRow:
     reason = " ".join(reason.split())
     return make_row(riser_type=kind.id, load_case=ctx.load_case, site=ctx.site, station="all", values={},
-                    reasons={name: reason for name in ADAPTER_FIELDS}, adapter=kind.adapter.__name__)
+                    reasons={name: reason for name in ADAPTER_FIELDS}, adapter=kind.adapter.__name__, notes=ctx.sources)
 
 
 def environment_not_applied(kind: RiserType, ctx) -> str:
@@ -92,19 +92,22 @@ def environment_not_applied(kind: RiserType, ctx) -> str:
 
 def run(types: Iterable[str] | None = None, load_cases: Iterable[str] | None = None,
         site: str | None = None, factors: Mapping[str, float] | None = None) -> list[ResultRow]:
-    """Return the result rows for the selected types and load cases (default: all)."""
+    """Use catalogue type, case and site IDs and optional positive finite design factors."""
     data = catalogue()
     wanted = list(types) if types is not None else list(TYPE_IDS)
     unknown = [t for t in wanted if t not in TYPE_IDS]
     if unknown or not wanted:
         raise ValueError(f"unknown riser types {unknown or wanted}; known: {', '.join(TYPE_IDS)}")
     cases = list(load_cases) if load_cases is not None else [c["id"] for c in data["load_cases"]]
-    where = site or data["sites"][0]["id"]
+    where = data["sites"][0]["id"] if site is None else site
     supplied = check_factors(factors)
     contexts = [sea_state(case, where) for case in cases]
     rows = []
     for kind in (t for t in TYPES if t.id in wanted):
         for ctx in contexts:
+            if ctx.current_gap:
+                rows.append(_gap_row(kind, ctx, ctx.current_gap))
+                continue
             try:
                 stations = kind.adapter(ctx, supplied)
             except NotImplementedError as exc:
@@ -121,7 +124,7 @@ def run(types: Iterable[str] | None = None, load_cases: Iterable[str] | None = N
                                      station=s["station"], adapter=f"riser_frame.adapters.{kind.adapter.__name__}",
                                      values=s["values"], reasons=s["reasons"], checks=s["checks"],
                                      required=s["required"], environment_applied=s["environment_applied"],
-                                     notes=s["notes"]))
+                                     notes=(*ctx.sources, *s["notes"])))
     return rows
 
 
@@ -158,6 +161,7 @@ SHORT = {"tension_n": "Tension", "bending_moment_nm": "Moment", "von_mises_pa": 
 
 
 def render(rows: list[ResultRow]) -> str:
+    """Render a nonempty list of result rows for one catalogue site."""
     names = {t.id: t.name for t in TYPES}
     grid = matrix(rows)
     lines = ["# Riser frame: result matrix by riser type", "",
@@ -179,7 +183,7 @@ def render(rows: list[ResultRow]) -> str:
         lines.append(f"| {names[kind]} | " + " | ".join(cells[f] for f in FIELDS)
                      + f" | {cells['static_status']} | {cells['status']} |")
     lines += ["", "Table 1. Result fields computed by riser type, over the four load cases at the "
-              f"{rows[0].site} site.", "",
+              f"{rows[0].site} selection.", "", catalogue_site(rows[0].site)["label"], "",
               "## Operating rows", "",
               "| Riser type | Station | Tension (kN) | Moment (kN.m) | Von Mises (MPa) | Angle (deg) | "
               "Clearance (m) | Governing limit | Combined util. | Static status |",
@@ -197,7 +201,9 @@ def render(rows: list[ResultRow]) -> str:
     for r in (r for r in rows if r.station == "all"):
         lines.append(f"- {names[r.riser_type]}, {r.load_case}: {r.reasons['tension_n']}")
     lines += ["", "## Reproduce", "", "```bash", "PYTHONPATH=src python -m digitalmodel.riser_frame.runner --check",
-              "PYTHONPATH=src python -m pytest tests/riser_frame -q", "```", ""]
+              "PYTHONPATH=src python -m pytest tests/riser_frame -q", "```", "",
+              "## Continual improvement", "",
+              "Replace the geographic proxy when co-located wave scatter and extremes are available.", ""]
     return "\n".join(lines)
 
 

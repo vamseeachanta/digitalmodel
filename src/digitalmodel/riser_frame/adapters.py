@@ -90,7 +90,13 @@ def von_mises_utilisation(vm: float, yield_pa: float | None, ctx: SeaState, fact
 
 
 def _current(ctx: SeaState, configured: float) -> tuple[float, bool]:
-    return (configured, False) if ctx.current_m_s is None else (ctx.current_m_s, True)
+    """Select a nonnegative speed in m/s under the catalogue current rule."""
+    configured = validate.non_negative("configured current", configured)
+    if ctx.current_gap:
+        raise ValueError(ctx.current_gap)
+    if ctx.current_m_s is None:
+        return configured, False
+    return validate.non_negative("load-case current", ctx.current_m_s), True
 
 
 def _accidental(ctx: SeaState) -> bool:
