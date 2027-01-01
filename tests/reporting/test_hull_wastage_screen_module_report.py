@@ -491,6 +491,14 @@ def test_report_records_revision_h_and_finding_f9():
     assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page
 
 
+def test_workflow_retention_is_sequential_only():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "never overwritten" not in text
+    assert "sequential calls" in text
+    assert "Concurrent writers require separate output folders" in text
+    assert "exclusive file creation" in text
+
+
 def test_column_reaches_unity_before_tripping():
     check = assess(builder().stiffened_case(74.76140619307833))["checks"]["buckling"]
     assert check["column_utilization"] == pytest.approx(1.0)

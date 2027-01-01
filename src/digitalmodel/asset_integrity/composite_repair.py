@@ -10,7 +10,7 @@ engineering tasks.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
 from digitalmodel.common.limits import within_limit
@@ -145,7 +145,8 @@ class RepairContext:
                 is missing; repair classes are then not evaluated.
         """
         if isinstance(value, cls):
-            return value
+            # A zero-dimensional measurement array can change after construction.
+            return replace(value)
         if value is not None and not isinstance(value, Mapping):
             raise ValueError("repair_context must be a RepairContext or mapping")
         data = dict(value or {})
@@ -232,6 +233,9 @@ def recommend_composite_repair(
         params = CompositeRepairParameters()
     elif not isinstance(params, CompositeRepairParameters):
         raise ValueError("params must be CompositeRepairParameters")
+    else:
+        # Revalidate caller-owned class limits, even on a frozen dataclass.
+        params = replace(params)
     context = RepairContext.from_mapping(repair_context, params)
     iso_type = _iso_defect_type(context)
     pool, excluded = _class_pool(context)
