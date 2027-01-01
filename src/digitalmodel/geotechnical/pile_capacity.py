@@ -15,14 +15,19 @@ edition (December 2000) with Supplement 3 (October 2007), Eq. 6.4.2-3
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+import numpy as np
+
+from digitalmodel.common import validate as check
 from digitalmodel.geotechnical.piles import (
     skin_friction_clay,
     end_bearing_clay,
     tip_resistance,
     STANDARD,
     DEFAULT_NC,
+    TIP_CONDITIONS,
 )
 
 
@@ -127,6 +132,49 @@ def alpha_method_capacity(
     )
 
 
+def _checked_layers(layers: object) -> list[tuple[float, float, float]]:
+    """Return each layer as validated (thickness_m, Su_kpa, sigma_v_kpa) floats.
+
+    #7103 F3 (after-merge read): a dict or set of three numbers has a length
+    of three, and unpacking it read its keys or its arbitrary order as soil
+    properties. Only ordered sequences and 1-D arrays are layers.
+    """
+    if isinstance(layers, np.ndarray):
+        if layers.ndim != 2:
+            raise ValueError(f"layers must be a list of layers or a 2-D array, got {layers.ndim}-D array")
+        rows = list(layers)
+    elif isinstance(layers, Sequence) and not isinstance(layers, (str, bytes, bytearray)):
+        rows = list(layers)
+    else:
+        raise ValueError(f"layers must be a list or tuple of layers, got {type(layers).__name__}")
+    if not rows:
+        raise ValueError("layers must not be empty")
+    checked = []
+    for index, layer in enumerate(rows, start=1):
+        ordered = (
+            (isinstance(layer, np.ndarray) and layer.ndim == 1)
+            or (isinstance(layer, Sequence) and not isinstance(layer, (str, bytes, bytearray, Mapping)))
+        )
+        if not ordered or len(layer) != 3:
+            raise ValueError(
+                f"layer {index} must be (thickness_m, Su_kpa, sigma_v_kpa) as an ordered "
+                f"list, tuple or 1-D array, got {layer!r}")
+        # #7103: a negative layer subtracted its friction; NaN gave NaN.
+        # finite_values refuses booleans, masked, time, complex and text cells.
+        values = []
+        for name, value, domain in zip(
+            ("thickness_m", "undrained_shear_strength_kpa", "effective_overburden_kpa"),
+            layer, (check.positive, check.non_negative, check.positive),
+        ):
+            label = f"layer {index} {name}"
+            numbers = check.finite_values(label, [value])
+            if numbers.shape != (1,):
+                raise ValueError(f"{label} must be one number, got {value!r}")
+            values.append(domain(label, numbers[0]))
+        checked.append(tuple(values))
+    return checked
+
+
 def alpha_method_capacity_multilayer(
     D: float,
     layers: list[tuple[float, float, float]],
@@ -154,43 +202,50 @@ def alpha_method_capacity_multilayer(
         plus alpha and unit_skin_friction from the last (tip) layer, and
         ``layers`` with alpha, f and skin friction of every layer.
 
+    Accepted input domain (checked with ``digitalmodel.common.validate``):
+        D, Nc: real, finite and > 0 (``validate.positive``).
+        layers: a non-empty list or tuple, or a 2-D NumPy array with three
+            columns. Each layer is an ordered 3-item list, tuple or 1-D NumPy
+            array of real, finite numbers (``validate.finite_values``), with
+            thickness_m > 0, Su_kpa >= 0 and sigma_v_kpa > 0. A mapping, a set
+            or another unordered collection, text, a 0-d array or a scalar is
+            not a layer.
+        wall_thickness_m: None, or real, finite and > 0.
+        tip_condition: None, or one of ``piles.TIP_CONDITIONS``.
+    Python and NumPy integers and floats are accepted; booleans, NumPy
+    booleans, masked entries, NaN, infinity, None, time values, complex
+    values and text are refused.
+
     Raises:
-        ValueError: If layers is empty, a layer is not a 3-item
-            (thickness_m, Su_kpa, sigma_v_kpa) sequence, a layer thickness is
-            not finite and positive, or the tip is not stated.
+        TypeError: If D, Nc or wall_thickness_m is not a real scalar, or
+            tip_condition is not text.
+        ValueError: If layers is empty or not a list, tuple or 2-D array; if a
+            layer is not an ordered 3-item (thickness_m, Su_kpa, sigma_v_kpa)
+            sequence of finite numbers in the domain above (the message names
+            the 1-based layer); if a scalar is out of its domain; or if the tip
+            is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(D)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"D must be finite and > 0, got {D!r}")
-    v = float(Nc)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
-    if not layers:
-        raise ValueError("layers must not be empty")
-    # #7103 F3: a tuple of the wrong length raised a bare unpacking error.
-    for index, layer in enumerate(layers, start=1):
-        if isinstance(layer, (str, bytes)) or not hasattr(layer, "__len__") or len(layer) != 3:
-            raise ValueError(
-                f"layer {index} must be (thickness_m, Su_kpa, sigma_v_kpa), got {layer!r}")
-
+    D = check.positive("D", D)
+    Nc = check.positive("Nc", Nc)
+    if wall_thickness_m is not None:
+        wall_thickness_m = check.positive("wall_thickness_m", wall_thickness_m)
+    if tip_condition is not None and not isinstance(tip_condition, str):
+        raise TypeError(f"tip_condition must be one of {TIP_CONDITIONS}, got {tip_condition!r}")
+    layers = _checked_layers(layers)
     perimeter = math.pi * D
 
     total_skin_friction_kn = 0.0
     layer_records: list[LayerFriction] = []
 
-    for index, (thickness, su, sigma_v) in enumerate(layers, start=1):
-        # #7103: a negative layer subtracted its friction; NaN gave NaN.
-        v = float(thickness)
-        if not (math.isfinite(v) and v > 0):
-            raise ValueError(f"layer {index} thickness must be finite and > 0 m, got {thickness!r}")
+    for thickness, su, sigma_v in layers:
         sf = skin_friction_clay(
             undrained_shear_strength_kpa=su,
             effective_overburden_kpa=sigma_v,
         )
         layer_skin_kn = sf.unit_friction_kpa * perimeter * thickness
         total_skin_friction_kn += layer_skin_kn
-        layer_records.append(LayerFriction(float(thickness), float(su), float(sigma_v), sf.alpha,
+        layer_records.append(LayerFriction(thickness, su, sigma_v, sf.alpha,
                                            sf.unit_friction_kpa, layer_skin_kn))
 
     # End bearing from tip (last) layer

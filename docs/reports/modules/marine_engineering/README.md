@@ -6,11 +6,15 @@ tensions, intact and one line lost), works a synthetic four-line chain spread
 against an independent closed-form catenary, records F1 (fixed in revision B)
 and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic
 constant-amplitude tension history worked by hand and the F3 to F5 refusals.
-Revision K adds `environmental_loading` with two hand checks against the public
+Revision L adds `environmental_loading` with two hand checks against the public
 synthetic moored-vessel benchmark. H7 sums loads at different headings and
 H8 checks the current reference area. Both supply wind areas explicitly.
 The other sub-packages are outside this revision. Code conformance and dynamic
-response are `NOT_EVALUATED`.
+response are `NOT_EVALUATED`. The table and JSON each round the original
+solver results once. Spread-mooring solver results are stored at 10
+significant digits, so a rebuild is byte-identical across platforms; the
+CALM results keep 13. Section 6 gives the tolerances for comparison with
+the hand calculations.
 
 ## Rebuild
 

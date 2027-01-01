@@ -11,8 +11,9 @@ the specification and its generated bundle was read back; it does not establish 
 The roots are those named in the issue: `library/model_library`,
 `library/templates`, `library/tier2_fast`, `installation`, `jumper`,
 `subsea/jumper/installation`, `pipeline/installation`, `reference`, `regional`,
-`mooring/reference`, `passing_ship` and `training`, relative to
-`docs/domains/orcaflex`. Enumeration is sorted and deduplicated by relative path.
+`mooring/reference` and `passing_ship`, relative to
+`docs/domains/orcaflex`. The issue's `training` root is not listed: the
+cleanup in #4658 moved its specifications to private storage. Enumeration is sorted and deduplicated by relative path.
 Campaign specifications elsewhere are outside this inventory. Counts are
 calculated from the current checkout, rather than copied from a historical audit.
 Every named root must exist as a directory; a missing root stops inventory.

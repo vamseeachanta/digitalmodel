@@ -7,7 +7,7 @@
 | Path | src/digitalmodel/signal_processing/time_series |
 | Pack revision | 1 |
 | Code revision | 21942e8cfc7dfb985c5bfa693245df7d197cf76c |
-| Analysis family | Engineering calculations (EC); AQG r0, section 10, Python calculations |
+| Analysis family | Engineering calculations (EC); AQG r0, section 10, Python calculations (**assumed**) |
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
@@ -88,16 +88,16 @@ Regression examples (four; no independent amplitude acceptance for the workflow 
 
 ## 5. QA gates
 
-Applicability follows AQG r0, section 10, Python calculations; G5 follows AQG r0, section 9.
+Gate applicability (AQG r0, section 10) and G5 evidence requirements (section 9) are **assumed** pending verification against an authoritative copy.
 
 | Gate | Applicability | Module check and numeric pass criterion | Evidence |
 |---|---|---|---|
 | G0 | Applicable | C0: check synthetic input rate times `time_step` differs from 1 by at most 1e-12 dimensionless; C7: resolve every Python source locator with the repository checker and inspect remaining citation ranges with `git show <code-revision>:<path>`, all at the header code revision; 0 missing files or line ranges | Synthetic fixture; `python scripts/docs/source_locators.py src/digitalmodel/signal_processing/time_series/docs/agent-pack.md` (requires the pinned Markdown formatter and Node.js); [tests/signal_processing/time_series/test_component_values.py:L25-L44] [tests/signal_processing/time_series/test_component_values.py:L47-L58] |
 | G1 | Applicable, Python imports and tests | C1: component collection 10 nodes and workflow collection 1 node; 0 unexpected test failures and 0 unexplained skips; preserve and report the two strict expected failures separately | Offline pytest summaries; [tests/signal_processing/time_series/test_component_values.py:L17-L22] [tests/signal_processing/time_series/test_component_values.py:L124-L149] [docs/registry/workflows.yaml:L231-L239] |
 | G2 | Applicable, hand values | C2: raw `fft_analysis` amplitude 4 A, spacing 1 Hz, mean-square 8 A², power 262144 A², abs error at most 1e-9 in each stated unit, rel 0 (V1/V2); C3: both APIs give that power within 1e-9 A² (V3); C4: `identify_signal_peaks` and window flags yield exactly [16] Hz, 0 Hz error (V4/V5); C6: averaging retains the same hand power within 1e-9 A² (F1/F2), currently FAIL | Test assertions; [tests/signal_processing/time_series/test_component_values.py:L47-L149] |
-| G3 | NOT_APPLICABLE | Short solver dynamics is outside the Python calculation gate set | AQG r0, section 10, Python calculations |
-| G4 | NOT_APPLICABLE | No diffraction mesh or hydrostatics in the reviewed FFT calculation route | AQG r0, section 10, Python calculations; [src/digitalmodel/signal_processing/time_series/time_series_analysis.py:L20-L41] |
-| G5 | Applicable | C5: collect all 11 section-4 example-node IDs with 0 unresolved nodes; inspect the 6 gate applicability rows and both test-run records for 0 missing entries, including units | This pack sections 4–5 and `PYTHONPATH=src uv run --no-project --with pytest python -m pytest tests/docs/test_agent_pack_node_ids.py -k time_series -q -p no:cacheprovider --basetemp=<scratch>`; AQG r0, section 9 |
+| G3 | NOT_APPLICABLE | Short solver dynamics is outside the Python calculation gate set | AQG r0, section 10, Python calculations (**assumed**) |
+| G4 | NOT_APPLICABLE | No diffraction mesh or hydrostatics in the reviewed FFT calculation route | AQG r0, section 10, Python calculations (**assumed**); [src/digitalmodel/signal_processing/time_series/time_series_analysis.py:L20-L41] |
+| G5 | Applicable | C5: collect all 11 section-4 example-node IDs with 0 unresolved nodes; inspect the 6 gate applicability rows and both test-run records for 0 missing entries, including units | This pack sections 4–5 and `PYTHONPATH=src uv run --no-project --with pytest python -m pytest tests/docs/test_agent_pack_node_ids.py -k time_series -q -p no:cacheprovider --basetemp=<scratch>`; AQG r0, section 9 (**assumed**) |
 
 Checks defined: eight; G0 two, G1 one, G2 four, G5 one. C0 and C7 are reproducible arithmetic/source checks; C1–C4 and C6 use existing test nodes; C5 checks record completeness. These criteria define this draft's review procedure, not approval of the failed average.
 
@@ -140,7 +140,7 @@ rg -n 'default|seed|random|rolling|floor|window|range|initial|empty|cache|read_c
 | S22 | Sample generator resets global random state and uses fixed noise scale 0.5 | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L622-L626] |
 | S23 | Custom resultant ignores a dataset not matching the expected dataframe selector | no detection check exists | issue pending (1); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L666-L672] |
 | S24 | Displacement takes tangent of caller angles directly and assumes compatible length units | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L686-L707] |
-| S25 | Integration treats first column as datetime and uses minimum microsecond component, losing whole seconds; selected integration raises `AttributeError` under locked SciPy 1.15.3 until `cumtrapz` is replaced with `cumulative_trapezoid` | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L724-L727] |
+| S25 | Both implementations use the microsecond component of the minimum timedelta between successive timestamps, discarding whole seconds. At 0, 0.9 and 2.0 s the fixed step is 0.9 s | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L724-L727] |
 | S26 | Unsupported integration selector leaves the frame without integration columns; the former `AttributeError` from removed `cumtrapz` is fixed on main (integration uses `_cumtrapz`, bound to `cumulative_trapezoid`) [src/digitalmodel/signal_processing/time_series/time_series_components.py:L40-L42] [src/digitalmodel/signal_processing/time_series/time_series_components.py:L729-L736] (main 205ab782a) | no detection check exists | issue pending (1); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L728-L738] |
 | S27 | Single/double integration sets initial integrals to zero without caller initial conditions; the former `AttributeError` from removed `cumtrapz` is fixed on main (integration uses `_cumtrapz`, bound to `cumulative_trapezoid`) [src/digitalmodel/signal_processing/time_series/time_series_components.py:L40-L42] [src/digitalmodel/signal_processing/time_series/time_series_components.py:L729-L736] (main 205ab782a) | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components.py:L729-L735] |
 | S28 | Database connection exception printed and loop continues | no detection check exists | issue pending (1); [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L18-L25] |
@@ -170,7 +170,7 @@ rg -n 'default|seed|random|rolling|floor|window|range|initial|empty|cache|read_c
 | S52 | Alternate single/double integration assumes zero initial integral; the former `AttributeError` from removed `cumtrapz` is fixed on main (integration uses `_cumtrapz`, bound to `cumulative_trapezoid`) [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L3-L3] [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L506-L513] (main 205ab782a) | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L504-L510] |
 | S53 | Alternate sample fixes seed, interval, period, range and noise, resets global RNG | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L519-L526] |
 | S54 | Example discards the boolean result of allclose instead of asserting | no detection check exists | issue pending (3); [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L546-L548] |
-| S55 | Example high-frequency coefficients zeroed at selected peak | no detection check exists | #60; [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L558-L560] |
+| S55 | The example retains the selected peak and zeros only coefficients whose absolute frequency is strictly above the peak frequency | no detection check exists | #60; [src/digitalmodel/signal_processing/time_series/time_series_components_bop.py:L558-L560] |
 | S56 | No configured variation returns an empty result list; intentional absence, not a computed result | no detection check exists | issue pending (3); [src/digitalmodel/signal_processing/time_series/time_series.py:L28-L36] |
 | S57 | Elapsed datetime.seconds omits fractional seconds and days | no detection check exists | issue pending (2); [src/digitalmodel/signal_processing/time_series/time_series.py:L79-L80] |
 
@@ -200,7 +200,7 @@ Issue references are leads rather than evidence of an incident: #60 requests fil
 
 ## 8. Ownership
 
-Proposed review allocation: engineering calculations quality manager; deputy role: engineering calculations deputy quality manager; producing role: module documentation maintainer; technical classification and numerical-criterion questions go to the family quality manager, with cross-family matters referred to the maintainers (AQG r0, section 11, Sign-off and independence).
+Proposed review allocation: engineering calculations quality manager; deputy role: engineering calculations deputy quality manager; producing role: module documentation maintainer; technical classification and numerical-criterion questions go to the family quality manager, with cross-family matters referred to the maintainers (AQG r0, section 11 mapping **assumed** pending verification).
 
 UNVERIFIED: named appointments, deputy availability and shared-log registration are not evidenced in the repository sources inspected; issue pending (4).
 
