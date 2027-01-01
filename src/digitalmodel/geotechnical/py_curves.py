@@ -13,7 +13,16 @@ normative cross-reference only: compliance is NOT_EVALUATED.
 The soft-clay constants of ``soft_clay_py`` were verified against API RP
 2A-WSD, 21st edition (December 2000) with Supplement 3 (October 2007), 6.8.2
 and 6.8.3, which give the same values (``citations/edition_evidence.yaml``,
-``api-rp-2a-wsd-2000-pile-soil``).
+``api-rp-2a-wsd-2000-pile-soil``). That includes the default minimum
+transition depth: API RP 2A-WSD 6.8.2 says minimum values of XR should be
+about 2.5 pile diameters, and the code applies exactly XR >= 2.5 D. That
+statement rests on the held-copy check of that record (text layer); it is not
+confirmed at a public source. ``soft_clay_py(..., api_xr_minimum=False)`` drops
+that minimum and gives XR = 6D/(gamma'D/su + J) with no minimum, the Matlock
+form of FHWA/RD-85/106 (1986), p. 78 (confirmed by the second reader). That
+DNV-OS-J101 (2011) App. F B201 gives the same unfloored form is assumed: the
+clause was not read at a public or held source. That basis goes past the API
+recommendation (#5993).
 """
 
 from __future__ import annotations
@@ -28,8 +37,14 @@ from digitalmodel.common import validate
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
+def _is_number(value: object) -> bool:
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    return isinstance(value, numbers.Real) and not isinstance(value, bool) and dtype_kind in "iuf"
+
+
 def _number(value: float, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
+    if not _is_number(value):  # NumPy integer and float scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -42,7 +57,7 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 
 
 def _signed(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
+    if not _is_number(value):  # NumPy integer and float scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -109,13 +124,12 @@ class Curve:
     symmetric: bool
 
     def __post_init__(self) -> None:
-        # Freeze caller-owned lists as well as the dataclass itself.
-        object.__setattr__(self, "displacements_m", tuple(self.displacements_m))
-        object.__setattr__(self, "resistances", tuple(self.resistances))
+        # Freeze the arrays as floats before subtraction on a falling branch.
+        for name in ("displacements_m", "resistances"):
+            values = _sequence(getattr(self, name), name)
+            object.__setattr__(self, name, tuple(_number(v, name) for v in values))
         if len(self.displacements_m) < 2 or len(self.displacements_m) != len(self.resistances):
             raise ValueError("curve needs matching arrays with at least two points")
-        for value in self.displacements_m + self.resistances:
-            _number(value, "curve value")
         if self.displacements_m[0] != 0 or self.resistances[0] != 0:
             raise ValueError("curve must start at the origin")
         if any(b <= a for a, b in zip(self.displacements_m, self.displacements_m[1:])):
@@ -137,7 +151,7 @@ class Curve:
         else:
             a, b = self.displacements_m[i - 1:i + 1]
             pa, pb = self.resistances[i - 1:i + 1]
-            resistance = pa + (pb - pa) * (x - a) / (b - a)
+            resistance = pa + (pb - pa) * ((x - a) / (b - a))
         return math.copysign(resistance, value)
 
 
@@ -151,10 +165,10 @@ class SoftClay:
     j: float
 
     def __post_init__(self) -> None:
-        _number(self.su_kpa, "su_kpa", positive=True)
-        _number(self.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3")
-        _number(self.eps50, "eps50", positive=True)
-        _number(self.j, "j", positive=True)
+        for name in ("su_kpa", "eps50", "j"):
+            object.__setattr__(self, name, _number(getattr(self, name), name, positive=True))
+        object.__setattr__(self, "effective_unit_weight_kn_m3",
+                           _number(self.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3"))
 
 
 @dataclass(frozen=True)
@@ -176,6 +190,7 @@ def soft_clay_py(
     cyclic: bool = False,
     degradation: CyclicDegradation | None = None,
     effective_stress_kpa: float | None = None,
+    api_xr_minimum: bool = True,
 ) -> SoftClayPY:
     """Generate a submerged soft-clay p-y backbone, sampled at caller points.
 
@@ -185,6 +200,14 @@ def soft_clay_py(
     below come from those equations. The exact cube root replaces the
     reproduction's rounded exponent 0.33. Capping the initial cyclic branch
     at 0.72 resolves its rounded junction without a force discontinuity.
+    The transition depth is zr = max(6D/(gamma'D/su + J), 2.5D): API RP
+    2A-WSD 6.8.2 recommends a minimum of about 2.5 pile diameters (held-copy
+    check, not confirmed at a public source). With ``api_xr_minimum=False``
+    the minimum is dropped, as in FHWA/RD-85/106 (1986), p. 78 (DNV-OS-J101
+    (2011) App. F B201 assumed, clause not read); the cyclic tail can
+    then exceed the API-basis value (#5993). zr affects only cyclic samples
+    with y > 3yc. The code applies exactly 2.5D. A zr that is not finite and
+    positive (gamma'D/su overflowing to inf) raises ValueError.
 
     For layered soils pass integrated effective stress; the transition-depth
     approximation uses average gamma'=sigma'/z. It is not a layered failure
@@ -196,6 +219,8 @@ def soft_clay_py(
     d = _number(diameter_m, "diameter_m", positive=True)
     if not isinstance(cyclic, bool):
         raise ValueError("cyclic must be a boolean")
+    if not isinstance(api_xr_minimum, bool):
+        raise ValueError("api_xr_minimum must be a boolean")
     if degradation is not None and not isinstance(degradation, CyclicDegradation):
         raise ValueError("degradation must be a CyclicDegradation or None")
     stress = _number(soil.effective_unit_weight_kn_m3 * z if effective_stress_kpa is None
@@ -215,7 +240,10 @@ def soft_clay_py(
     yc = _number(2.5 * soil.eps50 * d * (pu / baseline_pu) / stiffness_factor,
                  "degraded y50", positive=True)
     gamma = stress / z if z else soil.effective_unit_weight_kn_m3
-    zr = max(6 * d / (gamma * d / su + soil.j), 2.5 * d)
+    zr = 6 * d / (gamma * d / su + soil.j)
+    if api_xr_minimum:
+        zr = max(zr, 2.5 * d)
+    zr = validate.positive("transition depth", zr)
     values = []
     for displacement in displacements_m:
         r = _number(displacement, "displacement_m") / yc
@@ -355,8 +383,10 @@ class ClayLayer:
     source_row_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        _number(self.top_m, "top_m")
-        _number(self.bottom_m, "bottom_m", positive=True)
+        object.__setattr__(self, "top_m", _number(self.top_m, "top_m"))
+        object.__setattr__(self, "bottom_m", _number(self.bottom_m, "bottom_m", positive=True))
+        if not isinstance(self.soil, SoftClay):
+            raise ValueError("soil must be a SoftClay instance")
         if self.bottom_m <= self.top_m:
             raise ValueError("layer bottom must be below its top")
         object.__setattr__(self, "source_row_ids", tuple(self.source_row_ids))
@@ -453,8 +483,7 @@ def assemble_py_family(
         raise ValueError("profile must be contiguous without overlaps")
     if not depths:
         raise ValueError("depths must not be empty")
-    for depth in depths:
-        _number(depth, "depth_m")
+    depths = tuple(_number(depth, "depth_m") for depth in depths)
     if any(b <= a for a, b in zip(depths, depths[1:])) or depths[-1] > layers[-1].bottom_m:
         raise ValueError("depths must increase inside the profile")
     tops = tuple(layer.top_m for layer in layers)
@@ -605,8 +634,8 @@ def solve_lateral_pile(
         raise ValueError("matching depths and curves need at least five nodes from mudline")
     h = validate.positive("mesh spacing", depths[-1] / (n - 1))
     # Mesh tolerance is floating-point bookkeeping, not a geotechnical limit.
-    if any(not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
-           for i, z in enumerate(depths)):
+    if any(z <= depths[i - 1] or not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
+           for i, z in enumerate(depths[1:], start=1)):
         raise ValueError("solver requires a uniform increasing depth grid")
     if any(getattr(c, "resistance_unit", None) != "kN/m" or not c.symmetric for c in curves):
         raise ValueError("solver requires symmetric lateral curves in kN/m")
@@ -628,7 +657,10 @@ def solve_lateral_pile(
     weights = [h] * n
     weights[0] = weights[-1] = h / 2
     diagonal, first, second = [0.0] * n, [0.0] * n, [0.0] * n
-    c = ei / h**3
+    try:
+        c = ei / h**3
+    except (OverflowError, ZeroDivisionError) as error:
+        raise ValueError("mesh spacing cubed must fit in a positive float") from error
     # Outer products of the central curvature stencil preserve force/moment balance.
     for i in range(1, n - 1):
         diagonal[i - 1] += c

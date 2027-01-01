@@ -10,8 +10,8 @@ The scope excludes embedment, moments and drained conditions.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
-from numbers import Real
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 from .mudmat import mudmat_bearing_capacity
@@ -56,13 +56,15 @@ class MudmatSizingResult:
 
 
 def _number(name: str, value: float, lower: float, strict: bool) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite number")
+    # One input check for the module: digitalmodel.common.validate (NumPy
+    # integers and floats accepted; booleans, NaN, time values and text refused).
     try:
-        number = float(value)
-    except (OverflowError, ValueError) as error:
+        number = validate.finite(name, value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a finite number") from error
+    except ValueError as error:
         raise ValueError(f"{name} must be finite") from error
-    if not isfinite(number) or number < lower or (strict and number == lower):
+    if number < lower or (strict and number == lower):
         raise ValueError(f"{name} must be finite and {'>' if strict else '>='} {lower}")
     return number
 
@@ -102,7 +104,8 @@ def size_mudmat(
     Widths shall be a nonempty strictly increasing sequence of positive finite
     numbers. Length equals aspect_ratio * width, with aspect_ratio >= 1.
     Supply widths as a list or tuple; NumPy arrays are not supported.
-    Vertical demand, shear strength and factor shall be positive; horizontal
+    Vertical demand and strength must be positive. The factor must be >= 1.
+    Horizontal
     demand and submerged unit weight may be zero. Booleans are rejected.
     Invalid inputs or nonfinite arithmetic raise ValueError. Unsupported
     condition, embedment or moment keywords raise TypeError.
@@ -117,7 +120,7 @@ def size_mudmat(
     horizontal = _number("horizontal_load_kn", horizontal_load_kn, 0, False)
     strength = _number("undrained_shear_strength_kpa", undrained_shear_strength_kpa, 0, True)
     weight = _number("submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3, 0, False)
-    factor = _number("factor_of_safety", factor_of_safety, 0, True)
+    factor = _number("factor_of_safety", factor_of_safety, 1, False)
     if isinstance(width_candidates_m, (str, bytes)) or not isinstance(
         width_candidates_m, Sequence
     ):

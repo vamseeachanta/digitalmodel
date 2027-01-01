@@ -8,15 +8,10 @@ a tip spring (Q-z, kN against displacement). Compression and downward
 displacement are positive.
 
 Method (load-transfer marching from the tip): choose a tip displacement
-``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
-axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
-displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-Every linear t-z branch (rising, flat, softening and the constant residual
-beyond the last knot) is integrated exactly from the closed-form solution of
-EA w'' = t(w) p, splitting the element at each knot it crosses, so a peak
-inside an element is not averaged away (#9493). Only a displacement below
-the first knot of a curve falls back to the midpoint displacement, iterated
-to convergence; an element too long for it to converge is refused.
+``z_b``; the tip carries ``Q(z_b)``. Going up the pile, the force F and displacement z
+satisfy F' = p t(z) and z' = F / EA. Integrate each linear t-z branch exactly
+to the next knot or the end of the element. This includes the falling
+branch after peak clay friction and the plateau beyond the last knot.
 The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
@@ -34,7 +29,8 @@ against it.
 
 The springs come from :mod:`digitalmodel.geotechnical.pile_load_transfer`
 (API RP 2GEO (2011) Sec. 8.4). Not covered: cyclic degradation, residual driving stresses, group effects and tension
-loading (tension capacity is not established in this package).
+loading (:func:`case_load_displacement` refuses tension and CPT cases, see
+:func:`digitalmodel.geotechnical.pile_load_transfer.case_load_transfer`).
 """
 
 from __future__ import annotations
@@ -46,12 +42,10 @@ from typing import Any
 
 from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE
-from digitalmodel.geotechnical.pile_load_transfer import case_load_transfer, mobilised
+from digitalmodel.geotechnical.pile_load_transfer import _checked_curve, _interpolate, case_load_transfer
 
 METHOD = ("Load-transfer marching from the tip over t-z and Q-z springs; "
           "springs by API RP 2GEO (2011) Sec. 8.4")
-_MAX_ITERATIONS = 200
-_TOLERANCE_M = 1e-14
 _LOAD_MATCH_REL = 1e-9
 
 
@@ -59,7 +53,7 @@ def _curve(name: str, points: Any) -> list[tuple[float, float]]:
     values = validate.non_negative_values(name, points)
     if values.ndim != 2 or values.shape[0] < 1 or values.shape[1] != 2:
         raise ValueError(f"{name} must be (displacement, resistance) pairs")
-    return [(float(z), float(v)) for z, v in values]
+    return _checked_curve(values)
 
 
 def _tip_displacements(values: Any) -> list[float]:
@@ -69,126 +63,69 @@ def _tip_displacements(values: Any) -> list[float]:
     return out
 
 
-def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
-                         force: float, z: float) -> tuple[float, float, float] | None:
-    """Exact march up to the next knot on the linear t-z branch holding ``z``.
+def _step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
+          force: float, z: float) -> tuple[float, float]:
+    """Advance the validated shaft law to the top of one element.
 
-    On ``t = a + k z`` the element obeys EA w'' = t p, so the step is solved
-    in closed form for every branch and ends at the next knot or at ``h``,
-    whichever comes first. With q = p / EA:
-
-    * rising (k > 0): w = z + a / k obeys w'' = lam^2 w, lam = sqrt(k q), so
-      from the element bottom (w0, F) w(x) = w0 cosh(lam x) + b sinh(lam x),
-      F(x) = EA lam (w0 sinh + b cosh), b = F / (EA lam). The knot w_y is
-      reached at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
-      where F_y = EA lam sqrt(w_y^2 - w0^2 + b^2).
-    * flat (k = 0, and beyond the last knot, where the resistance stays
-      constant): z(x) = z + (F / EA) x + t q x^2 / 2, F(x) = F + t p x.
-    * softening (k < 0): w = z + a / k <= 0 obeys w'' = -m^2 w,
-      m = sqrt(-k q), so w(x) = R cos(m x - phi) with R = sqrt(w0^2 + b^2),
-      phi = atan2(b, w0), b = F / (EA m), and F(x) = -EA m R sin(m x - phi).
-      The knot w_y (w0 < w_y <= 0) is reached at
-      x_y = (phi - acos(w_y / R)) / m, before w peaks at R.
-
-    Returns ``(length, force_top, z_top)``, or None when ``z`` lies below the
-    first knot or nothing moves (zero force and zero friction).
+    The public entry points check finite positive p, EA and h and finite
+    nonnegative (z, t) pairs increasing in z from the origin. The initial
+    force and motion are nonnegative. On a branch of slope k the force
+    solves F'' = (p k / EA) F, with F' = p t and z' = F / EA.
     """
-    if z < curve[0][0]:
-        return None
-    for (z_0, t_0), (z_y, t_y) in pairwise(curve):
-        if z_0 <= z < z_y:
-            break
-    else:
-        z_y = math.inf
-        k = 0.0
-        t_0 = curve[-1][1]
-        z_0 = z
-    if math.isfinite(z_y):
-        k = (t_y - t_0) / (z_y - z_0)
-    q = p / ea
-    if k == 0.0:
-        t = t_0
-        slope = force / ea
-        curvature = t * q
-        gap = z_y - z
-        if curvature > 0.0:
-            crossing = (gap / (0.5 * (slope + math.sqrt(slope * slope + 2.0 * curvature * gap)))
-                        if math.isfinite(gap) else math.inf)
-        elif slope > 0.0:
-            crossing = gap / slope
+    for (z0, t0), (end, t1) in pairwise(curve):
+        if z >= end:
+            continue
+        k = (t1 - t0) / (end - z0)
+        delta = end - z
+        t = t0 + k * (z - z0) if k >= 0 else t1 - k * delta
+        if force == 0 and t == 0:
+            return force, z
+
+        # F dF = EA p t dz. The area to the next knot is a trapezoid.
+        gain = ea * p * delta * (t + t1)
+        end_force = math.sqrt(force * force + gain)
+        lam = math.sqrt(abs(k) * p / ea)
+        if k > 0:
+            # p t + lambda F grows exponentially. Rationalise the force
+            # increment to retain small distances just below a knot.
+            df = gain / (end_force + force)
+            crossing = math.log1p((p * k * delta + lam * df) / (p * t + lam * force)) / lam
         else:
-            return None
-        if crossing < h:
-            return crossing, force + t * p * crossing, z_y
-        return h, force + t * p * h, min(z + slope * h + 0.5 * curvature * h * h, z_y)
-    shift = (t_0 - k * z_0) / k
-    w0 = z + shift
-    w_y = z_y + shift
-    if k > 0.0:
-        lam = math.sqrt(k * q)
-        b = force / (ea * lam)
-        if w0 + b <= 0.0:
-            return None
-        root = math.sqrt(w_y * w_y - w0 * w0 + b * b)
-        crossing = max(0.0, math.log((w_y + root) / (w0 + b)) / lam)
-        if crossing < h:
-            return crossing, ea * lam * root, z_y
-        x = lam * h
-        w = w0 * math.cosh(x) + b * math.sinh(x)
-        force_top = ea * lam * (w0 * math.sinh(x) + b * math.cosh(x))
-        return h, force_top, min(w - shift, z_y)
-    m = math.sqrt(-k * q)
-    b = force / (ea * m)
-    radius = math.hypot(w0, b)
-    if radius == 0.0:
-        return None
-    phi = math.atan2(b, w0)
-    crossing = max(0.0, (phi - math.acos(max(-1.0, min(1.0, w_y / radius)))) / m)
-    if crossing < h:
-        return crossing, -ea * m * radius * math.sin(m * crossing - phi), z_y
-    x = m * h - phi
-    return h, -ea * m * radius * math.sin(x), min(radius * math.cos(x) - shift, z_y)
+            # On a falling branch tan(lambda x/2) = lambda EA dz / (F + F_end).
+            half = ea * delta / (end_force + force)
+            crossing = 2 * math.atan(lam * half) / lam if k else 2 * half
+        if crossing >= h:
+            if not k:
+                friction = p * t * h
+                return force + friction, z + (force + friction / 2) * h / ea
+            sine, cosine = (math.sinh, math.cosh) if k > 0 else (math.sin, math.cos)
+            x = lam * h
+            s = sine(x) / lam
+            dz = (force * s + 2 * p * t * (sine(x / 2) / lam)**2) / ea
+            return force * cosine(x) + p * t * s, min(z + dz, end)
+        force, z = end_force, end
+        h -= crossing
+    friction = curve[-1][1] * p * h
+    return force + friction, z + (force + friction / 2) * h / ea
 
 
 def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
            ea: float, tip_displacement: float, free_length: float = 0.0) -> dict[str, Any]:
-    """Head load and displacement for one tip displacement (segments top to bottom)."""
-    force = mobilised(tip, tip_displacement)
+    """March the validated model from a finite nonnegative toe displacement.
+
+    Both public callers validate positive lengths, perimeters and stiffness,
+    nonnegative free length and nonnegative spring pairs increasing in
+    displacement from the origin. The toe load comes from the checked
+    nonnegative tip spring.
+    """
+    force = _interpolate(tip, tip_displacement)
     tip_force = force
     z = tip_displacement
-    shaft = 0.0
     for segment in reversed(segments):
-        h = segment["thickness_m"]
-        p = segment["perimeter_m"]
-        curve = segment["tz_kpa"]
-        while h > 0:
-            elastic = _linear_elastic_step(curve, p, ea, h, force, z)
-            if elastic is None:
-                break
-            length, force_top, z_top = elastic
-            shaft += force_top - force
-            force, z = force_top, z_top
-            h -= length
-        if h <= 0.0:
-            continue
-        z_mid = z
-        for _ in range(_MAX_ITERATIONS):
-            friction = mobilised(curve, z_mid) * p * h
-            z_top = z + (2.0 * force + friction) / 2.0 * h / ea
-            new_mid = 0.5 * (z + z_top)
-            if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
-                z_mid = new_mid
-                break
-            z_mid = new_mid
-        else:
-            raise RuntimeError("element displacement did not converge; "
-                               "use shorter segments")
-        friction = mobilised(curve, z_mid) * p * h
-        z = z + (2.0 * force + friction) / 2.0 * h / ea
-        force += friction
-        shaft += friction
+        force, z = _step(segment["tz_kpa"], segment["perimeter_m"], ea,
+                         segment["thickness_m"], force, z)
     return {"tip_displacement_m": tip_displacement, "tip_kn": tip_force,
-            "shaft_kn": shaft, "head_load_kn": force, "mudline_displacement_m": z,
+            "shaft_kn": force - tip_force, "head_load_kn": force, "mudline_displacement_m": z,
             "head_displacement_m": z + force * free_length / ea}
 
 
@@ -216,8 +153,9 @@ def load_displacement_curve(
 
     Accepted inputs: ``axial_stiffness_kn``, every ``thickness_m``,
     ``perimeter_m`` and tip displacement finite and positive; ``free_length_m``
-    finite and not negative; every spring a non-empty list of finite,
-    non-negative (displacement, resistance) pairs. Python or NumPy real
+    finite and not negative; every spring a list of at least two finite,
+    non-negative (displacement, resistance) pairs starting at (0, 0)
+    with strictly increasing displacement. Python or NumPy real
     scalars are accepted; booleans, NaN, None, text, complex, masked and
     time values are refused (``digitalmodel.common.validate``).
 
@@ -248,13 +186,65 @@ def load_displacement_curve(
     }
 
 
+def _first_softening_bracket(segments, tip, ea, samples, target):
+    """Search toe intervals left to right, discarding only unreachable loads.
+
+    The caller checks positive finite EA, target, lengths and perimeters,
+    increasing positive toe samples and nonnegative finite spring pairs
+    increasing in displacement from the origin with common.validate.
+    """
+    elements = []
+    for segment in reversed(segments):
+        h, p, curve = segment["thickness_m"], segment["perimeter_m"], segment["tz_kpa"]
+        # For ordered starting states let d be the displacement difference.
+        # If -EA w²/p bounds the slope below, d'' + w² d >= 0 while d >= 0.
+        # Up to w h = pi/2, comparison with the sine/cosine solution gives
+        # d(h) >= 0 and EA d'(h) >= -EA w sin(w h) d(0). Only the force
+        # bounds need widening. On rising or flat springs w is zero.
+        falling = [(a, b, (u - v) / (b - a)) for (a, u), (b, v) in pairwise(curve) if u > v]
+        w = math.sqrt(p * max((k for _, _, k in falling), default=0.0) / ea)
+        count = max(1, math.ceil(2 * w * h / math.pi))
+        h /= count
+        allowance = ea * w * math.sin(w * h)
+        start, end = (falling[0][0], falling[-1][1]) if falling else (0, 0)
+        elements.extend([(h, p, curve, allowance, start, end)] * count)
+
+    # Between toe spring knots the two endpoint forces bound the toe load.
+    tips = sorted(set(samples).union(z for z, _ in tip if z < samples[-1]))
+    pending = list(pairwise(tips))
+    pending.reverse()
+    while pending:
+        lo, hi = pending.pop()
+        z_min, z_max = lo, hi
+        f_min, f_max = sorted((_interpolate(tip, lo), _interpolate(tip, hi)))
+        for h, p, curve, allowance, start, end in elements:
+            lower, low_z = _step(curve, p, ea, h, f_min, z_min)
+            upper, high_z = _step(curve, p, ea, h, f_max, z_max)
+            # Only widen if a trajectory can touch a descending branch.
+            margin = allowance * (z_max - z_min) if z_min < end and high_z > start else 0.0
+            f_min, f_max = max(f_min, lower - margin), upper + margin
+            z_min, z_max = low_z, high_z
+        if f_max < target:
+            continue
+        # Once the load range is within the matching tolerance, a real
+        # crossing at the upper end lets ordinary bisection finish the solve.
+        mid = lo + (hi - lo) / 2
+        if f_max - f_min <= _LOAD_MATCH_REL * target or mid in (lo, hi):
+            if _march(segments, tip, ea, hi)["head_load_kn"] >= target:
+                return lo, hi
+            if mid in (lo, hi):
+                continue
+        pending.extend(((mid, hi), (lo, mid)))
+    return None
+
+
 def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> dict[str, Any]:
     """Head displacement at one compressive head load, on the rising branch.
 
-    The load is bracketed between two traced points and the tip displacement
-    is bisected until the head load matches. A load above the highest traced
-    head load returns status ``not established``: the load-displacement
-    curve does not reach it in the traced range.
+    For softening springs, bound the load over each toe interval and
+    bisect from the left. This includes smooth peaks between spring knots
+    even when both sampled loads fall below the target. A load above the
+    peak within the traced range returns status ``not established``.
 
     The answer is ``established`` only when the head load reached matches the
     target to a relative 1e-9 (``math.isclose``). Otherwise it is ``not
@@ -267,37 +257,46 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
     piles, where the tip displacement needed is below what 200 halvings of
     the bracket reach (about 1e-125 m at lam = 2 /m over 150 m).
 
-    ``head_load_kn`` must be a finite positive real scalar (Python or NumPy);
-    booleans, NaN, None, text, complex and time values are refused.
+    ``result`` is a trace from ``load_displacement_curve`` with the same
+    model domain, increasing positive tip motions and finite nonnegative
+    sampled loads. ``head_load_kn`` must be a finite positive real scalar
+    (Python or NumPy). Booleans, masked entries, NaN, None, text, complex
+    and time values are refused.
     """
     target = validate.positive("head_load_kn", head_load_kn)
     model = result["model"]
-    free = model.get("free_length_m", 0.0)
+    free = validate.non_negative("free_length_m", model.get("free_length_m", 0.0))
+    ea = validate.positive("axial_stiffness_kn", model["axial_stiffness_kn"])
+    tip = _curve("tip_qz_kn", model["tip_qz_kn"])
+    segments = [{"thickness_m": validate.positive("thickness_m", s["thickness_m"]),
+                 "perimeter_m": validate.positive("perimeter_m", s["perimeter_m"]),
+                 "tz_kpa": _curve("tz_kpa", s["tz_kpa"])} for s in model["segments"]]
+    if not segments:
+        raise ValueError("segments must not be empty")
     points = result["points"]
-    if target > result["peak_head_load_kn"]:
+    samples = _tip_displacements([point["tip_displacement_m"] for point in points])
+    loads = [validate.non_negative("head_load_kn", point["head_load_kn"]) for point in points]
+    if any(a[1] > b[1] for segment in segments for a, b in pairwise(segment["tz_kpa"])):
+        bracket = _first_softening_bracket(segments, tip, ea, samples, target)
+        reason = "load exceeds the peak head load within the traced range"
+    else:
+        bracket = next(((lo, hi) for lo, hi, load in zip([0.0, *samples], samples, loads)
+                        if load >= target), None)
+        reason = f"load exceeds the peak traced head load {max(loads):.1f} kN"
+    if bracket is None:
         return {"status": "not established", "head_load_kn": target,
-                "head_displacement_m": None,
-                "reason": (f"load exceeds the peak traced head load "
-                           f"{result['peak_head_load_kn']:.1f} kN")}
-    low = 0.0
-    high = None
-    for point in points:
-        if point["head_load_kn"] >= target:
-            high = point["tip_displacement_m"]
-            break
-        low = point["tip_displacement_m"]
+                "head_displacement_m": None, "reason": reason}
+    low, high = bracket
     for _ in range(200):
         mid = 0.5 * (low + high)
-        trial = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], mid,
-                       free)
+        trial = _march(segments, tip, ea, mid, free)
         if trial["head_load_kn"] < target:
             low = mid
         else:
             high = mid
         if high - low <= 1e-13 * high:
             break
-    answer = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], high,
-                    free)
+    answer = _march(segments, tip, ea, high, free)
     reached = answer["head_load_kn"]
     if not math.isclose(reached, target, rel_tol=_LOAD_MATCH_REL):
         return {"status": "not established", "head_load_kn": target,
@@ -323,19 +322,32 @@ def case_load_displacement(
     The springs are those of :func:`pile_load_transfer.case_load_transfer`;
     each soil slice is split into ``subdivisions`` elements. ``residual_ratio``
     is required for clay (0.70 to 0.90, API RP 2GEO Sec. 8.4). ``free_length_m``
-    is the unsupported length above the mudline (see the module notes).
+    is the unsupported length above the mudline (see the module notes). For an
+    unplugged pile each element carries the friction of the outer and inner
+    walls (perimeter pi (D + Di)) and the tip spring only the annulus bearing.
+
+    Accepted inputs, checked by :mod:`digitalmodel.common.validate`:
+    ``axial_stiffness_kn`` a finite real scalar > 0; ``free_length_m`` a
+    finite real scalar >= 0; ``subdivisions`` a positive integral real scalar
+    (Python or NumPy integer, or an integral float); ``residual_ratio`` and
+    ``case`` as for :func:`case_load_transfer` (CPT, tension and
+    open_lower_bound cases are refused). Booleans, None, NaN, infinities,
+    text, complex, timedelta and datetime values are refused.
     """
-    if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or subdivisions < 1:
-        raise ValueError("subdivisions must be a positive integer")
+    ea = validate.positive("axial_stiffness_kn", axial_stiffness_kn)
+    free = validate.non_negative("free_length_m", free_length_m)
+    count = validate.positive("subdivisions", subdivisions)
+    if count != math.floor(count):
+        raise ValueError(f"subdivisions must be a positive integer, got {subdivisions!r}")
+    count = int(count)
     transfer = case_load_transfer(case, residual_ratio, catalogue_directory)
-    perimeter = math.pi * case["geometry"]["outer_diameter_m"]
     segments = []
     for layer in transfer["slices"]:
-        h = layer["thickness_m"] / subdivisions
-        segments.extend({"thickness_m": h, "perimeter_m": perimeter, "tz_kpa": layer["tz_kpa"]}
-                        for _ in range(subdivisions))
-    result = load_displacement_curve(segments, transfer["tip"]["qz_kn"], axial_stiffness_kn,
-                                     tip_displacements_m, free_length_m)
+        h = layer["thickness_m"] / count
+        segments.extend({"thickness_m": h, "perimeter_m": layer["perimeter_m"],
+                         "tz_kpa": layer["tz_kpa"]} for _ in range(count))
+    result = load_displacement_curve(segments, transfer["tip"]["qz_kn"], ea,
+                                     tip_displacements_m, free)
     result["case_id"] = case["case_id"]
     result["tip_basis"] = transfer["tip"]["tip_basis"]
     result["method"] = f"{METHOD}; {transfer['method']}"

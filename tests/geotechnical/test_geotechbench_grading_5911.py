@@ -72,7 +72,7 @@ def test_scripted_cases_call_our_functions():
     assert gtb.CASES["GT-017"]()["total_length_ft"] == pytest.approx(10.0 + d2)
     # Regression pin of today's result; it misses the FHWA reference 13425 psf
     # (NHI-06-089 Ex. 8-1), see CAUSES. Ex. 9-3 (32 ft) is checked below.
-    assert q1 == pytest.approx(15887.2, rel=1e-4)
+    assert q1 == pytest.approx(16050.9, rel=1e-4)  # 15887.2 before dc = 1 + 0.4 k (#6300)
 
 
 def test_evaluate_reports_accuracy_and_cause_per_miss(tmp_path):
@@ -124,5 +124,8 @@ def test_fhwa_ex_9_3_matches_with_alpha_one():
     # D2 = 140 kips / (4 ft x 1100 psf) = 31.82 ft, within 1 % of 32 ft.
     d2 = gtb.CASES["GT-016"]()["d_2_ft"]
     assert d2 == pytest.approx(140000.0 / 4400.0, rel=1e-6)
+    # At 712 kN, subtract the upper 20 kips before dividing by 4,400 lbf/ft.
+    expected_ft = (712 / (gtb.PSF_KPA * gtb.FT_M**2) - 20000) / 4400
+    assert gtb._required_d2_ft(target_kn=np.int32(712), alpha=1.0) == pytest.approx(expected_ft)
     items = [_item("GT-016", "pile_axial", [_ans("d_2_ft", 32.0, 1.0)])]
     assert gtb.evaluate(items)["by_method"]["pile_axial"]["passed"] == 1

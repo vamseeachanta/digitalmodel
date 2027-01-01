@@ -13,7 +13,14 @@ liquefaction triggering:
 with the depth stress-reduction factor rd (Liao & Whitman 1986), the magnitude
 scaling factor MSF (Idriss) = 174 / Mw^2.56, and the overburden factor K_sigma
 (taken 1.0 for screening). Clean sand with (N1)60cs >= 30 is treated as
-non-liquefiable. The layer liquefies when FS < the required factor of safety.
+non-liquefiable. Its capped FS is informational. Only susceptible layers
+are compared with the required factor of safety: a layer fails when FS falls
+below the required factor by more than the 1e-9 relative tolerance in
+digitalmodel.common.limits.
+
+Numeric inputs must be finite real scalars that fit in a float, including
+NumPy scalars and zero-dimensional numeric arrays. Booleans, masked or missing
+values, dates, durations, complex numbers and text raise ValueError.
 
 References: Youd et al. (2001) "Liquefaction Resistance of Soils" (NCEER/NSF
 workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
@@ -21,11 +28,10 @@ workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from numbers import Real
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 # (N1)60cs at/above which clean sand is treated as non-liquefiable.
@@ -35,22 +41,18 @@ _CRR_CAP = 2.0
 _LAYER_KEYS = ("depth_m", "sigma_v_kpa", "sigma_v_eff_kpa", "N1_60cs")
 
 
-def _number(name: str, value: object, *, minimum: float | None = None,
-            strict: bool = False) -> float:
-    """Return a finite float, refusing booleans, text and huge integers (#7103 F35)."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
+def _number(name: str, value: object, *, positive: bool = False) -> float:
+    """Check a nonnegative or positive real scalar and retain the F35 errors."""
+    check = validate.positive if positive else validate.non_negative
     try:
-        number = float(value)
-    except OverflowError as exc:
-        raise ValueError(f"{name} must fit in a float, got an integer of "
-                         f"{value.bit_length()} bits") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if minimum is not None and (number <= minimum if strict else number < minimum):
-        sign = ">" if strict else ">="
-        raise ValueError(f"{name} must be finite and {sign} {minimum:g}, got {value!r}")
-    return number
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}") from exc
+    except ValueError as exc:
+        if isinstance(value, int) and isinstance(exc.__cause__, OverflowError):
+            raise ValueError(f"{name} must fit in a float, got an integer of "
+                             f"{value.bit_length()} bits") from exc
+        raise
 
 
 @dataclass
@@ -79,47 +81,50 @@ class LiquefactionResult:
 
 
 def stress_reduction_factor(depth_m: float) -> float:
-    """Depth stress-reduction factor rd (Liao & Whitman 1986)."""
-    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
-    depth_m = _number("depth_m", depth_m, minimum=0.0)
+    """Return rd for a finite, nonnegative real depth in metres."""
+    # A wider scalar just above a cutoff can round down to it in binary64.
+    # Compare the original input, then use the validated float for arithmetic.
+    z = _number("depth_m", depth_m)
     if depth_m <= 9.15:
-        return 1.0 - 0.00765 * depth_m
+        return 1.0 - 0.00765 * z
     if depth_m <= 23.0:
-        return 1.174 - 0.0267 * depth_m
+        return 1.174 - 0.0267 * z
     if depth_m <= 30.0:
-        return 0.744 - 0.008 * depth_m
+        return 0.744 - 0.008 * z
     return 0.5
 
 
 def magnitude_scaling_factor(magnitude: float) -> float:
-    """Magnitude scaling factor MSF = 174 / Mw^2.56 (Idriss; ~1.0 at Mw 7.5)."""
-    magnitude = _number("magnitude", magnitude, minimum=0.0, strict=True)
+    """Return the Idriss MSF for a finite, positive real moment magnitude Mw."""
+    magnitude = _number("magnitude", magnitude, positive=True)
     return 174.0 / magnitude**2.56
 
 
 def cyclic_stress_ratio(
     pga_g: float, sigma_v_kpa: float, sigma_v_eff_kpa: float, rd: float
 ) -> float:
-    """Seed-Idriss cyclic stress ratio CSR = 0.65 (a_max/g)(sv/sv') rd."""
-    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
-    pga_g = _number("pga_g", pga_g, minimum=0.0)
-    rd = _number("rd", rd, minimum=0.0, strict=True)
-    sigma_v_kpa = _number("sigma_v_kpa", sigma_v_kpa, minimum=0.0, strict=True)
-    sigma_v_eff_kpa = _number("sigma_v_eff_kpa", sigma_v_eff_kpa, minimum=0.0, strict=True)
+    """Return CSR for finite real inputs.
+
+    PGA in g must be nonnegative. Both vertical stresses in kPa and rd must be
+    positive, and sigma_v' cannot exceed sigma_v in saturated soil.
+    """
+    pga_g = _number("pga_g", pga_g)
+    rd = _number("rd", rd, positive=True)
+    sigma_v_kpa = _number("sigma_v_kpa", sigma_v_kpa, positive=True)
+    sigma_v_eff_kpa = _number("sigma_v_eff_kpa", sigma_v_eff_kpa, positive=True)
+    # 18.1 * 3.0 is 54.300000000000004: equal stresses from two routes are accepted.
+    if not within_limit(sigma_v_eff_kpa, sigma_v_kpa):
+        raise ValueError("sigma_v_eff_kpa cannot exceed sigma_v_kpa in saturated soil")
     return 0.65 * pga_g * (sigma_v_kpa / sigma_v_eff_kpa) * rd
 
 
 def cyclic_resistance_ratio_75(n1_60cs: float) -> float:
-    """Clean-sand CRR at Mw 7.5 from (N1)60cs (Youd et al. 2001)."""
-    n1_60cs = _number("n1_60cs", n1_60cs, minimum=0.0)
+    """Return CRR at Mw 7.5 for a finite, nonnegative real (N1)60cs count."""
+    n = _number("n1_60cs", n1_60cs)
+    # The rounded float can equal 30 while the original count is below 30.
     if n1_60cs >= _N_NON_LIQUEFIABLE:
         return _CRR_CAP
-    return (
-        1.0 / (34.0 - n1_60cs)
-        + n1_60cs / 135.0
-        + 50.0 / (10.0 * n1_60cs + 45.0) ** 2
-        - 1.0 / 200.0
-    )
+    return 1.0 / (34.0 - n) + n / 135.0 + 50.0 / (10.0 * n + 45.0) ** 2 - 1.0 / 200.0
 
 
 def assess_liquefaction(
@@ -129,34 +134,44 @@ def assess_liquefaction(
     required_factor_of_safety: float = 1.2,
     k_sigma: float = 1.0,
 ) -> LiquefactionResult:
-    """Per-layer factor of safety against liquefaction triggering."""
-    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
-    k_sigma = _number("k_sigma", k_sigma, minimum=0.0, strict=True)
-    pga_g = _number("pga_g", pga_g, minimum=0.0, strict=True)
-    magnitude = _number("magnitude", magnitude, minimum=0.0, strict=True)
+    """Screen a nonempty sequence of layer mappings against the required FS.
+
+    All numbers must be finite real scalars. PGA in g, Mw, the required FS
+    and k_sigma must be positive. Each layer requires nonnegative depth_m
+    and N1_60cs and positive sigma_v_kpa and sigma_v_eff_kpa.
+    """
+    k_sigma = _number("k_sigma", k_sigma, positive=True)
+    pga_g = _number("pga_g", pga_g, positive=True)
+    magnitude = _number("magnitude", magnitude, positive=True)
     required_factor_of_safety = _number(
-        "required_factor_of_safety", required_factor_of_safety, minimum=0.0, strict=True)
+        "required_factor_of_safety", required_factor_of_safety, positive=True)
     if isinstance(layers, (str, bytes, Mapping)) or not isinstance(layers, Sequence) or not layers:
         raise ValueError("layers must be a non-empty list")
 
     msf = magnitude_scaling_factor(magnitude)
     results: list[LayerResult] = []
+    susceptible = []
     for index, layer in enumerate(layers):
         if not isinstance(layer, Mapping):
             raise ValueError(f"layer {index} must be a mapping, got {layer!r}")
         missing = [key for key in _LAYER_KEYS if key not in layer]
         if missing:
             raise ValueError(f"layer {index} is missing {', '.join(missing)}")
-        depth = _number(f"layer {index} depth_m", layer["depth_m"], minimum=0.0)
-        sigma_v = _number(f"layer {index} sigma_v_kpa", layer["sigma_v_kpa"])
-        sigma_v_eff = _number(f"layer {index} sigma_v_eff_kpa", layer["sigma_v_eff_kpa"])
-        # #6299: NaN gave a NaN factor of safety reported as "fail".
-        n1_60cs = _number(f"layer at {depth} m: N1_60cs", layer["N1_60cs"])
-
-        rd = stress_reduction_factor(depth)
-        csr = cyclic_stress_ratio(pga_g, sigma_v, sigma_v_eff, rd)
-        crr75 = cyclic_resistance_ratio_75(n1_60cs)
+        depth = layer["depth_m"]
+        try:
+            rd = stress_reduction_factor(depth)
+            csr = cyclic_stress_ratio(pga_g, layer["sigma_v_kpa"], layer["sigma_v_eff_kpa"], rd)
+        except ValueError as exc:
+            raise ValueError(f"layer {index} {exc}") from exc
+        depth = float(depth)
+        try:
+            crr75 = cyclic_resistance_ratio_75(layer["N1_60cs"])
+        except ValueError as exc:
+            raise ValueError(f"layer at {depth} m: N1_60cs: {exc}") from exc
         crr = crr75  # CRR at the design magnitude is handled via MSF below
+        # Same cutoff test as cyclic_resistance_ratio_75, on the original count
+        # (checked there), so the capped layer is the non-susceptible one.
+        susceptible_layer = bool(layer["N1_60cs"] < _N_NON_LIQUEFIABLE)
         if csr <= 0.0:
             raise ValueError(f"layer at {depth} m produced non-positive CSR")
         fos = (crr / csr) * msf * k_sigma
@@ -169,11 +184,14 @@ def assess_liquefaction(
                 crr=crr,
                 msf=msf,
                 factor_of_safety=fos,
-                liquefies=not within_limit(required_factor_of_safety, fos),
+                liquefies=(susceptible_layer
+                           and not within_limit(required_factor_of_safety, fos)),
             )
         )
+        if susceptible_layer:
+            susceptible.append(results[-1])
 
-    governing = min(results, key=lambda r: r.factor_of_safety)
+    governing = min(susceptible or results, key=lambda r: r.factor_of_safety)
     passes = not any(r.liquefies for r in results)
     return LiquefactionResult(
         standard="Seed-Idriss simplified (Youd et al. 2001 / NCEER)",

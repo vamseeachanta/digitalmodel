@@ -131,7 +131,7 @@ def penetrated_area_m2(diameter_m: float, penetration_m: float) -> float:
     if z >= d / 2:
         return math.pi * d * d / 8.0 + d * (z - d / 2)
     b = contact_width_m(d, z)
-    theta = math.asin(b / d)
+    theta = math.atan2(b, d - 2.0 * z)
     return theta * d * d / 4.0 - b * d / 4.0 * math.cos(theta)
 
 
@@ -317,7 +317,8 @@ def touchdown_embedment(
     """As-laid embedment where Qv(z) = k_lay(z) W, with k = Qv(z)/z.
 
     Starts from :func:`static_embedment` (same soil inputs and method limits)
-    and bisects between the static penetration and the method limit. At static
+    and bisects the residual Qv(z) - k_lay(z) W between the static penetration
+    and the method limit. At static
     penetration a factor below 1 is refused and k_lay = 1 gives the static root.
     Deeper, Qv > W, so flooring the factor at 1 cannot create a root, even
     where Qv/z increases with depth. A concentrated load beyond the limit is

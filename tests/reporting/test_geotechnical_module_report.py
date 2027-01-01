@@ -251,6 +251,20 @@ def test_wrong_normalise_value_fails_oracle():
         assert_oracle(data)
 
 
+def test_cpt_correction_pages():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "qt on p. 23, Rf on p. 27 and qn and Bq on p. 31" in page
+
+
+def test_sand_conditions_table_matches_required_arguments():
+    from dataclasses import fields
+    from digitalmodel.geotechnical.cpt import SandConditions
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    row = page.split("<code>cpt.SandConditions</code>")[1].split("</tr>")[0]
+    assert ", ".join(field.name for field in fields(SandConditions)) in row
+
+
 def test_report_records_revision_e():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
@@ -1057,29 +1071,47 @@ def test_report_records_revision_q_and_f34():
 
 
 def assert_liquefaction_oracle(data):
+    """Check the three-layer report with finite real inputs and positive ratios."""
     # Revision R, synthetic three layers, a_max 0.25 g, Mw 7.0 (Seed-Idriss as held,
     # Youd et al. 2001): rd by depth branch, CSR = 0.65 a sv/sv' rd,
     # CRR7.5 = 1/(34-N) + N/135 + 50/(10N+45)^2 - 1/200 (cap 2.0 at N >= 30),
     # MSF = 174 / Mw^2.56, FS = CRR / CSR x MSF.
     lq = data["liquefaction"]
     s = lq["inputs"]
-    msf = 174.0 / s["magnitude"] ** 2.56
-    assert lq["msf"] == pytest.approx(msf, rel=1e-12)
     rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
-    for given, got in zip(s["layers"], lq["layers"]):
-        z, n = given["depth_m"], given["N1_60cs"]
-        rd = rd_hand[z]
-        csr = 0.65 * s["pga_g"] * given["sigma_v_kpa"] / given["sigma_v_eff_kpa"] * rd
-        crr = 2.0 if n >= 30 else 1 / (34 - n) + n / 135 + 50 / (10 * n + 45) ** 2 - 0.005
-        assert got["rd"] == pytest.approx(rd, rel=1e-12)
-        assert got["csr"] == pytest.approx(csr, rel=1e-12)
-        assert got["crr75"] == pytest.approx(crr, rel=1e-12)
-        assert got["factor_of_safety"] == pytest.approx(crr / csr * msf, rel=1e-12)
-        assert got["liquefies"] is (crr / csr * msf < s["required_factor_of_safety"])
-    assert lq["governing_factor_of_safety"] == pytest.approx(0.784572, abs=5e-7)
-    assert lq["screening_status"] == "fail"
+    for rows in (s["layers"], lq["layers"]):
+        assert [validate.non_negative("depth_m", row["depth_m"]) for row in rows] == list(rd_hand)
+    assert validate.non_negative("governing_depth_m", lq["governing_depth_m"]) == 6.0
+    assert lq["refusals"].keys() == {
+        "magnitude True", "magnitude NaN", "N1_60cs 10**400", "sigma_v_eff_kpa inf",
+        "depth_m '6'", "required_factor_of_safety NaN", "layers {'a': 1}",
+        "layer without sigma_v_kpa",
+    }
     for key, text in lq["refusals"].items():
         assert text.startswith("ValueError: "), key
+
+    msf = 174.0 / validate.positive("magnitude", s["magnitude"]) ** 2.56
+    close(validate.positive("msf", lq["msf"]), msf)
+    pga = validate.positive("pga_g", s["pga_g"])
+    required = validate.positive("required_factor_of_safety", s["required_factor_of_safety"])
+    failures = []
+    for rd, given, got in zip(rd_hand.values(), s["layers"], lq["layers"], strict=True):
+        n = validate.non_negative("N1_60cs", given["N1_60cs"])
+        total = validate.positive("sigma_v_kpa", given["sigma_v_kpa"])
+        effective = validate.positive("sigma_v_eff_kpa", given["sigma_v_eff_kpa"])
+        csr = 0.65 * pga * total / effective * rd
+        crr = 2.0 if n >= 30 else 1 / (34 - n) + n / 135 + 50 / (10 * n + 45) ** 2 - 0.005
+        fs = crr / csr * msf
+        for key, expected in (("rd", rd), ("csr", csr), ("crr75", crr), ("crr", crr),
+                              ("msf", msf), ("factor_of_safety", fs)):
+            close(validate.positive(key, got[key]), expected)
+        # Reproduce the minimum check independently of the production comparator.
+        fails = fs < required and not math.isclose(fs, required, rel_tol=1e-9, abs_tol=0.0)
+        assert got["liquefies"] is fails
+        failures.append(fails)
+    close(validate.positive("governing_factor_of_safety", lq["governing_factor_of_safety"]),
+          0.784571809265519)
+    assert lq["screening_status"] == ("fail" if any(failures) else "pass")
 
 
 def test_committed_liquefaction_matches_hand_values():
@@ -1096,6 +1128,61 @@ def test_wrong_liquefaction_value_fails_oracle():
     data["liquefaction"]["layers"][1]["csr"] *= 1.001
     with pytest.raises(AssertionError):
         assert_liquefaction_oracle(data)
+
+
+@pytest.mark.parametrize("side", ["inputs", "results"])
+@pytest.mark.parametrize("indices", [(), (0, 1), (0, 1, 2, 2), (0, 1, 1)])
+def test_liquefaction_oracle_requires_exact_depths(side, indices):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    lq = data["liquefaction"]
+    table = lq["inputs"] if side == "inputs" else lq
+    table["layers"] = [table["layers"][i] for i in indices]
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
+@pytest.mark.parametrize("field, value", [("governing_depth_m", 25), ("refusals", {})])
+def test_liquefaction_oracle_requires_governing_depth_and_refusals(field, value):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["liquefaction"][field] = value
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
+def test_liquefaction_oracle_checks_refusal_names():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    refusals = data["liquefaction"]["refusals"]
+    refusals["unrelated case"] = refusals.pop("magnitude True")
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, float("nan"),
+                                 np.timedelta64(1, "ns"), None, 1 + 0j, "bad"])
+def test_liquefaction_oracle_refuses_invalid_requirement(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["liquefaction"]["inputs"]["required_factor_of_safety"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        assert_liquefaction_oracle(data)
+
+
+@pytest.mark.parametrize("required, status", [(0.7845718096, "pass"), (0.7845718101, "fail")])
+def test_liquefaction_oracle_uses_relative_tolerance(required, status):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    inputs = data["liquefaction"]["inputs"]
+    inputs["required_factor_of_safety"] = required
+    case = builder().liquefaction_case({"liquefaction": inputs})
+    assert case["governing_factor_of_safety"] < required
+    assert case["screening_status"] == status
+    assert_liquefaction_oracle({"liquefaction": case})
+
+
+def test_report_explains_liquefaction_api_and_pass_rule():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("<h3>Liquefaction triggering (revision R)</h3>")[1].split("</p>")[0]
+    assert "five public functions" in section and "four scalar" in section
+    assert "1e-9 relative tolerance" in section
+    assert "common/limits.py" in section
 
 
 def test_rendered_liquefaction_edges_from_saved_json():

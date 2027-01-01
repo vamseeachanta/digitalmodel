@@ -121,9 +121,9 @@ def test_overflowing_bearing_pressure_is_refused():
 
 def test_overflowing_sliding_capacity_alone_is_refused():
     # V tan(75 deg) = 1e308 * 3.7320508 = 3.73205e308 kN overflows, while the
-    # vertical capacity stays 2604.064 kN (it does not depend on V).
+    # vertical capacity stays finite. Both angles must permit 75 degrees.
     with pytest.raises(ValueError, match="sliding_capacity_kn is not finite"):
-        _drained(vertical_load_kn=1e308, interface_friction_angle_deg=75.0)
+        _drained(vertical_load_kn=1e308, friction_angle_deg=75.0, interface_friction_angle_deg=75.0)
 
 
 @pytest.mark.parametrize("phi", [120.0, np.float64(120.0), np.int32(120)])
@@ -266,7 +266,9 @@ def test_small_positive_phi_preserves_drained_limit(phi):
     nc = 2 + math.pi
     assert r.Nc == pytest.approx(nc)
     assert r.shape_factors["sc"] == pytest.approx(1 + 1 / nc)
-    assert r.depth_factors["dc"] == pytest.approx(1 + 0.5 / nc)
+    # dc = 1 + 0.4 k = 1 + 0.4 x 1/4 = 1.1 for every phi (#6300, combined PR); the
+    # dq - (1 - dq)/(Nc tan phi) form gave 1 + 2k/Nc = 1.097246 here.
+    assert r.depth_factors["dc"] == pytest.approx(1.1)
     assert r.inclination_factors["ic"] == pytest.approx(1 - 0.625 / nc)
 
 

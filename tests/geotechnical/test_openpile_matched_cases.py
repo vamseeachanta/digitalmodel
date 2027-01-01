@@ -30,6 +30,7 @@ import json
 import math
 import os
 import sys
+from functools import partial
 
 import numpy as np
 import pytest
@@ -693,7 +694,9 @@ def test_cowden_refuses_invalid_case_before_worker(monkeypatch, change):
         crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | change))
 
 
-@pytest.mark.parametrize("change", [{"Dr": -1}, {"Dr": 101}, {"X": 33}, {"sig": 0}, {"L": 0}])
+@pytest.mark.parametrize("change", [
+    {"Dr": -1}, {"Dr": 0}, {"Dr": 100}, {"Dr": 101}, {"X": 33}, {"sig": 0}, {"L": 0},
+])
 def test_dunkirk_refuses_invalid_case_before_worker(monkeypatch, change):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid Dunkirk case sent"))
     with pytest.raises(ValueError):
@@ -703,7 +706,7 @@ def test_dunkirk_refuses_invalid_case_before_worker(monkeypatch, change):
 def test_pisa_boundary_inputs(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _curve(20))
     crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | {"X": 0}))
-    for density in (0, 100):
+    for density in (45, 90):
         crosscheck.openpile_pisa_curve("dunkirk_sand", **(DUNKIRK_ARGS | {"Dr": density, "X": 32}))
 
 
@@ -806,6 +809,53 @@ def _spring_reply(n=20, last=1.0):
     return {"deformation": x, "resistance": [min(v, 1.0) * last for v in x]}
 
 
+@pytest.mark.parametrize("component", ["py", "distributed_moment", "base_shear", "base_moment"])
+@pytest.mark.parametrize("density", [45, 90])
+@pytest.mark.parametrize("length", [16, 48])
+def test_dunkirk_worker_boundary(tmp_path, monkeypatch, component, density, length):
+    # Record the adapter's JSON at the subprocess boundary without requiring OpenPile.
+    model = "dunkirk_sand"
+    if component == "py":
+        adapter = partial(crosscheck.openpile_pisa_curve, model)
+        args = DUNKIRK_ARGS
+        reply = _curve(20)
+        op = "pisa_py"
+    else:
+        adapter = partial(crosscheck.openpile_pisa_spring, component, model)
+        args = next(a for c, m, a in PISA_SPRING_CASES if (c, m) == (component, model))
+        reply = _spring_reply()
+        op = "pisa_spring"
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    case = args | {"Dr": density, "L": length}
+    for change in ({"Dr": 44}, {"Dr": 95}, {"L": 15}, {"L": 56}):
+        with pytest.raises(ValueError, match="not established"):
+            adapter(**(case | change))
+        assert not log.exists()
+
+    expected = {"model": model, "output_length": 20, **case}
+    result = adapter(**case)
+    if component != "py":
+        expected["component"] = component
+        if component in ("base_shear", "base_moment"):
+            expected["X"] = length
+    assert json.loads(log.read_text()) == {"op": op, "args": expected}
+    assert result == tuple(reply.values())
+
+
+def test_dunkirk_rejects_nonfinite_worker_knee(tmp_path, monkeypatch):
+    # OpenPile 1.0.3 returned NaN at the penultimate point but a finite tail.
+    component, model, args = PISA_SPRING_CASES[3]
+    case = args | {"Dr": 45, "L": 48}
+    # p D [0.2605 + (-0.1989 + 0.2019 Dr) X/L] with Dr as a fraction.
+    _, ultimate = crosscheck.pisa_spring_ultimate(component, model, **case)
+    assert ultimate == pytest.approx(1005.985)
+    reply = _spring_reply(last=ultimate)
+    reply["resistance"][-2] = math.nan
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match="invalid resistance"):
+        crosscheck.openpile_pisa_spring(component, model, **case)
+
+
 def test_pisa_spring_request_and_point_count(monkeypatch):
     sent = []
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, a: sent.append((op, a)) or _spring_reply())
@@ -831,6 +881,8 @@ def test_pisa_spring_refuses_invalid_case_before_worker(monkeypatch, change):
 @pytest.mark.parametrize("component,model,change", [
     ("distributed_moment", "dunkirk_sand", {"p": 0}),
     ("distributed_moment", "dunkirk_sand", {"X": 33}),
+    ("distributed_moment", "dunkirk_sand", {"Dr": 0}),
+    ("distributed_moment", "dunkirk_sand", {"Dr": 100}),
     ("distributed_moment", "dunkirk_sand", {"Dr": 100.5}),
     ("distributed_moment", "cowden_clay", {"X": -1}),
     ("distributed_moment", "cowden_clay", {"X": 30 * 8}),  # m_u < 0 below z/D 6.07
@@ -857,7 +909,7 @@ def test_zero_load_has_zero_moment_but_no_relative_comparison(monkeypatch):
 def test_pisa_spring_domain_edges(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _spring_reply())
     mt = PISA_SPRING_CASES[3][2]
-    for change in ({"Dr": 0}, {"Dr": 100}, {"X": 0}, {"X": 32}, {"X": 0.1 * 3 * 32 / 0.3}, {"p": -500.0}):
+    for change in ({"Dr": 45}, {"Dr": 90}, {"X": 0}, {"X": 32}, {"X": 0.1 * 3 * 32 / 0.3}, {"p": -500.0}):
         crosscheck.openpile_pisa_spring("distributed_moment", "dunkirk_sand", **(mt | change))
     # A base depth built from decimal steps is on the base for the p-y spring too; just below it is refused.
     from digitalmodel.geotechnical.pisa_py import pisa_dunkirk_sand_py
