@@ -80,11 +80,17 @@ def _check_step_points(model) -> None:
     origins must match their declared dimension. Vertices, polygon loops,
     B-spline surface poles and swept profiles require XYZ. An edge may use
     a 3D curve or a pcurve whose parameter-space geometry requires XY.
-    B-spline surfaces require at least two rows and two columns of poles.
-    Curve replicas require a transformation matching their use. Surface
-    replicas require a 3D transformation and an acyclic chain of resolved
-    parent surfaces. Numeric trim parameters must be finite reals.
+    Each B-spline grid axis needs at least two poles and an integer degree
+    from one to OCCT's maximum. Finite knots need positive multiplicities giving
+    the open or periodic pole count. Polylines and B-spline profiles need
+    at least two points. Pcurve representations start with a curve.
+    Wrapper references must be acyclic. Curve replica transforms must match
+    their use and surface transforms must be 3D. Trim parameters are finite.
     """
+    from graphlib import CycleError, TopologicalSorter
+
+    from OCP.BSplCLib import BSplCLib
+    from OCP.Geom import Geom_BSplineSurface
     from OCP.StepGeom import (
         StepGeom_Axis1Placement,
         StepGeom_Axis2Placement2d,
@@ -97,11 +103,14 @@ def _check_step_points(model) -> None:
         StepGeom_CompositeCurve,
         StepGeom_Conic,
         StepGeom_Curve,
+        StepGeom_CurveBoundedSurface,
         StepGeom_CurveReplica,
         StepGeom_Line,
         StepGeom_OffsetCurve3d,
+        StepGeom_OffsetSurface,
         StepGeom_Pcurve,
         StepGeom_Polyline,
+        StepGeom_RectangularTrimmedSurface,
         StepGeom_Surface,
         StepGeom_SurfaceCurve,
         StepGeom_SurfaceReplica,
@@ -133,7 +142,7 @@ def _check_step_points(model) -> None:
     try:
         trims = []
         pending = []
-        resolved_replicas = set()
+        parents = {}
         total = model.NbEntities()
         non_negative("STEP entity count", total)
         for i in range(1, total + 1):
@@ -170,18 +179,22 @@ def _check_step_points(model) -> None:
                     raise ValueError(
                         "Expected a 3D STEP surface replica transformation"
                     )
-                ancestry = set()
-                parent = entity
-                while isinstance(parent, StepGeom_SurfaceReplica):
-                    if parent in resolved_replicas:
-                        break
-                    if parent in ancestry:
-                        raise ValueError("Cyclic STEP surface replica parent")
-                    ancestry.add(parent)
-                    parent = parent.ParentSurface()
+                parent = entity.ParentSurface()
                 if not isinstance(parent, StepGeom_Surface):
                     raise ValueError("Missing STEP surface replica parent")
-                resolved_replicas.update(ancestry)
+                parents[entity] = (parent,)
+            elif isinstance(
+                entity,
+                (
+                    StepGeom_OffsetSurface,
+                    StepGeom_RectangularTrimmedSurface,
+                    StepGeom_CurveBoundedSurface,
+                ),
+            ):
+                basis = entity.BasisSurface()
+                if not isinstance(basis, StepGeom_Surface):
+                    raise ValueError("Missing STEP basis surface")
+                parents[entity] = (basis,)
             elif isinstance(entity, StepShape_VertexPoint):
                 count(entity.VertexGeometry(), 3)
             elif isinstance(entity, StepShape_PolyLoop):
@@ -209,44 +222,98 @@ def _check_step_points(model) -> None:
                     raise ValueError(
                         "STEP surface control point grid must be at least 2x2"
                     )
+                for axis, size in (("U", rows), ("V", cols)):
+                    degree = in_range(
+                        "STEP surface degree",
+                        getattr(entity, axis + "Degree")(),
+                        1,
+                        Geom_BSplineSurface.MaxDegree_s(),
+                    )
+                    if not degree.is_integer():
+                        raise ValueError("Expected an integer STEP surface degree")
+                    # Simple and rational knotted surfaces expose the same
+                    # arrays. Other surfaces derive knots from their poles.
+                    if not hasattr(entity, axis + "Multiplicities"):
+                        if size <= degree:
+                            raise ValueError(
+                                "Undersized STEP surface control point grid"
+                            )
+                        continue
+                    mults = getattr(entity, axis + "Multiplicities")()
+                    knots = getattr(entity, axis + "Knots")()
+                    values = finite_values("STEP surface knots", list(knots))
+                    counts = finite_values("STEP surface multiplicities", list(mults))
+                    if len(values) < 2 or len(counts) != len(values):
+                        raise ValueError("Invalid STEP surface knot list")
+                    # StepToGeom::MakeBSplineSurface infers periodicity on
+                    # each axis. NbPoles returns zero for invalid multiplicities.
+                    if size not in (
+                        BSplCLib.NbPoles_s(int(degree), False, mults),
+                        BSplCLib.NbPoles_s(int(degree), True, mults),
+                    ):
+                        raise ValueError(
+                            f"Wrong STEP surface control point grid along {axis}"
+                        )
                 for row in range(poles.LowerRow(), poles.UpperRow() + 1):
                     for col in range(poles.LowerCol(), poles.UpperCol() + 1):
                         count(poles.Value(row, col), 3)
             elif isinstance(entity, StepGeom_Pcurve):
                 representation = entity.ReferenceToCurve()
-                if representation is not None and representation.Items() is not None:
-                    pending.extend(
-                        (item, 2)
-                        for item in representation.Items()
-                        if isinstance(item, StepGeom_Curve)
-                    )
+                items = representation.Items() if representation is not None else None
+                items = tuple(items) if items is not None else ()
+                if not items or not isinstance(items[0], StepGeom_Curve):
+                    raise ValueError("Missing STEP pcurve representation curve")
+                parents[entity] = tuple(
+                    item for item in items if isinstance(item, StepGeom_Curve)
+                )
+                pending.append((entity, 2))
             elif isinstance(entity, StepGeom_SweptSurface):
                 pending.append((entity.SweptCurve(), 3))
             elif isinstance(entity, StepGeom_SurfaceCurve):
-                pending.append((entity.Curve3d(), 3))
+                parents[entity] = (entity.Curve3d(),)
+                pending.append((entity, 3))
             elif isinstance(entity, StepShape_EdgeCurve):
                 geometry = entity.EdgeGeometry()
                 # A direct pcurve supplies the edge on its surface. Its
                 # parameter-space representation is checked above.
                 if not isinstance(geometry, StepGeom_Pcurve):
                     pending.append((geometry, 3))
-            elif isinstance(entity, StepGeom_TrimmedCurve):
-                if model.IsErrorEntity(i) or entity.BasisCurve() is None:
-                    raise ValueError("Unreadable STEP trimmed curve")
-                trims.append(entity)
+            elif isinstance(entity, (StepGeom_TrimmedCurve, StepGeom_OffsetCurve3d)):
+                if isinstance(entity, StepGeom_TrimmedCurve):
+                    if model.IsErrorEntity(i) or entity.BasisCurve() is None:
+                        raise ValueError("Unreadable STEP trimmed curve")
+                    trims.append(entity)
+                parents[entity] = (entity.BasisCurve(),)
+            elif isinstance(entity, StepGeom_CurveReplica):
+                parents[entity] = (entity.ParentCurve(),)
+            elif isinstance(entity, StepGeom_CompositeCurve):
+                parents[entity] = tuple(s.ParentCurve() for s in entity.Segments())
+
+        # Check ancestry independently of dimension. A shared parent can
+        # have several users, but it cannot lead back to an active wrapper.
+        try:
+            TopologicalSorter(parents).prepare()
+        except CycleError as exc:
+            kind = (
+                "surface" if isinstance(exc.args[1][0], StepGeom_Surface) else "curve"
+            )
+            raise ValueError(f"Cyclic STEP {kind} replica parent") from exc
 
         # Propagate the dimension from each use through curve wrappers. A
         # consistent XY line is still invalid as the profile of a 3D sweep.
         dimensions = {}
         while pending:
             curve, dimension = pending.pop()
-            if curve is None:
+            if not isinstance(curve, StepGeom_Curve):
                 raise ValueError("Missing required STEP curve")
+            if isinstance(curve, StepGeom_Pcurve) and dimension == 3:
+                raise ValueError("STEP 3D curve cannot be a pcurve")
             if curve in dimensions:
                 if dimensions[curve] != dimension:
                     raise ValueError("STEP curve shared between 2D and 3D")
                 continue
             dimensions[curve] = dimension
+            pending.extend((parent, dimension) for parent in parents.get(curve, ()))
             if isinstance(curve, StepGeom_Line):
                 count(curve.Pnt(), dimension)
             elif isinstance(curve, StepGeom_Conic):
@@ -264,12 +331,13 @@ def _check_step_points(model) -> None:
                     if isinstance(curve, StepGeom_Polyline)
                     else curve.ControlPointsList()
                 )
-                if points is None or not points.Length():
-                    raise ValueError("Missing STEP curve points")
+                if (
+                    points is None
+                    or positive("STEP curve point count", points.Length()) < 2
+                ):
+                    raise ValueError("Expected at least two STEP curve points")
                 for point in points:
                     count(point, dimension)
-            elif isinstance(curve, (StepGeom_TrimmedCurve, StepGeom_OffsetCurve3d)):
-                pending.append((curve.BasisCurve(), dimension))
             elif isinstance(curve, StepGeom_CurveReplica):
                 expected_operator = (
                     StepGeom_CartesianTransformationOperator2d
@@ -280,12 +348,6 @@ def _check_step_points(model) -> None:
                     raise ValueError(
                         f"Expected a {dimension}D STEP curve replica transformation"
                     )
-                pending.append((curve.ParentCurve(), dimension))
-            elif isinstance(curve, StepGeom_CompositeCurve):
-                for segment in curve.Segments():
-                    pending.append((segment.ParentCurve(), dimension))
-            elif isinstance(curve, StepGeom_Pcurve) and dimension == 3:
-                raise ValueError("STEP 3D curve cannot be a pcurve")
 
         for curve in trims:
             basis = curve.BasisCurve()

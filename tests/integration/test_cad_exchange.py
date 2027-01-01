@@ -303,6 +303,91 @@ def test_step_undersized_surface_grid(tmp_path, forbid_transfer, grid):
         read_cad(path)
 
 
+@pytest.mark.parametrize(
+    "degrees,multiplicities",
+    [("1,2", "(2,2),(3,3)"), ("2,1", "(3,3),(2,2)")],
+    ids=["missing-column", "missing-row"],
+)
+def test_step_quadratic_surface_missing_poles(
+    tmp_path, forbid_transfer, degrees, multiplicities
+):
+    # OCCT BSplCLib::NbPoles requires 3 + 3 - 2 - 1 = 3 quadratic poles.
+    path = _spline_box(tmp_path / "quadratic.step", "0.,2000.,3000.")
+    text = path.read_text().replace("KNOTS('',1,1,", f"KNOTS('',{degrees},")
+    path.write_text(text.replace("(2,2),(2,2)", multiplicities))
+    with pytest.raises(CadReadError, match="surface control point grid"):
+        read_cad(path)
+
+
+def _quadratic_box(path):
+    """Add the middle V column at the midpoint of the 3000 mm span."""
+    text = _spline_box(path, "0.,2000.,3000.").read_text()
+    text = text.replace("KNOTS('',1,1,", "KNOTS('',1,2,")
+    text = text.replace("(2,2),(2,2)", "(2,2),(3,3)")
+    text = text.replace("#901,#902", "#901,#905,#902")
+    text = text.replace("#903,#904", "#903,#906,#904")
+    middle = """#905 = CARTESIAN_POINT('',(0.,0.,1500.));
+#906 = CARTESIAN_POINT('',(0.,2000.,1500.));"""
+    path.write_text(text.replace("#901 =", middle + "\n#901 ="))
+    return path
+
+
+def test_step_periodic_surface_pole_count(tmp_path):
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_Reader
+
+    from digitalmodel.cad.exchange import _check_step_points
+
+    # Check the parsed grid only. A periodic V axis with four simple knots
+    # needs 4 - 1 = 3 poles, whereas the open quadratic count is 4 - 2 - 1 = 1.
+    path = _quadratic_box(tmp_path / "periodic.step")
+    text = path.read_text().replace(
+        "(3,3),(0.,2000.),(0.,3000.)", "(1,1,1,1),(0.,2000.),(0.,1.,2.,3.)"
+    )
+    assert "(1,1,1,1)" in text
+    path.write_text(text)
+    reader = STEPControl_Reader()
+    assert reader.ReadFile(str(path)) == IFSelect_RetDone
+    _check_step_points(reader.StepModel())
+
+
+def test_step_surface_degree_domain(tmp_path, monkeypatch):
+    import numpy as np
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.StepGeom import StepGeom_BSplineSurfaceWithKnots
+    from OCP.STEPControl import STEPControl_Reader
+
+    from digitalmodel.cad.exchange import _check_step_points
+
+    path = _quadratic_box(tmp_path / "degree.step")
+    reader = STEPControl_Reader()
+    assert reader.ReadFile(str(path)) == IFSelect_RetDone
+    model = reader.StepModel()
+    # Supply scalar types that the native integer getter cannot emit.
+    degree = np.int32(2)
+    monkeypatch.setattr(
+        StepGeom_BSplineSurfaceWithKnots, "VDegree", lambda self: degree
+    )
+    _check_step_points(model)
+    for degree in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.inf,
+        None,
+        np.timedelta64(2, "s"),
+        np.datetime64("2027-01-01"),
+        2 + 0j,
+        "2",
+        "bad",
+        1.5,
+        0,
+    ):
+        with pytest.raises(CadReadError, match="surface degree"):
+            _check_step_points(model)
+
+
 @pytest.mark.parametrize("case", ["edge", "pcurve", "parameters", "surface"])
 def test_step_valid_trim_or_spline(tmp_path, case):
     path = tmp_path / "valid.step"
@@ -515,7 +600,91 @@ def test_step_surface_replica_parent(tmp_path, forbid_transfer, case):
 
 
 @pytest.mark.parametrize(
-    "case", ["polygon", "surface", "extrusion", "pcurve", "pcurve-edge", "short"]
+    "profile",
+    [
+        "POLYLINE('',(#23));",
+        "B_SPLINE_CURVE_WITH_KNOTS('',1,(#23),.UNSPECIFIED.,.F.,.F.,"
+        "(2,2),(0.,3000.),.UNSPECIFIED.);",
+    ],
+    ids=["polyline", "spline"],
+)
+def test_step_one_point_profile(tmp_path, forbid_transfer, profile):
+    import re
+
+    path = _replica_box(tmp_path / "profile.step", "extrusion", "#906")
+    path.write_text(re.sub(r"CURVE_REPLICA\([^;]+;", profile, path.read_text()))
+    with pytest.raises(CadReadError, match="curve point"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize(
+    "kind,wrapper",
+    [
+        ("extrusion", "CURVE_REPLICA('',{root},#902);"),
+        (
+            "extrusion",
+            "CURVE_REPLICA('',#907,#902);\n#907 = CURVE_REPLICA('',{root},#902);",
+        ),
+        ("surface", "OFFSET_SURFACE('',{root},1.,.F.);"),
+        ("surface", "RECTANGULAR_TRIMMED_SURFACE('',{root},0.,1.,0.,1.,.T.,.T.);"),
+        (
+            "pcurve",
+            "TRIMMED_CURVE('',{root},(PARAMETER_VALUE(0.)),"
+            "(PARAMETER_VALUE(1.)),.T.,.PARAMETER.);",
+        ),
+    ],
+    ids=["self", "two-replicas", "offset", "rectangular-trim", "curve-trim"],
+)
+def test_step_replica_cycle_through_wrapper(tmp_path, forbid_transfer, kind, wrapper):
+    import re
+
+    origin = "#905" if kind == "pcurve" else "#906"
+    path = _replica_box(tmp_path / "wrapper.step", kind, origin)
+    text = path.read_text()
+    root = re.search(r"(#\d+) = (?:SURFACE|CURVE)_REPLICA\(", text)[1]
+    path.write_text(re.sub(r"(?<=#901 = )[^;]+;", wrapper.format(root=root), text))
+    with pytest.raises(CadReadError, match="Cyclic STEP"):
+        read_cad(path)
+
+
+def _direct_pcurve_box(path):
+    """Use the first associated pcurve directly as the first edge geometry."""
+    import re
+
+    text = box(path).read_text()
+    edge = re.search(r"EDGE_CURVE\('',#\d+,#\d+,(#\d+),", text)
+    pcurve = re.search(rf"{edge[1]} = SURFACE_CURVE\('',#\d+,\((#\d+),", text)[1]
+    start, end = edge.span(1)
+    path.write_text(text[:start] + pcurve + text[end:])
+    return path
+
+
+@pytest.mark.parametrize("items", ["$", "()", "(#23)"])
+def test_step_direct_pcurve_needs_curve(tmp_path, forbid_transfer, items):
+    import re
+
+    path = _direct_pcurve_box(tmp_path / "empty-pcurve.step")
+    text = path.read_text()
+    path.write_text(
+        re.sub(r"(?<=DEFINITIONAL_REPRESENTATION\('',)\(#\d+\)", items, text, count=1)
+    )
+    with pytest.raises(CadReadError, match="pcurve"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "polygon",
+        "surface",
+        "extrusion",
+        "pcurve",
+        "pcurve-edge",
+        "short",
+        "quadratic",
+        "polyline",
+        "spline",
+    ],
 )
 def test_step_valid_point_references(tmp_path, case):
     """Each supported reference must preserve the entire 1 × 2 × 3 m box."""
@@ -530,13 +699,20 @@ def test_step_valid_point_references(tmp_path, case):
         text = box(path).read_text()
         path.write_text(text.replace("CARTESIAN_POINT(", "CRTPNT("))
     elif case == "pcurve-edge":
+        _direct_pcurve_box(path)
+    elif case == "quadratic":
+        _quadratic_box(path)
+    elif case in ("polyline", "spline"):
         import re
 
-        text = box(path).read_text()
-        edge = re.search(r"EDGE_CURVE\('',#\d+,#\d+,(#\d+),", text)
-        pcurve = re.search(rf"{edge[1]} = SURFACE_CURVE\('',#\d+,\((#\d+),", text)[1]
-        start, end = edge.span(1)
-        path.write_text(text[:start] + pcurve + text[end:])
+        text = _replica_box(path, "extrusion", "#906").read_text()
+        profile = (
+            "POLYLINE('',(#23,#25));"
+            if case == "polyline"
+            else "B_SPLINE_CURVE_WITH_KNOTS('',1,(#23,#25),.UNSPECIFIED.,.F.,.F.,"
+            "(2,2),(0.,3000.),.UNSPECIFIED.);"
+        )
+        path.write_text(re.sub(r"CURVE_REPLICA\([^;]+;", profile, text))
     else:
         _replica_box(path, case, "#905" if case == "pcurve" else "#906")
     shape = read_cad(path)
