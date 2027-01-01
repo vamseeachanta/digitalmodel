@@ -58,10 +58,11 @@ ALIASES = {"-w": "--with", "-p": "--python", "-i": "--index-url", "-f": "--find-
 NO_PROJECT_SPELLINGS = ("--no-project", "--no_workspace")
 # Leave global options (including quoted paths with spaces) to the shell token parser.
 UV_RUN = re.compile(r"(?<![\w-])uv\s+(?:-.*\s+)?run(?![\w-])")
-# Match a comment before starting a word. Once a word starts, consume it whole
-# (including URL fragments, quotes and escapes) and leave unquoting to shlex.
-SHELL_TOKEN = re.compile(
-    r"""#.*|[;&|()]+|(?P<word>(?:'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.|[^\s;&|()'"\\])+)"""
+# Leave ordinary words to shlex. Keep a $(...) reference through its first
+# closing parenthesis or end of line so an incomplete reference is visible.
+SHELL_BOUNDARY = re.compile(
+    r"""(?P<literal>'[^'\n]*'|"(?:\\.|[^"\\\n])*"|\\.|\$\([^)\n]*\)?)"""
+    r"""|(?:^|[ \t])#.*|[;&|()]+(?:#.*)?""", re.MULTILINE
 )
 
 
@@ -108,11 +109,20 @@ def _workflow_commands(path: Path) -> list[str]:
 
 
 def _shell_commands(text: str) -> list[str]:
-    """Split shell text (str) into candidate invocations before parsing their options."""
+    """Collect invocations from text (str) with literal options and simple $(NAME) values.
+
+    Make expands references before the shell runs. Keep each name as one word
+    without executing Make. Refuse more complex expressions in candidate lines.
+    """
     joined = re.sub(r"\\\n\s*", " ", text)
-    separated = SHELL_TOKEN.sub(lambda match: match["word"] or "\n", joined)
-    return [" ".join(line.split()) for line in separated.splitlines()
-            if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS)]
+    separated = SHELL_BOUNDARY.sub(lambda match: match["literal"] or "\n", joined)
+    commands = []
+    for line in separated.splitlines():
+        if UV_RUN.search(line) and any(flag in line for flag in NO_PROJECT_SPELLINGS):
+            if re.search(r"\$\((?![\w.-]+\))", line):
+                raise ValueError(f"unsupported expression in uv command: {line}")
+            commands.append(" ".join(line.split()))
+    return commands
 
 
 def _file_commands(path: Path) -> list[str]:
@@ -125,9 +135,9 @@ def _file_commands(path: Path) -> list[str]:
 def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
     """The ``uv run`` options before the executable, as (option, value) pairs.
 
-    Accept one shell command (str) after splitting at operators and comments.
-    Read short aliases as long names. Returns None for comments or no ``uv run``. Raises
-    ValueError on an option ``uv run`` does not have, or on unbalanced quotes.
+    Accept one shell command (str) with literal option names and executable.
+    Read short aliases as long names. Return None for comments or no ``uv run``.
+    Refuse unknown options, unbalanced quotes and ambiguous variable expansions.
     """
     if not isinstance(command, str):
         raise TypeError(f"command must be str, not {type(command).__name__}")
@@ -140,7 +150,11 @@ def _uv_run_options(command: str) -> list[tuple[str, str | None]] | None:
         # Global options may come before ``run``; uv reads them for ``run`` too.
         options, i = _read_options(tokens, start + 1, command)
         if i < len(tokens) and tokens[i] == "run":
-            return options + _read_options(tokens, i + 1, command)[0]
+            run_options, end = _read_options(tokens, i + 1, command)
+            # A variable here could expand to more options or to the executable.
+            if end < len(tokens) and tokens[end].startswith("$"):
+                raise ValueError(f"unsupported expansion before the executable: {command}")
+            return options + run_options
     return None
 
 
@@ -540,6 +554,32 @@ def test_agents_command_checks_parenthesized_pipeline(monkeypatch):
     assert [cmd for name, cmd in _commands() if name == "AGENTS.md test_command"] == [
         PINNED, UNPINNED]
     assert not _pins_locked_wkhtmltopdf(command, "0.2")
+
+
+def test_make_variable_does_not_hide_a_conflicting_pin(tmp_path):
+    makefile = tmp_path / "Makefile"
+    prefix = "uv run --no-project --with . --with wkhtmltopdf==0.2"
+    first = f"{prefix} --python $(PYTHON) --with wkhtmltopdf==0.1 python -m pytest"
+    second = f"{prefix} python -V"
+    makefile.write_text(
+        f"PYTHON = 3.12\nfast-check:\n\t{first}\n\t{second}\n", encoding="utf-8"
+    )
+    commands = [cmd for cmd in _file_commands(makefile) if _selected(cmd)]
+    assert [_pins_locked_wkhtmltopdf(cmd, "0.2") for cmd in commands] == [False, True]
+    assert commands == [first, second]
+
+
+@pytest.mark.parametrize("expression", [
+    "--python $(strip $(PYTHON))", "--python $(PYTHON", "$(FLAGS)", "${FLAGS}",
+])
+def test_unsupported_make_expression_cannot_truncate_options(expression):
+    command = (
+        "uv run --no-project --with . --with wkhtmltopdf==0.2 "
+        f"{expression} --with wkhtmltopdf==0.1 python -V"
+    )
+    with pytest.raises(ValueError, match="unsupported"):
+        _pins_locked_wkhtmltopdf(command, "0.2")
+    assert _shell_commands(f"{PINNED} # {expression}") == [PINNED]
 
 
 @pytest.mark.parametrize("url", [
