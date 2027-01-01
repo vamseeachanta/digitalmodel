@@ -158,5 +158,10 @@
     "change": "piles (#9586): skin_friction_clay gives the capped alpha = 1.0 for a subnormal Su (it raised ZeroDivisionError when Su/sigma_v' underflowed) and keeps the upper-branch alpha when the ratio overflows. axial_capacity refuses a Decimal or an int beyond the float range in a layer value or sand parameter with a ValueError naming the layer (huge values raised OverflowError). Results for finite float inputs are unchanged.",
     "date": "2026-12-30",
     "revision": "AF"
+  },
+  {
+    "change": "F3 now requires an ordered sequence or a 1-D array of thickness, Su and effective vertical stress. This prevents a dict's keys or a set's iteration order from supplying soil values. F8 now names the 1-based layer when sand_parameters is empty, incomplete or not a mapping (a bare TypeError before); a missing set was already named in AF. Computed capacities are unchanged.",
+    "date": "2026-12-30",
+    "revision": "AG"
   }
 ]

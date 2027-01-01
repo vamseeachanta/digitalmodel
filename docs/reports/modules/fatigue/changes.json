@@ -88,5 +88,10 @@
     "change": "Record main commit 13233f892e for revision Q after the squash merge of #8731. The bound sources and worked results are unchanged.",
     "date": "2026-12-30",
     "revision": "R"
+  },
+  {
+    "change": "Audit 594 updates damage_accumulation.py and sn_curves.py from baseline 13233f892e. Repeated stress levels now share a count in two nonlinear damage models, including a histogram indexed by stress range or held in a narrow integer column. DNV curves retain their class and environment for reports. Stress histories use floating-point arithmetic. The worked example is unchanged.",
+    "date": "2026-12-30",
+    "revision": "S"
   }
 ]
