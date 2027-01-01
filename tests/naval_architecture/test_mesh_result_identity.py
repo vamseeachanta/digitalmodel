@@ -5,6 +5,7 @@ Synthetic values only. The 20 m x 4 m x 3 m box at 1.5 m draft displaces
 """
 import copy
 import pickle
+from datetime import date, datetime, time, timedelta
 
 import numpy as np
 import pytest
@@ -30,7 +31,7 @@ def test_array_quantity_equals_its_copy(roundtrip):
 @pytest.mark.parametrize("other", [
     np.arange(6.0).reshape(3, 2),          # same bytes, other shape
     np.arange(6, dtype=np.int32).reshape(2, 3),  # same values, other dtype
-    np.arange(6.0).reshape(2, 3) + 1e-12,  # differs after rounding to 8 digits
+    np.arange(6.0).reshape(2, 3) + 1e-12,  # different values, same at 8 decimal places
     np.arange(6.0).reshape(2, 3).tolist(),  # a list is not an array
 ])
 def test_array_quantity_differs_by_shape_dtype_and_value(other):
@@ -51,6 +52,61 @@ def test_quantity_compares_every_field_and_nested_arrays():
     # NaN is unequal to itself, as for a float
     assert Quantity(np.array([np.nan]), "m", "computed", "h") != Quantity(
         np.array([np.nan]), "m", "computed", "h")
+
+
+def test_missing_measurement_differs_from_recorded_value():
+    missing = _array_quantity({"y": np.ma.array([2.0], mask=[True])})
+    recorded = _array_quantity({"y": np.array([2.0])})
+    assert missing != recorded
+    assert recorded != missing
+    assert missing == copy.deepcopy(missing)
+    assert missing != _array_quantity({"y": np.ma.array([3.0], mask=[True])})
+    assert recorded == _array_quantity({"y": np.ma.array([2.0], mask=[False])})
+
+
+def test_result_distinguishes_fully_masked_columns():
+    values = np.array([[1, 2], [3, 4]], dtype=np.int32)
+    left = np.ma.array(values, mask=[[True, False], [True, False]])
+    right = np.ma.array(values, mask=[[False, True], [False, True]])
+    first = HydrostaticsResult({"y": _array_quantity({"y": left})}, "h")
+    second = HydrostaticsResult({"y": _array_quantity({"y": right})}, "h")
+    assert first != second
+    assert first == copy.deepcopy(first)
+    assert first != HydrostaticsResult({"y": _array_quantity({"y": values})}, "h")
+    nan_column = values.astype(float)
+    nan_column[:, 0] = np.nan
+    incomplete = HydrostaticsResult({"y": _array_quantity({"y": nan_column})}, "h")
+    assert incomplete != copy.deepcopy(incomplete)
+
+
+def test_result_conventions_distinguish_missing_entries():
+    missing = HydrostaticsResult({}, "h", {"axis": np.ma.array([2.0], mask=True)})
+    recorded = HydrostaticsResult({}, "h", {"axis": np.array([2.0])})
+    assert missing != recorded
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(True), np.timedelta64(2, "s"), np.datetime64("2026-12-31"),
+    timedelta(seconds=2), datetime(2026, 12, 31), 2 + 0j, "2bad", np.inf,
+])
+@pytest.mark.parametrize("as_array", [False, True])
+def test_invalid_measurements_do_not_compare_equal(invalid, as_array):
+    value = np.array([invalid]) if as_array else invalid
+    quantity = _array_quantity({"y": value})
+    assert quantity != copy.deepcopy(quantity)
+
+
+def test_masked_record_is_not_a_real_measurement():
+    record = np.ma.array([(2.0, 3)], dtype=[("y", float), ("id", int)], mask=[(True, False)])
+    quantity = _array_quantity({"y": record})
+    assert quantity != copy.deepcopy(quantity)
+
+
+def test_matching_metadata_and_integer_measurements_survive_validation():
+    fields = [None, date(2026, 12, 31), time(12), np.int32(2)]
+    quantity = _array_quantity((fields, np.array([2**53], dtype=np.int64)))
+    assert quantity == copy.deepcopy(quantity)
+    assert quantity != _array_quantity((fields, np.array([2**53 + 1], dtype=np.int64)))
 
 
 def _result():

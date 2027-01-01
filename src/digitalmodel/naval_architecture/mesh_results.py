@@ -1,31 +1,59 @@
 """Mesh results for the mesh hydrostatics adapter."""
 from __future__ import annotations
 
-import numpy as np
 import math
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
+from datetime import date, time
 from typing import Iterator, Optional
+
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values
+
 from .mesh_geometry import MeshContractError, SCHEMA_VERSION, _read_only
 
 
-def _same(a, b) -> bool:
-    """Exact value equality that also works for arrays, including nested ones.
+def _same(a, b, *, measurement: bool = False) -> bool:
+    """Compare stored fields, including nested lists, tuples and mappings.
 
-    Arrays are equal only with the same dtype, shape and element values (NaN
-    is unequal to itself, as for a float). Lists, tuples and mappings compare
-    item by item; other values use ``==``.
+    A measurement is a finite real scalar or array. Invalid measurements
+    compare unequal. None, dates and times represent metadata. Nested arrays
+    must match in dtype, shape, mask and exact stored values.
     """
     if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
-        return (isinstance(a, np.ndarray) and isinstance(b, np.ndarray)
-                and a.dtype == b.dtype and a.shape == b.shape and bool(np.array_equal(a, b)))
+        if not isinstance(a, np.ndarray) or not isinstance(b, np.ndarray):
+            return False
+        if a.dtype != b.dtype or a.shape != b.shape:
+            return False
+        if np.ma.isMaskedArray(a) or np.ma.isMaskedArray(b):
+            if not np.array_equal(np.ma.getmaskarray(a), np.ma.getmaskarray(b)):
+                return False
+        if measurement:
+            try:
+                for name, values in (("a", a), ("b", b)):
+                    if np.ma.isMaskedArray(values):
+                        values = values.compressed()
+                    finite_values(name, values)
+            except (TypeError, ValueError):
+                return False
+        # Keep the original precision and include data under matching masks.
+        return bool(np.array_equal(np.ma.getdata(a), np.ma.getdata(b)))
     if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
         return (type(a) is type(b) and len(a) == len(b)
-                and all(_same(x, y) for x, y in zip(a, b)))
+                and all(_same(x, y, measurement=measurement) for x, y in zip(a, b)))
     if isinstance(a, Mapping) or isinstance(b, Mapping):
         return (isinstance(a, Mapping) and isinstance(b, Mapping) and a.keys() == b.keys()
-                and all(_same(a[k], b[k]) for k in a))
+                and all(_same(a[k], b[k], measurement=measurement) for k in a))
+    if a is None or b is None:
+        return a is b
+    if measurement and not (type(a) is type(b) and type(a) in (date, time)):
+        try:
+            finite("a", a)
+            finite("b", b)
+        except (TypeError, ValueError):
+            return False
     return bool(a == b)
 
 
@@ -49,10 +77,11 @@ class Quantity:
         return value
 
     def __eq__(self, other):
+        """Compare Quantity measurements and metadata with another Quantity."""
         if other.__class__ is not self.__class__:
             return NotImplemented
         get = object.__getattribute__
-        return all(_same(get(self, n), get(other, n))
+        return all(_same(get(self, n), get(other, n), measurement=n == "value")
                    for n in ("value", "units", "provenance", "input_hash", "reason"))
 
     def __reduce__(self):

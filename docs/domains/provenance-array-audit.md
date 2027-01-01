@@ -5,9 +5,9 @@
 The bounded audit for issue #2313 identifies retained numerical data beside
 source identities and derived quantities. `AccelerogramRecord` now snapshots
 its sample bytes, isolates public array headers, and reconstructs snapshots
-after copy or pickle. Other candidates below were inspected statically; their
-mutation paths are NOT_EVALUATED by this change. This is not a package-wide
-immutability qualification.
+after copy or pickle. Mesh results distinguish missing measurements from
+recorded values even inside nested arrays. The inventory lists the checks
+and remaining gaps for each container.
 
 ## Revision history
 
@@ -20,7 +20,7 @@ immutability qualification.
 | Update | 2026-12-24 | `RangeValidator` reports a breach of a single set limit instead of raising a pydantic error, refuses non-finite or non-real limits, and fails NaN, boolean, masked, complex, text and time values instead of passing them. Limits keep their exact int, Decimal or Fraction value, and integer, object and float data (including an `np.longdouble` wider than float64) are compared exactly, so a breach finer than one float step (2**53 + 1 against 2**53) is reported. |
 | Update | 2026-12-24 | Categorical category sets and order are part of the validation-cache key and `data_hash`; non-categorical digests are unchanged. |
 | Update | 2026-12-24 | `KinematicResult` keeps private copies of its time series, summary and processing chain and returns a fresh copy on each read. Its constructor refuses a summary that differs from the record's, record columns that differ from the record's samples, and a column that is not of integer or float dtype or holds NaN or an infinity, so a NaN record no longer integrates into NaN velocity and displacement. |
-| Update | 2026-12-31 | `Quantity` and `HydrostaticsResult` equality works for array values, and `HydrostaticsResult` refuses items that are not `Quantity` objects. |
+| Update | 2026-12-31 | `Quantity` and `HydrostaticsResult` compare array masks and stored values separately. `HydrostaticsResult` requires a `Quantity` for each result item. |
 
 ## Boundary and method
 
@@ -31,7 +31,7 @@ Discovery searched `src/digitalmodel` Python source for provenance identities
 without importing solver integrations. This lexical search can miss dynamic
 storage, differently named identities and nested arrays in arbitrary metadata.
 
-The acceptance boundary is ordinary constructor and dataclass APIs, public
+For `AccelerogramRecord`, the acceptance boundary is ordinary constructor and dataclass APIs, public
 array reads and base chains, shallow/deep copy, current pickle protocols, and
 legacy default dictionary-state reconstruction. Deliberate access to a record's
 raw `__dict__` or `object.__setattr__` is outside this boundary. Explicit array
@@ -58,13 +58,29 @@ Paths in this table are relative to `src/digitalmodel/`.
 | `KinematicResult`, `seismic/response_spectrum/calculations.py` | Record, DataFrame, summary and processing-chain dictionaries; the nested record carries the source digest. | Public mutable fields; default copy/pickle; summary is computed separately from the DataFrame. | Implemented: the time series, summary and chain are private copies and every read returns a fresh copy; the constructor checks that the summary equals the one computed from the record, that `time_s` and `acceleration_m_s2` equal the record's samples, and that all six columns are of integer or float dtype with finite values. Both frame axes have independent storage on input and read. Processing arrays compare by value. Copy, deepcopy and pickle, including legacy dictionary state, rebuild through the constructor. Regressions: `tests/seismic/test_kinematic_result_integrity.py`. The derived columns (velocity, displacement) are not recomputed by the constructor. |
 | `TriMesh`, `naval_architecture/mesh_validation.py` | Canonical vertices/faces, cached source digest and scale. | Existing immutable byte backing, public ndarray views and `__setstate__`. | Existing protection inspected; additional mutation qualification NOT_EVALUATED here. |
 | `ClippedMesh`, `naval_architecture/mesh_clipping.py` | Vertices, faces, cap tags, waterline and plane arrays; derived face areas. | Existing snapshot initialization, defensive public views and constructor reduction. | Existing protection inspected; additional mutation qualification NOT_EVALUATED here. |
-| `Quantity` and `HydrostaticsResult`, `naval_architecture/mesh_results.py` | Array-valued quantities beside `input_hash`; quantity and conventions mappings. | Existing snapshot/deepcopy reads and constructor reduction. | Equality compares every field exactly: arrays by dtype, shape and values, nested lists, tuples and mappings item by item, so comparing a result or an array quantity with its copy no longer raises. `HydrostaticsResult` refuses quantities that are not a mapping of text keys to `Quantity`, a non-text `input_hash` and conventions that are not a mapping, so a raw caller array can no longer sit in the result unprotected. Regressions: `tests/naval_architecture/test_mesh_result_identity.py`. |
+| `Quantity` and `HydrostaticsResult`, `naval_architecture/mesh_results.py` | Array-valued quantities beside `input_hash`, quantity and conventions mappings. | Existing snapshot/deepcopy reads and constructor reduction. | `HydrostaticsResult` requires a mapping from text keys to `Quantity` objects, a text `input_hash` and a conventions mapping. Equality checks every field, including nested lists, tuples and mappings. See the mesh checks below and `tests/naval_architecture/test_mesh_result_identity.py`. |
 | `DataProvenance` and `TransformationRecord`, `infrastructure/core/provenance.py` and `infrastructure/persistence/provenance.py` | Source hashes and arbitrary metadata/parameters that can contain arrays; no typed retained sample field. | Mutable dictionaries, serialization helpers, default copy/pickle. `compute_hash` hashes ndarray bytes without shape/dtype. | NOT_EVALUATED: define metadata ownership and hash-schema compatibility before changing identity. |
 | `ValidationResult` / `ValidationIssue`, `infrastructure/validation/pipeline.py` | Cached data hash, arbitrary issue values and mutable summaries; values can contain arrays. | Pydantic fields and validation-cache references. | Cache key and `data_hash` identify NumPy values by dtype, shape, mask and byte digest instead of rounded, elided `str()` text; the key includes validator settings; the cache stores and returns private copies. pandas `Series`, `DataFrame` and `Index` values are identified by dtype, names, index and the same array identity of their values instead of rounded, row-elided `str()` text; a DataFrame encodes its index once and each column as dtype and values. Dict items in object data (tuple, NumPy or mixed int/str keys, for example `Series.to_dict()` of a MultiIndex Series) are encoded as key-sorted `[key, value]` identity pairs, so they no longer raise. Regressions: `tests/infrastructure/validation/test_cache_identity.py` and `test_cache_identity_pandas.py`. A categorical dtype in a `Series`, `DataFrame` column or `CategoricalIndex` is identified by its categories and `ordered` flag, not only by the text "category", and a bare `pd.Categorical` by that dtype and its codes; regressions in `test_cache_identity_categorical.py`. `RangeValidator` limits and values are checked with `digitalmodel.common.validate`, and compared with the exact limit values; regressions in `test_range_validator_domain.py`. |
 | `RaoRegistry`, `hydrodynamics/hull_library/rao_registry.py` | Persistent JSON lists, reference metadata and content digest in filenames. | Registration serializes incoming arrays with `tolist`; loading verifies content then returns a fresh parsed payload. | No typed ndarray field retained by this registry. Persistent identity and mutable parsed payloads need a separate contract; copy/pickle NOT_EVALUATED. |
 | `TableSet`, `subsea/on_bottom_stability/e305_tables.py` | Tuple axes and table values beside `source_sha256` and citation metadata. | Frozen dataclasses and tuple values; no retained ndarray. | NumPy backing/header defect is inapplicable to the numerical tuples. Citation metadata ownership and copy/pickle NOT_EVALUATED. |
 
 ## Implemented slices and independent oracles
+
+### Mesh results
+
+`Quantity` refuses a masked array as its direct value. Arrays nested in
+containers or result conventions retain their masks. Equality checks dtype,
+shape and mask before comparing all stored values, including those under
+matching masks. An unmasked array matches an otherwise identical array
+with an all-false mask. A missing entry cannot match a recorded value.
+
+For quantity values, equality checks recorded measurements with
+`digitalmodel.common.validate.finite` and `finite_values`. Invalid readings,
+including NaN, compare unequal. Comparison uses the original values to retain
+integer precision. Matching absent fields (`None`), dates and times compare
+as metadata. The constructor still accepts absent values for uncomputed results.
+
+### Accelerogram records
 
 1. Snapshot constructor inputs into immutable byte backing. Caller aliases,
    noncontiguous views, direct writes and write-flag restoration through every
