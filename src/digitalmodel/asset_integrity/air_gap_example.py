@@ -36,7 +36,11 @@ EXAMPLE_PATH = Path(__file__).parent / "data" / "air_gap_example_platform.yml"
 
 def load_example_platform(path: str | Path | None = None) -> dict[str, Any]:
     """Read the example platform; it must be labelled ``invented: true``."""
-    with open(path or EXAMPLE_PATH, encoding="utf-8") as fh:
+    if path is None:
+        path = EXAMPLE_PATH
+    elif not isinstance(path, (str, Path)) or not str(path).strip():
+        raise ValueError("path must be a nonblank example file path")
+    with open(path, encoding="utf-8") as fh:
         platform = yaml.safe_load(fh)
     if not isinstance(platform, dict) or platform.get("invented") is not True:
         raise ValueError("the example platform must be labelled invented: true")
@@ -46,6 +50,18 @@ def load_example_platform(path: str | Path | None = None) -> dict[str, Any]:
 def screen_example_platform(path: str | Path | None = None) -> dict[str, Any]:
     """Air-gap history, end-of-life wave-in-deck screen and remediation options."""
     p = load_example_platform(path)
+    for key in ("datum", "deck_underside_m", "still_water_m", "crest_height_m",
+                "required_clearance_m", "target_life_through"):
+        if key not in p:
+            raise ValueError(f"missing platform input: {key}")
+    if not isinstance(p.get("subsidence_m"), dict):
+        raise ValueError("subsidence_m must map years to downward movements")
+    if not isinstance(p.get("jacking"), dict) or "capacity_m" not in p["jacking"]:
+        raise ValueError("jacking requires capacity_m")
+    try:
+        silhouette = DeckSilhouette(**p.get("deck_silhouette"))
+    except TypeError as exc:
+        raise ValueError(f"invalid deck_silhouette: {exc}") from exc
     datum = p["datum"]
     basis = AirGapBasis(
         deck_underside=Elevation(p["deck_underside_m"], datum),
@@ -61,8 +77,7 @@ def screen_example_platform(path: str | Path | None = None) -> dict[str, Any]:
     return {
         "platform": p,
         "history": evaluate_sampled_air_gap(basis, samples),
-        "wave_in_deck": screen_wave_in_deck(basis, end.subsidence_m,
-                                            DeckSilhouette(**p["deck_silhouette"])),
+        "wave_in_deck": screen_wave_in_deck(basis, end.subsidence_m, silhouette),
         "remediation": screen_remediation_options(basis, samples, through,
                                                   p["jacking"]["capacity_m"]),
     }
