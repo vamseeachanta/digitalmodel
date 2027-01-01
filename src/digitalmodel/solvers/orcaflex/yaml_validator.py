@@ -218,11 +218,11 @@ def _known_names(data, section, result, filename):
     return names
 
 
-def _source_unit_selectors(raw_text: str) -> list | None:
-    """Read effective General UnitsSystem assignments from preflighted YAML text.
+def _source_assignments(raw_text: str) -> tuple[list, list]:
+    """Read units and ordered line assignments from preflighted YAML text.
 
     The caller has checked the alias graph and loaded the text with SafeLoader.
-    A non-mapping root has no selector list. Resolve merge conflicts by exact
+    A non-mapping root supplies neither. Resolve merge conflicts by exact
     YAML key before matching OrcaFlex names case-insensitively; within one
     merge list the earlier mapping wins for case variants too. Keep repeated
     explicit assignments in order, which constructing a dict would lose.
@@ -233,7 +233,7 @@ def _source_unit_selectors(raw_text: str) -> list | None:
     try:
         root = loader.get_single_node()
         if not isinstance(root, yaml.MappingNode):
-            return None
+            return [], []
 
         def pairs(node: yaml.MappingNode):
             """Yield inherited string keys that survive, then all local assignments."""
@@ -269,13 +269,21 @@ def _source_unit_selectors(raw_text: str) -> list | None:
             yield from local
 
         selectors = []
-        for section, general in pairs(root):
-            if section.casefold() != "general" or not isinstance(general, yaml.MappingNode):
-                continue
-            for key, value in pairs(general):
-                if key.casefold() == "unitssystem":
-                    selectors.append(value)
-        return [loader.construct_object(value, deep=True) for value in selectors]
+        lines = []
+        for section, node in pairs(root):
+            if section.casefold() == "general" and isinstance(node, yaml.MappingNode):
+                selectors.extend(value for key, value in pairs(node)
+                                 if key.casefold() == "unitssystem")
+            elif section.casefold() == "lines" and isinstance(node, yaml.SequenceNode):
+                lines.extend(list(pairs(line)) for line in node.value
+                             if isinstance(line, yaml.MappingNode))
+
+        # Collect pairs before construction can flatten merge nodes in place.
+        return (
+            [loader.construct_object(value, deep=True) for value in selectors],
+            [[(key, loader.construct_object(value, deep=True)) for key, value in line]
+             for line in lines],
+        )
     finally:
         loader.dispose()
 
@@ -375,9 +383,9 @@ class OrcaFlexYAMLValidator:
             if issue is not None:
                 result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
 
-        units_selectors = None
+        units_selectors = line_assignments = None
         if isinstance(data, dict):
-            units_selectors = _source_unit_selectors(raw_text)
+            units_selectors, line_assignments = _source_assignments(raw_text)
             # Judge singular sections against the keys as written, before
             # mixed-case plural sections are merged under the canonical name.
             self._check_singular_section_keys(data, result, filename)
@@ -396,7 +404,8 @@ class OrcaFlexYAMLValidator:
         result.format_detected = fmt
 
         if fmt == "flat":
-            self._validate_flat_format(data, result, filename, units_selectors=units_selectors)
+            self._validate_flat_format(data, result, filename, units_selectors=units_selectors,
+                                       line_assignments=line_assignments)
         elif fmt == "include-based":
             self._validate_include_format(data, result, filename, base_dir=path.parent)
         elif fmt == "hybrid":
@@ -485,7 +494,7 @@ class OrcaFlexYAMLValidator:
 
     def _validate_flat_format(
         self, data: dict, result: ValidationResult, filename: str, *,
-        units_selectors: list | None = None,
+        units_selectors: list | None = None, line_assignments: list | None = None,
     ) -> None:
         """Validate flat YAML format (top-level dict with named sections)."""
         for key in data:
@@ -529,7 +538,9 @@ class OrcaFlexYAMLValidator:
         if "Lines" in data:
             self._validate_lines(data, result, filename)
 
-        for finding in validate_starting_shapes(data, units_selectors=units_selectors):
+        for finding in validate_starting_shapes(
+            data, units_selectors=units_selectors, line_assignments=line_assignments,
+        ):
             result.starting_shapes.append(finding)
             if finding.status != "PASS":
                 result.add(

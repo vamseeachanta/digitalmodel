@@ -691,3 +691,114 @@ def test_edited_end_on_the_inclusive_limit(key, offset, status):
     # The base cell fails the PASS case and passes the FAIL case unedited.
     data["Lines"][0][CONNECTIONS][1][1] = 99 if status == "PASS" else 6
     assert statuses(data)["end_b"] == status
+
+
+def validate_edits(tmp_path, data, *assignments):
+    """Append literal YAML pairs so even identical keys reach the file reader."""
+    path = tmp_path / "assignments.yml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False)
+                    + "".join(f"  {pair}\n" for pair in assignments))
+    result = OrcaFlexYAMLValidator().validate_file(path)
+    return result.valid, {f.check: f for f in result.starting_shapes}
+
+
+def test_shrink_sections_before_edit(tmp_path):
+    data = edited()
+    data["Lines"][0][SECTIONS][0][1] = 55
+    valid, checks = validate_edits(tmp_path, data, "NumberOfSections: 1", "Length[1]: 5")
+    assert not valid
+    assert checks["arc_length"].status == "FAIL"
+    assert checks["arc_length"].actual == (10 - 5) / 5
+    assert checks["sections"].status == "FAIL"  # One segment needs just two nodes.
+
+
+def test_deleted_row_cannot_be_edited_even_before_regrowth(tmp_path):
+    valid, checks = validate_edits(tmp_path, edited(), "NumberOfSections: 1",
+                                   "Length[2]: 5", "NumberOfSections: 2")
+    assert not valid and checks["table"].status == "FAIL"
+
+
+def test_regrowth_needs_fresh_cells(tmp_path):
+    resize = ("NumberOfSections: 1", "NumberOfSections: 2")
+    valid, checks = validate_edits(tmp_path, edited(), *resize)
+    assert not valid and checks["sections"].status == "FAIL"
+    valid, checks = validate_edits(tmp_path, edited(), *resize, "LineType[2]: pipe",
+                                   "Length[2]: 5", "NumberOfSegments[2]: 1")
+    assert valid and checks["sections"].status == "PASS"
+
+
+def test_partial_table_overwrites_indexed_length(tmp_path):
+    data = edited()
+    data["Lines"][0][SECTIONS][1][1] = 55
+    valid, checks = validate_edits(tmp_path, data, "Length[2]: 5",
+                                   "Length, TargetSegmentLength: [[5, 5], [55, 5]]")
+    assert not valid
+    assert checks["arc_length"].actual == pytest.approx((60 - 10) / 60)
+    assert checks["sections"].status == "NOT_EVALUATED"
+
+
+def test_parallel_count_overwrites_combined_table(tmp_path):
+    valid, checks = validate_edits(tmp_path, edited(), "numberOfSegments: [1, 2]")
+    assert not valid and checks["sections"].status == "FAIL"  # 1 + 2 != 2 chords.
+    assert checks["arc_length"].status == "PASS"
+
+
+def test_index_can_edit_a_replaced_column(tmp_path):
+    valid, checks = validate_edits(tmp_path, edited(), "Length: [5, 55]", "Length[2]: 5")
+    assert valid and checks["sections"].status == "PASS"
+
+
+def test_repeated_end_property_uses_source_order(tmp_path):
+    data = edited()
+    data["Lines"][0][CONNECTIONS][1][1] = 16
+    valid, checks = validate_edits(tmp_path, data, "EndBX: 0", "ConnectionX[2]: 6", "EndBX: 16")
+    assert not valid and checks["end_b"].status == "FAIL"
+    assert checks["end_b"].actual == 16 - 6
+
+
+@pytest.mark.parametrize("index", ["-1", "1.5", "", "two", "+2", "2][1"])
+def test_malformed_index_is_a_table_failure(tmp_path, index):
+    data = edited()
+    data["Lines"][0][SECTIONS][1][1] = 55
+    valid, checks = validate_edits(tmp_path, data, "Length[2]: 5", f"Length[{index}]: 55")
+    assert not valid and checks["table"].status == "FAIL"
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), None, np.ma.masked, np.nan, np.inf, np.timedelta64(2, "s"),
+    np.datetime64("2026-12-31"), 2 + 0j, "2", 1.5, -1, 0,
+])
+def test_invalid_section_count_fails(value):
+    assert statuses(edited(NumberOfSections=value))["table"] == "FAIL"
+
+
+def test_numpy_integer_section_count_applies_to_parallel_columns():
+    data = edited()
+    line = data["Lines"][0]
+    rows = line.pop(SECTIONS)
+    for column, cells in zip(SECTIONS.split(", "), zip(*rows)):
+        line[column] = list(cells)
+    line["numberOfSections"] = np.int32(1)
+    assert findings(data)["arc_length"].actual == 1
+    assert len(line["Length"]) == 2
+
+
+def test_missing_xyz_column_after_edits_fails():
+    data = edited()
+    line = data["Lines"][0]
+    del line[SHAPE]
+    line["StartingShapeX, StartingShapeY"] = [[0, 0], [3, 4], [6, 8]]
+    assert findings(data)["table"].status == "FAIL"
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, np.timedelta64(2, "s"),
+    np.datetime64("2026-12-31"), 1j, "bad", -1, 0,
+])
+def test_invalid_active_target_edit_fails(value):
+    data = edited(TargetSegmentLength=[value, 5])
+    assert findings(data)["sections"].status == "FAIL"
+
+
+def test_null_active_count_edit_fails():
+    assert statuses(edited(**{"NumberOfSegments[1]": None}))["sections"] == "FAIL"

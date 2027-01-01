@@ -27,7 +27,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from math import dist, fsum, isfinite, ulp
-from typing import Any, Literal
+from numbers import Integral
+from typing import Any, Iterable, Literal
+
+from digitalmodel.common.validate import finite, positive
 
 # AQG r0 section 4 G0.6, C06 in solvers/orcaflex/docs/agent-pack.md:
 ARC_LENGTH_RELATIVE_LIMIT = 0.001  # 0.1 percent expressed as a fraction.
@@ -46,58 +49,33 @@ class StartingShapeFinding:
     limit: float | None = None
 
 
-def _finite(value: Any) -> bool:
-    try:
-        return (isinstance(value, (int, float)) and not isinstance(value, bool)
-                and isfinite(value))
-    except OverflowError:
-        return False
+_SHAPE = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
+_SECTIONS = ("LineType", "Length")
+_SEGMENTATION = ("NumberOfSegments", "TargetSegmentLength")
+_CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+_OMITTED = object()
+_OPTIONAL = {_SECTIONS: _SEGMENTATION, _CONNECTIONS: ("ConnectionzRelativeTo",)}
 
 
-def _table(mapping: dict, required: tuple[str, ...]) -> list[dict] | None:
-    """Read combined YAML headers or parallel arrays, without broadcasting."""
-    candidates = []
-    for key, rows in mapping.items():
-        if not isinstance(key, str) or "," not in key:
-            continue
-        columns = [c.strip() for c in key.split(",")]
-        if not set(required).issubset(columns):
-            continue
-        if len(columns) != len(set(columns)) or not isinstance(rows, list):
-            raise ValueError("Invalid table header or rows")
-        parsed = []
-        for row in rows:
-            if not isinstance(row, list) or len(row) > len(columns):
-                raise ValueError("Invalid table row")
-            item = dict(zip(columns, row))
-            if not set(required).issubset(item):
-                raise ValueError("Table row is missing required columns")
-            parsed.append(item)
-        candidates.append(parsed)
-    if any(column in mapping for column in required):
-        arrays = [mapping.get(column) for column in required]
-        if not all(isinstance(array, list) for array in arrays):
-            raise ValueError("Parallel table columns must all be arrays")
-        if len({len(array) for array in arrays}) != 1:
-            raise ValueError("Parallel table columns have different row counts")
-        parsed = [dict(zip(required, values)) for values in zip(*arrays)]
-        # Preserve optional segmentation and coordinate-frame columns.
-        optional = {
-            ("LineType", "Length"): ("NumberOfSegments", "TargetSegmentLength"),
-            ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"):
-                ("ConnectionzRelativeTo",),
-        }.get(required, ())
-        for column in optional:
-            if column in mapping:
-                values = mapping[column]
-                if not isinstance(values, list) or len(values) != len(parsed):
-                    raise ValueError("Optional column has a different row count")
-                for item, value in zip(parsed, values):
-                    item[column] = value
-        candidates.append(parsed)
-    if len(candidates) > 1:
-        raise ValueError("Ambiguous duplicate table encodings")
-    return candidates[0] if candidates else None
+def _table(line: dict, required: tuple[str, ...]) -> list[dict] | None:
+    """Read one-based column maps, requiring complete, equally sized columns."""
+    size = line.get("NumberOfSections") if required == _SECTIONS else None
+    if size is None and not any(c in line for c in required):
+        return None
+    columns = required + tuple(c for c in _OPTIONAL.get(required, ()) if c in line)
+    if size is None:
+        size = len(line.get(required[0], {}))
+    # Check completeness before iterating. A declared count alone must never
+    # allocate an arbitrary number of default rows.
+    for column in columns:
+        cells = line.get(column)
+        if cells is None or len(cells) != size or (cells and max(cells) != size):
+            raise ValueError(f"Missing or inconsistent rows for {column}")
+    rows = [{c: line[c][i] for c in columns if line[c][i] is not _OMITTED}
+            for i in range(1, size + 1)]
+    if any(c not in row for row in rows for c in required):
+        raise ValueError("Table row is missing required columns")
+    return rows
 
 
 def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
@@ -118,85 +96,97 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
 # Line data names read by this screen. Orcina, Text data files: assignments
 # apply in file order and row indices in Name[i] are one-based. Reading names
 # case-insensitively is assumed; the Orcina pages do not state it.
+_TABLE_COLUMNS = {*_SHAPE, *_SECTIONS, *_SEGMENTATION, *_CONNECTIONS, "ConnectionzRelativeTo"}
 _LINE_NAMES = {name.casefold(): name for name in (
-    "Name", "StaticsStep1", "LengthAndEndOrientations",
-    "StartingShapeX", "StartingShapeY", "StartingShapeZ",
-    "LineType", "Length", "NumberOfSegments", "TargetSegmentLength",
-    "Connection", "ConnectionX", "ConnectionY", "ConnectionZ", "ConnectionzRelativeTo",
+    "Name", "StaticsStep1", "LengthAndEndOrientations", "NumberOfSections", *_TABLE_COLUMNS,
 )}
-_TABLE_COLUMNS = set(_LINE_NAMES.values()) - {
-    "Name", "StaticsStep1", "LengthAndEndOrientations"}
-_INDEXED = re.compile(r"\s*(\w+)\s*\[\s*(\d+)\s*\]\s*", re.ASCII)
-# End properties address the first (A) or last (B) connection row.
-_END_PROPERTY = re.compile(r"\s*end([ab])(connection|x|y|z|zrelativeto)\s*",
-                           re.ASCII | re.IGNORECASE)
+_INDEXED = re.compile(r"([0-9]+)\s*\]", re.ASCII)
+_END_PROPERTY = re.compile(r"end([ab])(connection|x|y|z|zrelativeto)", re.ASCII | re.IGNORECASE)
 
 
 def _canonical(name: str) -> str:
     return _LINE_NAMES.get(name.strip().casefold(), name)
 
 
-def _set_cell(line: dict, column: str, row: int | None, value: Any) -> None:
-    """Set one cell of the table holding ``column``; row None is the last row."""
-    holders = []
-    for key, rows in line.items():
-        if key == column and isinstance(rows, list):
-            holders.append((key, None))
-        elif isinstance(key, str) and "," in key and isinstance(rows, list):
-            columns = [c.strip() for c in key.split(",")]
-            if column in columns:
-                holders.append((key, columns.index(column)))
-    if len(holders) != 1:
-        raise ValueError(f"No single table holds {column}")
-    key, position = holders[0]
-    rows = list(line[key])
-    index = len(rows) - 1 if row is None else row
-    if not 0 <= index < len(rows):
-        raise ValueError(f"{column} row {index + 1} is outside the table")
-    if position is None:
-        rows[index] = value
-    elif isinstance(rows[index], list) and position < len(rows[index]):
-        rows[index] = list(rows[index])
-        rows[index][position] = value
-    else:
-        raise ValueError(f"{column} row {index + 1} has no such column")
-    line[key] = rows
+def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str | None]:
+    """Replay string-keyed line data in order, copying only supplied cells.
 
-
-def _effective_line(line: dict) -> tuple[dict, str | None]:
-    """Apply line assignments in mapping (file) order with canonical names.
-
-    A whole-column or table assignment replaces earlier ones. An indexed
-    edit (``Length[2]``) or end property (``EndBX``) changes one cell of the
-    current table. Returns the line and the first edit that could not be
-    applied. End properties are skipped only when no connection table exists.
+    Combined rows and parallel columns are YAML lists. Indices are positive
+    decimal row numbers. NumberOfSections accepts positive integer scalars.
+    Newly added rows have no inferred values. Geometry checks validate the
+    final active cells, so later edits can correct an earlier value.
     """
-    effective: dict = {}
+    line: dict = {}
+    combined_shape = False
+    parallel_shape = set()
     error = None
-    for key, value in line.items():
+    for key, value in assignments:
         if not isinstance(key, str):
-            effective[key] = value
             continue
-        indexed, end = _INDEXED.fullmatch(key), _END_PROPERTY.fullmatch(key)
+        key = key.strip()
+        name, bracket, suffix = key.partition("[")
+        column = _canonical(name)
+        end = _END_PROPERTY.fullmatch(key)
         try:
-            if indexed and _canonical(indexed[1]) in _TABLE_COLUMNS:
-                _set_cell(effective, _canonical(indexed[1]), int(indexed[2]) - 1, value)
-                continue
-            if end:
+            if bracket and column in _TABLE_COLUMNS:
+                match = _INDEXED.fullmatch(suffix.strip())
+                if not match:
+                    raise ValueError("Expected a one-based row index")
+                row = int(match[1])
+                size = len(line.get(column, {}))
+                if column in _SECTIONS + _SEGMENTATION:
+                    size = line.get("NumberOfSections", size)
+                if not 1 <= row <= size:
+                    raise ValueError(f"{column} row {row} is outside the table")
+                line.setdefault(column, {})[row] = value
+            elif end:
+                if "Connection" not in line:
+                    continue
                 column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
-                # Without a connection table the end checks stay NOT_EVALUATED.
-                if any("Connection" in [c.strip() for c in k.split(",")]
-                       for k in effective if isinstance(k, str)):
-                    _set_cell(effective, column, 0 if end[1] in "aA" else None, value)
-                continue
-        except ValueError as exc:
-            error = error or f"Edit {key.strip()}: {exc}"
-            continue
-        name = (", ".join(_canonical(c) for c in key.split(",")) if "," in key
-                else _canonical(key))
-        effective.pop(name, None)
-        effective[name] = value
-    return effective, error
+                row = 1 if end[1].casefold() == "a" else len(line["Connection"])
+                if row not in line.get(column, {}):
+                    raise ValueError(f"Missing {column} row {row}")
+                line[column][row] = value
+            elif column == "NumberOfSections":
+                positive(column, value)
+                if not isinstance(value, Integral):
+                    raise ValueError("Expected an integer section count")
+                size = line[column] = int(value)
+                for field in _SECTIONS + _SEGMENTATION:
+                    if field in line:
+                        line[field] = {i: cell for i, cell in line[field].items() if i <= size}
+            elif column in _TABLE_COLUMNS:
+                if not isinstance(value, list):
+                    raise ValueError("Expected a column array")
+                if column in _SHAPE:
+                    parallel_shape.add(column)
+                line[column] = dict(enumerate(value, 1))
+            elif "," in key:
+                columns = [_canonical(c) for c in key.split(",")]
+                if not _TABLE_COLUMNS.intersection(columns):
+                    continue
+                if len(set(columns)) != len(columns) or not isinstance(value, list):
+                    raise ValueError("Invalid table header or rows")
+                if any(not isinstance(r, list) or len(r) > len(columns) for r in value):
+                    raise ValueError("Invalid table row")
+                if set(_SHAPE).issubset(columns):
+                    combined_shape = True
+                if set(_SECTIONS).issubset(columns):
+                    line.pop("NumberOfSections", None)
+                for j, field in enumerate(columns):
+                    if field in _TABLE_COLUMNS:
+                        # Optional trailing fields may be absent on individual rows.
+                        line[field] = {i: r[j] if j < len(r) else _OMITTED
+                                       for i, r in enumerate(value, 1)}
+            elif column in _LINE_NAMES.values():
+                line[column] = value
+        except (TypeError, ValueError) as exc:
+            error = error or f"Edit {key}: {exc}"
+    # Keep the existing rejection of two complete XYZ encodings. Individual
+    # column edits are unambiguous and update the combined table above.
+    if combined_shape and parallel_shape == set(_SHAPE):
+        error = error or "Ambiguous duplicate starting-shape tables"
+    return line, error
 
 
 # Spellings of General UnitsSystem in this repository's OrcaFlex files
@@ -217,7 +207,7 @@ def _mapping_unit_selectors(model: dict) -> list:
 
 
 def validate_starting_shapes(
-    model: dict, *, units_selectors: list | None = None,
+    model: dict, *, units_selectors: list | None = None, line_assignments: list | None = None,
 ) -> list[StartingShapeFinding]:
     """Inspect explicitly user-specified lines in a flat model mapping.
 
@@ -225,9 +215,17 @@ def validate_starting_shapes(
     acceptance. A complete acceptance also requires independent shape provenance
     and native statics, neither of which this offline screen establishes.
 
-    Line data names are read case-insensitively and applied in mapping order:
+    A file reader supplies a list of key/value pairs per line in
+    ``line_assignments`` to retain repeated keys. Otherwise the Lines list
+    contains mappings and only their iteration order is available.
+    Line data names are read case-insensitively and applied in order:
     indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
-    change one table cell. An edit outside the current table fails ``table``.
+    change one table cell. Whole columns replace earlier values by name.
+    Two complete XYZ encodings remain ambiguous. NumberOfSections resizes
+    section columns in order. Invalid or deleted row indices fail ``table``.
+    XYZ cells must be finite real scalars. Explicit lengths must be positive
+    YAML numbers, counts positive integers and active target lengths positive
+    finite scalars. A null or tilde target selects the explicit count.
     ``BaseFile`` and ``includefile`` in any letter case defer geometry.
 
     ``units_selectors`` lists every General UnitsSystem value in source
@@ -249,10 +247,10 @@ def validate_starting_shapes(
              if isinstance(selector, str) else None)
     unsupported = bool(units_selectors) and units is None
     unresolved = _has_dependencies(model)
-    for index, line in enumerate(lines):
-        if not isinstance(line, dict):
-            continue
-        line, edit_error = _effective_line(line)
+    if line_assignments is None:
+        line_assignments = [line.items() for line in lines if isinstance(line, dict)]
+    for index, assignments in enumerate(line_assignments):
+        line, edit_error = _effective_line(assignments)
         if line.get("StaticsStep1") != "User specified":
             continue
         name = str(line.get("Name", f"Lines[{index}]"))
@@ -315,7 +313,8 @@ def _length_status(length, length_roundoff, expected, expected_roundoff):
 
 
 def _validate_line(line, si, add):
-    shape_columns = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
+    """Require at least two XYZ rows of finite YAML numeric scalars."""
+    shape_columns = _SHAPE
     try:
         rows = _table(line, shape_columns)
         if rows is None:
@@ -327,12 +326,12 @@ def _validate_line(line, si, add):
             return
         # Orcina, User specified starting shape: one position per node.
         # A nonempty line needs at least its two end nodes (topological count).
-        if len(rows) < 2 or any(not _finite(row[c]) for row in rows for c in shape_columns):
+        if len(rows) < 2:
             raise ValueError("At least two finite XYZ node positions are required")
-    except ValueError as exc:
+        points = [tuple(finite(c, row[c]) for c in shape_columns) for row in rows]
+    except (TypeError, ValueError) as exc:
         add("table", "FAIL", f"Malformed starting-shape table: {exc}")
         return
-    points = [tuple(row[c] for c in shape_columns) for row in rows]
     add("table", "PASS", "Finite XYZ node positions supplied")
     add("dimensions", "NOT_EVALUATED",
         "XYZ rows carry no source section-count or diameter provenance")
@@ -355,24 +354,27 @@ def _validate_line(line, si, add):
 
 
 def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
+    """Require positive YAML lengths and targets, and positive integer active counts."""
     if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", "Calculated section lengths are not resolved")
         return
     try:
-        sections = _table(line, ("LineType", "Length"))
+        sections = _table(line, _SECTIONS)
         if sections is None:
             raise LookupError("Explicit section lengths and line types are required")
-        if not sections or any(not _finite(s["Length"]) or s["Length"] <= 0
+        if not sections or any(not isinstance(s["Length"], (int, float))
                                or not isinstance(s["LineType"], str) or not s["LineType"]
                                for s in sections):
             raise ValueError("Sections require positive finite lengths and line type names")
+        for section in sections:
+            section["Length"] = positive("Length", section["Length"])
         total = fsum(s["Length"] for s in sections)
     except LookupError as exc:
         for check in ("arc_length", "sections"):
             add(check, "NOT_EVALUATED", str(exc))
         return
-    except (ValueError, OverflowError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         add("sections", "FAIL", f"Malformed section table: {exc}")
         add("arc_length", "NOT_EVALUATED", "Valid section lengths are required")
         return
@@ -390,11 +392,23 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
     # Orcina Structure: in each section a target length takes precedence over
     # NumberOfSegments. Rounding and automatic segmentation are deferred, but
     # an invalid active count in another section still fails.
-    counts = [None if s.get("TargetSegmentLength") not in (None, "~")
-              else s.get("NumberOfSegments") for s in sections]
-    if any(n is not None and (not isinstance(n, int) or isinstance(n, bool) or n <= 0)
-           for n in counts):
-        add("sections", "FAIL", "Segment counts must be positive integers")
+    counts = []
+    try:
+        for section in sections:
+            target = section.get("TargetSegmentLength")
+            if target is not None and not (isinstance(target, str) and target == "~"):
+                positive("TargetSegmentLength", target)
+                counts.append(None)
+            elif "NumberOfSegments" in section:
+                count = section["NumberOfSegments"]
+                positive("NumberOfSegments", count)
+                if not isinstance(count, Integral):
+                    raise ValueError("Segment counts must be positive integers")
+                counts.append(int(count))
+            else:
+                counts.append(None)
+    except (TypeError, ValueError) as exc:
+        add("sections", "FAIL", str(exc))
         return
     if any(n is None for n in counts):
         add("sections", "NOT_EVALUATED", "Explicit active segment counts are required")
@@ -433,7 +447,8 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
 
 
 def _validate_endpoints(line, points, add):
-    columns = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+    """Compare fixed global endpoints with finite real XYZ coordinates."""
+    columns = _CONNECTIONS
     try:
         connections = _table(line, columns)
         if connections is not None and len(connections) != 2:
@@ -451,8 +466,9 @@ def _validate_endpoints(line, points, add):
         if connections[index].get("ConnectionzRelativeTo") not in (None, "~"):
             add(check, "NOT_EVALUATED", "Connection vertical reference is not resolved")
             continue
-        target = tuple(connections[index][c] for c in columns[1:])
-        if not all(_finite(v) for v in target):
+        try:
+            target = tuple(finite(c, connections[index][c]) for c in columns[1:])
+        except (TypeError, ValueError):
             add(check, "FAIL", "Connection XYZ must be finite numeric coordinates")
             continue
         error = dist(points[index], target)
