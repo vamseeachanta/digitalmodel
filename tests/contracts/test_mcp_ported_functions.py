@@ -138,6 +138,15 @@ def test_masp_row_agrees_with_the_hand_check():
     assert row["expected"] == pytest.approx(0.052 * 13.5 * 20000.0 - 0.052 * 3.0 * 20000.0, rel=1e-12)
 
 
+def test_masp_reference_call_is_governed_by_full_evacuation():
+    # The pinned masp_psi is the full-evacuation case of the tool example, not
+    # shut-in (52 psi) or partial evacuation (3255.2 psi).
+    result = CALLS["masp_screen"](resolve("digitalmodel.well.drilling.masp.masp_screen"))
+    assert result.governing_case == "full_evacuation"
+    assert result.masp_psi == result.masp_full_psi
+    assert result.shut_in_surface_psi == pytest.approx(0.052 * ((14.0 - 3.0) * 1000.0 - 0.5 * 20000.0), rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
