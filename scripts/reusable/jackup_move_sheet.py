@@ -301,12 +301,39 @@ Validate the combined sheet against an openly released, time-aligned move record
 with surveyed tip offsets and an applicable manual limit."""
 
 
+def marine_inventory() -> str:
+    """Regenerate marine counts and line numbers using the reviewed classifications."""
+    from pathlib import Path
+
+    from scripts.reusable import refresh_registers
+
+    package = "src/digitalmodel/marine_ops"
+    note = Path(package) / "docs/method-inventory.md"
+    _, _, rows = refresh_registers.table(
+        note.read_text(encoding="utf-8"), "Direct definitions", "File"
+    )
+    definitions = {}
+    for line in rows.splitlines():
+        file, symbol, _, *classification = [
+            cell.strip().strip("`") for cell in line.strip("|").split("|")
+        ]
+        definitions[f"{file}:{symbol}"] = classification
+    review = json.dumps({"package": package, "definitions": definitions})
+    return refresh_registers.inventory(None, review, None)[note]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--method", action="store_true", help="print the reproducible method note")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--method", action="store_true", help="print the reproducible method note")
+    group.add_argument(
+        "--inventory", action="store_true", help="print the refreshed marine inventory"
+    )
     args = parser.parse_args()
     if args.method:
         print(method())
+    elif args.inventory:
+        print(marine_inventory(), end="")
     else:
         import sys
 
