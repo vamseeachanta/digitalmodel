@@ -742,6 +742,22 @@ functions:
     expected: 10920.0
     source: 'website parity, surface_pressure_masp "Deepwater well, the tool example: full evacuation governs (made up)" (tests/parity/mcp-parity/surface_pressure_masp.json first case, digitalmodel 639363f4); psi, ft and ppg; by hand, P_bh = 0.052 x (14 - 0.5) x 20000 = 14040 psi, full evacuation 14040 - 0.052 x 3 x 20000 = 10920 psi governs over shut-in 52 psi and partial 3255.2 psi (synthetic case, no project data; aceengineer-website#835)'
 
+  - path: digitalmodel.well.drilling.cementing.PrimaryCementing.plan
+    tool: cement_volumes
+    tool_file: mcp-server/tools/cement-volumes.js
+    parameters: [self, target_top_of_cement_ft, spacer_length_ft]
+    output: total_slurry_bbl
+    expected: 139.73120324537845
+    source: 'website parity, cement_volumes "9-5/8 in casing in a 12.25 in hole, the tool example (made up)" (tests/parity/mcp-parity/cement_volumes.json first case, digitalmodel 1d31ec5e); in, ft and bbl; by hand, capacity c = 3 pi / (42 x 231) = 9.71411e-4 bbl/ft per in^2, slurry = c (1.2 x (12.25 - 9.625)(12.25 + 9.625) x 2000 + 8.681^2 x 80) = 139.731 bbl: annulus from 8000 ft to the 10000 ft shoe with 20 % excess plus the 80 ft shoe track (synthetic case, no project data; aceengineer-website#834)'
+
+  - path: digitalmodel.well.drilling.cementing.PrimaryCementing.top_of_cement_ft
+    tool: cement_volumes
+    tool_file: mcp-server/tools/cement-volumes.js
+    parameters: [self, slurry_volume_bbl]
+    output: return
+    expected: 8000.466156016362
+    source: 'website parity, cement_volumes "Same string, top of cement from 139.7 bbl of slurry" (tests/parity/mcp-parity/cement_volumes.json second case, digitalmodel 1d31ec5e); by hand, top = 10000 - (139.7 - c x 8.681^2 x 80) / (1.2 c x 57.421875) = 8000.466 ft, 0.466 ft below the 8000 ft target because 139.7 bbl is 0.031 bbl short of the planned 139.731 bbl (synthetic case, no project data; aceengineer-website#834)'
+
   # Nested result: the reference call returns the best_thrust row, so output names its key.
   - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
     tool: wind_assist_thrust_and_heel
