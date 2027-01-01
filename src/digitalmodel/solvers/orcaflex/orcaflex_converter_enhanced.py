@@ -28,7 +28,6 @@ import json
 import logging
 import math
 import os
-import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -39,7 +38,7 @@ from typing import Dict, List, Optional, Tuple, Any
 import yaml
 from tqdm import tqdm
 
-from digitalmodel.common import validate as _validate
+from digitalmodel.common import fast_yaml, validate as _validate
 
 # Configure logging
 logging.basicConfig(
@@ -57,51 +56,64 @@ def _digest(path: Path) -> bytes:
         return hashlib.file_digest(stream, "sha256").digest()
 
 
-# Orcina webhelp, "What was new in previous versions": data names ignore
-# case and BaseFileNoTracking can replace BaseFile. Dependencies may appear
-# at any depth and in block or flow style (Orcina webhelp, "Text data files" and
-# "Examples of setting data": included files may themselves use IncludeFile).
-_DEPENDENCY = re.compile(
-    r"""\b(?:IncludeFile|BaseFile(?:NoTracking)?)\s*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^,}\]#\n]+))""",
-    re.IGNORECASE,
-)
-_TEXT_SUFFIXES = {".yml", ".yaml"}
+# Orcina webhelp, "Text data files" and "What's new in this version"
+# (text data files) list the include and parent directives. Names ignore case.
+_DEPENDENCY_KEYS = {"includefile", "basefile", "basefilenotracking", "restartingfrom"}
 
 
 def _model_digest(path: Path) -> Optional[bytes]:
     """Digest of a model and every file it includes, or None if not established.
 
-    Domain: ``path`` is a Path to a model file. For UTF-8 .yml and .yaml,
-    follow plain IncludeFile, BaseFile and BaseFileNoTracking keys regardless
-    of case. Resolve single-line filenames relative to the referring file.
-    Orcina documents this for includes in the main file. We assume the same
-    for nested includes and both base file keys. We also assume binary .dat
-    and .sim files are self-contained. Missing or unreadable dependencies
-    and undecodable YAML disable reuse.
+    Accept a Path to a model. Assume binary .dat and .sim inputs are
+    self-contained. Read every referenced file as UTF-8 YAML regardless
+    of extension. Require nonblank, single-line string references. Resolve
+    paths from the referring file, as Orcina documents for main-file
+    includes and as assumed here for nested includes and parent files.
+    Unreadable or unparseable dependencies disable reuse.
     """
+    if not isinstance(path, Path):
+        raise TypeError("path must be a Path")
+    if path.suffix.lower() in {".dat", ".sim"}:
+        return _digest(path) if path.is_file() else None
+
     digests = hashlib.sha256()
-    pending, seen = [path.resolve()], set()
+    pending, seen = [path], set()
     while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        seen.add(current)
         try:
-            data = current.read_bytes()
-        except OSError:
-            return None
-        digests.update(str(current).encode() + b"\0" + hashlib.sha256(data).digest())
-        if current.suffix.lower() not in _TEXT_SUFFIXES:
-            continue
-        try:
-            text = data.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            return None
-        for match in _DEPENDENCY.finditer(text):
-            name = next(group for group in match.groups() if group is not None).strip()
-            if not name:
+            current = pending.pop().resolve(strict=True)
+            if current in seen:
+                continue
+            if not current.is_file():
                 return None
-            pending.append((current.parent / name).resolve())
+            seen.add(current)
+            data = current.read_bytes()
+            digests.update(os.fsencode(current) + b"\0" + hashlib.sha256(data).digest())
+            # Orcina's "Examples of setting data" allows repeated and nested
+            # IncludeFile entries. Constructing a dict loses earlier entries.
+            nodes = fast_yaml.compose_all(data.decode("utf-8-sig"))
+        except (OSError, ValueError, RuntimeError, yaml.YAMLError):
+            return None
+        visited = set()
+        while nodes:
+            node = nodes.pop()
+            if not isinstance(node, yaml.CollectionNode) or node in visited:
+                continue
+            visited.add(node)  # YAML aliases can refer back to a parent.
+            if isinstance(node, yaml.SequenceNode):
+                nodes.extend(node.value)
+                continue
+            for key, value in node.value:
+                if not isinstance(key, yaml.ScalarNode):
+                    return None
+                if key.value.casefold() not in _DEPENDENCY_KEYS:
+                    nodes.append(value)
+                    continue
+                if not isinstance(value, yaml.ScalarNode) or value.tag != "tag:yaml.org,2002:str":
+                    return None
+                name = value.value
+                if not name.strip() or any(c in name for c in "\0\r\n"):
+                    return None
+                pending.append(current.parent / name)
     return digests.digest()
 
 

@@ -182,6 +182,58 @@ def test_cache_follows_included_files(tmp_path, style, nested_key):
     assert converter.stats["skipped"] == 1
 
 
+@pytest.mark.parametrize("master", [
+    '- "includefile": depth.yml',
+    "- {'BaSeFiLe': depth.yml}",
+    '"BaseFileNoTracking": depth.yml',
+    '"RestartingFrom": depth.yml',
+    '"IncludeFile": depth.yml\nIncludeFile: other.yml',
+    "IncludeFile: loads.txt",
+])
+def test_cache_refuses_changed_depth(tmp_path, master):
+    """A repeated directive must not hide the earlier depth dependency."""
+    source = tmp_path / "master.yml"
+    source.write_text(master + "\n")
+    (tmp_path / "loads.txt").write_text("Environment:\n  IncludeFile: depth.yml\n")
+    (tmp_path / "other.yml").write_text("WaterSurfaceZ: 0\n")
+    depth = tmp_path / "depth.yml"
+    depth.write_text("WaterDepth: 100\n")
+    converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True, output_format="dat")
+    ok, output, _ = converter.convert_file(source)
+    assert ok
+    original = output.read_bytes()
+    assert converter.convert_file(source)[0] and converter.stats["skipped"] == 1
+
+    depth.write_text("WaterDepth: 50\n")
+    assert not converter.convert_file(source)[0]
+    assert converter.stats["skipped"] == converter.stats["failed"] == 1
+    assert output.read_bytes() == original
+
+
+@pytest.mark.parametrize("reference", [
+    "", "null", "true", ".nan", "2026-01-01", "[depth.yml]", "[", r'"bad\0name"',
+])
+def test_cache_refuses_unresolved_directive(tmp_path, reference):
+    source = tmp_path / "master.yml"
+    source.write_text(f'"IncludeFile": {reference}\n')
+    # A non-string scalar is invalid even if its spelling names a real file.
+    if reference in ("null", "true", ".nan", "2026-01-01"):
+        (tmp_path / reference).write_text("WaterDepth: 100\n")
+    converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True, output_format="dat")
+    assert converter.convert_file(source)[0]
+    assert not converter.convert_file(source)[0]
+    assert converter.stats["skipped"] == 0
+
+
+def test_model_digest_requires_path():
+    from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import _model_digest
+
+    for invalid in (True, np.bool_(True), None, np.nan, np.int32(3), np.ma.masked,
+                    np.timedelta64(3, "s"), np.datetime64("2026-01-01"), 1j, "bad\0path"):
+        with pytest.raises(TypeError):
+            _model_digest(invalid)
+
+
 def test_cache_without_validation_still_checks_provenance(tmp_path, monkeypatch):
     source = tmp_path / "case.dat"
     source.write_bytes(b"input")
