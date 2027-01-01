@@ -61,7 +61,7 @@ def resultant_sling_load(weight: float, n_legs: int, angle: float) -> float:
     for name, value in (("weight", weight), ("angle", angle)):
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
             raise TypeError(f"{name} must be a real number, not {type(value).__name__}")
-    if isinstance(n_legs, (bool, np.bool_)) or not isinstance(n_legs, numbers.Integral):
+    if isinstance(n_legs, (bool, np.bool_, np.timedelta64)) or not isinstance(n_legs, numbers.Integral):
         raise TypeError(f"n_legs must be an integer, not {type(n_legs).__name__}")
     if not (math.isfinite(weight) and weight > 0.0):
         raise ValueError("weight must be finite and positive")
