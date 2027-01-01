@@ -240,8 +240,8 @@ def sensitivity_analysis(
         U_AB_i[:, i] = U_B[:, i]
         f_AB_i = _evaluate(U_AB_i)
 
-        # Jansen estimator: S_i = 1 - Var(f_B - f_AB_i) / (2 * Var)
-        Si = 1.0 - np.var(f_B - f_AB_i, ddof=0) / (2.0 * var_total)
+        # Jansen (1999): average squared paired differences without centering.
+        Si = 1.0 - np.mean((f_B - f_AB_i) ** 2) / (2.0 * var_total)
         sobol_first[name] = float(max(Si, 0.0))  # clip small negatives
 
     return {

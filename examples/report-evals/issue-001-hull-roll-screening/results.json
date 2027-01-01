@@ -84,7 +84,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 18.1492 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -105,7 +105,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 18.1827 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -126,7 +126,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 18.4666 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -147,7 +147,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 18.4426 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -168,7 +168,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 19.3162 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -189,7 +189,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 19.0891 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -210,7 +210,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 20.3761 s is above 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -231,7 +231,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 20.0849 s is above 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -252,7 +252,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 21.4491 s is above 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -273,7 +273,7 @@
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
     "Screening estimate on invented tank geometry; engineering review pending; no real-vessel test backs it.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 21.3182 s is above 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {
@@ -293,7 +293,7 @@
    "basis": "fixed",
    "limits": [
     "Generic normalized hull: no real hull mass, inertia or restoring is used.",
-    "The tank moment fit is validated for forcing periods of 20 s and longer; the 18 s results lie below that band."
+    "The coupled peak forcing period of 18.4666 s is below 20 s, the lower limit of the tank moment fit. The sweep includes forcing periods below that limit."
    ]
   },
   {

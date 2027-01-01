@@ -48,6 +48,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 # Every numeric input of this module is a real scalar (Python or NumPy integer
@@ -313,5 +314,5 @@ def liquid_choke_flow(upstream_psi: float, downstream_psi: float, cv: float,
     if drop < 0:
         raise ValueError("reverse pressure gradient is outside this model")
     effective = min(drop, critical_drop_psi)
-    regime = "critical" if drop >= critical_drop_psi else "subcritical"
+    regime = "critical" if within_limit(critical_drop_psi, drop) else "subcritical"
     return ChokeFlow(cv * math.sqrt(effective / specific_gravity), effective, regime)
