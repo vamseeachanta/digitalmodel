@@ -1,0 +1,1 @@
+- Preserve installed riser length and cost under caller decimal limits, check FAT80 parameters and touchdown bounds, report one evaluated sea state per fatigue document and refine Housner intensity near resonance.

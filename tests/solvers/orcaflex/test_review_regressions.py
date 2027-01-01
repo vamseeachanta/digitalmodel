@@ -4,6 +4,7 @@ No test needs OrcFxAPI: the solver objects are small fakes.
 """
 
 import importlib
+import os
 from collections import OrderedDict
 from pathlib import Path
 from types import SimpleNamespace
@@ -851,6 +852,101 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+@pytest.mark.parametrize("kind", ["time_series", "linked_statistics"])
+@pytest.mark.parametrize("existing", [True, False])
+def test_failed_group_export_leaves_no_unrecorded_csv(tmp_path, monkeypatch, kind, existing):
+    from digitalmodel.solvers.orcaflex import opp_linkedstatistics as linked
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    cfg["Analysis"]["file_name_for_overwrite"] = "case"
+    cfg.orcaflex["postprocess"]["linked_statistics"] = {}
+    output = tmp_path / "case_T.csv"
+    if existing:
+        output.write_text("tension\n900\n")
+    labels = ["T", "Axial/Shear"]
+    with pytest.raises(OSError):
+        if kind == "time_series":
+            opp = OPPTimeSeries()
+            monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run",
+                                lambda *_: ([400, 410], [0, 1]))
+            cfg["time_series_settings"]["groups"] = [
+                {"Label": label, "Columns": [{"Label": "tension", "SimulationPeriod": [0, 1]}]}
+                for label in labels
+            ]
+            opp.get_time_series_data(cfg, {}, "case.sim")
+        else:
+            monkeypatch.setattr(linked.ou, "add_basic_statistics_to_df", lambda df: df)
+            frames = {label: pd.DataFrame({"tension": [400, 410]}) for label in labels}
+            linked.OPPLinkedStatistics().save_linked_statistics(frames, cfg)
+    assert list(tmp_path.iterdir()) == ([output] if existing else [])
+    if existing:
+        assert output.read_text() == "tension\n900\n"
+
+
+def _two_group_history_export(tmp_path, monkeypatch, labels):
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    opp = OPPTimeSeries()
+    monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run", lambda *_: ([400, 410], [0, 1]))
+    cfg["time_series_settings"]["groups"] = [
+        {"Label": label, "Columns": [{"Label": "tension", "SimulationPeriod": [0, 1]}]}
+        for label in labels
+    ]
+    return opp.get_time_series_data(cfg, {}, "case.sim")
+
+
+def test_read_only_history_csv_is_refused_before_publication(tmp_path, monkeypatch):
+    output = tmp_path / "case_T.csv"
+    output.write_text("tension\n900\n")
+    output.chmod(0o444)
+    try:
+        if os.access(output, os.W_OK):
+            pytest.skip("this account can write read-only files")
+        with pytest.raises(PermissionError, match="read-only"):
+            _two_group_history_export(tmp_path, monkeypatch, ["T"])
+        assert output.read_text() == "tension\n900\n"
+        assert list(tmp_path.iterdir()) == [output]
+    finally:
+        output.chmod(0o644)
+
+
+def test_failed_restoration_keeps_the_earlier_csv_and_names_it(tmp_path, monkeypatch):
+    output = tmp_path / "case_T.csv"
+    output.write_text("tension\n900\n")
+    replace = Path.replace
+
+    def locked_restore(self, target):
+        # A reader holding the new file open blocks the move back on Windows.
+        if self.parent.name.startswith(".csv-recovery-"):
+            raise PermissionError(13, "file is open", str(target))
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked_restore)
+    with pytest.raises(OSError, match="earlier file kept at") as raised:
+        _two_group_history_export(tmp_path, monkeypatch, ["T", "Axial/Shear"])
+    kept = [p for p in tmp_path.glob(".csv-recovery-*/*")]
+    assert len(kept) == 1 and str(kept[0]) in str(raised.value)
+    assert kept[0].read_text() == "tension\n900\n"
+
+
+def test_duplicate_history_label_in_later_group_writes_nothing(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+
+    cfg = _time_series_cfg(tmp_path)
+    column = {"Label": "tension", "SimulationPeriod": [0, 1]}
+    cfg["time_series_settings"]["groups"] = [
+        {"Label": "linked_T", "Columns": [column]},
+        {"Label": "U", "Columns": [column, column]},
+    ]
+    opp = OPPTimeSeries()
+    monkeypatch.setattr(opp, "get_time_series_from_orcaflex_run", lambda *_: ([400, 410], [0, 1]))
+    with pytest.raises(ValueError, match="duplicate"):
+        opp.get_time_series_data(cfg, {}, "case.sim")
+    assert not list(tmp_path.iterdir())
 
 
 def test_all_vars_rejects_duplicate_stems_before_export(tmp_path, monkeypatch):

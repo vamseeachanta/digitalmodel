@@ -1,4 +1,8 @@
-"""Replay daily UTC starts against hash-pinned NDBC standard meteorological files."""
+"""Replay daily UTC starts against hash-pinned NDBC standard meteorological files.
+
+The baseline limits Hs only. A second replay adds the ASSUMED dominant period
+(DPD) and wind speed (WSPD) limits of campaign.yaml (#9479 slice 4).
+"""
 import argparse
 import calendar
 from dataclasses import replace
@@ -21,18 +25,25 @@ from digitalmodel.marine_ops.installation.weather_downtime import (
 HERE = Path(__file__).resolve().parent
 
 
-def read_file(path):
-    """Maximum valid WVHT by UTC clock hour, including year boundary reports."""
+# NDBC stdmet columns read by the study and the series names HourlyCampaign takes.
+CHANNELS = {"DPD": "tp_s", "WSPD": "wind_m_s"}
+
+
+def read_file(path, column="WVHT"):
+    """Maximum valid value of one column by UTC clock hour, including year boundary reports.
+
+    WVHT (m), DPD (s) and WSPD (m/s) all mark a missing report with 99 or 999.
+    """
     with gzip.open(path, "rt", encoding="ascii") as stream:
         names = stream.readline().lstrip("#").split()
         frame = pd.read_csv(stream, sep=r"\s+", names=names, comment="#",
-                            usecols=["YY", "MM", "DD", "hh", "mm", "WVHT"])
+                            usecols=["YY", "MM", "DD", "hh", "mm", column])
     stamps = pd.to_datetime(frame[["YY", "MM", "DD", "hh", "mm"]].set_axis(
         ["year", "month", "day", "hour", "minute"], axis=1), utc=True)
-    hs = frame.WVHT.mask(frame.WVHT.isin([99.0, 999.0]))
-    if (hs < 0).any() or np.isinf(hs).any():
-        raise ValueError(f"unexpected WVHT in {path.name}")
-    return hs.groupby(stamps.dt.floor("h")).max()
+    values = frame[column].mask(frame[column].isin([99.0, 999.0]))
+    if (values < 0).any() or np.isinf(values).any():
+        raise ValueError(f"unexpected {column} in {path.name}")
+    return values.groupby(stamps.dt.floor("h")).max()
 
 
 def calendar_record(records, first_year, last_year):
@@ -42,7 +53,7 @@ def calendar_record(records, first_year, last_year):
     return pd.concat(records).groupby(level=0).max().reindex(hours)
 
 
-def load_record(raw_dir):
+def load_record(raw_dir, column="WVHT"):
     records, sources = [], []
     for line in (HERE / "sources.sha256").read_text(encoding="ascii").splitlines():
         expected, name = line.split()
@@ -51,7 +62,7 @@ def load_record(raw_dir):
         if digest != expected:
             raise ValueError(f"source hash mismatch for {name}")
         year = int(name[6:10])
-        records.append(read_file(path))
+        records.append(read_file(path, column))
         sources.append({"year": year, "file": name, "sha256": digest})
     hs = calendar_record(records, sources[0]["year"], sources[-1]["year"])
     for source in sources:
@@ -60,8 +71,20 @@ def load_record(raw_dir):
     return hs, sources
 
 
-def replay(hs, activities, starts):
-    campaign = HourlyCampaign(hs, activities)
+def met_activities(activities, limits):
+    """Copy the activities, adding the period and wind limits listed by name."""
+    by_name = {a.name: a for a in activities}
+    unknown = set(limits) - set(by_name)
+    if unknown:
+        raise ValueError(f"unknown activity in met_limits: {sorted(unknown)}")
+    for row in limits.values():
+        if set(row) - {"tp_limit_s", "wind_limit_m_s"}:
+            raise ValueError("met_limits take only tp_limit_s and wind_limit_m_s")
+    return [replace(a, **limits.get(a.name, {})) for a in activities]
+
+
+def replay(hs, activities, starts, **series):
+    campaign = HourlyCampaign(hs, activities, **series)
     rows = []
     for start in starts:
         result = campaign.simulate(start)
@@ -140,6 +163,7 @@ def study(raw_dir):
                  "share_pct": float(100 * value / standby.sum())}
                 for name, value in standby.items()]
 
+    met = period_and_wind(raw_dir, hs, activities, config, starts, monthly)
     later = total[starts.year != 2010]
     later_simple = simple_operability(hs[hs.index.year != 2010], activities)
     return {
@@ -161,6 +185,59 @@ def study(raw_dir):
                                 - later_simple["estimated_wait_days"]},
         "sensitivity": sensitivity(hs, activities, starts, monthly, pooled_p80,
                                    config["sensitivity_percent"]),
+        "with_period_and_wind": met,
+    }
+
+
+def period_and_wind(raw_dir, hs, activities, config, starts, baseline):
+    """Second replay with the ASSUMED DPD and WSPD limits added to the Hs limits."""
+    series, coverage = {}, {}
+    for column, name in CHANNELS.items():
+        values, sources = load_record(raw_dir, column)
+        series[name] = values
+        coverage[column] = {s["year"]: s["valid_hours"] for s in sources}
+    variant = met_activities(activities, config["met_limits"])
+    waits, total = replay(hs, variant, starts, **series)
+    monthly = downtime_by_start_month(total)
+    for month, row in monthly.items():
+        base = baseline[month]
+        row["p80_minus_hs_only_days"] = row["p80_days"] - base["p80_days"]
+        row["mean_minus_hs_only_days"] = row["mean_days"] - base["mean_days"]
+    standby = waits.sum().sort_values(ascending=False)
+    attribution = HourlyCampaign(hs, variant, **series).analyze(starts, resamples=1)
+    scores = {month: row["p80_days"] for month, row in monthly.items()}
+    # Bracket for the gap policy: a missing DPD or WSPD hour counted as within its
+    # limit. Hs gaps stay blocked, as in the baseline.
+    grid = hs.index
+    filled = {name: values.reindex(grid).fillna(0.0) for name, values in series.items()}
+    _, open_total = replay(hs, variant, starts, **filled)
+    open_monthly = downtime_by_start_month(open_total)
+    open_by_limit = HourlyCampaign(hs, variant, **filled).analyze(
+        starts, resamples=1)["wait_hours_by_limit"]
+    return {
+        "assumptions": {"basis": config["met_basis"], "met_limits": config["met_limits"],
+                        "hourly_met": config["hourly_met"]},
+        "valid_hours_by_year": coverage,
+        "start_month": monthly,
+        "best_p80_months": [m for m, v in scores.items() if v == min(scores.values())],
+        "worst_p80_months": [m for m, v in scores.items() if v == max(scores.values())],
+        "pooled": {"attempted": len(total), "completed": int(total.count()),
+                   "mean_wait_days": float(total.mean() / 24),
+                   "p80_days": float(total.quantile(0.8) / 24)},
+        "pareto": [{"activity": n, "wait_hours": int(v), "share_pct": float(100 * v / standby.sum())}
+                   for n, v in standby.items()],
+        "wait_hours_by_limit": attribution["wait_hours_by_limit"],
+        "missing_met_as_workable": {
+            "start_month": {m: {k: r[k] for k in ("completed", "p50_days", "p80_days",
+                                                   "p90_days", "mean_days")}
+                            for m, r in open_monthly.items()},
+            "pooled": {"completed": int(open_total.count()),
+                       "mean_wait_days": float(open_total.mean() / 24),
+                       "p80_days": float(open_total.quantile(0.8) / 24)},
+            "wait_hours_by_limit": open_by_limit,
+        },
+        "attribution": attribution["attribution"],
+        "notice": attribution["notice"],
     }
 
 
@@ -191,5 +268,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     results = study(args.raw_dir)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "results.json").write_text(json.dumps(results, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    (args.out / "monthly.svg").write_text(chart(results["start_month"]), encoding="utf-8")
+    # The committed outputs use CRLF line ends on every platform.
+    (args.out / "results.json").write_bytes(
+        (json.dumps(results, indent=2, allow_nan=False) + "\n").replace("\n", "\r\n").encode("utf-8"))
+    (args.out / "monthly.svg").write_bytes(chart(results["start_month"]).replace("\n", "\r\n").encode("utf-8"))

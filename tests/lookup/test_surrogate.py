@@ -426,3 +426,71 @@ def test_invalid_direct_function_fails_before_search():
     table = sweep(lambda x: x, {"x": [0, 1]})
     with pytest.raises(TypeError, match="direct"):
         Surrogate(table, "value", direct=False)
+
+
+@pytest.mark.parametrize("od", [0.1, 0.09])
+def test_surrogate_respects_euler_check_at_the_clamped_point(od):
+    from digitalmodel.lookup import free_span as fs
+
+    grid = dict(od_m=[0.1], S_kN=[-300, -100], e_D=[0.8], Uc=[0.05], Uw=[0])
+    table = fs.build_allowable_table(grid, refine=False)
+    x = [od, -200, 0.8, 0.05, 0]
+    # Simply supported pipe at the grid edge, D/t = 20, 200 kN compression.
+    inertia = math.pi * (0.1**4 - 0.09**4) / 64
+    euler = math.pi * math.sqrt(207e9 * inertia / 200_000)
+    s = Surrogate(table, "L_ax_pp", fs.allowable_cell)
+    assert s(x) == pytest.approx(euler, rel=1e-10)
+    assert s.direct_calls == 1
+    assert s.clamped == int(od < 0.1)
+    with pytest.raises(ValueError, match="Euler"):
+        Surrogate(table, "L_ax_pp")(x)
+
+
+@pytest.mark.parametrize("bad", [b"5", bytearray(b"5"), memoryview(b"5"), {53: 5}])
+@pytest.mark.parametrize("where", ["grid", "point"])
+def test_coordinates_cannot_be_byte_codes_or_mapping_keys(bad, where):
+    def ratio(x):
+        return x / 10
+
+    s = Surrogate.build(ratio, {"x": [0, 100]})
+    assert s([5]) == pytest.approx(0.5)
+    with pytest.raises(ValueError, match="grid|x"):
+        if where == "grid":
+            Surrogate.build(ratio, {"x": bad})
+        else:
+            s(bad)
+
+
+@pytest.mark.parametrize("grid", [None, True, "1", []])
+def test_grid_requires_a_mapping(grid):
+    with pytest.raises(ValueError, match="grid"):
+        Surrogate.build(lambda x: x, grid)
+
+
+def test_flag_name_cannot_split_into_characters():
+    def step(x):
+        return {"value": 1.4 if x >= 1 else 0.4, "zone": int(x >= 1)}
+
+    grid = {"x": [0, 2]}
+    assert Surrogate.build(step, grid, flags=["zone"], refine=False)([1]) == 1.4
+    with pytest.raises(ValueError, match="flags"):
+        Surrogate.build(step, grid, flags="zone", refine=False)
+
+
+@pytest.mark.parametrize("option", [
+    {"refine_tol": False}, {"refine_tol": ""}, {"refine_tol": []},
+    {"refine_tol": {"value": math.nan}}, {"refine_tol": {"value": -1}},
+    {"refine_tol": {"value": True}}, {"refine": None}, {"refine": "False"},
+    {"min_step": math.inf}, {"min_step": True}, {"min_step": -1},
+    {"max_passes": -1}, {"max_passes": False}, {"max_cells": math.nan},
+])
+def test_bad_refinement_controls_cannot_silently_change_sampling(option):
+    def demand(x):
+        return 4 * x * (2 - x) + x
+
+    grid = {"x": [0, 2]}
+    settings = {"refine_tol": {"value": 0.1}}
+    # The first midpoint gives 4 * 1 * 1 + 1 = 5. The endpoint mean is 1.
+    assert Surrogate.build(demand, grid, **settings)([1]) == 5
+    with pytest.raises((TypeError, ValueError), match=next(iter(option))):
+        Surrogate.build(demand, grid, **(settings | option))

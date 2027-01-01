@@ -239,6 +239,9 @@ class OrcaFlexConverterEnhanced:
 
         # Check if already converted
         if all(o.exists() and o.stat().st_size > 0 for o in outputs):
+            if self.validate and not all(self._validate_file(out) for out in outputs):
+                self.stats['validation_failed'] += 1
+                return self._record_failure(input_path, "Invalid cached conversion", attempts=0)
             logger.debug(f"Skipping {input_path.name} - already exists")
             self.stats['skipped'] += 1
             return True, outputs[0], None
@@ -392,21 +395,29 @@ class OrcaFlexConverterEnhanced:
     def _validate_file(self, file_path: Path) -> bool:
         """Validate converted file."""
         try:
-            if file_path.suffix.lower() == '.yml':
-                # Validate YAML
-                with open(file_path, 'r') as f:
-                    data = yaml.safe_load(f)
+            if file_path.suffix.lower() in ('.yml', '.yaml'):
+                # Imported here: examples_integration imports this module.
+                from digitalmodel.solvers.orcaflex.examples_integration.analyzer import (
+                    validate_model,
+                )
+                from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 
+                data, _ = orcaflex_load(file_path)
                 if not isinstance(data, dict):
                     return False
-
-                # Check for OrcaFlex markers
-                if 'OrcaFlexModel' in data or 'General' in data:
-                    return file_path.stat().st_size > 100
-
-                return False
+                marker = data.get("OrcaFlexModel")
+                if isinstance(marker, dict) and marker.get("MockConversion"):
+                    # A mock output is accepted only in mock mode.
+                    return self.use_mock
+                # The same structural check as YamlConverter.validate_yaml.
+                validate_model(data)
+                return True
 
             else:  # .dat file
+                if not self.use_mock:
+                    with file_path.open("rb") as stream:
+                        if stream.read(13) == b"MOCK_DAT_FILE":
+                            return False
                 # Basic checks for binary files
                 return file_path.stat().st_size > 10
 

@@ -28,11 +28,18 @@ from __future__ import annotations
 from math import exp, fsum, log, log1p
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+import numpy as np
+from pydantic import BeforeValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-Cost = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+def _reject_boolean(value: object) -> object:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("boolean is not a mass or cost")
+    return value
+
+
+Cost = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False), BeforeValidator(_reject_boolean)]
 Year = Annotated[int, Field(strict=True, gt=0)]
-Mass = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
+Mass = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False), BeforeValidator(_reject_boolean)]
 BasisText = Annotated[
     str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)
 ]

@@ -57,10 +57,9 @@ def assert_oracle(data):
     v_amp = w * abs(Z)
     close(v_amp, 0.392559, rel=2e-6)
     assert 0.35 < v_amp < 0.50
-    # Sampled peak: at most the amplitude, at least the central-difference factor less one
-    # sample of phase (2 pi dt / T = 0.126 rad, cos 0.992).
+    # The nearest sample is within half a time step of the continuous peak.
     peak = data["crane_tip_velocity_peak_ms"]
-    assert v_amp * 0.99737 * math.cos(w * 0.2) <= peak <= v_amp
+    assert v_amp * math.cos(w * 0.1) <= peak <= v_amp
     psi = cmath.phase(Z) - k * 50.0
     t_caution = (-math.pi + math.asin(0.35 / v_amp) - psi) / w
     close(t_caution, 1.5202, rel=1e-4)
@@ -68,12 +67,11 @@ def assert_oracle(data):
     assert d["state_now"] == "GO" and d["lead_time_to_no_go_s"] is None
     assert t_caution <= d["lead_time_to_caution_s"] <= t_caution + 0.2  # first sample after
     assert d["n_samples"] == 301
-    # Check the endpoint against both the exact sinusoid and the three-point stencil.
+    # Differentiate the complex tip displacement, including both endpoints.
     close(abs(v_amp * math.sin(psi)), 0.05698, rel=1e-3)
-    z = [abs(Z) * math.cos(psi + w * j * 0.2) for j in range(3)]
-    first = abs((-3 * z[0] + 4 * z[1] - z[2]) / 0.4)
+    first = abs(v_amp * math.sin(psi))
     close(d["current_value_ms"], first)
-    close(data["crane_tip_velocity_at_t0_ms"], abs(v_amp * math.sin(psi)), rel=0.01)
+    close(data["crane_tip_velocity_at_t0_ms"], first)
     assert "outside the RAO grid" in data["rao_refusals"]["heading"]
     assert "outside the RAO grid" in data["rao_refusals"]["period"]
     sweep = {p["amplitude_m"]: p for p in data["amplitude_sweep"]}
@@ -81,10 +79,7 @@ def assert_oracle(data):
     angles = [w * j / 5 - 50 * k for j in range(301)]
     heave = [0.4 * math.cos(angle + math.pi / 6) for angle in angles]
     close(data["heave_significant_m"], 2 * statistics.pstdev(heave))
-    tip = [h - 55 * math.radians(0.75) * math.cos(angle + math.pi / 2)
-           for h, angle in zip(heave, angles)]
-    speeds = [first] + [abs(b - a) / 0.4 for a, b in zip(tip, tip[2:])]
-    speeds.append(abs(3 * tip[-1] - 4 * tip[-2] + tip[-3]) / 0.4)
+    speeds = [abs(v_amp * math.sin(psi + w * j / 5)) for j in range(301)]
     close(peak, max(speeds))
     for a, p in sweep.items():
         assert p["state_now"] == "GO"
@@ -133,7 +128,7 @@ def test_report_has_ten_sections_and_revision_table():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for k in range(1, 11):
         assert f'id="s{k}"' in text
-    assert "F8, fixed" in text and "0.05747 m/s" in text
+    assert "F8, fixed" in text and "0.05698 m/s" in text
     assert "Revision history" in text and "changes-panel" in text
 
 
@@ -150,7 +145,7 @@ def assert_loop_oracle(data):
     assert s["heave"]["n_samples"] == 22
     assert s["heave"]["bias_m"] == pytest.approx(0.125, rel=1e-12)
     assert s["heave"]["rmse_m"] == pytest.approx(math.sqrt(0.15625), rel=1e-12)
-    assert s["heave"]["correlation_median"] is None  # constant residual series
+    assert s["heave"]["correlation_median"] is None  # both series are constant within each record
     assert s["yaw"] == {"n_samples": 0, "rmse": None, "bias": None,
                         "correlation_median": None}
     assert s["states"] == ["GO", "GO", "MARGINAL", "NO_GO", "GO", "GO", "GO", "MARGINAL"]
@@ -158,6 +153,22 @@ def assert_loop_oracle(data):
     assert (s["with_marginal"]["operable_fraction"], s["with_marginal"]["longest_operable_run"]) == (0.875, 4)
     assert "DecisionState" in s["text_state_refusal"]
     assert "n_bins" in s["zero_bins_refusal"]
+
+
+def test_loop_correlation_depends_on_the_two_series():
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.skill import SkillRecord, aggregate_skill
+
+    t = np.arange(3.0)
+    forecast = MotionForecast(t=t, dof={k: t for k in DOF_NAMES}, origin_time=0.0, horizon=2.0)
+    measured = MeasuredMotion(t=t, dof={k: t + 1 for k in DOF_NAMES})
+    skill = aggregate_skill([SkillRecord(forecast, measured)])["heave"]
+    assert skill.correlation_median == pytest.approx(1.0)  # constant residual of 1
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "forecast and measured heave are both constant within each record" in page
 
 
 def test_committed_loop_results_match_hand_calculation():
@@ -248,9 +259,41 @@ def test_reference_compare_hand_cases_and_refusals():
     assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
 
 
+@pytest.mark.parametrize("path", [
+    REPORT / "README.md", ROOT / "changelog.d/7107-reference-compare-report-h.md",
+])
+def test_boolean_amplitude_history(path):
+    if path.parent.name == "changelog.d" and not path.exists():
+        path = ROOT / "CHANGELOG.md"  # Fragments are folded at release.
+    summary = " ".join(path.read_text(encoding="utf-8").split())
+    assert "`amplitude=True` was read as 1 m" in summary
+    assert "infinite amplitude returned NaN" in summary
+
+
 def test_committed_reference_compare_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
+
+
+@pytest.mark.parametrize("amplitude, dt, sample", [(0.65, 1, 2), (0.638, 0.2, 11)])
+def test_harmonic_velocity_exceeds_limit_at_sample(amplitude, dt, sample):
+    from digitalmodel.motion_forecast import (
+        GridRAO, WaveComponent, WaveForecast, load_criteria, reconstruct_motion, rolling_decision,
+    )
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    rao = GridRAO.from_file(str(ROOT / builder().FIXTURE), RAOSource.ORCAFLEX)
+    w = math.pi / 5
+    forecast = WaveForecast([WaveComponent(w, amplitude, 0, 0)], horizon=60)
+    motion = reconstruct_motion(forecast, rao, asset_location=(50, 0), dt=dt)
+    decision = rolling_decision(motion, load_criteria()["crane_lift"])
+    # Differentiate the report's complex tip displacement at the actual sample.
+    tip = 0.80 * cmath.exp(1j * math.pi / 6) - 55 * math.radians(1.5) * 1j
+    phase = w * sample * dt - 50 * w**2 / 9.80665
+    speed = amplitude * w * abs((tip * cmath.exp(1j * phase)).imag)
+    assert decision.values[sample] == pytest.approx(speed)
+    assert speed > 0.50
+    assert decision.lead_time_to_no_go == pytest.approx(sample * dt)
 
 
 def test_recalibrate_hand_cases_and_refusal():
@@ -454,3 +497,50 @@ def test_kernel_dropped_fails_cummins_oracle():
     cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
     with pytest.raises(AssertionError):
         assert_cummins_oracle(cu)
+
+
+def test_harmonic_grid_order_and_single_sample_report():
+    import numpy as np
+
+    from digitalmodel.motion_forecast import (
+        GridRAO, WaveComponent, WaveForecast, load_criteria, reconstruct_motion, rolling_decision,
+    )
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    rao = GridRAO.from_file(str(ROOT / builder().FIXTURE), RAOSource.ORCAFLEX)
+    w = math.pi / 5
+    forecast = WaveForecast([WaveComponent(w, 0.8, 0)], horizon=60)
+    for times in ([0, 3, 2], [0, 2, 2], [0, True], [0, np.bool_(True)],
+                  np.ma.array([0, 2], mask=[0, 1]), [np.timedelta64(2, "s")],
+                  [np.datetime64("1970-01-01")], [None], [math.nan], [1j], ["2"]):
+        with pytest.raises(ValueError, match="t_grid"):
+            reconstruct_motion(forecast, rao, asset_location=(50, 0), t_grid=times)
+    motion = reconstruct_motion(forecast, rao, asset_location=(50, 0), t_grid=[np.int32(2)])
+    decision = rolling_decision(motion, load_criteria()["crane_lift"])
+    tip = 0.8 * cmath.exp(1j * math.pi / 6) - 55 * math.radians(1.5) * 1j
+    expected = 0.8 * w * abs((tip * cmath.exp(1j * (2 * w - 50 * w**2 / G))).imag)
+    assert decision.values == pytest.approx([expected])
+    assert decision.lead_time_to_no_go == 0
+
+
+def test_f5_distinguishes_harmonic_from_sample_only_velocity():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "One harmonic sample gives both displacement and velocity" in page
+    assert "Sample-only velocity requires at least two" in page
+
+
+def test_group_arrival_spread_does_not_establish_a_prediction_horizon():
+    from digitalmodel.motion_forecast.models import WaveComponent
+    from digitalmodel.motion_forecast.wave_forecast import dpz_horizon
+
+    # At the downstream edge the fastest group crosses the observed interval first.
+    waves = [WaveComponent(w, 1.0, 0.0, 0.0) for w in (0.5, 1.25)]
+    fastest_transit = 1000 * 2 * 0.5 / 9.80665
+    assert dpz_horizon(waves, aperture=1000) == pytest.approx(fastest_transit)
+    for name in ("index.html", "changes.json", "README.md"):
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "group-arrival time spread" in text
+        assert "predictable-zone width" not in text
+    section = (REPORT / "index.html").read_text(encoding="utf-8").split("<h3>5.4")[1].split("</p>")[0]
+    assert "upstream aperture ending at the target" in section
+    assert "prediction horizon" in section and "NOT_EVALUATED" in section

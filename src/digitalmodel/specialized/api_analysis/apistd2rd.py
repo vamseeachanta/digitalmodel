@@ -16,7 +16,11 @@ from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
 import numpy as np
 
-from digitalmodel.subsea.pipeline.calculations.pipe_properties import calculate_geometric_properties
+from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.subsea.pipeline.calculations.pipe_properties import (
+    calculate_geometric_properties,
+    validate_pipe_geometry,
+)
 from digitalmodel.subsea.pipeline.calculations.stress_calculations import (
     APISTD2RDCalculations,
     calculate_utilization,
@@ -232,16 +236,15 @@ class APISTD2RDAnalyzer:
                 input_data['CorrosionAllowance']
             )
 
-            # Calculate collapse pressures
-            collapse_data = self.calculator.calculate_collapse_pressure(
-                input_data['OD'],
-                input_data['ID'],
-                input_data['t'],
-                input_data['S'],
-                input_data['E'],
-                input_data['Poissionsratio'],
-                input_data.get('alphafab', 1.0)
-            )
+            collapse_data = self._collapse_pressures(input_data)
+            # Method 1 normalizes the differential by the governing resistance.
+            resistance = burst_pressure
+            net_external = input_data["externalPressure"] - input_data["internalPressure"]
+            if net_external > 0:
+                resistance = collapse_data["combined_collapse"]
+                factor = input_data["designFactors"]["internalPressure"][input_data["LimitState"]]
+                if net_external / resistance > factor:
+                    raise ValueError("External pressure exceeds the factored collapse resistance")
 
             # Calculate Method 1 limits and interaction curves
             method1_results = self.calculator.calculate_method1_limits(
@@ -249,7 +252,7 @@ class APISTD2RDAnalyzer:
                 input_data['ID'],
                 input_data['t'],
                 input_data['S'],
-                burst_pressure,
+                resistance,
                 input_data['designFactors'],
                 input_data['LimitState'],
                 input_data['internalPressure'],
@@ -325,6 +328,8 @@ class APISTD2RDAnalyzer:
             # Calculate pressure-corrected design factor
             design_factor = case_results['input_data']['designFactors']['internalPressure'][load_category]
             pressure_ratio = (internal_pressure - external_pressure) / pressure_capacity
+            if abs(pressure_ratio) > design_factor:
+                raise ValueError("Net pressure exceeds the factored resistance")
             fd_pressure_corrected = np.sqrt(design_factor**2 - pressure_ratio**2)
 
             # Calculate utilization for applied loads
@@ -365,6 +370,35 @@ class APISTD2RDAnalyzer:
 
         return utilization_results
 
+    def _collapse_pressures(self, input_data):
+        """Collapse pressures on the remaining wall.
+
+        Accepted domain: OD, ID and t are finite real scalars above zero with
+        t = (OD - ID) / 2 to within 1e-6 in (``validate_pipe_geometry``);
+        CorrosionAllowance is a finite real scalar of at least zero. Other
+        inputs (booleans, NaN, None, timedelta, datetime, complex, text) and
+        inconsistent geometry raise before any collapse calculation.
+        """
+        # Orcina API STD 2RD code check: nominal wall is (OD - ID) / 2 and the
+        # collapse check uses the remaining wall, nominal less the allowance.
+        od = positive("OD", input_data["OD"])
+        bore = positive("ID", input_data["ID"])
+        wall = positive("t", input_data["t"])
+        if not validate_pipe_geometry(od, bore, wall):
+            raise ValueError(
+                f"DesignWT {wall} does not equal (OD - ID) / 2 = {(od - bore) / 2}"
+            )
+        allowance = non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
+        return self.calculator.calculate_collapse_pressure(
+            od,
+            bore,
+            wall - allowance,
+            input_data['S'],
+            input_data['E'],
+            input_data['Poissionsratio'],
+            input_data.get('alphafab', 1.0)
+        )
+
     def run_collapse_analysis(self) -> Dict[str, Any]:
         """
         Run collapse pressure analysis.
@@ -383,17 +417,7 @@ class APISTD2RDAnalyzer:
         # Get input data
         input_data = self.config_manager.get_analysis_input_data()
 
-        # Calculate collapse pressures
-        collapse_results = self.calculator.calculate_collapse_pressure(
-            input_data['OD'],
-            input_data['ID'],
-            input_data['t'],
-            input_data['S'],
-            input_data['E'],
-            input_data['Poissionsratio'],
-            input_data.get('alphafab', 1.0)
-        )
-
+        collapse_results = self._collapse_pressures(input_data)
         self.results['collapse_analysis'] = collapse_results
         logger.info("Collapse analysis completed")
 

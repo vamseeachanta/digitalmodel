@@ -1,0 +1,1 @@
+- The signal-processing report credits the MathWorks rainflow example and describes how method names are handled. Tests now verify the displayed reversal pairs, range totals, FFT frequencies and off-bin peaks (#7847, follow-up to #7925).

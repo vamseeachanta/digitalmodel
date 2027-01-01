@@ -48,7 +48,7 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
 )
 
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
-    buoyancy_preflight, read_gdf_panels, validate_symmetry,
+    buoyancy_preflight, read_gdf_mesh, validate_symmetry,
 )
 
 
@@ -191,6 +191,7 @@ def _periods_from_spec(
     spec: DiffractionSpec, *, high_precision: bool = False
 ) -> list[float]:
     """Get sorted period list from spec, converting from freq if needed."""
+    freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
     if spec.frequencies.input_type == FrequencyInputType.PERIOD:
         if spec.frequencies.values is not None:
             periods = [float(v) for v in spec.frequencies.values]
@@ -208,10 +209,11 @@ def _periods_from_spec(
                     )
                 ]
     else:
-        freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
         periods = [rad_per_s_to_period_s(float(w)) for w in freqs_rad_s if w > 0]
 
     periods = sorted(periods if high_precision else (round(t, 4) for t in periods))
+    if not periods or any(not math.isfinite(t) or t <= 0 for t in periods):
+        raise ValueError("Expected nonempty finite positive periods")
     return periods
 
 
@@ -306,11 +308,8 @@ def _check_full_gdf(geom: Any, spec: DiffractionSpec) -> None:
     if not path.is_absolute() and spec._source_dir is not None:
         path = spec._source_dir / path
     try:
-        flags, panels = read_gdf_panels(path)
-        validate_symmetry(
-            flags, geom.symmetry, panels.reshape(-1, 3),
-            np.arange(panels.size // 3).reshape(-1, 4),
-        )
+        mesh = read_gdf_mesh(path)
+        validate_symmetry(mesh.symmetry_flags, geom.symmetry, mesh.vertices, mesh.panels)
     except (OSError, ValueError) as exc:
         raise ValueError(
             f"Cannot verify GDF symmetry for mesh {path.name!r}: {exc}"
@@ -345,10 +344,7 @@ def _build_body_dict(
     body["BodyMeshLengthUnits"] = geom.length_units
     body["BodyMeshSymmetry"] = mesh_sym
 
-    # Interior surface panels (for irregular frequency removal). The 3-way
-    # method (#501): interior_panels keeps today's emission; none and
-    # control_surface emit No (the control surface itself is emitted below
-    # from the body's control_surface spec).
+    # Only interior free-surface panels provide irregular frequency removal.
     irreg_method = spec.solver_options.irregular_frequency_method
     add_interior = irreg_method is IrregularFrequencyMethod.INTERIOR_PANELS
     body["BodyAddInteriorSurfacePanels"] = _bool_to_yn(add_interior)
@@ -423,9 +419,9 @@ def _build_body_dict(
             "centre_of_mass": "Centre of mass",
         }
         origin = getattr(inertia, "inertia_tensor_origin", "body_origin")
-        body["BodyInertiaTensorOriginType"] = _TENSOR_ORIGIN_MAP.get(
-            origin, "Body origin"
-        )
+        if origin not in _TENSOR_ORIGIN_MAP:
+            raise ValueError(f"Unknown inertia_tensor_origin {origin!r}")
+        body["BodyInertiaTensorOriginType"] = _TENSOR_ORIGIN_MAP[origin]
 
     # External stiffness matrix
     stiffness_key = (
@@ -470,7 +466,9 @@ def _build_body_dict(
     body["BodyIncreaseRollDampingToTarget"] = "No"
 
     # Fixed DOFs
-    fixed = set(vessel.fixed_dofs or [])
+    fixed = {name.strip().lower() for name in vessel.fixed_dofs or []}
+    if unknown := fixed - _DOF_MAP.keys():
+        raise ValueError(f"Unknown fixed_dofs {sorted(unknown)}")
     for dof_name, field_name in _DOF_MAP.items():
         body[field_name] = _bool_to_yn(dof_name in fixed)
 
@@ -675,6 +673,11 @@ def _build_solver_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
+def _protect_source(spec: DiffractionSpec, dest: Path) -> None:
+    if spec._source_path is not None and dest.exists() and dest.samefile(spec._source_path):
+        raise ValueError("OrcaWave deck would overwrite its source specification")
+
+
 def _check_supported_solver_options(spec: DiffractionSpec) -> None:
     """Reject spec options the generated OrcaWave input cannot honor.
 
@@ -683,6 +686,10 @@ def _check_supported_solver_options(spec: DiffractionSpec) -> None:
     value would be silently ignored by the solver. Fail loud instead of
     generating an input that silently ignores the user's setting (#324).
     """
+    if any(body.morison_elements for body in spec.get_bodies()):
+        raise ValueError("OrcaWave backend cannot emit morison_elements")
+    if spec.solver_options.irregular_frequency_method == IrregularFrequencyMethod.CONTROL_SURFACE:
+        raise ValueError("control_surface cannot establish irregular frequency removal")
     precision = spec.solver_options.precision
     precision_value = getattr(precision, "value", str(precision))
     if precision_value != "double":
@@ -866,6 +873,13 @@ class OrcaWaveBackend:
         path = backend.generate_single(spec, Path("output/"))
     """
 
+    # Batch preflight needs the exact filenames even before the folder exists.
+    MODULAR_FILES = (
+        "01_general.yml", "02_units.yml", "03_environment.yml", "04_bodies.yml",
+        "05_frequencies.yml", "06_headings.yml", "07_solver.yml", "08_outputs.yml",
+        "master.yml",
+    )
+
     def __init__(self, *, high_precision: bool = False) -> None:
         """Optionally preserve period precision for paired solver inputs."""
         self.high_precision = high_precision
@@ -924,6 +938,7 @@ class OrcaWaveBackend:
         # Determine filename
         name = self._analysis_name(spec)
         output_path = output_dir / f"{name}.yml"
+        _protect_source(spec, output_path)
         write_matrix_provenance(spec, output_dir, "orcawave")
         return _write_yml(data, output_path)
 
@@ -952,21 +967,20 @@ class OrcaWaveBackend:
         _check_supported_solver_options(spec)
         self.preflight_reports = buoyancy_preflight(spec)
 
+        for filename in self.MODULAR_FILES:
+            _protect_source(spec, output_dir / filename)
         sections = [
-            ("01_general.yml", _build_general_section(spec)),
-            ("02_units.yml", _build_units_section()),
-            ("03_environment.yml", _build_environment_section(spec)),
-            ("04_bodies.yml", _build_bodies_section(spec)),
-            (
-                "05_frequencies.yml",
-                _build_frequencies_section(spec, high_precision=self.high_precision),
-            ),
-            ("06_headings.yml", _build_headings_section(spec)),
-            ("07_solver.yml", _build_solver_section(spec)),
-            ("08_outputs.yml", _build_outputs_section(spec)),
+            _build_general_section(spec),
+            _build_units_section(),
+            _build_environment_section(spec),
+            _build_bodies_section(spec),
+            _build_frequencies_section(spec, high_precision=self.high_precision),
+            _build_headings_section(spec),
+            _build_solver_section(spec),
+            _build_outputs_section(spec),
         ]
-
-        for filename, section_data in sections:
+        *section_names, master_name = self.MODULAR_FILES
+        for filename, section_data in zip(section_names, sections, strict=True):
             _write_yml(section_data, output_dir / filename)
 
         # For the master, merge all sections into one loadable file
@@ -981,7 +995,7 @@ class OrcaWaveBackend:
         merged.update(_build_damping_lid_section(spec))
         merged.update(_build_qtf_section(spec))
 
-        master_path = output_dir / "master.yml"
+        master_path = output_dir / master_name
         write_matrix_provenance(spec, output_dir, "orcawave")
         return _write_yml(merged, master_path)
 
