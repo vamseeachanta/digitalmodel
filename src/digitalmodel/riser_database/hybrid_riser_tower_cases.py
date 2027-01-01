@@ -99,12 +99,18 @@ def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, l
           can_name: str) -> dict[str, Any]:
     """Read a homogeneous pipe with torsion enabled and twist fixed at both ends.
 
-    The named A03 line runs from the named can to the seabed. Its connection
-    rows use the literal ``Infinity`` for fixed twist at each end.
-    Coordinates are finite triples in m. Section lengths, OD, density and
-    modulus are positive, 0 <= ID < OD, 0 <= Poisson ratio <= 0.5, and
-    contents density, drag and added mass are non-negative. All numbers
-    must be finite reals. The YAML modulus can use exponent notation.
+    The A03 line runs from the named can to a seabed anchor. Both connection
+    rows use the literal ``Infinity`` for fixed twist. Each row gives three
+    coordinates (m) and explicit angles in degrees, with azimuth
+    in [0, 360), declination in [0, 180] and any finite gamma. With torsion
+    enabled, gamma sets the zero-torque orientation (Orcina, OrcaFlex help,
+    "Line data: End connections", Orientation).
+
+    Section lengths, OD, steel density and modulus are positive, 0 <= ID < OD,
+    0 <= Poisson ratio <= 0.5, and contents density, drag and added mass are
+    non-negative. All numbers must be finite real scalars including NumPy
+    integers. Boolean, masked, null, complex, time and text values are
+    refused for numeric fields. The YAML modulus can use exponent notation.
     """
     for key, name in (("Name", line["Name"]), ("can_name", can_name)):
         if not isinstance(name, str) or not name.strip():
@@ -115,9 +121,27 @@ def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, l
     lt = _named(types, sections[0][0])
     if lt.get("Category") != "Homogeneous pipe":
         raise ValueError("tower lines must be homogeneous pipe")
-    top, bottom = line[_CONNECTION]
+    mode = line.get("LengthAndEndOrientations")
+    if not isinstance(mode, str) or mode != "Explicit":
+        raise ValueError(f"{line['Name']}: LengthAndEndOrientations must be Explicit")
+    connections = line.get(_CONNECTION)
+    # A03 includes the release-stage cell even when blank. A shortened row
+    # could shift that cell into ConnectionGamma or shift an angle into Z.
+    if (not isinstance(connections, list) or len(connections) != 2
+            or any(not isinstance(row, list) or len(row) < 8 for row in connections)):
+        raise ValueError(f"{line['Name']}: expected two complete connection rows with ConnectionGamma")
+    top, bottom = connections
     if not isinstance(top[0], str) or top[0] != can_name:
         raise ValueError("tower line End A must be on the buoyancy can")
+    if not isinstance(bottom[0], str) or bottom[0] != "Anchored":
+        raise ValueError("tower line End B must be Anchored")
+    orientations = {}
+    for key, row in (("top_orientation_deg", top), ("base_orientation_deg", bottom)):
+        orientations[key] = {
+            "azimuth": validate.in_range("ConnectionAzimuth", row[4], 0, 360, high_inclusive=False),
+            "declination": validate.in_range("ConnectionDeclination", row[5], 0, 180),
+            "gamma": validate.finite("ConnectionGamma", row[6]),
+        }
     ends = line.get(_STIFFNESS, [])
     if (line.get("IncludeTorsion") is not True or not isinstance(ends, list) or len(ends) != 2
             or any(not isinstance(end, list) or len(end) < 3 or not isinstance(end[2], str)
@@ -133,6 +157,7 @@ def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, l
         "line_name": line["Name"],
         "line_type": lt["Name"],
         "end_twist": "fixed",
+        **orientations,
         "outer_diameter_m": od,
         "inner_diameter_m": validate.in_range("ID", lt["ID"], 0, od, high_inclusive=False),
         "steel_density_kg_m3": validate.positive("MaterialDensity", lt["MaterialDensity"]) * 1000.0,
@@ -145,7 +170,7 @@ def _pipe(line: dict[str, Any], types: list[dict[str, Any]], tables: dict[str, l
             "ContentsDensity", line["ContentsDensity"]) * 1000.0,
         "top_on_can_m": _point("top_on_can_m", top[1:4]),
         "base_position_m": _point("base_position_m", bottom[1:4]),
-        "base_z_relative_to": "seabed" if bottom[0] == "Anchored" else bottom[0],
+        "base_z_relative_to": "seabed",
     }
 
 
@@ -625,16 +650,19 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     :func:`line_submerged_weight_n_m`. ``EA = E A_s``,
     ``EI = E pi (OD^4 - ID^4) / 64`` and ``GJ = EI / (1 + nu)``.
     The tower and risers require ``end_twist="fixed"`` at both ends, as in
-    A03 ``07_lines.yml``. The bending override leaves this restraint intact.
+    A03 ``07_lines.yml``. The bending override leaves the twist restraint and
+    the separate zero-moment orientations of the can and anchor intact.
 
     Args:
         case: A named case from :func:`expand_cases` with a lumped can as in
             :func:`_lumped_can` and pipes as in :func:`_line_type`. Each
             pipe has positive length (m), two position triples (m) and
-            non-negative contents density (kg/m3). Water depth, water
-            density, Dean wave heights and periods and the power-law exponent
-            are positive. Current speeds are non-negative. Directions
-            are finite degrees. All numeric inputs must be finite reals
+            non-negative contents density (kg/m3). Both ``top_orientation_deg``
+            and ``base_orientation_deg`` require azimuth in [0, 360),
+            declination in [0, 180] and finite gamma, all in degrees.
+            Water depth, water density, Dean wave heights and periods and
+            the power-law exponent are positive. Current speeds are non-negative.
+            Directions are finite degrees. All numeric inputs must be finite reals
             (including NumPy integers). Booleans, masked entries, nulls,
             complex numbers, time values and text are refused.
         bridge: Every key of ``BRIDGE_KEYS``: line axial drag coefficient,
@@ -654,10 +682,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
 
     Raises:
         ValueError: A bridge key is missing, unknown or out of range, a pipe
-            lacks fixed twist or a seabed anchor, the can's cylinders differ in drag or
-            added-mass coefficients, or a jumper does not hang from this can,
-            is on another host, has another water depth or repeats a line
-            name, or ``jumpers`` is empty.
+            lacks fixed twist, end angles or a seabed anchor, the can's cylinders
+            differ in drag or added-mass coefficients, or a jumper does not
+            hang from this can, is on another host, has another water depth
+            or repeats a line name, or ``jumpers`` is empty.
     """
     b = _bridge(bridge)
     geometry, env = case["geometry"], case["environment"]
@@ -666,7 +694,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     pipes = [geometry["tower"], *geometry["risers"]]
     line_types: dict[str, dict[str, Any]] = {}
     lines = []
-    connection = {"declination": 180, "bending_stiffness": b["end_bending_stiffness_kn_m_per_rad"],
+    connection = {"bending_stiffness": b["end_bending_stiffness_kn_m_per_rad"],
                   "twisting_stiffness": math.inf}
     for pipe in pipes:
         if not isinstance(pipe["line_name"], str) or not pipe["line_name"].strip():
@@ -675,6 +703,17 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             raise ValueError(f"{pipe['line_name']}: the base must be anchored on the seabed")
         if not isinstance(pipe.get("end_twist"), str) or pipe["end_twist"] != "fixed":
             raise ValueError(f"{pipe['line_name']}: end_twist must be fixed at both ends")
+        orientations = {}
+        for key in ("top_orientation_deg", "base_orientation_deg"):
+            angles = pipe.get(key)
+            if not isinstance(angles, dict) or set(angles) != {"azimuth", "declination", "gamma"}:
+                raise ValueError(f"{key} must contain azimuth, declination and gamma")
+            orientations[key] = {
+                "azimuth": validate.in_range(f"{key}.azimuth", angles["azimuth"], 0, 360,
+                                             high_inclusive=False),
+                "declination": validate.in_range(f"{key}.declination", angles["declination"], 0, 180),
+                "gamma": validate.finite(f"{key}.gamma", angles["gamma"]),
+            }
         lt = _line_type(pipe, b)
         if line_types.setdefault(lt["name"], lt) != lt:
             raise ValueError(f"line type {lt['name']!r} has two different property sets")
@@ -682,9 +721,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         density = validate.non_negative("contents_density_kg_m3", pipe["contents_density_kg_m3"])
         lines.append({
             "name": pipe["line_name"], "configuration": "free_hanging",
-            "end_a": {**connection, "type": "buoy", "name": geometry["can_name"],
+            "end_a": {**connection, **orientations["top_orientation_deg"],
+                      "type": "buoy", "name": geometry["can_name"],
                       "position": _point("top_on_can_m", pipe["top_on_can_m"])},
-            "end_b": {**connection, "type": "anchor",
+            "end_b": {**connection, **orientations["base_orientation_deg"], "type": "anchor",
                       "position": _point("base_position_m", pipe["base_position_m"])},
             "sections": [{"line_type": lt["name"], "length": length,
                           "segment_length": min(b["segment_length_m"], length)}],

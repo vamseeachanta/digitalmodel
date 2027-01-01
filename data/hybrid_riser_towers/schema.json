@@ -219,7 +219,9 @@
      "required": [
       "line_name",
       "line_type",
-     "end_twist",
+      "end_twist",
+      "top_orientation_deg",
+      "base_orientation_deg",
       "outer_diameter_m",
       "inner_diameter_m",
       "steel_density_kg_m3",
@@ -242,10 +244,16 @@
        "type": "string",
        "minLength": 1
       },
-     "end_twist": {
-      "description": "Twist restraint at both the can and the anchor",
-      "const": "fixed"
-     },
+      "end_twist": {
+       "description": "Twist restraint at both the can and the anchor",
+       "const": "fixed"
+      },
+      "top_orientation_deg": {
+       "$ref": "#/$defs/orientation_deg"
+      },
+      "base_orientation_deg": {
+       "$ref": "#/$defs/orientation_deg"
+      },
       "outer_diameter_m": {
        "type": "number",
        "exclusiveMinimum": 0
@@ -313,7 +321,9 @@
       "required": [
        "line_name",
        "line_type",
-      "end_twist",
+       "end_twist",
+       "top_orientation_deg",
+       "base_orientation_deg",
        "outer_diameter_m",
        "inner_diameter_m",
        "steel_density_kg_m3",
@@ -336,10 +346,16 @@
         "type": "string",
         "minLength": 1
        },
-      "end_twist": {
-       "description": "Twist restraint at both the can and the anchor",
-       "const": "fixed"
-      },
+       "end_twist": {
+        "description": "Twist restraint at both the can and the anchor",
+        "const": "fixed"
+       },
+       "top_orientation_deg": {
+        "$ref": "#/$defs/orientation_deg"
+       },
+       "base_orientation_deg": {
+        "$ref": "#/$defs/orientation_deg"
+       },
        "outer_diameter_m": {
         "type": "number",
         "exclusiveMinimum": 0
@@ -590,6 +606,31 @@
      "additionalProperties": {
       "$ref": "#/$defs/citation"
      }
+    }
+   }
+  },
+  "orientation_deg": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "azimuth",
+    "declination",
+    "gamma"
+   ],
+   "properties": {
+    "azimuth": {
+     "type": "number",
+     "minimum": 0,
+     "exclusiveMaximum": 360
+    },
+    "declination": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 180
+    },
+    "gamma": {
+     "type": "number",
+     "description": "Rotation about the end-fitting axis in degrees"
     }
    }
   }
