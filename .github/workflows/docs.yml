@@ -63,8 +63,10 @@ jobs:
 
       - name: Validate structure standard links
         # Keep the version aligned with the configured markdown-link-check hook.
+        # Pin pac-resolver's netmask dependency because the 2.1.4 tarball returns 404.
         run: >-
-          npx --yes markdown-link-check@3.11.2
+          npx --yes --package=markdown-link-check@3.11.2 --package=netmask@2.1.1
+          markdown-link-check
           --config config/markdown-link-check.json docs/standards/repo-structure.md
 
       - name: Generated HTML freshness
