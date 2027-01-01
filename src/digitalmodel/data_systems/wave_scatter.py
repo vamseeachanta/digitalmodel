@@ -1524,6 +1524,19 @@ def _check_components(row: dict[str, Any]) -> None:
                 or table["valid_hours"] > row["record"]["valid_hours"]):
             raise CatalogueValidationError(
                 "component direction window exceeds the Hs/Tp record")
+        try:
+            start = _parse_time(table["window_start_utc"])
+            end = _parse_time(table["window_end_utc"])
+            first = _parse_time(row["record"]["start_utc"])
+            last = _parse_time(row["record"]["end_utc"])
+        except (KeyError, ValueError):
+            raise CatalogueValidationError("component direction window dates are not readable") from None
+        if not first <= start <= end <= last:
+            raise CatalogueValidationError(
+                "component direction window dates lie outside the record or are reversed")
+        if (end - start) // _HOUR + 1 != table["window_hours"]:
+            raise CatalogueValidationError(
+                "component direction window dates disagree with window_hours")
     elif any(table[key] != row["record"][key] for key in ("valid_hours", "missing_hours")):
         raise CatalogueValidationError("component direction hours differ from the Hs/Tp record")
     try:

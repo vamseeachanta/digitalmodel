@@ -180,3 +180,20 @@ def test_direction_gap_names_the_window(row):
     assert "component_direction" in gaps and "magnetic north" in gaps
     assert "2017-12-31" in gaps
     assert "wave direction distribution:" not in gaps  # the old gap, now partly held
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        ("2031-01-01T00:00:00Z", "2037-12-31T15:00:00Z"),  # outside the record, same length
+        ("2017-12-31T15:00:00Z", "2011-01-01T00:00:00Z"),  # reversed
+        ("2011-01-01T00:00:00Z", "2011-01-01T00:00:00Z"),  # one hour, not window_hours
+        ("2011-01-01T01:00:00Z", "2017-12-31T15:00:00Z"),  # one hour short
+    ],
+)
+def test_loader_refuses_window_dates_that_disagree(tmp_path, start, end):
+    def change(table):
+        table["window_start_utc"] = start
+        table["window_end_utc"] = end
+    with pytest.raises(ws.CatalogueValidationError, match="component direction window"):
+        ws.load_wave_scatter(_catalogue_copy(tmp_path, change))
