@@ -1,1 +1,1 @@
-- `riser_touchdown_fatigue` exports supplied SCR and SLWR wave histograms as bin, arc profile and critical station CSVs with optional HTML screening reports (#810).
+- `riser_touchdown_fatigue` exports supplied SCR and SLWR wave histograms as bin, arc profile and critical station CSVs with optional HTML screening reports. Exports use the engine’s run name. With overwriting disabled, any existing destination stops the run before export (#810).

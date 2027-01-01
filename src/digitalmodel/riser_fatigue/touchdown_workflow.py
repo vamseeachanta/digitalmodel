@@ -4,6 +4,7 @@ from dataclasses import asdict
 from hashlib import sha256
 from html import escape
 from math import isclose
+from os.path import lexists
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +16,7 @@ from digitalmodel.reporting import Provenance, ReportSection, SectionMode, assem
 from .arc_profile import ArcStation, assess_arc_profile
 from .touchdown import RiserSection, TouchdownFatigueInput
 from .validation import evidence_text
-from .workflow import _input_stem, _output_dir
+from .workflow import _output_dir
 
 NAME = "riser_touchdown_fatigue"
 
@@ -27,6 +28,10 @@ def router(cfg: dict) -> dict:
     evidence, station id, location, nonnegative arc (m), positive dimensions (mm)
     and paired nonnegative ranges (MPa) and counts. DFF and sourced SCF must be
     at least one (round up within 1e-9 relative). HTML requires an input file.
+
+    Analysis supplies a nonempty root folder (str or Path) and a plain file_name.
+    Both report.html and default.config.overwrite.output require booleans.
+    Unless overwrite is enabled, refuse any existing run record or export.
     """
     settings = cfg.get(NAME) if isinstance(cfg, dict) else None
     if not isinstance(settings, dict) or not isinstance(settings.get("stations"), list):
@@ -88,7 +93,33 @@ def router(cfg: dict) -> dict:
               "profile": profile.profile_frame(), "summary": profile.summary_frame()}
     evidence_text(settings.get("output_dir", "results"), "output_dir")
     folder = _output_dir(cfg, settings)
-    stem = f"{_input_stem(cfg)}_{NAME}"
+    analysis = cfg.get("Analysis")
+    if not isinstance(analysis, dict):
+        raise ValueError("Analysis requires a root folder and file_name")
+    root = analysis.get("analysis_root_folder")
+    if not isinstance(root, (str, Path)) or not str(root).strip() or "\0" in str(root):
+        raise ValueError("Analysis.analysis_root_folder requires a directory path")
+    name = evidence_text(analysis.get("file_name"), "Analysis.file_name")
+    if name != analysis["file_name"] or name in (".", "..") or any(c in name for c in "/\\:\0\r\n"):
+        raise ValueError("Analysis.file_name must be a plain filename")
+    try:
+        overwrite = cfg["default"]["config"]["overwrite"]["output"]
+    except KeyError:
+        overwrite = False
+    if type(overwrite) is not bool:
+        raise ValueError("default.config.overwrite.output must be a boolean")
+    stem = f"{name}_{NAME}"
+    paths = {"results": folder / f"{stem}.csv", "profile": folder / f"{stem}_profile.csv",
+             "summary": folder / f"{stem}_summary.csv"}
+    if report["html"]:
+        paths["report"] = folder / f"{stem}_report.html"
+    if not overwrite:
+        # The engine saves the YAML record here even with a custom output_dir.
+        record = Path(root) / "results" / f"{name}.yml"
+        for path in (*paths.values(), record):
+            if lexists(path):
+                raise FileExistsError(f"Run output already exists: {path}")
+    mode = "w" if overwrite else "x"
     provenance = Provenance(code_edition=f"digitalmodel {__version__}", validated_path="screening",
                             units_system="m, mm, MPa, years")
     if report["html"]:
@@ -97,9 +128,8 @@ def router(cfg: dict) -> dict:
     folder.mkdir(exist_ok=True, parents=True)
     for key, frame in frames.items():
         frame["scf_source"] = frame.station_id.map(sources)
-        suffix = "" if key == "results" else f"_{key}"
-        path = folder / f"{stem}{suffix}.csv"
-        frame.to_csv(path, index=False)
+        path = paths[key]
+        frame.to_csv(path, index=False, mode=mode)
         result[f"{key}_csv"] = str(path)
         if report["html"]:
             provenance.add("file", path.name, digest="sha256:" + sha256(path.read_bytes()).hexdigest())
@@ -113,8 +143,10 @@ def router(cfg: dict) -> dict:
         for key, heading in (("profile", "Results at assessed stations"), ("summary", "Critical-location findings")):
             body += f"<h2>{heading}</h2>" + frames[key].to_html(index=False, float_format=str)
         section = ReportSection("screen", title, SectionMode.ALWAYS, lambda data, **_: data, reads=["spec", "file"])
-        result["report_html"] = str(assemble_report(title, provenance=provenance, sections=[section],
-            data=body, output_path=folder / f"{stem}_report.html",
-            css="body{font:1em sans-serif}table{display:block;overflow:auto}td,th{padding:.4em}"))
+        page = assemble_report(title, provenance=provenance, sections=[section], data=body,
+            css="body{font:1em sans-serif}table{display:block;overflow:auto}td,th{padding:.4em}")
+        with paths["report"].open(mode, encoding="utf-8") as stream:
+            stream.write(page)
+        result["report_html"] = str(paths["report"])
     cfg[NAME] = result
     return cfg

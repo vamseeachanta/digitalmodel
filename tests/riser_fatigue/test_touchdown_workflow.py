@@ -154,3 +154,82 @@ def test_factor_at_one_within_tolerance(tmp_path, settings):
     critical = pd.read_csv(result["summary_csv"]).iloc[-1]
     # Same station at DFF 1: 25 * 10000 * 60**3 / 10**11.299 = 0.271265.
     assert float(critical["usage_factor"]) == pytest.approx(25 * 10000 * 60**3 / 10**11.299, rel=1e-6)
+
+
+@pytest.mark.parametrize("mode", ["yaml", "embed", "configured"])
+def test_distinct_runs_keep_their_own_exports(tmp_path, settings, mode):
+    path = tmp_path / "case.yml"
+    tdp = settings["stations"][0]
+    settings.update(stations=[tdp], report={"html": True})
+    saved = {}
+    for label, stress, verdict in [("A", 60, "FAIL"), ("B", 40, "PASS")]:
+        tdp["wave"]["stress_ranges_mpa"] = [stress]
+        cfg = {"basename": NAME, NAME: settings, "meta": {"label": label},
+               "default": {"log_level": "INFO", "config": {"overwrite": {"output": False}}}}
+        path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+        cfg["_config_file_path"] = str(path)
+        if mode == "yaml":
+            run = engine(inputfile=str(path))
+        elif mode == "embed":
+            run = engine(cfg=cfg, embed=True, root_folder=str(tmp_path), log_to_file=False)
+        else:
+            cfg["Analysis"] = dict(analysis_root_folder=str(tmp_path), file_name=label)
+            run = engine(cfg=cfg, config_flag=False)
+        name = run["Analysis"]["file_name"]
+        record = tmp_path / "results" / f"{name}.yml"
+        result = yaml.safe_load(record.read_text(encoding="utf-8"))[NAME]
+        paths = [Path(result[key]) for key in ("results_csv", "profile_csv", "summary_csv", "report_html")]
+        assert result["screening_status"] == verdict.lower()
+        assert verdict in paths[-1].read_text(encoding="utf-8")
+        summary = pd.read_csv(result["summary_csv"]).iloc[-1]
+        # Assumed F1 seawater CP curve, continuous at the million-cycle knee.
+        knee = 10 ** ((11.299 - 6) / 3)
+        usage = 25 * 10 * 10000 / 1e6 * (stress / knee) ** (3 if stress >= knee else 5)
+        assert summary["usage_factor"] == pytest.approx(usage)
+        assert summary["pass_fail"] == verdict
+        if label == "A":
+            saved = {p: p.read_bytes() for p in [record, *paths]}
+        else:
+            assert all(p.read_bytes() == content for p, content in saved.items())
+            assert saved.keys().isdisjoint([record, *paths])
+            assert all(p.name.startswith(name + "_") for p in paths)
+
+
+@pytest.mark.parametrize("existing", [
+    f"run_{NAME}.csv", f"run_{NAME}_profile.csv", f"run_{NAME}_summary.csv",
+    f"run_{NAME}_report.html", "run.yml",
+])
+def test_collision_refused_before_any_export(tmp_path, settings, existing):
+    path = tmp_path / "case.yml"
+    settings["report"] = {"html": True}
+    path.write_text(yaml.safe_dump(settings), encoding="utf-8")
+    folder = tmp_path / "results"
+    folder.mkdir()
+    protected = folder / existing
+    protected.write_bytes(b"previous run")
+    cfg = {"basename": NAME, NAME: settings, "_config_file_path": str(path),
+           "Analysis": dict(analysis_root_folder=str(tmp_path), file_name="run"),
+           "default": {"config": {"overwrite": {"output": False}}}}
+    with pytest.raises(FileExistsError, match=existing):
+        engine(cfg=cfg, config_flag=False)
+    assert list(folder.iterdir()) == [protected]
+    assert protected.read_bytes() == b"previous run"
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("output", "false"), ("output", np.bool_(True)), ("output", 1),
+    ("file_name", "../run"), ("file_name", r"..\run"), ("file_name", " "),
+    ("file_name", None), ("file_name", np.nan), ("file_name", np.timedelta64(1)),
+    ("analysis_root_folder", None), ("analysis_root_folder", " "),
+])
+def test_invalid_export_settings_refused(tmp_path, settings, field, bad):
+    from digitalmodel.riser_fatigue.touchdown_workflow import router
+
+    analysis = dict(analysis_root_folder=str(tmp_path), file_name="run")
+    overwrite = {"output": False}
+    (overwrite if field == "output" else analysis)[field] = bad
+    cfg = {NAME: settings, "_config_dir_path": str(tmp_path), "Analysis": analysis,
+           "default": {"config": {"overwrite": overwrite}}}
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+    assert not list(tmp_path.rglob("*.csv"))
