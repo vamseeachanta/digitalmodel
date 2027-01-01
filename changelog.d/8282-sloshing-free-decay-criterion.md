@@ -1,0 +1,1 @@
+- The OpenFOAM sloshing free-decay gate (`analyze_free_decay`) now uses the shared `relative_error` criterion: `within_tolerance` is a bool, the result adds `status` and the `criterion` record, a zero analytical frequency is NOT_EVALUATED, and a relative error of exactly 0.05 now passes the `<=` limit that the float ratio had failed (#8282).

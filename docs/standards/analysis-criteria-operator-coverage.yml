@@ -261,15 +261,20 @@ rows:
     class: gap
     follow_up: 7055
   - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
-    line: 270
-    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
-    class: gap
-    follow_up: 7056
+    line: 75
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): FIT_CYCLE_AGREEMENT for A1
+      (fit against cycle total, 1e-9 N floor, line 75), speed_hop_criterion for A6
+      (target against source speed, no floor, line 96) and CELL_COUNT_MATCH for the
+      A7 cell-count fallback (source against target cells, no floor, line 102) (#7056)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
-    line: 496
-    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
-    class: gap
-    follow_up: 7057
+    line: 497
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=): ALPHA_VOLUME_MATCH for A8
+      (resharpened water volume against the expected volume, 0.5 %, no floor: a zero
+      or non-finite volume refuses) (#7057)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
     line: 54
     operator: >-
@@ -383,11 +388,13 @@ rows:
     class: gap
     follow_up: 8279
   - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
-    line: 216
+    line: 244
     operator: >-
-      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
-    class: gap
-    follow_up: 8282
+      Criterion(operator=relative_error, comparator=<=, limit SLOSHING_FREQ_TOLERANCE)
+      .evaluate(measured, analytical) in Hz in score_free_decay_frequency; no denominator
+      floor, so a zero analytical frequency is NOT_EVALUATED; within_tolerance is a bool
+      and the record is returned under criterion (#8282)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
     line: 1049
     operator: >-
