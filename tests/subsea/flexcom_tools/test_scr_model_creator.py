@@ -7,8 +7,10 @@ All dimensions and forces below are synthetic inputs, not design defaults.
 from dataclasses import replace
 import math
 
+import numpy as np
 import pytest
 
+from digitalmodel.subsea.flexcom_tools import scr_model_creator as scr
 from digitalmodel.subsea.flexcom_tools.scr_model_creator import (
     Offset,
     SCRModelConfig,
@@ -329,3 +331,70 @@ def test_single_line_parameter_text_is_preserved(config):
         template_sets={"storm": templates},
     )
     assert generate_flexcom_model(cfg)["inf"] == "explicit text"
+
+
+@pytest.mark.parametrize("mode", ["storm", "fatigue", "viv"])
+def test_diff_matches_synthetic_archive(config, mode):
+    """One element joins nodes 1 and 2. The two offsets have lengths 0 and 5."""
+    templates = {
+        "mdl": "{% for e in elements %}{{ e.start }}-{{ e.end }}\n{% endfor %}",
+        "inf": "{{ analysis_type }}\n",
+        "off": "{% for o in offsets %}{{ o.name }} {{ o.magnitude_m }}\n{% endfor %}",
+    }
+    cfg = replace(
+        config, analysis_type=mode, element_count=1, template_sets={mode: templates}
+    )
+    archive = {"mdl": "1-2\n", "inf": f"{mode}\n", "off": "mean 0.0\nfar 5.0\n"}
+    assert scr.diff_flexcom_files(generate_flexcom_model(cfg), archive) == {}
+    assert qualification_status()["archive_equivalence"] == "NOT_EVALUATED"
+
+
+def test_diff_reports_every_changed_file_and_line_ending():
+    archive = {"mdl": "old\nmid\nend\n", "inf": "same", "off": "offset\r\n"}
+    generated = {"mdl": "new\nmid\nend", "inf": "same", "off": "offset\n"}
+    changes = scr.diff_flexcom_files(generated, archive)
+    assert list(changes) == ["mdl", "off"]
+    assert changes["mdl"].splitlines() == [
+        "--- archive/mdl",
+        "+++ generated/mdl",
+        "@@ -1,3 +1,3 @@",
+        r"-'old\n'",
+        r"+'new\n'",
+        r" 'mid\n'",
+        r"-'end\n'",
+        "+'end'",
+    ]
+    assert r"-'offset\r\n'" in changes["off"]
+    assert r"+'offset\n'" in changes["off"]
+
+
+@pytest.mark.parametrize("side", ["generated", "archive"])
+def test_diff_rejects_incomplete_or_malformed_files(side):
+    complete = dict.fromkeys(("mdl", "inf", "off"), "text")
+    bundles = {"generated": complete, "archive": complete}
+    for invalid in (
+        None,
+        {},
+        {"mdl": "text", "off": "text"},
+        dict(complete, extra="x"),
+    ):
+        with pytest.raises(ValueError, match=side):
+            scr.diff_flexcom_files(**{**bundles, side: invalid})
+    for value in (
+        "",
+        " \r\n",
+        "bad\x00text",
+        "\ud800",
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        math.nan,
+        None,
+        np.int32(3),
+        np.timedelta64(1),
+        np.datetime64("NaT"),
+        1j,
+    ):
+        for key in complete:
+            with pytest.raises(ValueError, match=f"{side}.*{key}"):
+                scr.diff_flexcom_files(**{**bundles, side: {**complete, key: value}})

@@ -1060,12 +1060,13 @@ def assert_liquefaction_oracle(data):
     # Revision R, synthetic three layers, a_max 0.25 g, Mw 7.0 (Seed-Idriss as held,
     # Youd et al. 2001): rd by depth branch, CSR = 0.65 a sv/sv' rd,
     # CRR7.5 = 1/(34-N) + N/135 + 50/(10N+45)^2 - 1/200 (cap 2.0 at N >= 30),
-    # MSF = 174 / Mw^2.56, FS = CRR / CSR x MSF.
+    # MSF = 10^2.24 / Mw^2.56 (#9689), FS = CRR / CSR x MSF.
     lq = data["liquefaction"]
     s = lq["inputs"]
-    msf = 174.0 / s["magnitude"] ** 2.56
+    msf = 10**2.24 / s["magnitude"] ** 2.56
     assert lq["msf"] == pytest.approx(msf, rel=1e-12)
     rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
+    assert len(lq["layers"]) == len(s["layers"]) == len(rd_hand)
     for given, got in zip(s["layers"], lq["layers"]):
         z, n = given["depth_m"], given["N1_60cs"]
         rd = rd_hand[z]
@@ -1076,7 +1077,7 @@ def assert_liquefaction_oracle(data):
         assert got["crr75"] == pytest.approx(crr, rel=1e-12)
         assert got["factor_of_safety"] == pytest.approx(crr / csr * msf, rel=1e-12)
         assert got["liquefies"] is (crr / csr * msf < s["required_factor_of_safety"])
-    assert lq["governing_factor_of_safety"] == pytest.approx(0.784572, abs=5e-7)
+    assert lq["governing_factor_of_safety"] == pytest.approx(0.783580, abs=5e-7)
     assert lq["screening_status"] == "fail"
     for key, text in lq["refusals"].items():
         assert text.startswith("ValueError: "), key
@@ -1098,6 +1099,13 @@ def test_wrong_liquefaction_value_fails_oracle():
         assert_liquefaction_oracle(data)
 
 
+def test_missing_liquefaction_result_fails_oracle():
+    data = builder().calculate()
+    data["liquefaction"]["layers"].pop()
+    with pytest.raises(AssertionError):
+        assert_liquefaction_oracle(data)
+
+
 def test_rendered_liquefaction_edges_from_saved_json():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     page = builder().render(data)
@@ -1107,7 +1115,7 @@ def test_rendered_liquefaction_edges_from_saved_json():
 
 def test_rendered_msf_uses_unrounded_power():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert f"MSF = 174 / 7<sup>2.56</sup> = {174 / 7**2.56:.6f}" in page
+    assert f"MSF = 10<sup>2.24</sup> / 7<sup>2.56</sup> = {10**2.24 / 7**2.56:.6f}" in page
 
 
 def test_f35_history_records_positive_infinity_cap():
@@ -1118,14 +1126,16 @@ def test_f35_history_records_positive_infinity_cap():
     assert "CRR 2.0 for positive infinite N" in page.split("<b>F35, fixed")[1].split("</li>")[0]
 
 
-def test_f36_source_is_unverified():
+def test_f36_source_is_cited():
+    # #9689: Youd et al. (2001) Eq. 24 read from the Caltrans manual (January 2020).
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "assumed comparison formula is 10<sup>2.24</sup>" in page
+    assert "MSF = 10<sup>2.24</sup> / M<sub>w</sub><sup>2.56</sup>, Youd et al. (2001) Eq. 24" in page
+    assert "Liquefaction Evaluation (January 2020), Appendix B, Step 7" in page
 
 
-def test_report_records_revision_r_f35_and_f36():
+def test_report_records_revision_r_f35_and_f36_fixed_in_ah():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
+    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, fixed (revision AH, #9689).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
         assert marker in page
 
@@ -1711,3 +1721,20 @@ def test_gross_circle_area_fails_gravity_base_oracle():
 def test_friction_ratio_equation_source():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "R09 Eq. 2 for F<sub>r</sub> and Eqs. 5-7" in page
+
+
+def test_f8_text_keeps_the_af_baseline_for_a_missing_sand_set():
+    """Revision AG numbers only empty, incomplete or non-mapping sand_parameters.
+
+    A sand layer with no parameter set was already numbered in revision AF
+    (#9616), so the page, README and changes.json must not call it unnumbered.
+    """
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    ag = next(row["change"] for row in changes if row["revision"] == "AG")
+    assert "without usable parameters gave an unnumbered message" not in page
+    assert "is named since revision AF" in page
+    assert "a missing set was already named in AF" in ag
+    assert "missing or incomplete" not in ag + readme
+    assert "pile layer values in `axial_capacity`" in readme

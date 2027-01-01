@@ -410,3 +410,44 @@ def test_workflow_source_record_matches_router_imports():
     imported = set().union(*(_digitalmodel_imports(REPO_ROOT / f) for f in entry if f.endswith(".py")))
     stale = {f for f in entry if f.startswith("src/digitalmodel/common/") and f not in imported}
     assert not stale, f"record lists modules nothing in it imports: {sorted(stale)}"
+
+
+@pytest.mark.parametrize("branch,minimum", [("with_arrestors", 17.001), ("without_arrestors", 25.501)])
+def test_router_refuses_unsafe_minimum_between_sweep_points(tmp_path, branch, minimum):
+    module = _load_module()
+    payload = module.run_from_cache()
+    # At 25.501 mm, propagation U = 15.082875 * 1.311 /
+    # (35 * 0.96 * 448 * (22.501 / 323.9)**2.5) = 1.032743.
+    assert not module.engine_wall_passes(minimum, branch == "without_arrestors")
+    payload["selection"][branch]["nonstandard_minimum_wall_mm"] = minimum
+    with pytest.raises(ValueError, match="minimum"):
+        _route(tmp_path, payload)
+    assert not list(tmp_path.glob("out.*"))
+
+
+def test_router_rejects_overstated_minimum_in_same_sweep_interval(tmp_path):
+    module = _load_module()
+    payload = module.run_from_cache()
+    # 17.450 / 17.102 - 1 = 2.035%. Even 0.001 mm less still passes.
+    assert module.engine_wall_passes(17.449, False)
+    payload["selection"]["with_arrestors"]["nonstandard_minimum_wall_mm"] = 17.450
+    with pytest.raises(ValueError, match="minimum"):
+        _route(tmp_path, payload)
+
+
+@pytest.mark.parametrize("change", ["label", "omission"])
+def test_cached_schedule_must_match_example_series(tmp_path, change):
+    module = _load_module()
+    payload = module.run_from_cache()
+    if change == "label":
+        # 0.688 * 25.4 = 17.475 mm rounded, but SCH 60 is 0.562 * 25.4 = 14.275 mm.
+        module.find_sweep_point(payload, 17.475)["standard_labels"] = ["SCH 60"]
+        payload["selection"]["with_arrestors"]["selected_standard_label"] = "SCH 60"
+    else:
+        # Removing the first passing wall (28.575 mm) would select 33.325 mm.
+        payload["standard_walls"] = [w for w in payload["standard_walls"] if w["wall_mm"] != 28.575]
+        payload["selection"]["without_arrestors"] = module.select_standard_wall(
+            payload, include_propagation=True, nonstandard_minimum_mm=25.793)
+    with pytest.raises(ValueError):
+        _route(tmp_path, payload)
+    assert not list(tmp_path.glob("out.*"))

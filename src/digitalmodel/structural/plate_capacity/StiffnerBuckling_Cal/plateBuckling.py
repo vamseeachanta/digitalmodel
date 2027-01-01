@@ -57,7 +57,7 @@ Z_Gp=Y_GA-(t_G/2)
 
 Z_Gt=HW_G+TF_G-(Z_Gp-t_G/2)
 
-EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Z_Gp)**2
+EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Y_GA)**2
 
 Ie_Gx=1/12*A_Gf*B_G**2+ef_G*(A_Gf/(1+A_Gf/A_Gw))
 
@@ -88,8 +88,8 @@ Ax_Ge=Ax_Gp+Ax_Gw+Ax_Gf           #78
 
 Xx_GCOG=0                         #79
 
-# (G75*G71+G75*G72+G76*G73)/G78
-Y_GGA=(Ax_Gw*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
+# (G74*G71+G75*G72+G76*G73)/G78
+Y_GGA=(Ax_Gp*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
 
 eY_GGB=(Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/(Ax_Gw+Ax_Gf)
 
@@ -99,9 +99,9 @@ z_GGp=Y_GGA-t_G/2
 
 z_GGt=hwG_G+tf_G-(z_GGp-t_G/2)
 
-EIe_GGx=(tw_G*hwG_G**3/12)+(tf_G*b_G**3/12)+(t_G*s_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
+EIe_GGx=(tw_G*hwG_G**3/12)+(b_G*tf_G**3/12)+(s_G*t_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
 
-Ie_GGx=1/12*A_Gf*b_G**2+ef_GG*(A_Gf/(1+A_Gf/Ax_Gw))
+Ie_GGx=1/12*Ax_Gf*b_G**2+ef_GG*(Ax_Gf/(1+Ax_Gf/Ax_Gw))
 
 Ie_GG=sqrt(EIe_GGx/Ax_Ge)
 
@@ -165,7 +165,7 @@ M_GGIPY=(t_G**3*s_G)/10.9
 
                          # Stiffener - Parameters & Factors
 
-σj_Gsd=sqrt(σx_Gsd**2+σy_Gsd**2-σx_Gsd*τ_Gsd+3*τ_Gsd**2)
+σj_Gsd=sqrt(σx_Gsd**2+σy_Gsd**2-σx_Gsd*σy_Gsd+3*τ_Gsd**2)
 
 c129_G=2-(s_G/L_G)
 
