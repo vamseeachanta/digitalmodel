@@ -103,13 +103,17 @@ def _ring(breadth: float, depth: float, n_y: int, n_z: int):
     half = breadth / 2
     points, tags = [], []
     for k in range(n_y):  # bottom, port to starboard
-        points.append((-half + breadth * k / n_y, 0.0)); tags.append("BOTTOM")
+        points.append((-half + breadth * k / n_y, 0.0))
+        tags.append("BOTTOM")
     for k in range(n_z):  # starboard side, up
-        points.append((half, depth * k / n_z)); tags.append("SIDES")
+        points.append((half, depth * k / n_z))
+        tags.append("SIDES")
     for k in range(n_y):  # deck, starboard to port
-        points.append((half - breadth * k / n_y, depth)); tags.append("DECK")
+        points.append((half - breadth * k / n_y, depth))
+        tags.append("DECK")
     for k in range(n_z):  # port side, down
-        points.append((-half, depth - depth * k / n_z)); tags.append("SIDES")
+        points.append((-half, depth - depth * k / n_z))
+        tags.append("SIDES")
     return np.array(points), tags  # tag i is the segment from point i to i + 1
 
 
@@ -176,7 +180,7 @@ def build_box_barge_shell_model(
 
     # Net load per station (t), half of each interval to each end station.
     net = np.zeros(n_st)
-    start, k = 0.0, 0
+    k = 0
     for i in range(n_st - 1):
         mid = 0.5 * (x[i] + x[i + 1])
         while barge.strips[k].x_end_m < mid:
