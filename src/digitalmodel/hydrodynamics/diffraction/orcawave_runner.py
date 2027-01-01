@@ -494,22 +494,22 @@ class OrcaWaveRunner:
             water_depth=self._water_depth,
         )
 
-        # Package meshes first (copy ready formats, convert others via
-        # MeshPipeline) so the generated input references the packaged
-        # solver-ready filenames (#606).
-        spec_to_generate = spec
         if self._config.copy_mesh_files:
             spec_to_generate, mesh_files, quality_warnings = package_spec_meshes(
-                spec,
-                output_dir,
-                spec_dir=spec_dir,
-                solver="orcawave",
-                quality_gates=self._config.quality_gates,
+                spec, output_dir, spec_dir=spec_dir,
+                solver="orcawave", quality_gates=self._config.quality_gates,
             )
             self._result.mesh_files = mesh_files
             self._result.quality_warnings = quality_warnings
+        else:
+            # The runnable deck names basenames relative to its own directory.
+            # DF2 must read those files even for absolute source references.
+            spec_to_generate = spec.model_copy(deep=True)
+            for body in spec_to_generate.get_bodies():
+                geometry = body.vessel.geometry
+                if geometry.buoyancy_relative_tolerance is not None:
+                    geometry.mesh_file = str(output_dir / Path(geometry.mesh_file).name)
 
-        # Generate single input file (required for solver)
         input_file, modular_files = self._generate_input_files(
             spec_to_generate, output_dir
         )
