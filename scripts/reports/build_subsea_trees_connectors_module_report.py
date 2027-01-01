@@ -47,7 +47,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "G", "date": "2026-12-30", "change":
             "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check."},
            {"revision": "H", "date": "2026-12-30",
-            "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset."}]
+            "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset."},
+           {"revision": "I", "date": "2027-01-01", "change":
+            "Bind the reviewed sources to e17630103b on main. Worked values are unchanged."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {

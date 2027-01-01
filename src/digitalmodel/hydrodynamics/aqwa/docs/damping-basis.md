@@ -57,7 +57,8 @@ B_critical = 2 (I+A(omega_n)) omega_n, zeta = B(omega_n)/B_critical,
 T_n = 2 pi/omega_n. For I = 1e9, A = 2e8, C = 2e8 and B = 1e7 in consistent
 rotational SI units, omega_n = 0.40824829 rad/s, T_n = 15.39059796 s and
 zeta = 0.0102062073. Additional damping is max(0, B*(target/current - 1)),
-with both ratios explicitly in percent; 5% versus 2% and B = 1000 gives 1500.
+rounded to one decimal place, with both ratios explicitly in percent; 5% versus
+2% and B = 1000 gives 1500.
 An unlabelled target below 1 is rejected as ambiguous. Explicit percent permits
 sub-percent targets. Zero current damping cannot determine a scale and raises.
 

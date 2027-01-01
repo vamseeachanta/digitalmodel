@@ -52,7 +52,10 @@ SPEC = kit.ReportSpec(
               "value changed."},
              {"revision": "F", "date": "2027-01-01", "change":
               "Correct the knowledge pack's mesh loader description and the checks cited "
-              "for damping, lid elevation and table headings. Computed results are unchanged."}],
+              "for damping, lid elevation and table headings. Computed results are unchanged."},
+             {"revision": "G", "date": "2027-01-01", "change":
+              "The compute_rao manifest now uses the negative damping term for the "
+              "exp(-jωt) convention. The worked RAOs are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
@@ -245,8 +248,8 @@ def sections(data):
         "own edges for a 6 s natural period, is fixed on main by #6845; the flags cover all four band edges and both centres. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
-        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. Only the knowledge pack [A] "
-        "changed since review. The manifest records both versions by digest. The package wraps the "
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. The knowledge pack [A] and RAO manifest "
+        "changed since review. The manifest records the reviewed and current digests for both files. The package wraps the "
         "open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and "
         "diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into "
         "<code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the "
@@ -353,6 +356,9 @@ def build(scratch, output_dir):
     reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
     reviewed[f"{PACKAGE}/docs/agent-pack.md"] = (
         "6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea"
+    )
+    reviewed[f"{PACKAGE}/manifest.yaml"] = (
+        "ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32"
     )
     manifest["reviewed_sources"] = reviewed
     manifest["changed_since_review"] = sorted(

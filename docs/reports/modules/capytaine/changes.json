@@ -28,5 +28,10 @@
     "change": "Correct the knowledge pack's mesh loader description and the checks cited for damping, lid elevation and table headings. Computed results are unchanged.",
     "date": "2027-01-01",
     "revision": "F"
+  },
+  {
+    "change": "The compute_rao manifest now uses the negative damping term for the exp(-jωt) convention. The worked RAOs are unchanged.",
+    "date": "2027-01-01",
+    "revision": "G"
   }
 ]

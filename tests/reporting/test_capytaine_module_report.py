@@ -132,7 +132,9 @@ def test_reviewed_revision_holds_the_bound_sources():
     reviewed = manifest["reviewed_sources"]
     assert set(reviewed) == set(module.SPEC.sources)
     changed = [path for path in reviewed if reviewed[path] != manifest["sources"][path]]
-    assert changed == manifest["changed_since_review"] == [f"{module.PACKAGE}/docs/agent-pack.md"]
+    assert changed == manifest["changed_since_review"] == [
+        f"{module.PACKAGE}/docs/agent-pack.md", f"{module.PACKAGE}/manifest.yaml",
+    ]
     for path in reviewed:
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == manifest["sources"][path]
     try:

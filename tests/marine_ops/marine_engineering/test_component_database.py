@@ -401,3 +401,34 @@ class TestProductionChainRoundTrip:
 if __name__ == "__main__":
     # Run tests with verbose output
     pytest.main([__file__, "-v", "--tb=short"])
+
+
+@pytest.mark.parametrize("field", ["required_mbl", "safety_factor"])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), 0, -1, -np.inf])
+def test_chain_selection_refuses_invalid_demand(synthetic_chain_database, field, bad):
+    database, _, _ = synthetic_chain_database
+    inputs = {"required_mbl": 100, field: bad}
+    with pytest.raises(ValueError, match=field):
+        database.find_chain_by_mbl(**inputs)
+
+
+@pytest.mark.parametrize("field", ["grade", "link_type"])
+@pytest.mark.parametrize("bad", [False, 0, "", "  ", [], np.nan])
+def test_chain_filter_cannot_silently_select_every_row(synthetic_chain_database, field, bad):
+    database, _, _ = synthetic_chain_database
+    with pytest.raises(ValueError, match=field):
+        database.list_available_chains(**{field: bad})
+
+
+def test_boolean_cannot_match_one_mm_chain(synthetic_chain_database):
+    database, _, _ = synthetic_chain_database
+    database.chain_db.loc[database.chain_db.diameter == 20, "diameter"] = 1
+    with pytest.raises(ValueError, match="diameter"):
+        database.get_chain(True, "R4", "Stud Link")
+
+
+def test_safety_factor_cannot_reduce_required_mbl(synthetic_chain_database):
+    database, _, _ = synthetic_chain_database
+    # Halving the 150 kN minimum would admit the 100 kN chain.
+    with pytest.raises(ValueError, match="safety_factor"):
+        database.find_chain_by_mbl(150, safety_factor=0.5)

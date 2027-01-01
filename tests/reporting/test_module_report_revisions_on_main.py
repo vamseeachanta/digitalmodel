@@ -194,6 +194,11 @@ def test_reviewed_baseline_survives_squash(report):
             sources[path] = reviewed_digest
     else:
         changed = "src/digitalmodel/common/limits.py"
+    if report == "jacket_topside":
+        # The output-path checks in #5953 postdate the reviewed package.
+        path = "src/digitalmodel/structural/jacket_topside/damaged_member_screen.py"
+        assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+        sources[path] = "9bce351e86d888a24c7d1da47191e59cae23b2472a96350c5d5d00ddd9254680"
     if report == "pipelay":
         # The new pin includes the updated weld-repair notes. Check the
         # original review separately and keep the build digest for the new pin.
@@ -202,6 +207,14 @@ def test_reviewed_baseline_survives_squash(report):
         original = "f9c91371aaf463b2d85d14b0747552e79b043dd2"
         assert git("merge-base", "--is-ancestor", original, revision).returncode == 0
         assert holds(git, original, {pack: "ae84abbbf4108f024615937621324306275c92877e75f4ce2363fe1e6ddcfb9d"})
+        # Verify the current documentation and the independently reviewed bytes.
+        for name, reviewed_digest in {
+            "__init__.py": "1999e6792fe13fcf8dfeb792516b5ef33ae32b438001f71ff4399cd0e5a8e4ce",
+            "stress.py": "6db747c1a3886059db09762a96c1bdffbbfb5e7b83acfa53324908502a819f42",
+        }.items():
+            path = f"src/digitalmodel/installation/pipelay/{name}"
+            assert sources[path] == hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+            sources[path] = reviewed_digest
     assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
     # Pin the reviewed dependencies independently of the rebuilt manifests.
     # Assessment, pipelay and the subsea squash (#9124) postdate the limits.py change in #8946.

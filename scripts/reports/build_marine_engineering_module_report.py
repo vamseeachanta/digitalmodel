@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -80,7 +81,11 @@ SPEC = kit.ReportSpec(
               "in a separate test file, so the bound report test keeps the bytes main commit fcba79c8 holds. "
               "Corrects the grounded-line reference and the stated H3 tolerance. Rounding once changes the last "
               "digits of the displayed L3 tension and stiffness. results.json keeps 10 significant digits of the "
-              "solver results, so a rebuild is byte-identical across platforms."}],
+              "solver results, so a rebuild is byte-identical across platforms."},
+             {"revision": "L", "date": "2027-01-01", "change":
+              "SNcurve.cycles_to_failure now rejects negative, infinite and boolean ranges "
+              "and unrepresentable cycle counts. Zero still gives infinite life. "
+              "The worked results are unchanged. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -319,7 +324,7 @@ def sections(data):
     ])
     return [
         f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> agrees within the section 6 tolerances with an independent inextensible catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to within 0.001 N, and each T − H agrees with w h to relative tolerance 1e-6 [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. F1 is fixed in revision B: a one-sided spread that returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, now carries a zero-offset imbalance of {data['f1_one_sided_zero_load_residual_N']:.3f} N and a passed-anchor warning; the balanced spread carries none. Revision D adds the CALM buoy mooring fatigue route: ten 200 kN cycles in 100 s on 84 mm studless chain, repeated for 20 years, give a stress range of {l1['stress_range_MPa']:.3f} MPa and a design-life damage of {l1['damage']:.3f} (fatigue life {l1['fatigue_life_years']:.3f} years) against the hand value [H6]; halving the range divides the damage by 8, as m = 3 requires. The input refusals F3 to F5 (fixed by #8289) hold on every probe. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. This revision covers the spread-mooring screen and, from revision D, <code>calm_buoy_fatigue</code>. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
+        f"<p>Reviewed baseline: <code>{SPEC.reviewed_revision}</code>. The manifest records the reviewed and current digests for the CALM fatigue module and its input tests. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. This revision covers the spread-mooring screen and, from revision D, <code>calm_buoy_fatigue</code>. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. At the finite chain stiffness EA = 1e15 N, the inextensible solution is an approximation to the elastic screen.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Water depth", "200 m; fairleads at z = −10 m, so rise h = 190 m", "Synthetic"),
@@ -414,6 +419,22 @@ def build(scratch, output_dir):
     """Write to a directory path using a scratch directory outside the checkout."""
     data = calculate(scratch)
     kit.build(SPEC, stored(data), sections(data), output_dir)
+
+    # Keep the reviewed baseline available to offline rebuilds.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = dict(manifest["sources"])
+    reviewed[f"{PACKAGE}/{CALM}.py"] = (
+        "69adae1561d854d00f38d3d7fa2c0d8b4ebb1997826f2375fc88cbdcb99e48da"
+    )
+    reviewed["tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py"] = (
+        "cca165777e7ecab7cde18214843823dbdc68840bad464fc9227c13d6faf55a62"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

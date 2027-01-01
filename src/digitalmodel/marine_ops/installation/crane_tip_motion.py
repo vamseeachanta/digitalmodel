@@ -15,7 +15,8 @@ crane tip. In the frequency domain this becomes:
     RAO_tip_sway(w)  = RAO_sway(w)  - z*RAO_roll(w)  + x*RAO_yaw(w)
 
 where (x, y, z) is the crane tip position relative to vessel CoG and
-rotational RAOs are in radians/m.
+rotational RAOs are in rad/m in these equations; ``crane_tip_raos`` takes
+deg/m input and converts it.
 
 Reference: DNV-RP-C205 §7.2, standard motion transfer approach.
 """

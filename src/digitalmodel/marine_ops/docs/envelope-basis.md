@@ -18,8 +18,10 @@ The wave normalization is `m0_wave = Hs^2/16`. These definitions give
 **B2 — forecast criterion.**
 `Hs_forecast_limit = alpha * Hs_ref * C / s(Hs_ref)` follows from B1's linear
 response scaling. It is the alpha-reduced forecast criterion, not the design
-limit. For unit gain, `Hs_forecast_limit = 2 alpha C`: transit 5.4 m,
-station keeping 3.6 m, heavy lift 2.55 m, offloading 4.5 m. Doubling the
+limit. For unit heave gain with zero roll and pitch response (the test RAO
+set), `Hs_forecast_limit = 2 alpha C_heave`: transit 5.4 m, station keeping
+3.6 m, heavy lift 2.55 m, offloading 4.5 m. With unit gain on heave, roll and
+pitch together, pitch governs transit (4.5 m) and offloading (3.6 m). Doubling the
 governing heave gain gives 2.7 m for transit. A 20 m display cap is a numerical
 screening bound, not a standards-derived allowable; capped results carry
 `status="capped"`, `governing_dof="cap"` and a null governing heading.

@@ -1,0 +1,1 @@
+- Correct the fender speeds, motion limits, fuel basis and marine API examples. Reject invalid catenary controls and line inputs, invalid fatigue ranges and chain queries that could select an undersized component.

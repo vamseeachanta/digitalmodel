@@ -38,5 +38,10 @@
     "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset.",
     "date": "2026-12-30",
     "revision": "H"
+  },
+  {
+    "change": "Bind the reviewed sources to e17630103b on main. Worked values are unchanged.",
+    "date": "2027-01-01",
+    "revision": "I"
   }
 ]

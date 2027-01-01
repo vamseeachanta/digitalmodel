@@ -219,3 +219,33 @@ def test_finite_ea_chord_longer_than_length_is_solved():
     assert results.converged
     assert results.horizontal_tension == pytest.approx(10000.0, rel=1e-6)
     assert not validate_catenary_inputs(100.0, span, 0.0, 10.0, float("inf"))[0]
+
+
+@pytest.mark.parametrize("field", ["max_iterations", "tolerance"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, None, True, np.bool_(False), "1", "", [], 0, -1])
+def test_solver_controls_refuse_invalid_values(field, bad):
+    with pytest.raises(ValueError, match=field):
+        CatenarySolver(**{field: bad})
+
+
+@pytest.mark.parametrize("bad", [1.5, np.iinfo(np.intc).max + 1, np.timedelta64(1, "D")])
+def test_solver_iteration_limit_fits_brentq(bad):
+    with pytest.raises(ValueError, match="max_iterations"):
+        CatenarySolver(max_iterations=bad)
+
+
+def test_solver_refuses_unbounded_endpoint_error():
+    line = CatenaryInput(100, 80, 0, 1, np.inf)
+    with pytest.raises(ValueError, match="tolerance"):
+        CatenarySolver(tolerance=1e308).solve(line)
+
+
+@pytest.mark.parametrize("field", [
+    "length", "horizontal_span", "vertical_span", "weight_per_length",
+    "ea_stiffness", "water_depth", "seabed_friction",
+])
+def test_catenary_rejects_boolean_line_inputs(field):
+    line = CatenaryInput(100, 99.5, 1, 1, np.inf)
+    setattr(line, field, field != "seabed_friction")
+    with pytest.raises(ValueError, match=field):
+        CatenarySolver().solve(line)

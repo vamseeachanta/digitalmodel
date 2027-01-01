@@ -14,6 +14,7 @@ import pandas as pd
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.validate import positive
 
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
@@ -375,14 +376,22 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        The default public seed has no chain rows, so with
+        ``ComponentDatabase()`` this raises ValueError("Chain database is
+        empty. Please load CSV data."); pass ``data_dir`` pointing at a
+        directory whose chain_properties.csv has rows.
+
+        >>> db = ComponentDatabase(data_dir=chain_dir)
         >>> chain = db.get_chain(76, "R4", "Stud Link")
-        >>> print(chain.mbl)
-        141.8
+        >>> print(chain.mbl)  # kN, from the loaded CSV row
         """
         if self.chain_db.empty:
             raise ValueError("Chain database is empty. Please load CSV data.")
 
+        try:
+            diameter = positive("diameter", diameter)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         query = (
             (self.chain_db['diameter'] == diameter) &
             (self.chain_db['grade'] == grade) &
@@ -416,13 +425,13 @@ class ComponentDatabase:
         Parameters
         ----------
         required_mbl : float
-            Required minimum breaking load [kN]
+            Positive finite minimum breaking load [kN]
         grade : str
             Desired chain grade
         link_type : str
             "Stud Link" or "Studless"
         safety_factor : float
-            Safety factor to apply (default 1.0 = no extra margin)
+            Finite safety factor of at least 1.0 (default 1.0 = no extra margin)
 
         Returns
         -------
@@ -436,14 +445,21 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        >>> db = ComponentDatabase(data_dir=chain_dir)  # default seed: no chain rows
         >>> chain = db.find_chain_by_mbl(required_mbl=1000, grade="R4")
         >>> print(f"Selected: {chain.diameter}mm, MBL={chain.mbl:.1f} kN")
         """
         if self.chain_db.empty:
             raise ValueError("Chain database is empty. Please load CSV data.")
 
-        target_mbl = required_mbl * safety_factor
+        try:
+            demand = positive("required_mbl", required_mbl)
+            factor = positive("safety_factor", safety_factor)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if factor < 1.0:
+            raise ValueError("safety_factor must be at least 1 to preserve required_mbl")
+        target_mbl = positive("required_mbl * safety_factor", demand * factor)
 
         # Filter by grade and link type
         candidates = self.chain_db[
@@ -486,16 +502,18 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        >>> db = ComponentDatabase(data_dir=chain_dir)  # default seed: empty frame
         >>> r4_chains = db.list_available_chains(grade="R4")
         >>> print(r4_chains[['diameter', 'mbl', 'weight_air']])
         """
         df = self.chain_db.copy()
 
-        if grade:
-            df = df[df['grade'] == grade]
-        if link_type:
-            df = df[df['link_type'] == link_type]
+        for column, value in (("grade", grade), ("link_type", link_type)):
+            if value is None:
+                continue
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{column} must be nonempty text or None")
+            df = df[df[column] == value]
 
         return df
 
