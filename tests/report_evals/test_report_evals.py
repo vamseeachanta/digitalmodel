@@ -549,3 +549,70 @@ def test_non_finite_reader_value_keeps_record_strict_json(tmp_path):
     assert _kit().json_safe({"a": [float("nan"), float("-inf"), 1.5]}) == {
         "a": ["nan", "-inf", 1.5]
     }
+
+
+@pytest.mark.parametrize("section,key", [("report", "title"), ("code", "commit"), ("report", None)])
+def test_validate_only_rejects_invalid_metadata(tmp_path, capsys, section, key):
+    doc = _manifest(ALL[0])
+    if key:
+        del doc[section][key]
+    else:
+        doc[section] = None
+    path = tmp_path / "report/results.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(doc))
+    (tmp_path / "results.schema.json").write_text(json.dumps(_schema()))
+    assert _kit().main(path, None, argv=["--validate-only"]) == 1
+    assert (key or section) in capsys.readouterr().out
+
+
+def test_hull_limits_use_pinned_forcing_peaks():
+    from digitalmodel.legacy_evidence import read_evidence
+
+    folder = "issue-001-hull-roll-screening"
+    doc = _manifest(folder)
+    archive = json.loads(read_evidence(
+        EVALS.parents[1], doc["code"]["commit"], "docs/api/cfd/data/generic_hull_roll_screening.json"
+    ))
+    limit = archive["assumptions"]["moment_validated_min_forcing_period_s"]
+    rows = {r["id"]: r["limits"] for r in doc["results"]}
+    for case in archive["cases"]:
+        if case["roll_period_s"] != 18:
+            continue
+        damping = round(100 * case["hull_damping_ratio"])
+        alpha = round(100 * case["alpha"])
+        peak = case["tank_peak_period_s"]
+        relation = "below" if peak < limit else "above"
+        limits = rows[f"reduction_18s_{damping}pct_alpha{alpha:03d}"]
+        assert f"{peak:.4f} s is {relation} {limit:g} s" in " ".join(limits)
+    prompt = (EVALS / folder / "PROMPT.md").read_text(encoding="utf-8")
+    assert "0.15 and 0.20" in prompt and "coupled peaks" in prompt
+
+
+def test_cp_count_and_adequacy_are_separate():
+    module = _cp_module()
+    fixtures = module.REPO_ROOT / module.FIXTURES
+    import yaml
+    from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+
+    pipe = module._run(yaml, run_cathodic_protection, fixtures, "pipeline", "2010")
+    assert module._pipe(pipe)[0] == 9
+    assert pipe["status"]["checks"] == {"spacing": True, "final_current_output": True}
+    for name in ("monopile", "manifold"):
+        result = module._run(yaml, run_cathodic_protection, fixtures, name, "2010")
+        checked = result["current_output_verification"]
+        assert checked["anode_count_source"] == "mass"
+        assert checked["anode_count"] < module._b401_count(result)
+        assert result["status"]["result"] == "FAIL"
+    for text in ((module.HERE / "PROMPT.md").read_text(encoding="utf-8"),
+                 " ".join(_manifest(module.HERE.name)["cannot_do"])):
+        assert "spacing" in text and "final current" in text and "mass-derived" in text
+        assert "Ignore results.status.result" not in text
+
+
+def test_cp_jacket_input_licences():
+    inputs = _manifest("issue-002-cp-anode-editions")["inputs"]
+    licences = {item["url"]: item.get("licence") for item in inputs}
+    assert licences["https://wes.copernicus.org/articles/8/807/2023/wes-8-807-2023.pdf"] == "CC BY 4.0"
+    model = "https://raw.githubusercontent.com/mmrocze2/IEA-15-240-RWT"
+    assert licences[f"{model}/da77a393569b6c5ddf7aa424e5b0a92d37eba833/LICENSE"] == "Apache License 2.0"

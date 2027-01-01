@@ -83,7 +83,10 @@ def second_order_frequencies(
         result.update(a + b for a, b in pairs)
     if frequency_types in ("difference", "both"):
         result.update(b - a for a, b in pairs if b > a)
-    kept = sorted(w for w in result if min_frequency <= w <= max_frequency)
+    # Include sums/differences rounded one representable step past a limit.
+    lower = math.nextafter(min_frequency, -math.inf)
+    upper = math.nextafter(max_frequency, math.inf)
+    kept = sorted(w for w in result if lower <= w <= upper)
     if result and not kept:
         raise ValueError(
             f"no second-order frequency lies from {min_frequency} to "
