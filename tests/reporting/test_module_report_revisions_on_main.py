@@ -8,8 +8,10 @@ that names one fails in any checkout holding only main's history. The PR gate
 checks ancestry for every explicit pin. For reports with byte checks it
 verifies the reviewed inputs even when a PR changes them. Structural
 analysis records separate digests for the reviewed baseline and current
-sources (#8730). The builder and report test change when the revision is
-repinned, so the package checks exclude them.
+sources (#8730); the gate requires that review to cover every package source
+and to list each changed one. Every report with byte checks must name its
+revision, so dropping the key cannot skip them (#9788). The builder and report
+test change when the revision is repinned, so the package checks exclude them.
 """
 import hashlib
 import importlib.util
@@ -68,17 +70,30 @@ def check_report_revisions(root):
                 if not isinstance(revision, str) or revision not in commits:
                     invalid.append(f"{path} {field}={revision!r}")
 
-        revision = report.get("reviewed_source_revision")
+        name = Path(path).parent.name
+        if name not in EXACT_REPORTS and name not in REPORTS:
+            continue
+        # Without a revision the byte checks below would be skipped silently.
+        if "reviewed_source_revision" not in report:
+            invalid.append(f"{path} has no reviewed_source_revision")
+            continue
+        revision = report["reviewed_source_revision"]
         if not isinstance(revision, str) or revision not in commits:
             continue
-        name = Path(path).parent.name
         if name in EXACT_REPORTS:
-            sources = report["sources"]
-        elif name in REPORTS:
-            sources = report.get("reviewed_sources", package_sources(report))
+            sources = report.get("sources")
         else:
-            continue
-        assert sources, f"{path} binds no reviewed sources"
+            current = package_sources(report)
+            sources = report.get("reviewed_sources", current)
+            # Apply the full test's coverage rule, so no package source escapes review.
+            if not isinstance(sources, dict) or sources.keys() != current.keys():
+                invalid.append(f"{path} review must cover every package source")
+                continue
+            changed = {source for source in current if current[source] != sources[source]}
+            listed = report.get("changed_since_review", [])
+            if not isinstance(listed, list) or changed != set(listed):
+                invalid.append(f"{path} changed_since_review must list {sorted(changed)}")
+        assert isinstance(sources, dict) and sources, f"{path} binds no reviewed sources"
         for source, digest in sources.items():
             blob = subprocess.run(["git", "cat-file", "blob", f"{revision}:{source}"], cwd=root, capture_output=True)
             if blob.returncode or hashlib.sha256(blob.stdout).hexdigest() != digest:
@@ -357,3 +372,90 @@ def test_pipelay_limits_digest_changed_between_snapshot_and_review():
         blob = git("show", f"{revision}:{path}")
         assert blob.returncode == 0, revision
         assert hashlib.sha256(blob.stdout).hexdigest() == expected, revision
+
+
+def _gate_repo(tmp_path, report, manifest):
+    """One-commit repository on main holding a source file and the given manifest."""
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", *args], cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "-q", "-b", "main")
+    for name, data in (("a.py", b"a = 1\n"), ("b.py", b"b = 1\n")):
+        (tmp_path / "src/pkg").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "src/pkg" / name).write_bytes(data)
+    git("add", ".")
+    git("commit", "-qm", "sources")
+    revision = git("rev-parse", "HEAD")
+    git("update-ref", MAIN, revision)
+    path = tmp_path / f"docs/reports/modules/{report}/manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(manifest(revision)), encoding="utf-8")
+    git("add", ".")
+    return path
+
+
+def _digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+A, B, B2 = _digest(b"a = 1\n"), _digest(b"b = 1\n"), _digest(b"b = 2\n")
+
+
+@pytest.mark.parametrize("reviewed,changed,match", [
+    pytest.param({"src/pkg/a.py": A}, ["src/pkg/b.py"], "cover every package source", id="omitted-source"),
+    pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B}, [], "changed_since_review", id="unlisted-change"),
+    pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B}, ["src/pkg/a.py"], "changed_since_review",
+                 id="wrong-change"),
+    pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B}, "src/pkg/b.py", "changed_since_review",
+                 id="change-not-a-list"),
+    pytest.param(["src/pkg/a.py"], ["src/pkg/b.py"], "cover every package source", id="review-not-a-map"),
+    pytest.param({"src/pkg/a.py": A, "src/pkg/b.py": B, "src/pkg/c.py": A}, ["src/pkg/b.py"],
+                 "cover every package source", id="extra-source"),
+])
+def test_gate_requires_full_review_coverage(tmp_path, reviewed, changed, match):
+    """The fast gate applies the full test's coverage and change rules."""
+    def manifest(revision):
+        return {"reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A, "src/pkg/b.py": B2},
+                "reviewed_sources": reviewed, "changed_since_review": changed}
+
+    _gate_repo(tmp_path, "structural_analysis", manifest)
+    with pytest.raises(AssertionError, match=match):
+        check_report_revisions(tmp_path)
+
+
+def test_gate_accepts_complete_review(tmp_path):
+    _gate_repo(tmp_path, "structural_analysis", lambda revision: {
+        "reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A, "src/pkg/b.py": B2},
+        "reviewed_sources": {"src/pkg/a.py": A, "src/pkg/b.py": B},
+        "changed_since_review": ["src/pkg/b.py"]})
+    check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("report", ["well_access", "structural_analysis"])
+def test_gate_requires_a_revision_for_byte_checked_reports(tmp_path, report):
+    """Dropping the key must not turn a stale manifest into a pass."""
+    path = _gate_repo(tmp_path, report, lambda revision: {
+        "reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A, "src/pkg/b.py": B}})
+    check_report_revisions(tmp_path)
+    stale = {"sources": {"src/pkg/a.py": A, "src/pkg/b.py": B2}}
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    with pytest.raises(AssertionError, match="has no reviewed_source_revision"):
+        check_report_revisions(tmp_path)
+    # Reports outside both sets keep their digest-only manifests.
+    path.rename(path.parent.parent / "example.json")
+    other = tmp_path / "docs/reports/modules/example/manifest.json"
+    other.parent.mkdir()
+    other.write_text(json.dumps(stale), encoding="utf-8")
+    subprocess.check_call(["git", "add", "-A", "docs"], cwd=tmp_path)
+    check_report_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("revision", [None, float("nan"), 7, "", True])
+def test_gate_refuses_malformed_revision_in_byte_checked_report(tmp_path, revision):
+    _gate_repo(tmp_path, "well_access", lambda _: {
+        "reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A}})
+    with pytest.raises(AssertionError, match="reviewed_source_revision="):
+        check_report_revisions(tmp_path)

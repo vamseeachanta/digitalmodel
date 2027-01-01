@@ -50,6 +50,8 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     kit = module.kit
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     ref = main_ref(kit)
+    # KeyError is a LookupError, so a missing revision would otherwise skip.
+    assert "reviewed_source_revision" in manifest, "the manifest names no reviewed revision"
     try:
         kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -60,3 +62,15 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
     assert holds_bound_bytes(kit, revision, manifest), f"{revision} differs from the manifest"
+
+
+def test_missing_revision_fails_rather_than_skips(tmp_path, monkeypatch):
+    """KeyError is a LookupError; a manifest without the key must not skip (#9788)."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    del manifest["reviewed_source_revision"]
+    stripped = tmp_path / "manifest.json"
+    stripped.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setitem(globals(), "MANIFEST", stripped)
+    monkeypatch.setitem(globals(), "main_ref", lambda kit: MAIN)
+    with pytest.raises(AssertionError, match="names no reviewed revision"):
+        test_reviewed_revision_is_on_main_and_holds_the_bound_bytes()
