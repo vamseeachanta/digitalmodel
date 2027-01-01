@@ -267,8 +267,26 @@ def _refuses_bool(function):
     return True
 
 
+def require_f1_refused(data):
+    """Refuse to report F1 as fixed unless the probe in ``calculate`` passed.
+
+    Accepted domain: a mapping whose ``f1_boolean_aspect_refused`` entry is
+    exactly the Python ``True`` returned by ``_refuses_bool``. A missing entry,
+    ``False``, ``None``, NaN, ``1``, NumPy booleans and text are refused, so a
+    package that accepts a boolean aspect ratio cannot produce a report that
+    says it refuses one.
+    """
+    value = data.get("f1_boolean_aspect_refused") if hasattr(data, "get") else None
+    if value is not True:
+        raise ValueError(
+            "f1_boolean_aspect_refused must be True: the package on the import path "
+            f"accepted a boolean aspect ratio (probe result {value!r}); no report is written"
+        )
+
+
 def sections(data):
     """The ten section bodies."""
+    require_f1_refused(data)
     ss, cl = data["bending_simply_supported"], data["bending_clamped"]
     curve = data["curve_212"]
     if curve["capacity_status"] != "NOT_EVALUATED":
@@ -417,6 +435,7 @@ def sections(data):
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
+    require_f1_refused(data)  # before any artifact is written
     # The shared validator is a build dependency outside the reviewed package.
     build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
     kit.build(build_spec, data, sections(data), output_dir)
