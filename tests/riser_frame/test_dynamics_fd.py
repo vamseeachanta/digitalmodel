@@ -1149,3 +1149,116 @@ def test_strength_solves_only_grids_used_in_refined_comparison(monkeypatch, warm
     # the grids after one and two bisections, with no coarse-grid solve.
     assert [call.args[1].size for call in solve.call_args_list] == [185, 369]
     np.testing.assert_array_equal(solve.call_args_list[0].args[1], result.fd_extreme.omegas_rad_s[::2])
+
+
+def test_r5_1_scr_scatter_uses_independent_drag_for_every_period(warm_rao):
+    """Seventeen equal probabilities at Hs 2 m, Tp 6.25 to 14.25 s."""
+    scatter = fd.WaveScatterTable("17", [1.75, 2.25], np.arange(6., 15., .5),
+                                  np.ones((1, 17), dtype=np.int32))
+    result = fd.run_dynamic_case("scr", "operating", rao=warm_rao, scatter=scatter,
+                                 design_life_years=np.int32(6))
+    td = next(row for row in result.rows if row.station == "touchdown")
+    assert result.fatigue.grid_converged and result.fatigue.drag_all_converged
+    assert result.fatigue.cells_evaluated == 17
+    assert td.status == "fail", td.values["wave_fatigue_damage"]
+    # Pivoted 17-cell reference with 1,001 uniform points on [0.15, 3.2] rad/s plus RAO knots.
+    annual = result.fatigue.damage_per_year_by_node[0]
+    assert annual == pytest.approx(0.1760693205, rel=0.001)
+    assert td.values["wave_fatigue_damage"] == pytest.approx(6 * annual)
+
+
+def test_r5_2_slwr_strength_requires_resolved_touchdown_mesh(warm_rao):
+    options = dict(rao=warm_rao, compute_fatigue=False, factors={CF_OPERATING: 0.45})
+    for count in (16, np.int32(239)):
+        with pytest.raises(ValueError, match="n_elements.*240"):
+            fd.run_dynamic_case("slwr", "operating", n_elements=count, **options)
+    result = fd.run_dynamic_case("slwr", "operating", n_elements=np.int32(240), **options)
+    td = next(row for row in result.rows if row.station == "touchdown")
+    assert td.static_status == td.status == "fail"
+    # The doubled mesh gives 69,375.59 Nm and 138.153 MPa. Allowable = 134.4 MPa.
+    assert td.values["bending_moment_nm"] == pytest.approx(69375.59, rel=0.001)
+    assert td.values["von_mises_pa"] == pytest.approx(138.153e6, rel=0.001)
+    assert td.values["von_mises_utilisation"] == pytest.approx(138.153 / (448 * 2 / 3 * 0.45), rel=0.001)
+
+
+def test_r5_3_scr_fatigue_convergence_depends_on_station_selection():
+    ctx = sea_state("operating", "gom-west-central-deepwater")
+    model, _ = fd.build_model_from_adapter("scr", ctx)
+    cell = fd.WaveScatterTable("one", [1.5, 2.5], [5, 7], [[1]])
+    both = fd.scatter_fatigue_damage(model, cell)
+    td = fd.scatter_fatigue_damage(model, cell, node_indices=[np.int32(0)])
+    assert both.grid_points == td.grid_points == 2849
+    assert not both.grid_converged and td.grid_converged
+    assert both.grid_rel_change == pytest.approx(0.018517, rel=0.001)
+    assert both.range_rel_change == pytest.approx(0.007108, rel=0.001)
+    assert td.grid_rel_change == pytest.approx(0.0008287, rel=0.001)
+    assert both.damage_per_year_by_node[0] == pytest.approx(td.damage_per_year_by_node[0])
+    assert td.damage_per_year_by_node[0] == pytest.approx(0.00012047242, rel=1e-5)
+
+
+def test_r5_numeric_inputs_and_missing_scatter_column(scr_one_cell):
+    ctx, cell = scr_one_cell
+    model, _ = fd.build_model_from_adapter("scr", ctx)
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(240, "s"),
+                np.datetime64("2020-01-01"), 240j, "240x"):
+        with pytest.raises((TypeError, ValueError)):
+            fd.run_dynamic_case("slwr", "operating", n_elements=bad, compute_fatigue=False)
+        with pytest.raises((TypeError, ValueError)):
+            fd.scatter_fatigue_damage(model, cell, node_indices=[bad])
+        with pytest.raises((TypeError, ValueError)):
+            fd.scatter_fatigue_damage(model, cell, omegas_rad_s=[0, bad])
+    for counts in ([[1], [2]], [[1, None], [2, None]], np.ma.array([[1, 2], [3, 4]], mask=[[0, 1], [0, 1]])):
+        with pytest.raises((TypeError, ValueError)):
+            fd.WaveScatterTable("missing column", [1, 2, 3], [6, 7, 8], counts)
+    for name in ("sn_class", "sn_environment"):
+        with pytest.raises((TypeError, ValueError)):
+            fd.scatter_fatigue_damage(model, cell, sn_slope=3, sn_intercept=12,
+                                      max_grid_refinements=0, **{name: None})
+
+
+def test_r5_scatter_builds_wave_loads_once_per_grid(monkeypatch):
+    from unittest.mock import Mock
+
+    model = _vertical_pinned_beam()
+    cells = fd.WaveScatterTable("pair", [1, 3], [6, 8, 10], [[1, 2]])
+    build = Mock(wraps=fd._precompute_wave_excitation)
+    monkeypatch.setattr(fd, "_precompute_wave_excitation", build)
+    fd.scatter_fatigue_damage(model, cells, max_grid_refinements=0)
+    assert build.call_count == 1
+
+
+@pytest.mark.parametrize("kind", SUPPORTED_TYPES)
+def test_r5_stochastic_drag_matches_pivoted_solve(kind, warm_rao, monkeypatch):
+    ctx = sea_state("operating", "gom-west-central-deepwater")
+    model, _ = fd.build_model_from_adapter(kind, ctx)
+    w = np.linspace(0.15, 3.2, 81)
+    kw = dict(rao=warm_rao, wave_spectrum_m2_s=fd.jonswap_spectrum(w, 2, 8),
+              current_x_m_s=model.static_current_x_m_s, drag_tol=1e-5)
+    actual = fd.solve_frequency_domain(model, w, **kw)
+    monkeypatch.setattr(fd, "_drag_kernel", lambda: None)
+    reference = fd.solve_frequency_domain(model, w, **kw)
+    assert actual.drag_converged and reference.drag_converged
+    np.testing.assert_allclose(actual.linearised_drag_c_n_s_per_m2, reference.linearised_drag_c_n_s_per_m2,
+                               rtol=1e-6, atol=1e-8)
+    for field in ("moment_rao_nm_per_m", "tension_rao_n_per_m"):
+        expected = getattr(reference, field)
+        assert np.max(abs(getattr(actual, field) - expected)) < 1e-6 * np.max(abs(expected))
+    assert actual.energy_balance_max_rel_error < 1e-8
+
+
+def test_r5_small_pivot_retries_with_lapack(monkeypatch):
+    """At K00 = w² M00 the first undamped pivot vanishes, but the column is coupled."""
+    from unittest.mock import Mock
+
+    model = _vertical_pinned_beam()
+    matrices = fd.assemble_beam_matrices(model)
+    w = math.sqrt(matrices.K_ff_band[5, 0] / matrices.M_ff_band[5, 0])
+    solve = Mock(wraps=fd._solve_all_frequencies)
+    monkeypatch.setattr(fd, "_solve_all_frequencies", solve)
+    result = fd.solve_frequency_domain(
+        model, [w, w + 1], mats=matrices, wave_spectrum_m2_s=[1, 1],
+        initial_c_d=np.zeros(model.n_elements), max_drag_iter=1,
+    )
+    assert solve.call_count == 1
+    assert np.isfinite(result.moment_rao_nm_per_m).all()
+    assert result.energy_balance_max_rel_error < 1e-8

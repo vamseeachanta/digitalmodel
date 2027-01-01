@@ -84,13 +84,12 @@ from __future__ import annotations
 
 import json
 import math
-import multiprocessing
 import os
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass, field
-from functools import lru_cache, partial
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
@@ -114,6 +113,8 @@ from digitalmodel.hydrodynamics.diffraction.long_wave_limits import wavenumber
 from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
 from digitalmodel.riser import api_2rd_pipe_checks as rd
 from digitalmodel.riser_frame import adapters
+from digitalmodel.riser_frame._drag import drag_kernel as _drag_kernel
+from digitalmodel.riser_frame._drag import prepare_sweep
 from digitalmodel.riser_frame.load_cases import (
     ROOT,
     WAVE_SCATTER,
@@ -1572,54 +1573,78 @@ def _build_prescribed_matrix(
     return U_p, top_x, top_z, top_th
 
 
+@dataclass(frozen=True)
+class _WaveLoads:
+    """Cell-independent loads and prescribed phasors on a single grid."""
+
+    velocity: np.ndarray
+    force: np.ndarray
+    drag_factor: np.ndarray
+    prescribed: np.ndarray
+    rhs: np.ndarray
+
+
+def _wave_loads(model: RiserBeamModel, mats: BeamMatrices, grid: np.ndarray,
+                rao: TopMotionRAO | None) -> _WaveLoads:
+    """Use a beam, its matrices, increasing nonnegative rad/s and optional top motion."""
+    if not isinstance(model, RiserBeamModel) or not isinstance(mats, BeamMatrices):
+        raise TypeError("expected a beam and its matrices")
+    if rao is not None and not isinstance(rao, TopMotionRAO):
+        raise TypeError("rao must be a TopMotionRAO")
+    grid = validate.non_negative_values("grid", grid)
+    if grid.ndim != 1 or grid.size == 0 or np.any(np.diff(grid) <= 0):
+        raise ValueError("grid must be an increasing nonempty vector")
+    velocity, force, k_d = _precompute_wave_excitation(model, mats, grid)
+    prescribed, top_x, top_z, _ = _build_prescribed_matrix(model, mats, grid, rao)
+    if model.top_axial_spring_n_per_m > 0.0 and mats._presc_map[mats.top_z_dof] < 0:
+        c_top, s_top = float(mats.elem_cos[-1]), float(mats.elem_sin[-1])
+        spring = model.top_axial_spring_n_per_m * (top_x * c_top + top_z * s_top)
+        force[:, mats.top_x_dof] += spring * c_top
+        force[:, mats.top_z_dof] += spring * s_top
+
+    # Move known structural terms to the RHS once. Hydrodynamic damping
+    # stays inside the iteration and is specific to one sea state.
+    rhs = force[:, mats.free_dofs]
+    if mats.prescribed_dofs.size:
+        fp = np.ix_(mats.free_dofs, mats.prescribed_dofs)
+        w = grid[:, None]
+        rhs -= (prescribed @ mats.K[fp].T + 1j * w * (prescribed @ mats.C_struct[fp].T)
+                - w**2 * (prescribed @ mats.M[fp].T))
+    for name, array in (("velocity", velocity), ("force", force), ("motion", prescribed), ("rhs", rhs)):
+        validate.finite_values(name, array.real)
+        validate.finite_values(name, array.imag)
+    return _WaveLoads(velocity, force, k_d, prescribed, np.ascontiguousarray(rhs))
+
+
 def _solve_all_frequencies(
-    model: RiserBeamModel,
-    mats: BeamMatrices,
-    omegas_rad_s: np.ndarray,
-    c_d_elem: np.ndarray,
-    v_fn: np.ndarray,
-    f_in_global: np.ndarray,
-    U_p: np.ndarray,
-    top_x: np.ndarray,
-    top_z: np.ndarray,
-    K_fp: np.ndarray,
-    M_fp: np.ndarray,
-    C_struct_fp: np.ndarray,
-    *,
-    K_fp_Up: np.ndarray | None = None,
-    M_fp_Up: np.ndarray | None = None,
-    C_s_fp_Up: np.ndarray | None = None,
+    mats: BeamMatrices, omegas_rad_s: np.ndarray, c_d_elem: np.ndarray, loads: _WaveLoads,
     active_indices: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Solve ``Z_ff(w) U_f(w) = F_f(w) - Z_fp(w) U_p(w)`` across frequencies.
+    """Pivoted solve for assembled matrices and the matching wave loads.
 
-    Uses direct LAPACK ``zgbsv`` on the banded free-DOF system for lookup-table
-    speed. When ``active_indices`` is provided, only those frequency indices are
-    solved (used to skip zero-energy tail bins during drag iteration).
-    Returns ``(U_full, F_ext)`` each of shape ``(n_freq, n_dof)``.
+    Frequencies and element drag are finite nonnegative vectors. Optional
+    active indices select integer positions in the frequency vector.
     """
+    if not isinstance(mats, BeamMatrices) or not isinstance(loads, _WaveLoads):
+        raise TypeError("expected beam matrices and wave loads")
+    omegas_rad_s = validate.non_negative_values("omegas_rad_s", omegas_rad_s)
+    c_d_elem = validate.non_negative_values("c_d_elem", c_d_elem)
+    if omegas_rad_s.shape != (loads.velocity.shape[0],) or c_d_elem.shape != mats.elem_lengths.shape:
+        raise ValueError("incompatible frequency or element count")
+    if active_indices is not None:
+        indices = validate.non_negative_values("active_indices", active_indices)
+        if indices.ndim != 1 or np.any(indices >= omegas_rad_s.size) or np.asarray(active_indices).dtype.kind not in "iu":
+            raise ValueError("active_indices must be integer positions in the grid")
     n_f = omegas_rad_s.size
     n_free = mats.free_dofs.size
     C_h_band, C_h_fp = _assemble_hydro_damping_band(mats, c_d_elem)
     C_ff_band = mats.C_struct_ff_band + C_h_band
-
-    f_drag_global = _consistent_normal_load(mats, c_d_elem[None, :] * v_fn)
-    F_ext = f_in_global + f_drag_global
-
-    # Optional top axial spring external force if top_z is free
-    if model.top_axial_spring_n_per_m > 0.0 and mats._presc_map[mats.top_z_dof] < 0:
-        c_top, s_top = float(mats.elem_cos[-1]), float(mats.elem_sin[-1])
-        u_ax_top = top_x * c_top + top_z * s_top
-        F_ext[:, mats.top_x_dof] += model.top_axial_spring_n_per_m * u_ax_top * c_top
-        F_ext[:, mats.top_z_dof] += model.top_axial_spring_n_per_m * u_ax_top * s_top
-
-    rhs_all = F_ext[:, mats.free_dofs].copy()
-    if mats.prescribed_dofs.size > 0:
-        k_up = K_fp_Up if K_fp_Up is not None else U_p @ K_fp.T
-        m_up = M_fp_Up if M_fp_Up is not None else U_p @ M_fp.T
-        cs_up = C_s_fp_Up if C_s_fp_Up is not None else U_p @ C_struct_fp.T
-        ch_up = U_p @ C_h_fp.T
-        rhs_all -= k_up + (1j * omegas_rad_s[:, None]) * (cs_up + ch_up) - (omegas_rad_s[:, None] ** 2) * m_up
+    f_drag_global = _consistent_normal_load(mats, c_d_elem * loads.velocity)
+    F_ext = loads.force + f_drag_global
+    U_p = loads.prescribed
+    rhs_all = loads.rhs + f_drag_global[:, mats.free_dofs]
+    if mats.prescribed_dofs.size:
+        rhs_all -= (1j * omegas_rad_s[:, None]) * (U_p @ C_h_fp.T)
 
     U_full = np.zeros((n_f, mats.n_dof), dtype=np.complex128)
     if active_indices is None:
@@ -1719,7 +1744,7 @@ def solve_frequency_domain(
     mats: BeamMatrices | None = None,
     compute_energy: bool = True,
     solve_inactive_final: bool = True,
-    _precomputed: tuple | None = None,
+    _precomputed: _WaveLoads | None = None,
 ) -> FrequencyDomainResult:
     """Solve the frequency-domain dynamic response with iteratively linearised Morison drag.
 
@@ -1743,8 +1768,17 @@ def solve_frequency_domain(
     >= 1 (Python or NumPy integer; booleans refused); ``relaxation`` in (0, 1].
     Optional initial drag is finite and nonnegative per element. Energy and
     inactive-frequency switches are booleans. Optional RAOs and matrices
-    must be TopMotionRAO and BeamMatrices for the supplied model.
+    must be TopMotionRAO and BeamMatrices for the supplied model. Internal
+    _WaveLoads must belong to the same model, motion table and grid.
+    The optional compiled stochastic iteration uses symmetric elimination.
+    A small pivot or unavailable compiler selects the pivoted LAPACK solve.
     """
+    if not isinstance(model, RiserBeamModel) or (mats is not None and not isinstance(mats, BeamMatrices)):
+        raise TypeError("expected a beam model and optional matrices")
+    if rao is not None and not isinstance(rao, TopMotionRAO):
+        raise TypeError("rao must be a TopMotionRAO")
+    if _precomputed is not None and not isinstance(_precomputed, _WaveLoads):
+        raise TypeError("_precomputed must contain the internal wave loads for this grid")
     if not isinstance(compute_energy, bool) or not isinstance(solve_inactive_final, bool):
         raise TypeError("compute_energy and solve_inactive_final must be boolean")
     if initial_c_d is not None:
@@ -1774,20 +1808,8 @@ def solve_frequency_domain(
     relax = validate.in_range("relaxation", relaxation, 0.0, 1.0, low_inclusive=False, high_inclusive=True)
 
     bm = mats if mats is not None else assemble_beam_matrices(model)
-    if _precomputed is not None:
-        v_fn, f_in_global, k_d, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp, k_up, m_up, cs_up = _precomputed
-    else:
-        v_fn, f_in_global, k_d = _precompute_wave_excitation(model, bm, omegas)
-        U_p, top_x, top_z, _ = _build_prescribed_matrix(model, bm, omegas, rao)
-        K_fp = bm.K[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        M_fp = bm.M[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        C_struct_fp = bm.C_struct[np.ix_(bm.free_dofs, bm.prescribed_dofs)]
-        if bm.prescribed_dofs.size > 0:
-            k_up = U_p @ K_fp.T
-            m_up = U_p @ M_fp.T
-            cs_up = U_p @ C_struct_fp.T
-        else:
-            k_up = m_up = cs_up = None
+    loads = _precomputed or _wave_loads(model, bm, omegas, rao)
+    v_fn, k_d = loads.velocity, loads.drag_factor
 
     # Normal projection of horizontal current (u_curr, 0) onto element normal (-sin, cos)
     u_curr_n = -u_curr * bm.elem_sin
@@ -1801,30 +1823,15 @@ def solve_frequency_domain(
                 model, omegas[i:i + 1], regular_wave_amplitude_m=reg_amp, current_x_m_s=u_curr,
                 drag_tol=tol, max_drag_iter=max_it, relaxation=relax, initial_c_d=initial_c_d,
                 mats=bm, compute_energy=compute_energy, solve_inactive_final=solve_inactive_final,
-                _precomputed=(
-                    v_fn[i:i + 1], f_in_global[i:i + 1], k_d, U_p[i:i + 1], top_x[i:i + 1],
-                    top_z[i:i + 1], K_fp, M_fp, C_struct_fp,
-                    None if k_up is None else k_up[i:i + 1],
-                    None if m_up is None else m_up[i:i + 1],
-                    None if cs_up is None else cs_up[i:i + 1],
-                ),
+                _precomputed=_WaveLoads(v_fn[i:i + 1], loads.force[i:i + 1], k_d,
+                                        loads.prescribed[i:i + 1], loads.rhs[i:i + 1]),
             )
             for i in range(omegas.size)
         ]
         return _stack_regular_wave_results(omegas, per_freq)
-    if not has_drag:
-        c_d = np.zeros(model.n_elements, dtype=float)
-        U_full, F_ext = _solve_all_frequencies(
-            model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp,
-            K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up,
-        )
-        converged, iters, residual = True, 1, 0.0
-    elif s_eta is None and reg_amp is None:
+    if not has_drag or (s_eta is None and reg_amp is None):
         c_d = 2.0 * k_d * np.abs(u_curr_n)
-        U_full, F_ext = _solve_all_frequencies(
-            model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp,
-            K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up,
-        )
+        U_full, F_ext = _solve_all_frequencies(bm, omegas, c_d, loads)
         converged, iters, residual = True, 1, 0.0
     else:
         if initial_c_d is not None:
@@ -1844,29 +1851,34 @@ def solve_frequency_domain(
         prev_residual = math.inf
         step_relax = relax
         iters = 0
-        U_full = np.zeros((omegas.size, bm.n_dof), dtype=np.complex128)
-        F_ext = np.zeros_like(U_full)
-        # During stochastic drag iteration, skip frequencies where S_eta == 0 (zero contribution to sigma_v).
+        # The same active frequencies and trapezoidal weights apply at every iteration.
+        kernel = _drag_kernel() if s_eta is not None else None
         iter_active: np.ndarray | None = None
         if s_eta is not None:
+            weights = np.gradient(omegas) * s_eta
+            weights[[0, -1]] *= 0.5
             s_max = float(np.max(s_eta))
             if s_max > 0.0:
                 nz = np.flatnonzero(s_eta > 1e-8 * s_max)
                 if 0 < nz.size < omegas.size:
                     iter_active = nz
+        sweep = prepare_sweep(kernel, bm, loads, omegas, weights, iter_active) if kernel is not None else None
         c_prev: np.ndarray | None = None
         f_prev: np.ndarray | None = None
         for it in range(1, max_it + 1):
             iters = it
-            U_full, F_ext = _solve_all_frequencies(
-                model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z, K_fp, M_fp, C_struct_fp,
-                K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=iter_active,
-            )
-            v_rel = v_fn - _normal_midpoint_velocity_rao(bm, omegas, U_full)
+            accelerated = None
+            if sweep is not None:
+                hydro, coupling = _assemble_hydro_damping_band(bm, c_d)
+                accelerated = sweep(c_d, bm.C_struct_ff_band + hydro, coupling)
+            if accelerated is not None:
+                U_full, sigma_v = accelerated
+            else:
+                U_full, F_ext = _solve_all_frequencies(bm, omegas, c_d, loads, iter_active)
+                v_rel = v_fn - _normal_midpoint_velocity_rao(bm, omegas, U_full)
+                if s_eta is not None:
+                    sigma_v = np.sqrt(np.maximum(0.0, _trapezoid(np.abs(v_rel) ** 2 * s_eta[:, None], omegas, axis=0)))
             if s_eta is not None:
-                sigma_v = np.sqrt(
-                    np.maximum(0.0, _trapezoid(np.abs(v_rel) ** 2 * s_eta[:, None], omegas, axis=0))
-                )
                 c_new = stochastic_drag_coefficient(sigma_v, u_curr_n, k_d)
             else:
                 v_amp = reg_amp * np.max(np.abs(v_rel), axis=0)
@@ -1874,19 +1886,8 @@ def solve_frequency_domain(
             f_cur = c_new - c_d
             denom = max(float(np.max(np.abs(c_new))), 1e-12)
             residual = float(np.max(np.abs(f_cur))) / denom
-            if residual <= tol:
-                converged = True
-                # Fill any skipped zero-energy frequencies only when caller needs full transfer functions
-                if iter_active is not None and solve_inactive_final:
-                    inactive = np.setdiff1d(np.arange(omegas.size), iter_active)
-                    if inactive.size > 0:
-                        U_in, F_in = _solve_all_frequencies(
-                            model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z,
-                            K_fp, M_fp, C_struct_fp,
-                            K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=inactive,
-                        )
-                        U_full[inactive] = U_in[inactive]
-                        F_ext[inactive] = F_in[inactive]
+            converged = residual <= tol
+            if converged or it == max_it:
                 break
             # Safeguarded Anderson-1 acceleration (depth 1) with fallback to damped Picard
             if c_prev is not None and f_prev is not None:
@@ -1904,16 +1905,12 @@ def solve_frequency_domain(
             prev_residual = residual
             c_prev, f_prev = c_d, f_cur
             c_d = c_next
-        if not converged and iter_active is not None and solve_inactive_final:
+        if iter_active is not None and solve_inactive_final:
             inactive = np.setdiff1d(np.arange(omegas.size), iter_active)
-            if inactive.size > 0:
-                U_in, F_in = _solve_all_frequencies(
-                    model, bm, omegas, c_d, v_fn, f_in_global, U_p, top_x, top_z,
-                    K_fp, M_fp, C_struct_fp,
-                    K_fp_Up=k_up, M_fp_Up=m_up, C_s_fp_Up=cs_up, active_indices=inactive,
-                )
-                U_full[inactive] = U_in[inactive]
-                F_ext[inactive] = F_in[inactive]
+            U_in, F_ext = _solve_all_frequencies(bm, omegas, c_d, loads, inactive)
+            U_full[inactive] = U_in[inactive]
+        elif accelerated is not None:
+            F_ext = loads.force + _consistent_normal_load(bm, c_d * v_fn)
 
     t_rao, m_rao = _recover_element_forces(model, bm, U_full, F_ext, omegas=omegas, c_d=c_d)
     if model.pipe is not None:
@@ -2048,7 +2045,16 @@ def resolve_sn_parameters(
     sn_class: str = "D",
     sn_environment: str = "seawater_cp",
 ) -> tuple[float, float, str]:
-    """Return ``(m, log10_a, basis)`` using :mod:`digitalmodel.fatigue.c203_sn_tables`."""
+    """Use catalogue class and environment names, optionally overriding both S-N numbers.
+
+    The optional slope and log10 intercept must be finite in [1, 20] and
+    [1, 30] respectively. An override never bypasses catalogue validation.
+    """
+    if not isinstance(sn_environment, str) or sn_environment not in ("air", "seawater_cp", "free_corrosion"):
+        raise ValueError(f"unknown S-N environment {sn_environment!r}")
+    table = c203_sn_tables.FREE_CORROSION if sn_environment == "free_corrosion" else c203_sn_tables.BILINEAR
+    if not isinstance(sn_class, str) or sn_class not in table:
+        raise ValueError(f"unknown DNV-RP-C203 class {sn_class!r}")
     if sn_slope is not None or sn_intercept is not None:
         if sn_slope is None or sn_intercept is None:
             raise ValueError("supply both sn_slope and sn_intercept, or neither")
@@ -2056,30 +2062,24 @@ def resolve_sn_parameters(
         log_a = validate.in_range("sn_intercept", sn_intercept, 1.0, 30.0)
         return m, log_a, f"caller S-N (m={m:g}, log10_a={log_a:g})"
     if sn_environment == "free_corrosion":
-        if sn_class not in c203_sn_tables.FREE_CORROSION:
-            raise ValueError(f"unknown DNV-RP-C203 class {sn_class!r}")
-        row = c203_sn_tables.FREE_CORROSION[sn_class]
+        row = table[sn_class]
         return (
             c203_sn_tables.M_FREE_CORROSION,
             row.log_a,
             f"DNV-RP-C203 (2011) Table 2-3 class {sn_class} free corrosion (m={c203_sn_tables.M_FREE_CORROSION:g}, log10_a={row.log_a})",
         )
-    if sn_class not in c203_sn_tables.BILINEAR:
-        raise ValueError(f"unknown DNV-RP-C203 class {sn_class!r}")
-    row = c203_sn_tables.BILINEAR[sn_class]
+    row = table[sn_class]
     if sn_environment == "air":
         return (
             row.m1,
             row.log_a1_air,
             f"DNV-RP-C203 (2011) Table 2-1 class {sn_class} in air, single-slope m1={row.m1:g}, log10_a1={row.log_a1_air}",
         )
-    if sn_environment == "seawater_cp":
-        return (
-            row.m1,
-            row.log_a1_cp,
-            f"DNV-RP-C203 (2011) Table 2-2 class {sn_class} seawater with CP, single-slope m1={row.m1:g}, log10_a1={row.log_a1_cp}",
-        )
-    raise ValueError(f"sn_environment must be 'air', 'seawater_cp' or 'free_corrosion', got {sn_environment!r}")
+    return (
+        row.m1,
+        row.log_a1_cp,
+        f"DNV-RP-C203 (2011) Table 2-2 class {sn_class} seawater with CP, single-slope m1={row.m1:g}, log10_a1={row.log_a1_cp}",
+    )
 
 
 def spectral_fatigue_dirlik(
@@ -2206,35 +2206,7 @@ DEFAULT_FATIGUE_GRID_REFINEMENTS = 5
 
 
 # Bound the number of simultaneous banded solves and their matrix workspaces.
-_SCATTER_WORKERS = 3
-
-
-def _scatter_group_response(
-    spectrum: np.ndarray, *, model: RiserBeamModel, mats: BeamMatrices,
-    grid: np.ndarray, rao: TopMotionRAO | None, current: float, nodes: list[int],
-) -> tuple[bool, np.ndarray, np.ndarray]:
-    """Solve one independent drag group and return only requested outer fibres.
-
-    Use a beam and its matrices, optional motion table, finite current and
-    integer node indices in the beam. The solver checks the increasing
-    nonnegative grid and matching nonnegative spectral density.
-    """
-    if not isinstance(model, RiserBeamModel) or model.pipe is None or not isinstance(mats, BeamMatrices):
-        raise TypeError("expected a pipe beam and its matrices")
-    if rao is not None and not isinstance(rao, TopMotionRAO):
-        raise TypeError("rao must be a TopMotionRAO")
-    if not isinstance(nodes, list):
-        raise TypeError("nodes must be a list of node indices")
-    indices = [_non_negative_int("node_index", n) for n in nodes]
-    if not indices or max(indices) >= model.n_nodes:
-        raise ValueError("expected node indices within the beam")
-    fd = solve_frequency_domain(
-        model, grid, rao=rao, wave_spectrum_m2_s=validate.non_negative_values("spectrum", spectrum),
-        current_x_m_s=current, drag_tol=_SCATTER_DRAG_TOL, mats=mats, compute_energy=False,
-        solve_inactive_final=False,
-    )
-    return (fd.drag_converged, fd.axial_stress_outer_plus_rao_pa_per_m[:, indices],
-            fd.axial_stress_outer_minus_rao_pa_per_m[:, indices])
+_SCATTER_WORKERS = 16
 
 
 def scatter_fatigue_damage(
@@ -2252,7 +2224,7 @@ def scatter_fatigue_damage(
     current_x_m_s: float = 0.0,
     gamma: float = 3.3,
     omegas_rad_s: np.ndarray | None = None,
-    linearise_per_hs_bin: bool = True,
+    linearise_per_hs_bin: bool = False,
     node_indices: Sequence[int] | None = None,
     mats: BeamMatrices | None = None,
     grid_rel_tol: float = DEFAULT_FATIGUE_GRID_REL_TOL,
@@ -2264,13 +2236,14 @@ def scatter_fatigue_damage(
     present, else all nodes). Unevaluated nodes are omitted from the returned
     mappings rather than written as zero.
 
-    Each grid and drag group starts from undisturbed wave velocities. With
-    more than 16 occupied cells and ``linearise_per_hs_bin=True``, adjacent
-    Hs rows up to 22% above the band's lowest Hs share drag based on their
-    probability-weighted spectrum. Otherwise each cell has its own drag.
-    Every cell always uses its own JONSWAP spectrum for damage. For more
-    than 16 occupied cells the main process can distribute independent
-    groups across up to three processes. Results are summed in input order.
+    Each occupied cell solves drag independently from undisturbed wave
+    velocities on each grid. Its probability weights only the resulting
+    damage. The legacy boolean ``linearise_per_hs_bin`` is accepted for
+    compatibility. Both values give independent solves in input order.
+
+    Supply a pipe beam, counted WaveScatterTable, optional TopMotionRAO and
+    optional BeamMatrices for that beam. S-N catalogue names must be valid
+    even when the caller supplies both numerical parameters.
 
     Test a wider band at both ends, retaining it when damage changes
     materially or an occupied peak lies outside. Keep motion-table breakpoints
@@ -2311,6 +2284,8 @@ def scatter_fatigue_damage(
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
 
     if node_indices is not None:
+        if validate.non_negative_values("node_indices", node_indices).ndim != 1:
+            raise ValueError("node_indices must be a vector of integers")
         nodes = sorted({_non_negative_int("node_index", n) for n in node_indices})
         if not nodes or any(n >= model.n_nodes for n in nodes):
             raise ValueError(f"node_indices must be in [0, {model.n_nodes - 1}]")
@@ -2337,30 +2312,6 @@ def scatter_fatigue_damage(
     if n_refine:
         omegas = np.union1d(omegas, knots[(knots >= omegas[0]) & (knots <= omegas[-1])])
 
-    # Group cells into Hs bands (merging adjacent upper Hs rows within 22 % relative Hs width)
-    # when linearising per Hs band; every (Hs, Tp) cell is still integrated with its own JONSWAP spectrum.
-    groups: list[list[tuple[float, float, float]]] = []
-    if linearise_per_hs_bin and len(cells) > 16:
-        by_hs: dict[float, list[tuple[float, float, float]]] = {}
-        for cell in cells:
-            by_hs.setdefault(cell[0], []).append(cell)
-        band: list[tuple[float, float, float]] = []
-        band_hs0: float | None = None
-        for hs_key in sorted(by_hs):
-            if band_hs0 is None:
-                band = list(by_hs[hs_key])
-                band_hs0 = hs_key
-            elif (hs_key - band_hs0) / max(band_hs0, 1e-12) <= 0.22:
-                band.extend(by_hs[hs_key])
-            else:
-                groups.append(band)
-                band = list(by_hs[hs_key])
-                band_hs0 = hs_key
-        if band:
-            groups.append(band)
-    else:
-        groups = [[cell] for cell in cells]
-
     scale_mpa = scf_val / 1.0e6
     two_pi = 2.0 * math.pi
 
@@ -2370,43 +2321,37 @@ def scatter_fatigue_damage(
         dmg_plus = {n: 0.0 for n in nodes}
         dmg_minus = {n: 0.0 for n in nodes}
         all_conv = True
-        spectra = []
-        for grp in groups:
-            p_grp = sum(c[2] for c in grp)
-            s_grp = np.zeros_like(grid)
-            cell_spectra: list[tuple[float, np.ndarray]] = []
-            for hs_c, tp_c, prob_c in grp:
-                s_cell = jonswap_spectrum(grid, hs_c, tp_c, gamma=gam)
-                cell_spectra.append((prob_c, s_cell))
-                s_grp += (prob_c / p_grp) * s_cell
-            spectra.append((s_grp, cell_spectra))
-        solve = partial(_scatter_group_response, model=model, mats=bm, grid=grid,
-                        rao=rao, current=u_curr, nodes=nodes)
-        # Ordered map preserves the serial accumulation order for each fibre.
-        ordered_map = map if pool is None else pool.map
-        responses = ordered_map(solve, (s for s, _ in spectra))
-        for (_, cell_spectra), (converged, plus, minus) in zip(spectra, responses, strict=True):
+        spectra = [jonswap_spectrum(grid, hs, tp, gamma=gam) for hs, tp, _ in cells]
+        loads = _wave_loads(model, bm, grid, rao)
+
+        def solve(spectrum: np.ndarray) -> tuple[bool, np.ndarray, np.ndarray]:
+            """Solve one nonnegative spectrum matching this grid, checked by the solver."""
+            fd = solve_frequency_domain(
+                model, grid, rao=rao, wave_spectrum_m2_s=spectrum, current_x_m_s=u_curr,
+                drag_tol=_SCATTER_DRAG_TOL, mats=bm, compute_energy=False, solve_inactive_final=False,
+                _precomputed=loads,
+            )
+            return (fd.drag_converged, fd.axial_stress_outer_plus_rao_pa_per_m[:, nodes],
+                    fd.axial_stress_outer_minus_rao_pa_per_m[:, nodes])
+
+        # Share immutable wave inputs and accumulate cell damage in table order.
+        responses = map(solve, spectra) if pool is None else pool.map(solve, spectra)
+        for (_, _, probability), spectrum, (converged, plus, minus) in zip(cells, spectra, responses, strict=True):
             all_conv = all_conv and converged
-            h_p_sq = {n: two_pi * (np.abs(plus[:, i]) * scale_mpa) ** 2 for i, n in enumerate(nodes)}
-            h_m_sq = {n: two_pi * (np.abs(minus[:, i]) * scale_mpa) ** 2 for i, n in enumerate(nodes)}
-            for prob_c, s_cell in cell_spectra:
-                if not np.any(s_cell > 0.0):
-                    continue
-                for n in nodes:
-                    mp = compute_spectral_moments(f_hz, h_p_sq[n] * s_cell)
-                    if mp.m0 > 0.0 and mp.m1 > 0.0 and mp.m2 > 0.0 and mp.m4 > 0.0:
-                        dmg_plus[n] += prob_c * dirlik_damage(mp, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
-                    mm = compute_spectral_moments(f_hz, h_m_sq[n] * s_cell)
-                    if mm.m0 > 0.0 and mm.m1 > 0.0 and mm.m2 > 0.0 and mm.m4 > 0.0:
-                        dmg_minus[n] += prob_c * dirlik_damage(mm, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
+            for i, n in enumerate(nodes):
+                for transfer, damage in ((plus, dmg_plus), (minus, dmg_minus)):
+                    stress_psd = two_pi * (np.abs(transfer[:, i]) * scale_mpa) ** 2 * spectrum
+                    moments = compute_spectral_moments(f_hz, stress_psd)
+                    if min(moments.m0, moments.m1, moments.m2, moments.m4) > 0.0:
+                        annual = dirlik_damage(moments, sn_slope=m_sn, sn_intercept=log_a).damage_per_year
+                        damage[n] += probability * annual
         return {n: max(dmg_plus[n], dmg_minus[n]) for n in nodes}, all_conv
 
-    workers = min(_SCATTER_WORKERS, os.cpu_count() or 1, len(groups))
-    parallel = (
-        workers > 1 and len(cells) > 16 and linearise_per_hs_bin
-        and multiprocessing.current_process().name == "MainProcess"
-    )
-    with (ProcessPoolExecutor(max_workers=workers) if parallel else nullcontext()) as pool:
+    workers = min(_SCATTER_WORKERS, os.cpu_count() or 1, len(cells))
+    parallel = workers > 1 and len(cells) > 16
+    if parallel:
+        _drag_kernel()  # Initialise once before the worker threads call the solver.
+    with (ThreadPoolExecutor(max_workers=workers) if parallel else nullcontext()) as pool:
         original_hi = omegas[-1]
         dmg_year, all_conv = _damage_on_grid(omegas)
         range_change = grid_change = math.nan
@@ -3174,7 +3119,10 @@ def run_dynamic_case(
     Use catalogue identifiers and positive factors, finite heading (degrees),
     positive storm duration, design life, DFF and SCF, gamma in [1,7], and
     optional nonnegative drag and added mass coefficients. Mesh counts are
-    integers >= 4 (SLWR >= 16). Fatigue uses the S-N inputs described by
+    integers >= 4. SLWR strength requires at least the default 240 elements,
+    checked against 480 in the operating case. Coarser meshes are for geometry
+    studies via build_model_from_adapter. Optional motion and scatter inputs
+    are TopMotionRAO and WaveScatterTable. Fatigue uses the S-N inputs described by
     scatter_fatigue_damage. Its switch is boolean.
     """
     if not isinstance(compute_fatigue, bool):
@@ -3208,6 +3156,8 @@ def run_dynamic_case(
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
     scf_val = validate.positive("scf", scf)
 
+    if riser_type == "slwr" and n_elements is not None:
+        n_elements = _positive_int("n_elements", n_elements, minimum=DEFAULT_ELEMENTS_BY_TYPE["slwr"])
     model, gap_reason = build_model_from_adapter(
         riser_type, ctx, n_elements=n_elements, cd_normal=cd_normal, ca_normal=ca_normal, scf=scf_val
     )

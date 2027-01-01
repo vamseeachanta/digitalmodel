@@ -61,6 +61,14 @@ The Gulf of Mexico selection is an assumed proxy. The catalogue pairs NDBC
 south of the region. A missing required regional current gives a gap. Only
 an explicit configuration rule selects the operating current.
 
+For SLWR strength, `run_dynamic_case` requires at least 240 elements.
+The lower-level builder still accepts 16 elements for geometry studies.
+Matching the span alone does not establish touchdown stress. In the operating
+case with heading-zero motion and an assumed design factor of 0.45, the
+allowable stress is 448 × 2/3 × 0.45 = 134.4 MPa. The 240- and 480-element
+meshes give 138.166 and 138.153 MPa at touchdown. Both fail. This mesh
+comparison applies to the worked case only.
+
 The extreme response grid includes the wave peak and the in-band motion
 table frequencies. The solver halves the spacing two to five times. It
 solves drag independently on each refined grid and compares the two most
@@ -78,18 +86,38 @@ and when halving the spacing. Both changes must be at most 1% of the new
 damage, using a floor of one millionth of the largest station damage. Each
 check gets up to five steps. The solver keeps in-band motion-table frequencies,
 adds points near natural frequencies in a retained high-frequency extension
-and requires at least two spacing halvings. The default lazy-wave mesh uses
-240 elements. If either check fails or drag fails to converge,
+and requires at least two spacing halvings. If either check fails or drag fails to converge,
 the wave fatigue field stays blank and its reason records the failure.
 
-With more than 16 occupied cells, the default groups adjacent wave-height
-rows up to 22% above the lowest height in each group. Cells in a group share
-drag computed from their probability-weighted spectrum. The task runner
-solves independent groups on up to three processes, then sums their damage
-in the original order. Each cell retains
-its own spectrum for damage. To check the effect of grouping, call
-`scatter_fatigue_damage` with `linearise_per_hs_bin=False` for separate
-drag solves. The grid tolerance does not bound this approximation.
+Every occupied height and period cell has its own drag and stress response.
+Cells share only the beam matrices and wave inputs for the grid. The solver
+weights each fibre’s annual damage by cell probability, sums in table order
+and takes the larger fibre total. Both boolean values of the legacy
+`linearise_per_hs_bin` argument use separate solves.
+
+For example, use the operating SCR with heading-zero `L02_OC4_semi_sub`
+motion, Hs edges 1.75 and 2.25 m, Tp edges from 6 to 14.5 s at 0.5 s
+intervals, and one count per cell. With unit SCF and DFF, touchdown damage
+is 0.176222 per year. Six years give 1.057330 before rounding the annual
+value. The overall status is `fail` even though VIV damage is unavailable.
+
+Station selection matters. For the operating SCR without vessel motion,
+`WaveScatterTable("one", [1.5, 2.5], [5, 7], [[1]])` gives touchdown damage
+of 0.00012047242 per year at 2,849 frequencies. Touchdown alone converges
+with a 0.08287% spacing change. With both default stations the spacing
+change reaches 1.8517% at hang-off, so the result is **unconverged**.
+The range change is 0.7108% in both runs. A separate uniform 2,001-point
+grid over 0.15 to 3.2 rad/s gives 0.00012045703 per year at touchdown.
+
+### Execution time
+
+Large tables run independent cells on up to 16 threads. Set
+`OPENBLAS_NUM_THREADS=1` for the timed runs, as in the test suite.
+With GCC, CFFI and setuptools available, the first stochastic solve builds
+a local C loop in a private temporary directory. It combines the banded
+solve and velocity integration. Small pivots or an unavailable accelerator
+select the pivoted SciPy solver. This can exceed the task time budget.
+The task runner checks the same time limits with either solver.
 
 ## 3. When to stop and ask
 
@@ -114,5 +142,5 @@ Stop when `VERDICT: ALL_DONE` (or `open=0` and `failed=0`) appears.
 
 ## Continual improvement
 
-Compare grouped and per-cell drag for new scatter tables before using the
-grouped calculation for design decisions.
+Check mesh doubling for other load cases and compare wave fatigue against
+independent time-domain calculations when qualified inputs are available.
