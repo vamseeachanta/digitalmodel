@@ -224,6 +224,8 @@ class FEMChain:
 
         for bc in boundary_conditions:
             nset = bc["node_set"]
+            if bc["dof_start"] > bc["dof_end"]:
+                raise ValueError("dof_start cannot exceed dof_end")
             for dof in range(bc["dof_start"], bc["dof_end"] + 1):
                 writer.add_boundary_condition(nset, dof, bc.get("value", 0.0))
 
@@ -234,7 +236,16 @@ class FEMChain:
             if ld["type"].lower() == "hydrostatic":
                 writer.add_hydrostatic_pressure(**{k: v for k, v in ld.items() if k != "type"})
                 continue
-            direction = ld.get("direction", (1, 0, 0))
+            direction = ld.get("direction")
+            if "dof" in ld:
+                dof = ld["dof"]
+                if (isinstance(dof, bool) or not isinstance(dof, numbers.Integral)
+                        or not 1 <= dof <= 3):
+                    raise ValueError("Concentrated force dof must be 1, 2 or 3")
+                axis = tuple(int(i == dof) for i in (1, 2, 3))
+                if direction is not None and tuple(direction) != axis:
+                    raise ValueError("Load direction conflicts with dof")
+                direction = axis
             writer.add_load(
                 ld["node_set"], ld["type"], ld["magnitude"], direction,
             )
@@ -329,7 +340,8 @@ class FEMChain:
         """Find max σ_xx near the hole, excluding boundary/load regions."""
         if self._nodes is None or self._hole_radius is None or not parser._stresses:
             return None
-        max_sxx = 0.0
+        max_sxx = None
+        loaded = set(self._node_sets.get("LOAD", ()))
         hole_r = self._hole_radius
         search_r = hole_r * 3.0
         for node_id, stress in parser._stresses.items():
@@ -339,8 +351,9 @@ class FEMChain:
                 continue
             x, y, z = self._nodes[idx]
             dist = (x * x + y * y) ** 0.5
-            if dist < search_r:
-                max_sxx = max(max_sxx, abs(stress["sxx"]))
+            if idx not in loaded and dist < search_r:
+                value = abs(stress["sxx"])
+                max_sxx = value if max_sxx is None else max(max_sxx, value)
         return max_sxx
 
     # ------------------------------------------------------------------
@@ -453,7 +466,7 @@ class FEMChain:
             }
         if not elements or not any(len(e["connectivity"]) for e in elements.values()):
             raise ValueError("Gmsh mesh must contain volume elements")
-        self._nodes, self._elements = nodes, elements
+        self.set_mesh(nodes, elements)
 
     def _identify_plate_sets(self, gmsh_module, hw, hh, thickness, hole_r):
         """Identify node sets for boundary conditions on the plate model."""
