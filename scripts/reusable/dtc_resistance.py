@@ -64,7 +64,7 @@ def archived_history():
     with (
         gzip.open(ARCHIVE / "forces.csv.gz", "rt") as src,
         tempfile.NamedTemporaryFile(
-            mode="w", dir=os.environ["TMPDIR"], suffix=".dat"
+            mode="w", encoding="utf-8", dir=os.environ["TMPDIR"], suffix=".dat"
         ) as out,
     ):
         out.write("# " + src.read().replace(",", " "))
