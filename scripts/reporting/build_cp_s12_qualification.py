@@ -5,6 +5,8 @@
 Run with ``python scripts/reporting/build_cp_s12_qualification.py``. Successful
 execution means that a checklist was produced, not that a design passed.
 All checks remain NOT_EVALUATED; this tool cannot select engineering treatments.
+``select_bracelet_depletion_rule`` maps declared bracelet evidence to clause
+6.7.6 or 6.7.7 and a Table 6.9.1 row label; it computes no area or mass.
 It imports no CP engine and does not register a case or admit an edition.
 
 Source: DNV RP B401, Cathodic Protection Design (1993), clauses 6.3.16-6.3.17
@@ -85,7 +87,8 @@ CHECKS = (
         "references": ("resistance", "depletion", "utilisation"),
         "reason": (
             "Bracelet subtype, mounting and depleted geometry are unset; "
-            "clause 6.7.6 versus 6.7.7 has not been decided."
+            "the clause 6.7.6/6.7.7 rule in select_bracelet_depletion_rule "
+            "has no declared S12 evidence to apply to."
         ),
         "required_evidence": [
             "Subtype and mounting, including coating, exposed ends and gap treatment.",
@@ -99,6 +102,67 @@ CHECKS = (
         ),
     },
 )
+
+
+BRACELET_FLAGS = (
+    "pipeline_application",
+    "ends_flush_with_concrete_weight_coating",
+    "gaps_filled_with_mastic",
+)
+# Table 6.9.1 row labels (printed p. 25); the factors themselves are not copied.
+BRACELET_UTILISATION_ROWS = {
+    "half_shell": "Bracelet, half-shell type",
+    "segmented": "Bracelet, segmented type",
+}
+# Table 6.7.1 row (printed p. 22) whose formula clause 6.7.7 names.
+BRACELET_RESISTANCE_ROW = "Short flush-mounted, bracelet and other flush-mounted shapes"
+
+
+def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the 1993 depletion clause and table rows for declared bracelet evidence.
+
+    Accepted input: a mapping with exactly ``subtype`` (``"half_shell"`` or
+    ``"segmented"``) and the three Python ``bool`` flags in ``BRACELET_FLAGS``.
+    Any other type, including NumPy booleans, integers, NaN and None, is refused.
+
+    Clause 6.7.6 applies only to a pipeline half-shell bracelet whose ends are
+    flush with concrete weight coating and whose gaps are mastic-filled. Table
+    6.7.1 puts bracelets in the row whose formula clause 6.7.7 names, so every
+    other bracelet uses clause 6.7.7. The result is a source rule only: the
+    evidence itself, final geometry and utilisation values are not qualified.
+    """
+    if not isinstance(evidence, Mapping):
+        raise ValueError("Bracelet evidence must be a mapping")
+    expected = {"subtype", *BRACELET_FLAGS}
+    if set(evidence) != expected:
+        raise ValueError(f"Bracelet evidence fields must be exactly {sorted(expected)}")
+    subtype = evidence["subtype"]
+    if type(subtype) is not str or subtype not in BRACELET_UTILISATION_ROWS:
+        raise ValueError(
+            f"Bracelet subtype must be one of {sorted(BRACELET_UTILISATION_ROWS)}"
+        )
+    for field in BRACELET_FLAGS:
+        if type(evidence[field]) is not bool:
+            raise ValueError(f"Bracelet evidence {field} must be a Python bool")
+    pipeline_basis = subtype == "half_shell" and all(
+        evidence[field] for field in BRACELET_FLAGS
+    )
+    return {
+        "status": "SOURCE_RULE_ONLY",
+        "depletion_clause": "6.7.6" if pipeline_basis else "6.7.7",
+        "final_area_basis": (
+            "final exposed area from initial dimensions, net mass and utilisation"
+            if pipeline_basis
+            else "final exposed area equal to initial area facing the protected surface"
+        ),
+        "resistance_row": BRACELET_RESISTANCE_ROW,
+        "utilisation_row": BRACELET_UTILISATION_ROWS[subtype],
+        "numerical_results": None,
+        "citations": {
+            key: deepcopy(CITATION_METADATA[key])
+            for key in ("resistance", "depletion", "utilisation")
+        },
+    }
 
 
 def build_report(spec: Mapping[str, Any]) -> dict[str, Any]:
