@@ -543,3 +543,77 @@ def test_frame_sections_in_both_decks(tmp_path):
             p = pbar[int(cards[0][2])]
             assert [float(v) for v in p[3:7]] == pytest.approx(
                 [h * t, t * h**3 / 12, h * t**3 / 12, flat_bar_torsion_constant(h, t)], rel=1e-7)
+
+
+# --- plate-stiffener offset of the longitudinals (#9477 slice 2) ---
+
+OFFSET = BoxBargeShellInput(**{**SIDE_STIFFENED.__dict__, "offset_longitudinals": True})
+
+
+def _offset1(bar) -> float:
+    """Reference line (plate midline) from the bar axis, in web heights, along the 1-direction.
+
+    CalculiX 2.22 manual, 7.3 *BEAM SECTION: OFFSET 0.5 puts the reference line
+    on the positive surface of the beam. The web starts at the plate face, half
+    the plate thickness from the midline, and points away from the plate.
+    """
+    if isinstance(bar, SideFlatBarLongitudinal):
+        t_plate, sign = BARGE.side_thickness_m, 1.0 if bar.side == "STARBOARD" else -1.0
+    else:
+        t_plate = BARGE.deck_thickness_m if bar.plate == "DECK" else BARGE.bottom_thickness_m
+        sign = 1.0 if bar.plate == "DECK" else -1.0
+    return sign * (0.5 + t_plate / (2 * bar.height_m))
+
+
+def test_offset_longitudinals_sit_below_the_deck_and_above_the_bottom_in_the_section():
+    model = build_box_barge_shell_model(OFFSET, 16, 8, 4)
+    b, d = BARGE.breadth_m, BARGE.depth_m
+    hand = section_properties(
+        [
+            SectionElement.horizontal("deck", b, BARGE.deck_thickness_m, d),
+            SectionElement.horizontal("bottom", b, BARGE.bottom_thickness_m, 0.0),
+            SectionElement.vertical("sides", d, 2 * BARGE.side_thickness_m, d / 2),
+            # deck bar centroid: 3 - 0.006 - 0.100 = 2.894 m; bottom: 0.007 + 0.125 = 0.132 m
+            SectionElement.vertical("deck longs", 0.200, 2 * 0.012, 2.894),
+            SectionElement.vertical("bottom long", 0.250, 0.014, 0.132),
+            # a side bar moves across, not up: its height stays z
+            SectionElement.horizontal("side longs", 2 * 0.150, 0.010, 1.5),
+        ],
+        depth_m=d,
+    )
+    for key in ("area_m2", "neutral_axis_m", "inertia_m4", "sm_deck_m3", "sm_keel_m3"):
+        assert model.section[key] == pytest.approx(hand[key], rel=1e-12), key
+    concentric = build_box_barge_shell_model(SIDE_STIFFENED, 16, 8, 4).section
+    assert model.section["area_m2"] == pytest.approx(concentric["area_m2"], rel=1e-12)
+    assert model.section["inertia_m4"] < concentric["inertia_m4"]
+
+
+def test_offset_longitudinals_write_offset1_in_web_heights(tmp_path):
+    model = build_box_barge_shell_model(OFFSET, 8, 4, 2)
+    lines = write_box_barge_inp(model, tmp_path / "o.inp").read_text().splitlines()
+    hand = {1: 0.53, 2: 0.53, 3: -0.528, 4: -0.5 - 0.011 / 0.3, 5: 0.5 + 0.011 / 0.3}
+    for k, bar in enumerate(OFFSET.longitudinals, start=1):
+        assert _offset1(bar) == pytest.approx(hand[k], rel=1e-12)
+        head = [line for line in lines if line.startswith(f"*BEAM SECTION, ELSET=LONG{k},")]
+        assert len(head) == 1
+        assert head[0].startswith(f"*BEAM SECTION, ELSET=LONG{k}, MATERIAL=STEEL, SECTION=RECT, OFFSET1=")
+        assert float(head[0].rsplit("OFFSET1=", 1)[1]) == pytest.approx(hand[k], rel=1e-12)
+    assert model.beam_offsets == {f"LONG{k}": pytest.approx(v) for k, v in hand.items()}
+
+
+def test_concentric_longitudinals_write_no_offset(tmp_path):
+    model = build_box_barge_shell_model(SIDE_STIFFENED, 8, 4, 2)
+    assert model.beam_offsets == {}
+    assert "OFFSET" not in write_box_barge_inp(model, tmp_path / "c.inp").read_text()
+
+
+def test_mystran_deck_refuses_offset_longitudinals(tmp_path):
+    model = build_box_barge_shell_model(OFFSET, 8, 4, 2)
+    with pytest.raises(ValueError, match="offset"):
+        write_box_barge_bdf(model, tmp_path / "o.bdf")
+    assert not (tmp_path / "o.bdf").exists()
+
+
+def test_offset_longitudinals_with_concentric_frames_are_refused():
+    with pytest.raises(ValueError, match="frame"):
+        BoxBargeShellInput(**{**FRAMED.__dict__, "offset_longitudinals": True})
