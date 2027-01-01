@@ -9,10 +9,34 @@ Everything already posted in the thread is listed at the bottom under
 
 ---
 
-## Already answered without any new data
+## Data gap matrix
 
-These follow from stroke, depth, speed and the card alone, and none of them
-move if the items below change:
+Each gap matches the numbered request below. In a private working copy,
+enter each confirmed value and mark `[x]` in the same row. A blank means
+unknown. Keep well records and raw files private. Use the
+[roadmap](#analysis-roadmap) to decide what can be reported.
+
+| Gap | Evidence needed | Have | Value | What it establishes |
+|---|---|---|---|---|
+| G1 | Rod tally or last workover ticket (reopened) | [ ] | | Check the weight of the installed string against the measured loads. |
+| G2 | Load-cell make, model, last calibration and zeroing conditions | [ ] | | Distinguish a zero offset from a scale error. |
+| G3 | Hours pumped on the production day | [ ] | | Separate downtime from a shortfall during pumping. |
+| G4 | Tubing inside diameter and anchor status | [ ] | | Account for tubing movement and annular clearance. |
+| G5 | Fluid level with depth reference | [ ] | | Set net lift and check the peak load against the static load. |
+| G6 | Oil gravity and formation volume factor | [ ] | | Compare production and displacement at the same fluid conditions. |
+| G7 | Fluid viscosity or bottomhole temperature | [ ] | | Estimate damping along the rod string. |
+| G8 | Pumping unit designation | [ ] | | Identify the gearbox rating. |
+| G9 | Unit geometry, counterbalance moment and structural imbalance | [ ] | | Calculate net crank torque. |
+| G10 | Motor nameplate | [ ] | | Check power demand against the drive rating. |
+| G11 | Raw load and position samples with timestamps | [ ] | | Measure peak spacing directly. |
+| G12 | Controller downhole card for the same stroke | [ ] | | Cross-check the calculated pump card. |
+| G13 | Consecutive strokes and a repeat card on another date | [ ] | | Separate variation between strokes from change over time. |
+
+## What the current card shows
+
+The table uses the reported string and the recorded load scale. Recheck
+string properties against G1 and absolute loads against G1 and G2 before
+using them for a diagnosis.
 
 | Result | Value |
 |---|---|
@@ -73,13 +97,10 @@ is confirmed:
 
 ### 2. Load-cell make, model, and last calibration date
 
-If the cell carries a zero or scale offset, the whole card shifts and the
-correction is arithmetic. Worth checking whether it was zeroed with the rods
-hanging rather than unloaded.
-
-Until this is settled, every absolute load number from this card is suspect.
-Load *differences* — and therefore the undulation analysis above — remain
-sound, because a fixed offset cancels out of a difference.
+Check whether the cell was zeroed with the rods hanging or unloaded. A
+constant zero offset cancels in load differences. A scale error changes
+those differences too, so check the calibration before relying on card
+area or power. The timing of the peaks is independent of either correction.
 
 ### 3. Runtime — hours per day the unit actually pumped
 
@@ -193,17 +214,21 @@ From the thread, no need to resend:
 
 ---
 
-## What we'd return
+## Analysis roadmap
 
-With Tier 1 alone: a defensible statement on whether the card is
-self-consistent, and an honest production check.
+Each stage builds on the previous one. Request G11 early if available so
+the timing check can use measured timestamps.
 
-With Tier 1 + 2: the calculated downhole pump card, pump fillage, and a
-diagnosis separating pump-off, gas interference and mechanical wear — the
-question the thread actually ended on.
+| Stage | Additional gaps to resolve | Deliverable |
+|---|---|---|
+| A | G1–G3 | Check card consistency, reconcile the load datum and compare production with hours pumped. |
+| B | G4–G7 | Calculate the downhole card and fillage. Compare the geometric evidence for pump-off, gas interference and wear. |
+| C | G8–G10 | Compare torque with the gearbox rating and check counterbalance, power demand, rod loading and buckling. |
+| D | G11–G13 | Compare the calculated card with the controller card, measure variation across strokes and look for trends across dates. |
 
-With Tier 3: gearbox torque loading against the unit's rating, counterbalance
-condition, and power consumption.
+Stage A remains open until the tally and calibration reconcile the loads
+and runtime is known. At stage B, report possible causes as hypotheses.
+Withhold classifier confidence until validation against labelled field cards.
 
 ---
 

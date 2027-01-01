@@ -1,0 +1,1 @@
+- The dynacard data request now tracks outstanding evidence and maps each gap to the analysis it supports (#1860).
