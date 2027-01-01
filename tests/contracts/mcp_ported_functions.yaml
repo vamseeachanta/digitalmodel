@@ -766,3 +766,11 @@ functions:
     output: thrust_n
     expected: 245000.00000000003
     source: 'website parity, wind_assist_thrust_and_heel "two rotors in a 10 m/s beam apparent wind (the tool example)" (aceengineer-website#968, tests/parity/mcp-parity/wind_assist_thrust_and_heel.json first case, digitalmodel b5d22a69); the pinned value is best_thrust.thrust_n, the reference call returns the best_thrust row; two rotors of 250 m2, CL 2, 8 and 7 and CD 0.5, 2 and 6 at spin ratios 1, 2 and 3 (made-up table); by hand, q A = 0.5 x 1.225 x 10^2 x 500 = 30625 N and in a beam wind thrust = L, so spin ratio 2 gives 8 x 30625 = 245000 N; the call also checks the worst heel at spin ratio 3, 6 x 30625 x 15 = 2756250 N m (synthetic case, no rig data; aceengineer-website#901)'
+
+  - path: digitalmodel.naval_architecture.damaged_ship_roll.damaged_ship_roll
+    tool: damaged_ship_roll_screen
+    tool_file: mcp-server/tools/damaged-ship-roll-screen.js
+    parameters: [displacement_t, damping, wave_height_m, wave_period_s, heading_deg, speed_m_s, floodwater, effective_inertia_kg_m2, effective_radius_m, damaged_gm_m, gz_curve, lost_buoyancy, linear_limit_deg, limit_angle_deg]
+    output: roll_amplitude_deg
+    expected: 1.2007545623326994
+    source: 'website parity, damaged_ship_roll_screen "made-up damaged barge, 12,000 t, beam swell 1 m at 16 s, 12 deg limit (the tool example)" (aceengineer-website#963, tests/parity/mcp-parity/damaged_ship_roll_screen.json fifth case, digitalmodel c3931e8b); the pinned value is the engine''s GM-only bound (largest roll over 0.9-1.1 x GM times the harmonic factor 1.260437), not a hand value; by hand, the natural period is 2 pi x 9.5 / sqrt(9.81 x 3.2) = 10.6535 s, checked by test_damaged_roll_example_natural_period_agrees_with_the_closed_form; floodwater 20 m x 10 m x 2 m, permeability 0.95, 1025 kg/m3, slosh damping 0.1; damping ratio 0.1, linear limit 8 deg, limit angle 12 deg (synthetic case, no vessel data; digitalmodel#9478)'
