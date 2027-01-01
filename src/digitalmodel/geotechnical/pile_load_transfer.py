@@ -1,6 +1,6 @@
-# ABOUTME: Pile axial load-transfer curves, t-z (shaft) and Q-z (tip), API RP 2GEO Sec. 8.4 (#7316).
+# ABOUTME: Pile axial load-transfer curves, t-z (shaft) and Q-z (tip) (#7316).
 # ABOUTME: Builds the curves for one solver-neutral case spec from pile_axial_cases.
-"""Axial load-transfer curves for driven piles, API RP 2GEO (2011) Sec. 8.4.
+"""Axial load-transfer curves for driven piles.
 
 The clay t-z and the Q-z ordinates are those of API RP 2GEO (2011) Sec. 8.4;
 the same numbers are in API RP 2A-WSD 21st edition, Sec. 6.7.2 and Figure
@@ -188,18 +188,20 @@ def case_load_transfer(
     ``residual_ratio`` is required (0.70 to 0.90).
 
     Accepted inputs: ``case`` a compression spec from
-    :func:`pile_axial_cases.expand_cases` with an API RP 2GEO profile
-    (uniform or layered sand or clay) and a tip basis of
+    :func:`pile_axial_cases.expand_cases` with uniform or layered sand or
+    clay and a tip basis of
     ``wall_thickness_ratio`` or ``tip_condition`` "closed" or "plugged".
     Refused with ValueError: CPT profiles, tension cases and
     ``tip_condition="open_lower_bound"``. ``residual_ratio`` None or a finite
     real scalar in [0.70, 0.90] (:func:`digitalmodel.common.validate.in_range`);
     booleans, NaN, text, complex and time values are refused whatever the soil.
+    ``catalogue_directory`` must be a string or Path naming an existing directory.
     """
+    if not isinstance(case, dict):
+        raise ValueError("case must be a compression case from expand_cases")
     if case["soil"]["type"] == "cpt":
-        raise ValueError("load-transfer curves for a CPT case (Unified CPT-based method) are "
-                         "not established here; the API RP 2GEO t-z and Q-z curves are built "
-                         "for sand and clay profiles only")
+        raise ValueError("load-transfer curves are not established here for CPT cases "
+                         "(Unified CPT-based method)")
     if case["load_case"]["type"] == "static_axial_tension":
         raise ValueError("a tension case has no end bearing, so no Q-z curve, and tension "
                          "t-z curves are not built here; give a compression case")
@@ -207,6 +209,9 @@ def case_load_transfer(
         raise ValueError("tip_condition 'open_lower_bound' gives a lower bound of the "
                          "capacity, not an end bearing, so it has no Q-z curve; give "
                          "wall_thickness_ratio, or tip_condition 'closed' or 'plugged'")
+    if (not isinstance(catalogue_directory, (str, Path)) or not catalogue_directory
+            or not Path(catalogue_directory).is_dir()):
+        raise ValueError("catalogue_directory must name an existing directory")
     if residual_ratio is not None:
         residual_ratio = validate.in_range("residual_ratio", residual_ratio,
                                            *TZ_CLAY_RESIDUAL_RANGE)

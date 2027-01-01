@@ -253,8 +253,9 @@ def test_cpt_case_is_refused_with_a_clear_message():
     (case,) = expand_cases(water_depths_m=[100], diameters_m=[1.5], penetrations_m=[20],
                            soil_profiles=[CPT], tip_condition="closed")
     assert evaluate_case(case)["total_capacity_kn"] == pytest.approx(25798.513, abs=0.05)
-    with pytest.raises(ValueError, match="CPT"):
+    with pytest.raises(ValueError, match="CPT") as exc:
         case_load_transfer(case)
+    assert "RP 2GEO" not in str(exc.value)
 
 
 def test_tension_case_is_refused_with_a_clear_message():
@@ -267,6 +268,16 @@ def test_tension_case_is_refused_with_a_clear_message():
 BAD_SCALARS = [True, np.bool_(True), math.nan, None, "0.8", "abc", 0.8 + 0j,
                np.timedelta64(1), datetime.timedelta(1), datetime.datetime(2026, 1, 1),
                np.ma.masked, math.inf]
+
+
+@pytest.mark.parametrize("bad", BAD_SCALARS)
+def test_case_load_transfer_refuses_invalid_case_and_catalogue(bad):
+    (case,) = expand_cases(water_depths_m=[100], diameters_m=[1.5], penetrations_m=[20],
+                           soil_profiles=[CLAY], tip_condition="closed")
+    with pytest.raises(ValueError, match="catalogue_directory"):
+        case_load_transfer(case, 0.8, catalogue_directory=bad)
+    with pytest.raises(ValueError, match="case"):
+        case_load_transfer(bad, 0.8)
 
 
 @pytest.mark.parametrize("bad", BAD_SCALARS)
