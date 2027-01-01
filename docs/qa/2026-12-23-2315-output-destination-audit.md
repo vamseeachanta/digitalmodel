@@ -14,7 +14,8 @@ had listed the last three as distinct by name or as covered by the pipelay
 fix. All five predate #5924. The note generator's first fix (round 4) still
 let a Windows name ending in a period or space, such as `screening.json.`,
 reach the summary; round 5 closes that (see the follow-up). A seventh,
-`report_pack/workflow.py`, is fixed in the second follow-up. Seven is a lower bound: several rows below were
+`report_pack/workflow.py`, is fixed in the second follow-up, and an eighth,
+`wind/spread_report.py`, in the third. Eight is a lower bound: several rows below were
 checked for name collisions only, not for a destination hard-linked to an input
 (see "Not covered").
 
@@ -57,7 +58,7 @@ were read but not changed (licensed solvers).
 | `scripts/pipelay/generate_evidence_note.py` | `--output` note beside the YAML template it reads and the bundle under a fresh `--work-dir` (summary, input copy, manifest, `.tampered` copy) | **Defect, fixed in the follow-up.** The fresh work directory protects the bundle from earlier files, but the note is written last, after verification, to an unchecked `--output`. A note hard-linked to the template replaced the 1,443-byte YAML; a note named as the summary replaced the summary it had just verified. `main` now compares `--output` with the template and all four bundle paths, by name and identity, before the work directory is created, and again by identity after the bundle exists and before the note is written. Names are compared without the trailing periods and spaces that Windows trims, so `issued/screening.json.` no longer passes as a distinct name and then opens the summary on Windows. |
 | `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** Both output names are fixed and differ from the three inputs (2 YAML files and 1 Markdown file), but a destination hard-linked to an input was not refused: the write replaced the input, whose recorded digest then no longer matched it. Both destinations are now compared with each other and with all three inputs, by name and identity, before anything is read or written. |
 | `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
-| `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
+| `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | **Defect in `spread_report`, fixed in the third follow-up.** The derived names are distinct from each other, but `--lookup-page` could be the spread page, an alias of it, or one of the run CSV files or figures under the spread page's `figures/` folder, and `--spread-page` could be the lookup CSV; the later write replaced the page. A page with a missing block also failed only after the other page was rewritten. `benchmark_report` writes its outputs one folder below the page, so only a hard or symbolic link to the page can collide. Both `write` functions now pass every destination to `validate_output_paths` before any write or folder creation, and `spread_report` renders both pages before writing either (`tests/wind/test_wind_report_destinations_2315.py`). |
 | `scripts/hull_library/diagnose_form_brep.py` | `.step` and `.log` from internal `{name}.json` | Distinct by construction. |
 | `scripts/maintenance/archive_candidates.py` | `.holds.json` detail | The reference fix already validates the destinations. |
 
@@ -181,8 +182,9 @@ refuse existing destinations, or create files exclusively, are safe from that
 case, and `scripts/hull_library/diagnose_form_brep.py` reads no input file
 (synthetic profiles; the batch folder must be new). The following replace
 existing destinations without comparing them with their inputs by identity, and
-were not tested for it: `wind/spread_report.py`,
-`wind/benchmark_report.py`, and the three `validate_output_paths` users
+were not tested for it: the three `validate_output_paths` users
 (`subsea/catenary_riser/report.py`, `reporting/engine.py`,
 `visualization/reporting/exporters.py`), which compare outputs with each other
-only. Any of them may share the defect, so the count of seven is a lower bound.
+only. Any of them may share the defect, so the count of eight is a lower bound. The wind
+generators read the source register shipped with the package; it is not
+compared with their destinations.
