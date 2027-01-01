@@ -8,6 +8,7 @@ Only public package functions run on synthetic inputs and a synthetic
 ``project`` criteria set; no bundled standard value is used as a result.
 """
 import html
+import json
 from pathlib import Path
 import sys
 
@@ -23,7 +24,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="98ebac7789afba004180fab2582651f414853ae2",
+    reviewed_revision="0eb09a54e4bf1487f5ed4da506405fb387fe5e71",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -203,7 +204,7 @@ def sections(data):
     ])
     return [
         f"<p>The public screens of <code>technical_safety</code> reproduce independent hand values for every number in this report: ship-impact kinetic energy {ship['energy_MJ']:.3f} MJ [H1], move-off time {move['time_to_reach_s']:.3f} s [H2], fire-type selection [H3], blowdown need [H4], a lumped wall heat-up to rupture at {rup['time_to_rupture_s']:.3f} s [H5], DNV-RP-C204 (2010) Eq. (3.6) denting [H6] and fender energy [H7]. The code review found two defects in <code>fender_response</code>, both fixed here (section 8): F1, a 7 % deflection error on a near-flat force segment from cancellation in the quadratic root; F2, a raw <code>math domain error</code> when the energy equals the capacity of a segment that falls to zero force. Every criterion in this report is synthetic; standard values and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens accidental loads for offshore installations: vessel kinetic energy, emergency move-off kinematics, credible fire types with cited fluxes, blowdown need and the time to rupture of a heated wall, and the energy absorbed by tubular denting or a fender. Screens using <code>EditionCriteria.require()</code> need an explicit test opt-in for superseded criteria. Standalone heat flux inputs carry no edition check, even when taken directly from a criteria set. The worked page in <code>docs/domains/fire_safety/technical-safety-screens.html</code> is not repeated here.</p>{inventory}",
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. <code>impact_absorption.py</code> changed since that review. The manifest records both the reviewed and current source digests. The package screens accidental loads for offshore installations: vessel kinetic energy, emergency move-off kinematics, credible fire types with cited fluxes, blowdown need and the time to rupture of a heated wall, and the energy absorbed by tubular denting or a fender. Screens using <code>EditionCriteria.require()</code> need an explicit test opt-in for superseded criteria. Standalone heat flux inputs carry no edition check, even when taken directly from a criteria set. The worked page in <code>docs/domains/fire_safety/technical-safety-screens.html</code> is not repeated here.</p>{inventory}",
         "<p>All inputs and criteria are synthetic and chosen so every result is a short closed form. The criteria set has status <code>project</code> and the citation “Synthetic report basis, R0”; the bundled NORSOK S-DP-001 Rev. 2 (1996) set is not used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Vessel", "5000 t, 2.0 m/s, C_a = 0.1", "Synthetic"),
@@ -254,6 +255,19 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the reviewed main baseline separate from the current source digests.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/impact_absorption.py"] = (
+        "5e561e7cf00b55f8b7b6d0dec5723b70d3424f80fff0d220af5de0668ac2adc7"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

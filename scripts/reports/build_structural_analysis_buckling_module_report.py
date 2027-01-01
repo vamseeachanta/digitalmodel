@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import json
 from numbers import Integral
 from pathlib import Path
 import sys
@@ -30,7 +31,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="a917b54057e143161c920db3f0c8f0fe344320a7",
+    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -166,7 +167,7 @@ def sections(data):
     ])
     return [
         f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Section 8 covers F3 (transverse plate stress, {kit_issue(6739)}) and F4 (combined loading, {kit_issue(6740)}). Revision D adds the optional Annex B interaction for members with χ_LT = 1. The worked example uses the default screen. Clause conformance is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
+        f"<p>Reviewed baseline <code>{SPEC.reviewed_revision}</code>. <code>buckling.py</code> and <code>grillage_buckling.py</code> changed since that review. The manifest records both the reviewed and current source digests. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
         "<p>Keyword-only arguments for <code>check_combined_loading</code> are "
         "<code>buckling_curve_y</code>, <code>buckling_curve_z</code>, <code>interaction</code>, "
         "<code>section</code>, <code>C_my</code>, <code>C_mz</code> and <code>gamma_m0</code>.</p>",
@@ -250,6 +251,22 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+
+    # Keep the reviewed main baseline separate from the current source digests.
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reviewed = {p: manifest["sources"][p] for p in SPEC.sources}
+    reviewed[f"{PACKAGE}/buckling.py"] = (
+        "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af"
+    )
+    reviewed[f"{PACKAGE}/grillage_buckling.py"] = (
+        "62280c3226cd8641aaf1ed61d5111d7594908b9db282b65680e5ac1386c0fbb1"
+    )
+    manifest["reviewed_sources"] = reviewed
+    manifest["changed_since_review"] = sorted(
+        p for p in reviewed if reviewed[p] != manifest["sources"][p]
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

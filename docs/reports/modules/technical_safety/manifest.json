@@ -2,15 +2,28 @@
   "artifacts": {
     "README.md": "0a897f6ee52627e4fc97af19bfb8b3157d7eb27937767926f6eecb544432f96c",
     "changes.json": "63b4dd0588228d4f0b7e6b3073353b31f14ee52b7a669a9f0483815afc257291",
-    "index.html": "aa4191e9000fdfb55090179dd2ef98492683c8c3e18352aa0c1488f37d8530ea",
+    "index.html": "3213b8b1af0c9e6e7c3da3148ae95dc7796e0485a83e2efbb81d52bca6f1d32b",
     "results.json": "064b3bc9fa1104331bc2cc03c14d1b69eace605f81c48b16a466dac7cdab2cfb"
   },
+  "changed_since_review": [
+    "src/digitalmodel/technical_safety/impact_absorption.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_technical_safety_module_report.py",
-  "generator_sha256": "043c32f9578651a0a199fdcc6279cafe564024736ba2dc827c17b2ccfdab2d19",
+  "generator_sha256": "956a82159e86de68562a111e72a6fa67dbaaef332e918f32a846d9f55e3debb7",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "98ebac7789afba004180fab2582651f414853ae2",
+  "reviewed_source_revision": "0eb09a54e4bf1487f5ed4da506405fb387fe5e71",
+  "reviewed_sources": {
+    "src/digitalmodel/technical_safety/__init__.py": "74eb07ede2209d144d356f7bdf78cc27c8c504a946c039116181556b816d67d6",
+    "src/digitalmodel/technical_safety/accidental_loads.py": "34ec2defea6975cea3f4ea934f76feee095a391da5f5b35b9b3ec54185835aee",
+    "src/digitalmodel/technical_safety/blowdown_screen.py": "b3c3fee791efc17ee5dec0e0e5b6cd48402d2c9394dbb8936b002bb4770e5c4a",
+    "src/digitalmodel/technical_safety/criteria.py": "e8634d13f8315ba5c618b90be7fc0f105d98d6ee1f4411702312246ea50089c0",
+    "src/digitalmodel/technical_safety/data/technical_safety_criteria.yml": "7568744287ca5a28d99297b28122aa482042ae86cb1fa4a6c933345339d1eadd",
+    "src/digitalmodel/technical_safety/fire_heat_load.py": "b424b74049bb94c162a8910c9935376985959410dad84f35ee3a1b417f7159da",
+    "src/digitalmodel/technical_safety/impact_absorption.py": "5e561e7cf00b55f8b7b6d0dec5723b70d3424f80fff0d220af5de0668ac2adc7",
+    "src/digitalmodel/technical_safety/move_off.py": "3e9418d396f59c3c0a948d431d96f9f164e3abe447e2cc1f23151e9b74629e93"
+  },
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -23,6 +36,6 @@
     "src/digitalmodel/technical_safety/fire_heat_load.py": "b424b74049bb94c162a8910c9935376985959410dad84f35ee3a1b417f7159da",
     "src/digitalmodel/technical_safety/impact_absorption.py": "fac3e1176648421ff3f89985f9b575e1517d118dff38d03b23d82069d28a3543",
     "src/digitalmodel/technical_safety/move_off.py": "3e9418d396f59c3c0a948d431d96f9f164e3abe447e2cc1f23151e9b74629e93",
-    "tests/reporting/test_technical_safety_module_report.py": "016db8ec2ab8c1cab8da18b826d02f7d7e766df8eab3cb0ef5507aaaa709d35f"
+    "tests/reporting/test_technical_safety_module_report.py": "6d8729dd3c50f3901eef535db08f7c2d81007b6a7758d22af583df985df4dca0"
   }
 }
