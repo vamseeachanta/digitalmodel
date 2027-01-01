@@ -79,10 +79,12 @@ def test_bad_args_launch_nothing(args):
 
 
 def test_args_first_last_and_empty_list_kept_in_order():
+    # The runner launches str(Path), which uses the host separator ("\\" on Windows).
+    exe = str(Path("/valid/BEMRosetta_cl"))
     launch = _call(args=["-i", "", "out.yml"])
-    assert launch.call_args.args[0] == ["/valid/BEMRosetta_cl", "-i", "", "out.yml"]
+    assert launch.call_args.args[0] == [exe, "-i", "", "out.yml"]
     launch = _call(args=[])
-    assert launch.call_args.args[0] == ["/valid/BEMRosetta_cl"]
+    assert launch.call_args.args[0] == [exe]
 
 
 BAD_CWD = [True, np.bool_(False), 0, 1.5, math.nan, "", "a\0b", b"dir",
