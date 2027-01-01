@@ -357,3 +357,18 @@ class TestCrossFormatConsistency:
             assert max_diff < AMPLITUDE_REL_TOL, (
                 f"Pipeline vs native heave amplitude differ by {max_diff*100:.4f}%"
             )
+
+
+@pytest.mark.parametrize("unit", ["t", "kg"])
+def test_bridge_declared_units(unit):
+    import numpy as np
+    from digitalmodel.hydrodynamics.models import RAOData
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import HydroCoefficients
+    from digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex import rao_data_to_diffraction_results
+    rao = RAOData(np.array([1.]), np.array([0.]), np.full((1, 1, 6), 0.4), np.zeros((1, 1, 6)))
+    rao.rotation_unit = "rad/m"
+    mass = np.full((1, 6, 6), 2.)
+    coeff = HydroCoefficients(rao.frequencies, mass, mass, mass_unit=unit)
+    result = rao_data_to_diffraction_results(rao, coeff, water_depth=50)
+    assert result.added_mass.matrices[0].matrix[0, 0] == (2000 if unit == "t" else 2)
+    assert result.raos.roll.magnitude[0, 0] == pytest.approx(22.9183118)

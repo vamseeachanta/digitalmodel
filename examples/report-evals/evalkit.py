@@ -301,11 +301,17 @@ def validate(doc: dict[str, Any], schema: dict | None = None) -> list[str]:
     Standard library only; no network and no code from the report is run.
     """
     errors = schema_errors(doc, schema) if schema is not None else []
+    if not isinstance(doc, dict):
+        return errors or ["results.json must be an object"]
     errors += [f"missing top-level field: {k}" for k in REQUIRED_TOP if k not in doc]
     if doc.get("schema_version") != SCHEMA_VERSION:
         errors.append(f"schema_version is {doc.get('schema_version')!r}, expected {SCHEMA_VERSION}")
-    errors += [f"report missing {k}" for k in REQUIRED_REPORT if k not in doc.get("report", {})]
-    errors += [f"code missing {k}" for k in REQUIRED_CODE if k not in doc.get("code", {})]
+    for section, keys in (("report", REQUIRED_REPORT), ("code", REQUIRED_CODE)):
+        fields = doc.get(section)
+        if not isinstance(fields, dict):
+            errors.append(f"{section} must be an object")
+        else:
+            errors += [f"{section} missing {k}" for k in keys if k not in fields]
     results = doc.get("results")
     if not isinstance(results, list) or not results:
         errors.append("results must be a non-empty list")
@@ -506,6 +512,20 @@ def main(results_path: Path,
          argv: list[str] | None = None) -> int:
     folder = Path(results_path).resolve().parent
     doc = json.loads(Path(results_path).read_text(encoding="utf-8"))
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+    schema_path = folder.parent / "results.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else None
+    errors = validate(doc, schema)
+    if schema is None:
+        errors.append(f"schema not found: {schema_path}")
+    if errors:
+        print("results.json does not meet the contract:")
+        for e in errors:
+            print("  " + e)
+        return EXIT["FAIL"]
     ap = argparse.ArgumentParser(description=f"Eval for {doc['report']['title']}")
     ap.add_argument("--out", type=Path,
                     help="write the run record (JSON) here; default: a new file under "
@@ -523,20 +543,6 @@ def main(results_path: Path,
         add_args(ap)
     args = ap.parse_args(argv)
     args.pinned_commit = doc["code"]["commit"]
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except AttributeError:
-        pass
-    schema_path = folder.parent / "results.schema.json"
-    schema = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else None
-    errors = validate(doc, schema)
-    if schema is None:
-        errors.append(f"schema not found: {schema_path}")
-    if errors:
-        print("results.json does not meet the contract:")
-        for e in errors:
-            print("  " + e)
-        return EXIT["FAIL"]
     if args.validate_only:
         print(f"results.json valid against results.schema.json ({len(doc['results'])} results)")
         return EXIT["PASS"]
