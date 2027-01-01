@@ -13,5 +13,10 @@
     "change": "Require positive submerged weight before either utilisation check.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Current, weight and stability checks use validated real scalars converted to Python floats before arithmetic. The worked example is unchanged.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

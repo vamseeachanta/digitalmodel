@@ -450,7 +450,7 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     """
     # Iterating text gives characters; iterating a masked array drops its mask.
     masked = np.ma.isMaskedArray(values) and np.ma.getmask(values).any()
-    if isinstance(values, (str, bytes)) or masked:
+    if isinstance(values, (str, bytes, bytearray)) or masked:
         raise TypeError(f"{name} must be a list of real numbers, got {values!r}")
     values = list(values)
     if not values:
@@ -504,7 +504,9 @@ def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]
         raise ValueError("sizes must not be empty")
     pipes, seen = [], set()
     for size in sizes:
-        nps, schedule = size["nps"], size["schedule"]
+        nps, schedule = size["nps"], size.get("schedule")
+        if not isinstance(schedule, str) or not schedule.strip():
+            raise ValueError("schedule must be non-blank text")
         od_in, wt_in = od_for_nps(nps), wt_for_schedule(nps, schedule)
         if (od_in, wt_in) in seen:
             raise ValueError(f"size NPS {nps:g} {schedule!r} is repeated")
@@ -577,6 +579,9 @@ def expand_cases(
     axis: each case takes the set's water depth and carries the set under
     ``environment.hydrodynamic_set``; it excludes ``water_depth_m``.
 
+    Gulf hurricane sets use Table 3-8 as an assumed screening basis pending
+    publisher confirmation of the October 2010 edition, page 17.
+
     Accepted input domain (numbers checked by ``digitalmodel.common.validate``):
     ``od_m``, ``wt_m``, steel and water densities, ``water_depth_m``, each
     hydrodynamic set's water depth and the friction coefficients are finite
@@ -591,6 +596,8 @@ def expand_cases(
     coatings equal to 6 significant figures share a label, so 0.04 and
     0.04000001 are refused together.
     """
+    pipes = list(pipes)
+    peak_load_sets = list(peak_load_sets)
     if not pipes:
         raise ValueError("pipes must not be empty")
     for pipe in pipes:
@@ -634,6 +641,7 @@ def expand_cases(
     if hydrodynamic_sets is not None:
         if water_depth_m is not None:
             raise ValueError("give water_depth_m or hydrodynamic_sets, not both")
+        hydrodynamic_sets = list(hydrodynamic_sets)
         if not hydrodynamic_sets:
             raise ValueError("hydrodynamic_sets must not be empty")
         for hset in hydrodynamic_sets:
@@ -677,7 +685,13 @@ def expand_cases(
             "water_density_kgm3": float(water_density_kgm3),
             "seabed_roughness": roughness,
         }
+        method = (f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), "
+                  f"Sec. 3.6.3 Table {table}")
         if hset is not None:
+            if hset.get("region") in ("gom_west", "gom_west_central"):
+                if table != "3-8":
+                    raise ValueError("Gulf hurricane sets require F109 Table 3-8 (assumed basis)")
+                method += " (assumed for Gulf hurricanes pending publisher confirmation)"
             case_id = f"{case_id}-{hset['set_id']}"
             environment["hydrodynamic_set"] = hset
         cases.append({
@@ -699,8 +713,7 @@ def expand_cases(
                           "load_basis": _LOAD_GAP},
             "criteria": {"safety_class": safety_class, "table": table,
                          "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
-            "method": (f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), "
-                       f"Sec. 3.6.3 Table {table}"),
+            "method": method,
         })
     # Distinct inputs can still print alike: coatings equal to 6 significant
     # figures share a {coat:g} label, and a hyphen in a name can rebuild

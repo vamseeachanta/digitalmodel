@@ -27,8 +27,8 @@ def _case(result, segment=0, case=0):
 
 def test_example_passes_every_check_with_hand_values(checked):
     # Per segment: mass x g - buoyancy, plus 6 weight fields rebuilt from the
-    # pipe; per case: the phase check plus 17 recomputed values (#7326 read).
-    assert len(checked["sanity_checks"]) == 2 * (7 + 2 * 18)
+    # pipe; per case: the phase check plus 17 recomputed values and two qualification checks at each level.
+    assert len(checked["sanity_checks"]) == 2 + 2 * (7 + 2 * 20)
     assert all(check["passed"] for check in checked["sanity_checks"])
     # Phase 0: v = 2.0 x 0.5 + 1.0 = 2; drag = 0.5 x 1 x 3 x 1.2 x 4 = 7.2,
     # lift = 0.5 x 1 x 2 x 1.2 x 4 = 4.8; (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6.
@@ -143,3 +143,93 @@ def test_searched_phase_and_zero_wave_pass(tmp_path):
     checked = checked_e305_from_yaml(target)
     assert all(c["passed"] for c in checked["sanity_checks"])
     assert len(checked["assumption_ledger"]["records"]) == 12  # phase_rad now defaulted too
+
+
+def test_duplicate_current(tmp_path):
+    config = tmp_path / "input.yml"
+    text = EXAMPLE.read_text().replace("current_m_s: 1.0", "current_m_s: 1.0\n          current_m_s: 0.2")
+    config.write_text(text)
+    with pytest.raises((ValueError, yaml.YAMLError), match="current_m_s"):
+        checked_e305_from_yaml(config)
+
+
+@pytest.mark.parametrize("level", ["result", "case"])
+@pytest.mark.parametrize("field,value", [("qualified", True), ("os_f101_status", "PASS")])
+def test_unsupported_qualification(checked, level, field, value):
+    result = copy.deepcopy(checked)
+    target = result if level == "result" else _case(result)
+    target[field] = value
+    assert any(field in c["check"] and not c["passed"] for c in sanity_check_e305(result))
+
+
+STORM = """defaults: &base {current_m_s: 1.0}
+storm: &storm {<<: *base, current_m_s: 2.0}
+"""
+
+
+def _one_segment(text):
+    # Spell out the extreme-current case so its only merge is the one under test.
+    head, cases = text.split("    - id: synthetic_b")[0].split("      cases:\n")
+    current = cases.split("        - &synthetic_current\n")[0].replace(
+        "- &synthetic_wave", "-").replace("extreme_wave", "extreme_current")
+    current = current.replace("wave_velocity_m_s: 2.0", "wave_velocity_m_s: 1.0").replace(
+        "period_s: 4.0", "period_s: 8.0").replace("current_m_s: 1.0", "current_m_s: 2.0")
+    wave = cases.split("        - &synthetic_current\n")[0]
+    return head + "      cases:\n" + wave + current
+
+
+def test_nested_merge_override(tmp_path):
+    expanded = _one_segment(EXAMPLE.read_text())
+    merged = STORM + expanded.replace("current_m_s: 2.0", "<<: *storm")
+    assert expanded.count("current_m_s: 2.0") == 1 and "<<: *storm" in merged
+    assert yaml.safe_load(merged)[BASENAME] == yaml.safe_load(expanded)[BASENAME]
+    results = []
+    for name, text in (("expanded", expanded), ("merged", merged)):
+        target = tmp_path / name / "input.yml"
+        target.parent.mkdir()
+        target.write_text(text)
+        results.append(checked_e305_from_yaml(target)["sanity_checks"])
+    assert results[0] == results[1] and len(results[1]) == 2 + 7 + 2 * 20
+    assert all(check["passed"] for check in results[1])
+
+
+def test_repeated_alias_still_refuses_duplicate(tmp_path):
+    target = tmp_path / "input.yml"
+    target.write_text(STORM + "again: {<<: *storm, current_m_s: 3.0, current_m_s: 4.0}\n"
+                      + EXAMPLE.read_text())
+    with pytest.raises(ValueError, match="current_m_s"):
+        checked_e305_from_yaml(target)
+
+
+def test_current_merge_sequence_and_duplicate_merge_keys(tmp_path):
+    cfg = yaml.safe_load(EXAMPLE.read_text())[BASENAME]
+    cfg["g"] = 9.81
+    cfg["segments"] = cfg["segments"][:1]
+    segment = cfg["segments"][0]
+    segment["pipe"].update(steel_od_m=0.5, wall_m=0.02, steel_density_kg_m3=7850,
+                           concrete_m=0.05, concrete_density_kg_m3=3000,
+                           absorption_mass_fraction=0.02, water_density_kg_m3=1025)
+    segment["cases"][1].update(R=1, Fw=1, cd=1, cm=1, cl=1, target_safety_factor=1, gamma_st=1)
+    aliases = STORM.replace("current_m_s: 1.0", "current_m_s: 0.0")
+    text = aliases + yaml.safe_dump({BASENAME: cfg}, sort_keys=False).replace(
+        "current_m_s: 2.0", "<<: [*storm, *base]"
+    )
+    target = tmp_path / "input.yml"
+    target.write_text(text)
+    checked = checked_e305_from_yaml(target)
+    case = _case(checked, case=1)
+    # At phase zero the combined velocity is 3 m/s. Unit drag and lift
+    # each give 0.5 rho D v^2, and demand is drag / mu + lift.
+    assert case["required_weight_n_m"] == pytest.approx(0.5 * 1025 * 0.6 * 3**2 * (1 / 0.5 + 1))
+    weight = 9.81 * math.pi / 4 * (7850 * (0.5**2 - 0.46**2)
+                                  + 3000 * 1.02 * (0.6**2 - 0.5**2) - 1025 * 0.6**2)
+    assert case["available_weight_n_m"] == pytest.approx(weight)
+    assert case["demand_pass"] is False
+    assert len(checked["sanity_checks"]) == 2 + 7 + 2 * 20
+    target.write_text(text.replace("<<: [*storm, *base]", "<<: *base"))
+    calm = _case(checked_e305_from_yaml(target), case=1)
+    assert calm["required_weight_n_m"] == pytest.approx(case["required_weight_n_m"] / 9)
+    assert calm["demand_pass"] is True
+    target.write_text(text.replace("<<: [*storm, *base]", "<<: *storm\n      <<: *base"))
+    with pytest.raises(ValueError, match="duplicate YAML key '<<'"):
+        checked_e305_from_yaml(target)

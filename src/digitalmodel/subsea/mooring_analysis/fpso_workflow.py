@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 from . import (
     AnchorProperties,
     ConditionType,
@@ -109,7 +111,13 @@ class FPSOMooringWorkflow:
         )
 
     def _build_environment(self, cfg: dict) -> EnvironmentalConditions:
-        return EnvironmentalConditions(**cfg["environment"])
+        env = dict(cfg["environment"])
+        for key in ("wind_speed", "current_speed", "wave_hs", "wave_tp", "return_period"):
+            if key in env:
+                env[key] = validate.non_negative(key, env[key])
+        for key in ("wind_direction", "current_direction", "wave_direction"):
+            env[key] = validate.finite(key, env[key])
+        return EnvironmentalConditions(**env)
 
     def _output(self, loads, summary: dict, results: list) -> dict:
         return _json_safe({

@@ -154,4 +154,4 @@ def test_example_still_runs_after_the_key_checks(capsys):
     assert cli.main(["checked", "--config", str(EXAMPLE)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["g"] == 10.0
-    assert len(out["sanity_checks"]) == 86
+    assert len(out["sanity_checks"]) == 96

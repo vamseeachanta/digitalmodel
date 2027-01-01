@@ -234,13 +234,7 @@ class TestCLIDesign:
                 text=True
             )
 
-            if material == 'polyester_140':
-                # The library's buoyant line is outside the downward-weight
-                # touchdown model; section 19.3 cited in catenary.py.
-                assert result.returncode != 0
-                assert 'positive submerged weight' in result.stdout + result.stderr
-            else:
-                assert result.returncode == 0
+            assert result.returncode == 0
 
 
 @pytest.mark.parametrize("water_depth", [12.0, 80.0, 100.0, 130.0, 200.0, 1000.0, 3000.0])

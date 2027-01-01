@@ -225,3 +225,34 @@ def test_e305_outputs_state_gamma_is_recorded_only(tmp_path):
         for old, new in zip(before['cases'], after['cases']):
             assert new['gamma_st_requested'] == 3.0
             assert new['required_weight_n_m'] == old['required_weight_n_m']
+
+
+@pytest.mark.parametrize("environment", [True, False])
+def test_table_collision(tmp_path, monkeypatch, environment):
+    from digitalmodel.subsea.on_bottom_stability.e305_workflow import BASENAME, router
+
+    cfg = table_configuration(tmp_path)
+    params = cfg[BASENAME]
+    directory = Path(params["outputs"]["directory"])
+    directory.mkdir()
+    source = Path(params.pop("tables_file")).rename(directory / "e305.csv")
+    original = source.read_bytes()
+    if environment:
+        monkeypatch.setenv("E305_TABLES_FILE", str(source))
+    else:
+        params["tables_file"] = str(source)
+    with pytest.raises(ValueError, match="output"):
+        router(cfg)
+    assert source.read_bytes() == original
+    assert not (directory / "e305.json").exists()
+
+
+def test_serializable_gravity(tmp_path):
+    import numpy as np
+    from digitalmodel.subsea.on_bottom_stability.e305_workflow import BASENAME, router
+
+    cfg = configuration(tmp_path)
+    cfg[BASENAME]["g"] = np.float32(9.81)
+    result = router(cfg)[BASENAME]["result"]
+    assert len(result["output_sha256"]) == 3
+    assert json.loads((tmp_path / "results/e305.json").read_bytes())["g"] == float(np.float32(9.81))

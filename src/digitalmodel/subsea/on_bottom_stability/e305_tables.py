@@ -128,6 +128,7 @@ class TableSet:
     tables: tuple[_Table, ...]
     source_sha256: str
     wiki_root: Path | None
+    source_path: Path
 
     def lookup(self, name: str, **coordinates: float) -> CitedValue:
         """Interpolate declared coordinates and resolve the citation again."""
@@ -172,4 +173,4 @@ def load_tables(path: str | Path | None = None, *, wiki_root: Path | None = None
         raise TableError('the required table set is absent or malformed')
     root = Path(wiki_root) if wiki_root is not None else None
     tables = tuple(_table(name, payload['tables'][name], root) for name in sorted(required))
-    return TableSet(tables, hashlib.sha256(raw).hexdigest(), root)
+    return TableSet(tables, hashlib.sha256(raw).hexdigest(), root, Path(configured))

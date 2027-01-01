@@ -212,10 +212,10 @@ def _run(line: MoorDynLine, segments: int, dt: float, hold_s: float,
                     tension = [out["T_kn"]]
                     for i in range(1, len(times)):
                         step = times[i] - times[i - 1]
-                        x = [x0[0] + surge[i], 0.0, x0[2] + heave[i]]
-                        j, k = i - 1, min(i + 1, len(times) - 1)  # central, backward at the end
-                        span = times[k] - times[j]
-                        v = [(surge[k] - surge[j]) / span, 0.0, (heave[k] - heave[j]) / span]
+                        # MoorDyn 2.7.2 Point.cpp extrapolates from the start of this step.
+                        j = i - 1
+                        x = [x0[0] + surge[j], 0.0, x0[2] + heave[j]]
+                        v = [(surge[i] - surge[j]) / step, 0.0, (heave[i] - heave[j]) / step]
                         f = moordyn.Step(system, x, v, t, step)
                         t += step
                         tension.append(math.hypot(f[0], f[2]) / 1e3)
@@ -254,8 +254,8 @@ def fairlead_tension_history(line: MoorDynLine, time_s: Sequence[float], surge_m
 
     ``surge_m`` (along the anchor-fairlead direction, positive away from the
     anchor) and ``heave_m`` (positive up) are offsets from the static
-    fairlead and must start at zero. The fairlead velocity is the central
-    difference of the given positions (backward at the last point), so the
+    fairlead and must start at zero. Each step uses the constant velocity
+    between the two positions bounding the interval, so the
     time step must resolve the motion. ``tension_kn[0]`` is the static
     tension. A motion that starts with a non-zero velocity gives a start-up
     transient: exclude the first cycles (or ramp the motion in) before

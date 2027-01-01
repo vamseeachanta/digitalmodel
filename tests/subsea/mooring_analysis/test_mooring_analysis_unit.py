@@ -486,7 +486,7 @@ class TestMooringDesigner:
         point, including a damaged case where the buoyant line survives.
         """
         buoyant_line = simple_system.lines[1]
-        buoyant_line.segments = [replace(POLYESTER_140MM, length=500.0)]
+        buoyant_line.segments = [replace(POLYESTER_140MM, length=500.0, weight_water=-8.0)]
         designer = MooringDesigner(simple_system)
         load_case = DesignLoadCase(
             name="buoyant_touchdown", condition=condition,
@@ -705,6 +705,18 @@ class TestOrcaFlexModelGenerator:
         assert 'LineTypes' in model
         assert 'Lines' in model
         assert len(model['Lines']) == 1
+
+    def test_export_error_preserves_model(self, simple_system, tmp_path):
+        from yaml.representer import RepresenterError
+
+        generator = OrcaFlexModelGenerator(simple_system)
+        path = tmp_path / "model.yml"
+        generator.generate_model_yml(str(path))
+        original = path.read_bytes()
+        simple_system.lines[0].segments[0].ea = np.float64(850000)
+        with pytest.raises(RepresenterError):
+            generator.generate_model_yml(str(path))
+        assert path.read_bytes() == original
 
     def test_generate_model_yml(self, simple_system, tmp_path):
         """Test YAML model file generation"""

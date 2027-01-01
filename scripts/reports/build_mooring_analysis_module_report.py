@@ -57,6 +57,13 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-27",
     "change": "Use the full frictionless line in the elastic term, distinguish suspended projection from anchor reach and reject simultaneous tension options.",
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "The material library uses submerged mass estimates for free-flooding polyester. "
+        "The load case validates the condition and the line checks each segment strength. "
+        "The synthetic chain example retains its previous tensions and factors."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (

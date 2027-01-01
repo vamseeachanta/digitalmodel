@@ -11,6 +11,41 @@ derives the grounded catenary by hand, checks the solver, stiffness and scalar
 line-strength screen against a synthetic worked example, and lists open findings.
 DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
 
+## DYNMOOR anchor reactions
+
+For a uniform CATINB line, `anchor_pull` evaluates the same catenary
+equilibrium as the stored rows. Below lift-off, bed contact determines
+the loss of tension to weight and friction along the slope. Only the
+remaining tangent tension contributes vertical pull. Above lift-off,
+the full line hangs free. `qinter_table` solves for horizontal load from
+the span, including axial and spring stretch, across both transitions.
+Stored rows retain their indices. Both lookups require finite nonnegative
+inputs within the table range.
+
+## DYNMOOR segmented lines
+
+In `build_line_table`, CATNRY limits buoy rise to the available lower line
+and the fairlead elevation. Once both lower segments hang clear of the bed,
+the anchor carries any remaining upward load. The slack row gives the
+minimum pretension. A neutral top segment follows a straight line under
+tension, so its horizontal projection can add span without bed contact.
+The legacy workflow still screens short subdivisions before table dispatch.
+
+When the bed supports a clump, the suspended load can change abruptly
+as the clump lifts. CATNRY records the clump's distance along the line
+from the anchor. If the grounded lengths used by a linear or quadratic
+fit reach or straddle that distance, `interp_table`, `restoring_force`
+and `solve_pretension` raise `ValueError` for that fit. Stored rows remain
+available directly, including the slack row. Pretension must be below
+the final row's tension.
+
+For example, take a 100 ft depth, segments of 400, 50 and 50 ft weighing
+10 lb/ft in water, a 500 lb buoy and a 435 lb submerged clump. The bed
+supports the clump at 400 ft span. The peak tension there is 500 lb.
+At 402 ft the clump hangs clear. The lower chain adds weight to the
+435 lb clump and 500 lb middle segment, so the vertical load alone
+exceeds 935 lb. The table cannot place a 750 lb pretension in that gap.
+
 ## Overview
 
 Comprehensive mooring system design and analysis for offshore floating structures including CALM/SALM buoys, spread mooring configurations, catenary analysis, and safety factor verification per international standards.
@@ -240,10 +275,13 @@ print(f"Min Safety Factor: {summary['min_safety_factor']:.2f}")
 | **chain_r3_102** | Chain R3 | 102 | 12,200 | 210.0 | 1,050,000 |
 | **chain_r4_84** | Chain R4 | 84 | 9,800 | 145.0 | 850,000 |
 | **wire_76** | Wire rope | 76 | 4,950 | 27.5 | 550,000 |
-| **polyester_140** | Polyester | 140 | 7,200 | -8.0 | 180,000 |
-| **polyester_180** | Polyester | 180 | 12,000 | -13.0 | 280,000 |
+| **polyester_140** | Polyester | 140 | 7,200 | 3.424 | 180,000 |
+| **polyester_180** | Polyester | 180 | 12,000 | 5.659 | 280,000 |
 
-*Note: Negative weight indicates buoyant lines*
+The generic polyester estimates assume a free-flooding rope, dry mass
+679 d² kg/m (diameter d in metres), fibre density 1,380 kg/m³ and seawater
+density 1,025 kg/m³. See the [MoorPy coefficients](../../data/marine_engineering/mooring_components/sources/moorpy_coefficients.json).
+Construction-specific submerged mass is not established. Use the supplier's data for design.
 
 ## Standards Compliance
 

@@ -40,7 +40,10 @@ SPEC = kit.ReportSpec(
               "as scalar demands (F1). Correct the sweep description "
               "because the velocities and their ratio stay fixed (F2)."},
              {"revision": "C", "date": "2026-12-27", "change":
-              "Require positive submerged weight before either utilisation check."}],
+              "Require positive submerged weight before either utilisation check."},
+             {"revision": "D", "date": "2026-12-27", "change":
+              "Current, weight and stability checks use validated real scalars converted "
+              "to Python floats before arithmetic. The worked example is unchanged."}],
     readme_intro=("reviews the absolute static check of\n"
                   "`src/digitalmodel/subsea/on_bottom_stability` (`dnv_rp_f109`), works one\n"
                   "synthetic concrete-coated pipe by hand, sweeps the concrete thickness and\n"

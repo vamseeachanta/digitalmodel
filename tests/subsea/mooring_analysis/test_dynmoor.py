@@ -145,7 +145,11 @@ CASE_A_CATENARY = [
 CASE_A_PRETENSION = (75.0, 15.0, 989.6, 694.8, -907.0, 21.5)
 
 CASE_B_CATENARY = [
-    (1, 1650.0, 0.0, 2.23, 350.0, 0.0),
+    # Row 1 departs from the binary (1650.0 ft, 350.0 ft suspended), which kept
+    # the top segment grounded at zero load. The 10 kip buoy lifts 350 ft of
+    # wire (2.23 kips) to fairlead level, and the 200 ft top segment hangs
+    # between them: 350 + 200 = 550 ft suspended, 2000 - 550 = 1450 ft span.
+    (1, 1450.0, 0.0, 2.23, 550.0, 0.0),
     (5, 1855.04, 2.33, 4.56, 815.82, 0.0),
     (10, 1930.85, 11.81, 14.03, 1392.66, 0.0),
     (15, 1957.94, 28.57, 30.76, 1728.43, 0.0),

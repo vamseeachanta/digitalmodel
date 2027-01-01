@@ -253,9 +253,11 @@ def _simulate(moordyn, case: LineCase, path: Path, x0: list, dt: float,
             tmax = 0.0
             while t < t_end - 1e-12:
                 tn = t + step
-                phase = omega * (tn - t_start)
+                # MoorDyn 2.7.2 advances the supplied point over the interval.
+                phase = omega * (t - t_start)
                 x = [x0[0] + case.surge_amp * math.sin(phase), 0.0, x0[2]]
-                v = [case.surge_amp * omega * math.cos(phase), 0.0, 0.0]
+                delta = math.sin(phase + omega * step) - math.sin(phase)
+                v = [case.surge_amp * delta / step, 0.0, 0.0]
                 f = moordyn.Step(system, x, v, t, step)
                 if tn >= t_end - case.surge_period:
                     tension = math.hypot(f[0], f[2])

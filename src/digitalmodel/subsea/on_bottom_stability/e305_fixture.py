@@ -131,6 +131,8 @@ def convert_workbook(workbook_path: str | Path, cell_map_path: str | Path,
     workbook_path, cell_map_path, output_path = map(Path, (workbook_path, cell_map_path, output_path))
     for path in (workbook_path, cell_map_path, output_path):
         _outside_repository(path, repository_root)
+    if output_path.exists() and any(output_path.samefile(p) for p in (workbook_path, cell_map_path)):
+        raise ValueError("fixture output would overwrite the workbook or cell map")
     workbook_bytes = workbook_path.read_bytes()
     map_bytes = cell_map_path.read_bytes()
     mapping = _read_json(map_bytes)

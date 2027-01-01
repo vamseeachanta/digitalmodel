@@ -11,6 +11,8 @@ from decimal import Decimal
 from math import atan2, fsum, hypot, pi, sqrt
 from typing import Literal
 
+import numpy as np
+
 from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.common.limits import within_limit
 
@@ -121,7 +123,7 @@ def dnv_e301_strength(
         ("ALS", 2): ("1.00", "1.45"),
     }
     key = (limit_state, consequence_class)
-    if isinstance(consequence_class, bool) or key not in factors:
+    if isinstance(consequence_class, (bool, np.bool_)) or key not in factors:
         raise ValueError("Expected ULS or ALS and consequence class 1 or 2")
     g_pret, g_env = map(Decimal, factors[key])
     pret = Decimal(str(non_negative("pretension_kn", pretension_kn)))
@@ -181,7 +183,7 @@ def dnv_e301_2010_strength(
     copy at rules.dnv.com; the same in October 2008, amended October 2009, p. 33).
     """
     key = (limit_state, consequence_class, analysis)
-    if isinstance(consequence_class, bool) or key not in _E301_2010_FACTORS:
+    if isinstance(consequence_class, (bool, np.bool_)) or key not in _E301_2010_FACTORS:
         raise ValueError(
             "Expected ULS or ALS, consequence class 1 or 2, and quasi-static or "
             "dynamic analysis"

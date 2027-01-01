@@ -129,7 +129,7 @@ def line_hull_contact(
     poly = np.asarray(outline, dtype=float)
     if poly.ndim != 2 or poly.shape[1] != 2 or len(poly) < 3 or not np.all(np.isfinite(poly)):
         raise ValueError("the outline needs at least three finite (x, y) points")
-    if np.allclose(poly[0], poly[-1]) and len(poly) > 3:
+    if np.allclose(poly[0], poly[-1], rtol=0) and len(poly) > 3:
         poly = poly[:-1]  # closed explicitly: drop the repeated point
     if abs(_signed_area(poly)) <= 0:
         raise ValueError("the outline encloses no area")

@@ -31,7 +31,9 @@ integrator, which is deliberately not yet ported):
 
 2. **Table interpolation** (``INTERP``, ``ANPULL``, ``QINTER`` and the
    main-program ``QINTRP`` statement function): quadratic 3-point
-   interpolation (linear near the table foot).
+   interpolation (linear near the table foot). CATINB anchor reactions
+   use the line equilibrium between rows. CATNRY tension lookups refuse
+   interpolation across clump pickup.
 
 3. **Pretension setup**: pretension in percent of minimum segment breaking
    strength -> horizontal fairlead-anchor distance and anchor coordinates.
@@ -100,7 +102,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from numbers import Integral
+from typing import NamedTuple, Optional, Sequence
 from digitalmodel.common import validate as _v
 
 __all__ = [
@@ -268,23 +271,27 @@ class DynmoorLineType:
 
     @property
     def brkm_kips(self) -> float:
-        """Minimum declared positive strength in kips. Active components require one."""
-        multi_segment = self.segment2.length_ft >= 5.0
+        """Minimum positive strength in kips across the declared components.
+
+        Lengths, spring activation stretch and strengths are finite nonnegative
+        real scalars. Active components require a positive strength.
+        """
+        lengths = [_v.non_negative(f"segment{i}.length_ft", segment.length_ft)
+                   for i, segment in enumerate((self.segment1, self.segment2, self.segment3), 1)]
+        multi_segment = lengths[1] >= 5.0
         components = [
-            ("segment1", self.segment1, self.segment1.length_ft > 0),
+            ("segment1", self.segment1, lengths[0] > 0),
             ("segment2", self.segment2, multi_segment),
-            ("segment3", self.segment3, multi_segment and self.segment3.length_ft > 0),
+            ("segment3", self.segment3, multi_segment and lengths[2] > 0),
         ]
         if self.spring is not None:
-            components.append(("spring", self.spring, self.spring.ep1 != 0))
+            components.append(("spring", self.spring, _v.non_negative("spring.ep1", self.spring.ep1) > 0))
         strengths = []
         for name, component, active in components:
-            strength = component.breaking_strength_kips
-            if strength == 0 and not active:
-                continue
-            if not math.isfinite(strength) or strength <= 0:
-                raise ValueError(f"{name}.breaking_strength_kips must be finite and positive")
-            strengths.append(strength)
+            validate = _v.positive if active else _v.non_negative
+            strength = validate(f"{name}.breaking_strength_kips", component.breaking_strength_kips)
+            if strength:
+                strengths.append(strength)
         if not strengths:
             raise ValueError("line type requires a positive breaking_strength_kips")
         return min(strengths)
@@ -304,6 +311,62 @@ class DynmoorLine:
     fairlead_y_ft: float  # YSP, + to starboard of CL
     angle_deg: float  # THETA, deg clockwise from bow
     pretension_percent: float  # TI, percent of BRKM
+
+
+class _CatinbLine(NamedTuple):
+    """Uniform line and bed parameters validated by _catinb."""
+
+    length_ft: float
+    depth_ft: float
+    weight_lb_ft: float
+    ea_lb: float
+    spring_ft: float
+    sk1: float
+    sk2: float
+    spring_strength_lb: float
+    slope_deg: float
+    friction: float
+
+    def at_load(
+        self, horizontal_lb: float, *, stored: bool = False
+    ) -> tuple[float, float, float, float, float]:
+        """Return T, U, HA, Z and P at a finite positive horizontal load in lb.
+
+        The internal stored-row flag preserves legacy coordinate rounding.
+        """
+        h = _v.positive("horizontal tension", horizontal_lb)
+        length, depth, w = self.length_ft, self.depth_ft, self.weight_lb_ft
+        angle = math.radians(self.slope_deg)
+        sine, cosine = math.sin(angle), math.cos(angle)
+        c = h / w
+        # Solve the vertical rise from a touchdown tangent parallel to the bed.
+        rise = depth - length * sine
+        hanging = (rise * sine + math.sqrt(rise**2 + 2 * rise * c * cosine)) / cosine**2
+        if hanging < length:
+            contact = length - hanging
+            stretch, tangent = _stretc(
+                h, length, w, contact, self.ea_lb, sine + cosine * self.friction, cosine
+            )
+            bottom = sine / cosine
+            top = bottom + hanging / c
+            span = contact * cosine + c * (math.asinh(top) - math.asinh(bottom)) + stretch
+            tension = h * math.hypot(1, top)
+            normal = 0.0
+        else:
+            contact = 0.0
+            chord = math.sqrt(length**2 - depth**2)
+            # The logarithm in FUNC2 loses precision when inverting short,
+            # nearly taut spans. Only stored rows need its endpoint rounding.
+            asinh = _func2 if stored else math.asinh
+            span = 2 * c * asinh(chord / (2 * c)) + length * h / self.ea_lb
+            tension = _func3(depth, length, w, h)
+            vertical = w / 2 * (depth * math.hypot(1, 2 * c / chord) - length)
+            tangent = h * cosine + vertical * sine
+            normal = vertical * cosine - h * sine
+        if self.spring_ft:
+            stretch = _spring_stretch(h, self.sk1, self.sk2, self.spring_strength_lb)
+            span += self.spring_ft * stretch / 100
+        return tension, span, tangent, contact, normal
 
 
 @dataclass
@@ -326,6 +389,9 @@ class LineTable:
     model: str = ""  # catinb | fulcat | catnry
     total_length_ft: float = 0.0  # S1+S2+S3 (for suspended-length reports)
     bottom_slope_deg: float = 0.0
+    lift_off: tuple[float, float, float] | None = None  # H (lb), span (ft), vertical (lb)
+    suspended: _CatinbLine | None = None
+    clump_position_ft: float = 0.0  # distance along line from anchor, zero if no movable clump
 
     @property
     def vertical_anchor_pull_lb(self) -> list[float]:
@@ -411,27 +477,47 @@ def _spring_stretch(h: float, sk1: float, sk2: float, brspr: float) -> float:
 
 
 def _catinb(lt: DynmoorLineType) -> LineTable:
-    """Subroutine CATINB: single segment to a drag anchor on the bottom."""
+    """Single segment to a drag anchor with finite real inputs.
+
+    Length exceeds positive depth. Weight and active strengths are positive.
+    Area, modulus, friction and spring data are nonnegative. Bed slope is
+    strictly between -90 and 90 degrees.
+    """
     n = N_TABLE
     fac = n - 1.0
     seg = lt.segment1
-    s1 = seg.length_ft
-    w = seg.weight_water_lb_ft
-    ea = seg.ea_lb
-    if ea == 0.0:
-        ea = 1.0e20
-    za = lt.water_depth_ft
-    fric = lt.friction
-    alpha = lt.bottom_slope_deg * _DEG
-    brkmp = lt.brkm_kips * 1000.0
+    s1 = _v.positive("segment1.length_ft", seg.length_ft)
+    za = _v.positive("water_depth_ft", lt.water_depth_ft)
+    if s1 <= za:
+        raise ValueError("CATINB line length must exceed the water depth")
+    _v.positive("segment1.weight_air_lb_ft", seg.weight_air_lb_ft)
+    w = _v.positive("segment1 weight in water", seg.weight_water_lb_ft)
+    area = _v.non_negative("segment1.area_in2", seg.area_in2)
+    modulus = _v.non_negative("segment1.modulus_ksi", seg.modulus_ksi)
+    ea = _v.non_negative("segment1 EA", area * modulus * 1000) or 1.0e20
+    fric = _v.non_negative("bottom_friction_percent", lt.bottom_friction_percent) / 100
+    angle = _v.in_range("bottom_slope_deg", lt.bottom_slope_deg, -90, 90,
+                        low_inclusive=False, high_inclusive=False)
+    alpha = angle * _DEG
+    for i, segment in enumerate((seg, lt.segment2, lt.segment3), 1):
+        _v.non_negative(f"segment{i}.breaking_strength_kips", segment.breaking_strength_kips)
     cc = math.cos(alpha)
     ss = math.sin(alpha)
     c1 = ss / cc
-    fact = ss + cc * fric
 
-    sk1, sk2, brspr = _spring_constants(lt.spring)
-    has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
-    sp = lt.spring.length_ft if has_spring else 0.0
+    spring = lt.spring
+    if spring is not None:
+        spring = NonlinearSpring(**{
+            field: _v.non_negative(f"spring.{field}", getattr(spring, field))
+            for field in ("length_ft", "breaking_strength_kips", "ep1", "p1", "ep2", "p2")
+        })
+        if spring.ep1 and spring.ep2 in (0, spring.ep1):
+            raise ValueError("active spring requires two distinct positive stretches")
+    brkmp = 1000.0 * _v.positive("breaking strength", lt.brkm_kips)
+    sk1, sk2, brspr = _spring_constants(spring)
+    has_spring = spring is not None and spring.ep1 != 0.0
+    sp = spring.length_ft if has_spring else 0.0
+    line = _CatinbLine(s1, za, w, ea, sp, sk1, sk2, brspr, angle, fric)
 
     h = [0.0] * n
     t = [0.0] * n
@@ -441,52 +527,24 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
     p = [0.0] * n
 
     for j in range(1, n):  # Fortran rows 2..N
-        hj = brkmp * (j / fac) ** 2
-        h[j] = hj
-        c = hj / w
-        c2 = -c * _func1(c1)
-        c3 = -c * _func2(c1)
-        c4 = za - s1 * ss - c2
-        c5 = 1.0 - ss * ss
-        c6 = 2.0 * (c * c1 - c4 * ss)
-        c7 = c * c * (1.0 + c1 * c1) - c4 * c4
-        s = (-c6 + math.sqrt(c6 * c6 - 4.0 * c5 * c7)) / (2.0 * c5)
-        if s <= s1:
-            # part of the line lies on the bottom
-            x0 = c * _func2(s / c + c1) + c3
-            z[j] = s1 - s
-            ue, han = _stretc(hj, s1, w, z[j], ea, fact, cc)
-            ha[j] = han
-            t[j] = _func1(s / c + c1) * hj
-            xh = x0 + z[j] * cc
-            u[j] = xh + ue
-            if has_spring:
-                stretch = _spring_stretch(hj, sk1, sk2, brspr)
-                u[j] += stretch * sp / 100.0  # in series with the segment stretch
-            p[j] = 0.0
-        else:
-            # fully suspended: vertical pull on the anchor
-            y = math.sqrt(s1 * s1 - za * za) / (2.0 * c)
-            t[j] = _func3(za, s1, w, hj)
-            xh = 2.0 * c * _func2(y)
-            u[j] = xh + s1 * hj / ea
-            if has_spring:
-                stretch = _spring_stretch(hj, sk1, sk2, brspr)
-                u[j] += stretch * sp / 100.0  # in series with the segment stretch
-            z[j] = 0.0
-            slope = (-s1 + za * _func1(y) / y) / (2.0 * c)
-            va = hj * slope
-            # Resolve the Cartesian tension onto the bed tangent and normal.
-            ha[j] = hj * cc + va * ss
-            p[j] = va * cc - hj * ss
+        h[j] = brkmp * (j / fac) ** 2
+        t[j], u[j], ha[j], z[j], p[j] = line.at_load(h[j], stored=True)
 
     # slack row (Fortran row 1)
     z[0] = (s1 - za) / (1.0 - ss)
     u[0] = z[0] * cc
     t[0] = w * (za - z[0] * ss)
+    # At lift-off the full arc is suspended with the initial bed slope.
+    # Keep this knot separate so the legacy 50 load rows retain their indices.
+    lift_off = None
+    if za > s1 * ss and s1 > za:
+        load = w * (s1**2 - za**2) * cc / (2 * (za - s1 * ss))
+        if 0 < load < h[-1]:
+            lift_off = load, line.at_load(load)[1], load * c1
     return LineTable(
-        h, t, u, ha, z, p, model="catinb", total_length_ft=s1,
-        bottom_slope_deg=lt.bottom_slope_deg,
+        h, t, u, ha, z, p, model="catinb", lift_off=lift_off, total_length_ft=s1,
+        bottom_slope_deg=angle,
+        suspended=line,
     )
 
 
@@ -593,42 +651,56 @@ def _fulcat(lt: DynmoorLineType) -> LineTable:
 
 
 def _catnry(lt: DynmoorLineType) -> LineTable:
-    """Subroutine CATNRY: three-segment line with buoy and clump weight."""
+    """Build the CATNRY table for a segmented line with optional buoy and clump.
+
+    All calculation inputs are finite real scalars. Depth, lower segment
+    weights and active breaking strengths are positive. Lengths, top weight,
+    areas, moduli, friction, buoyancy, clump weight and spring data are
+    nonnegative. Total length exceeds depth. An active spring needs two
+    distinct positive stretches. A neutral top segment is straight under
+    tension. The buoy rise is limited by the lower length and the fairlead.
+    The clump position marks where bed contact changes the suspended load.
+    """
     n = N_TABLE
     fac = float(n - 1)
-    d = lt.water_depth_ft
-    s1 = lt.segment1.length_ft
-    s2 = lt.segment2.length_ft
-    s3 = lt.segment3.length_ft
-    w1 = lt.segment1.weight_water_lb_ft
-    w2 = lt.segment2.weight_water_lb_ft
-    if s3 != 0.0:  # Validate active material even when the short-card override applies.
-        w3 = lt.segment3.weight_water_lb_ft
-    ea1 = lt.segment1.ea_lb
-    ea2 = lt.segment2.ea_lb
-    ea3 = lt.segment3.ea_lb
-    # legacy segment blanking (main DO 20): S2/S3 < 5 ft -> unit weight/EA
-    if s2 < 5.0:
-        w2 = 1.0
-        ea2 = 1.0
-    if s3 < 5.0:
-        w3 = 1.0
-        ea3 = 1.0
-    drag1 = lt.friction * w1
-    drag2 = lt.friction * w2
-    if ea1 == 0.0:
-        ea1 = 1.0e20
-    if ea2 == 0.0:
-        ea2 = 1.0e20
-    if ea3 == 0.0:
-        ea3 = 1.0e20
-    wb = lt.buoy_buoyancy_kips * 1000.0
-    wc = lt.clump_weight_kips * 870.0
-    brkmp = 1000.0 * lt.brkm_kips
-
-    sk1, sk2, brspr = _spring_constants(lt.spring)
-    has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
-    slsp = lt.spring.length_ft if has_spring else 0.0
+    d = _v.positive("water_depth_ft", lt.water_depth_ft)
+    s1 = _v.non_negative("segment1.length_ft", lt.segment1.length_ft)
+    s2 = _v.non_negative("segment2.length_ft", lt.segment2.length_ft)
+    s3 = _v.non_negative("segment3.length_ft", lt.segment3.length_ft)
+    if s1 + s2 + s3 <= d:
+        raise ValueError("CATNRY line length must exceed the water depth")
+    # Validate before material factors or products can disguise a boolean
+    # or overflow a NumPy integer. Zero stiffness denotes an inextensible leg.
+    stiffness = []
+    for name, segment in (("segment1", lt.segment1), ("segment2", lt.segment2),
+                          ("segment3", lt.segment3)):
+        _v.non_negative(f"{name}.weight_air_lb_ft", segment.weight_air_lb_ft)
+        _v.non_negative(f"{name}.breaking_strength_kips", segment.breaking_strength_kips)
+        area = _v.non_negative(f"{name}.area_in2", segment.area_in2)
+        modulus = _v.non_negative(f"{name}.modulus_ksi", segment.modulus_ksi)
+        stiffness.append(_v.non_negative(f"{name} EA", area * modulus * 1000) or 1.0e20)
+    ea1, ea2, ea3 = stiffness
+    w1 = _v.positive("segment1 weight in water", lt.segment1.weight_water_lb_ft)
+    w2 = _v.positive("segment2 weight in water", lt.segment2.weight_water_lb_ft)
+    w3 = (_v.non_negative("segment3 weight in water", lt.segment3.weight_water_lb_ft)
+          if s3 else 1.0)
+    friction = _v.non_negative("bottom_friction_percent", lt.bottom_friction_percent) / 100
+    drag1 = friction * w1
+    drag2 = friction * w2
+    wb = _v.non_negative("buoy_buoyancy_kips", lt.buoy_buoyancy_kips) * 1000.0
+    wc = _v.non_negative("clump_weight_kips", lt.clump_weight_kips) * 870.0
+    spring = lt.spring
+    if spring is not None:
+        spring = NonlinearSpring(**{
+            field: _v.non_negative(f"spring.{field}", getattr(spring, field))
+            for field in ("length_ft", "breaking_strength_kips", "ep1", "p1", "ep2", "p2")
+        })
+        if spring.ep1 and spring.ep2 in (0, spring.ep1):
+            raise ValueError("active spring requires two distinct positive stretches")
+    brkmp = 1000.0 * _v.positive("breaking strength", lt.brkm_kips)
+    sk1, sk2, brspr = _spring_constants(spring)
+    has_spring = spring is not None and spring.ep1 != 0.0
+    slsp = spring.length_ft if has_spring else 0.0
 
     slope = 0.0
     xi = 6.0
@@ -646,9 +718,22 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
         b1 = w1 / hi
         b2 = w2 / hi
         b3 = w3 / hi
-        z = 0.0
+        # Without a buoy, touchdown may lie above the second joint.
+        suspended = math.sqrt(d * (d + 2 / b3)) if b3 else math.inf
+        if wb == 0 and suspended <= s3:
+            z = s1 + s2 + (s3 - suspended)
+            ue, ha[i] = _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, hi, z,
+                             drag3=friction * w3)
+            zz[i] = z
+            t[i] = hi + w3 * d
+            u[i] = z + math.asinh(b3 * suspended) / b3 + ue
+            if has_spring:
+                u[i] += _spring_stretch(hi, sk1, sk2, brspr) * slsp / 100.0
+            xi = 0.0
+            continue
         p1 = p2 = p3 = p4 = p5 = 0.0
         converged = False
+        low_slope, high_slope = 0.0, math.inf
         for _ in range(100):
             p1 = max(slope, xi - b2 * s2)
             p2 = max(slope, xi - b2 * s2 - wc / hi)
@@ -659,40 +744,54 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             delt2 = 1.0 if p2 > 0.0 else 0.0
             delt3 = 1.0 if p3 > 0.0 else 0.0
             delt4 = 1.0 if p5 > -b3 * s3 / 2.0 else 0.0
-            z = s1 + 1.0 / b2 * (b2 * s2 - xi + p1) + 1.0 / b1 * (p3 - p2)
+            # Rationalize differences of nearly equal tensions on shallow
+            # lines. The top leg always spans its full arc length, including
+            # the straight, weightless limit.
+            top_rise = s3 * (p4 + p5) / (_func1(p4) + _func1(p5))
+            if b3:
+                top_derivative = (p4 / _func1(p4) - p5 / _func1(p5)) / b3
+            else:
+                top_derivative = s3 / _func1(p4) ** 3
             d0 = (
-                1.0 / b2 * (_func1(xi) - _func1(p1))
-                + 1.0 / b1 * (_func1(p2) - _func1(p3))
-                + 1.0 / b3 * (_func1(p4) - _func1(p5))
+                min(s2, xi / b2) * (xi + p1) / (_func1(xi) + _func1(p1))
+                + min(s1, p2 / b1) * (p2 + p3) / (_func1(p2) + _func1(p3))
+                + top_rise
             )
+            # Accept the evaluated state, never an update with stale joint slopes.
+            if abs(d - d0) <= 1e-10 * max(1.0, d):
+                converged = True
+                break
             dd0 = (
                 1.0 / b2 * (xi / _func1(xi) - delt1 * p1 / _func1(p1))
                 + 1.0 / b1 * (delt2 * p2 / _func1(p2) - delt3 * p3 / _func1(p3))
-                + delt4 / b3 * (p4 / _func1(p4) - p5 / _func1(p5))
+                + delt4 * top_derivative
             )
-            if dd0 <= 0.0:
-                xi = xi + 0.1
-                continue
-            dxi = (d - d0) / dd0
-            if xi + dxi < 0.0:
-                xi = 0.7 * xi
+            # Rise increases with the joint slope. At a change of contact
+            # a Newton step can jump back and forth across the solution.
+            if d0 < d:
+                low_slope = xi
             else:
-                xi = xi + dxi
-            if abs(dxi / xi) >= 0.0005:
-                continue
-            if abs(d - d0) < 1.0:
-                converged = True
-                break
+                high_slope = xi
+            trial = xi + (d - d0) / dd0 if dd0 > 0 else math.inf
+            if low_slope < trial < high_slope:
+                xi = trial
+            elif math.isfinite(high_slope):
+                xi = (low_slope + high_slope) / 2
+            else:
+                xi = max(1.0, 2 * low_slope)
         if not converged:
             raise ArithmeticError(
                 f"no convergence in CATNRY after 100 iterations at table row {i + 1}"
             )
+        # Subtract only the suspended part of each lower segment.
+        z = max(0.0, s1 - p2 / b1) + max(0.0, s2 - xi / b2)
         ue, han = _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, hi, z)
+        top_span = (_func2(p4) - _func2(p5)) / b3 if b3 else s3 / _func1(p4)
         ui = (
             z
             + 1.0 / b2 * (_func2(xi) - _func2(p1))
             + 1.0 / b1 * (_func2(p2) - _func2(p3))
-            + 1.0 / b3 * (_func2(p4) - _func2(p5))
+            + top_span
             + ue
         )
         u[i] = ui
@@ -715,59 +814,79 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             if z > 0.0:
                 p[i] = 0.0
 
-    u[0] = s1 + s2 + s3 - d
-    zz[0] = u[0]
-    if s3 >= 1.0:
-        t[0] = d * w3
-        if s3 < d:
-            t[0] = s3 * w3 + (d - s3) * w2
+    # At zero H, only the hanging length below each joint loads it. A clump
+    # exactly at touchdown is supported by the bed. The buoy can support the
+    # lower leg and part of the top leg, with maximum tension at either end.
+    # The weighted legs hang vertically. A neutral leg can still have span.
+    def lower_weight(rise):
+        return min(rise, s2) * w2 + (wc + (rise - s2) * w1 if rise > s2 else 0.0)
+
+    rise = max(0.0, d - s3)
+    lower = lower_weight(rise)
+    if wb > lower:
+        # Limit of the CATNRY buoy branch: the top leg hangs on both sides
+        # of its low point, with the buoy at most level with the fairlead.
+        lo, high = rise, min(d, s1 + s2)
+        for _ in range(50):
+            rise = (lo + high) / 2
+            if lower_weight(rise) + (s3 - d + rise) * w3 / 2 < wb:
+                lo = rise
+            else:
+                high = rise
+        rise = high
+        joint_pull = wb - (s3 - d + rise) * w3 / 2
+        if rise == s1 + s2:
+            # The anchor takes the buoy's residual pull once all lower
+            # line and the clump are suspended.
+            lower = joint_pull
+            p[0] = max(0.0, lower - (s1 * w1 + s2 * w2 + wc))
+        else:
+            lower = min(lower_weight(rise), joint_pull)
+        t[0] = max(lower, (s3 + d - rise) * w3 / 2)
+        grounded_top = 0.0
     else:
-        t[0] = d * w2
-        if s2 < d:
-            t[0] = s2 * w2 + (d - s2) * w1
-    return LineTable(h, t, u, ha, zz, p, model="catnry", total_length_ft=s1 + s2 + s3)
+        t[0] = max(lower, lower + min(d, s3) * w3 - wb)
+        grounded_top = max(0.0, s3 - d) if w3 else 0.0
+    zz[0] = s1 + s2 - rise + grounded_top
+    u[0] = zz[0]
+    if w3 == 0:
+        u[0] += math.sqrt(max(0.0, s3**2 - (d - rise)**2))
+    return LineTable(h, t, u, ha, zz, p, model="catnry", total_length_ft=s1 + s2 + s3,
+                     clump_position_ft=s1 if wc else 0.0)
 
 
-def _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, h, z):
+def _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, h, z, *, drag3=0.0):
     """Subroutine SUB: elastic stretch + horizontal anchor pull, 3-segment.
 
     ``z`` is the grounded length. The drag gradients are friction coefficient
     times submerged weight (lb/ft) on each grounded segment. Returns ``(ue, ha)``.
     """
-    if z <= s1:
-        if h > z * drag1:
-            ueb = (2.0 * h - z * drag1) / 2.0 * z / ea1
-            ha = h - z * drag1
-        else:
-            ueb = h * h / (2.0 * drag1 * ea1)
-            ha = 0.0
-        ue = (s2 / ea2 + (s1 - z) / ea1 + s3 / ea3) * h + ueb
-        return ue, ha
-    z1 = z - s1
-    sf = h - z1 * drag2
-    if sf > s1 * drag1:
-        ueb = (2.0 * sf - s1 * drag1) / 2.0 * s1 / ea1
-        ha = sf - s1 * drag1
-    else:
-        ueb = sf * sf / (2.0 * drag1 * ea1)
-        ha = 0.0
-    if sf > 0.0:
-        ue = (s2 - z1) * h / ea2 + z1 / ea2 * ((h + sf) / 2.0) + s3 * h / ea3 + ueb
-    else:
-        ue = (s2 - z1) * h / ea2 + h * h / (2.0 * drag2 * ea2) + s3 * h / ea3
-    return ue, ha
+    stretch = 0.0
+    pull = h
+    for length, start, drag, ea in ((s3, s1 + s2, drag3, ea3),
+                                   (s2, s1, drag2, ea2), (s1, 0, drag1, ea1)):
+        grounded = min(length, max(0.0, z - start))
+        stretch += (length - grounded) * h / ea
+        # Integrate tension only over the moving part of the bed contact.
+        moving = min(grounded, pull / drag) if drag else grounded
+        end = max(0.0, pull - grounded * drag)
+        stretch += moving * (pull + end) / (2 * ea)
+        pull = end
+    return stretch, pull
 
 
 def build_line_table(line_type: DynmoorLineType) -> LineTable:
     """Build the 50-row load-excursion table for a line type.
 
-    Dispatch identical to the legacy main program (DO 30):
+    The middle length and pile height are finite nonnegative real scalars.
+    Dispatch follows the legacy main program (DO 30):
     3 segments (``S2 >= 5``) -> ``CATNRY``; single segment with
     ``pile_height_ft > 0`` -> ``FULCAT``; else ``CATINB``.
     """
-    if line_type.segment2.length_ft >= 5.0:
+    pile_height = _v.non_negative("pile_height_ft", line_type.pile_height_ft)
+    if _v.non_negative("segment2.length_ft", line_type.segment2.length_ft) >= 5.0:
         return _catnry(line_type)
-    if line_type.pile_height_ft > 0.0:
+    if pile_height > 0.0:
         return _fulcat(line_type)
     return _catinb(line_type)
 
@@ -777,44 +896,51 @@ def build_line_table(line_type: DynmoorLineType) -> LineTable:
 # ---------------------------------------------------------------------------
 
 
-def _check_excursion(table: LineTable, distance_ft: float) -> None:
-    # Scalar lookups admit one arithmetic rounding step at the endpoint.
-    if not 0.0 <= distance_ft <= math.nextafter(table.u[-1], math.inf):
-        raise ValueError(
-            f"excursion {distance_ft} ft outside the supported range [0, {table.u[-1]}] ft"
-        )
+def _check_excursion(table: LineTable):
+    """Check six finite 50-row columns and slope. Loads H, T and span are nonnegative."""
+    # Report nonfinite reactions before checking the common table length.
+    columns = {}
+    for name in ("h", "ha", "p", "t", "u", "z"):
+        validate = _v.non_negative_values if name in ("h", "t", "u") else _v.finite_values
+        columns[name] = validate(f"table.{name}", getattr(table, name, None))
+    for name, values in columns.items():
+        if values.shape != (N_TABLE,):
+            raise ValueError(f"table.{name} must have {N_TABLE} rows")
+    _v.finite("table.bottom_slope_deg", table.bottom_slope_deg)
+    return columns
 
 
 def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
-    """Subroutine INTERP: (horizontal tension, total tension) in lb at a
-    fairlead-anchor horizontal distance.
+    """Return horizontal and peak tension in lb at a finite nonnegative span.
 
-    Quadratic through rows i-2..i once i >= 5 (1-based); linear below;
-    row-1 values at/below the table foot. Raises ValueError outside the
-    supported excursion range. For coordinate inputs, obtain the distance
-    with ``table.span_from_coordinates(fairlead, anchor)``.
+    The span in ft must be within the table reach. All six columns have
+    50 finite real entries. Slope is finite, length and any clump position
+    are nonnegative. Exact rows and spans below the slack row need no fit.
+    Linear and quadratic fits across clump pickup are unsupported.
     """
-    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
-        _values = getattr(table, _name, None)
-        if _values is not None:
-            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
-                _v.finite(f"table.{_name}[{_i}]", _value)
-    _check_excursion(table, distance_ft)
+    _check_excursion(table)
     return _interp_tensions(table, distance_ft)
 
 
 def _interp_tensions(table: LineTable, distance_ft: float) -> tuple[float, float]:
-    """Forward lookup shared by restoring forces and the pretension solve."""
-    n = N_TABLE
-    idx = None
-    for i in range(n):
-        if table.u[i] > distance_ft:
-            idx = i
-            break
-    if idx is None:
-        return table.h[n - 1], table.t[n - 1]
-    i1 = idx + 1  # 1-based Fortran row
-    if i1 >= 5:
+    """Evaluate a checked table at a finite nonnegative span within its reach."""
+    length = _v.non_negative("table.total_length_ft", table.total_length_ft)
+    clump = _v.in_range("table.clump_position_ft", table.clump_position_ft, 0, length)
+    # Admit one arithmetic rounding step at the endpoint.
+    distance_ft = _v.in_range("excursion", distance_ft, 0, math.nextafter(table.u[-1], math.inf))
+    idx = next((i for i, span in enumerate(table.u) if span >= distance_ft), N_TABLE - 1)
+    if idx == 0 or distance_ft >= table.u[idx]:
+        return table.h[idx], table.t[idx]
+
+    quadratic = idx >= 4  # Legacy INTERP uses three points from row 5 onward.
+    if clump:
+        # Z reaches the joint while the bed still supports some or all of
+        # the clump. No interpolant through these rows resolves that transfer.
+        contact = table.z[idx - (2 if quadratic else 1):idx + 1]
+        tolerance = 1e-10 * max(1.0, length)
+        if min(contact) - tolerance <= clump <= max(contact) + tolerance:
+            raise ValueError("cannot interpolate tension across clump pickup")
+    if quadratic:
         x1, x2, x3 = table.u[idx - 2], table.u[idx - 1], table.u[idx]
         hten = _qintrp(
             distance_ft, x1, x2, x3, table.h[idx - 2], table.h[idx - 1], table.h[idx]
@@ -827,13 +953,70 @@ def _interp_tensions(table: LineTable, distance_ft: float) -> tuple[float, float
         if tens < table.t[0]:
             tens = table.t[0]
         return hten, tens
-    if i1 == 1:
-        return table.h[0], table.t[0]
     dh = table.h[idx] - table.h[idx - 1]
     dt = table.t[idx] - table.t[idx - 1]
     dx = table.u[idx] - table.u[idx - 1]
     xx3 = distance_ft - table.u[idx - 1]
     return table.h[idx - 1] + dh * xx3 / dx, table.t[idx - 1] + dt * xx3 / dx
+
+
+def _lagrange(x, points):
+    """Value at ``x`` of the polynomial through ``points`` of (abscissa, value)."""
+    return sum(value * math.prod((x - xj) / (xi - xj)
+                                 for j, (xj, _) in enumerate(points) if j != i)
+               for i, (xi, value) in enumerate(points))
+
+
+def _anchor_reaction(table: LineTable, x: float, *, by_span: bool) -> tuple[float, float]:
+    """Return vertical pull and bed contact for a finite nonnegative load or span.
+
+    A LineTable has six finite 50-row columns, a finite slope, and optionally
+    the CATINB lift-off and uniform-line data. The selector is internal.
+    """
+    columns = _check_excursion(table)
+    angle = math.radians(table.bottom_slope_deg)
+    line = table.suspended
+    if line is not None:
+        _v.finite_values("table.suspended", line)
+    if table.lift_off is not None:
+        load, span, vertical = _v.finite_values("table.lift_off", table.lift_off).tolist()
+        if line is None:
+            raise ValueError("CATINB lift-off requires line parameters")
+    axis = table.u if by_span else table.h
+    name = "excursion" if by_span else "horizontal tension"
+    x = _v.in_range(name, x, 0, math.nextafter(axis[-1], math.inf))
+    rows = list(zip(axis, table.vertical_anchor_pull_lb, table.z))
+    if x <= axis[0]:
+        return rows[0][1:]
+    if x >= axis[-1]:
+        return rows[-1][1:]
+    if table.lift_off is not None and math.isclose(x, span if by_span else load, rel_tol=1e-14):
+        return vertical, 0.0
+    right = next(i for i, row in enumerate(rows) if row[0] >= x)
+    if x == rows[right][0]:
+        return rows[right][1:]
+    if line is not None:
+        # Invert the same reach that generated the rows. The bracket may
+        # straddle either the friction cutoff or lift-off.
+        if by_span:
+            low, high = columns["h"][right - 1:right + 1].tolist()
+            while True:
+                mid = low + (high - low) / 2
+                if mid == low or mid == high:
+                    break
+                if line.at_load(mid)[1] < x:
+                    low = mid
+                else:
+                    high = mid
+            x = high
+        _, _, tangent, contact, normal = line.at_load(x)
+        return tangent * math.sin(angle) + normal * math.cos(angle), contact
+    # Tables without uniform-line geometry retain their three-row stencil.
+    start = max(0, right - 2)
+    points = rows[start:start + 3]
+    pull = _lagrange(x, [(xi, v) for xi, v, _ in points])
+    grounded = _lagrange(x, [(xi, z) for xi, _, z in points])
+    return pull, max(0.0, grounded)
 
 
 def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
@@ -844,98 +1027,16 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     negative or nonfinite tension): the table has no qualified row there, and
     quadratic extrapolation reported an unbounded anchor pull (#4278 item 39).
     """
-    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
-        _values = getattr(table, _name, None)
-        if _values is not None:
-            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
-                _v.finite(f"table.{_name}[{_i}]", _value)
-    # Same one-rounding-step endpoint allowance as _check_excursion.
-    if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
-        raise ValueError(
-            f"horizontal tension {horizontal_lb} lb outside the supported range "
-            f"[0, {table.h[-1]}] lb"
-        )
-    n = N_TABLE
-    k = None
-    for i in range(n):
-        if table.h[i] > horizontal_lb:
-            k = i
-            break
-    if k is None:
-        k = n - 1
-    k1 = k + 1  # 1-based
-    if k1 == 1:
-        dh = table.h[1] - table.h[0]
-        dz = table.z[1] - table.z[0]
-        return 0.0, table.z[0] + dz * (horizontal_lb - table.h[0]) / dh
-    if k1 == 2:
-        k = 2  # legacy K=3 (1-based)
-    f = horizontal_lb
-    vertical = table.vertical_anchor_pull_lb
-    v = _qintrp(
-        f,
-        table.h[k - 2],
-        table.h[k - 1],
-        table.h[k],
-        vertical[k - 2],
-        vertical[k - 1],
-        vertical[k],
-    )
-    s = _qintrp(
-        f,
-        table.h[k - 2],
-        table.h[k - 1],
-        table.h[k],
-        table.z[k - 2],
-        table.z[k - 1],
-        table.z[k],
-    )
-    return v, s
+    return _anchor_reaction(table, horizontal_lb, by_span=False)
 
 
 def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     """Subroutine QINTER: (grounded length ft, global vertical anchor pull kips)
-    at a fairlead-anchor horizontal distance. Uses the same excursion
+    at a finite nonnegative fairlead-anchor distance. Uses the same excursion
     range and slack row as interp_table. For coordinate inputs, obtain the
     distance with ``table.span_from_coordinates(fairlead, anchor)``."""
-    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
-        _values = getattr(table, _name, None)
-        if _values is not None:
-            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
-                _v.finite(f"table.{_name}[{_i}]", _value)
-    _check_excursion(table, distance_ft)
-    if distance_ft <= table.u[0]:
-        return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
-    n = N_TABLE
-    idx = None
-    for i in range(1, n):
-        if table.u[i] > distance_ft:
-            idx = i
-            break
-    if idx is None:
-        return table.z[-1], table.vertical_anchor_pull_lb[-1] / 1000.0
-    i1 = idx + 1
-    if i1 == 2:
-        idx = 2
-    a1 = (
-        (distance_ft - table.u[idx - 1])
-        * (distance_ft - table.u[idx])
-        / ((table.u[idx - 2] - table.u[idx - 1]) * (table.u[idx - 2] - table.u[idx]))
-    )
-    a2 = (
-        (distance_ft - table.u[idx - 2])
-        * (distance_ft - table.u[idx])
-        / ((table.u[idx - 1] - table.u[idx - 2]) * (table.u[idx - 1] - table.u[idx]))
-    )
-    a3 = (
-        (distance_ft - table.u[idx - 2])
-        * (distance_ft - table.u[idx - 1])
-        / ((table.u[idx] - table.u[idx - 2]) * (table.u[idx] - table.u[idx - 1]))
-    )
-    xlb = a1 * table.z[idx - 2] + a2 * table.z[idx - 1] + a3 * table.z[idx]
-    vertical = table.vertical_anchor_pull_lb
-    va = (a1 * vertical[idx - 2] + a2 * vertical[idx - 1] + a3 * vertical[idx]) / 1000.0
-    return xlb, va
+    pull, grounded = _anchor_reaction(table, distance_ft, by_span=True)
+    return grounded, pull / 1000.0
 
 
 @dataclass(frozen=True)
@@ -955,29 +1056,40 @@ def solve_pretension(
 ) -> PretensionSolution:
     """Place the anchor so the line carries its specified pretension.
 
-    ``PT = TI * BRKM * 10`` lb (TI in percent of BRKM kips), looked up on
-    the *total tension* column.
+    A positive integer line type, finite coordinates and bearing, and a
+    finite nonnegative percentage of positive breaking strength are required.
+    The target must lie between the slack tension and the final tension
+    (exclusive at the upper bound) in a table accepted by ``interp_table``.
+    A clump pickup interval cannot establish an anchor position.
     """
-    pt = line.pretension_percent * line_type.brkm_kips * 10.0
-    n = N_TABLE
-    k = None
-    for i in range(n):
-        if table.t[i] > pt:
-            k = i
-            break
+    _v.positive("line_type", line.line_type)
+    if not isinstance(line.line_type, Integral):
+        raise ValueError("line_type must be an integer")
+    x = _v.finite("fairlead_x_ft", line.fairlead_x_ft)
+    y = _v.finite("fairlead_y_ft", line.fairlead_y_ft)
+    gamma = _v.finite("angle_deg", line.angle_deg) * _DEG
+    percent = _v.non_negative("pretension_percent", line.pretension_percent)
+    lb_per_percent = _v.positive("lb per percent", line_type.brkm_kips * 10.0)
+    pt = _v.non_negative("pretension_lb", percent * lb_per_percent)
+    columns = _check_excursion(table)
+    tensions, spans = columns["t"], columns["u"]
+    # Compare in the input units. Multiplying back to pounds can move an
+    # exact stored row into the unsupported pickup interval by one ulp.
+    percentages = tensions / lb_per_percent
+    k = next((i for i, value in enumerate(percentages) if value > percent), None)
     if k is None:
         raise ValueError(
             f"pretension {pt / 1000.0:.1f} kips too large ... off table"
         )
-    k1 = k + 1  # 1-based row
-    if k1 == 1:
+    if k == 0:
         raise ValueError(f"pretension {pt / 1000.0:.1f} kips too small ... off table")
-    if pt == table.t[k - 1]:
-        ustar = table.u[k - 1]
+    if percent == percentages[k - 1]:
+        pt = float(tensions[k - 1])
+        ustar = float(spans[k - 1])
     else:
         # A quadratic fitted with the axes exchanged is not the inverse.
         # Bisect the actual restoring curve inside the bracketing rows.
-        lo, hi = table.u[k - 1], table.u[k]
+        lo, hi = spans[k - 1:k + 1].tolist()
         for _ in range(60):
             ustar = (lo + hi) / 2
             if ustar == lo or ustar == hi:
@@ -989,9 +1101,8 @@ def solve_pretension(
     hortn, _ = _interp_tensions(table, ustar)
     vtctn = math.sqrt(pt * pt - hortn * hortn)
     beta = math.atan2(vtctn, hortn) / _DEG
-    gamma = line.angle_deg * _DEG
-    xan = line.fairlead_x_ft + ustar * math.cos(gamma)
-    yan = line.fairlead_y_ft + ustar * math.sin(gamma)
+    xan = x + ustar * math.cos(gamma)
+    yan = y + ustar * math.sin(gamma)
     return PretensionSolution(pt, ustar, hortn, beta, xan, yan)
 
 
@@ -1036,7 +1147,13 @@ def restoring_force(
     ``anchors`` are (XAN, YAN) pairs; ``broken`` is an optional list of
     1-based line numbers carrying zero load (broken-line option).
     """
-    broken_set = set(broken or ())
+    def index(name, value, size):
+        if isinstance(value, bool) or not isinstance(value, Integral) or not 1 <= value <= size:
+            raise ValueError(f"{name} must be an integer in 1..{size}")
+        return int(value)
+
+    broken_set = {index("broken", number, len(lines)) for number in (() if broken is None else broken)}
+    types = [index("line_type", line.line_type, len(tables)) for line in lines]
     c = math.cos(yaw_rad)
     s = math.sin(yaw_rad)
     fcx = fcy = xmz = 0.0
@@ -1050,7 +1167,7 @@ def restoring_force(
         xc = surge_ft + line.fairlead_x_ft * c - line.fairlead_y_ft * s
         yc = sway_ft + line.fairlead_x_ft * s + line.fairlead_y_ft * c
         xan, yan = anchors[i]
-        table = tables[line.line_type - 1]
+        table = tables[types[i] - 1]
         hd = table.span_from_coordinates((xc, yc), anchors[i])
         hff, tnn = interp_table(table, hd)
         hf.append(hff)

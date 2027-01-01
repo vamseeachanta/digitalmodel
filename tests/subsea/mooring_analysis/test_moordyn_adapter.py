@@ -7,7 +7,7 @@ w = 100 N/m, 200 m on the bed, horizontal touchdown. H = w a with a = z =
 100 m gives H = 10 kN and T_top = H + w z = 20 kN. EA = 1e6 kN (strain about
 2e-5). Dynamic reference: the pilot run recorded in
 docs/oss-landscape/hydro-mooring.md Table 2 (5 m, 10 s surge, 20 segments,
-peak over the third cycle 48 433.1 N). Drag and added-mass coefficients are
+peak over the third cycle 46 809.5 N). Drag and added-mass coefficients are
 the pilot's test assumptions, not design values.
 MoorDyn tests skip when the optional package is absent.
 """
@@ -90,4 +90,22 @@ def test_surge_history_reproduces_the_pilot_peak():
     hist = md.fairlead_tension_history(grounded_line(), times, surge, segments=20)
     assert hist["tension_kn"][0] == hist["T_kn"]
     third_cycle = hist["tension_kn"][401:]
-    assert max(third_cycle) == pytest.approx(48.4331, rel=0.01)
+    assert max(third_cycle) == pytest.approx(46.8095, rel=0.01)
+
+
+def test_prescribed_intervals(monkeypatch):
+    # MoorDyn 2.7.2 Point.cpp advances x_start + v * dt.
+    from unittest.mock import Mock
+
+    solver = Mock()
+    solver.Init.return_value = 0
+    solver.GetLineN.return_value = 0
+    solver.GetLineNodePos.return_value = [0, 0, 0]
+    solver.Step.return_value = [0, 0, 0]
+    monkeypatch.setitem(sys.modules, "moordyn", solver)
+    line = grounded_line()
+    md.fairlead_tension_history(line, [0, 0.5, 1], [0, 0.5, 0], [0, 0, 1])
+    first, last = solver.Step.call_args_list[-2:]
+    assert first.args[1:3] == (line.fairlead_m, [1, 0, 0])
+    assert last.args[1][0] == line.horizontal_span_m + 0.5
+    assert last.args[2] == [-1, 0, 2]

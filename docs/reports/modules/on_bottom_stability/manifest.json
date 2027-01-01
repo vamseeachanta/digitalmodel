@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "ffd692ee1774737f6040c43a5dfd6ef3261c8e727f85eb7a1b829773e0b11c15",
-    "changes.json": "75533dea601f4590bb51dd5857e8341e5d93e0b5e49464b08ec14d29ebd00100",
-    "index.html": "e5a840e2cab86041720a8a856bd03142b640171282536037688b15211b2267eb",
+    "changes.json": "68e21dd7511f3f71cea3685dbf94db3b45d6f7b423531b8d81c95e3fbfeeeaf8",
+    "index.html": "99355644db90fd2d1a95e986872294bc37efba74b5d6d80d5623c8d68d86a016",
     "results.json": "4ccc63776acd2e917957c894076c7a715b4e8e33209ab04756b5621b18c0b06a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_on_bottom_stability_module_report.py",
-  "generator_sha256": "adf0dca198a4271bf682ea82d9219874024559eaa76bca1f119de6149f220a4a",
+  "generator_sha256": "1170b50ee091b03a5fa3f165cdbd71298c383a327d6efb4ecbe6c9a6264bd689",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "3bf22882c8eca0153300680b09f1d3da557e6412",
@@ -16,8 +16,8 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/subsea/on_bottom_stability/__init__.py": "5132a3cd482fb52e5b2c5abe78c93a4284b0c81ce5bd2d878c1c4ce96214b2e5",
-    "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py": "9f385ff9ef231e14aa4dea464b61ff11b1ce2f73d24a59a312a4f822cd82927c",
-    "src/digitalmodel/subsea/on_bottom_stability/simplified.py": "6c3509a3f43f3aca5c56cb6872f41cf3db8dc5a5f1246e56d07353a5d9ecbf2f",
+    "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py": "ef059f18a0a7040a3313e6ba8cfed4b1c088c26e870df8f863de58871c5b1adf",
+    "src/digitalmodel/subsea/on_bottom_stability/simplified.py": "15df2c20fe585fb686ef1e27ea60369b0aad8af98380dfff63e90fac089b52ca",
     "tests/reporting/test_on_bottom_stability_module_report.py": "13a814c8a3fdfaeaa7dfcec2ea0ad1ed586e12d4b98738ceb539f2ebd9eaed3a",
     "tests/subsea/on_bottom_stability/test_dnv_rp_f109.py": "4456e58be4cda5ee1cf01aedaddc1571de8792b2a4383fa3ef186e82fd2163f0",
     "tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py": "8da8a43105e8f1224a4e67665c02d64fd1a43f0a9b6443f3d0a039458304d7bc"
