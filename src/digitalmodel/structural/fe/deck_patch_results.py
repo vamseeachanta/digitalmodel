@@ -49,7 +49,9 @@ def _record(line: str, count: int) -> tuple[int, list[float]]:
 def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
     """Node coordinates (n, 3) mm and stresses (n, 6) MPa of the last STRESS block.
 
-    Rows are the nodes that carry a stress, in increasing node id.
+    Accept a path to an ASCII deck-patch FRD with finite coordinates and
+    six finite stresses per node. The last STRESS block must cover the
+    full coordinate inventory. Rows are returned in increasing node id.
     """
     nodes, stress, block, closed = {}, None, None, True
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -73,10 +75,17 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError("FRD holds no STRESS block")
     if not closed:
         raise ValueError("FRD STRESS block is not terminated (truncated file)")
-    ids = sorted(stress)
-    if any(n not in nodes for n in ids):
+    if any(n not in nodes for n in stress):
         raise ValueError("FRD stress node without coordinates")
-    return np.array([nodes[n] for n in ids]), np.array([stress[n] for n in ids])
+    # Dropping unstressed coordinates can leave a symmetric ring without
+    # its peak pair. Check the IDs while the full inventory is available.
+    if len(stress) != len(nodes):
+        raise ValueError(f"incomplete FRD STRESS coverage: {len(nodes) - len(stress)} "
+                         "coordinate nodes lack stresses")
+    ids = sorted(nodes)
+    xyz = validate.finite_values("xyz", np.array([nodes[n] for n in ids]))
+    values = validate.finite_values("stress", np.array([stress[n] for n in ids]))
+    return xyz, values
 
 
 def solve_calculix(patch: DeckPatch, per_bay: int, work_dir, job: str = "deck") -> tuple:
@@ -120,6 +129,11 @@ def beam_section_stress(patch: DeckPatch, z: float) -> dict:
 def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     """FE membrane sigma_zz at height z against ``beam_section_stress``.
 
+    Accept a DeckPatch with a pedestal, finite real z strictly inside its
+    height (mm), and complete, aligned finite real arrays of coordinates
+    (n, 3) in mm and stresses (n, 6) in MPa. For FRD input, use
+    ``read_frd_stress`` to check coverage before discarding node IDs.
+
     Each face is fitted with a + b cos + c sin; the face coefficients are
     averaged (the face values scale with radius, so the mean is mid-surface).
     Relative differences: axial |a - P/A| / |P/A|; bending |(b, c) - beam| /
@@ -139,8 +153,16 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     its main source on this deck.
     """
     cx, cy, r, _, t = _pedestal(patch)
+    z = validate.finite("z", z)
     beam = beam_section_stress(patch, z)
-    xyz, stress = np.asarray(xyz, float), np.asarray(stress, float)
+    xyz = validate.finite_values("xyz", xyz)
+    stress = validate.finite_values("stress", stress)
+    if xyz.ndim != 2 or xyz.shape[1] != 3 or not len(xyz):
+        raise ValueError("xyz must be a nonempty (n, 3) array")
+    if stress.ndim != 2 or stress.shape[1] != 6:
+        raise ValueError("stress must be an (n, 6) array")
+    if len(stress) != len(xyz):
+        raise ValueError("xyz and stress need the same number of rows")
     rho = np.hypot(xyz[:, 0] - cx, xyz[:, 1] - cy)
     # FRD rounds each coordinate to six significant digits. Bound radial
     # error by the norm of the two half-unit rounding errors.
@@ -154,8 +176,6 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
         sel = level & (np.abs(rho - face) < radial_tol)
         if sel.sum() < 3:
             raise ValueError(f"no pedestal nodes at z = {z} on radius {face}")
-        if not np.isfinite(stress[sel, 2]).all():
-            raise ValueError("pedestal axial stresses must be finite")
         th = np.arctan2(xyz[sel, 1] - cy, xyz[sel, 0] - cx)
         basis = np.c_[np.ones_like(th), np.cos(th), np.sin(th)]
         c, *_ = np.linalg.lstsq(basis, stress[sel, 2], rcond=None)
@@ -171,8 +191,8 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     pair = matches.argmax(axis=1)
     th_m = np.angle(np.exp(1j * th_in) + np.exp(1j * th_out[pair]))
     s_m = (s_in + s_out[pair]) / 2
-    # build_mesh projects a square grid onto the ring. A missing pair
-    # breaks the quarter-turn symmetry even if both faces lost the node.
+    # The square grid also requires quarter-turn symmetry. This geometric
+    # check alone cannot detect identical gaps in all four quadrants.
     angles = np.sort(th_m)
     quarter = np.roll(angles, -len(angles) // 4) - angles
     if len(angles) % 4 or np.any(np.abs(np.angle(np.exp(1j * (quarter - math.pi / 2))))

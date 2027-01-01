@@ -247,8 +247,10 @@ sources:
       (file ends in August). Years 2013 to 2024 hold at least 70 % of their hours and
       are used: 103,915 hours. The largest hourly speed, 39.6 m/s at 2024-02-01 00:00 UTC,
       lies in a run of hours above 25 m/s from 31 Jan to 1 Feb 2024 and is kept.
-      Most reports specify knots. Five retained METAR reports lack a wind-unit
+      The stored hourly series and these counts predate the builder's cross-year
+      midnight selection. Most reports specify knots. Five retained METAR reports lack a wind-unit
       suffix, including 21 Dec 2019 at 10:50 UTC (ISD speed 24.0 m/s).
+      The count and example are assumptions pending a check of the annual files.
       Their original units are not established. ISD speeds are retained at 0.1 m/s.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)

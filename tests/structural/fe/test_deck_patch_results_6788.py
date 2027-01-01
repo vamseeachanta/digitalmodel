@@ -4,6 +4,7 @@ Reader and comparison tests use a synthetic FRD and run everywhere; the
 native tests solve with ccx and skip without it.
 """
 
+import datetime
 import math
 import shutil
 
@@ -39,7 +40,8 @@ def _frd(rows):
     out = ["    1C", "    2C                          %d" % len(rows)]
     out += [rec(n, xyz) for n, xyz, _ in rows] + [" -3"]
     out += [" -4  DISP        4    1"] + [rec(n, (0, 0, 0)) for n, _, _ in rows] + [" -3"]
-    out += [" -4  STRESS      6    1"] + [rec(n, s) for n, _, s in rows] + [" -3", "9999"]
+    out += [" -4  STRESS      6    1"]
+    out += [rec(n, s) for n, _, s in rows if s is not None] + [" -3", "9999"]
     return "\n".join(out) + "\n"
 
 
@@ -183,6 +185,70 @@ def test_frd_rounding_preserves_peak_and_requires_complete_pairs(tmp_path):
 def test_static_solver_refuses_buckling_steps(tmp_path):
     with pytest.raises(ValueError, match="buckling"):
         solve_calculix(_patch(buckling_modes=1), 8, tmp_path)
+
+
+def test_frd_refuses_symmetric_gaps_in_last_stress_block(tmp_path):
+    patch = _patch(length=11000.05, n_bays=22, pedestal=(10250.05, 10250.03, 120, 960, 15),
+                   pedestal_load=_LOAD)
+    rows = _section(patch)
+    path = tmp_path / "ring.frd"
+    path.write_text(_frd(rows))
+    result = pedestal_far_field(patch, *read_frd_stress(path), np.int32(600))
+    # Pair 24 lies at pi + atan(3/4), so cos = -4/5 and sin = -3/5.
+    peak = 2e5 / (2 * math.pi * 120 * 15) + (5.82e7 * 0.8 + 4.108e7 * 0.6) / (
+        math.pi * 120**2 * 15) + 16
+    assert result["n_node_pairs"] == 32
+    assert result["fe_node_peak_mpa"] == pytest.approx(peak, abs=0.0005)
+    assert result["node_peak_rel_diff"] > 0.05
+
+    # Keep every coordinate. Losing the peak pair and its three quarter-turn
+    # images still leaves a symmetric ring, even with an earlier complete step.
+    partial = _frd([(n, xyz, s if n % 8 else None) for n, xyz, s in rows])
+    _, header, block = partial.partition(" -4  STRESS")
+    for text in (partial, _frd(rows).removesuffix("9999\n") + header + block):
+        path.write_text(text)
+        with pytest.raises(ValueError, match="STRESS coverage"):
+            read_frd_stress(path)
+
+
+@pytest.mark.parametrize("field", ["xyz", "stress"])
+def test_frd_requires_finite_records(tmp_path, field):
+    xyz, stress = [0.0] * 3, [0.0] * 6
+    (xyz if field == "xyz" else stress)[0] = math.nan
+    path = tmp_path / "bad.frd"
+    path.write_text(_frd([(1, xyz, stress)]))
+    with pytest.raises(ValueError, match=field):
+        read_frd_stress(path)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, math.nan, math.inf, None, np.timedelta64(600, "s"),
+    np.datetime64("2025-01-01"), datetime.timedelta(seconds=600), datetime.datetime(2025, 1, 1),
+    600 + 0j, "600", "invalid",
+])
+def test_pedestal_validates_inputs_before_float_conversion(bad):
+    patch = _tall()
+    _, xyz, stress = zip(*_section(patch))
+    for field in ("xyz", "stress", "z"):
+        args = dict(xyz=np.array(xyz, dtype=object), stress=np.array(stress, dtype=object), z=600)
+        if field == "z":
+            args[field] = bad
+        else:
+            args[field][0, 0] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            pedestal_far_field(patch, **args)
+
+
+def test_pedestal_requires_all_columns_and_matching_rows():
+    patch = _tall()
+    _, xyz, stress = zip(*_section(patch))
+    xyz, stress = np.array(xyz), np.array(stress)
+    with pytest.raises(ValueError, match="stress"):
+        pedestal_far_field(patch, xyz, stress[:, :5], 600)
+    with pytest.raises(ValueError, match="xyz"):
+        pedestal_far_field(patch, xyz[:, :2], stress, 600)
+    with pytest.raises(ValueError, match="rows"):
+        pedestal_far_field(patch, xyz, stress[:-1], 600)
 
 
 def test_pure_torsion_has_no_relative_axial_stress_measures():
