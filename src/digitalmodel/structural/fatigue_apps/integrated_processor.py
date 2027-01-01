@@ -5,9 +5,13 @@ Processes 4 vessel configurations with complete fatigue life estimation
 """
 
 import os
+import re
 import sys
+from math import fsum, isclose
+from numbers import Integral
 import pandas as pd
 import numpy as np
+from pint import get_application_registry
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, asdict, replace
@@ -20,7 +24,7 @@ sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderError, read_unique_csv
 
 # Import existing modules
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive, real
 from digitalmodel.structural.fatigue_apps._reference_inputs import elapsed_seconds
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
@@ -36,6 +40,17 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+# Orcina's FF code displays kN or kpf. Include other common force labels
+# (NIST SP 811, Appendix B.9). Stop at the operator so later labels stay visible.
+_FORCE_UNIT = re.compile(
+    r"\b(?:(?:da|[a-zA-Zµμ])?N"
+    r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tef|tf|ozf|dyn|dyne|poundal|kp|kilopond"
+    r"|ton(?:ne)?s?|(?:pound|kilogram)s?[ -]force|(?:mega)?newtons?))\b"
+    r"(?:/|\s*[·*^])?"
+)
+_LOCATION = re.compile(r"[A-Z][^\W\d_]*(?:\s+(?:[A-Z][^\W\d_]*|\d+))+")
 
 
 @dataclass
@@ -68,11 +83,31 @@ def _validate_condition(condition):
     finite("wave_dir", condition.wave_dir)
 
 
+def _select_conditions(conditions, max_conditions):
+    """Select the first positive integer count of conditions, or all for None."""
+    if max_conditions is not None:
+        if isinstance(max_conditions, bool) or not isinstance(max_conditions, Integral):
+            raise ValueError("max_conditions must be a positive integer or None")
+        positive("max_conditions", max_conditions)
+    return conditions[:max_conditions]
+
+
+def _validate_batch(struts, conditions):
+    if len(set(struts)) != len(struts):
+        raise ValueError("Duplicate strut numbers would count the same damage twice")
+    if not conditions:
+        raise ValueError("Fatigue conditions cannot be empty")
+    # Subsets are allowed, but mutually exclusive states cannot exceed a year.
+    total = fsum(in_range("occurrence", c.occurrence, 0, 100) for c in conditions)
+    if total > 100 and not isclose(total, 100):
+        raise ValueError("Total occurrence exceeds 100%")
+
+
 class ProductionDataHandler:
     """Handles production data loading and processing"""
     
     def __init__(self, base_path: str = None, sample_timesteps: int = 1000):
-        """Initialize the production data handler"""
+        """Use a data directory (None for discovery) and an integer sample count >= 2."""
         if base_path is None:
             # Production data lives under DIGITALMODEL_PRIVATE_DATA.
             prod_path = Path(os.environ.get("DIGITALMODEL_PRIVATE_DATA", "<project_data>")) / "ctr9" / "fatigue_wsp_method" / "07c_fatigue" / "csv"
@@ -89,6 +124,12 @@ class ProductionDataHandler:
         else:
             self.base_path = Path(base_path)
         
+        if (
+            isinstance(sample_timesteps, bool)
+            or not isinstance(sample_timesteps, Integral)
+            or finite("sample_timesteps", sample_timesteps) < 2
+        ):
+            raise ValueError("sample_timesteps must be an integer of at least 2")
         self.sample_timesteps = sample_timesteps
         
         # Define configurations with operational weights
@@ -144,7 +185,24 @@ class ProductionDataHandler:
     
     def load_strut_data(self, config_name: str, ref_dir: str, strut_num: int,
                        use_sample: bool = True) -> Tuple[np.ndarray, np.ndarray]:
-        """Load effective tension data for a specific strut"""
+        """Read finite seconds and kN for a positive integer strut.
+
+        Supply nonblank directory names without NUL characters and a Boolean
+        sampling flag. Time and tension samples must be finite real numbers.
+        Accept the symbol kN or the case-insensitive words kilonewton and
+        kilonewtons. A spaced slash may introduce a location: a word that
+        is not a unit, or two or more capitalized words or numbers such as
+        "A End". Reject compound units and other force declarations.
+        Legacy headers assume kN unless a single bracketed token is ambiguous.
+        """
+        for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"{name} must be a nonblank directory name without NUL")
+        if not isinstance(use_sample, (bool, np.bool_)):
+            raise TypeError("use_sample must be a Boolean")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
         file_path = self.base_path / config_name / ref_dir / f"Strut{strut_num}.csv"
         
         if not file_path.exists():
@@ -172,13 +230,35 @@ class ProductionDataHandler:
                 time_data = time_data[:self.sample_timesteps]
                 tension_data = tension_data[:self.sample_timesteps]
             
-            return time_data, tension_data
-            
         except RepeatedHeaderError:
             raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])
+
+        # Normalize only the spelled-out unit. Keep symbols case-sensitive
+        # and scan the whole header for conflicts and compound units.
+        header = re.sub(r"(?i)\bkilonewtons?\b", "kN", tension_col.replace("_", " "))
+        units = _FORCE_UNIT.findall(header)
+        # A slash separated from kN can introduce a label or a denominator.
+        # Check unit names without maintaining a list of component names.
+        # A capitalized phrase of two or more words, such as "A End" or
+        # "Mid Deck", is a location even when its first word names a unit.
+        compound = False
+        for text in re.findall(r"\bkN\s+/\s*([^()\[\],]*)", header):
+            text = text.strip()
+            token = re.match(r"\d+|[^\W\d_]+", text)
+            if not token or _LOCATION.fullmatch(text):
+                continue
+            token = token.group()
+            compound |= token.isdecimal() or token in get_application_registry()
+        # Without a force declaration, a lone symbol such as (unknown)
+        # could be an unsupported unit. With kN, other labels describe the load.
+        ambiguous = not units and re.search(r"[(\[]\s*[^()\[\]\s]+\s*[)\]]", header)
+        if ambiguous or compound or any(unit != "kN" for unit in units):
+            raise ValueError(f"Expected tension in kN, got {tension_col!r}")
+        return finite_values("time", time_data), finite_values("tension", tension_data)
+
 
 class IntegratedFatigueProcessor:
     """Integrated processor with rainflow counting and fatigue damage calculation"""
@@ -205,28 +285,40 @@ class IntegratedFatigueProcessor:
         self.fatigue_conditions = self.load_fatigue_conditions()
     
     def load_fatigue_conditions(self) -> List[FatigueCondition]:
-        """Load fatigue conditions from CSV"""
+        """Read the six required physical columns and an optional integer Row.
+
+        Speeds and heights are nonnegative. Period is positive for nonzero
+        waves and otherwise nonnegative. Directions are finite degrees and
+        occurrence is a percentage in [0, 100]. An absent file uses sample data.
+        """
         fatigue_file = Path("input/fatigue_conditions.csv")
-        
         if not fatigue_file.exists():
             return self.create_sample_fatigue_conditions()
-        
+
         df = read_unique_csv(fatigue_file)
+        fields = {
+            "wind_speed": "Wind Speed (m/s)",
+            "wind_dir": "Wind Dir (°)",
+            "hs": "Hs (m)",
+            "tp": "Tp (s)",
+            "wave_dir": "Wave Dir (°)",
+            "occurrence": "Occurrence (%)",
+        }
+        missing = [field for field in fields.values() if field not in df.columns]
+        if missing:
+            raise ValueError(f"Missing required fatigue columns: {', '.join(missing)}")
+
         conditions = []
-        
-        for _, row in df.iterrows():
-            conditions.append(FatigueCondition(
-                id=int(row.get('Row', len(conditions) + 1)),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0))
-            ))
-        
+        for number, row in enumerate(df.to_dict("records"), 1):
+            row_id = row.get("Row", number)
+            if not finite("Row", row_id).is_integer():
+                raise ValueError("Row must be an integer")
+            values = {name: finite(field, row[field]) for name, field in fields.items()}
+            condition = FatigueCondition(id=int(row_id), **values)
+            _validate_condition(condition)
+            conditions.append(condition)
         return conditions
-    
+
     def create_sample_fatigue_conditions(self) -> List[FatigueCondition]:
         """Create sample fatigue conditions for testing"""
         sample_conditions = [
@@ -389,10 +481,25 @@ def _overall_life(summaries, missing=()):
         logger.warning("Overall fatigue life withheld: %d missing contribution(s): %s",
                        len(gaps), ", ".join(map(str, gaps)))
         return None
+    if not summaries:
+        return None
+    struts = next(iter(summaries.values()))["strut_lives"].keys()
+    if not struts or any(s["strut_lives"].keys() != struts for s in summaries.values()):
+        return None
+    weights = [in_range("weight_pct", s["weight_pct"], 0, 100) for s in summaries.values()]
+    total = fsum(weights)
+    if not isclose(total, 100):
+        if total < 100:  # The CLI can select a subset of configurations.
+            logger.warning("Overall fatigue life withheld: weights cover %g%%", total)
+            return None
+        raise ValueError("Configuration weights exceed 100%")
     damages = {}
-    for summary in summaries.values():
-        weight = in_range("weight_pct", summary["weight_pct"], 0, 100) / 100
+    for summary, weight_pct in zip(summaries.values(), weights):
+        weight = weight_pct / 100
         for strut, life in summary["strut_lives"].items():
+            life = real("strut life", life)
+            if not life > 0:  # Positive infinity represents measured zero damage.
+                raise ValueError("strut life must be positive")
             damages[strut] = damages.get(strut, 0.0) + weight / life
     worst = max(damages.values(), default=0.0)
     return 1.0 / worst if worst else float("inf")
@@ -416,6 +523,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000),
                                                stress_table_path=stress_table_path)
     data_handler = processor.data_handler
+    conditions = _select_conditions(processor.fatigue_conditions, max_conditions)
+    _validate_batch(strut_nums, conditions)
     
     # Create output directories
     output_base = Path(output_path)
@@ -448,7 +557,7 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         config_missing = []
         
         # Process fatigue conditions
-        for condition in processor.fatigue_conditions[:max_conditions]:
+        for condition in conditions:
             # Process struts
             for strut_num in strut_nums:
                 logger.info(f"  Processing FC{condition.id:03d} - Strut{strut_num}")

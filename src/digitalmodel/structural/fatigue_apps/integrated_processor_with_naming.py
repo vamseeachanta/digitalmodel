@@ -14,7 +14,7 @@ from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, replace
 
 from digitalmodel.common.validate import non_negative_values
-from .integrated_processor import _overall_life, _validate_condition
+from .integrated_processor import _overall_life, _select_conditions, _validate_batch, _validate_condition
 from .strut_foundation_processor import ProductionDataHandler, LoadScaler, FatigueCondition, SeaState
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
@@ -188,6 +188,7 @@ class IntegratedFatigueProcessorWithNaming:
         
         if conditions is None:
             conditions = self.fatigue_conditions[:3]  # First 3 for testing
+        _validate_batch(struts, conditions)
         
         logger.info(f"\nProcessing {config_name}")
         config = self.data_handler.configurations[config_name]
@@ -253,6 +254,7 @@ class IntegratedFatigueProcessorWithNaming:
         
         if sea_states is None:
             sea_states = self.sea_states[:4]  # First 4 sea states (SS001-SS004)
+        _validate_batch(struts, sea_states)
         
         logger.info(f"\nProcessing {config_name} with Sea States")
         config = self.data_handler.configurations[config_name]
@@ -325,14 +327,9 @@ class IntegratedFatigueProcessorWithNaming:
             struts = [1, 2]  # Default to first 2 struts for testing
         
         # Select conditions based on naming convention
-        if use_sea_states:
-            conditions = self.sea_states
-            if max_conditions:
-                conditions = conditions[:max_conditions]
-        else:
-            conditions = self.fatigue_conditions
-            if max_conditions:
-                conditions = conditions[:max_conditions]
+        conditions = _select_conditions(
+            self.sea_states if use_sea_states else self.fatigue_conditions, max_conditions
+        )
         
         all_results = []
         config_summaries = {}
