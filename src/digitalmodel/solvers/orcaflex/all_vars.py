@@ -21,10 +21,16 @@ of_objects = OrcaFlexObjects()  # noqa
 
 class AllVars:
     def __init__(self, cfg=None):
-        # Export paths written by this instance; a second write would overwrite.
+        # Paths written in this run, including calls that bypass router().
         self._written = set()
 
     def router(self, cfg):
+        """Run one export from a configuration mapping.
+
+        When enabled, input_files.sim must be a list or tuple of nonblank
+        text paths or PathLike objects with distinct case-insensitive stems.
+        """
+        self._written.clear()
         orcaflex_license_flag = ou.is_orcaflex_available()
         if not orcaflex_license_flag:
             print("Orcaflex license not available.")
@@ -41,11 +47,16 @@ class AllVars:
         sim_files = cfg["file_management"]["input_files"]["sim"]
         # Exports are named by file stem in one result folder, so storm/case.sim
         # and calm/case.sim would overwrite each other. Refuse before writing.
+        if not isinstance(sim_files, (list, tuple)):
+            raise TypeError("sim must be a list or tuple of paths")
         stems = {}
         for sim_file in sim_files:
             if not isinstance(sim_file, (str, os.PathLike)):
                 raise TypeError(f"sim file must be a path, got {sim_file!r}")
-            stem = os.path.splitext(os.path.basename(os.fspath(sim_file)))[0]
+            path = os.fspath(sim_file)
+            stem = os.path.splitext(os.path.basename(path))[0]
+            if not isinstance(path, str) or not stem.strip() or "\0" in path:
+                raise ValueError(f"Invalid sim file path: {sim_file!r}")
             if stem.casefold() in stems:
                 raise ValueError(
                     f"{stems[stem.casefold()]} and {sim_file} share the export label "

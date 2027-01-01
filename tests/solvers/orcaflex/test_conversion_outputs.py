@@ -3,6 +3,7 @@
 import sys
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -102,23 +103,74 @@ def test_same_stem_simulations_refused(tmp_path, monkeypatch):
     assert pd.read_csv(next(tmp_path.glob("*.csv"))).Tension.tolist() == [120]
 
     cfg["file_management"] = {"input_files": {"sim": ["storm/storm.sim", "calm/calm.sim"]}}
-    assert len(all_vars.AllVars().router(cfg)) == 2
+    # The module singleton may process the same job again in this process.
+    assert len(exporter.router(cfg)) == 2
+    loads["storm"] = 90
+    assert len(exporter.router(cfg)) == 2
+    assert pd.read_csv(tmp_path / "job_storm_Line_var_data.csv").Tension.tolist() == [90]
     with pytest.raises(TypeError):
         cfg["file_management"] = {"input_files": {"sim": [None]}}
         all_vars.AllVars().router(cfg)
 
 
-@pytest.mark.parametrize("style", ["IncludeFile: loads.yml", "- {IncludeFile: 'loads.yml'}",
-                                   'BaseFile: "loads.yml"'])
-def test_cache_follows_included_files(tmp_path, style):
+def test_invalid_export_paths_are_refused_before_loading(monkeypatch):
+    from digitalmodel.solvers.orcaflex import all_vars
+
+    exporter = all_vars.AllVars()
+    monkeypatch.setattr(all_vars.ou, "is_orcaflex_available", lambda: True)
+    monkeypatch.setattr(exporter, "get_var_data_by_model", lambda *args: pytest.fail("loaded invalid path"))
+    cfg = {"orcaflex": {"postprocess": {"all_vars": {"flag": True}}}}
+    for paths in ([" "], ["bad\x00.sim"], "case.sim", [True], [np.bool_(False)], [None],
+                  [np.int32(1)], [np.ma.masked], [np.nan], [np.timedelta64(1, "s")],
+                  [np.datetime64("2020-01-01")], [1j]):
+        cfg["file_management"] = {"input_files": {"sim": paths}}
+        with pytest.raises((TypeError, ValueError)):
+            exporter.router(cfg)
+
+
+def test_invalid_conversion_paths_are_refused(tmp_path):
+    source = tmp_path / "case.dat"
+    source.write_bytes(b"input")
+    converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True, output_dir=tmp_path)
+    for path in ("", " ", "bad\x00.dat", True, np.bool_(False), np.ma.masked, np.int32(1),
+                 np.nan, np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j):
+        with pytest.raises((TypeError, ValueError)):
+            converter.convert_file(path)
+        with pytest.raises((TypeError, ValueError)):
+            converter.convert_file(source, output_file=path)
+    with pytest.raises(TypeError):
+        converter.convert_file(None)
+
+
+def test_invalid_format_does_not_default(tmp_path):
+    source = tmp_path / "case.dat"
+    source.write_bytes(b"input")
+    converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True)
+    for fmt in (False, np.bool_(False), "", np.ma.masked, np.int32(0), np.nan,
+                np.timedelta64(0, "s"), np.datetime64("2020-01-01"), 0j, "other"):
+        with pytest.raises(ValueError, match="output format"):
+            converter.convert_file(source, output_format=fmt)
+
+
+@pytest.mark.parametrize("style, nested_key", [
+    ("IncludeFile: loads.yml", "IncludeFile"),
+    ("- {IncludeFile: 'loads.yml'}", "IncludeFile"),
+    ('BaseFile: "loads.yml"', "IncludeFile"),
+    ("- includefile: loads.yml", "includefile"),
+    ("IncludeFile: loads.yml", "includefile"),
+    ("basefile: loads.yml", "IncludeFile"),
+    ("BaseFileNoTracking: loads.yml", "IncludeFile"),
+    ("- {bAsEfIlEnOtRaCkInG: loads.yml}", "INCLUDEFILE"),
+])
+def test_cache_follows_included_files(tmp_path, style, nested_key):
     """Review round 2, point 3: a changed include must not reuse the old DAT."""
     from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import _model_digest
 
     depth = tmp_path / "depth.yml"
     depth.write_text("WaterDepth: 120\n")
-    (tmp_path / "loads.yml").write_text("IncludeFile: depth.yml\n")
+    (tmp_path / "loads.yml").write_text(f"{nested_key}: depth.yml\n")
     source = tmp_path / "variation.yml"
-    source.write_text(f"General: {{}}\n{style}\n")
+    source.write_text(f"{style}\n")
     converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True, output_format="dat",
                                                       output_dir=tmp_path / "out")
     assert converter.convert_file(source)[0]
@@ -128,6 +180,19 @@ def test_cache_follows_included_files(tmp_path, style):
     assert _model_digest(source) != first
     assert not converter.convert_file(source)[0]
     assert converter.stats["skipped"] == 1
+
+
+def test_cache_without_validation_still_checks_provenance(tmp_path, monkeypatch):
+    source = tmp_path / "case.dat"
+    source.write_bytes(b"input")
+    converter = convert_cli.OrcaFlexConverterEnhanced(use_mock=True, validate=False)
+    monkeypatch.setattr(converter, "_validate_file", lambda path: pytest.fail("validation disabled"))
+    ok, output, _ = converter.convert_file(source)
+    assert ok and converter.convert_file(source)[0]
+    output.write_text("General: {}")
+    assert not converter.convert_file(source)[0]
+    assert converter.stats["skipped"] == converter.stats["failed"] == 1
+    assert converter.stats["validation_failed"] == 0
 
 
 def test_cache_refused_when_include_missing(tmp_path):

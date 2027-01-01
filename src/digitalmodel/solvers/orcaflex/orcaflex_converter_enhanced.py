@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import sys
 import time
@@ -56,23 +57,27 @@ def _digest(path: Path) -> bytes:
         return hashlib.file_digest(stream, "sha256").digest()
 
 
-# Text data files may pull in other files through IncludeFile and BaseFile,
+# Orcina webhelp, "What was new in previous versions": data names ignore
+# case and BaseFileNoTracking can replace BaseFile. Dependencies may appear
 # at any depth and in block or flow style (Orcina webhelp, "Text data files" and
 # "Examples of setting data": included files may themselves use IncludeFile).
-_DEPENDENCY = re.compile(r"""\b(?:IncludeFile|BaseFile)\s*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^,}\]#\n]+))""")
+_DEPENDENCY = re.compile(
+    r"""\b(?:IncludeFile|BaseFile(?:NoTracking)?)\s*:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^,}\]#\n]+))""",
+    re.IGNORECASE,
+)
 _TEXT_SUFFIXES = {".yml", ".yaml"}
 
 
 def _model_digest(path: Path) -> Optional[bytes]:
     """Digest of a model and every file it includes, or None if not established.
 
-    Domain: ``path`` is an existing file. Text data files (.yml, .yaml) are
-    read as UTF-8 and their IncludeFile and BaseFile references followed
-    transitively, relative to the referring file (Orcina's example states this
-    for a main file; nested and BaseFile paths are assumed to follow it. A wrong
-    guess usually finds no file, which disables reuse). Binary inputs (.dat, .sim)
-    are digested alone: they are assumed self-contained. A missing,
-    unreadable or undecodable dependency gives None, so the cache is not used.
+    Domain: ``path`` is a Path to a model file. For UTF-8 .yml and .yaml,
+    follow plain IncludeFile, BaseFile and BaseFileNoTracking keys regardless
+    of case. Resolve single-line filenames relative to the referring file.
+    Orcina documents this for includes in the main file. We assume the same
+    for nested includes and both base file keys. We also assume binary .dat
+    and .sim files are self-contained. Missing or unreadable dependencies
+    and undecodable YAML disable reuse.
     """
     digests = hashlib.sha256()
     pending, seen = [path.resolve()], set()
@@ -239,21 +244,27 @@ class OrcaFlexConverterEnhanced:
         Convert a single OrcaFlex file.
 
         Args:
-            input_file: Source file path
-            output_file: Destination file path (auto-generated if None)
-            output_format: Override default output format
+            input_file: Nonblank text path or PathLike to a source file.
+            output_file: Same path domain for the destination, or None to
+                generate the path. A single path cannot be used for both formats.
+            output_format: 'yml', 'dat', 'both' or None for the configured format.
 
         Returns:
             Tuple of (success, output_path, error_message)
         """
+        paths = (input_file,) if output_file is None else (input_file, output_file)
+        for path in paths:
+            name = os.fspath(path)
+            if not isinstance(name, str) or not name.strip() or "\0" in name:
+                raise ValueError(f"Invalid file path: {path!r}")
         input_path = Path(input_file)
 
-        if not input_path.exists():
+        if not input_path.is_file():
             return False, None, f"File not found: {input_file}"
 
         # Determine output format
-        fmt = output_format or self.output_format
-        if fmt not in _FORMATS_FOR:
+        fmt = self.output_format if output_format is None else output_format
+        if not isinstance(fmt, str) or fmt not in _FORMATS_FOR:
             raise ValueError(f"Invalid output format: {fmt}")
 
         if output_file is not None:
