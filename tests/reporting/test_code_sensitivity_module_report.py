@@ -183,6 +183,28 @@ def test_committed_splash_results_match_hand_calculation():
     assert_splash_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+def test_splash_rules_are_register_assumptions_for_this_example():
+    for row in builder().calculate_splash()["codes"]:
+        assert row["basis"].startswith("Assumed for this example from corrosion_basis_register.yml")
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed splash-zone rules from <code>corrosion_basis_register.yml</code>" in page
+    for clause in ("4.3.4 splash allowance", "Sec. 11 B200 splash-zone rate"):
+        assert "assumed" in page.split(clause)[1].split("</tr>")[0]
+
+
+def test_splash_changelog_distinguishes_missing_minimum_from_no_requirement():
+    from digitalmodel.corrosion_allowance.sources import load_register
+
+    minimum = load_register()["norsok.splash.min_thick_coating"]
+    assert minimum.value is None and minimum.clause_status == "to verify"
+    assert splash_hand(20, "thick")[NORSOK] == 4.0
+    fragment = ROOT / "changelog.d/7108-splash-allowance-report.md"
+    history = fragment if fragment.exists() else ROOT / "CHANGELOG.md"
+    entry = next(line for line in history.read_text(encoding="utf-8").splitlines()
+                 if "splash_allowance" in line and "(#7108)" in line)
+    assert "implementation applies no minimum" in entry and "register lacks" in entry
+
+
 def test_api_replay_matches_splash_hand_calculation():
     assert_splash_oracle(builder().calculate())
 

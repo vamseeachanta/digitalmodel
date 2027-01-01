@@ -1,0 +1,1 @@
+- BS 7910 citations name Clause 7.3.3 (equations 26-28) for the Option 1 failure assessment line and keep Clause 7.3.2 (equation 25) for the Lr cut-off.
