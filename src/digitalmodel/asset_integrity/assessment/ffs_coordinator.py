@@ -45,7 +45,7 @@ from digitalmodel.codes import API_579
 from digitalmodel.common import validate
 from .ffs_decision import FFSDecision
 from .ffs_router import FFSRouter
-from .grid_parser import GridParser
+from .grid_parser import AXIAL_COORDINATES_ATTR, SUPPLIED_COORDINATES, GridParser
 from .level1_screener import Level1Screener
 from .level2_engine import Level2Engine
 from .measurement_sufficiency import MeasurementSufficiency
@@ -56,7 +56,6 @@ from .pitting import (
     pit_couple_data,
     screen_pitting_level1,
 )
-from .screening_report import finite_number
 
 GridLike = Union[pd.DataFrame, np.ndarray, str, Path]
 
@@ -185,14 +184,16 @@ def assess_component(
     """Run the full Phase-1 FFS chain and return one unified result.
 
     Args:
-        component: the :class:`FFSComponent` being assessed.
+        component: pipe or cylindrical shell :class:`FFSComponent` with
+            finite nonnegative future corrosion allowance in inches.
         grid: wall-thickness measurement grid — a pandas DataFrame, a 2-D numpy
-            array, or a path to a CSV.
+            array, or a path to a CSV. GridParser normalizes finite nonnegative
+            thicknesses and preserves gaps as unmeasured cells.
         input_units: ``"in"`` (default) or ``"mm"`` — passed to GridParser.
         force_type: override the auto-classification
             ("GML"/"LML"/"PITTING").
-        row_spacing_in: Explicit axial pitch for grid-based characterization;
-            required to establish physical pitch from a single-row grid.
+        row_spacing_in: Optional finite positive axial pitch in inches.
+            When supplied it establishes the grid's physical row coordinates.
         repair_context: composite-repair screening context, used only for
             REPAIR verdicts.  Leak and through-wall state, service, pressure,
             temperature, axial load and repair life must all be stated; when
@@ -209,13 +210,18 @@ def assess_component(
             f"component_type {component.component_type!r} is not supported by the "
             f"cylindrical-shell FFS chain; choose from {sorted(SUPPORTED_COMPONENT_TYPES)}."
         )
-    fca = finite_number({"fca_in": component.fca_in}, "fca_in", positive=False)
+    try:
+        fca = validate.non_negative("fca_in", component.fca_in)
+        if row_spacing_in is not None:
+            row_spacing_in = validate.positive("row_spacing_in", row_spacing_in)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     _check_repair_context(repair_context)
     df = _to_grid_df(grid, input_units)
     if row_spacing_in is not None:
-        row_spacing_in = finite_number({"row_spacing_in": row_spacing_in}, "row_spacing_in")
         df = df.copy()
         df.index = np.arange(len(df), dtype=float) * row_spacing_in
+        df.attrs[AXIAL_COORDINATES_ATTR] = SUPPLIED_COORDINATES
 
     route = FFSRouter.classify(
         df, component.nominal_od_in, component.nominal_wt_in, force_type=force_type
@@ -259,7 +265,7 @@ def assess_component(
         # check, and bound Level 2 by an equivalent LTA run through the
         # validated Part 5 engine (see assessment/pitting.py for the basis).
         pit_l1 = screen_pitting_level1(
-            pit_char, t_min_in=t_min, fca_in=component.fca_in
+            pit_char, t_min_in=t_min, fca_in=fca
         )
         combined_verdict = pit_l1["verdict"] if l1["verdict"] == "ACCEPT" else "FAIL_LEVEL_1"
         l1 = {**l1, "wall_screen_verdict": l1["verdict"],
@@ -270,7 +276,7 @@ def assess_component(
             nominal_wt_in=component.nominal_wt_in,
             t_min_in=t_min,
             rsf_a=component.rsf_a,
-            fca_in=component.fca_in,
+            fca_in=fca,
         )
     elif consumed:
         note = "FCA consumes the minimum measured ligament; strength is not evaluated."

@@ -367,6 +367,7 @@ class Level2Engine:
             "t_c_basis": t_c_basis,
             "t_rd_in": t_rd,
             "fca_in": self._fca,
+            "t_min_in": self._t_min,
             "rsf_by_t_c_basis": {name: v[1] for name, v in by_basis.items()},
             "t_c_basis_note": (
                 "API 579-1 (2021) Part 5 is not held in this repository; the lower "

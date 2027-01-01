@@ -55,7 +55,7 @@ def test_sufficient_medium_confidence_thin_margin(engine):
     # Margin above UT tolerance (no take-more) but below 2x tolerance -> medium.
     res = engine.evaluate(
         adequate_grid(), nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(margin=0.03), level2_result=l2(),
+        level1_result=l1(t_min=0.43, margin=0.03), level2_result=l2(),
     )
     assert res.status == "SUFFICIENT"
     assert res.confidence == "medium"
@@ -66,7 +66,7 @@ def test_take_more_too_few_readings(engine):
     small = pd.DataFrame([[0.47] * 3 for _ in range(3)])  # 9 < 15
     res = engine.evaluate(
         small, nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.17), level2_result=l2(t_mm=0.47),
     )
     assert res.status == "TAKE_MORE"
     assert res.confidence == "low"
@@ -82,7 +82,7 @@ def test_take_more_high_cov_gml(engine):
         df.iat[r, c] = 0.30
     res = engine.evaluate(
         df, nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.00), level2_result=l2(t_mm=0.30),
     )
     assert res.status == "TAKE_MORE"
     assert "densify_readings" in _actions(res)
@@ -96,7 +96,7 @@ def test_take_more_lml_underresolved(engine):
     df.iat[2, 2] = 0.40
     res = engine.evaluate(
         df, nominal_wt_in=NOMINAL, assessment_type="LML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.10), level2_result=l2(t_mm=0.40),
     )
     assert res.status == "TAKE_MORE"
     assert "densify_readings" in _actions(res)
@@ -109,7 +109,7 @@ def test_take_more_minimum_on_edge(engine):
     df.iat[0, 0] = 0.40   # boundary, degraded (< 0.45)
     res = engine.evaluate(
         df, nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.10), level2_result=l2(t_mm=0.40),
     )
     assert res.status == "TAKE_MORE"
     assert "extend_coverage" in _actions(res)
@@ -121,7 +121,7 @@ def test_take_more_verdict_within_ut_tolerance(engine):
     # Pass margin smaller than UT tolerance -> remeasure the min cell.
     res = engine.evaluate(
         adequate_grid(), nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(margin=0.01), level2_result=l2(),
+        level1_result=l1(t_min=0.45, margin=0.01), level2_result=l2(),
     )
     assert res.status == "TAKE_MORE"
     assert "remeasure_min_cell" in _actions(res)
@@ -135,7 +135,7 @@ def test_uniform_grid_does_not_false_flag_edge(engine):
     df = pd.DataFrame([[0.47] * 5 for _ in range(5)])  # all equal
     res = engine.evaluate(
         df, nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.17), level2_result=l2(t_mm=0.47),
     )
     assert res.status == "SUFFICIENT"
     assert "extend_coverage" not in _actions(res)
@@ -189,7 +189,7 @@ def test_actions_have_location_and_rationale(engine):
     res = engine.evaluate(
         pd.DataFrame([[0.47] * 3 for _ in range(3)]),
         nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.17), level2_result=l2(t_mm=0.47),
     )
     assert res.actions
     for a in res.actions:
@@ -204,11 +204,11 @@ def test_ffs_report_includes_sufficiency_section(engine):
     grid = pd.DataFrame([[0.47] * 3 for _ in range(3)])  # sparse -> TAKE_MORE
     suf = engine.evaluate(
         grid, nominal_wt_in=NOMINAL, assessment_type="GML",
-        level1_result=l1(), level2_result=l2(),
+        level1_result=l1(margin=0.17), level2_result=l2(t_mm=0.47),
     )
     decision = FFSDecision.decide(
         level1_verdict="ACCEPT", level2_verdict="ACCEPT",
-        rsf=0.95, rsf_a=0.90, t_mm_in=0.46, t_min_in=0.30,
+        rsf=0.95, rsf_a=0.90, t_mm_in=0.47, t_min_in=0.30,
         corrosion_rate_in_per_yr=0.005,
     )
     html_out = FFSReport.generate_html(

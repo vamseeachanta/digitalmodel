@@ -33,6 +33,7 @@ small) and common UT practice; they are configurable, not code mandates.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 import math
 from numbers import Integral, Real
@@ -41,9 +42,13 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
-from .ffs_router import below_wall_cutoff
+from .ffs_router import below_threshold, below_wall_cutoff
+from .grid_parser import GridParser
+from .level2_engine import Level2Engine, _FLAW_THRESHOLD_RATIO
+from .pitting import _row_spacing
 from .screening_report import numeric_grid
 
 # RSF below which the component is in repair/replace territory — more field
@@ -122,44 +127,135 @@ class MeasurementSufficiency:
         """Return a :class:`SufficiencyResult` for the given grid and results.
 
         Args:
-            grid_df: Normalised wall-thickness grid (inches), rows x cols.
-            nominal_wt_in: Nominal wall thickness (inches).
+            grid_df: Rectangular wall grid in inches. Readings are finite,
+                real and nonnegative. NaN, None and pd.NA are unmeasured.
+            nominal_wt_in: Positive finite nominal wall in inches.
             assessment_type: ``'GML'``, ``'LML'`` or ``'PITTING'`` (from FFSRouter).
-            level1_result: dict from ``Level1Screener.evaluate`` (needs
-                ``verdict``, ``t_min_in``, ``margin_in``).
-            level2_result: dict from ``Level2Engine.evaluate`` (needs ``rsf``,
-                ``rsf_a``, ``t_mm_in``).
+            level1_result: Mapping with verdict and finite margin_in. ACCEPT
+                requires positive t_min_in and a margin equal to the measured
+                minimum less nonnegative fca_in (default zero) and t_min_in.
+                Optional t_measured_min_in and t_mm_in give the measured and
+                net minima respectively. All thicknesses are in inches.
+            level2_result: Mapping with rsf in [0, 1] and rsf_a in (0, 1].
+                Optional t_mm_in is nonnegative; before SUFFICIENT is granted
+                it must equal the grid minimum less the Level 1 fca_in (the
+                coordinator's FCA, also applied by the pitting equivalent
+                LTA). Ratio-only results contain just rsf, rsf_a and an
+                optional verdict.
+                Any record with keys beyond the ratio-only set requires a
+                complete grid for clearance, including PITTING records.
+                LML and PITTING engine records require positive
+                t_min_in equal to the Level 1 t_min_in. LML engine records require a minimum, the same
+                nonnegative fca_in as Level 1, a finite positive
+                flaw_length_in and t_rd_in, the finite positive
+                mean wall outside the flaw before FCA (None only when no
+                remote cells exist). On a nonuniform grid the length must
+                match the full span of degraded rows (one pitch if none).
+                Pitch requires finite, uniformly increasing physical DataFrame
+                row coordinates in inches. Unverifiable geometry withholds
+                clearance. A uniform wall passing Level 1 is length-independent.
+                PITTING engine records require t_mm_in and an equivalent_lta
+                mapping with finite pit_threshold_in in (0, nominal_wt_in]
+                and positive finite effective_thickness_in. The pit mean
+                must match the minimum before FCA and the equivalent wall
+                after FCA. The record also needs a whole positive
+                axial_rows, positive axial_extent_in and row_spacing_in, and
+                row_spacing_source. axial_rows must equal the current pitted
+                row span (first through last row) and axial_extent_in that
+                span times the pitch. An explicit pitch is kept; an index pitch
+                must be re-derived from this grid's physical row labels; any
+                other source withholds clearance. Missing evidence prevents
+                clearance.
+                Nonfinite rsf means strength was not evaluated and escalates
+                without requiring a margin.
 
         Raises:
-            ValueError: if a measured reading is infinite or negative,
-                ``nominal_wt_in`` is not finite and positive, the Level 1
-                ``margin_in`` is missing or non-finite while strength was
-                evaluated, a Level 1 ``ACCEPT`` carries a negative
-                ``margin_in``, or ``rsf_a`` is not finite and positive
-                (#3279 A17).  A NaN ``rsf`` (strength not evaluated) returns
-                ``ESCALATE`` before the margin is required.
+            ValueError: For invalid measurements, scalar domains or a Level 1
+                ACCEPT inconsistent with the grid or required wall.
         """
         atype = assessment_type.upper().strip() if isinstance(assessment_type, str) else ""
         if atype not in {"GML", "LML", "PITTING"}:
             raise ValueError("assessment_type must be GML, LML or PITTING")
+        if not isinstance(level1_result, Mapping):
+            raise ValueError("level1_result must be a mapping")
+        if not isinstance(level2_result, Mapping):
+            raise ValueError("level2_result must be a mapping")
         arr = numeric_grid(grid_df)
-        readings = arr[~np.isnan(arr)]
-        if not np.isfinite(readings).all() or (readings < 0).any():
-            raise ValueError("Thickness readings must be finite and nonnegative.")
-        # A NaN nominal wall disables the degraded-cell count (#3279 A17).
-        nominal_wt_in = _positive_real(nominal_wt_in, "nominal_wt_in")
-        rsf_a = _positive_real(level2_result.get("rsf_a"), "level2_result['rsf_a']")
-        rsf_value = level2_result.get("rsf")
-        if isinstance(rsf_value, bool) or not isinstance(rsf_value, Real):
-            raise ValueError("level2_result['rsf'] must be a number (NaN when not evaluated)")
-        rsf = float(rsf_value)
-        if rsf_a > 1.0:
-            raise ValueError("rsf_a must be in (0, 1]")
-        if math.isfinite(rsf) and not 0.0 <= rsf <= 1.0:
-            raise ValueError("rsf must be in [0, 1]")
-        metrics = self._metrics(arr, nominal_wt_in, level1_result, level2_result)
-        l1_pass = level1_result.get("verdict") == "ACCEPT"
+        validate.non_negative_values("grid readings", arr[~np.isnan(arr)])
+        verdict = level1_result.get("verdict")
+        l1_pass = isinstance(verdict, str) and verdict == "ACCEPT"
+        try:
+            nominal_wt_in = validate.positive("nominal_wt_in", nominal_wt_in)
+            rsf_a = validate.in_range(
+                "level2_result['rsf_a']", level2_result.get("rsf_a"), 0.0, 1.0,
+                low_inclusive=False,
+            )
+            rsf = validate.real("level2_result['rsf']", level2_result.get("rsf"))
+            margin_in = level1_result.get("margin_in")
+            level2_min = None
+            flaw_length = remote_wall = allowance = None
+            cutoff = effective = extent = axial_rows = pitch_in = source = None
+            level2_required = None
+            if atype in {"LML", "PITTING"} and "t_min_in" in level2_result:
+                level2_required = validate.positive(
+                    "level2_result['t_min_in']", level2_result["t_min_in"]
+                )
+            if atype == "LML":
+                if "flaw_length_in" in level2_result:
+                    flaw_length = validate.positive(
+                        "level2_result['flaw_length_in']", level2_result["flaw_length_in"]
+                    )
+                if "fca_in" in level2_result:
+                    allowance = validate.non_negative(
+                        "level2_result['fca_in']", level2_result["fca_in"]
+                    )
+                if level2_result.get("t_rd_in") is not None:
+                    remote_wall = validate.positive(
+                        "level2_result['t_rd_in']", level2_result["t_rd_in"]
+                    )
+            elif atype == "PITTING":
+                lta = level2_result.get("equivalent_lta")
+                if isinstance(lta, Mapping):
+                    if "pit_threshold_in" in lta:
+                        cutoff = validate.in_range(
+                            "equivalent_lta['pit_threshold_in']", lta["pit_threshold_in"],
+                            0.0, nominal_wt_in, low_inclusive=False,
+                        )
+                    if "effective_thickness_in" in lta:
+                        effective = validate.positive(
+                            "equivalent_lta['effective_thickness_in']", lta["effective_thickness_in"]
+                        )
+                    if "axial_extent_in" in lta:
+                        extent = validate.positive(
+                            "equivalent_lta['axial_extent_in']", lta["axial_extent_in"]
+                        )
+                    if "row_spacing_in" in lta:
+                        pitch_in = validate.positive(
+                            "equivalent_lta['row_spacing_in']", lta["row_spacing_in"]
+                        )
+                    if "axial_rows" in lta:
+                        rows_value = validate.positive(
+                            "equivalent_lta['axial_rows']", lta["axial_rows"]
+                        )
+                        if not rows_value.is_integer():
+                            raise ValueError("equivalent_lta['axial_rows'] must be a whole number")
+                        axial_rows = int(rows_value)
+                    if isinstance(lta.get("row_spacing_source"), str):
+                        source = lta["row_spacing_source"]
+            if math.isfinite(rsf):
+                validate.in_range("level2_result['rsf']", rsf, 0.0, 1.0)
+                if "t_mm_in" in level2_result:
+                    level2_min = validate.non_negative(
+                        "level2_result['t_mm_in']", level2_result["t_mm_in"]
+                    )
+                margin_in = validate.finite("level1_result['margin_in']", margin_in)
+            elif margin_in is not None:
+                margin_in = validate.real("level1_result['margin_in']", margin_in)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
+        metrics = self._metrics(arr, nominal_wt_in)
+        metrics.update(t_margin_in=margin_in, rsf=rsf, rsf_a=rsf_a)
         reasons: list = []
         actions: list = []
 
@@ -180,18 +276,36 @@ class MeasurementSufficiency:
 
         if not math.isfinite(rsf):
             return unevaluated_strength()
-        # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
-        margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
-        # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
-        # is contradictory and cannot support sufficiency (#3279 A17).
-        # Rounding of a wall exactly at t_min is not a contradiction.
-        t_mm, t_min = level1_result.get("t_mm_in"), level1_result.get("t_min_in")
-        at_limit = None not in (t_mm, t_min) and within_limit(t_min, t_mm)
-        if l1_pass and margin_in < 0.0 and not at_limit:
-            raise ValueError(
-                "level1_result verdict ACCEPT contradicts margin_in="
-                f"{margin_in!r} < 0 (t_mm below t_min)"
-            )
+        if l1_pass:
+            # The coordinator screens the measured minimum after deducting FCA.
+            # Compare walls so equality tolerates roundoff even at zero margin.
+            measured = metrics["min_thickness_in"]
+            if "t_min_in" not in level1_result:
+                raise ValueError("level1_result needs t_min_in to verify margin_in")
+            try:
+                fca = validate.non_negative(
+                    "level1_result['fca_in']", level1_result.get("fca_in", 0.0)
+                )
+                required = validate.positive("level1_result['t_min_in']", level1_result["t_min_in"])
+                net = None if measured is None else measured - fca
+                for key, expected in (("t_measured_min_in", measured), ("t_mm_in", net)):
+                    if key not in level1_result:
+                        continue
+                    reported = validate.positive(f"level1_result['{key}']", level1_result[key])
+                    if expected is not None and not math.isclose(
+                        reported, expected, rel_tol=LIMIT_REL_TOL
+                    ):
+                        raise ValueError(f"level1_result {key} disagrees with the grid minimum and FCA")
+                    if key == "t_mm_in" and net is None:
+                        net = reported  # Check the record even if no grid cell was measured.
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+            if net is not None and not math.isclose(net, required + margin_in, rel_tol=LIMIT_REL_TOL):
+                raise ValueError(
+                    "level1_result margin_in must equal the grid minimum minus fca_in and t_min_in"
+                )
+            if margin_in < 0 and (net is None or not math.isclose(net, required, rel_tol=LIMIT_REL_TOL)):
+                raise ValueError("level1_result verdict ACCEPT contradicts negative margin_in")
 
         # --- Precedence 1: severe loss → escalate (data won't change need) ---
         if rsf < _SEVERE_RSF_FLOOR:
@@ -291,9 +405,101 @@ class MeasurementSufficiency:
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
         # A finite reference RSF cannot authorize demobilisation. Preserve
         # any specific TAKE_MORE actions above when field data are incomplete.
-        if level2_result.get("verdict") == "NOT_EVALUATED":
+        level2_verdict = level2_result.get("verdict", "ACCEPT")
+        if isinstance(level2_verdict, str) and level2_verdict == "NOT_EVALUATED":
             return unevaluated_strength()
         if l1_pass and within_limit(rsf_a, rsf):
+            if not isinstance(level2_verdict, str) or level2_verdict != "ACCEPT":
+                return SufficiencyResult(
+                    status="ESCALATE", confidence="low", metrics=metrics,
+                    reasons=["Level 2 verdict does not confirm the passing RSF."],
+                    actions=[SufficiencyAction("escalate_level_2", "office / engineering review",
+                                               "resolve conflicting Level 2 results")],
+                )
+            # A Level 2 record from another grid must not authorize clearance.
+            if level2_min is not None:
+                if not math.isclose(level2_min, measured - fca, rel_tol=LIMIT_REL_TOL):
+                    raise ValueError(
+                        "level2_result t_mm_in disagrees with the grid minimum and FCA"
+                    )
+            ratio_only = level2_result.keys() <= {"rsf", "rsf_a", "verdict"}
+            # An engine record, with or without its minimum, needs every cell.
+            if not ratio_only and metrics["n_readings"] < arr.size:
+                reasons.append("The grid has unmeasured cells.")
+                return unevaluated_strength()
+            if atype in {"LML", "PITTING"} and not ratio_only:
+                # The required wall is one t_c basis of the engine's RSF.
+                if level2_required is None or not math.isclose(
+                    level2_required, required, rel_tol=LIMIT_REL_TOL
+                ):
+                    reasons.append("The Level 2 required wall disagrees with Level 1.")
+                    return unevaluated_strength()
+            if atype == "LML" and not ratio_only:
+                if None in (level2_min, flaw_length, allowance) or "t_rd_in" not in level2_result:
+                    reasons.append("Level 2 needs minimum and remote walls, FCA and axial length.")
+                    return unevaluated_strength()
+                # One gross-wall mask defines both the remote population and
+                # the axial extent. The engine deducts FCA after averaging.
+                flaw = below_wall_cutoff(arr, nominal_wt_in, _FLAW_THRESHOLD_RATIO)
+                remote = arr[~flaw]
+                remote_matches = remote_wall is None
+                if remote.size:
+                    remote_matches = remote_wall is not None and math.isclose(
+                        remote_wall, remote.mean(), rel_tol=LIMIT_REL_TOL
+                    )
+                if not remote_matches or not math.isclose(allowance, fca, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The Level 2 remote wall or its FCA disagrees with this assessment.")
+                    return unevaluated_strength()
+                # With a uniform passing wall, Rt is one on both engine bases.
+                if np.any(arr != measured):
+                    if not isinstance(grid_df, pd.DataFrame) or GridParser.axial_labels_generated(grid_df):
+                        reasons.append("The grid lacks physical axial coordinates.")
+                        return unevaluated_strength()
+                    try:
+                        coordinates = validate.finite_values("axial coordinates", grid_df.index)
+                        pitch = Level2Engine._infer_spacing(coordinates)
+                    except ValueError:
+                        reasons.append("The grid does not establish a uniform axial pitch.")
+                        return unevaluated_strength()
+                    # Include sound rows between the first and last flawed rows.
+                    rows = np.flatnonzero(flaw.any(axis=1))
+                    span = int(rows[-1] - rows[0] + 1) if rows.size else 1
+                    if not math.isclose(flaw_length, span * pitch, rel_tol=LIMIT_REL_TOL):
+                        reasons.append("The Level 2 axial flaw length disagrees with the grid.")
+                        return unevaluated_strength()
+            elif atype == "PITTING" and not ratio_only:
+                if None in (level2_min, cutoff, effective, extent, axial_rows, pitch_in, source):
+                    reasons.append("Level 2 lacks the pit cutoff or equivalent wall evidence.")
+                    return unevaluated_strength()
+                # Classify gross readings. Only a uniform population can be
+                # represented by the mean wall used in the equivalent LTA.
+                pits = arr[below_threshold(arr, cutoff)]
+                mean_wall = float(pits.mean()) if pits.size else None
+                if mean_wall is None or not math.isclose(mean_wall, measured, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The current grid does not establish uniform pit depths.")
+                    return unevaluated_strength()
+                if not math.isclose(effective, max(mean_wall, measured) - fca, rel_tol=LIMIT_REL_TOL):
+                    reasons.append("The equivalent wall disagrees with the net pit wall.")
+                    return unevaluated_strength()
+                # The equivalent length spans the first through last pitted
+                # rows of this grid at a pitch the grid itself supports.
+                rows = np.flatnonzero(below_threshold(arr, cutoff).any(axis=1))
+                span = int(rows[-1] - rows[0] + 1)
+                if source == "explicit":
+                    current_pitch = pitch_in  # Supplied to the assessment, not read from labels.
+                elif source == "index" and isinstance(grid_df, pd.DataFrame):
+                    current_pitch, current_source = _row_spacing(
+                        grid_df.index, None, GridParser.axial_coordinate_origin(grid_df)
+                    )
+                    if current_source != "index":
+                        current_pitch = None
+                else:
+                    current_pitch = None
+                if (current_pitch is None or axial_rows != span
+                        or not math.isclose(pitch_in, current_pitch, rel_tol=LIMIT_REL_TOL)
+                        or not math.isclose(extent, span * current_pitch, rel_tol=LIMIT_REL_TOL)):
+                    reasons.append("The equivalent LTA extent or pitch disagrees with this grid.")
+                    return unevaluated_strength()
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
@@ -337,10 +543,8 @@ class MeasurementSufficiency:
         self,
         arr: np.ndarray,
         nominal_wt_in: float,
-        level1_result: dict,
-        level2_result: dict,
     ) -> dict:
-        """Compute grid-adequacy and margin metrics."""
+        """Summarise validated nonnegative readings, gaps and positive nominal wall."""
         n = int(np.count_nonzero(~np.isnan(arr)))
         mean = float(np.nanmean(arr)) if n else 0.0
         std = float(np.nanstd(arr)) if n else 0.0  # population std (ddof=0)
@@ -368,11 +572,6 @@ class MeasurementSufficiency:
             min_location = None
             min_degraded = False
 
-        # Pass margin in thickness terms (Level 1).
-        t_margin_in = level1_result.get("margin_in")
-        if t_margin_in is not None:
-            t_margin_in = float(t_margin_in)
-
         return {
             "n_readings": n,
             "cov": cov,
@@ -381,9 +580,6 @@ class MeasurementSufficiency:
             "min_on_edge": on_edge,
             "min_degraded": min_degraded,
             "profile_cells": profile_cells,
-            "t_margin_in": t_margin_in,
-            "rsf": float(level2_result.get("rsf", 0.0)),
-            "rsf_a": float(level2_result.get("rsf_a", 0.0)),
         }
 
 
