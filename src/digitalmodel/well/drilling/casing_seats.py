@@ -512,7 +512,8 @@ def _top_down_rows(
     start = 0
     for seat, mud in zip(design.seat_depths_ft, design.section_mud_weights_ppg):
         j = grid.index(seat)
-        section = grid[start: j + 1]
+        # casing_design also holds each later weight at the shoe above it.
+        section = grid[start - 1 if rows else start: j + 1]
         bounds = [screen.mud_weight_bounds("conventional", d) for d in section]
         max_lo = max(b[0] for b in bounds)
         min_hi, weakest = min((b[1], d) for b, d in zip(bounds, section))
@@ -525,7 +526,7 @@ def _top_down_rows(
             )
         elif j == len(grid) - 1:
             criterion = "td"
-            reason = f"open section from {section[0]:,.0f} ft reaches TD"
+            reason = f"open section from {grid[start]:,.0f} ft reaches TD"
         else:
             nxt = grid[j + 1]
             lo_n, hi_n = screen.mud_weight_bounds("conventional", nxt)
@@ -544,7 +545,7 @@ def _top_down_rows(
                     f"{nxt:,.0f} ft ({hi_n:.2f} ppg) is below the section mud "
                     f"weight {max_lo:.2f} ppg"
                 )
-        rows.append(TopDownSeat(seat, section[0], mud, criterion, reason))
+        rows.append(TopDownSeat(seat, grid[start], mud, criterion, reason))
         start = j + 1
     return tuple(rows)
 

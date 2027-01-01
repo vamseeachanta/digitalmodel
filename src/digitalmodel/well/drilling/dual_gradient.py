@@ -61,7 +61,10 @@ reports no dual-gradient design or string savings in that case.
 The screen checks interior turning points of each transformed linear
 profile segment as well as the supplied depths and regular steps. At
 equal seawater and fracture heads it also checks the limiting ceiling
-just below the mud line. Seat placement remains a grid estimate.
+just below the mud line. Seat placement remains a grid estimate: each
+section below a shoe must also hold its weight at that shoe, and a
+dual-gradient design with no such weight is rejected (a finer step may
+place the shoe where one exists).
 
 Riser margin
 ------------
@@ -544,8 +547,11 @@ class DualGradientScreen:
         Accepts 'conventional' or 'dual_gradient' and a positive finite step in ft.
         Walks top-down from the mud line, extending each open-hole section as
         deep as one mud weight allows, then sets a casing string. Fewer
-        sections == fewer strings == cheaper well. An infeasible dual-gradient
-        section invalidates the whole design, including any earlier seats.
+        sections == fewer strings == cheaper well. Each later section is
+        checked from the previous shoe, so both weights hold there. An
+        infeasible dual-gradient section invalidates the whole design,
+        including any earlier seats; an infeasible conventional section
+        sets ``window_violated``.
         """
         grid = self._open_hole_grid(step_ft, mode)
         if mode == "dual_gradient":
@@ -557,13 +563,17 @@ class DualGradientScreen:
         window_violated = False
         start = 0
         while start < n:
+            # Each later section is drilled from the previous shoe, so that
+            # shared depth bounds both weights (the open hole between the
+            # shoe and the next grid depth is otherwise unchecked).
+            top = start - 1 if seats else start
             j = start
-            # extend while [start..j] stays feasible
+            # extend while [top..j] stays feasible
             while j + 1 <= n - 1 and self._interval_feasible(
-                mode, grid[start : j + 2]
+                mode, grid[top : j + 2]
             )[0]:
                 j += 1
-            ok, mw = self._interval_feasible(mode, grid[start : j + 1])
+            ok, mw = self._interval_feasible(mode, grid[top : j + 1])
             if not ok:
                 # No admissible weight reaches the first depth in this section.
                 if mode == "dual_gradient":
