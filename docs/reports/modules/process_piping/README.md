@@ -26,6 +26,7 @@ NumPy scalar arithmetic and numerical limits. Revision X adds
 Revision AB withholds the H19 exemption without an edition-confirmed
 factor. Revision AD uses fixed-anchor movement in H18 and rejects
 anchor distances shorter than the longest leg minus the remaining pipe.
+Revision AE corrects the H18 force units and leg-length grouping.
 All inputs are synthetic. Code values and physical validation are
 `NOT_EVALUATED`.
 
