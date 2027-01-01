@@ -3,6 +3,6 @@
   "private": true,
   "description": "Node tools for the docs workflow, installed with npm ci from package-lock.json (#9815).",
   "dependencies": {
-    "markdown-link-check": "3.11.2"
+    "markdown-link-check": "3.15.0"
   }
 }
