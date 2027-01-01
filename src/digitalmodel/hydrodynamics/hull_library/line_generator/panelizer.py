@@ -33,6 +33,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pydantic import BaseModel, Field
 
+from digitalmodel.common.validate import non_negative_values
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     MeshFormat,
     PanelMesh,
@@ -371,14 +372,20 @@ class Panelizer:
 
     @staticmethod
     def _remove_degenerate(panels: NDArray[np.int32]) -> NDArray[np.int32]:
-        """Drop panels where deduplication left fewer than 3 unique vertices."""
-        if len(panels) == 0:
-            return panels
+        """Keep faces with at least three distinct nodes in winding order.
+
+        Input is an (n, 4) integer array of non-negative vertex indices.
+        Repeat the third node of a triangle so all four slots index vertices.
+        """
+        non_negative_values("panels", panels)
+        panels = np.asarray(panels)
+        if panels.ndim != 2 or panels.shape[1] != 4 or panels.dtype.kind not in "iu":
+            raise ValueError("panels must be an (n, 4) integer array")
         faces = []
         for panel in panels:
             indices = list(dict.fromkeys(panel))
             if len(indices) >= 3:
-                faces.append(indices + [-1] * (4 - len(indices)))
+                faces.append([*indices[:3], indices[-1]])
         return np.asarray(faces, dtype=panels.dtype).reshape(-1, 4)
 
 

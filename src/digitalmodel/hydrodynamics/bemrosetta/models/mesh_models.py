@@ -160,11 +160,10 @@ class PanelMesh:
         self.panel_areas = np.array(areas, dtype=np.float64)
 
     def _compute_centers(self) -> None:
-        """Compute panel centroids."""
+        """Average distinct mesh nodes, ignoring repeated or missing triangle slots."""
         centers = []
         for panel in self.panels:
-            # Get valid vertex indices (skip -1 for triangles in quad format)
-            valid_indices = [idx for idx in panel if idx >= 0]
+            valid_indices = list(dict.fromkeys(idx for idx in panel if idx >= 0))
             if len(valid_indices) < 3:
                 centers.append(np.array([0.0, 0.0, 0.0]))
                 continue
