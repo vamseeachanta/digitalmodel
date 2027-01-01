@@ -1,0 +1,1 @@
+- The DNV-ST-F101 plan-appraisal runner can add a propagation-buckling check (`additional_checks: ["propagation_buckling"]`), part of #5945 under #5825.

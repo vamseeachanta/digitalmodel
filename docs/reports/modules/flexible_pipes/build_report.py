@@ -27,6 +27,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-22",
     "change": "Rebuilt on the current main branch: source digests refreshed and the report directory retained by the module-report ignore rules; calculated values are unchanged.",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Distinguish an omitted curvature check from an incomplete radius pair and a failed check.",
 }]
 SOURCE_PATHS = {
     "G": (NOTE, "Synthetic inputs, circle geometry and independent hand calculation"),
@@ -243,8 +246,9 @@ compares separate builds, resolves local links, and perturbs a returned mass to 
 <h2 id="s7">7. Correctness findings and known limitations</h2>
 <p>No geometry or full-wall mass defect is established by this case. The following interface findings limit broader use and are separate from the arithmetic comparison.</p>
 <ul><li>Layer mass uses the full annular wall even when metallic_area is supplied; structural_area uses the metallic override. Wound-wire mass and void fractions therefore require another basis [C].</li>
-<li>Missing minimum bend radius gives zero curvature utilisation in verify_flexible_pipe, although the result docstring describes an infinite value when absent.
-An omitted check cannot establish bend-radius acceptance [D].</li>
+<li>verify_flexible_pipe requires both the applied and minimum bend radii or neither. Supplying only one radius raises ValueError.
+Omitting both returns zero curvature utilisation and lists curvature as not evaluated. This cannot establish bend-radius acceptance.
+With a 5 m minimum and a 4 m applied radius, utilisation is 5 / 4 = 1.25, above 1.0 (FAIL) [D].</li>
 <li>Non-finite values are not explicitly rejected by the layer input comparisons. The present case supplies finite positive dimensions and densities [C, G].</li></ul>
 <p>The concentric full walls omit interlocked layers, wire helices, gaps, friction, ovalisation and manufacturing tolerances.
 Stiffness estimates and structural screening interfaces are not qualified by a mass calculation [C, D, B].</p>

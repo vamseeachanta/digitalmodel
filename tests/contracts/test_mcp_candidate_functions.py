@@ -62,6 +62,49 @@ def _spudcan_punch_through(result):
             result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
 
 
+def _stiff_over_soft_clay_screen(result):
+    return [result["peak_load_kn"],
+            result["methods"][result["governing_method"]]["interface_load_kn"],
+            result["preload_to_peak_ratio"], result["punch_through_flag"]]
+
+
+def _line_pressure_drop(result):
+    return [result["velocity_m_s"], result["friction_factor"], result["head_loss_m"],
+            result["pressure_drop_kpa"]]
+
+
+def _service_line_pressure_drop(result):
+    return [result["velocity_m_s"], result["minor_loss_k"], result["minor_head_m"]]
+
+
+def _fire_water_demand(result):
+    ring = result["ring_main"]
+    return [result["demand_m3_h"], ring["path_a_flow_m3_h"], ring["head_loss_m"],
+            result["pump_discharge_pressure_kpa"]]
+
+
+def _ballast_list_trim(result):
+    step = result["steps"][0]
+    return [step["list_deg"], step["trim_change_m"], step["draft_change_fwd_m"], step["gm_t_m"]]
+
+
+def _static_embedment(result):
+    return [result.penetration_m, result.z_over_d]
+
+
+def _touchdown_embedment(result):
+    return [result.penetration_m, result.lay_factor, result.static_penetration_m]
+
+
+def _assess_piping(result):
+    import datetime as dt
+
+    latest = dt.date.fromisoformat(result["readings_used"]["actual"]["date"])
+    days = (dt.date.fromisoformat(result["next_inspection_date"]) - latest).days
+    return [result["long_term_rate_mm_yr"], result["short_term_rate_mm_yr"],
+            result["t_min_mm"], result["remaining_life_years"], days]
+
+
 # Conversion of the table's plain inputs to the call's types, keyed by name.
 PREPARE = {
     "dirlik_damage": _dirlik_inputs,
@@ -69,10 +112,22 @@ PREPARE = {
 
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
+    "push_capacity_at_condition": lambda r: [
+        r["push_fraction_of_bollard_pull"], r["minimum_push_fraction"], r["margin_tf"]
+    ],
+    "arc_flash_incident_energy": lambda result: result["incident_energy_j_per_cm2"],
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
+    "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
+    "line_pressure_drop": _line_pressure_drop,
+    "service_line_pressure_drop": _service_line_pressure_drop,
+    "fire_water_demand": _fire_water_demand,
+    "ballast_list_trim": _ballast_list_trim,
+    "static_embedment": _static_embedment,
+    "touchdown_embedment": _touchdown_embedment,
+    "assess_piping": _assess_piping,
 }
 
 

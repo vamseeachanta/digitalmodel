@@ -264,3 +264,37 @@ def test_complete_engine_loads_base_config(
     assert json.loads((output / "hull-wastage.json").read_text(encoding="utf-8")) == screen
     assert "Hull-structure wastage analysis" in (output / "hull-wastage.html").read_text(encoding="utf-8")
     assert not (caller_dir / "results").exists()
+
+
+def test_issue_revision_and_date_come_from_the_configuration(tmp_path):
+    """F8 (#7120): the HTML revision row takes the configured issue, not the run date."""
+    import re
+    reports = []
+    for folder in ("first", "second"):
+        cfg = example_config()
+        cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path / folder)
+        cfg["hull_wastage_screen"]["issue"] = {
+            "revision": "B", "date": "2026-11-30", "note": "Re-issue after the second survey."}
+        router(cfg)
+        reports.append((tmp_path / folder / "hull-wastage.html").read_bytes())
+    assert reports[0] == reports[1]
+    html = reports[0].decode("utf-8")
+    row = re.search(r"<h2>Revision history</h2>.*?</table>", html).group(0)
+    assert "<td>B</td><td>2026-11-30</td><td>Re-issue after the second survey.</td>" in row
+    assert "<td>0</td>" not in row
+
+
+@pytest.mark.parametrize("issue,message", [
+    ({"revision": "B", "date": "30/11/2026"}, "ISO"),
+    ({"revision": "B", "date": "2026-02-30"}, "ISO"),
+    ({"revision": "", "date": "2026-11-30"}, "revision"),
+    ({"revision": "B", "date": "2026-11-30", "approved": True}, "unknown"),
+    ("B", "mapping"),
+])
+def test_invalid_issue_is_refused_before_writing(tmp_path, issue, message):
+    cfg = example_config()
+    cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
+    cfg["hull_wastage_screen"]["issue"] = issue
+    with pytest.raises(ValueError, match=message):
+        router(cfg)
+    assert list(tmp_path.iterdir()) == []

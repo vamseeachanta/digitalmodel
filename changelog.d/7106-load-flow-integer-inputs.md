@@ -1,0 +1,1 @@
+- `solve_power_flow` builds its voltage, angle and scheduled-injection arrays as float, so integer bus inputs no longer truncate the Newton-Raphson updates or a held reactive limit (#7106).

@@ -74,3 +74,28 @@ def test_resultant_sling_load_accepts_numpy_scalars():
     for w in (100, np.int32(100), np.float32(100.0), np.float64(100.0)):
         assert S.resultant_sling_load(w, 3, v) == pytest.approx(expected)
     assert S.resultant_sling_load(100.0, 3, np.float64(v)) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("args", [(math.nan, 0, 10), (True, 0, 10), (0, 0, True), (10, 0, 10)])
+def test_geometry_needs_real_offsets_and_vertical_rise(args):
+    with pytest.raises((TypeError, ValueError)):
+        S.sling_angle_from_vertical(*args)
+
+
+@pytest.mark.parametrize("args", [
+    (100, math.pi / 3, 0, 0), (100, 0, 1, 0),
+    (100, math.pi / 2, 1, 0), (100, -0.2, 1, 0),
+    (False, 0, 0, 0), (-100, 0, 0, 0), (100, 0, math.nan, 0),
+])
+def test_components_require_consistent_tension_and_direction(args):
+    # A 100 kN sling at 60 degrees needs 50 sqrt(3) kN horizontally.
+    assert math.hypot(*S.sling_force_components(100, math.pi / 3, 1, 0)) == pytest.approx(100)
+    with pytest.raises((TypeError, ValueError)):
+        S.sling_force_components(*args)
+
+
+def test_duration_is_not_a_leg_count():
+    # With two legs at zero angle, 3 * 100 / (2 - 1) = 300 kN.
+    assert S.resultant_sling_load(100, 2, 0) == 300
+    with pytest.raises(TypeError, match="n_legs"):
+        S.resultant_sling_load(100, np.timedelta64(4, "ns"), 0)

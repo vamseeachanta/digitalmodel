@@ -10,7 +10,7 @@ Uses the Bingham Plastic rheological model (plastic viscosity + yield point).
 
 Key outputs:
     annular_velocity()         ft/min — average upward fluid velocity in annulus
-    pressure_drop_annulus()    psi    — frictional pressure loss over the TVD interval
+    pressure_drop_annulus()    psi    — frictional pressure loss over the flow length (MD)
     ecd(annular_pressure_loss) ppg    — equivalent circulating density
     cuttings_transport_ratio() 0–1   — ratio of AV to minimum cleaning velocity
 
@@ -23,6 +23,9 @@ Units throughout:
     pressure            : psi
 """
 
+
+from fractions import Fraction
+from sys import float_info
 
 from digitalmodel.common.validate import finite, non_negative, positive
 
@@ -62,6 +65,10 @@ class WellboreHydraulics:
         Bingham Plastic plastic viscosity (PV), cp.  Must be >= 0.
     yield_point : float
         Bingham Plastic yield point (YP), lbf/100 ft^2.  Must be >= 0.
+    measured_depth : float, optional
+        Flow length of the annulus along the hole, ft.  Must be >= tvd.
+        Defaults to tvd (a vertical section).  Friction accumulates over
+        this length; ECD still divides by tvd (#7856, F6).
     """
 
     # Minimum annular velocity for adequate cuttings transport (water-based mud)
@@ -77,6 +84,7 @@ class WellboreHydraulics:
         tvd: float,
         plastic_viscosity: float,
         yield_point: float,
+        measured_depth: float | None = None,
     ) -> None:
         self._validate(
             pipe_od, pipe_id, hole_diameter, mud_weight, flow_rate, tvd,
@@ -90,6 +98,15 @@ class WellboreHydraulics:
         self.tvd = float(tvd)
         self.plastic_viscosity = float(plastic_viscosity)
         self.yield_point = float(yield_point)
+        if measured_depth is None:
+            self.measured_depth = self.tvd
+        else:
+            md = positive("measured_depth", measured_depth)
+            if md < self.tvd:
+                raise ValueError(
+                    f"measured_depth ({md}) must not be less than tvd ({self.tvd})"
+                )
+            self.measured_depth = md
 
     # ------------------------------------------------------------------
     # Public API
@@ -107,18 +124,26 @@ class WellboreHydraulics:
         Derivation of constant:
             AV [ft/min] = q [gal/min] * 231 [in^3/gal]
                           / (pi/4 * (D_h^2 - D_od^2) [in^2]) / 12  [in/ft]
-                        = q * 231 * 144 / (pi * (D_h^2 - D_od^2) * 1728)
+                        = q * 231 * 4 / (12 * pi * (D_h^2 - D_od^2))
                         = q * 24.51 / (D_h^2 - D_od^2)
         """
         if self.flow_rate == 0.0:
             return 0.0
-        return 24.51 * self.flow_rate / (
-            self.hole_diameter ** 2 - self.pipe_od ** 2
-        )
+        # Factor the area to retain precision for a narrow annulus.
+        hole, pipe = self.hole_diameter, self.pipe_od
+        area_term = (hole - pipe) * (hole + pipe)
+        numerator = 24.51 * self.flow_rate
+        # Subnormal products can lose significant digits before division.
+        if (float_info.min <= numerator <= float_info.max
+                and float_info.min <= area_term <= float_info.max):
+            return positive("annular_velocity", numerator / area_term)
+        # Only extreme inputs need an exact ratio before conversion to float.
+        area = Fraction(hole) ** 2 - Fraction(pipe) ** 2
+        return positive("annular_velocity", Fraction(24.51) * Fraction(self.flow_rate) / area)
 
     def pressure_drop_annulus(self) -> float:
         """
-        Annular frictional pressure drop over tvd, psi.
+        Annular frictional pressure drop over the flow length, psi.
 
         Uses the Bingham Plastic laminar slot-flow approximation derived from
         SI first principles and converted to field units:
@@ -145,7 +170,9 @@ class WellboreHydraulics:
             (#5434): for 400 gpm in 8.5 x 5 in it understated the annular loss
             by 16 % and overstated the swab-limited trip speed about 4 times.
 
-        Returns frictional pressure loss = (dp/dL) * tvd.
+        Returns frictional pressure loss = (dp/dL) * measured_depth, the
+        flow length along the hole (equal to tvd unless given; #7856, F6).
+        The laminar formula is applied without a flow-regime check.
         """
         av = self.annular_velocity()
         if av == 0.0:
@@ -155,7 +182,7 @@ class WellboreHydraulics:
             (self.plastic_viscosity * av) / (59850.0 * d_eq ** 2)
             + self.yield_point / (200.0 * d_eq)
         )
-        return dp_per_ft * self.tvd
+        return dp_per_ft * self.measured_depth
 
     def ecd(self, annular_pressure_loss: float) -> float:
         """

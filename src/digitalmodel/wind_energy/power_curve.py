@@ -20,9 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from scipy.special import gamma, gammaincc
 
-# numpy 1.x has only trapz; 2.x renamed it trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+from digitalmodel.common import validate as _v
 
 from .atmosphere import RHO_STANDARD
 
@@ -148,9 +148,39 @@ class PowerCurve:
         return self.mean_power_kw(u_series) * HOURS_PER_YEAR / 1000.0
 
     def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
-        """Annual energy, MWh, integrating the curve over a Weibull pdf."""
-        u = np.arange(0.0, self.cut_out + 5.0, du)
-        return float(_trapezoid(self.power(u) * weibull.pdf(u), u) * HOURS_PER_YEAR / 1000.0)
+        """Annual energy, MWh, integrated exactly over a Weibull distribution.
+
+        Between table points :meth:`power` is linear, P = p_a + s (u - a), so
+        each segment contributes (p_a - s a) dF + s dM. dF is the Weibull
+        probability of the segment and dM its partial mean,
+        A Gamma(1 + 1/k) [Q(1 + 1/k, (a/A)^k) - Q(1 + 1/k, (b/A)^k)], with Q the
+        regularised upper incomplete gamma function. No speed grid is needed,
+        so a narrow distribution near cut-in or rated speed is resolved.
+
+        Accepted input: ``weibull`` with finite positive ``k`` and ``A``, a
+        finite positive ``du`` (kept for callers; it no longer affects the
+        result), and a table of at least two speed and power points, all
+        finite. An empty table, or one with a NaN speed or power, raises
+        ValueError: annual energy is not established without a power curve.
+        """
+        _v.positive("du", du)
+        k = _v.positive("Weibull k", weibull.k)
+        scale = _v.positive("Weibull A", weibull.A)
+        _v.finite_values("wind_speed", self.wind_speed)
+        _v.finite_values("power_kw", self.power_kw)
+        if self.wind_speed.size < 2:
+            raise ValueError("annual energy needs at least two power curve points")
+        a, b = self.wind_speed[:-1], self.wind_speed[1:]
+        p_a, p_b = self.power_kw[:-1], self.power_kw[1:]
+        slope = (p_b - p_a) / (b - a)
+        with np.errstate(over="ignore"):
+            z = (self.wind_speed / scale) ** k
+        survival = np.exp(-z)
+        upper = gammaincc(1.0 + 1.0 / k, z)
+        probability = survival[:-1] - survival[1:]
+        partial_mean = scale * gamma(1.0 + 1.0 / k) * (upper[:-1] - upper[1:])
+        mean_kw = np.sum((p_a - slope * a) * probability + slope * partial_mean)
+        return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------
     @classmethod

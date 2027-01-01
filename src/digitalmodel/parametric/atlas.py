@@ -19,6 +19,8 @@ import pandas as pd
 import yaml
 from scipy.interpolate import RegularGridInterpolator
 
+from digitalmodel.common import validate
+
 PHYSICS_CLASSES = {"linear", "log_log", "utilization_threshold"}
 
 
@@ -28,7 +30,8 @@ PHYSICS_CLASSES = {"linear", "log_log", "utilization_threshold"}
 DERIVED_TRANSFORMS: dict[str, Any] = {
     # stress range (MPa) from a tension range (kN) over a cross-section (mm^2)
     "stress_from_tension_area": lambda tension_range_kN, area_mm2: (
-        float(tension_range_kN) * 1000.0 / float(area_mm2)
+        validate.non_negative("tension_range_kN", tension_range_kN) * 1000.0
+        / validate.positive("area_mm2", area_mm2)
     ),
 }
 
@@ -40,9 +43,6 @@ def _interval_index(grid: list[float], val: float) -> int:
 
     i = bisect.bisect_right(grid, val) - 1
     return max(0, min(i, len(grid) - 2))
-
-
-@dataclass
 
 
 @dataclass
@@ -58,6 +58,12 @@ class Axis:
     grid: list[float] | None = None
     values: list[Any] | None = None
     derived: dict[str, Any] | None = None  # {"fn": <name>, "inputs": [<field>, ...]}
+
+    def __post_init__(self):
+        if not self.is_categorical:
+            knots = [validate.finite(self.name, x) for x in self.grid or []]
+            if not knots or any(b <= a for a, b in zip(knots, knots[1:])):
+                raise ValueError(f"{self.name} grid must be nonempty and strictly increasing")
 
     @property
     def is_categorical(self) -> bool:
@@ -83,7 +89,7 @@ class Axis:
         return cls(
             name=data["name"],
             scale=data.get("scale", "linear"),
-            grid=[float(v) for v in data["grid"]],
+            grid=[validate.finite(data["name"], v) for v in data["grid"]],
             derived=data.get("derived"),
         )
 
@@ -170,19 +176,21 @@ class Atlas:
 
         query = []
         for ax in self.continuous_axes:
-            # direct value if supplied (generation/holdout); else derive it from
-            # the point's raw inputs (query path for a derived axis).
-            if ax.name in point:
-                raw = float(point[ax.name])
-            elif ax.derived is not None:
-                try:
+            try:
+                if ax.name in point:
+                    raw = validate.finite(ax.name, point[ax.name])
+                    if ax.derived and any(k in point for k in ax.derived["inputs"]):
+                        if not math.isclose(raw, ax.derived_value(point), rel_tol=1e-12):
+                            return Prediction(math.nan, False, f"conflicting inputs for {ax.name}")
+                elif ax.derived:
                     raw = ax.derived_value(point)
-                except KeyError as missing:
-                    return Prediction(
-                        math.nan, False,
-                        f"missing input {missing.args[0]} for derived axis {ax.name}")
-            else:
-                return Prediction(math.nan, False, f"missing axis {ax.name}")
+                else:
+                    return Prediction(math.nan, False, f"missing axis {ax.name}")
+            except KeyError as missing:
+                return Prediction(math.nan, False,
+                                  f"missing input {missing.args[0]} for derived axis {ax.name}")
+            except (TypeError, ValueError) as exc:
+                return Prediction(math.nan, False, str(exc))
             lo, hi = min(ax.grid), max(ax.grid)
             if raw < lo or raw > hi:
                 return Prediction(
@@ -203,7 +211,10 @@ class Atlas:
         interval the query falls into, taken over the worst continuous axis.
         Tighter than the global max_rel_error in smooth regions, wider near a
         feature. Falls back to the global error if no local map is present (an
-        older atlas) or on any miss — so it is always at least as honest."""
+        older atlas) or on a miss (an axis, interval or derived input absent
+        from the point) — so it is always at least as honest. Any other error
+        while deriving an axis value is raised, never answered with the global
+        error (#2746 item 13)."""
         slice_map = (self.validation.get("local_error_map") or {})
         fallback = self._fallback_error()
         if not slice_map:
@@ -222,7 +233,7 @@ class Atlas:
             elif ax.derived is not None:
                 try:
                     val = ax.derived_value(point)
-                except Exception:
+                except KeyError:  # derived input absent, as predict() reports
                     return max([*errs, fallback])
             else:
                 return max([*errs, fallback])

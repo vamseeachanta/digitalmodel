@@ -2,7 +2,10 @@
 
 ## Overview
 
-The Load Scaling Module is the first stage in the fatigue analysis pipeline. It takes reference seastate time series data (standardized at wind speed = 10 m/s and wave height Hs = 0.5 m) and scales them to match target fatigue conditions using validated scaling formulas.
+The processor combines aligned wind and wave tension histories in kN for each
+fatigue case. The formulas below assume quadratic wind scaling, linear wave
+scaling and superposition. The reference values of 10 m/s and 0.5 m are
+synthetic examples. The processor reads the actual values from the metadata.
 
 ## Mathematical Foundation
 
@@ -49,101 +52,77 @@ F_total = F_wind_scaled + F_wave_scaled
 
 ### 1. Reference Seastates Definition (`reference_seastates.csv`)
 
-Defines the available reference conditions for scaling.
-
-| Column | Type | Description | Example |
-|--------|------|-------------|---------|
-| reference_id | string | Unique identifier | WD01, W01 |
-| type | string | Either "wind" or "wave" | wind |
-| wind_speed | float | Wind speed in m/s | 10.0 |
-| wind_direction | float | Wind direction in degrees | 0 |
-| hs | float | Significant wave height in m | 0.5 |
-| tp | float | Peak period in seconds | 2.7 |
-| wave_direction | float | Wave direction in degrees | 45 |
+Each `env reference` identifies one history per configuration and strut.
+Use an ID containing `wind` or `wave`. Wind rows supply `Vw [m/s]` and
+`Wind Dir [deg]`. Wave rows supply `Hs [m]`, `Tp [s]` and `Wave Dir [deg]`.
+Use positive reference speeds, heights and periods. The selected row
+supplies the divisor for its scaling factor.
 
 ### 2. Fatigue Conditions (`fatigue_conditions.csv`)
 
-Specifies the target conditions to scale to.
-
-| Column | Type | Description | Example |
-|--------|------|-------------|---------|
-| condition_id | int | Unique condition identifier | 1 |
-| wind_speed | float | Target wind speed in m/s | 15.0 |
-| wind_direction | float | Wind direction in degrees | 180 |
-| hs | float | Target wave height in m | 0.75 |
-| tp | float | Peak period in seconds | 3.5 |
-| wave_direction | float | Wave direction in degrees | 135 |
-| occurrence_pct | float | Annual occurrence percentage | 12.5 |
+Each row defines a case in file order. Use `Wind Speed (m/s)`, `Wind Dir (deg)`,
+`Hs (m)`, `Tp (s)`, `Wave Dir (deg)` and `Occurrence (%)`. Target speed and
+height may be zero. Peak period must be positive. Directions may be signed.
 
 ### 3. Time Series Data
 
-Reference time series files containing load measurements.
+Use one CSV named `{config}_mwl_{env_ref}_Strut{strut}.csv` for each reference
+history. The configuration and reference IDs are nonblank filename components.
+The strut number is a positive integer.
 
-**Format**: CSV with columns:
-- `Time` or `time`: Time in seconds
-- `Effective Tension at Vessel End` or similar: Load in kN
-
-**Naming Convention**: `{config}_mwl_{env_type}_Strut{#}.csv`
-- Example: `fsts_l015_mwl_wind01_Strut1.csv`
+- **Tension** comes from the configured `tension_column` or a recognized fallback
+  such as `Effective Tension (kN)`. Use finite signed samples. Mark N, kN or MN
+  as a separate token, including inside parentheses, brackets or a name such
+  as `Tension_MN_at_Vessel_End`. The reader converts to kN before scaling.
+  Only `Tension`, `Effective Tension`, `EffectiveTension`, `Tension at Vessel End`
+  and `Effective Tension at Vessel End` may omit the kN label. This unit check
+  ignores case and treats underscores as spaces in those names. Other channels
+  need an explicit unit. Conflicting markings, compound units such as N/m and
+  labels such as `tension_t`, `max_tension_te`, `Tension_Te`, `Tension_lbf` and
+  `Tension_klbf` cause an error. The tension header must appear once; a
+  repeated header causes an error instead of selecting the first channel.
+- **Time** is optional. Use a single column named `Time`, `Time (s)`, `Time [s]`,
+  `time_s`, `t_s` or `Seconds`, ignoring case. Samples must be finite, strictly increasing
+  seconds. Multiple time columns, missing samples and any other header that
+  names time or seconds, such as `t_ms`, `SimulationTime`, `DateTime` or
+  `Elapsed sec`, cause an error. Only a history without a time column uses
+  the grid starting at zero with the configured step.
 
 ## Output Files
 
-### 1. Scaling Factors (`scaling_factors.csv`)
+The bundled writer saves each case under `output.base_folder` in
+`tension_data/{config}_FC{nnn}_Strut{strut}_tension.csv`. Each row pairs
+`Time (s)` with `Scaled Tension (kN)` by position. The writer checks the
+filename without regard to case before adding metadata or writing the CSV.
+Within a run, a second configuration differing only in capitalization cannot
+replace an existing history for the same fatigue case and strut.
 
-Documents all calculated scaling factors for traceability.
+The reader expects exactly these two columns in this order. It rejects an
+inferred index, extra fields, blank rows and missing values. The number of
+finite pairs must match the mapping and the times must increase strictly.
 
-| Column | Description |
-|--------|-------------|
-| condition_id | Fatigue condition identifier |
-| wind_speed | Target wind speed |
-| hs | Target wave height |
-| wind_scale_factor | Calculated wind scaling factor |
-| wave_scale_factor | Calculated wave scaling factor |
-| wind_formula | Formula used for wind scaling |
-| wave_formula | Formula used for wave scaling |
-| occurrence_pct | Annual occurrence percentage |
-
-### 2. Combined Load Time Series
-
-**Location**: `output/{config}/FC{###}_Strut{#}_combined.csv`
-
-Contains the scaled and combined effective tension time series.
-
-| Column | Description |
-|--------|-------------|
-| time | Time in seconds |
-| effective_tension | Combined tension in kN |
-
-### 3. Processing Summary (`processing_summary.csv`)
-
-Summary statistics for all processed conditions.
-
-| Column | Description |
-|--------|-------------|
-| condition_id | Fatigue condition ID |
-| strut | Strut number |
-| wind_scale | Wind scaling factor applied |
-| wave_scale | Wave scaling factor applied |
-| max_tension | Maximum combined tension |
-| mean_tension | Mean combined tension |
-| std_tension | Standard deviation |
+`metadata/file_metadata_mapping.csv` links each filename and sample count to
+a row in `metadata/metadata_lookup.csv`. The reader rejects repeated case keys
+and filenames that match after case folding, even on a case-sensitive filesystem.
+Each lookup row has exactly the fields `metadata_id`, `wind_factor`,
+`wave_factor`, `wind_reference` and `wave_reference`; an extra or missing
+field causes an error instead of shifting the factors. The references are
+nonblank and the factors finite and nonnegative. When summaries are enabled,
+`scaling_factors_applied.csv` also lists the reference matches for each case.
 
 ## Usage Examples
 
 ### 1. Basic Usage
 
 ```python
-from digitalmodel.structural.fatigue_analysis.load_scaling import LoadScaler
+from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
 
-# Initialize the scaler
-scaler = LoadScaler(
-    reference_seastates_path="input/reference_seastates.csv",
-    fatigue_conditions_path="input/fatigue_conditions.csv",
-    output_dir="output/scaled_loads"
-)
+# The YAML configuration names the reference seastates, fatigue conditions
+# and output directory
+processor = LoadScalingProcessor("config.yml")
 
-# Process all conditions
-summary = scaler.process_all_conditions()
+# Load inputs, scale every case and save the outputs
+processor.run()
 ```
 
 ### 2. Command Line Interface
@@ -170,17 +149,15 @@ python test_load_scaling.py
 
 ### 1. Scaling Factor Validation
 
-The module performs automatic validation of scaling factors:
-
-- **Range Checks**: Ensures factors are within reasonable bounds
-- **Sum Validation**: Verifies occurrence percentages sum to 100%
-- **Formula Verification**: Documents exact formulas used
+Each selected reference ID must identify one metadata row. The processor
+clips the wind and wave factors to the configured nonnegative limits.
 
 ### 2. Time Series Validation
 
-- **Length Matching**: Ensures wind and wave time series have compatible lengths
-- **Value Range**: Checks for unrealistic values (negative loads, etc.)
-- **Statistics**: Computes and reports key statistics for verification
+Both histories must be nonempty and have the same sample count. Corresponding
+times must agree within 1 ns, including when only one history supplies times
+and the other uses the grid. The processor keeps the wind times when available,
+then the wave times, then the grid. It does not interpolate or fill missing rows.
 
 ### 3. Test Suite
 
@@ -205,7 +182,7 @@ Tests include:
 |-----------|---------|-------------|
 | base_wind_speed | 10.0 m/s | Reference wind speed |
 | base_hs | 0.5 m | Reference wave height |
-| time_step | 0.1 s | Time series sampling interval |
+| `processing.time_series.time_step_seconds` | 0.1 s | Finite positive step for histories without timestamps |
 | duration | 200 s | Time series duration |
 
 ### CLI Options
@@ -274,15 +251,19 @@ This will show:
 The load scaling module outputs are designed to feed directly into the next stage (Rainflow Counting):
 
 ```python
-# Output from Load Scaling
-scaled_loads_dir = "output/scaled_loads/"
+# Output from Load Scaling, with output.base_folder = "output/scaled_loads":
+# the bundled writer puts one CSV per case in tension_data/,
+# named {config}_FC{nnn}_Strut{n}_tension.csv
 
 # Input to Rainflow Counting
-from digitalmodel.structural.fatigue_analysis.rainflow_counting import RainflowCounter
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 
 counter = RainflowCounter()
-counter.process_batch(scaled_loads_dir, pattern="*.npz")
+counter.process_batch("output/scaled_loads/tension_data", pattern="*_tension.csv")
 ```
+
+The default pattern `*.npz` finds none of these files. With no file matched,
+the summary step raises `KeyError: 'total_cycles'`.
 
 ## References
 

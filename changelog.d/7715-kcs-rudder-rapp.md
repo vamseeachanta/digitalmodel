@@ -1,0 +1,1 @@
+- KCS Case 2.1 Holtrop prediction gains a rudder RAPP sensitivity (SIMMAN 2008 rudder area, H82 p. 167 1+k2) (#7715).

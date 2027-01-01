@@ -298,6 +298,7 @@ def test_report_parts_fill_the_fea_column_with_evidence():
     result = code_sensitivity("lifting_padeye", PADEYE, N001)
     data = results()
     parts = report_parts(data, result, b"\x89PNG")
+    assert any(fig.png for fig in parts["fea_detail"].plastic_figures)
     solved = [r for r in parts["fea"] if r.established]
     # per code: 5.2.3 at 1.5S = fy and at 1.5S = 1.5 Su/2.4, the code-factor reading, the 5.2.2 and peak screens
     assert len(solved) == 10
@@ -529,3 +530,170 @@ def test_end_at_maximum_claim_is_not_exclusive_and_every_endpoint_is_pinned():
         assert "the curve the two 1 mm curves" not in text
     assert "Both 1 mm curves end at their largest load" in template
     assert "(the two 1 mm curves end at their largest load" in committed
+
+
+def test_plastic_ladder_must_match_case_yield():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, yield_strength_mpa=275), N001)
+    with pytest.raises(ValueError, match="yield"):
+        report_parts(results(), case)
+
+
+@pytest.mark.parametrize("include_su", [False, True])
+def test_su_comparison_uses_only_the_470_mpa_case(include_su):
+    data = results()
+    runs = data["plastic"]["runs"]
+    su = runs.pop()
+    assert su["yield_mpa"] == 1.5 * 470 / 2.4
+    runs.append(dict(su, yield_mpa=335))
+    if include_su:
+        runs.append(su)
+    parts = report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+    rows = [r for r in parts["fea"] if "1.5 Su/2.4" in r.basis]
+    assert len(rows) == (2 if include_su else 0)
+    assert all("293.8 MPa" in r.basis for r in rows)
+
+
+def test_findings_follow_the_load_and_pin_use():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    assert case["codes"][1]["value"] == pytest.approx(0.83383, abs=1e-5)
+    detail = report_parts(results(), case)["fea_detail"]
+    text = " ".join(detail.findings)
+    assert "2.7-3" in text and "PASS" in text and "fails on bearing" not in text
+    assert "beta = 1.0" in text
+    assert "does not bring" not in " ".join(detail.limits)
+
+
+@pytest.mark.parametrize("key", ["pm_mpa", "pm_pb_mpa"])
+@pytest.mark.parametrize("line", ["net", "tearout"])
+def test_incomplete_section_has_no_governing_ratio(line, key):
+    run = {name: dict(pm_mpa=100., pm_pb_mpa=120.) for name in ("net", "tearout")}
+    for bad in (math.nan, -1.):
+        run[line][key] = bad
+        with pytest.raises(ValueError):
+            section_utilisation(run, 200.)
+
+
+def test_zero_stress_limit_is_invalid():
+    line = dict(pm_mpa=100., pm_pb_mpa=120.)
+    with pytest.raises(ValueError):
+        section_utilisation(dict(net=line, tearout=line), 0.)
+
+
+@pytest.mark.parametrize("load,factor", [(-800, 1.5), (800, False), (800, 0)])
+def test_invalid_load_ratios(load, factor):
+    with pytest.raises((ValueError, TypeError)):
+        limit_utilisation(1000, load, factor)
+    assert limit_utilisation(1000, 800, 1.5) == 1.2
+
+
+@pytest.mark.parametrize("path,threshold", [
+    ([[0, .004], [10, .004]], math.nan), ([[0], [10]], .002),
+    ([[0, .004], [10, .004], [2, 0], [5, 0]], .002), ([[0, 1], [0, 1], [1, 1]], .002)])
+def test_invalid_strain_paths(path, threshold):
+    with pytest.raises(ValueError):
+        fraction_above(path, threshold)
+
+
+def test_strain_path_rejects_a_fully_masked_column():
+    path = np.array([[0, 0], [2, 2]], dtype=np.int32)
+    with pytest.raises(ValueError, match="path"):
+        fraction_above(np.ma.array(path, mask=[[False, True], [False, True]]), np.int32(1))
+    assert fraction_above(path, np.int32(1)) == 0.5
+
+
+@pytest.mark.parametrize("change", [dict(yield_mpa=True), dict(base_depth_mm=math.nan),
+                                    dict(poisson=.6), dict(poisson=-1), dict(travel_substeps=10.5),
+                                    dict(tangent_mpa=False), dict(pin_travel_mm=math.inf)])
+def test_no_deck_for_invalid_properties(change):
+    with pytest.raises((ValueError, TypeError)):
+        PadeyeFe(50, 80, 82, 100, 800, 1, "contact", **{"yield_mpa": 355, **change})
+
+
+def test_rising_intermediate_curve_cannot_establish_mesh_change():
+    data = results()
+    run = data["plastic"]["runs"][1]
+    assert run["element_mm"] == 2
+    run["curve"] = synthetic_record([0., 1000., 1400., 1450.], [0., 1., 2., 3.])["curve"]
+    assert limit_load(run)["limit_kn"] is None
+    with pytest.raises(ValueError, match="mesh"):
+        report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+
+
+def test_solution_evidence_for_another_file_does_not_certify_prepared_input():
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    parts = report_parts(results(), case)
+    del parts["preparation"]  # automatically prepared screening deck differs from the solved deck
+    doc = render_report(case, **parts)
+    assert "Prepared FE input (not solved)" in doc
+    assert "was solved for the values above" not in doc
+
+
+def test_load_specific_results_need_the_solved_load():
+    # second reader, round 2, point 1: the saved 40 t decks were solved at 925.291 kN (N001) and
+    # 1260.467 kN (2.7-3); a 20 t rotating-pin case has N001 516.936 kN and 2.7-3 731.998 kN
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    design = {r["code"]: r["steps"]["design load"]["value"] for r in case["codes"] if r["available"]}
+    assert design[N001] == pytest.approx(516.936, abs=1e-3)
+    parts = report_parts(results(), case)
+    screens = [r for r in parts["fea"] if r.kind == FEA and ("5.2.2 format" in r.basis
+                                                              or r.basis.startswith("Screen only"))]
+    assert len(screens) == 4 and not any(r.established for r in screens)
+    assert all("solved at" in r.status for r in screens)
+    assert any("925.3 kN" in r.status for r in screens) and any("1260.5 kN" in r.status for r in screens)
+    load_line = next(a for a in parts["preparation"].assumptions if a.startswith("Load:"))
+    assert "925.3 kN" in load_line and "516.9 kN" in load_line and "not this case's" in load_line
+    text = " ".join(parts["fea_detail"].findings)
+    assert "MPa at the N001 load" not in text and "solved load 925.3 kN" in text
+    comparison = {row[0]: row for row in parts["fea_detail"].comparison}
+    for name in ("Bearing at the hole", "Tear-out above the hole", "Net section beside the hole",
+                 "Peak stress in the plate"):
+        assert all("not solved at this load" in comparison[name][i] for i in (2, 4))
+    assert "925.3 kN" in parts["fea_detail"].convergence_caption
+    assert "at the solved load" in parts["fea_detail"].plastic[0][-1]
+    doc = render_report(case, **parts)
+    assert "925.3 kN by force" in doc
+
+
+def test_saved_contour_and_methods_follow_the_solved_load():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    parts = report_parts(results(), case, (FEA_DIR / "contour.png").read_bytes())
+    # The half deck applies 462645.713 N, so the saved stress field is at
+    # 2 * 462645.713 / 1000 = 925.291426 kN, above this case's 516.936 kN.
+    detail = parts["fea_detail"]
+    assert not any(fig.png for fig in detail.plastic_figures)
+    assert "the N001 load is applied by force" not in detail.method
+    assert "925.3 kN" in detail.method and "516.9 kN" in detail.method
+    assert "pin contact at each code's load" not in detail.method
+    screens = [r for r in parts["fea"] if "5.2.2 format" in r.basis]
+    assert len(screens) == 2
+    assert all("solved load" in r.method for r in screens)
+    assert "von Mises at the N001 design load" not in render_report(case, **parts)
+
+
+def test_matching_load_keeps_the_load_specific_results():
+    parts = report_parts(results(), code_sensitivity("lifting_padeye", PADEYE, N001))
+    screens = [r for r in parts["fea"] if r.kind == FEA and "5.2.2 format" in r.basis]
+    assert len(screens) == 2 and all(r.established for r in screens)
+    load_line = next(a for a in parts["preparation"].assumptions if a.startswith("Load:"))
+    assert load_line.startswith("Load: the N001 design load 925.3 kN by force")
+
+
+@pytest.mark.parametrize("load", [math.nan, None, True, np.bool_(True), np.timedelta64(925, "s"), -925., "925", "drop"])
+def test_solved_load_must_be_a_positive_real(load):
+    data = results()
+    run = next(r for r in data["runs"] if r["code"] == N001 and r["load_model"] == "contact" and r["element_mm"] == 1)
+    if isinstance(load, str) and load == "drop":
+        del run["load_kn"]
+    else:
+        run["load_kn"] = load
+    with pytest.raises((ValueError, TypeError)):
+        report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+
+
+def test_narrow_integer_solved_load_is_compared_as_a_number():
+    data = results()
+    for run in data["runs"]:
+        run["load_kn"] = np.int32(round(run["load_kn"]))  # 925 kN and 1260 kN, not the design loads
+    parts = report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+    screens = [r for r in parts["fea"] if r.kind == FEA and "5.2.2 format" in r.basis]
+    assert screens and all(not r.established and "solved at 925.0 kN" in r.status for r in screens[:1])

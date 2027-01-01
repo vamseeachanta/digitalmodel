@@ -1,0 +1,1 @@
+- `cited_design_basis_ranges(rows, od_from_nominal_size=True)` takes the OD of a row that prints a nominal size only (the Ogbeifun et al. 2021 FPSO row, 8 in) from the ASME B36.10M NPS table (8.625 in) and names the rows that used it; the default keeps cited ODs only (#7289).

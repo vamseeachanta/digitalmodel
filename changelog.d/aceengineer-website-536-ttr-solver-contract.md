@@ -1,0 +1,1 @@
+- Pin `solve_static_response` and `solve_static_response_base_spring`, ported by the Deckhand tool `ttr_static_screen`, in the MCP contract table: the constant-tension closed form (0.059 rad) and the spring-base moment with its `M(0) = k_theta y'(0)` and pinned-limit checks (aceengineer-website#536).

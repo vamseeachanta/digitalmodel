@@ -131,8 +131,24 @@ def run_md(name: str, spec: dict, x: dict, basis: dict) -> str:
     return "\n".join(head + lines) + "\n"
 
 
+def _check_index(index: Path, receipt: Path) -> bytes | None:
+    """Require a matching writer receipt before touching any case folder."""
+    for path in (index, receipt):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise FileExistsError(f"{index}: expected plain index and receipt files")
+    if not index.exists() and not receipt.exists():
+        return None
+    if index.exists() and receipt.exists():
+        content = index.read_bytes()
+        if receipt.read_bytes() == hashlib.sha256(content).hexdigest().encode("ascii"):
+            return content
+    raise FileExistsError(f"{index}: unowned or modified index or receipt")
+
+
 def main(argv: list[str]) -> int:
     out = Path(argv[1])
+    path, receipt = out / "index.json", out / ".oc4-index.sha256"
+    previous = _check_index(path, receipt)
     basis, data = load_sources()
     x = expectations(basis, data)
     index = []
@@ -145,13 +161,23 @@ def main(argv: list[str]) -> int:
         ModularModelGenerator(folder / "spec.yml").generate(folder / "model")
         (folder / "run.md").write_text(run_md(name, spec, x, basis), encoding="utf-8",
                                        newline="\n")
-        record_case_folder(folder)
+        record_case_folder(folder, generated={"spec.yml", "run.md"})
         digest = hashlib.sha256((folder / "model" / "includes" / "20_generic_objects.yml")
                                 .read_bytes()).hexdigest()
         index.append({"case": name, "objects_sha256": digest})
-    (out / "index.json").write_text(json.dumps(
+    content = (json.dumps(
         {"reference_commit": COMMIT, "equilibrium": x["equilibrium"], "cases": index},
-        indent=1) + "\n", encoding="utf-8", newline="\n")
+        indent=1) + "\n").encode("utf-8")
+    if _check_index(path, receipt) != previous:
+        raise FileExistsError(f"{path}: index changed during generation")
+    if previous != content:
+        if previous is not None:
+            path.unlink()
+            receipt.unlink()
+        with path.open("xb") as stream:
+            stream.write(content)
+        with receipt.open("x", encoding="ascii") as stream:
+            stream.write(hashlib.sha256(content).hexdigest())
     return 0
 
 

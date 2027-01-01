@@ -1,0 +1,1 @@
+- Add the Hs-by-direction-sector (MWD, twelve 30-degree sectors) table of NDBC 44008, 2019-2023, to `data/wave_scatter/`, counted from an MWD extract of the same stdmet records as the Hs-Tp extract (`scripts/data/ndbc_stdmet_wave_hourly.py --mwd`) (part of #7313).

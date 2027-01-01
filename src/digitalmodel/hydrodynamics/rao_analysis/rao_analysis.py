@@ -1,6 +1,14 @@
+import math
 import os
-import pandas as pd
+import re
+from copy import deepcopy
+from datetime import date, time
+from itertools import cycle
 from pathlib import Path
+from urllib.parse import quote
+
+import numpy as np
+import pandas as pd
 from plotly.subplots import make_subplots
 import plotly.graph_objects as go
 
@@ -8,7 +16,12 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import get_colors
 from assetutilities.common.saveData import saveDataYaml
 
+from digitalmodel.common.validate import finite, finite_values, non_negative_values
+
 from . import rao_checks
+
+_ENDPOINT_TYPES = (float, np.floating, str)
+_EXPONENT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]+")
 
 
 class RAOAnalysis:
@@ -16,22 +29,31 @@ class RAOAnalysis:
         pass
 
     def read_orcaflex_displacement_raos(self, cfg=None):
+        """Read input paths with printable labels and unique vessel_draught names."""
         self.cfg = cfg
         if self.cfg["rao_plot"]["displacement"]["flag"]:
-            vessel_data_all_files = []
-            # A missing file was skipped and the run still reported its plots
-            # (#4979 PS-20).
-            missing = [f["Name"] for f in cfg["Files"] if not os.path.isfile(f["Name"])]
+            missing = []
+            for entry in cfg["Files"]:
+                path = entry["Name"]
+                for key, value in (
+                    ("Name", str(path) if isinstance(path, Path) else path),
+                    ("Label", entry["Label"]),
+                ):
+                    if not isinstance(value, str) or not value.strip() or not value.isprintable():
+                        raise ValueError(f"{key} must be nonempty printable text")
+                if not os.path.isfile(path):
+                    missing.append(path)
             if missing:
                 raise FileNotFoundError(f"RAO input files not found: {missing}")
-            for file in cfg["Files"]:
-                file_vessel_data = self.read_vessel_data_from_file(file["Name"])
-                vessel_cfg = file
-                self.plot_single_vessel_data(file_vessel_data, vessel_cfg)
 
-                vessel_data_all_files.append({file["Label"]: file_vessel_data})
-
-            self.vessel_data_all_files = vessel_data_all_files
+            selections = [
+                (self.read_vessel_data_from_file(entry["Name"]), entry)
+                for entry in cfg["Files"]
+            ]
+            self._plot_vessels(selections)
+            self.vessel_data_all_files = [
+                {entry["Label"]: vessels} for vessels, entry in selections
+            ]
             self.plot_multiple_vessel_data()
         else:
             print("No RAO displacement plots requested")
@@ -72,13 +94,27 @@ class RAOAnalysis:
         pass
 
     def plot_single_vessel_data(self, file_vessel_data, vessel_cfg):
-        vessel_names = [vessel_data["Name"] for vessel_data in file_vessel_data]
-        vessel_data = self.get_vessel_data(file_vessel_data, vessel_cfg, vessel_names)
+        """Plot a named vessel from a VesselTypes list and its selected draughts."""
+        self._plot_vessels([(file_vessel_data, vessel_cfg)])
 
-        draught_data = self.get_draught_indices(vessel_cfg, vessel_data)
+    def _plot_vessels(self, selections):
+        """Resolve (VesselTypes, file config) pairs before writing any plot."""
+        destinations = set()
+        selected = []
+        for vessels, config in selections:
+            vessel = self.get_vessel_data(vessels, config, [v["Name"] for v in vessels])
+            draughts = self.get_draught_indices(config, vessel)
+            # The folder, stem and plot suffixes are common to the whole run.
+            for draught in draughts["draughts"]:
+                name = f"{vessel['Name']}_{draught}"
+                if name.casefold() in destinations:
+                    raise ValueError(f"Duplicate RAO plot destination: {name}")
+                destinations.add(name.casefold())
+            selected.append((vessel, draughts))
 
-        RAOs_draughts = self.get_rao_data_for_vessel(vessel_data, draught_data)
-        self.plot_displacement_RAOs(RAOs_draughts, draught_data)
+        for vessel, draughts in selected:
+            frames = self.get_rao_data_for_vessel(vessel, draughts)
+            self.plot_displacement_RAOs(frames, draughts)
 
     def plot_displacement_RAOs(self, RAOs_draughts, draught_data):
         draughts = draught_data["draughts"]
@@ -89,228 +125,108 @@ class RAOAnalysis:
             self.plot_displacement_RAOs_phases_for_draught(RAOs, draught)
 
     def plot_displacement_RAOs_amplitudes_for_draught(self, RAOs, draught):
-        """
-        key references:
-        https://stackoverflow.com/questions/60751008/sharing-same-legends-for-subplots-in-plotly
-        """
-        nrows = 6
-        ncols = 1
-
-        RAODirections = self.cfg["rao_plot"]["displacement"]["RAODirections"]
-        if len(RAODirections) == 0:
-            RAODirections = RAOs["RAODirection"].unique()
-
-        title_text = f"Amplitude RAOs, Draught: {draught}"
-
-        xaxes_title_text = [
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-        ]
-        yaxes_title_text = [
-            "Amp, m/m",
-            "Amp, m/m",
-            "Amp, m/m",
-            "Amp, deg/m",
-            "Amp, deg/m",
-            "Amp, deg/m",
-        ]
-
-        if "RAOPeriodOrFreq" in list(RAOs.keys()):
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFreq"]
-        else:
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFrequency"]
-
-        RAODirection_y_columns = [
-            "RAOHeaveAmp",
-            "RAOSurgeAmp",
-            "RAOSwayAmp",
-            "RAOYawAmp",
-            "RAORollAmp",
-            "RAOPitchAmp",
-        ]
-
-        fig = make_subplots(
-            rows=nrows,
-            cols=ncols,
-            shared_xaxes=True,
-            subplot_titles=("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch"),
-        )
-        fig.update_layout(title_text=title_text)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-
-        xaxis_range = self.cfg["rao_plot"]["displacement"]["xaxis_range"]
-        if len(xaxis_range) > 0:
-            RAOPeriodOrFreq_column = RAODirection_x_columns[0]
-            RAOs = RAOs[
-                (RAOs[RAOPeriodOrFreq_column] >= xaxis_range[0])
-                & (RAOs[RAOPeriodOrFreq_column] <= xaxis_range[1])
-            ].copy()
-
-        showlegend_array = [True, False, False, False, False, False]
-        file_name = (
-            self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name_for_overwrite"]
-        )
-        file_name = file_name + "_rao_amp"
-
-        col = 1
-        for row_index in range(0, nrows):
-            fig.update_yaxes(
-                title_text=yaxes_title_text[row_index], row=row_index + 1, col=col
-            )
-
-        fig.update_xaxes(title_text=xaxes_title_text[nrows - 1], row=nrows, col=ncols)
-
-        num_colors = len(RAODirections)
-        plot_colors = get_colors(set="single", n=num_colors)
-
-        for RAODirection_index in range(0, len(RAODirections)):
-            RAODirection = RAODirections[RAODirection_index]
-            RAOs_direction = RAOs[RAOs["RAODirection"] == RAODirection]
-
-            name = RAODirection
-            line_color = plot_colors[RAODirection_index]
-            legend_group = RAODirection
-            mode = "lines"
-
-            for row_index in range(0, nrows):
-                x = RAOs_direction[RAODirection_x_columns[row_index]]
-                y = RAOs_direction[RAODirection_y_columns[row_index]]
-                showlegend = showlegend_array[row_index]
-                row = row_index + 1
-                col = 1
-
-                add_trace_cfg = {
-                    "x": x,
-                    "y": y,
-                    "name": name,
-                    "line_color": line_color,
-                    "legendgroup": legend_group,
-                    "showlegend": showlegend,
-                    "mode": mode,
-                    "row": row,
-                    "col": col,
-                }
-                self.add_trace_to_fig(fig, add_trace_cfg)
-
-        # fig.write_image(file_name + '_rao_amp' + '.png')
-        fig.write_html(file_name + ".html")
+        """Plot finite periods of a DataFrame with finite headings and amplitudes."""
+        self._plot_displacement_for_draught(RAOs, draught, "Amp")
 
     def plot_displacement_RAOs_phases_for_draught(self, RAOs, draught):
+        """Plot finite periods of a DataFrame with finite headings and phases."""
+        self._plot_displacement_for_draught(RAOs, draught, "Phase")
+
+    def _plot_displacement_for_draught(self, RAOs, draught, kind):
+        """Write Amp or Phase traces for one vessel and draught.
+
+        Vessel and filename stem are printable text. Draught names also accept
+        finite real numbers, dates and times of day. The result folder is a path.
+        Directions and inclusive period bounds are finite real vectors.
+        The frame contains finite real headings and six responses of the given kind.
+        An empty selection uses all headings or the full period range.
+        Periods are finite reals or the positive infinite long-wave endpoint.
         """
-        key references:
-        https://stackoverflow.com/questions/60751008/sharing-same-legends-for-subplots-in-plotly
-        """
-        nrows = 6
-        ncols = 1
+        title, units = {
+            "Amp": ("Amplitude", ["Amp, m/m"] * 3 + ["Amp, deg/m"] * 3),
+            "Phase": ("Phase", ["Ph, deg"] * 6),
+        }[kind]
+        if not isinstance(RAOs, pd.DataFrame):
+            raise TypeError("RAOs must be a DataFrame")
+        vessel = RAOs.attrs.get("vessel", "vessel")
+        analysis = self.cfg["Analysis"]
+        folder = analysis["result_folder"]
+        stem = analysis["file_name_for_overwrite"]
+        if not isinstance(draught, str):
+            # Date-only and time-only labels are valid. A datetime is also
+            # an instance of date, so check the exact types here.
+            if type(draught) not in (date, time):
+                finite("draught", draught)
+            draught = str(draught)
+        for key, value in (
+            ("result_folder", str(folder) if isinstance(folder, Path) else folder),
+            ("file_name_for_overwrite", stem),
+            ("vessel", vessel),
+            ("draught", draught),
+        ):
+            if not isinstance(value, str) or not value.strip() or not value.isprintable():
+                raise ValueError(f"{key} must be nonempty printable text")
 
-        RAODirections = self.cfg["rao_plot"]["displacement"]["RAODirections"]
-        if len(RAODirections) == 0:
-            RAODirections = RAOs["RAODirection"].unique()
+        # Older configurations put the separator on the stem (#711). Never
+        # let a drive, root or directory in that field replace the run folder.
+        stem = stem.lstrip("/\\")
+        if not stem.strip() or stem in (".", "..") or any(c in stem for c in '/\\:*?"<>|'):
+            raise ValueError("file_name_for_overwrite must be a single filename stem")
+        filename = f"{stem}_{quote(vessel, safe='')}_{quote(draught, safe='')}_rao_{kind.lower()}.html"
 
-        title_text = f"Amplitude RAOs, Draught: {draught}"
+        motions = ("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch")
+        responses = [f"RAO{motion}{kind}" for motion in motions]
+        period = "RAOPeriodOrFreq" if "RAOPeriodOrFreq" in RAOs else "RAOPeriodOrFrequency"
+        for column in ("RAODirection", *responses):
+            finite_values(column, RAOs[column])
 
-        xaxes_title_text = [
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-        ]
-        yaxes_title_text = [
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-        ]
+        # OrcaFlex's long-wave endpoint has no finite x coordinate. Exclude
+        # only this marker, so bounds cannot hide missing or invalid samples.
+        endpoints = RAOs[period].map(
+            lambda x: isinstance(x, _ENDPOINT_TYPES) and x in (math.inf, "Infinity")
+        )
+        RAOs = RAOs.loc[~endpoints.astype(bool)]
+        finite_values(period, RAOs[period])
 
-        if "RAOPeriodOrFreq" in list(RAOs.keys()):
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFreq"]
-        else:
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFrequency"]
-
-        RAODirection_y_columns = [
-            "RAOHeavePhase",
-            "RAOSurgePhase",
-            "RAOSwayPhase",
-            "RAOYawPhase",
-            "RAORollPhase",
-            "RAOPitchPhase",
-        ]
+        options = self.cfg["rao_plot"]["displacement"]
+        directions = options["RAODirections"]
+        if finite_values("RAODirections", directions).ndim != 1:
+            raise ValueError("RAODirections must be a vector")
+        if not len(directions):
+            directions = RAOs["RAODirection"].unique()
+        bounds = finite_values("xaxis_range", options["xaxis_range"])
+        if bounds.shape not in ((0,), (2,)):
+            raise ValueError("xaxis_range must be empty or contain two bounds")
+        if bounds.size:
+            RAOs = RAOs[RAOs[period].between(*bounds)]
 
         fig = make_subplots(
-            rows=nrows,
-            cols=ncols,
-            shared_xaxes=True,
-            subplot_titles=("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch"),
+            rows=len(motions), cols=1, shared_xaxes=True, subplot_titles=motions,
         )
-        fig.update_layout(title_text=title_text)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-
-        xaxis_range = self.cfg["rao_plot"]["displacement"]["xaxis_range"]
-        if len(xaxis_range) > 0:
-            RAOPeriodOrFreq_column = RAODirection_x_columns[0]
-            RAOs = RAOs[
-                (RAOs[RAOPeriodOrFreq_column] >= xaxis_range[0])
-                & (RAOs[RAOPeriodOrFreq_column] <= xaxis_range[1])
-            ].copy()
-
-        showlegend_array = [True, False, False, False, False, False]
-        file_name = (
-            self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name_for_overwrite"]
+        fig.update_layout(
+            title_text=f"{title} RAOs, Draught: {draught}",
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         )
-        file_name = file_name + "_rao_phase"
+        for row, unit in enumerate(units, start=1):
+            fig.update_yaxes(title_text=unit, row=row, col=1)
+        fig.update_xaxes(title_text="Period (s)", row=len(motions), col=1)
 
-        col = 1
-        for row_index in range(0, nrows):
-            fig.update_yaxes(
-                title_text=yaxes_title_text[row_index], row=row_index + 1, col=col
-            )
-
-        fig.update_xaxes(title_text=xaxes_title_text[nrows - 1], row=nrows, col=ncols)
-
-        num_colors = len(RAODirections)
-        plot_colors = get_colors(set="single", n=num_colors)
-
-        for RAODirection_index in range(0, len(RAODirections)):
-            RAODirection = RAODirections[RAODirection_index]
-            RAOs_direction = RAOs[RAOs["RAODirection"] == RAODirection]
-
-            name = RAODirection
-            line_color = plot_colors[RAODirection_index]
-            legend_group = RAODirection
-            mode = "lines"
-
-            for row_index in range(0, nrows):
-                x = RAOs_direction[RAODirection_x_columns[row_index]]
-                y = RAOs_direction[RAODirection_y_columns[row_index]]
-                showlegend = showlegend_array[row_index]
-                row = row_index + 1
-                col = 1
-
-                add_trace_cfg = {
-                    "x": x,
-                    "y": y,
-                    "name": name,
-                    "line_color": line_color,
-                    "legendgroup": legend_group,
-                    "showlegend": showlegend,
-                    "mode": mode,
+        colors = get_colors(set="single", n=len(directions))
+        for direction, color in zip(directions, cycle(colors)):
+            samples = RAOs[RAOs["RAODirection"] == direction]
+            for row, response in enumerate(responses, start=1):
+                self.add_trace_to_fig(fig, {
+                    "x": samples[period],
+                    "y": samples[response],
+                    "name": str(direction),
+                    "line_color": color,
+                    "legendgroup": str(direction),
+                    "showlegend": row == 1,
+                    "mode": "lines",
                     "row": row,
-                    "col": col,
-                }
-                self.add_trace_to_fig(fig, add_trace_cfg)
-
-        # fig.write_image(file_name  + '.png')
-        fig.write_html(file_name + ".html")
+                    "col": 1,
+                })
+        fig.write_html(os.path.join(folder, filename))
 
     def add_trace_to_fig(self, fig, add_trace_cfg):
 
@@ -339,36 +255,67 @@ class RAOAnalysis:
         )
 
     def get_rao_data_for_vessel(self, vessel_data, draught_data):
+        """Read named draughts at nonnegative integer indices.
+
+        Axes are periods in seconds (including the infinite endpoint) or
+        finite nonnegative frequencies in Hz or rad/s.
+        """
         draughts = draught_data["draughts"]
         draughts_index = draught_data["draughts_index"]
+        non_negative_values("draughts_index", draughts_index)
         RAOs_draughts = {}
         for i in range(0, len(draughts_index)):
             RAOs = vessel_data["Draughts"][draughts_index[i]]["DisplacementRAOs"][
                 "RAOs"
             ]
             RAOs_df = self.get_DisplacementRAOs_for_draught(RAOs)
+            RAOs_df.attrs["vessel"] = vessel_data["Name"]
+            axis = vessel_data.get("WavesReferredToBy", "period (s)")
+            if axis not in ("period (s)", "frequency (rad/s)", "frequency (Hz)"):
+                raise ValueError(f"unknown wave axis {axis}")
+            column = RAOs_df.columns[1]
+            if axis != "period (s)":
+                frequencies = non_negative_values(column, RAOs_df[column])
+                RAOs_df[column] = [rao_checks._period_s(x, axis) for x in frequencies]
+            if vessel_data.get("RAOResponseUnits") == "radians":
+                for motion in ("Roll", "Pitch", "Yaw"):
+                    key = f"RAO{motion}Amp"
+                    RAOs_df[key] = RAOs_df[key].map(math.degrees)
+            if vessel_data.get("RAOPhaseUnitsConvention") == "radians":
+                for key in RAOs_df.filter(regex="Phase$"):
+                    RAOs_df[key] = RAOs_df[key].map(math.degrees)
             RAOs_draughts.update({draughts[i]: RAOs_df})
 
         return RAOs_draughts
 
     def get_DisplacementRAOs_for_draught(self, RAOs):
-        columns_set_0 = list(RAOs[0].keys())[0]
-        columns_set_1 = list(RAOs[0].keys())[1]
-        columns_set_1_columns = columns_set_1.split(",")
-        columns_set_1_strip = [column.strip() for column in columns_set_1_columns]
-        RAOs_df_columns = [columns_set_0] + columns_set_1_strip
+        """Build one table from a heading and rows of axis and response values.
 
-        RAOs_df = pd.DataFrame(columns=RAOs_df_columns)
-
-        for RAODirection_data in RAOs:
-            RAODirection = RAODirection_data[columns_set_0]
-            data = RAODirection_data[columns_set_1]
-
-            for data_row in data:
-                RAOs_df_row = [RAODirection] + data_row
-                RAOs_df.loc[len(RAOs_df)] = RAOs_df_row
-
-        return RAOs_df
+        Headings, axes and responses accept finite reals and decimal exponent
+        notation. Only the axis can contain the positive infinite endpoint.
+        The caller interprets the axis as periods or frequencies.
+        """
+        (header,) = (key for key in RAOs[0] if key != "RAODirection")
+        columns = ["RAODirection", *(name.strip() for name in header.split(","))]
+        # PyYAML leaves e.g. 700e-6 as text. Convert only that notation
+        # before pandas can coerce masked entries or booleans to numbers.
+        rows = [
+            [
+                finite(name, float(x)) if isinstance(x, str) and _EXPONENT.fullmatch(x) else x
+                for name, x in zip(columns, (table["RAODirection"], *row), strict=True)
+            ]
+            for table in RAOs
+            for row in table[header]
+        ]
+        frame = pd.DataFrame(rows, columns=columns)
+        for column, values in frame.items():
+            if column == columns[1]:
+                endpoints = values.map(
+                    lambda x: isinstance(x, _ENDPOINT_TYPES) and x in (math.inf, "Infinity")
+                )
+                values = values[~endpoints.astype(bool)]
+            finite_values(column, values)
+        return frame
 
     def get_draught_indices(self, vessel_cfg, vessel_data):
         if len(vessel_cfg["draughts"]) == 0:
@@ -434,23 +381,9 @@ class RAOAnalysis:
     def assess_orcaflex_seastate_raos(self, cfg):
         self.cfg = cfg
         if self.cfg["rao_plot"]["seastate"]["flag"]:
-            vessel_data_all_files = []
             for file in cfg["Files"]:
-                if os.path.isfile(file["Name"]):
-                    # file_vessel_data = self.read_vessel_data_from_file(
-                    #     file['Name'])
-                    # filter_SeaStateRAOs_data, filtered_file_vessel_data = self.filter_orcaflex_seastate_raos(
-                    #     file_vessel_data)
-                    (
-                        filter_SeaStateRAOs_data,
-                        filtered_file_vessel_data,
-                    ) = self.filter_orcaflex_seastate_raos_visual_grid(file["Name"])
-                    self.write_filtered_orcaflex_seastate_rao_file(
-                        file["Name"],
-                        filter_SeaStateRAOs_data,
-                        filtered_file_vessel_data,
-                    )
-
+                rows, filtered = self.filter_orcaflex_seastate_raos_visual_grid(file["Name"])
+                self.write_filtered_orcaflex_seastate_rao_file(file["Name"], rows, filtered)
         else:
             print("No Seastate RAO plots requested")
 
@@ -508,7 +441,7 @@ class RAOAnalysis:
         ]
 
         filter_SeaStateRAOs_data = filter_SeaStateRAOs_df.to_dict("tight")["data"]
-        filtered_file_vessel_data = file_vessel_data.copy()
+        filtered_file_vessel_data = deepcopy(file_vessel_data)
         filtered_file_vessel_data[0]["Draughts"][0]["SeaStateRAOs"][
             SeaStateRAOs_key
         ] = filter_SeaStateRAOs_data
@@ -516,46 +449,7 @@ class RAOAnalysis:
         return filter_SeaStateRAOs_data, filtered_file_vessel_data
 
     def filter_orcaflex_seastate_raos_visual_grid(self, file_name):
-        filter_settings = self.cfg["rao_plot"]["seastate"]["filter"]
-
-        x_low = (
-            filter_settings["cog"]["x"]
-            - filter_settings["l"] / 2
-            - filter_settings["beyond_boundary"]
-        )
-        x_high = (
-            filter_settings["cog"]["x"]
-            + filter_settings["l"] / 2
-            + filter_settings["beyond_boundary"]
-        )
-        y_low = (
-            filter_settings["cog"]["y"]
-            - filter_settings["w"] / 2
-            - filter_settings["beyond_boundary"]
-        )
-        y_high = (
-            filter_settings["cog"]["y"]
-            + filter_settings["w"] / 2
-            + filter_settings["beyond_boundary"]
-        )
-
-        self.get_shape_data(file_name)
-
-        SeaStateRAOs_df = pd.DataFrame(SeaStateRAOs, columns=df_columns)
-        filter_SeaStateRAOs_df = SeaStateRAOs_df[
-            (SeaStateRAOs_df["SeaStateRAOX"] < x_high)
-            & (SeaStateRAOs_df["SeaStateRAOX"] > x_low)
-            & (SeaStateRAOs_df["SeaStateRAOY"] < y_high)
-            & (SeaStateRAOs_df["SeaStateRAOY"] > y_low)
-        ]
-
-        filter_SeaStateRAOs_data = filter_SeaStateRAOs_df.to_dict("tight")["data"]
-        filtered_file_vessel_data = file_vessel_data.copy()
-        filtered_file_vessel_data[0]["Draughts"][0]["SeaStateRAOs"][
-            SeaStateRAOs_key
-        ] = filter_SeaStateRAOs_data
-
-        return filter_SeaStateRAOs_data, filtered_file_vessel_data
+        return self.filter_orcaflex_seastate_raos(self.read_vessel_data_from_file(file_name))
 
     def get_shape_data(self, file_name):
         print("Reading file: {}".format(file_name))
@@ -606,7 +500,10 @@ class RAOAnalysis:
         if operation == "displacement_rao":
             return self.read_orcaflex_displacement_raos(self.cfg)
         elif operation == "filter_orcaflex_seastate_raos":
-            return self.filter_orcaflex_seastate_raos(self.cfg)
+            files = self.cfg["Files"]
+            if len(files) != 1:
+                raise ValueError("filter requires one vessel file")
+            return self.filter_orcaflex_seastate_raos_visual_grid(files[0]["Name"])
         elif operation == "assess_orcaflex_seastate_raos":
             return self.assess_orcaflex_seastate_raos(self.cfg)
         # An unknown operation used to report "RAO analysis completed

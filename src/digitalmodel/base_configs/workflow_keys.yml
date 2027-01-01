@@ -193,6 +193,7 @@ _read_by_code:
 - ffs
 - ffs_assessment
 - ffs_campaign
+- ffs_report_path
 - fft
 - field_summary
 - file_name

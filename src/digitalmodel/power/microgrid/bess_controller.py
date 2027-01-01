@@ -11,6 +11,8 @@ IEEE 1547.4-2011 §6 — Energy storage integration requirements.
 
 from __future__ import annotations
 
+import math
+
 DERATING_BAND: float = 0.05
 """Width of SOC derating band above soc_min [fraction]."""
 
@@ -37,7 +39,10 @@ class BESSController:
     Raises
     ------
     ValueError
-        If soc_min >= soc_max or soc outside [soc_min, soc_max].
+        If capacity_kwh is not finite and positive, max_power_kw is not
+        finite and non-negative, a SOC limit is outside [0, 1],
+        soc_min >= soc_max, or soc is not finite or outside
+        [soc_min, soc_max].
     """
 
     def __init__(
@@ -48,11 +53,23 @@ class BESSController:
         soc_min: float = 0.10,
         soc_max: float = 0.90,
     ) -> None:
+        if not (math.isfinite(capacity_kwh) and capacity_kwh > 0.0):
+            raise ValueError(
+                f"capacity_kwh ({capacity_kwh}) must be finite and positive"
+            )
+        if not (math.isfinite(max_power_kw) and max_power_kw >= 0.0):
+            raise ValueError(
+                f"max_power_kw ({max_power_kw}) must be finite and non-negative"
+            )
+        if not 0.0 <= soc_min <= 1.0:
+            raise ValueError(f"soc_min ({soc_min}) must be in [0, 1]")
+        if not 0.0 <= soc_max <= 1.0:
+            raise ValueError(f"soc_max ({soc_max}) must be in [0, 1]")
         if soc_min >= soc_max:
             raise ValueError(
                 f"soc_min ({soc_min}) must be less than soc_max ({soc_max})"
             )
-        if soc < soc_min or soc > soc_max:
+        if not soc_min <= soc <= soc_max:
             raise ValueError(
                 f"soc ({soc}) must be in [{soc_min}, {soc_max}]"
             )
@@ -125,14 +142,21 @@ class BESSController:
         -------
         float
             Clamped power setpoint [kW].
+
+        Raises
+        ------
+        ValueError
+            If requested_kw is NaN.
         """
+        if math.isnan(requested_kw):
+            raise ValueError("requested_kw must not be NaN")
         if requested_kw >= 0:
             max_avail = self.max_discharge_kw(island_mode=island_mode)
             return min(requested_kw, max_avail)
         max_avail = self.max_charge_kw()
         return max(requested_kw, -max_avail)
 
-    def update_soc(self, power_kw: float, dt_hours: float) -> None:
+    def update_soc(self, power_kw: float, dt_hours: float) -> float:
         """Update SOC based on power delivered over a time step.
 
         Parameters
@@ -141,8 +165,30 @@ class BESSController:
             Power delivered [kW]. Positive = discharge, negative = charge.
         dt_hours : float
             Time step duration [hours].
+
+        The result is clamped to [soc_min, soc_max].
+
+        Returns
+        -------
+        float
+            Energy actually delivered [kWh], positive = discharge, negative =
+            charge. It equals power_kw * dt_hours unless SOC was clamped; the
+            difference is the energy beyond soc_min or soc_max (#7106 F13).
+
+        Raises
+        ------
+        ValueError
+            If power_kw is not finite or dt_hours is not finite and >= 0.
         """
+        if not math.isfinite(power_kw):
+            raise ValueError(f"power_kw ({power_kw}) must be finite")
+        if not (math.isfinite(dt_hours) and dt_hours >= 0.0):
+            raise ValueError(
+                f"dt_hours ({dt_hours}) must be finite and non-negative"
+            )
         energy_kwh = power_kw * dt_hours
         delta_soc = energy_kwh / self.capacity_kwh
         new_soc = self.soc - delta_soc  # discharge decreases SOC
+        old_soc = self.soc
         self.soc = max(self.soc_min, min(self.soc_max, new_soc))
+        return (old_soc - self.soc) * self.capacity_kwh

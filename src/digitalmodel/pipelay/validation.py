@@ -1,5 +1,8 @@
 """Explicit screening inputs; bounds follow docs/screening-basis.md, V1-V4."""
 import math
+from pathlib import PureWindowsPath
+
+import numpy as np
 from collections.abc import Mapping
 
 from digitalmodel.common import validate
@@ -19,6 +22,8 @@ CYCLE_CHECKS = {
     'cycle_straightener_curvature_1_per_m': validate.finite,
 }
 OUTPUT_DEFAULTS = {'directory': 'results/pipelay', 'summary_json': 'pipelay_summary.json'}
+# Boundary units of docs/agent-pack.md section 2 (#2763); inputs are never converted.
+UNIT_CONTRACT = {'length': 'm', 'force': 'kN', 'density': 'kg/m**3', 'angle': 'degree', 'stress': 'Pa'}
 
 
 def check_keys(values, allowed, label):
@@ -36,12 +41,14 @@ def require(values, keys, label):
 
 
 def finite_number(value, key, lower=0.0, upper=math.inf, inclusive=False):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f'{key} must be a finite number')
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError(f'{key} must be a finite number') from error
     in_range = lower <= number <= upper if inclusive else lower < number < upper
-    if isinstance(value, bool) or not math.isfinite(number) or not in_range:
+    if not math.isfinite(number) or not in_range:
         bounds = f'[{lower}, {upper}]' if inclusive else f'({lower}, {upper})'
         raise ValueError(f'{key} must be finite and in {bounds}')
     return number
@@ -60,9 +67,30 @@ def validate_outputs(outputs):
         raise ValueError('outputs.directory must be a non-empty path string')
     name = outputs.get('summary_json', OUTPUT_DEFAULTS['summary_json'])
     if (not isinstance(name, str) or name in ('.json', '..') or '/' in name or '\\' in name
-            or not name.lower().endswith('.json') or name != name.strip()):
+            or PureWindowsPath(name).drive or not name.lower().endswith('.json') or name != name.strip()):
         raise ValueError('outputs.summary_json must be a bare .json file name inside outputs.directory')
     return outputs
+
+
+def validate_units(units):
+    """Check an optional ``pipelay.units`` declaration against UNIT_CONTRACT (#2763).
+
+    Each value shall be a unit text that Pint reads as exactly the contract unit
+    ("metre" for "m" is accepted). A convertible but different unit ("mm", "MPa",
+    "radian") is refused, because the workflow does not convert its inputs.
+    Returns the full contract and the omitted keys as applied defaults.
+    """
+    from digitalmodel.common.validate import quantity
+    from digitalmodel.units import Q_
+
+    check_keys(units, UNIT_CONTRACT, 'units')
+    for key, declared in units.items():
+        name, contract = f'units.{key}', UNIT_CONTRACT[key]
+        quantity(name, 1.0, declared)  # refuses non-text, blank and malformed unit text
+        factor = quantity(name, Q_(1.0, declared), contract)
+        if not math.isclose(factor, 1.0, rel_tol=1e-12):
+            raise ValueError(f'{name} must be {contract}; got {declared!r} (inputs are not converted)')
+    return dict(UNIT_CONTRACT), {f'units.{k}': v for k, v in UNIT_CONTRACT.items() if k not in units}
 
 
 def validate_cycle(config):
@@ -82,7 +110,8 @@ def validate_cycle(config):
 
 def validate_settings(settings, method):
     """Reject unknown fields before missing-field checks; return applied defaults."""
-    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion'}, 'pipelay')
+    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion', 'units'}, 'pipelay')
+    validate_units(settings.get('units', {}))  # direct run_jlay/run_reel_lay calls too
     required = ({'water_depth_m', 'tower_angle_deg', 'top_tension_kN'}
                 if method == 'J-Lay' else {'reel_core_radius_m'})
     defaults = JLAY_DEFAULTS if method == 'J-Lay' else REEL_DEFAULTS

@@ -1,0 +1,31 @@
+# ABOUTME: Invented example platform for the air-gap, wave-in-deck and remediation screens (#3443).
+# ABOUTME: Every value is invented for illustration; no field, operator or code value is implied.
+invented: true
+note: >-
+  Invented, labelled example. The elevations, subsidence history, crest height,
+  required clearance, jacking capacity and deck silhouette are illustrative
+  values chosen for round hand arithmetic. They are not measurements, not
+  metocean criteria and not values from API RP 2A, API RP 2SIM or ISO 19902.
+datum: LAT (invented)
+deck_underside_m: 18.0
+still_water_m: 2.5          # highest still-water level including surge
+crest_height_m: 12.0        # above the still-water level
+required_clearance_m: 1.5
+subsidence_m:               # annual label: downward deck movement since installation
+  1995: 0.0
+  2000: 0.4
+  2005: 1.0
+  2010: 1.6
+  2015: 2.3
+  2020: 2.9
+  2025: 3.6
+  2030: 4.2                 # supplied forecast sample, not fitted by the engine
+target_life_through: 2030
+jacking:
+  capacity_m: 3.0
+deck_silhouette:
+  height_m: 3.0
+  width_m: 40.0
+  drag_coefficient: 2.5
+  velocity_m_s: 8.0
+  water_density_kg_m3: 1025.0

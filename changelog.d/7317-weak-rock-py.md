@@ -1,0 +1,1 @@
+- Reese (1997) weak-rock p-y spring, checked against OpenPile 1.0.3, and the `reese_1997_weak_rock` method in the lateral pile case generator (part of #7317).

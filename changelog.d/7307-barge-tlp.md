@@ -1,0 +1,1 @@
+- Add the NREL 5 MW ITI Energy barge and MIT/NREL tension-leg platform rows to `data/floating_wind_platforms/`, each read from the OpenFAST r-test model inputs with file and line locators; the five-row catalogue expands to a 30-case neutral matrix (part of #7307).

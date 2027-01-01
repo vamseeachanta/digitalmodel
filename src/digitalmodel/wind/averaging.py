@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from typing import Mapping, Protocol, Sequence
 
 from digitalmodel.common import validate
-from digitalmodel.wind.sources import Source, SourcedValue, as_number
+from digitalmodel.wind.sources import Source, SourcedValue, as_number, positive_number
 from digitalmodel.wind.table import ResultsTable
 
 #: The averaging periods named in issue #4974, in seconds (definitions, not code values).
@@ -110,6 +110,15 @@ class FroyaTypeModel:
             object.__setattr__(self, "restricted_height",
                                validate.positive("restricted height", self.restricted_height))
 
+    def checked_height(self, z: float) -> float:
+        """Validate the height and snap roundoff to the registered restriction."""
+        z = positive_number(z, "height")
+        if self.restricted_height is not None:
+            if not math.isclose(z, self.restricted_height, rel_tol=1e-9):
+                raise ValueError("source conversion is confirmed only at its restricted height")
+            z = self.restricted_height
+        return z
+
     def speed(self, u0: float, t: float | str, z: float) -> float:
         """U(t, z) from the reference speed U0.
 
@@ -123,14 +132,10 @@ class FroyaTypeModel:
         """
         try:
             u0 = validate.non_negative("reference speed", _unwrap(u0))
-            z = validate.positive("height", _unwrap(z))
         except TypeError as exc:
             raise ValueError(str(exc)) from exc
         t_s = period_seconds(t)
-        if self.restricted_height is not None:
-            if not math.isclose(z, self.restricted_height, rel_tol=1e-9):
-                raise ValueError("source conversion is confirmed only at its restricted height")
-            z = self.restricted_height
+        z = self.checked_height(z)
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2
         intensity = self.i0 * (1.0 + self.i1 * u0) * (z / self.z_ref) ** (-self.i2)
         profile = 1.0 + c * math.log(z / self.z_ref)

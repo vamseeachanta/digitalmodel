@@ -1,0 +1,1 @@
+- Cross-code check of the ROSCO-derived NREL 5 MW steady thrust table against the HAWCStab2 operational data in OpenFAST/openfast_toolbox (`docs/domains/orcaflex/wind/nrel5mw-rotor/hawc2_crosscheck.yml`): +0.7 % to +1.9 % at 7-11 m/s, -4.1 % at 25 m/s; comparator class cross-code (part of #7307).

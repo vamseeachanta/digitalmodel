@@ -1,0 +1,1 @@
+- `assembly_lumped_hydrodynamics(..., parent_depth_m=...)` scales the added mass and drag of each lumped part by its own OrcaFlex proportion wet, with the parent origin at a given depth below a flat surface (part of #7305).

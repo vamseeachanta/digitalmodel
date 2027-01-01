@@ -39,6 +39,9 @@ def reese_sand_coefficients(friction_angle_deg: float, k0: float) -> tuple[float
     equations behind the API RP 2A sand chart; chart conformance is
     NOT_EVALUATED.
     """
+    for name, value in (("friction angle", friction_angle_deg), ("k0", k0)):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError(f"{name} must be a real number")
     if not math.isfinite(friction_angle_deg) or not 0 < friction_angle_deg < 90:
         raise ValueError("friction angle must be in (0, 90) degrees")
     if not math.isfinite(k0) or k0 < 0:

@@ -1,0 +1,21 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values were read from the free October 2010 PDF at the URL below (retrieved 2026-12-26).
+# The standard marks every roughness z0 as approximate; rows carry approximate: true.
+# Numerical values with clause and table locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f109-2010-table-3-1:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf"
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Page 10, Sec. 3.4.2 (current conditions, Eq. (3.2))"
+    table: "Table 3-1"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause and table locators only, no text reproduced. Seabed class, grain size d50 and roughness z0 columns."

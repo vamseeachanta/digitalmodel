@@ -35,10 +35,50 @@ def _require_finite(name: str, value, *, positive: bool = False,
     return value
 
 
+def _parabolic_midship_area(beam, draft, cb, cm=None):
+    """The integral of A_mid (1 - (2x/L)^2) is 2 L A_mid / 3."""
+    if cb > 1:
+        raise ValueError("Cb must be in (0, 1]")
+    if cm is None:
+        cm = 1.5 * cb
+        if cm > 1:
+            raise ValueError(
+                "Cb > 2/3 is incompatible with a parabolic hull. "
+                "Supply midship_coefficient for an independent area model."
+            )
+    elif not math.isclose(cb, 2 * cm / 3):
+        warnings.warn(
+            "The parabolic area distribution does not reproduce the block volume. "
+            "Loads use the supplied midship coefficient.", stacklevel=3,
+        )
+    return beam * draft * cm
+
+
+def _force_geometry(L, B, T, Cb, Cm, y, L1, A1, L2, A2):
+    if L2 is not None and A2 is None:
+        raise ValueError("A2 is required when L2 is supplied")
+    if B is not None:
+        beam = _require_finite("B", B, positive=True)
+        if _require_finite("y", y, positive=True) <= beam:
+            raise ValueError("y must exceed the combined half-beams")
+    if L1 is None:
+        L1 = L
+        if A1 is None:
+            if Cm is not None and not 0 < _require_finite("Cm", Cm) <= 1:
+                raise ValueError("Cm must be in (0, 1]")
+            A1 = _parabolic_midship_area(
+                _require_finite("B", B, positive=True), _require_finite("T", T, positive=True),
+                _require_finite("Cb", Cb, positive=True), Cm,
+            )
+    return L1, A1, L1 if L2 is None else L2, A1 if A2 is None else A2
+
+
 def _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2) -> None:
     """Reject inputs that would make the Wang integrals meaningless (PS-02)."""
+    if U is None:
+        raise ValueError("U is required, including for zero speed")
     _require_finite("U", U, non_negative=True)
-    _require_finite("y", y)
+    _require_finite("y", y, positive=True)
     _require_finite("x", x)
     _require_finite("rho", rho, positive=True)
     for name, value in (("L1", L1), ("A1", A1), ("L2", L2), ("A2", A2)):
@@ -267,8 +307,9 @@ def g_kernel(xi: float, eta: float, x: float, y: float, L1: float, L2: float = N
 # Force Calculations - Infinite Depth
 def calculate_surge_force_infinite(
     L: float = None, B: float = None, T: float = None, Cb: float = None,
-    U: float = 0.0, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
+    U: Optional[float] = None, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
     *,
+    Cm: Optional[float] = None,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
     tolerance: float = _QUAD_EPS,
@@ -282,7 +323,8 @@ def calculate_surge_force_infinite(
 
     Args:
         L, B, T, Cb: Legacy single-vessel parameters (used when L1/L2 not given)
-        U: Passing vessel velocity [m/s]
+        Cm: Independent midship coefficient for the single hull [-].
+        U: Required passing vessel velocity [m/s]
         y: Lateral separation [m]
         x: Stagger distance [m]
         rho: Water density [kg/m³]
@@ -295,16 +337,7 @@ def calculate_surge_force_infinite(
     Returns:
         Surge force [N]
     """
-    if L1 is None:
-        L1 = L
-        L2 = L if L2 is None else L2
-        A1 = B * T * Cb if A1 is None else A1
-        A2 = A1 if A2 is None else A2
-    else:
-        if L2 is None:
-            L2 = L1
-        if A2 is None:
-            A2 = A1
+    L1, A1, L2, A2 = _force_geometry(L, B, T, Cb, Cm, y, L1, A1, L2, A2)
 
     def integrand(eta, xi):
         return g_kernel(xi, eta, x, y, L1, L2)
@@ -312,14 +345,15 @@ def calculate_surge_force_infinite(
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    force = (1 / (2 * math.pi)) * rho * U**2 * A1 * A2 * result
     return force
 
 
 def calculate_sway_force_infinite(
     L: float = None, B: float = None, T: float = None, Cb: float = None,
-    U: float = 0.0, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
+    U: Optional[float] = None, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
     *,
+    Cm: Optional[float] = None,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
     tolerance: float = _QUAD_EPS,
@@ -329,7 +363,8 @@ def calculate_sway_force_infinite(
 
     Args:
         L, B, T, Cb: Legacy single-vessel parameters
-        U: Passing vessel velocity [m/s]
+        Cm: Independent midship coefficient for the single hull [-].
+        U: Required passing vessel velocity [m/s]
         y: Lateral separation [m]
         x: Stagger distance [m]
         rho: Water density [kg/m³]
@@ -342,16 +377,7 @@ def calculate_sway_force_infinite(
     Returns:
         Sway force [N]
     """
-    if L1 is None:
-        L1 = L
-        L2 = L if L2 is None else L2
-        A1 = B * T * Cb if A1 is None else A1
-        A2 = A1 if A2 is None else A2
-    else:
-        if L2 is None:
-            L2 = L1
-        if A2 is None:
-            A2 = A1
+    L1, A1, L2, A2 = _force_geometry(L, B, T, Cb, Cm, y, L1, A1, L2, A2)
 
     def integrand(eta, xi):
         return f_kernel(xi, eta, x, y, L1, L2)
@@ -359,14 +385,15 @@ def calculate_sway_force_infinite(
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    force = (1 / math.pi) * rho * U**2 * A1 * A2 * result
     return force
 
 
 def calculate_yaw_moment_infinite(
     L: float = None, B: float = None, T: float = None, Cb: float = None,
-    U: float = 0.0, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
+    U: Optional[float] = None, y: float = 1.0, x: float = 0.0, rho: float = 1025.0,
     *,
+    Cm: Optional[float] = None,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
     tolerance: float = _QUAD_EPS,
@@ -376,7 +403,8 @@ def calculate_yaw_moment_infinite(
 
     Args:
         L, B, T, Cb: Legacy single-vessel parameters
-        U: Passing vessel velocity [m/s]
+        Cm: Independent midship coefficient for the single hull [-].
+        U: Required passing vessel velocity [m/s]
         y: Lateral separation [m]
         x: Stagger distance [m]
         rho: Water density [kg/m³]
@@ -389,24 +417,18 @@ def calculate_yaw_moment_infinite(
     Returns:
         Yaw moment [N·m]
     """
-    if L1 is None:
-        L1 = L
-        L2 = L if L2 is None else L2
-        A1 = B * T * Cb if A1 is None else A1
-        A2 = A1 if A2 is None else A2
-    else:
-        if L2 is None:
-            L2 = L1
-        if A2 is None:
-            A2 = A1
+    L1, A1, L2, A2 = _force_geometry(L, B, T, Cb, Cm, y, L1, A1, L2, A2)
 
     def integrand(eta, xi):
-        return eta * f_kernel(xi, eta, x, y, L1, L2)
+        # Varyani et al. (2003), Eq. 2.6: derivative of eta S1(eta).
+        dx = x + xi - eta
+        slope = eta * ds1_dx(eta, L1) + s1_function(eta, L1)
+        return slope * ds1_dx(xi, L2) * y / (dx**2 + y**2)**1.5
 
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    moment = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    moment = (1 / math.pi) * rho * U**2 * A1 * A2 * result
     return moment
 
 

@@ -61,6 +61,26 @@ def generate(backend, spec, tmp_path, mode="single"):
     return getattr(backend, f"generate_{mode}")(spec, tmp_path / "output", **kwargs)
 
 
+@pytest.mark.parametrize("top_x", [1.0, 0.75])
+def test_crossed_side_blocks_deck(tmp_path, top_x):
+    """WAMIT v7.4 §6.1. Cross the unit box side at y=0, keeping shared nodes."""
+    spec = box_spec(tmp_path)
+    fixture = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    lines = fixture.read_text().splitlines()
+    for i in range(4, len(lines)):
+        x, y, z = map(float, lines[i].split())
+        if y == z == 0:
+            lines[i] = f"{top_x * (1 - x)} 0 0"
+    (tmp_path / "box.gdf").write_text("\n".join(lines) + "\n")
+    spec.vessel.geometry.buoyancy_relative_tolerance = 0.01
+    spec.environment.water_density = 1025
+    # Match the spurious fan integral (0.5 or 7/12 m³) so mass alone cannot reject it.
+    spec.vessel.inertia.mass = 1025 * (0.5 if top_x == 1 else 7 / 12)
+    with pytest.raises(ValueError, match="crossed"):
+        generate(OrcaWaveBackend(), spec, tmp_path)
+    assert not list((tmp_path / "output").glob("*"))
+
+
 @pytest.mark.parametrize("backend_type", [AQWABackend, OrcaWaveBackend])
 @pytest.mark.parametrize("mode", ["single", "modular"])
 @pytest.mark.parametrize(
@@ -561,3 +581,103 @@ def test_aqwa_modular_uses_native_crlf(tmp_path):
         content = deck.read_bytes()
         assert b"\r\n" in content
         assert b"\n" not in content.replace(b"\r\n", b"")
+
+
+def test_reflection_preserves_fan_volume():
+    from types import SimpleNamespace
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.mesh_preflight import expand_sector
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import _triangle_terms
+
+    mesh = expand_sector(SimpleNamespace(
+        vertices=np.array([[0, 0, -1], [0, 1, -1], [1, 1, -1.6], [1, 0, -1]]),
+        panels=np.array([[0, 1, 2, 3]]), symmetry_flags=(1, 0),
+    ))
+    areas, centres, _ = _triangle_terms(mesh.vertices, mesh.panels)
+    # Two square metres at mean fan depth (1 + 1 + 1.6)/3.
+    assert areas[:, 2] @ centres[:, 2] == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize("symmetry,flags", [("yz", "1 0"), ("xz", "0 1"), ("xz+yz", "1 1")])
+def test_dat_preserves_symmetry_volume(tmp_path, symmetry, flags):
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import orientation_report
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+    box_spec(tmp_path, symmetry, flags, partial=True)
+    pipeline = MeshPipeline()
+    path = pipeline.prepare_for_solver(tmp_path / "box.gdf", "aqwa", tmp_path)
+    full = pipeline.load(path)
+    report = orientation_report(full)
+    assert full.symmetry_plane is None and report.ok
+    assert report.volume == pytest.approx(8)  # 4 x 2 x 1 m
+
+
+def test_negative_sector_refused():
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.mesh_preflight import validate_symmetry
+    with pytest.raises(ValueError, match="positive"):
+        validate_symmetry((1, 0), "yz", np.array([[-1., 0., -1.], [0., 0., 0.]]))
+
+
+def test_no_copy_df2_checks_deck_basename(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner, RunConfig
+
+    spec = box_spec(tmp_path, "xz", "0 1", partial=True)
+    source = tmp_path / "box.gdf"
+    spec.vessel.geometry.mesh_file = str(source)
+    spec.vessel.geometry.buoyancy_relative_tolerance = 0.01
+    out = tmp_path / "run"
+    out.mkdir()
+    staged = out / source.name
+    lines = source.read_text().splitlines()
+    for index in range(4, len(lines)):
+        x, y, z = lines[index].split()
+        lines[index] = f"{x} {float(y) / 2} {z}"
+    staged.write_text("\n".join(lines) + "\n")
+    runner = OrcaWaveRunner(RunConfig(output_dir=out, dry_run=True, copy_mesh_files=False))
+    with pytest.raises(ValueError, match="4000 kg"):
+        runner.prepare(spec)
+    assert not list(out.glob("*.yml"))
+    assert not (out / "preflight_reports.json").exists()
+    staged.unlink()
+    with pytest.raises(FileNotFoundError, match="box.gdf"):
+        runner.prepare(spec)
+    staged.write_bytes(source.read_bytes())
+    assert runner.prepare(spec).preflight_reports[0]["volume_m3"] == 8
+    assert spec.vessel.geometry.mesh_file == str(source)
+
+
+@pytest.mark.parametrize("backend_type", [AQWABackend, OrcaWaveBackend])
+@pytest.mark.parametrize("mode", ["single", "modular"])
+@pytest.mark.parametrize("field", ["position", "attitude"])
+@pytest.mark.parametrize("vector", [[], [0, 0], [0] * 4, [float("nan"), 0, 0], [0, float("inf"), 0]])
+def test_df2_requires_finite_triples(tmp_path, backend_type, mode, field, vector):
+    spec = box_spec(tmp_path)
+    spec.vessel.geometry.buoyancy_relative_tolerance = 0.01
+    data = spec.model_dump()
+    data["bodies"] = [{"vessel": data.pop("vessel"), field: vector}]
+    with pytest.raises(ValueError, match=field):
+        generate(backend_type(), DiffractionSpec.model_validate(data), tmp_path, mode)
+    assert not list((tmp_path / "output").glob("*"))
+
+
+@pytest.mark.parametrize("backend_type", [AQWABackend, OrcaWaveBackend])
+@pytest.mark.parametrize("record", ["0 9.81", "1e-5 9.81", "nan 9.81", "xyz", "1 inf"])
+def test_df2_rejects_bad_gdf_scale(tmp_path, backend_type, record):
+    spec = box_spec(tmp_path)
+    spec.vessel.geometry.buoyancy_relative_tolerance = 0.01
+    mesh = tmp_path / "box.gdf"
+    lines = mesh.read_text().splitlines()
+    lines[1] = record
+    mesh.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError, match="ULEN"):
+        generate(backend_type(), spec, tmp_path)
+
+
+def test_orcawave_collapsed_panel_without_df2(tmp_path):
+    spec = box_spec(tmp_path)
+    mesh = tmp_path / "box.gdf"
+    lines = mesh.read_text().splitlines()
+    lines[4:8] = [lines[4]] * 4
+    mesh.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError, match="panel 1"):
+        generate(OrcaWaveBackend(), spec, tmp_path)

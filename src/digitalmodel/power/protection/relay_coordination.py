@@ -13,10 +13,12 @@ Equations for Overcurrent Relays.
 from __future__ import annotations
 
 import math
+import operator
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -108,7 +110,10 @@ class OvercurrentRelay:
     time_dial_setting : float
         Time dial setting (TDS). Must be positive.
     instantaneous_pickup_A : float | None
-        Instantaneous element pickup [A], if enabled.
+        Instantaneous element pickup [A], if enabled. Positive and
+        finite when given. :func:`coordination_check` treats it as an
+        ideal instantaneous element (0 s, no breaker opening time); the
+        timed-curve functions do not use it.
     """
 
     relay_id: str
@@ -121,6 +126,8 @@ class OvercurrentRelay:
     def __post_init__(self) -> None:
         _require_positive("pickup_current_A", self.pickup_current_A)
         _require_positive("time_dial_setting", self.time_dial_setting)
+        if self.instantaneous_pickup_A is not None:
+            _require_positive("instantaneous_pickup_A", self.instantaneous_pickup_A)
 
 
 @dataclass
@@ -134,9 +141,10 @@ class DifferentialRelay:
     slope_percent : float
         Percentage slope setting [%]. Must be between 0 and 100.
     minimum_operate_current_A : float
-        Minimum differential current to operate [A]. Must be positive.
+        Minimum differential current to operate [A]. Must be positive
+        and finite.
     restraint_current_A : float
-        Restraint current setting [A].
+        Restraint current setting [A]. Must be finite and not negative.
     """
 
     relay_id: str
@@ -149,10 +157,11 @@ class DifferentialRelay:
             raise ValueError(
                 f"slope_percent must be between 0 and 100, got {self.slope_percent}"
             )
-        if self.minimum_operate_current_A <= 0:
+        _require_positive("minimum_operate_current_A", self.minimum_operate_current_A)
+        _require_finite("restraint_current_A", self.restraint_current_A)
+        if self.restraint_current_A < 0:
             raise ValueError(
-                "minimum_operate_current_A must be positive, "
-                f"got {self.minimum_operate_current_A}"
+                f"restraint_current_A must not be negative, got {self.restraint_current_A}"
             )
 
 
@@ -234,26 +243,37 @@ def coordination_check(
     fault_current_A : float
         Fault current for the coordination study [A].
     min_margin_s : float
-        Minimum required grading margin [s]. Default 0.3 s.
+        Minimum required grading margin [s]. Default 0.3 s. Must be
+        finite and not negative: a negative margin would pass a pair
+        whose upstream relay operates first.
 
     Returns
     -------
     dict
         Keys: ``pass`` (bool), ``margin_s`` (float),
         ``upstream_time_s`` (float), ``downstream_time_s`` (float).
+
+    Raises
+    ------
+    ValueError
+        If ``min_margin_s`` is not finite or is negative, or as
+        :func:`inverse_time_curve` raises.
     """
-    t_up = inverse_time_curve(
-        fault_current_A,
-        upstream.pickup_current_A,
-        upstream.time_dial_setting,
-        upstream.curve_type,
-    )
-    t_down = inverse_time_curve(
-        fault_current_A,
-        downstream.pickup_current_A,
-        downstream.time_dial_setting,
-        downstream.curve_type,
-    )
+    _require_finite("min_margin_s", min_margin_s)
+    if min_margin_s < 0:
+        raise ValueError(f"min_margin_s must not be negative, got {min_margin_s}")
+    _require_finite("fault_current_A", fault_current_A)
+
+    def trip_time(relay: OvercurrentRelay) -> float:
+        # Ideal instantaneous element, excluding breaker opening time.
+        if relay.instantaneous_pickup_A is not None and fault_current_A >= relay.instantaneous_pickup_A:
+            return 0.0
+        return inverse_time_curve(
+            fault_current_A, relay.pickup_current_A, relay.time_dial_setting, relay.curve_type,
+        )
+
+    t_up = trip_time(upstream)
+    t_down = trip_time(downstream)
     margin = t_up - t_down
     return {
         "pass": within_limit(min_margin_s, margin),
@@ -275,68 +295,88 @@ def time_current_intersection(
 ) -> tuple[float, float] | None:
     """Find the current at which two relays have equal operating time.
 
-    Uses the bisection method on the time difference function
-    across the specified current range.
+    Scan the timed curves in ascending log-current order and bisect the
+    first bracket. A tangency or two roots within one interval can be missed.
 
     Parameters
     ----------
     relay1 : OvercurrentRelay
-        First relay.
+        First timed curve with finite positive pickup and dial.
     relay2 : OvercurrentRelay
-        Second relay.
+        Second timed curve with finite positive pickup and dial.
     current_range : tuple[float, float]
-        (min_current_A, max_current_A) search range.
+        Two finite nonnegative real bounds in A. The lower bound is
+        clipped above pickup. An empty effective interval returns None.
     tolerance : float
-        Convergence tolerance on current [A].
+        Finite positive real convergence tolerance on current [A].
     max_iterations : int
-        Maximum bisection iterations.
+        Nonnegative integer bisection limit. Zero disables bisection.
 
     Returns
     -------
     tuple[float, float] | None
         (intersection_current_A, operating_time_s) or None if no
-        intersection exists in the given range.
+        intersection is bracketed in the given range.
     """
-    i_lo, i_hi = current_range
-    # Ensure both relays can operate at range boundaries
-    min_pickup = max(relay1.pickup_current_A, relay2.pickup_current_A)
-    i_lo = max(i_lo, min_pickup * 1.01)
+    bounds = validate.non_negative_values("current_range", current_range)
+    if bounds.shape != (2,):
+        raise ValueError("current_range must contain exactly two scalar bounds")
+    i_lo, i_hi = bounds.tolist()
+    tolerance = validate.positive("tolerance", tolerance)
+    validate.non_negative("max_iterations", max_iterations)
+    try:
+        max_iterations = operator.index(max_iterations)
+    except TypeError as exc:
+        raise TypeError("max_iterations must be an integer") from exc
 
+    curves = []
+    for relay in (relay1, relay2):
+        if not isinstance(relay, OvercurrentRelay) or not isinstance(relay.curve_type, CurveType):
+            raise TypeError("Each relay must be an OvercurrentRelay with a CurveType")
+        pickup = validate.positive("pickup_current_A", relay.pickup_current_A)
+        dial = validate.positive("time_dial_setting", relay.time_dial_setting)
+        curves.append((pickup, dial, relay.curve_type))
+
+    first, second = curves
+    # Both relays must operate throughout the effective search interval.
+    i_lo = max(i_lo, max(first[0], second[0]) * 1.01)
     if i_lo >= i_hi:
         return None
 
     def _delta(current: float) -> float:
-        t1 = inverse_time_curve(
-            current, relay1.pickup_current_A,
-            relay1.time_dial_setting, relay1.curve_type,
-        )
-        t2 = inverse_time_curve(
-            current, relay2.pickup_current_A,
-            relay2.time_dial_setting, relay2.curve_type,
-        )
-        return t1 - t2
+        return inverse_time_curve(current, *first) - inverse_time_curve(current, *second)
+
+    def crossing(current: float) -> tuple[float, float]:
+        return current, inverse_time_curve(current, *first)
 
     d_lo = _delta(i_lo)
-    d_hi = _delta(i_hi)
+    if d_lo == 0:
+        return crossing(i_lo)
 
-    # No sign change means no intersection in range
-    if d_lo * d_hi > 0:
+    # Equal endpoint signs can enclose more than one crossing.
+    start = i_lo
+    intervals = 256
+    for k in range(1, intervals + 1):
+        current = i_hi if k == intervals else start * (i_hi / start) ** (k / intervals)
+        delta = _delta(current)
+        if delta == 0:  # an exact root, the upper endpoint included, only once the scan reaches it
+            return crossing(current)
+        if d_lo * delta < 0:
+            i_hi = current
+            break
+        i_lo, d_lo = current, delta
+    else:
         return None
 
     for _ in range(max_iterations):
         i_mid = (i_lo + i_hi) / 2.0
         d_mid = _delta(i_mid)
 
-        if abs(d_mid) < 1e-6 or (i_hi - i_lo) / 2.0 < tolerance:
-            t_at_cross = inverse_time_curve(
-                i_mid, relay1.pickup_current_A,
-                relay1.time_dial_setting, relay1.curve_type,
-            )
-            return (i_mid, t_at_cross)
+        if d_mid == 0 or (i_hi - i_lo) / 2.0 < tolerance:
+            return crossing(i_mid)
 
         if d_lo * d_mid < 0:
             i_hi = i_mid
-            d_hi = d_mid
         else:
             i_lo = i_mid
             d_lo = d_mid

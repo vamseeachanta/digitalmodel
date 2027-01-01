@@ -336,3 +336,72 @@ def test_source_mutation_after_staging_is_rejected(
             toolchain=TOOLCHAIN,
             command_runner=successful_runner([]),
         )
+
+
+@pytest.mark.parametrize("failed_stage", ["gmshToFoam", "checkMesh"])
+def test_failed_conversion_keeps_stage_as_marked_evidence(
+    tmp_path: Path, failed_stage: str
+) -> None:
+    case = make_case(tmp_path)
+    source = write_source_msh(case / "source.msh")
+
+    def run(argv, **kwargs):
+        if argv[0] == "gmshToFoam":
+            write_converted_poly_mesh(Path(kwargs["cwd"]))
+        code = 3 if argv[0] == failed_stage else 0
+        stdout = VALID_CHECK_MESH if argv[0] == "checkMesh" else "End\n"
+        return subprocess.CompletedProcess(argv, code, stdout=stdout, stderr="bad")
+
+    with pytest.raises(GmshBridgeError, match=failed_stage) as caught:
+        prepare_gmsh_poly_mesh(case, source, toolchain=TOOLCHAIN, command_runner=run)
+
+    kept = caught.value.retained_stage
+    assert kept.name.startswith(f".{case.name}.gmsh-failed-")
+    assert not list(case.parent.glob(f".{case.name}.gmsh-stage-*"))
+    assert (kept / "source.msh").read_bytes() == source.read_bytes()
+    assert (kept / "input.yml").is_file()
+    assert (kept / "system" / "changeDictionaryDict").is_file()
+    assert (kept / "constant" / "polyMesh" / "points").is_file()
+    assert not (case / "constant" / "polyMesh").exists()
+
+
+def test_unexpected_error_keeps_stage_and_original_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case = make_case(tmp_path)
+    source = write_source_msh(case / "source.msh")
+    original = KeyError("simulated defect")
+
+    def run(argv, **kwargs):
+        raise original
+
+    with pytest.raises(KeyError) as caught:
+        prepare_gmsh_poly_mesh(case, source, toolchain=TOOLCHAIN, command_runner=run)
+
+    assert caught.value is original
+    kept = list(case.parent.glob(f".{case.name}.gmsh-failed-*"))
+    assert len(kept) == 1 and (kept[0] / "source.msh").is_file()
+    assert any(str(kept[0]) in note for note in caught.value.__notes__)
+
+
+def test_failed_stage_rename_failure_keeps_stage_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case = make_case(tmp_path)
+    source = write_source_msh(case / "source.msh")
+    from digitalmodel.solvers.openfoam import gmsh_bridge
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("simulated rename failure")
+
+    monkeypatch.setattr(gmsh_bridge.os, "rename", refuse)
+
+    with pytest.raises(GmshBridgeError, match="symlink") as caught:
+        prepare_gmsh_poly_mesh(
+            case, source, toolchain=TOOLCHAIN,
+            command_runner=successful_runner([], symlink=True),
+        )
+
+    kept = caught.value.retained_stage
+    assert kept.name.startswith(f".{case.name}.gmsh-stage-")
+    assert (kept / "source.msh").is_file()

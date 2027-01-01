@@ -1,0 +1,1 @@
+- subsea.rov (#7988): module report in `docs/reports/modules/rov/` with its builder and rebuild test. `seastate_operability` refuses non-finite inputs (an infinite Hs limit had made every sea state operable), and `scatter_operability` refuses non-finite weights and counts a cell at the limit by the same tie rule as the single check.

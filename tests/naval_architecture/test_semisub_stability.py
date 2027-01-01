@@ -123,6 +123,92 @@ def test_flooded_box_matches_the_closed_wall_sided_solution():
     assert "more than 5 %" in f.note
 
 
+def _cross_pontoon_trim_by_hand(kg, fsc_long):
+    """Forward cross-pontoon void x 24..36, y -5..5, z 0..8 m, 95 % permeable, in the example
+    ring (#6198). Lost buoyancy v = 912 m3 at x_f = 30 m sinks the hull v / 576 m; the column
+    waterplane is unchanged, so BM_L = 525,312 / 29,952 m, and with the waterline in the
+    wall-sided columns tan(theta) (GM_L' + BM_L tan^2(theta) / 2) = v x_f / V, with
+    GM_L' = KB' + BM_L - KG - FSC_L. Trim over the 72 m length, negative by the head."""
+    v_lost, x_f, vol, area = 0.95 * 12 * 10 * 8, 30.0, 29_952.0, 576.0
+    draft = 20.0 + v_lost / area
+    v_cols = area * (draft - 8.0)
+    kb = ((23_040 - v_lost) * 4.0 + v_cols * 0.5 * (8.0 + draft)) / vol
+    bm = 4 * (12 * 12**3 / 12 + 144 * 30**2) / vol
+    gm = kb + bm - kg - fsc_long
+    lo, hi = 0.0, 1.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if mid * (gm + 0.5 * bm * mid**2) < v_lost * x_f / vol:
+            lo = mid
+        else:
+            hi = mid
+    tan = 0.5 * (lo + hi)
+    assert 8.0 < draft - 36.0 * tan and draft + 36.0 * tan < 36.0  # wall-sided range holds
+    return -72.0 * tan
+
+
+_CROSS_VOID = {"name": "fwd cross pontoon void", "x_m": (24.0, 36.0), "y_m": (-5.0, 5.0),
+               "z_m": (0.0, 8.0), "permeability": 0.95}
+
+
+def test_flooded_trim_uses_the_longitudinal_free_surface_correction():
+    """#6198: the damaged trim takes FSC_L, not the transverse FSC_T (8.9 % low before)."""
+    r = semisub_stability(_example(compartments=[_CROSS_VOID]))
+    (f,) = r.flooded
+    v = 29_952.0
+    fill = (RHO * v - 23_000.0) / (8 * 16 * 11 * 7 * 0.98 * RHO)
+    kg = (23_000 * 24.0 + (RHO * v - 23_000.0) * (0.5 + 0.5 * 7 * 0.98 * fill)) / (RHO * v)
+    fsc_t = 8 * 16 * 11**3 / 12 / v
+    fsc_l = 8 * 11 * 16**3 / 12 / v
+    assert (fsc_t, fsc_l) == (pytest.approx(0.4740, abs=1e-4), pytest.approx(1.0028, abs=1e-4))
+    hand = _cross_pontoon_trim_by_hand(kg, fsc_l)
+    assert hand == pytest.approx(-13.4596, abs=1e-4)
+    assert _cross_pontoon_trim_by_hand(kg, fsc_t) == pytest.approx(-12.2631, abs=1e-4)  # old
+    assert f.trim_by_stern_m == pytest.approx(hand, rel=1e-6)
+    assert f.equilibrium_heel_deg == pytest.approx(0.0, abs=1e-6)  # on the centreline
+    assert f.flooded_volume_m3 == pytest.approx(912.0, rel=1e-9)
+
+
+def test_flooded_trim_without_tanks_has_no_free_surface_to_choose():
+    """No tanks at all: both corrections are zero and the trim is the plain KG one."""
+    r = semisub_stability(_example(tanks=[], compartments=[_CROSS_VOID], weight_t=RHO * 29_952.0,
+                                   kg_m=18.0))
+    assert r.free_surface_correction_m == r.free_surface_correction_long_m == 0.0
+    (f,) = r.flooded
+    assert f.trim_by_stern_m == pytest.approx(_cross_pontoon_trim_by_hand(18.0, 0.0), rel=1e-6)
+
+
+def test_flooded_trim_with_numpy_int32_inputs():
+    np = pytest.importorskip("numpy")
+    data = copy.deepcopy(EXAMPLE_INPUT)
+    for key in ("column_length_m", "column_width_m", "column_spacing_long_m",
+                "column_spacing_trans_m", "column_top_m", "pontoon_width_m",
+                "pontoon_height_m", "draft_m", "weight_t", "kg_m"):
+        data[key] = np.int32(data[key])
+    data["compartments"] = [dict(_CROSS_VOID, x_m=(np.int32(24), np.int32(36)),
+                                 y_m=(np.int32(-5), np.int32(5)), z_m=(np.int32(0), np.int32(8)))]
+    (f,) = semisub_stability(SemiInput.from_dict(data)).flooded
+    (ref,) = semisub_stability(_example(compartments=[_CROSS_VOID])).flooded
+    assert f.trim_by_stern_m == pytest.approx(ref.trim_by_stern_m, rel=1e-12)
+
+
+def test_damaged_trim_vcg_defaults_to_the_heel_kg_and_refuses_nan():
+    from digitalmodel.naval_architecture.compartment_flooding import (
+        MeshContractError, damaged_stability)
+
+    semi = _example(tanks=[], compartments=[_CROSS_VOID], kg_m=18.0)
+    comp = semi.compartments[0].compartment()
+    kw = dict(lcg_m=-semi.x_ap, kg_fluid_m=18.0, heel_deg=(0.0, 0.5, 1.0), x_ap=semi.x_ap,
+              lpp=semi.length_m, rho_t_m3=RHO)
+    disp = RHO * 29_952.0
+    hull = semi.hull_body()
+    same = damaged_stability(hull, [comp], disp, **kw)
+    explicit = damaged_stability(hull, [comp], disp, kg_fluid_long_m=18.0, **kw)
+    assert same.positions[0].trim_by_stern_m == explicit.positions[0].trim_by_stern_m
+    with pytest.raises(MeshContractError, match="finite"):
+        damaged_stability(hull, [comp], disp, kg_fluid_long_m=math.nan, **kw)
+
+
 def test_unsolved_flooding_is_reported_not_raised():
     data = copy.deepcopy(EXAMPLE_INPUT)
     data["compartments"] = [{"name": "column void", "x_m": (24.0, 36.0), "y_m": (24.0, 36.0),

@@ -57,7 +57,7 @@ python scripts/update_skill_versions.py --bump patch --all
 python scripts/update_skill_versions.py
 ```
 
-### 3. Skills Catalog (`.claude/skills/skills-catalog.json`)
+### 3. Skills Catalog (formerly `.claude/skills/skills-catalog.json`; no longer held in the repository, see `.claude/skills/README.md`)
 
 Consolidated registry of all skills with metadata:
 

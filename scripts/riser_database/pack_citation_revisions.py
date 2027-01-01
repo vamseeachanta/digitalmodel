@@ -60,10 +60,34 @@ def _git(*args: str, repo: Path) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True)
 
 
+REVISION = re.compile(r"[0-9a-f]{7,40}")
+CITED_PATH = re.compile(r"[A-Za-z0-9_./-]+")
+
+
 def snapshot(rev: str, path: str, repo: Path = REPO) -> dict:
-    """``{"lines": n | None, "defs": {name: [first, last]}}`` for ``path`` at ``rev``."""
+    """``{"lines": n | None, "defs": {name: [first, last]}}`` for ``path`` at ``rev``.
+
+    Accepted domain: ``rev`` is a ``str`` of 7 to 40 lower-case hex digits (the
+    pack's marker form) naming a commit in ``repo``; ``path`` is a non-empty
+    ``str`` of the characters a pack citation may hold (``[A-Za-z0-9_./-]``).
+    Any other type (None, booleans, NaN, numbers, bytes, dates, masked values)
+    raises ``TypeError``; other text raises ``ValueError``; a revision missing
+    from the clone raises ``LookupError``. Only a blob is a file: a path that is
+    absent, or names a tree or submodule (``git show`` prints a directory
+    listing and exits 0), gives ``lines`` None (#7205 after-merge read, point 1).
+    """
+    for name, value in (("revision", rev), ("path", path)):
+        if not isinstance(value, str):
+            raise TypeError(f"{name} must be str, not {type(value).__name__}")
+    if not REVISION.fullmatch(rev):
+        raise ValueError(f"revision must be 7-40 lower-case hex digits, got {rev!r}")
+    if not CITED_PATH.fullmatch(path):
+        raise ValueError(f"path must match {CITED_PATH.pattern}, got {path!r}")
     if _git("cat-file", "-e", f"{rev}^{{commit}}", repo=repo).returncode:
         raise LookupError(f"revision {rev} is not in this clone; fetch it first")
+    kind = _git("cat-file", "-t", f"{rev}:{path}", repo=repo)
+    if kind.returncode or kind.stdout.strip() != b"blob":
+        return {"lines": None, "defs": {}}
     shown = _git("show", f"{rev}:{path}", repo=repo)
     if shown.returncode:
         return {"lines": None, "defs": {}}

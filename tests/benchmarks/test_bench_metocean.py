@@ -7,7 +7,9 @@ closed form; they are numerical references, recomputed below by two
 integration methods. The Gumbel likelihood fit (extreme-gumbel-mle-seed-maxima)
 and the Weibull moment fit (weibull-fit-over-threshold) are numerical roots,
 checked against their defining equations. The GEV fits (extreme-gev-fit-*) are
-likelihood maxima, re-fitted below by a second optimiser. A case that disagrees is a finding
+likelihood maxima, re-fitted below by a second optimiser. The
+metocean_statistics exponential POT case (stats-pot-exponential-closed-form)
+is a closed-form likelihood maximum, re-derived below. A case that disagrees is a finding
 with an open benchmark-gap issue;
 it is marked xfail (strict) here until the module is fixed, so a fix shows up
 as XPASS. Cases marked ``assumed`` run, but are kept out of the score.
@@ -19,9 +21,12 @@ import importlib.util
 import io
 import math
 import sys
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / "benchmarks" / "metocean" / "run.py"
@@ -34,20 +39,15 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329) and
-# #7275 are fixed on main; their cases now pass.
-KNOWN_GAPS: dict[str, str] = {
-    "spectrum-statistics-calm-sea":
-        "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
-    "extreme-gev-fit-boolean-maxima":
-        "#7413: fit_gev reads booleans as 1.0 and 0.0 and fits them",
-}
+# #6210 (#6347), #6211, #6212, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329)
+# and #7275 and #7413 (#7420) are fixed on main; their cases now pass.
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
 TOPICS = {"spectrum-": 15, "extreme-": 12, "return-": 5, "contour-": 6, "weibull-": 6,
-          "persistence-": 4, "profile-": 4, "profile-froya-": 8}
+          "persistence-": 4, "profile-": 4, "profile-froya-": 8, "stats-": 10}
 
 
 def _param(case):
@@ -79,7 +79,8 @@ def test_case_is_documented(case):
 
 
 def test_case_count_in_scope():
-    assert 40 <= len(CASES) <= 100
+    # The issue aims at 40 to 100; the metocean_statistics cases take it to 108.
+    assert 40 <= len(CASES) <= 110
 
 
 def test_topics_are_covered():
@@ -114,6 +115,93 @@ def test_runner_prints_pass_count():
 # ---------------------------------------------------------------------------
 def _case(case_id):
     return next(c for c in CASES if c["id"] == case_id)
+
+
+@pytest.mark.parametrize("maxima", [[101.2, 98.7], [101.2, 98.7, 105.3, 140.0]])
+def test_unpaired_maxima_cannot_earn_refusal_credit(maxima):
+    case = dict(_case("stats-annual-max-nan-maximum"))
+    case["inputs"] = dict(case["inputs"], maxima=maxima)
+    with pytest.raises(RuntimeError, match="input construction failed"):
+        run.run_case(case)
+
+
+@pytest.mark.parametrize("field", ["years", "maxima"])
+def test_annual_mapping_cannot_earn_refusal_credit(tmp_path, field):
+    case = dict(_case("stats-annual-max-nan-maximum"))
+    mapping = {2001: 101.2, 2002: 98.7, 2003: 105.3}
+    case["inputs"] = {**case["inputs"], field: mapping}
+    path = tmp_path / "cases.yaml"
+    path.write_text(yaml.safe_dump({"cases": [case]}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="input construction failed.*positional"):
+        run.run_case(run.load_cases(path)[0])
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, None, "2.5", complex(2, 1),
+    timedelta(days=1), np.timedelta64(1, "D"), datetime(2020, 3, 2), np.datetime64("2020-03-02"),
+])
+def test_observations_reject_coercion(bad):
+    annual = _case("stats-annual-max-nan-maximum")["inputs"]
+    with pytest.raises((TypeError, ValueError), match="maxim"):
+        run._metocean_statistics(dict(annual, maxima=[1, bad, 3]))
+    pot = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises((TypeError, ValueError), match="peak"):
+        run._metocean_statistics(dict(pot, peaks=[["2020-03-02", bad]]))
+
+
+@pytest.mark.parametrize("field", ["values", "thresholds"])
+def test_hourly_nanoseconds_are_not_measurements(field):
+    inputs = _case("stats-hours-below-year-boundary")["inputs"]
+    with pytest.raises((TypeError, ValueError), match=field):
+        run._metocean_statistics({**inputs, field: [np.timedelta64(3, "ns"), 4]})
+
+
+@pytest.mark.parametrize("duration", [np.nan, "NaT", timedelta(days=1), np.timedelta64(1, "D")])
+def test_declustering_requires_a_duration_string(duration):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="declustering"):
+        run._metocean_statistics(dict(inputs, declustering=duration))
+
+
+def test_negative_annual_maximum_is_preserved():
+    inputs = dict(_case("stats-annual-max-gumbel-seed-maxima")["inputs"],
+                  years=[2001, 2002, 2003, 2004], maxima=[-1, 0.2, 0.4, 0.6])
+    # Independent Gumbel MLE of the four supplied maxima, evaluated at F = 0.99.
+    assert run._metocean_statistics(inputs)()[100] == pytest.approx(2.804040, abs=1e-6)
+
+
+@pytest.mark.parametrize("stamp", ["18:00", "2022-09-01", "2023-01-01", "2020-01-01T12:00"])
+def test_peak_requires_unique_day_in_record(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="peak"):
+        run._metocean_statistics(dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.0]]))
+
+
+@pytest.mark.parametrize("stamp", ["2020-W10", "2020W10", 20200302, np.datetime64("2020-03-02")])
+def test_peak_cannot_infer_a_day(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="complete peak date"):
+        run._metocean_statistics(dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.5]]))
+
+
+@pytest.mark.parametrize("stamp", ["2020-W10-5", "2020W105", date(2020, 3, 6)])
+def test_explicit_friday_keeps_the_seventh_peak(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    peaks = [*inputs["peaks"], [stamp, 2.5]]
+    levels = run._metocean_statistics(dict(inputs, peaks=peaks, first_year=np.int32(2020)))()
+    # Friday is five days after Sunday. All seven peaks survive declustering.
+    heights = [value for _, value in peaks]
+    scale = sum(heights) / len(heights) - min(heights)
+    assert levels[100] == pytest.approx(min(heights) + scale * math.log(7 * 100 / 3))
+
+
+def test_close_thresholds_keep_separate_counts():
+    case = dict(_case("stats-hours-below-year-boundary"))
+    case["inputs"] = dict(case["inputs"], thresholds=[2.5, 2.500001])
+    actual = run._run_adapter(case)
+    # The first 2021 sample equals 2.5 m and represents three hours.
+    assert actual["below_2.5_2021"] == 0
+    assert actual["below_2.500001_2021"] == 3
 
 
 def test_refusal_credit_needs_the_generator_to_refuse():
@@ -409,3 +497,23 @@ def test_gev_fit_return_level_follows_eq4():
     y = -math.log1p(-1 / case["kwargs"]["return_period_years"])
     level = fit["loc"] + fit["scale"] * (y ** -fit["xi"] - 1) / fit["xi"]
     assert level == pytest.approx(case["expected"]["level"], rel=1e-9)
+
+
+def test_pot_exponential_reference_is_the_likelihood_maximum():
+    """loc = min(e), scale = mean(e) - min(e) maximises the shifted-exponential likelihood."""
+    case = _case("stats-pot-exponential-closed-form")
+    inputs = case["inputs"]
+    u = inputs["threshold"]
+    excess = [value - u for _, value in inputs["peaks"]]
+    n_years = inputs["last_year"] - inputs["first_year"] + 1
+
+    def loglik(loc, scale):
+        return -len(excess) * math.log(scale) - sum(e - loc for e in excess) / scale
+
+    loc = min(excess)
+    scale = sum(excess) / len(excess) - loc
+    for d_loc, d_scale in ((-1e-3, 0), (0, 1e-3), (0, -1e-3), (-1e-3, 1e-3)):
+        assert loglik(loc + d_loc, scale + d_scale) < loglik(loc, scale)
+    for period in inputs["return_periods"]:
+        level = u + loc + scale * math.log(len(excess) * period / n_years)
+        assert level == pytest.approx(case["expected"][f"T{period}"], rel=1e-9)

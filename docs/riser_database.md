@@ -21,7 +21,7 @@ loader refuses a table whose fingerprint drifted.
 
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
 values in this public repo. Values come through `CitedValue` getters resolving
-against the **private** wiki (`.claude/rules/codes-standards-data-routing.md`
+against the **private** wiki (workspace-hub `.claude/rules/codes-standards-data-routing.md`
 kept outside this repository). The schema tests enforce exact column allowlists plus
 content-shape tripwires (clause-locator regex for `section`; length and
 numeric-token-density caps on free text) so values cannot ride free-text
@@ -52,8 +52,8 @@ from digitalmodel.riser_database import (
 get_riser_dff().value                  # 10.0 — DNV-OS-F201 High safety class (allowable damage = 1/DFF)
 get_riser_dff(safety_class="normal")   # 6.0 (Low 3.0, High 10.0); the note names the class
 get_riser_scf().value                  # 1.0  — DNV-RP-C203 methodology (neutral default)
-get_tension_weight_factor().value      # 1.05 — API RP 16Q (1st Ed. 1993) §3.3, f_wt
-get_buoyancy_tension_factor().value    # 0.96 — API RP 16Q (1st Ed. 1993) §3.3, f_bt
+get_tension_weight_factor().value      # 1.05 — f_wt, ABS (2017) Eq. (3.2)
+get_buoyancy_tension_factor().value    # 0.96 — f_bt, ABS (2017) Eq. (3.2)
 get_riser_dff(override=3.0)            # user override wins; note records both values
 riser_citations()                      # {dff, scf, f_wt, f_bt, von_mises_df}; standalone may return {}
 ```
@@ -79,10 +79,9 @@ when given and otherwise the High-class 10.0, the largest of the three, so its
 allowable damage 1/DFF is the smallest (#2742), and **raises** standalone (never a silent
 default on a pass/fail input).
 
-Getter provenance discipline: a getter only cites a standard the code actually
-sources the value from. #1246 adds the two API RP 16Q **1st Ed. 1993**
-(reaffirmed 2001) §3.3 tension factors — the revision string is pinned to
-`1993` to match the 1993-numbered clause locators (a 2nd Edition, 2017,
+The two tension-factor getters added in #1246 use API RP 16Q (1993)
+§3.3 as an assumed locator. The exact clause is not established.
+The revision string is pinned to `1993` (a 2nd Edition, 2017,
 exists but is not the citation basis; the wiki page's `revision_note` records
 the drift; #2161 applies the same rule to DNV-RP-C203, pinned to the 2021
 edition whose tables the code implements). The
@@ -112,7 +111,7 @@ this repository before the first push and attach the output to the PR as evidenc
 
 ## Extension map
 
-* **#1246** — *done*: added the two API RP 16Q §3.3 tension-factor getters
+* **#1246** — *done*: added the two tension-factor getters
   (behind the wiki `api-rp-16q` revision-`1993` pin), corrected the
   `stackup.py` attribution comments (1.25 has no 16Q provision), and wired
   `riser_fatigue/workflow.py` DFF through `resolve_dff()`.
@@ -192,8 +191,10 @@ an empty band, never a guessed one.
 fail-closed aggregates — notably `gross_submerged_weight_and_uplift()`, which
 REFUSES to degrade to net weight when a buoyed joint lacks uplift data
 (net weight would understate the required tension by combining gross steel
-weight and buoyancy uplift before their separate factors are applied under
-API RP 16Q, 1st Ed. 1993, §3.3). `minimum_top_tension_16q`
+weight and buoyancy uplift before applying their separate factors).
+ABS Guidance Notes on Drilling Riser Analysis (2017), Eq. (3.2) gives
+1.05 for weight and 0.96 for uplift. The API RP 16Q (1993) §3.3
+attribution is assumed. `minimum_top_tension_16q`
 applies the tensioner-system factor N/(Rf·(N−n)) and fleet-angle allowance to
 a minimum slip-ring tension; `check_rig_capability` evaluates the demand
 against a `rig_riser_interface` row (wireline rigs count wires, direct-acting
@@ -286,7 +287,7 @@ The engine's own `envelope.CurrentProfile` gains **dormant** depth fields
 (depth/speed/direction/`current_type` incl. loop) — the sweep still uses surface
 current; depth-integrated drag is a deferred engine edit. CI runs fully offline
 against a synthetic NDBC-format fixture; the live provider path is opt-in
-(`RUN_LIVE_METOCEAN=1`) and guarded by `tests/metocean/netskip.skip_on_network_error`
+(`RUN_LIVE_METOCEAN=1`) and guarded by `skip_on_network_error` in `tests/metocean/netskip.py`
 (catches `requests.RequestException` — the retry-exhausted `RetryError`, not just
 `HTTPError` — and skips, never errors). Public-provider data only; the CMEMS
 client is a follow-up (#1365). No client-derived archive tables are read.

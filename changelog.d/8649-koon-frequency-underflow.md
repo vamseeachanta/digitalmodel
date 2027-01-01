@@ -1,0 +1,1 @@
+- Cooling redundancy screen: the repairable k-of-n failure frequency is evaluated in log space when a power underflows, so a valid distributed bank (192 of 256 pumps, TM 5-698-5 H26-100 data) keeps its plant availability and downtime instead of raising `ValueError` (follow-up to #8649).

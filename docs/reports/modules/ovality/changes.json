@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #8002: API inventory, the diameter and fraction routes of the workflow router, the harmonic radial profile, its sampled summary and the capped roundness allowance worked by hand on one synthetic 12.75 in pipe; fix F1 (the router accepted NaN, infinity, booleans, text and a fraction of 2 or more), open findings F2 to F4.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

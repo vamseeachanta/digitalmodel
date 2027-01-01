@@ -8,7 +8,8 @@ Volumetric estimate of original oil in place (OOIP, a.k.a. STOIIP) and the
 recoverable volumes implied by a recovery factor, in field units.
 
 OOIP (STB) = 7758 * A * h * phi * So / Boi
-  7758 = barrels per acre-foot (43560 ft^3/acre-ft / 5.615 ft^3/bbl)
+  7758 = barrels per acre-foot (43560 ft^3/acre-ft / 5.614583 ft^3/bbl
+         = 7758.37, rounded; 1 bbl = 42 US gal = 9702 in^3, NIST SP 811 B.9)
   A    = areal extent (acres)
   h    = net pay thickness (ft)
   phi  = porosity (fraction)

@@ -10,7 +10,7 @@ Theory references:
 Key formulae
 ------------
 Half-wetted beam under Wagner impact:
-    c(t) = sqrt(2 * V_n * t / tan(beta))   [Wagner 1932, simplified]
+    c(t) = pi * V_n * t / (2 tan(beta))   [Hulin et al. 2022, Eq. 5.2]
     where beta = deadrise angle (rad)
 
 Added mass per unit length (2-D wedge, per strip):
@@ -20,10 +20,9 @@ Water-entry force rate per unit length:
     F_WE = d(m_a * V_n) / dt
          = pi * rho_w * c * dc/dt * V_n + (pi/2) * rho_w * c^2 * dV_n/dt
 
-For quasi-steady strip approach (constant V_n within one time step):
-    dc/dt = sqrt(V_n / (2 * t * tan(beta)))   (derivative of c(t))
+For quasi-steady strip approach (constant V_n during contact):
+    dc/dt = pi * V_n / (2 tan(beta))   (derivative of c(t))
     F_WE ≈ pi * rho_w * c * (dc/dt) * V_n
-          = (pi/2) * rho_w * V_n^2 / tan(beta)   [simplified momentum slam]
 """
 
 import math
@@ -97,7 +96,7 @@ class PlaningStripModel:
         """
         Instantaneous half-wetted beam from Wagner impact theory.
 
-        c = sqrt(2 * V_n * dt / tan(beta))
+        c = pi * V_n * dt / (2 tan(beta))
 
         Uses the strip entry time dt as a proxy for the time since first
         contact (quasi-steady assumption per strip).
@@ -116,16 +115,16 @@ class PlaningStripModel:
         """
         if v_n <= 0.0 or dt <= 0.0:
             return 0.0
-        return math.sqrt(2.0 * v_n * dt / self._tan_beta)
+        return math.pi * v_n * dt / (2 * self._tan_beta)
 
     def water_entry_force_per_length(self, v_n: float, dt: float) -> float:
         """
         Water-entry (slam) force per unit strip length.
 
         Uses the simplified momentum approach:
-            F_WE / dx = (pi/2) * rho * V_n^2 / tan(beta)
+            F_WE / dx = pi * rho * c * (dc/dt) * V_n
 
-        This is the quasi-steady Wagner result (O(V_n^2)); the sign convention
+        At constant entry speed the sign convention
         is positive upward (opposing downward entry).
 
         Parameters
@@ -133,8 +132,7 @@ class PlaningStripModel:
         v_n : float
             Normal entry velocity (positive downward) [m/s].
         dt : float
-            Time step [s] (used for half-wetted beam; not needed for simplified
-            form but kept for API consistency).
+            Elapsed contact duration [s].
 
         Returns
         -------
@@ -143,7 +141,9 @@ class PlaningStripModel:
         """
         if v_n <= 0.0:
             return 0.0
-        return (math.pi / 2.0) * self.rho * v_n * v_n / self._tan_beta
+        c = self.half_wetted_beam(v_n, dt)
+        rate = math.pi * v_n / (2 * self._tan_beta)
+        return math.pi * self.rho * c * rate * v_n
 
     # ------------------------------------------------------------------
     # Buoyancy per strip (static + dynamic)

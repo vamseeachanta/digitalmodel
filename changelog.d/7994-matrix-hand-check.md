@@ -1,0 +1,1 @@
+- wind_propulsion module report revision E: the Appendix 2 matrix run (554.537 kW) is hand-checked by an independent closed-form recomputation [H10], and open finding F6 records the q-boundary tie of the 135 and 225 deg mirror cells (554.696 kW in the other order) (#7994).

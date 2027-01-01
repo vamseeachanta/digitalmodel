@@ -1,0 +1,52 @@
+source_type: standard
+source_description: Characteristic pipe burst pressure for synthetic combinations of material strengths and wall deductions.
+category: pipelines
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  source: DNV-OS-F101, Submarine Pipeline Systems
+  source_version: October 2013
+  source_section: Sec. 5, Eq. (5.8) and Table 5-6, Sec. 13 Eq. (13.1)
+  formula: >-
+    t1 = wall (1 - tolerance_pct/100) - corrosion.
+    f_cb = 0.96 min(SMYS - derating, (SMTS - derating)/1.15).
+    p_b = 4 f_cb t1 / (sqrt(3) (OD - t1)).
+  input_units: {OD: m, wall: m, SMYS: MPa, SMTS: MPa, tolerance_pct: '%', corrosion: m, derating: MPa}
+  output_units: {burst: MPa}
+
+worked_examples:
+  - <<: *case
+    id: f101_burst_1
+    description: Nominal wall, yield governs
+    inputs: {OD: 0.3239, wall: 0.01905, SMYS: 448, SMTS: 531, tolerance_pct: 0, corrosion: 0, derating: 0}
+    outputs: {burst: 62.06651942761443}
+  - <<: *case
+    id: f101_burst_2
+    description: Fabrication deduction
+    inputs: {OD: 0.3239, wall: 0.01905, SMYS: 448, SMTS: 531, tolerance_pct: 12.5, corrosion: 0, derating: 0}
+    outputs: {burst: 53.88727917999789}
+  - <<: *case
+    id: f101_burst_3
+    description: Fabrication and corrosion deductions
+    inputs: {OD: 0.3239, wall: 0.01905, SMYS: 448, SMTS: 531, tolerance_pct: 12.5, corrosion: 0.002, derating: 0}
+    outputs: {burst: 47.11490740791926}
+  - <<: *case
+    id: f101_burst_4
+    description: Temperature derating
+    inputs: {OD: 0.3239, wall: 0.01905, SMYS: 448, SMTS: 531, tolerance_pct: 12.5, corrosion: 0.002, derating: 30}
+    outputs: {burst: 43.95989128685323}
+  - <<: *case
+    id: f101_burst_5
+    description: Tensile strength governs
+    inputs: {OD: 0.508, wall: 0.0254, SMYS: 550, SMTS: 600, tolerance_pct: 10, corrosion: 0.001, derating: 0}
+    outputs: {burst: 52.01310830455701}
+  - <<: *case
+    id: f101_burst_6
+    description: Lower yield and larger diameter
+    inputs: {OD: 0.6096, wall: 0.0222, SMYS: 355, SMTS: 510, tolerance_pct: 5, corrosion: 0.003, derating: 15}
+    outputs: {burst: 23.05292247333505}

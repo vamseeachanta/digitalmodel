@@ -12,6 +12,7 @@ import ast
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -129,21 +130,33 @@ def test_licensed_rows_assess_c1_and_c3(rows):
             assert rows[module][control] in ASSESSED, (module, control)
 
 
-def test_every_row_assesses_c4_and_c5(register, rows):
+def _check_c4_c5(register, rows):
     for control in SLICE3:
-        assert str(register.get(f"{control.lower()}_present_means", "")).strip(), control
+        assert _is_text(register.get(f"{control.lower()}_present_means")), control
     for module, row in rows.items():
         for control in SLICE3:
             assert row[control] in ASSESSED, (module, control)
 
 
-@pytest.mark.parametrize("control", SLICE2 + SLICE3)
-def test_assessments_cite_evidence(register, rows, control):
+def test_every_row_assesses_c4_and_c5(register, rows):
+    _check_c4_c5(register, rows)
+
+
+def _is_text(value) -> bool:
+    """True only for a str with a non-blank character.
+
+    YAML null, ``.nan``, ``false``, numbers and lists are refused: ``str()`` of
+    any of them is non-empty, so a ``str(value).strip()`` test passes them.
+    """
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _check_assessments(register, rows, control):
     for module, row in rows.items():
         value = row[control]
         if value == "not-assessed":
             continue
-        assert str(row.get(f"{control}_note", "")).strip(), f"{module}: {control} needs a note"
+        assert _is_text(row.get(f"{control}_note")), f"{module}: {control} needs a note"
         if value == "not-applicable":
             continue
         evidence = row.get(f"{control}_evidence") or []
@@ -153,6 +166,50 @@ def test_assessments_cite_evidence(register, rows, control):
         if value == "absent":
             route = register.get("routes", {}).get(control, "")
             assert str(route).startswith("#"), f"{control} absent rows need a follow-up issue"
+
+
+@pytest.mark.parametrize("control", SLICE2 + SLICE3)
+def test_assessments_cite_evidence(register, rows, control):
+    _check_assessments(register, rows, control)
+
+
+_GOOD_ROW = {"C1": "not-applicable", "C1_note": "no solver launch here"}
+
+
+# YAML null, .nan, false and true, numbers (Python and NumPy), containers and blank text.
+NOT_TEXT = [None, float("nan"), False, True, 0, 1.5, np.nan, np.float64("nan"), np.int64(1),
+            np.bool_(True), np.timedelta64(1, "s"), np.datetime64("2026-12-25"), 1 + 2j,
+            b"note", [], ["x"], {}, "", "   ", "\n"]
+
+
+@pytest.mark.parametrize("note", NOT_TEXT)
+def test_a_note_that_is_not_text_is_refused(note):
+    """A blank ``C1_note:`` loads as None; it and other non-text notes fail (#7053 after-merge read)."""
+    row = dict(_GOOD_ROW, C1_note=note)
+    with pytest.raises(AssertionError, match="C1 needs a note"):
+        _check_assessments({}, {"m.py": row}, "C1")
+
+
+def test_a_missing_note_is_refused():
+    row = {"C1": "not-applicable"}
+    with pytest.raises(AssertionError, match="C1 needs a note"):
+        _check_assessments({}, {"m.py": row}, "C1")
+
+
+def test_a_text_note_is_accepted():
+    _check_assessments({}, {"m.py": dict(_GOOD_ROW)}, "C1")
+
+
+@pytest.mark.parametrize("means", NOT_TEXT)
+def test_a_present_means_line_that_is_not_text_is_refused(means):
+    """``c4_present_means:`` left blank loads as None and must fail the C4/C5 check."""
+    register = {"c4_present_means": means, "c5_present_means": "redacted first"}
+    with pytest.raises(AssertionError, match="C4"):
+        _check_c4_c5(register, {})
+
+
+def test_present_means_text_is_accepted():
+    _check_c4_c5({"c4_present_means": "names its layout", "c5_present_means": "redacted first"}, {})
 
 
 # A module that names a committed public path needs its own C5 note, not the generic one.

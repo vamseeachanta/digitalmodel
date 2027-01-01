@@ -552,7 +552,7 @@ reports/
 
 - **Testing Framework**: `docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md`
 - **HTML Standards**: `docs/domains/project-docs/HTML_REPORTING_STANDARDS.md`
-- **Development Workflow**: `docs/domains/workflow/DEVELOPMENT_WORKFLOW.md`
+- **Development Workflow**: `AGENTS.md`
 
 ## Support
 

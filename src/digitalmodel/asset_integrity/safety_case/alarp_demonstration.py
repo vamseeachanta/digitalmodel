@@ -183,8 +183,10 @@ def classify_risk(
     if thresholds is None:
         thresholds = ALARPThresholds()
     _require_finite(risk=risk)
-    if risk < 0:
-        raise ValueError("risk must be non-negative.")
+    if not 0 <= risk <= 1:
+        raise ValueError("risk must be an annual probability in [0, 1].")
+    if not isinstance(thresholds, ALARPThresholds):
+        raise ValueError("thresholds must be ALARPThresholds.")
 
     if risk >= thresholds.upper_intolerable:
         region = ALARPRegion.INTOLERABLE
@@ -236,11 +238,19 @@ def risk_from_likelihood_consequence(likelihood: float, consequence: float) -> f
     -------
     float
         ``likelihood * consequence``.
+
+    Raises
+    ------
+    ValueError
+        A negative input, or a product that overflows to infinity.
     """
     _require_finite(likelihood=likelihood, consequence=consequence)
     if likelihood < 0 or consequence < 0:
         raise ValueError("likelihood and consequence must be non-negative.")
-    return likelihood * consequence
+    risk = likelihood * consequence
+    if not math.isfinite(risk):
+        raise ValueError(f"likelihood * consequence must be finite, got {risk!r}.")
+    return risk
 
 
 def gross_disproportion_check(

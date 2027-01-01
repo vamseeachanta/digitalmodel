@@ -113,6 +113,10 @@ REVIEW_ROW_KEYS = ("datums", "tensioner_system")
 
 #: Design-data source classes and the one-letter flag the drawing prints.
 SOURCE_CLASSES = {"public": "P", "owner_decision": "D", "assumed": "A"}
+#: Reference bases that are not independent evidence: the adapter computed
+#: the value from the same data, an assumed value has no establishing source
+#: and a derived value restates other inputs.
+NOT_EVIDENCE_BASES = ("adapter", "assumed", "derived")
 #: Units a design-data item may state its value in.
 DESIGN_DATA_UNITS = ("m", "ft", "in", "count", "-")
 _DD_ID_RE = re.compile(r"D-\d{2,3}")
@@ -448,10 +452,28 @@ class StackupDrawingSpec:
         problems = self.non_finite_fields()
         if problems:
             return problems
+        for name in ("drill_floor_el_m", "msl_el_m"):
+            if getattr(self.datums, name) in (None, NOT_FOUND):
+                problems.append(f"datums.{name} is required for the elevation axis")
+
+        def check_count(name, count):
+            if count not in (None, NOT_FOUND) and (count <= 0 or count != int(count)):
+                problems.append(f"{name}.count must be a positive integer")
+
+        if self.tensioner_system is not None:
+            check_count("tensioner_system", self.tensioner_system.count)
         ids = [c.id for c in self.components]
         if len(ids) != len(set(ids)):
             problems.append("duplicate component ids")
         for comp in self.components:
+            check_count(comp.id, comp.count)
+            if comp.known("wall_thickness_in"):
+                wall = comp.wall_thickness_in
+                if wall <= 0 or (comp.known("od_in") and 2 * wall >= comp.od_in):
+                    problems.append(f"{comp.id}: wall thickness must be positive and below half the OD")
+            if (comp.known("buoyancy_od_in") and comp.known("od_in")
+                    and comp.buoyancy_od_in < comp.od_in):
+                problems.append(f"{comp.id}: buoyancy OD is smaller than pipe OD")
             if comp.nested_in is not None and (
                 comp.nested_in not in ids or comp.nested_in == comp.id
             ):
@@ -654,6 +676,28 @@ class StackupDrawingSpec:
         """Design-data item by id, or ``None``."""
         return next((it for it in self.design_data if it.id == item_id), None)
 
+    def unestablished_basis(self, key: str) -> Optional[str]:
+        """Why reference total ``key`` is not independent evidence, or ``None``.
+
+        Returns the reference's own basis when it is ``adapter``, ``assumed``
+        or ``derived``; otherwise ``"assumed"`` when its linked design-data
+        item is ``source_class="assumed"`` (no establishing reference), so an
+        omitted basis, which defaults to ``workbook``, cannot turn an assumed
+        value into evidence (round 3, point 1). ``None`` means established.
+        An absent ``key`` also gives ``None``: there is nothing to judge.
+        """
+        if not isinstance(key, str):
+            raise TypeError(f"reference key must be text, not {type(key).__name__}")
+        ref = self.reference_totals.get(key)
+        if ref is None:
+            return None
+        if ref.basis in NOT_EVIDENCE_BASES:
+            return ref.basis
+        item = self.design_item(ref.design_data_id)
+        if item is not None and item.source_class == "assumed":
+            return "assumed"
+        return None
+
     def non_finite_fields(self) -> list[str]:
         """Numeric fields that are neither finite, ``NOT_FOUND`` nor ``None``."""
         out: list[str] = []
@@ -770,8 +814,7 @@ def _with_component_id(entries: Any, ids: set[str]) -> list[Any]:
 def open_review_entries(spec: StackupDrawingSpec) -> list[tuple[str, int, dict]]:
     """``(kind, index, entry)`` of every open conflict and gap, conflicts first.
 
-    An entry is open unless its ``status`` says otherwise: a missing status,
-    or one that starts with ``"open"``, is open.
+    Only explicit closed or resolved statuses remove a review entry.
     """
     out = []
     for kind in ("data_conflicts", "gaps"):
@@ -779,7 +822,7 @@ def open_review_entries(spec: StackupDrawingSpec) -> list[tuple[str, int, dict]]
             if not isinstance(entry, dict):
                 continue
             status = str(entry.get("status", "open")).strip().lower()
-            if status.startswith("open"):
+            if status not in ("closed", "resolved"):
                 out.append((kind, i, entry))
     return out
 

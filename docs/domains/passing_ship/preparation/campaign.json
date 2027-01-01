@@ -28,7 +28,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -37,6 +38,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -48,6 +50,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -59,6 +62,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -70,6 +74,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -94,7 +99,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -134,7 +140,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -143,6 +150,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -154,6 +162,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -165,6 +174,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -176,6 +186,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -200,7 +211,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -240,7 +252,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -249,6 +262,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -260,6 +274,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -271,6 +286,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -282,6 +298,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -306,7 +323,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -346,7 +364,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -355,6 +374,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -366,6 +386,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -377,6 +398,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -388,6 +410,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -412,7 +435,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -452,7 +476,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -461,6 +486,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -472,6 +498,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -483,6 +510,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -494,6 +522,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -518,7 +547,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -558,7 +588,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -567,6 +598,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -578,6 +610,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -589,6 +622,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -600,6 +634,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -624,7 +659,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -664,7 +700,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -673,6 +710,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -684,6 +722,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -695,6 +734,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -706,6 +746,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -730,7 +771,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -770,7 +812,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -779,6 +822,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -790,6 +834,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -801,6 +846,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -812,6 +858,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -836,7 +883,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -876,7 +924,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -885,6 +934,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -896,6 +946,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -907,6 +958,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -918,6 +970,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -942,7 +995,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -982,7 +1036,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -991,6 +1046,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -1002,6 +1058,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -1013,6 +1070,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -1024,6 +1082,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -1048,7 +1107,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1088,7 +1148,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1097,6 +1158,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -1108,6 +1170,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -1119,6 +1182,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -1130,6 +1194,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -1154,7 +1219,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1194,7 +1260,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1203,6 +1270,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -1214,6 +1282,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -1225,6 +1294,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -1236,6 +1306,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -1260,7 +1331,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1300,7 +1372,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1309,6 +1382,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -1320,6 +1394,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -1331,6 +1406,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -1342,6 +1418,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -1366,7 +1443,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1406,7 +1484,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1415,6 +1494,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -1426,6 +1506,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -1437,6 +1518,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -1448,6 +1530,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -1472,7 +1555,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1512,7 +1596,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1521,6 +1606,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -1532,6 +1618,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -1543,6 +1630,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -1554,6 +1642,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -1578,7 +1667,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1618,7 +1708,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1627,6 +1718,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-1",
@@ -1638,6 +1730,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-2",
@@ -1649,6 +1742,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-3",
@@ -1660,6 +1754,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599316.364,
             "horizontal_stiffness_n_m": null,
             "length": 286.3382338807559,
             "line_id": "line-4",
@@ -1684,7 +1779,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1724,7 +1820,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1733,6 +1830,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-1",
@@ -1744,6 +1842,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-2",
@@ -1755,6 +1854,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-3",
@@ -1766,6 +1866,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 599183.092,
             "horizontal_stiffness_n_m": null,
             "length": 312.98917893747654,
             "line_id": "line-4",
@@ -1790,7 +1891,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,
@@ -1830,7 +1932,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.75
         },
         "loading_condition": "full_load",
         "mooring_lines": [
@@ -1839,6 +1942,7 @@
             "anchor_y": 20.0,
             "fairlead_x": 50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-1",
@@ -1850,6 +1954,7 @@
             "anchor_y": -20.0,
             "fairlead_x": 50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-2",
@@ -1861,6 +1966,7 @@
             "anchor_y": 20.0,
             "fairlead_x": -50.0,
             "fairlead_y": 7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-3",
@@ -1872,6 +1978,7 @@
             "anchor_y": -20.0,
             "fairlead_x": -50.0,
             "fairlead_y": -7.415,
+            "horizontal_pretension_n": 597581.977,
             "horizontal_stiffness_n_m": null,
             "length": 538.1245919646806,
             "line_id": "line-4",
@@ -1896,7 +2003,8 @@
           "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
-          "loa": 100.0
+          "loa": 100.0,
+          "midship_coefficient": 0.8
         },
         "track": {
           "angle_deg": 0.0,

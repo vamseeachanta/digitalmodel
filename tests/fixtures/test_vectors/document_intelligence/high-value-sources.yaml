@@ -1,7 +1,39 @@
 # High-value document sources for test vector extraction
-# Generated: 2026-03-16
-# Purpose: Catalogue of engineering standards and textbooks with potential test vectors
-# Source: Codebase grep of digitalmodel/src, specs/, docs/, config/, knowledge/
+# Public index queries, 2026-12-25. The edition register indexes comparisons
+# with held documents. The wiki snapshots supply bibliographic metadata only.
+# Each query selects one document and links to its worked examples.
+index_queries:
+  - domain: fatigue
+    record: dnv-rp-c203-2011-sn-tables
+    document: DNV-RP-C203 (October 2011), Table 2-2
+    fixture: c203_seawater.yaml
+  - domain: pipelines
+    record: dnv-os-f101-2013-table-5-3
+    document: DNV-OS-F101 (October 2013), Sec. 5 burst resistance
+    fixture: burst_resistance.yaml
+  - domain: mooring_risers
+    record: dnv-os-e301-2008-mooring-sn
+    document: DNV-OS-E301 (October 2008, amended October 2009), Table F1
+    fixture: e301_tension.yaml
+  - domain: geotechnical
+    record: api-rp-2a-wsd-2000-pile-soil
+    document: API RP 2A-WSD (December 2000), clay pile coefficients
+    fixture: pile_capacity.yaml
+  - domain: marine
+    record: noble-denton-0030nd-2016-towing-gear
+    document: Noble Denton 0030/ND (Rev 6.1, June 2016), Table 13-1
+    fixture: towing_gear.yaml
+  - domain: cathodic_protection
+    wiki: {code_id: dnv-rp-b401, revision: "2021-05"}
+    document: DNV-RP-B401 (May 2021), Cathodic Protection Design
+    fixture: closed_form_b401.yaml
+  - domain: naval_architecture
+    wiki: {code_id: EN400, revision: Summer 2020}
+    document: USNA EN400, Principles of Ship Performance, Chapter 5
+    fixture: en400_tensile.yaml
+
+# The original March 2026 inventory below is a list of leads from repository
+# searches. Its availability labels and estimates are historical.
 
 domains:
   - name: cathodic_protection
@@ -364,7 +396,7 @@ domains:
           8 functions, 14 tests reported in CALCULATIONS-VISION.md. Submerged
           weight and soil resistance calculations.
 
-# Summary
+# March 2026 estimates (excludes index_queries)
 # -------
 # Total documents catalogued: 30
 # Domains covered: 9

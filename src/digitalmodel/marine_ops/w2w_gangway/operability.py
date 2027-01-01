@@ -16,6 +16,7 @@ from digitalmodel.hydrodynamics.seakeeping import (
     significant_amplitude,
     spectral_moments,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.envelope_numerics import (
     MAX_EXTRAPOLATED_ENERGY,
@@ -24,7 +25,7 @@ from digitalmodel.marine_ops.envelope_numerics import (
 )
 from digitalmodel.orcaflex.weather_window import ScatterDiagram, analyse_persistence
 
-from .gangway_models import DNV_ST_0358, GangwayEnvelope
+from .gangway_models import DNV_ST_0358, GangwayEnvelope, _is_boolean
 from .relative_motion import RelativeMotionRAO
 
 
@@ -162,6 +163,9 @@ def gangway_operability_table(
     ``gamma`` is the JONSWAP peak enhancement factor for every period.
     """
     validate_citation(DNV_ST_0358)
+    for name, value in (("gamma", gamma), ("time_step_hours", time_step_hours)):
+        if _is_boolean(value):
+            raise ValueError(f"{name} must be a number, not a boolean")
     hs = finite_grid(scatter_diagram.hs_bins, "Hs bins")
     tp = finite_grid(scatter_diagram.tp_bins, "Tp bins", positive_values=True)
     if np.any(hs < 0) or np.any(np.diff(hs) <= 0) or np.any(np.diff(tp) <= 0):

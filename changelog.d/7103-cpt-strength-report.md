@@ -1,0 +1,1 @@
+- geotechnical module report revision G: `undrained_strength` and `sand_state` worked by hand (Su 63.333 kPa at Nkt 15; clean-sand point Dr 0.534522, phi 39.600 deg); fix F22, `sand_state` returned Dr as EVALUATED for a NaN Ic and now refuses a non-finite Ic (#7103).

@@ -1,0 +1,1 @@
+- Well barriers module report: pressure-test and cement-bond acceptance worked by hand, with builder and rebuild test (`docs/reports/modules/well_barriers/`, #7864). The capability-report inventory counts the new page (84 discovered reports).

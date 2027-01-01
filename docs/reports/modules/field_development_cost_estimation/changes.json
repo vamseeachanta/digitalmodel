@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/cost_estimation.py: public API review of estimate_topsides_cost and TopsidesCostEstimate, worked by hand on invented cited inputs: 10 t x 20 USD/t x 1.5 = 300.00 USD, exact decimal products, half-even rounding to cents and the refusals for a missing citation, wrong units, a future price base year and a total that rounds to zero. No code change and no published value change; two open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]

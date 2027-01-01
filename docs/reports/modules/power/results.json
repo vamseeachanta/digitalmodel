@@ -1,0 +1,1404 @@
+{
+  "arc_flash": {
+    "dispatcher_voa": {
+      "arcing_current_ka": null,
+      "incident_energy_j_per_cm2": 176.76493686320705
+    },
+    "f19_dispatcher_100_mm": "ValueError: working_distance_mm must be at least 305 mm",
+    "f19_lee_100_mm_j_per_cm2": 14779.8,
+    "inputs": {
+      "bolted_fault_current_ka": 20.0,
+      "clearing_time_s": 0.1,
+      "system_voltage_kv": 34.5,
+      "working_distance_mm": 914.4
+    },
+    "lee": {
+      "arc_flash_boundary_mm": 5425.60056504308,
+      "boundary_energy_j_per_cm2": 5.0208,
+      "incident_energy_cal_per_cm2": 42.24783385831908,
+      "incident_energy_j_per_cm2": 176.76493686320705,
+      "ppe_category": null,
+      "within_ieee_1584_voltage_range": false
+    }
+  },
+  "bess": {
+    "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
+    "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
+    "f12_nan_request": "ValueError: requested_kw must not be NaN",
+    "f12_negative_dt": "ValueError: dt_hours (-1.0) must be finite and non-negative",
+    "inputs": {
+      "capacity_kwh": 100.0,
+      "dt_hours": 0.5,
+      "max_power_kw": 50.0,
+      "request_kw": 80.0,
+      "soc_max": 0.9,
+      "soc_min": 0.1,
+      "soc_sweep": [
+        0.1,
+        0.12,
+        0.15,
+        0.3,
+        0.32,
+        0.35,
+        0.5,
+        0.85,
+        0.87,
+        0.9
+      ],
+      "start_soc": 0.5
+    },
+    "soc_sweep": [
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 0.0,
+        "soc": 0.1
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 19.99999999999999,
+        "soc": 0.12
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 49.999999999999986,
+        "soc": 0.15
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.3
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 19.99999999999996,
+        "max_discharge_kw": 50.0,
+        "soc": 0.32
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 49.999999999999936,
+        "max_discharge_kw": 50.0,
+        "soc": 0.35
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.5
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.85
+      },
+      {
+        "max_charge_kw": 30.00000000000003,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.87
+      },
+      {
+        "max_charge_kw": 0.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.9
+      }
+    ],
+    "worked": {
+      "charge_request_kw": -30.00000000000003,
+      "discharge_after_kw": 50.0,
+      "f13_energy_asked_kwh": 100.0,
+      "f13_energy_available_kwh": 40.0,
+      "f13_energy_delivered_kwh": 40.0,
+      "f13_soc_after": 0.1,
+      "island_discharge_after_kw": 0.0,
+      "setpoint_kw": 50.0,
+      "soc_after": 0.25
+    }
+  },
+  "campus_cash_flows": {
+    "breakeven_revenue_10pct": 10.206476190476192,
+    "facility_capex_mm": [
+      100.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "inputs": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rate": 0.1,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "it_capex_mm": [
+      0.0,
+      50.0,
+      0.0,
+      0.0
+    ],
+    "net_mm": [
+      -82.4,
+      -40.6,
+      25.395999999999997,
+      26.595999999999997
+    ],
+    "npv_10pct_mm": -74.6930127915333,
+    "npv_at_breakeven_mm": 7.105427357601002e-15,
+    "other_opex_mm": [
+      0.0,
+      0.0,
+      5.0,
+      5.0
+    ],
+    "power_mm": [
+      0.0,
+      0.0,
+      4.38,
+      4.38
+    ],
+    "pre_tax_mm": [
+      -100.0,
+      -50.0,
+      30.619999999999997,
+      30.619999999999997
+    ],
+    "revenue_mm": [
+      0.0,
+      0.0,
+      40.0,
+      40.0
+    ],
+    "tax_mm": [
+      -17.6,
+      -9.4,
+      5.224,
+      4.024
+    ]
+  },
+  "campus_economics": {
+    "cumulative_mm": [
+      -100.0,
+      -40.0,
+      20.0
+    ],
+    "discount_factors": [
+      0.9534625892455922,
+      0.8667841720414474,
+      0.7879856109467703
+    ],
+    "f26_payback_never_negative": null,
+    "inputs": {
+      "f26_flows_mm": [
+        10.0,
+        -5.0,
+        20.0
+      ],
+      "flows_mm": [
+        -100.0,
+        60.0,
+        60.0
+      ],
+      "late_loss_flows_mm": [
+        -100.0,
+        60.0,
+        60.0,
+        -50.0
+      ],
+      "rate": 0.1
+    },
+    "irr": 0.1306623862918076,
+    "npv_10pct_mm": 3.9399280547338407,
+    "payback_years": 2.6666666666666665,
+    "payback_years_late_loss": null
+  },
+  "campus_sensitivity": {
+    "base_npv_10pct_mm": -74.6930127915333,
+    "delay": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        0.6000000000000001,
+        -40.6,
+        25.395999999999997,
+        25.996
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        0.0,
+        5.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        0.0,
+        4.38,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        0.0,
+        40.0,
+        40.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -0.6000000000000001,
+        -9.4,
+        5.224,
+        4.624
+      ]
+    },
+    "delay_bought": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        -40.6,
+        0.9000000000000002,
+        26.595999999999997
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        0.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        0.0,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        0.0,
+        40.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -9.4,
+        -0.9000000000000002,
+        4.024
+      ]
+    },
+    "f28_one_year_life": "ValueError: the delay must be shorter than the IT life",
+    "inputs": {
+      "amortisation_years": 5,
+      "block_shares": [
+        1.0
+      ],
+      "block_start_years": [
+        2
+      ],
+      "expensed_fraction": 0.85,
+      "facility_phasing": [
+        1.0
+      ],
+      "facility_rate_mm_per_mw": 10.0,
+      "it_generations": 1,
+      "it_life_years": 2,
+      "it_mw": 10.0,
+      "it_rate_mm_per_mw": 5.0,
+      "later_revenue_factor": 0.75,
+      "other_opex_mm_per_mw_year": 0.5,
+      "power_usd_per_mwh": 50.0,
+      "pue": 1.25,
+      "rate": 0.1,
+      "revenue_mm_per_mw_year": 4.0,
+      "tax_rate": 0.2,
+      "utilisation": 0.8
+    },
+    "later_generation": {
+      "facility_capex_mm": [
+        100.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "it_capex_mm": [
+        0.0,
+        50.0,
+        0.0,
+        50.0,
+        0.0,
+        0.0
+      ],
+      "net_mm": [
+        -82.4,
+        -40.6,
+        25.395999999999997,
+        -15.804000000000002,
+        17.696,
+        17.696
+      ],
+      "other_opex_mm": [
+        0.0,
+        0.0,
+        5.0,
+        5.0,
+        5.0,
+        5.0
+      ],
+      "power_mm": [
+        0.0,
+        0.0,
+        4.38,
+        4.38,
+        4.38,
+        4.38
+      ],
+      "revenue_mm": [
+        0.0,
+        0.0,
+        40.0,
+        40.0,
+        30.0,
+        30.0
+      ],
+      "tax_mm": [
+        -17.6,
+        -9.4,
+        5.224,
+        -3.5760000000000005,
+        2.9240000000000004,
+        2.9240000000000004
+      ]
+    },
+    "sensitivity": {
+      "All capital, 20 % higher or lower": [
+        {
+          "changed": {
+            "facility_rate_mm_per_mw": 12.0,
+            "it_rate_mm_per_mw": 6.0
+          },
+          "npv_10pct_mm": -97.0016590960362
+        },
+        {
+          "changed": {
+            "facility_rate_mm_per_mw": 8.0,
+            "it_rate_mm_per_mw": 4.0
+          },
+          "npv_10pct_mm": -52.38436648703039
+        }
+      ],
+      "Later contracts, 20 % lower": [
+        {
+          "changed": {
+            "later_revenue_factor": 0.8
+          },
+          "npv_10pct_mm": -74.6930127915333
+        }
+      ],
+      "Power one year late": [
+        {
+          "changed": {
+            "delay_years": 1
+          },
+          "npv_10pct_mm": -74.91570664237574
+        }
+      ],
+      "Power one year late, IT already bought": [
+        {
+          "changed": {
+            "delay_it_already_bought": true,
+            "delay_years": 1
+          },
+          "npv_10pct_mm": -93.99550831728538
+        }
+      ],
+      "Power price, 50 % higher or lower": [
+        {
+          "changed": {
+            "power_usd_per_mwh": 75.0
+          },
+          "npv_10pct_mm": -77.32860975498363
+        },
+        {
+          "changed": {
+            "power_usd_per_mwh": 25.0
+          },
+          "npv_10pct_mm": -72.05741582808297
+        }
+      ],
+      "Revenue rate, 20 % lower or higher": [
+        {
+          "changed": {
+            "revenue_mm_per_mw_year": 3.2
+          },
+          "npv_10pct_mm": -84.32076425619202
+        },
+        {
+          "changed": {
+            "revenue_mm_per_mw_year": 4.8
+          },
+          "npv_10pct_mm": -65.06526132687458
+        }
+      ]
+    },
+    "sensitivity_order": [
+      "Revenue rate, 20 % lower or higher",
+      "All capital, 20 % higher or lower",
+      "Later contracts, 20 % lower",
+      "Power price, 50 % higher or lower",
+      "Power one year late",
+      "Power one year late, IT already bought"
+    ]
+  },
+  "commissioning": {
+    "at_limit": {
+      "errors": [],
+      "failed": 0,
+      "not_run": 5,
+      "passed": 1
+    },
+    "below_limit": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 0
+    },
+    "below_limit_punch": [
+      "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
+    ],
+    "f20_duplicate": "ValueError: duplicate result for FAT-001",
+    "fat_001_criterion": "R >= 100 MOhm",
+    "fat_dependencies": [
+      [],
+      [
+        "FAT-001"
+      ],
+      [
+        "FAT-002"
+      ],
+      [
+        "FAT-003"
+      ],
+      [
+        "FAT-004"
+      ],
+      [
+        "FAT-005"
+      ]
+    ],
+    "fat_step_ids": [
+      "FAT-001",
+      "FAT-002",
+      "FAT-003",
+      "FAT-004",
+      "FAT-005",
+      "FAT-006"
+    ],
+    "inputs": {
+      "at_limit": "0.1 GOhm",
+      "below_limit": "99.9 MOhm",
+      "subsystems": [
+        "UPS"
+      ]
+    }
+  },
+  "critical_power": {
+    "availability": {
+      "availability": 0.998816,
+      "capacity_outage_table": [
+        {
+          "capacity_out": 0.0,
+          "cumulative_probability": 1.0,
+          "probability": 0.941192
+        },
+        {
+          "capacity_out": 500.0,
+          "cumulative_probability": 0.058808,
+          "probability": 0.057624
+        },
+        {
+          "capacity_out": 1000.0,
+          "cumulative_probability": 0.001184,
+          "probability": 0.001176
+        },
+        {
+          "capacity_out": 1500.0,
+          "cumulative_probability": 8e-06,
+          "probability": 8e-06
+        }
+      ],
+      "installed_kw": 1500.0,
+      "load_kw": 900.0,
+      "loss_of_load_h_per_yr": 10.371839999999999,
+      "loss_of_load_probability": 0.001184,
+      "meets_n_plus_k": true,
+      "review": [],
+      "units_installed": 3,
+      "units_required_n": 2,
+      "warnings": [
+        "Independent two-state units assumed. Common-cause failure, repair crews and switching are outside this capacity screen. Dependencies can change availability in either direction."
+      ]
+    },
+    "inputs": {
+      "availability_load_kw": 900.0,
+      "derating": 0.8,
+      "forced_outage_rates": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "load_at_limit_kw": 1200.0,
+      "load_over_limit_kw": 1300.0,
+      "module_kw": [
+        500.0,
+        500.0,
+        500.0,
+        500.0
+      ],
+      "unit_kw": [
+        500.0,
+        500.0,
+        500.0
+      ]
+    },
+    "screen_at_limit": {
+      "concurrently_maintainable": true,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1200.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        300.0,
+        300.0,
+        300.0,
+        300.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.75,
+      "warnings": [
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 0.0,
+        "unit": "module 1"
+      }
+    },
+    "screen_over_limit": {
+      "concurrently_maintainable": false,
+      "derating_product": 0.8,
+      "design_it_load_kw": 1300.0,
+      "fault_tolerant": false,
+      "installed_kw": 1600.0,
+      "maintenance_unit": null,
+      "normal_shortfall_kw": 0.0,
+      "path_load_kw": [
+        325.0,
+        325.0,
+        325.0,
+        325.0
+      ],
+      "review": [],
+      "single_points_of_failure": [
+        "module 1: its loss leaves 100 kW of load not carried",
+        "module 2: its loss leaves 100 kW of load not carried",
+        "module 3: its loss leaves 100 kW of load not carried",
+        "module 4: its loss leaves 100 kW of load not carried",
+        "parallel bus: the common output bus of the paralleled modules is shared by all of them (assumed from the topology; not modelled)"
+      ],
+      "topology": "N+1",
+      "usable_kw": 1600.0,
+      "usable_kw_per_path": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "utilisation": 0.8125,
+      "warnings": [
+        "declared N+1 fails: loss of the 1 largest modules leaves 100 kW unserved",
+        "capacity view only: switchgear, transfer switches, cables, controls, transfer time and ride-through are not checked"
+      ],
+      "worst_single_failure": {
+        "remaining_kw": 1200.0,
+        "shortfall_kw": 100.0,
+        "unit": "module 1"
+      }
+    }
+  },
+  "datacenter": {
+    "bottleneck_kva": 100.0,
+    "cascaded_efficiency": 0.30000000000000004,
+    "effective_capacity_kva": 30.000000000000004,
+    "f25_spofs_repeated_in_one_path": [],
+    "inputs": {
+      "efficiencies": [
+        0.5,
+        0.75,
+        0.8
+      ],
+      "ratings_kva": [
+        400.0,
+        200.0,
+        100.0
+      ],
+      "sts_kva": 500.0,
+      "switchgear_kva": 2000.0,
+      "ups_kva": 500.0
+    },
+    "spofs_independent": [],
+    "spofs_shared": [
+      "switchgear"
+    ],
+    "tier_empty": 1,
+    "tier_independent": 3,
+    "tier_shared": 2
+  },
+  "ems": {
+    "f21_boolean_load": "ValueError: load_kw must be a real number",
+    "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
+    "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
+    "f22_bess_dispatch_kw": 30.0,
+    "grid_dispatch_kw": {
+      "bess": 50.0,
+      "diesel": 250.0,
+      "pv": 300.0
+    },
+    "inputs": {
+      "assets": [
+        [
+          "diesel",
+          "genset",
+          400.0,
+          0.25,
+          2
+        ],
+        [
+          "bess",
+          "bess",
+          50.0,
+          0.05,
+          1
+        ],
+        [
+          "pv",
+          "pv",
+          300.0,
+          0.0,
+          1
+        ]
+      ],
+      "bess": {
+        "capacity_kwh": 100.0,
+        "max_power_kw": 50.0,
+        "soc": 0.32,
+        "soc_max": 0.9,
+        "soc_min": 0.1
+      },
+      "dispatch_load_kw": 600.0,
+      "f22_bess_asset_kw": 30.0,
+      "update_load_kw": 900.0
+    },
+    "island_dispatch_kw": {
+      "bess": 19.99999999999996,
+      "diesel": 280.00000000000006,
+      "pv": 300.0
+    },
+    "island_update": {
+      "frequency_hz": 59.7,
+      "generation_kw": 720.0,
+      "grid_import_kw": 0.0,
+      "mode": "islanded",
+      "unserved_kw": 180.0
+    }
+  },
+  "fault": {
+    "infinite_bus": {
+      "fault_current_a": 31377.732021175314,
+      "fault_current_infinite_source_a": 31377.732021175314,
+      "full_load_current_a": 1804.2195912175807,
+      "rating_margin_a": null,
+      "rating_satisfied": null,
+      "short_circuit_kva": null,
+      "source_percent_impedance": null,
+      "total_percent_impedance": 5.75,
+      "x_over_r": null
+    },
+    "inputs": {
+      "equipment_rating_a": 30000.0,
+      "primary_short_circuit_a": 6740.0,
+      "primary_volts_ll": 13200.0,
+      "secondary_volts_ll": 480.0,
+      "transformer_kva": 1500.0,
+      "transformer_percent_z": 5.75
+    },
+    "with_source": {
+      "fault_current_a": 26834.87976313344,
+      "fault_current_infinite_source_a": 31377.732021175314,
+      "full_load_current_a": 1804.2195912175807,
+      "rating_margin_a": 3165.1202368665618,
+      "rating_satisfied": null,
+      "short_circuit_kva": 154097.09624778785,
+      "source_percent_impedance": 0.9734122423617917,
+      "total_percent_impedance": 6.723412242361792,
+      "x_over_r": null
+    }
+  },
+  "goose": {
+    "app_id_above_range": "ValueError: app_id must be an integer in range 0x0000–0x3FFF",
+    "bind_app_id_and_missing": {
+      "issues": [
+        "app_id mismatch: subscriber=153, publisher=1",
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'",
+        "input 't' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "bind_carried": {
+      "issues": [],
+      "pass": true
+    },
+    "bind_missing": {
+      "issues": [
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "f23_min_above_max": "accepted",
+    "f23_zero_min": "accepted",
+    "inputs": {
+      "access_point": "AP1",
+      "app_id": 1,
+      "attributes": [
+        [
+          "stVal",
+          "BOOLEAN",
+          true
+        ],
+        [
+          "q",
+          "QUALITY",
+          "good"
+        ]
+      ],
+      "cb_ref": "IED1/LLN0$GO$gcb01",
+      "conf_rev": 1,
+      "dataset_ref": "IED1/LLN0$DS_GOOSE1",
+      "f23_times_ms": [
+        2000,
+        0
+      ],
+      "ied": "IED1",
+      "logical_device": "LD0",
+      "max_time_ms": 1000,
+      "min_time_ms": 4
+    },
+    "scl_fcda": [
+      {
+        "daName": "stVal",
+        "daType": "BOOLEAN"
+      },
+      {
+        "daName": "q",
+        "daType": "QUALITY"
+      }
+    ],
+    "scl_goose_control": {
+      "appID": "0x1",
+      "cbRef": "IED1/LLN0$GO$gcb01",
+      "confRev": 1,
+      "datSet": "IED1/LLN0$DS_GOOSE1",
+      "maxTime": 1000,
+      "minTime": 4
+    }
+  },
+  "grading": {
+    "downstream_time_s": 0.6890808080808081,
+    "f17_nan_margin": "ValueError: min_margin_s must be finite",
+    "f17_negative_margin": "ValueError: min_margin_s must not be negative",
+    "f18_nan_minimum_operate": "ValueError: minimum_operate_current_A must be finite",
+    "f18_negative_restraint": "ValueError: restraint_current_A must not be negative",
+    "f18_zero_instantaneous": "ValueError: instantaneous_pickup_A must be positive",
+    "inputs": {
+      "downstream": {
+        "pickup_a": 200.0,
+        "tds": 1.0
+      },
+      "fault_current_a": 2000.0,
+      "upstream": {
+        "pickup_a": 400.0,
+        "tds": 2.0
+      }
+    },
+    "margin_s": 1.9270858585858583,
+    "min_margin_s": 0.3,
+    "pass": true,
+    "upstream_time_s": 2.6161666666666665
+  },
+  "inputs": {
+    "a": {
+      "droop_pct": 4.0,
+      "rated_kw": 1000.0
+    },
+    "avr": {
+      "droop_pct": 4.0,
+      "nominal_v": 480.0,
+      "rated_kvar": 600.0,
+      "voltage_v": 470.4
+    },
+    "b": {
+      "droop_pct": 5.0,
+      "rated_kw": 500.0
+    },
+    "curve_freq_hz": 59.0,
+    "load_kw": 900.0,
+    "load_sweep_kw": [
+      300.0,
+      600.0,
+      900.0,
+      1200.0,
+      1400.0,
+      1450.0,
+      1500.0,
+      1800.0
+    ],
+    "nominal_freq_hz": 60.0,
+    "splits": [
+      0.6,
+      0.4
+    ]
+  },
+  "island": {
+    "f15_unequal_lengths": "ValueError: timestamps and frequencies must have the same length",
+    "f16_equal_times": "ValueError: timestamps must hold at least two distinct times",
+    "f16_nan_angle": "ValueError: angle_prev must be finite",
+    "f16_nan_frequency": "ValueError: frequencies must be finite",
+    "inputs": {
+      "angle_curr_deg": 10.0,
+      "angle_prev_deg": 350.0,
+      "frequencies_hz": [
+        60.0,
+        59.9,
+        59.85,
+        59.7
+      ],
+      "timestamps_s": [
+        0.0,
+        0.1,
+        0.2,
+        0.3
+      ]
+    },
+    "rocof_hz_per_s": -0.9499999999999887,
+    "rocof_tripped": false,
+    "thresholds": {
+      "rocof_hz_per_s": 1.0,
+      "vector_shift_deg": 10.0
+    },
+    "tripped": true,
+    "vector_shift_deg": 20.0,
+    "vector_shift_tripped": true
+  },
+  "load_flow": {
+    "cases": [
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 0.9999999984111841,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.10102050718417965,
+            "q_loss_pu": 0.10102051396941172,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 0.9999999984111843,
+            "q_gen_pu": 0.10102050718417921,
+            "q_limit": null,
+            "q_net_pu": 0.10102050718417921,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
+          },
+          {
+            "angle_deg": -5.768479503108474,
+            "bus_id": 2,
+            "p_net_pu": -0.9999999984111843,
+            "q_gen_pu": 6.785231931871749e-09,
+            "q_limit": null,
+            "q_net_pu": 6.785231931871749e-09,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9949361537104304,
+            "v_status": "ok"
+          }
+        ],
+        "converged": true,
+        "iterations": 4,
+        "p_load_pu": 1.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 1.999999999999543,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.4174243050431603,
+            "q_loss_pu": 0.4174243050438938,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 1.9999999999995433,
+            "q_gen_pu": 0.41742430504316097,
+            "q_limit": null,
+            "q_net_pu": 0.41742430504316097,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
+          },
+          {
+            "angle_deg": -11.789089239097102,
+            "bus_id": 2,
+            "p_net_pu": -1.9999999999995433,
+            "q_gen_pu": 7.354117315117037e-13,
+            "q_limit": null,
+            "q_net_pu": 7.354117315117037e-13,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9789063129307919,
+            "v_status": "ok"
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 2.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 2.999999998261724,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.9999999963046313,
+            "q_loss_pu": 0.9999999982179606,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 2.999999998261724,
+            "q_gen_pu": 0.9999999963046324,
+            "q_limit": null,
+            "q_net_pu": 0.9999999963046324,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
+          },
+          {
+            "angle_deg": -18.43494880590479,
+            "bus_id": 2,
+            "p_net_pu": -2.999999998261724,
+            "q_gen_pu": 1.9133299389295644e-09,
+            "q_limit": null,
+            "q_net_pu": 1.9133299389295644e-09,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9486832983461181,
+            "v_status": "ok"
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 3.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 3.9999999999973794,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 1.9999999999931917,
+            "q_loss_pu": 1.9999999999951803,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 3.99999999999738,
+            "q_gen_pu": 1.999999999993193,
+            "q_limit": null,
+            "q_net_pu": 1.999999999993193,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
+          },
+          {
+            "angle_deg": -26.565051177043472,
+            "bus_id": 2,
+            "p_net_pu": -3.99999999999738,
+            "q_gen_pu": 1.9912960169676808e-12,
+            "q_limit": null,
+            "q_net_pu": 1.9912960169676808e-12,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.8944271910004077,
+            "v_status": "low"
+          }
+        ],
+        "converged": true,
+        "iterations": 6,
+        "p_load_pu": 4.0,
+        "q_limited_buses": [],
+        "voltage_violations": [
+          2
+        ]
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 4.899999970679891,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 4.005012352088765,
+            "q_loss_pu": 4.005012365304651,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 4.899999970679891,
+            "q_gen_pu": 4.005012352088764,
+            "q_limit": null,
+            "q_net_pu": 4.005012352088764,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
+          },
+          {
+            "angle_deg": -39.2608283675291,
+            "bus_id": 2,
+            "p_net_pu": -4.899999970679891,
+            "q_gen_pu": 1.3215887051387654e-08,
+            "q_limit": null,
+            "q_net_pu": 1.3215887051387654e-08,
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.7742730565586744,
+            "v_status": "low"
+          }
+        ],
+        "converged": true,
+        "iterations": 7,
+        "p_load_pu": 4.9,
+        "q_limited_buses": [],
+        "voltage_violations": [
+          2
+        ]
+      },
+      {
+        "converged": false,
+        "iterations": 50,
+        "p_load_pu": 5.5
+      }
+    ],
+    "f10_low_voltage": {
+      "p_load_pu": 3.0,
+      "v_min_pu": 0.95,
+      "v_pu": 0.9486832983461181,
+      "v_status": "low",
+      "voltage_violations": [
+        2
+      ]
+    },
+    "f10_not_converged": {
+      "branch_results": [],
+      "bus_results": [],
+      "converged": false,
+      "p_load_pu": 6.0
+    },
+    "f10_q_limit": {
+      "q_gen_pu": 0.3000000000003258,
+      "q_limit": "max",
+      "q_limited_buses": [
+        2
+      ],
+      "q_load_pu": 0.5,
+      "q_max_pu": 0.3,
+      "q_min_pu": -0.3,
+      "slack_q_pu": 0.20416847668693983,
+      "v_pu": 0.979583152331306,
+      "v_set_pu": 1.0
+    },
+    "f8_self_loop": "ValueError: branch 2-2: both ends on the same bus",
+    "f8_unknown_bus": "ValueError: branch 1-9: bus 9 is not in the network",
+    "f9_nan_tap": "ValueError: branch 1-2: tap_ratio must be finite, got nan",
+    "inputs": {
+      "base_mva": 100.0,
+      "p_load_pu": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        4.9,
+        5.5
+      ],
+      "x_pu": 0.1
+    }
+  },
+  "load_sweep": [
+    {
+      "frequency_hz": 59.48572998046875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 21.42791748046887,
+          "power_kw": 214.2791748046887
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 17.142333984375096,
+          "power_kw": 85.71166992187548
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.971412658691406,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 42.85780588785807,
+          "power_kw": 428.5780588785807
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 34.286244710286454,
+          "power_kw": 171.43122355143228
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832664,
+          "power_kw": 642.8572336832664
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.94287261962891,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 85.7136408487955,
+          "power_kw": 857.1364084879551
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 68.5709126790364,
+          "power_kw": 342.854563395182
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.599978637695315,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 80.00071207682282,
+          "power_kw": 400.0035603841141
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.29998779296875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 90.00040690104166,
+          "power_kw": 450.0020345052083
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 300.0
+    }
+  ],
+  "worked": {
+    "curve_a_kw": 416.6666666666667,
+    "droop_only": {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832664,
+          "power_kw": 642.8572336832664
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "f2_zero_droop": "ValueError: generator 'a' has 0 % droop but is_isochronous=False; a 0 % droop machine is isochronous",
+    "isochronous_a": {
+      "frequency_hz": 60.0,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 90.0,
+          "power_kw": 900.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 0.0,
+          "power_kw": 0.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "reactive_kvar": 300.00000000000074,
+    "recommended_droop_pct": [
+      4.0,
+      6.0
+    ]
+  }
+}

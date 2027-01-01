@@ -69,7 +69,7 @@ checkpoint_id = rollback.create_checkpoint(files=[Path("src/app.py")])
 rollback.rollback_to(checkpoint_id)
 ```
 
-### 3. Agent Definition (`.claude/agents/fault-tolerance/circuit-breaker.md`)
+### 3. Agent Definition (formerly `.claude/agents/fault-tolerance/circuit-breaker.md`; no longer held in the repository)
 
 Comprehensive documentation of circuit breaker functionality, configuration, and workflow integration.
 
@@ -347,7 +347,6 @@ CircuitBreakerConfig(
 
 ## References
 
-- **Agent Definition**: `.claude/agents/fault-tolerance/circuit-breaker.md`
 - **Implementation**: `src/digitalmodel/workflows/automation/circuit_breaker.py`
 - **Rollback Manager**: `src/digitalmodel/workflows/automation/rollback_manager.py`
 - **Tests**: `tests/workflows/automation/test_circuit_breaker.py`

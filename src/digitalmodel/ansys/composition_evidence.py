@@ -4,17 +4,24 @@ Two extractors turn native evidence into the inputs a separate composition
 check compares: the complete mesh domain and the ordered shape-checking
 settings snapshots bound to the shape summary. Neither judges readiness:
 each output carries ``readiness: NOT_EVALUATED``. A pass of either one is a
-sub-check, not whole-model qualification.
+sub-check, not whole-model qualification. ``shape_settings_from_file`` adds
+the original log's digest so the result names the bytes it came from.
 """
 import re
 
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import read_text_artifact
 
 _SUMMARY = 'SHAPE TESTING SUMMARY'
 _STATUS = re.compile(r'ELEMENT SHAPE CHECKING IS ([^\r\n]+)')
-# Only statuses seen in the recorded v261 log; any other text fails closed.
+# Any line naming shape checking or SHPP, in any case or spacing (for example
+# the "Element shape checking is currently inactive" warning).
+_MENTION = re.compile(r'shape[\s_-]*check|shpp', re.IGNORECASE)
+# Only the statuses in the v261 format fixture (classed format_reproduction in
+# tests/ansys/fixtures/pressure-coarse-v261-provenance.json); a line before the
+# summary that mentions shape checking in any other form fails closed.
 _UPDATES = {
     'ON WITH DEFAULT LIMITS': {'shape_check': 'on', 'limits': 'default'},
     'ALREADY USING DEFAULT LIMITS': {'limits': 'default'},
@@ -26,8 +33,13 @@ def shape_settings_history(log_text):
     """Return complete shape-checking snapshots and the one governing the summary.
 
     Accepted input: a ``str`` log with exactly one ``SHAPE TESTING SUMMARY``.
-    Every ``ELEMENT SHAPE CHECKING IS`` line before it shall carry a known
-    status; partial statuses update the running state, and an event is
+    The log is text, so no ``validate`` check applies; every non-``str`` value
+    (None, bytes, numbers, NaN, NumPy scalars and arrays, booleans, masked,
+    datetime, timedelta, complex) is refused. Every line before the summary
+    that mentions shape checking or ``SHPP`` (any case, any spacing) shall be
+    an ``ELEMENT SHAPE CHECKING IS`` line with a known status, so a warning
+    such as "shape checking is currently inactive" refuses rather than being
+    skipped. Partial statuses update the running state, and an event is
     recorded once both ``shape_check`` and ``limits`` are known. The summary
     is governed by the last status line before it, which shall yield a
     complete snapshot. Status lines after the summary do not govern it.
@@ -41,8 +53,10 @@ def shape_settings_history(log_text):
         raise ValueError('missing or duplicate shape summary')
     state, history, last = {}, [], None
     for number, line in enumerate(lines[:marks[0]-1], 1):
-        match = _STATUS.search(line)
+        match = _STATUS.fullmatch(line.strip())
         if not match:
+            if _MENTION.search(line):
+                raise ValueError(f'unrecognised shape-checking text at line {number}')
             continue
         update = _UPDATES.get(match.group(1).strip())
         if update is None:
@@ -57,6 +71,23 @@ def shape_settings_history(log_text):
     return {'settings_history': history,
             'result': {'event': marks[0], 'settings_event': last},
             'readiness': 'NOT_EVALUATED'}
+
+
+def shape_settings_from_file(path):
+    """Run ``shape_settings_history`` on a log file and bind it to its bytes.
+
+    Accepted input: a nonempty ``str`` or ``os.PathLike`` naming a readable
+    regular file of UTF-8 text that ``shape_settings_history`` accepts. The
+    file is read once; the same bytes give the result and the ``artifact``
+    record (``path``, byte count and SHA-256 with CRLF read as LF, from
+    ``common.source_digest.text_sha256``). The digest names the original
+    artifact; it does not prove the log came from the governing run.
+    Raises ValueError otherwise.
+    """
+    text, artifact = read_text_artifact(path, 'MAPDL log')
+    result = shape_settings_history(text)
+    result['artifact'] = artifact
+    return result
 
 
 def _node_id(name, value):

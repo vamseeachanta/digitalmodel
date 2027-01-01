@@ -1,0 +1,1 @@
+- `ballast_list_trim` takes a per-tank `free_surface_table` (transverse and/or longitudinal free-surface inertia against fill fraction), interpolated linearly at each part-filled step and reported in `free_surface_inertias` (#7720).

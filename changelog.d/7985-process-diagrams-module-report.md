@@ -1,0 +1,1 @@
+- Add the `process_diagrams` module report with a worked example, its one-command builder and rebuild test (#7985).

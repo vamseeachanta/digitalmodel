@@ -118,9 +118,25 @@ def test_221_global_stress_keeps_version_and_checks_coverage(tmp_path):
         parser.parse_dat_stresses(solver_version="2.21", expected_points={(7, 1)})
 
 
-@pytest.mark.parametrize("version", ["2.23", "2.210", "2.21-beta", "2.22.1"])
+def test_223_global_stress_keeps_version(tmp_path):
+    # ccx_2.23.src.tar.bz2 (dhondt.de, SHA-256 9c88385c...) against 2.22
+    # (3a94dcc7...): printout.f format 106, the printoutint.f S rows,
+    # writesta.f, calinput.f format 100 and resultsprint.f format 100 are
+    # unchanged, so the 2.22 layout and the optional step labels both apply.
+    frame = parser_for(tmp_path).parse_dat_stresses(
+        solver_version="2.23", expected_points={(7, 1), (7, 2)}
+    )
+    assert (frame.solver_version, frame.step, frame.increment) == ("2.23", 2, 1)
+    assert frame.stresses[7, 2] == (100, 100, 100, 0, 0, 0)
+    labelled = parser_for(tmp_path, "  S T E P  2\n\n  INCREMENT  1\n\n" + DAT)
+    assert labelled.parse_dat_stresses(
+        solver_version="2.23", expected_points={(7, 1), (7, 2)}
+    ).stresses == frame.stresses
+
+
+@pytest.mark.parametrize("version", ["2.24", "2.230", "2.23-beta", "2.22.1"])
 def test_reject_unpinned_release(tmp_path, version):
-    with pytest.raises(ValueError, match="2.22"):
+    with pytest.raises(ValueError, match="2.23"):
         parser_for(tmp_path).parse_dat_stresses(solver_version=version, expected_points={(7, 1)})
 
 

@@ -1,0 +1,1 @@
+- CalculiX 2.23 / Gmsh 4.15.2 native qualification receipt for the plate-with-hole chain: seven tests pass without skips, Kt 2.987 against 3.0 (#1675).

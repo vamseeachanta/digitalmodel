@@ -1,0 +1,1 @@
+- Flexible riser catalogue holds the A02 Pliant S East and West pairs on the mid-water arch, each lower line with its seabed tether read from the example's links (part of #7291).

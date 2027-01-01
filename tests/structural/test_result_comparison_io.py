@@ -174,3 +174,65 @@ def test_frame_moments_register_in_the_solver_units(frame_result, force, length)
     moment = tables["reactions"][ResultKey("support", "moment", "mz", "node")]
     # The label follows the solver units; the value is not converted.
     assert moment == ResultValue(pytest.approx(2000), f"{force}*{length}", "global")
+
+
+@pytest.mark.parametrize("base,peak", [(2, True), (2, float("nan")), (None, 1), (0, float("nan"))])
+def test_amplification_needs_two_numeric_values(base, peak):
+    def table(value):
+        return {TIP_UY: ResultValue(value, "mm", "g")}
+
+    with pytest.raises(ValueError):
+        dynamic_amplification(table(base), table(peak))
+
+
+@pytest.mark.parametrize("bad", [True, "1", 2**53 + 1])
+def test_frame_reader_preserves_comparison_input_checks(frame_result, bad):
+    # float(2**53 + 1) loses one unit, giving exact agreement with 2**53.
+    frame_result.reactions[20]["fy"] = bad
+    with pytest.raises(ValueError):
+        frame(frame_result)
+
+
+def test_duplicate_member_id_cannot_hide_the_support_moment():
+    # Cantilever in two 1 m spans. M = P * arm gives 2000 and 1000 N m.
+    result = solve_frame(
+        nodes={1: (0, 0), 2: (1, 0), 3: (2, 0)},
+        members=[{"id": 7, "nodes": ends, "section": {"A": 0.01, "I": 1e-5}}
+                 for ends in [(1, 2), (2, 3)]],
+        fixed_nodes=[1], forces={3: (0, -1000, 0)}, E=200e9,
+    )
+    assert [r["moment_i"] for r in result.member_forces] == pytest.approx([2000, 1000])
+    with pytest.raises(ValueError, match="duplicate"):
+        frame(result, solver_nodes=[1, 2, 3], nodes={1: "base"}, members={7: "beam"})
+
+
+@pytest.mark.parametrize("options", [
+    {"members": {True: "beam"}}, {"rotational": None},
+    {"solver_nodes": [1, 20], "nodes": {True: "tip"}},
+])
+def test_frame_mapping_cannot_alias_ids_or_silently_drop_moments(frame_result, options):
+    # Member 1 has 1000 N * 2 m = 2000 N m at its fixed end.
+    with pytest.raises(ValueError):
+        frame(frame_result, **options)
+
+
+@pytest.mark.parametrize("node,value", [(True, 3), (1, float("nan"))])
+def test_calculix_requires_integer_nodes_and_finite_displacements(node, value):
+    parsed = {"displacements": {1: {"dx": value}}}
+    with pytest.raises(ValueError):
+        calculix_displacements(parsed, nodes={node: "tip"}, length_unit="mm", frame="g", axes=["x"])
+
+
+def test_calculix_reaction_cannot_be_a_flag():
+    with pytest.raises(ValueError):
+        calculix_reactions({"reactions": [{"set": "A", "fy": True}]},
+                           sets={"A": "base"}, force_unit="N", frame="g", axes=["y"])
+
+
+@pytest.mark.parametrize("unit,frame_name", [("", "g"), ("m", "g"), ("N", "")])
+def test_dynamic_factor_needs_force_units_and_a_frame(unit, frame_name):
+    # 2 kN / 1000 N = 2, but 2 N / 1000 N = 0.002.
+    key = ResultKey("base", "force", "fy", "node")
+    with pytest.raises(ValueError):
+        dynamic_amplification({key: ResultValue(1000, unit, frame_name)},
+                              {key: ResultValue(2, unit, frame_name)})

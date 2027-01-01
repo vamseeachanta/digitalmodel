@@ -53,6 +53,8 @@ from typing import Any, Mapping
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
 __all__ = [
     "HOURS_PER_YEAR",
     "FinancialParameters",
@@ -88,11 +90,25 @@ _BASE_CASE_YML = (
 _FINITE = ConfigDict(allow_inf_nan=False)
 
 
-def _refuse_bool(value: Any, info: Any) -> Any:
-    """#7105: ``True`` was read as 1 (a one-year life gave $1,989.78/MWh for the base case)."""
-    if isinstance(value, bool):
-        raise ValueError(f"{info.field_name} must be an integer, not a boolean")
-    return value
+def _checked_number(value: Any, info: Any) -> Any:
+    """Refuse every non-number before pydantic coerces it (#7105 F1, #7245 read).
+
+    Accepted: a finite Python or NumPy real scalar (int, float, Decimal,
+    Fraction, NumPy integer or float, or a 0-d array of one). Refused, with a
+    ValidationError: ``bool`` and ``np.bool_`` (and 0-d boolean or object
+    arrays holding them), NaN, infinities, None, text, complex, masked
+    entries, ``np.timedelta64``/``np.datetime64`` and datetime values.
+    ``True`` had been read as 1: a one-year life gave $1,989.78/MWh for the
+    base case, and ``np.True_`` still did after #7245. Ranges stay on the
+    fields; an integer field keeps pydantic's refusal of a fractional value.
+    """
+    try:
+        number = validate.finite(info.field_name, value)
+    except TypeError as exc:  # pydantic reports only ValueError as a ValidationError
+        raise ValueError(str(exc)) from exc
+    if isinstance(value, int):
+        return value  # keep a Python integer exact
+    return number
 
 
 # --- financial parameters ----------------------------------------------------
@@ -116,7 +132,9 @@ class FinancialParameters(BaseModel):
         ..., gt=0, description="Project / operating design life (years)"
     )
 
-    _life_not_bool = field_validator("design_life_years", mode="before")(_refuse_bool)
+    _numbers = field_validator(
+        "discount_rate", "inflation_rate", "design_life_years", mode="before"
+    )(_checked_number)
 
 
 # --- CAPEX -------------------------------------------------------------------
@@ -147,6 +165,11 @@ class CapexBreakdown(BaseModel):
     development: float = Field(
         ..., ge=0.0, description="Development + project management $/kW"
     )
+
+    _numbers = field_validator(
+        "turbine", "substructure", "mooring", "array_cable", "export_cable",
+        "installation", "development", mode="before",
+    )(_checked_number)
 
     @property
     def total_per_kw(self) -> float:
@@ -203,7 +226,10 @@ class ProjectEconomics(BaseModel):
         0.0, ge=0.0, description="Decommissioning cost per kW ($/kW), at end of life"
     )
 
-    _count_not_bool = field_validator("turbine_count", mode="before")(_refuse_bool)
+    _numbers = field_validator(
+        "turbine_rating_mw", "turbine_count", "capacity_factor", "water_depth_m",
+        "distance_to_shore_km", "opex_per_kw_year", "decomex_per_kw", mode="before",
+    )(_checked_number)
 
     @property
     def farm_capacity_mw(self) -> float:
@@ -270,11 +296,17 @@ def capex_total_usd(econ: ProjectEconomics) -> float:
 
 
 def opex_year_usd(econ: ProjectEconomics, year: int) -> float:
-    """OPEX in operating ``year`` (1-based), escalated from the year-1 basis."""
-    if year < 1:
-        raise ValueError("operating year is 1-based (year >= 1)")
+    """OPEX in operating ``year`` (1-based), escalated from the year-1 basis.
+
+    ``year`` is a whole number >= 1: a Python or NumPy integer, or an integral
+    finite real. A boolean, a fractional year, NaN, text and time values are
+    refused with a ValueError or TypeError (``True`` had been read as year 1).
+    """
+    number = validate.positive("year", year)
+    if number < 1 or number != int(number):
+        raise ValueError(f"operating year is 1-based (a whole number >= 1), got {year!r}")
     base = econ.opex_per_kw_year * econ.farm_capacity_kw
-    return base * (1.0 + econ.financial.inflation_rate) ** (year - 1)
+    return base * (1.0 + econ.financial.inflation_rate) ** (int(number) - 1)
 
 
 def decomex_total_usd(econ: ProjectEconomics) -> float:

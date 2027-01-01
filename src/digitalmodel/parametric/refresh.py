@@ -41,6 +41,8 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # The scheme new builds record (manifest provenance ``content_fingerprint_scheme``).
 # A manifest without that key was recorded under ``legacy-raw-v1``.
 FINGERPRINT_SCHEME = schemes.AST
+# Historical readers recover this literal to distinguish pre-policy records.
+DEFAULT_TOLERANCE: dict[str, Any] = {"metric": "max_rel_error", "threshold": 0.10}
 LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -48,26 +50,30 @@ LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 STANDARDS: dict[str, list[dict[str, str]]] = {
     "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
-    "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
+    "code_check": [{"id": "API-STD-2RD", "edition": "2013"}],
     "rao_tabulation": [],
     "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     # Public wind-cable scope reference; no MBR factor or clause is established.
     "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
-    "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
+    "lifting_lug": [{"id": "AISC-ASD", "edition": "1989"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
-                         {"id": "DNV-RP-C205", "edition": "2021-09"}],
+                         {"id": "DNV-RP-C205", "edition": "2019-09", "amendment": "2021-09"}],
     # The response is the peak static catenary line tension under OCIMF wind and
     # current loads plus a mean wave-drift force; it applies no DNV-OS-E301
     # clause, factor or curve, so no standard edition is cited (#4253).
     "fpso_mooring_full": [],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
+    # DNV archive identifier DNV-RP-H103:201402. The exponential persistence
+    # model is a screening assumption, not a verified clause requirement.
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
-                       {"id": "DNV-RP-H103", "edition": "2014-04"}],
-    "mudmat_bearing_capacity": [{"id": "DNV-RP-C212", "edition": "2021-09"}],
+                       {"id": "DNV-RP-H103", "edition": "2014-02"}],
+    "mudmat_bearing_capacity": [
+        {"id": "DNV-RP-C212", "edition": "2019-09", "amendment": "2021-09"},
+    ],
     "inspection_planning": [{"id": "API-510", "edition": "2014"},
                             {"id": "API-570", "edition": "2016"},
                             {"id": "API-653", "edition": "2014"}],
@@ -266,9 +272,14 @@ def content_fingerprint(
     row = _row(workflow_id)
     block = row["parametric"]
     basename = row["basename"]
+    spec = {key: block[key] for key in ("physics", "response", "axes")}
+    # Preserve the historical encoding of the generator's default gate.
+    # Every other validation policy is part of the build identity.
+    tolerance = block.get("tolerance", DEFAULT_TOLERANCE)
+    if tolerance != DEFAULT_TOLERANCE:
+        spec["tolerance"] = tolerance
     return schemes.fingerprint(
-        scheme,
-        {"physics": block["physics"], "response": block["response"], "axes": block["axes"]},
+        scheme, spec,
         block.get("response_kwargs", {}),
         STANDARDS.get(basename, []),
         (repo_root / row["input"]).read_bytes(),

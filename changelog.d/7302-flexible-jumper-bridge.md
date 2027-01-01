@@ -1,0 +1,1 @@
+- Flexible jumper cases from the A03 example now write OrcaFlex modular-generator specs, with the tower can held fixed at its initial position and the power-law current unchanged; the riser line builder writes an infinite end stiffness as `Infinity` (#7302).

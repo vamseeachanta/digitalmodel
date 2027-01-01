@@ -115,3 +115,19 @@ class TestOverrideNote:
         assert "CAPEX basis:" not in note
         assert "Absolute CAPEX override" not in note
         assert "calibrated totals" not in note
+
+
+def test_schedule_only_recommendation_loses_dominant_scenarios():
+    spec = ProspectSpec("Demo", 1500, 8, 300, 120000, "oil", 80)
+    result, note = build_comparison_note(
+        spec, weights=dict(schedule=1, intervention=0, capex=0, rig_days=0),
+        capex_override={"TLP": 3, "Subsea_Tieback": 4.5, "FPSO": 8})
+    assert result.selected.value == "Subsea_Tieback"
+    assert "**weighting-sensitive**" in note
+    assert "Subsea_Tieback" in next(line for line in note.splitlines() if "| base weights" in line)
+    assert sum("**TLP**" in line for line in note.splitlines() if "-dominant |" in line) == 4
+
+
+def test_no_recommendation_when_all_gated():
+    _, note = build_comparison_note(ProspectSpec("Demo", 3100, 8, 300, 120000, "oil", 80))
+    assert "No feasible" in note and "Recommended concept" not in note

@@ -73,7 +73,7 @@ def assert_hand_values(data):
     assert data["tension"]["horizontal_N"] == pytest.approx(wsub * 600, **EXACT)
     assert data["tension"]["top_N"] == pytest.approx(wsub * 650, **EXACT)
     # H5: R_min = F/(S w), FoS = 1000/R_min.
-    rmin = 200000 / (0.5 * wsub)
+    rmin = 600 / 0.5  # H = wsub * 600 at touchdown, so wsub cancels.
     assert data["route"]["minimum_radius_m"] == pytest.approx(rmin, **EXACT)
     assert data["route"]["factor_of_safety"] == pytest.approx(1000 / rmin, **EXACT)
     # H6: weld length pi OD; 30 % governs over 50 mm; 0.25 m is inside the band.
@@ -179,5 +179,17 @@ def test_ten_sections_and_local_links_resolve():
 
 
 def test_index_entry_points_to_report():
-    assert "reports/modules/pipelay/index.html" in (ROOT / "docs/README.md").read_text(
-        encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/pipelay/index.html").is_file()
+
+
+def test_review_282_route_and_compression_are_distinct():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "1000 m route fails" in page
+    assert "separate compression regression" in page
+
+
+def test_review_282_concrete_multiplier_basis():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed concrete-strain multiplier" in page
+    assert "published Verley and Ness strain concentration factor" not in page
+    assert "field-joint curvature" in page

@@ -98,6 +98,17 @@ def test_typed_coefficient_edits_land_in_native_cells(tmp_path):
     assert "CdAxial" not in emitted
 
 
+def test_axial_added_mass_edit_lands_in_native_ca_cell(tmp_path):
+    """An authored axial Ca reaches native Ca cell 2 through the fallback (#7290)."""
+    spec = _a01_with_cells("Ca", [1.0, None, 0.0])
+    upgraded = upgrade_spec(spec, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert line_type["axial_added_mass_coefficient"] == 0.0
+    line_type["axial_added_mass_coefficient"] = 0.4
+    objects = _generated(upgraded, tmp_path / "axial_ca")["20_generic_objects.yml"]
+    assert objects["LineTypes"][0]["Ca"] == [1.0, None, 0.4]
+
+
 def test_axial_drag_on_scalar_cd_writes_native_list(tmp_path):
     """A scalar fallback Cd plus an authored axial value becomes [n, ~, a]."""
     spec = deepcopy(_spec("a01_catenary_riser"))
@@ -248,3 +259,16 @@ def test_campaign_sweep_keeps_unset_axial_drag_cell(spec_only, tmp_path):
         objects = yaml.safe_load(
             (run_dir / "includes" / "20_generic_objects.yml").read_text(encoding="utf-8"))
     assert objects["LineTypes"][0]["Cd"] == [1.2, None, None]
+
+
+@pytest.mark.parametrize("native,cells", [
+    ("Cd", [1.1, None, 0.008, 0.02]),
+    ("Ca", [1.0, None, 0.0, 0.02]),
+    ("EI", [120.0, None, 150.0]),
+])
+def test_oversized_edited_template_is_rejected(native, cells, tmp_path):
+    upgraded = upgrade_spec(_spec("a01_catenary_riser"), DetectedModelType.RISER)
+    upgraded["generic"]["line_types"][0]["properties"][native] = cells
+    upgraded["riser"]["line_types"][0]["drag_coefficient"] = 1.5
+    with pytest.raises(ValueError, match=native):
+        _generated(upgraded, tmp_path / "oversized")

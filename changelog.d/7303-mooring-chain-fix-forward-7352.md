@@ -1,0 +1,1 @@
+- Fixed: mooring chain properties refuse diameters outside 74 to 210 mm (DNV-OS-E302 Oct 2008 Table C2); breaking loads for R3, R3S, R4S and R5 and the R4 locator now come from Table C1, p. 22 of that edition; NumPy numbers are accepted, duplicate case ids and ORQ segments are refused (follow-up to #7352).

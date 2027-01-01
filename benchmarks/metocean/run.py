@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -232,6 +233,115 @@ def _orcawave_spectrum(inp: dict) -> Callable[[], Any]:
         args = (w, hs, inp["tp"])
     getattr(ow, kind)  # an unknown kind is a broken case, found while preparing
     return lambda: getattr(ow, kind)(*args)
+
+
+_STATISTICS_UNITS = {
+    "kind": "-", "start": "-", "step_hours": "h", "values": "m", "field": "-", "parameter": "-",
+    "thresholds": "m", "years": "-", "maxima": "m", "first_year": "-", "last_year": "-",
+    "peaks": "-", "threshold": "m", "return_periods": "yr", "distribution": "-",
+    "declustering": "-",
+}
+
+
+def _reduce_statistics(inp: dict, result: Any) -> dict:
+    """Flatten {T: level} to T<T>, and {threshold: {year: hours}} to below_<thr>_<year>."""
+    out = {}
+    for key, value in result.items():
+        # Retain compact labels such as T10 only when they round-trip.
+        label = f"{key:g}"
+        if float(label) != key:
+            label = repr(float(key))
+        if isinstance(value, dict):
+            out.update({f"below_{label}_{year}": hours for year, hours in value.items()})
+        else:
+            out[f"T{label}"] = value
+    return out
+
+
+@adapter("metocean_statistics", _STATISTICS_UNITS, _reduce_statistics,
+         "digitalmodel.data_systems.metocean_statistics:{kind}")
+def _metocean_statistics(inp: dict) -> Callable[[], Any]:
+    """Prepare a statistics case without changing which observations it supplies.
+
+    Hourly records start at an ISO timestamp with a positive step in hours.
+    Values and thresholds are finite real measurements in the same units.
+    Annual years and maxima are equally long positional sequences, paired
+    on 1 July. POT peaks are [day, finite value] pairs on distinct days in
+    the inclusive calendar years, with zero elsewhere. Use a date or an
+    ISO calendar or week date string including the day. Years are integers.
+
+    The statistics functions enforce finite observations and bounds, return
+    periods above one year, valid distributions and positive declustering
+    durations (pandas offset strings). Preserve deliberate NaN observations
+    and Boolean thresholds for the statistics functions' refusal cases.
+    """
+    from datetime import date, datetime, timedelta
+
+    import pandas as pd
+
+    from digitalmodel.common import validate
+    from digitalmodel.data_systems import metocean_statistics as ms
+
+    kind = inp["kind"]
+    func = getattr(ms, kind)
+    if kind == "hours_below_threshold":
+        start = datetime.fromisoformat(inp["start"])
+        step = timedelta(hours=validate.positive("step_hours", inp["step_hours"]))
+        field = inp.get("field", "hs")
+        records = [{"timestamp": start + i * step, field: validate.real("values", _build(v))}
+                   for i, v in enumerate(inp["values"])]
+        thresholds = _build(inp["thresholds"])
+        # Keep the original types (including the Boolean refusal fixture).
+        for bound in thresholds:
+            if not isinstance(bound, bool):
+                validate.finite("thresholds", bound)
+        kwargs = {"parameter": inp.get("parameter", field), "thresholds": thresholds}
+        return lambda: func(records, **kwargs)
+    periods = validate.finite_values("return_periods", _build(inp["return_periods"]))
+    if periods.ndim != 1:
+        raise ValueError("return_periods must be a sequence")
+    if kind == "annual_maxima_return_levels":
+        years, maxima = inp["years"], inp["maxima"]
+        if not all(isinstance(col, (list, tuple, np.ndarray)) for col in (years, maxima)):
+            raise ValueError("years and maxima must be positional sequences")
+        if len(years) != len(maxima):
+            raise ValueError("years and maxima must have equal lengths")
+        years = validate.finite_values("years", years)
+        if years.ndim != 1 or not all(year.is_integer() for year in years):
+            raise ValueError("years must be integers")
+        index = pd.DatetimeIndex([date(int(year), 7, 1) for year in years])
+        values = [validate.real("maximum", _build(value)) for value in maxima]
+        series = pd.Series(values, index=index, dtype=float)
+        return lambda: func(series, periods, distribution=inp["distribution"])
+    first = validate.finite("first_year", inp["first_year"])
+    last = validate.finite("last_year", inp["last_year"])
+    if not (first.is_integer() and last.is_integer() and first <= last):
+        raise ValueError("first_year and last_year must be ordered integer years")
+    index = pd.date_range(date(int(first), 1, 1), date(int(last), 12, 31), freq="D")
+    series = pd.Series(0.0, index=index)
+    seen = set()
+    for day, value in inp["peaks"]:
+        try:
+            # fromisoformat defaults a bare ISO week to Monday.
+            if isinstance(day, str):
+                if re.fullmatch(r"\d{4}-?W\d{2}", day):
+                    raise ValueError
+                day = date.fromisoformat(day)
+            elif not isinstance(day, date) or isinstance(day, datetime):
+                raise ValueError
+            stamp = pd.Timestamp(day)
+        except ValueError as exc:
+            raise ValueError(f"expected a complete peak date, got {day!r}") from exc
+        if stamp not in index or stamp in seen:
+            raise ValueError(f"peak date must be unique and within the record, got {day!r}")
+        seen.add(stamp)
+        series[stamp] = validate.finite("peak value", value)
+    threshold = validate.finite("threshold", _build(inp["threshold"]))
+    declustering = inp.get("declustering", "48h")
+    if not isinstance(declustering, str) or pd.isna(pd.Timedelta(declustering)):
+        raise ValueError("declustering must be a duration string")
+    return lambda: func(series, threshold, periods, distribution=inp["distribution"],
+                        declustering=declustering)
 
 
 def _run_adapter(case: dict) -> dict:

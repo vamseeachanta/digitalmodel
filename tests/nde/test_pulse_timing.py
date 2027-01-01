@@ -81,3 +81,60 @@ def test_invalid_or_ambiguous_trace_rejected(times, pressures, message):
 def test_single_sample_and_negative_time_origin():
     """A caller-defined time origin is retained, without an implicit offset."""
     assert pulse_peak_time([-1.0], [-2.0]) == -1.0
+
+
+@pytest.mark.parametrize(
+    "times, pressures",
+    [
+        ([0.0, 10**400], [0.0, 1.0]),
+        ([0.0, 1.0], [0.0, 10**400]),
+        ([0.0, 1.0], [0.0, -(10**400)]),
+    ],
+)
+def test_integer_overflow_rejected_as_nonfinite(times, pressures):
+    """An integer beyond the float range is not a finite sample (finding F1).
+
+    Before the fix, math.isfinite raised OverflowError, outside the documented
+    ValueError contract.
+    """
+    with pytest.raises(ValueError, match="finite"):
+        pulse_peak_time(times, pressures)
+
+
+@pytest.mark.parametrize(
+    "times, pressures",
+    [
+        ([0.0, 1.0], [False, True]),
+        ([False, True], [0.0, 1.0]),
+        ([0.0, 1.0], ["0", "1"]),
+        ([0.0, 1.0], [0.0, 1j]),
+    ],
+)
+def test_non_real_samples_rejected(times, pressures):
+    """Booleans and non-real values are not timestamps or pressures (finding F2).
+
+    Before the fix, [False, True] returned 1.0 as a peak time.
+    """
+    with pytest.raises(TypeError, match="real numbers"):
+        pulse_peak_time(times, pressures)
+
+
+def test_numpy_real_samples_accepted():
+    """numpy scalars and arrays of real numbers keep working."""
+    np = pytest.importorskip("numpy")
+    times = np.array([0.0, 1.0, 2.0])
+    pressures = np.array([0.1, -0.5, 0.2], dtype=np.float32)
+    assert pulse_peak_time(times, pressures) == 1.0
+    assert pulse_peak_time(np.arange(3), [np.int64(1), np.int64(4), np.int64(2)]) == 1.0
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("kind", ["duration", "mapping"])
+def test_samples_cannot_be_duration_ticks_or_mapping_keys(index, kind):
+    import numpy as np
+
+    args = [[0, 1, 2], [0, -4, 1]]
+    args[index] = (np.array([0, 1000, 2000], dtype="timedelta64[ns]")
+                   if kind == "duration" else dict(enumerate(args[index])))
+    with pytest.raises(TypeError):
+        pulse_peak_time(*args)

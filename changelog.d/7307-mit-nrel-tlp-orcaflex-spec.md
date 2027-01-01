@@ -1,0 +1,1 @@
+- MIT/NREL TLP: OrcaFlex generator spec (`build_mit_nrel_tlp_spec`) with the whole-system mass properties, centre of buoyancy and eight MAP tendons read from the OpenFAST r-test inputs, digest-pinned (#7307).

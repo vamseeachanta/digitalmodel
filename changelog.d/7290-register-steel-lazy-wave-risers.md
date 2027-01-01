@@ -1,0 +1,1 @@
+- Count the steel lazy-wave riser catalogue (`data/steel_lazy_wave_risers/`, #7290) as a register row: 1 record, read from the public Orcina example A05.
