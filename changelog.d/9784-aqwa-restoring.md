@@ -1,0 +1,1 @@
+- AQ-03 uses the selected structure’s Deck 7 stiffness only with explicit Deck 2 evidence and no applicable tank or GM adjustment. Deck 5 no longer supplies restoring totals.
