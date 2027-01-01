@@ -104,11 +104,14 @@ Peak bending strain is {answer.peak_strain * 100:.5f}% against the illustrative
 {LIMIT * 100:g}% cap. At {(answer.top_tension_n - TOL_N) / 1000:.3f} kN it is {below.peak_strain * 100:.5f}%.
 {answer.warnings[0]} Mesh sensitivity limits the precision of this threshold.
 Project acceptance and physical validation are **not established**.
+Screening result. Verify with a qualified engineer before use.
 
 ## Use
 
-Run `python scripts/reusable/build_static_slay.py --check` to verify this page.
-The command without that flag regenerates it and prints single-case runtime.
+Run `python scripts/reusable/build_static_slay.py --check` for an exact comparison
+with this page. The command without that flag regenerates it and prints
+single-case runtime. Floating-point differences can move contact between
+nodes on the coarsest mesh and change the small equilibrium residuals.
 
 ```python
 from digitalmodel.installation.pipelay.static_slay import (
@@ -126,18 +129,30 @@ table = strain_lookup(**case, water_depth_m=150, tension_n=700e3,
                       depths_m=[120, 237], tensions_n=[600e3, 882900])
 ```
 
-Use metres, newtons, pascals and fractional strains. Supply steel OD, wall,
-SMYS, Young's modulus and hardening exponent (`None` selects linear elasticity).
-Supply the stinger arc length or its terminal angle below horizontal in degrees.
-A raised firing line also requires dry weight. Alternatively, pass `coating=Coating(...)`
-with thickness, coating, steel and water densities in kg/m³ and gravity in m/s²
-for empty pipe. Coating changes weight and displacement only.
+Use finite real values in metres, newtons, pascals and fractional strains.
+Supply a `PipeSection` with positive steel OD, wall thickness, SMYS and
+Young's modulus. The wall must be thinner than half the OD. A hardening
+exponent of `None` selects linear elasticity.
+Specify the arc by length or exit angle. The angle must lie strictly
+between 0° and 90° below horizontal in either case.
+The stinger radius must exceed the 4 m nose radius and the tip must clear the bed.
+Depth, submerged weight, mesh sizes and contact stiffnesses must be positive.
+Firing-line height must be nonnegative. Above water, supply dry weight at least equal
+to submerged weight. Tension must exceed the weight of the pipe column.
 
-The search checks all bending magnitudes at ascending grid points including
-the upper bound. It optionally bisects the first fail/pass interval. Narrower
+For an empty pipe, `Coating.weights(section)` can supply both line weights.
+Pass `coating=Coating(...)` with nonnegative thickness, positive coating, steel
+and water densities in kg/m³ and positive gravity in m/s². Bare steel permits
+zero coating density. Coating changes weight and displacement only.
+
+Use a positive strain limit, tension bounds, step and optional tolerance.
+The search checks all bending magnitudes in ascending order from the lower
+bound through the upper bound, stopping at the first pass. It can then
+bisect the first fail/pass interval. Narrower
 passing bands between grid points can be missed. A failed solve stops the search.
-`None` means no tested point passed. The table includes the requested point
-and returns the observed range across the full grid, without interpolation.
+`None` means no tested point passed. Lookup axes are one-dimensional iterables
+of positive depths and tensions. Empty axes retain the requested point.
+Missing values stop the lookup. The range covers the grid without interpolation.
 
 ## Example at {base.top_tension_n / 1000:g} kN
 
@@ -148,9 +163,11 @@ and returns the observed range across the full grid, without interpolation.
 | Sagbend | {base.sagbend_strain * 100:.5f} | {base.sagbend_moment_nm / 1000:.2f} |
 
 Peak hogging and sagging strains are magnitudes. Moments and the strain
-vertically over the geometric tip are positive in sagging. The last loaded
-node gives the departure tangent ({base.departure_angle_deg:.2f}° down).
-Deformed chord lengths from there to the interpolated seabed crossing sum
+vertically over the geometric tip are positive in sagging. The last node with
+positive `BeamState.stinger_contact` gives the departure tangent
+({base.departure_angle_deg:.2f}° down). The combined `contact` also includes
+deck and seabed reactions, which enter the force balance separately.
+Deformed chord lengths from lift-off to the interpolated seabed crossing sum
 to {base.suspended_length_m:.2f} m. Touchdown is {base.touchdown_distance_m:.2f} m
 horizontally from the arc origin. Bottom axial tension is {base.bottom_tension_n / 1000:.2f} kN.
 
@@ -253,7 +270,8 @@ These sensitivity cases combine published pipe data and open regression inputs.
   supply the horizontal waterline entry, radius, exit angle and 700 kN.
   [Open S-lay example](../../../examples/workflows/slay-ils-screening/input.yml)
   supplies 120 m and 600 kN. [Open J-lay example](../../../examples/workflows/jlay-pipelay/input.yml)
-  supplies the deepwater depth and tension and the illustrative bending cap.
+  supplies the deepwater depth and tension, the illustrative bending cap
+  and the pipe and coating inputs for the weight test.
   The cap is applied here across the pipe for the search demonstration.
   No code allowable is inferred.
 

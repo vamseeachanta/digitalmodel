@@ -40,7 +40,13 @@ class Coating:
     gravity_m_per_s2: float
 
     def weights(self, section: PipeSection) -> tuple[float, float]:
-        """Return dry and submerged line weights in N/m."""
+        """Return dry and submerged weights (N/m) for a validated PipeSection.
+
+        All coating inputs must be finite reals. Thickness and coating density
+        may be zero for bare steel. All other densities and gravity are positive.
+        """
+        if not isinstance(section, PipeSection):
+            raise TypeError("section must be a PipeSection")
         thickness = validate.non_negative("thickness_m", self.thickness_m)
         rho = validate.non_negative("density_kg_per_m3", self.density_kg_per_m3)
         if thickness and not rho:
@@ -327,9 +333,30 @@ def strain_lookup(
     tensions_n: Iterable[float],
     **case,
 ) -> StrainLookup:
-    """Cross the supplied axes including the user's point. Fail on any missing cell."""
-    depths = {validate.positive("water_depth_m", d) for d in (water_depth_m, *depths_m)}
-    tensions = {validate.positive("tension_n", t) for t in (tension_n, *tensions_n)}
+    """Cross one-dimensional axes including the user's point, even for empty axes.
+
+    Depths (m) and tensions (N) must be positive finite reals. The remaining
+    case inputs follow static_slay. Fail on any missing value or failed solve.
+    """
+    depths = {validate.positive("water_depth_m", water_depth_m)}
+    tensions = {validate.positive("tension_n", tension_n)}
+    for name, axis, points in (
+        ("depths_m", depths_m, depths),
+        ("tensions_n", tensions_n, tensions),
+    ):
+        if isinstance(axis, (str, bytes, bytearray, memoryview)) or not isinstance(
+            axis, Iterable
+        ):
+            raise TypeError(f"{name} must be an iterable of numbers")
+        # Materialize generators once, preserving array masks and dtypes.
+        values = validate.finite_values(
+            name, axis if isinstance(axis, np.ndarray) else tuple(axis)
+        )
+        if values.ndim != 1 or np.any(values <= 0):
+            raise ValueError(
+                f"{name} must be a one-dimensional axis of positive values"
+            )
+        points.update(values.tolist())
     rows = {
         (d, t): static_slay(water_depth_m=d, tension_n=t, **case)
         for d in sorted(depths)

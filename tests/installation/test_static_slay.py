@@ -2,8 +2,10 @@
 
 import math
 
+import numpy as np
 import pytest
 
+from digitalmodel.installation.pipelay.ils.model import SlayCase, SlayModel
 from digitalmodel.installation.pipelay.static_slay import (
     Coating,
     PipeSection,
@@ -23,6 +25,18 @@ PIPE = dict(
     stinger_exit_angle_deg=60,
 )
 CASE = dict(**PIPE, water_depth_m=400)
+
+
+def test_stinger_reaction_excludes_loaded_deck_and_seabed():
+    _, state = SlayModel(SlayCase(**CASE, tension_n=600e3)).solve()
+    deck, bed = state.x <= 0, state.y <= 0
+    # In this case the three supports are disjoint and all carry load.
+    assert np.any(state.contact[deck] > 0)
+    assert np.any(state.contact[bed] > 0)
+    assert np.any(state.stinger_contact > 0)
+    np.testing.assert_array_equal(
+        state.stinger_contact, np.where(deck | bed, 0, state.contact)
+    )
 
 
 def test_contact_geometry_and_balance():
@@ -149,6 +163,46 @@ def test_lookup_includes_user_and_spread():
     assert grid.minimum_strain == min(r.peak_strain for r in grid.rows.values())
     assert grid.maximum_strain == max(r.peak_strain for r in grid.rows.values())
     assert grid.rows[150, 600e3].sagbend_strain > grid.rows[150, 882900].sagbend_strain
+
+
+def test_lookup_empty_axes_keep_the_requested_point():
+    grid = strain_lookup(
+        **PIPE,
+        water_depth_m=np.int32(400),
+        tension_n=np.int32(600000),
+        depths_m=np.array([], dtype=np.int32),
+        tensions_n=iter(()),
+    )
+    assert list(grid.rows) == [(400, 600e3)]
+    assert (
+        grid.minimum_strain == grid.maximum_strain == grid.rows[400, 600e3].peak_strain
+    )
+
+
+def test_lookup_rejects_malformed_or_missing_axes():
+    args = dict(**CASE, tension_n=600e3, depths_m=[], tensions_n=[])
+    for name in ("depths_m", "tensions_n"):
+        for bad in (
+            b"x",
+            "",
+            [None, None],
+            np.ma.masked_all(2),
+            [math.nan],
+            [True],
+            [np.bool_(True)],
+            [np.timedelta64(1, "D")],
+            [np.datetime64("2026-01-01")],
+            [1 + 0j],
+            ["bad"],
+        ):
+            with pytest.raises((TypeError, ValueError), match=name):
+                strain_lookup(**{**args, name: bad})
+
+
+def test_coating_weights_require_a_pipe_section():
+    coating = Coating(0.06, 2400, 7850, 1025, 9.81)
+    with pytest.raises(TypeError, match="section"):
+        coating.weights(None)
 
 
 def test_missing_conflicting_and_invalid_inputs():
