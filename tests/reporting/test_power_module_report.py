@@ -173,6 +173,12 @@ def test_fault_oracle_on_committed_and_replayed_results():
     assert_fault_oracle(builder().calculate()["fault"])
 
 
+def test_table_9_uses_h17_source_power():
+    kva = 3 ** 0.5 * 13_200 * 6740 / 1000
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"100 × 1500 / {kva:,.1f} [H17]" in page
+
+
 def test_wrong_fault_value_fails_oracle():
     case = builder().calculate()["fault"]
     case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
@@ -277,9 +283,7 @@ def assert_commissioning_oracle(cm):
     assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": []}
     assert cm["below_limit_punch"] == [
         "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"]
-    # F20 (open): two results for one step are both counted, with no error.
-    assert cm["f20_duplicate"] == {"passed": 1, "failed": 1, "not_run": 5, "errors": []}
-    assert sum(cm["f20_duplicate"][k] for k in ("passed", "failed", "not_run")) == 7
+    assert cm["f20_duplicate"] == "ValueError: duplicate result for FAT-001"
 
 
 def test_commissioning_oracle_on_committed_and_replayed_results():
@@ -317,8 +321,8 @@ def assert_ems_oracle(em):
     assert up["unserved_kw"] == pytest.approx(180.0, rel=1e-12)
     assert em["f21_nan_load"] == em["f21_negative_load"] == "ValueError: load_kw must be finite and >= 0"
     assert em["f21_boolean_load"] == "ValueError: load_kw must be a real number"
-    # F22 (open): the 30 kW BESS asset rating is not used; the 50 kW controller limit governs.
-    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 50.0
+    # F22: min(600 - 300 remaining, 50 controller, 30 asset) = 30 kW.
+    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 30.0
 
 
 def test_ems_oracle_on_committed_and_replayed_results():
@@ -338,7 +342,7 @@ def test_report_records_revision_q():
     q = next(c for c in changes if c["revision"] == "Q")
     assert "F21" in q["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, open.</b>" in text
+    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, fixed in revision U.</b>" in text
     assert "[H22]" in text and "Table 5f." in text
     assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
 
@@ -458,7 +462,7 @@ def assert_goose_oracle(go):
     issues = go["bind_app_id_and_missing"]["issues"]
     assert len(issues) == 3 and issues[0].startswith("app_id mismatch")
     assert issues[1:] == [missing, f"input 't' is not an attribute of dataset '{ref}'"]
-    assert go["app_id_above_range"] == "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000"
+    assert go["app_id_above_range"] == "ValueError: app_id must be an integer in range 0x0000–0x3FFF"
     # F23 (open): retransmission times are not checked.
     assert go["f23_min_above_max"] == go["f23_zero_min"] == "accepted"
 
@@ -513,8 +517,242 @@ def test_f25_repeated_listing_fails_oracle():
 
 def test_report_records_revision_s():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "S" and "F25" in changes[-1]["change"]
+    (rev_s,) = [c for c in changes if c["revision"] == "S"]
+    assert "F25" in rev_s["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F25, fixed in revision S.</b>" in text
     assert "[H24]" in text and "Table 5h." in text
     assert "Revision S reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_capacity_oracle(cp):
+    """H25: N+1 screen and the capacity-outage table of three units by hand (revision T)."""
+    # Four 500 kW modules derated 0.8: 400 kW each, 1600 kW; one lost leaves 1200 kW.
+    at, over = cp["screen_at_limit"], cp["screen_over_limit"]
+    assert at["usable_kw"] == pytest.approx(4 * 500 * 0.8, rel=1e-12)
+    assert at["path_load_kw"] == pytest.approx([300.0] * 4, rel=1e-12)
+    assert at["worst_single_failure"]["remaining_kw"] == pytest.approx(1200.0, rel=1e-12)
+    assert at["worst_single_failure"]["shortfall_kw"] == 0.0
+    assert at["concurrently_maintainable"] is True and at["fault_tolerant"] is False
+    assert over["worst_single_failure"]["shortfall_kw"] == pytest.approx(1300.0 - 1200.0, rel=1e-12)
+    assert over["concurrently_maintainable"] is False
+    # Three 500 kW units, q = 0.02, binomial: P(k out) = C(3, k) q^k (1 - q)^(3 - k).
+    q = 0.02
+    expected = [(0.0, (1 - q) ** 3), (500.0, 3 * q * (1 - q) ** 2), (1000.0, 3 * q**2 * (1 - q)), (1500.0, q**3)]
+    av = cp["availability"]
+    rows = av["capacity_outage_table"]
+    assert [r["capacity_out"] for r in rows] == [c for c, _ in expected]
+    for row, (_, prob) in zip(rows, expected):
+        assert row["probability"] == pytest.approx(prob, rel=1e-12)
+    # 900 kW is carried with one unit out (1000 kW left), not with two out (500 kW).
+    lolp = 3 * q**2 * (1 - q) + q**3
+    assert lolp == pytest.approx(0.001184, rel=1e-12)
+    assert av["loss_of_load_probability"] == pytest.approx(lolp, rel=1e-12)
+    assert av["availability"] == pytest.approx(1 - lolp, rel=1e-12)
+    assert av["loss_of_load_h_per_yr"] == pytest.approx(lolp * 8760.0, rel=1e-12)
+    assert av["units_required_n"] == 2 and av["meets_n_plus_k"] is True
+
+
+def test_capacity_oracle_on_committed_and_replayed_results():
+    assert_capacity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["critical_power"])
+    assert_capacity_oracle(builder().calculate()["critical_power"])
+
+
+def test_lolp_counting_one_unit_out_fails_oracle():
+    case = builder().calculate()["critical_power"]
+    case["availability"]["loss_of_load_probability"] = 1 - 0.98**3  # counts the one-out state as a loss
+    with pytest.raises(AssertionError):
+        assert_capacity_oracle(case)
+
+
+def test_report_records_revision_t():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_t,) = [c for c in changes if c["revision"] == "T"]
+    assert "critical_power_capacity" in rev_t["change"]
+    (rev_u,) = [c for c in changes if c["revision"] == "U"]
+    assert "F20" in rev_u["change"] and "F22" in rev_u["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H25]" in text and "Table 5i." in text
+    assert "Revision T reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_campus_oracle(ce):
+    """H26: mid-year NPV, IRR and payback of a three-year flow by hand (revision V)."""
+    # Flows -100, 60, 60 (USD million) at mid-year: index i is discounted by (1 + r)^(i + 0.5).
+    hand_npv = -100 / 1.1**0.5 + 60 / 1.1**1.5 + 60 / 1.1**2.5
+    assert hand_npv == pytest.approx(3.939928, abs=5e-7)
+    assert ce["npv_10pct_mm"] == pytest.approx(hand_npv, rel=1e-12)
+    # The half-year factor cancels at the root: 60 x^2 + 60 x - 100 = 0 with x = 1 / (1 + r).
+    x = (-60 + math.sqrt(60**2 + 4 * 60 * 100)) / (2 * 60)
+    assert 1 / x - 1 == pytest.approx(0.130662, abs=5e-7)
+    assert ce["irr"] == pytest.approx(1 / x - 1, rel=1e-9)
+    # Cumulative -100, -40, +20: positive 40 / 60 of the way through index 2.
+    assert ce["payback_years"] == pytest.approx(2 + 40 / 60, rel=1e-12)
+    # A late negative year that takes the total below zero again cancels the payback.
+    assert ce["payback_years_late_loss"] is None
+    # F26 (open): cumulative 10, 5, 25 is never negative, yet the module gives None, not 0.
+    assert ce["f26_payback_never_negative"] is None
+
+
+def test_campus_oracle_on_committed_and_replayed_results():
+    assert_campus_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["campus_economics"])
+    assert_campus_oracle(builder().calculate()["campus_economics"])
+
+
+def test_npv_at_year_end_fails_oracle():
+    case = builder().calculate()["campus_economics"]
+    case["npv_10pct_mm"] = sum(f / 1.1 ** (i + 1) for i, f in enumerate([-100.0, 60.0, 60.0]))  # year-end, not mid-year
+    with pytest.raises(AssertionError):
+        assert_campus_oracle(case)
+
+
+def test_report_records_revision_v():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_v,) = [c for c in changes if c["revision"] == "V"]
+    assert "campus_economics" in rev_v["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H26]" in text and "Table 5k." in text and "<b>F26, open.</b>" in text
+    assert "Revision V reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_campus_flows_oracle(cf):
+    """H27: yearly flows and break-even revenue of a one-block campus by hand (revision W)."""
+    # 10 MW: facility 10 x 10 = 100 in index 0; IT 5 x 10 = 50 paid in index 1, the year before power (index 2).
+    assert cf["facility_capex_mm"] == pytest.approx([100.0, 0.0, 0.0, 0.0], abs=1e-12)
+    assert cf["it_capex_mm"] == pytest.approx([0.0, 50.0, 0.0, 0.0], abs=1e-12)
+    # Revenue 4 x 10 = 40 a year over the 2-year IT life; power 10 x 1.25 x 8760 x 0.8 x 50 / 1e6 = 4.38.
+    assert cf["revenue_mm"] == pytest.approx([0.0, 0.0, 40.0, 40.0], abs=1e-12)
+    assert cf["power_mm"] == pytest.approx([0.0, 0.0, 4.38, 4.38], abs=1e-12)
+    assert cf["other_opex_mm"] == pytest.approx([0.0, 0.0, 5.0, 5.0], abs=1e-12)
+    # Deductions: 85 % at once; 15 % over 5 years, the part past index 3 taken in index 3.
+    # 100: 85 + 3 | 3 | 3 | 3 + 3; 50: 42.5 + 1.5 | 1.5 | 1.5 + 1.5 + 1.5.
+    deductions = [85.0 + 3.0, 42.5 + 3.0 + 1.5, 3.0 + 1.5, 6.0 + 4.5]
+    assert deductions == pytest.approx([88.0, 47.0, 4.5, 10.5])
+    hand_tax = [0.2 * (r - p - o - d) for r, p, o, d in zip([0, 0, 40, 40], [0, 0, 4.38, 4.38], [0, 0, 5, 5], deductions)]
+    assert hand_tax == pytest.approx([-17.6, -9.4, 5.224, 4.024], abs=1e-12)
+    assert cf["tax_mm"] == pytest.approx(hand_tax, abs=1e-12)
+    assert cf["net_mm"] == pytest.approx([-82.4, -40.6, 25.396, 26.596], abs=1e-12)
+    # Break-even: each USD million per MW a year adds 10 x (1 - 0.2) = 8 to indices 2 and 3 after tax.
+    net0 = [-82.4, -40.6, -9.38 - 0.2 * (-9.38 - 4.5), -9.38 - 0.2 * (-9.38 - 10.5)]
+    npv0 = sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(net0))
+    hand_be = -npv0 / (8 * (1.1**-2.5 + 1.1**-3.5))
+    assert hand_be == pytest.approx(10.206476, abs=5e-7)
+    assert cf["breakeven_revenue_10pct"] == pytest.approx(hand_be, rel=1e-9)
+    assert cf["npv_at_breakeven_mm"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_campus_flows_oracle_on_committed_and_replayed_results():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_campus_flows_oracle(data["campus_cash_flows"])
+    assert_campus_flows_oracle(builder().calculate()["campus_cash_flows"])
+
+
+def test_amortisation_tail_spread_past_the_end_fails_oracle():
+    case = builder().calculate()["campus_cash_flows"]
+    # Dropping the part of the 5-year amortisation past index 3, instead of taking it in index 3.
+    case["tax_mm"] = [-17.6, -9.4, 5.224, 0.2 * (40 - 4.38 - 5 - 4.5)]
+    with pytest.raises(AssertionError):
+        assert_campus_flows_oracle(case)
+
+
+def test_report_records_revision_w():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_w,) = [c for c in changes if c["revision"] == "W"]
+    assert "breakeven_revenue" in rev_w["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H27]" in text and "Table 5m." in text
+    assert "Revision W reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+PV10 = 1.1**-2.5 + 1.1**-3.5  # mid-year factors of indices 2 and 3 at 10 %
+
+
+def npv_mid_year_10pct(flows):
+    """Mid-year NPV at 10 %, year 1 at index 0, written out independently of the module."""
+    return sum(x / 1.1 ** (i + 0.5) for i, x in enumerate(flows))
+
+
+def assert_campus_paths_oracle(cx):
+    """H28: delay and later-generation paths of cash_flows and the sensitivity rows by hand (revision X)."""
+    # Later generation: second IT buy of 50 in index 3, revenue 4 x 0.75 x 10 = 30 in indices 4 and 5.
+    # Deductions 88, 47, 4.5, 3 + 1.5 + 42.5 + 1.5 = 48.5, 3 + 1.5 + 1.5 = 6, 1.5 + 4.5 = 6.
+    g = cx["later_generation"]
+    assert g["it_capex_mm"] == pytest.approx([0, 50, 0, 50, 0, 0], abs=1e-12)
+    assert g["revenue_mm"] == pytest.approx([0, 0, 40, 40, 30, 30], abs=1e-12)
+    ded = [88.0, 47.0, 4.5, 48.5, 6.0, 6.0]
+    rev, cost = [0, 0, 40, 40, 30, 30], [0, 0, 9.38, 9.38, 9.38, 9.38]
+    tax = [0.2 * (r - c - d) for r, c, d in zip(rev, cost, ded)]
+    assert tax == pytest.approx([-17.6, -9.4, 5.224, -3.576, 2.924, 2.924], abs=1e-12)
+    assert g["tax_mm"] == pytest.approx(tax, abs=1e-12)
+    assert g["net_mm"] == pytest.approx([-82.4, -40.6, 25.396, -15.804, 17.696, 17.696], abs=1e-12)
+    # Power one year late, IT waits: facility keeps index 0, IT moves to index 2, revenue to indices 3 and 4.
+    d = cx["delay"]
+    assert d["facility_capex_mm"] == pytest.approx([100, 0, 0, 0, 0], abs=1e-12)
+    assert d["it_capex_mm"] == pytest.approx([0, 0, 50, 0, 0], abs=1e-12)
+    assert d["revenue_mm"] == pytest.approx([0, 0, 0, 40, 40], abs=1e-12)
+    ded = [88.0, 3.0, 47.0, 4.5, 3.0 + 4.5]
+    tax = [0.2 * (r - c - dd) for r, c, dd in zip([0, 0, 0, 40, 40], [0, 0, 0, 9.38, 9.38], ded)]
+    assert d["tax_mm"] == pytest.approx(tax, abs=1e-12)
+    assert d["net_mm"] == pytest.approx([-82.4, 0.6, -40.6, 25.396, 25.996], abs=1e-12)
+    # IT already bought: paid in index 1 as planned, earns only in index 3 (one year of two lost).
+    b = cx["delay_bought"]
+    assert b["it_capex_mm"] == pytest.approx([0, 50, 0, 0], abs=1e-12)
+    assert b["revenue_mm"] == pytest.approx([0, 0, 0, 40], abs=1e-12)
+    assert b["tax_mm"] == pytest.approx([-17.6, -9.4, -0.9, 4.024], abs=1e-12)
+    assert b["net_mm"] == pytest.approx([-82.4, -40.6, 0.9, 26.596], abs=1e-12)
+    # Sensitivity rows on the H27 block, NPV at 10 %.
+    base = npv_mid_year_10pct([-82.4, -40.6, 25.396, 26.596])
+    assert cx["base_npv_10pct_mm"] == pytest.approx(base, abs=1e-9)
+    s = cx["sensitivity"]
+    assert set(s) == set(cx["sensitivity_order"])
+    assert cx["sensitivity_order"] == [
+        "Revenue rate, 20 % lower or higher", "All capital, 20 % higher or lower", "Later contracts, 20 % lower",
+        "Power price, 50 % higher or lower", "Power one year late", "Power one year late, IT already bought"]
+    # Revenue 4 -> 3.2 or 4.8: 0.8 x 10 x (1 - 0.2) = 6.4 after tax in indices 2 and 3.
+    rows = s["Revenue rate, 20 % lower or higher"]
+    assert [r["changed"] for r in rows] == [{"revenue_mm_per_mw_year": pytest.approx(v)} for v in (3.2, 4.8)]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base - 6.4 * PV10, base + 6.4 * PV10], abs=1e-9)
+    # Capital x 1.2 or 0.8: capex 20 and 10 more in indices 0 and 1, deductions 20 % of 88, 47, 4.5, 10.5 more.
+    delta = [-20 + 0.2 * 17.6, -10 + 0.2 * 9.4, 0.2 * 0.9, 0.2 * 2.1]
+    dpv = npv_mid_year_10pct(delta)
+    rows = s["All capital, 20 % higher or lower"]
+    assert [r["changed"] for r in rows] == [
+        {"facility_rate_mm_per_mw": pytest.approx(10 * f), "it_rate_mm_per_mw": pytest.approx(5 * f)} for f in (1.2, 0.8)]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base + dpv, base - dpv], abs=1e-9)
+    # Power 50 -> 75 or 25 USD/MWh: 2.19 x (1 - 0.2) = 1.752 after tax in indices 2 and 3.
+    rows = s["Power price, 50 % higher or lower"]
+    assert [r["npv_10pct_mm"] for r in rows] == pytest.approx([base - 1.752 * PV10, base + 1.752 * PV10], abs=1e-9)
+    # F27: one generation, so a 20 % lower later-contract factor changes nothing.
+    (row,) = s["Later contracts, 20 % lower"]
+    assert row["changed"] == {"later_revenue_factor": pytest.approx(0.8)}
+    assert row["npv_10pct_mm"] == pytest.approx(base, abs=1e-12)
+    (row,) = s["Power one year late"]
+    assert row["changed"] == {"delay_years": 1}
+    assert row["npv_10pct_mm"] == pytest.approx(npv_mid_year_10pct([-82.4, 0.6, -40.6, 25.396, 25.996]), abs=1e-9)
+    (row,) = s["Power one year late, IT already bought"]
+    assert row["changed"] == {"delay_years": 1, "delay_it_already_bought": True}
+    assert row["npv_10pct_mm"] == pytest.approx(npv_mid_year_10pct([-82.4, -40.6, 0.9, 26.596]), abs=1e-9)
+    # F28: a valid one-year IT life makes the IT-already-bought row invalid, and sensitivity refuses.
+    assert cx["f28_one_year_life"] == "ValueError: the delay must be shorter than the IT life"
+
+
+def test_campus_paths_oracle_on_committed_and_replayed_results():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_campus_paths_oracle(data["campus_sensitivity"])
+    assert_campus_paths_oracle(builder().calculate()["campus_sensitivity"])
+
+
+def test_later_generation_at_full_rate_fails_oracle():
+    case = builder().calculate()["campus_sensitivity"]
+    # Ignoring later_revenue_factor: the second generation earns 40, not 30.
+    case["later_generation"]["revenue_mm"] = [0, 0, 40, 40, 40, 40]
+    with pytest.raises(AssertionError):
+        assert_campus_paths_oracle(case)
+
+
+def test_report_records_revision_x():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "X" and "sensitivity" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H28]" in text and "Table 5n." in text and "<b>F27, open.</b>" in text and "<b>F28, open.</b>" in text
+    assert "Revision X reviews" in (REPORT / "README.md").read_text(encoding="utf-8")

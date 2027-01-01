@@ -8,10 +8,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.parameterised_model import (
     SPEC_SCHEMA,
+    ModelText,
     ModelTextError,
     SpecApplicationError,
     apply_spec,
@@ -176,6 +179,16 @@ def test_sections_can_be_resized_when_every_column_is_in_scope(model):
     )
     data = apply_spec(model, spec)
     assert data["Lines"][0]["LineType, Length, TargetSegmentLength"][-1] == ["Pipe", 50, 1]
+
+
+@pytest.mark.parametrize("edit", ["~: 0.314", "~: 0.314\nunknown: 1"])
+def test_null_section_key_refused_with_residual_columns(edit):
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/D04/D04 J-tube pull in.yml")
+    spec = extract(model).spec
+    row = spec["lines"]["J Tube"]["sections"][0]
+    row.update(yaml.safe_load(edit))
+    with pytest.raises(SpecApplicationError, match="None.*not in base table"):
+        render(model, spec)
 
 
 def test_resize_refused_when_table_has_residual_columns():
@@ -545,3 +558,313 @@ def test_blank_3d_buoy_section_is_empty(value):
     assert ext.spec["buoys_3d"] == {}
     assert apply_spec(model, ext.spec) == model.data
     assert verify_round_trip(model).ok
+
+
+def test_repository_wing_coefficients_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/I01/I01 Streamer array.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    rows = ext.spec["wing_types"]["Prandtl199"]["coefficients"]
+    assert rows[0] == {"angle": -90, "lift": 0, "drag": 1, "moment": 0}
+    assert rows[-1]["angle"] == 90
+    coverage = ext.coverage["WingTypes"]
+    assert (coverage.objects, coverage.keys_in_spec, coverage.keys) == (1, 4, 7)
+    assert coverage.residual == {"UAEnabled": 1, "PenMode": 1, "ShadedDrawingCullingMode": 1}
+    assert "WingTypes" not in ext.out_of_scope_sections
+
+
+def test_wing_edits_preserve_column_order_and_residual():
+    key = "Drag, Angle, Extra, Moment, Lift"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0.1, 0, keep, -100e-6, 1]]")
+    assert verify_round_trip(model).ok
+    ext = extract(model)
+    rows = ext.spec["wing_types"]["Foil"]["coefficients"]
+    assert rows[0]["moment"] == -0.0001
+    rows[0]["lift"] = np.int32(2)
+    edited = parse_model_text(render(model, ext.spec))
+    assert edited.data["WingTypes"]["Foil"][key] == [[0.1, 0, "keep", "-100e-6", 2]]
+    assert ext.coverage["WingTypes"].residual == {f"{key} :: Extra": 1}
+    rows.append(rows[0])
+    with pytest.raises(SpecApplicationError, match="residual"):
+        apply_spec(model, ext.spec)
+
+
+def test_wing_table_without_moment_stays_residual():
+    key = "Angle, Lift, Drag"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2]]")
+    assert extract(model).coverage["WingTypes"].residual == {key: 1}
+    assert verify_round_trip(model).ok
+
+
+@pytest.mark.parametrize("prefix", ["", "[0, 0.1, 0.02, 0], "], ids=["edited", "removed"])
+def test_saved_wing_spec_refuses_overlong_base_row(prefix):
+    key = "Angle, Lift, Drag, Moment"
+    header = f"WingTypes:\n  Foil:\n    {key}: "
+    spec = extract(parse_model_text(header + "[[0, 0.1, 0.02, 0]]")).spec
+    spec["wing_types"]["Foil"]["coefficients"][0]["lift"] = 0.15
+
+    valid = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0]]")
+    assert apply_spec(valid, spec)["WingTypes"]["Foil"][key] == [[0, 0.15, 0.02, 0]]
+
+    overlong = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0, 0.7]]")
+    with pytest.raises(SpecApplicationError, match="longer than its header"):
+        render(overlong, spec)
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "~"])
+def test_wing_resize_refuses_malformed_base_row(row):
+    header = "WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: "
+    spec = extract(parse_model_text(header + "[]")).spec
+    with pytest.raises(SpecApplicationError, match="coefficients"):
+        apply_spec(parse_model_text(header + f"[{row}]"), spec)
+
+
+INVALID_WING_CELLS = [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, 1j,
+    np.timedelta64(1), np.datetime64("NaT"), "bad", "1e999",
+]
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_saved_wing_spec_refuses_invalid_base_cells(bad):
+    key = "Angle, Lift, Drag, Moment"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = model.data["WingTypes"]["Foil"][key][0]
+    for index, column in enumerate(key.split(", ")):
+        original = row[index]
+        row[index] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[index] = original
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "[.nan, 1, 2, 3]", "[0, 1, ~, 3]", "[0, 1, 2, bad]"])
+def test_invalid_wing_source_row_is_refused(row):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [{row}]"))
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_invalid_wing_edits_are_refused(bad):
+    model = parse_model_text("WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = spec["wing_types"]["Foil"]["coefficients"][0]
+    for column in row:
+        original = row[column]
+        row[column] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[column] = original
+
+
+@pytest.mark.parametrize("table", ["0", "{}", "~", "false"])
+def test_invalid_wing_table_is_refused(table):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: {table}"))
+
+
+def test_repository_morison_diameters_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/L02/L02 OC4 Semi-sub.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    types = ext.spec["morison_element_types"]
+    assert [p["normal_drag_diameter"] for p in types.values()] == [12, 24, 6.5, 1.6]
+    assert types["Pontoon morison"]["normal_hydrodynamic_diameter"] == 1.6
+    cov = ext.coverage["MorisonElementTypes"]
+    assert (cov.objects, cov.keys_in_spec, cov.keys) == (4, 8, 32)
+    assert cov.residual == dict.fromkeys(
+        ["AxialDragDiameter", "AxialHydrodynamicDiameter", "Ca", "Cd", "Cm", "Pen"], 4
+    )
+    types["UC morison"]["normal_drag_diameter"] = np.int32(0)
+    types["Pontoon morison"]["normal_hydrodynamic_diameter"] = 3 * 0.1
+    edited = parse_model_text(render(model, ext.spec)).data["MorisonElementTypes"]
+    first, *middle, last = model.data["MorisonElementTypes"]
+    assert edited == [
+        {**first, "NormalDragDiameter": 0}, *middle,
+        {**last, "NormalHydrodynamicDiameter": 3 * 0.1},
+    ]
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("partial", [False, True], ids=["full", "port-only"])
+def test_morison_edit_is_independent_with_shared_properties(key, partial):
+    props = {key: 1.6, "AxialDragDiameter": 0}
+    base = {"MorisonElementTypes": dict.fromkeys(["Port", "Starboard"], props)}
+    model = ModelText(base, [])
+    spec = extract(model).spec
+    types = spec["morison_element_types"]
+    if partial:
+        del types["Starboard"]
+    diameter, = types["Port"]
+    types["Port"][diameter] = 2.4
+
+    edited = apply_spec(base, spec)["MorisonElementTypes"]
+    assert edited["Port"] == {key: 2.4, "AxialDragDiameter": 0}
+    assert edited["Starboard"] == {key: 1.6, "AxialDragDiameter": 0}
+    assert props[key] == 1.6
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+def test_morison_single_diameter(key):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 1e-3")
+    spec = extract(model).spec
+    params = spec["morison_element_types"]["Tube"]
+    assert list(params.values()) == [0.001]
+    assert verify_round_trip(model).ok
+    params[next(iter(params))] = np.int32(0)
+    assert parse_model_text(render(model, spec)).data["MorisonElementTypes"]["Tube"] == {key: 0}
+
+
+@pytest.mark.parametrize("key", ["NormalDragDiameter", "NormalHydrodynamicDiameter"])
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, -0.1])
+def test_invalid_morison_diameter(key, bad):
+    model = parse_model_text(f"MorisonElementTypes:\n  Tube:\n    {key}: 0")
+    spec = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"][key] = bad
+    with pytest.raises(ModelTextError, match=key):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=key):
+        apply_spec(model, spec)
+    model.data["MorisonElementTypes"]["Tube"][key] = 0
+    params = spec["morison_element_types"]["Tube"]
+    params[next(iter(params))] = bad
+    with pytest.raises(SpecApplicationError, match="diameter"):
+        apply_spec(model, spec)
+
+
+def test_morison_numpy_integer_base_matches_yaml_fingerprint():
+    model = parse_model_text("MorisonElementTypes:\n  Tube:\n    NormalDragDiameter: 0")
+    expected = extract(model).spec
+    model.data["MorisonElementTypes"]["Tube"]["NormalDragDiameter"] = np.int32(0)
+    assert extract(model).spec == expected
+    assert verify_round_trip(model).ok
+
+
+EXPANSION_HEADER = "ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor"
+
+
+@pytest.mark.parametrize("case", ["walking", "lateral buckling"])
+def test_repository_expansion_factors_round_trip(case):
+    model = load_model(REPO / f"docs/domains/orcaflex/examples/raw/M01/M01 Pipeline {case}.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    rows = ext.spec["expansion_tables"]["Expansion table steel"]["factors"]
+    assert rows == [
+        {"temperature": t, "pressure": "N/A", "factor": f}
+        for t, f in [(0, 1), (100, 1.00106), (200, 1.00212)]
+    ]
+    cov = ext.coverage["ExpansionTables"]
+    assert (cov.objects, cov.keys_in_spec, cov.keys) == (1, 1, 3)
+    assert cov.residual == {
+        f"{EXPANSION_HEADER} :: ExpansionTable{axis}": 1 for axis in ("Temperature", "Pressure")
+    }
+    for row, value in zip(rows, [1 - 0.1, 1 + 3 * 0.1, np.int32(2)], strict=True):
+        row["factor"] = value
+    edited = parse_model_text(render(model, ext.spec)).data["ExpansionTables"]
+    assert edited[0][EXPANSION_HEADER] == [[0, "N/A", 0.9], [100, "N/A", 1.3], [200, "N/A", 2]]
+    rows.pop()
+    with pytest.raises(SpecApplicationError, match="row count"):
+        apply_spec(model, ext.spec)
+
+
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, "N/A", np.ma.array(1, mask=True)])
+def test_invalid_expansion_factor_is_refused(bad):
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[0, N/A, 1]]")
+    spec = extract(model).spec
+    row = model.data["ExpansionTables"]["Steel"][EXPANSION_HEADER][0]
+    row[-1] = bad
+    with pytest.raises(ModelTextError, match="ExpansionTableExpansionFactor"):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match="ExpansionTableExpansionFactor"):
+        apply_spec(model, spec)
+    row[-1] = 1
+    spec["expansion_tables"]["Steel"]["factors"][0]["factor"] = bad
+    with pytest.raises(SpecApplicationError, match="factor"):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize("missing", EXPANSION_HEADER.split(", "))
+def test_incomplete_expansion_header_stays_residual(missing):
+    key = ", ".join(c for c in EXPANSION_HEADER.split(", ") if c != missing)
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {key}: [[1, 2]]")
+    ext = extract(model)
+    assert ext.spec["expansion_tables"] == {"Steel": {}}
+    assert ext.coverage["ExpansionTables"].residual == {key: 1}
+    assert verify_round_trip(model).ok
+
+
+def test_expansion_factor_first_with_pressure_and_extra_column():
+    key = "ExpansionTableExpansionFactor, ExpansionTablePressure, ExpansionTableTemperature, Tag"
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {key}: [[1e-3, 5, N/A, keep]]")
+    spec = extract(model).spec
+    assert apply_spec(model, spec) == model.data
+    factors = spec["expansion_tables"]["Steel"]["factors"]
+    assert factors == [{"temperature": "N/A", "pressure": 5, "factor": 0.001}]
+    factors[0]["factor"] = np.int32(2)
+    assert apply_spec(model, spec)["ExpansionTables"]["Steel"][key] == [[2, 5, "N/A", "keep"]]
+    model.data["ExpansionTables"]["Steel"][key] = [[1, 5]]
+    with pytest.raises(ModelTextError, match="incomplete"):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match="incomplete"):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("bad", [*INVALID_WING_CELLS, "N/A"])
+def test_invalid_or_partly_missing_expansion_axis_is_refused(index, bad):
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[0, 5, 1], [1, 5, 2]]")
+    spec = extract(model).spec
+    model.data["ExpansionTables"]["Steel"][EXPANSION_HEADER][1][index] = bad
+    axis = EXPANSION_HEADER.split(", ")[index]
+    with pytest.raises(ModelTextError, match=axis):
+        extract(model)
+    with pytest.raises(SpecApplicationError, match=axis):
+        apply_spec(model, spec)
+
+
+GRID_ROWS = [[0, 0, 1], [0, 5000, 1.0001], [100, 0, 1.00106], [100, 5000, 1.00116]]
+
+
+def _grid_model(rows):
+    return parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: {rows}")
+
+
+def test_saved_factors_follow_their_grid_point_not_row_order():
+    """A saved spec is refused when the base grid rows were reordered (review round 2)."""
+    model = _grid_model(GRID_ROWS)
+    spec = extract(model).spec
+    assert spec["expansion_tables"]["Steel"]["factors"][2] == {"temperature": 100, "pressure": 0, "factor": 1.00106}
+    table = model.data["ExpansionTables"]["Steel"]
+    table[EXPANSION_HEADER] = [GRID_ROWS[0], GRID_ROWS[2], GRID_ROWS[1], GRID_ROWS[3]]
+    with pytest.raises(SpecApplicationError, match="grid changed"):
+        apply_spec(model, spec)
+    table[EXPANSION_HEADER] = [list(r) for r in GRID_ROWS]
+    assert apply_spec(model, spec) == model.data
+
+
+@pytest.mark.parametrize("axis, value", [
+    ("temperature", 1), ("pressure", 1), ("pressure", "N/A"), ("temperature", "0"),
+    *[(axis, bad) for axis in ("temperature", "pressure") for bad in INVALID_WING_CELLS],
+])
+def test_saved_grid_point_must_be_valid_and_match_base(axis, value):
+    model = _grid_model(GRID_ROWS)
+    spec = extract(model).spec
+    spec["expansion_tables"]["Steel"]["factors"][0][axis] = value
+    with pytest.raises(SpecApplicationError, match=axis):
+        apply_spec(model, spec)
+
+
+def test_saved_grid_point_accepts_equal_numeric_spellings():
+    model = parse_model_text(f"ExpansionTables:\n  Steel:\n    {EXPANSION_HEADER}: [[1e2, N/A, 1]]")
+    spec = extract(model).spec
+    row = spec["expansion_tables"]["Steel"]["factors"][0]
+    assert row == {"temperature": 100.0, "pressure": "N/A", "factor": 1}
+    row["temperature"] = np.int32(100)
+    assert apply_spec(model, spec) == model.data
+    del row["pressure"]
+    with pytest.raises(SpecApplicationError, match="expected"):
+        apply_spec(model, spec)

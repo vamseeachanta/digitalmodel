@@ -7,6 +7,7 @@ References: DNV-RP-C205 Table 7-1, PIANC Report 121.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import numpy as np
@@ -107,6 +108,52 @@ class TestDnvShallowWaterFactor:
         expected = 1.0 + a / (h_over_T - 1.0) ** b
         actual = dnv_shallow_water_factor(h_over_T, "surge")
         assert pytest.approx(actual, rel=1e-10) == expected
+
+    # -- #6743: documented step at the upper limit and input domain --------
+
+    @pytest.mark.parametrize(
+        "dof, at_limit",
+        [("heave", 1.131951), ("sway", 1.106066)],
+    )
+    def test_step_at_upper_limit_is_pinned(self, dof, at_limit):
+        """The fit ends at h/T = 5 and the factor steps to 1 above it (#6743).
+
+        Hand values: 1 + 0.4/4**0.8 = 1.131951; 1 + 0.3/4**0.75 = 1.106066.
+        """
+        assert dnv_shallow_water_factor(5.0, dof) == pytest.approx(at_limit, abs=5e-7)
+        assert dnv_shallow_water_factor(5.0001, dof) == 1.0
+
+    def test_float_noise_at_upper_limit_counts_as_on_it(self):
+        """5 * (1 + 1e-12) is on the limit and keeps the fit value."""
+        assert dnv_shallow_water_factor(5.0 * (1 + 1e-12), "heave") == pytest.approx(
+            1.131951, abs=5e-7
+        )
+
+    def test_float_noise_at_lower_limit_counts_as_on_it(self):
+        """0.21 / 0.2 = 1.0499999999999998 is on the 1.05 limit."""
+        assert dnv_shallow_water_factor(0.21 / 0.2, "heave") == pytest.approx(
+            dnv_shallow_water_factor(1.05, "heave"), rel=1e-9
+        )
+
+    def test_numpy_scalars_and_infinite_depth_accepted(self):
+        expected = dnv_shallow_water_factor(3.0, "heave")
+        assert dnv_shallow_water_factor(np.int32(3), "heave") == expected
+        assert dnv_shallow_water_factor(np.float32(3.0), "heave") == expected
+        assert dnv_shallow_water_factor(float("inf"), "heave") == 1.0
+
+    @pytest.mark.parametrize(
+        "ratio",
+        [True, np.bool_(True), None, 3 + 0j, "3", np.ma.masked,
+         timedelta(seconds=3), datetime(2026, 1, 1)],
+    )
+    def test_non_real_ratio_is_refused(self, ratio):
+        with pytest.raises(TypeError, match="h_over_T must be a real scalar"):
+            dnv_shallow_water_factor(ratio, "heave")
+
+    @pytest.mark.parametrize("dof", [None, 2, True, b"heave"])
+    def test_non_text_dof_is_refused(self, dof):
+        with pytest.raises(TypeError, match="dof must be a str"):
+            dnv_shallow_water_factor(2.0, dof)
 
 
 # ===================================================================
@@ -356,3 +403,26 @@ class TestPiancBankClearanceWidth:
         w_mod = pianc_bank_clearance_width(speed_knots=10.0, **kwargs)
         w_fast = pianc_bank_clearance_width(speed_knots=15.0, **kwargs)
         assert w_slow < w_mod < w_fast
+
+
+@pytest.mark.parametrize("depth,draft,ratio", [(25.1, 5.02, 5), (5.67, 5.4, 1.05)])
+def test_dimensional_fit_endpoints(depth, draft, ratio):
+    # Module report H4, local heave fit at the two inclusive endpoints.
+    bem = SimpleNamespace(added_mass=np.ones((1, 6, 6)))
+    result = validate_shallow_water_results(bem, bem, draft, depth)
+    assert result["dnv_factor"] == pytest.approx(1 + 0.4 / (ratio - 1)**0.8)
+
+
+@pytest.mark.parametrize("missing", [np.ma.masked, True, np.bool_(True)])
+def test_missing_dimension_has_no_depth_class(missing):
+    with pytest.raises(ValueError, match="water_depth"):
+        classify_depth(missing, 10)
+    with pytest.raises(ValueError, match="draft"):
+        classify_depth(12, missing)
+
+
+def test_missing_heading_has_no_encounter_frequency():
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed import encounter_frequency
+
+    with pytest.raises(ValueError, match="heading_rad"):
+        encounter_frequency([0.6], 5, np.ma.array([np.pi], mask=True))

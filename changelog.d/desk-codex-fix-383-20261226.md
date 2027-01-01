@@ -1,0 +1,1 @@
+- Require the complete F109 soil friction clause identifier, clarify the spread generator’s restriction on initial elastic extension and restore the cited SCR hang-off range from vertical.

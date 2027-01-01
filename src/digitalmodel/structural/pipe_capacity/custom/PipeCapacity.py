@@ -16,12 +16,11 @@ from digitalmodel.structural.pipe_capacity.burst_regime import (
     rp1111_required_wall,
 )
 from digitalmodel.structural.pipe_capacity.api_std_2rd import (
-    APIStd2RDCollapseInverse,
+    APIStd2RDInverse,
     is_finite_real,
     resolve_pressure_value as _resolve_pressure_value,
 )
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
-from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 
 
@@ -316,12 +315,13 @@ class DNVWallThickness:
         return D * ((target / (35.0 * fy * alpha_fab)) ** (1.0 / 2.5))
 
 
-class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
-    def _result_key(self):
-        return self.cfg.get("basename", "pipe_capacity")
-
+class PipeCapacity(PressureResults, APIStd2RDInverse):
     def __init__(self, cfg):
         self.cfg = cfg
+
+    @property
+    def _result_key(self):
+        return self.cfg.get("basename", "pipe_capacity")
 
     def evaluate_pipe_wall(self):
         if self.cfg["Outer_Pipe"] != None:
@@ -330,11 +330,13 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             self.evaluate_load_conditions(pipe_flag="Inner_Pipe")
 
     def evaluate_load_conditions(self, pipe_flag):
-        self._evaluated = set()
+        """Evaluate the current design list for Outer_Pipe or Inner_Pipe."""
+        self._clear_load_indices(pipe_flag)
+        self._sweeping = True
         try:
             self._evaluate_cases(pipe_flag)
         finally:
-            del self._evaluated
+            self._sweeping = False
 
     def _evaluate_cases(self, pipe_flag):
         for load_condition_index in range(0, len(self.cfg["Design"])):
@@ -385,6 +387,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="Zero Corrosion Allowance",
         )
 
@@ -403,6 +406,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="With Corrosion Allowance",
         )
 
@@ -426,6 +430,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="Zero Corrosion Allowance",
         )
 
@@ -444,6 +449,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="With Corrosion Allowance",
         )
 
@@ -467,6 +473,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="Zero Corrosion Allowance",
         )
 
@@ -485,6 +492,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
+            load_condition_index=load_condition_index,
             custom_tag="With Corrosion Allowance",
         )
 
@@ -613,37 +621,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             pipe_flag, specification_code, load_condition_index
         )
         design = self.cfg["Design"][load_condition_index]
-        net = design["InternalPressure"][pipe_flag] - design["ExternalPressure"][pipe_flag]
+        net = _resolve_pressure_value(design["InternalPressure"][pipe_flag]) - _resolve_pressure_value(
+            design["ExternalPressure"][pipe_flag]
+        )
         return rp1111_required_wall(od, strength, transition, net)
-
-    def evaluate_burst_minimum_thickness_API_STD_2RD(
-        self, pipe_flag, specification_code, load_condition_index
-    ):
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
-        burst_by_factored_strength = (
-            (
-                self.cfg["Design"][load_condition_index]["InternalPressure"][pipe_flag]
-                - self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                    pipe_flag
-                ]
-            )
-            / self.api_std_2rd_k(pipe_flag, specification_code, load_condition)
-            / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            / (
-                self.cfg[pipe_flag]["Material"]["SMYS"]
-                + self.cfg[pipe_flag]["Material"]["SMUS"]
-            )
-        )
-
-        minimum_thickness = 0.5 * (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            - self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / math.exp(burst_by_factored_strength)
-        )
-
-        return minimum_thickness
 
     def _barlow_burst_terms(self, pipe_flag, specification_code, load_condition_index):
         """Outside diameter, allowable hoop stress, D/t transition and design pressures."""

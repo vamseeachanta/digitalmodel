@@ -64,6 +64,9 @@ class PipeComponents:
     #     self.last_witsml = df
 
     def evaluate_pipe_capacity(self, cfg: dict) -> None:
+        """Size configured pipes with supported, non-DNV codes in every design row."""
+        properties = MaterialProperties(cfg)
+        properties.check_temperature_routes()
         pipe_flag = "Outer_Pipe"
         if cfg.__contains__(pipe_flag):
             material = cfg[pipe_flag]["Material"]["Material"]
@@ -160,8 +163,7 @@ class PipeComponents:
 
         Pipe: PipeSizing = PipeSizing(cfg)
         Pipe.evaluate_pipe_system_properties()
-        Material: MaterialProperties = MaterialProperties(cfg)
-        Material.evaluate_material_properties()
+        properties.evaluate_material_properties()
 
         # Evaluate Pipe Capacity
         Pipe_Capacity: PipeCapacity = PipeCapacity(cfg)

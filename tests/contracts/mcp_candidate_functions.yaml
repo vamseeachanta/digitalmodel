@@ -166,7 +166,7 @@ functions:
   - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
     issue: 7720
     tool: line_pressure_drop
-    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; K-factor table and velocity limits by service not established (inputs)
+    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; numeric K and velocity limit inputs
     parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, minor_loss_k, elevation_change_m, velocity_limit_m_s]
     units:
       flow_m3_h: m3/h
@@ -182,7 +182,7 @@ functions:
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative flow, diameter, length, density or viscosity; negative roughness or K
       server_only: none proposed
-    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; no K-factor table held
+    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; service_line_pressure_drop resolves selected fitting counts and water services
     inputs:
       flow_m3_h: 500.0
       inner_diameter_m: 0.25
@@ -273,7 +273,7 @@ functions:
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a positive hydrant count without positive flow per hydrant; a rate, positive hydrant flow or pump duty without a basis naming standard, edition and clause; an unresolved ring head balance; a pump check without the ring main and remote pressure
       server_only: none proposed
-    known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
+    known_limits: one design fire area; optional fittings and water service on paths, segments or mesh pipes; no rate table held; hose streams beyond the hydrant allowance not established
     inputs:
       deluge_zones: [{name: deck, area_m2: 400.0, application_rate_lpm_m2: 10.0}]
       rate_basis: {standard: user basis, edition: project, clause: rate table}
@@ -296,7 +296,7 @@ functions:
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); a missing hydrostatic key or tank field; an empty tank list; a fill fraction outside [0, 1]; lcf_m outside [0, lbp_m]; a centroid_table with fewer than two rows, not running from an empty to a full fill fraction, not strictly increasing or given with x_m, y_m or z_m; a free_surface_table with fewer than two rows, no inertia column, different columns between rows, a negative inertia, not running from an empty to a full fill fraction, not strictly increasing or given with a fixed free-surface inertia
       server_only: none proposed
-    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation, mean LCF over added displacement for buoyancy, final LCF for end drafts, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed unless a tank gives centroid_table (linear in fill fraction); longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4 or that column of free_surface_table; free-surface inertias fixed unless a tank gives free_surface_table (linear in fill fraction; the wedge-tank chord overstates i_T by 1.545 % at f = 0.6 between rows 0.5 and 0.75); list not established when GM <= 0; trim not established when the reduced MCT is not positive
+    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation, mean LCF over added displacement for buoyancy, final LCF for end drafts, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed unless a tank gives centroid_table (linear in fill fraction); longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4 or that column of free_surface_table; free-surface inertias fixed unless a tank gives free_surface_table (linear in fill fraction using limiting inertias just above empty and just below full, zero correction at exactly empty and full. With these limits the wedge-tank chord overstates i_T by 1.545 % at f = 0.6 between rows 0.5 and 0.75. A zero endpoint replacing a nonzero limit can understate the adjacent correction and overstate GM or effective MCT, with a warning); list not established when GM <= 0; trim not established when the reduced MCT is not positive
     inputs:
       hydrostatics: {displacement_t: 10250.0, kg_m: 6.0, tcg_m: 0.0, km_t_m: 9.166666666666668, lcf_m: 50.0, mct_t_m_per_m: 16724.583333333332, tonnes_per_m_immersion: 2050.0, lbp_m: 100.0}
       tanks: [{name: fwd stbd, capacity_m3: 200.0, density_t_m3: 1.025, x_m: 80.0, y_m: 5.0, z_m: 2.0}]
@@ -409,3 +409,35 @@ functions:
     output: [long_term_rate_mm_yr, short_term_rate_mm_yr, t_min_mm, remaining_life_years, days from the latest reading to next_inspection_date]
     expected: [0.0675, 0.04998859489051094, 3.735294117647059, 17.995642701525057, 3286]
     source: "hand, NPS 3 worked example in docs/domains/asset-integrity/api570-piping-worked-examples.md (synthetic inputs): LT = 0.54 / (2922 / 365.25) = 0.0675; ST = 0.15 / (1096 / 365.25); t = 10 x 88.9 / (2 (115 x 1 + 10 x 0.4)) = 889 / 238 above the 2.0 mm structural minimum; RL = (4.95 - 889/238) / 0.0675; interval RL / 2 = 8.997821 yr below the class 2 maximum of 10 yr, 8.997821 x 365.25 = 3286.45 d floored to 3286 d, 2024-03-01 + 3286 d = 2033-02-28"
+  - path: digitalmodel.process_piping.floater_screen.service_line_pressure_drop
+    issue: 7720
+    tool: service_line_pressure_drop
+    standard: EPANET 2.2 §3.1 Table 3.3 and ASHRAE Fundamentals 2017 Chapter 22 Table 22
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, service, fittings, elevation_change_m]
+    units:
+      flow_m3_h: m3/h
+      inner_diameter_m: m
+      length_m: m
+      roughness_m: m
+      density_kg_m3: kg/m3
+      kinematic_viscosity_m2_s: m2/s
+      service: general_water or pump_suction_water
+      fittings: mapping of fitting to positive integer count
+      elevation_change_m: m
+      output: velocity_m_s m/s, minor_loss_k dimensionless, minor_head_m m
+    limits:
+      refused: invalid line values, unsupported services or fitting names, nonpositive or noninteger counts
+      server_only: none proposed
+    known_limits: Marine applicability assumed. Fire-main and class criteria not established.
+    inputs:
+      flow_m3_h: 169.64600329384882
+      inner_diameter_m: 0.2
+      length_m: 100
+      roughness_m: 4.5e-05
+      density_kg_m3: 1025
+      kinematic_viscosity_m2_s: 1.19e-06
+      service: general_water
+      fittings: {globe_open: 1}
+    output: [velocity_m_s, minor_loss_k, minor_head_m]
+    expected: [1.5, 10, 1.1471807396001694]
+    source: fluids 1.1.0 core.head_from_K example, 10 x 1.5² / (2 x 9.80665) m. Assumed line and valve.

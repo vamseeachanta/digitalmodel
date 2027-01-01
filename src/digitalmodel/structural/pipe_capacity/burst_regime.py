@@ -15,6 +15,8 @@ from __future__ import annotations
 import math
 from typing import Callable
 
+from digitalmodel.common import validate
+
 
 def required_wall_in_its_regime(
     od: float,
@@ -86,6 +88,7 @@ def rp1111_burst_pressure(
     transition ratio, thin-wall form 0.90 f_d (SMYS + SMUS) t / (D - t) above.
     """
     _check_wall(od, thickness)
+    validate.non_negative("transition", transition)
     if od / thickness <= transition:
         return 0.45 * strength * math.log(od / (od - 2 * thickness))
     return 0.90 * strength * (thickness / (od - thickness))
@@ -94,10 +97,15 @@ def rp1111_burst_pressure(
 def rp1111_required_wall(
     od: float, strength: float, transition: float, net_pressure: float
 ) -> float:
-    """Smallest wall whose API RP 1111 burst pressure meets ``net_pressure``."""
-    if isinstance(strength, bool) or not math.isfinite(strength) or strength <= 0:
-        raise ValueError("strength must be finite and positive")
-    if net_pressure <= 0:
+    """Smallest wall whose API RP 1111 burst pressure meets ``net_pressure``.
+
+    Require finite real inputs, positive OD and strength, a nonnegative
+    transition and signed net pressure. Nonpositive pressure needs no wall.
+    """
+    validate.positive("OD", od)
+    validate.non_negative("transition", transition)
+    validate.positive("strength", strength)
+    if validate.finite("net_pressure", net_pressure) <= 0:
         return 0.0
     thick_wall = 0.5 * (od - od / math.exp(net_pressure / 0.45 / strength))
     ratio = net_pressure / 0.90 / strength
@@ -120,6 +128,7 @@ def barlow_burst_pressure(
     2 t S / (D - t) below it.
     """
     _check_wall(od, thickness)
+    validate.non_negative("transition", transition)
     if od / thickness >= transition:
         return 2 * thickness * stress_hoop / od + external_pressure
     return 2 * thickness * stress_hoop / (od - thickness) + external_pressure
@@ -128,10 +137,15 @@ def barlow_burst_pressure(
 def barlow_required_wall(
     od: float, stress_hoop: float, transition: float, net_pressure: float
 ) -> float:
-    """Smallest wall whose modified Barlow burst pressure meets the design pressure."""
-    if isinstance(stress_hoop, bool) or not math.isfinite(stress_hoop) or stress_hoop <= 0:
-        raise ValueError("stress_hoop must be finite and positive")
-    if net_pressure <= 0:
+    """Smallest wall whose modified Barlow burst pressure meets the design pressure.
+
+    Require finite real inputs, positive OD and stress_hoop, a nonnegative
+    transition and signed net pressure. Nonpositive pressure needs no wall.
+    """
+    validate.positive("OD", od)
+    validate.non_negative("transition", transition)
+    validate.positive("stress_hoop", stress_hoop)
+    if validate.finite("net_pressure", net_pressure) <= 0:
         return 0.0
     thin_wall = net_pressure * od / (2 * stress_hoop)
     thick_wall = net_pressure * od / (2 * stress_hoop + net_pressure)

@@ -295,6 +295,8 @@ def test_workflow_emits_consistent_csv_json_and_deterministic_html(
     assert hub_check["allowable"] == min(30000.0, 1.5 * neck_allowable)
     assert "Hub allowable is the smaller flange/neck bound" in report
     assert "neck allowables" in report
+    assert "assumed pending licensed verification" in report
+    assert "metadata only" in report
     assert "hub_stress_multiplier" in report
     ResourceParser().feed(report)
     assert "OrcFxAPI" not in sys.modules
@@ -339,7 +341,21 @@ def test_input_is_preserved_and_stress_failure_propagates(case):
     assert any(not c["passes"] for c in result["checks"] if c["name"].startswith("seating."))
 
 
-def test_each_check_has_a_validated_clause(case):
+def test_matching_frontmatter_does_not_qualify_flange_clauses(case, monkeypatch, tmp_path):
+    from digitalmodel.structural.flange_analysis.calculations import WIKI_PATH, analyze
+
+    page = tmp_path / WIKI_PATH
+    page.parent.mkdir(parents=True)
+    page.write_text("---\ncode_id: asme-viii-1-app2\npublisher: ASME\nrevision: 2019\n---\n")
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    result = analyze(case)
+    assert result["screening_status"] == "pass"
+    for citation in result["citations"]:
+        assert "assumed pending licensed verification" in citation["note"]
+        assert "metadata only" in citation["note"]
+
+
+def test_each_check_has_a_resolved_clause_reference(case):
     from digitalmodel.structural.flange_analysis.calculations import analyze
 
     result = analyze(case)

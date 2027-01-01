@@ -10,6 +10,7 @@ docs/domains/orcaflex/examples/modular/A01/A01 Pliant wave riser/includes/:
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,60 @@ def test_row_equals_its_example_extraction(row):
         if key == "seabed":
             got = {name: got[name] for name in value}
         assert _same(got, value), key
+
+
+@pytest.mark.parametrize("name, old, new", [
+    ("08_buoys.yml", "CylinderLength: 1", "CylinderLength: Yes"),
+    ("08_buoys.yml", "Mass: 0.470203849", "Mass: .nan"),
+    ("07_lines.yml", "- 9.7", "- 1:00"),
+    ("07_lines.yml", "- 9.7", "- Yes"),
+    ("07_lines.yml", "- 9.7", "- .nan"),
+])
+def test_invalid_detailed_numbers_are_refused(tmp_path, name, old, new):
+    includes = shutil.copytree(SOURCE / "includes", tmp_path / "includes")
+    path = includes / name
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises((TypeError, ValueError)):
+        extract_row(tmp_path, '10" Pliant Detailed Up', lower_line_name='10" Pliant Detailed Dn')
+
+
+TETHER_CD = "  Cd:\n  - 1.2\n  - ~\n  - 0.008\n  Cl: 0\n  NormalDragLiftDiameter: ~"
+TETHER_CA = "  Ca:\n  - 1\n  - ~\n  - 0\n  Cm:\n  - ~\n  - ~\n  - ~\n  Cs: 0\n  Ce: 0\n  Cd:\n  - 1.2"
+TETHER_EI = "  EI:\n  - 0\n  - ~\n  EA: 367.00000000000006e3"
+
+
+def _tether_type(tmp_path, old, new):
+    includes = shutil.copytree(SOURCE / "includes", tmp_path / "includes")
+    path = includes / "05_line_types.yml"
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return extract_row(tmp_path, '10" Pliant Detailed Up',
+                       lower_line_name='10" Pliant Detailed Dn')["tether_line"]["line_type"]
+
+
+# A scalar or empty coefficient container was indexed as text: Cd: 1.2e0 read
+# as 1.0 and Cd: "0.95" as 0.0 (second reader, round 2).
+@pytest.mark.parametrize("old, new", [
+    (TETHER_CD, TETHER_CD.replace("  Cd:\n  - 1.2\n  - ~\n  - 0.008", "  Cd: 1.2e0")),
+    (TETHER_CD, TETHER_CD.replace("  Cd:\n  - 1.2\n  - ~\n  - 0.008", '  Cd: "0.95"')),
+    (TETHER_CD, TETHER_CD.replace("  Cd:\n  - 1.2\n  - ~\n  - 0.008", "  Cd: 1.2")),
+    (TETHER_CD, TETHER_CD.replace("  Cd:\n  - 1.2\n  - ~\n  - 0.008", "  Cd: []")),
+    (TETHER_CD, TETHER_CD.replace("  Cd:\n  - 1.2\n  - ~\n  - 0.008", "  Cd: {a: 1.2}")),
+    (TETHER_CA, TETHER_CA.replace("  Ca:\n  - 1\n  - ~\n  - 0", "  Ca: 1e0")),
+    (TETHER_EI, TETHER_EI.replace("  EI:\n  - 0\n  - ~", '  EI: "0"')),
+], ids=["cd-1.2e0", "cd-quoted", "cd-float", "cd-empty", "cd-mapping", "ca-1e0", "ei-quoted"])
+def test_scalar_tether_coefficients_are_refused(tmp_path, old, new):
+    with pytest.raises((TypeError, ValueError)):
+        _tether_type(tmp_path, old, new)
+
+
+def test_scientific_notation_inside_a_coefficient_sequence_is_read(tmp_path):
+    got = _tether_type(tmp_path, TETHER_CD, TETHER_CD.replace(
+        "  Cd:\n  - 1.2\n  - ~\n  - 0.008", "  Cd: [12e-1, ~, 0.008]"))
+    assert got["normal_drag_coefficient"] == 1.2
 
 
 def test_clamp_buoy_and_tether_line_are_read_from_the_example():

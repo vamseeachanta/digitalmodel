@@ -7,7 +7,8 @@ revision D, the capex_sensitivity key check (F3); revision E, the
 lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen;
 revision G, energy_tech_screen; revision H, the concrete bore over the
 anti-corrosion coating (F4); revision I, interconnection_queue_screen and the
-county name shared by two states (F10)."""
+county name shared by two states (F10). Revision J covers matching state
+and county names and the scope of the missing-county check."""
 
 import argparse
 import ast
@@ -120,6 +121,14 @@ CHANGES = [{
         "in two states of the ISO was screened as one place, so active requests of "
         "both states were taken off one headroom with no warning. The screen now "
         "warns and leaves headroom not established; every other result is unchanged."
+    ),
+}, {
+    "revision": "J", "date": "2026-12-29",
+    "change": (
+        "The county ambiguity check now includes a county with the same name as "
+        "its state. Two active requests of 10 and 20 MW in different states "
+        "previously left 70 MW against 100 MW. Headroom is now not established. "
+        "The method explains why a missing county still permits statewide totals."
     ),
 }]
 SOURCES = [
@@ -814,7 +823,7 @@ nav a {{ margin-right: 1em; }}
 <p><code>energy_tech_screen</code> annualises capital with the capital recovery factor CRF = i (1 + i)<sup>n</sup> / ((1 + i)<sup>n</sup> − 1), or 1 / n at i = 0. Energy is E = 8760 CF / 1000 MWh per kW a year, and LCOE = (CRF × capex + fixed O&amp;M) / E + variable O&amp;M + fuel, real and before tax. Each sensitivity row repeats the screen at a low, reference and high capacity factor or WACC, and the band spans every row [S]. Synthetic inputs (revision G): capacity factor 0.5, 1200 USD/kW, 27.6 USD/kW-yr, 3 USD/MWh variable, heat rate 7.5 MMBtu/MWh at 4 USD/MMBtu, WACC 0, 20 years, TRL 6, ranges 0.25 to 1.0 and 0 to 0.1 [H15].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_G, INVENTORY_G)}</tbody></table>
 <p class="caption">Table 5c. Public names of <code>energy_tech_screen</code>.</p>
-<p><code>interconnection_queue_screen</code> selects the caller's records in the same ISO whose state or county equals the place given, case ignored, and by default of the same resource type. Active MW sums the active records; the withdrawal share of exited records is withdrawn / (withdrawn + operational); a study duration is agreement date − queue date in days, and the median is taken over the records that have both. Remaining headroom is the caller's headroom less the active MW of all resource types in that ISO and place. Headroom is not established without a match, with an incomplete active capacity, with an active request of the same state that has no county, and, from revision I, with a county name found in more than one state [S]. These are the screen's own definitions, not those of a published queue statistic.</p>
+<p><code>interconnection_queue_screen</code> selects the caller's records in the same ISO whose state or county equals the place given, case ignored, and by default of the same resource type. Active MW sums the active records; the withdrawal share of exited records is withdrawn / (withdrawn + operational); a study duration is agreement date − queue date in days, and the median is taken over the records that have both. Remaining headroom is the caller's headroom less the active MW of all resource types in that ISO and place. Headroom is not established without a match, with incomplete active capacity or when the county name matches records in multiple states. For a county selection, an active request in the same ISO and state with no county also leaves headroom not established. Statewide totals include these requests [S]. These are the screen's own definitions, not those of a published queue statistic.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_I, INVENTORY_I)}</tbody></table>
 <p class="caption">Table 5d. Public names of <code>interconnection_queue_screen</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -872,7 +881,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
 <li><b>F9, fixed.</b> <code>levelised_escalating_price</code> summed P<sub>t</sub> (1 + r)<sup>−t</sup> and (1 + r)<sup>−t</sup> directly. A long or steeply escalating term overflowed: 2000 years at 50 % and 60 % returned NaN where the series gives 240 USD/MWh, and 2000 years at 50 % and 0 % returned inf. The direct result is kept wherever it is finite, so every earlier value is unchanged; otherwise the ratio is taken in log space, and a levelised price above the largest float raises ValueError [S, T].</li>
-<li><b>F10, fixed in revision I.</b> A county was selected by name alone, so a county name found in two states of the ISO, such as a Washington County in each, merged both into one sample and took the active requests of both off one headroom with no warning. The screen now warns, naming the states, and leaves headroom not established; samples within one state are unchanged [S, T].</li>
+<li><b>F10, revisions I and J.</b> A county was selected by name alone, so a county name found in two states of the ISO, such as a Washington County in each, merged both into one sample and took the active requests of both off one headroom with no warning. Revision I withholds headroom and names both states. Revision J extends that check to a county that shares its state’s name, such as Iowa County in Iowa and Wisconsin [S, T].</li>
 <li>NOT_EVALUATED for revision I: any queue record, status mapping or headroom (all caller inputs), the LBNL workbook itself (its reader is covered by a fixture test only) and comparison with any published completion or withdrawal rate.</li>
 <li>NOT_EVALUATED for revision G: any capital, operating or fuel cost, capacity factor or cost of capital (all caller inputs), degradation, tax and the cost effect of technology readiness, which the module echoes and does not score.</li>
 <li>NOT_EVALUATED for revision F: the basis-risk band (the module needs node and hub price series it does not read), and any market price or published emission rate.</li>

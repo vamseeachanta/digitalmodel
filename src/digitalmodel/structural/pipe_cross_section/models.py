@@ -53,7 +53,7 @@ def mm_to_inch(mm: float) -> float:
     return Q_(mm, 'mm').to('inch').magnitude
 
 
-@dataclass
+@dataclass(frozen=True)
 class PipeLayer:
     """
     Represents a single layer of a pipe cross-section.

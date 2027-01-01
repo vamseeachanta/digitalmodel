@@ -25,6 +25,7 @@ from digitalmodel.cathodic_protection.b401_structures_phases_schema import (
     project_basis,
     rule_citations,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -85,24 +86,47 @@ def _phase_family_row(
     }
 
 
-def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[str, Any]:
+def _output_checks(
+    raw: Mapping[str, Any],
+    family: Mapping[str, Any],
+    initial_available: bool = True,
+    final_available: bool = True,
+) -> dict[str, Any]:
+    """Compare phase peak demand with the family's deliverable output.
+
+    Input domain: each ``initial_current_A``/``final_current_A`` present is a
+    finite, non-negative real scalar (``validate.non_negative``); Booleans,
+    NaN, None, text, timedelta and complex values are refused.  A family with
+    no usable mass at the phase start (``initial_available`` false) delivers
+    0 A initially; a family whose phase consumption exceeds its usable mass
+    (``final_available`` false) delivers 0 A at the end of the phase.  The ratio is
+    demand/output when output is positive, 0 when both are zero, and None with
+    ``output_available`` false when demand meets zero output: the check FAILs
+    and no finite adequacy ratio exists.
+    """
     checks: dict[str, Any] = {}
+    availability = {"initial": initial_available, "final": final_available}
     for case in ("initial", "final"):
         demand_key = f"{case}_current_A"
-        output = float(family[f"total_output_{case}_A"])
+        output = float(family[f"total_output_{case}_A"]) if availability[case] else 0.0
         if demand_key not in raw:
             checks[f"{case}_output"] = {
                 "demand_A": None,
                 "output_A": output,
+                "output_available": output > 0.0,
                 "ratio": None,
                 "result": "NOT_EVALUATED",
             }
             continue
-        demand = number(raw[demand_key], demand_key)
-        ratio = demand / output if output else math.inf
+        demand = validate.non_negative(demand_key, raw[demand_key])
+        if output > 0.0:
+            ratio: float | None = demand / output
+        else:
+            ratio = None if demand else 0.0
         checks[f"{case}_output"] = {
             "demand_A": demand,
             "output_A": output,
+            "output_available": output > 0.0,
             "ratio": ratio,
             "result": "PASS" if within_limit(demand, output) else "FAIL",
         }
@@ -162,7 +186,10 @@ def _one_phase(
         state["life_years"] = life
         row = _phase_family_row(item, family, state)
         row["basis"] = basis(item.get("basis"), f"phase {name}.{family_name}.basis")
-        row["output_checks"] = _output_checks(item, family)
+        has_mass = row["usable_mass_start_kg"] > 0
+        row["output_checks"] = _output_checks(
+            item, family, has_mass, has_mass and row["mass_shortfall_kg"] == 0
+        )
         family_rows[family_name] = row
     return {
         "name": name,
@@ -188,6 +215,28 @@ def _find_failure(
     )
 
 
+def _check_echo(key: str, item: Mapping[str, Any], check: Mapping[str, Any]) -> None:
+    """Require an echoed failure value to equal the calculated one.
+
+    Input domain: a finite, non-negative real scalar (``validate.non_negative``),
+    or, for ``ratio`` only, an explicit null when the calculated ratio is
+    unavailable because the family delivers no output.
+    """
+    calculated = check[key]
+    if calculated is None:
+        if key not in item or item[key] is not None:
+            raise ValueError(
+                f"accepted output shortfall {key} must be null: the family "
+                "delivers no output, so no demand/output ratio exists"
+            )
+        return
+    echoed = validate.non_negative(f"accepted output shortfall {key}", item.get(key))
+    if not math.isclose(echoed, float(calculated), rel_tol=1e-9, abs_tol=1e-9):
+        raise ValueError(
+            f"accepted output shortfall {key} does not match calculated failure"
+        )
+
+
 def _accepted_shortfalls(
     raw: Any, phases: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -200,11 +249,7 @@ def _accepted_shortfalls(
         project_basis(item.get("basis"), "accepted_output_shortfall.basis")
         check = _find_failure(phases, item)
         for key in ("demand_A", "output_A", "ratio"):
-            echoed = number(item.get(key), f"accepted output shortfall {key}")
-            if not math.isclose(echoed, float(check[key]), rel_tol=1e-9, abs_tol=1e-9):
-                raise ValueError(
-                    f"accepted output shortfall {key} does not match calculated failure"
-                )
+            _check_echo(key, item, check)
         records.append(
             {
                 **item,
@@ -234,11 +279,35 @@ def _set_assessment_status(
     )
     retrofit_failed = bool(retrofit and retrofit["recommended_additional_count"] > 0)
     if "FAIL" in output_results:
-        status.update(
-            result="FAIL",
-            governing_case="phase_output",
-            reason="one or more phase output checks fail",
-        )
+        failures = [
+            (check["ratio"], name, phase["name"])
+            for phase in phases
+            for name, family in phase["families"].items()
+            for check in family["output_checks"].values()
+            if check["result"] == "FAIL"
+        ]
+        spent = [row for row in failures if row[0] is None]
+        if spent:
+            _, name, phase_name = spent[0]
+            status.update(
+                governing_family=name,
+                governing_ratio=None,
+                result="FAIL",
+                governing_case="phase_output:output_unavailable",
+                reason=(
+                    f"family {name!r} has no usable anode mass for a check in "
+                    f"phase {phase_name!r}: output is 0 A against a positive demand"
+                ),
+            )
+        else:
+            ratio, name, _ = max(failures)
+            status.update(
+                governing_family=name,
+                governing_ratio=ratio,
+                result="FAIL",
+                governing_case="phase_output",
+                reason="one or more phase output checks fail",
+            )
     elif mass_failed:
         status.update(
             result="FAIL",

@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
-    "change": "Refresh frame and stress sources after the support, bend and end-action corrections. The synthetic drag and cantilever results are unchanged.",
+    "change": "Show tip displacement to two decimals and correct the conversion and input limits.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Refresh frame and stress sources after the support, bend and end-action corrections. The synthetic drag and cantilever results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "E"
   }
 ]

@@ -47,8 +47,7 @@ def assert_drag_oracle(rows):
     for row, speed in zip(rows, (40.0, 60.0)):
         force_si = density_si * (speed * mile_m / hour_s)**2 * 1.1 * area_m2 * 1.25 / 2
         assert row["speed_mph"] == speed
-        # Rounded production N/lbf conversion; not a physical accuracy tolerance.
-        assert row["force_n"] == pytest.approx(force_si, rel=5e-7, abs=0)
+        assert row["force_n"] == pytest.approx(force_si, rel=1e-12, abs=0)
         assert row["force_lbs"] == pytest.approx(force_si / lbf_n, rel=1e-12, abs=0)
         assert row["speed_fps"] == pytest.approx(speed * mile_m / hour_s / ft_m, rel=1e-12, abs=0)
         assert row["chute_area_ft2"] == pytest.approx(area_m2 / ft_m**2, rel=1e-12, abs=0)
@@ -202,7 +201,7 @@ def assert_manifest(directory):
     assert manifest["sources"], REBUILD
     for name, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, f"{name}; {REBUILD}"
-    assert manifest["reviewed_source_revision"] == "96fb0c8d98c3192a1376da18bea1a23c7cc18f9b"
+    assert manifest["reviewed_source_revision"] == "4ee637112ffa856e418b14085de19a95ab8ba9dd"
 
 
 def test_manifest_binds_delivered_bytes(tmp_path):
@@ -304,11 +303,25 @@ def test_report_links_and_required_sections():
     for row in data["drag"]:
         for key in ("speed_mph", "speed_fps", "chute_area_ft2", "force_n", "force_lbs"):
             assert f">{row[key]:.1f}<" in page
-    for value in data["cantilever"].values():
-        assert f">{value:.1f}<" in page
+    for key, value in data["cantilever"].items():
+        places = 2 if key == "tip_uy_in" else 1
+        assert f">{value:.{places}f}<" in page
 
 
 def test_scratch_must_be_external(tmp_path):
     with pytest.raises(ValueError, match="outside"):
         builder().calculate(ROOT / "not-created")
     assert not (ROOT / "not-created").exists()
+
+
+@pytest.mark.parametrize("fact", [
+    "Tip vertical displacement</td><td>-1.15</td>",
+    "output uses 4.4482216152605 N/lbf",
+    "positive diameter, Cx and density",
+    "finite positive A, I and OD",
+])
+def test_printed_frame_and_drag(fact):
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert fact in page
+    assert "rounded production" not in page
+    assert "rounded force conversion" not in page

@@ -9,6 +9,8 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 
 @dataclass
 class FrameResult:
@@ -43,9 +45,9 @@ class FrameElement2D:
         self.L = math.sqrt(dx**2 + dy**2)
         if self.L < 1e-12:
             raise ValueError(f"Element {elem_id}: zero length")
-        self.E = E
-        self.A = A
-        self.I = I
+        self.E = validate.positive("E", E)
+        self.A = validate.positive("A", A)
+        self.I = validate.positive("I", I)
         self.c = dx / self.L
         self.s = dy / self.L
 

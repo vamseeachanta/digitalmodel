@@ -35,12 +35,16 @@ def load_registry(path: str | Path = REGISTRY_PATH) -> list[dict]:
     if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
         raise ValueError("expected a non-empty list of models")
     ids = [e.get("id") for e in entries]
+    if any(not isinstance(i, str) or not i.strip() for i in ids):
+        raise ValueError("missing or invalid registry id")
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate registry id")
     for entry in entries:
         missing = [k for k in REQUIRED if k not in entry]
         if missing:
             raise ValueError(f"{entry.get('id')}: missing {missing}")
+        if not isinstance(entry["source"], dict):
+            raise ValueError(f"{entry['id']}: expected a source mapping")
         for key in ("url", "commit", "licence"):
             if not entry["source"].get(key):
                 raise ValueError(f"{entry['id']}: source.{key} is empty")
@@ -73,20 +77,27 @@ def _corners(value) -> list[float] | None:
 
 def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
     """Return mismatches between the entry and its sacinp (empty when all agree)."""
-    problems = [f"file {k} missing" for k in entry["files"] if not entry_file(entry, k, data_dir).is_file()]
-    if "sacinp" not in entry["files"]:
+    files = entry.get("files")
+    if not isinstance(files, dict):
+        return ["expected a files mapping"]
+    for key, path in files.items():
+        if not isinstance(path, (str, Path)):
+            return [f"invalid files.{key} path"]
+    problems = [f"file {k} missing" for k in files if not entry_file(entry, k, data_dir).is_file()]
+    if "sacinp" not in files:
         return problems + ["missing sacinp path"]
     sacinp = entry_file(entry, "sacinp", data_dir)
     if not sacinp.is_file():
         return problems
     model = parse_sacinp(sacinp)
 
-    if "orcaflex_yml" not in entry["files"]:
+    if "orcaflex_yml" not in files:
         problems.append("missing orcaflex_yml path")
     else:
         path = entry_file(entry, "orcaflex_yml", data_dir)
         if path.is_file():
-            recorded = entry["checks"].get("matched_case")
+            checks = entry.get("checks")
+            recorded = checks.get("matched_case") if isinstance(checks, dict) else None
             actual = tally(check_model(model, load_orcaflex_yml(path)))
             if recorded != actual or any(
                 isinstance(v, bool) or not isinstance(v, numbers.Integral) for v in recorded.values()
@@ -105,7 +116,7 @@ def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
                             ("plate_mass_t", sw["plate_mass_t"], TOL_MASS_T),
                             ("applied_vertical_load_kn", downward, TOL_LOAD_KN)):
         given = _real(entry.get(key))
-        if given is None or not _within(given, value, tol):
+        if given is None or given < 0 or not _within(given, value, tol):
             problems.append(f"{key}: registry {entry.get(key)!r}, sacinp {value:.4f}")
     lo, hi = model.bounding_box()
     given_box = _corners(entry.get("bounding_box_m"))

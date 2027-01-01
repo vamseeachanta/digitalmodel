@@ -18,18 +18,19 @@ CHANGES = [{
     "change": (
         "Initial module report: code review, hand-calculated section-property "
         "worked example and sweeps. Impossible geometry (a wall thicker than "
-        "the radius, negative coating thickness, non-finite or non-positive "
+        "the radius, negative coating thickness, invalid layer "
         "densities) now raises ValueError; it had produced a negative bore and "
         "a positive, meaningless mass. Steel-only section properties promised "
         "by the calculator docstring are added."
     ),
-}, {
-    "revision": "B", "date": "2026-12-27",
-    "change": "Include bore contents in mass and buoyancy. The empty-bore example is unchanged.",
-}]
+},
+   {"revision": "B", "date": "2026-12-27", "change":
+    "Correct the density limits and displacement units. Freeze the layer geometry and plot solid steel without a bore."},
+   {"revision": "C", "date": "2027-01-01", "change":
+    "Include bore contents in mass and buoyancy. The empty-bore example is unchanged."}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
-        "__init__.py", "calculator.py", "models.py",
+        "__init__.py", "calculator.py", "models.py", "visualization.py",
         "docs/worked-layered-pipe-buoyancy.md",
     )
 ] + [
@@ -59,7 +60,7 @@ INVENTORY = {
     "mm_to_inch": ("Length [mm].", "Length [in]."),
     "PipeCrossSection": (
         "As PipeCrossSectionConfig; validated on construction.",
-        "Layers; bore and outer diameter [mm]; dry mass, displaced volume, buoyancy and submerged mass [kg/m] and force [kN/m]; steel section properties [m², m⁴, m³, m].",
+        "Layers; bore and outer diameter [mm]; displaced volume [m³/m], dry mass, buoyancy and submerged mass [kg/m] and force [kN/m]; steel section properties [m², m⁴, m³, m].",
     ),
     "PipeCrossSectionVisualizer": (
         "A PipeCrossSection.",
@@ -259,7 +260,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A wall thicker than the radius gave a negative bore; the annulus area squares the radii, so the steel mass came out positive for a section that cannot exist (OD 100 mm, wall 60 mm gave a bore of −20 mm and 59.19 kg/m). A negative coating thickness was silently omitted, and <code>from_dict</code> without an OD or wall built a zero pipe. Impossible geometry and non-finite or non-positive densities now raise ValueError; a wall of exactly D / 2 is accepted as a solid bar [S, T].</li>
+<li><b>F1, fixed.</b> A wall thicker than the radius gave a negative bore; the annulus area squares the radii, so the steel mass came out positive for a section that cannot exist (OD 100 mm, wall 60 mm gave a bore of −20 mm and 59.19 kg/m). A negative coating thickness was silently omitted, and <code>from_dict</code> without an OD or wall built a zero pipe. The calculator requires finite densities. Steel and present coatings require positive density. Fluid densities may be zero but cannot be negative. Coating densities for absent layers need only be finite. A wall of exactly D / 2 is accepted as a solid bar [S, T].</li>
 <li><b>F2, fixed.</b> The calculator docstring listed section properties (area, moment of inertia) that no function returned. Steel-only A, I, J, Z, Zp and r<sub>g</sub> are added with <code>get_section_properties()</code> [S, T].</li>
 <li><b>F3, open.</b> The kN/m outputs use g = 9.81 m/s², 0.034 % above standard gravity 9.80665 m/s² [G]. The kg/m mass-equivalent outputs are unaffected. A change would move every kN/m value and existing pinned tests, so it is left for a decision.</li>
 <li><b>F4, fixed.</b> The mass per unit length now includes bore area times <code>internal_fluid_density</code>. The contents label alone selects no density. With 500 mm steel OD, 10.000 mm wall and 1025 kg/m³ inside and outside, the synthetic submerged mass is 105.063 kg/m [T].</li>

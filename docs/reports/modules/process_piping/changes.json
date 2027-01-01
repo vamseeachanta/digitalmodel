@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run between anchors 30 m apart, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
+    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run of developed length 30 m, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "R"
   },
@@ -138,5 +138,20 @@
     "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
     "date": "2026-12-27",
     "revision": "AB"
+  },
+  {
+    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast suction line and both fire-water paths now report K, its basis, velocity checks and warnings. Each velocity check returns 'not established' because neither duty supplies a limit. No earlier reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AC"
+  },
+  {
+    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length or leave too little pipe to reach the specified anchor separation. B31.3-2024 clause references and applicability are assumed. No floater_screen.py reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AD"
+  },
+  {
+    "change": "H18 gives 3 E D δ in N rather than N/m, groups the required-leg quotient as √[4.725864 × 10⁹ / (205 × 10⁶)] and labels the growth row with its temperature rise ΔT = 130 °C. No reported value changes.",
+    "date": "2026-12-31",
+    "revision": "AE"
   }
 ]

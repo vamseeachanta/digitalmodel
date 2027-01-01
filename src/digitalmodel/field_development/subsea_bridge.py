@@ -95,6 +95,40 @@ class AnalogueMatch:
     capacity_delta_bopd: int
 
 
+def _whole(name: str, value: object) -> int:
+    """Return ``value`` as an int when it is a whole number; refuse it otherwise.
+
+    A bool is not a number here, and a non-integral float is refused instead of
+    truncated (``int(85000.7)`` would silently give 85000). A string of digits,
+    as a JSON file may hold, is read with ``int``.
+    """
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if math.isfinite(value) and value.is_integer():
+            return int(value)
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            raise ValueError(f"{name} must be a whole number, got {value!r}") from None
+    raise ValueError(f"{name} must be a whole number, got {value!r}")
+
+
+def _field_from_entry(entry: dict) -> GoMField:
+    return GoMField(
+        name=str(entry["name"]),
+        operator=str(entry["operator"]),
+        water_depth_m=float(entry["water_depth_m"]),
+        host=str(entry["host"]),
+        year=_whole("year", entry["year"]),
+        capacity_bopd=_whole("capacity_bopd", entry["capacity_bopd"]),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Catalog
 # ---------------------------------------------------------------------------
@@ -124,8 +158,12 @@ class SubseaFieldCatalog:
         for field in fields:
             if not math.isfinite(field.water_depth_m):
                 raise ValueError("water_depth_m must be finite")
-            if not math.isfinite(field.capacity_bopd):
-                raise ValueError("capacity_bopd must be finite")
+            if field.water_depth_m <= 0:
+                raise ValueError(f"water_depth_m must be > 0, got {field.water_depth_m}")
+            # A count of barrels per day and a calendar year: whole numbers, never a bool.
+            if _whole("capacity_bopd", field.capacity_bopd) < 0:
+                raise ValueError(f"capacity_bopd must be >= 0, got {field.capacity_bopd}")
+            _whole("year", field.year)
         self._fields: list[GoMField] = list(fields)
 
     # ------------------------------------------------------------------
@@ -173,16 +211,7 @@ class SubseaFieldCatalog:
         fields = []
         for i, entry in enumerate(gom_list):
             try:
-                fields.append(
-                    GoMField(
-                        name=str(entry["name"]),
-                        operator=str(entry["operator"]),
-                        water_depth_m=float(entry["water_depth_m"]),
-                        host=str(entry["host"]),
-                        year=int(entry["year"]),
-                        capacity_bopd=int(entry["capacity_bopd"]),
-                    )
-                )
+                fields.append(_field_from_entry(entry))
             except KeyError as exc:
                 raise KeyError(
                     f"Field entry #{i} is missing required key {exc}. "
@@ -205,17 +234,7 @@ class SubseaFieldCatalog:
         gom_list = data.get("gom_fields", [])
         if not gom_list:
             raise KeyError("Dict does not contain a 'gom_fields' array.")
-        fields = [
-            GoMField(
-                name=str(e["name"]),
-                operator=str(e["operator"]),
-                water_depth_m=float(e["water_depth_m"]),
-                host=str(e["host"]),
-                year=int(e["year"]),
-                capacity_bopd=int(e["capacity_bopd"]),
-            )
-            for e in gom_list
-        ]
+        fields = [_field_from_entry(e) for e in gom_list]
         return cls(fields)
 
     # ------------------------------------------------------------------
@@ -449,7 +468,8 @@ class SubseaFieldCatalog:
             field=best_field,
             score=round(max(0.0, best_score), 4),
             depth_delta_m=round(abs(best_field.water_depth_m - water_depth), 1),
-            capacity_delta_bopd=abs(best_field.capacity_bopd - int(production_capacity)),
+            # Rounded to the nearest barrel; int() truncated the target (99999.6 -> 99999).
+            capacity_delta_bopd=round(abs(best_field.capacity_bopd - production_capacity)),
         )
 
     # ------------------------------------------------------------------

@@ -37,7 +37,7 @@ def assert_oracle(data):
         assert rows[dof]["observed"] == pytest.approx(value, rel=1e-12)
     lags = {r["dof"]: r["expected_lag_deg"] for r in data["phase_results"]}
     assert lags == {"surge": 90.0, "sway": 90.0, "heave": 0.0, "roll": 90.0, "pitch": 270.0}
-    # the 10 s row (wavelength 156.077 m < 10 x 50 m) is screened out
+    # the 10 s row (wavelength 156.078 m < 10 x 50 m) is screened out
     for check in ("amplitudes", "phases"):
         assert data[check] == {"verdict": "not_implausible", "compared": 5,
                                "implausible": 0, "long_wave_periods": 1}
@@ -80,3 +80,11 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_report_rounds_deep_water_wavelengths():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for period in (40, 10):
+        # Standard acceleration of gravity [G] in the report, in m/s².
+        wavelength = 9.80665 * period**2 / (2 * math.pi)
+        assert f"{wavelength:.3f} m" in text

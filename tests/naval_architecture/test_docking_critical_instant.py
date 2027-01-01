@@ -182,6 +182,7 @@ def test_section_lift_off_and_reaction():
     assert on.virtual.gm_initial_m == pytest.approx(1.5 + 900 / 36 - 8.0)
     off = section_on_blocks(water_over_keel_m=4.5, **sec)
     assert off.afloat and off.upthrust_t == 0.0 and off.virtual is None
+    assert off.water_over_keel_m == pytest.approx(t_lift)
     assert off.gm_afloat_m == pytest.approx(2.0 + 900 / 48 - 8.0)
     # The reaction falls to zero continuously at lift-off.
     near = section_on_blocks(water_over_keel_m=4.0 - 1e-9, **sec)
