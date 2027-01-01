@@ -134,3 +134,12 @@ The manifest binds basis, criteria and [revisions.json](../../../examples/hydrod
 by SHA-256 and lists byte counts and digests for every retained output. Verify
 those digests before use. The retained-output tests compare stored solver-version
 metadata with stored records; they do not require an installed solver or run a new solve.
+
+## Continual improvement
+
+Keep the original solver inputs distinct from later validation inputs. Revision 4
+preserves each original digest in `solver_input_sha256` and records the validation
+digest in `input_sha256`. In the basis and manifest, the `parametric_form.py`
+source URL identifies the historical file. Its listed SHA-256 covers the corrected
+file in this checkout. Use the checkout to verify that digest. Future revisions
+should record a separate source revision for each set of inputs.
