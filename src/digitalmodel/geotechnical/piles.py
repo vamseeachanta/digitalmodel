@@ -103,9 +103,10 @@ def _finite(name: str, value: float, *, positive: bool = True) -> float:
         finite = False
     if not finite:
         raise ValueError(f"{name} must be a finite number, got {value!r}")
+    value = float(value)
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
-    return float(value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -310,16 +311,13 @@ def end_bearing_clay(
     Returns:
         EndBearingResult with unit bearing pressure.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(nc)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"nc must be finite and > 0, got {nc!r}")
-    v = float(undrained_shear_strength_kpa)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
-    return EndBearingResult(
-        unit_bearing_kpa=nc * undrained_shear_strength_kpa,
-    )
+    # Multiply checked floats so fixed-width NumPy integers cannot wrap (#5987).
+    factor = _finite("nc", nc)
+    su = _finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa, positive=False)
+    bearing = factor * su
+    if not math.isfinite(bearing):
+        raise ValueError("unit_bearing_kpa overflowed for the supplied nc and undrained_shear_strength_kpa")
+    return EndBearingResult(unit_bearing_kpa=bearing)
 
 
 def end_bearing_sand(
