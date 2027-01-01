@@ -670,7 +670,8 @@ def assess_pitting_level2_equivalent_lta(
     Inputs are a characterized field with matching nominal wall and finite
     real scalars. OD and both walls are positive inches, FCA is nonnegative
     and both ratio limits lie in (0, 1]. For a populated LTA the cutoff is
-    in (0, nominal wall], and length equals positive integer rows times
+    in (0, nominal wall], rows and columns are positive integers whose
+    product is at least the pitted cell count, and length equals rows times
     positive pitch. The engine requires OD greater than twice either wall.
 
     The mean-wall representation is not established when the deepest net
@@ -732,6 +733,15 @@ def assess_pitting_level2_equivalent_lta(
     if not isinstance(c.pitted_region_row_count, Integral):
         raise ValueError("pitted_region_row_count must be a positive integer")
     n_rows = int(c.pitted_region_row_count)
+    try:
+        _v.positive("pitted_region_col_count", c.pitted_region_col_count)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not isinstance(c.pitted_region_col_count, Integral):
+        raise ValueError("pitted_region_col_count must be a positive integer")
+    # The bounding rectangle must hold every recorded pitted cell.
+    if n_rows * int(c.pitted_region_col_count) < c.pitted_cell_count:
+        raise ValueError("pitted region rows times columns cannot hold pitted_cell_count cells")
     pitch = _v.positive("row_spacing_in", c.row_spacing_in)
     length = _v.positive("pitted_region_length_in", c.pitted_region_length_in)
     if not math.isclose(length, n_rows * pitch, rel_tol=1e-9):

@@ -48,6 +48,7 @@ from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from .ffs_router import below_threshold, below_wall_cutoff
 from .grid_parser import GridParser
 from .level2_engine import Level2Engine, _FLAW_THRESHOLD_RATIO
+from .pitting import _row_spacing
 from .screening_report import numeric_grid
 
 # RSF below which the component is in repair/replace territory — more field
@@ -141,8 +142,10 @@ class MeasurementSufficiency:
                 coordinator's FCA, also applied by the pitting equivalent
                 LTA). Ratio-only results contain just rsf, rsf_a and an
                 optional verdict.
-                GML and LML engine records require a complete grid for
-                clearance. LML engine records require a minimum, the same
+                Any GML or LML record with keys beyond the ratio-only set
+                requires a complete grid for clearance, with or without
+                t_mm_in. LML and PITTING engine records require positive
+                t_min_in equal to the Level 1 t_min_in. LML engine records require a minimum, the same
                 nonnegative fca_in as Level 1, a finite positive
                 flaw_length_in and t_rd_in, the finite positive
                 mean wall outside the flaw before FCA (None only when no
@@ -155,7 +158,14 @@ class MeasurementSufficiency:
                 mapping with finite pit_threshold_in in (0, nominal_wt_in]
                 and positive finite effective_thickness_in. The pit mean
                 must match the minimum before FCA and the equivalent wall
-                after FCA. Missing evidence prevents clearance.
+                after FCA. The record also needs a whole positive
+                axial_rows, positive axial_extent_in and row_spacing_in, and
+                row_spacing_source. axial_rows must equal the current pitted
+                row span (first through last row) and axial_extent_in that
+                span times the pitch. An explicit pitch is kept; an index pitch
+                must be re-derived from this grid's physical row labels; any
+                other source withholds clearance. Missing evidence prevents
+                clearance.
                 Nonfinite rsf means strength was not evaluated and escalates
                 without requiring a margin.
 
@@ -184,7 +194,12 @@ class MeasurementSufficiency:
             margin_in = level1_result.get("margin_in")
             level2_min = None
             flaw_length = remote_wall = allowance = None
-            cutoff = effective = None
+            cutoff = effective = extent = axial_rows = pitch_in = source = None
+            level2_required = None
+            if atype in {"LML", "PITTING"} and "t_min_in" in level2_result:
+                level2_required = validate.positive(
+                    "level2_result['t_min_in']", level2_result["t_min_in"]
+                )
             if atype == "LML":
                 if "flaw_length_in" in level2_result:
                     flaw_length = validate.positive(
@@ -210,6 +225,23 @@ class MeasurementSufficiency:
                         effective = validate.positive(
                             "equivalent_lta['effective_thickness_in']", lta["effective_thickness_in"]
                         )
+                    if "axial_extent_in" in lta:
+                        extent = validate.positive(
+                            "equivalent_lta['axial_extent_in']", lta["axial_extent_in"]
+                        )
+                    if "row_spacing_in" in lta:
+                        pitch_in = validate.positive(
+                            "equivalent_lta['row_spacing_in']", lta["row_spacing_in"]
+                        )
+                    if "axial_rows" in lta:
+                        rows_value = validate.positive(
+                            "equivalent_lta['axial_rows']", lta["axial_rows"]
+                        )
+                        if not rows_value.is_integer():
+                            raise ValueError("equivalent_lta['axial_rows'] must be a whole number")
+                        axial_rows = int(rows_value)
+                    if isinstance(lta.get("row_spacing_source"), str):
+                        source = lta["row_spacing_source"]
             if math.isfinite(rsf):
                 validate.in_range("level2_result['rsf']", rsf, 0.0, 1.0)
                 if "t_mm_in" in level2_result:
@@ -390,9 +422,18 @@ class MeasurementSufficiency:
                     raise ValueError(
                         "level2_result t_mm_in disagrees with the grid minimum and FCA"
                     )
-                if atype in {"GML", "LML"} and metrics["n_readings"] < arr.size:
-                    return unevaluated_strength()
             ratio_only = level2_result.keys() <= {"rsf", "rsf_a", "verdict"}
+            # An engine record, with or without its minimum, needs every cell.
+            if atype in {"GML", "LML"} and not ratio_only and metrics["n_readings"] < arr.size:
+                reasons.append("The grid has unmeasured cells.")
+                return unevaluated_strength()
+            if atype in {"LML", "PITTING"} and not ratio_only:
+                # The required wall is one t_c basis of the engine's RSF.
+                if level2_required is None or not math.isclose(
+                    level2_required, required, rel_tol=LIMIT_REL_TOL
+                ):
+                    reasons.append("The Level 2 required wall disagrees with Level 1.")
+                    return unevaluated_strength()
             if atype == "LML" and not ratio_only:
                 if None in (level2_min, flaw_length, allowance) or "t_rd_in" not in level2_result:
                     reasons.append("Level 2 needs minimum and remote walls, FCA and axial length.")
@@ -427,7 +468,7 @@ class MeasurementSufficiency:
                         reasons.append("The Level 2 axial flaw length disagrees with the grid.")
                         return unevaluated_strength()
             elif atype == "PITTING" and not ratio_only:
-                if None in (level2_min, cutoff, effective):
+                if None in (level2_min, cutoff, effective, extent, axial_rows, pitch_in, source):
                     reasons.append("Level 2 lacks the pit cutoff or equivalent wall evidence.")
                     return unevaluated_strength()
                 # Classify gross readings. Only a uniform population can be
@@ -439,6 +480,25 @@ class MeasurementSufficiency:
                     return unevaluated_strength()
                 if not math.isclose(effective, max(mean_wall, measured) - fca, rel_tol=LIMIT_REL_TOL):
                     reasons.append("The equivalent wall disagrees with the net pit wall.")
+                    return unevaluated_strength()
+                # The equivalent length spans the first through last pitted
+                # rows of this grid at a pitch the grid itself supports.
+                rows = np.flatnonzero(below_threshold(arr, cutoff).any(axis=1))
+                span = int(rows[-1] - rows[0] + 1)
+                if source == "explicit":
+                    current_pitch = pitch_in  # Supplied to the assessment, not read from labels.
+                elif source == "index" and isinstance(grid_df, pd.DataFrame):
+                    current_pitch, current_source = _row_spacing(
+                        grid_df.index, None, GridParser.axial_coordinate_origin(grid_df)
+                    )
+                    if current_source != "index":
+                        current_pitch = None
+                else:
+                    current_pitch = None
+                if (current_pitch is None or axial_rows != span
+                        or not math.isclose(pitch_in, current_pitch, rel_tol=LIMIT_REL_TOL)
+                        or not math.isclose(extent, span * current_pitch, rel_tol=LIMIT_REL_TOL)):
+                    reasons.append("The equivalent LTA extent or pitch disagrees with this grid.")
                     return unevaluated_strength()
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(

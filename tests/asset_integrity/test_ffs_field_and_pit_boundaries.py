@@ -8,12 +8,13 @@ import pandas as pd
 import pytest
 
 from digitalmodel.asset_integrity.assessment import Level2Engine, MeasurementSufficiency, pitting
+from digitalmodel.asset_integrity.assessment.screening_report import numeric_grid
 
 GEOMETRY = dict(nominal_od_in=12.0, nominal_wt_in=0.5, t_min_in=0.3)
 
 
 def field(grid, route="GML", *, rsf=1.0, rsfa=0.9, level2=None, required=0.3):
-    wall = float(grid.to_numpy(dtype=float).min())
+    wall = float(np.nanmin(numeric_grid(grid)))
     return MeasurementSufficiency().evaluate(
         grid, nominal_wt_in=0.5, assessment_type=route,
         level1_result=dict(verdict="ACCEPT", t_min_in=required, t_mm_in=wall,
@@ -808,3 +809,94 @@ def test_supplied_lml_dimensions_are_checked_before_requests_for_more_readings(k
             level1_result=dict(verdict="ACCEPT", t_min_in=0.3, margin_in=0.1),
             level2_result={**record, key: bad},
         )
+
+
+@pytest.mark.parametrize("rows,cols", [(1, 1), (np.int32(1), 1), (2, 0), (2, 1.0), (2, True),
+                                      (2, np.timedelta64(1, "ns")), (2, np.nan), (2, None)])
+def test_pit_region_rectangle_must_hold_every_pitted_cell(rows, cols):
+    char = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5], [0.2, 0.5]]), 0.5, row_spacing_in=1.0,
+    )
+    # Genuine: two rows x one column at 1.000 in pitch, Rt = 0.200 / 0.300,
+    # M = 1.388166 and RSF = 0.877337 fails. One row would give 0.952848.
+    genuine = pitting.assess_pitting_level2_equivalent_lta(char, **GEOMETRY)
+    assert genuine["verdict"] == "FAIL_LEVEL_2"
+    assert genuine["rsf"] == pytest.approx(0.877337, abs=1e-6)
+    stale = replace(char, pitted_region_row_count=rows,
+                    pitted_region_length_in=float(rows), pitted_region_col_count=cols)
+    with pytest.raises(ValueError, match="pitted_region|pitted_cell_count"):
+        pitting.assess_pitting_level2_equivalent_lta(stale, **GEOMETRY)
+
+
+def lml_grid():
+    grid = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8))
+    grid.iloc[2:5, 2:5] = 0.4
+    return grid
+
+
+def test_lml_record_from_another_required_wall_cannot_clear():
+    grid = lml_grid()
+    stale = Level2Engine("LML", 12.0, 0.5, 0.35).evaluate(grid)
+    fresh = Level2Engine("LML", 12.0, 0.5, 0.1).evaluate(grid)
+    # Rt = 0.80 on 3.000 in: t_c = 0.350 gives 0.908519, 0.100 gives 0.865192.
+    assert [r["rsf"] for r in (stale, fresh)] == pytest.approx([0.908519, 0.865192], abs=1e-6)
+    assert stale["t_min_in"] == 0.35
+    assert field(grid, "LML", level2=stale, required=0.1).status == "ESCALATE"
+    assert field(grid, "LML", level2=stale, required=0.35).status == "SUFFICIENT"
+    record = {k: v for k, v in stale.items() if k != "t_min_in"}
+    assert field(grid, "LML", level2=record, required=0.35).status == "ESCALATE"
+    with pytest.raises(ValueError, match="t_min_in"):
+        field(grid, "LML", level2={**stale, "t_min_in": np.nan}, required=0.35)
+
+
+@pytest.mark.parametrize("gap", [np.nan, pd.NA, None])
+@pytest.mark.parametrize("drop", [(), ("t_mm_in",)])
+def test_gml_record_without_its_minimum_still_needs_a_complete_grid(gap, drop):
+    old = pd.DataFrame(np.full((5, 5), 0.46))
+    grid = old.copy()
+    grid[0] = gap
+    record = {k: v for k, v in Level2Engine("GML", **GEOMETRY).evaluate(old).items()
+              if k not in drop}
+    assert field(grid, "GML", level2=record).status == "ESCALATE"
+    assert field(old, "GML", level2=record).status == "SUFFICIENT"
+
+
+def pit_grids():
+    old = pd.DataFrame(np.full((7, 7), 0.5), index=np.arange(1, 8) * 2.0)
+    old.iloc[2, 3] = 0.4
+    current = old.reset_index(drop=True)
+    current.iloc[2:5, 3] = 0.4
+    return old, current
+
+
+def test_pit_record_from_index_pitch_needs_the_same_coordinates_and_span():
+    old, current = pit_grids()
+    stale = pitting.assess_pitting(old, **GEOMETRY)["level2"]
+    assert stale["equivalent_lta"]["row_spacing_source"] == "index"
+    assert stale["equivalent_lta"]["axial_extent_in"] == 2.0
+    assert field(old, "PITTING", level2=stale).status == "SUFFICIENT"
+    # Lost labels, same pit readings.
+    assert field(old.reset_index(drop=True), "PITTING", level2=stale).status == "ESCALATE"
+    # Same labels, three pitted rows (6.000 in) against a 2.000 in record.
+    moved = old.copy()
+    moved.iloc[2:5, 3] = 0.4
+    assert field(moved, "PITTING", level2=stale).status == "ESCALATE"
+    assert field(current, "PITTING", level2=stale).status == "ESCALATE"
+    # A different physical pitch on the same one-row field.
+    scaled = old.set_axis(np.arange(1, 8) * 3.0)
+    assert field(scaled, "PITTING", level2=stale).status == "ESCALATE"
+
+
+def test_explicit_pit_pitch_remains_evidence_on_generated_labels():
+    _, current = pit_grids()
+    record = pitting.assess_pitting(current, row_spacing_in=2.0, **GEOMETRY)["level2"]
+    assert record["equivalent_lta"]["axial_extent_in"] == pytest.approx(6.0)
+    assert field(current, "PITTING", level2=record).status == "SUFFICIENT"
+    for key, bad in (("axial_rows", 2), ("axial_extent_in", 4.0), ("row_spacing_source", None)):
+        lta = {**record["equivalent_lta"], key: bad}
+        assert field(current, "PITTING", level2={**record, "equivalent_lta": lta}).status == "ESCALATE"
+    for key, bad in (("axial_rows", 2.5), ("axial_rows", True), ("row_spacing_in", np.nan),
+                     ("axial_extent_in", np.timedelta64(6, "ns"))):
+        lta = {**record["equivalent_lta"], key: bad}
+        with pytest.raises(ValueError):
+            field(current, "PITTING", level2={**record, "equivalent_lta": lta})
