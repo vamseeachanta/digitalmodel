@@ -89,8 +89,8 @@ def _run(yaml, run_cp, fixture_dir: Path, name: str, edition: str,
 def _b401_count(results: dict) -> int:
     """Recommended anodes; a multi-family structure is the sum of its families.
 
-    status.result in the output judges the installed count of the input file,
-    not this recommended count, so it is not used here.
+    B401 status checks the installed count if supplied, otherwise the
+    mass-derived count. Report the recommendation separately from adequacy.
     """
     families = results.get("anode_families")
     if families:

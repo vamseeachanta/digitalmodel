@@ -48,7 +48,7 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
 )
 
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
-    buoyancy_preflight, read_gdf_panels, validate_symmetry,
+    buoyancy_preflight, read_gdf_mesh, validate_symmetry,
 )
 
 
@@ -308,11 +308,8 @@ def _check_full_gdf(geom: Any, spec: DiffractionSpec) -> None:
     if not path.is_absolute() and spec._source_dir is not None:
         path = spec._source_dir / path
     try:
-        flags, panels = read_gdf_panels(path)
-        validate_symmetry(
-            flags, geom.symmetry, panels.reshape(-1, 3),
-            np.arange(panels.size // 3).reshape(-1, 4),
-        )
+        mesh = read_gdf_mesh(path)
+        validate_symmetry(mesh.symmetry_flags, geom.symmetry, mesh.vertices, mesh.panels)
     except (OSError, ValueError) as exc:
         raise ValueError(
             f"Cannot verify GDF symmetry for mesh {path.name!r}: {exc}"

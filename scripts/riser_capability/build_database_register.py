@@ -267,6 +267,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 keys = {c["id"] for c in citations if isinstance(c, dict) and isinstance(c.get("id"), str)}
             else:
                 raise ValueError(f"{relative}: citation_ids need a citations mapping or list in sources.yml")
+            # Accepted domain: every row is a mapping whose citation_ids is a non-empty list of unique,
+            # non-blank str keys of sources.yml (exact match). A null, missing, NaN, boolean, numeric, str or
+            # mapping citation_ids, an entry that is not a str or is blank, or a non-mapping row, is refused.
             for index, row in enumerate(records):
                 if not isinstance(row, dict):
                     raise ValueError(f"{relative}: record {index} must be a mapping with citation_ids")
@@ -274,9 +277,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 ids = row.get("citation_ids")
                 if not ids:
                     raise ValueError(f"{relative}: {name} has no citation_ids")
-                if (not isinstance(ids, list) or not all(isinstance(key, str) for key in ids)
+                if (not isinstance(ids, list) or not all(isinstance(key, str) and key.strip() for key in ids)
                         or len(set(ids)) != len(ids)):
-                    raise ValueError(f"{relative}: {name} citation_ids must be a list of unique strings")
+                    raise ValueError(f"{relative}: {name} citation_ids must be a list of unique non-blank strings")
                 unresolved = sorted(set(ids) - keys)
                 if unresolved:
                     raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
