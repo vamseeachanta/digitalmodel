@@ -321,7 +321,7 @@ def test_oc4_changed_index_preserves_open_files(tmp_path, written_packages, monk
     index = out / "index.json"
     receipt = out / ".oc4-index.sha256"
     if os.name == "nt":
-        # An ordinary Windows handle lacks delete sharing: nothing is replaced.
+        # An ordinary Windows handle prevents replacement of the index pair.
         with index.open("ab"):
             with pytest.raises(PermissionError, match="rerun"):
                 module.main(["x", str(out)])
@@ -349,6 +349,10 @@ def test_oc4_file_held_open_keeps_originals_and_asks_for_rerun(
     module = _package_writer("oc4_held_open")
     out = shutil.copytree(written_packages, tmp_path / "packages")
     monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    # LIN captures COMMIT at import time. Simulate a new writer revision.
+    monkeypatch.setattr(module, "LIN", f"OpenFAST linearisation, OpenFAST/r-test {module.COMMIT[:7]}")
+    run = out / "LC1_surge_decay" / "run.md"
+    assert module.LIN not in run.read_text(encoding="utf-8")
     held = out / filename
     rename = Path.rename
 
@@ -358,10 +362,15 @@ def test_oc4_file_held_open_keeps_originals_and_asks_for_rerun(
         return rename(path, target)
 
     monkeypatch.setattr(Path, "rename", sharing_violation)
-    with pytest.raises(PermissionError, match="close index.json and .oc4-index.sha256.*rerun"):
+    with pytest.raises(module.IndexInUseError) as error:
         module.main(["x", str(out)])
+    assert module.LIN in run.read_text(encoding="utf-8")
     for name in ("index.json", ".oc4-index.sha256"):
         assert (out / name).read_bytes() == (written_packages / name).read_bytes()
+    message = str(error.value)
+    assert "index.json and .oc4-index.sha256 were not replaced" in message
+    assert "Case folders may already be updated" in message
+    assert "Close both files and rerun the writer before using the package" in message
     assert not list(out.glob(".oc4-previous-*")) and not list(out.glob(".oc4-stage-*"))
     monkeypatch.setattr(Path, "rename", rename)
     assert module.main(["x", str(out)]) == 0

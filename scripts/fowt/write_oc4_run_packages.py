@@ -10,8 +10,9 @@ and their tolerances. Nothing is run. Index publication requires hard links.
 When replacing a changed index, the writer keeps the previous index and
 receipt in a new .oc4-previous-* directory for recovery of late saves. If
 another program holds either file open without delete sharing (an ordinary
-open on Windows), the writer leaves both in place and asks for a rerun after
-they are closed.
+open on Windows), the writer leaves the previous index and receipt in place.
+Case folders may already be updated. Close both files and rerun the writer
+before using the package.
 """
 from __future__ import annotations
 
@@ -153,17 +154,23 @@ def _check_index(index: Path, receipt: Path) -> bytes | None:
 
 
 class IndexInUseError(PermissionError):
-    """The previous index or receipt could not be moved aside; nothing was replaced."""
+    """index.json and .oc4-index.sha256 were not replaced.
+
+    Case folders may already be updated. Close both files and rerun the
+    writer before using the package.
+    """
 
 
 def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
     """Publish generated JSON bytes in an existing package directory.
 
-    previous is the verified index read before generation, or None for a
-    first write. Keep moved originals even on success. An editor can still
-    write to an open file after the last comparison. If an original cannot be
-    moved aside (on Windows, a handle opened without delete sharing), restore
-    both originals and raise IndexInUseError asking to close them and rerun.
+    Pass a directory Path as out, the verified index bytes (None for a first
+    write) as previous, and the new index bytes as content.
+
+    Keep moved originals even on success. An editor can still write to an
+    open file after the last comparison. If permission to move an original
+    is denied, restore the pair and raise IndexInUseError. Case files are
+    written earlier and are not rolled back.
     """
     if not isinstance(out, Path) or not isinstance(content, bytes) or (
         previous is not None and not isinstance(previous, bytes)
@@ -194,10 +201,11 @@ def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
                         moved[target] = target.rename(recovery / target.name)
                     except PermissionError as error:
                         raise IndexInUseError(
-                            f"{target}: cannot move the previous file aside, usually because "
-                            "another program holds it open without delete sharing (Windows). "
-                            "Nothing was replaced; close index.json and .oc4-index.sha256 "
-                            "in every program and rerun the writer.") from error
+                            f"Cannot move {target} aside. "
+                            "index.json and .oc4-index.sha256 were not replaced. "
+                            "Case folders may already be updated. "
+                            "Close both files and rerun the writer before using the package."
+                        ) from error
                 # Inspect the actual files taken out of circulation, not the
                 # bytes read before the rename.
                 if _check_index(moved[index], moved[receipt]) != previous:
