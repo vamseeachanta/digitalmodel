@@ -63,7 +63,7 @@ def test_hand_frequencies_with_leff():
 
 
 def test_coefficients_are_the_printed_table_6_1_seabed_column():
-    # Table 6-1, p. 33, single span on seabed: C1 3.56, C2 4.0 (C3 0.4 unused, no sag).
+    # Table 6-1, p. 33, single span on seabed: C1 3.56, C2 4.0 (C3 0.4: see the stress test file).
     from digitalmodel.subsea.pipeline.free_span import span_cases
     assert (span_cases.SEABED_SPAN_C1, span_cases.SEABED_SPAN_C2) == (3.56, 4.0)
     assert "Pcr = (1 + CSF) C2 pi^2 EI / Leff^2" in span_cases.SEABED_SPAN_SOURCE
@@ -122,11 +122,6 @@ def test_buckled_span_is_refused():
     s_eff = -1.0 * base["in_line"]["critical_buckling_load_n"]
     with pytest.raises(ValueError, match="Pcr"):
         seabed_span_frequency_for_case(_case(load_case={"effective_axial_force_n": s_eff}))
-
-
-def test_sag_is_refused_while_c3_is_not_held():
-    with pytest.raises(ValueError, match="C3"):
-        seabed_span_frequency_for_case(_case(geometry={"sag_m": 0.05}))
 
 
 def test_case_without_recorded_stiffness_is_refused():
