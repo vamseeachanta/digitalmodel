@@ -5,8 +5,10 @@ import json
 import logging
 import math
 import shutil
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -222,6 +224,47 @@ def test_mudmat_installation_registered_offline():
     assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
 
 
+@pytest.mark.parametrize("key, value", [
+    ("hs_m", 4.0), ("hs_m", None), ("hs_m", float("nan")),
+    ("depth_m", 500), ("vessel", "Medium CSV"),
+])
+def test_mudmat_installation_refuses_api_overrides(key, value):
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    run = run_workflow("mudmat-installation", params={key: value})
+    assert run.status == "error"
+    assert key in run.warnings[0]
+    assert run.result == {}
+    assert run.determinism["result_hash"] is None
+
+
+@pytest.mark.parametrize("height", [4.0, None, float("nan")])
+def test_mudmat_installation_refuses_yaml_overrides(height, tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["digitalmodel"])
+    path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    cfg["hs_m"] = height
+    path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    with pytest.raises(ValueError, match="hs_m"):
+        engine(inputfile=str(path))
+    assert not (path.parent / "results" / "mudmat_installation_summary.json").exists()
+
+
+@pytest.mark.parametrize("height", [
+    True, np.bool_(False), np.int32(4), np.ma.masked, np.ma.masked_all(3),
+    timedelta(days=1), np.timedelta64(4, "s"), datetime(2026, 1, 1),
+    np.datetime64("2026-01-01"), 4j, "four",
+])
+def test_mudmat_installation_refuses_direct_overrides(height, tmp_path):
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": tmp_path}, "hs_m": height}
+    with pytest.raises(ValueError, match="hs_m"):
+        run_mudmat_installation(cfg)
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("options", [
     {}, {"sweep": "custom"}, {"sweep": "baseline", "hs": [2.0]},
     {"sweep": None}, {"sweep": True}, {"sweep": float("nan")},
@@ -317,7 +360,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "fpso-spread-mooring":
         # The ABS strength-factor citation resolves from the committed test pages.
         monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
-    elif workflow["id"] == "hull-wastage-screen":
+    elif workflow["id"] in {"hull-wastage-screen", "mudmat-installation"}:
         # The registry supplies its own input, independent of the caller's CLI flags.
         monkeypatch.setattr("sys.argv", ["digitalmodel"])
 

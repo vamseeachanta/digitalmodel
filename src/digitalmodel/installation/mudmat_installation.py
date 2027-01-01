@@ -7,6 +7,7 @@ from itertools import product
 from pathlib import Path
 from threading import Lock
 
+from digitalmodel.common.input_keys import ENGINE_KEYS, FREE_FIELDS
 
 _IMPORT_LOCK = Lock()
 
@@ -25,10 +26,11 @@ def _load_demo():
 
 
 def run_mudmat_installation(cfg: dict) -> dict:
-    """Accept an engine configuration with only the named baseline sweep.
+    """Run only a dict with mudmat_installation.sweep set to the string 'baseline'.
 
-    The engine supplies Analysis.result_folder. All engineering inputs come
-    from the demo's checked-in configuration and its two public catalogues.
+    Analysis.result_folder must be a nonblank path string or Path. Only engine
+    settings and descriptive metadata may accompany the sweep. No engineering
+    scalars or arrays are accepted, even for keys used by other workflows.
     """
     options = cfg.get("mudmat_installation") if isinstance(cfg, dict) else None
     if (
@@ -38,6 +40,10 @@ def run_mudmat_installation(cfg: dict) -> dict:
         or options["sweep"] != "baseline"
     ):
         raise ValueError("mudmat_installation requires only sweep: baseline")
+    overrides = cfg.keys() - ENGINE_KEYS - FREE_FIELDS - {"mudmat_installation"}
+    if overrides:
+        names = ", ".join(sorted(map(str, overrides)))
+        raise ValueError(f"mudmat_installation baseline does not accept overrides: {names}")
     analysis = cfg.get("Analysis")
     folder = analysis.get("result_folder") if isinstance(analysis, dict) else None
     if not isinstance(folder, (str, Path)) or not str(folder).strip():
