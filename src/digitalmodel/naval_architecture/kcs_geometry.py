@@ -366,6 +366,32 @@ def _require_volume(
         )
 
 
+def _triangles_intersect(
+    first: Tuple[Vec3, Vec3, Vec3], second: Tuple[Vec3, Vec3, Vec3],
+) -> bool:
+    """Test two finite real (3, 3) triangles for contact, including coplanar faces."""
+    pair = validate.finite_values("triangle pair", (first, second))
+    if pair.shape != (2, 3, 3):
+        raise ValueError("expected two triangles of three (x, y, z) vertices")
+
+    # A separating axis is a face normal or perpendicular to an edge of
+    # each triangle. Coplanar triangles also need in-plane edge normals.
+    pair = pair - pair[0, 0]
+    edges = np.roll(pair, -1, axis=1) - pair
+    normals = np.cross(edges[:, 0], edges[:, 1])
+    axes = np.vstack((
+        normals,
+        np.cross(edges[0, :, None], edges[1]).reshape(-1, 3),
+        np.cross(normals[:, None], edges).reshape(-1, 3),
+    ))
+    a, b = pair @ axes.T
+    # Only a strict gap separates the faces. Zero axes cannot give a gap.
+    return not (
+        np.any(a.max(axis=0) < b.min(axis=0))
+        or np.any(b.max(axis=0) < a.min(axis=0))
+    )
+
+
 def orient_consistently(
     tris: Sequence[Tuple[Vec3, Vec3, Vec3]], *, quantise: int = 9,
     require_volume: bool = False,
@@ -391,9 +417,10 @@ def orient_consistently(
     two triangles sharing an edge are consistently oriented exactly when they
     traverse that shared edge in OPPOSITE directions, so orientation propagates
     across each connected component from its own seed. Each disjoint shell's
-    signed volume fixes its outward sense. Shells must be non-intersecting.
-    Nested shells are refused because winding alone cannot establish whether
-    the inner surface represents a cavity.
+    signed volume fixes its outward sense. Require disjoint shells. Reject
+    touching or crossing surfaces and nested shells, where winding alone
+    cannot identify a cavity.
+    This does not check for self-intersection within a connected shell.
     """
     digits = validate.non_negative("quantise", quantise)
     if not digits.is_integer():
@@ -478,20 +505,32 @@ def orient_consistently(
     if len(shells) > 1:
         from .solid_occlusion import SolidIndex
 
-        # Only an enclosing box can contain another shell. Confirm against
-        # the actual surface so disjoint bodies in a concavity remain valid.
+        # Bounds can prove separation, but overlapping bounds alone cannot
+        # distinguish a crossing from a separate body in a concavity.
         bounds = []
         for shell in shells:
             points = coords[shell].reshape(-1, 3)
             bounds.append((points.min(axis=0), points.max(axis=0)))
-        for outer, (lo, hi) in zip(shells, bounds):
-            solid = None
-            for inner, (a, b) in zip(shells, bounds):
-                if inner is outer or np.any(a < lo) or np.any(b > hi):
+        solids = {}
+        for i, (lo, hi) in enumerate(bounds):
+            for j in range(i):
+                a, b = bounds[j]
+                if np.any(a > hi) or np.any(b < lo):
                     continue
-                if solid is None:
-                    solid = SolidIndex([tris[i] for i in outer])
-                if any(solid.contains(tris[i][0]) for i in inner):
+                for k in (i, j):
+                    if k not in solids:
+                        solids[k] = SolidIndex([tris[n] for n in shells[k]])
+                if any(
+                    _triangles_intersect(tris[n], face)
+                    for n in shells[j]
+                    for face in solids[i]._surface_candidates(tris[n])
+                ):
+                    raise ValueError("intersecting shells require a geometric union")
+
+                # With no surface crossing, a connected shell lies entirely
+                # inside or outside the other. Test one vertex each way.
+                if (solids[i].contains(tris[shells[j][0]][0])
+                        or solids[j].contains(tris[shells[i][0]][0])):
                     raise ValueError("nested shells have ambiguous displacement")
 
     return [(tri[2], tri[1], tri[0]) if flipped[i] else tri for i, tri in enumerate(tris)]

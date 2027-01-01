@@ -190,6 +190,30 @@ def test_nested_shells_refused_before_displacement(tmp_path: Path, inner_first: 
         orient_consistently(tris, require_volume=True)
 
 
+@pytest.mark.parametrize("reverse_order", [False, True])
+@pytest.mark.parametrize("second", [
+    # At draft 3, all 8 × 3 × 2.5 = 60 m³ lie inside the 120 m³ envelope.
+    closed_box((1, 9), (-1.5, 1.5), (0.5, 5)),
+    # A transverse box crosses both sides without any vertex inside either box.
+    closed_box((4, 6), (-3, 3), (1, 2)),
+    # A flush patch has no transverse edge crossing.
+    closed_box((4, 6), (2, 3), (1, 2)),
+], ids=["through-deck", "through-sides", "flush"])
+def test_intersecting_shells_refused_before_publication(
+    tmp_path: Path, second: List[Tri], reverse_order: bool,
+) -> None:
+    from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
+
+    hull = closed_box((0, 10), (-2, 2), (0, 4))
+    tris = second + hull if reverse_order else hull + [face[::-1] for face in second]
+    with pytest.raises(ValueError, match="intersecting"):
+        ingest_triangles(tris, tmp_path, units_in="m", forward="+x", draft_m=3)
+    assert not list(tmp_path.iterdir())
+    for require_volume in (False, True):
+        with pytest.raises(ValueError, match="intersecting"):
+            orient_consistently(tris, require_volume=require_volume)
+
+
 def test_disjoint_shell_inside_bounds_is_allowed() -> None:
     from digitalmodel.naval_architecture.kcs_geometry import enclosed_volume, orient_consistently
 
