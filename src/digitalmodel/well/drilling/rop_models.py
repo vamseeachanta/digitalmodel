@@ -12,6 +12,10 @@ Warren (1987): 2-parameter power law K*(WOB/d_b)^a * RPM^b, fitted via
 log-linear least squares regression from offset-well data.
 
 Both return RopPrediction dataclasses for consistent downstream handling.
+Both predict methods refuse NaN, infinite, boolean and text inputs and a
+non-finite rate (a Warren NaN once returned 0 ft/hr, #7856 F11). The WOB and
+RPM sensitivities divide by the actual finite-difference step when the lower
+point is clamped at zero (#7856 F12).
 """
 
 import math
