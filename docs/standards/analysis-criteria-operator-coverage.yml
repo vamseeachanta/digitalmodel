@@ -388,11 +388,13 @@ rows:
     class: gap
     follow_up: 8279
   - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
-    line: 216
+    line: 243
     operator: >-
-      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
-    class: gap
-    follow_up: 8282
+      Criterion(operator=relative_error, comparator=<=, limit SLOSHING_FREQ_TOLERANCE)
+      .evaluate(measured, analytical) in Hz in score_free_decay_frequency; no denominator
+      floor, so a zero analytical frequency is NOT_EVALUATED; within_tolerance is a bool
+      and the record is returned under criterion (#8282)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
     line: 1049
     operator: >-

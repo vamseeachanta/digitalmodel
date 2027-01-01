@@ -9,8 +9,11 @@ frequency against the analytical tanh dispersion relation.
 from __future__ import annotations
 import math
 
+from decimal import Decimal
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from ..spectral_analysis import (
     compute_fft_spectrum,
@@ -195,11 +198,69 @@ def measure_natural_frequency(
     }
 
 
+FREE_DECAY_FREQUENCY_UNIT = "Hz"
+FREE_DECAY_CRITERION_SOURCE = (
+    "sloshing_2d free-decay gate (#639): measured first-mode frequency within "
+    "SLOSHING_FREQ_TOLERANCE of the linear tanh dispersion relation, a pre-run "
+    "limit of sloshing_2d_config"
+)
+
+
+def _exact(value: float) -> Decimal:
+    """A float as its shortest decimal text (0.05, not 0.05000000000000000277)."""
+    return Decimal(repr(float(value)))
+
+
+def free_decay_frequency_criterion() -> Criterion:
+    """The free-decay gate as a shared ``relative_error`` criterion (#8282).
+
+    ``|measured - analytical| / |analytical| <= SLOSHING_FREQ_TOLERANCE``
+    (NIST DLMF eq. 3.1.9, via ``digitalmodel.infrastructure.analysis_criteria``).
+    No denominator floor is declared: a zero analytical frequency is
+    NOT_EVALUATED rather than compared as an absolute value.
+    """
+    return Criterion(
+        operator="relative_error",
+        comparator="<=",
+        response_unit=FREE_DECAY_FREQUENCY_UNIT,
+        limit=Quantity(_exact(SLOSHING_FREQ_TOLERANCE), "1"),
+        source=FREE_DECAY_CRITERION_SOURCE,
+    )
+
+
+def score_free_decay_frequency(measured: float, analytical: float) -> Dict[str, Any]:
+    """Score a measured first-mode frequency [Hz] against the analytical one [Hz].
+
+    Returns ``relative_error`` (float, or None when not evaluated),
+    ``within_tolerance`` (bool; True only on PASS), ``status``
+    (PASS, FAIL or NOT_EVALUATED) and ``criterion`` (the shared record with
+    operator, comparator, limit and source). Non-finite inputs raise ValueError.
+    """
+    for name, value in (("measured", measured), ("analytical", analytical)):
+        if isinstance(value, bool) or not math.isfinite(float(value)):
+            raise ValueError(f"{name} frequency must be a finite number, got {value!r}")
+    criterion = free_decay_frequency_criterion()
+    result = criterion.evaluate(
+        Quantity(_exact(measured), FREE_DECAY_FREQUENCY_UNIT),
+        Quantity(_exact(analytical), FREE_DECAY_FREQUENCY_UNIT),
+    )
+    return {
+        "relative_error": None if result.metric is None else float(result.metric),
+        "within_tolerance": result.status == "PASS",
+        "status": result.status,
+        "criterion": result.to_record(),
+    }
+
+
 def analyze_free_decay(
     case_dir: Path | str,
     config: SloshingFreeDecayConfig | None = None,
-) -> Dict[str, float]:
-    """Full free-decay analysis: measured vs analytical first-mode frequency."""
+) -> Dict[str, Any]:
+    """Full free-decay analysis: measured vs analytical first-mode frequency.
+
+    The verdict comes from :func:`score_free_decay_frequency` (shared
+    ``relative_error`` operator, #8282); ``within_tolerance`` is a bool.
+    """
     config = config or SloshingFreeDecayConfig()
     times, elevation = parse_interface_height(
         case_dir, expected_height=config.fill_depth
@@ -207,13 +268,15 @@ def analyze_free_decay(
     meas = measure_natural_frequency(times, elevation)
     analytical = config.analytical_frequency()
     measured = meas["refined_frequency"]
-    rel_err = abs(measured - analytical) / analytical
+    score = score_free_decay_frequency(measured, analytical)
     return {
         **meas,
         "analytical_frequency": analytical,
         "measured_frequency": measured,
-        "relative_error": rel_err,
-        "within_tolerance": float(rel_err <= SLOSHING_FREQ_TOLERANCE),
+        "relative_error": score["relative_error"],
+        "within_tolerance": score["within_tolerance"],
+        "status": score["status"],
+        "criterion": score["criterion"],
         "fill_depth": config.fill_depth,
         "breadth": config.breadth,
     }
