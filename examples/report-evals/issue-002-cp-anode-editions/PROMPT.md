@@ -44,8 +44,11 @@ Steps:
    - pipeline: results.anode_requirements.anode_count and total_anode_mass_kg;
    - the others: results.current_output_verification.recommended_anode_count, or for
      the riser the sum of results.anode_families.<family>.recommended_anode_count.
-   Ignore results.status.result: it judges the installed count in the input file,
-   not the recommended count.
+   Record results.status.result separately. F103 checks spacing and final current
+   output for the calculated bracelets (nine in the 2010 pipeline example).
+   B401 checks the installed count when supplied, otherwise the mass-derived
+   count, as in the monopile and manifold. This count can fail even when the
+   recommended count is larger.
 4. Sweep the pipeline on both F103 editions: design life 10, 15, 20, 25, 30, 35 and
    40 years at 60 C (inputs.design_data.design_life), and fluid temperature 5, 20, 30,
    40, 50, 60, 70 and 80 C at 30 years
@@ -109,4 +112,4 @@ The first line grades your own results; it needs only the standard library. The 
 
 ## Adapt it to your project
 
-Copy `pipeline.yml`, change the outer diameter, length, coating, design life and fluid temperature, and run the same edition loop. The checks of step 3 still apply. Where your count differs between editions, the coating breakdown factor and the mean current density are the first two values to compare (article, Figure 2).
+Copy `pipeline.yml`, change the outer diameter, length, coating, design life and fluid temperature, and run the same edition loop. Check spacing and final current output for each new bracelet count. Retain any failed status alongside the count. Where your count differs between editions, the coating breakdown factor and the mean current density are the first two values to compare (article, Figure 2).
