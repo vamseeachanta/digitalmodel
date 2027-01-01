@@ -966,14 +966,27 @@ Lines:
 
 
 def test_interior_section_fails_when_every_placement_fails(tmp_path):
-    # Four 5 m chords sum to the 20 m section total. The 2 m middle section
-    # spans chord two or chord three; both give (5 - 2) / 2 = 150 % error.
+    # Four 5 m chords sum to 20 m. The outer targets require 5/5 = 1 and
+    # 13/6.5 = 2 chords, leaving chord two for the 2 m middle section.
     path = tmp_path / "interior.yml"
     path.write_text(INTERIOR_SECTION_YAML)
     result = OrcaFlexYAMLValidator().validate_file(path)
     checks = {f.check: f for f in result.starting_shapes}
     assert checks["arc_length"].status == "PASS"
     assert checks["sections"].status == "FAIL" and not result.valid
+    assert checks["sections"].actual == (5 - 2) / 2
+
+
+def test_sparse_interior_count_fails_at_both_possible_offsets(tmp_path):
+    data = yaml.safe_load(INTERIOR_SECTION_YAML)
+    line = data["Lines"][0]
+    line.pop("TargetSegmentLength")
+    line["LineType, Length"] = [row[:2] for row in line.pop(SECTIONS)]
+    # The outer sections each need at least one chord. Either remaining
+    # chord gives the middle section (5 - 2) / 2 = 150% error.
+    valid, checks = validate_edits(tmp_path, data, "NumberOfSegments[2]: 1")
+    assert checks["arc_length"].status == "PASS"
+    assert checks["sections"].status == "FAIL" and not valid
     assert checks["sections"].actual == (5 - 2) / 2
 
 
