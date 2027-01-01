@@ -492,6 +492,11 @@ def test_step_replica_requires_matching_transform(
     "case", ["polygon", "surface", "extrusion", "pcurve", "pcurve-edge", "short"]
 )
 def test_step_valid_point_references(tmp_path, case):
+    """Each supported reference must preserve the entire 1 × 2 × 3 m box."""
+    import numpy as np
+
+    from digitalmodel.common.validate import finite_values
+
     path = tmp_path / "valid.step"
     if case == "polygon":
         _polygon_box(path, "(#901,#902,#903,#904)")
@@ -509,6 +514,13 @@ def test_step_valid_point_references(tmp_path, case):
     else:
         _replica_box(path, case, "#905" if case == "pcurve" else "#906")
     shape = read_cad(path)
+    # Dropping the first YZ face still leaves all eight corners.
+    points = finite_values("box coordinates", shape.points)
+    area = 0.0
+    for triangle in shape.entities:
+        a, b, c = (points[i] for i in triangle.indices)
+        area += np.linalg.norm(np.cross(b - a, c - a)) / 2
+    assert area == pytest.approx(2 * (1 * 2 + 1 * 3 + 2 * 3))
     assert len(shape.entities) == 12
     assert set(shape.points) == {
         (x, y, z) for x in (0, 1) for y in (0, 2) for z in (0, 3)
