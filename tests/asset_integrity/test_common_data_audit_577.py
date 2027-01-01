@@ -133,6 +133,36 @@ def test_extended_grid_matches_proj():
     assert frame.loc[0, ["x", "y"]].tolist() == pytest.approx([8919730.234, 0], abs=0.001)
 
 
+def test_native_pyproj_round_trips_zone_31_latitude_limits():
+    from pyproj import network
+
+    # Exercise the compiled _network query without changing the user's setting.
+    assert isinstance(network.is_network_enabled(), bool)
+    convert = Transform().get_gis_converted_df_superseded
+    forward = dict(
+        zone=31,
+        long_lat_to_northing_easting=dict(flag=True, Longitude="lon", Latitude="lat"),
+        long_lat_to_x_y=dict(flag=False),
+    )
+    frame = pd.DataFrame(dict(lon=[3, 3], lat=[-80, 84]))
+    grid = convert(dict(gis=forward), frame)
+    # WGS84 meridian distances from the equator times 0.9996. This mixed
+    # survey uses one northern grid, so the southern northing is negative.
+    assert grid["Easting"].tolist() == pytest.approx([500000, 500000], abs=0.001)
+    assert grid["Northing"].tolist() == pytest.approx([-8881585.816, 9328093.831], abs=0.001)
+
+    # Use the unrounded metres so rounding cannot move either limit outside UTM.
+    inverse = dict(
+        zone=31,
+        long_lat_to_northing_easting=dict(flag=False),
+        long_lat_to_x_y=dict(flag=False),
+        northing_easting_to_long_lat=dict(flag=True, Easting="Easting", Northing="Northing"),
+    )
+    back = convert(dict(gis=inverse), grid)
+    assert back["Longitude"].tolist() == pytest.approx([3, 3], abs=1e-10)
+    assert back["Latitude"].tolist() == pytest.approx([-80, 84], abs=1e-10)
+
+
 @pytest.mark.parametrize("xy", [True, False])
 def test_projection_singularity_has_no_finite_grid_reading(xy):
     # 93 E is 90 degrees from the zone 31 central meridian at the equator.
