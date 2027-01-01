@@ -10,6 +10,25 @@ from typing import Iterator, Optional
 from .mesh_geometry import MeshContractError, SCHEMA_VERSION, _read_only
 
 
+def _same(a, b) -> bool:
+    """Exact value equality that also works for arrays, including nested ones.
+
+    Arrays are equal only with the same dtype, shape and element values (NaN
+    is unequal to itself, as for a float). Lists, tuples and mappings compare
+    item by item; other values use ``==``.
+    """
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        return (isinstance(a, np.ndarray) and isinstance(b, np.ndarray)
+                and a.dtype == b.dtype and a.shape == b.shape and bool(np.array_equal(a, b)))
+    if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
+        return (type(a) is type(b) and len(a) == len(b)
+                and all(_same(x, y) for x, y in zip(a, b)))
+    if isinstance(a, Mapping) or isinstance(b, Mapping):
+        return (isinstance(a, Mapping) and isinstance(b, Mapping) and a.keys() == b.keys()
+                and all(_same(a[k], b[k]) for k in a))
+    return bool(a == b)
+
+
 @dataclass(frozen=True, slots=True)
 class Quantity:
     value: object
@@ -28,6 +47,13 @@ class Quantity:
         if name == "value":
             return value.view() if isinstance(value, np.ndarray) else deepcopy(value)
         return value
+
+    def __eq__(self, other):
+        if other.__class__ is not self.__class__:
+            return NotImplemented
+        get = object.__getattribute__
+        return all(_same(get(self, n), get(other, n))
+                   for n in ("value", "units", "provenance", "input_hash", "reason"))
 
     def __reduce__(self):
         return type(self), (self.value, self.units, self.provenance, self.input_hash, self.reason)
@@ -48,8 +74,28 @@ class HydrostaticsResult(Mapping):
     conventions: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "quantities", dict(self.quantities))
-        object.__setattr__(self, "conventions", deepcopy(self.conventions))
+        quantities = object.__getattribute__(self, "quantities")
+        if not isinstance(quantities, Mapping):
+            raise TypeError(f"quantities must be a mapping, got {type(quantities).__name__}")
+        for key, item in quantities.items():
+            if not isinstance(key, str):
+                raise TypeError(f"quantity key must be text, got {key!r}")
+            if not isinstance(item, Quantity):
+                raise TypeError(f"quantity {key!r} must be a Quantity, got {type(item).__name__}")
+        if not isinstance(self.input_hash, str):
+            raise TypeError(f"input_hash must be text, got {type(self.input_hash).__name__}")
+        conventions = object.__getattribute__(self, "conventions")
+        if not isinstance(conventions, Mapping):
+            raise TypeError(f"conventions must be a mapping, got {type(conventions).__name__}")
+        object.__setattr__(self, "quantities", dict(quantities))
+        object.__setattr__(self, "conventions", deepcopy(dict(conventions)))
+
+    def __eq__(self, other):
+        if other.__class__ is not self.__class__:
+            return NotImplemented
+        get = object.__getattribute__
+        return all(_same(get(self, n), get(other, n))
+                   for n in ("quantities", "input_hash", "conventions"))
 
     def __getattribute__(self, name):
         value = object.__getattribute__(self, name)
