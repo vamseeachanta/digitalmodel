@@ -238,6 +238,7 @@ def test_mystran_deck_refuses_an_unknown_formulation(tmp_path):
 
 from digitalmodel.naval_architecture.box_barge_shell_model import (  # noqa: E402
     FlatBarLongitudinal,
+    flat_bar_stress_points,
     flat_bar_torsion_constant,
 )
 
@@ -342,6 +343,13 @@ def test_mystran_deck_has_cbar_and_pbar_for_longitudinals(tmp_path):
         # I1 bends in the element x-y plane; y is global z (orientation 0, 0, 1).
         assert [float(v) for v in p[3:7]] == pytest.approx(
             [h * t, t * h**3 / 12, h * t**3 / 12, flat_bar_torsion_constant(h, t)], rel=1e-7)
+        # Corner recovery points C, D, E, F on the PBAR continuation (element y, z).
+        lines = text.splitlines()
+        cont = lines[lines.index(",".join(p)) + 1].split(",")
+        assert cont[0] == f"+P{p[1]}"
+        assert [float(v) for v in cont[1:]] == pytest.approx(
+            [h / 2, t / 2, h / 2, -t / 2, -h / 2, -t / 2, -h / 2, t / 2], rel=1e-7)
+        assert flat_bar_stress_points(h, t)[0] == (h / 2, t / 2)
         for e in model.beam_sets[f"LONG{k + 1}"]:
             card = bars[n_shell + e + 1]
             assert [int(g) - 1 for g in card[3:5]] == list(model.beam_connectivity[e])

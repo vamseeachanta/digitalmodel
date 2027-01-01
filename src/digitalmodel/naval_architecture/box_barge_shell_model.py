@@ -66,6 +66,16 @@ def flat_bar_torsion_constant(height_m: float, thickness_m: float) -> float:
     return a * b**3 * (16 / 3 - 3.36 * (b / a) * (1 - b**4 / (12 * a**4)))
 
 
+def flat_bar_stress_points(height_m: float, thickness_m: float) -> tuple[tuple[float, float], ...]:
+    """PBAR stress recovery points C, D, E, F at the four corners, element (y, z) in m.
+
+    With the CBAR orientation (0, 0, 1) element y is global z (the web height)
+    and element z is x cross y, global -y (the web thickness).
+    """
+    y, z = height_m / 2, thickness_m / 2
+    return ((y, z), (y, -z), (-y, -z), (-y, z))
+
+
 @dataclass(frozen=True)
 class FlatBarLongitudinal:
     """A flat-bar longitudinal on the deck or bottom at ``y_m`` (m, centreline 0).
@@ -384,7 +394,8 @@ def write_box_barge_bdf(
         h, t = bar.height_m, bar.thickness_m
         # Orientation (0, 0, 1): element y is global z, so I1 is the vertical bending inertia.
         writer.add_bar_section(f"Line 2:LONG{k + 1}", "STEEL", h * t, t * h**3 / 12,
-                               h * t**3 / 12, flat_bar_torsion_constant(h, t), (0.0, 0.0, 1.0))
+                               h * t**3 / 12, flat_bar_torsion_constant(h, t), (0.0, 0.0, 1.0),
+                               stress_points=flat_bar_stress_points(h, t))
     for _, node, dofs in model.supports:
         writer.add_spc([node], "".join(str(d) for d in dofs))
     for node in np.flatnonzero(model.nodal_force_z_n):
