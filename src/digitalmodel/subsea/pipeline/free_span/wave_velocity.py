@@ -176,7 +176,7 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     tol : float
         Stop when every relative Newton step |Δk|/k is below ``tol``.
     max_iter : int
-        Maximum Newton iterations.
+        Maximum Newton iterations. Exhaustion raises RuntimeError.
 
     Returns
     -------
@@ -250,9 +250,8 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
         step = np.abs(k_next - k) / k_next  # relative step |dk|/k (#6389)
         k = k_next
         if np.max(step) < tol:
-            break
-
-    return k
+            return k
+    raise RuntimeError(f"Dispersion failed to converge in {max_iter} iterations")
 
 
 def _check_dispersion_range(omega: np.ndarray, depth: float, g: float) -> None:

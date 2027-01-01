@@ -1,0 +1,1 @@
+- The FPSO workflow, added resistance and hull catalog now document their band normalization. The caller scan also follows nested OrcaWave package aliases (#9110).
