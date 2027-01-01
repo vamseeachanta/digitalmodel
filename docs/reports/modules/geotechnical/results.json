@@ -2169,7 +2169,7 @@
   },
   "liquefaction": {
     "governing_depth_m": 6.0,
-    "governing_factor_of_safety": 0.7845718092655186,
+    "governing_factor_of_safety": 0.783580195606331,
     "inputs": {
       "layers": [
         {
@@ -2201,9 +2201,9 @@
         "crr75": 0.16005761445032698,
         "csr": 0.24363624999999997,
         "depth_m": 6.0,
-        "factor_of_safety": 0.7845718092655186,
+        "factor_of_safety": 0.783580195606331,
         "liquefies": true,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.9541
       },
       {
@@ -2211,9 +2211,9 @@
         "crr75": 0.29187084384010553,
         "csr": 0.23474,
         "depth_m": 12.0,
-        "factor_of_safety": 1.4849159744068,
+        "factor_of_safety": 1.4830392016938647,
         "liquefies": false,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.8535999999999999
       },
       {
@@ -2221,13 +2221,13 @@
         "crr75": 2.0,
         "csr": 0.16265600000000002,
         "depth_m": 25.0,
-        "factor_of_safety": 14.684466522142475,
+        "factor_of_safety": 14.665906949380267,
         "liquefies": false,
-        "msf": 1.1942582933128034,
+        "msf": 1.1927488803791986,
         "rd": 0.544
       }
     ],
-    "msf": 1.1942582933128034,
+    "msf": 1.1927488803791986,
     "rd_edges": {
       "23.0": 0.5598999999999998,
       "30.0": 0.504,
@@ -2239,7 +2239,7 @@
       "layer without sigma_v_kpa": "ValueError: layer 0 is missing sigma_v_kpa, sigma_v_eff_kpa, N1_60cs",
       "layers {'a': 1}": "ValueError: layers must be a non-empty list",
       "magnitude NaN": "ValueError: magnitude must be finite, got nan",
-      "magnitude True": "ValueError: magnitude must be a real number, got True",
+      "magnitude True": "ValueError: magnitude must be a real scalar, got True",
       "required_factor_of_safety NaN": "ValueError: required_factor_of_safety must be finite, got nan",
       "sigma_v_eff_kpa inf": "ValueError: sigma_v_eff_kpa must be finite, got inf"
     },
