@@ -82,6 +82,9 @@ def convert_batch(input_dir: Path,
     Returns:
         Exit code (0 = success, 1 = failure)
     """
+    if not input_dir.is_dir() or workers < 1:
+        print("Batch conversion requires an input directory and at least one worker.")
+        return 1
     converter = OrcaFlexConverterEnhanced(
         input_dir=input_dir,
         output_dir=output_dir,
@@ -109,7 +112,10 @@ def convert_batch(input_dir: Path,
     print(f"Time:           {stats['processing_time']:.2f}s")
     print("="*60)
 
-    if stats['failed'] > 0:
+    if stats["status"] == "not_run":
+        print("No matching files to convert.")
+        return 1
+    if stats["status"] != "success":
         print("\n⚠ Some files failed to convert. Check conversion_report.md for details.")
         return 1
     else:
@@ -172,6 +178,8 @@ Examples:
     parser.add_argument('--version', action='version', version='1.0.0')
 
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
 
     # Validate input
     if not args.input:
