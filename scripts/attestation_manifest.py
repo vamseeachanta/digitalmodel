@@ -21,6 +21,8 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 # Issue 2428, Models (paths); campaign inputs are deliberately outside this set.
+# The issue's `training` root left the public tree with the cleanup in #4658
+# (its specifications moved to private storage), so it is not listed.
 SPEC_ROOTS = (
     "library/model_library",
     "library/templates",
@@ -33,7 +35,6 @@ SPEC_ROOTS = (
     "regional",
     "mooring/reference",
     "passing_ship",
-    "training",
 )
 STATES = {"PASS", "FAIL", "NOT_ATTEMPTED", "NOT_EVALUATED"}
 
