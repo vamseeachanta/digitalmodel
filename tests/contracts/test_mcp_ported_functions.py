@@ -117,6 +117,59 @@ def test_padeye_rows_agree_with_the_hand_check():
     assert rows["cheek_plate_load"] == pytest.approx(500000.0 * 20.0 / 80.0, rel=1e-12)
 
 
+# portedFrom of aceengineer-website mcp-server/tools/surface-pressure-masp.js
+# (website #884, merged 30 Dec 2026; aceengineer-website#835).
+MASP_PORTED_FROM = ["digitalmodel.well.drilling.masp.masp_screen"]
+
+
+def test_every_masp_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert sorted(paths) == sorted(MASP_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_masp_row_agrees_with_the_hand_check():
+    # aceengineer-website #835 tool example (made up): WD 5000 ft, TD 20000 ft,
+    # shoe 15000 ft, MW 14 ppg, overbalance 0.5 ppg, influx 1000 ft of 3 ppg.
+    # P_bh = 0.052 x 13.5 x 20000 = 14040 psi; full evacuation to 3 ppg gas
+    # leaves 14040 - 0.052 x 3 x 20000 = 10920 psi at surface, the largest of
+    # shut-in 52, partial 3255.2 and full 10920 psi.
+    [row] = [e for e in ENTRIES if e["tool"] == "surface_pressure_masp"]
+    assert row["output"] == "masp_psi"
+    assert row["expected"] == pytest.approx(0.052 * 13.5 * 20000.0 - 0.052 * 3.0 * 20000.0, rel=1e-12)
+
+
+def test_masp_reference_call_is_governed_by_full_evacuation():
+    # The pinned masp_psi is the full-evacuation case of the tool example, not
+    # shut-in (52 psi) or partial evacuation (3255.2 psi).
+    result = CALLS["masp_screen"](resolve("digitalmodel.well.drilling.masp.masp_screen"))
+    assert result.governing_case == "full_evacuation"
+    assert result.masp_psi == result.masp_full_psi
+    assert result.shut_in_surface_psi == pytest.approx(0.052 * ((14.0 - 3.0) * 1000.0 - 0.5 * 20000.0), rel=1e-12)
+
+
+WIND_ASSIST_PORTED_FROM = ["digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen"]
+
+
+def test_every_wind_assist_tool_ported_function_has_a_row():
+    paths = [e["path"] for e in ENTRIES if e["tool"] == "wind_assist_thrust_and_heel"]
+    assert sorted(paths) == sorted(WIND_ASSIST_PORTED_FROM), "one row per ported function, none beyond the tool's list"
+
+
+def test_wind_assist_row_agrees_with_the_hand_check():
+    # q A = 0.5 x 1.225 x 10^2 x 500 = 30,625 N. In a beam wind thrust = L and side force = D,
+    # so spin ratio 2 gives the most thrust, 8 x 30,625 = 245,000 N, and spin ratio 3 the
+    # worst heeling moment, 6 x 30,625 x 15 = 2,756,250 N m.
+    [row] = [e for e in ENTRIES if e["tool"] == "wind_assist_thrust_and_heel"]
+    qa = 0.5 * 1.225 * 10.0**2 * 500.0
+    assert row["output"] == "thrust_n"
+    assert row["expected"] == pytest.approx(8.0 * qa, rel=1e-12)
+    fn = resolve(row["path"])
+    result = fn(**WIND_ASSIST_EXAMPLE)
+    assert result["best_thrust"]["setting"] == 2.0
+    assert result["worst_heel"]["setting"] == 3.0
+    assert result["worst_heel"]["heel_moment_nm"] == pytest.approx(6.0 * qa * 15.0, rel=1e-12)
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -537,7 +590,8 @@ def _generator_sizing_screen(fn):
     # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
     result = fn(
         [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
-        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        unit_rating_kw=1000.0, unit_rating_kva=1250.0,
+        altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
         temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
     )
     assert (result["units_running"], result["units_total"]) == (3, 4)
@@ -1092,6 +1146,34 @@ def _padeye_net_tension_area(fn):
 
 def _cheek_plate_load(fn):
     return fn(500000.0, 20.0, padeye_example_layers())
+
+def _masp_screen(fn):
+    # aceengineer-website #835 tool example (made up): ft, ppg, in, psi.
+    return fn(
+        WD=5000.0, TD=20000.0, D_shoe=15000.0, MW=14.0, FG=15.0, h_i=1000.0,
+        D_h=12.25, D_p=5.0, rho_i=3.0, rho_sw=8.5, dMW_ob=0.5, dFG=0.0,
+        f_hc=0.33, P_app=0.0, air_gap_ft=0.0,
+    )
+
+
+WIND_ASSIST_EXAMPLE = dict(
+    # aceengineer-website #901 tool example (made-up table): two rotors of 250 m2 in a
+    # 10 m/s apparent beam wind, side force 15 m above the heel reference.
+    rig_type="rotor_sail", area_m2=250.0, count=2, heel_lever_m=15.0,
+    table=[
+        {"setting": 1.0, "cl": 2.0, "cd": 0.5},
+        {"setting": 2.0, "cl": 8.0, "cd": 2.0},
+        {"setting": 3.0, "cl": 7.0, "cd": 6.0},
+    ],
+    table_source="hand-calculation table (made up)", table_locator="tool example",
+    ship_speed_mps=0.0, wind_reference="apparent", wind_speed_mps=10.0, wind_angle_deg=90.0,
+)
+
+
+def _thrust_and_heel_screen(fn):
+    # The row with the most thrust; the nested result is checked field by field below.
+    return fn(**WIND_ASSIST_EXAMPLE)["best_thrust"]
+
 
 CALLS = {
     name[1:]: call
