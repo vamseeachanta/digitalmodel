@@ -3,7 +3,9 @@
 
 For each of the still, hogging and sagging cases and each mesh (n_x,n_y,n_z)
 the script writes ``<case>_<nx>x<ny>x<nz>.inp`` (CalculiX) and, for a model
-without offset members, ``.bdf`` (MYSTRAN; it refuses CBAR offsets). It also
+without offset members, ``.bdf`` (MYSTRAN; it refuses CBAR offsets). For a
+model with offsets it deletes any ``.bdf`` of the same name left from an
+earlier run, so a reused directory holds no mismatched pair. It also
 writes ``<case>_slice1.json``: the slice 1 shear and moment peaks with their
 positions and the midship deflection with E from the case and I from the
 shell model's hull girder section. No solver is run (#9477, slice 2).
@@ -58,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
             write_box_barge_inp(model, stem.with_suffix(".inp"))
             if not any(model.beam_offsets.values()):
                 write_box_barge_bdf(model, stem.with_suffix(".bdf"))
+            else:
+                # An older concentric deck of the same name would pair with
+                # this offset CalculiX deck in a reused directory.
+                stem.with_suffix(".bdf").unlink(missing_ok=True)
         sw = case.wave_bending(name)
         bend = hull_girder_deflection(
             sw, youngs_modulus_pa=shell.youngs_modulus_pa, second_moment_m4=inertia)
