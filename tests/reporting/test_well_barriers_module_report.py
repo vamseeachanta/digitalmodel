@@ -634,6 +634,14 @@ def test_report_distinguishes_direct_bond_index_comparison():
     assert "Bond indices are compared directly" in module.render(module.calculate())
 
 
+def test_log_table_excludes_index_rounded_up_for_display():
+    report = builder()
+    report.INPUTS["cement_bond"]["bond_index"][1] = 0.7 + 0.1
+    data = report.calculate()
+    assert data["bond_worked"]["total_bonded_length"] == 16
+    assert "<td>2002.0</td><td>0.80</td><td>no</td>" in report.render(data)
+
+
 def test_report_marks_exact_pfd_as_assumption_and_derivation():
     # After-merge read of #9142, point 3: reference C is not cited for the
     # exact expression; the exponential model is [A] and the average derived.

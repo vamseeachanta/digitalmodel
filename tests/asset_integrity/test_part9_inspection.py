@@ -229,13 +229,27 @@ def test_an_edition_label_cannot_qualify_methods(inspection, edition):
     assert all(c["status"] == "NOT_EVALUATED" for c in result["checks"])
 
 
+def test_partial_factors_are_a_proposal_outside_2016_level_2():
+    check = assess_inspection({})["checks"][1]
+    assert check["standard"] == "Project assumption"
+    assert "removed" in check["reason"] and "2016 Level 2" in check["reason"]
+    assert "assumed" in check["source_required"]
+
+
+def test_part9_examples_come_from_the_example_manual():
+    check = assess_inspection({})["checks"][-1]
+    assert (check["standard"], check["edition"]) == ("API 579-2/ASME FFS-2", "2009")
+    assert "9.1–9.10" in check["source_required"]
+    assert "compatibility" in check["reason"] and "not established" in check["reason"]
+
+
 def test_annex_references_use_the_edition_of_the_lettered_annexes(inspection):
     result = assess_inspection(inspection)
     editions = {check["id"]: check["edition"] for check in result["checks"]}
     assert editions == {
-        "fad": "2016", "partial_safety_factors": "2016", "annex_c_k": "2007",
+        "fad": "2016", "partial_safety_factors": "not established", "annex_c_k": "2007",
         "annex_d_reference_stress": "2007", "annex_e_residual": "2007",
-        "growth": "2016", "published_example": "2016",
+        "growth": "2016", "published_example": "2009",
     }
     inspection["standard_edition"] = "2007"
     result = assess_inspection(inspection)
