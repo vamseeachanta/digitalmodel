@@ -43558,7 +43558,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/data_procurement/metocean/api_clients/gebco_subset.py
   symbol: _validate_geometry
-  line: 97
+  line: 101
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44958,7 +44958,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
   symbol: validate_citations
-  line: 1140
+  line: 1151
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50397,7 +50397,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/roll_damping_components.py
   symbol: triangular_section_drag_coefficient
-  line: 799
+  line: 810
   families:
   - *a39dabc73ba
   disposition: needs_review
