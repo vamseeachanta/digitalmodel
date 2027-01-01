@@ -29,6 +29,12 @@ import yaml
 from pydantic import BaseModel, Field
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
+    ReservedInputs,
+    iter_mesh_references,
+    resolve_mesh_path,
+)
+from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
 from digitalmodel.hydrodynamics.diffraction.orcawave_runner import (
     OrcaWaveRunner,
     RunConfig,
@@ -83,14 +89,18 @@ class OrcaWaveBatchConfig(BaseModel):
     generate_summary_report: bool = True
 
     model_config = {"arbitrary_types_allowed": True}
+    _source_path: Path | None = None
 
     @classmethod
     def from_yaml(cls, path: Path) -> OrcaWaveBatchConfig:
+        """Load a batch YAML file and reserve its path alongside job inputs."""
         with open(path) as f:
             raw = yaml.safe_load(f)
         jobs_raw = raw.pop("jobs", [])
         jobs = [BatchJobConfig(**j) for j in jobs_raw]
-        return cls(jobs=jobs, **raw)
+        config = cls(jobs=jobs, **raw)
+        config._source_path = Path(path).resolve()
+        return config
 
 
 # ---------------------------------------------------------------------------
@@ -140,27 +150,82 @@ class OrcaWaveBatchRunner:
         self._config = config
 
     def run(self) -> OrcaWaveBatchReport:
+        """Run jobs with distinct output directories and no input collisions."""
         start = datetime.now()
+        destinations = [self._output_dir(job).resolve() for job in self._config.jobs]
+        if len(set(destinations)) != len(destinations):
+            raise ValueError("Duplicate batch output directory")
+        specs = self._prepare_inputs(destinations)
         if self._config.execution_mode == ExecutionMode.PARALLEL:
-            job_results = self._run_parallel()
+            job_results = self._run_parallel(specs)
         else:
-            job_results = self._run_sequential()
+            job_results = self._run_sequential(specs)
         return self._build_report(job_results, start)
+
+    def _prepare_inputs(self, destinations: list[Path]) -> list[DiffractionSpec]:
+        """Reserve batch YAML and mesh files before any worker can write.
+
+        Require one resolved output directory per job, in job order. If a
+        specification cannot be loaded, its mesh paths are unknown and the
+        entire batch must stop before creating any output.
+        """
+        inputs = {job.spec_path for job in self._config.jobs}
+        if self._config._source_path is not None:
+            inputs.add(self._config._source_path)
+        specs: list[DiffractionSpec] = []
+        outputs: set[Path] = set()
+        config = self._config.run_config
+        for job, directory in zip(self._config.jobs, destinations, strict=True):
+            try:
+                spec = DiffractionSpec.from_yaml(job.spec_path)
+            except (OSError, ValueError, yaml.YAMLError) as exc:
+                raise ValueError(f"Cannot load batch input {job.spec_path}: {exc}") from exc
+            specs.append(spec)
+            meshes = [
+                resolve_mesh_path(ref.mesh_file, job.spec_path.parent)
+                for ref in iter_mesh_references(spec)
+            ]
+            inputs.update(meshes)
+            # Mesh packaging creates only new files, so it never writes an input.
+            deck = directory / f"{OrcaWaveBackend._analysis_name(spec)}.yml"
+            outputs.add(deck)
+            if config.generate_modular:
+                outputs.update(
+                    directory / "modular" / name for name in OrcaWaveBackend.MODULAR_FILES
+                )
+                outputs.update((directory / "modular").glob("*.json"))
+            # Existing report and result files may be links to input files.
+            outputs.update(directory.glob("*.json"))
+            if not (job.dry_run or config.dry_run):
+                outputs.add(deck.with_suffix(".owr"))
+                outputs.add(deck.with_name(f"{deck.stem}_data.dat"))
+            if job.generate_plots:
+                outputs.update((directory / "plots").glob("*.html"))
+            if "csv" in job.export_formats:
+                outputs.update((directory / "exports").glob("*.csv"))
+
+        reserved = ReservedInputs(inputs)
+        for path in outputs:
+            if path in reserved:
+                raise ValueError(f"Output would overwrite a batch input: {path}")
+        return specs
 
     # ----- execution modes -----
 
-    def _run_sequential(self) -> list[BatchJobResult]:
-        results: list[BatchJobResult] = []
-        for job in self._config.jobs:
-            results.append(self._process_single_job(job))
-        return results
+    def _run_sequential(self, specs: list[DiffractionSpec]) -> list[BatchJobResult]:
+        """Process one validated specification per job, in job order."""
+        return [
+            self._process_single_job(job, spec)
+            for job, spec in zip(self._config.jobs, specs, strict=True)
+        ]
 
-    def _run_parallel(self) -> list[BatchJobResult]:
+    def _run_parallel(self, specs: list[DiffractionSpec]) -> list[BatchJobResult]:
+        """Submit one validated specification per job, in job order."""
         results: list[BatchJobResult] = []
         with ThreadPoolExecutor(max_workers=self._config.max_workers) as executor:
             futures = {
-                executor.submit(self._process_single_job, job): job
-                for job in self._config.jobs
+                executor.submit(self._process_single_job, job, spec): job
+                for job, spec in zip(self._config.jobs, specs, strict=True)
             }
             for future in as_completed(futures):
                 results.append(future.result())
@@ -168,16 +233,22 @@ class OrcaWaveBatchRunner:
 
     # ----- single job processing -----
 
-    def _process_single_job(self, job: BatchJobConfig) -> BatchJobResult:
+    def _output_dir(self, job: BatchJobConfig) -> Path:
+        name = job.job_name or job.spec_path.stem
+        return Path(job.output_dir or self._config.base_output_dir / name)
+
+    def _process_single_job(
+        self, job: BatchJobConfig, spec: DiffractionSpec | None = None,
+    ) -> BatchJobResult:
+        """Process a job with its prepared spec, loading it for standalone calls."""
         job_start = time.monotonic()
         job_name = job.job_name or job.spec_path.stem
 
-        output_dir = job.output_dir or (self._config.base_output_dir / job_name)
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-
+        output_dir = self._output_dir(job)
         try:
-            spec = DiffractionSpec.from_yaml(job.spec_path)
+            if spec is None:
+                spec = DiffractionSpec.from_yaml(job.spec_path)
+            output_dir.mkdir(parents=True, exist_ok=True)
         except Exception as exc:
             return BatchJobResult(
                 job_name=job_name,
@@ -186,8 +257,13 @@ class OrcaWaveBatchRunner:
                 error_message=f"Failed to load spec: {exc}",
             )
 
-        # Run solver
-        run_result = self._run_solver(spec, job, output_dir)
+        try:
+            run_result = self._run_solver(spec, job, output_dir)
+        except Exception as exc:
+            return BatchJobResult(
+                job_name=job_name, status="error", error_message=str(exc),
+                execution_time=time.monotonic() - job_start,
+            )
 
         # Dry-run shortcut
         if job.dry_run or run_result.status == RunStatus.DRY_RUN:

@@ -395,6 +395,20 @@ def test_openfoam_near_wall_and_audit_modules_have_rows(register):
         assert text in line, (module, line)
 
 
+def test_openfoam_warm_start_admissibility_is_a_shared_operator_row(register):
+    """admissibility.py's A1, A6 and A7 comparisons use the shared relative_error (#7056)."""
+    module = "src/digitalmodel/solvers/openfoam/warm_start/admissibility.py"
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    assert "return FIT_CYCLE_AGREEMENT.evaluate(" in lines[row["line"] - 1]
+    assert "speed_hop_criterion(hop, max_du).evaluate(" in lines[96 - 1]
+    assert "return CELL_COUNT_MATCH.evaluate(" in lines[102 - 1]
+    text = "\n".join(lines)
+    for local in ("max(abs(cycle), 1e-9)", "abs(u2-u1)/u1", "/ target_cells <= .10"):
+        assert local not in text, local
+
+
 def test_openfoam_grid_convergence_is_read_with_no_row(register):
     """grid_convergence.py reports a two-window drift and sets no verdict (part of #6960)."""
     module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
@@ -432,3 +446,13 @@ def test_openfoam_modules_read_with_no_row(register):
         assert module not in listed, module
         assert module.rsplit("/", 1)[1] in header, module
         assert text in (ROOT / module).read_text(encoding="utf-8"), module
+
+
+def test_warm_start_alpha_volume_row_cites_the_shared_criterion(register):
+    """The A8 mapped alpha mass row cites ALPHA_VOLUME_MATCH, a shared operator (#7057)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/openfoam/warm_start/fields.py"]
+    lines = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()
+    assert "ALPHA_VOLUME_MATCH = Criterion(" in lines[row["line"] - 1], (row, lines[row["line"] - 1])
+    assert "alpha_volume_match(volume, expected_volume)" in "\n".join(lines)
+    assert row["class"] == "shared-operator", row
