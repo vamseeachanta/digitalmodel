@@ -8,8 +8,8 @@ one JSON request on stdin and reads one JSON reply on stdout:
     request: {"op": "<name>", "args": {...}}
     reply:   {"ok": true, "result": {...}} or {"ok": false, "error": "..."}
 
-This file does not import digitalmodel, so the interpreter needs only the
-libraries. Default command (set ``DIGITALMODEL_GPL_PYTHON`` to override)::
+The scour operation loads the shared NumPy validators from the checkout
+without importing the digitalmodel package. Default command (set ``DIGITALMODEL_GPL_PYTHON`` to override)::
 
     uv run --no-project --python 3.11 --with openpile==1.0.3 \
         --with groundhog==0.15.0 --with "numba<0.60" --with "pandas<3" python
@@ -30,7 +30,7 @@ Operations:
 - ``openpile_sand_head``: Winkler model with ``API_sand`` p-y curves.
 - ``openpile_sand_springs``: the p-y spring points that model builds.
 - ``openpile_dunkirk_scour_head``: PISA ``Dunkirk_sand`` model (all four
-  spring components) under a head displacement, soil top below the pile head.
+  spring components) under a head displacement, soil top at or below the pile head.
 """
 
 from __future__ import annotations
@@ -251,37 +251,80 @@ def openpile_sand_head(a: dict) -> dict:
 
 
 def openpile_dunkirk_scour_head(a: dict) -> dict:
-    """Head shear, most negative shear and soil-top rotation at an imposed head displacement."""
+    """Return head shear, minimum shear and rotation for a general-scour run.
+
+    All scalars must be finite reals. Head elevation and scour are nonnegative,
+    with the toe below the soil top. Diameter exceeds twice the positive wall.
+    EI, travel, coarseness, total weight and layer moduli are positive. DR is
+    45 to 90 percent. At least one layer of positive thickness is required.
+    Solver columns must be finite, with elevations descending from the head.
+    """
+    from importlib.util import module_from_spec, spec_from_file_location
+    from pathlib import Path
+
     from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
     from openpile.materials import PileMaterial
     from openpile.soilmodels import Dunkirk_sand
 
-    d, wall, top, bottom, soil_top = a["diameter_m"], a["wall_m"], a["top_m"], a["bottom_m"], a["soil_top_m"]
+    # Keep this interpreter independent of a digitalmodel installation.
+    path = Path(__file__).resolve().parents[2] / "src/digitalmodel/common/validate.py"
+    spec = spec_from_file_location("digitalmodel.common.validate", path)
+    validate = module_from_spec(spec)
+    spec.loader.exec_module(validate)
+
+    d = validate.positive("diameter_m", a["diameter_m"])
+    wall = validate.in_range("wall_m", a["wall_m"], 0, d / 2, low_inclusive=False, high_inclusive=False)
+    top = validate.non_negative("top_m", a["top_m"])
+    bottom = validate.finite("bottom_m", a["bottom_m"])
+    soil_top = validate.in_range("soil_top_m", a["soil_top_m"], bottom, 0, low_inclusive=False)
+    ei = validate.positive("ei_kn_m2", a["ei_kn_m2"])
+    weight = validate.positive("total_unit_weight_kn_m3", a["total_unit_weight_kn_m3"])
+    dr = validate.in_range("dr_percent", a["dr_percent"], 45, 90)
+    travel = validate.positive("head_displacement_m", a["head_displacement_m"])
+    coarseness = validate.positive("coarseness", a["coarseness"])
+    layers = []
+    for i, layer in enumerate(a["layers"]):
+        upper = validate.finite("layer top_m", layer["top_m"])
+        lower = validate.finite("layer bottom_m", layer["bottom_m"])
+        validate.positive("layer thickness", upper - lower)
+        g0 = validate.positive("g0_kpa", layer["g0_kpa"])
+        layers.append(Layer(name=f"sand{i}", top=upper, bottom=lower, weight=weight,
+                            lateral_model=Dunkirk_sand(Dr=dr, G0=g0)))
+    if not layers:
+        raise ValueError("at least one soil layer is required")
+
     inertia = math.pi * (d**4 - (d - 2 * wall) ** 4) / 64
-    material = PileMaterial.custom(unitweight=24.0, young_modulus=a["ei_kn_m2"] / inertia,
+    material = PileMaterial.custom(unitweight=24.0, young_modulus=ei / inertia,
                                    poisson_ratio=0.2, name="crosscheck")
     pile = Pile(name="crosscheck", material=material,
                 sections=[CircularPileSection(top=top, bottom=bottom, diameter=d, thickness=wall)])
-    layers = [Layer(name=f"sand{i}", top=layer["top_m"], bottom=layer["bottom_m"],
-                    weight=a["total_unit_weight_kn_m3"],
-                    lateral_model=Dunkirk_sand(Dr=a["dr_percent"], G0=layer["g0_kpa"]))
-              for i, layer in enumerate(a["layers"])]
     soil = SoilProfile(name="sand", top_elevation=soil_top, water_line=top, layers=layers)
-    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
+    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=coarseness,
                   element_type="EulerBernoulli")
     model.set_support(elevation=bottom, Tz=True)
-    model.set_pointdisplacement(elevation=top, Ty=a["head_displacement_m"])
+    model.set_pointdisplacement(elevation=top, Ty=travel)
     result = model.solve()
-    shear = [float(v) for v in result.forces["V [kN]"]]
     disp = result.displacements
-    elevation = [float(v) for v in disp["Elevation [m]"]]
-    deflection = [float(v) for v in disp["Deflection [m]"]]
-    # Rotation at the soil top: slope of the deflection over the element pair around it.
-    i = min(range(len(elevation)), key=lambda j: abs(elevation[j] - soil_top))
-    above = next(j for j in range(i, -1, -1) if elevation[j] > elevation[i])
-    below = next(j for j in range(i, len(elevation)) if elevation[j] < elevation[i])
+    shear = validate.finite_values("V [kN]", result.forces.get("V [kN]"))
+    elevation = validate.finite_values("Elevation [m]", disp.get("Elevation [m]"))
+    deflection = validate.finite_values("Deflection [m]", disp.get("Deflection [m]"))
+    if shear.ndim != 1 or not shear.size:
+        raise ValueError("expected a nonempty shear column")
+    if elevation.ndim != 1 or elevation.shape != deflection.shape or elevation.size < 2:
+        raise ValueError("expected matching elevation and deflection columns with at least two nodes")
+
+    # Positive rotation means increasing deflection with elevation. At a
+    # surface head only the element below exists, so use its one-sided slope.
+    i = int(abs(elevation - soil_top).argmin())
+    above = i
+    if top > soil_top:
+        above = next((j for j in range(i - 1, -1, -1) if elevation[j] > elevation[i]), None)
+    below = next((j for j in range(i + 1, len(elevation)) if elevation[j] < elevation[i]), None)
+    if above is None or below is None:
+        raise ValueError("missing adjacent node for soil-top rotation")
     rotation = (deflection[above] - deflection[below]) / (elevation[above] - elevation[below])
-    return {"head_force_kn": shear[0], "min_shear_kn": min(shear), "soil_top_rotation_rad": rotation}
+    return {"head_force_kn": float(shear[0]), "min_shear_kn": float(shear.min()),
+            "soil_top_rotation_rad": validate.finite("soil_top_rotation_rad", rotation)}
 
 
 OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,

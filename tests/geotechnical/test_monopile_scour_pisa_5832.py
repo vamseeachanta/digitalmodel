@@ -5,12 +5,11 @@ Model, all four spring components) on the D = 3 m pile of Shen et al. (2023)
 with 4.5 m general scour, against the API sand chain of
 ``monopile_scour_lateral`` and the published local-scour FE values.
 
-Shen et al. give no relative density or small-strain modulus. The runs use
+Shen Table 2 supplies the effective unit weight and K0. The runs assume
 the Dunkirk sand values of Burd et al. (2020), Geotechnique 70(11) 1048-1066,
 Table 2 (e0 0.741, 0.629, 0.573 at DR 45, 75, 90 %) and eq. (7) G0 with
 B = 875.0 and p'ref = 101.3 kPa, as in
-``test_pisa_dunkirk_burd2020_table7_5773``. They are assumed site values,
-not Shen's sand.
+``test_pisa_dunkirk_burd2020_table7_5773``.
 
 The openpile runs are skipped unless ``DIGITALMODEL_GPL_PYTHON`` names an
 interpreter with openpile; the input checks and the G0 hand value run always.
@@ -19,6 +18,10 @@ interpreter with openpile; the input checks and the G0 hand value run always.
 from dataclasses import replace
 import math
 import os
+import runpy
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -52,7 +55,12 @@ def gpl():
 def test_dunkirk_g0_hand_value():
     # p' = 10.4 * 10 * (1 + 2 * 0.4) / 3 = 62.4 kPa; 0.3 + 0.7 * 0.629**2 = 0.5769487
     # G0 = 875.0 * 101.3 / 0.5769487 * sqrt(62.4 / 101.3) = 153631.5 * 0.7848516 = 120577.9 kPa
-    g0 = dunkirk_g0_kpa(10.0, effective_unit_weight_kn_m3=10.4, k0=0.4, void_ratio=0.629)
+    g0 = dunkirk_g0_kpa(10.0, effective_unit_weight_kn_m3=GENERAL.effective_unit_weight_kn_m3,
+                        k0=GENERAL.k0, void_ratio=DUNKIRK[0.75])
+    # Change only gamma' to Burd p. 1052. The mean stress becomes 60.54 kPa.
+    burd = dunkirk_g0_kpa(10.0, effective_unit_weight_kn_m3=10.09, k0=GENERAL.k0, void_ratio=DUNKIRK[0.75])
+    assert burd == pytest.approx(118767.27, abs=0.005)
+    assert 100 * (g0 / burd - 1) == pytest.approx(1.52, abs=0.005)
     assert g0 == pytest.approx(120577.94, rel=1e-6)
     assert dunkirk_g0_kpa(np.int32(0), effective_unit_weight_kn_m3=10.4, k0=0.4, void_ratio=0.629) == 0.0
 
@@ -110,6 +118,69 @@ def test_scour_head_refuses_a_nonfinite_worker_result(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, args: {
         "head_force_kn": math.nan, "min_shear_kn": -3.0, "soil_top_rotation_rad": 0.02})
     with pytest.raises(RuntimeError, match="not established"):
+        openpile_dunkirk_scour_head(GENERAL, TRAVEL, wall_m=WALL, relative_density=0.75, void_ratio=0.629)
+
+
+@pytest.fixture
+def scour_worker(monkeypatch):
+    """Exercise the worker with synthetic solver columns and no GPL imports."""
+    result = SimpleNamespace(forces={"V [kN]": np.array([120, -30], dtype=np.int32)},
+                             displacements={"Elevation [m]": [0, -1, -24],
+                                            "Deflection [m]": [0.1, 0.08, 0.0]})
+    construct = Mock()
+    construct.Model.return_value.solve.return_value = result
+    monkeypatch.setitem(sys.modules, "openpile.construct", construct)
+    monkeypatch.setitem(sys.modules, "openpile.materials", Mock())
+    monkeypatch.setitem(sys.modules, "openpile.soilmodels", Mock())
+    worker = runpy.run_path(str(crosscheck.GPL_WORKER))["openpile_dunkirk_scour_head"]
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, args: worker(args))
+    result.worker = worker
+    return result
+
+
+def test_worker_refuses_invalid_request_fields(scour_worker, monkeypatch):
+    request = {}
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, args: request.update(args) or {
+        "head_force_kn": 120, "min_shear_kn": -30, "soil_top_rotation_rad": 0.02})
+    openpile_dunkirk_scour_head(GENERAL, TRAVEL, wall_m=WALL, relative_density=0.75,
+                                void_ratio=0.629, layers=np.int32(1))
+    for bad in (True, np.bool_(False), np.ma.masked, math.nan, None, np.timedelta64(1, "D"),
+                np.datetime64("2023-01-01"), 1j, "bad", "1"):
+        for key in request.keys() - {"layers"}:
+            with pytest.raises((TypeError, ValueError), match=key):
+                scour_worker.worker(request | {key: bad})
+        layer = request["layers"][0]
+        for key in layer:
+            with pytest.raises((TypeError, ValueError), match=key):
+                scour_worker.worker(request | {"layers": [layer | {key: bad}]})
+
+
+def test_worker_rotation_at_surface_and_below_head(scour_worker):
+    case = replace(SHEN_D3, diameter_m=np.int32(6), embedded_length_m=24,
+                   head_above_mudline_m=np.int32(0), ei_kn_m2=1.04e9)
+    inputs = dict(head_displacement_m=0.1, wall_m=0.06, relative_density=0.75, void_ratio=0.629)
+    # Surface head: (0.10 - 0.08) / (0 - (-1)) = +0.02.
+    assert openpile_dunkirk_scour_head(case, **inputs) == pytest.approx({
+        "head_force_kn": 120, "min_shear_kn": -30, "soil_top_rotation_rad": 0.02, "embedded_l_over_d": 4})
+    # Interior node: (0.10 - 0.04) / (3 - (-1)) = +0.015.
+    scour_worker.displacements = {"Elevation [m]": [3, 0, -1, -24],
+                                  "Deflection [m]": [0.1, 0.06, 0.04, 0.0]}
+    exposed = openpile_dunkirk_scour_head(replace(case, head_above_mudline_m=3), **inputs)
+    assert exposed["soil_top_rotation_rad"] == pytest.approx(0.015)
+
+
+@pytest.mark.parametrize("bad", [math.nan, None, True, np.bool_(False), np.ma.masked, 1j,
+                                 np.timedelta64(1, "D"), np.datetime64("2023-01-01"), "bad", "1"])
+def test_worker_refuses_invalid_shear_entries(scour_worker, bad):
+    # min() can silently ignore a trailing NaN or an invalid value coerced to float.
+    scour_worker.forces["V [kN]"] = [120, -30, bad]
+    with pytest.raises(ValueError, match="V"):
+        openpile_dunkirk_scour_head(GENERAL, TRAVEL, wall_m=WALL, relative_density=0.75, void_ratio=0.629)
+
+
+def test_worker_refuses_missing_deflection_column(scour_worker):
+    scour_worker.displacements = {"Elevation [m]": [0, -1, -24]}
+    with pytest.raises(ValueError, match="Deflection"):
         openpile_dunkirk_scour_head(GENERAL, TRAVEL, wall_m=WALL, relative_density=0.75, void_ratio=0.629)
 
 
