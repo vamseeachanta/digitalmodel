@@ -1186,6 +1186,52 @@ def test_r5_2_slwr_strength_requires_resolved_touchdown_mesh(warm_rao):
         assert td.values["von_mises_utilisation"] == pytest.approx(stress / allowable, rel=1e-5)
 
 
+def test_r7_scr_strength_excludes_false_touchdown_pass():
+    zero = fd.TopMotionRAO([0.1, 3.2], [0, 0], [0, 0], [0, 0])
+    options = dict(rao=zero, compute_fatigue=False, factors={CF_OPERATING: 0.44})
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(80, "s"),
+                np.datetime64("2020-01-01"), 80j, "80x", 80.0):
+        with pytest.raises((TypeError, ValueError)):
+            fd.run_dynamic_case("scr", "operating", n_elements=bad, **options)
+    for count in (4, np.int32(79)):
+        with pytest.raises(ValueError, match="n_elements.*80"):
+            fd.run_dynamic_case("scr", "operating", n_elements=count, **options)
+
+    allowable_pa = 448e6 * 2 / 3 * 0.44
+    for count in (np.int32(80), 160):
+        result = fd.run_dynamic_case("scr", "operating", n_elements=count, **options)
+        td = next(row for row in result.rows if row.station == "touchdown")
+        assert td.static_status == td.status == "fail"
+        assert td.values["bending_moment_nm"] == pytest.approx(39317.81, rel=1e-5)
+        stress = td.values["von_mises_pa"]
+        assert stress == pytest.approx(132.309e6, rel=1e-5)
+        assert td.values["von_mises_utilisation"] == pytest.approx(stress / allowable_pa)
+
+
+@pytest.mark.parametrize("station, coarse, years, annual_ref", [
+    ("hang-off", 8, 20, 0.006949235),
+    ("touchdown", 4, 25, 0.004363434),
+])
+def test_r7_scr_fatigue_requires_resolved_mesh(warm_rao, station, coarse, years, annual_ref):
+    motion = warm_rao if station == "hang-off" else fd.TopMotionRAO([0.1, 3.2], [0, 0], [0, 0], [0, 0])
+    cell = fd.WaveScatterTable("one", [1.5, 2.5], [7, 9], [[1]])
+    options = dict(rao=motion, scatter=cell, design_life_years=years, dff=10, scf=3,
+                   factors={CF_OPERATING: 1})
+    for count in (coarse, np.int32(79)):
+        with pytest.raises(ValueError, match="n_elements.*80"):
+            fd.run_dynamic_case("scr", "operating", n_elements=count, **options)
+
+    # Annual references include SCF on the doubled mesh. Apply life and DFF once.
+    for count in (np.int32(80), 160):
+        result = fd.run_dynamic_case("scr", "operating", n_elements=count, **options)
+        row = next(row for row in result.rows if row.station == station)
+        assert result.fatigue.grid_converged and result.fatigue.drag_all_converged
+        annual = result.fatigue.damage_per_year_by_node[count if station == "hang-off" else 0]
+        assert annual == pytest.approx(annual_ref, rel=0.001)
+        assert row.values["wave_fatigue_damage"] == pytest.approx(annual * years * 10)
+        assert row.static_status == "pass" and row.status == "fail"
+
+
 def test_r5_3_scr_fatigue_convergence_depends_on_station_selection():
     ctx = sea_state("operating", "gom-west-central-deepwater")
     model, _ = fd.build_model_from_adapter("scr", ctx)

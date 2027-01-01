@@ -61,10 +61,18 @@ The Gulf of Mexico selection is an assumed proxy. The catalogue pairs NDBC
 south of the region. A missing required regional current gives a gap. Only
 an explicit configuration rule selects the operating current.
 
-For SLWR strength, `run_dynamic_case` requires at least 240 elements.
-The lower-level builder still accepts 16 elements for geometry studies.
-Matching the span alone does not establish touchdown stress. In the operating
-case with heading-zero `L02_OC4_semi_sub` motion, Hs 2.238945 m, Tp 7.5 s
+For strength and wave fatigue at every station, `run_dynamic_case` requires
+at least 80 SCR elements or 240 SLWR elements. For geometry studies,
+`build_model_from_adapter` accepts 4 and 16 respectively. Frequency
+convergence alone cannot establish spatial resolution. Check mesh doubling
+when changing the load case, motion or geometry.
+
+For the operating SCR at Hs 2.238945 m and Tp 7.5 s with zero vessel motion
+and an assumed factor of 0.44, the allowable stress is
+448 × 2/3 × 0.44 = 131.413 MPa. The 80- and 160-element meshes both give
+132.309 MPa at touchdown and fail with utilisation 1.00682.
+
+For the operating SLWR with heading-zero `L02_OC4_semi_sub` motion, Hs 2.238945 m, Tp 7.5 s
 and an assumed design factor of 0.45, the allowable stress is
 448 × 2/3 × 0.45 = 134.4 MPa. The 240- and 480-element meshes give
 138.166 and 138.153 MPa at touchdown. Both fail with utilisations of
@@ -81,6 +89,16 @@ A spectrum with positive variance only at zero frequency has no Rayleigh
 extreme and is refused.
 
 ### Wave fatigue checks
+
+For an SCR check with `WaveScatterTable("one", [1.5, 2.5], [7, 9], [[1]])`,
+set the operating factor to one, SCF to 3 and DFF to 10. Multiply annual
+damage including SCF by design life and DFF. Both stations below fail
+their respective wave fatigue checks on both meshes.
+
+| Station | Vessel motion | Years | Design damage at 80 elements | At 160 elements |
+| --- | --- | ---: | ---: | ---: |
+| Hang-off | Heading-zero `L02_OC4_semi_sub` | 20 | 1.389573 | 1.389847 |
+| Touchdown | Zero | 25 | 1.090962 | 1.090858 |
 
 Each drag solve starts from the undisturbed wave velocity. At each station,
 the solver checks the annual damage change when widening the frequency band
