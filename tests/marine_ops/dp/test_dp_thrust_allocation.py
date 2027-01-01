@@ -600,6 +600,19 @@ def test_low_surge_with_unequal_weights(rating_a):
         assert a.thrust_kN[name] == pytest.approx((fx, 0), abs=1e-7)
 
 
+@pytest.mark.parametrize("weight", [0.02, 0.015])
+def test_unequal_weights_near_saturation_preserve_the_unrelaxed_minimum(weight):
+    # T1 and T3 saturate at the 100 kN vertices. T2 and T4 share the
+    # remaining 180 kN and cancel 2 * 10 * (100 - 90) kN m of yaw
+    # with opposite sway forces 60 m apart.
+    a = allocate_thrust(_four_azimuths(), (380, 0, 0), weights=(weight, 1, weight, 1))
+    assert a.feasible
+    expected = ((100, 0), (90, 10 / 3), (100, 0), (90, -10 / 3))
+    for name, force in zip(_NAMES, expected):
+        assert a.thrust_kN[name] == pytest.approx(force, abs=1e-7)
+    assert a.cost == pytest.approx(2 * (weight * 100**2 + 90**2 + (10 / 3)**2), rel=1e-9)
+
+
 def test_fixed_thruster_uses_own_rating_for_feedback():
     ts = [Thruster("A", 10, -10, 20, azimuth=False), Thruster("B", 0, 0, 100)]
     previous = {"A": (10, 0), "B": (0, 50)}

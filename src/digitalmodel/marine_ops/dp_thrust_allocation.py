@@ -134,10 +134,10 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     and rate limits widen on retries. Return None for infeasibility.
 
     SLSQP uses coordinates scaled by the square roots of the relative
-    weights. If it fails in the last pass, Frank-Wolfe can certify a cost
-    error of at most ``_LIMIT_RTOL`` times max(1, cost / largest weight).
-    Solver errors or failure to certify within the step budget raise
-    RuntimeError.
+    weights. If SLSQP fails, try Frank-Wolfe before widening the limits.
+    Its gap bounds the error in cost divided by the largest weight. In
+    original weights the bound is ``_LIMIT_RTOL`` times max(largest weight,
+    cost). Failure to certify on the last pass raises RuntimeError.
     """
     a_ub = validate.finite_values("a_ub", a_ub)
     b_ub = validate.finite_values("b_ub", b_ub)
@@ -252,21 +252,31 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
                 message = "solution outside row tolerances"
             else:
                 message = res.message
-            if margin == _RELAX[-1]:
-                # The gap certificate uses the original LP coordinates
-                # and weights normalised by the largest weight.
-                weights = cost_w / cost_w.max()
-                w_y = basis.T * weights
-                y = _frank_wolfe(y_lp, y_qp, a_y, rhs, w_y @ basis, w_y @ z0,
-                                 float(z0 @ (weights * z0)))
-                if y is None:
-                    message = f"{message}; Frank-Wolfe gap above tolerance"
-                    continue
-                z = z0 + basis @ y
-                if (np.all(a_ub @ z - b_ub <= _LIMIT_RTOL)
-                        and np.all(np.abs(a_eq @ z - b_eq) <= eq_tol)):
-                    return z
-                message = "solution outside row tolerances"
+
+            # Roundoff at a tight face can discard a nearly optimal start.
+            # Moving a fraction t towards the LP witness leaves excess
+            # (1-t) * excess - t * slack. Double the largest crossing
+            # fraction for roundoff, stopping at the witness.
+            excess = a_y @ y_qp - rhs
+            outside = excess > 0
+            if outside.any():
+                slack = np.maximum(0.0, (rhs - a_y @ y_lp)[outside])
+                fraction = np.max(excess[outside] / (excess[outside] + slack))
+                y_qp = y_qp + min(1.0, 2 * fraction) * (y_lp - y_qp)
+
+            # Certify against the current limits before relaxing them.
+            weights = cost_w / cost_w.max()
+            w_y = basis.T * weights
+            y = _frank_wolfe(y_lp, y_qp, a_y, rhs, w_y @ basis, w_y @ z0,
+                             float(z0 @ (weights * z0)))
+            if y is None:
+                message = f"{message}; Frank-Wolfe gap above tolerance"
+                continue
+            z = z0 + basis @ y
+            if (np.all(a_ub @ z - b_ub <= _LIMIT_RTOL)
+                    and np.all(np.abs(a_eq @ z - b_eq) <= eq_tol)):
+                return z
+            message = "solution outside row tolerances"
         if message:
             raise RuntimeError(f"thrust allocation did not converge: {message}")
     return None
