@@ -771,11 +771,18 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
 
 
 def test_lateral_pile_empty_sources_stop_generation(builder, inputs):
+    """Check the real register before invalidating only the first method's source list."""
+    for output in OUTPUTS:
+        target = inputs / output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / output, target)
+    assert builder.main(["--check"], inputs) == 0
+
     path = inputs / "data/lateral_pile/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["methods"][0]["source_ids"] = []
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="source_ids"):
+    with pytest.raises(ValueError, match=r"\$\.methods\[0\]\.source_ids failed minItems validation"):
         builder.main(["--check"], inputs)
 
 
