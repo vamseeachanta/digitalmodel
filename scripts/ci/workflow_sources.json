@@ -1872,6 +1872,22 @@
    "src/digitalmodel/structural/stress/stress_strain.py",
    "src/digitalmodel/structural/stress/vm_stress.py"
   ],
+  "mudmat-installation": [
+   "src/digitalmodel/_compat.py",
+   "src/digitalmodel/base_configs/modules/mudmat_installation/mudmat_installation.yml",
+   "src/digitalmodel/base_configs/workflow_keys.yml",
+   "src/digitalmodel/common/input_keys.py",
+   "src/digitalmodel/engine.py",
+   "src/digitalmodel/installation/__init__.py",
+   "src/digitalmodel/installation/jumper_installation/__init__.py",
+   "src/digitalmodel/installation/jumper_installation/calculations.py",
+   "src/digitalmodel/installation/jumper_installation/metrology.py",
+   "src/digitalmodel/installation/jumper_installation/workflow.py",
+   "src/digitalmodel/installation/mudmat_installation.py",
+   "src/digitalmodel/lifting_lug/__init__.py",
+   "src/digitalmodel/lifting_lug/code_checks.py",
+   "src/digitalmodel/solvers/orcaflex/output_control.py"
+  ],
   "naval-arch-maneuvering-envelope": [
    "src/digitalmodel/base_configs/modules/naval_arch/naval_arch.yml",
    "src/digitalmodel/base_configs/workflow_keys.yml",

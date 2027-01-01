@@ -1,0 +1,9 @@
+id: mudmat-installation
+basename: mudmat_installation
+title: Deepwater mudmat installation screening across the bundled baseline cases
+input: examples/workflows/mudmat-installation/input.yml
+outputs:
+  - examples/workflows/mudmat-installation/results/input.yml
+  - examples/workflows/mudmat-installation/results/mudmat_installation_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[mudmat-installation]
+runtime: offline

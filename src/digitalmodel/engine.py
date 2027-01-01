@@ -346,6 +346,10 @@ def engine(
         orc_install = OrcInstallation()
         if cfg_base["structure"]["flag"]:
             cfg_base = orc_install.create_model_for_water_depth(cfg_base)
+    elif basename == "mudmat_installation":
+        from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+        cfg_base = run_mudmat_installation(cfg_base)
     elif basename == "jumper_installation":
         from digitalmodel.installation.jumper_installation.workflow import (
             router as jumper_installation,

@@ -208,6 +208,56 @@ def test_hydrodynamics_csv_outside_case(tmp_path, monkeypatch):
 # pinning, is documented inline in each branch.
 
 
+def test_mudmat_installation_registered_offline():
+    from digitalmodel.workflow_api.runner import run_workflow
+
+    rows = [row for row in _load_registry() if row["id"] == "mudmat-installation"]
+    assert len(rows) == 1
+    assert rows[0]["runtime"] == "offline"
+    assert rows[0]["test"].endswith("::test_workflow_registry[mudmat-installation]")
+    run = run_workflow(rows[0]["id"], verify_reproducible=True)
+    assert run.status == "ok"
+    assert run.determinism["reproducible"]
+    assert [f["basename"] for f in run.result["outputs"]] == ["mudmat_installation_summary.json"]
+
+
+@pytest.mark.parametrize("options", [
+    {}, {"sweep": "custom"}, {"sweep": "baseline", "hs": [2.0]},
+    {"sweep": None}, {"sweep": True}, {"sweep": float("nan")},
+])
+def test_mudmat_installation_refuses_invalid_sweep(options, tmp_path):
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": options,
+           "Analysis": {"result_folder": str(tmp_path)}}
+    with pytest.raises(ValueError, match="sweep"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("damage", ["missing", "error", "absent status"])
+def test_mudmat_installation_refuses_incomplete_results(damage, tmp_path, monkeypatch):
+    from examples.demos.gtm import demo_03_deepwater_mudmat_installation as demo
+
+    sweep = demo.run_parametric_sweep
+
+    def incomplete(*args, **kwargs):
+        cases, table = sweep(*args, **kwargs)
+        if damage == "missing":
+            cases.pop()
+        elif damage == "absent status":
+            for case in cases:
+                case.pop("overall_status")
+        else:
+            cases[-1]["overall_status"] = "ERROR"
+        return cases, table
+
+    monkeypatch.setattr(demo, "run_parametric_sweep", incomplete)
+    cfg = {"basename": "mudmat_installation", "mudmat_installation": {"sweep": "baseline"},
+           "Analysis": {"result_folder": str(tmp_path)}}
+    with pytest.raises(ValueError, match="incomplete"):
+        engine(cfg=cfg, config_flag=False)
+    assert not list(tmp_path.iterdir())
+
+
 def _workflow_params():
     return [
         pytest.param(workflow, id=workflow["id"])
@@ -2233,6 +2283,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
         assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
         assert pd.isna(rows.loc[1488.0, "lcf_damage"])
+    elif workflow["id"] == "mudmat-installation":
+        golden = REPO_ROOT / "examples/demos/gtm/tests/fixtures/golden/demo_03_baseline_results.json"
+        expected = json.loads(golden.read_text(encoding="utf-8"))
+        summary = output_root / workflow["outputs"][-1]
+        saved = json.loads(summary.read_text(encoding="utf-8"))
+        assert saved["cases"] == expected["cases"]
+        assert saved["counts"] == {"GO": 174, "MARGINAL": 6}
+        assert saved["screening_status"] == cfg["screening_status"] == "warning"
     elif workflow["id"] == "rao-read-across":
         # #711: the plots go inside results/, one amplitude and one phase per vessel.
         results = Path(cfg["Analysis"]["result_folder"])
