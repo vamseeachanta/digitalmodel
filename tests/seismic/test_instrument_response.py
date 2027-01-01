@@ -255,3 +255,30 @@ def test_lightly_damped_nyquist_gain_is_removed(damping_hz, n):
     np.testing.assert_allclose(out, expected, rtol=0, atol=1e-12)
     if damping_hz == 1.0 and n == 1560:
         assert np.max(np.abs(out)) == pytest.approx(0.4767561297, abs=1e-10)
+
+
+_REPO = __import__("pathlib").Path(__file__).resolve().parents[2]
+_PACK = _REPO / "src/digitalmodel/seismic/docs/agent-pack.md"
+_SOURCE = _REPO / "src/digitalmodel/seismic/instrument_response.py"
+
+
+@pytest.mark.parametrize("name", ["paz_response", "remove_response"])
+def test_agent_pack_cites_def_to_last_return(name):
+    # The agent-pack row cites the function from its ``def`` line to its last
+    # top-level ``return`` line (1-based), as the neighbouring hvsr rows do.
+    import re
+
+    lines = _SOURCE.read_text(encoding="utf-8").splitlines()
+    start = next(i for i, s in enumerate(lines, 1) if s.startswith(f"def {name}("))
+    nxt = next((i for i, s in enumerate(lines, 1) if i > start and s.startswith("def ")), len(lines) + 1)
+    end = max(i for i, s in enumerate(lines, 1) if start < i < nxt and s.startswith("    return"))
+    row = next(s for s in _PACK.read_text(encoding="utf-8").splitlines() if s.startswith(f"| `{name}` |"))
+    cited = re.search(r"instrument_response\.py:L(\d+)-L(\d+)", row)
+    assert (int(cited[1]), int(cited[2])) == (start, end)
+
+
+def test_agent_pack_does_not_list_response_removal_as_open():
+    section = _PACK.read_text(encoding="utf-8").split("## 10. Coverage and open items")[1]
+    text = " ".join(section.split())
+    assert "instrument-response deconvolution" not in text
+    assert "StationXML and miniSEED response-metadata reading (#1186)" in text

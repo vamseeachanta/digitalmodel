@@ -67,8 +67,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L66-L79] |
 | `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L82-L103] |
 | `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L130-L212] |
-| `paz_response` | Frequencies (Hz), zeros and poles as (real, imaginary) rad/s rows, a0 and sensitivity to the complex response | [src/digitalmodel/seismic/instrument_response.py:L58-L85] |
-| `remove_response` | Sample interval (s), uniform record in counts, zeros and poles, a0, sensitivity and water level (dB) to ground motion | [src/digitalmodel/seismic/instrument_response.py:L88-L134] |
+| `paz_response` | Frequencies (Hz), zeros and poles as (real, imaginary) rad/s rows, a0 and sensitivity to the complex response | [src/digitalmodel/seismic/instrument_response.py:L59-L86] |
+| `remove_response` | Sample interval (s), uniform record in counts, zeros and poles, a0, sensitivity and water level (dB) to ground motion | [src/digitalmodel/seismic/instrument_response.py:L89-L141] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.
@@ -146,7 +146,7 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 ## 10. Coverage and open items
 
 NOT_EVALUATED — SESAME (2004) H/V reliability and clear-peak criteria, H/V window
-rejection and instrument-response deconvolution (#1186); site calibration and design-spectrum compliance. The clause and
+rejection, and StationXML and miniSEED response-metadata reading (#1186); site calibration and design-spectrum compliance. The clause and
 paper bases named in `design_spectra.py`, `scaling.py` and `matching.py` are assumed,
 not checked against the publications. The elastic
 spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.
