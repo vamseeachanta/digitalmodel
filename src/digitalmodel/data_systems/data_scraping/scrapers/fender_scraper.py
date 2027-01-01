@@ -10,6 +10,7 @@ import re
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 from .equipment_scraper import EquipmentScraper
+from .measurements import NUMBER, number
 
 
 class FenderScraper(EquipmentScraper):
@@ -117,11 +118,10 @@ class FenderScraper(EquipmentScraper):
             for words, field, kind in self._SPEC_FIELDS:
                 if not any(w in key_lower for w in words):
                     continue
-                number = self._extract_numeric_value(value)
+                number, unit = self._measurement(value, key)
                 if number is None:
                     unparsed[key] = f"no number in {value!r}"
                     break
-                unit = self._unit_of(value, key)
                 factor = self._UNIT_FACTORS[kind].get(unit) if unit else None
                 if factor is None:
                     unparsed[key] = (f"unit {unit!r} not known for {kind}" if unit
@@ -135,18 +135,15 @@ class FenderScraper(EquipmentScraper):
         return fender_specs
 
     @staticmethod
-    def _unit_of(value: Any, key: str) -> Optional[str]:
-        """Unit text after the number in *value*, else in brackets in *key*."""
-        # The unit starts with a letter, % or ³ and may end in a digit, so
-        # "kg/m3" is read whole and "m2" is not cut back to the length unit "m".
-        m = re.search(r'[-+]?[0-9][0-9,]*\.?[0-9]*\s*([A-Za-z%³][A-Za-z%³/.\-0-9]*)',
-                      str(value))
-        if m:
-            return m.group(1).rstrip('.-').lower().replace(' ', '')
-        m = re.search(r'[(\[]\s*([^)\]]+?)\s*[)\]]', key)
-        if m:
-            return m.group(1).lower().replace(' ', '')
-        return None
+    def _measurement(value, key):
+        match = re.fullmatch(rf"\s*({NUMBER})\s*([A-Za-z%³][A-Za-z%³/.\-0-9]*)?\s*", str(value))
+        if not match:
+            return None, None
+        unit = match[2]
+        if not unit:
+            header = re.search(r"[(\[]\s*([^)\]]+?)\s*[)\]]", key)
+            unit = header[1] if header else ""
+        return number(match[1], decimal_comma=False), unit.lower().replace(" ", "")
 
     def scrape_nauticexpo(self, url: Optional[str] = None) -> pd.DataFrame:
         """
@@ -396,10 +393,10 @@ class FenderScraper(EquipmentScraper):
         combined_df = pd.concat(all_data, ignore_index=True)
         self.logger.info(f"Combined data: {len(combined_df)} rows from {len(all_data)} sources")
 
-        # Drop duplicates based on product name and manufacturer
+        # A product family can contain several distinct models.
         if 'product_name' in combined_df.columns and 'manufacturer' in combined_df.columns:
             original_count = len(combined_df)
-            combined_df = combined_df.drop_duplicates(subset=['product_name', 'manufacturer'], keep='first')
+            combined_df = combined_df.drop_duplicates()
             duplicates_removed = original_count - len(combined_df)
             if duplicates_removed > 0:
                 self.logger.info(f"Removed {duplicates_removed} duplicate entries")
@@ -422,19 +419,4 @@ class FenderScraper(EquipmentScraper):
         Returns:
             Extracted numeric value
         """
-        if pd.isna(value_str) or not value_str:
-            return None
-
-        # First number, with its sign; thousands separators are dropped, so
-        # "1,250 kN" reads 1250, not 1 (#4982). Any other comma ("12,5" as a
-        # decimal comma, or a list) is ambiguous and gives None.
-        match = re.search(r'([-+]?[0-9][0-9,]*\.?[0-9]*)', str(value_str))
-        if match:
-            text = match.group(1)
-            if re.fullmatch(r'[-+]?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]*)?', text):
-                text = text.replace(',', '')
-            elif ',' in text.rstrip(','):
-                return None
-            return float(text.rstrip(','))
-
-        return None
+        return self._measurement(value_str, "")[0]

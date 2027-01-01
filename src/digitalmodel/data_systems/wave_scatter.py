@@ -133,7 +133,7 @@ missing in every line. ``build_ndbc_44008_1996_1998_record`` rebuilds it.
 Not established here (#7313): pooling of the NDBC 44008 period-step eras (0.1 s to 1995, 1/f from 1996), NDBC 42002 years
 outside 2019-2023, Gulf of Mexico hurricane extremes,
 wave direction distributions other than 44008 2008-2013, 2015-2018 and 2019-2023 and
-42002 2019-2023 (their Hs-by-sector MWD tables are counted from the
+42001, 42002 and 42040 2019-2023, and 44017 and 44025 2015-2022 (their Hs-by-sector MWD tables are counted from the
 ``*_hourly_mwd.csv`` extracts in ``data/wave_scatter/series``),
 tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
 does not establish return-period values),
@@ -146,6 +146,7 @@ import csv
 import gzip
 import json
 import math
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
@@ -243,7 +244,8 @@ def _strictly_increasing(edges: Sequence[float], label: str) -> list[float]:
 
 
 def _bin(value: float, edges: list[float], label: str) -> int:
-    if not math.isfinite(value) or value < edges[0] or value >= edges[-1]:
+    value = validate.positive(label, value) if label == "Tp" else validate.non_negative(label, value)
+    if value < edges[0] or value >= edges[-1]:
         raise ValueError(f"{label} {value} lies outside the bin edges [{edges[0]}, {edges[-1]})")
     low, high = 0, len(edges) - 1
     while high - low > 1:
@@ -273,8 +275,24 @@ def count_scatter(
         raise ValueError("Hs and Tp must be paired")
     counts = [[0] * (len(tp_edges) - 1) for _ in range(len(hs_edges) - 1)]
     for hs, tp in zip(hs_values, tp_values):
-        counts[_bin(float(hs), hs_edges, "Hs")][_bin(float(tp), tp_edges, "Tp")] += 1
+        counts[_bin(hs, hs_edges, "Hs")][_bin(tp, tp_edges, "Tp")] += 1
     return counts
+
+
+def _sector_boundaries(width: float) -> list[float]:
+    width = validate.positive("sector width", width)
+    sectors = round(360.0 / width)
+    if sectors < 1 or not math.isclose(sectors * width, 360.0):
+        raise ValueError("sector width must divide 360 degrees")
+    # Divide last so exact boundaries such as 180 degrees remain exact.
+    return [(2 * k + 1) * 180 / sectors for k in range(sectors)]
+
+
+def _sector(deg: float, boundaries: list[float]) -> int:
+    deg = validate.finite("direction", deg)
+    if not 0 <= deg <= 360:
+        raise ValueError(f"direction {deg} lies outside 0 to 360 degrees")
+    return bisect_right(boundaries, deg) % len(boundaries)
 
 
 def count_direction_table(
@@ -294,20 +312,15 @@ def count_direction_table(
         ValueError: unequal lengths, bad edges or width, or a value outside the range.
     """
     hs_edges = _strictly_increasing(hs_edges_m, "Hs edges")
-    width = float(sector_width_deg)
-    sectors = round(360.0 / width) if math.isfinite(width) and width > 0 else 0
-    if sectors < 1 or not math.isclose(sectors * width, 360.0):
-        raise ValueError("sector width must divide 360 degrees")
+    boundaries = _sector_boundaries(sector_width_deg)
+    sectors = len(boundaries)
     hs_values, directions = list(hs_m), list(direction_deg)
     if len(hs_values) != len(directions):
         raise ValueError("Hs and direction must be paired")
     counts = [[0] * sectors for _ in range(len(hs_edges) - 1)]
     for hs, deg in zip(hs_values, directions):
-        deg = float(deg)
-        if not math.isfinite(deg) or deg < 0.0 or deg > 360.0:
-            raise ValueError(f"direction {deg} lies outside 0 to 360 degrees")
-        sector = int(((deg + width / 2.0) % 360.0) // width)
-        counts[_bin(float(hs), hs_edges, "Hs")][sector] += 1
+        sector = _sector(deg, boundaries)
+        counts[_bin(hs, hs_edges, "Hs")][sector] += 1
     return counts
 
 
@@ -329,15 +342,20 @@ def count_tp_direction_table(
     tp_values, directions = list(tp_s), list(direction_deg)
     if len(tp_values) != len(directions):
         raise ValueError("Tp and direction must be paired")
-    # count_direction_table with one [0, 1) Hs bin gives the sector of each
-    # direction under its own rules (width check, 0 to 360 range, wrap at north).
-    sectors = count_direction_table([0.0] * len(directions), directions, [0.0, 1.0],
-                                    sector_width_deg)[0]
-    counts = [[0] * len(sectors) for _ in range(len(tp_edges) - 1)]
-    width = float(sector_width_deg)
+    boundaries = _sector_boundaries(sector_width_deg)
+    counts = [[0] * len(boundaries) for _ in range(len(tp_edges) - 1)]
     for tp, deg in zip(tp_values, directions):
-        counts[_bin(float(tp), tp_edges, "Tp")][int(((float(deg) + width / 2.0) % 360.0) // width)] += 1
+        counts[_bin(tp, tp_edges, "Tp")][_sector(deg, boundaries)] += 1
     return counts
+
+
+def _valid_pair(row: dict[str, Any]) -> bool:
+    try:
+        validate.non_negative("Hs", row["hs_m"])
+        validate.positive("Tp", row["tp_s"])
+    except (ValueError, TypeError):
+        return False
+    return True
 
 
 def tp_direction_distribution(rows: Sequence[dict[str, Any]],
@@ -352,7 +370,7 @@ def tp_direction_distribution(rows: Sequence[dict[str, Any]],
     hs_table = direction_distribution(rows, direction_rows)
     tp, deg = [], []
     for row, direction in zip(rows, direction_rows):
-        if row["tp_s"] is not None and direction["mwd_deg"] is not None:
+        if _valid_pair(row) and direction["mwd_deg"] is not None:
             tp.append(row["tp_s"])
             deg.append(direction["mwd_deg"])
     return {
@@ -375,7 +393,8 @@ def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
 
 
 def paired_direction_hours(rows: Sequence[dict[str, Any]],
-                           direction_rows: Sequence[dict[str, Any]]
+                           direction_rows: Sequence[dict[str, Any]], *,
+                           invalid_pair: str = "raise"
                            ) -> list[tuple[dict[str, Any], float | None]]:
     """Pair each hour of ``rows`` that holds Hs and Tp with its MWD, or ``None``.
 
@@ -390,10 +409,16 @@ def paired_direction_hours(rows: Sequence[dict[str, Any]],
     in [0, 360] degrees. Booleans, masked values, NaN, time values, complex
     values and text are refused (``digitalmodel.common.validate``).
 
+    With invalid_pair="raise" (default), refuse invalid Hs or Tp. With
+    "skip", omit invalid measurements from catalogue counts. Both modes
+    check timestamps, missing pairs and directions before filtering.
+
     Raises:
         ValueError: hours that differ or repeat, or MWD in an hour without Hs and Tp.
         TypeError or ValueError: a value outside the accepted domain.
     """
+    if not isinstance(invalid_pair, str) or invalid_pair not in ("raise", "skip"):
+        raise ValueError("invalid_pair must be 'raise' or 'skip'")
     hours = [r["time_utc"] for r in rows]
     if hours != [r["time_utc"] for r in direction_rows]:
         raise ValueError("direction file hours differ from the Hs/Tp file")
@@ -412,8 +437,13 @@ def paired_direction_hours(rows: Sequence[dict[str, Any]],
                 raise ValueError(f"an hour holds MWD without Hs and Tp ({hour}): "
                                  "the direction file is of another record")
             continue
-        validate.non_negative(f"hs_m at {hour}", row["hs_m"])
-        validate.positive(f"tp_s at {hour}", row["tp_s"])
+        try:
+            validate.non_negative(f"hs_m at {hour}", row["hs_m"])
+            validate.positive(f"tp_s at {hour}", row["tp_s"])
+        except (TypeError, ValueError):
+            if invalid_pair == "skip":
+                continue
+            raise
         paired.append((row, mwd))
     return paired
 
@@ -424,9 +454,11 @@ def direction_distribution(rows: Sequence[dict[str, Any]],
 
     The direction file must list the same hours as the Hs/Tp file, and an hour
     may hold MWD only when it holds Hs and Tp (both come from one record).
+    Count finite Hs >= 0 and Tp > 0 only. Directions must be absent or
+    finite in [0, 360] degrees, even for excluded measurements.
     """
     hs, deg, missing = [], [], 0
-    for row, mwd in paired_direction_hours(rows, direction_rows):
+    for row, mwd in paired_direction_hours(rows, direction_rows, invalid_pair="skip"):
         if mwd is None:
             missing += 1
             continue
@@ -461,7 +493,7 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
         raise ValueError("component file hours differ from the Hs/Tp file")
     swell_hs, swell_deg, wind_hs, wind_deg = [], [], [], []
     for part, row in zip(parts, rows):
-        held = row["hs_m"] is not None and row["tp_s"] is not None
+        held = _valid_pair(row)
         if bool(part["swell_hs_m"]) != held:
             raise ValueError("component file hours with values differ from the Hs/Tp hours")
         if held:
@@ -594,7 +626,7 @@ def build_record(path: str | Path = NDBC_44008_2023,
     if not summary["valid_hours"]:
         raise ValueError("44008 needs at least one valid Hs/Tp pair")
     direction_rows = read_hourly_direction(direction_path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-2023",
         "status": "cited",
@@ -621,7 +653,7 @@ def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
                   tp_edges_s: Sequence[float] = TP_EDGES_SWELL_S) -> dict[str, Any]:
     """Catalogue row of a WA DoT buoy from its held hourly extract (WPPE period basis)."""
     rows = read_hourly(path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": row_id,
         "status": "cited",
@@ -745,7 +777,7 @@ def build_ndbc_44008_multiyear_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-2019-2023",
         "status": "cited",
@@ -787,7 +819,7 @@ def build_ndbc_44008_2015_2018_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-2015-2018",
         "status": "cited",
@@ -833,7 +865,7 @@ def build_ndbc_44008_2008_2013_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-2008-2013",
         "status": "cited",
@@ -879,7 +911,7 @@ def build_ndbc_44008_1999_2007_record(path: str | Path = NDBC_44008_1999_2007) -
     counted.
     """
     rows = read_hourly(path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-1999-2007",
         "status": "cited",
@@ -923,7 +955,7 @@ def build_ndbc_44008_1982_1995_record(path: str | Path = NDBC_44008_1982_1995) -
     DPD 0.00. MWD is 999 in every line, so no direction table is counted.
     """
     rows = read_hourly(path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-1982-1995",
         "status": "cited",
@@ -970,7 +1002,7 @@ def build_ndbc_44008_1996_1998_record(path: str | Path = NDBC_44008_1996_1998) -
     edges. MWD is 999 in every line, so no direction table is counted.
     """
     rows = read_hourly(path)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-44008-1996-1998",
         "status": "cited",
@@ -1019,7 +1051,7 @@ def build_ndbc_42002_multiyear_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-42002-2019-2023",
         "status": "cited",
@@ -1063,7 +1095,7 @@ def build_ndbc_42001_multiyear_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-42001-2019-2023",
         "status": "cited",
@@ -1111,7 +1143,7 @@ def build_ndbc_42040_multiyear_record(
     rows = read_hourly(path)
     direction_rows = read_hourly_direction(direction_path)
     direction = direction_distribution(rows, direction_rows)
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if _valid_pair(r)]
     return {
         "id": "ndbc-42040-2019-2023",
         "status": "cited",
@@ -1161,7 +1193,7 @@ def build_ndbc_44017_2015_2022_record(
     rows = read_hourly(path)
     if any((r["hs_m"] is None) != (r["tp_s"] is None) for r in rows):
         raise ValueError("Hs and Tp must both be present or both be missing")
-    valid = [r for r in rows if r["hs_m"] is not None]
+    valid = [r for r in rows if _valid_pair(r)]
     if not valid:
         raise ValueError("no valid Hs and Tp pairs")
     if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
@@ -1222,7 +1254,7 @@ def build_ndbc_44025_2015_2022_record(
     rows = read_hourly(path)
     if any((r["hs_m"] is None) != (r["tp_s"] is None) for r in rows):
         raise ValueError("Hs and Tp must both be present or both be missing")
-    valid = [r for r in rows if r["hs_m"] is not None]
+    valid = [r for r in rows if _valid_pair(r)]
     if not valid:
         raise ValueError("no valid Hs and Tp pairs")
     if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
@@ -1366,6 +1398,10 @@ def _check_row(row: dict[str, Any]) -> None:
             raise CatalogueValidationError("direction table total differs from its valid hours")
         if direction["valid_hours"] + direction["missing_direction_hours"] != record["valid_hours"]:
             raise CatalogueValidationError("direction hours do not sum to the valid Hs/Tp hours")
+        if direction["hs_edges_m"] != row["hs_edges_m"] or any(
+            sum(d) > sum(h) for d, h in zip(table, counts)
+        ):
+            raise CatalogueValidationError("direction heights disagree with Hs/Tp counts")
     tp_table = row.get("wave_direction_tp")
     if tp_table is not None:
         if direction is None:

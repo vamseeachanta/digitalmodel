@@ -5,15 +5,45 @@ Base class for all vessel-related scrapers (FPSOs, drilling rigs, pipelay vessel
 Provides common vessel data extraction and cleaning functionality.
 """
 
+import re
+
 import pandas as pd
 from typing import Optional, Dict, Any
 from pathlib import Path
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.units import Q_
 from .base_scraper import BaseScraper
+from .measurements import NUMBER, number
+
+
+def parse_imo(value: object) -> str | None:
+    """Accept a seven-digit integral scalar or digits with an optional IMO prefix.
+
+    The check digit is assumed to be the weighted sum of the first six
+    digits modulo 10, with weights 7 through 2 from left to right.
+    Return None for invalid input. Registry assignment is unverified.
+    """
+    if isinstance(value, str):
+        match = re.fullmatch(r"(?:IMO\s*)?([1-9][0-9]{6})", value.strip(), re.I)
+        if not match:
+            return None
+        digits = match[1]
+    else:
+        try:
+            identifier = in_range("IMO", value, 1_000_000, 9_999_999)
+        except (TypeError, ValueError):
+            return None
+        if not identifier.is_integer():
+            return None
+        digits = str(int(identifier))
+    check = sum(int(digit) * weight for digit, weight in zip(digits[:6], range(7, 1, -1)))
+    return digits if check % 10 == int(digits[-1]) else None
 
 
 class VesselScraper(BaseScraper):
     """Base class for vessel-specific scrapers."""
+
+    DIMENSIONS = ("length_m", "beam_m", "depth_m", "draft_m", "water_depth_m")
 
     # Standard vessel data fields
     STANDARD_FIELDS = [
@@ -29,6 +59,7 @@ class VesselScraper(BaseScraper):
         'depth_m',
         'draft_m',
         'displacement_tonnes',
+        'deadweight_tonnes',
         'water_depth_m',
         'deck_space_m2',
         'accommodation_capacity',
@@ -78,7 +109,6 @@ class VesselScraper(BaseScraper):
 
         try:
             # Extract first 4-digit number
-            import re
             match = re.search(r'\b(19|20)\d{2}\b', str(year_str))
             if match:
                 return int(match.group())
@@ -87,35 +117,29 @@ class VesselScraper(BaseScraper):
 
         return None
 
-    def parse_dimension(self, dim_str: str) -> Optional[float]:
+    def parse_dimension(self, dim_str: object) -> Optional[float]:
+        """Return a positive finite length in metres, or None for invalid input.
+
+        Accept real scalars in metres or a single decimal measurement with
+        an optional length unit, LOA or overall label, and footnote marker.
         """
-        Parse dimension from string (handles units).
-
-        Args:
-            dim_str: Dimension string (e.g., '300 m', '300m', '984 ft')
-
-        Returns:
-            Dimension in meters or None
-        """
-        if pd.isna(dim_str):
-            return None
-
         try:
-            import re
-            # Extract number
-            match = re.search(r'[\d,]+\.?\d*', str(dim_str))
-            if match:
-                value = float(match.group().replace(',', ''))
+            if not isinstance(dim_str, str):
+                return positive("dimension", dim_str)
 
-                # Check for feet and convert to meters
-                if 'ft' in str(dim_str).lower() or "'" in str(dim_str):
-                    value = Q_(value, 'ft').to('m').magnitude
-
-                return round(value, 2)
-        except:
-            pass
-
-        return None
+            match = re.fullmatch(
+                rf"({NUMBER})\s*(mm|cm|m|metres?|meters?|ft|feet|in|')?"
+                r"(?:\s*\((?:LOA|overall)\))?(?:\s*(?:\[\d+\]|\*))?",
+                dim_str.strip(), re.I,
+            )
+            if not match:
+                return None
+            value = positive("dimension", number(match[1]))
+            unit = (match[2] or "m").lower()
+            metres = Q_(value, "ft" if unit in ("'", "feet") else unit).to("m")
+            return positive("dimension", metres.magnitude)
+        except (TypeError, ValueError):
+            return None
 
     def standardize_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -144,7 +168,13 @@ class VesselScraper(BaseScraper):
             'width': 'beam_m',
             'draught': 'draft_m',
             'draft': 'draft_m',
-            'dwt': 'displacement_tonnes',
+            'dwt': 'deadweight_tonnes',
+            'deadweight': 'deadweight_tonnes',
+            'imo number': 'imo',
+            'imo_number': 'imo',
+            'draft (m)': 'draft_m',
+            'length (m)': 'length_m',
+            'beam': 'beam_m',
             'displacement': 'displacement_tonnes',
             'water_depth': 'water_depth_m',
             'max_water_depth': 'water_depth_m',
@@ -171,7 +201,10 @@ class VesselScraper(BaseScraper):
         Validate and clean vessel data.
 
         Args:
-            df: Raw vessel DataFrame
+            df: Vessel rows with optional IMO identifiers. Only checksum-valid
+                identifiers establish identity. Other rows must match in full.
+                Dimensions accept positive finite scalars in metres or single
+                measurements as in parse_dimension. Invalid cells become missing.
 
         Returns:
             Validated and cleaned DataFrame
@@ -187,8 +220,7 @@ class VesselScraper(BaseScraper):
             df_clean['year_built'] = df_clean['year_built'].apply(self.parse_year)
 
         # Parse dimensions
-        dimension_cols = ['length_m', 'beam_m', 'depth_m', 'draft_m', 'water_depth_m']
-        for col in dimension_cols:
+        for col in self.DIMENSIONS:
             if col in df_clean.columns:
                 df_clean[col] = df_clean[col].apply(self.parse_dimension)
 
@@ -196,9 +228,14 @@ class VesselScraper(BaseScraper):
         if 'vessel_name' in df_clean.columns:
             df_clean = df_clean[df_clean['vessel_name'].str.strip() != '']
 
-        # Remove duplicate vessels
+        # Keep namesakes when their identities or measurements differ.
         if 'vessel_name' in df_clean.columns:
-            df_clean = df_clean.drop_duplicates(subset=['vessel_name'], keep='first')
+            if 'imo' in df_clean:
+                # Masked cells are arrays. Never hash them or expose their hidden digits.
+                df_clean['imo'] = df_clean['imo'].where(df_clean['imo'].map(pd.api.types.is_scalar))
+                identifiers = df_clean['imo'].map(parse_imo)
+                df_clean = df_clean[identifiers.isna() | ~identifiers.duplicated()]
+            df_clean = df_clean.drop_duplicates()
 
         self.logger.info(f"Validation: {len(df)} → {len(df_clean)} rows after cleaning")
 
@@ -225,7 +262,7 @@ class VesselScraper(BaseScraper):
         filename: str,
         source_url: str,
         description: str
-    ) -> Path:
+    ) -> Optional[Path]:
         """
         Save vessel data with metadata.
 
@@ -236,12 +273,30 @@ class VesselScraper(BaseScraper):
             description: Dataset description
 
         Returns:
-            Path to saved CSV file
+            Path to saved CSV file, or None if no usable rows remain
+        """
+        path, _ = self._save_scrape(df, filename, source_url, description)
+        return path
+
+    def _save_scrape(self, df, filename, source_url, description):
+        """Save a vessel frame with a CSV filename, source URL and description.
+
+        A replacement must have complete values for all supplied dimensions.
+        Return the path and cleaned rows, or (None, None) if publication fails.
         """
         # Standardize and validate
         df = self.standardize_columns(df)
         df = self.add_vessel_type(df)
         df = self.validate_vessel_data(df)
+
+        if df.empty:
+            self.logger.error("No usable vessels after cleaning")
+            return None, None
+
+        target = self.output_dir / "vessels" / "raw" / filename
+        if target.exists() and any(df[col].isna().any() for col in self.DIMENSIONS if col in df):
+            self.logger.error("Incomplete vessel dimensions, preserving %s", target)
+            return None, None
 
         # Save CSV
         filepath = self.save_csv(df, filename, domain='vessels', subdomain='raw')
@@ -259,4 +314,4 @@ class VesselScraper(BaseScraper):
 
         self.save_metadata(filepath, source_url, description, additional_info)
 
-        return filepath
+        return filepath, df

@@ -10,7 +10,7 @@ from typing import Optional
 import click
 from loguru import logger
 
-from digitalmodel.data.migration import (
+from digitalmodel.data_systems.data.migration import (
     convert_excel_to_parquet,
     rollback_migration,
     scan_excel_files,
@@ -96,13 +96,14 @@ def convert(
         for error in report.errors:
             click.echo(f"  • {error['file']}: {error['error']}")
 
-    manifest_path = (output or source / "parquet") / "migration_manifest.json"
-    click.echo(f"\n📋 Manifest saved to: {manifest_path}")
+    click.echo(f"\n📋 Manifest saved to: {report.manifest_path}")
 
     if report.successful_conversions > 0:
         click.echo(f"✅ Successfully converted {report.successful_conversions} file(s)")
     else:
         click.echo("❌ No files were converted successfully")
+        sys.exit(1)
+    if report.failed_conversions:
         sys.exit(1)
 
 
@@ -119,7 +120,7 @@ def rollback(manifest: Path):
     click.echo(f"⏪ Rolling back migration from {manifest}")
 
     # Confirm before proceeding
-    if not click.confirm("This will delete all Parquet files. Continue?", default=False):
+    if not click.confirm("Delete unchanged Parquet files still owned by this run?", default=False):
         click.echo("❌ Aborted.")
         return
 

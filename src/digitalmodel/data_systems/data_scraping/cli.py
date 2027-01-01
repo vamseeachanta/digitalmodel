@@ -10,10 +10,39 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from scrapers.fpso_scraper import scrape_fpso_database
-from scrapers.drilling_rig_scraper import scrape_drilling_rigs
-from scrapers.pipelay_scraper import PipelayVesselScraper
-from validators.data_validator import DataValidator
+if __package__:
+    from .scrapers.fpso_scraper import scrape_fpso_database
+    from .scrapers.drilling_rig_scraper import scrape_drilling_rigs
+    from .scrapers.pipelay_scraper import PipelayVesselScraper
+    from .scrapers.vessel_scraper import parse_imo
+    from .validators.data_validator import DataValidator
+else:
+    from scrapers.fpso_scraper import scrape_fpso_database
+    from scrapers.drilling_rig_scraper import scrape_drilling_rigs
+    from scrapers.pipelay_scraper import PipelayVesselScraper
+    from scrapers.vessel_scraper import parse_imo
+    from validators.data_validator import DataValidator
+
+
+def _usable(df, validate):
+    """Check a scraped frame and, if requested, its dimensions and vessel identities."""
+    if df is None or df.empty:
+        return False
+    if not validate:
+        return True
+    validator = DataValidator()
+    dimensions = [col for col in ("length_m", "beam_m", "draft_m", "depth_m") if col in df]
+    unique_field = "vessel_name"
+    if "imo" in df and "vessel_name" in df:
+        # Use the name only for vessels without an IMO number.
+        imo = df["imo"].map(parse_imo).astype("string")
+        named = df["vessel_name"].astype("string")
+        identity = named.mask(named.notna() & imo.notna(), "IMO " + imo)
+        df = df.drop(columns="vessel_name").assign(vessel_identity=identity)
+        unique_field = "vessel_identity"
+    results = validator.validate_dataframe(df, required_fields=dimensions, unique_field=unique_field)
+    print(validator.generate_report(results))
+    return results["valid"]
 
 
 def scrape_fpso_cmd(args):
@@ -24,13 +53,8 @@ def scrape_fpso_cmd(args):
 
     df = scrape_fpso_database(url=args.url, output_dir=args.output)
 
-    if df is not None:
+    if _usable(df, args.validate):
         print(f"✓ Successfully scraped {len(df)} FPSO records")
-
-        if args.validate:
-            validator = DataValidator()
-            results = validator.validate_dataframe(df, unique_field='vessel_name')
-            print(validator.generate_report(results))
     else:
         print("✗ Failed to scrape FPSO data")
         sys.exit(1)
@@ -48,13 +72,8 @@ def scrape_rigs_cmd(args):
         output_dir=args.output
     )
 
-    if df is not None:
+    if _usable(df, args.validate):
         print(f"✓ Successfully scraped {len(df)} drilling rig records")
-
-        if args.validate:
-            validator = DataValidator()
-            results = validator.validate_dataframe(df, unique_field='vessel_name')
-            print(validator.generate_report(results))
     else:
         print("✗ Failed to scrape drilling rig data")
         sys.exit(1)
@@ -75,13 +94,8 @@ def scrape_pipelay_cmd(args):
     ) as scraper:
         df = scraper.scrape()
 
-    if df is not None:
+    if _usable(df, args.validate):
         print(f"✓ Successfully scraped {len(df)} pipelay vessel records")
-
-        if args.validate:
-            validator = DataValidator()
-            results = validator.validate_dataframe(df, unique_field='vessel_name')
-            print(validator.generate_report(results))
     else:
         print("✗ Failed to scrape pipelay vessel data")
         sys.exit(1)
@@ -98,7 +112,7 @@ def scrape_all_cmd(args):
     # FPSO
     print("\n1. Scraping FPSOs...")
     df_fpso = scrape_fpso_database(output_dir=args.output)
-    if df_fpso is not None:
+    if _usable(df_fpso, args.validate):
         print(f"   ✓ {len(df_fpso)} FPSO records")
         success_count += 1
         total_records += len(df_fpso)
@@ -108,7 +122,7 @@ def scrape_all_cmd(args):
     # Deepwater Rigs
     print("\n2. Scraping deepwater rigs...")
     df_deepwater = scrape_drilling_rigs(rig_type='deepwater', output_dir=args.output)
-    if df_deepwater is not None:
+    if _usable(df_deepwater, args.validate):
         print(f"   ✓ {len(df_deepwater)} deepwater rig records")
         success_count += 1
         total_records += len(df_deepwater)
@@ -118,7 +132,7 @@ def scrape_all_cmd(args):
     # Jackup Rigs
     print("\n3. Scraping jackup rigs...")
     df_jackup = scrape_drilling_rigs(rig_type='jackup', output_dir=args.output)
-    if df_jackup is not None:
+    if _usable(df_jackup, args.validate):
         print(f"   ✓ {len(df_jackup)} jackup rig records")
         success_count += 1
         total_records += len(df_jackup)
@@ -130,6 +144,8 @@ def scrape_all_cmd(args):
     print(f"SUMMARY: {success_count}/3 scrapers successful")
     print(f"Total records: {total_records}")
     print("="*60)
+    if success_count < 3:
+        sys.exit(1)
 
 
 def validate_cmd(args):

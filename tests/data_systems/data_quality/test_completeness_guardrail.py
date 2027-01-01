@@ -193,3 +193,18 @@ def test_curated_war_config_flags_recent_years():
     assert report.flags.loc["2025-06-01"] != Completeness.COMPLETE
     assert report.flags.loc["2023-01-01"] == Completeness.COMPLETE
     assert report.has_incomplete_tail
+
+
+def test_integer_calendar_years():
+    values = pd.Series([100, 100, 10], index=[2023, 2024, 2025])
+    safe, _ = guard_trend(values, OGOR_ANNUAL_CONFIG, "2025-07-01", on_incomplete="ignore")
+    assert safe.tolist() == [100, 100]
+    assert safe.index.year.tolist() == [2023, 2024]
+
+
+def test_zero_selected_baseline_after_positive_history():
+    from digitalmodel.data_systems.data_quality.completeness_guardrail import check_tail_magnitude
+
+    with pytest.raises(ValueError, match="zero"):
+        check_tail_magnitude(pd.Series([100, 0, 0, 100]), baseline_periods=2,
+                             min_ratio=0.5, on_suspect="raise")

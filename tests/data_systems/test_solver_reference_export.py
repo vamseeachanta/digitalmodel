@@ -580,3 +580,12 @@ def test_documented_worked_example_has_the_enumerated_answer(capsys):
     assert "value_state" not in actual[-1]
     assert actual[3]["execution"] == {"exit_code": 0, "instance_handle": "opaque"}
     assert all(record["export_evaluation"] == "NOT_EVALUATED" for record in actual)
+
+
+def test_long_force_history_round_trip():
+    limit = csv.field_size_limit()
+    records = [row(force_history=[123.456] * 18000)]
+    text = SolverReferenceExporter(records, supported_units=UNITS).to_csv()
+    restored = SolverReferenceExporter.from_csv(text, supported_units=UNITS)
+    assert json.loads(restored.to_json()) == exported(records)
+    assert csv.field_size_limit() == limit

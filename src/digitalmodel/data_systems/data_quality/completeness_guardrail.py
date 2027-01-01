@@ -201,6 +201,14 @@ def _period_end(ts: pd.Timestamp, granularity: str) -> pd.Timestamp:
     return pd.Period(ts, freq=freq).end_time
 
 
+def _period_index(index: pd.Index, config: SourceConfig) -> pd.DatetimeIndex:
+    if pd.api.types.is_numeric_dtype(index):
+        if config.granularity not in ("A", "Y") or not pd.api.types.is_integer_dtype(index):
+            raise ValueError("numeric period labels must be four-digit annual years")
+        return pd.to_datetime(index.astype(str), format="%Y")
+    return pd.to_datetime(index)
+
+
 def classify_completeness(
     series: pd.Series | Iterable | pd.DataFrame,
     config: SourceConfig,
@@ -248,7 +256,7 @@ def classify_completeness(
 
     if not isinstance(s.index, pd.DatetimeIndex):
         s = s.copy()
-        s.index = pd.to_datetime(s.index)
+        s.index = _period_index(s.index, config)
 
     s = s.sort_index()
 
@@ -341,7 +349,7 @@ def guard_trend(
         values = series
     if not isinstance(values.index, pd.DatetimeIndex):
         values = values.copy()
-        values.index = pd.to_datetime(values.index)
+        values.index = _period_index(values.index, config)
     values = values.sort_index()
 
     if report.safe_window is None:
@@ -506,17 +514,13 @@ def check_tail_magnitude(
     # skipping starts whose baseline is itself inside a low plateau, then
     # extend the run backwards while the condition keeps holding.
     run_start = None
-    assessable = False
     s = n - 1
     while s >= baseline_periods:
         held = _holds(s)
-        assessable = assessable or held is not None
         if held:
             run_start = s
             break
         s -= 1
-    if run_start is None and not assessable:
-        raise ValueError("baseline median is zero; the tail cannot be assessed")
     if run_start is not None:
         s = run_start - 1
         while s >= baseline_periods and _holds(s):
@@ -525,6 +529,8 @@ def check_tail_magnitude(
 
     if run_start is None:
         base = _baseline(n - 1)
+        if base == 0:
+            raise ValueError("baseline median is zero. The tail cannot be assessed")
         suspect: list = []
         ratios = pd.Series(dtype="float64")
         reliable = values.index[-1]

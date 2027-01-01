@@ -15,7 +15,24 @@ import logging
 import pandas as pd
 from copy import deepcopy
 
+from digitalmodel.common import validate
+
 logger = logging.getLogger(__name__)
+
+
+def _positive(name, value):
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _check_geometry(geometry):
+    od, bore, wall = (None if geometry.get(k) is None else _positive(k, geometry[k])
+                      for k in ("NominalOD", "NominalID", "DesignWT"))
+    if od is not None and ((bore is not None and bore >= od)
+                           or (wall is not None and 2 * wall >= od)):
+        raise ValueError("geometry requires 0 < NominalID < NominalOD and 2 * DesignWT < NominalOD")
 
 
 class ConfigurationManager:
@@ -120,6 +137,8 @@ class ConfigurationManager:
             return
 
         geometry = self.config['geometry']
+
+        _check_geometry(geometry)
 
         # Calculate missing diameter
         if geometry.get('NominalOD') is not None and geometry.get('DesignWT') is not None:
@@ -228,6 +247,12 @@ class ConfigurationManager:
             if missing_fields:
                 raise KeyError(f"Missing required configuration fields: {missing_fields}")
 
+            _check_geometry(geometry)
+            for field in ("E", "SMYS", "SMUS"):
+                _positive(field, material[field])
+            allowance = validate.non_negative("CorrosionAllowance", input_data["CorrosionAllowance"])
+            if allowance >= input_data["t"]:
+                raise ValueError("CorrosionAllowance must be below DesignWT")
             return input_data
 
         except KeyError as e:
@@ -339,17 +364,24 @@ class ConfigurationManager:
             id_val = geometry.get('NominalID')
             wt = geometry.get('DesignWT')
 
-            if od is not None and id_val is not None and wt is not None:
-                expected_wt = (od - id_val) / 2
-                if abs(wt - expected_wt) > 1e-6:
-                    warnings.append(f"Geometry inconsistency: WT={wt}, but calculated from OD/ID is {expected_wt}")
+            try:
+                _check_geometry(geometry)
+            except ValueError as exc:
+                warnings.append(str(exc))
+            else:
+                if od is not None and id_val is not None and wt is not None:
+                    expected_wt = (od - id_val) / 2
+                    if abs(wt - expected_wt) > 1e-6:
+                        warnings.append(f"Geometry inconsistency: WT={wt}, but calculated from OD/ID is {expected_wt}")
 
         # Check material properties
         if 'material' in self.config:
             material = self.config['material']
             required_props = ['E', 'SMYS', 'SMUS']
             for prop in required_props:
-                if material.get(prop) is None or material.get(prop) <= 0:
+                try:
+                    _positive(prop, material.get(prop))
+                except ValueError:
                     warnings.append(f"Invalid or missing material property: {prop}")
 
         return warnings

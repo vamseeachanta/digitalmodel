@@ -21,6 +21,16 @@ from urllib.parse import urljoin, urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from .measurements import number
+
+
+def _parse_comma_value(value):
+    if isinstance(value, str) and "," in value:
+        parsed = number(value)
+        if parsed is not None:
+            return parsed
+    return value
+
 
 class BaseScraper:
     """Base class for all web scrapers with common functionality."""
@@ -193,7 +203,10 @@ class BaseScraper:
         """
         try:
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
-            tables = pd.read_html(StringIO(html))
+            tables = pd.read_html(StringIO(html), thousands=None)
+            for table in tables:
+                for col in table.select_dtypes(include=["object", "string"]):
+                    table[col] = table[col].map(_parse_comma_value)
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:

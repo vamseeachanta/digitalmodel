@@ -171,12 +171,11 @@ class FPSOScraper(VesselScraper):
             source = self.base_url
 
         if df is not None and not df.empty:
-            self.logger.info(f"Successfully scraped {len(df)} FPSO records")
 
             # Save data
             from datetime import datetime
             filename = f"fpso_database_{datetime.now().year}.csv"
-            self.save_vessel_data(
+            _, df = self._save_scrape(
                 df=df,
                 filename=filename,
                 source_url=source,

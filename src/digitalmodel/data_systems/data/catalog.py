@@ -13,7 +13,10 @@ from typing import Dict, List, Optional, Any, Union
 
 import pandas as pd
 import yaml
-from jsonschema import validate, ValidationError, Draft7Validator
+from jsonschema import ValidationError
+from jsonschema.validators import extend, validator_for
+
+from digitalmodel.common.validate import finite
 
 
 # ============================================================================
@@ -150,8 +153,13 @@ class SchemaValidator:
         Validate data against schema
 
         Args:
-            data: Data to validate (dict or DataFrame)
-            schema_name: Name of schema file
+            data: JSON object, JSON array of objects or DataFrame. Numeric
+                fields must be finite reals. Missing cells require a nullable
+                schema. An empty frame must satisfy column requirements, including
+                alternatives and explicit column bans. A required number or
+                integer measurement needs at least one row, including when
+                declared by a property subschema in allOf.
+            schema_name: Nonblank name of a JSON schema file.
 
         Returns:
             True if valid
@@ -159,23 +167,82 @@ class SchemaValidator:
         Raises:
             SchemaValidationError: If validation fails in strict mode
         """
+        if not isinstance(schema_name, str) or not schema_name.strip():
+            raise ValueError("schema_name must be a nonblank file name")
         schema = self.load_schema(schema_name)
 
-        # Convert DataFrame to dict if needed
+        cls = validator_for(schema)
+        cls.check_schema(schema)
+        header_only = isinstance(data, pd.DataFrame) and data.empty
+        if header_only:
+            # Give each absent cell a distinct marker. Let jsonschema resolve
+            # references and column patterns, without inventing cell values.
+            header = {column: object() for column in data.columns}
+            measurements = set()
+            check_type = cls.VALIDATORS["type"]
+
+            def column_type(validator, types, instance, subschema):
+                if type(instance) is not object:
+                    return check_type(validator, types, instance, subschema)
+                choices = [types] if isinstance(types, str) else types
+                if set(choices) <= {"number", "integer"}:
+                    measurements.add(instance)
+                return ()
+
+            # A marker has no literal value. Let jsonschema apply composition
+            # and references, but accept a nullable alternative before testing
+            # the marker, which would otherwise match every declared type.
+            cls = extend(cls, {
+                key: lambda v, rule, obj, schema, key=key, check=check: (
+                    () if type(obj) is object and (
+                        key in {"const", "enum"} or v.evolve(schema=schema).is_valid(None)
+                    ) else check(v, rule, obj, schema)
+                )
+                for key, check in cls.VALIDATORS.items()
+                if key in {"const", "enum", "anyOf", "oneOf"}
+            } | {"type": column_type})
+            records = [header]
+        elif isinstance(data, pd.DataFrame):
+            # Represent missing cells as JSON null and let the schema decide.
+            records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
+        else:
+            records = [data]
+        validator = cls(schema)
+        valid = True
+        for index, record in enumerate(records):
+            try:
+                objects = record if isinstance(record, list) else [record]
+                for obj in objects:
+                    if not isinstance(obj, dict):
+                        raise ValidationError("Expected a JSON object in the dataset")
+                    for field_name, value in obj.items():
+                        if validator.is_type(value, "number"):
+                            try:
+                                finite(field_name, value)
+                            except (TypeError, ValueError) as exc:
+                                raise ValidationError(str(exc)) from exc
+                validator.validate(record)
+                if header_only:
+                    # anyOf can stop at its first match. Removing that branch's
+                    # numeric columns can expose another measurement requirement.
+                    metadata = header
+                    while measurements.intersection(metadata.values()):
+                        metadata = {k: v for k, v in metadata.items() if v not in measurements}
+                        if not validator.is_valid(metadata):
+                            raise ValidationError(
+                                "Required measurements need at least one data row",
+                                validator="required",
+                            )
+            except ValidationError as e:
+                location = f"header ({e.validator})" if header_only else f"row {index}"
+                message = f"Validation failed at {location}: {e.message}"
+                if self.strict:
+                    raise SchemaValidationError(message) from e
+                warnings.warn(message, UserWarning)
+                valid = False
+
         if isinstance(data, pd.DataFrame):
-            data = data.to_dict(orient="records")
-            # Validate first row as sample
-            if data:
-                data = data[0]
-
-        try:
-            validate(instance=data, schema=schema)
-        except ValidationError as e:
-            if self.strict:
-                raise SchemaValidationError(f"Validation failed: {e.message}") from e
-            else:
-                warnings.warn(f"Validation warning: {e.message}", UserWarning)
-
+            data = dict.fromkeys(data.columns)
         # Check for unknown fields (not in schema)
         if isinstance(data, dict) and "properties" in schema:
             known_fields = set(schema["properties"].keys())
@@ -189,7 +256,7 @@ class SchemaValidator:
                 else:
                     warnings.warn(msg, UserWarning)
 
-        return True
+        return valid
 
 
 # ============================================================================
@@ -508,8 +575,11 @@ class DataCatalog:
         data = self._load_by_format(entry.format, file_path, **load_kwargs)
 
         # Validate if requested
-        if validate and entry.schema and self.validator:
-            self.validator.validate(data, entry.schema)
+        if validate:
+            if not entry.schema or not self.validator:
+                raise CatalogError(f"No schema available for {name}")
+            if not self.validator.validate(data, entry.schema):
+                raise SchemaValidationError(f"Invalid dataset: {name}")
 
         return data
 

@@ -231,7 +231,9 @@ class SolverReferenceExporter:
             return cls([], supported_units=supported_units)
         reader = csv.reader(io.StringIO(text, newline=""), strict=True)
         records = []
+        limit = csv.field_size_limit()
         try:
+            csv.field_size_limit(max(limit, len(text)))
             fields = next(reader)
             if len(fields) != len(set(fields)):
                 raise ValueError("Duplicate CSV column in source evidence")
@@ -249,6 +251,8 @@ class SolverReferenceExporter:
                 )
         except csv.Error as error:
             raise ValueError("Malformed solver-reference CSV") from error
+        finally:
+            csv.field_size_limit(limit)
         return cls._from_records(records, supported_units)
 
     def to_json(self) -> str:
