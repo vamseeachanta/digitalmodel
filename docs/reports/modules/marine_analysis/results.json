@@ -2,7 +2,7 @@
   "angle_arc_length_m": 173.2050807569,
   "angle_bend_radius_m": 100.0,
   "angle_horizontal_distance_m": 131.6957896925,
-  "f1_missing_w": "KeyError: 'w'",
+  "f1_missing_w": "ValueError: Missing required field: w",
   "fairlead_horizontal_N": 50000.0,
   "fairlead_total_N": 100000.0,
   "fairlead_vertical_N": 86602.54037844,

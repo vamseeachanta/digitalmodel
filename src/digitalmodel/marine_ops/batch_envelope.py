@@ -13,6 +13,7 @@ import pandas as pd
 
 from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction.output_schemas import RAOComponent, RAOSet
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.envelope_numerics import (
     DOF_UNITS,
@@ -105,6 +106,7 @@ def allowable_hs_table(
         positive(op.alpha, "alpha")
         if op.alpha > 1:
             raise ValueError("alpha must be <= 1")
+        op = replace(op, criteria=tuple(op.criteria))
         if not op.criteria:
             raise ValueError("operation must contain criteria")
         labels = set()
@@ -118,7 +120,8 @@ def allowable_hs_table(
 
     spectra = WaveSpectra()
     # The same wave spectrum serves every operation and heading at each Tp.
-    waves = [spectrum(spectra, 1.0, tp, 1.0 if spectrum_type == "pierson_moskowitz" else gamma)
+    grids = [component for _, components in prepared for component in components]
+    waves = [spectrum(spectra, 1.0, tp, 1.0 if spectrum_type == "pierson_moskowitz" else gamma, grids)
              for tp in tps]
     rows = []
     for op, components in prepared:

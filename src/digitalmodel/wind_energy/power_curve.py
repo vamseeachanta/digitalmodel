@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from scipy.special import gamma, gammaincc
+
+from digitalmodel.common import validate as _v
 
 from .atmosphere import RHO_STANDARD
 
@@ -145,17 +148,38 @@ class PowerCurve:
         return self.mean_power_kw(u_series) * HOURS_PER_YEAR / 1000.0
 
     def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
-        """Annual energy, MWh, by two-point Gauss quadrature on each power segment."""
-        if not np.isfinite(du) or du <= 0:
-            raise ValueError("du must be finite and positive")
-        # Include every knot and integrate strictly inside each interval.
-        # The Weibull density can be infinite at zero for k < 1.
-        grid = np.arange(self.wind_speed[0], self.cut_out, du)
-        edges = np.union1d(self.wind_speed, grid[grid < self.cut_out])
-        half = np.diff(edges) / 2
-        mid = edges[:-1] + half
-        u = mid + np.array([[-1.0], [1.0]]) * half / np.sqrt(3)
-        mean_kw = np.sum(half * self.power(u) * weibull.pdf(u))
+        """Annual energy, MWh, integrated exactly over a Weibull distribution.
+
+        Between table points :meth:`power` is linear, P = p_a + s (u - a), so
+        each segment contributes (p_a - s a) dF + s dM. dF is the Weibull
+        probability of the segment and dM its partial mean,
+        A Gamma(1 + 1/k) [Q(1 + 1/k, (a/A)^k) - Q(1 + 1/k, (b/A)^k)], with Q the
+        regularised upper incomplete gamma function. No speed grid is needed,
+        so a narrow distribution near cut-in or rated speed is resolved.
+
+        Accepted input: ``weibull`` with finite positive ``k`` and ``A``, a
+        finite positive ``du`` (kept for callers; it no longer affects the
+        result), and a table of at least two speed and power points, all
+        finite. An empty table, or one with a NaN speed or power, raises
+        ValueError: annual energy is not established without a power curve.
+        """
+        _v.positive("du", du)
+        k = _v.positive("Weibull k", weibull.k)
+        scale = _v.positive("Weibull A", weibull.A)
+        _v.finite_values("wind_speed", self.wind_speed)
+        _v.finite_values("power_kw", self.power_kw)
+        if self.wind_speed.size < 2:
+            raise ValueError("annual energy needs at least two power curve points")
+        a, b = self.wind_speed[:-1], self.wind_speed[1:]
+        p_a, p_b = self.power_kw[:-1], self.power_kw[1:]
+        slope = (p_b - p_a) / (b - a)
+        with np.errstate(over="ignore"):
+            z = (self.wind_speed / scale) ** k
+        survival = np.exp(-z)
+        upper = gammaincc(1.0 + 1.0 / k, z)
+        probability = survival[:-1] - survival[1:]
+        partial_mean = scale * gamma(1.0 + 1.0 / k) * (upper[:-1] - upper[1:])
+        mean_kw = np.sum((p_a - slope * a) * probability + slope * partial_mean)
         return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------

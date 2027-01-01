@@ -32,7 +32,9 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7870: public API inventory, a synthetic six-element "
               "section and a pressure screen at 1000 m checked by hand, depth and sheath sweeps, "
               "fix F1 (a bool or a non-number is refused as a quantity; True had passed as 1 Pa, "
-              "1 m or a unit fraction) and open findings F2 to F5."}],
+              "1 m or a unit fraction) and open findings F2 to F5."},
+    {"revision": "B", "date": "2026-12-27",
+     "change": "Calculate pressure differences with signed floating-point values and withhold delivery feasibility in transition."}],
     readme_intro=("reviews the cross-section and pressure core of\n"
                   "`src/digitalmodel/subsea/umbilicals` (`umbilical_sizing`), works one synthetic\n"
                   "section and one pressure case by hand, sweeps water depth and sheath\n"
