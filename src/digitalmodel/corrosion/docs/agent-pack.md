@@ -79,8 +79,9 @@ rounding, so a displayed delta need not reproduce a near-boundary verdict.
 [src/digitalmodel/corrosion/galvanic_screening.py:L128-L144]
 [src/digitalmodel/corrosion/galvanic_screening.py:L220-L230]
 
-The heuristic traces to MIL-F-14072D Table VI. The copper and passive
-stainless exception uses assumed ranges attributed to Dexter Table 1.
+The heuristic traces to MIL-F-14072D Table VI. The copper exception assumes
+the 300 series stainless steel row in Dexter Table 1 applies to passive
+304 and 316. Low flow, poor aeration or crevices can reverse the polarity.
 MIL-STD-889D compatibility requires evidence of anodic corrosion rates. No primary material
 table or environmental criterion is qualified by this pack, and no numeric
 licensed-source material is reproduced.

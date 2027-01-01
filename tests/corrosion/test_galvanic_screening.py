@@ -3,6 +3,7 @@
 """Tests for :mod:`digitalmodel.corrosion.galvanic_screening`."""
 
 import itertools
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +18,14 @@ from digitalmodel.corrosion.galvanic_screening import (
 
 METALS = list(ANODIC_INDEX_V)
 ENVS = list(ENVIRONMENTS)
+
+
+def test_explorer_distinguishes_dexter_row_from_grade_assumption():
+    path = Path(__file__).resolve().parents[2] / "docs/api/corrosion/galvanic-compatibility-explorer.html"
+    page = " ".join(path.read_text(encoding="utf-8").split())
+    assert "300 series stainless steels, −0.00 to −0.15 V vs SCE" in page
+    assert "assume this row applies to passive 304 and 316" in page
+    assert "crevices" in page and "−0.5 V" in page
 
 
 class TestAnodicIndexTable:
@@ -65,7 +74,7 @@ class TestScreenCouple:
 
     @pytest.mark.parametrize("steel", ["stainless_316_passive", "stainless_304_passive"])
     def test_passive_stainless_is_cathodic_to_copper(self, steel):
-        # Dexter, Table 1. Even the closest ends differ by 0.28 - 0.10 V.
+        # Dexter, Table 1. The closest ends differ by 0.28 - 0.15 = 0.13 V.
         r = screen_couple(steel, "copper")
         assert r.anodic == "copper" and r.cathodic == steel
         assert r.delta_v == pytest.approx(.36)  # widest separation, 0 - (-0.36)

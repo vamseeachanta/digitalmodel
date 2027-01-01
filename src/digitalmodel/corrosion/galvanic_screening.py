@@ -33,9 +33,10 @@ Sources
 -------
 - MIL-F-14072D Table VI (historical index basis), DLA record 36032
   (MIL-STD-889D), and the Tiger Fasteners anodic-index comparison.
-- Dexter, Table 1, flowing seawater series, for copper versus passive
-  stainless. The grouped ranges and environmental limits are screening
-  assumptions. Verify the alloy condition and electrolyte for design.
+- S. C. Dexter, Galvanic Corrosion (1999), Table 1, flowing seawater.
+  Applying the 300 series row to passive 304/316 is a screening assumption.
+  Verify alloy condition and electrolyte. Low flow, poor aeration or
+  crevices can shift stainless near -0.5 V vs SCE. Slime films can ennoble it.
 """
 
 from __future__ import annotations
@@ -47,8 +48,8 @@ import pandas as pd
 
 from digitalmodel.common.validate import non_negative
 
-# Dexter Table 1 screening assumptions (V vs SCE): copper -0.36 to -0.28,
-# passive 304/316 -0.10 to 0. Keep these separate from gold-relative indices.
+# Dexter Table 1, flowing seawater (V vs SCE): copper -0.28 to -0.36,
+# 300 series stainless steels -0.00 to -0.15. Assume passive 304/316 use this row.
 _PASSIVE = ("stainless_316_passive", "stainless_304_passive")
 _COPPER_PASSIVE_MAX_V = 0.00 - (-0.36)
 

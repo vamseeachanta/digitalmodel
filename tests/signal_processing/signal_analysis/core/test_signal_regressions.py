@@ -87,11 +87,24 @@ def test_flat_spectrum_has_no_peak(power):
     ([1, 2, 1, 5, 5], [1]),      # edge plateau at the end
     ([5, 4, 1, 2, 1], [0, 3]),   # bin 0 above its neighbour
     ([1, 2, 1, 4, 5], [1, 4]),   # last bin above its neighbour
-    ([3], [0]),                  # one bin has no neighbour
+    ([0], []), ([3], []),        # one bin has no neighbour to exceed
     ([2, 1], [0]), ([1, 1], []),
 ])
 def test_endpoint_peak_needs_strictly_higher_power(power, expected):
     assert _peaks(np.array(power, dtype=float)) == expected
+
+
+@pytest.mark.parametrize("column", ["frequency", "magnitude"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad",
+])
+def test_single_bin_still_validates_spectrum_columns(column, bad):
+    import pandas as pd
+    spectrum = pd.DataFrame({"frequency": [0], "power": [0], "magnitude": [0]})
+    spectrum[column] = pd.Series([bad], dtype=object)
+    with pytest.raises(ValueError, match=column):
+        SpectralAnalyzer().find_peaks(spectrum)
 
 
 def test_endpoint_peak_respects_threshold():

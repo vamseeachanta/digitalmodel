@@ -365,6 +365,20 @@ def test_txt_row_of_several_values_is_refused(cmd, tmp_path):
     assert "one column" in result.output and not output.exists()
 
 
+@pytest.mark.parametrize("command, options", [
+    (fft_cmd, []), (fft_cmd, ["--method", "fft"]), (psd_cmd, []),
+])
+@pytest.mark.parametrize("suffix, record", [(".csv", "signal\n5\n"), (".txt", "5\n")])
+def test_single_sample_has_no_frequency_resolution(tmp_path, command, options, suffix, record):
+    source, output = tmp_path / ("one" + suffix), tmp_path / "result.json"
+    source.write_text(record, encoding="utf-8")
+    args = [str(source), "-c", "signal", "-fs", "64", "-o", str(output), *options]
+    result = CliRunner().invoke(command, args)
+    assert result.exit_code == 1, result.output
+    assert "at least two samples" in result.output
+    assert not output.exists()
+
+
 def test_txt_single_sample_is_one_sample_record(tmp_path):
     """A lone value loads as one sample; rainflow finds no cycle in it."""
     from digitalmodel.signal_processing.signal_analysis import cli

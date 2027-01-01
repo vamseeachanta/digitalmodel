@@ -21,7 +21,7 @@ from . import __version__, RainflowCounter, SpectralAnalyzer
 
 
 def _load_signal(input_file, column):
-    """Read one column of a .csv or a single-column .txt as a float record.
+    """Read one column of a UTF-8 .csv or single-column UTF-8 .txt file.
 
     Accepted domain: a nonempty one-dimensional record of finite real
     numbers. NaN, infinity, an empty cell, text, booleans, time values and
@@ -38,12 +38,12 @@ def _load_signal(input_file, column):
     if input_file.endswith('.csv'):
         signal = _csv_signal(input_file, column)
     elif input_file.endswith('.txt'):
-        with open(input_file) as f:
+        with open(input_file, encoding="utf-8") as f:
             if any(not line.strip() for line in f.read().splitlines()):
                 raise ValueError("signal has a blank line (missing sample)")
         # ndmin=2 keeps one row of several values as shape (1, n) instead
         # of squeezing it into an n-sample record.
-        table = np.loadtxt(input_file, ndmin=2)
+        table = np.loadtxt(input_file, ndmin=2, encoding="utf-8")
         if table.shape[1] != 1:
             raise ValueError(
                 f"signal .txt must hold one column; found {table.shape[1]}")
@@ -170,8 +170,9 @@ def rainflow_cmd(input_file, column, method, output, bins):
 def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
     """Perform FFT/spectral analysis on signal data.
 
-    Input: a nonempty single column of finite real numbers and a finite
-    positive sampling rate. The JSON spectrum holds every one-sided bin
+    Supply at least two samples in one column of finite real numbers, a
+    finite positive sampling rate and a non-negative integer peak count.
+    The JSON spectrum holds every one-sided bin
     from 0 Hz to the last bin (Nyquist for an even record).
     """
 
@@ -181,7 +182,8 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
             click.echo(f"Error: Unsupported file format. Use .csv or .txt", err=True)
             sys.exit(1)
 
-        # Perform spectral analysis
+        if signal.size < 2:
+            raise ValueError("Spectral analysis requires at least two samples")
         sampling_rate = validate.positive("sampling_rate", sampling_rate)
         analyzer = SpectralAnalyzer(sampling_rate=sampling_rate, method=method)
         spectrum = analyzer.compute_spectrum(signal)
@@ -234,8 +236,8 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
 def psd_cmd(input_file, column, sampling_rate, output):
     """Compute Power Spectral Density of signal.
 
-    Input: a nonempty single column of finite real numbers and a finite
-    positive sampling rate. Total power is the integrated Welch power:
+    Supply at least two samples in one column of finite real numbers and
+    a finite positive sampling rate. Total power is the integrated Welch power:
     the sum of the one-sided density bins times their spacing. It is the
     Hann-weighted mean square averaged over the Welch segments, taken
     after subtracting each segment's own mean (SciPy's default constant
@@ -252,7 +254,8 @@ def psd_cmd(input_file, column, sampling_rate, output):
             click.echo(f"Error: Unsupported file format", err=True)
             sys.exit(1)
 
-        # Compute PSD using Welch method
+        if signal.size < 2:
+            raise ValueError("Spectral analysis requires at least two samples")
         sampling_rate = validate.positive("sampling_rate", sampling_rate)
         analyzer = SpectralAnalyzer(sampling_rate=sampling_rate, method='welch')
         psd = analyzer.compute_psd(signal)
@@ -264,7 +267,7 @@ def psd_cmd(input_file, column, sampling_rate, output):
         # each segment's mean is subtracted (welch's default
         # detrend='constant'), not always the record's plain mean square.
         freq = psd['frequency'].to_numpy()
-        spacing = freq[1] - freq[0] if len(freq) > 1 else sampling_rate
+        spacing = freq[1] - freq[0]
         total_power = float(np.sum(psd['psd'])) * spacing
         density = psd['psd'].to_numpy()
         peak_psd = float(np.max(density))

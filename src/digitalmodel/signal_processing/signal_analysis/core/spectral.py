@@ -427,17 +427,18 @@ class SpectralAnalyzer:
         Parameters
         ----------
         spectrum : pd.DataFrame, optional
-            Spectrum with finite non-negative power (defaults to last_spectrum).
+            Finite real frequencies, non-negative finite real power and,
+            if present, non-negative finite real magnitude. Defaults to last_spectrum.
             The first and last bins are candidates: an endpoint is a peak
             when its power strictly exceeds that of its single neighbour.
-            A flat spectrum and an edge plateau have no endpoint peak; a
-            one-bin spectrum is a peak. Power is refused (via
+            A flat spectrum, an edge plateau and a single bin have no
+            endpoint peak. Power is refused (via
             digitalmodel.common.validate.non_negative_values) when it holds
             NaN, inf, a negative, bool, masked or non-numeric entries.
         threshold : float, optional
             Finite minimum peak height (inclusive)
         n_peaks : int, optional
-            Non-negative number of highest peaks to return
+            Non-negative integer number of highest peaks to return
         min_distance : float, optional
             Minimum frequency distance between peaks, in Hz. Measured on
             the actual 'frequency' values, so it holds on uniform and
@@ -460,6 +461,10 @@ class SpectralAnalyzer:
         # Get power values
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
+        if min_distance is None:  # Otherwise _exact_gap_frequencies checks the grid.
+            _validate.finite_values("frequency", freq)
+        if 'magnitude' in spectrum:
+            _validate.non_negative_values("magnitude", spectrum['magnitude'].values)
         
         height = None
         if threshold is not None:
@@ -469,8 +474,7 @@ class SpectralAnalyzer:
         if n_peaks is not None:
             if not pd.api.types.is_integer(n_peaks):
                 raise TypeError("n_peaks must be an integer")
-            if n_peaks < 0:
-                raise ValueError("n_peaks must be non-negative")
+            _validate.non_negative("n_peaks", n_peaks)
 
         # SciPy counts distance in samples. Apply the Hz rule separately
         # because a single bin count cannot represent a nonuniform grid.
@@ -495,13 +499,11 @@ class SpectralAnalyzer:
         # even record, Nyquist). Interior bins come from SciPy on the
         # unpadded scores; an endpoint is added only when it strictly
         # exceeds its one neighbour, so a flat spectrum or an edge plateau
-        # has no peak. A single bin has no neighbour and is a peak.
+        # has no peak. A single bin has no neighbour to exceed.
         peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
         n_bins = len(scores)
         edges = []
-        if n_bins == 1:
-            edges = [0]
-        elif n_bins >= 2:
+        if n_bins >= 2:
             if scores[0] > scores[1]:
                 edges.append(0)
             if scores[-1] > scores[-2]:

@@ -147,10 +147,15 @@ only draws. Hover a cell for ΔV and the anodic (sacrificial) member.</p>
 <p class="note"><b>Basis.</b> The gold-relative index heuristic traces to
 MIL-F-14072D Table VI. MIL-STD-889D requires corrosion-rate evidence.
 For index comparisons, the metal with the larger index is anodic.
-Only copper against passive 304 or 316 in harsh marine and normal industrial
-service uses assumed flowing-seawater ranges (Dexter, Table 1). Copper
-(−0.36 to −0.28 V vs SCE) is anodic to passive stainless (−0.10 to 0 V).
-The widest separation governs at 0.36 V. All other pairs and controlled
+<a href="https://udspace.udel.edu/bitstream/handle/19716/186/corrosion.pdf?sequence=1#page=1">Dexter,
+Table 1</a> gives these potentials in flowing seawater for copper, −0.28 to
+−0.36 V vs SCE, and 300 series stainless steels, −0.00 to −0.15 V vs SCE.
+For copper pairs in harsh marine and normal industrial service, we assume
+this row applies to passive 304 and 316. Copper is then anodic. The separation
+ranges from 0.13 to 0.36 V, and the widest separation governs.
+In slow flow, poorly aerated water or crevices, stainless can reach −0.5 V
+vs SCE and polarity can reverse. Slime films can shift stainless potentials
+above the tabulated range. All other pairs and controlled
 indoor service use the nominal indices below. Screening limits are
 <b>0.15&nbsp;V</b> harsh/marine, <b>0.25&nbsp;V</b> normal industrial,
 <b>0.50&nbsp;V</b> controlled indoor environments.
