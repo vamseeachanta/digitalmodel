@@ -61,11 +61,11 @@ def _single_sheet(df, data):
 
 @contextmanager
 def _write_replacing(path, engine):
-    """Stage a local .xlsx for openpyxl or xlsxwriter, or yield an empty stream.
+    """Stage an openpyxl or xlsxwriter workbook for a local .xlsx or empty stream.
 
     Caller-owned binary streams must be writable, seekable and at offset
-    zero. A filename, when present, must end in .xlsx. Streams stay open
-    and are written directly. Only paths get atomic replacement.
+    zero. A filename, when present, must end in .xlsx. Streams stay open,
+    including in append mode. Only paths get atomic replacement.
     """
     if not isinstance(engine, str) or engine not in ("openpyxl", "xlsxwriter"):
         raise ValueError("engine must be openpyxl or xlsxwriter")
@@ -98,7 +98,15 @@ def _write_replacing(path, engine):
             path.write(b"")
         except TypeError as exc:
             raise ValueError("FileName stream must be binary") from exc
-        yield path, False
+        # ZIP revisits earlier headers. Append-mode streams can seek but
+        # force every write to the end, so copy only the finished archive.
+        with tempfile.TemporaryFile() as target:
+            yield target, False
+            target.seek(0)
+            shutil.copyfileobj(target, path)
+            expected = target.tell()
+            written = path.seek(0, os.SEEK_END)
+            in_range("FileName bytes written", written, expected, expected)
         return
     path = filename
     folder, base = os.path.split(path)
@@ -137,8 +145,9 @@ def DataFrame_To_xlsx_xlsxwriter(df, data):
     Supply a DataFrame or Series and a mapping with a valid worksheet
     title and destination. At least one cell must be neither missing nor
     an empty string. FileName must be a local .xlsx path or an
-    empty, writable, seekable binary stream at offset zero. Named streams
-    also require .xlsx. A successful save replaces the entire local file.
+    empty, writable, seekable binary stream at offset zero, including in
+    append mode. Named streams also require .xlsx. A successful save
+    replaces the entire local file.
     """
     name = _single_sheet(df, data)
 
@@ -156,9 +165,9 @@ def DataFrame_To_xlsx_openpyxl(df, data):
     Supply a DataFrame or Series and a mapping with a valid worksheet
     title and destination. At least one cell must be neither missing nor
     an empty string. FileName must be a local .xlsx path or an
-    empty, writable, seekable binary stream at offset zero. Named streams
-    also require .xlsx. Existing files keep their other sheets and are
-    replaced only after a successful save.
+    empty, writable, seekable binary stream at offset zero, including in
+    append mode. Named streams also require .xlsx. Existing files keep
+    their other sheets and are replaced only after a successful save.
     """
     name = _single_sheet(df, data)
 

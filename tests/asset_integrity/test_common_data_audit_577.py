@@ -330,6 +330,36 @@ def test_empty_stream_keeps_partial_readings(tmp_path, engine, memory):
 
 @pytest.mark.parametrize("api", [writers, SaveData()])
 @pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+@pytest.mark.parametrize("mode", ["ab", "a+b"])
+def test_empty_append_stream_round_trip(tmp_path, api, engine, mode):
+    path = tmp_path / "survey.xlsx"
+    frame = pd.DataFrame({"kN": [np.int32(20)], "missing": [np.nan]})
+    with path.open(mode) as stream:
+        getattr(api, "DataFrame_To_xlsx_" + engine)(
+            frame, dict(FileName=stream, SheetName="UT")
+        )
+        assert not stream.closed
+
+    back = pd.read_excel(path, sheet_name="UT", index_col=0)
+    pd.testing.assert_frame_equal(back, frame, check_dtype=False)
+
+
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_short_stream_write_cannot_report_success(engine):
+    class ShortWriter(BytesIO):
+        def write(self, data):
+            return super().write(data[:-1])
+
+    with ShortWriter() as stream:
+        with pytest.raises(ValueError, match="FileName"):
+            getattr(writers, "DataFrame_To_xlsx_" + engine)(
+                pd.Series([20]), dict(FileName=stream, SheetName="UT")
+            )
+        assert not stream.closed
+
+
+@pytest.mark.parametrize("api", [writers, SaveData()])
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
 @pytest.mark.parametrize(
     "factory, rollover",
     [
