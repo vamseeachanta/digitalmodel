@@ -18,6 +18,7 @@ policy for hand-authored models remains a maintainer decision.
 """
 
 from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -677,9 +678,35 @@ def test_yaml_file_applies_edits_in_file_order(tmp_path):
     assert shape["arc_length"] == "FAIL" and not result.valid
 
 
-def test_end_reference_without_a_column_is_not_accepted():
-    result = statuses(edited(EndBzRelativeTo="Seabed"))
-    assert result["table"] == "FAIL" and "end_b" not in result
+@pytest.mark.parametrize("key", ["EndBzRelativeTo", "ConnectionzRelativeTo[2]"])
+@pytest.mark.parametrize("reference, expected", [("~", "PASS"), ("Seabed", "NOT_EVALUATED")])
+def test_end_reference_without_a_column_affects_only_that_end(tmp_path, key, reference, expected):
+    valid, checks = validate_edits(tmp_path, edited(), f"{key}: {reference}")
+    assert checks["table"].status == "PASS" and valid
+    assert checks["end_b"].status == expected
+    for check in ("end_a", "arc_length", "sections"):
+        assert checks[check].status == "PASS"
+
+
+def test_sparse_end_references_follow_assignment_order(tmp_path):
+    valid, checks = validate_edits(
+        tmp_path, edited(), "EndAzRelativeTo: Seabed", "ConnectionzRelativeTo[2]: Seabed",
+        "EndBzRelativeTo: ~",
+    )
+    assert checks["table"].status == "PASS" and valid
+    assert checks["end_a"].status == "NOT_EVALUATED"
+    assert checks["end_b"].status == "PASS"
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-31"), datetime(2026, 12, 31), timedelta(days=1),
+    1j, "  ", np.array([1, 2]),
+])
+def test_invalid_sparse_reference_fails_only_the_edited_end(value):
+    result = statuses(edited(**{"ConnectionzRelativeTo[2]": value}))
+    assert result["end_b"] == "FAIL"
+    assert result["end_a"] == result["arc_length"] == result["sections"] == "PASS"
 
 
 def test_end_property_without_connection_table_stays_unevaluated():
@@ -706,6 +733,69 @@ def validate_edits(tmp_path, data, *assignments):
                     + "".join(f"  {pair}\n" for pair in assignments))
     result = OrcaFlexYAMLValidator().validate_file(path)
     return result.valid, {f.check: f for f in result.starting_shapes}
+
+
+@pytest.mark.parametrize("column, value", [("TargetSegmentLength", 5), ("NumberOfSegments", 1)])
+@pytest.mark.parametrize("index", [1, 2])
+def test_indexed_edit_of_omitted_section_column(tmp_path, column, value, index):
+    data = edited()
+    if column == "NumberOfSegments":
+        line = data["Lines"][0]
+        line["LineType, Length"] = [row[:2] for row in line.pop(SECTIONS)]
+    valid, checks = validate_edits(tmp_path, data, f"{column}[{index}]: {value}")
+    # Both 3-4-5 chords agree with the 5 + 5 m line. One row uses a
+    # target or has no count, so segmentation cannot earn a PASS.
+    assert checks["arc_length"].status == "PASS" and valid
+    assert checks["arc_length"].actual == 0
+    assert checks["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("column, value", [
+    ("NumberOfSegments", np.int32(2)), ("TargetSegmentLength", np.int32(1)),
+])
+def test_sparse_segmentation_still_checks_chord_count(column, value):
+    data = edited()
+    line = data["Lines"][0]
+    line["LineType, Length"] = [row[:2] for row in line.pop(SECTIONS)]
+    line[f"{column}[2]"] = value
+    result = findings(data)
+    # Row one needs at least one chord. Row two needs two or 5/1 = five.
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+    assert "Node count" in result["sections"].message
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, np.timedelta64(1, "s"),
+    np.datetime64("2026-12-31"), 1j, "bad", -1, 0,
+])
+@pytest.mark.parametrize("column", ["NumberOfSegments", "TargetSegmentLength"])
+def test_invalid_sparse_segmentation_preserves_the_arc_check(column, value):
+    data = edited()
+    line = data["Lines"][0]
+    line["LineType, Length"] = [row[:2] for row in line.pop(SECTIONS)]
+    line[f"{column}[2]"] = value
+    result = findings(data)
+    assert result["arc_length"].status == "PASS"
+    assert result["sections"].status == "FAIL"
+
+
+def test_null_sparse_count_is_invalid_but_a_null_target_selects_the_count():
+    assert statuses(edited(**{"TargetSegmentLength[2]": None}))["sections"] == "PASS"
+    data = edited()
+    line = data["Lines"][0]
+    line["LineType, Length"] = [row[:2] for row in line.pop(SECTIONS)]
+    line["NumberOfSegments[2]"] = None
+    result = statuses(data)
+    assert result["arc_length"] == "PASS"
+    assert result["sections"] == "FAIL"
+
+
+@pytest.mark.parametrize("column", ["TargetSegmentLength", "ConnectionzRelativeTo"])
+def test_sparse_edits_cannot_create_a_third_row(tmp_path, column):
+    valid, checks = validate_edits(tmp_path, edited(), f"{column}[2]: ~", f"{column}[3]: ~")
+    assert not valid and checks["table"].status == "FAIL"
+    assert f"{column} row 3 is outside the table" in checks["table"].message
 
 
 def test_shrink_sections_before_edit(tmp_path):
@@ -845,7 +935,8 @@ def test_replaced_sections_discard_deleted_count_until_reassigned(tmp_path):
     edits = ("LineType, Length: [[pipe, 5]]", "NumberOfSections: 2",
              "LineType[2]: pipe", "Length[2]: 5")
     valid, checks = validate_edits(tmp_path, edited(), *edits)
-    assert checks["sections"].status == "FAIL" and not valid
+    assert checks["arc_length"].status == "PASS" and valid
+    assert checks["sections"].status == "NOT_EVALUATED"
     valid, checks = validate_edits(tmp_path, edited(), *edits, "NumberOfSegments[2]: 1")
     assert checks["sections"].status == "PASS" and valid
 

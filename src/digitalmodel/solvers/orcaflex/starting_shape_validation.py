@@ -30,7 +30,9 @@ from math import dist, fsum, isfinite, ulp
 from numbers import Integral
 from typing import Any, Iterable, Literal
 
-from digitalmodel.common.validate import finite, non_negative, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite, finite_values, in_range, non_negative, non_negative_values, positive,
+)
 
 # AQG r0 section 4 G0.6, C06 in solvers/orcaflex/docs/agent-pack.md:
 ARC_LENGTH_RELATIVE_LIMIT = 0.001  # 0.1 percent expressed as a fraction.
@@ -115,21 +117,37 @@ _OPTIONAL = {_SECTIONS: _SEGMENTATION, _CONNECTIONS: ("ConnectionzRelativeTo",)}
 
 
 def _effective_rows(line: dict, required: tuple[str, ...]) -> list[dict] | None:
-    """Read one-based column maps, requiring complete, equally sized columns."""
-    size = line.get("NumberOfSections") if required == _SECTIONS else None
-    if size is None and not any(c in line for c in required):
+    """Read one-based integer cell maps for a shape, section or connection table.
+
+    Required columns cover every row. Segment counts and targets may be
+    sparse. A supplied vertical-reference array must match the connections.
+    Cell values are checked by the geometry checks after all edits apply.
+    """
+    if required == _SECTIONS and "NumberOfSections" in line:
+        size = line["NumberOfSections"]
+        positive("NumberOfSections", size)
+        if not isinstance(size, Integral):
+            raise ValueError("Expected an integer section count")
+        size = int(size)
+    elif not any(c in line for c in required):
         return None
-    columns = required + tuple(c for c in _OPTIONAL.get(required, ()) if c in line)
-    if size is None:
+    else:
         size = len(line.get(required[0], {}))
+    columns = required + tuple(c for c in _OPTIONAL.get(required, ()) if c in line)
     # Check completeness before iterating. A declared count alone must never
     # allocate an arbitrary number of default rows.
     for column in columns:
         cells = line.get(column)
-        if cells is None or len(cells) != size or (cells and max(cells) != size):
+        if not isinstance(cells, dict) or (column not in _SEGMENTATION and len(cells) != size):
             raise ValueError(f"Missing or inconsistent rows for {column}")
-    rows = [{c: line[c][i] for c in columns if line[c][i] is not _OMITTED}
-            for i in range(1, size + 1)]
+    rows = [{} for _ in range(size)]
+    for column in columns:
+        for index, cell in line[column].items():
+            in_range(f"{column} row", index, 1, size)
+            if not isinstance(index, Integral):
+                raise ValueError(f"Expected an integer row for {column}")
+            if cell is not _OMITTED:
+                rows[int(index) - 1][column] = cell
     if any(c not in row for row in rows for c in required):
         raise ValueError("Table row is missing required columns")
     return rows
@@ -171,8 +189,10 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
     Combined rows and parallel columns are YAML lists. Indices are positive
     decimal row numbers. NumberOfSections accepts positive integer scalars.
     Replacing any section column sets the row count for all section columns.
-    Newly added rows have no inferred values. End properties edit the first
-    or second cell of their column even if connection names arrive later.
+    Newly added rows have no inferred values. Optional segment counts and
+    targets can be set one row at a time. End properties edit the first or
+    second cell of their column even if connection names arrive later.
+    A vertical reference may be set on any existing connection row.
     Geometry checks validate final active cells (finite XYZ, positive lengths
     and targets, positive integer counts), allowing later corrections.
     """
@@ -189,24 +209,26 @@ def _effective_line(assignments: Iterable[tuple[str, Any]]) -> tuple[dict, str |
         end = _END_PROPERTY.fullmatch(key)
         section_count = None
         try:
-            if bracket and column in _TABLE_COLUMNS:
-                match = _INDEXED.fullmatch(suffix.strip())
-                if not match:
-                    raise ValueError("Expected a one-based row index")
-                row = int(match[1])
+            if end or (bracket and column in _TABLE_COLUMNS):
+                if end:
+                    column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
+                    if column not in line and "Connection" not in line:
+                        continue
+                    row = 1 if end[1].casefold() == "a" else 2
+                else:
+                    match = _INDEXED.fullmatch(suffix.strip())
+                    if not match:
+                        raise ValueError("Expected a one-based row index")
+                    row = int(match[1])
+                if column == "ConnectionzRelativeTo" and column not in line:
+                    # Only an omitted column inherits the connection rows.
+                    # An explicitly short vertical-reference array is invalid.
+                    line[column] = dict.fromkeys(line.get("Connection", {}), _OMITTED)
                 size = (line.get("NumberOfSections", 0) if column in _SECTION_COLUMNS
                         else len(line.get(column, {})))
                 if not 1 <= row <= size:
                     raise ValueError(f"{column} row {row} is outside the table")
                 line.setdefault(column, {})[row] = value
-            elif end:
-                column = _canonical("connection" + end[2].casefold().removeprefix("connection"))
-                if column not in line and "Connection" not in line:
-                    continue
-                row = 1 if end[1].casefold() == "a" else 2
-                if row not in line.get(column, {}):
-                    raise ValueError(f"Missing {column} row {row}")
-                line[column][row] = value
             elif column == "NumberOfSections":
                 positive(column, value)
                 if not isinstance(value, Integral):
@@ -287,12 +309,16 @@ def validate_starting_shapes(
     Line data names are read case-insensitively and applied in order:
     indexed edits (``Length[2]``, one-based) and end properties (``EndBX``)
     change one table cell. Whole columns replace earlier values by name.
-    End properties apply as soon as their column exists. Two complete XYZ
+    End properties apply as soon as their column exists. A vertical reference
+    may also be set on an existing connection without a reference column.
+    A null or tilde reference leaves a fixed end global. Other valid
+    references defer comparison of that end only. Two complete XYZ
     encodings remain ambiguous. NumberOfSections and whole section columns
     resize all section columns. Invalid or deleted row indices fail ``table``.
     XYZ cells must be finite real scalars. Explicit lengths must be positive
     YAML numbers, counts positive integers and active target lengths positive
-    finite scalars. A null or tilde target selects the explicit count.
+    finite scalars. Counts and targets can be omitted per row. A missing,
+    null or tilde target selects the explicit count when available.
     A target determines the nearest positive segment count. Both choices
     remain possible within one ulp of a tie. Sections share boundary nodes.
     A contradiction fails even with automatic or missing counts. Only fully
@@ -565,7 +591,12 @@ def _validate_lengths(line, chords, chord_roundoff, shape_length, add):
 
 
 def _validate_endpoints(line, points, add):
-    """Compare fixed global endpoints with finite real XYZ coordinates."""
+    """Compare two effective connections with the first and last XYZ nodes.
+
+    Global fixed ends require finite XYZ triples in metres. Null and "~"
+    leave the reference unset. Nonblank names and finite numeric selectors
+    are unresolved by this screen. Report each end through the add callback.
+    """
     columns = _CONNECTIONS
     try:
         connections = _effective_rows(line, columns)
@@ -581,18 +612,31 @@ def _validate_endpoints(line, points, add):
             # coordinates are parent-relative. Free ends impose no restraint.
             add(check, "NOT_EVALUATED", "An explicit Fixed global connection is required")
             continue
-        if connections[index].get("ConnectionzRelativeTo") not in (None, "~"):
+        reference = connections[index].get("ConnectionzRelativeTo")
+        if reference is not None and not (isinstance(reference, str) and reference == "~"):
+            try:
+                if isinstance(reference, str):
+                    if not reference.strip():
+                        raise ValueError("Empty vertical reference")
+                else:
+                    finite("ConnectionzRelativeTo", reference)
+            except (TypeError, ValueError):
+                add(check, "FAIL", "Invalid connection vertical reference")
+                continue
             add(check, "NOT_EVALUATED", "Connection vertical reference is not resolved")
             continue
         try:
+            point = finite_values("endpoint", points[index])
+            if point.shape != (3,):
+                raise ValueError("Expected an XYZ triple")
             target = tuple(finite(c, connections[index][c]) for c in columns[1:])
         except (TypeError, ValueError):
             add(check, "FAIL", "Connection XYZ must be finite numeric coordinates")
             continue
-        error = dist(points[index], target)
+        error = dist(point, target)
         status = _comparison_status(
             error, ENDPOINT_LIMIT_M,
-            _distance_roundoff(points[index], target, error) + ulp(ENDPOINT_LIMIT_M),
+            _distance_roundoff(point, target, error) + ulp(ENDPOINT_LIMIT_M),
         )
         message = ("Coordinate precision is insufficient for the endpoint limit"
                    if status == "NOT_EVALUATED" else
