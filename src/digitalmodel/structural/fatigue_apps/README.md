@@ -172,6 +172,16 @@ data_path/
 
 ### Required CSV Formats
 
+#### Wind and wave histories
+
+Supply finite vessel-end effective tensions in kN and one seconds column named
+`time`, `Time (s)`, `time [s]`, `Time s` or `time_s`. A leading row index is ignored.
+The selected wind and wave samples must share at least two finite, strictly
+increasing timestamps. Spacing may vary. A combined CSV keeps the original
+timestamps, including a nonzero start. Annual damage uses the elapsed time
+from the first selected sample to the last. If rainflow finds no ranges, the
+condition is incomplete and cannot establish fatigue life.
+
 #### Fatigue Conditions (`fatigue_conditions.csv`)
 ```csv
 Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)

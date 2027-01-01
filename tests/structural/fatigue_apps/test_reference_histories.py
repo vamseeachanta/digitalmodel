@@ -1,13 +1,18 @@
 """Synthetic checks for reference histories and rainflow exports."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from digitalmodel.structural.fatigue_apps import integrated_processor as batch
 from digitalmodel.structural.fatigue_apps import reference_seastate_processor as ref
 from digitalmodel.structural.fatigue_apps import strut_foundation_processor as strut
+from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming import (
+    IntegratedFatigueProcessorWithNaming,
+)
 from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 
 
@@ -306,3 +311,155 @@ def test_latin1_history_still_read(tmp_path):
     times, tensions = ref.ReferenceSeaStateProcessor(tmp_path).load_strut_data(
         CONFIG, "wind_090deg", 2)
     np.testing.assert_array_equal(tensions, [0, 100, 0])
+
+
+@pytest.fixture
+def integrated(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    table = tmp_path / "stress.csv"
+    table.write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n400,100\n")
+    return batch.IntegratedFatigueProcessor(
+        batch.ProductionDataHandler(tmp_path), ref.SNCurveParameters("synthetic", 12, 3),
+        stress_table_path=table,
+    )
+
+
+@pytest.mark.parametrize("occurrence", [100, 50])
+def test_integrated_indexed_exposure(tmp_path, integrated, occurrence):
+    _peak_history(tmp_path, time_name="Time (s)")
+    case = replace(CONDITION, occurrence=occurrence)
+    result = integrated.process_fatigue_condition(CONFIG, case, np.int32(2))
+    annual = 365.25 * 86400 / 20 * (100**3 / 10**12) * occurrence / 100
+    assert result["annual_damage"] == pytest.approx(annual)
+    assert result["fatigue_life_years"] == pytest.approx(1 / annual)
+    assert result["fatigue_life_years"] < 20
+
+
+@pytest.mark.parametrize("header,grid", [
+    ("time", [0.5, 1.5, 2.5]), ("time", [0, np.nan, 2]), ("time", [None] * 3),
+    ("time", [False, True, False]), ("time", [0, "bad", 2]), ("Time (ms)", [0, 1, 2]),
+])
+def test_integrated_index_cannot_hide_invalid_time(tmp_path, integrated, header, grid):
+    _indexed_csv(tmp_path / CONFIG / "wind_090deg/Strut2.csv", [0, 1, 2], [0, 400, 0])
+    _indexed_csv(tmp_path / CONFIG / "wave_090deg_Tp270cs/Strut2.csv", grid, [0] * 3, header)
+    with pytest.raises(ValueError, match="time"):
+        integrated.process_fatigue_condition(CONFIG, CONDITION, 2)
+
+
+@pytest.fixture
+def named(tmp_path, integrated):
+    processor = IntegratedFatigueProcessorWithNaming(
+        strut.ProductionDataHandler(tmp_path), stress_table_path=tmp_path / "stress.csv",
+    )
+    processor.fatigue_calculator = integrated.fatigue_calculator
+    return processor
+
+
+SEA = strut.SeaState("SS001", 10, 90, 0.5, 2.7, 90, 100)
+
+
+def _reference_pair(tmp_path, grid, peak):
+    for name, loads in [("WIND", [0, peak, 0]), ("WAVE", [0, 0, 0])]:
+        _indexed_csv(tmp_path / f"{CONFIG}_mwl_REF_{name}01_Strut2.csv", grid, loads)
+
+
+def test_flat_named_configuration_is_incomplete(tmp_path, named):
+    _reference_pair(tmp_path, [0, 1, 2], 0)
+    assert named.process_configuration(CONFIG, [2], [CONDITION]) == ([], {})
+    assert not named.namers[CONFIG].get_summary_filename().exists()
+
+
+def test_flat_sea_state_is_incomplete(tmp_path, named):
+    _reference_pair(tmp_path, [0, 1, 2], 0)
+    assert named.process_single_sea_state(CONFIG, SEA, 2) is None
+
+
+def test_flat_integrated_batch_is_incomplete(tmp_path, integrated):
+    _flat_or_peak(tmp_path, 0)
+    integrated.fatigue_conditions = [CONDITION]
+    assert batch.main(processor=integrated, strut_nums=[2]) == ([], {})
+
+
+@pytest.mark.parametrize("grid", [[0, 1, 2], [8, 8.25, 10]])
+@pytest.mark.parametrize("case", [CONDITION, SEA])
+def test_named_export_preserves_seconds(tmp_path, named, case, grid):
+    _reference_pair(tmp_path, grid, 400)
+    run = named.process_single_sea_state if case is SEA else named.process_single_condition
+    result = run(CONFIG, case, np.int32(2))
+    assert result["annual_damage"] == pytest.approx(365.25 * 86400 / (2 * 10**6))
+    path = named.namers[CONFIG].get_combined_filename(case.id, 2)
+    exported = pd.read_csv(path)
+    np.testing.assert_array_equal(exported["Time"], grid)
+    np.testing.assert_array_equal(exported["Effective_Tension_kN"], [0, 400, 0])
+
+
+def test_strut_export_preserves_seconds(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    grid = [8, 8.25, 10]
+    _reference_pair(tmp_path, grid, 400)
+    summary = strut.main(tmp_path)
+    path = tmp_path / "output" / CONFIG / "FC001_Strut2_combined.csv"
+    np.testing.assert_array_equal(pd.read_csv(path)["time_s"], grid)
+    assert summary[0]["duration_s"] == 2
+    assert "time_s" not in summary[0]
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, "bad",
+])
+def test_scaler_rejects_invalid_strut(tmp_path, bad):
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    with pytest.raises((ValueError, TypeError), match="strut_num"):
+        scaler.process_sea_state(CONFIG, SEA, bad)
+
+
+@pytest.mark.parametrize("values", [[False, True, False], [None] * 3, [0, np.nan, 0], [0, "bad", 0]])
+def test_scaler_refuses_invalid_tension(tmp_path, values):
+    _reference_pair(tmp_path, [0, 1, 2], 400)
+    _csv(tmp_path / f"{CONFIG}_mwl_REF_WIND01_Strut2.csv", [0, 1, 2], values)
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    with pytest.raises(ValueError, match="tension"):
+        scaler.process_fatigue_condition(CONFIG, CONDITION, np.int32(2))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("id", np.timedelta64(2, "s")), ("wind_speed", np.bool_(True)), ("hs", np.ma.masked),
+    ("wave_dir", None), ("tp", np.nan), ("occurrence", "bad"), ("wind_dir", 1j),
+])
+def test_direct_scaling_validates_condition(tmp_path, field, value):
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    with pytest.raises((ValueError, TypeError), match=field):
+        scaler.process_fatigue_condition(CONFIG, replace(CONDITION, **{field: value}), 2)
+
+
+def test_named_export_requires_boolean_flag(named, tmp_path):
+    _reference_pair(tmp_path, [0, 1, 2], 400)
+    with pytest.raises(TypeError, match="save_intermediate"):
+        named.process_single_condition(CONFIG, CONDITION, 2, save_intermediate=np.nan)
+
+
+def test_progress_export_preserves_seconds(tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue_apps.strut_foundation_processor_with_progress import (
+        ProductionDataHandlerWithProgress,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    grid = [8, 8.25, 10]
+    _reference_pair(tmp_path, grid, 400)
+    summary = ProductionDataHandlerWithProgress(tmp_path).process_single_analysis(
+        CONFIG, CONDITION, np.int32(2), tmp_path,
+    )
+    exported = pd.read_csv(tmp_path / "FC007_Strut2_combined.csv")
+    np.testing.assert_array_equal(exported["time_s"], grid)
+    assert "time_s" not in summary
+
+
+def test_condition_csv_cannot_coerce_boolean_wind(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    path.write_text("condition_id,wind_speed,wind_direction,hs,tp,wave_direction,"
+                    "occurrence_pct\n7,True,90,0.5,2.7,90,100\n")
+    with pytest.raises(ValueError, match="condition"):
+        strut.LoadScaler(strut.ProductionDataHandler(tmp_path))

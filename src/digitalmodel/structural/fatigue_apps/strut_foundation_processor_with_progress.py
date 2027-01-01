@@ -4,20 +4,17 @@ Production Data Processor with Progress Tracking
 Enhanced version with progress bars for long operations
 """
 
-import os
 import pandas as pd
 import numpy as np
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Optional
 import json
-from dataclasses import dataclass, asdict
 import logging
-from datetime import datetime
 from tqdm import tqdm
 
 # Import base processor
 from .strut_foundation_processor import (
-    Configuration, FatigueCondition, ProductionDataHandler, LoadScaler
+    FatigueCondition, ProductionDataHandler, LoadScaler
 )
 
 # Set up logging
@@ -84,7 +81,7 @@ class ProductionDataHandlerWithProgress(ProductionDataHandler):
                                condition: FatigueCondition,
                                strut_num: int,
                                output_dir: Path) -> Optional[Dict]:
-        """Process a single fatigue analysis"""
+        """Export a validated strut load case to an existing output directory."""
         
         # Initialize scaler
         scaler = LoadScaler(self)
@@ -101,7 +98,7 @@ class ProductionDataHandlerWithProgress(ProductionDataHandler):
         output_file = output_dir / f"FC{condition.id:03d}_Strut{strut_num}_combined.csv"
         
         df_output = pd.DataFrame({
-            'time_s': np.arange(len(effective_tension)) * 0.1,
+            'time_s': metadata.pop('time_s'),
             'effective_tension_kN': effective_tension
         })
         df_output.to_csv(output_file, index=False)
@@ -150,7 +147,7 @@ class BatchProcessor:
             struts = [1, 2]  # First 2 struts for demo
             output_dir = Path('output')
         
-        print(f"\nConfiguration Summary:")
+        print("\nConfiguration Summary:")
         print(f"  - Vessel configs: {len(self.handler.configurations)}")
         print(f"  - Fatigue conditions: {len(fatigue_conditions)}")
         print(f"  - Struts: {struts}")
@@ -171,7 +168,7 @@ class BatchProcessor:
         
         # Print summary statistics
         total_analyses = sum(len(r) for r in results.values())
-        print(f"\nSummary:")
+        print("\nSummary:")
         print(f"  - Total analyses completed: {total_analyses}")
         print(f"  - Output saved to: {output_dir.absolute()}")
         

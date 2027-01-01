@@ -194,14 +194,14 @@ def test_overall_life_tracks_each_strut(processors, caplog):
 
 
 def _strut_traces(handler, drop=None):
-    """[0,5,0,10,0] kN on a1, b1 and b2, zero on a2, zero wave; drop one wind trace."""
+    """[0,5,0,10,0] kN on a1, b1 and b2, half amplitude on a2, zero wave; drop one wind trace."""
     trace = np.array([0., 5., 0., 10., 0.])
 
     def load(name, ref, strut):
         if (name, strut) == drop and ref.startswith("wind"):
             return np.array([]), np.array([])
-        live = ref.startswith("wind") and (name, strut) != ("a", 2)
-        return np.arange(5) * 0.1, trace if live else trace * 0
+        wind = trace / 2 if (name, strut) == ("a", 2) else trace
+        return np.arange(5) * 0.1, wind if ref.startswith("wind") else trace * 0
 
     handler.load_strut_data = load
 
@@ -220,14 +220,14 @@ def test_missing_strut_data_withholds_overall_life(processors, caplog, drop):
     with caplog.at_level(logging.INFO):
         _, summary = batch.main(processor=plain)
     if drop is None:
-        # Strut 1: 0.5 * ANNUAL + 0.5 * ANNUAL; strut 2 carries half that.
+        # Strut 1: 0.5 * ANNUAL + 0.5 * ANNUAL; half amplitude gives one eighth of the damage on a2.
         assert overall.Overall_Fatigue_Life_Years.iloc[0] == pytest.approx(1 / ANNUAL)
         assert 1 / ANNUAL == pytest.approx(11.2669, abs=1e-4)
         assert overall.Missing_Contributions.iloc[0] == 0
-        assert summary["a"]["strut_lives"]["Strut2"] == float("inf")  # genuine zero damage
+        assert summary["a"]["strut_lives"]["Strut2"] == pytest.approx(8 / ANNUAL)
         assert f"Weighted Overall Fatigue Life: {1 / ANNUAL:.1f} years" in caplog.text
     else:
-        # Counting b1 as zero would report 2 / ANNUAL = 22.5338 years.
+        # An absent b1 cannot be treated as a measured zero.
         assert overall.Overall_Fatigue_Life_Years.isna().iloc[0]
         assert overall.Missing_Contributions.iloc[0] == 1
         assert summary["b"]["missing_contributions"] == ["b FC001 Strut1"]

@@ -3,9 +3,8 @@
 import re
 
 import numpy as np
-import pandas as pd
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 from digitalmodel.structural.fatigue_apps._reference_csv import read_unique_csv
 
 # A time header in seconds: "time", "Time (s)", "time [s]", "time_s", "Time s".
@@ -29,8 +28,23 @@ def time_column(frame, path=""):
     return matches[0]
 
 
+def _validate_condition(condition):
+    """Check finite directions, nonnegative wind and waves, period and occurrence."""
+    if not hasattr(condition, "occurrence"):
+        raise TypeError("Expected a fatigue condition or sea state")
+    in_range("occurrence", condition.occurrence, 0, 100)
+    non_negative("wind_speed", condition.wind_speed)
+    non_negative("hs", condition.hs)
+    if condition.hs > 0:
+        positive("tp", condition.tp)
+    else:
+        non_negative("tp", condition.tp)
+    finite("wind_dir", condition.wind_dir)
+    finite("wave_dir", condition.wave_dir)
+
+
 def condition_rows(path):
-    """Read the documented CSV headers or their original display labels."""
+    """Read a CSV path with seven finite numeric columns and integer condition IDs."""
     columns = {
         "condition_id": "Row", "wind_speed": "Wind Speed (m/s)", "wind_direction": "Wind Dir (°)",
         "hs": "Hs (m)", "tp": "Tp (s)", "wave_direction": "Wave Dir (°)",
@@ -40,8 +54,8 @@ def condition_rows(path):
     missing = columns.keys() - set(frame.columns)
     if missing or frame.columns.has_duplicates:
         raise ValueError(f"Expected unique fatigue condition columns, missing {sorted(missing)}")
-    values = frame[list(columns)].to_numpy(dtype=float)
-    if not len(values) or not np.isfinite(values).all():
+    values = finite_values("fatigue conditions", frame[list(columns)].to_numpy())
+    if not len(values):
         raise ValueError("Expected finite fatigue conditions")
     for key, speed, wind, hs, tp, wave, occurrence in values:
         if not key.is_integer():

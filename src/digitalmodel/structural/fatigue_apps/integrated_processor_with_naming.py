@@ -10,15 +10,15 @@ import numpy as np
 import pandas as pd
 import logging
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass, replace
+from typing import List, Tuple, Optional
+from dataclasses import replace
 
 from digitalmodel.common.validate import non_negative_values
-from .integrated_processor import _overall_life, _select_conditions, _validate_batch, _validate_condition
+from .integrated_processor import _overall_life, _select_conditions, _validate_batch
 from .strut_foundation_processor import ProductionDataHandler, LoadScaler, FatigueCondition, SeaState
 from .rainflow_counter import RainflowCounter
-from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
-from .file_namer import FatigueFileNamer, OverallFileNamer, create_output_structure
+from .fatigue_damage_calculator import FatigueDamageCalculator
+from .file_namer import create_output_structure
 
 logger = logging.getLogger(__name__)
 
@@ -71,22 +71,29 @@ class IntegratedFatigueProcessorWithNaming:
         self.output_path = Path(output_path)
     
     def process_single_condition(self, config_name: str, condition: FatigueCondition, 
-                                strut_num: int, save_intermediate: bool = True) -> dict:
+                                strut_num: int, save_intermediate: bool = True) -> Optional[dict]:
         """Process a single fatigue condition (legacy format)"""
         return self._process_condition_base(config_name, condition, strut_num, save_intermediate, 'legacy')
     
     def process_single_sea_state(self, config_name: str, sea_state: SeaState, 
-                                strut_num: int, save_intermediate: bool = True) -> dict:
+                                strut_num: int, save_intermediate: bool = True) -> Optional[dict]:
         """Process a single sea state (new SS format)"""
         return self._process_condition_base(config_name, sea_state, strut_num, save_intermediate, 'new')
     
     def _process_condition_base(self, config_name: str, condition, 
                                strut_num: int, save_intermediate: bool = True, 
-                               format_type: str = 'legacy') -> dict:
+                               format_type: str = 'legacy') -> Optional[dict]:
+        """Use a configured name, a validated strut load case and a Boolean export flag.
+
+        Legacy conditions have integer IDs and sea states have text IDs.
+        Missing histories or empty rainflow ranges cannot establish life.
         """
-        Process a single condition (fatigue condition or sea state) with proper file naming
-        """
-        _validate_condition(condition)
+        if not isinstance(save_intermediate, (bool, np.bool_)):
+            raise TypeError("save_intermediate must be a Boolean")
+        if format_type not in ("legacy", "new"):
+            raise ValueError("Expected legacy or new format_type")
+        if not isinstance(config_name, str) or config_name not in self.namers:
+            raise ValueError("Unknown config_name")
         # Get file namer for this configuration
         namer = self.namers[config_name]
         
@@ -101,28 +108,27 @@ class IntegratedFatigueProcessorWithNaming:
             effective_tension, metadata = self.load_scaler.process_fatigue_condition(
                 config_name, condition, strut_num
             )
-            condition_id = condition.id  # 1, 2, 3, etc.
+            condition_id = int(condition.id)  # Normalise NumPy integer IDs for the file namer.
             condition_name = f"FC{condition.id:03d}"
         
         if len(effective_tension) == 0:
             logger.warning(f"No data for {config_name} {condition_name} Strut{strut_num}")
             return None
         
-        # Save combined tension if requested
+        tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
+        if not len(tension_ranges):
+            return None
+
         if save_intermediate:
             combined_file = namer.get_combined_filename(condition_id, strut_num)
             df_combined = pd.DataFrame({
-                'Time': np.arange(len(effective_tension)) * 0.1,
+                'Time': metadata['time_s'],
                 'Effective_Tension_kN': effective_tension,
                 'Wind_Scale': metadata['wind_scale_factor'],
                 'Wave_Scale': metadata['wave_scale_factor']
             })
             df_combined.to_csv(combined_file, index=False)
-        
-        # Step 2: Rainflow counting
-        tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
-        
-        if save_intermediate and len(tension_ranges) > 0:
+
             rainflow_file = namer.get_rainflow_filename(condition_id, strut_num)
             df_rainflow = pd.DataFrame({
                 'Tension_Range_kN': tension_ranges,
@@ -144,7 +150,7 @@ class IntegratedFatigueProcessorWithNaming:
         fatigue_life = 1 / annual_damage if annual_damage > 0 else float('inf')
         
         # Save damage results if requested
-        if save_intermediate and len(stress_ranges) > 0:
+        if save_intermediate:
             damage_file = namer.get_damage_filename(condition_id, strut_num)
             df_damage = pd.DataFrame({
                 'Stress_Range_MPa': stress_ranges,
@@ -168,7 +174,7 @@ class IntegratedFatigueProcessorWithNaming:
             'max_tension': float(np.max(effective_tension)),
             'min_tension': float(np.min(effective_tension)),
             'mean_tension': float(np.mean(effective_tension)),
-            'max_stress_range': float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
+            'max_stress_range': float(np.max(stress_ranges)),
             'damage': damage,
             'weighted_damage': weighted_damage,
             'annual_damage': annual_damage,

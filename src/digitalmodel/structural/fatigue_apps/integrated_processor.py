@@ -14,9 +14,8 @@ import numpy as np
 from pint import get_application_registry
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass, asdict, replace
+from dataclasses import dataclass, replace
 import logging
-from datetime import datetime
 
 # Add parent directory to path to import modules
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
@@ -25,7 +24,9 @@ from digitalmodel.structural.fatigue_apps._reference_csv import RepeatedHeaderEr
 
 # Import existing modules
 from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive, real
-from digitalmodel.structural.fatigue_apps._reference_inputs import elapsed_seconds
+from digitalmodel.structural.fatigue_apps._reference_inputs import (
+    TimestampError, _validate_condition, elapsed_seconds, time_column,
+)
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters
@@ -70,17 +71,6 @@ class FatigueCondition:
     tp: float          # s
     wave_dir: float    # degrees
     occurrence: float  # percentage
-
-def _validate_condition(condition):
-    in_range("occurrence", condition.occurrence, 0, 100)
-    non_negative("wind_speed", condition.wind_speed)
-    non_negative("hs", condition.hs)
-    if condition.hs > 0:
-        positive("tp", condition.tp)
-    else:
-        non_negative("tp", condition.tp)
-    finite("wind_dir", condition.wind_dir)
-    finite("wave_dir", condition.wave_dir)
 
 
 def _select_conditions(conditions, max_conditions):
@@ -188,7 +178,8 @@ class ProductionDataHandler:
         """Read finite seconds and kN for a positive integer strut.
 
         Supply nonblank directory names without NUL characters and a Boolean
-        sampling flag. Time and tension samples must be finite real numbers.
+        sampling flag. Read exactly one named seconds column.
+        Time and tension samples must be finite real numbers.
         Accept the symbol kN or the case-insensitive words kilonewton and
         kilonewtons. A spaced slash may introduce a location: a word that
         is not a unit, or two or more capitalized words or numbers such as
@@ -223,14 +214,14 @@ class ProductionDataHandler:
                 logger.warning(f"Could not find vessel end tension column in {file_path}")
                 return np.array([]), np.array([])
             
-            time_data = df.iloc[:, 0].values
+            time_data = df[time_column(df, file_path)].values
             tension_data = df[tension_col].values
             
             if use_sample and len(time_data) > self.sample_timesteps:
                 time_data = time_data[:self.sample_timesteps]
                 tension_data = tension_data[:self.sample_timesteps]
             
-        except RepeatedHeaderError:
+        except (RepeatedHeaderError, TimestampError):
             raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
@@ -380,9 +371,22 @@ class IntegratedFatigueProcessor:
     
     def process_fatigue_condition(self, config_name: str, condition: FatigueCondition,
                                  strut_num: int) -> Dict:
-        """Process a single fatigue condition with full fatigue analysis"""
-        
+        """Combine aligned kN histories for a positive integer strut and integer case.
+
+        A nonblank configuration, finite directions, nonnegative wind and waves,
+        positive period for waves and 0 to 100 percent occurrence are required.
+        Missing histories and histories with no ranges give no result.
+        """
+        if not isinstance(config_name, str) or not config_name.strip() or "\0" in config_name:
+            raise ValueError("Expected a nonblank config_name without NUL")
+        positive("strut_num", strut_num)
+        if not isinstance(strut_num, Integral):
+            raise ValueError("strut_num must be an integer")
         _validate_condition(condition)
+        finite("condition id", condition.id)
+        if not isinstance(condition.id, Integral):
+            raise ValueError("condition id must be an integer")
+
         # Calculate scaling factors
         wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
         wave_scale = condition.hs / self.base_hs
@@ -411,6 +415,8 @@ class IntegratedFatigueProcessor:
         
         # Apply rainflow counting
         tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
+        if not len(tension_ranges):
+            return {}
         
         # Convert tension ranges to stress ranges
         stress_ranges = np.array([self.stress_converter.convert_to_stress(t) for t in tension_ranges])
@@ -442,7 +448,7 @@ class IntegratedFatigueProcessor:
             'max_tension': float(np.max(effective_tension)),
             'min_tension': float(np.min(effective_tension)),
             'mean_tension': float(np.mean(effective_tension)),
-            'max_stress_range': float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
+            'max_stress_range': float(np.max(stress_ranges)),
             'damage': damage,
             'weighted_damage': weighted_damage,
             'annual_damage': annual_damage,
@@ -553,7 +559,7 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         config_output.mkdir(exist_ok=True)
         
         # Store damage accumulation for this configuration
-        strut_damages = {f"Strut{i}": 0.0 for i in strut_nums}
+        strut_damages = {}
         config_missing = []
         
         # Process fatigue conditions
@@ -569,7 +575,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
                 
                 if result:
                     all_results.append(result)
-                    strut_damages[f"Strut{strut_num}"] += result['annual_damage']
+                    key = f"Strut{strut_num}"
+                    strut_damages[key] = strut_damages.get(key, 0.0) + result['annual_damage']
                 else:
                     config_missing.append(f"{config_name} FC{condition.id:03d} Strut{strut_num}")
         
@@ -577,6 +584,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         if strut_damages:
             config_summary[config_name] = summarize_struts(config.weight, strut_damages)
             config_summary[config_name]['missing_contributions'] = config_missing
+        else:
+            missing.extend(config_missing)
     
     # Save detailed results
     if all_results:
