@@ -343,7 +343,7 @@ def test_mudmat_installation_without_configuration(tmp_path):
     assert saved["screening_status"] == result["screening_status"] == "warning"
 
 
-@pytest.mark.parametrize("route", ["file", "dict"])
+@pytest.mark.parametrize("route", ["file", "dict", "adapter"])
 def test_mudmat_installation_python_without_argv(route, tmp_path):
     """Run a standalone script with only the checkout's src on PYTHONPATH."""
     path = _copy_workflow_input("examples/workflows/mudmat-installation/input.yml", tmp_path)
@@ -356,20 +356,36 @@ def test_mudmat_installation_python_without_argv(route, tmp_path):
 import os
 import sys
 from pathlib import Path
+
+# An editable environment can add the checkout root through a .pth file.
+root = Path(os.environ["PYTHONPATH"]).resolve().parent
+sys.path[:] = [p for p in sys.path if Path(p).resolve() != root]
+assert not Path.cwd().is_relative_to(root)
+
 import yaml
 from digitalmodel.engine import engine
 
 assert len(sys.argv) == 1 and "pytest" not in sys.modules
 before = sys.path.copy()
-assert Path(os.environ["PYTHONPATH"]).parent not in map(Path, before)
+assert root not in map(Path, before)
+bytecode = sys.dont_write_bytecode
 path = Path("examples/workflows/mudmat-installation/input.yml")
 if os.environ["MUDMAT_ROUTE"] == "file":
     result = engine(inputfile=str(path))
-else:
+elif os.environ["MUDMAT_ROUTE"] == "dict":
     result = engine(cfg=yaml.safe_load(path.read_text()))
+else:
+    from digitalmodel.installation.mudmat_installation import run_mudmat_installation
+
+    folder = Path("results")
+    folder.mkdir()
+    cfg = yaml.safe_load(path.read_text())
+    cfg["Analysis"] = {"result_folder": folder}
+    result = run_mudmat_installation(cfg)
 assert result["mudmat_installation"] == {"sweep": "baseline"}
 assert result["screening_status"] == "warning"
 assert sys.path == before
+assert sys.dont_write_bytecode == bytecode
 """, encoding="utf-8")
     subprocess.run([sys.executable, script], env=env, cwd=tmp_path, check=True)
     results = (path.parent if route == "file" else tmp_path) / "results"

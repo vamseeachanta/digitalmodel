@@ -9,14 +9,19 @@ uv run python -m digitalmodel examples/workflows/mudmat-installation/input.yml
 Only `sweep: baseline` is supported. The workflow reruns the public
 [demo configuration](../../demos/gtm/inputs/demo_03_mudmat.yml) and its
 vessel and mudmat catalogues offline. It leaves the demo's own results alone.
-Python callers can use an editable checkout with only `src` on `PYTHONPATH`.
-The adapter locates the bundled demo relative to its own file.
+Keep `examples/demos/gtm` in the checkout. The adapter finds it relative to
+its own file, so Python callers can work from another directory with only
+`src` on `PYTHONPATH`.
 
-The YAML input and `run_workflow` reject engineering overrides at any depth.
-This includes `hs_m`, `default.Constants.daf_splash` and
-`default.settings.factor_of_safety`. The engine raises a `ValueError` and
-the API returns `status="error"` with no result hash. Neither writes a new
-screening summary.
+The workflow rejects engineering overrides in the YAML file, in
+`run_workflow("mudmat-installation", params=...)` or in an inline
+`run_workflow(cfg=...)` mapping. Examples include `hs_m`,
+`default.Constants.daf_splash` and `default.settings.factor_of_safety`.
+The engine raises a `ValueError` and the API returns `status="error"` with
+no result hash. Neither writes a new screening summary.
+
+Use only one API input form. When you pass both `cfg` and `params`, the
+runner ignores `params`. An override there can therefore go unnoticed.
 
 The `default` block is optional. File, dictionary and embedded runs use
 `INFO` when `default.log_level` is omitted. Use `default.config.overwrite.output`
@@ -32,9 +37,14 @@ top level or under `meta`. These fields take nonblank text. The `tags` and
 Read `results/mudmat_installation_summary.json` beside the input for case
 counts, governing phases and phase details. Any NO_GO yields `fail`.
 Otherwise any MARGINAL yields `warning` and all GO yields `pass`.
-These decisions cover the five installation phases only. Check vessel
-weather limits separately. The catalogue values and lift factors are demo
-assumptions.
+These decisions cover the five installation phases only. A GO case can
+exceed the vessel's heavy-lift wave height limit. Check weather limits
+separately.
+
+The catalogue values are demo assumptions. The baseline uses the offshore
+lift-off factors from `digitalmodel.lifting_lug.code_checks`. That module
+attributes them to DNVGL-ST-N001 (2016), Table 16-1. The historical table
+is unconfirmed here.
 
 An incomplete sweep raises an error. With the example settings the engine
 also writes `results/input.yml`.
