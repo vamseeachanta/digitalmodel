@@ -575,20 +575,31 @@ def _check_flexible_pipe_mass(row: dict[str, Any]) -> None:
 
 
 def _check_buoyancy_volume(row: dict[str, Any]) -> None:
-    """A buoyancy element must be lighter than the water it displaces.
+    """Check a schema-validated row with positive OD and ID below OD.
 
-    Foam density and mass over the outer (or, with a bore, annular) volume
-    must stay below the water-density ceiling. Any solid volume is at most
-    the annular volume, so the mean density this gives is a lower bound.
+    Supplied values must be finite reals. Length and densities are positive,
+    bore and mass nonnegative. Only OD is mandatory for this calculation.
+    The outer or annular volume gives a lower bound on mean density.
     """
     ceiling = BUOYANCY_WATER_DENSITY_CEILING_KG_M3
-    foam = row["foam_density_kg_m3"]
-    if foam is not None and foam >= ceiling:
-        raise CatalogueValidationError("buoyancy foam must be lighter than water")
-    if row["mass_in_air_kg"] is None or row["length_m"] is None:
+    for part in ("foam", "module"):
+        field = f"{part}_density_kg_m3"
+        if row[field] is not None and _catalogue_number(_v.positive, field, row[field]) >= ceiling:
+            raise CatalogueValidationError(f"buoyancy {part} must be lighter than water")
+
+    outer = _catalogue_number(_v.positive, "module_od_m", row["module_od_m"])
+    bore = row["module_id_m"]
+    inner = 0.0 if bore is None else _catalogue_number(_v.non_negative, "module_id_m", bore)
+    mass = row["mass_in_air_kg"]
+    length = row["length_m"]
+    if mass is not None:
+        mass = _catalogue_number(_v.non_negative, "mass_in_air_kg", mass)
+    if length is not None:
+        length = _catalogue_number(_v.positive, "length_m", length)
+    if mass is None or length is None:
         return
-    volume = _annulus_area(row["module_od_m"], row["module_id_m"] or 0.0) * row["length_m"]
-    if row["mass_in_air_kg"] / volume >= ceiling:
+    volume = _annulus_area(outer, inner) * length
+    if volume <= 0 or mass / volume >= ceiling:
         raise CatalogueValidationError("buoyancy element mass exceeds its displaced water")
 
 

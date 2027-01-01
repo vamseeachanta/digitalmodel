@@ -22,6 +22,7 @@
         "module_id_m": "m",
         "length_m": "m",
         "foam_density_kg_m3": "kg/m3",
+        "module_density_kg_m3": "kg/m3",
         "depth_rating_m": "m",
         "mass_in_air_kg": "kg",
         "net_buoyancy_n": "N"
@@ -40,6 +41,7 @@
           "module_id_m",
           "length_m",
           "foam_density_kg_m3",
+          "module_density_kg_m3",
           "depth_rating_m",
           "mass_in_air_kg",
           "net_buoyancy_n",
@@ -86,7 +88,15 @@
               "null"
             ],
             "exclusiveMinimum": 0,
-            "description": "Null when the cited source does not print the value."
+            "description": "Density of the foam material alone. Null unless separately reported."
+          },
+          "module_density_kg_m3": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Mean density of the complete buoyancy module, including any clamps in the cited assembly. Null unless reported."
           },
           "depth_rating_m": {
             "type": [

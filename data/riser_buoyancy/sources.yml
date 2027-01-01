@@ -42,6 +42,17 @@ citations:
     table: 'Table 5: Sub-surface Buoyancy Data'
     source_class: public_paper
     reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  jsose10-1-p3-t7:
+    title: Strength Analysis of Catenary Offshore Buoyancy Riser Assembly Riser due to Hydrodynamic Load
+    publisher: Journal of Subsea and Offshore Science and Engineering (ISOMASE)
+    url: https://isomase.org/JSOse/Vol.10%20Jun%202017/10-1.pdf
+    catalogue_number: null
+    revision: Vol. 10, June 2017
+    date: '2017-06-30'
+    page: PDF page 3
+    table: 'Table 7: Modular Buoyancy Data'
+    source_class: public_paper
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
   ntnu3150434-p107:
     title: Steel lazy wave riser system in deep water and harsh environment
     publisher: NTNU (master's thesis)
@@ -50,8 +61,8 @@ citations:
     revision: Master's thesis; day and month not printed, the date field gives the year (publication)
     date: '2024-01-01'
     page: PDF page 107
-    table: 'Table 22: Buoyancy module geometry cases; foam density printed as the total module density
-      including clamps'
+    table: 'Table 22: Buoyancy module geometry cases; total module density including clamps
+      (unconfirmed transcription)'
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.
@@ -63,8 +74,8 @@ citations:
     revision: Master's thesis; day and month not printed, the date field gives the year (publication)
     date: '2024-01-01'
     page: PDF page 85
-    table: 'Table 11: Buoyancy module parameters; foam density printed as the total module density including
-      clamps'
+    table: 'Table 11: Buoyancy module parameters; total module density including clamps
+      (unconfirmed transcription)'
     source_class: public_thesis
     reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
       only (numbers read from the document); no text or drawing copied.

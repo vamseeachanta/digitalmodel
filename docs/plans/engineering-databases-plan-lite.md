@@ -5,9 +5,8 @@
 Eight catalogues separate reusable engineering inputs from calculation code.
 They cover line pipe, flexible pipe, structural section properties, pipe-soil
 stiffness, riser buoyancy modules, coatings and VIV suppression, joints and tensioners.
-The initial delivery will contain schemas, empty production files, citation
-contracts and validated loaders. Invented test fixtures will exercise the
-contracts; engineering values will require a later source and suitability review.
+Six catalogues now contain 116 rows with 65 citation entries. The source
+and suitability of each value still require review before engineering use.
 
 ## Revision history
 
@@ -49,11 +48,11 @@ Each catalogue directory will contain `schema.json` (JSON Schema 2020-12),
 `data.json` and `sources.yml`. The JSON envelope will require `schema_version: 1`,
 the database identifier, an exact `units` mapping and a `records` array.
 Unknown fields and missing fields will be rejected. Empty arrays will be valid.
-All numeric fields will require finite JSON numbers; strings and booleans will
-not substitute for numbers. Unit labels will be exact; conversion will occur
-explicitly during future population, with its basis recorded in the citation.
+Supplied numbers must be finite JSON numbers. Each of the six populated
+catalogues requires a calendar date in `retrieved`. Where the schema permits
+null, it means the source does not establish the requested quantity.
 
-Every row will require `id`, `status` (`cited` or `synthetic`) and `citation_id`.
+Every row requires `id`, `status` (`cited` or `synthetic`) and `citation_id`.
 IDs will be unique within a catalogue. `sources.yml` will declare
 `citation_schema: "schema.json#/$defs/citation"` and hold a `citations` mapping.
 Each reference will resolve; unused citations and duplicate JSON or YAML keys
@@ -67,7 +66,7 @@ The citation schema will require all of these keys:
 | `title`, `publisher` | Nonblank public bibliographic text. |
 | `url`, `catalogue_number` | At least one nonblank locator; a URL will use HTTP or HTTPS and include a valid host and optional numeric port. URI syntax checks will run without optional format packages. User information, scoped IP addresses and future IP-literal syntax will be excluded; ordinary IPv6 literals will be validated explicitly. The unused field may be null. |
 | `revision` | Nonblank edition or revision; `not stated` will be explicit when absent in the source. |
-| `date` | Valid ISO calendar date of the source, quoted in YAML. An unavailable source date will defer admission. |
+| `date` | Valid ISO calendar date of the source, quoted in YAML. The revision identifies any date taken from file or server metadata. |
 | `page`, `table` | At least one nonblank exact value locator; the unused field may be null. |
 | `source_class` | One of the permitted classes below, or `synthetic_fixture` for tests only. |
 | `reuse_terms` | Nonblank record of the terms and permission basis for publishing the extracted values. |
@@ -134,18 +133,10 @@ Directory: `data/line_pipe`; API: `load_line_pipe(directory)`.
 | --- | --- | --- |
 | `od_m`, `wt_m` | m | Positive; twice wall thickness will be less than OD. |
 | `grade` | text | Nonblank source designation; designation alone will not establish qualification. |
-| `smys_mpa`, `smts_mpa` | MPa | Positive; SMTS will be at least SMYS. Values will be specified minima, not measured coupon results. |
+| `smys_mpa`, `smts_mpa` | MPa | Positive or null. When both are present, SMTS must be at least SMYS. |
+| `mass_kg_per_m` | kg/m | Positive or null. The mass divided by the steel ring area must give 7,750 to 7,950 kg/m³ inclusive. |
 
 Table 3. Line-pipe row fields in addition to shared metadata.
-
-Clean source classes will be mill or manufacturer catalogues, public papers or
-theses, public agency reports and publishable internal design bases. The first
-population batch will target one independently published mill product catalogue,
-with 20 nominal size/wall/grade entries and their stated minima. Source selection,
-revision, exact pages and reuse permission will be confirmed before extraction;
-no particular catalogue is yet qualified. Estimated effort will be 2 engineering
-days including dual entry comparison and review. Missing strength provenance will
-defer a row rather than trigger lookup in a standard.
 
 ## Flexible pipe
 
@@ -169,16 +160,10 @@ Directory: `data/flexible_pipe`; API: `load_flexible_pipe(directory)`.
 
 Table 4. Flexible-pipe row fields in addition to shared metadata.
 
-Clean source classes will be manufacturer or mill catalogues, public papers or
-theses, public agency reports and publishable internal design bases. The first
-population batch will seek one open full-product experimental paper or thesis
-with 3 fully specified condition records. Manufacturer literature will be an
-alternative only if it publishes every required property and condition. Source
-selection and permissions will precede entry; incomplete brochures will remain
-out of the catalogue. Estimated effort will be 3 engineering days. A single row
-will not be treated as a load-independent stiffness law or used beyond its cited
-conditions. Coupled stiffness matrices and layer properties will need a later
-schema revision.
+Only the diameters are mandatory numeric values. Unreported stiffness
+basis and properties are null. Dry mass per metre divided by the wall
+annulus area must give 500 to 8,000 kg/m³ inclusive. Stiffness applies
+only under the stated conditions.
 
 ## Structure properties
 
@@ -253,13 +238,13 @@ additional qualification and potentially a schema revision.
 ## Riser buoyancy modules
 
 Directory: `data/riser_buoyancy`; API: `load_riser_buoyancy(directory)`.
-Production `records` and `citations` remain empty in this slice of #3953.
 
 | Fields | Units | Validation |
 | --- | --- | --- |
 | `module_od_m`, `length_m` | m | Positive outer diameter and module length. |
 | `module_id_m` | m | Nonnegative and strictly less than OD; zero permits a solid can. |
-| `foam_density_kg_m3` | kg/m3 | Positive foam density under the cited condition. |
+| `foam_density_kg_m3` | kg/m3 | Positive density of the foam material alone. |
+| `module_density_kg_m3` | kg/m3 | Positive mean density of the complete assembly, including clamps where specified. |
 | `depth_rating_m` | m | Positive cited depth rating. |
 | `mass_in_air_kg` | kg | Nonnegative mass in air. |
 | `net_buoyancy_n` | N | Finite signed force under the rating condition in the citation locator. |
@@ -267,29 +252,32 @@ Production `records` and `citations` remain empty in this slice of #3953.
 
 Table 7. Buoyancy-module row fields in addition to shared metadata.
 
-Every engineering field is required; numbers must be finite, units exact and
-unknown fields rejected. Net buoyancy retains its cited sign and rating condition;
-it is not derived from foam density and no seawater density is assumed.
+Every key is required. Only the outer diameter is a mandatory numeric
+value. Leave foam density null if the source gives only assembly density.
+Each reported density must be below 1,100 kg/m³. When mass and length
+are available, the same limit applies to mass divided by annular volume
+(or outer cylinder volume for an unknown bore). A signed buoyancy rating
+requires length, water density and gravity. The loader checks the force
+against external displacement and never infers a force from either density.
+
 Permitted source classes are mill or manufacturer catalogues, public papers or
 theses, public agency reports and publishable generic design bases
 (`own_design_basis`), subject to the shared source and reuse review. Standards
 are never sources. Invented `synthetic_fixture` citations require matching
 `status: synthetic` rows and explicit `allow_synthetic=True`.
 
-The catalogue establishes structure and declared provenance only. Product
-performance and engineering suitability are not established; qualified source
-values and application conditions are unavailable in this empty delivery.
+The NTNU module densities including clamps are unconfirmed transcriptions.
+The source tables still need independent review.
 
 ## Riser tensioners
 
 Directory: `data/riser_tensioners`; API: `load_riser_tensioners(directory)`.
-Production `records` and `citations` remain empty in this slice of #3953.
 
 | Fields | Units | Validation |
 | --- | --- | --- |
 | `kind` | text | `wireline`, `direct_acting` or `telescopic_joint`. |
 | `capacity_n` | N | Positive finite cited capacity. |
-| `stroke_m` | m | Positive finite cited stroke. |
+| `stroke_m` | m | Positive finite cited travel. For wireline units check the citation for wire travel versus cylinder stroke. |
 | `count_typical` | 1 (dimensionless) | Null when unknown; otherwise a positive integer. |
 
 Table 8. Tensioner row fields in addition to shared metadata.
@@ -303,12 +291,12 @@ Permitted source classes are mill or manufacturer catalogues, public papers or
 theses, public agency reports and publishable generic design bases, subject to
 the shared source and reuse review. Standards are never sources. Synthetic
 fixtures require matching status and explicit opt-in. Product performance and
-engineering suitability remain unestablished because the catalogue has no cited rows.
+engineering suitability require separate review of the cited conditions.
 
 ## Riser coatings, insulation and vortex-induced vibration (VIV) suppression
 
 `load_riser_coatings(directory)` reads `data/riser_coatings`. Every field is
-required. Use null for unavailable conductivity or coefficient values.
+required. Use null for unavailable thickness, density, conductivity or coefficients.
 
 | Fields | Units | Validation |
 | --- | --- | --- |
@@ -329,7 +317,7 @@ public agency reports and publishable generic design bases under the shared cont
 ## Riser flex, stress and keel joints
 
 `load_riser_joints(directory)` reads `data/riser_joints`. Every field is required.
-Use null for unavailable stiffness or ratings.
+Use null for unavailable geometry, grade, stiffness or ratings.
 
 | Fields | Units | Validation |
 | --- | --- | --- |
@@ -345,8 +333,8 @@ Table 10. Joint fields in addition to shared metadata.
 
 `wall_m` does not describe a tapered stress joint's wall profile. Local walls and
 taper geometry need a separate cited source before engineering use. The minimum
-wall check alone does not establish either end bore. Separate end-wall fields
-and their validation remain a follow-up before adding real tapered-joint rows.
+wall check alone does not establish either end bore. The wall check applies
+only where both a minimum wall and an end diameter are available.
 
 A non-null rotational stiffness is a secant stiffness at stated conditions,
 not a stiffness curve. One citation `page` or `table` locator must contain
@@ -359,8 +347,7 @@ needed to establish behaviour away from the cited point.
 
 Permitted sources are mill or manufacturer catalogues, public papers or theses,
 public agency reports and publishable generic design bases under the shared contract.
-Joint performance and coating applicability remain unestablished because both
-catalogues lack cited product data and conditions.
+Check the service conditions before applying a joint or coating rating.
 
 ## Numerical validation basis
 
@@ -416,10 +403,7 @@ that those fixtures are engineering evidence.
 File-level checks will cover the repository structure, engineering writing
 register, JSON and YAML parsing, whitespace, conflict markers, source compilation,
 licence headers, file size, LFS attributes and publication text restrictions.
-The production files will retain zero rows at acceptance. Source selection,
-redistribution review, population, consumer adapters and engineering qualification
-will remain explicit follow-up work; effort and row counts above will be planning
-estimates, not measured source availability.
+The register and inventory must match the populated catalogue counts.
 
 ## Reproduce
 
@@ -434,6 +418,6 @@ PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py
 
 ## Run-it-yourself prompt
 
-Run the commands above. Check that the four riser component catalogues have zero
-records and empty citation mappings. Verify that synthetic rows require explicit
+Run the commands above. Check that every production row resolves to a
+citation in its catalogue. Verify that synthetic rows require explicit
 opt-in and that invalid geometry and missing Reynolds ranges fail validation.
