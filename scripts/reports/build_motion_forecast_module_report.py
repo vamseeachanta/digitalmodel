@@ -203,12 +203,22 @@ CHANGES = [{
         "Bound the upstream horizon by the fastest significant group. Preserve "
         "uniform spreading at 180 degrees and reject zero-energy bands for positive Hs."
     ),
+}, {
+    "revision": "S", "date": "2026-12-31",
+    "change": (
+        "Fix F28: error_vs_lead_time closed its top bin at max(lead) + 1e-12 s with a strict <, "
+        "and from a lead of 16,384 s the pad rounds away, so the sample at the largest lead "
+        "fell out of every bin. The top bin is now closed. Hand case: one record of 12 samples "
+        "to 20,000 s with a 1 m heave residual and 3 m at the last sample; the top bin holds "
+        "1 m and 3 m, RMSE sqrt(5) = 2.236068 m (1 m before the fix)."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "cummins.py", "workflow.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
+    "tests/motion_forecast/test_skill_lead_bins_7107.py",
     "tests/reporting/test_motion_forecast_workflow_report_7107.py",
     "tests/motion_forecast/test_feedback.py",
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
@@ -879,6 +889,16 @@ def calculate_loop():
         out[key] = {"operable_fraction": summary.operable_fraction,
                     "waiting_on_weather_fraction": summary.waiting_on_weather_fraction,
                     "longest_operable_run": summary.longest_operable_run, "n": summary.n}
+    # F28 [H]: 12 samples, at 0, at the ten bin centres and at 20,000 s; heave residual 1 m, 3 m last.
+    t28 = np.concatenate(([0.0], (np.arange(10) + 0.5) * 2000.0, [20000.0]))
+    zeros28 = {k: np.zeros_like(t28) for k in DOF_NAMES}
+    heave28 = np.ones_like(t28)
+    heave28[-1] = 3.0
+    rec28 = SkillRecord(MotionForecast(t=t28, dof=dict(zeros28), origin_time=0.0, horizon=20000.0),
+                        MeasuredMotion(t=t28, dof=dict(zeros28, heave=heave28)))
+    curve28 = error_vs_lead_time([rec28], "heave", n_bins=10)
+    out["f28_top_bin"] = {"lead_end_s": 20000.0, "n_bins": len(curve28),
+                          "top_bin_centre_s": max(curve28), "top_bin_rmse_m": round(curve28[max(curve28)], 12)}
     for key, call in (("text_state_refusal", lambda: operability_summary(names)),
                       ("zero_bins_refusal", lambda: error_vs_lead_time(records, "heave", n_bins=0))):
         try:
@@ -1025,6 +1045,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision P covers <code>router</code> and <code>generic_vessel_rao</code>. The generic RAO is a demonstration vessel, not a real one: each DOF is 1 / (1 &minus; r² + 2 i &zeta; r) with r = &omega; / &omega;<sub>n</sub>, times exp(&minus;(k l)²) for heave (T<sub>n</sub> 10 s, &zeta; 0.2, l 12 m) and pitch (12 s, 0.15, 15 m), and times k &times; 40 (pitch) or k &times; 60 (roll, 13 s, 0.06), with k = &omega;² / g [S]. At resonance r = 1 and the response is 1 / (2 i &zeta;). Heave at 10 s: k = 0.040256 1/m, so 2.5 &times; exp(&minus;(0.483 07)²) = {wkf['generic_rao_at_resonance']['heave']['amplitude']:.6f} m/m. Pitch at 12 s: k = 0.027956 1/m, so 0.027956 &times; 3.3333 &times; exp(&minus;(0.419 34)²) &times; 40 = {wkf['generic_rao_at_resonance']['pitch']['amplitude']:.6f} deg/m. Roll at 13 s: k = 0.023821 1/m, so 0.023821 &times; 8.3333 &times; 60 = {wkf['generic_rao_at_resonance']['roll']['amplitude']:.6f} deg/m. Each phase is {wkf['generic_rao_at_resonance']['heave']['phase_deg']:.1f} deg, a 90 deg lag. At 0.01 rad/s, heave is {wkf['heave_at_0_01_rad_s']:.6f} m/m, tending to 1 in long waves [H, S].</p>
 <p>A router run with Hs 2 m, Tp 10 s, 16 components, a 60 s horizon, seed 1 and dt 0.5 s returns {wkf['router_run']['n_components']} components and {wkf['router_run']['n_samples']} samples from {wkf['router_run']['t_first']:g} to {wkf['router_run']['t_last']:g} s, which equals 60 / 0.5 + 1. Surge, sway and yaw are 0 because the generic RAO has no such term. The significant heave, {wkf['router_run']['significant']['heave']:.4f} m, depends on the random phases and is not checked by hand [H, S]. F26 and F27 are in section 8.</p>
 <h2 id="s6">6. Checks</h2>
+<p>Revision S: <code>tests/motion_forecast/test_skill_lead_bins_7107.py</code> checks the top lead-time bin for records to 10, 8,000, 16,384, 20,000 and 86,400 s; it failed on the unfixed code at 16,384 s and above (3 failed, 2 passed) [T].</p>
 <p>Revision P: <code>tests/reporting/test_motion_forecast_workflow_report_7107.py</code> repeats section 5.13 from the closed form on the delivered results and on a fresh run; it failed on the revision O builder (4 failed) [T].</p>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -1062,6 +1083,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
 <li><b>F26, open (revision P).</b> <code>router</code> fills every sea input it is not given: Hs 2.5 m, Tp 9 s, gamma 3.3, 48 components, a 90 s horizon and a fixed seed, and the analytic generic RAO. An empty config therefore returns a forecast ({wkf['f26_empty_config']['n_components']} components over {wkf['f26_empty_config']['horizon']:g} s, {wkf['f26_empty_config']['n_samples']} samples) for a sea that nobody stated. Refusing a missing Hs or Tp would break the smoke runs that rely on them, so the change is a method decision [S, T].</li>
 <li><b>F27, open (revision P).</b> <code>generic_vessel_rao</code> ignores the heading. With <a href="https://www.orcina.com/webhelp/OrcaFlex/Content/html/Directionconventions.htm">wave travel measured from +x</a>, roll in head seas (180 deg) equals roll in beam seas (90 deg), ratio {wkf['f27_roll_head_over_beam']:g}. The docstring states it is not a real vessel, so it is not a defect in the demonstration. A heading-dependent result from it is not established, and a file RAO is needed [S, T].</li>
+<li><b>F28, fixed (revision S).</b> <code>error_vs_lead_time</code> closed its top bin at max(lead) + 10<sup>&minus;12</sup> s with a strict &lt;. From a lead of 16,384 s the spacing of doubles (3.6 &times; 10<sup>&minus;12</sup> s) is more than twice the pad, so the sum rounds back to max(lead) and the sample at the largest lead fell out of every bin. The top bin is now closed. One record of 12 samples to {lp['f28_top_bin']['lead_end_s']:g} s with a 1 m heave residual and 3 m at the last sample gives {lp['f28_top_bin']['n_bins']} bins; the top bin, centred at {lp['f28_top_bin']['top_bin_centre_s']:g} s, holds 1 m and 3 m, so its RMSE is &radic;((1 + 9) / 2) = 2.236068 m (API {lp['f28_top_bin']['top_bin_rmse_m']:.6f} m; 1 m before the fix) [H, S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -1162,6 +1184,12 @@ pitch 3.126409 deg/m, roll 11.910291 deg/m). The report rounds resonance
 amplitudes and significant motions to 12 decimal places so that differences
 in the last binary digits do not affect a rebuild. Two findings are open: F26, an
 empty config runs a built-in sea, and F27, the generic RAO ignores the heading.
+
+Revision S fixes F28: `error_vs_lead_time` dropped the sample at the largest
+lead from the skill-decay curve once lead times reach 16,384 s, where the
+1e-12 s pad on the top bin edge rounds away. The top bin is now closed. A
+record to 20,000 s with a 1 m heave residual and 3 m at the last sample gives
+a top-bin RMSE of sqrt(5) = 2.236068 m, worked by hand (1 m before the fix).
 
 Rebuild from the repository root:
 

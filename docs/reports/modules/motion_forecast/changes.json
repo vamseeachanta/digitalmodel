@@ -88,5 +88,10 @@
     "change": "Bound the upstream horizon by the fastest significant group. Preserve uniform spreading at 180 degrees and reject zero-energy bands for positive Hs.",
     "date": "2026-12-28",
     "revision": "R"
+  },
+  {
+    "change": "Fix F28: error_vs_lead_time closed its top bin at max(lead) + 1e-12 s with a strict <, and from a lead of 16,384 s the pad rounds away, so the sample at the largest lead fell out of every bin. The top bin is now closed. Hand case: one record of 12 samples to 20,000 s with a 1 m heave residual and 3 m at the last sample; the top bin holds 1 m and 3 m, RMSE sqrt(5) = 2.236068 m (1 m before the fix).",
+    "date": "2026-12-31",
+    "revision": "S"
   }
 ]

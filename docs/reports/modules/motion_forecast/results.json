@@ -123,6 +123,12 @@
     "transfer_error": 0.001457
   },
   "loop": {
+    "f28_top_bin": {
+      "lead_end_s": 20000.0,
+      "n_bins": 10,
+      "top_bin_centre_s": 19000.0,
+      "top_bin_rmse_m": 2.2360679775
+    },
     "go_only": {
       "longest_operable_run": 3,
       "n": 8,

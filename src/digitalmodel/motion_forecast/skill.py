@@ -79,7 +79,10 @@ def error_vs_lead_time(
     edges = np.linspace(leads.min(), leads.max() + 1e-12, n_bins + 1)
     out: Dict[float, float] = {}
     for i in range(n_bins):
-        m = (leads >= edges[i]) & (leads < edges[i + 1])
+        # The top bin is closed: from a lead of 16,384 s the 1e-12 s pad rounds away
+        # and the sample at the largest lead would fall out of every bin (F28, #7107).
+        upper = leads <= edges[i + 1] if i == n_bins - 1 else leads < edges[i + 1]
+        m = (leads >= edges[i]) & upper
         if np.any(m):
             center = 0.5 * (edges[i] + edges[i + 1])
             out[float(center)] = float(np.sqrt(np.mean(resid[m] ** 2)))
