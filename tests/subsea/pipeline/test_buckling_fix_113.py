@@ -55,6 +55,9 @@ def test_duplicate_pipe_ids():
 def test_branch_curvature():
     # Hobbs mode 3, moment proportional to length squared.
     a, b = hobbs.equilibria_at_temperature(PIPE, SOIL, 25, 3)
+    # Independent roots at a 25 K rise, rounded to six decimal places.
+    assert (a.buckle_length_m, b.buckle_length_m) == pytest.approx(
+        (39.597969, 62.266207), abs=5e-7)
     assert b.max_moment_Nm / a.max_moment_Nm == pytest.approx((62.266 / 39.598)**2, rel=5e-5)
     assert "short, high-curvature" not in hobbs.__doc__
 
