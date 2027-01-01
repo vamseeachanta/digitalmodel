@@ -49,8 +49,19 @@ Eq. (3.15), ``k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau))`` with
 ``tau = T / Tu`` and ``T`` the 3 h sea-state duration (the form already
 used and checked in review for :mod:`digitalmodel.lookup.f109`, see
 ``docs/lookup/f109/README.md``); it does not enter the peak loads either.
-The near-bed current at the F109 reference height is not computed: the
-regional tables give surface current only.
+The near-bed current at the F109 reference height ``z_r`` is computed
+only when the caller gives ``reference_height_m`` and a ``current_profile``:
+:func:`near_bed_current` carries the cited surface current down to ``z_r``
+above the seabed by one of the two DNV-RP-C205 (October 2010) profiles held
+in ``digitalmodel.current_loads`` (register
+``current_loads/data/current_basis_register.yml``, clause status
+``confirmed``): the tidal power law of Sec. 4.1.4.1 (``alpha = 1/7``) or the
+wind-generated linear profile of Sec. 4.1.4.2-4.1.4.3 (zero below
+``d0 = 50 m``). The regional sources do not split the surface current into
+tidal and wind-generated parts, so the profile is the caller's choice and
+both values are returned as the spread. The value does not enter the peak
+loads. Without a reference height the near-bed current stays
+``not established``.
 
 Not established in this slice (see #7297): peak loads from Tables 3-9 and
 3-10 inside each case spec, since V*, T* and the per-case peak selection are
@@ -58,7 +69,9 @@ not derived (so peak loads are caller inputs and every case is ``incomplete``); 
 friction coefficient of a pipe that is not concrete-coated; passive
 resistance; qualified coating properties; a solver run of the written spec
 (no licence) and writers for other solvers; the near-bed current of each
-hydrodynamic set; the extreme-cycle period T* from ``Tu`` (F109 Eq. (3.16):
+hydrodynamic set when no reference height and profile are given, and the
+split of the surface current into tidal and wind-generated parts; the
+extreme-cycle period T* from ``Tu`` (F109 Eq. (3.16):
 its k_T depends on k_t values by spectral peakedness that are not held here);
 U* in the peak loads, since V*, T* and the peak load selection per case are
 not derived.
@@ -75,6 +88,8 @@ from typing import Any
 import numpy as np
 
 from digitalmodel.common import validate as _v
+from digitalmodel.current_loads.codes import PROFILE_RULES
+from digitalmodel.current_loads.sources import load_register
 from digitalmodel.data_systems.engineering_databases import (
     load_f109_peak_load_coefficients,
     load_f109_soil_friction,
@@ -120,7 +135,8 @@ _FRICTION_GAP = (
 )
 _NEAR_BED_GAP = (
     f"{NOT_ESTABLISHED}: near-bed current at the F109 reference height; the regional "
-    "tables give surface current only and no current profile to the seabed"
+    "tables give surface current only (give reference_height_m and current_profile "
+    "to carry it down by a DNV-RP-C205 profile)"
 )
 _SEABED_WAVE_LIMIT = (
     "seabed wave velocity Us is linear theory (DNV-RP-F105 Sec. 3.4 procedure at the "
@@ -144,6 +160,18 @@ _EXTREME_CYCLE_LIMIT = (
     "and is not used in the peak loads; "
     f"{NOT_ESTABLISHED}: T* (F109 Eq. (3.16) k_T needs k_t values by spectral "
     "peakedness that are not held here)"
+)
+# DNV-RP-C205 (October 2010) profiles for the near-bed current: PROFILE_RULES key
+# of digitalmodel.current_loads.codes -> register key of the profile rule.
+NEAR_BED_PROFILES = {
+    "power_1_7": "dnv.profile.tidal_exponent",
+    "dnv_wind_linear_d0": "dnv.profile.wind_current_reference_depth",
+}
+_NEAR_BED_LIMIT = (
+    "near-bed current at z_r from the surface current by the chosen DNV-RP-C205 "
+    "profile; the source does not split the surface current into tidal and "
+    "wind-generated parts (profile_spread holds both profiles), the value is not the "
+    "F109 effective current over the pipe diameter and is not used in the peak loads"
 )
 # Peak period keys in order of preference: the listed Tp, then the associated mean Tp.
 _TP_KEYS = ("tp_s", "tp_associated_mean_s")
@@ -229,11 +257,64 @@ def extreme_cycle_velocity(
     }
 
 
+def near_bed_current(
+    surface_current: Any, water_depth_m: Any, *, reference_height_m: Any,
+    current_profile: str,
+) -> dict[str, Any]:
+    """Current at ``reference_height_m`` above the seabed from a surface current.
+
+    ``surface_current`` is a set component (``value`` in m/s with its
+    citation, or ``not established`` with ``reason``). ``current_profile``
+    is ``"power_1_7"`` (DNV-RP-C205 (October 2010) Sec. 4.1.4.1, tidal
+    current, ``v(z) = v(0) ((d + z)/d)^(1/7)``) or ``"dnv_wind_linear_d0"``
+    (Sec. 4.1.4.2-4.1.4.3, wind-generated current,
+    ``v(z) = v(0) (d0 + z)/d0`` for ``-d0 <= z <= 0``, zero below,
+    ``d0 = 50 m``), with ``z = z_r - d``. Returns ``value`` (m/s),
+    ``unit``, ``height_above_seabed_m``, ``profile``, ``profile_basis`` (the
+    register citation), ``profile_spread`` (the value under each held
+    profile), ``inputs``, ``method`` and ``reason``, the limitation that
+    keeps the value a gap of the case. A surface current that is not a
+    number gives ``not established`` with its reason. Raises ValueError for
+    an unknown profile or a reference height outside ``0 < z_r <= d``.
+    """
+    if current_profile not in NEAR_BED_PROFILES:
+        raise ValueError(f"current_profile must be one of {sorted(NEAR_BED_PROFILES)}, "
+                         f"got {current_profile!r}")
+    depth = _v.positive("water_depth_m", water_depth_m)
+    height = _v.positive("reference_height_m", reference_height_m)
+    if height > depth:
+        raise ValueError(f"reference_height_m {height} exceeds the water depth {depth} m")
+    surface = _numeric(surface_current)
+    if surface is None:
+        why = surface_current.get("reason") if isinstance(surface_current, dict) else None
+        return {"value": NOT_ESTABLISHED,
+                "reason": (f"{NOT_ESTABLISHED}: near-bed current at {height:g} m above the "
+                           "seabed; surface current not established"
+                           + (f" ({why})" if isinstance(why, str) and why else ""))}
+    register = load_register()
+    spread = {name: float(PROFILE_RULES[name](surface, depth).speed(depth - height))
+              for name in NEAR_BED_PROFILES}
+    basis = register[NEAR_BED_PROFILES[current_profile]]
+    return {
+        "value": spread[current_profile], "unit": "m/s",
+        "height_above_seabed_m": height, "profile": current_profile,
+        "profile_basis": basis.cite(),
+        "profile_spread": spread,
+        "inputs": {"surface_current_m_s": surface, "water_depth_m": depth,
+                   "reference_height_m": height},
+        "method": ("DNV-RP-C205 (October 2010) current profile from the surface current, "
+                   f"{current_profile}; digitalmodel.current_loads.codes.PROFILE_RULES"),
+        "reason": _NEAR_BED_LIMIT,
+    }
+
+
 def hydrodynamic_input_sets(
     region_ids: Any,
     *,
     return_periods_years: Any,
     water_depths_m: Any,
+    reference_height_m: Any = None,
+    current_profile: str | None = None,
 ) -> list[dict[str, Any]]:
     """Sea-state and current inputs by region, return period and water depth.
 
@@ -241,13 +322,17 @@ def hydrodynamic_input_sets(
     ``set_id``, ``water_depth_m``, ``hs_m``, ``tp_s`` and
     ``surface_current_m_s`` (each the cited value with unit, citation,
     locator and basis status, or ``not established`` with the reason), the
-    near-bed current as a named gap, ``seabed_wave_velocity_m_s`` from
+    near-bed current (a named gap, or with ``reference_height_m`` and
+    ``current_profile`` the value of :func:`near_bed_current`; give both or
+    neither), ``seabed_wave_velocity_m_s`` from
     :func:`seabed_wave_velocity` and ``extreme_cycle_velocity_m_s`` from
     :func:`extreme_cycle_velocity` (each ``reason`` holds its limitation), and
     ``status`` ``incomplete``. ``tp_s`` is the listed Tp where the source gives one,
     else the associated mean Tp (``key`` names which). An unlisted return
     period is refused (no interpolation).
     """
+    if (reference_height_m is None) != (current_profile is None):
+        raise ValueError("give reference_height_m and current_profile together, or neither")
     sets = []
     for case in expand_metocean_cases(region_ids, return_periods_years=return_periods_years,
                                       water_depths_m=water_depths_m):
@@ -258,6 +343,13 @@ def hydrodynamic_input_sets(
         hs = _component(wave, "hs_m", f"region {region} lists no Hs")
         tp = _component(wave, tp_key, f"region {region} lists no peak period")
         seabed = seabed_wave_velocity(hs, tp, env["water_depth_m"])
+        surface = _component(
+            current, "surface_current_m_s", f"region {region} lists no surface current")
+        near_bed: dict[str, Any] = {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP}
+        if reference_height_m is not None:
+            near_bed = near_bed_current(surface, env["water_depth_m"],
+                                        reference_height_m=reference_height_m,
+                                        current_profile=current_profile)
         sets.append({
             "set_id": case["case_id"],
             "region": region,
@@ -265,9 +357,8 @@ def hydrodynamic_input_sets(
             "water_depth_m": env["water_depth_m"],
             "hs_m": hs,
             "tp_s": tp,
-            "surface_current_m_s": _component(
-                current, "surface_current_m_s", f"region {region} lists no surface current"),
-            "near_bed_current_m_s": {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP},
+            "surface_current_m_s": surface,
+            "near_bed_current_m_s": near_bed,
             "seabed_wave_velocity_m_s": seabed,
             "extreme_cycle_velocity_m_s": extreme_cycle_velocity(seabed),
             "combination": ("extreme Hs with associated mean Tp"
