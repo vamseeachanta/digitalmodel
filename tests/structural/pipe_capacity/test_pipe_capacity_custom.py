@@ -21,7 +21,6 @@ import math
 
 import numpy as np
 import pytest
-import numpy as np
 
 from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
     _extract_year_from_code,

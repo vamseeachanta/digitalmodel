@@ -77,8 +77,10 @@ def _side_basis(side: PipelineSideInput, life: float, edition: F103Edition) -> d
     )
     return {"input": side, "density": density.value, "demand": demand,
             "coating": coating, "effective": lp[2] + ratio * fjc[2],
-            "phase_loads": {phase: math.pi * side.outer_diameter_m * density.value * (l + ratio * j)
-                            for phase, l, j in zip(("initial", "mean", "final"), lp, fjc)},
+            "phase_loads": {
+                phase: math.pi * side.outer_diameter_m * density.value * (pipe_factor + ratio * joint_factor)
+                for phase, pipe_factor, joint_factor in zip(("initial", "mean", "final"), lp, fjc)
+            },
             "citations": citations, "areas": areas,
             "isolated_bank_reference": ISOLATED_BANK_LENGTH_REFERENCE[edition]}
 

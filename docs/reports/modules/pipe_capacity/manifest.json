@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "bd83c758a3f0669ea08c538726bed1a598acce35d221aa2ae7305e68fa6aafe9",
     "changes.json": "f6d935019fbd11e370c735e9eb4dff32510a9f703e4837202688a740d1a81739",
-    "index.html": "107e17188f571b0a3a38b0f660957154de8e353f36eb90735ad4d7a4fc948aa4",
+    "index.html": "4935d55642ee252ecb03a59e62ae3133a8a44c4d5274864b67dc36fb63023e09",
     "results.json": "cccd4e2bc8473a188ea12c93f154a117eb1385013db5b595cbb9829d9d4497a0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -26,7 +26,7 @@
     "src/digitalmodel/structural/pipe_capacity/pipe_capacity.py": "eca64539b987cd01bd8925cda6b6eb44e83ba16fa5f1cde215c42a2604c7fa16",
     "tests/reporting/test_pipe_capacity_module_report.py": "2e58071e395a6812bea58ff4d6a575c393e468e74e0e2e0860d51f2a371b1f3e",
     "tests/structural/pipe_capacity/test_pipe_capacity_common.py": "da62ce44949f43623c6ef7337d5d1763e371e948bb6308d2c72111c3451346bb",
-    "tests/structural/pipe_capacity/test_pipe_capacity_custom.py": "648a1551fdcacbe9d308c647c88a32d8ac57b42081531181f90e043db98eeff9",
+    "tests/structural/pipe_capacity/test_pipe_capacity_custom.py": "921b38b3d7bfb3abdf9a4bb1a8bf8ca6fde5b6bcd5a6d8016dded16e3402e3f1",
     "tests/structural/pipe_capacity/test_required_wall_regime_5381.py": "49f0303bc5efce4be63e97e3e865db3f8a4e0de8316d1a092f47b3665d0252b3",
     "tests/structural/pipe_capacity/test_review_fixes_3323.py": "5c16a3b6c7e4d69ac4b6faff427dca92e926c272199995e27fc73e190134dccd"
   }
