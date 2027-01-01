@@ -6,6 +6,9 @@ conversion. These tests use a stand-in for OrcFxAPI; no solver is imported.
 """
 
 import datetime
+import functools
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -99,6 +102,25 @@ def test_readback_mismatch_fails_before_load(fake_api, tmp_path):
 
 @pytest.mark.parametrize("observed", [2, 8])
 def test_parallel_workers_import_api_and_check_threads(tmp_path, monkeypatch, observed):
+    _run_pool_case(tmp_path, monkeypatch, observed)
+
+
+_START_METHODS = [m for m in ("spawn", "forkserver", "fork")
+                  if m in multiprocessing.get_all_start_methods()]
+
+
+@pytest.mark.parametrize("observed", [2, 8])
+@pytest.mark.parametrize("method", _START_METHODS)
+def test_parallel_workers_under_each_start_method(tmp_path, monkeypatch, method, observed):
+    # Pins the pool under spawn, the only method on Windows, as well as the
+    # POSIX methods: workers re-import the API and check readback.
+    ctx = multiprocessing.get_context(method)
+    monkeypatch.setattr(oce, "ProcessPoolExecutor",
+                        functools.partial(ProcessPoolExecutor, mp_context=ctx))
+    _run_pool_case(tmp_path, monkeypatch, observed)
+
+
+def _run_pool_case(tmp_path, monkeypatch, observed):
     # A real module exercises process-pool serialization and works with spawn.
     (tmp_path / "OrcFxAPI.py").write_text(
         "from pathlib import Path\n"
