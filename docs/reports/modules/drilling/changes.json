@@ -68,5 +68,10 @@
     "change": "F3 continues in pore_pressure: safe_drilling_window and calibrate are checked by hand [H14] for assumed normal distributions (pore P50 13.5 ppg, sigma 0.5; fracture P50 16.0 ppg, sigma 0.4; z = 1.2815515594): static window 14.440776 to 15.287379 ppg, circulating width 0.446604 ppg with a 0.4 ppg ECD rise, closed at 1.0 ppg; calibration to 13.8 ppg gives P90 14.440776 ppg by shift and 14.455015 ppg by scale. No module change. router remains.",
     "date": "2027-01-01",
     "revision": "M"
+  },
+  {
+    "change": "F3 adds rop_models. BourgoineYoungROP.predict and the Warren power law are checked by hand [H15] at one assumed point: 30.709128 and 144.641826 ft/hr; a Warren fit recovers its own K, a and b from four exact points. Fix F11: WarrenROP.predict returned 0 ft/hr for a NaN input or a NaN K and took a boolean as 1; it now refuses them as the Bourgoyne-Young check does. Fix F12: sensitivity_wob and sensitivity_rpm divided by 2 delta after clamping the lower point at zero, so at 0.2 klb the WOB slope was 0.7 of the true value; they now divide by the actual step and refuse a delta that is not positive. Four modules remain.",
+    "date": "2027-01-01",
+    "revision": "N"
   }
 ]
