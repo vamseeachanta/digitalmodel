@@ -84,6 +84,10 @@ def test_tension_must_be_numeric(processors, tmp_path, values):
     "Vessel End Effective Tension kilograms-force", "Vessel End Effective Tension kp",
     "Effective Tension pound-force at Vessel End", "Vessel End Effective Tension ton-force",
     "Vessel End Effective Tension kN/m", "Vessel End Effective Tension (unknown)",
+    "Effective Tension kN / m at Vessel End",
+    "Vessel End Effective Tension kN / 1000",
+    "Vessel End Effective Tension kN / End A (MN)",
+    "Vessel End Effective Tension kN / klbf",
 ])
 def test_incompatible_unit_anywhere_in_selected_header(processors, tmp_path, header):
     path = tmp_path / "cfg/wind_0deg/Strut1.csv"
@@ -148,6 +152,22 @@ def test_valid_csv_one_cycle(processors, tmp_path, header):
     row = plain.process_fatigue_condition("cfg", condition, np.int32(1))
     assert row["damage"] == pytest.approx(100**3 / 10**12)
     assert row["fatigue_life_years"] == pytest.approx(0.3 * 10**6 / (365.25 * 86400))
+
+
+@pytest.mark.parametrize("header", [
+    "Effective Tension kN / Vessel End",
+    "Vessel End Effective Tension kN / End A",
+    "Vessel End Effective Tension kN / Strut 1",
+])
+def test_slash_separates_batch_label(processors, tmp_path, header):
+    path = tmp_path / "cfg/wind_0deg/Strut1.csv"
+    path.write_text(f"Time (s),{header}\n0,0\n0.1,100\n0.2,0\n")
+    (row,), summary = batch.main(processor=processors[0], strut_nums=[np.int32(1)])
+    damage = 100**3 / 10**12
+    annual = damage * (365.25 * 86400) / (3 * 0.1)
+    assert row["damage"] == pytest.approx(damage)
+    assert row["annual_damage"] == pytest.approx(annual)
+    assert summary["cfg"]["strut_lives"]["Strut1"] == pytest.approx(1 / annual)
 
 
 @pytest.mark.parametrize("field", PHYSICAL_FIELDS)

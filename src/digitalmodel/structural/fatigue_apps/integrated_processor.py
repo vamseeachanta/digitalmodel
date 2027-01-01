@@ -11,6 +11,7 @@ from math import fsum, isclose
 from numbers import Integral
 import pandas as pd
 import numpy as np
+from pint import get_application_registry
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, asdict, replace
@@ -41,12 +42,12 @@ logger = logging.getLogger(__name__)
 
 
 # Orcina's FF code displays kN or kpf. Include other common force labels
-# (NIST SP 811, Appendix B.9) and keep compound units such as kN/m intact.
+# (NIST SP 811, Appendix B.9). Stop at the operator so later labels stay visible.
 _FORCE_UNIT = re.compile(
     r"\b(?:(?:da|[a-zA-Zµμ])?N"
     r"|(?i:kpf|k?lb[fs]?|kip[fs]?|kgf|tef|tf|ozf|dyn|dyne|poundal|kp|kilopond"
     r"|ton(?:ne)?s?|(?:pound|kilogram)s?[ -]force|(?:mega)?newtons?))\b"
-    r"(?:\s*[/·*^]\s*\w+)?"
+    r"(?:/|\s*[·*^])?"
 )
 
 
@@ -187,8 +188,8 @@ class ProductionDataHandler:
         Supply nonblank directory names without NUL characters and a Boolean
         sampling flag. Time and tension samples must be finite real numbers.
         Accept the symbol kN or the case-insensitive words kilonewton and
-        kilonewtons. Location and component descriptions may accompany the
-        unit. Reject other force labels, including ton, tonne and their plurals.
+        kilonewtons. A spaced slash may introduce a location or component
+        description. Reject compound units and other force declarations.
         Legacy headers assume kN unless a single bracketed token is ambiguous.
         """
         for name, value in (("config_name", config_name), ("ref_dir", ref_dir)):
@@ -236,10 +237,15 @@ class ProductionDataHandler:
         # and scan the whole header for conflicts and compound units.
         header = re.sub(r"(?i)\bkilonewtons?\b", "kN", tension_col.replace("_", " "))
         units = _FORCE_UNIT.findall(header)
+        # A slash separated from kN can introduce a label or a denominator.
+        # Check unit names without maintaining a list of component names.
+        denominators = re.findall(r"\bkN\s+/\s*(\d+|[^\W\d_]+)", header)
+        compound = any(token.isdecimal() or token in get_application_registry()
+                       for token in denominators)
         # Without a force declaration, a lone symbol such as (unknown)
         # could be an unsupported unit. With kN, other labels describe the load.
         ambiguous = not units and re.search(r"[(\[]\s*[^()\[\]\s]+\s*[)\]]", header)
-        if ambiguous or any(unit != "kN" for unit in units):
+        if ambiguous or compound or any(unit != "kN" for unit in units):
             raise ValueError(f"Expected tension in kN, got {tension_col!r}")
         return finite_values("time", time_data), finite_values("tension", tension_data)
 
