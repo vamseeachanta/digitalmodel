@@ -122,19 +122,26 @@ def test_postprocess_threads_the_input_bundle(tmp_path, mock_diffraction_results
     assert hashlib.sha256(source.read_bytes()).hexdigest() in doc
 
 
-def test_structured_report_checks_declared_result_source(tmp_path):
+@pytest.mark.parametrize("actual, declared", [
+    ("actual-results.json", "different-results.json"),
+    ("results/run[1].json", "results/run1.json"),
+])
+def test_structured_report_checks_declared_result_source(tmp_path, actual, declared):
     from digitalmodel.hydrodynamics.diffraction.report_catalog import (
         render_structured_report,
     )
     from digitalmodel.reporting import ContractError
 
     data, _ = _full_basic()
-    data.source_file = "actual-results.json"
+    data.source_file = actual
     prov = Provenance(code_edition="test", validated_path="screening").add(
-        "file", "different-results.json"
+        "file", declared
     )
-    with pytest.raises(ContractError, match="actual-results.json"):
-        render_structured_report("barge", data, provenance=prov)
+    out = tmp_path / "report.html"
+    with pytest.raises(ContractError) as exc:
+        render_structured_report("barge", data, provenance=prov, output_path=out)
+    assert actual in str(exc.value)
+    assert not out.exists()
 
 
 @pytest.mark.parametrize("source_file", ["results/run[1].json", None])

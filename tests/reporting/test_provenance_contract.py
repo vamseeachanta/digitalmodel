@@ -32,6 +32,14 @@ def test_metadata_is_mandatory_at_require(field, missing):
     assert not prov.is_complete()
 
 
+@pytest.mark.parametrize("identifier", ["", " \t "])
+def test_blank_source_invalidates_even_a_mixed_declaration(identifier):
+    prov = complete_provenance().add("file", identifier)
+    assert not prov.is_complete()
+    with pytest.raises(reporting.ProvenanceError, match="identifier"):
+        prov.require()
+
+
 def test_whitespace_edition_is_incomplete():
     prov = complete_provenance(code_edition="  ")
     with pytest.raises(reporting.ProvenanceError, match="code_edition"):
