@@ -197,8 +197,10 @@ def study(tmp_path, monkeypatch):
     def replay():
         for name in runs:
             case = tmp_path / "ht-05" / name
-            case.mkdir(parents=True, exist_ok=True)
-            (case / "manifest.json").write_text("{}")  # presence marker, reduce_case supplies the record
+            marker = case / "manifest.json"
+            if not marker.exists():  # Replays reuse the same marker. reduce_case supplies the record.
+                case.mkdir(parents=True, exist_ok=True)
+                marker.write_text("{}")
         ht05.reduce(tmp_path, dest)
         return json.loads((dest / "results.json").read_text()), registry.check_evidence(entry, tmp_path)
 
