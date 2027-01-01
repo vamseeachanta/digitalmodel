@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import yaml
 
+from digitalmodel.common.validate import positive
 from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
 from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_raos import AqwaRAOs
 from digitalmodel.hydrodynamics.aqwa.aqwa_dat_files import AqwaDATFiles, DATInspectionResult
@@ -385,6 +386,7 @@ class ViscousDampingDetermination(AqwaRAOs):
         return dict(property_cfg)
 
     def _complete_hydro_property(self, values, defaults, record, prefix):
+        """Complete I or C mappings with positive finite real record defaults."""
         required = [prefix + suffix for suffix in ("33", "44", "55")]
         missing = [key for key in required if key not in values or (prefix == "I" and values[key] == 0)]
         if missing:
@@ -392,7 +394,7 @@ class ViscousDampingDetermination(AqwaRAOs):
             for key in missing:
                 if key not in fallback:
                     raise ValueError(f"Missing required hydrostatic coefficient {key}")
-                values[key] = fallback[key]
+                values[key] = positive(key, fallback[key])
         return values
 
     def _validate_frequency_alignment(self, base: np.ndarray, other: np.ndarray) -> None:
@@ -479,22 +481,12 @@ class ViscousDampingDetermination(AqwaRAOs):
         raise ValueError("Cannot broadcast external damping array to match frequency grid")
 
     def _extract_restoring_diagonal(self, restoring_section: Dict[str, Any]) -> Dict[str, float]:
-        diagonal = restoring_section.get("diagonal", {}) if restoring_section else {}
-        if not diagonal:
-            return {}
-        mapped = {}
-        mapping = {
-            "C33": "C33",
-            "C44": "C44",
-            "C55": "C55",
-        }
-        for target, source in mapping.items():
-            if source in diagonal:
-                try:
-                    mapped[target] = float(diagonal[source])
-                except (TypeError, ValueError):
-                    continue
-        return mapped
+        """Read positive finite real C33, C44 and C55 totals from an LIS mapping."""
+        if not isinstance(restoring_section, dict) or not isinstance(restoring_section.get("diagonal", {}), dict):
+            raise TypeError("Expected LIS restoring coefficients as a diagonal mapping")
+        diagonal = restoring_section.get("diagonal", {})
+        return {key: positive(key, diagonal[key])
+                for key in ("C33", "C44", "C55") if key in diagonal}
 
     # ------------------------------------------------------------------
     # Reporting

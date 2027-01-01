@@ -63,6 +63,10 @@ CHANGES = [
      "AQ-03 adds the selected structure’s ASTF stiffness to LSTF before "
      "solving resonance. When inline frequencies exist, AQ-02 requires "
      "frequencies or a CPDB database import in the selected FDR block."},
+    {"revision": "G", "date": "2027-01-01", "change":
+     "AQ-03 requires LIS or configured restoring totals when an internal "
+     "tank or a specified metacentric height affects the selected structure "
+     "or the record has no clear owner. Invalid totals raise an error."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/dat_frequency.py",

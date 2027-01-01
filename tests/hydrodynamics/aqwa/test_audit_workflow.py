@@ -307,3 +307,76 @@ def test_empty_fdr_requires_database_copy(tmp_path, cards):
     dat.write_text(prefix + cards + suffix)
     with pytest.raises(ValueError, match="FDR2"):
         module._process_case(dataset, config)
+
+
+_TANK = ("      ITNK          (PERM=1.0,ZTHT=0.0)\n"
+         "      TMAT          (DENS=1000,DAMP=0.02)\n      FINI\n")
+
+
+def _adjusted_case(tmp_path, tank="", gm=""):
+    module, dataset, config = case(tmp_path)
+    parse = module.lis_parser.parse_lis_file
+    module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(1)}
+    module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        if tank:
+            stream.write("\nDECK 2\n" + tank + "END\n")
+        stream.write("\nDECK 6\nFDR1\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
+        stream.write("DECK 7\n    AB    WFS1\n      ZCGE                 0.0\n      BFEQ              9.81E7\n")
+        for row in range(1, 7):
+            fields = "".join(f"{2e8 if col == row else 0:10.3E}" for col in range(1, 7))
+            stream.write(f"      LSTF{row:10d}{fields}\n")
+        stream.write(gm or "END\n")
+    return module, dataset, config
+
+
+@pytest.mark.parametrize("tank,gm", [
+    ("          ELM1\n" + _TANK, ""),
+    ("", "      GMXX          3.05810398\nEND\n"),
+    ("", " END01GMYY          3.05810398\n"),
+    (_TANK, ""),  # A tank without a structure cannot be ruled out.
+    ("", "    *XGMXX          3.05810398\nEND\n"),
+], ids=["tank", "gmxx", "gmyy-final", "unknown-tank-owner", "gm-identifier"])
+def test_adjusted_stiffness_requires_totals(tmp_path, tank, gm):
+    # Aqwa 2025 R1 §§6.14, 11.3.1 and 11.3.4. The solver determines the total.
+    module, dataset, config = _adjusted_case(tmp_path, tank, gm)
+    totals = {"C33": 2e8, "C44": np.int32(300_000_000), "C55": 2e8}
+    config["hydrostatics"]["restoring"] = totals
+    record = module._process_case(dataset, config)["records"][0]
+    assert record["qa_gates"]["AQ-03"]["evidence"]["restoring"] == totals
+    assert record["inspection"].restoring == {}
+    for ratios in record["critical"].values():
+        assert ratios["roll"]["natural_frequency_rad_s"] == pytest.approx(0.5)
+        assert ratios["roll"]["zeta_at_natural_frequency"] == pytest.approx(1 / 120)
+
+    del config["hydrostatics"]["restoring"]
+    with pytest.raises(ValueError, match="Missing required hydrostatic coefficient C33"):
+        module._process_case(dataset, config)
+    module.lis_parser.extract_restoring_coefficients = lambda path: {"diagonal": totals}
+    assert module._process_case(dataset, config)["records"][0]["restoring"] == totals
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 3e8 + 0j, "invalid",
+])
+@pytest.mark.parametrize("source", ["lis", "config"])
+def test_invalid_adjusted_stiffness(tmp_path, bad, source):
+    module, dataset, config = _adjusted_case(tmp_path, gm="      GMXX          3.05810398\nEND\n")
+    totals = {"C33": 2e8, "C44": 3e8, "C55": 2e8}
+    config["hydrostatics"]["restoring"] = totals
+    if source == "lis":
+        module.lis_parser.extract_restoring_coefficients = lambda path: {"diagonal": {"C44": bad}}
+    else:
+        totals["C44"] = bad
+    with pytest.raises((TypeError, ValueError), match="C44"):
+        module._process_case(dataset, config)
+
+
+def test_other_structure_adjustments_do_not_suppress_stiffness(tmp_path):
+    module, dataset, config = _adjusted_case(
+        tmp_path, tank="    AB    EL10      Other hull\n" + _TANK,
+        gm="*     GMXX          3.05810398\nEND\n    01    WF10\n END  GMYY          3.05810398\n",
+    )
+    record = module._process_case(dataset, config)["records"][0]
+    assert record["restoring"] == {"C33": 2e8, "C44": 2e8, "C55": 2e8}

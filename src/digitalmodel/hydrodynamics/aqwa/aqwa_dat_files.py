@@ -532,7 +532,8 @@ class AqwaDATFiles:
         """Inspect a DAT file (text or path-like path) for one positive integer structure.
 
         Deck 7 validates the structure and its finite real matrix coefficients.
-        Only a supplied LSTF matrix establishes a base for ASTF additions.
+        Use LIS or configured totals when a tank or GM adjustment can
+        invalidate the selected structure's DAT restoring coefficients.
         """
         if not isinstance(dat_path, (str, os.PathLike)):
             raise TypeError("Expected a DAT file path")
@@ -551,7 +552,17 @@ class AqwaDATFiles:
             inertia_map.setdefault("I33", total_mass)
         stiffness = self._parse_deck7(decks.get(7, []), "LSTF", deck7_structure)
         additional = self._parse_deck7(decks.get(7, []), "ASTF", deck7_structure)
-        if stiffness is not None:
+        # Aqwa 2025 R1 §§6.14, 11.3.1, 11.3.4. Tanks invalidate LSTF and
+        # specified GM generates stiffness outside the supplied matrices.
+        # Unattributed records cannot rule out either effect for this body.
+        needs_totals = any(
+            owner in (None, deck7_structure) and card in modifiers
+            for deck, modifiers in ((2, {"ITNK"}), (7, {"GMXX", "GMYY"}))
+            for owner, card, _ in self._structure_records(decks.get(deck, []), deck)
+        )
+        if needs_totals:
+            restoring_map = {}
+        elif stiffness is not None:
             # Aqwa 2025 R1 §§11.3.1–2: omitted LSTF rows start at zero.
             # ASTF adds to this base, never to an LIS or configured total.
             diagonal = stiffness.matrix.diagonal()[2:5]
@@ -640,6 +651,49 @@ class AqwaDATFiles:
                                 periods=[2*math.pi / w for w in frequencies],
                                 directions_deg=directions)
 
+    @staticmethod
+    def _structure_records(deck_lines: Iterable[str], deck: int):
+        """Yield owner, keyword and raw text for Deck 2 or 7, including END rows."""
+        positive("deck", deck)
+        if not isinstance(deck, (int, np.integer)) or deck not in (2, 7):
+            raise ValueError("Expected Deck 2 or 7")
+        if isinstance(deck_lines, (str, bytes)):
+            raise TypeError(f"Expected Deck {deck} text records")
+        # The optional A2 identifier is independent of the structure number.
+        # Only the single-body Deck 7 writer supports headerless records.
+        current = 1 if deck == 7 else None
+        header = (r"WF(S[1-9]|[1-9][0-9])" if deck == 7
+                  else r"EL(M[1-9]|[1-9][0-9])(?:\s+.*)?")
+        seen = set()
+        for line in deck_lines:
+            if not isinstance(line, str):
+                raise TypeError(f"Expected a Deck {deck} text record")
+            stripped = line.strip().upper()
+            if not stripped or line.startswith("*"):
+                continue
+            match = re.fullmatch(r"(?:\S{1,2}\s+)?" + header, stripped)
+            if match:
+                current = int(match[1].lstrip("MS"))
+                if current in seen:
+                    raise ValueError(f"Duplicate Deck {deck} structure: {stripped}")
+                seen.add(current)
+                continue
+            # An asterisk in the identifier can precede a fixed-width card.
+            card = line[6:10].upper()
+            fixed = re.fullmatch(r"[A-Z][A-Z0-9]{3}", card)
+            if stripped.startswith("*") and not (line[:4].isspace() and fixed):
+                continue
+            if stripped in ("END", "NONE"):
+                current = None
+                continue
+            if deck == 2 and re.match(r"(?:\S{1,2}\s+)?EL", stripped):
+                current = None  # Unrecognised topology header.
+            yield current, card if fixed else stripped.split()[0], line
+            if current is not None:
+                seen.add(current)
+            if line[1:4].upper() == "END":
+                current = None
+
     def _parse_deck7(
         self, deck_lines: Iterable[str], keyword: str = "FIDP", structure: int = 1,
     ) -> Optional[DATDragMatrix]:
@@ -655,42 +709,17 @@ class AqwaDATFiles:
         matrices = ("FIDP", "FIAM", "LSTF", "ASTF")
         if not isinstance(keyword, str) or keyword not in matrices:
             raise ValueError("Expected FIDP, FIAM, LSTF or ASTF")
-        if isinstance(deck_lines, (str, bytes)):
-            raise TypeError("Expected Deck 7 text records")
 
         dof_labels = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
         matrix = np.zeros((len(dof_labels), len(dof_labels)), dtype=float)
         row_labels: List[str] = []
 
-        current = 1
-        seen = set()
-        for line in deck_lines:
-            if not isinstance(line, str):
-                raise TypeError("Expected a Deck 7 text record")
+        for owner, card, line in self._structure_records(deck_lines, 7):
             stripped = line.strip().upper()
-            if not stripped or line.startswith("*"):
-                continue
-            # AQWA 2025 R1 §11.2: the optional A2 identifier in columns 5–6
-            # is independent of the WFSn or WFnn keyword in columns 11–14.
-            header = re.fullmatch(r"(?:\S{1,2}\s+)?WF(S[1-9]|[1-9][0-9])", stripped)
-            if header:
-                current = int(header[1].removeprefix("S"))
-                if current in seen:
-                    raise ValueError(f"Duplicate Deck 7 structure: {stripped}")
-                seen.add(current)
-                continue
-
-            # END in columns 2–4 closes the block even on a different matrix.
-            if stripped in ("END", "NONE"):
-                current = None
-                continue
-            owner = current
             final_row = line[1:4].upper() == "END"
-            if final_row:
-                current = None
-            card = line[6:10].upper()
             tokens = stripped.split()
-            if card in matrices:
+            fixed = line[6:10].upper() == card
+            if fixed and card in matrices:
                 # AQWA 2025 R1, 11.3.1 and 11.6.1: columns 11-15 are unused and
                 # the row number is I5 in columns 16-20.
                 if line[10:15].strip() or not line[15:20].strip().isdigit():
@@ -700,14 +729,13 @@ class AqwaDATFiles:
                     )
                 tokens = [card, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
             elif tokens[0] not in matrices:
-                if stripped.startswith("*") or (
-                    (line[:4].isspace() or final_row) and re.fullmatch(r"[A-Z][A-Z0-9]{3}", card)
+                if card in ("GMXX", "GMYY") or (
+                    fixed and (line[:4].isspace() or final_row)
                 ):
                     continue  # Other Deck 7 data cards and comments.
                 raise ValueError(f"Invalid Deck 7 record: {stripped}")
             if owner is None:
                 raise ValueError(f"Missing Deck 7 structure for {tokens[0]}")
-            seen.add(owner)
             if owner != structure or tokens[0] != keyword:
                 continue
             if len(tokens) != 8 or tokens[1].strip() not in ("1", "2", "3", "4", "5", "6"):
