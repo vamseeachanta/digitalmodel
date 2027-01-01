@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fb05a75156c8cb24a6b9668e89b6520182386c5e37bb4b8cc9623d018ebd2bb",
     "changes.json": "5f9027c0c70af5ae28ec72e6b192d1d428144b74f2d15e0e2f5eeb54d9756289",
-    "index.html": "399d30acd3599e9af92bd6e036b94b7001eb520381d9095dbe94f8d70c73a135",
+    "index.html": "b12fb1a2f96bc2cfc25037b25b14bb2a27e441f5b8722fa20679f9f7a7153ac6",
     "results.json": "07410a760ef9087a12b71b7a9be68347bc2da9235a1ede84d33a5f6729f6c69c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,7 +19,7 @@
     "src/digitalmodel/riser_results/exporter.py": "155dbd8503b6f09e3188476d51a2bc0dd1bc73f523c5550c89140e6eb0028c2e",
     "src/digitalmodel/riser_results/native.py": "3d33f55b9d7b7344e0ed1f93d9a4aea851cbfa332b8a6d887d61835f0d74a63b",
     "src/digitalmodel/riser_results/schema.py": "d197e814473ebedb8d15a60c89ddb27becf64c8f48890970aa23d9325fde9f86",
-    "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
+    "src/digitalmodel/structural/rainflow_cycles.py": "3af4e2dfc2134e5e60127fd1bcc7f67a7449ec09d5770cad490b06cdff89ee66",
     "tests/reporting/test_riser_results_module_report.py": "9e7a75505558717a2d37296359035ad5bce39edda9c758a5860b02a9989972f3",
     "tests/riser_results/test_exchange.py": "cfba04980321bdb2c96d7b7d1344f9d834a7e3c76104e90563b0035c5eb798c6",
     "tests/riser_results/test_native.py": "405806d7fb4e94a7a5c69a11a824a3a2d1382683f2a34d7027de5ccccafb8ada"
