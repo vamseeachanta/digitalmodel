@@ -243,3 +243,26 @@ def test_deck7_end_on_data_requires_next_header(card):
 def test_deck7_malformed_record_refused(record):
     with pytest.raises(ValueError):
         AqwaDATFiles()._parse_deck7(["WFS1", record], "LSTF")
+
+
+@pytest.mark.parametrize("missing", ["", "NaN", "bad"])
+def test_astf_missing_column(tmp_path, missing):
+    dat = tmp_path / "input.dat"
+    rows = [f"      ASTF{i:10d}" + "       0.0" * 3 + f"{missing:>10}" + "       0.0" * 2
+            for i in range(1, 7)]
+    dat.write_text("DECK 7\nWFS1\nLSTF 4 0 0 0 2e8 0 0\n" + "\n".join(rows))
+    with pytest.raises(ValueError):
+        AqwaDATFiles().inspect_dat_file(dat, deck7_structure=np.int32(1))
+
+
+def test_deck6_database_copy_outside_fdr_is_refused():
+    lines = ["FDR1", "      FREQ    1    1       0.3", "END", "FDR2", "END", "      CPDB"]
+    with pytest.raises(ValueError, match="FDR"):
+        AqwaDATFiles()._parse_deck6(lines, structure=2)
+
+
+def test_astf_without_lstf_is_not_a_total(tmp_path):
+    dat = tmp_path / "input.dat"
+    # Unrelated Deck 5 numbers cannot supply the base of an ASTF addition.
+    dat.write_text("DECK 5\n" + " 1.0" * 36 + "\nDECK 7\nWFS1\nASTF 4 0 0 0 1e8 0 0\n")
+    assert AqwaDATFiles().inspect_dat_file(dat).restoring == {}

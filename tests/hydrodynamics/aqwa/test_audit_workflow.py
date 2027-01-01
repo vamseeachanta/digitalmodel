@@ -266,3 +266,44 @@ def test_partial_lstf_does_not_inherit_configured_pitch(tmp_path):
         stream.write(" END\n")
     with pytest.raises(ValueError, match="pitch restoring"):
         module._process_case(dataset, config)
+
+
+def test_astf_adds_to_selected_lstf_before_resonance(tmp_path):
+    # Aqwa Reference Manual 2025 R1 §11.3.2. The configured value is a total.
+    module, dataset, config = case(tmp_path)
+    module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    config["hydrostatics"]["restoring"] = {"C44": 3e8}
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        stream.write("\nDECK 6\nFDR1\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
+        stream.write("DECK 7\n    AB    WFS1\n      ZCGE                 0.0\n      BFEQ              9.81E9\n")
+        for card, diagonal in (("LSTF", {3: 2e8, 4: 2e8, 5: 2e8}), ("ASTF", {4: 1e8})):
+            for row in range(1, 7):
+                fields = "".join(f"{diagonal.get(row, 0) if col == row else 0:10.3E}" for col in range(1, 7))
+                stream.write(f"      {card}{row:10d}{fields}\n")
+        stream.write("END\n    01    WFS2\n      ASTF         4       0.0       0.0       0.0     9.0E8       0.0       0.0\nEND\n")
+
+    record = module._process_case(dataset, config)["records"][0]
+    assert record["inspection"].restoring == {"C33": 2e8, "C44": 3e8, "C55": 2e8}
+    assert record["qa_gates"]["AQ-03"]["evidence"]["restoring"]["C44"] == 3e8
+    # sqrt(3e8 / 1.2e9) = 0.5 rad/s, B / (2 M omega) = 1e7 / 1.2e9.
+    for ratios in record["critical"].values():
+        assert ratios["roll"]["natural_frequency_rad_s"] == pytest.approx(0.5)
+        assert ratios["roll"]["zeta_at_natural_frequency"] == pytest.approx(1 / 120)
+
+
+@pytest.mark.parametrize("cards", ["", "      DIRN    1    1       0.0\n", "      CSTR    1\n"])
+def test_empty_fdr_requires_database_copy(tmp_path, cards):
+    # Aqwa Reference Manual 2025 R1 §§10.7–10.11. Only CPDB imports the grid here.
+    module, dataset, config = case(tmp_path)
+    parse = module.lis_parser.parse_lis_file
+    module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(2)}
+    module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    dat = dataset["manifest"][0]["dat"]
+    prefix = dat.read_text() + "\nDECK 6\nFDR1\n      FREQ    1    3       0.3       0.6       0.9\nEND\nFDR2\n"
+    suffix = "END\nDECK 7\nWFS2\nLSTF 3 0 0 2e8 0 0 0\nLSTF 4 0 0 0 2e8 0 0\nLSTF 5 0 0 0 0 2e8 0\nEND\n"
+    dat.write_text(prefix + "      FILE          run.hyd\n      CSTR    1\n      CPDB\n" + suffix)
+    assert module._process_case(dataset, config)["records"][0]["qa_gates"]["AQ-02"]["decision"] == "PASS"
+
+    dat.write_text(prefix + cards + suffix)
+    with pytest.raises(ValueError, match="FDR2"):
+        module._process_case(dataset, config)

@@ -532,36 +532,44 @@ class AqwaDATFiles:
         """Inspect a DAT file (text or path-like path) for one positive integer structure.
 
         Deck 7 validates the structure and its finite real matrix coefficients.
+        Only a supplied LSTF matrix establishes a base for ASTF additions.
         """
         if not isinstance(dat_path, (str, os.PathLike)):
             raise TypeError("Expected a DAT file path")
 
         decks = self._read_decks_from_file(dat_path)
         options = self._parse_options(decks)
-        frequency_grid = self._parse_deck6(decks.get(6, []))
+        grids = {
+            sid: DATFrequencyGrid(omega, [2 * math.pi / w for w in omega], directions)
+            for sid, (omega, directions) in parse_frequency_grids(decks.get(6, [])).items()
+        }
         drag_matrix = self._parse_deck7(decks.get(7, []), "FIDP", deck7_structure)
         deck_one = self._parse_deck1(decks.get(1, []))
         total_mass = self._parse_deck3(decks.get(3, []))
         inertia_map = self._parse_deck4(decks.get(4, []))
         if total_mass:
             inertia_map.setdefault("I33", total_mass)
-        restoring_map = self._parse_deck5(decks.get(5, []))
         stiffness = self._parse_deck7(decks.get(7, []), "LSTF", deck7_structure)
+        additional = self._parse_deck7(decks.get(7, []), "ASTF", deck7_structure)
         if stiffness is not None:
-            # AQWA 2025 R1 §11.3.1 resets omitted rows of a supplied LSTF
-            # matrix to zero. They cannot inherit configured stiffness.
-            for index in (2, 3, 4):
-                restoring_map[f"C{index + 1}{index + 1}"] = stiffness.matrix[index, index]
+            # Aqwa 2025 R1 §§11.3.1–2: omitted LSTF rows start at zero.
+            # ASTF adds to this base, never to an LIS or configured total.
+            diagonal = stiffness.matrix.diagonal()[2:5]
+            if additional is not None:
+                diagonal = finite_values("LSTF + ASTF", diagonal + additional.matrix.diagonal()[2:5])
+            restoring_map = dict(zip(("C33", "C44", "C55"), diagonal))
+        elif additional is not None:
+            # Without a base, require totals from the LIS or configuration.
+            restoring_map = {}
+        else:
+            restoring_map = self._parse_deck5(decks.get(5, []))
 
         return DATInspectionResult(
             dat_path=dat_path,
             decks=decks,
             options=options,
-            frequency_grid=frequency_grid,
-            frequency_grids={key: DATFrequencyGrid(
-                frequencies=values[0], periods=[2*math.pi / w for w in values[0]],
-                directions_deg=values[1])
-                for key, values in parse_frequency_grids(decks.get(6, [])).items()},
+            frequency_grid=grids.get(1, DATFrequencyGrid()),
+            frequency_grids=grids,
             drag_matrix=drag_matrix,
             added_mass_matrix=self._parse_deck7(decks.get(7, []), "FIAM", deck7_structure),
             deck_one=deck_one,
@@ -635,7 +643,7 @@ class AqwaDATFiles:
     def _parse_deck7(
         self, deck_lines: Iterable[str], keyword: str = "FIDP", structure: int = 1,
     ) -> Optional[DATDragMatrix]:
-        """Read FIDP, FIAM or LSTF for one positive integer structure ID.
+        """Read FIDP, FIAM, LSTF or ASTF for one positive integer structure ID.
 
         Accept text records with six finite real coefficients per matrix row.
         Headerless rows from the single-body writer belong to structure 1.
@@ -644,9 +652,9 @@ class AqwaDATFiles:
         positive("Deck 7 structure", structure)
         if not isinstance(structure, (int, np.integer)):
             raise ValueError("Deck 7 structure must be an integer")
-        matrices = ("FIDP", "FIAM", "LSTF")
+        matrices = ("FIDP", "FIAM", "LSTF", "ASTF")
         if not isinstance(keyword, str) or keyword not in matrices:
-            raise ValueError("Expected FIDP, FIAM or LSTF")
+            raise ValueError("Expected FIDP, FIAM, LSTF or ASTF")
         if isinstance(deck_lines, (str, bytes)):
             raise TypeError("Expected Deck 7 text records")
 
@@ -705,6 +713,8 @@ class AqwaDATFiles:
             if len(tokens) != 8 or tokens[1].strip() not in ("1", "2", "3", "4", "5", "6"):
                 raise ValueError(f"Expected a row number and six coefficients for {keyword}")
             row_idx = int(tokens[1]) - 1
+            if keyword == "ASTF" and f"ASTF_{row_idx + 1}" in row_labels:
+                raise ValueError(f"Duplicate {keyword} row {row_idx + 1}")
             matrix[row_idx] = finite_values(keyword, [self._to_float(v) for v in tokens[2:]])
             row_labels.append(f"{keyword}_{row_idx + 1}")
 

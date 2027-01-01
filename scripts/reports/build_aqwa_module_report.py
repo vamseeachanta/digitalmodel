@@ -59,6 +59,10 @@ CHANGES = [
      "block it closes. AQ-03 rejects missing restoring coefficients even "
      "when another structure supplies stiffness. Omitted LSTF rows default "
      "to zero and cannot inherit configured stiffness."},
+    {"revision": "F", "date": "2026-12-31", "change":
+     "AQ-03 adds the selected structure’s ASTF stiffness to LSTF before "
+     "solving resonance. When inline frequencies exist, AQ-02 requires "
+     "frequencies or a CPDB database import in the selected FDR block."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/dat_frequency.py",

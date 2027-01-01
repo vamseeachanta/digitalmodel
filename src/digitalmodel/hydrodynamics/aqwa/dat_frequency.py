@@ -5,6 +5,8 @@ from typing import Iterable
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, positive
+
 
 def parse_frequency_records(
     lines: Iterable[str], structure: int = 1,
@@ -17,31 +19,52 @@ def parse_frequency_records(
 
 
 def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], list[float]]]:
-    """Read independent frequency/direction indices for each FDRn block."""
+    """Read text records with positive FDR indices and finite real grid values.
+
+    In a mixed deck only inline frequencies or an explicit CPDB import
+    establish a frequency grid for the structure (Aqwa 2025 R1 §10.11).
+    """
+    if isinstance(lines, (str, bytes)):
+        raise TypeError("Expected Deck 6 text records")
+    database_copies = set()
     grids: dict[int, tuple[list[float], list[float]]] = {}
     structure = 1
     frequencies: list[float] = []
     directions: list[float] = []
     for line in lines:
+        if not isinstance(line, str):
+            raise TypeError("Expected a Deck 6 text record")
         stripped = line.strip()
-        if not stripped or stripped.startswith("*") or stripped == "END":
+        if not stripped or stripped.startswith("*"):
+            continue
+        if stripped.upper() == "END":
+            structure = None
             continue
         marker = re.fullmatch(r"FDR(\d+)", stripped, re.I)
         if marker:
             structure = int(marker[1])
+            positive("FDR structure", structure)
             if structure in grids:
                 raise ValueError("Duplicate deck-6 structure")
             frequencies, directions = [], []
             grids[structure] = (frequencies, directions)
             continue
-        grids.setdefault(structure, (frequencies, directions))
+        if structure is None:
+            raise ValueError("Missing FDR header after Deck 6 END")
+        owner = structure
+        if line[1:4].upper() == "END":
+            structure = None
+        grids.setdefault(owner, (frequencies, directions))
         card = line[6:10].strip().upper()
-        if card in {"FILE", "CSTR", "CPDB"}:
+        if card == "CPDB":
+            database_copies.add(owner)
+            continue
+        if card in {"FILE", "CSTR"}:
             continue
         if card not in {"HRTZ", "FREQ", "PERD", "DIRN"}:
             raise ValueError(f"Unknown deck-6 card: {stripped}")
         target = directions if card == "DIRN" else frequencies
-        values = record_values(line, len(target))
+        values = finite_values(card, record_values(line, len(target))).tolist()
         if card == "DIRN":
             if any(abs(v) > 180 for v in values):
                 raise ValueError("DIRN directions must be in [-180, 180] degrees")
@@ -51,14 +74,15 @@ def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], 
                 directions.append(direction)
             continue
         for value in values:
-            if value <= 0:
-                raise ValueError(f"{card} value must be positive")
+            positive(card, value)
             omega = value * 2*math.pi if card == "HRTZ" else value
             if card == "PERD":
                 omega = 2*math.pi / value
             if frequencies and omega <= frequencies[-1]:
                 raise ValueError("Frequency cards must be strictly increasing in rad/s")
-            frequencies.append(omega)
+            frequencies.append(positive("angular frequency", omega))
+    if any(freq for freq, _ in grids.values()):
+        return {sid: grid for sid, grid in grids.items() if grid[0] or sid in database_copies}
     return grids or {1: ([], [])}
 
 
