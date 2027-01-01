@@ -2,13 +2,13 @@
   "artifacts": {
     "README.md": "a889a30f546369f8ea6761b105898257f3b05a96b48844a955c0360a24dc8d69",
     "changes.json": "93af6f6fd3d6e5c734b6f21449c767c034c2fb4e46735905169f8ab091ad0583",
-    "index.html": "6cfd595544eb8ba748ec19a52e8e852b953b72fe0169ea019e1dca167c5d6ecb",
+    "index.html": "006fd038212265bb0d10a2fea6e20b00648d8283b3784789fdaf8fd32505e257",
     "results.json": "9a8e0f9ded66316936027ab6af7ac365795d368d04b78df18c8a7e755ddea70f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_parachute_module_report.py",
-  "generator_sha256": "d15ce552ed6cef8a4e1ebf9c4d431fd2a77340bab935b218cde0a6df65388ee9",
-  "reviewed_source_revision": "4ee637112ffa856e418b14085de19a95ab8ba9dd",
+  "generator_sha256": "61ee2a7cd25bfda7ea2c4e04c036ed22baa1eb9a6dcda4a7a010f71e37c7d0ce",
+  "reviewed_source_revision": "7e1f2c4cf384501592edba4be227ce5207991e46",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -19,7 +19,7 @@
     "src/digitalmodel/structural/parachute/frame_solver.py": "989fa00d7bbe24067c94897db074ef0625166c0dba655e5a0137907be82122ce",
     "src/digitalmodel/structural/parachute/member_check.py": "e62ecf7439084e3b638d17b4eb81f0ac77903114c7d0dc26d2471026c61172aa",
     "src/digitalmodel/structural/parachute/parachute_drag.py": "090a724c21264a1d99c33832344868cd41b704888c259dab0eef1d56e4456534",
-    "tests/reporting/test_parachute_module_report.py": "07cf91d3b4311fd626f202e0609bd0a9750291e9e15f9badf50ec3e570a52ba1",
+    "tests/reporting/test_parachute_module_report.py": "dbda229e9a882099837d59afc00c09a2d371960ea9e3738d6d5959baddaef61a",
     "tests/structural/parachute/test_frame_solver.py": "93a7287623bb29ddf3d8aa196a3fd8667d29b01ed5325d359a0cf2ac31638cc9"
   }
 }

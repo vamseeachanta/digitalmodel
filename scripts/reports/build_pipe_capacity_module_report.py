@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="4ee637112ffa856e418b14085de19a95ab8ba9dd",
+    reviewed_revision="7e1f2c4cf384501592edba4be227ce5207991e46",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -172,6 +172,9 @@ def sections(data):
         "The common and custom structural engines share the burst calculations in [B] and the inverses in [I]. "
         "The asset integrity engine shares the regime selector and collapse inverse (F2). "
         "<code>tests/structural/test_duplicate_engines_pipe_pressure.py</code> compares the implementations.</p>"
+        "<p>Clause equivalence is assumed for API RP 16Q, STD 2RD and TR 5C3, ASME B31.4 and B31.8 "
+        "and DNV F101 and F201. The 16Q model uses the assumed mean bending radius (OD − t)/2. "
+        "The 5C3 route labelled 2018 uses the module’s 2008 basis. Licensed conformity is not established.</p>"
         "<p>Both structural engines accept null result placeholders. For each pipe, condition and code, "
         "<code>by_load_index</code> holds the current design rows. On recalculation the writer converts "
         "canonical decimal keys from JSON back to integers and rejects duplicate indices. It selects "
