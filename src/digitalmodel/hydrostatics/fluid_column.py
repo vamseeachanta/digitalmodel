@@ -181,7 +181,20 @@ def seabed_pressure(
         array or record in an object array, is a structured (record) array,
         is text, bytes or a time value (``"abc"``, numeric text such as
         ``"100"``, ``np.timedelta64``), or cannot be converted to float
-        (such as ``None``); a negative gauge value is allowed.
+        (such as ``None``); a negative gauge value is allowed. Also if
+        ``surface_pressure`` is empty (``[]`` or an empty array).
+
+    A list or tuple of ``surface_pressure``, ``density`` or ``height`` is
+    validated and converted to a float array, so it combines elementwise
+    as an array does (#9695); any other input is passed through unchanged.
     """
-    finite_values("surface_pressure", surface_pressure)
+    surface = finite_values("surface_pressure", surface_pressure)
+    if surface.ndim and not surface.size:
+        raise ValueError("surface_pressure must contain at least one value")
+    if isinstance(surface_pressure, (list, tuple)):
+        surface_pressure = surface
+    if isinstance(density, (list, tuple)):
+        density = non_negative_values("density", density)
+    if isinstance(height, (list, tuple)):
+        height = non_negative_values("height", height)
     return surface_pressure + hydrostatic_pressure(density, height, gravity)

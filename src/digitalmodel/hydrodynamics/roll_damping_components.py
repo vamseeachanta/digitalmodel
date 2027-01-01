@@ -35,7 +35,8 @@ function name; the rest are whole-hull values.
 
 Edition selection. ``variant`` on the sectional eddy functions changes the
 C_R bracket only (``chakrabarti2001``, ``ittc2011``, ``ittc2021`` which prints
-the 2011 bracket, ``ittc2024``); every other formula follows the paper. Two
+the 2011 bracket, ``ittc2024``). For sharp barges, ``og_factor`` selects the
+multiplier in the eddy term (1 in the paper, 1.5 in ITTC 2024). Two
 further prints differ and are not selectable: ITTC 2011 eq. 2.20, 2021 eq. 44
 and 2024 eq. 44 print ``gamma`` with ``(r_max + 2M/H) sqrt(A**2 + B**2)``,
 whereas the paper's eq. 20 is ``r_max + (2M/H) sqrt(A**2 + B**2)``. The paper's
@@ -139,7 +140,7 @@ FLAG_EQ35_WITH_ROUNDED_BILGE = "eq35_with_rounded_bilge"
 FLAG_STRIP_STATIONS_EXCLUDED = "strip_stations_excluded"
 FLAG_STATION_VOLUME_MISMATCH = "station_volume_mismatch"
 
-#: The source of every formula in this module. The wiki page is the
+#: The primary source for the component method. The wiki page is the
 #: naval-architecture source page for the paper; resolution needs its
 #: frontmatter to carry these code_id, publisher and revision values.
 SOURCE_CITATION = Citation(
@@ -152,6 +153,16 @@ SOURCE_CITATION = Citation(
         "chakrabarti-2001-empirical-roll-damping-ships-barges.md"
     ),
     note="Equations restated after Ikeda, Himeno and Tanaka (1978); see module docstring",
+    source_sibling="generic",
+)
+
+
+_ITTC_BARGE_EDDY = Citation(
+    code_id="ittc-2024-roll-damping",
+    publisher="ITTC",
+    revision="2024",
+    section="7.5-02-07-04.5 rev. 02, eq. 46, p. 22 (sharp-cornered barge eddy making)",
+    wiki_path="wikis/naval-architecture/wiki/sources/ittc-2024-roll-damping.md",
     source_sibling="generic",
 )
 
@@ -174,7 +185,7 @@ class OutsideEmpiricalDomainError(RollDampingComponentError):
 
 
 def _positive(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0.0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0.0:
         raise RollDampingComponentError(
             f"{name} must be finite and positive, got {value!r}"
         )
@@ -182,7 +193,7 @@ def _positive(name: str, value: float) -> float:
 
 
 def _non_negative(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0.0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0.0:
         raise RollDampingComponentError(
             f"{name} must be finite and non-negative, got {value!r}"
         )
@@ -190,14 +201,15 @@ def _non_negative(name: str, value: float) -> float:
 
 
 def _finite(name: str, value: float) -> float:
-    if not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise RollDampingComponentError(f"{name} must be finite, got {value!r}")
     return float(value)
 
 
 def _area_coefficient(sigma: float) -> float:
     if (
-        not isinstance(sigma, (int, float))
+        isinstance(sigma, bool)
+        or not isinstance(sigma, (int, float))
         or not math.isfinite(sigma)
         or not 0.0 < sigma <= 1.0
     ):
@@ -280,7 +292,7 @@ def equivalent_linear_damping(
     _finite("b2", b2)
     _finite("b3", b3)
     omega = _positive("omega", omega)
-    amplitude = _non_negative("amplitude", amplitude)
+    amplitude = _amplitude(amplitude)
     velocity = omega * amplitude
     return b1 + 8.0 / (3.0 * math.pi) * b2 * velocity + 0.75 * b3 * velocity**2
 
@@ -334,7 +346,7 @@ def friction_damping_laminar(
     nu = _positive("nu", nu)
     area = _positive("wetted_area", wetted_area)
     radius = _positive("radius", radius)
-    amplitude = _positive("amplitude", amplitude)
+    amplitude = _amplitude(amplitude, positive=True)
     omega = _positive("omega", omega)
     cf = (
         1.328 * (3.22 * radius**2 * amplitude**2 * omega / (2.0 * math.pi * nu)) ** -0.5
@@ -359,7 +371,7 @@ def friction_damping_turbulent(
     nu = _positive("nu", nu)
     area = _positive("wetted_area", wetted_area)
     radius = _positive("radius", radius)
-    amplitude = _non_negative("amplitude", amplitude)
+    amplitude = _amplitude(amplitude)
     omega = _positive("omega", omega)
     reynolds = radius**2 * amplitude**2 * omega / nu
     return (
@@ -657,6 +669,8 @@ def eddy_damping_strip(
     nor bounds it. Non-finite values always raise, and a strip in which every
     station is excluded raises.
     """
+    if not isinstance(exclude_non_positive, bool):
+        raise RollDampingComponentError("exclude_non_positive must be a boolean")
     if len(sections) < 2:
         raise RollDampingComponentError("at least two stations are needed to integrate")
     end_station_factor = _non_negative("end_station_factor", end_station_factor)
@@ -670,14 +684,15 @@ def eddy_damping_strip(
     values = []
     excluded = []
     for i, s in enumerate(sections):
-        beam = s.beam
+        beam = _positive("beam", s.beam)
+        draft = _positive("draft", s.draft)
         if h0_cap is not None:
-            beam = min(beam, 2.0 * _positive("h0_cap", h0_cap) * s.draft)
+            beam = min(beam, 2.0 * _positive("h0_cap", h0_cap) * draft)
         try:
             value = eddy_damping_section(
                 rho,
                 beam,
-                s.draft,
+                draft,
                 s.sigma,
                 og,
                 s.bilge_radius,
@@ -1305,7 +1320,14 @@ def hull_roll_damping(
         eddy = barge_eddy_damping(
             rho, length, beam, draft, og, amplitude, omega, og_factor
         )
-        eddy_source = "eqs. 35-36, p. 924 (sharp-cornered barge eddy making)"
+        if og_factor == 1.5:
+            eddy_citations = (_ITTC_BARGE_EDDY, *_cite("eq. 36, p. 924 (eddy speed factor)"))
+        elif og_factor == 1.0:
+            eddy_citations = _cite("eqs. 35-36, p. 924 (sharp-cornered barge eddy making)")
+        else:
+            eddy_citations = _cite(
+                f"modified eq. 35 (assumed og_factor={og_factor}) and eq. 36, p. 924"
+            )
         sigma = 1.0 - (4.0 - math.pi) * radius**2 / (2.0 * beam * draft)
         if radius > 0.0:
             flags.append(FLAG_EQ35_WITH_ROUNDED_BILGE)
@@ -1330,7 +1352,7 @@ def hull_roll_damping(
             flags.append(FLAG_STATION_VOLUME_MISMATCH)
         eddy = strip.damping
         flags.extend(strip.flags)
-        eddy_source = "eqs. 18-34, 36, pp. 922-924 (sectional eddy making)"
+        eddy_citations = _cite("eqs. 18-34, 36, pp. 922-924 (sectional eddy making)")
         sigma = cm
     eddy *= eddy_forward_speed_factor(omega, length, speed)
 
@@ -1345,8 +1367,7 @@ def hull_roll_damping(
     citations = _cite(
         "eqs. 4-5, p. 918 (equivalent linearisation and component sum)",
         "eqs. 8-10, 12, pp. 919-920 (skin friction)",
-        eddy_source,
-    )
+    ) + eddy_citations
     if sections is None or speed:
         citations += _cite("eqs. 37-38, p. 924 (lift)")
     if sections is None or wave:

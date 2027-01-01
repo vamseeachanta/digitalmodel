@@ -352,3 +352,36 @@ def test_sources_text_agrees_with_table_4():
     assert bsee.rstrip(" |").endswith("confirmed")
     flat = " ".join(readme.split())
     assert "g(delta) appears only in Eq. 4.23" in flat and "(Sec. 4.3.1, p. 48)" in flat
+
+
+@pytest.mark.parametrize("bad", [{0: 0.02}, True, 0, np.array(0.02)])
+def test_ovality_axis_container(bad):
+    with pytest.raises(ValueError, match="ovality"):
+        oc.build_table([30], bad, [450], [1], refine=False)
+    row = oc.build_table([30], [0.02], [450], [1], refine=False)[0]
+    # Table 3 method. The first positive cubic root is 11.845138 MPa.
+    assert row["p_allow_normal_mpa"] == pytest.approx(9.035193, abs=1e-6)
+    assert not row["pass_normal"]
+
+
+def test_diameter_axis_container():
+    with pytest.raises(ValueError, match="D_t"):
+        oc.build_table(b"30", [0], [450], [1], refine=False)
+
+
+@pytest.mark.parametrize("ratio, f0", [(4, 1), (2.02, 0.02)])
+def test_nonpositive_minor_bore(ratio, f0):
+    # The minor bore divided by D is 1 - f0/2 - 2/(D/t).
+    with pytest.raises(ValueError, match="ovality"):
+        oc.cell(ratio, f0, 450, 1)
+
+
+@pytest.mark.parametrize("f0, factor, name", [
+    (Decimal("-1e-400"), 1, "ovality"),
+    (0, Decimal("1.00000000000000001"), "alpha_fab"),
+])
+def test_bounds_before_rounding(f0, factor, name):
+    with pytest.raises(ValueError, match=name):
+        oc.cell(30, f0, 450, factor)
+    with pytest.raises(ValueError, match=name):
+        oc.build_table([30], [f0], [450], [factor], refine=False)

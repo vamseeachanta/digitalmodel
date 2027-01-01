@@ -551,3 +551,104 @@ def test_report_scopes_synchronized_test_factor():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "exact under independent random proof-test phases" in page
     assert "unfailed events tested together at a common interval" in page
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_output_refused_before_path_conversion(tmp_path, monkeypatch, blank):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", blank])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+def test_build_protects_unrelated_files_before_any_writes(tmp_path):
+    module = builder()
+    readme = tmp_path / "README.md"
+    readme.write_text("unrelated")
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert readme.read_text() == "unrelated"
+    assert list(tmp_path.iterdir()) == [readme]
+
+
+def test_rebuild_preserves_local_edits(tmp_path):
+    module = builder()
+    module.build(tmp_path)
+    module.build(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("local edits")
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert readme.read_text() == "local edits"
+
+
+@pytest.mark.parametrize("edit", ["notes", "schema", "source", "artifact", "whitespace"])
+def test_rebuild_refuses_manifest_edits_before_writing(tmp_path, edit):
+    module = builder()
+    module.build(tmp_path)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if edit == "notes":
+        manifest["review_notes"] = "local change"
+    elif edit == "schema":
+        manifest["schema_version"] = True
+    elif edit == "source":
+        manifest["sources"][module.SOURCES[0]] = "0" * 64
+    elif edit == "artifact":
+        manifest["artifacts"]["extra"] = "0" * 64
+    path.write_bytes(module.json_text(manifest).encode() + (b" " if edit == "whitespace" else b""))
+    before = {name: (tmp_path / name).read_bytes() for name in ARTIFACTS}
+    module.README += "Updated build instructions."
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert {name: (tmp_path / name).read_bytes() for name in ARTIFACTS} == before
+
+
+def test_report_distinguishes_coordinates_and_pressure_units():
+    from digitalmodel.well.barriers import (
+        CementBondCriteria, PressureTestCriteria, assess_cement_bond, assess_pressure_test,
+    )
+
+    assert assess_pressure_test([-5, 25], [5000, 4964], PressureTestCriteria(4900, 30, 50, "H")).passes
+    criteria = CementBondCriteria(.8, 10, "H")
+    assert assess_cement_bond([0, 10], [.8, .8], criteria).passes
+    with pytest.raises(ValueError, match="depths_md"):
+        assess_cement_bond([-5, 5], [.8, .8], criteria)
+    module = builder()
+    html = module.render(module.calculate())
+    assert "Times may be negative" in html
+    assert "Measured depths must be nonnegative" in html
+    assert "hold duration in minutes" in html
+
+
+def test_report_distinguishes_direct_bond_index_comparison():
+    from digitalmodel.well.barriers import CementBondCriteria, assess_cement_bond
+
+    criteria = CementBondCriteria(.8, 10, "H")
+    for index, length in ((.7 + .1, 0), (.8, 12)):
+        result = assess_cement_bond([2010, 2022], [.8, index], criteria)
+        assert result.longest_bonded_length == length
+    module = builder()
+    assert "Bond indices are compared directly" in module.render(module.calculate())
+
+
+def test_log_table_excludes_index_rounded_up_for_display():
+    report = builder()
+    report.INPUTS["cement_bond"]["bond_index"][1] = 0.7 + 0.1
+    data = report.calculate()
+    assert data["bond_worked"]["total_bonded_length"] == 16
+    assert "<td>2002.0</td><td>0.80</td><td>no</td>" in report.render(data)
+
+
+def test_report_marks_exact_pfd_as_assumption_and_derivation():
+    # After-merge read of #9142, point 3: reference C is not cited for the
+    # exact expression; the exponential model is [A] and the average derived.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    sentence = next(s for s in page.split(". ") if "q = 1 − (1 − exp(−x))/x" in s)
+    assert "C]" not in sentence and "a derivation [S, H]" in sentence
+    assert "probability 1 − exp(−λt) [A]" in page
+    assert "<li>[A] Assumption stated in the text" in page
+    assert "the exact expression is not attributed to it [C]" in page
+    assert "<td>I</td>" in page

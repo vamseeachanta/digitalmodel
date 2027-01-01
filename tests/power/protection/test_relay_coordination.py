@@ -8,6 +8,7 @@ margin checks, and time-current intersection finding.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -392,3 +393,81 @@ class TestTimecurrentIntersection:
         )
         result = time_current_intersection(r1, r2, (150.0, 5000.0))
         assert result is None
+
+
+def _relay(dial, curve=CurveType.DEFINITE_TIME, instantaneous=None):
+    return OvercurrentRelay("R", RelayType.OVERCURRENT_51, curve, 100, dial, instantaneous)
+
+
+def test_fastest_active_element_grades_first():
+    result = coordination_check(_relay(.6, instantaneous=800), _relay(.2), 1000)
+    assert result["margin_s"] == pytest.approx(0 - .2)
+    assert not result["pass"]
+
+
+def test_two_inverse_curve_crossings():
+    # Roots of the VI and MI time difference using the constants above.
+    vi = _relay(.3, CurveType.VERY_INVERSE)
+    mi = _relay(.2, CurveType.MODERATELY_INVERSE)
+    for low, expected in [(150, 637.527), (1000, 4949.921)]:
+        current, _ = time_current_intersection(vi, mi, (low, 8000))
+        assert current == pytest.approx(expected, abs=.002)
+
+
+def test_exact_upper_endpoint_root_does_not_hide_first_crossing():
+    # This MI dial makes 5,000 A an exact root of the time difference in floating point.
+    # Independent 40-digit bisection gives the first crossing at 635.154262 A.
+    vi = _relay(.3, CurveType.VERY_INVERSE)
+    mi = _relay(0.2003903916115423, CurveType.MODERATELY_INVERSE)
+    current, _ = time_current_intersection(vi, mi, (150, 5000))
+    assert current == pytest.approx(635.154262, abs=1e-3)
+
+def test_intersection_at_low_endpoint():
+    delay = .2 * (19.61 / (5**2 - 1) + .491)
+    assert time_current_intersection(
+        _relay(.2, CurveType.VERY_INVERSE), _relay(delay), (500, 2000)
+    ) == (500, delay)
+
+
+def test_negative_grading_requirement_rejected():
+    with pytest.raises(ValueError, match="min_margin_s"):
+        coordination_check(_relay(.1), _relay(.2), 1000, -.2)
+
+
+@pytest.mark.parametrize("bad", [
+    np.nan, np.inf, -1, True, np.bool_(True), None, "bad", 1j, np.ma.masked,
+    np.timedelta64(150, "s"), np.datetime64("2026-12-24"),
+])
+def test_validate_search_before_endpoint_return(bad):
+    a, b = _relay(.5), _relay(.5)
+    for bounds in [(150, bad), (bad, 500)]:
+        with pytest.raises(ValueError, match="current_range"):
+            time_current_intersection(a, b, bounds)
+    for parameter in ("tolerance", "max_iterations"):
+        with pytest.raises((TypeError, ValueError), match=parameter):
+            time_current_intersection(a, b, (150, 500), **{parameter: bad})
+
+
+def test_intersection_requires_a_pair_and_discrete_iterations():
+    a, b = _relay(.5), _relay(.5)
+    bounds = np.array([150, 500], dtype=np.int32)
+    assert time_current_intersection(a, b, bounds, max_iterations=np.int32(1)) == (150, .5)
+    with pytest.raises(ValueError, match="current_range"):
+        time_current_intersection(a, b, np.ma.array(bounds, mask=[False, True]))
+    with pytest.raises(ValueError, match="current_range"):
+        time_current_intersection(a, b, bounds[:, None])
+    with pytest.raises(ValueError, match="tolerance"):
+        time_current_intersection(a, b, bounds, tolerance=0)
+    with pytest.raises((TypeError, ValueError), match="max_iterations"):
+        time_current_intersection(a, b, bounds, max_iterations=1.5)
+
+
+def test_intersection_uses_validated_relay_settings():
+    first, second = _relay(Decimal("0.5")), _relay(.5)
+    first.pickup_current_A = Decimal("100")
+    assert time_current_intersection(first, second, (150, 500)) == (150, .5)
+    for relay in (first, second):
+        relay.time_dial_setting = np.bool_(True)
+        with pytest.raises(TypeError, match="time_dial_setting"):
+            time_current_intersection(first, second, (150, 500))
+        relay.time_dial_setting = .5

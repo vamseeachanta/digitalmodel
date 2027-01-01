@@ -9,6 +9,8 @@ from digitalmodel.common.assumption_ledger import AssumptionLedger, AssumptionSo
 from digitalmodel.reporting._metadata import package_code_edition
 from digitalmodel.reporting import Provenance, ReportSection, SectionMode, assemble_report
 
+from .calculations import CLAUSE_NOTE
+
 
 def render_report(result, *, inputs, data_source, output_path=None):
     """Assemble views over the calculated result; missing provenance fails closed."""
@@ -110,8 +112,8 @@ def _chart(data, **_):
 def _citations(data, **_):
     rows = [(c["publisher"], c["code_id"], c["revision"], c["section"], c["wiki_path"])
             for c in data["result"]["citations"]]
-    return _section("citations", "Citations", _table(
-        ["Publisher", "Code", "Edition", "Clause", "Resolved reference"], rows))
+    return _section("citations", "Citations", f"<p>{html.escape(CLAUSE_NOTE)}</p>" + _table(
+        ["Publisher", "Code", "Edition", "Assumed clause", "Reference page"], rows))
 
 
 def _ledger(inputs):

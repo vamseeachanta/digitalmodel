@@ -17,8 +17,8 @@ from digitalmodel.hydrodynamics.passing_ship import (
 
 def _calculator():
     return PassingShipCalculator(
-        VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.8),
-        VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.8),
+        VesselConfig(length=160, beam=20, draft=8, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
+        VesselConfig(length=120, beam=15, draft=6, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
         EnvironmentalConfig(water_density=1025.0),
     )
 
@@ -27,7 +27,7 @@ def test_cache_key_follows_mutated_beam_and_density():
     """PS-09: every force is (2/3) rho U^2 A1 A2 times a geometry integral.
 
     The integral depends on lengths, separation and stagger only. Doubling
-    the passing beam doubles A2 = B T Cb, so the sway force doubles exactly.
+    the passing beam doubles A2 = B T Cm, so the sway force doubles exactly.
     Then density 1025 -> 1000 kg/m3 scales it by 1000/1025. Before the fix
     the cache, keyed on lengths and depth only, returned the first value.
     """

@@ -4,47 +4,47 @@
       "amplitude_m": 0.25,
       "lead_time_to_caution_s": null,
       "lead_time_to_no_go_s": null,
-      "peak_velocity_ms": 0.1955837523109274,
+      "peak_velocity_ms": 0.19609945804399137,
       "state_now": "GO"
     },
     {
       "amplitude_m": 0.4,
       "lead_time_to_caution_s": null,
       "lead_time_to_no_go_s": null,
-      "peak_velocity_ms": 0.31293400369748386,
+      "peak_velocity_ms": 0.31375913287038626,
       "state_now": "GO"
     },
     {
       "amplitude_m": 0.5,
       "lead_time_to_caution_s": 1.6,
       "lead_time_to_no_go_s": null,
-      "peak_velocity_ms": 0.3911675046218548,
+      "peak_velocity_ms": 0.39219891608798274,
       "state_now": "GO"
     },
     {
       "amplitude_m": 0.6,
       "lead_time_to_caution_s": 1.2000000000000002,
       "lead_time_to_no_go_s": null,
-      "peak_velocity_ms": 0.4694010055462258,
+      "peak_velocity_ms": 0.47063869930557917,
       "state_now": "GO"
     },
     {
       "amplitude_m": 0.65,
       "lead_time_to_caution_s": 1.0,
       "lead_time_to_no_go_s": 2.0,
-      "peak_velocity_ms": 0.5085177560084111,
+      "peak_velocity_ms": 0.5098585909143776,
       "state_now": "GO"
     },
     {
       "amplitude_m": 0.8,
       "lead_time_to_caution_s": 0.8,
       "lead_time_to_no_go_s": 1.4000000000000001,
-      "peak_velocity_ms": 0.6258680073949677,
+      "peak_velocity_ms": 0.6275182657407725,
       "state_now": "GO"
     }
   ],
-  "crane_tip_velocity_at_t0_ms": 0.05747019569153178,
-  "crane_tip_velocity_peak_ms": 0.3911675046218548,
+  "crane_tip_velocity_at_t0_ms": 0.05697974161007274,
+  "crane_tip_velocity_peak_ms": 0.39219891608798274,
   "criterion": {
     "alpha": 0.85,
     "basis": "DNV-ST-N001 / DNV-RP-N103 - snatch / slack-sling avoidance at the crane tip",
@@ -75,7 +75,7 @@
     "wn_rad_s": 2.0
   },
   "decision": {
-    "current_value_ms": 0.05747019569153178,
+    "current_value_ms": 0.05697974161007274,
     "lead_time_to_caution_s": 1.6,
     "lead_time_to_no_go_s": null,
     "n_samples": 301,
@@ -461,17 +461,17 @@
     "k_N_per_m": 40000.0,
     "m_kg": 10000.0,
     "resonant_2_m": {
-      "daf": 17.05067157,
+      "daf": 17.0408074,
       "daf_valid": false,
-      "min_tension_N": -751394.8129,
+      "min_tension_N": -751770.813,
       "snatch": true
     },
     "steady_r_0_5": {
-      "daf": 1.308977462,
+      "daf": 1.308632667,
       "daf_valid": true,
-      "min_tension_N": 33771.20462,
+      "min_tension_N": 33761.73273,
       "snatch": false,
-      "tension_amplitude_N": 13327.68765
+      "tension_amplitude_N": 13322.26652
     },
     "still_water": {
       "daf": 1.0,
@@ -520,5 +520,63 @@
     "zero_components_refusal": "n_components must be an integer >= 1, got 0"
   },
   "wavenumber_deep_per_m": 0.040256782493876535,
-  "wavenumber_finite_depth_per_m": 0.0518372526334133
+  "wavenumber_finite_depth_per_m": 0.0518372526334133,
+  "workflow": {
+    "f26_empty_config": {
+      "horizon": 90.0,
+      "n_components": 48,
+      "n_samples": 451
+    },
+    "f27_roll_head_over_beam": 1.0,
+    "generic_rao_at_resonance": {
+      "heave": {
+        "amplitude": 1.979656020474,
+        "phase_deg": -90.0
+      },
+      "pitch": {
+        "amplitude": 3.126409070864,
+        "phase_deg": -90.0
+      },
+      "roll": {
+        "amplitude": 11.910290678662,
+        "phase_deg": -90.0
+      }
+    },
+    "heave_at_0_01_rad_s": 1.0002330731340494,
+    "inputs": {
+      "asset": {
+        "dt": 0.5
+      },
+      "rao": {
+        "source": "analytic"
+      },
+      "resonance_periods_s": {
+        "heave": 10.0,
+        "pitch": 12.0,
+        "roll": 13.0
+      },
+      "sea": {
+        "horizon": 60.0,
+        "hs": 2.0,
+        "n_components": 16,
+        "seed": 1,
+        "tp": 10.0
+      }
+    },
+    "router_run": {
+      "horizon": 60.0,
+      "n_components": 16,
+      "n_samples": 121,
+      "significant": {
+        "heave": 1.585050632771,
+        "pitch": 1.734454611245,
+        "roll": 3.659884509969,
+        "surge": 0.0,
+        "sway": 0.0,
+        "yaw": 0.0
+      },
+      "t_first": 0.0,
+      "t_last": 60.0
+    }
+  }
 }

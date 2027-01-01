@@ -362,7 +362,10 @@ class TestOrcaWaveRunnerExecute:
         mock_result.stderr = ""
 
         with patch.object(runner, "_detect_executable", return_value=Path("orcawave.exe")):
-            with patch("subprocess.run", return_value=mock_result) as mock_run:
+            def calculate(cmd, **kwargs):
+                Path(cmd[1]).with_suffix(".owr").write_bytes(b"results")
+                return mock_result
+            with patch("subprocess.run", side_effect=calculate) as mock_run:
                 result = runner.execute()
                 mock_run.assert_called_once()
                 assert result.status == RunStatus.COMPLETED
@@ -489,7 +492,8 @@ class TestOrcaWaveRunnerRun:
             result = runner.run(spec)
             assert result.status == RunStatus.DRY_RUN
 
-    def test_run_with_mock_executable(self, ship_raos_spec_path, tmp_path):
+    @pytest.mark.parametrize("stale", [True, False])
+    def test_exit_zero_without_results_fails(self, ship_raos_spec_path, tmp_path, stale):
         spec = _load_spec(ship_raos_spec_path)
         config = RunConfig(
             output_dir=tmp_path,
@@ -506,8 +510,12 @@ class TestOrcaWaveRunnerRun:
 
         with patch.object(runner, "_detect_executable", return_value=Path("orcawave.exe")):
             with patch("subprocess.run", return_value=mock_result):
-                result = runner.run(spec)
-                assert result.status == RunStatus.COMPLETED
+                prepared = runner.prepare(spec)
+                if stale:
+                    prepared.input_file.with_suffix(".owr").write_bytes(b"stale")
+                result = runner.execute()
+                assert result.status == RunStatus.FAILED
+                assert "fresh .owr" in result.error_message
                 assert result.input_file.exists()
 
 
@@ -753,6 +761,21 @@ def _run_api(runner, fake_diff):
 class TestOrcaWaveAdapterSuccess:
     """Mocked-OrcFxAPI success builds valid DiffractionResults + PASS."""
 
+    @pytest.mark.parametrize("bad", [
+        True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"), 1 + 2j, "invalid",
+    ])
+    def test_invalid_start_refused_before_api_call(self, bad, ship_raos_spec_path, tmp_path):
+        runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+        runner.prepare(_load_spec(ship_raos_spec_path))
+        module = MagicMock()
+        module.Diffraction.return_value = _make_fake_diffraction()
+        with patch.dict("sys.modules", {"OrcFxAPI": module}), pytest.raises(
+            (TypeError, ValueError), match="start"
+        ):
+            runner._execute_via_api(bad)
+        module.Diffraction.assert_not_called()
+
     def test_adapter_builds_valid_results_and_passes(
         self, ship_raos_spec_path, tmp_path
     ):
@@ -793,6 +816,28 @@ class TestOrcaWaveAdapterSuccess:
 
 class TestOrcaWaveLoadResultsFallback:
     """Empty live attrs -> mandatory d.LoadResults(.owr) fallback fires."""
+
+    @pytest.mark.parametrize("field", ["frequencies", "headings"])
+    @pytest.mark.parametrize("state", ["missing", "null", "empty"])
+    def test_run_reports_recovered_grid(self, ship_raos_spec_path, tmp_path, field, state):
+        runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+        fake = _make_fake_diffraction(n_freq=3, n_head=2)
+        fake.headings = np.array([0, 90], dtype=np.int32)
+        saved = getattr(fake, field)
+        if state == "missing":
+            delattr(fake, field)
+        else:
+            setattr(fake, field, None if state == "null" else [])
+        fake.LoadResults.side_effect = lambda path: setattr(fake, field, saved)
+        module = MagicMock()
+        module.Diffraction.return_value = fake
+        with patch.dict("sys.modules", {"OrcFxAPI": module}):
+            result = runner.run(_load_spec(ship_raos_spec_path))
+
+        assert result.status == RunStatus.COMPLETED, result.error_message
+        fake.LoadResults.assert_called_once_with(str(result.owr_path.resolve()))
+        assert result.stdout == "OrcFxAPI: Calculated 3 frequencies x 2 headings"
+        assert result.diffraction_results.raos.surge.magnitude.shape == (3, 2)
 
     def test_fallback_invoked_and_builds_results(
         self, ship_raos_spec_path, tmp_path
@@ -933,3 +978,82 @@ class TestAuxiliaryMeshPreflight:
         runner = OrcaWaveRunner(config)
         result = runner.prepare(spec, spec_path=ship_raos_spec_path)
         assert result.error_message is None
+
+
+def test_refuse_coupled_api_before_calculation(fpso_turret_spec_path, tmp_path):
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+    runner.prepare(_load_spec(fpso_turret_spec_path))
+    with patch.object(runner, "_check_api_available", return_value=True), \
+            patch.object(runner, "_execute_via_api") as solve:
+        result = runner.execute()
+    solve.assert_not_called()
+    assert result.status == RunStatus.FAILED and "single body" in result.error_message
+
+
+@pytest.mark.parametrize("loaded", [True, False])
+def test_mesh_suffix_preserves_specification(tmp_path, ship_raos_spec_path, loaded):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    source = ship_raos_spec_path.parent / geometry["mesh_file"]
+    mesh = tmp_path / source.name
+    mesh.write_bytes(source.read_bytes())
+    geometry["mesh_file"] = mesh.name
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(data))
+    original = path.read_bytes()
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / mesh.name).hardlink_to(mesh)
+    (out / f"{mesh.stem}_2.gdf").hardlink_to(path)
+
+    runner = OrcaWaveRunner(RunConfig(output_dir=out, dry_run=True))
+    if loaded:
+        result = runner.run(DiffractionSpec.from_yaml(path))
+    else:
+        result = runner.run(DiffractionSpec.model_validate(data), spec_path=path)
+
+    assert path.read_bytes() == original
+    assert mesh.read_bytes() == source.read_bytes()
+    assert result.status == RunStatus.DRY_RUN
+    # The hard-linked copy already holds the mesh, so it is reused, not written.
+    assert result.mesh_files == [out / mesh.name]
+    assert result.mesh_files[0].samefile(mesh)
+
+
+@pytest.mark.parametrize("empty", [None, []])
+@pytest.mark.parametrize("field", [
+    "frequencies", "headings", "addedMass", "damping", "displacementRAOs",
+])
+def test_reload_one_empty_array(field, empty, ship_raos_spec_path, tmp_path):
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path))
+    runner.prepare(_load_spec(ship_raos_spec_path))
+    fake = _make_fake_diffraction()
+    fake.headings = fake.headings.astype(np.int32)
+    saved = getattr(fake, field)
+    setattr(fake, field, empty)
+    fake.LoadResults.side_effect = lambda path: setattr(fake, field, saved)
+    result = runner._diffraction_to_results(fake, tmp_path / "file.owr", tmp_path / "file.dat")
+    fake.LoadResults.assert_called_once_with(str((tmp_path / "file.owr").resolve()))
+    np.testing.assert_array_equal(result.raos.surge.headings.values, fake.headings)
+    assert len(result.damping.matrices) == len(fake.frequencies)
+
+
+def test_reload_still_missing_results(tmp_path):
+    fake = _make_fake_diffraction()
+    fake.damping = None
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path))
+    with pytest.raises(ValueError, match="damping is empty"):
+        runner._diffraction_to_results(fake, tmp_path / "file.owr", tmp_path / "file.dat")
+    fake.LoadResults.assert_called_once()
+
+
+def test_unfamiliar_result_fails_before_validation(ship_raos_spec_path, tmp_path):
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+    runner.prepare(_load_spec(ship_raos_spec_path))
+    native = _make_fake_diffraction(n_freq=1, n_head=1)
+    native.damping = np.zeros((2, 6, 6), dtype=np.int32)
+    result = _run_api(runner, native)
+    assert result.status == RunStatus.FAILED
+    assert "damping" in result.error_message
+    assert result.diffraction_results is None
+    assert result.validation_verdict == "SKIPPED"

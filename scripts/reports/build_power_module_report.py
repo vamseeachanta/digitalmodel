@@ -14,7 +14,14 @@ the 30,000 A rating as unresolved between the fault estimate and the
 infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
 (Lee path by hand) and records F19; revision P reviews
 commissioning/test_sequence_validator and records F20; revision Q reviews
-microgrid/microgrid_ems, fixes F21 and records F22. Revision R resolves
+microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
+protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
+datacenter/topology and datacenter/validator and fixes F25; revision T
+reviews datacenter/critical_power_capacity. Revision U closes F20 and F22;
+revision V reviews npv, irr and payback_year of datacenter/campus_economics
+and records F26; revision W reviews its cash_flows and breakeven_revenue;
+revision X reviews its sensitivity and the delay and later-generation paths of
+cash_flows and records F27 and F28. Revision Y resolves
 droop saturation before accepting a residual power imbalance."""
 
 import argparse
@@ -36,6 +43,11 @@ MODULE_M = "protection/relay_coordination"
 MODULE_O = "protection/arc_flash"
 MODULE_P = "commissioning/test_sequence_validator"
 MODULE_Q = "microgrid/microgrid_ems"
+MODULE_R = "protocols/iec61850_goose"
+MODULE_S = "datacenter/topology"
+MODULE_S2 = "datacenter/validator"
+MODULE_T = "datacenter/critical_power_capacity"
+MODULE_V = "datacenter/campus_economics"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -231,6 +243,73 @@ CHANGES = [{
 }, {
     "revision": "R", "date": "2026-12-28",
     "change": (
+        "Adds protocols/iec61850_goose: public API inventory, the SCL structure of one "
+        "publisher worked by hand (appID 0x1, two FCDA entries) and three binding cases. "
+        "Fixes F24: validate_binding did not read the subscriber's inputs, so an input "
+        "the dataset does not carry passed; each missing input is now listed once as an "
+        "issue. F23 is recorded open: a control block with min_time_ms above max_time_ms, "
+        "or with a zero or negative time, is accepted, and the module states no rule. "
+        "No published value change."
+    ),
+}, {
+    "revision": "S", "date": "2026-12-28",
+    "change": (
+        "Adds datacenter/topology and datacenter/validator: public API inventory, the "
+        "cascaded efficiency and effective capacity of a three-component path worked by "
+        "hand (30 kVA against a propagated 80 kVA), SPOF cases and the local tier levels. "
+        "Fixes F25: find_spofs counted every listing of a component, so one listed twice "
+        "in one path of two was reported as a single point of failure shared by both "
+        "paths; each path now counts a component once. No published value change."
+    ),
+}, {
+    "revision": "T", "date": "2026-12-29",
+    "change": (
+        "Adds datacenter/critical_power_capacity: public API inventory, an N+1 screen of "
+        "four 500 kW modules derated 0.8 worked by hand (one lost leaves 1200 kW: 1200 kW "
+        "carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW "
+        "units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at "
+        "900 kW, 10.372 h a year). No defect found; no published value change."
+    ),
+}, {
+    "revision": "U", "date": "2026-12-29",
+    "change": (
+        "F20 and F22 fixed. Commissioning rejects duplicate results and checks prerequisite "
+        "order. Each battery respects its rating and shares the controller limit. The "
+        "30 kW asset now supplies 30 kW instead of 50 kW. Relay grading includes ideal "
+        "instantaneous operation. GOOSE checks integer identifiers and dataset references."
+    ),
+}, {
+    "revision": "V", "date": "2026-12-30",
+    "change": (
+        "Adds npv, irr and payback_year of datacenter/campus_economics: public API inventory "
+        "and the flows -100, 60, 60 (USD million) worked by hand (mid-year NPV at 10 % "
+        "3.939928, IRR 0.130662 from 60 x^2 + 60 x - 100 = 0, payback 2.667 years). Records "
+        "F26 (open): payback_year gives None, not 0, when cumulative cash is never negative. "
+        "No module change; no published value change."
+    ),
+}, {
+    "revision": "W", "date": "2027-01-01",
+    "change": (
+        "Adds cash_flows and breakeven_revenue of datacenter/campus_economics worked by hand for one "
+        "synthetic 10 MW block: facility 100 and IT 50 USD million, revenue 40, power 4.38 and other cost "
+        "5 a year over a 2-year IT life; tax -17.6, -9.4, 5.224 and 4.024 with 85 % expensed and the rest "
+        "over 5 years, the open part taken in the last year; break-even revenue at 10 % 10.206476 USD "
+        "million per MW a year from the linear closed form. No module change; no published value change."
+    ),
+}, {
+    "revision": "X", "date": "2027-01-01",
+    "change": (
+        "Adds sensitivity and the delay and later-generation paths of cash_flows of "
+        "datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 "
+        "of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late "
+        "(IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning "
+        "years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): "
+        "with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid "
+        "one-year IT life makes sensitivity refuse the whole case. No module change; no published value change."
+    ),
+}, {
+    "revision": "Y", "date": "2027-01-01",
+    "change": (
         "Subtract unsigned readings as floats, reject duration counts and check each "
         "AVR before dispatch. Resolve saturation before testing the residual load. "
         "At 1400 kW the sweep now gives 57.6 Hz and 400 kW on B to floating-point precision."
@@ -255,6 +334,16 @@ SOURCES = [
     f"{PACKAGE}/{MODULE_Q}.py",
     "tests/power/microgrid/test_microgrid_ems.py",
     "tests/power/microgrid/test_microgrid_ems_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_R}.py",
+    "tests/power/protocols/test_iec61850_goose.py",
+    "tests/power/protocols/test_goose_binding_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_S}.py",
+    f"{PACKAGE}/{MODULE_S2}.py",
+    "tests/power/datacenter/test_topology.py",
+    "tests/power/datacenter/test_validator.py",
+    "tests/power/datacenter/test_validator_spof_paths_7106.py",
+    f"{PACKAGE}/{MODULE_T}.py",
+    f"{PACKAGE}/{MODULE_V}.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -313,7 +402,7 @@ INVENTORY_M = {
     "CurveType": ("-", "Moderately, very or extremely inverse, or definite time."),
     "OvercurrentRelay": (
         "Pickup [A] and time dial, positive and finite; instantaneous pickup [A], positive and finite or None.",
-        "Settings; the instantaneous pickup is stored only. ValueError on invalid numbers."),
+        "Settings; the instantaneous pickup is used only by coordination_check, as an ideal 0 s element. ValueError on invalid numbers."),
     "DifferentialRelay": (
         "Slope [%] in (0, 100]; minimum operate current [A], positive and finite; restraint current [A], "
         "finite and not negative.",
@@ -325,8 +414,9 @@ INVENTORY_M = {
         "Upstream and downstream relays, fault current [A], required margin [s], finite and not negative.",
         "Pass flag, margin, upstream and downstream times [s]."),
     "time_current_intersection": (
-        "Two relays, current range [A], tolerance [A], iteration limit.",
-        "Current [A] and time [s] where the curves cross, by bisection, or None."),
+        "Two relays, two finite nonnegative bounds [A], finite positive tolerance [A], "
+        "nonnegative integer iteration limit.",
+        "First detected timed crossing [A, s] by ascending scan and bisection, or None."),
 }
 INVENTORY_O = {
     "ArcFlashResult": ("-", "Lee result: incident energy [J/cm2 and cal/cm2], boundary [mm], boundary "
@@ -348,9 +438,86 @@ INVENTORY_Q = {
         "DER assets (id, type, capacity [kW], marginal cost [$/kWh], priority >= 1, "
         "available); BESSController; IslandDetector.",
         "merit_order_dispatch: kW per asset in (priority, cost) order, the BESS limited by "
-        "its controller; update: islands on a detector trip and returns the state (grid "
-        "import or unserved load [kW]); black_start needs SOC >= 0.30; reconnect. "
-        "ValueError on a non-finite, negative or boolean load."),
+        "its rating and the shared controller budget. The update method reports grid "
+        "import or unserved load [kW]. Black start needs SOC >= 0.30. "
+        "Requires a finite nonnegative real load, SOC within the configured limits "
+        "and finite nonnegative discharge."),
+}
+INVENTORY_R = {
+    "LogicalNodeType": ("-", "Seven logical node classes: XCBR, XSWI, CSWI, PTOC, PDIF, MMXU, CILO."),
+    "DAType": ("-", "BOOLEAN, INT32, FLOAT32, VISIBLE_STRING, QUALITY or TIMESTAMP."),
+    "GOOSEDataAttribute": ("Name; DAType; value.", "One dataset member."),
+    "GOOSEDataset": ("Dataset reference; attributes.", "ValueError when there is no attribute."),
+    "GOOSEControlBlock": ("Control block and dataset references; app_id; conf_rev; "
+                          "max_time_ms and min_time_ms [ms].",
+                          "ValueError unless app_id is a Python integer from 0x0000 to 0x3FFF; times not checked."),
+    "GOOSEPublisher": ("IED name; access point; logical device; control block; dataset.",
+                       "Publisher record."),
+    "GOOSESubscriber": ("IED name; subscribed app_id and dataset reference; input names.",
+                        "Subscriber record."),
+    "LogicalNode": ("LogicalNodeType; instance; description.", "Logical node record."),
+    "validate_dataset": ("GOOSEDataset.", "Reports duplicate names and invalid typed values."),
+    "validate_binding": ("GOOSEPublisher; GOOSESubscriber.",
+                         "Reports missing dataset references, identifier or reference mismatches, and each input "
+                         "the dataset does not carry."),
+    "generate_scl_structure": ("GOOSEPublisher.",
+                               "Nested dict IED > AccessPoint > Server > LDevice > LN0 with "
+                               "GOOSEControl (appID as Python hex) and DataSet FCDA list."),
+}
+INVENTORY_S = {
+    "DataCenterPowerPath": ("Path name; components ordered source to load (rated_kva [kVA], efficiency).",
+                            "cascaded_efficiency (product of efficiencies); bottleneck_kva (minimum "
+                            "rating [kVA]); effective_capacity_kva (bottleneck times cascaded "
+                            "efficiency, a local lower bound [kVA]); has_ups; has_sts."),
+}
+INVENTORY_S2 = {
+    "TopologyValidator": ("Paths; optional declared redundancy scheme.",
+                          "find_spofs (one path: every component; several paths: each component "
+                          "instance in every path); classify_local_tier (local levels 1 to 4, not "
+                          "a certified Uptime tier)."),
+}
+_NOT_REVIEWED_V = " Not reviewed in revision V."
+INVENTORY_V = {
+    "CampusEconomics": ("IT load [MW]; facility, IT and revenue rates [USD million per MW]; PUE; utilisation; "
+                        "power price [USD/MWh]; phasing, blocks, IT life, tax and delay terms.",
+                        "One validated case; refuses negative, non-finite or inconsistent inputs." + _NOT_REVIEWED_V),
+    "CashFlows": ("-", "Yearly capital, revenue, power, other cost and tax [USD million], with pre-tax and net "
+                  "flows." + _NOT_REVIEWED_V),
+    "cash_flows": ("One CampusEconomics case.", "Yearly flows until the last IT equipment retires; "
+                   "reviewed in revision W, its delay and later-generation paths in revision X."),
+    "breakeven_revenue": ("One case; discount rate.", "Revenue rate [USD million per MW a year] with zero "
+                          "after-tax NPV, by bisection; reviewed in revision W."),
+    "sensitivity": ("One case.", "One change at a time, unfavourable then favourable; reviewed in revision X "
+                    "(see F27 and F28)."),
+    "load_inputs": ("Path of the cited input table (CSV).", "Values by key; a list is split on ';'."
+                    + _NOT_REVIEWED_V),
+    "base_case": ("Values from load_inputs.", "The central case of the table." + _NOT_REVIEWED_V),
+    "run": ("Values from load_inputs.", "Base case, sensitivities, revenue scan and comparison cases."
+            + _NOT_REVIEWED_V),
+    "main": ("Command-line arguments.", "Prints the run as JSON." + _NOT_REVIEWED_V),
+    "npv": ("Annual cash flows [USD million], year 1 first; rate > -1.",
+            "Present value at the decision date with each flow at mid-year: sum of x_i / (1 + r)^(i + 0.5)."),
+    "irr": ("Annual cash flows; search bounds low < high (default -0.5 to 5).",
+            "Rate with zero NPV, found on a 0.01 grid and refined by bisection; None without a sign change; "
+            "an error when there is more than one root."),
+    "payback_year": ("Annual cash flows.",
+                     "Years from the decision until cumulative cash turns positive for good, with uniform flow "
+                     "inside the year; None when it does not (see F26)."),
+}
+INVENTORY_T = {
+    "critical_power_capacity_screen": (
+        "Design IT load [kW]; topology N, N+k, 2N or block_redundant; path or module ratings [kW]; "
+        "derating factors in (0, 1]; maintenance mode.",
+        "Usable capacity, load per unit, worst single failure and its shortfall [kW]; capacity-view "
+        "concurrent maintainability and fault tolerance; single points of failure; warnings."),
+    "capacity_outage_table": (
+        "Unit ratings [kW]; forced outage probability q in [0, 1] per unit.",
+        "Exact table of independent two-state units: capacity out, its probability and the "
+        "cumulative probability of that outage or more."),
+    "power_path_availability": (
+        "Unit ratings [kW]; q per unit; load [kW]; optional reserve count k.",
+        "LOLP, availability 1 - LOLP, loss-of-load hours a year (LOLP x 8760), N and whether "
+        "N + k serviceable units exist."),
 }
 INVENTORY_P = {
     "CommissioningPhase": ("-", "FAT, SAT or IST."),
@@ -366,7 +533,8 @@ INVENTORY_P = {
         "depending on the step before; generate_all_phases; validate_dependencies (unknown ids)."),
     "TestResultsValidator": (
         "Expected sequence; results as records or a CSV file.",
-        "validate: passed, failed and not_run counts and errors; a pass that misses an inclusive "
+        "validate returns counts and errors. Duplicate step ids raise ValueError. "
+        "A pass that misses an inclusive "
         "R >= or R <= limit in Ohm, kOhm, MOhm or GOhm is judged a fail. generate_punch_list: one "
         "critical item per fail; CSV and Markdown export."),
 }
@@ -378,6 +546,29 @@ EMS = {"assets": [["diesel", "genset", 400.0, 0.25, 2], ["bess", "bess", 50.0, 0
        "bess": {"capacity_kwh": 100.0, "max_power_kw": 50.0, "soc": 0.32, "soc_min": 0.10,
                 "soc_max": 0.90},
        "dispatch_load_kw": 600.0, "update_load_kw": 900.0, "f22_bess_asset_kw": 30.0}
+# [H] synthetic publisher of tests/power/protocols/test_goose_binding_inputs_7106.py; not a real IED.
+GOOSE = {"ied": "IED1", "access_point": "AP1", "logical_device": "LD0", "cb_ref": "IED1/LLN0$GO$gcb01",
+         "app_id": 1, "conf_rev": 1, "dataset_ref": "IED1/LLN0$DS_GOOSE1", "max_time_ms": 1000,
+         "min_time_ms": 4, "attributes": [["stVal", "BOOLEAN", True], ["q", "QUALITY", "good"]],
+         "f23_times_ms": [2000, 0]}
+# [H] synthetic path of tests/power/datacenter/test_validator_spof_paths_7106.py; not a real site.
+# [H] synthetic modules and units; not a site on file.
+# [H] synthetic flows; not a campus on file.
+# [H] synthetic one-block campus; not a campus on file.
+CAMPUS_W = {"it_mw": 10.0, "facility_rate_mm_per_mw": 10.0, "it_rate_mm_per_mw": 5.0,
+            "revenue_mm_per_mw_year": 4.0, "pue": 1.25, "utilisation": 0.8, "power_usd_per_mwh": 50.0,
+            "other_opex_mm_per_mw_year": 0.5, "facility_phasing": [1.0], "block_shares": [1.0],
+            "block_start_years": [2], "it_life_years": 2, "it_generations": 1, "tax_rate": 0.2,
+            "expensed_fraction": 0.85, "amortisation_years": 5, "rate": 0.10}
+# [H] synthetic later-generation factor for the revision W block; not a contract on file.
+CAMPUS_X = {"later_revenue_factor": 0.75}
+CAMPUS = {"flows_mm": [-100.0, 60.0, 60.0], "rate": 0.10, "late_loss_flows_mm": [-100.0, 60.0, 60.0, -50.0],
+          "f26_flows_mm": [10.0, -5.0, 20.0]}
+CRITICAL = {"module_kw": [500.0, 500.0, 500.0, 500.0], "derating": 0.8, "load_at_limit_kw": 1200.0,
+            "load_over_limit_kw": 1300.0, "unit_kw": [500.0, 500.0, 500.0],
+            "forced_outage_rates": [0.02, 0.02, 0.02], "availability_load_kw": 900.0}
+DC = {"ratings_kva": [400.0, 200.0, 100.0], "efficiencies": [0.5, 0.75, 0.8], "ups_kva": 500.0,
+      "sts_kva": 500.0, "switchgear_kva": 2000.0}
 # [H] synthetic case of tests/power/protection/test_arc_flash_lee_8056.py; not a real bus.
 ARC = {"system_voltage_kv": 34.5, "bolted_fault_current_ka": 20.0, "clearing_time_s": 0.1,
        "working_distance_mm": 914.4}
@@ -478,6 +669,12 @@ def calculate():
         "arc_flash": calculate_arc_flash(),
         "commissioning": calculate_commissioning(),
         "ems": calculate_ems(),
+        "goose": calculate_goose(),
+        "datacenter": calculate_datacenter(),
+        "critical_power": calculate_critical_power(),
+        "campus_economics": calculate_campus_economics(),
+        "campus_cash_flows": calculate_campus_cash_flows(),
+        "campus_sensitivity": calculate_campus_sensitivity(),
     }
 
 
@@ -590,7 +787,9 @@ def calculate_commissioning():
         "below_limit": validator.validate(below),
         "below_limit_punch": [f"{p.step_id} {p.severity}: {p.description}"
                               for p in validator.generate_punch_list(below)],
-        "f20_duplicate": validator.validate([result("pass", COMMISSIONING["at_limit"]), result("fail", "")]),
+        "f20_duplicate": refused(lambda: validator.validate([
+            result("pass", COMMISSIONING["at_limit"]), result("fail", ""),
+        ])),
     }
 
 
@@ -624,6 +823,176 @@ def calculate_ems():
         "f22_bess_dispatch_kw": make(e["f22_bess_asset_kw"]).merit_order_dispatch(
             e["dispatch_load_kw"])["bess"],
     }
+
+
+def calculate_goose():
+    """Revision R: SCL structure by hand, three binding cases, F23 and F24."""
+    from digitalmodel.power.protocols import iec61850_goose as g
+
+    c = GOOSE
+
+    def block(max_ms=c["max_time_ms"], min_ms=c["min_time_ms"]):
+        return g.GOOSEControlBlock(c["cb_ref"], c["app_id"], c["conf_rev"], c["dataset_ref"],
+                                   max_ms, min_ms)
+
+    ds = g.GOOSEDataset(c["dataset_ref"], [g.GOOSEDataAttribute(n, g.DAType(t), v)
+                                           for n, t, v in c["attributes"]])
+    pub = g.GOOSEPublisher(c["ied"], c["access_point"], c["logical_device"], block(), ds)
+
+    def bind(inputs, app_id=c["app_id"]):
+        return g.validate_binding(pub, g.GOOSESubscriber("IED2", app_id, c["dataset_ref"], inputs))
+
+    ln0 = g.generate_scl_structure(pub)["IED"]["AccessPoint"]["Server"]["LDevice"]["LN0"]
+    f23_max, f23_min = c["f23_times_ms"]
+    return {
+        "inputs": c,
+        "scl_goose_control": ln0["GOOSEControl"],
+        "scl_fcda": ln0["DataSet"]["FCDA"],
+        "bind_carried": bind(["stVal", "q"]),
+        "bind_missing": bind(["stVal", "mag"]),
+        "bind_app_id_and_missing": bind(["mag", "t", "mag"], app_id=0x99),
+        "f23_min_above_max": refused(lambda: block(min_ms=f23_max)),
+        "f23_zero_min": refused(lambda: block(min_ms=f23_min)),
+        "app_id_above_range": refused(lambda: g.GOOSEControlBlock(
+            c["cb_ref"], 0x4000, 1, c["dataset_ref"], 1000, 4)),
+    }
+
+
+def calculate_datacenter():
+    """Revision S: path capacity by hand, SPOF cases with F25 and the local tier levels."""
+    from digitalmodel.power.datacenter.models import PowerComponent, STSModule, UPSModule
+    from digitalmodel.power.datacenter.topology import DataCenterPowerPath
+    from digitalmodel.power.datacenter.validator import TopologyValidator
+
+    c = DC
+    chain = DataCenterPowerPath("A", [
+        PowerComponent("x", k, e, n) for k, e, n in zip(c["ratings_kva"], c["efficiencies"], "abc")])
+
+    def side(tag, shared=None):
+        parts = [shared] if shared else []
+        return DataCenterPowerPath(tag, parts + [UPSModule(rated_kva=c["ups_kva"], name=f"ups_{tag}"),
+                                                 STSModule(rated_kva=c["sts_kva"], name=f"sts_{tag}")])
+
+    def spofs(paths):
+        return [x.name for x in TopologyValidator(paths).find_spofs()]
+
+    gear = PowerComponent("switchgear", c["switchgear_kva"], 1.0, "switchgear")
+    breaker = PowerComponent("breaker", c["switchgear_kva"], 1.0, "breaker")
+    independent = [side("A"), side("B")]
+    shared = [side("A", gear), side("B", gear)]
+    repeated = [DataCenterPowerPath("A", [breaker, breaker]), side("B")]
+    return {
+        "inputs": c,
+        "cascaded_efficiency": chain.cascaded_efficiency,
+        "bottleneck_kva": chain.bottleneck_kva,
+        "effective_capacity_kva": chain.effective_capacity_kva,
+        "spofs_independent": spofs(independent),
+        "spofs_shared": spofs(shared),
+        "f25_spofs_repeated_in_one_path": spofs(repeated),
+        "tier_independent": TopologyValidator(independent).classify_local_tier(),
+        "tier_shared": TopologyValidator(shared).classify_local_tier(),
+        "tier_empty": TopologyValidator([]).classify_local_tier(),
+    }
+
+
+def calculate_campus_economics():
+    """Revision V: mid-year NPV, IRR and payback of a three-year flow, and F26."""
+    from digitalmodel.power.datacenter import campus_economics as ce
+
+    c = CAMPUS
+    cumulative, total = [], 0.0
+    for flow in c["flows_mm"]:
+        total += flow
+        cumulative.append(total)
+    return {
+        "inputs": c,
+        "npv_10pct_mm": ce.npv(c["flows_mm"], c["rate"]),
+        "irr": ce.irr(c["flows_mm"]),
+        "payback_years": ce.payback_year(c["flows_mm"]),
+        "cumulative_mm": cumulative,
+        "discount_factors": [1 / (1 + c["rate"]) ** (i + 0.5) for i in range(len(c["flows_mm"]))],
+        "payback_years_late_loss": ce.payback_year(c["late_loss_flows_mm"]),
+        "f26_payback_never_negative": ce.payback_year(c["f26_flows_mm"]),
+    }
+
+
+def calculate_campus_cash_flows():
+    """Revision W: yearly flows and break-even revenue of one synthetic campus block."""
+    from dataclasses import replace
+
+    from digitalmodel.power.datacenter import campus_economics as ce
+
+    x = dict(CAMPUS_W)
+    rate = x.pop("rate")
+    case = ce.CampusEconomics(**{k: tuple(v) if isinstance(v, list) else v for k, v in x.items()})
+    f = ce.cash_flows(case)
+    breakeven = ce.breakeven_revenue(case, rate)
+    return {
+        "inputs": CAMPUS_W,
+        "facility_capex_mm": f.facility_capex,
+        "it_capex_mm": f.it_capex,
+        "revenue_mm": f.revenue,
+        "power_mm": f.power,
+        "other_opex_mm": f.other_opex,
+        "tax_mm": f.tax,
+        "pre_tax_mm": f.pre_tax,
+        "net_mm": f.net,
+        "npv_10pct_mm": ce.npv(f.net, rate),
+        "breakeven_revenue_10pct": breakeven,
+        "npv_at_breakeven_mm": ce.npv(ce.cash_flows(replace(case, revenue_mm_per_mw_year=breakeven)).net, rate),
+    }
+
+
+def calculate_campus_sensitivity():
+    """Revision X: delay and later-generation flows, the sensitivity rows, and F27 and F28."""
+    from dataclasses import fields, replace
+
+    from digitalmodel.power.datacenter import campus_economics as ce
+
+    x = dict(CAMPUS_W)
+    rate = x.pop("rate")
+    base = ce.CampusEconomics(**{k: tuple(v) if isinstance(v, list) else v for k, v in x.items()})
+    keys = ("facility_capex", "it_capex", "revenue", "power", "other_opex", "tax", "net")
+
+    def flows(case):
+        f = ce.cash_flows(case)
+        return {f"{k}_mm": getattr(f, k) for k in keys}
+
+    def row(case):
+        changed = {f.name: getattr(case, f.name) for f in fields(case)
+                   if getattr(case, f.name) != getattr(base, f.name)}
+        return {"changed": changed, "npv_10pct_mm": ce.npv(ce.cash_flows(case).net, rate)}
+
+    return {
+        "inputs": {**CAMPUS_W, **CAMPUS_X},
+        "later_generation": flows(replace(base, it_generations=2,
+                                          later_revenue_factor=CAMPUS_X["later_revenue_factor"])),
+        "delay": flows(replace(base, delay_years=1)),
+        "delay_bought": flows(replace(base, delay_years=1, delay_it_already_bought=True)),
+        "base_npv_10pct_mm": ce.npv(ce.cash_flows(base).net, rate),
+        "sensitivity": {name: [row(c) for c in cases] for name, cases in ce.sensitivity(base).items()},
+        # results.json sorts keys, so the module's row order is kept as a list.
+        "sensitivity_order": list(ce.sensitivity(base)),
+        "f28_one_year_life": refused(lambda: ce.sensitivity(replace(base, it_life_years=1))),
+    }
+
+
+def calculate_critical_power():
+    """Revision T: an N+1 screen at and over its limit, and a three-unit outage table."""
+    from digitalmodel.power.datacenter import critical_power_capacity as cp
+
+    c = CRITICAL
+    screen = {f"screen_{tag}": cp.critical_power_capacity_screen(
+        load, "N+1", c["module_kw"], {"continuous": c["derating"]})
+        for tag, load in (("at_limit", c["load_at_limit_kw"]), ("over_limit", c["load_over_limit_kw"]))}
+    for result in screen.values():
+        result.pop("references", None)
+        result.pop("notice", None)
+    availability = cp.power_path_availability(c["unit_kw"], c["forced_outage_rates"], c["availability_load_kw"],
+                                              n_plus_k=1)
+    availability.pop("references", None)
+    availability.pop("notice", None)
+    return {"inputs": c, **screen, "availability": availability}
 
 
 def calculate_bess():
@@ -752,7 +1121,7 @@ def render(data):
         f"<tr><td>{label}</td><td>{value:,.3f}</td><td>{hand}</td></tr>" for label, value, hand in (
             ("Full-load current [A]", fs["full_load_current_a"], "1,500,000 / (√3 × 480) [H17]; 1,804 published [P]"),
             ("Source short-circuit [kVA]", fs["short_circuit_kva"], "√3 × 13,200 × 6740 / 1000 [H17]; 154,097 published [P]"),
-            ("Source impedance [%]", fs["source_percent_impedance"], "100 × 1500 / 154,097.5 [H17]; 0.97 published [P]"),
+            ("Source impedance [%]", fs["source_percent_impedance"], f"100 × 1500 / {fs['short_circuit_kva']:,.1f} [H17]; 0.97 published [P]"),
             ("Fault current with source [A]", fs["fault_current_a"], "100 × 1804.220 / 6.723 [H17]; 26,845 published [P]"),
             ("Fault current, infinite bus [A]", fi["fault_current_a"], "100 × 1804.220 / 5.75 [H17]; 31,374 published [P]"),
             ("Margin to a 30,000 A rating [A]", fs["rating_margin_a"], "30,000 − 26,835 [H17]"),
@@ -789,6 +1158,36 @@ def render(data):
     al = ar["lee"]
     cm = data["commissioning"]
     em = data["ems"]
+    go = data["goose"]
+    dc = data["datacenter"]
+    cpw = data["critical_power"]
+    cpa, cpo, cpv = cpw["screen_at_limit"], cpw["screen_over_limit"], cpw["availability"]
+    ce = data["campus_economics"]
+    cw = data["campus_cash_flows"]
+    flow_keys = ("facility_capex_mm", "it_capex_mm", "revenue_mm", "power_mm", "other_opex_mm", "tax_mm", "net_mm")
+    campus_w_rows = "".join(
+        f"<tr><td>{i}</td>" + "".join(f"<td>{cw[k][i]:.3f}</td>" for k in flow_keys) + "</tr>"
+        for i in range(len(cw["net_mm"])))
+    cx = data["campus_sensitivity"]
+    def changed_text(changed):
+        return ", ".join(f"{f} = {v if isinstance(v, bool) else format(v, 'g')}" for f, v in changed.items())
+
+    campus_x_rows = "".join(
+        f"<tr><td>{name}</td><td>{k + 1}</td><td>{changed_text(r['changed'])}</td>"
+        f"<td>{r['npv_10pct_mm']:.3f}</td><td>{r['npv_10pct_mm'] - cx['base_npv_10pct_mm']:+.3f}</td></tr>"
+        for name, rows in cx["sensitivity"].items() for k, r in enumerate(rows))
+    campus_rows = "".join(
+        f"<tr><td>{i}</td><td>{flow:g}</td><td>{i + 0.5:g}</td><td>{factor:.6f}</td><td>{flow * factor:.6f}</td>"
+        f"<td>{cum:g}</td></tr>"
+        for i, (flow, factor, cum) in enumerate(zip(ce["inputs"]["flows_mm"], ce["discount_factors"],
+                                                    ce["cumulative_mm"])))
+    copt_hand = ("(1 &minus; q)<sup>3</sup>", "3 q (1 &minus; q)<sup>2</sup>", "3 q<sup>2</sup> (1 &minus; q)",
+                 "q<sup>3</sup>")
+    copt_rows = "".join(
+        f"<tr><td>{r['capacity_out']:g}</td><td>{1500.0 - r['capacity_out']:g}</td><td>{hand}</td>"
+        f"<td>{r['probability']:.6g}</td><td>{r['cumulative_probability']:.6g}</td>"
+        f"<td>{'yes' if 1500.0 - r['capacity_out'] >= cpv['load_kw'] else 'no'}</td></tr>"
+        for r, hand in zip(cpv["capacity_outage_table"], copt_hand))
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -847,18 +1246,30 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = S<sub>tf</sub> / S<sub>tt</sub>, with S<sub>tt</sub> = &Sigma;(t − t̄)² and S<sub>tf</sub> = &Sigma;(t − t̄)(f − f̄) on centred samples, so that times with a large offset (near 10<sup>9</sup> s) do not cancel the denominator to zero. The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_L, INVENTORY_L)}</tbody></table>
 <p class="caption">Table 5b. Module-level public names of <code>{MODULE_L}</code>.</p>
-<p><code>{MODULE_M}</code> (revision M) gives the operating time t = TDS (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) with the module's moderately, very and extremely inverse constants, named after IEEE C37.112; the constants were not checked against the standard, which is not held [S]. Definite time returns the time dial in seconds. <code>coordination_check</code> passes when the upstream time less the downstream time is at least the required margin, 0.3 s by default; no source for the default is cited [S]. The instantaneous pickup and the differential settings are stored only: no instantaneous or differential trip is computed.</p>
+<p><code>{MODULE_M}</code> (revision M) gives the operating time t = TDS (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) with the module's moderately, very and extremely inverse constants, named after IEEE C37.112; the constants were not checked against the standard, which is not held [S]. Definite time returns the time dial in seconds. <code>coordination_check</code> passes when the upstream time less the downstream time is at least the required margin, 0.3 s by default; no source for the default is cited [S]. <code>coordination_check</code> treats a relay whose instantaneous pickup is at or below the fault current as an ideal instantaneous element operating in 0 s, without breaker opening time; the timed-curve functions ignore the instantaneous pickup. The differential settings are stored only: no differential trip is computed.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_M, INVENTORY_M)}</tbody></table>
 <p class="caption">Table 5c. Module-level public names of <code>{MODULE_M}</code>.</p>
 <p><code>{MODULE_O}</code> (revision O) gives the Ralph Lee (1982) incident energy E = 2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / D² in J/cm² (V in kV, I<sub>bf</sub> in kA, t in s, D in mm) and the boundary D<sub>B</sub> = √(2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / E<sub>B</sub>) at E<sub>B</sub> = 1.2 cal/cm² (5.0208 J/cm²) unless the caller sets it. Inshaw and Wilson (2004), eqs (9) and (11), state the cal/cm² form with 5.12 × 10<sup>5</sup> [P]. The voltage flag checks only 0.208 to 15 kV and does not establish applicability; no PPE category is assigned. <code>arc_flash_incident_energy</code> uses Lee above 15 kV for open-air electrodes and the IEEE 1584-2018 VCB model from 0.208 to 15 kV; the VCB coefficients come from a public third-party implementation and were not checked against the standard, which is not held [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_O, INVENTORY_O)}</tbody></table>
 <p class="caption">Table 5d. Module-level public names of <code>{MODULE_O}</code>.</p>
-<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. Dependencies are listed but not enforced: a pass on a step whose predecessor failed is counted [S].</p>
+<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. A pass requires credited prerequisites. Each prerequisite period must end by the dependent start. Two dates on the same day cannot establish order. A blocked step counts as unrun and cannot satisfy later prerequisites. A malformed UTC offset cannot establish order [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_P, INVENTORY_P)}</tbody></table>
 <p class="caption">Table 5e. Module-level public names of <code>{MODULE_P}</code>.</p>
-<p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; a BESS asset is limited by its controller's discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
+<p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; each battery respects its own rating and shares the controller discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_Q, INVENTORY_Q)}</tbody></table>
 <p class="caption">Table 5f. Module-level public names of <code>{MODULE_Q}</code>.</p>
+<p><code>{MODULE_R}</code> (revision R) holds data classes for GOOSE publishers, subscribers, datasets and control blocks, two validators and an SCL-like dictionary. It sends and parses no frame and holds no timing model. The app_id range 0x0000 to 0x3FFF is a module choice that its docstring attributes to IEC 61850-8-1 without a clause; the clause is not checked here [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_R, INVENTORY_R)}</tbody></table>
+<p class="caption">Table 5g. Module-level public names of <code>{MODULE_R}</code>.</p>
+<p><code>{MODULE_S}</code> and <code>{MODULE_S2}</code> (revision S) model a data-centre power path as an ordered chain of components and inspect several paths for shared components. Ratings are local input-side kVA with equal power factors; the effective capacity is a local lower bound, not a design-load check, and the tier levels are local rules (issue 2749), not Uptime Institute tiers [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_S, INVENTORY_S)}{inventory_rows(MODULE_S2, INVENTORY_S2)}</tbody></table>
+<p class="caption">Table 5h. Module-level public names of <code>{MODULE_S}</code> and <code>{MODULE_S2}</code>.</p>
+<p><code>{MODULE_T}</code> (revision T) screens the capacity and redundancy of data-centre power paths and gives the exact capacity-outage table and loss-of-load probability of independent two-state units. It is a capacity view only: switchgear, transfer time and common-cause failure are outside it [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_T, INVENTORY_T)}</tbody></table>
+<p class="caption">Table 5i. Module-level public names of <code>{MODULE_T}</code>.</p>
+<p><code>{MODULE_V}</code> (revision V) is an unlevered screening valuation of an AI data-centre campus. Revision V reviews its three cash-flow measures, revision W its <code>cash_flows</code> and <code>breakeven_revenue</code>, and revision X its <code>sensitivity</code> and the delay and later-generation paths of <code>cash_flows</code>; <code>run</code> is not reviewed [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_V, INVENTORY_V)}</tbody></table>
+<p class="caption">Table 5k. Module-level public names of <code>{MODULE_V}</code>; revision V reviews <code>npv</code>, <code>irr</code> and <code>payback_year</code>, revision W <code>cash_flows</code> and <code>breakeven_revenue</code>, revision X <code>sensitivity</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -871,8 +1282,28 @@ nav a {{ margin-right: 1em; }}
 <p>[H20] Arc flash (revision O), Lee at 34.5 kV, 20 kA, 0.1 s and 914.4 mm: 2.142 × 10<sup>6</sup> × 34.5 × 20 × 0.1 = 1.47798 × 10<sup>8</sup>; divided by 914.4² = 836,127.36 mm² this gives 176.765 J/cm², or 176.765 / 4.184 = 42.248 cal/cm². The module gives {al['incident_energy_j_per_cm2']:.3f} J/cm² and {al['incident_energy_cal_per_cm2']:.3f} cal/cm². The boundary is √(1.47798 × 10<sup>8</sup> / 5.0208) = 5425.60 mm; the module gives {al['arc_flash_boundary_mm']:.2f} mm. The published cal/cm² constant gives 5.12 × 10<sup>5</sup> × 69 / 836,127.36 = 42.252 cal/cm², a relative difference of 9.7 × 10<sup>−5</sup> from 2.142 × 10<sup>6</sup> / 4.184. 34.5 kV lies above 15 kV, so the voltage flag is false, and the open-air dispatcher (VOA, 153 mm gap) returns {ar['dispatcher_voa']['incident_energy_j_per_cm2']:.3f} J/cm² with no arcing current [H, S, P].</p>
 <p>[H21] Commissioning (revision P), FAT with one subsystem (UPS): the five template steps are FAT-001 to FAT-005 and the subsystem step is FAT-006, each depending on the step before; the module gives {esc(", ".join(cm["fat_step_ids"]))}. FAT-001 carries {esc(cm["fat_001_criterion"])}, a limit of 100 × 10<sup>6</sup> = 1 × 10<sup>8</sup> ohm. A reading of 0.1 GOhm is 0.1 × 10<sup>9</sup> = 1 × 10<sup>8</sup> ohm, equal to the limit, so the stated pass stands (passed {cm["at_limit"]["passed"]}, failed {cm["at_limit"]["failed"]}, not run {cm["at_limit"]["not_run"]}). A stated pass at 99.9 MOhm = 9.99 × 10<sup>7</sup> ohm misses the limit and is judged a fail, with the punch item “{esc(cm["below_limit_punch"][0])}” [H, S].</p>
 <p>[H22] Microgrid dispatch (revision Q): the fleet is PV 300 kW at 0 $/kWh (priority 1), a BESS at 0.05 $/kWh (priority 1) and a diesel set 400 kW at 0.25 $/kWh (priority 2), so the order is PV, BESS, diesel. The BESS controller holds 100 kWh and 50 kW at 0.32 SOC with a 0.10 floor. Grid-connected, the margin is 0.32 − 0.10 = 0.22 &ge; 0.05, so the BESS gives 50 kW, and 600 kW is met by 300 + 50 + 250; the module gives {em['grid_dispatch_kw']['pv']:g}, {em['grid_dispatch_kw']['bess']:g} and {em['grid_dispatch_kw']['diesel']:g} kW. Islanded, the floor is 0.10 + 0.20 = 0.30, the margin 0.02, and the BESS gives 50 &times; 0.02 / 0.05 = 20 kW, so the diesel set carries 280 kW; the module gives {em['island_dispatch_kw']['bess']:.6f} and {em['island_dispatch_kw']['diesel']:.6f} kW. With the revision L record (H18), which trips, one cycle at 900 kW islands the grid and generates 300 + 20 + 400 = 720 kW, leaving 180 kW unserved; the module gives mode {esc(em['island_update']['mode'])}, {em['island_update']['generation_kw']:.6f} kW, {em['island_update']['unserved_kw']:.6f} kW unserved and {em['island_update']['grid_import_kw']:g} kW import at {em['island_update']['frequency_hz']:g} Hz [H, S].</p>
+<p>[H23] GOOSE publisher (revision R): IED1, access point AP1, logical device LD0, control block IED1/LLN0$GO$gcb01 with app_id 1, confRev 1, maxTime 1000 ms and minTime 4 ms, and a dataset of stVal (BOOLEAN) and q (QUALITY). Python's <code>hex(1)</code> is <code>0x1</code>, so the GOOSEControl entry is appID 0x1, and the FCDA list holds the two names and types in dataset order; the module gives appID {esc(go['scl_goose_control']['appID'])}, maxTime {go['scl_goose_control']['maxTime']} and minTime {go['scl_goose_control']['minTime']}, and FCDA {esc(", ".join(f"{f['daName']} ({f['daType']})" for f in go['scl_fcda']))}. A subscriber with app_id 1, the same dataset reference and inputs stVal and q passes (pass {go['bind_carried']['pass']}). Inputs stVal and mag give one issue, because mag is not in the dataset: “{esc(go['bind_missing']['issues'][0])}”. App_id 0x99 with inputs mag, t, mag gives three issues, the app_id mismatch and mag and t once each; the module gives {len(go['bind_app_id_and_missing']['issues'])}. App_id 0x4000 is outside the range: <code>{esc(go['app_id_above_range'])}</code> [H, S].</p>
+<p>[H24] Data-centre path (revision S): ratings 400, 200 and 100 kVA with efficiencies 0.5, 0.75 and 0.8 give a cascaded efficiency of 0.5 &times; 0.75 &times; 0.8 = 0.3 and an effective capacity of 100 &times; 0.3 = 30 kVA; the module gives {dc['cascaded_efficiency']:.6f}, {dc['bottleneck_kva']:g} kVA and {dc['effective_capacity_kva']:.6f} kVA. Propagating the losses downstream of each component gives min(400 &times; 0.3, 200 &times; 0.6, 100 &times; 0.8) = 80 kVA, so the local estimate is 62.5 % lower, as its docstring states. Two paths of UPS and STS with no shared component have no SPOF ({len(dc['spofs_independent'])} listed) and local level {dc['tier_independent']}; one switchgear in both paths is the SPOF ({esc(", ".join(dc['spofs_shared']))}) and the level falls to {dc['tier_shared']}, from UPS presence alone. An empty topology is level {dc['tier_empty']} [H, S].</p>
+<p>[H25] Critical power (revision T): four 500 kW modules on one bus, N+1, derated 0.8, give 4 &times; 500 &times; 0.8 = 1600 kW usable; the module gives {cpa['usable_kw']:g} kW. At 1200 kW each module carries 300 kW, and the loss of one leaves 1200 kW, so nothing is short (module: {cpa['worst_single_failure']['remaining_kw']:g} kW left, {cpa['worst_single_failure']['shortfall_kw']:g} kW short, concurrently maintainable: {'yes' if cpa['concurrently_maintainable'] else 'no'}); the shared output bus means it is not fault tolerant (module: fault tolerant {'yes' if cpa['fault_tolerant'] else 'no'}). At 1300 kW the loss of one leaves 1300 &minus; 1200 = 100 kW short; the module gives {cpo['worst_single_failure']['shortfall_kw']:g} kW and concurrently maintainable: {'yes' if cpo['concurrently_maintainable'] else 'no'}. Three 500 kW units with q = 0.02 follow the binomial: (0.98)<sup>3</sup> = 0.941192, 3 &times; 0.02 &times; 0.98<sup>2</sup> = 0.057624, 3 &times; 0.02<sup>2</sup> &times; 0.98 = 0.001176 and 0.02<sup>3</sup> = 8 &times; 10<sup>&minus;6</sup> (Table 5j). A 900 kW load is carried with one unit out (1000 kW) but not with two (500 kW), so LOLP = 0.001176 + 0.000008 = 0.001184 and 0.001184 &times; 8760 = 10.372 h a year; the module gives {cpv['loss_of_load_probability']:.6g}, availability {cpv['availability']:.6f} and {cpv['loss_of_load_h_per_yr']:.3f} h, with N = {cpv['units_required_n']} and N+1 met: {'yes' if cpv['meets_n_plus_k'] else 'no'} [H, S].</p>
+<table><thead><tr><th>Capacity out [kW]</th><th>Available [kW]</th><th>Hand form</th><th>Probability</th><th>Cumulative</th><th>Carries 900 kW</th></tr></thead><tbody>{copt_rows}</tbody></table>
+<p class="caption">Table 5j. Capacity-outage table of three 500 kW units with q = 0.02, and the 900 kW load check (revision T) [H, S].</p>
+<p>[H26] Campus cash-flow measures (revision V): flows of &minus;100, 60 and 60 USD million at mid-year give &minus;100 / 1.1<sup>0.5</sup> + 60 / 1.1<sup>1.5</sup> + 60 / 1.1<sup>2.5</sup> = &minus;95.346259 + 52.007050 + 47.279137 = 3.939928 USD million at 10 % (Table 5l); the module gives {ce['npv_10pct_mm']:.6f}. At the IRR the half-year factor cancels, so with x = 1 / (1 + r), 60 x<sup>2</sup> + 60 x &minus; 100 = 0, x = (&minus;60 + &radic;27,600) / 120 = 0.884437 and r = 0.130662; the module gives {ce['irr']:.6f}. Cumulative cash is &minus;100, &minus;40 and +20, so it turns positive 40 / 60 of the way through the third year: payback 2.667 years; the module gives {ce['payback_years']:.3f}. A fourth year of &minus;50 takes the total to &minus;30 again, and the module gives no payback ({'None' if ce['payback_years_late_loss'] is None else ce['payback_years_late_loss']}) [H, S].</p>
+<table><thead><tr><th>Index i</th><th>Flow [USD million]</th><th>Years discounted</th><th>1.1<sup>&minus;(i + 0.5)</sup></th><th>Present value [USD million]</th><th>Cumulative flow [USD million]</th></tr></thead><tbody>{campus_rows}</tbody></table>
+<p class="caption">Table 5l. Mid-year discounting and cumulative cash of the H26 flows at 10 % (revision V) [H, S].</p>
+<p>[H27] Campus cash flows (revision W), one synthetic block of 10 MW IT load: facility 10 &times; 10 = 100 USD million in index 0; IT 5 &times; 10 = 50 paid in index 1, the year before the power arrives in index 2; revenue 4 &times; 10 = 40, power 10 &times; 1.25 &times; 8,760 &times; 0.8 &times; 50 / 10<sup>6</sup> = 4.38 and other cost 0.5 &times; 10 = 5 a year over the 2-year IT life (indices 2 and 3). Deductions: 85 % of each capital sum at once and 15 % over 5 years, with the part past the last year taken in the last year, give 85 + 3 = 88, 42.5 + 3 + 1.5 = 47, 3 + 1.5 = 4.5 and 3 + 3 + 1.5 + 1.5 + 1.5 = 10.5. Tax at 20 % of revenue less power, other cost and deductions is &minus;17.6, &minus;9.4, 0.2 &times; 26.12 = 5.224 and 0.2 &times; 20.12 = 4.024; the module gives {', '.join(f'{t:.3f}' for t in cw['tax_mm'])}. Net flows are &minus;82.4, &minus;40.6, 25.396 and 26.596 (Table 5m). Revenue enters linearly: each USD million per MW a year adds 10 &times; (1 &minus; 0.2) = 8 to indices 2 and 3 after tax, so the break-even rate at 10 % is &minus;NPV<sub>0</sub> / (8 (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>)) = 10.206476, with NPV<sub>0</sub> the net present value at zero revenue; the module's bisection gives {cw['breakeven_revenue_10pct']:.6f} and an NPV of {cw['npv_at_breakeven_mm']:.2e} there [H, S].</p>
+<table><thead><tr><th>Index i</th><th>Facility</th><th>IT</th><th>Revenue</th><th>Power</th><th>Other cost</th><th>Tax</th><th>Net</th></tr></thead><tbody>{campus_w_rows}</tbody></table>
+<p class="caption">Table 5m. Yearly flows of the H27 campus block [USD million] (revision W) [H, S].</p>
+<p>[H28] Campus paths and sensitivity (revision X), on the H27 block. <i>Later generation</i> (two generations, later contracts at 0.75 of the rate): the second IT purchase of 50 USD million falls in index 3, the year before its life (indices 4 and 5), where revenue is 4 &times; 0.75 &times; 10 = 30. The second purchase is deducted 42.5 + 1.5 in index 3, 1.5 in index 4 and 4.5 in index 5, so deductions are 88, 47, 4.5, 48.5, 6 and 6, and tax is &minus;17.6, &minus;9.4, 5.224, 0.2 &times; (30.62 &minus; 48.5) = &minus;3.576, 0.2 &times; (30 &minus; 9.38 &minus; 6) = 2.924 and 2.924; the module gives {', '.join(f'{t:.3f}' for t in cx['later_generation']['tax_mm'])}. <i>Power one year late</i>: facility spending keeps index 0, the IT purchase waits until index 2 and revenue moves to indices 3 and 4; the 100 USD million facility is deducted 3 in index 1 against no income, a net inflow of 0.6. Net flows are &minus;82.4, 0.6, &minus;40.6, 25.396 and 25.996; the module gives {', '.join(f'{v:.3f}' for v in cx['delay']['net_mm'])}. <i>One year late, IT already bought</i>: the IT is paid in index 1 as planned and its 2-year life ends in index 3 as planned, so only index 3 earns; net flows are &minus;82.4, &minus;40.6, 0.2 &times; 4.5 = 0.9 and 26.596; the module gives {', '.join(f'{v:.3f}' for v in cx['delay_bought']['net_mm'])}. <i>Sensitivity</i> (Table 5n), base NPV at 10 % {cx['base_npv_10pct_mm']:.3f} USD million: revenue &plusmn;20 % moves each earning year by 0.8 &times; 10 &times; 0.8 = 6.4 after tax, &plusmn;6.4 &times; (1.1<sup>&minus;2.5</sup> + 1.1<sup>&minus;3.5</sup>) = &plusmn;9.628; power price &plusmn;50 % moves power by 2.19 a year, &plusmn;1.752 after tax and &plusmn;2.636 in NPV; capital +20 % adds 20 and 10 in indices 0 and 1 less 20 % tax on 20 % more deductions (88, 47, 4.5, 10.5), a change of &minus;16.48, &minus;8.12, 0.18 and 0.42, &minus;22.309 in NPV; the two delay rows equal the paths above [H, S].</p>
+<table><thead><tr><th>Sensitivity</th><th>Case</th><th>Changed inputs</th><th>NPV at 10 % [USD million]</th><th>Change from base [USD million]</th></tr></thead><tbody>{campus_x_rows}</tbody></table>
+<p class="caption">Table 5n. Sensitivity rows of the H27 campus block, unfavourable case first (revision X) [H, S].</p>
 <h2 id="s6">6. Checks</h2>
-<p>Revision R checks the saturation boundary [D, S, T]. At 60 Hz, a 10 kW unit with 1.4 % droop reaches its rating at 60 − 0.84 = 59.16 Hz. A 1 kW unit with 7 % droop then supplies 0.84 / 4.2 = 0.2 kW. At 10.207 kW the second unit must supply 0.207 kW, giving 60 − 4.2 × 0.207 = 59.1306 Hz. The permitted imbalance is 0.000207 kW. The solver compares the adjustable output directly with the remaining demand. Unless power balances exactly, bisection continues until both frequency bounds agree on the units at rating or are adjacent representable frequencies. In the latter case the lower frequency must meet the tighter tolerance.</p>
+<p>Revision Y checks the saturation boundary [D, S, T]. At 60 Hz, a 10 kW unit with 1.4 % droop reaches its rating at 60 − 0.84 = 59.16 Hz. A 1 kW unit with 7 % droop then supplies 0.84 / 4.2 = 0.2 kW. At 10.207 kW the second unit must supply 0.207 kW, giving 60 − 4.2 × 0.207 = 59.1306 Hz. The permitted imbalance is 0.000207 kW. The solver compares the adjustable output directly with the remaining demand. Unless power balances exactly, bisection continues until both frequency bounds agree on the units at rating or are adjacent representable frequencies. In the latter case the lower frequency must meet the tighter tolerance.</p>
+<p>For revision X, the report test repeats H28 from the closed forms on the delivered results and on a fresh run, and a copy that ignores the later-contract factor fails it; on the revision W builder its three new tests failed. No module change [T].</p>
+<p>For revision W, the report test repeats H27 from the closed forms on the delivered results and on a fresh run; on the revision V builder its three new tests failed. No module change [T].</p>
+<p>For revision V, the report test repeats H26 and F26 from the closed forms on the delivered results and on a fresh run; on the revision U builder its three new tests failed. No module change [T].</p>
+<p>For revision T, the report test repeats H25 from the closed forms on the delivered results and on a fresh run; on the revision S builder its three new tests failed. No module change [T].</p>
+<p>For revision S, <code>tests/power/datacenter/test_validator_spof_paths_7106.py</code> checks H24 and the SPOF cases; it failed on the unfixed module (1 failed, 3 passed: only the case with a component listed twice in one path failed). The report test repeats H24 and F25 [T].</p>
+<p>For revision R, <code>tests/power/protocols/test_goose_binding_inputs_7106.py</code> checks the binding cases of H23; it failed on the unfixed module (2 failed, 2 passed: the cases with every input carried passed, and both cases with a missing input failed). The report test repeats H23, F23 and F24 [T].</p>
 <p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
 <p>For revision Q, <code>tests/power/microgrid/test_microgrid_ems_inputs_7106.py</code> checks H22 and the F21 refusals; it failed on the unfixed module (9 failed, 4 passed: the hand cases passed and every refusal failed). The report test repeats H22, F21 and F22 [T].</p>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
@@ -926,10 +1357,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F17, fixed in revision M.</b> <code>coordination_check</code> compared the margin with any requested value. With <code>min_margin_s</code> = −2 s, an upstream relay at 0.5 s and a downstream relay at 2.0 s gave a margin of −1.5 s and passed, although the backup trips first. A NaN margin never passed and gave no reason. Both are now refused (<code>{esc(gr['f17_negative_margin'])}</code>; <code>{esc(gr['f17_nan_margin'])}</code>) [S, T].</li>
 <li><b>F18, fixed in revision M.</b> <code>DifferentialRelay</code> checked the minimum operate current with <code>&lt;= 0</code>, which NaN passes, and did not check the restraint current; <code>OvercurrentRelay</code> did not check the instantaneous pickup. A NaN, infinite or negative setting was stored. Each is now refused (<code>{esc(gr['f18_nan_minimum_operate'])}</code>; <code>{esc(gr['f18_negative_restraint'])}</code>; <code>{esc(gr['f18_zero_instantaneous'])}</code>) [S, T].</li>
 <li><b>F19, open.</b> <code>arc_flash_incident_energy_lee</code> accepts any positive working distance, while <code>arc_flash_incident_energy</code> refuses distances below 305 mm (<code>{esc(ar['f19_dispatcher_100_mm'])}</code>). At 100 mm the Lee interface returns {ar['f19_lee_100_mm_j_per_cm2']:,.1f} J/cm², 914.4² / 100² times the 914.4 mm value, with no warning. Whether the Lee interface should share the floor is not established; its Deckhand tool takes the same inputs [S, T].</li>
-<li><b>F20, open.</b> <code>TestResultsValidator.validate</code> counts every result row, so two rows for one step are both counted: a pass and a fail for FAT-001 give passed {cm["f20_duplicate"]["passed"]}, failed {cm["f20_duplicate"]["failed"]} and not run {cm["f20_duplicate"]["not_run"]}, seven outcomes for six steps, with no error. Whether a retest row should replace the earlier one, or a duplicate should be refused, is not established; the module states no rule [S, T].</li>
+<li><b>F20, fixed in revision U.</b> The validator rejects a pass and a fail for the same step before counting results. The duplicate FAT-001 example produces <code>{esc(cm["f20_duplicate"])}</code> [S, T].</li>
 <li><b>F21, fixed in revision Q.</b> <code>MicrogridEMS.merit_order_dispatch</code> and <code>update</code> took any load. A NaN load failed <code>remaining &lt;= 0</code> and <code>min</code> returned NaN, so every asset was dispatched NaN kW; an infinite load dispatched every asset at its limit and reported infinite unserved load; <code>True</code> was read as 1 kW. The load is now a real number, finite and &ge; 0: <code>{esc(em['f21_nan_load'])}</code>; <code>{esc(em['f21_negative_load'])}</code> [S, T].</li>
-<li><b>F22, open.</b> The dispatch of a BESS asset uses the controller's discharge limit and not the asset's <code>capacity_kw</code>: a 30 kW BESS asset with a 50 kW controller is dispatched {em['f22_bess_dispatch_kw']:g} kW at 600 kW load. Which of the two ratings governs is not stated in the module, so the change waits for a method decision [S].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, and <code>protocols</code>. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F22, fixed in revision U.</b> After 300 kW of PV generation the 600 kW load leaves 300 kW to serve. The smallest of that demand, the 50 kW controller limit and the 30 kW battery rating is 30 kW. Dispatch gives {em['f22_bess_dispatch_kw']:g} kW [S, T].</li>
+<li><b>F23, open.</b> <code>GOOSEControlBlock</code> checks app_id only. A block with min_time_ms {go['inputs']['f23_times_ms'][0]} above max_time_ms {go['inputs']['max_time_ms']} is {esc(go['f23_min_above_max'])}, and a min_time_ms of {go['inputs']['f23_times_ms'][1]} is {esc(go['f23_zero_min'])}. The module states no rule for the retransmission times and no published limit is held here, so the change waits for a cited basis [S, T].</li>
+<li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
+<li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
+<li><b>F26, open.</b> <code>payback_year</code> returns None (no payback) for flows 10, &minus;5 and 20 USD million, although cumulative cash (10, 5, 25) is never negative; by its docstring the payback is 0 years. Campus flows start with spending, so no campus result is affected. The module gives {'None' if ce['f26_payback_never_negative'] is None else ce['f26_payback_never_negative']}. Whether a never-negative history should give 0 or a separate status is a method choice left to the module owner [S, T].</li>
+<li><b>F27, open.</b> With one IT generation there is no later contract, yet <code>sensitivity</code> still returns the row "Later contracts, 20 % lower", and its result equals the base case (NPV change {cx['sensitivity']['Later contracts, 20 % lower'][0]['npv_10pct_mm'] - cx['base_npv_10pct_mm']:+.3f} USD million in Table 5n). A reader can take the row for a measured zero sensitivity when the input does not apply. Whether to drop the row or mark it not applicable is a method choice left to the module owner [S, T].</li>
+<li><b>F28, open.</b> For a valid case with a one-year IT life, <code>sensitivity</code> builds the row "Power one year late, IT already bought" with a delay equal to the IT life, which <code>CampusEconomics</code> refuses, so the whole call fails ({cx['f28_one_year_life']}) and <code>run</code> fails with it. Whether to skip that row or report it as not evaluated is a method choice left to the module owner [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost, <code>run</code>, <code>base_case</code> and <code>load_inputs</code> of campus economics and its cited input table, the cooling plant, commissioning, the block-redundant and maintenance-mode paths of <code>critical_power_capacity</code> and a textbook capacity-outage example with a printed page, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, breaker opening time after an instantaneous trip, differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -1021,17 +1458,50 @@ is not evaluated.
 Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
 (six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
 hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
-fail with a critical punch item. F20 is open: two results for one step are
-both counted with no error.
+fail with a critical punch item. Revision U closes F20 by rejecting duplicate
+results before counting steps. Each prerequisite must pass and its entire
+timestamp period must end by the dependent step's start. Two date-only
+entries on the same day leave the dependent step unrun.
 
 Revision Q reviews `{MODULE_Q}`: the merit-order dispatch of a PV, BESS and
 diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
 300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
 unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
-NaN was dispatched to every asset). F22 is open: the BESS asset's
-`capacity_kw` is not used in dispatch.
+NaN was dispatched to every asset). Revision U closes F22 by applying each
+battery rating and sharing one discharge limit across the fleet.
 
-Revision R checks the saturation transition before applying the smaller of
+Revision R reviews `{MODULE_R}`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `{MODULE_S}` and `{MODULE_S2}`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
+Revision T reviews `{MODULE_T}`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
+
+Revision V reviews `npv`, `irr` and `payback_year` of `{MODULE_V}`: the
+flows -100, 60 and 60 USD million give a mid-year NPV of 3.939928 at 10 %,
+an IRR of 0.130662 and a payback of 2.667 years, all worked by hand. F26 is
+open: a cash history that is never negative gets no payback instead of 0.
+
+Revision W reviews `cash_flows` and `breakeven_revenue` of `{MODULE_V}` for
+one synthetic 10 MW block: the yearly capital, revenue, power, other cost and
+tax (-17.6, -9.4, 5.224 and 4.024 USD million) and a break-even revenue of
+10.206476 USD million per MW a year at 10 %, all worked by hand.
+
+Revision X reviews `sensitivity` of `{MODULE_V}` and the delay and
+later-generation paths of `cash_flows` on the same block, all worked by hand.
+F27 is open: with one IT generation the later-contracts row equals the base
+case. F28 is open: a one-year IT life makes `sensitivity` refuse the case.
+
+Revision Y checks the saturation transition before applying the smaller of
 0.01 kW and 0.1 % of the remaining load. The 1400 kW sweep point now gives
 57.6 Hz, with 1000 kW on A and 400 kW on B to floating-point precision.
 

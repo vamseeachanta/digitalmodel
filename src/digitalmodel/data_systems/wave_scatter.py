@@ -60,6 +60,12 @@ flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
 holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
 them as counted. ``build_dotwa_cape_naturaliste_record`` rebuilds it.
 
+A ten-year DoT row on the south coast of Western Australia,
+``dotwa-albany-04-2011-2020``, comes from the Albany 04 Directional Waverider
+MK III (60 m water depth, UTC calendar years 2011 to 2020, eleven delayed-mode
+files, same extract rules and the same 1 to 30 s Tp edges: the record holds
+WPPE 25.0 and 28.57 s). ``build_dotwa_albany_record`` rebuilds it.
+
 A five-year NDBC row, ``ndbc-44008-2019-2023``, comes from the historical
 stdmet files of buoy 44008, 2019 to 2023. Its hourly extract is held in
 ``data/wave_scatter/series`` and was built by
@@ -187,6 +193,7 @@ DOTWA_EXMOUTH_COMPONENTS = (
 DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
+DOTWA_ALBANY_04 = _ROOT / "data" / DATABASE / "series" / "dotwa_albany_04_2011_2020_hourly.csv"
 NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly.csv"
 NDBC_44008_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly_mwd.csv"
@@ -374,6 +381,50 @@ def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
                 for row in csv.DictReader(handle)]
 
 
+def paired_direction_hours(rows: Sequence[dict[str, Any]],
+                           direction_rows: Sequence[dict[str, Any]]
+                           ) -> list[tuple[dict[str, Any], float | None]]:
+    """Pair each hour of ``rows`` that holds Hs and Tp with its MWD, or ``None``.
+
+    The source checks shared by the catalogue (:func:`direction_distribution`)
+    and the sector fit (``hs_tp_fit.fit_hs_tp_record``). Accepted input: the
+    direction file lists exactly the hours of the Hs/Tp file, in order, each
+    hour once; an hour holds MWD only when it holds Hs and Tp (both come from
+    one record, so MWD in an hour without them means the files are from
+    different records). ``hs_m`` is ``None`` (missing) or a finite real at
+    or above zero, ``tp_s`` ``None`` or a finite real above zero (the domain of
+    :func:`record_summary`); ``mwd_deg`` is ``None`` (missing) or a finite real
+    in [0, 360] degrees. Booleans, masked values, NaN, time values, complex
+    values and text are refused (``digitalmodel.common.validate``).
+
+    Raises:
+        ValueError: hours that differ or repeat, or MWD in an hour without Hs and Tp.
+        TypeError or ValueError: a value outside the accepted domain.
+    """
+    hours = [r["time_utc"] for r in rows]
+    if hours != [r["time_utc"] for r in direction_rows]:
+        raise ValueError("direction file hours differ from the Hs/Tp file")
+    seen: set[Any] = set()
+    paired: list[tuple[dict[str, Any], float | None]] = []
+    for row, direction in zip(rows, direction_rows):
+        hour = row["time_utc"]
+        if hour in seen:
+            raise ValueError(f"duplicate direction timestamp {hour}")
+        seen.add(hour)
+        mwd = direction["mwd_deg"]
+        if mwd is not None:
+            mwd = validate.in_range(f"direction at {hour}", mwd, 0.0, 360.0)
+        if row["hs_m"] is None or row["tp_s"] is None:
+            if mwd is not None:
+                raise ValueError(f"an hour holds MWD without Hs and Tp ({hour}): "
+                                 "the direction file is of another record")
+            continue
+        validate.non_negative(f"hs_m at {hour}", row["hs_m"])
+        validate.positive(f"tp_s at {hour}", row["tp_s"])
+        paired.append((row, mwd))
+    return paired
+
+
 def direction_distribution(rows: Sequence[dict[str, Any]],
                            direction_rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Hs-by-direction-sector table of the hours that hold Hs, Tp and MWD.
@@ -381,19 +432,13 @@ def direction_distribution(rows: Sequence[dict[str, Any]],
     The direction file must list the same hours as the Hs/Tp file, and an hour
     may hold MWD only when it holds Hs and Tp (both come from one record).
     """
-    if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
-        raise ValueError("direction file hours differ from the Hs/Tp file")
     hs, deg, missing = [], [], 0
-    for row, direction in zip(rows, direction_rows):
-        if row["hs_m"] is None or row["tp_s"] is None:
-            if direction["mwd_deg"] is not None:
-                raise ValueError("an hour holds MWD without Hs and Tp")
-            continue
-        if direction["mwd_deg"] is None:
+    for row, mwd in paired_direction_hours(rows, direction_rows):
+        if mwd is None:
             missing += 1
             continue
         hs.append(row["hs_m"])
-        deg.append(direction["mwd_deg"])
+        deg.append(mwd)
     sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
     return {
         "basis": "mean_wave_direction_mwd_from_true_north",
@@ -431,6 +476,7 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
             swell_deg.append(float(part["swell_dir_deg"]))
             wind_hs.append(float(part["wind_sea_hs_m"]))
             wind_deg.append(float(part["wind_sea_dir_deg"]))
+    hours = (rows[-1]["time_utc"] - rows[0]["time_utc"]) // _HOUR + 1 if rows else 0
     sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
     return {
         "basis": "spectral_peak_from_direction_swpd_wwpd_magnetic_north",
@@ -439,7 +485,7 @@ def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, 
         "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
         "hs_edges_m": list(HS_EDGES_M),
         "valid_hours": len(swell_hs),
-        "missing_hours": len(rows) - len(swell_hs),
+        "missing_hours": hours - len(swell_hs),
         "swell_counts": count_direction_table(swell_hs, swell_deg),
         "wind_sea_counts": count_direction_table(wind_hs, wind_deg),
     }
@@ -637,6 +683,10 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
     (``geospatial_lat_min`` -21.699431, ``geospatial_lon_min`` 114.098621,
     ``water_depth`` 54.0).
     """
+    rows = read_hourly(path)
+    maximum = max((r["hs_m"] for r in rows if r["hs_m"] is not None and r["tp_s"] is not None),
+                  default=None)
+    peak = f"{maximum:g} m" if maximum is not None else "not established (no valid Hs/Tp pairs)"
     record = _dotwa_record(
         path, "dotwa-exmouth-2006-2009",
         {"publisher_id": "EXMOUTH", "latitude_deg": -21.6994,
@@ -645,7 +695,7 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
             "long-term statistics: the record covers 2.9 years (Oct 2006 to Aug 2009);"
             " the 2011 file of the buoy is not counted",
             "tropical cyclone extremes: a 2.9-year record does not establish return-period"
-            " values; the largest hourly Hs in the record is 5.66 m",
+            f" values; the largest hourly Hs in the record is {peak}",
             "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
             " variable; component_direction counts the swell and wind-sea peak"
             " directions of the Waverider FV01 files, referenced to magnetic north"
@@ -655,7 +705,7 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
         ],
     )
     record["component_direction"] = component_direction_distribution(
-        components, read_hourly(path), "dotwa-exmouth-waverider-fv01-2006-2009")
+        components, rows, "dotwa-exmouth-waverider-fv01-2006-2009")
     return record
 
 
@@ -682,6 +732,43 @@ def build_dotwa_cape_naturaliste_record(
             " fault is not stated in the source files",
             "deep-water conditions: the buoy lies in 50 m water depth off Cape"
             " Naturaliste, south-west Western Australia",
+        ],
+        tp_edges_s=TP_EDGES_WIDE_S,
+    )
+
+
+def build_dotwa_albany_record(path: str | Path = DOTWA_ALBANY_04) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Albany 04 buoy, 2011-2020, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min`` -35.198043, ``geospatial_lon_min`` 117.721955,
+    ``water_depth`` 60.0).
+    """
+    rows = read_hourly(path)
+    valid = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    if valid:
+        top = max(valid, key=lambda r: r["hs_m"])
+        peak = f"{top['hs_m']:g} m on {top['time_utc']:%Y-%m-%d}"
+    else:
+        peak = "not established (no valid Hs/Tp pairs)"
+    return _dotwa_record(
+        path, "dotwa-albany-04-2011-2020",
+        {"publisher_id": "ALBANY-04", "latitude_deg": -35.198,
+         "longitude_deg": 117.722, "water_depth_m": 60.0},
+        [
+            "years before 2011 and after 2020 are not counted: the files 2005-07-26 to"
+            " 2008-09-02 name another instrument (Datawell Waverider FL); the MK III"
+            " files from 2008-09-03 to 2010-12-31 and the 2021 file lie outside the"
+            " ten-year calendar window",
+            "wave direction distribution: the WAVE-PARAMETERS files hold no direction"
+            " variable",
+            "zero-period samples: 14 samples with WPPE 0.0 (flag 1 in the source, files"
+            " of 2012 to 2015) are skipped by the extract; whether they mark calm seas"
+            " or a processing fault is not stated in the source files",
+            f"storm extremes and return-period values: the largest hourly Hs, {peak},"
+            " is a measured value, not a design extreme",
+            "deep-water conditions: the buoy lies in 60 m water depth off Albany, south"
+            " coast of Western Australia",
         ],
         tp_edges_s=TP_EDGES_WIDE_S,
     )
@@ -1227,7 +1314,7 @@ RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmout
                    build_ndbc_42001_multiyear_record, build_ndbc_42040_multiyear_record,
                    build_ndbc_44008_1982_1995_record, build_ndbc_44017_2015_2022_record,
                    build_ndbc_44008_1996_1998_record,
-                   build_ndbc_44025_2015_2022_record)
+                   build_ndbc_44025_2015_2022_record, build_dotwa_albany_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
@@ -1327,6 +1414,11 @@ def _check_row(row: dict[str, Any]) -> None:
     if tp_table is not None:
         if direction is None:
             raise CatalogueValidationError("a Tp-by-direction table needs the Hs-by-direction table")
+        if tp_table["tp_edges_s"] != row["tp_edges_s"]:
+            raise CatalogueValidationError("Tp-by-direction period edges differ from the scatter")
+        for key in ("sector_centres_deg", "sector_width_deg", "missing_direction_hours"):
+            if tp_table[key] != direction[key]:
+                raise CatalogueValidationError(f"Tp-by-direction {key} differs from the Hs table")
         table = tp_table["counts"]
         if len(table) != len(tp_table["tp_edges_s"]) - 1 or any(
             len(line) != len(tp_table["sector_centres_deg"]) for line in table
@@ -1337,6 +1429,11 @@ def _check_row(row: dict[str, Any]) -> None:
         ):
             raise CatalogueValidationError(
                 "Tp-by-direction table total differs from the direction table's valid hours")
+        if any(sum(tp) != sum(hs) for tp, hs in zip(zip(*table), zip(*direction["counts"]))):
+            raise CatalogueValidationError("Tp-by-direction sector totals differ from the Hs table")
+        # With full coverage the grand totals agree, so these bounds force equality.
+        if any(sum(line) > sum(period) for line, period in zip(table, zip(*counts))):
+            raise CatalogueValidationError("Tp-by-direction period total exceeds the scatter")
 
 
 def _check_gaps(record: dict[str, Any]) -> None:
@@ -1372,8 +1469,18 @@ def _check_components(row: dict[str, Any]) -> None:
     table = row.get("component_direction")
     if table is None:
         return
-    if table["valid_hours"] + table["missing_hours"] != row["record"]["record_hours"]:
-        raise CatalogueValidationError("component direction hours do not sum to the record")
+    if any(table[key] != row["record"][key] for key in ("valid_hours", "missing_hours")):
+        raise CatalogueValidationError("component direction hours differ from the Hs/Tp record")
+    try:
+        _strictly_increasing(table["hs_edges_m"], "component direction Hs edges")
+    except ValueError as exc:
+        raise CatalogueValidationError(str(exc)) from None
+    width = table["sector_width_deg"]
+    centres = table["sector_centres_deg"]
+    if not math.isclose(len(centres) * width, 360.0) or any(
+        not math.isclose(centre, k * width) for k, centre in enumerate(centres)
+    ):
+        raise CatalogueValidationError("component direction sectors must cover 360 degrees from north")
     for key in ("swell_counts", "wind_sea_counts"):
         counts = table[key]
         if len(counts) != len(table["hs_edges_m"]) - 1 or any(
@@ -1483,15 +1590,23 @@ def expand_matrix(
     return cases
 
 
-def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE) -> Path:
-    """Rewrite ``data.json`` of the catalogue from the held hourly files."""
+def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE,
+                    path: str | Path = NDBC_44008_2023) -> Path:
+    """Write ``data.json`` in an existing directory using the NDBC 44008 2023 hourly file.
+
+    Both arguments accept strings or paths. The input CSV (optionally gzipped)
+    must be a different file from the output, including through links.
+    """
     target = Path(directory) / "data.json"
+    path = Path(path)
+    if target.exists() and target.samefile(path):
+        raise ValueError("catalogue output must differ from the NDBC input file")
     document = {
         "schema_version": 1,
         "database": DATABASE,
         "units": {"hs": "m", "tp": "s", "record": "h", "latitude": "deg", "longitude": "deg",
                   "water_depth": "m"},
-        "records": [builder() for builder in RECORD_BUILDERS],
+        "records": [builder(path) if builder is build_record else builder() for builder in RECORD_BUILDERS],
     }
     target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
     return target

@@ -1,0 +1,403 @@
+"""Box barge shell model for CalculiX and MYSTRAN from the slice 1 inputs (#9477, slice 2).
+
+The hull is a closed rectangular box of S4 shells on the plate midlines:
+deck at ``depth_m``, bottom at the keel, two sides and two end bulkheads.
+Deck and bottom longitudinals can be given as flat bars
+(``FlatBarLongitudinal``). Each is a line of two-node beams (CalculiX B31 with
+a RECT section, MYSTRAN CBAR with a PBAR) along one ring node of its plate,
+from x = 0 to x = L. The bar is concentric with the plate midline: its centroid
+is at the plate's height, not half its web height off it. The hull girder
+section in ``model.section`` adds the bars the same way, so the finite-element
+model and the slice 1 section carry the same area and inertia. Plate-stiffener
+eccentricity, side longitudinals and transverse frames are not modelled yet.
+
+Loads are the net weight minus buoyancy of the ``LoadStrip`` list used by
+``still_water_from_strips`` (Barrass and Derrett, 6th ed., ch. 51). Each
+interval between stations lies inside one strip, so its uniform net load is
+lumped half to each end station. The lumped loads then give, at every
+station, the same cut moment as the strip integration (hogging positive).
+Each station's load is spread over its bottom nodes by the trapezoid rule.
+
+Supports are six single degrees of freedom on unloaded deck nodes (3-2-1):
+the loads balance, so the reactions should be near zero. ``SUP_A`` and
+``SUP_B`` sit at the deck corners at x = 0 and ``SUP_C`` at the port deck
+corner at x = L, so vertical deflection is relative to the ends.
+
+``write_box_barge_inp`` writes the CalculiX input and ``write_box_barge_bdf``
+the same model as a MYSTRAN deck (CQUAD4 shells, one PSHELL per plate).
+
+This module writes the input only. No solve is run here: the comparison of
+moment, shear, deck stress and deflection against slice 1, with three mesh
+sizes, needs CalculiX and MYSTRAN runs and is not established by these checks.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from math import isfinite
+from pathlib import Path
+
+import numpy as np
+
+from digitalmodel.solvers.calculix.inp_writer import INPWriter
+from digitalmodel.solvers.mystran.bdf_writer import BDFWriter
+
+from .hull_girder_screening import (
+    G_M_S2,
+    LoadStrip,
+    SectionElement,
+    section_properties,
+    still_water_from_strips,
+)
+
+PLATES = ("DECK", "BOTTOM", "SIDES", "ENDS")
+LONGITUDINAL_PLATES = ("DECK", "BOTTOM")
+
+
+def flat_bar_torsion_constant(height_m: float, thickness_m: float) -> float:
+    """Saint-Venant torsion constant K (m^4) of a solid rectangle.
+
+    K = a b^3 [16/3 - 3.36 (b/a)(1 - b^4 / (12 a^4))] with a >= b the half
+    sides (Roark's Formulas for Stress and Strain, 7th ed., Table 20, case 4).
+    The same K is written to the MYSTRAN PBAR; CalculiX derives its own RECT
+    section constants.
+    """
+    a, b = max(height_m, thickness_m) / 2, min(height_m, thickness_m) / 2
+    return a * b**3 * (16 / 3 - 3.36 * (b / a) * (1 - b**4 / (12 * a**4)))
+
+
+def flat_bar_stress_points(height_m: float, thickness_m: float) -> tuple[tuple[float, float], ...]:
+    """PBAR stress recovery points C, D, E, F at the four corners, element (y, z) in m.
+
+    With the CBAR orientation (0, 0, 1) element y is global z (the web height)
+    and element z is x cross y, global -y (the web thickness).
+    """
+    y, z = height_m / 2, thickness_m / 2
+    return ((y, z), (y, -z), (-y, -z), (-y, z))
+
+
+@dataclass(frozen=True)
+class FlatBarLongitudinal:
+    """A flat-bar longitudinal on the deck or bottom at ``y_m`` (m, centreline 0).
+
+    ``height_m`` is the web height (vertical), ``thickness_m`` the web
+    thickness. The position must fall on a ring node of the mesh.
+    """
+
+    plate: str
+    y_m: float
+    height_m: float
+    thickness_m: float
+
+    def check(self, breadth_m: float) -> None:
+        if self.plate not in LONGITUDINAL_PLATES:
+            raise ValueError(f"longitudinal plate must be one of {LONGITUDINAL_PLATES}")
+        if not all(isfinite(v) for v in (self.y_m, self.height_m, self.thickness_m)):
+            raise ValueError("longitudinal position and size must be finite")
+        if not (self.height_m > 0 and self.thickness_m > 0):
+            raise ValueError("longitudinal height and thickness must be positive")
+        if not abs(self.y_m) < breadth_m / 2:
+            raise ValueError("a longitudinal must lie inside the breadth, off the side shell")
+
+
+@dataclass(frozen=True)
+class BoxBargeShellInput:
+    """Box dimensions (m), plate thicknesses (m), steel and net load strips (t/m)."""
+
+    length_m: float
+    breadth_m: float
+    depth_m: float
+    deck_thickness_m: float
+    bottom_thickness_m: float
+    side_thickness_m: float
+    end_bulkhead_thickness_m: float
+    youngs_modulus_pa: float
+    poissons_ratio: float
+    strips: tuple[LoadStrip, ...]
+    longitudinals: tuple[FlatBarLongitudinal, ...] = ()
+
+    def __post_init__(self) -> None:
+        positive = (
+            self.length_m, self.breadth_m, self.depth_m, self.deck_thickness_m,
+            self.bottom_thickness_m, self.side_thickness_m,
+            self.end_bulkhead_thickness_m, self.youngs_modulus_pa,
+        )
+        if not all(isfinite(v) and v > 0 for v in positive):
+            raise ValueError("dimensions, thicknesses and E must be finite and positive")
+        if not (isfinite(self.poissons_ratio) and 0 <= self.poissons_ratio < 0.5):
+            raise ValueError("Poisson's ratio must be in [0, 0.5)")
+        if not self.strips:
+            raise ValueError("at least one load strip is required")
+        if not np.isclose(self.strips[-1].x_end_m, self.length_m, rtol=0, atol=1e-9):
+            raise ValueError("the last strip must end at the barge length")
+        for bar in self.longitudinals:
+            bar.check(self.breadth_m)
+
+
+@dataclass
+class BoxBargeShellModel:
+    """Mesh, sets, nodal loads and pre-solve checks of one box barge model."""
+
+    barge: BoxBargeShellInput
+    nodes: np.ndarray                      # (n, 3) x, y, z in m
+    connectivity: np.ndarray               # (m, 4) 0-based S4 rows
+    element_sets: dict[str, list[int]]     # plate name -> 0-based element ids
+    station_x_m: np.ndarray
+    station_moment_t_m: np.ndarray         # cut moment of the nodal loads
+    nodal_force_z_n: np.ndarray            # vertical load per node, N (up +)
+    supports: list[tuple[str, int, tuple[int, ...]]]
+    section: dict
+    load_balance: dict = field(default_factory=dict)
+    beam_connectivity: np.ndarray = field(
+        default_factory=lambda: np.zeros((0, 2), dtype=int))   # (k, 2) 0-based
+    beam_sets: dict[str, list[int]] = field(default_factory=dict)  # LONGn -> beam rows
+
+
+def _stations(length: float, strips, n_x: int) -> np.ndarray:
+    grid = np.linspace(0.0, length, n_x + 1)
+    ends = np.array([0.0] + [s.x_end_m for s in strips])
+    x = np.unique(np.concatenate([grid, ends]))
+    keep = np.concatenate([[True], np.diff(x) > 1e-9 * length])
+    return x[keep]
+
+
+def _ring(breadth: float, depth: float, n_y: int, n_z: int):
+    """Section points anticlockwise from the port bottom corner, with plate tags."""
+    half = breadth / 2
+    points, tags = [], []
+    for k in range(n_y):  # bottom, port to starboard
+        points.append((-half + breadth * k / n_y, 0.0))
+        tags.append("BOTTOM")
+    for k in range(n_z):  # starboard side, up
+        points.append((half, depth * k / n_z))
+        tags.append("SIDES")
+    for k in range(n_y):  # deck, starboard to port
+        points.append((half - breadth * k / n_y, depth))
+        tags.append("DECK")
+    for k in range(n_z):  # port side, down
+        points.append((-half, depth - depth * k / n_z))
+        tags.append("SIDES")
+    return np.array(points), tags  # tag i is the segment from point i to i + 1
+
+
+def build_box_barge_shell_model(
+    barge: BoxBargeShellInput, n_x: int, n_y: int, n_z: int
+) -> BoxBargeShellModel:
+    """Mesh the box with about ``n_x`` lengthwise, ``n_y`` across, ``n_z`` up.
+
+    Strip ends are always stations, so the station count can exceed n_x + 1.
+    """
+    for n in (n_x, n_y, n_z):
+        if type(n) is not int or n < 1:
+            raise ValueError("mesh divisions must be positive integers")
+    if n_y < 2:
+        raise ValueError("n_y must be at least 2 so the bottom has interior nodes")
+    sw = still_water_from_strips(barge.strips)  # refuses unbalanced strips
+
+    length, breadth, depth = barge.length_m, barge.breadth_m, barge.depth_m
+    x = _stations(length, barge.strips, n_x)
+    ring, tags = _ring(breadth, depth, n_y, n_z)
+    n_ring, n_st = len(ring), len(x)
+
+    nodes = [(xi, y, z) for xi in x for y, z in ring]
+    conn, sets = [], {p: [] for p in PLATES}
+
+    def rid(i: int, j: int) -> int:
+        return i * n_ring + j % n_ring
+
+    for i in range(n_st - 1):
+        for j in range(n_ring):
+            sets[tags[j]].append(len(conn))
+            conn.append((rid(i, j), rid(i + 1, j), rid(i + 1, j + 1), rid(i, j + 1)))
+
+    # End bulkheads: a (n_y + 1) x (n_z + 1) grid whose edge nodes are ring nodes.
+    def ring_index(a: int, b: int) -> int | None:
+        if b == 0:
+            return a                                  # bottom
+        if a == n_y:
+            return n_y + b                            # starboard side
+        if b == n_z:
+            return n_y + n_z + (n_y - a)              # deck
+        if a == 0:
+            return (2 * n_y + n_z + (n_z - b)) % n_ring  # port side
+        return None
+
+    for i, sign in ((0, -1.0), (n_st - 1, 1.0)):
+        grid = {}
+        for a in range(n_y + 1):
+            for b in range(n_z + 1):
+                r = ring_index(a, b)
+                if r is None:
+                    grid[a, b] = len(nodes)
+                    nodes.append((x[i], -breadth / 2 + breadth * a / n_y, depth * b / n_z))
+                else:
+                    grid[a, b] = rid(i, r)
+        for a in range(n_y):
+            for b in range(n_z):
+                quad = (grid[a, b], grid[a + 1, b], grid[a + 1, b + 1], grid[a, b + 1])
+                # Outward normal: -x at the aft end, +x at the fore end.
+                sets["ENDS"].append(len(conn))
+                conn.append(quad if sign < 0 else quad[::-1])
+
+    nodes_arr = np.array(nodes, dtype=float)
+
+    # Longitudinals: one beam per station interval along the bar's ring node.
+    beams, beam_sets = [], {}
+    for k, bar in enumerate(barge.longitudinals):
+        a = (bar.y_m + breadth / 2) * n_y / breadth
+        if abs(a - round(a)) > 1e-9 * n_y:
+            raise ValueError(
+                f"longitudinal {k + 1} at y = {bar.y_m} m is not on a ring node: "
+                f"the {bar.plate.lower()} nodes are {breadth / n_y} m apart"
+            )
+        a = int(round(a))
+        r = a if bar.plate == "BOTTOM" else n_y + n_z + (n_y - a)
+        beam_sets[f"LONG{k + 1}"] = list(range(len(beams), len(beams) + n_st - 1))
+        beams.extend((rid(i, r), rid(i + 1, r)) for i in range(n_st - 1))
+
+    # Net load per station (t), half of each interval to each end station.
+    net = np.zeros(n_st)
+    k = 0
+    for i in range(n_st - 1):
+        mid = 0.5 * (x[i] + x[i + 1])
+        while barge.strips[k].x_end_m < mid:
+            k += 1
+        strip = barge.strips[k]
+        lump = 0.5 * (strip.weight_t_per_m - strip.buoyancy_t_per_m) * (x[i + 1] - x[i])
+        net[i] += lump
+        net[i + 1] += lump
+    moment = np.array([np.sum(net[:i] * (x[i] - x[:i])) for i in range(n_st)])
+
+    force = np.zeros(len(nodes_arr))
+    share = np.full(n_y + 1, 1.0 / n_y)
+    share[[0, -1]] = 0.5 / n_y
+    for i in range(n_st):
+        for a in range(n_y + 1):
+            force[rid(i, a)] -= net[i] * share[a] * 1000.0 * G_M_S2
+
+    displacement_n = sw.displacement_t * 1000.0 * G_M_S2
+    balance = {
+        "force_fraction": abs(force.sum()) / displacement_n,
+        "moment_fraction": abs((force * nodes_arr[:, 0]).sum()) / (displacement_n * length),
+    }
+
+    deck_port_0 = rid(0, n_y + n_z + n_y)
+    deck_stbd_0 = rid(0, n_y + n_z)
+    deck_port_l = rid(n_st - 1, n_y + n_z + n_y)
+    supports = [
+        ("SUP_A", deck_port_0, (1, 2, 3)),
+        ("SUP_B", deck_stbd_0, (1, 3)),
+        ("SUP_C", deck_port_l, (3,)),
+    ]
+
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m}
+    elements = []
+    for j in range(n_ring):
+        (y0, z0), (y1, z1) = ring[j], ring[(j + 1) % n_ring]
+        t = thickness[tags[j]]
+        if tags[j] == "SIDES":
+            elements.append(SectionElement.vertical(f"seg{j}", abs(z1 - z0), t, 0.5 * (z0 + z1)))
+        else:
+            elements.append(SectionElement.horizontal(f"seg{j}", abs(y1 - y0), t, z0))
+    for k, bar in enumerate(barge.longitudinals):
+        z = depth if bar.plate == "DECK" else 0.0
+        elements.append(SectionElement.vertical(f"long{k + 1}", bar.height_m, bar.thickness_m, z))
+    section = section_properties(elements, depth_m=depth)
+
+    return BoxBargeShellModel(
+        barge=barge, nodes=nodes_arr, connectivity=np.array(conn, dtype=int),
+        element_sets=sets, station_x_m=x, station_moment_t_m=moment,
+        nodal_force_z_n=force, supports=supports, section=section,
+        load_balance=balance,
+        beam_connectivity=np.array(beams, dtype=int).reshape(-1, 2), beam_sets=beam_sets,
+    )
+
+
+def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
+    """Write the CalculiX input: S4 shells, four plate sections, B31 longitudinals, 3-2-1 supports."""
+    barge = model.barge
+    elements = {"Quadrilateral 4": {"connectivity": model.connectivity}}
+    if len(model.beam_connectivity):
+        elements["Line 2"] = {"connectivity": model.beam_connectivity}
+    writer = INPWriter(model.nodes, elements)
+    writer.add_material("STEEL", barge.youngs_modulus_pa, barge.poissons_ratio)
+    n_shell = len(model.connectivity)
+    for k, bar in enumerate(barge.longitudinals):
+        name = f"LONG{k + 1}"
+        writer.add_element_set(name, [n_shell + e for e in model.beam_sets[name]])
+        # RECT: first dimension along the 1-direction, given here as global z.
+        writer.add_beam_section(name, "STEEL", "RECT",
+                                (bar.height_m, bar.thickness_m), (0.0, 0.0, 1.0))
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
+    for plate in PLATES:
+        writer.add_element_set(plate, model.element_sets[plate])
+        writer.add_shell_section(plate, "STEEL", thickness[plate])
+    for name, node, _ in model.supports:
+        writer.add_node_set(name, [node])
+    writer.add_step("static", "box barge still water",
+                    dat_force_sets=tuple(name for name, _, _ in model.supports))
+    for name, _, dofs in model.supports:
+        for dof in dofs:
+            writer.add_boundary_condition(name, dof)
+    for node in np.flatnonzero(model.nodal_force_z_n):
+        name = f"N{node + 1}"
+        writer.add_node_set(name, [int(node)])
+        writer.add_load(name, "cload", float(model.nodal_force_z_n[node]), (0, 0, 1))
+    return writer.write(Path(path))
+
+
+QUAD4_TYPES = ("MITC4", "MITC4+", "MIN4", "MIN4T")
+
+
+def write_box_barge_bdf(
+    model: BoxBargeShellModel, path: Path, quad4_type: str = "MITC4"
+) -> Path:
+    """Write the same model as a MYSTRAN SOL 101 deck (CQUAD4, one PSHELL per plate).
+
+    Grids, elements (ids and node order, so the shell normals), plate
+    thicknesses, the six support freedoms and the nodal loads are those of
+    ``write_box_barge_inp``: element i of the .inp is CQUAD4 i here, and the
+    longitudinal beams follow the shells as CBAR with the same ids. Values
+    are written to 8 significant figures; the tests hold the written loads to
+    a balance below 1e-7 of the displacement in force and moment. ``quad4_type`` is recorded as PARAM QUAD4TYP;
+    MITC4 is the default because the Scordelis-Lo benchmark in
+    ``solvers.mystran.scordelis_lo`` met its 2 % band with it (issue #6790).
+    No MYSTRAN run is made here.
+    """
+    if quad4_type not in QUAD4_TYPES:
+        raise ValueError(f"quad4_type must be one of {QUAD4_TYPES}, got {quad4_type!r}")
+    barge = model.barge
+    thickness = {"DECK": barge.deck_thickness_m, "BOTTOM": barge.bottom_thickness_m,
+                 "SIDES": barge.side_thickness_m, "ENDS": barge.end_bulkhead_thickness_m}
+    blocks = {
+        f"Quadrilateral 4:{plate}": {
+            "connectivity": model.connectivity[model.element_sets[plate]],
+            "element_ids": list(model.element_sets[plate]),
+        }
+        for plate in PLATES
+    }
+    n_shell = len(model.connectivity)
+    for k in range(len(barge.longitudinals)):
+        ids = model.beam_sets[f"LONG{k + 1}"]
+        blocks[f"Line 2:LONG{k + 1}"] = {
+            "connectivity": model.beam_connectivity[ids],
+            "element_ids": [n_shell + e for e in ids],
+        }
+    writer = BDFWriter(model.nodes, blocks, title="box barge still water (#9477)")
+    writer.add_param("QUAD4TYP", quad4_type)
+    writer.add_material("STEEL", barge.youngs_modulus_pa, barge.poissons_ratio)
+    for plate in PLATES:
+        writer.add_shell_section(f"Quadrilateral 4:{plate}", "STEEL", thickness[plate])
+    for k, bar in enumerate(barge.longitudinals):
+        h, t = bar.height_m, bar.thickness_m
+        # Orientation (0, 0, 1): element y is global z, so I1 is the vertical bending inertia.
+        writer.add_bar_section(f"Line 2:LONG{k + 1}", "STEEL", h * t, t * h**3 / 12,
+                               h * t**3 / 12, flat_bar_torsion_constant(h, t), (0.0, 0.0, 1.0),
+                               stress_points=flat_bar_stress_points(h, t))
+    for _, node, dofs in model.supports:
+        writer.add_spc([node], "".join(str(d) for d in dofs))
+    for node in np.flatnonzero(model.nodal_force_z_n):
+        writer.add_force([int(node)], float(model.nodal_force_z_n[node]), (0.0, 0.0, 1.0))
+    return writer.write(Path(path))

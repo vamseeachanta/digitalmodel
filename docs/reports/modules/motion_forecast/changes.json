@@ -20,7 +20,7 @@
     "revision": "D"
   },
   {
-    "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and work the predictable-zone width by hand: two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
+    "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and calculate the group-arrival time spread. Two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Prediction horizon NOT_EVALUATED. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
     "date": "2026-12-27",
     "revision": "E"
   },
@@ -73,5 +73,20 @@
     "change": "Work cummins by hand. A constant retardation kernel kappa turns the memory integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x = 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the run equals a stiffness-only run within 1e-12 m. A flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver with diagonal matrices equals the one-DOF solver. No defect is found.",
     "date": "2026-12-28",
     "revision": "O"
+  },
+  {
+    "change": "Work workflow by hand. generic_vessel_rao at resonance has amplitude 1 / (2 zeta) times its roll-off and wave-number factors: heave 1.979656 m/m at 10 s, pitch 3.126409 deg/m at 12 s and roll 11.910291 deg/m at 13 s, each lagging by 90 deg; heave tends to 1 m/m in long waves. A router run of 16 components over 60 s at dt 0.5 s gives 121 samples. Two open findings: F26, an empty config runs a built-in sea (48 components, 90 s); F27, the generic RAO ignores the heading. No code change.",
+    "date": "2026-12-28",
+    "revision": "P"
+  },
+  {
+    "change": "Differentiate each wave component at strictly increasing sample times. Require complete velocity histories and finite, ordered thresholds on direct criterion construction.",
+    "date": "2026-12-28",
+    "revision": "Q"
+  },
+  {
+    "change": "Bound the upstream horizon by the fastest significant group. Preserve uniform spreading at 180 degrees and reject zero-energy bands for positive Hs.",
+    "date": "2026-12-28",
+    "revision": "R"
   }
 ]

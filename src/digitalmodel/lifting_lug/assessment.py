@@ -23,6 +23,14 @@ Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 NORMAL_SOURCE = "MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A"
 SHEAR_SOURCE = "MIT, Shear and Torsion (2000), page 2: direct shear tau=P/A"
 LIFTING_SOURCE = "NASA-STD-8719.9C (2024), section 13.3.2.4"
+ABS_COMPLIANCE_REASON = (
+    "Plate allowables of the superseded ABS Guide for Certification of Lifting "
+    "Appliances (July 2007, consolidated August 2014), 2-2/5.5 and 2-2/Table 1, "
+    "are available from abs_lifting_appliance_allowables. Not established: a weld "
+    "allowable (that guide gives none), the values of the current ABS edition, "
+    "and whether crane allowables apply to this padeye (see 2-3/9 for eye plates). "
+    "Supply the applicable edition, clauses and applicability assessment."
+)
 
 
 def _positive(value: float, name: str) -> None:
@@ -195,7 +203,7 @@ def assess_padeye(
     Torsion (2000), p. 2: a_required=P/(L*tau_allow). It imposes no fabrication
     minimum, fatigue allowance or weld-group moment resistance.
     """
-    design_load = load.static_load_kn * load.dynamic_amplification * load.skew_factor
+    design_load = float(load.static_load_kn) * float(load.dynamic_amplification) * float(load.skew_factor)
     if not math.isfinite(design_load):
         raise ValueError("derived design load must be finite")
     demands = plate.demands(design_load)
@@ -203,14 +211,14 @@ def assess_padeye(
     required_throat = None
     if weld is not None:
         force_n = design_load * 1000  # SI kN to N; stress is N/mm² = MPa.
-        area = weld.effective_length_mm * weld.effective_throat_mm
+        area = float(weld.effective_length_mm) * float(weld.effective_throat_mm)
         _positive(area, "derived weld area")
         weld_demand = force_n / area
         if not math.isfinite(weld_demand):
             raise ValueError("derived weld stress must be finite")
         if allowables.weld_direct_shear is not None:
             capacity_per_throat = (
-                weld.effective_length_mm * allowables.weld_direct_shear.allowable_mpa
+                float(weld.effective_length_mm) * float(allowables.weld_direct_shear.allowable_mpa)
             )
             _positive(capacity_per_throat, "derived weld capacity per throat")
             required_throat = force_n / capacity_per_throat
@@ -230,8 +238,7 @@ def assess_padeye(
         CheckResult(
             "abs_compliance", None, None, None, "NOT_EVALUATED",
             "ABS lifting-appliance rules: applicable edition and clause evidence required",
-            "", "Accessible ABS equation and allowable evidence is unavailable. "
-            "Supply the applicable edition, clauses and applicability assessment.",
+            "", ABS_COMPLIANCE_REASON,
         ),
         CheckResult(
             "lifting_qualification", None, None, None, "NOT_EVALUATED",
