@@ -1,7 +1,7 @@
 """SNCurve Basquin uses the alternating stress, half the range (#6143).
 
 Basquin (1910): S_a = sigma_f' * (2N)^b, with S_a the stress amplitude
-(Dowling, Mechanical Behavior of Materials, 4th ed., 2013, Sec. 9.7).
+(MIT 2.002, Lecture 21, Spring 2004, p. 31, Eqs. 15a–15b).
 For a stress range S, S_a = S / 2, so N = 0.5 * (S / (2 sigma_f))^(1/b),
 and the inverse range is S = 2 * sigma_f * (2N)^b.
 
@@ -9,6 +9,8 @@ Hand values for sigma_f = 1000 MPa, b = -0.1:
 range 500 MPa -> S_a = 250, 2N = 0.25^-10 = 1,048,576, N = 524,288.
 N = 524,288 -> S_a = 1000 * 1,048,576^-0.1 = 250, range 500 MPa.
 """
+
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -58,3 +60,18 @@ def test_agrees_with_damage_calculator_basquin_branch():
         assert _curve().get_allowable_cycles(s) == pytest.approx(
             calc._calculate_allowable_cycles(s, curve), rel=1e-12, abs=0
         )
+
+
+def test_amplitude_reference_identifies_reversal_equations():
+    assert "MIT 2.002, Lecture 21" in SNCurve._basquin.__doc__
+    assert "15a" in SNCurve._basquin.__doc__ and "15b" in SNCurve._basquin.__doc__
+
+
+def test_changelog_qualifies_agreement_at_one_reversal():
+    damage = FatigueDamageCalculator()
+    assert _curve().get_allowable_cycles(2000) == 0.5
+    assert damage._calculate_allowable_cycles(2000, {"type": "basquin", **PARAMS}) == 1
+    root = Path(__file__).resolve().parents[3]
+    fragment = root / "changelog.d/6143-sncurve-basquin-range.md"
+    history = fragment if fragment.exists() else root / "CHANGELOG.md"
+    assert "one-cycle minimum" in history.read_text(encoding="utf-8")

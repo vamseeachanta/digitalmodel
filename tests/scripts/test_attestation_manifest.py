@@ -58,11 +58,11 @@ def test_inventory_identity_digest_and_planned_output(domain):
 
 @pytest.mark.parametrize("replacement", ["missing", "file"])
 def test_inventory_rejects_missing_or_non_directory_root(domain, replacement):
-    named_root = domain / "training"
-    named_root.rename(domain / "archived_training")
+    named_root = domain / "passing_ship"
+    named_root.rename(domain / "archived_passing_ship")
     if replacement == "file":
         named_root.write_text("not a directory")
-    with pytest.raises(ValueError, match="missing specification root: training"):
+    with pytest.raises(ValueError, match="missing specification root: passing_ship"):
         am.build_manifest(domain, "test-version")
 
 
@@ -80,7 +80,6 @@ def test_inventory_records_every_named_root_count(domain):
         "regional": 0,
         "mooring/reference": 0,
         "passing_ship": 0,
-        "training": 0,
     }
     assert sum(manifest["root_counts"].values()) == len(manifest["cases"])
 
@@ -306,6 +305,16 @@ def test_adapter_failure_retained_and_import_error_stops(domain, tmp_path):
             fake_generate,
             adapters={"jumper_installation": missing},
         )
+
+
+def test_repository_default_inventory_builds():
+    # The cleanup in #4658 moved the training specifications to private
+    # storage; every remaining named root must still exist in the public tree.
+    root = Path(__file__).resolve().parents[2] / "docs/domains/orcaflex"
+    manifest = am.build_manifest(root, "v")
+    assert "training" not in manifest["root_counts"]
+    assert sum(manifest["root_counts"].values()) == len(manifest["cases"])
+    assert all(n > 0 for n in manifest["root_counts"].values())
 
 
 def test_repository_jumper_specs_generate_through_adapter(tmp_path):

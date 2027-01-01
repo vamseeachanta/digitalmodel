@@ -300,3 +300,20 @@ class TestValidateResultsConvenience:
         report = validate_results(mock_diffraction_results, output_file=output)
         assert output.exists()
         assert "overall_status" in report
+
+
+@pytest.mark.parametrize("case", ["limit", "placeholder", "negative"])
+def test_invalid_physics_fails(dense_diffraction_results, case):
+    from copy import deepcopy
+    results = dense_diffraction_results
+    if case in ("limit", "placeholder"):
+        limit = deepcopy(results.added_mass.matrices[0])
+        limit.frequency = float("inf")
+        if case == "limit":
+            limit.matrix[0, 0] = float("nan")
+        else:
+            limit.source = "placeholder"
+        results.added_mass.infinite_frequency = limit
+    elif case == "negative":
+        results.raos.heave.magnitude[0, 0] = -6
+    assert OutputValidator(results).run_all_validations()["overall_status"] == "FAIL"
