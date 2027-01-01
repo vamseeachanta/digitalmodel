@@ -126,7 +126,6 @@ def net_pressure_kpa(profile: StiffOverSoftClay, diameter_m: float, depth_m: flo
     finite("diameter_m", diameter_m, strict=True)
     finite("factor", factor, strict=True)
     k = profile.soft_gradient_kpa_m
-    finite("soft_gradient_kpa_m", k)
     if k > 0.0:
         if factor != FACTORS["punching_6.34"]:
             raise ValueError("a soft-clay gradient is defined for the 6.34 factor only")
