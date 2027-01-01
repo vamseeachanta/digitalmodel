@@ -262,6 +262,13 @@ def test_extraction_reproduces_committed_file(tmp_path, extractor):
     assert out.read_bytes() == DATA.read_bytes()
 
 
+def test_wamit_source_distinguishes_limiting_added_mass(data):
+    note = " ".join((FOLDER / "GENERATOR_SOURCES.md").read_text(encoding="utf-8").split())
+    count = len(data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"])
+    assert f"added mass at zero, infinite and {count} finite frequencies" in note
+    assert f"radiation damping only at the {count} finite frequencies" in note
+
+
 def test_screened_periods_account_for_every_source_period(data):
     hydro = data["hydrodynamics"]
     screened = hydro["screened_radiation_nondimensional"]
