@@ -46,6 +46,9 @@ OUTPUT_EVERY = 10                  # function objects write every 10 iterations 
 GRIDS = ["coarse", "medium", "fine"]
 SENSITIVITY = {"eps_bars_0p1": "bar emissivity 0.1", "eps_bars_0p9": "bar emissivity 0.9",
                "i1600": "1600 A"}          # Table 4 prints each run's recorded power; no multiplier is claimed
+# The inputs each label names (make_case --eps-bars / --current); every other input is case.yaml's.
+SENSITIVITY_INPUTS = {"eps_bars_0p1": {"emissivity_bars": 0.1}, "eps_bars_0p9": {"emissivity_bars": 0.9},
+                      "i1600": {"current_a": 1600.0}}
 LEVELS = {"Tz0250": 0.25, "Tz0500": 0.5, "Tz0750": 0.75, "Tz0900": 0.9, "Tz0975": 0.975}
 SIGMA = 5.670374419e-8
 BASIS_INTEGRATED = "integrated exterior flux: wallHeatFlux of walls and roof, summed per sample, then averaged"
@@ -55,6 +58,45 @@ NOTE_ESTIMATE = ("estimate only, not a gate: boundary formula h (T - Ta) + eps s
 
 class IncompleteRun(RuntimeError):
     """A run that did not finish, stopped short or lacks samples in the common final window."""
+
+
+class SetupMismatch(ValueError):
+    """A sensitivity run whose recorded inputs are not those its label names; nothing is published."""
+
+
+def recorded_current(setup: dict) -> float:
+    """Bar current (A) implied by a recorded setup: sqrt(per-bar heat / (resistance x AC factor)).
+
+    Accepted: power.per_bar_w and power.resistance_per_bar_ohm positive finite reals (validate.positive refuses
+    bool, NaN, None, timedelta, datetime, complex and text); the AC factor is case.yaml's.
+    """
+    pw = setup["power"]
+    per_bar = validate.positive("per_bar_w", pw["per_bar_w"])
+    r = validate.positive("resistance_per_bar_ohm", pw["resistance_per_bar_ohm"])
+    ac = validate.positive("ac_resistance_factor", mc.CFG["busbars"]["ac_resistance_factor"])
+    return math.sqrt(per_bar / (r * ac))
+
+
+def check_sensitivity(key: str, r: dict) -> None:
+    """Refuse a sensitivity record unless its setup has the inputs its label names and case.yaml's otherwise.
+
+    Compared: bar current (recorded_current) and bar emissivity (validate.in_range 0 to 1), relative
+    tolerance 1e-6. An unknown key, a missing or malformed input raises SetupMismatch.
+    """
+    if key not in SENSITIVITY_INPUTS:
+        raise SetupMismatch(f"sensitivity case {key!r} names no inputs to check")
+    want = {"current_a": validate.positive("current_a", mc.CFG["busbars"]["current_a"]),
+            "emissivity_bars": validate.in_range("emissivity_bars", mc.CFG["radiation"]["emissivity_bars"], 0, 1),
+            **SENSITIVITY_INPUTS[key]}
+    setup = r.get("setup") or {}
+    try:
+        got = {"current_a": recorded_current(setup),
+               "emissivity_bars": validate.in_range("emissivity_bars", setup["emissivity_bars"], 0, 1)}
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise SetupMismatch(f"sensitivity case {key!r}: inputs not recorded or invalid ({exc})") from exc
+    bad = [f"{k} {got[k]:g}, label needs {v:g}" for k, v in want.items() if not math.isclose(got[k], v, rel_tol=1e-6)]
+    if bad:
+        raise SetupMismatch(f"sensitivity case {key!r} ({SENSITIVITY[key]}): " + "; ".join(bad))
 
 
 def expected_steps(key: str) -> int:
@@ -169,13 +211,21 @@ def exterior_loss(case: Path, end: int) -> dict:
 def y_plus(case: Path, end: int) -> dict:
     """Wall y+ per patch at the final iteration ``end`` only: {patch: {min, max, mean}}.
 
-    y+ is written at write times, not every sample. A row from an earlier time (an older segment of a restarted
-    run) describes an obsolete flow and is not used; a patch without a finite row at ``end`` is absent, and the
-    report prints it as not recorded.
+    y+ is written at write times, not every sample. The rows follow the whole-case restart timeline
+    (make_case.segment_starts, merge_restarts), as history and patch_integrals do: a restart supersedes every
+    older row after its start, so a row of a superseded segment is never used, even at ``end``. A patch without
+    a finite row at ``end`` in the active segment is absent, and the report prints it as not recorded.
     """
-    rows = {}
-    for f in sorted(Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat"), key=lambda q: float(q.parent.name)):
-        for line in f.read_text(encoding="utf-8").splitlines():
+    try:
+        starts = mc.segment_starts(case)
+    except mc.RestartOutputMissing as e:
+        raise IncompleteRun(str(e)) from e
+    files = {float(f.parent.name): f for f in Path(case).glob("postProcessing/air/yPlus/*/yPlus.dat")
+             if _float(f.parent.name) is not None}
+    segments = []
+    for start in sorted(set(starts) | set(files)):
+        rows: dict = {}
+        for line in (files[start].read_text(encoding="utf-8").splitlines() if start in files else []):
             parts = line.split()
             if not parts or line.startswith("#") or len(parts) != 5:
                 continue
@@ -183,10 +233,14 @@ def y_plus(case: Path, end: int) -> dict:
                 t = validate.finite("time", float(parts[0]))
                 vals = [validate.finite(k, float(x)) for k, x in zip(("min", "max", "mean"), parts[2:])]
             except (TypeError, ValueError):
-                continue
-            if t == end:
-                rows[parts[1]] = dict(zip(("min", "max", "mean"), vals))
-    return rows
+                vals = None                        # an invalid row still supersedes: the patch is not recorded
+                t = _float(parts[0])
+                if t is None or not math.isfinite(t):
+                    continue
+            rows.setdefault(t, {})[parts[1]] = None if vals is None else dict(zip(("min", "max", "mean"), vals))
+        segments.append((start, rows))
+    final = mc.merge_restarts(segments).get(end, {})
+    return {patch: v for patch, v in final.items() if v is not None}
 
 
 def iec(power: float) -> dict:
@@ -520,8 +574,10 @@ def write_md(out: dict, path: Path) -> None:
               "| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h "
               "| Heat balance, patch-mean estimate, not a gate (%) |",
               "|---|---:|---:|---:|---:|---:|---:|"]
+    for key, r in out["sensitivity_coarse"].items():
+        check_sensitivity(key, r)
     for key, r in [("base", g["coarse"])] + list(out["sensitivity_coarse"].items()):
-        lab = SENSITIVITY.get(key, r.get("label", "base"))
+        lab = SENSITIVITY.get(key, "base")
         power = validate.positive("total_w", r["setup"]["power"]["total_w"])
         lines.append(f"| {lab} | {power:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
                      f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
@@ -785,5 +841,5 @@ if __name__ == "__main__":
             regate(sys.argv[2])
         else:
             main(*sys.argv[1:3])
-    except (MissingInput, IncompleteRun) as e:
+    except (MissingInput, IncompleteRun, SetupMismatch) as e:
         sys.exit(f"reduce.py: {e}")

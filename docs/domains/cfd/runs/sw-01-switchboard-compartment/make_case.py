@@ -437,7 +437,9 @@ def proceed(case: Path, add: int, np_: int) -> dict:
     txt = re.sub(r"\nendTime [^;]*;", f"\nendTime {end};", cd.read_text(encoding="utf-8"))
     txt = re.sub(r"\nwriteInterval [^;]*;", f"\nwriteInterval {end};", txt)
     cd.write_text(txt, encoding="utf-8")
-    n = len(list(case.glob("log.solver*")))
+    n = 1
+    while (case / f"log.solver.{n}").exists():    # an unused suffix: of.foam opens its log with "w"
+        n += 1
     t = time.time()
     of.foam(f"mpirun --bind-to none -np {np_} chtMultiRegionSimpleFoam -parallel", case, f"log.solver.{n}", check=False)
     dt = time.time() - t
@@ -454,8 +456,23 @@ def proceed(case: Path, add: int, np_: int) -> dict:
 
 
 def suggest_h(case: Path) -> dict:
-    tw = last_row(case, "T_walls")[1]
-    tr = last_row(case, "T_roof")[1]
+    """Outside coefficients from the wall and roof temperatures of one finished case at its final iteration.
+
+    Accepted: a manifest with finished true and a positive whole step count, and for T_walls and T_roof a final
+    row (restart timeline of history) at exactly that iteration with a positive finite temperature in K
+    (validate.positive). Anything else raises ValueError: no coefficient from readings of different iterations.
+    """
+    man = json.loads((Path(case) / "manifest.json").read_text(encoding="utf-8"))
+    steps = man.get("steps")
+    if man.get("finished") is not True or isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0:
+        raise ValueError(f"{Path(case).name}: not a finished run (finished {man.get('finished')!r}, steps {steps!r})")
+    temps = {}
+    for name in ("T_walls", "T_roof"):
+        row = last_row(case, name)
+        if len(row) < 2 or row[0] != steps:
+            raise ValueError(f"{Path(case).name}/{name}: last reading at {row[0]:g}, not the final iteration {steps}")
+        temps[name] = validate.positive(name, row[1])
+    tw, tr = temps["T_walls"], temps["T_roof"]
     return {"T_walls_C": tw - 273.15, "T_roof_C": tr - 273.15, "h_wall": h_vertical(tw), "h_roof": h_roof(tr)}
 
 

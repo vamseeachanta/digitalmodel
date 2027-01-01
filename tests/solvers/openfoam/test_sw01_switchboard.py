@@ -1263,3 +1263,134 @@ def test_figure_draws_the_iec_characteristic_only_from_mid_height(tmp_path, monk
     black = [ln for ln in figs[0].axes[0].get_lines() if ln.get_color() in ("k", "black", (0.0, 0.0, 0.0, 1.0))]
     assert [list(ln.get_ydata()) for ln in black] == [[0.5, 1.0]]
     assert min(y for ln in figs[0].axes[0].get_lines() for y in ln.get_ydata()) > 0
+
+
+# --------------------------------------------------------------------------- PR 9670, fifth fix round
+@pytest.mark.parametrize("new_rows", [[], ["3000 air_to_bars 2 5 nan"], ["3000 air_to_bars 2 5 x"]])
+def test_restart_never_publishes_the_superseded_yplus(tmp_path, new_rows):
+    """Point 1: restart at 2800, the older segment has a 3000 row (mean 8, max 9). The restart's final row is
+    missing or invalid, so the superseded 8.0 / 9.0 is not published: the patch is not recorded."""
+    r, runs = _restart_all_but(tmp_path, ())
+    _yplus(runs / "fine", {"0": ["3000 air_to_bars 1 9 8"], **({"2800": new_rows} if new_rows else {})})
+    fine = r.reduce_case(runs / "fine", 3000)
+    assert fine["y_plus"] == {} and fine["window"]["samples"] == 50
+
+
+def test_restart_yplus_uses_the_active_final_row(tmp_path):
+    r, runs = _restart_all_but(tmp_path, ())
+    _yplus(runs / "fine", {"0": ["3000 air_to_bars 1 9 8"], "2800": ["3000 air_to_bars 2 5 4"]})
+    assert r.reduce_case(runs / "fine", 3000)["y_plus"] == {"air_to_bars": {"min": 2.0, "max": 5.0, "mean": 4.0}}
+
+
+def _sensitivity_setup(tmp_path, **override):
+    """A setup as make_case.write records it, with case.yaml's current and emissivity unless overridden."""
+    mc = load("make_case")
+    for k, v in override.items():
+        (mc.CFG["busbars"] if k == "current_a" else mc.CFG["radiation"])[k] = v
+    return mc.write(tmp_path / "case", "coarse", 2.61, 3.81, 1500, 4)
+
+
+def test_sensitivity_setup_at_the_default_inputs_is_refused(tmp_path):
+    """Point 2: folders i1600 and eps_bars_0p1 generated at the defaults (1250 A, emissivity 0.5, 145.046647 W)
+    must not be published as '1600 A' and 'bar emissivity 0.1'. At 1600 A the recorded resistance needs
+    3 x 1600^2 x 3.094328475e-05 = 237.644427 W."""
+    r, out = load("reduce"), _windowed()
+    default = _sensitivity_setup(tmp_path / "d")
+    assert default["power"]["total_w"] == pytest.approx(145.046647, abs=1e-6)
+    assert r.recorded_current(default) == pytest.approx(1250.0, rel=1e-12)
+    for key in ("i1600", "eps_bars_0p1"):
+        bad = json.loads(json.dumps(out))
+        bad["sensitivity_coarse"][key]["setup"] = default
+        with pytest.raises(r.SetupMismatch, match=key):
+            r.write_md(bad, tmp_path / "results.md")
+        (tmp_path / "results.json").write_text(json.dumps(bad), encoding="utf-8")
+        with pytest.raises(r.SetupMismatch):
+            r.regate(str(tmp_path))
+        assert json.loads((tmp_path / "results.json").read_text()) == bad      # nothing published
+    right = _sensitivity_setup(tmp_path / "i", current_a=1600)
+    assert right["power"]["total_w"] == pytest.approx(237.644427, abs=1e-6)
+    out["sensitivity_coarse"]["i1600"]["setup"] = right
+    r.write_md(out, tmp_path / "results.md")
+    assert "| 1600 A | 237.64 |" in (tmp_path / "results.md").read_text()
+
+
+@pytest.mark.parametrize("bad", [True, np.nan, None, "0.1", np.timedelta64(1, "D"), 1 + 0j, np.int32(2)])
+def test_sensitivity_check_refuses_invalid_recorded_inputs(bad):
+    r, out = load("reduce"), _windowed()
+    out["sensitivity_coarse"]["eps_bars_0p1"]["setup"]["emissivity_bars"] = bad
+    with pytest.raises(r.SetupMismatch):
+        r.check_sensitivity("eps_bars_0p1", out["sensitivity_coarse"]["eps_bars_0p1"])
+    out["sensitivity_coarse"]["i1600"]["setup"]["power"]["per_bar_w"] = bad
+    with pytest.raises(r.SetupMismatch):
+        r.check_sensitivity("i1600", out["sensitivity_coarse"]["i1600"])
+    del out["sensitivity_coarse"]["i1600"]["setup"]["power"]
+    with pytest.raises(r.SetupMismatch):
+        r.check_sensitivity("i1600", out["sensitivity_coarse"]["i1600"])
+    with pytest.raises(r.SetupMismatch, match="names no inputs"):
+        r.check_sensitivity("other", out["sensitivity_coarse"]["eps_bars_0p9"])
+
+
+def test_published_sensitivity_setups_match_their_labels():
+    r, out = load("reduce"), _stored()
+    for key, rec in out["sensitivity_coarse"].items():
+        r.check_sensitivity(key, rec)
+    assert r.recorded_current(out["sensitivity_coarse"]["i1600"]["setup"]) == pytest.approx(1600.0, rel=1e-12)
+
+
+def _suggest_case(tmp_path, wall_final):
+    """Finished 3000-step fine run restarted at 2800; the older wall reads 313.685091 K at 2800, the restarted roof
+    320.15 K at 3000, and the restarted wall reads ``wall_final`` at 3000 (None: no row)."""
+    r, runs = _restart_all_but(tmp_path, ())
+    pp = runs / "fine/postProcessing/air"
+    _dat(pp / "T_walls/0/surfaceFieldValue.dat", [f"{t} {T_WALL_MEAN}" for t in range(10, 3001, 10)])
+    _dat(pp / "T_roof/2800/surfaceFieldValue.dat", [f"{t} 320.15" for t in range(2810, 3001, 10)])
+    rows = [f"{t} 317.15" for t in range(2810, 3000, 10)] + ([] if wall_final is None else [f"3000 {wall_final}"])
+    _dat(pp / "T_walls/2800/surfaceFieldValue.dat", rows)
+    return load("make_case"), runs / "fine"
+
+
+@pytest.mark.parametrize("wall_final", [None, "nan", "-1", "inf"])
+def test_suggest_h_refuses_readings_of_different_or_invalid_iterations(tmp_path, wall_final):
+    """Point 3: the wall's last valid row is 2990 while the roof's is 3000 (or the final wall reading is NaN): the
+    stale h_wall = 2.606027 (13.4 % below 3.008637) and NaN coefficients are not recommended."""
+    mc, fine = _suggest_case(tmp_path, wall_final)
+    with pytest.raises(ValueError):
+        mc.suggest_h(fine)
+
+
+def test_suggest_h_at_the_final_iteration(tmp_path):
+    mc, fine = _suggest_case(tmp_path, "317.15")
+    got = mc.suggest_h(fine)
+    assert got["h_wall"] == pytest.approx(3.008637, abs=1e-6) and got["h_roof"] == pytest.approx(4.141903, abs=1e-6)
+    assert mc.h_vertical(T_WALL_MEAN) == pytest.approx(2.606027, abs=1e-6)          # the stale value refused above
+    m = json.loads((fine / "manifest.json").read_text())
+    for bad in ({"finished": False}, {"steps": 2990}, {"steps": True}):
+        (fine / "manifest.json").write_text(json.dumps({**m, **bad}))
+        with pytest.raises(ValueError):
+            mc.suggest_h(fine)
+
+
+def test_proceed_never_overwrites_an_existing_solver_log(tmp_path, monkeypatch):
+    """Point 4: log.solver and log.solver.2 exist, log.solver.1 was archived: two matches must not reuse .2."""
+    mc = load("make_case")
+    case = tmp_path / "case"
+    (case / "system").mkdir(parents=True)
+    (case / "processor0/2800").mkdir(parents=True)
+    (case / "system/controlDict").write_text("x\nendTime 2800;\nwriteInterval 2800;\n")
+    (case / "manifest.json").write_text(json.dumps({"steps": 2800, "finished": True, "cells_total": 10,
+                                                    "wall_s": {"solver": 1.0}}))
+    for n in ("log.solver", "log.solver.2"):
+        (case / n).write_text(f"keep {n}\n")
+    used = []
+
+    def fake_foam(cmd, c, log, check=True):
+        used.append(log)
+        assert not (Path(c) / log).exists()
+        (Path(c) / log).write_text("Time = 2801\nFinalising parallel run\n")
+        return 0.0
+
+    monkeypatch.setattr(mc.of, "foam", fake_foam)
+    mc.proceed(case, 1, 4)
+    mc.proceed(case, 1, 4)
+    assert used == ["log.solver.1", "log.solver.3"]
+    assert [(case / n).read_text() for n in ("log.solver", "log.solver.2")] == ["keep log.solver\n", "keep log.solver.2\n"]
