@@ -298,7 +298,8 @@ def _imbalance(bal: dict, terms: dict[str, dict[float, float]]) -> tuple[
         pct.append(100 * abs(net) / incoming if incoming > 0 else math.nan)
         if all(math.isfinite(v) for v in signed):
             exact = [Fraction(_exact(v)) for v in signed]
-            exact_all.append((sum(v for v in exact if v > 0), -sum(v for v in exact if v < 0)))
+            exact_all.append((sum((v for v in exact if v > 0), Fraction(0)),
+                              -sum((v for v in exact if v < 0), Fraction(0))))
         else:
             exact_all.append((Fraction(0), Fraction(0)))  # pct is NaN: not judged
     return pct, incoming_all, net_all, exact_all

@@ -344,3 +344,14 @@ def test_balance_just_outside_the_tolerance_fails(tmp_path):
     mass = _check(report, "mass")
     assert mass.status == "fail"
     assert mass.detail["criterion"]["status"] == "FAIL"
+
+
+def test_balance_with_no_outgoing_term_fails_without_raising(tmp_path):
+    """Outlet 0 in every sample: outgoing is an exact zero, the imbalance is 100 %."""
+    case = _copy(tmp_path, "good")
+    _flat_mass(case, "1.010000e+02", "0.000000e+00")
+    report = monitor_run(case, _mass_spec(1))
+    mass = _check(report, "mass")
+    assert mass.status == "fail"
+    metric = mass.detail["criterion"]["metric"]
+    assert (metric["numerator"], metric["denominator"]) == ("1", "1")
