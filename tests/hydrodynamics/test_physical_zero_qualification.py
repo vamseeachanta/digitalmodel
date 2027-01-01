@@ -199,13 +199,14 @@ def test_incomplete_or_inconsistent_arrays_cannot_qualify(mutation, reason):
     assert reason in result.reasons
 
 
-def test_stale_model_bytes_and_missing_extractor_are_visible():
+@pytest.mark.parametrize("revision", ["", None])
+def test_stale_model_bytes_and_missing_extractor_are_visible(revision):
     """Literal replacement bytes differ, and a blank revision supplies no version."""
     module = load_module()
     coefficients = matrix_set()
     inputs = bound_inputs(module, coefficients)
     inputs["model_input"] = b"changed synthetic model input"
-    inputs["extraction"] = replace(inputs["extraction"], extractor_revision="")
+    inputs["extraction"] = replace(inputs["extraction"], extractor_revision=revision)
     result = module.assess_physical_zero(coefficients, rotational_dof=6, **inputs)
     assert "MODEL_DIGEST_MISMATCH" in result.reasons
     assert "EXTRACTOR_REVISION_MISSING" in result.reasons
