@@ -7,6 +7,7 @@ import pytest
 
 from digitalmodel.code_checks.plan_appraisal import run_appraisal
 from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+from digitalmodel.structural.aisc_360_w_shape import combined_interaction
 
 # Pr/Pc = 0.5 >= 0.2, so Eq. H1-1a: 0.5 + 8/9 x (150/500 + 40/200) = 0.5 + 8/9 x 0.5.
 CASE = {"name": "lrfd", "Pr": 300.0, "Pc": 600.0, "Mrx": 150.0, "Mcx": 500.0,
@@ -139,3 +140,52 @@ def test_markdown_report_renders_references_and_verdict():
     assert "- Code: AISC-360" in text
     assert "AISC 360-22 Sec. H1.1, Eq. H1-1a" in text
     assert "Code pass: not assessed" in text
+
+
+@pytest.mark.parametrize("name", ["lrfd", "case_2"])
+def test_duplicate_names_including_generated_names_are_refused(name):
+    second = CASE if name == "lrfd" else {k: v for k, v in CASE.items() if k != "name"}
+    with pytest.raises(ValueError, match="duplicate load case name"):
+        run_appraisal(packet({**CASE, "name": name}, second))
+
+
+@pytest.mark.parametrize("change", [
+    {"Pr": 1e308, "Pc": 1e-308},
+    {"Mrx": 1e308, "Mcx": 1e-308},
+    {"Pr": 1e308, "Pc": 1, "Mrx": 1e308, "Mcx": 1},
+])
+def test_overflow_cannot_agree_with_a_submission(change):
+    with pytest.raises(ValueError, match="finite"):
+        run_appraisal(packet(**change, submitted={"combined": 1.0}))
+
+
+@pytest.mark.parametrize("bad", BAD + [
+    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), datetime.datetime(2026, 1, 1),
+    np.ma.array(1, mask=True), "invalid",
+], ids=repr)
+def test_invalid_numbers_are_rejected_even_when_weak_axis_demand_is_zero(bad):
+    numbers = {k: np.int32(v) for k, v in CASE.items() if k != "name"}
+    numbers["Mry"] = 0
+
+    for key in ("Pr", "Pc", "Mrx", "Mcx", "Mry", "Mcy"):
+        with pytest.raises((TypeError, ValueError), match=key):
+            combined_interaction(**{**numbers, key: bad})
+        with pytest.raises((TypeError, ValueError), match=key):
+            run_appraisal(packet(**{key: bad}))
+    with pytest.raises((TypeError, ValueError), match="tolerance"):
+        run_appraisal({**packet(), "tolerance": bad})
+    with pytest.raises((TypeError, ValueError), match="submitted"):
+        run_appraisal(packet(submitted={"combined": bad}))
+
+
+def test_missing_strength_in_all_cases_is_refused():
+    cases = [{k: v for k, v in CASE.items() if k != "Pc"} for _ in range(2)]
+    cases[1]["name"] = "second"
+    with pytest.raises(ValueError, match="missing required field 'Pc'"):
+        run_appraisal(packet(*cases))
+
+
+@pytest.mark.parametrize("change", [{"name": " "}, {"axial": np.array("compression")}])
+def test_case_requires_nonblank_name_and_text_axial_mode(change):
+    with pytest.raises(ValueError):
+        run_appraisal(packet(**change))

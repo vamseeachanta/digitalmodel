@@ -1,1 +1,1 @@
-- Add AISC 360 Chapter H1 combined axial and flexure checks (Eq. H1-1a and H1-1b) to the plan-appraisal runner, recomputed from submitted available strengths and compared with submitted ratios.
+- Add `AISC-360` plan appraisal from submitted strengths. Both this route and the `AISC-360-22` W-shape check use H1-1a when the axial ratio reaches 0.2 within the shared rounding tolerance.
