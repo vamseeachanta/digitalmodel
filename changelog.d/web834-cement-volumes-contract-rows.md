@@ -1,0 +1,1 @@
+- Contract rows for the Deckhand tool `cement_volumes`: `PrimaryCementing.plan` (139.731 bbl of slurry) and `PrimaryCementing.top_of_cement_ft` (8000.466 ft from 139.7 bbl) are pinned at the tool example, with a hand check (aceengineer-website#834).

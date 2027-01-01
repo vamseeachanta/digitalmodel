@@ -47,6 +47,21 @@ LIMITS = (
 )
 
 
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate mapping key")
+        result[key] = value
+    return result
+
+
+class _CampaignLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        return _unique_pairs(self.construct_pairs(node, deep=deep))
+
+
 def _text(value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("a nonempty source or identifier is required")
@@ -119,7 +134,7 @@ def _load_generic(
             node = {**included, **{k: v for k, v in node.items() if k != "IncludeFile"}}
         return {key: expand(value) for key, value in node.items()}
 
-    return expand(yaml.safe_load(raw))
+    return expand(yaml.load(raw, Loader=_CampaignLoader))
 
 
 def _topology(model: dict, coupling: dict) -> dict[str, str]:
@@ -349,7 +364,9 @@ def assess_results(prepared: dict, responses: list[dict], criteria: dict) -> dic
         ):
             raise ValueError("case or model digest mismatch")
         _text(row["source"])
-        if row["period_s"] != prepared["period_s"]:
+        period = row["period_s"]
+        if (not isinstance(period, list) or len(period) != 2
+                or [_number(v) for v in period] != prepared["period_s"]):
             raise ValueError("result period must cover the complete analysis stage")
         if row["evidence_kind"] == "solver_export":
             versions.add(_text(row["solver_version"]))
@@ -444,7 +461,11 @@ def build_report(prepared: dict, assessment: dict) -> ReportSpec:
         return Section(key=key, title=title, blocks=list(blocks))
 
     def display(value: float | None, precision: str = ".1f") -> str:
-        return "NOT_EVALUATED" if value is None else format(value, precision)
+        if value is None:
+            return "NOT_EVALUATED"
+        text = format(value, precision)
+        # Preserve the numbers needed to reproduce the decision from the table.
+        return text if float(text) == value else str(value)
 
     cfg = prepared["input"]
     return ReportSpec(
@@ -680,12 +701,15 @@ def main(argv: list[str] | None = None) -> int:
         help="Explicit sourced scalar limits, replacing input criteria",
     )
     args = parser.parse_args(argv)
-    config = yaml.safe_load(args.input.read_text(encoding="utf-8"))
+    config = yaml.load(args.input.read_text(encoding="utf-8"), Loader=_CampaignLoader)
     if args.criteria:
-        config["criteria"] = yaml.safe_load(args.criteria.read_text(encoding="utf-8"))
+        config["criteria"] = yaml.load(
+            args.criteria.read_text(encoding="utf-8"), Loader=_CampaignLoader
+        )
     prepared = prepare_campaign(config, args.repo_root, args.output / "models")
     responses = (
-        json.loads(args.responses.read_text(encoding="utf-8")) if args.responses else []
+        json.loads(args.responses.read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+        if args.responses else []
     )
     assessment = assess_results(prepared, responses, config.get("criteria", {}))
     from digitalmodel.reporting import render_html
