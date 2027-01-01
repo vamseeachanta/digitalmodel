@@ -33,9 +33,10 @@ History. Two module faults that this table found were fixed on main:
 Both `cell` and `build_table` accept finite real scalars as defined by
 `digitalmodel.common.validate`, including Decimal, Fraction, NumPy numbers and zero-dimensional
 numeric arrays. They reject booleans, text, dates, durations, complex values and arrays with
-one or more dimensions as nodes. Each node requires D/t > 2, SMYS > 0, 0 <= f0 < 2 and
-0 < alpha_fab <= 1. The geometric upper bound follows from Dmin = D (1 - f0/2) > 0.
-It does not extend the table's range of 0 to 0.05. The cell raises ValueError if arithmetic
+one or more dimensions as nodes. Each node requires D/t > 2, SMYS > 0, 0 <= f0 < 2 - 4/(D/t) and
+0 < alpha_fab <= 1. The minor bore must stay open, so Dmin = D (1 - f0/2) > 2t.
+Supply axis values as numeric sequences. Mappings and byte strings are rejected.
+The published ovality range remains 0 to 0.05. The cell raises ValueError if arithmetic
 fails or either #6009 solver differs by more than 1% from the floored pressure. This is a
 numerical check. The table retains its tighter invariant tolerances.
 
@@ -57,7 +58,7 @@ The pipeline modules are unchanged by this PR.
   `spread`, `check`, `save`) is used unchanged.
 * `scripts/lookup/build_ovality_collapse_table.py`: builds the table and writes `summary.json` to
   this folder. The table (CSV 98.8 MB, Parquet 23.5 MB, meta JSON) and the full violation list go
-  to `reports/lookup/ovality_collapse/`, which git ignores. The refined grid took 48 s to build before export.
+  to `reports/lookup/ovality_collapse/`, which git ignores. The refined grid took 83 s to build before export.
 * `scripts/lookup/capture_ovality_collapse_deckhand.py` and
   `tests/lookup/data/ovality_collapse_deckhand_cells.json`: 100 Deckhand answers, captured from
   `mcp-server/local.js` at the website commit that the public service reported. One case was also
@@ -103,8 +104,8 @@ r.values, r.trusted, r.flag_boundary
 spread(t, p, "p_c_mpa", hold=("smys_mpa", "alpha_fab"))
 ```
 
-* `lookup` interpolates multilinearly. Over 2,000 random points the committed build took 74
-  microseconds per lookup and 211 for a direct cell. Timings depend on the machine and its load.
+* `lookup` interpolates multilinearly. Over 2,000 random points the committed build took 106
+  microseconds per lookup and 347 for a direct cell. Timings depend on the machine and its load.
   The relative errors for p_c were 0.26 % at the median, 2.65 % at the 99th percentile
   and 3.05 % at the maximum. The knock-down `knockdown`
   interpolates better (median 0.015 %, 99th percentile 0.84 %, maximum 2.2 %). Where 3 % matters, call the cell directly.

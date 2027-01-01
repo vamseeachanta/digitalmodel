@@ -255,3 +255,14 @@ class TestPandasFallback:
         frequency_count = mock_diffraction_results.raos.surge.frequencies.count
         heading_count = mock_diffraction_results.raos.surge.headings.count
         assert len(df) == frequency_count * heading_count * len(DOF)
+
+
+@pytest.mark.parametrize("truncate", [False, True])
+def test_matrix_record_grid(mock_diffraction_results, truncate):
+    matrices = mock_diffraction_results.added_mass.matrices
+    if truncate:
+        matrices.pop()
+    else:
+        matrices.reverse()
+    with pytest.raises(ValueError, match="frequencies"):
+        PolarsExporter(mock_diffraction_results)._build_matrix_records("added_mass")
