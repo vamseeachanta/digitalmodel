@@ -54,7 +54,7 @@ INVENTORY = {
     "log_law": ("Speed [m/s]; reference and target height [m]; roughness length z0 [m].", "Speed at target height [m/s], neutral log profile."),
     "extrapolate": ("As power_law or log_law; method 'power' or 'log'.", "Speed at target height [m/s]."),
     "Weibull": ("Shape k [-]; scale A [m/s].", "Mean [m/s], pdf [s/m], cdf [-] and a scaled copy."),
-    "fit_weibull_moments": ("At least two finite speeds [m/s] after dropping None and NaN.", "Weibull fit by moments, subject to the limits in F4."),
+    "fit_weibull_moments": ("At least two distinct finite speeds [m/s] after dropping None and NaN.", "Weibull fit by moments, subject to the limits in F4."),
     "fit_weibull_mle": ("Non-negative speeds [m/s] with at least two distinct positive values. Zero, None and NaN are dropped.", "Maximum likelihood Weibull with positive shape."),
     "sector_index": ("Direction [deg]; sector count.", "Sector number, sector 0 centred on north."),
     "sector_frequencies": ("Direction series [deg]; sector count; missing records dropped.", "Fraction of records per sector."),
@@ -254,7 +254,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F1, fixed.</b> <code>air_density</code> compared NaN with zero, which is false, so a NaN temperature or pressure returned NaN, an infinite pressure returned an infinite density and True was read as 1 &deg;C (1.2876 kg/m&sup3;). Both inputs now pass the shared finite-scalar check [S, T].</li>
 <li><b>F2, fixed.</b> <code>sector_index</code> checked a scalar direction only; a NaN in an array cast to a large negative integer and landed in sector 4 of 12 with a RuntimeWarning. Directions now pass the shared finite-values check; <code>sector_frequencies</code> and <code>joint_frequency</code> still drop missing records before the call [S, T].</li>
 <li><b>F3, running hours corrected.</b> <code>PowerCurve.cut_in</code> is the first table speed with positive power, not where power starts: for this table it is {c['cut_in_ms']:.1f} m/s while <code>power(4.0)</code> is {c['power_below_listed_cut_in_kw']:.1f} kW. The foundation check counts positive interpolated power, so two hours at 4 m/s give two running hours before availability losses. The thrust grid still starts at the first positive table point [S].</li>
-<li><b>F4, open.</b> <code>fit_weibull_moments</code> returns the bracket end k = 20 for a constant series (cv = 0) and accepts negative speeds; the bracket is not reported [S].</li>
+<li><b>F4, open.</b> <code>fit_weibull_moments</code> rejects constant records. It still accepts negative speeds and can return the bracket end k = 20 without reporting that limit [S].</li>
 <li><b>F5, fixed.</b> <code>aep_mwh_from_weibull</code> integrates each linear power segment exactly with the Weibull probability and partial mean, so the singular density at zero when k is below one and a narrow distribution at cut-in need no speed grid. At k = 0.8 and A = 8 m/s the example gives 5060.338 MWh [T]. At k = 2, against adaptive quadrature the error is {abs(data.get('aep_quadrature_relative_error', 0.0)):.1e} for this table [S, T].</li>
 <li><b>F6, partly fixed.</b> <code>Weibull</code> requires finite positive k and A. The remaining gap is that <code>extrapolate</code> raises KeyError rather than ValueError when alpha or z0 is missing [S].</li>
 <li>NOT_EVALUATED: a site shear exponent or roughness length, stability correction of the profiles, humidity in the density, turbulence and power-curve uncertainty, wake losses and availability; those belong to the site and to the later layers.</li>

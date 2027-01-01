@@ -150,8 +150,13 @@
     "revision": "AD"
   },
   {
-    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs from baseline 57a051936f. The manifest records both the baseline and the source used for this build. The worked results are unchanged.",
-    "date": "2026-12-30",
+    "change": "H18 gives 3 E D δ in N rather than N/m, groups the required-leg quotient as √[4.725864 × 10⁹ / (205 × 10⁶)] and labels the growth row with its temperature rise ΔT = 130 °C. No reported value changes.",
+    "date": "2026-12-31",
     "revision": "AE"
+  },
+  {
+    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs from baseline 57a051936f. The manifest records both the baseline and the source used for this build. The worked results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "AF"
   }
 ]
