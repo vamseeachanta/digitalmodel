@@ -3,6 +3,7 @@
 """Independent statics checks for an illustrative three-support unit."""
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +23,17 @@ def screen(**changes):
                   preload_per_leg_kn=50000.0, sliding_resistance_kn=10000.0)
     values.update(changes)
     return screen_three_leg_unit(**values)
+
+
+def test_preload_note_separates_installation_from_elevated_assessment():
+    note = Path(__file__).resolve().parents[2] / (
+        "docs/domains/geotechnical/jackup-design-basis-gap-note-2026-11-12.md"
+    )
+    row = next(line for line in note.read_text(encoding="utf-8").splitlines()
+               if line.startswith("| Preload procedure and hold time |"))
+    assert "[ISO 19905-4:2026](https://www.iso.org/standard/86742.html) for installation" in row
+    assert "[ISO 19905-1:2012](https://www.iso.org/standard/34592.html) for elevated assessment" in row
+    assert "1.0 h" in row and "illustrative" in row
 
 
 def test_centred_load_has_equal_reactions():

@@ -1,0 +1,1 @@
+- `write_box_barge_decks.py` deletes an older `<case>_<mesh>.bdf` when offset members prevent writing it, so a reused output directory cannot pair a concentric MYSTRAN deck with an offset CalculiX deck (#9477).
