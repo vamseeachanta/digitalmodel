@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "abe3741827e644fef95fbece91ec23764aeb58750be52611346ab27510a558b7",
-    "changes.json": "57b82759285fbed40b97f578f4b58eee7ac554883279df589fe405e328f5438d",
-    "index.html": "36f9f4659ce46fd874aea1730cfba2df13af58bef24708d509ce171f7597392c",
+    "changes.json": "fbdc7ba5043ecfe36c56015c310049dbed70a0bcc38ed3f7574582e3001cd6cc",
+    "index.html": "215446ae9e0782a95944a796e09f68a116779cc6574933124b08aa4a7eca75fa",
     "results.json": "0b1cd0888972e27f18aebd010843cba379a641fe758abf6cc0bce725f26d2714"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_foam_system_module_report.py",
-  "generator_sha256": "c8d3c32bdb03acaf81f624123a87532d4afa7f59fca07cee04ef137dfeb4aae1",
+  "generator_sha256": "474d36b56920349831fe4ed3cb33e8fb1e0afa58e7ab82bbe9d5b1217c0427a6",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "490a90528f5e1ad65b1ad747a1e99f600d37ebcd",
@@ -23,6 +23,6 @@
     "src/digitalmodel/foam_system/sizing.py": "82bdd8e0001bbdc81388109b1d101f9b566cfac92c9f55061727d2d09ee8a8f9",
     "src/digitalmodel/foam_system/workflow.py": "64193fed7f9507392f191dea54a40fa9996539e14cb54514af9e04e5c526c5a9",
     "tests/fire_safety/test_foam_system_sizing.py": "8f55bc93ae08ceac41d52d372c45c698b62ddfa396efcab939c7b716b14c0e1a",
-    "tests/reporting/test_foam_system_module_report.py": "af411e78f16cbd2a148f6427361fe3404ac72f4182541954f80bfa821f3353d7"
+    "tests/reporting/test_foam_system_module_report.py": "7dc69a854a62dd9d3ecdbab54642ba8928847d55f9346bc89fb277e051162866"
   }
 }

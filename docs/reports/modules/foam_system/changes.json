@@ -58,5 +58,10 @@
     "change": "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. The reviewed revision covers K. The manifest binds the updated workflow, usage guide and sizing tests by digest.",
     "date": "2026-12-30",
     "revision": "L"
+  },
+  {
+    "change": "Corrects the J1 → HOSE loss in both parts of H4 using the same run as Table 7.1. F1 explains how a NaN discharge time affected volume. The calculated results are unchanged.",
+    "date": "2027-01-01",
+    "revision": "M"
   }
 ]

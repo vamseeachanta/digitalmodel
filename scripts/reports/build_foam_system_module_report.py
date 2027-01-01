@@ -117,7 +117,10 @@ SPEC = kit.ReportSpec(
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. "
               "The reviewed revision covers K. The manifest binds the updated workflow, "
-              "usage guide and sizing tests by digest."}],
+              "usage guide and sizing tests by digest."},
+             {"revision": "M", "date": "2027-01-01", "change":
+              "Corrects the J1 → HOSE loss in both parts of H4 using the same run as Table 7.1. "
+              "F1 explains how a NaN discharge time affected volume. The calculated results are unchanged."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -365,13 +368,26 @@ def criteria_library(work):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the result mapping from calculate for the synthetic deck.
+
+    Displayed measurements must be finite real scalars, including NumPy
+    integers and floats. Run losses, the defaulted concentrate volume and
+    library counts must be non-negative. Margins may be negative. Missing
+    values, booleans, masks, times, complex values and text are invalid in
+    numeric fields.
+    """
+    from digitalmodel.common.validate import finite, non_negative
+
     d, c, n = data["demand"], data["concentrate"], data["network"]
     t = n["terminals"]
+    trunk, helideck, hose = (
+        non_negative(f"{node}.headloss_m", n["runs"][node].get("headloss_m"))
+        for node in ("J1", "HELIDECK", "HOSE")
+    )
     pr = data["pump_redundancy"]
     lib = data["criteria_library"]
     base, high = data["workflow"]["two_hoses"], data["workflow"]["four_hoses"]
-    numbers = kit.number_rows([
+    values = [
         ("Governing area flow (drill floor)", d["governing_area_flow_lpm"], "L/min", "[Z, H1]"),
         ("Design solution flow", d["design_solution_flow_lpm"], "L/min", "[Z, H1]"),
         ("Design flow, sum policy", d["sum_policy_design_flow_lpm"], "L/min", "[Z, H1]"),
@@ -380,9 +396,9 @@ def sections(data):
         ("Total concentrate with 100 % reserve", c["total_l"], "L", "[Z, H2]"),
         ("Injection rate", c["injection_lpm"], "L/min", "[Z, H2]"),
         ("Proportioner utilisation", data["proportioner"]["utilization_percent"], "%", "[Z, H3]"),
-        ("Head loss PUMP → J1", n["runs"]["J1"]["headloss_m"], "m", "[Z, H4]"),
-        ("Head loss J1 → HELIDECK", n["runs"]["HELIDECK"]["headloss_m"], "m", "[Z, H4]"),
-        ("Head loss J1 → HOSE", n["runs"]["HOSE"]["headloss_m"], "m", "[Z, H4]"),
+        ("Head loss PUMP → J1", trunk, "m", "[Z, H4]"),
+        ("Head loss J1 → HELIDECK", helideck, "m", "[Z, H4]"),
+        ("Head loss J1 → HOSE", hose, "m", "[Z, H4]"),
         ("Required pump head (HELIDECK)", t["HELIDECK"]["required_pump_head_m"], "m", "[Z, H4]"),
         ("Required pump head (HOSE)", t["HOSE"]["required_pump_head_m"], "m", "[Z, H4]"),
         ("Pump head margin", n["head_margin_m"], "m", "[Z, H4]"),
@@ -395,7 +411,7 @@ def sections(data):
         ("Independent qualifying systems", len(pr["independent_set"]), "count", "[P, H6]"),
         ("Solution flow, 300 m² at the library row deck", lib["area_flow_lpm"], "L/min", "[L, H7]"),
         ("Solution volume, library row deck", lib["solution_volume_l"], "L", "[L, H7]"),
-    ])
+    ]
     for count, case, source in [(2, base, "[W, V, H8]"), (4, high, "[W, H9]")]:
         hyd = case["hydraulics"]
         for label, value, unit in [
@@ -407,7 +423,14 @@ def sections(data):
             ("required head", hyd["required_pump_head_m"], "m"),
             ("pump head margin", hyd["pump_head_margin_m"], "m"),
         ]:
-            numbers.extend(kit.number_rows([(f"Router, {count} hoses, {label}", value, unit, source)]))
+            values.append((f"Router, {count} hoses, {label}", value, unit, source))
+    numbers = kit.number_rows(
+        (label, value if unit == "count" else finite(label, value), unit, source)
+        for label, value, unit, source in values
+    )
+    non_negative("total_hose_list_defaulted_F4_l", c["total_hose_list_defaulted_F4_l"])
+    for key in ("shipped_verify_flagged", "shipped_entries"):
+        non_negative(key, lib[key])
     inventory = kit.inventory(PACKAGE, [
         ("sizing", "m², L/min/m², min, L/min, mm, m, bar → L/min, L, %, m of head"),
         ("criteria_library", "library key → cited FoamCriterion from the shipped YAML"),
@@ -449,7 +472,14 @@ def sections(data):
         "<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p>"
         "<p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p>"
         "<p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p>"
-        "<p>[H4] The run flows are the downstream terminal sums: 3400, 1950 and 1450 L/min. The Hazen-Williams losses are 1.874, 1.358 and 6.783 m. 7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. HELIDECK: 1.874 + 1.358 + 25 + 71.380 = 99.612 m, which governs. HOSE: 1.874 + 6.783 + 10 + 50.986 = 69.642 m. Margins: 120 − 99.612 = 20.388 m of head and 3600 − 3400 = 200 L/min of flow.</p>"
+        "<p>[H4] The downstream terminal flows give 3400, 1950 and 1450 L/min in the three runs. "
+        f"The Hazen-Williams losses are {trunk:.3f}, {helideck:.3f} and {hose:.3f} m. "
+        "7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. "
+        f"HELIDECK: {trunk:.3f} + {helideck:.3f} + 25 + 71.380 = "
+        f"{t['HELIDECK']['required_pump_head_m']:.3f} m, which governs. "
+        f"HOSE: {trunk:.3f} + {hose:.3f} + 10 + 50.986 = {t['HOSE']['required_pump_head_m']:.3f} m. "
+        f"The margins are 120 − {t['HELIDECK']['required_pump_head_m']:.3f} = {n['head_margin_m']:.3f} m "
+        "of head and 3600 − 3400 = 200 L/min of flow.</p>"
         "<p>[H5] v = (3400/60 000) / (π 0.2²/4) = 1.804 m/s and Re = 1.804 × 0.2 / 10⁻⁶ = 3.61 × 10⁵. The Swamee-Jain f with ε/d = 2.25 × 10⁻⁴ gives h = f (100/0.2) v²/(2g). The report test recomputes f from the closed form.</p>"
         "<p>[H6] Required flow: 1.0 × 3400 = 3400 L/min at 100 m. Flow margins: FP-A 3600 − 3400 = 200, FP-B 3400 − 3400 = 0 (at the limit, counted), FP-C 4000 − 3400 = 600 and FP-D 3000 − 3400 = −400 L/min, so FP-D does not qualify although its head of 140 m does. FP-A and FP-C name the same generator (gen-1, Gen-1), so they are not independent. No three of FP-A, FP-B and FP-C are pairwise independent; FP-A with FP-B is, so the set holds 2 systems. N = 2 is met; N = 3 is short by 1.</p>"
         "<p>[H7] The row deck gives 6.5 L/min/m² for 10 min. Flow: 300 × 6.5 = 1950 L/min, with no hose streams. Volume: 1950 × 10 = 19 500 L.</p>"
@@ -469,7 +499,14 @@ def sections(data):
         "The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H9. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p>"
+        "<p>F1 (fixed). The original sign checks allowed NaN and infinite values. A NaN rate, "
+        "area or hose flow could make demand NaN. With a NaN discharge time, demand stayed at 1950 L/min "
+        "for a single 300 m² area at 6.5 L/min/m² with no hoses. Volume equals flow times discharge "
+        "time, so solution volume and total concentrate were NaN at 3 %. "
+        "<code>FoamCriterion</code> now rejects non-finite discharge times at construction. "
+        "<code>ProtectedArea</code> and <code>HoseStream</code> also reject non-finite inputs. "
+        "A negative hose duration once gave negative hose concentrate. The constructor now rejects "
+        "negative durations and boolean or fractional counts.</p>"
         "<p>F2 (fixed). <code>concentrate_quantity</code> accepted a NaN or infinite <code>reserve_percent</code>, so the total concentrate came out as NaN or infinite. It now refuses both.</p>"
         "<p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p>"
         f"<p>F4 (corrected, revision C). <code>concentrate_quantity</code> took the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list was left out, the total was 2340.000 L instead of 3300.000 L, with no warning. It now takes <code>demand.hose_streams</code> when none are passed ({c['total_hose_list_defaulted_F4_l']:.3f} L here) and refuses a list that differs from them. Tests [T] fail on the revision before the fix.</p>"
@@ -508,7 +545,9 @@ def sections(data):
         f"<li>[T12] {kit.source_link('tests/fire_safety/test_foam_system_sizing.py')}, "
         "router input, incomplete duty and failure checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H9]: hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H9]: hand calculations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Extend the H4 rebuild check to compare the other "
+        "worked examples with their results in Table 7.1.</p>",
     ]
 
 

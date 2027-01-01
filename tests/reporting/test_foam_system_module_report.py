@@ -10,8 +10,10 @@ import copy
 import importlib.util
 import json
 import math
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -159,6 +161,77 @@ def test_h6_extra_space_does_not_create_a_third_generator(tmp_path):
 
 def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_h4_hose_loss_and_head_match_table_on_rebuild(tmp_path):
+    builder().build(tmp_path / "scratch", tmp_path / "out")
+    page = (tmp_path / "out/index.html").read_text(encoding="utf-8")
+    h4 = page.split("<p>[H4]", 1)[1].split("</p>", 1)[0]
+    trunk = hazen_williams(3400, 100, 200)
+    branch = hazen_williams(1450, 60, 100)
+    pressure = 500 / G
+    head = trunk + branch + 10 + pressure
+    assert f"<td>Head loss J1 → HOSE</td><td>{branch:.3f}</td><td>m</td>" in page
+    assert f"<td>Required pump head (HOSE)</td><td>{head:.3f}</td><td>m</td>" in page
+    assert f"and {branch:.3f} m" in h4
+    assert f"HOSE: {trunk:.3f} + {branch:.3f} + 10 + {pressure:.3f} = {head:.3f} m" in h4
+
+
+def test_h4_both_occurrences_follow_the_run_result():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for loss in (np.int32(0), np.uint64(7), 6.78251):
+        data["network"]["runs"]["HOSE"]["headloss_m"] = loss
+        sections = module.sections(data)
+        h4 = sections[4].split("<p>[H4]", 1)[1].split("</p>", 1)[0]
+        assert f"and {loss:.3f} m" in h4
+        assert f" + {loss:.3f} + 10" in h4
+        assert f"<td>Head loss J1 → HOSE</td><td>{loss:.3f}</td>" in sections[6]
+
+
+def test_h4_refuses_invalid_or_missing_run_losses():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    runs = data["network"]["runs"]
+    for run in runs.values():
+        original = run["headloss_m"]
+        for bad in (math.nan, math.inf, -math.inf, -1, None, True, np.bool_(False),
+                    np.ma.masked, np.ma.array(1, mask=True), timedelta(days=1),
+                    datetime(2026, 1, 1), np.timedelta64(1, "D"), np.datetime64("2026-01-01"),
+                    1 + 0j, "6.782", "bad"):
+            run["headloss_m"] = bad
+            with pytest.raises((TypeError, ValueError), match="headloss_m"):
+                module.sections(data)
+        run["headloss_m"] = original
+    for run in runs.values():
+        del run["headloss_m"]
+    with pytest.raises((TypeError, ValueError), match="headloss_m"):
+        module.sections(data)
+
+
+def test_report_refuses_invalid_head_and_signed_margin():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for row, key in [(data["network"]["terminals"]["HOSE"], "required_pump_head_m"),
+                     (data["workflow"]["four_hoses"]["hydraulics"], "pump_flow_margin_lpm")]:
+        original = row[key]
+        for bad in (math.nan, True, np.timedelta64(1, "s"), np.ma.masked, "bad"):
+            row[key] = bad
+            with pytest.raises((TypeError, ValueError)):
+                module.sections(data)
+        row[key] = original
+
+
+def test_f1_distinguishes_discharge_time_from_flow():
+    from digitalmodel.foam_system.sizing import Citation, FoamCriterion
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    f1 = page.split("<p>F1 (fixed).", 1)[1].split("</p>", 1)[0]
+    assert f"With a NaN discharge time, demand stayed at {300 * 6.5:.0f} L/min" in f1
+    assert "solution volume and total concentrate were NaN" in f1
+    assert "<code>FoamCriterion</code> now rejects non-finite discharge times" in f1
+    with pytest.raises(ValueError, match="discharge_time_min"):
+        FoamCriterion("deck", 6.5, math.nan, Citation("SYNTHETIC", "example", "none"))
 
 
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
