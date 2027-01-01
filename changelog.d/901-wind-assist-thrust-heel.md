@@ -1,0 +1,1 @@
+- `wind_propulsion.thrust_heel.thrust_and_heel_screen`: thrust, side force and heeling moment of a rotor or wing sail at every row of the caller's lift/drag table, the setting with the most thrust and the one with the worst heel, and the small-angle heel from displacement and GM (engine slice of aceengineer-website#901).

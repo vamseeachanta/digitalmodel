@@ -519,3 +519,72 @@ class TestValidateDiffractionResults:
         assert any(
             "surge" in i.lower() for i in report["consistency"]
         )
+
+
+@pytest.mark.parametrize("field", ["added_mass", "damping", "raos"])
+def test_frequency_units_survive_loading(mock_diffraction_results, field):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    part = data[field] if field != "raos" else data["raos"]["raos"]["heave"]
+    part["frequencies"]["unit"] = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("bad", [True, "1.0"])
+def test_reject_non_numeric_response(mock_diffraction_results, bad):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    data["raos"]["raos"]["heave"]["magnitude"][0][0] = bad
+    with pytest.raises(ValueError, match="numeric"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("field", [None, "raos", "added_mass", "damping"])
+@pytest.mark.parametrize("depth", [-2, 0, True])
+def test_invalid_depth_in_loader(mock_diffraction_results, field, depth):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    (data[field] if field else data)["water_depth"] = depth
+    with pytest.raises(ValueError, match="water depth"):
+        DiffractionResults.from_dict(data)
+
+
+def test_missing_column_refused_on_reload(mock_diffraction_results):
+    data = mock_diffraction_results.to_dict()
+    values = np.asarray(data["raos"]["raos"]["heave"]["magnitude"])
+    values[:, 0] = np.nan
+    data["raos"]["raos"]["heave"]["magnitude"] = values.tolist()
+    with pytest.raises(ValueError, match="numeric"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "s"), np.complex128(1), np.ma.masked])
+@pytest.mark.parametrize("field", ["water_depth", "frequency", "matrix"])
+def test_invalid_sample_types(mock_diffraction_results, bad, field):
+    data = mock_diffraction_results.to_dict()
+    record = data["added_mass"]["matrices"][0]
+    if field == "water_depth":
+        data[field] = bad
+    elif field == "frequency":
+        record[field] = bad
+    else:
+        record[field][0][0] = bad
+    with pytest.raises(ValueError):
+        DiffractionResults.from_dict(data)
+
+
+def test_infinity_marker_only_for_added_mass_limit(mock_diffraction_results):
+    data = mock_diffraction_results.to_dict()
+    mass = data["added_mass"]
+    limit = dict(mass["matrices"][0], frequency="Infinity")
+    mass["infinite_frequency"] = limit
+    restored = DiffractionResults.from_dict(data)
+    assert restored.added_mass.infinite_frequency.frequency == np.inf
+    limit["frequency"] = np.int32(1)
+    with pytest.raises(ValueError, match="frequency"):
+        DiffractionResults.from_dict(data)
+    mass["infinite_frequency"] = None
+    mass["matrices"][0]["frequency"] = "Infinity"
+    with pytest.raises(ValueError, match="frequency"):
+        DiffractionResults.from_dict(data)

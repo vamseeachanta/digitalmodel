@@ -194,10 +194,13 @@ def _restore_scalars(obj: dict, typed: Any, fields: dict[str, str]) -> None:
     properties = obj.setdefault("properties", {})
     obj["name"] = typed.name
     for field, native in fields.items():
+        current = properties.get(native)
+        if field in _CELL_FIELDS and isinstance(current, list):
+            if len(current) > _CELL_FIELDS[field][2]:
+                raise ValueError(f"Invalid {native} list: {current}")
         if field not in typed.model_fields_set:
             continue
         value = getattr(typed, field)
-        current = properties.get(native)
         if field in _CELL_FIELDS and (isinstance(current, list) or _CELL_FIELDS[field][1]):
             _, index, width = _CELL_FIELDS[field]
             cells = list(current) if isinstance(current, list) else [current]

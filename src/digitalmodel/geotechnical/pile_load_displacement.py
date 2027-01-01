@@ -11,11 +11,12 @@ Method (load-transfer marching from the tip): choose a tip displacement
 ``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
 axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
 displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-On a two-point t-z spring (linear rise, then a plateau) the rising branch
-is integrated exactly from the hyperbolic solution of EA w'' = k p w and the
-element is split where the spring yields, so the result does not depend on
-the element length. Other springs use the midpoint displacement, iterated to
-convergence; an element too long for it to converge is refused.
+Every linear t-z branch (rising, flat, softening and the constant residual
+beyond the last knot) is integrated exactly from the closed-form solution of
+EA w'' = t(w) p, splitting the element at each knot it crosses, so a peak
+inside an element is not averaged away (#9493). Only a displacement below
+the first knot of a curve falls back to the midpoint displacement, iterated
+to convergence; an element too long for it to converge is refused.
 The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
@@ -39,6 +40,7 @@ loading (tension capacity is not established in this package).
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -69,41 +71,83 @@ def _tip_displacements(values: Any) -> list[float]:
 
 def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
                          force: float, z: float) -> tuple[float, float, float] | None:
-    """Exact march over the rising branch of a two-point t-z spring.
+    """Exact march up to the next knot on the linear t-z branch holding ``z``.
 
-    On ``t = a + k z`` (k > 0) the element obeys EA w'' = k p w with
-    w = z + a / k, so from the element bottom (w0, F) the solution is
-    w(x) = w0 cosh(lam x) + b sinh(lam x), F(x) = EA lam (w0 sinh + b cosh),
-    lam = sqrt(k p / EA), b = F / (EA lam). The spring yields where w reaches
-    w_y = z_y + a / k, at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
-    and there F_y = EA lam sqrt(w_y^2 - w0^2 + b^2). The step covers
-    min(h, x_y) whatever the element length; the plateau above x_y is constant
-    friction, which the midpoint iteration then integrates exactly.
+    On ``t = a + k z`` the element obeys EA w'' = t p, so the step is solved
+    in closed form for every branch and ends at the next knot or at ``h``,
+    whichever comes first. With q = p / EA:
 
-    Returns ``(length, force_top, z_top)``, or None when the curve is not two
-    points rising from a non-negative intercept or ``z`` is not on its rising branch.
+    * rising (k > 0): w = z + a / k obeys w'' = lam^2 w, lam = sqrt(k q), so
+      from the element bottom (w0, F) w(x) = w0 cosh(lam x) + b sinh(lam x),
+      F(x) = EA lam (w0 sinh + b cosh), b = F / (EA lam). The knot w_y is
+      reached at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
+      where F_y = EA lam sqrt(w_y^2 - w0^2 + b^2).
+    * flat (k = 0, and beyond the last knot, where the resistance stays
+      constant): z(x) = z + (F / EA) x + t q x^2 / 2, F(x) = F + t p x.
+    * softening (k < 0): w = z + a / k <= 0 obeys w'' = -m^2 w,
+      m = sqrt(-k q), so w(x) = R cos(m x - phi) with R = sqrt(w0^2 + b^2),
+      phi = atan2(b, w0), b = F / (EA m), and F(x) = -EA m R sin(m x - phi).
+      The knot w_y (w0 < w_y <= 0) is reached at
+      x_y = (phi - acos(w_y / R)) / m, before w peaks at R.
+
+    Returns ``(length, force_top, z_top)``, or None when ``z`` lies below the
+    first knot or nothing moves (zero force and zero friction).
     """
-    if len(curve) != 2:
+    if z < curve[0][0]:
         return None
-    (z_0, t_0), (z_y, t_y) = curve
-    if not (z_0 <= z < z_y) or t_0 < 0.0 or t_y <= t_0:
-        return None
-    k = (t_y - t_0) / (z_y - z_0)
+    for (z_0, t_0), (z_y, t_y) in pairwise(curve):
+        if z_0 <= z < z_y:
+            break
+    else:
+        z_y = math.inf
+        k = 0.0
+        t_0 = curve[-1][1]
+        z_0 = z
+    if math.isfinite(z_y):
+        k = (t_y - t_0) / (z_y - z_0)
+    q = p / ea
+    if k == 0.0:
+        t = t_0
+        slope = force / ea
+        curvature = t * q
+        gap = z_y - z
+        if curvature > 0.0:
+            crossing = (gap / (0.5 * (slope + math.sqrt(slope * slope + 2.0 * curvature * gap)))
+                        if math.isfinite(gap) else math.inf)
+        elif slope > 0.0:
+            crossing = gap / slope
+        else:
+            return None
+        if crossing < h:
+            return crossing, force + t * p * crossing, z_y
+        return h, force + t * p * h, min(z + slope * h + 0.5 * curvature * h * h, z_y)
     shift = (t_0 - k * z_0) / k
     w0 = z + shift
     w_y = z_y + shift
-    lam = math.sqrt(k * p / ea)
-    b = force / (ea * lam)
-    if w0 + b <= 0.0:
-        return h, force, z
-    root = math.sqrt(w_y * w_y - w0 * w0 + b * b)
-    crossing = math.log((w_y + root) / (w0 + b)) / lam
+    if k > 0.0:
+        lam = math.sqrt(k * q)
+        b = force / (ea * lam)
+        if w0 + b <= 0.0:
+            return None
+        root = math.sqrt(w_y * w_y - w0 * w0 + b * b)
+        crossing = max(0.0, math.log((w_y + root) / (w0 + b)) / lam)
+        if crossing < h:
+            return crossing, ea * lam * root, z_y
+        x = lam * h
+        w = w0 * math.cosh(x) + b * math.sinh(x)
+        force_top = ea * lam * (w0 * math.sinh(x) + b * math.cosh(x))
+        return h, force_top, min(w - shift, z_y)
+    m = math.sqrt(-k * q)
+    b = force / (ea * m)
+    radius = math.hypot(w0, b)
+    if radius == 0.0:
+        return None
+    phi = math.atan2(b, w0)
+    crossing = max(0.0, (phi - math.acos(max(-1.0, min(1.0, w_y / radius)))) / m)
     if crossing < h:
-        return crossing, ea * lam * root, z_y
-    x = lam * h
-    w = w0 * math.cosh(x) + b * math.sinh(x)
-    force_top = ea * lam * (w0 * math.sinh(x) + b * math.cosh(x))
-    return h, force_top, min(w - shift, z_y)
+        return crossing, -ea * m * radius * math.sin(m * crossing - phi), z_y
+    x = m * h - phi
+    return h, -ea * m * radius * math.sin(x), min(radius * math.cos(x) - shift, z_y)
 
 
 def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
@@ -117,15 +161,16 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         h = segment["thickness_m"]
         p = segment["perimeter_m"]
         curve = segment["tz_kpa"]
-        elastic = _linear_elastic_step(curve, p, ea, h, force, z)
-        if elastic is not None:
+        while h > 0:
+            elastic = _linear_elastic_step(curve, p, ea, h, force, z)
+            if elastic is None:
+                break
             length, force_top, z_top = elastic
             shaft += force_top - force
             force, z = force_top, z_top
             h -= length
-            if h <= 0.0:
-                continue
-        z_mid = z
+        if h <= 0.0:
+            continue
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
             friction = mobilised(curve, z_mid) * p * h
