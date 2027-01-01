@@ -22,6 +22,40 @@ def received_config(tmp_path, method="jlay"):
     return cfg
 
 
+def _snapshot(directory):
+    return {path: path.read_bytes() for path in directory.iterdir()}
+
+
+@pytest.mark.parametrize("suffix", [".input.json", ".manifest.json"])
+def test_router_preserves_linked_evidence(tmp_path, suffix):
+    # Through the router the summary was written before the evidence writer
+    # refused the alias, so the earlier evidence was already replaced.
+    cfg = received_config(tmp_path)
+    summary = tmp_path / cfg["pipelay"]["outputs"]["summary_json"]
+    saved = summary.with_name(summary.name + suffix)
+    original = b'{"earlier":1}'
+    saved.write_bytes(original)
+    _hard_link(summary, saved)
+    with pytest.raises(ValueError, match="distinct"):
+        router(cfg)
+    assert saved.read_bytes() == summary.read_bytes() == original
+    assert set(tmp_path.iterdir()) == {saved, summary}
+
+
+def test_router_preserves_input_copy_linked_to_manifest(tmp_path):
+    # Separate summary; the earlier input copy and manifest share one file.
+    cfg = received_config(tmp_path)
+    summary = tmp_path / cfg["pipelay"]["outputs"]["summary_json"]
+    summary.write_bytes(b'{"earlier_summary":1}')
+    saved_input = summary.with_name(summary.name + ".input.json")
+    saved_input.write_bytes(b'{"earlier_input":1}')
+    _hard_link(summary.with_name(summary.name + ".manifest.json"), saved_input)
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match="distinct"):
+        router(cfg)
+    assert _snapshot(tmp_path) == before
+
+
 def issue(tmp_path, method="jlay"):
     cfg = received_config(tmp_path, method)
     # The contract is sorted, strict JSON of the received config, before mutation.
@@ -187,6 +221,54 @@ def test_all_changed_artefacts_are_reported(tmp_path):
             {"artefact": "output", "reason": "digest_mismatch"},
         ],
     }
+
+
+def _hard_link(link, target):
+    try:
+        link.hardlink_to(target)
+    except OSError as error:  # Filesystem without hard links.
+        pytest.skip(f"Hard links unavailable: {error}")
+
+
+@pytest.mark.parametrize("alias", ["input", "manifest"])
+def test_destination_hard_linked_to_summary_is_refused(tmp_path, alias):
+    # A distinct name is not a distinct file. Without an identity check the
+    # input write replaced the summary and verification still passed.
+    summary = tmp_path / "screening.json"
+    original = b'{"result":1}'
+    summary.write_bytes(original)
+    linked = tmp_path / f"screening.json.{alias}.json"
+    _hard_link(linked, summary)
+    with pytest.raises(ValueError, match="distinct"):
+        evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert summary.read_bytes() == original
+    assert linked.read_bytes() == original
+    # No manifest (or other file) is created by the refusal.
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([summary.name, linked.name])
+
+
+def test_input_hard_linked_to_manifest_is_refused(tmp_path):
+    summary = tmp_path / "screening.json"
+    summary.write_bytes(b'{"result":1}')
+    saved_input = tmp_path / "screening.json.input.json"
+    saved_input.write_bytes(b'{"earlier":0}')
+    manifest = tmp_path / "screening.json.manifest.json"
+    _hard_link(manifest, saved_input)
+    with pytest.raises(ValueError, match="distinct"):
+        evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert summary.read_bytes() == b'{"result":1}'
+    assert saved_input.read_bytes() == manifest.read_bytes() == b'{"earlier":0}'
+    assert len(list(tmp_path.iterdir())) == 3
+
+
+def test_regeneration_over_distinct_earlier_evidence_still_verifies(tmp_path):
+    summary = tmp_path / "screening.json"
+    summary.write_bytes(b'{"result":1}')
+    evidence.write_evidence_manifest(summary, b'{"config":1}')
+    summary.write_bytes(b'{"result":2}')
+    manifest = evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert (tmp_path / "screening.json.input.json").read_bytes() == b'{"config":2}'
+    assert evidence.verify_evidence_manifest(manifest) == {"ok": True, "failures": []}
 
 
 @pytest.mark.parametrize("artefact", ["input", "output", "manifest"])
