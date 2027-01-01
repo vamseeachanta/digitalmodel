@@ -49,7 +49,9 @@ def _fleet_records() -> list[Record]:
             displacement_t=320000,
             kzz_m=83,
         ),
-        _record("Test Semi", "semisubmersible", loa_m=120, beam_m=78, draft_m=20),
+        # At 1/40 scale the corner radii round to zero. This keeps a real
+        # four-column mesh without the cost of refining rounded corners.
+        _record("Test Semi", "semisubmersible", loa_m=3, beam_m=1.95, draft_m=0.5),
         _record("Synthetic spar", "spar", loa_m=80, beam_m=30, draft_m=20),
         _record(
             "No Draft Barge", "barge", loa_m=100, beam_m=30
@@ -61,9 +63,7 @@ def _fleet_records() -> list[Record]:
 def built_fleet(tmp_path_factory):
     """Build the synthetic fleet once for the tests that only read the result.
 
-    Meshing the three hulls takes about a minute per build. The readers below
-    do not modify the decks, and each writes its own batch file to its own
-    temporary folder.
+    The readers share the three meshes and write separate batch files.
     """
     records = _fleet_records()
     out_dir = tmp_path_factory.mktemp("fleet")
