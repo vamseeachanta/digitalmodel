@@ -4,11 +4,14 @@ This parser extracts displacement RAOs from OrcaFlex YAML files.
 Structure: VesselTypes > Vessel Type1 > Draughts > Draught1 > DisplacementRAOs
 """
 
-import yaml
-from typing import Dict, List, Tuple, Optional, Any
+from math import isclose
 from pathlib import Path
-import numpy as np
+from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
+import yaml
+
+from digitalmodel.common.limits import LIMIT_REL_TOL
 from digitalmodel.common.validate import finite, finite_values, non_negative_values, real
 
 from ..models.rao_data import (
@@ -61,7 +64,9 @@ class OrcaFlexYMLParser:
                 column per heading. The RAODirections metadata preserves
                 the source order and multiplicity for symmetry checks.
                 Rows give a positive period (infinity denotes zero frequency)
-                and six finite real amplitude and phase pairs. The last row
+                and six finite real amplitude and phase pairs. Each distinct
+                row frequency must match a unique explicit axis node within
+                1e-9 relative tolerance (zero matches only zero). The last row
                 supplies the grid value. RepeatedRAOPairs records duplicate
                 (direction in degrees, frequency in rad/s) keys for mirroring.
 
@@ -221,16 +226,18 @@ class OrcaFlexYMLParser:
     ) -> Tuple[np.ndarray, np.ndarray, Dict[str, DOFData], List[Tuple[float, float]]]:
         """Read a displacement mapping and retain repeated direction-frequency keys.
 
-        Directions are finite degrees, frequencies finite and nonnegative.
-        Each row gives a positive period (+inf for zero frequency) and six
-        finite real amplitude/phase pairs.
+        Headings and directions are finite degrees. Frequencies are finite,
+        nonnegative rad/s. Rows contain a positive period in seconds (+inf
+        for zero frequency) and six finite real amplitude/phase pairs.
+        Explicit Frequencies or Periods must identify each supplied row
+        frequency uniquely within 1e-9 relative tolerance, with no absolute floor.
         """
         if not isinstance(rao_data_raw, dict):
             raise OrcaFlexParseError(f"Expected dict for RAO data, got {type(rao_data_raw)}")
 
         headings = self._extract_headings(rao_data_raw)
         frequencies = self._extract_frequencies(rao_data_raw)
-        lookup = {}
+        rows_by_frequency = {}
         repeated = []
         for block in rao_data_raw.get("RAOs", []):
             heading = finite("RAODirection", block["RAODirection"])
@@ -246,19 +253,36 @@ class OrcaFlexYMLParser:
                         period = real("RAO period", row[0])
                     except TypeError as exc:
                         raise ValueError(str(exc)) from exc
-                    node = (heading, rao_period_to_frequency(period))
+                    frequency = finite("RAO frequency", rao_period_to_frequency(period))
                     pairs = finite_values("RAO amplitudes and phases", row[1:13])
                     if pairs.ndim != 1:
                         raise ValueError("RAO amplitudes and phases must be scalars")
                     # Record collisions before the ordinary reader takes the last row.
-                    if node in lookup:
-                        repeated.append(node)
-                    lookup[node] = pairs.reshape(6, 2)
+                    by_heading = rows_by_frequency.setdefault(frequency, {})
+                    if heading in by_heading:
+                        repeated.append((heading, frequency))
+                    by_heading[heading] = pairs.reshape(6, 2)
 
+        # Drive the fill from the supplied rows so no unmatched row can disappear.
         dof_arrays = create_empty_rao_arrays(len(frequencies), len(headings))
-        for i, frequency in enumerate(frequencies):
+        indices = {f: i for i, f in enumerate(frequencies)}
+        explicit = "Frequencies" in rao_data_raw or "Periods" in rao_data_raw
+        used = set()
+        for frequency, by_heading in rows_by_frequency.items():
+            if explicit:
+                matches = [i for i, f in enumerate(frequencies)
+                           if isclose(f, frequency, rel_tol=LIMIT_REL_TOL)]
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"RAO row frequency {frequency} rad/s matches {len(matches)} axis nodes")
+                i = matches[0]
+                if i in used:
+                    raise ValueError(f"Distinct row frequencies map to frequency {frequencies[i]} rad/s")
+                used.add(i)
+            else:
+                i = indices[frequency]
             for j, heading in enumerate(headings):
-                values = lookup.get((heading, frequency))
+                values = by_heading.get(heading)
                 if values is None:
                     continue
                 for name, (amplitude, phase) in zip(self.dof_names, values):

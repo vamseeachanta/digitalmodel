@@ -23,6 +23,9 @@ origin on the centreline. Sway, roll and yaw change sign and must vanish at
 direction block per heading, even when the file lists `Headings` separately.
 A repeated period within a block prevents mirroring in either row order.
 Ordinary reads keep the last row for each direction and frequency.
+For explicit `Frequencies` or `Periods`, the reader matches each distinct row
+frequency to one unique node within 1e-9 relative tolerance. Zero matches
+only zero. Missing period rows can still leave zero-filled cells.
 At 90 deg, yaw of 0.2 with a phase of 100 deg gives 0.2 with a phase of
 -80 deg at 270 deg.
 

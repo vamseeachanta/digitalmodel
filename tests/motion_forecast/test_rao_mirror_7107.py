@@ -85,6 +85,54 @@ def test_file_mirror_refuses_odd_endpoint_residual(tmp_path, endpoint):
         GridRAO.from_file(_half_file(tmp_path, 0, 0.01, endpoint), RAOSource.ORCAFLEX, mirror_xz=True)
 
 
+@pytest.mark.parametrize("residual", [0.01, 0.0])
+def test_mirror_uses_all_rows_with_decimal_frequencies(tmp_path, residual):
+    path = Path(_half_file(tmp_path, 0, residual))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    # 2 pi / T for 10 s and 5 s rounded to ten decimal places.
+    low, high = disp["Frequencies"] = [0.6283185307, 1.2566370614]
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    if residual:
+        with pytest.raises(ValueError, match="zero sway"):
+            GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
+        return
+
+    grid = GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
+    np.testing.assert_array_equal(grid.freqs, [low, high])
+    assert grid.H("sway", 2 * np.pi / 10, 270) == pytest.approx(-0.90)
+    assert grid.H("sway", 2 * np.pi / 5, 270) == pytest.approx(-0.70)
+    expected = -0.90 + (0.90 - 0.70) * (1.0 - low) / (high - low)
+    assert grid.H("sway", 1.0, 270) == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize("axis", [
+    [0.63, 1.2566370614],  # No match for 10 s.
+    [0.6283185307, 0.6283185308, 1.2566370614],  # Two candidates for 10 s.
+    [0.6283185307, 1.2566370614, 1.2566370614],  # Duplicate 5 s node.
+])
+def test_mirror_refuses_unmatched_or_ambiguous_frequency(tmp_path, axis):
+    path = Path(_half_file(tmp_path, 0))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    disp["Frequencies"] = axis
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="frequency"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
+def test_distinct_row_periods_cannot_share_one_explicit_frequency(tmp_path):
+    path = Path(_half_file(tmp_path, 0))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    disp = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    disp["Frequencies"] = [0.6283185307, 1.2566370614]
+    disp["RAOs"][1]["RAOPeriodOrFrequency"][0][0] = 10.000000001
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="frequency"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
 @pytest.mark.parametrize("first", [True, False], ids=["duplicate-first", "duplicate-last"])
 @pytest.mark.parametrize("direction, sway", [(90, 0.45), (0, 0.01), (180, 0.01), (-0.0, 0.0)])
 def test_file_mirror_refuses_repeated_directions(tmp_path, direction, sway, first):
