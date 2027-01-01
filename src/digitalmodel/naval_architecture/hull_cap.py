@@ -77,8 +77,11 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import combinations
+from numbers import Integral
 from typing import Dict, List, Sequence, Tuple
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.hull_ingest import HullIngestError
 
 Vec3 = Tuple[float, float, float]
@@ -546,6 +549,16 @@ def cap_boundary_loops(
 ) -> CapResult:
     """Close every open boundary of ``tris``, above the waterline only.
 
+    Supply triangles of three finite real XYZ points in metres, a finite real
+    waterline in metres, a Boolean opt-in and a nonnegative integer number of
+    decimal places for edge matching. Independent caps require axis-aligned
+    bounds separated by more than one matching step on at least one axis.
+    This can exclude disjoint openings with overlapping bounds. Separated
+    bounds do not prove the lids are independent: a moonpool rim raised above
+    the deck rim's box is capped as two lids, and the deck lid crosses the
+    moonpool walls. Such hulls are unsupported until a hole-aware cap exists
+    (#2023).
+
     ``waterline_z`` is required, not optional. A capper that did not know where
     the water is could not enforce the one rule that keeps the reported
     displacement honest, and defaulting it to zero would make that rule depend
@@ -556,7 +569,17 @@ def cap_boundary_loops(
     was used, because from that point on the reported displacement includes
     volume the client's surface did not describe.
     """
-    tris = [tuple(tri) for tri in tris]  # type: ignore[misc]
+    waterline_z = validate.finite("waterline_z", waterline_z)
+    if not isinstance(allow_below_waterline, bool):
+        raise ValueError("allow_below_waterline must be boolean")
+    validate.non_negative("quantise", quantise)
+    if not isinstance(quantise, Integral):
+        raise ValueError("quantise must be an integer")
+    quantise = int(quantise)
+    vertices = validate.finite_values("tris", tris)
+    if vertices.shape != (0,) and vertices.shape[1:] != (3, 3):
+        raise ValueError("tris must contain triangles of three XYZ points")
+    tris = [tuple(map(tuple, tri)) for tri in vertices.tolist()]
     loops = find_boundary_loops(tris, quantise=quantise)
     if not loops:
         return CapResult(
@@ -583,6 +606,18 @@ def cap_boundary_loops(
             "allow_below_waterline=True to accept a hull whose displacement "
             "includes volume the source surface did not describe."
         )
+
+    # Float32 rounding can put a moonpool rim on both sides of the deck
+    # plane. Every triangle stays within its rim's box, even on a sloping
+    # deck, so overlapping boxes are refused. Separated boxes are necessary,
+    # not sufficient: a raised moonpool rim still passes (#2023).
+    step = 10.0 ** -quantise
+    for (lo, hi), (low, high) in combinations((loop.bbox for loop in loops), 2):
+        if all(max(a, c) - min(b, d) <= step for a, b, c, d in zip(lo, hi, low, high)):
+            raise CapTriangulationError(
+                "cannot separate the rim bounding boxes. Repair nested loops "
+                "with a cap that preserves holes."
+            )
 
     cap: List[Tri] = []
     per_loop: List[int] = []

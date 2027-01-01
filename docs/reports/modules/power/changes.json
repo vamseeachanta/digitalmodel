@@ -113,5 +113,10 @@
     "change": "Adds cash_flows and breakeven_revenue of datacenter/campus_economics worked by hand for one synthetic 10 MW block: facility 100 and IT 50 USD million, revenue 40, power 4.38 and other cost 5 a year over a 2-year IT life; tax -17.6, -9.4, 5.224 and 4.024 with 85 % expensed and the rest over 5 years, the open part taken in the last year; break-even revenue at 10 % 10.206476 USD million per MW a year from the linear closed form. No module change; no published value change.",
     "date": "2027-01-01",
     "revision": "W"
+  },
+  {
+    "change": "Adds sensitivity and the delay and later-generation paths of cash_flows of datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late (IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid one-year IT life makes sensitivity refuse the whole case. No module change; no published value change.",
+    "date": "2027-01-01",
+    "revision": "X"
   }
 ]
