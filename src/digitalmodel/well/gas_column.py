@@ -24,17 +24,19 @@ Method:
   depth, linear temperature
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
-  (at most 10 passes). Apply two updates to correct the seed pressure and
-  its Z estimate. From pass three, an update under 0.1 psi stops the step
-  and keeps the ``p2`` it started from (test before assign).
+  until an update changes ``p2`` by at most ``1e-12 p1``; the step keeps
+  that new ``p2`` and its Z. A step not converged in 100 passes is refused
+  (issue #9731; a 0.1 psi stop that keeps the old value loses pressure
+  step by step, most with short steps).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
 gamma_g and Z agree to 1e-6 relative. Maximum relative errors against the
 rounded values are density 3.0296e-05 and gradient 3.3734e-05 (case 3).
 The legacy temperature offset adds 0.02 degR (0.02 / 709.67 in case 1).
-The wellhead pressure agrees to 3.3e-7 relative at worst (case 3), inside the
-issue's 1e-5; assigning the update before the 0.1 psi test instead gives
-1.7e-5 in case 3. The RK4 integration of ``dp/dh = -rho/144``
+The golden wellhead pressures come from the legacy workbook, which stops each
+step at 0.1 psi; the converged steps here sit 7.2e-6 to 1.7e-5 relative above
+them (case 3: 4610.8290 against 4610.7495 psia), so they are pinned at 2e-5
+(issue #9731). The RK4 integration of ``dp/dh = -rho/144``
 (``shut_in_wellhead_pressure_ode``) sits 1.4e-4 to 1.8e-4 relative above the
 golden values, inside the issue's 0.05 % allowance for an ODE variant.
 
@@ -62,6 +64,8 @@ from digitalmodel.production_engineering.gas_pvt import z_hall_yarborough
 RANKINE_OFFSET = 459.67
 R_PSIA_FT3 = 10.732
 AIR_MW = 28.96
+STEP_RTOL = 1e-12  # step stop: change at most 1e-12 of the step's start pressure
+MAX_STEP_ITERATIONS = 100
 
 # Tc (degR), Pc (psia), M (lb/lbmol): GPSA Engineering Data Book physical
 # constants table, older edition, as given in issue #7827.
@@ -172,16 +176,18 @@ def pressure_profile(p_bh: float, t_bh: float, t_s: float, tvd: float,
         t2 = t_bh + (t_s - t_bh) * i / n
         t_avg = 0.5 * (t1 + t2) + RANKINE_OFFSET
         p2 = 0.8 * p1
-        for iteration in range(10):
+        for _ in range(MAX_STEP_ITERATIONS):
             z2 = z_factor(p2, t2, pc)
             p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
-            # Test before assign: a converged pass keeps p2 (and its Z), so
-            # the step returns the last pressure that Z was evaluated at.
-            if iteration >= 2 and abs(p_new - p2) < 0.1:
-                break
+            converged = abs(p_new - p2) <= STEP_RTOL * p1
             p2 = p_new
+            if converged:
+                break
         else:
-            z2 = z_factor(p2, t2, pc)
+            raise ValueError(
+                f"column step {i} did not converge in {MAX_STEP_ITERATIONS} iterations")
+        # Z at the pressure the step returns (p2 moved by at most 1e-12 p1).
+        z2 = z_factor(p2, t2, pc)
         p1, t1, z1 = p2, t2, z2
         out.append(ProfilePoint(tvd - i * dz, p1, t1, z1,
                                 gas_density(p1, t1, z1, pc.mw) / 144.0))
