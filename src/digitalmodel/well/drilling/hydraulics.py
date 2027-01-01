@@ -27,7 +27,7 @@ Units throughout:
 from fractions import Fraction
 from sys import float_info
 
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import non_negative, positive
 
 FIELD_GRADIENT_FACTOR = 0.052  # (psi/ft)/ppg, rounded field convention
 
@@ -203,7 +203,7 @@ class WellboreHydraulics:
         float
             ECD in ppg.
         """
-        loss = finite("annular_pressure_loss", annular_pressure_loss)
+        loss = non_negative("annular_pressure_loss", annular_pressure_loss)
         return _ecd(self.mud_weight, self.tvd, loss, FIELD_GRADIENT_FACTOR)
 
     def cuttings_transport_ratio(self) -> float:

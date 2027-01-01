@@ -18,7 +18,12 @@ from digitalmodel.well.drilling.rop_models import BourgoineYoungROP, WarrenROP
 
 # Assumed coefficients; a5 = 1 makes ROP linear in WOB, so the exact slope
 # is ROP / WOB and a central difference of any width reproduces it.
-BY = dict(a1=1.0, a2=0.1, a3=0.2, a4=0.3, a5=1.0, a6=0.6, a7=0.5, a8=0.0)
+# Keep the revision N hand value below independent of the field-unit inputs.
+BY = dict(
+    a1=1.0 + math.log(4) / 2.303, a2=0.1 / (1000 * 2.303),
+    a3=0.2 * 9e-6 / 2.303, a4=0.3 * 0.052 / (1000 * 2.303),
+    a5=1.0, a6=0.6, a7=0.5, a8=0.0, pore_gradient_ppg=10.0,
+)
 CASE = dict(depth_ft=10000.0, rpm=120.0, bit_dia_in=8.5, overbalance_kpsi=0.5, bit_wear=0.2)
 
 
@@ -51,7 +56,7 @@ def test_f11_warren_non_real_input_raises(name, bad):
 
 
 def test_f11_warren_nan_coefficient_raises_instead_of_zero():
-    with pytest.raises(ValueError, match="not finite"):
+    with pytest.raises(ValueError, match="K must be finite"):
         WarrenROP(math.nan, 0.6, 0.4).predict(30.0, 120.0, 8.5)
 
 

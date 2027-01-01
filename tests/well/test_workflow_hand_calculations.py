@@ -262,5 +262,5 @@ def test_swab_rejects_boolean_clinging_constant(tmp_path):
 def test_burst_margin_requires_a_positive_denominator(tmp_path):
     case = _production_case(tmp_path, frac_surface_pressure_psi=5800)
     case["design_factors"] = {"burst_low_sicp": 0}
-    with pytest.raises(ValueError, match="burst minimum"):
+    with pytest.raises(ValueError, match="burst_low_sicp"):
         run_casing_design({"casing_design": case})

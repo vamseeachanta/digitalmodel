@@ -705,3 +705,33 @@ def test_all_draws_required_band_reports_its_policy(values):
         "ALL_DRAWS_REQUIRED" if None in values else None
     )
     assert band["p50_psi"] == (None if None in values else 125)
+
+
+def test_off_grid_shear_ceiling():
+    case = StabilityInput(7000, 6300, 4300, .25, 3080, 3670, 30, .25, 0, 0, 800)
+    result = pressure_bounds(case, allowed_breakout_width_deg=60)
+    assert not result["feasible"]
+    assert result["collapse"]["pressure_psi"] == pytest.approx(3772.5, abs=.05)
+    assert result["shear_upper"]["pressure_psi"] == pytest.approx(3770, abs=.01)
+
+
+def test_recurrent_shear_inside_pressure_step():
+    case = StabilityInput(7000, 6300, 4300, 0, 3080, 4000, 30, .25, 0, 0, 800)
+    result = pressure_bounds(case, allowed_breakout_width_deg=50)
+    intervals = result["stable_pressure_intervals_psi"]
+    assert len(intervals) == 2
+    assert intervals[0][0] == pytest.approx(3080 + (440 + 4000 * math.cos(math.radians(50))) / 4)
+    assert intervals[0][1] < 3895 < intervals[1][0]
+    assert np.count_nonzero(failure_margin(
+        case, kirsch_wall(case, 3895, np.arange(360) / 2)["principal_psi"]
+    ) < 0) == 102
+
+
+def test_boolean_pore_pressure():
+    with pytest.raises(ValueError):
+        replace(reference(), pore_pressure_psi=False)
+
+
+def test_masked_principal():
+    with pytest.raises(ValueError):
+        failure_margin(reference(), np.ma.array([6000, 2000, 1000], mask=[0, 0, 1]))

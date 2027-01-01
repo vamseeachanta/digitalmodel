@@ -506,8 +506,13 @@ def _top_down_rows(
     screen: DualGradientScreen, step_ft: float,
 ) -> tuple[TopDownSeat, ...]:
     design = screen.casing_design("conventional", step_ft=step_ft)
+    if design.window_violated:
+        # No top-down string exists, so no seat can agree with bottom-up.
+        raise ValueError(
+            "top-down conventional design violates the window; comparison refused"
+        )
     # Same grid as casing_design; the screen does not expose it publicly.
-    grid = screen._open_hole_grid(step_ft)
+    grid = sorted(set(screen._open_hole_grid(step_ft) + design.seat_depths_ft))
     rows = []
     start = 0
     for seat, mud in zip(design.seat_depths_ft, design.section_mud_weights_ppg):
@@ -545,7 +550,7 @@ def _top_down_rows(
                     f"weight {max_lo:.2f} ppg"
                 )
         rows.append(TopDownSeat(seat, section[0], mud, criterion, reason))
-        start = j + 1
+        start = j
     return tuple(rows)
 
 
@@ -555,15 +560,18 @@ def _differences(
     td_ft: float,
     step_ft: float,
 ) -> tuple[str, ...]:
+    """Compare seat rows from both methods at finite positive TD and step in ft."""
+    td_ft = positive("td_ft", td_ft)
+    step_ft = positive("step_ft", step_ft)
     bu = [r.seat_ft for r in bottom_up if r.criterion == "fracture_gradient"]
     td_seats = [r for r in top_down if r.criterion != "td"]
     notes: list[str] = []
     if len(bu) != len(td_seats):
         notes.append(
             f"seat count above TD differs: top-down {len(td_seats)}, bottom-up "
-            f"{len(bu)}; top-down counts every section from the first grid depth "
-            f"below the mud line, bottom-up stops where the profile above holds "
-            f"the requirement and leaves shallower strings to other criteria"
+            f"{len(bu)}. Top-down starts from the mud line. Bottom-up stops where "
+            "the profile above holds the requirement and leaves shallower strings "
+            "to other criteria"
         )
     for row in td_seats:
         near = [d for d in bu if abs(d - row.seat_ft) <= step_ft]
@@ -611,6 +619,8 @@ def compare_seat_methods(
     (overbalance above pore) shall equal the bottom-up trip margin, and its
     ``fracture_margin_ppg`` shall equal the bottom-up kick margin. The profile
     top shall be the screen's mud line, where the top-down grid begins.
+    The comparison is also refused when the top-down design violates the
+    window (no mud weight from 8.33 to 18.99 ppg fits a section).
     """
     step_ft = positive("grid step", step_ft)
     if step_ft < math.ulp(selection.td_ft):

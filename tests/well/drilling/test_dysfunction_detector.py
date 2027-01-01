@@ -13,6 +13,7 @@ Synthetic data strategy:
 
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -627,3 +628,126 @@ def test_unusable_bit_balling_baseline_warns_without_losing_kick():
     assert [(e.dysfunction_type, e.start_time) for e in events] == [
         (DysfunctionType.KICK, 80.0)
     ]
+
+
+def test_initial_flow_excess():
+    df = _make_df(2)
+    df.loc[0, "flow_out"] = 660
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.KICK, 0)
+    ]
+
+
+def test_zero_torque_preserves_kick():
+    df = _make_df(10, torque=0., string_weight=200000.)
+    df.loc[5:, ["torque", "string_weight", "flow_out"]] = [5000, 220000, 660]
+    events = _detector().detect(df)
+    assert (DysfunctionType.KICK, 5) in [(e.dysfunction_type, e.start_time) for e in events]
+    assert all(e.dysfunction_type != DysfunctionType.WELLBORE_INSTABILITY for e in events)
+
+
+def test_elapsed_windows():
+    df = _make_df(60)
+    df["time_s"] *= 2
+    df["torque"] = [3000, 7000] * 30
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.STICK_SLIP, 0)
+    ]
+    df["time_s"] /= 10
+    assert _detector().detect(df) == []
+
+
+def test_elapsed_mse_baseline():
+    df = _make_df(100)
+    df["time_s"] *= 2
+    df.loc[30:, "rop"] = 10
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.BIT_BALLING, 60)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Native pandas dtypes (closing round, PR 9137)
+# ---------------------------------------------------------------------------
+
+def _events(df):
+    return [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)]
+
+
+def _washout_and_kick():
+    df = _make_df(120)
+    df.loc[60:, "rop"] = 80.0  # 80 / 50 = 1.60 > 1.30
+    df.loc[80:, "flow_out"] = 660.0  # (660 - 600) / 600 = 10% > 5%
+    return df
+
+
+_EXPECTED = [(DysfunctionType.WASHOUT, 60.0), (DysfunctionType.KICK, 80.0)]
+
+
+@pytest.mark.parametrize("dtype", ["float32", "int32", "int64", "Float64", "Int64", "UInt32"])
+def test_native_numeric_dtypes_match_float64(dtype):
+    df = _washout_and_kick().astype(dtype)
+    assert _events(df) == _EXPECTED
+
+
+@pytest.mark.parametrize("dtype", ["Float64", "Int64"])
+def test_nullable_na_sample_is_left_out_with_a_warning(dtype):
+    df = _washout_and_kick().astype(dtype)
+    df.loc[10, "rop"] = pd.NA
+    with pytest.warns(RuntimeWarning, match="rop: washout uses complete rows only"):
+        assert _events(df) == _EXPECTED
+
+
+@pytest.mark.parametrize("column", ["flow_in", "flow_out", "pit_volume"])
+@pytest.mark.parametrize("bad", [
+    pd.NA, None, math.nan, math.inf, True, np.True_, pd.Timedelta(1, "s"),
+    pd.Timestamp("2026-01-01"), 600 + 0j, "600",
+])
+def test_invalid_flow_or_pit_sample_raises_no_kick(column, bad):
+    # Before the fix: True flow_in gave a false kick (1 gpm in, 600 out),
+    # inf flow_out or pit gave a kick, and NA, None, timedelta or complex
+    # samples raised TypeError from float().
+    df = _make_df(120)
+    df[column] = df[column].astype(object)
+    df.loc[90, column] = bad
+    with pytest.warns(RuntimeWarning, match=f"{column}: kick uses complete rows only"):
+        assert _events(df) == []
+
+
+def test_invalid_flow_sample_keeps_the_kick_at_the_next_valid_row():
+    df = _washout_and_kick()
+    df["flow_in"] = df["flow_in"].astype("Float64")
+    df.loc[80, "flow_in"] = pd.NA
+    with pytest.warns(RuntimeWarning, match="flow_in"):
+        assert _events(df) == [(DysfunctionType.WASHOUT, 60.0), (DysfunctionType.KICK, 81.0)]
+
+
+@pytest.mark.parametrize("make_time", [
+    lambda s: pd.to_timedelta(s, unit="s"),
+    lambda s: pd.Timestamp("2026-01-01") + pd.to_timedelta(s, unit="s"),
+    lambda s: s.astype(str),
+    lambda s: s.astype(bool),
+])
+def test_non_numeric_time_column_reports_no_event_without_a_time(make_time):
+    # Before the fix a timedelta time column gave a kick at start_time NaN.
+    df = _washout_and_kick()
+    df["time_s"] = make_time(df["time_s"])
+    with pytest.warns(RuntimeWarning, match="time_s.*kick not evaluated"):
+        assert _events(df) == []
+
+
+@pytest.mark.parametrize("bad", [np.True_, pd.NA, "5000", 5000 + 0j])
+def test_invalid_string_weight_is_left_out_of_instability(bad):
+    df = _make_df(120)
+    df.loc[70:, ["torque", "string_weight"]] = [8000.0, 60.0]  # 1.6 x and 1.2 x baseline
+    df["string_weight"] = df["string_weight"].astype(object)
+    df.loc[70, "string_weight"] = bad
+    with pytest.warns(RuntimeWarning, match="string_weight: wellbore instability"):
+        events = _events(df)
+    assert (DysfunctionType.WELLBORE_INSTABILITY, 71.0) in events
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, "1"])
+def test_event_refuses_a_start_time_that_is_not_finite(bad):
+    with pytest.raises((TypeError, ValueError), match="start_time"):
+        DysfunctionEvent(DysfunctionType.KICK, "high", bad, "shut in")

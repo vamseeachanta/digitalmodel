@@ -73,5 +73,10 @@
     "change": "F3 adds rop_models. BourgoineYoungROP.predict and the Warren power law are checked by hand [H15] at one assumed point: 30.709128 and 144.641826 ft/hr; a Warren fit recovers its own K, a and b from four exact points. Fix F11: WarrenROP.predict returned 0 ft/hr for a NaN input or a NaN K and took a boolean as 1; it now refuses them as the Bourgoyne-Young check does. Fix F12: sensitivity_wob and sensitivity_rpm divided by 2 delta after clamping the lower point at zero, so at 0.2 klb the WOB slope was 0.7 of the true value; they now divide by the actual step and refuse a delta that is not positive. Four modules remain.",
     "date": "2027-01-01",
     "revision": "N"
+  },
+  {
+    "change": "Start at the mud line and check both sections at each shared shoe [H7] and include turbulent friction in the surge limit [H10]. Swab still governs. Fix F10: Eaton and Bowers refuse a nonpositive pore pressure. Express the H15 example in field units with the same rate and slopes.",
+    "date": "2027-01-01",
+    "revision": "O"
   }
 ]

@@ -254,6 +254,10 @@ class DesignFactors:
     override any of them to match a different company standard.  ``burst`` may
     be relaxed to ``burst_low_sicp`` when the shut-in casing pressure is below
     ``sicp_threshold_psi``.
+
+    Each factor must be a finite positive real scalar and the threshold a
+    finite nonnegative one; NaN, None, booleans, complex values, timedelta
+    and text are refused.
     """
 
     burst: float = 1.25
@@ -264,6 +268,15 @@ class DesignFactors:
     compression: float = 1.2
     triaxial: float = 1.25
     reference: str = SOURCE_REFERENCE
+
+    def __post_init__(self) -> None:
+        # A NaN, zero or negative minimum breaks the achieved-to-required
+        # ranking of burst cases and every pass test, so refuse it here.
+        for name in ("burst", "burst_low_sicp", "collapse", "tension",
+                     "compression", "triaxial"):
+            object.__setattr__(self, name, _v.positive(name, getattr(self, name)))
+        object.__setattr__(self, "sicp_threshold_psi",
+                           _v.non_negative("sicp_threshold_psi", self.sicp_threshold_psi))
 
     def burst_for_sicp(self, sicp_psi: float) -> float:
         """The burst minimum applicable at a given shut-in casing pressure."""
@@ -309,6 +322,8 @@ def _depth_grid(td_ft: float, profiles: Sequence[PressureProfile],
     """A depth grid including every profile anchor (kinks are candidates)."""
     pts = set(np.linspace(0.0, td_ft, n).tolist())
     for prof in profiles:
+        if prof.depths_ft[0] > 0 or prof.depths_ft[-1] < td_ft:
+            raise ValueError(f"pressure profile {prof.label!r} must cover surface to TD")
         pts.update(d for d in prof.depths_ft if 0.0 <= d <= td_ft)
     return np.array(sorted(pts))
 
@@ -835,8 +850,10 @@ def check_production_casing(
         check_burst(casing_product, leak, external, well.td_ft, factors,
                     sicp_psi=sicp),
     ]
-    if well.frac_surface_pressure_psi > 0.0:
-        frac = injection_internal_profile(well.frac_surface_pressure_psi,
+    frac_pressure = _v.non_negative("frac_surface_pressure_psi",
+                                    well.frac_surface_pressure_psi)
+    if frac_pressure > 0.0:
+        frac = injection_internal_profile(frac_pressure,
                                           well.frac_fluid_ppg, well.td_ft)
         profiles.append(frac)
         burst_cases.append(

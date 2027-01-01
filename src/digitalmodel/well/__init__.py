@@ -1,5 +1,5 @@
 # ABOUTME: Well engineering module — drilling mechanics, ROP models, hydraulics, dysfunction detection
-# ABOUTME: Covers Bourgoyne-Young and Warren ROP models, wellbore hydraulics, real-time fault detection
+# ABOUTME: Covers Bourgoyne-Young and fitted power-law ROP models, wellbore hydraulics, real-time fault detection
 
 """
 Well Engineering

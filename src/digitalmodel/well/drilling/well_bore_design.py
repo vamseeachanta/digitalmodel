@@ -26,6 +26,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import positive
+
 
 @dataclass(frozen=True)
 class CasingString:
@@ -184,12 +186,8 @@ class WellDesign:
             raise ValueError(
                 f"hole_type must be one of {sorted(self.HOLE_TYPES)}, got {hole_type!r}"
             )
-        if water_depth_m <= 0:
-            raise ValueError(
-                f"water_depth_m must be positive, got {water_depth_m}"
-            )
         self.hole_type = hole_type
-        self.water_depth_m = water_depth_m
+        self.water_depth_m = positive("water_depth_m", water_depth_m)
 
     # ------------------------------------------------------------------ #
     # Public API
@@ -277,6 +275,7 @@ class WellDesign:
         ValueError
             If *objective* is not a recognised value.
         """
+        water_depth_m = positive("water_depth_m", water_depth_m)
         if objective not in _VALID_OBJECTIVES:
             raise ValueError(
                 f"objective must be one of {sorted(_VALID_OBJECTIVES)}, got {objective!r}"

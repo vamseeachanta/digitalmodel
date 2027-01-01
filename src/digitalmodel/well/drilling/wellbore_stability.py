@@ -54,6 +54,9 @@ class StabilityInput:
     tensile_strength_psi: float = 0.0
 
     def __post_init__(self):
+        for name, value in asdict(self).items():
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{name} must be numeric")
         if not all(math.isfinite(v) for v in asdict(self).values()):
             raise ValueError("inputs must be finite")
         if min(self.sv_psi, self.shmax_psi, self.shmin_psi, self.ucs_psi) <= 0:
@@ -155,6 +158,8 @@ def failure_margin(case: StabilityInput, principal_psi, criterion="mohr_coulomb"
     """
     if criterion not in CRITERIA:
         raise ValueError(f"criterion must be one of {CRITERIA}")
+    if np.ma.is_masked(principal_psi):
+        raise ValueError("principal stresses cannot be masked")
     p = np.asarray(principal_psi, dtype=float)
     if (
         p.shape[-1:] != (3,)
@@ -173,17 +178,54 @@ def failure_margin(case: StabilityInput, principal_psi, criterion="mohr_coulomb"
     return a + b * (s1 + s3) / 2 - octahedral
 
 
-def _bisect(function, left, right, right_positive):
-    # Return the feasible side of a bracket, with < 1e-6 psi pressure error.
-    for _ in range(64):
-        if right - left < 1e-6:
-            break
-        mid = (left + right) / 2
-        if (function(mid) >= 0) == right_positive:
-            right = mid
+def _refined_minimum(values):
+    """Interpolate the periodic minimum through its two angular neighbors."""
+    i = np.argmin(values)
+    mid = values[i]
+    a, b = values[i - 1], values[(i + 1) % len(values)]
+    if not np.isfinite([a, mid, b]).all() or max(a, b) == mid:
+        return float(mid)
+    return float(mid - (a - b)**2 / (8 * ((a - mid) + (b - mid))))
+
+
+def _failed_width(roots, pressure):
+    """Degrees with local required pressure above the trial pressure.
+
+    Interpolate each crossing between adjacent wall angles, including
+    the wraparound. Infinite entry roots mark unresolved wall segments.
+    """
+    other = np.roll(roots, 1)
+    low, high = np.minimum(roots, other), np.maximum(roots, other)
+    failed = (high > pressure).astype(float)
+    crossing = (low < pressure) & (pressure < high) & np.isfinite(high)
+    failed[crossing] = (high[crossing] - pressure) / (high[crossing] - low[crossing])
+    return float(failed.mean() * 180)
+
+
+def _width_intervals(entries, exits, floor, fracture, allowance):
+    """Between sorted local entry and exit roots the failed width is linear."""
+    knots = np.unique(np.r_[floor, entries[np.isfinite(entries)], exits, fracture])
+
+    def reserve(p):
+        return allowance - _failed_width(entries, p) - _failed_width(-exits, -p)
+
+    intervals = []
+    for left, right in zip(knots, knots[1:]):
+        # One-sided values account for a whole arc entering or leaving at once.
+        a, b = reserve(np.nextafter(left, right)), reserve(np.nextafter(right, left))
+        if a < 0 and b < 0:
+            continue
+        if a < 0 or b < 0:
+            root = left + (right - left) * a / (a - b)
+            if a < 0:
+                left = root
+            else:
+                right = root
+        if intervals and intervals[-1][1] == left:
+            intervals[-1][1] = float(right)
         else:
-            left = mid
-    return right if right_positive else left
+            intervals.append([float(left), float(right)])
+    return intervals
 
 
 def _bound(pressure, status):
@@ -229,13 +271,17 @@ def pressure_bounds(
     if criterion not in CRITERIA:
         raise ValueError(f"criterion must be one of {CRITERIA}")
     if (
-        not math.isfinite(allowed_breakout_width_deg)
+        isinstance(allowed_breakout_width_deg, (bool, np.bool_))
+        or not math.isfinite(allowed_breakout_width_deg)
         or not 0 <= allowed_breakout_width_deg <= 60
     ):
         raise ValueError("allowed breakout width must be in [0, 60] degrees")
     angular_samples = _sample_count(angular_samples, "angular_samples", 36)
     pressure_samples = _sample_count(pressure_samples, "pressure_samples", 17)
     theta = np.arange(angular_samples) * 180 / angular_samples
+    if case.inclination_deg == 0:
+        # The two horizontal principal axes are exact extrema in a vertical hole.
+        theta += case.shmax_azimuth_deg - case.azimuth_deg
     hoop0, axial, shear = _wall_terms(case, theta)
     ts = case.tensile_strength_psi
     # At tensile initiation det([[hoop+Ts, shear],[shear, axial+Ts]])=0.
@@ -246,23 +292,15 @@ def pressure_bounds(
         fracture = max(
             0.0,
             float(
-                np.min(case.pore_pressure_psi + hoop0 + ts - shear**2 / (axial + ts))
+                _refined_minimum(case.pore_pressure_psi + hoop0 + ts - shear**2 / (axial + ts))
             ),
         )
     frac_status = "ALREADY_TENSILE_AT_ZERO" if fracture == 0 else "ROOT_ON_ANGULAR_GRID"
-    allowed_nodes = int(
-        math.floor(allowed_breakout_width_deg / 180 * angular_samples + 1e-12)
-    )
 
     def wall_margins(pressure):
         dp = np.asarray(pressure)[..., None] - case.pore_pressure_psi
         principal = _principal(hoop0 - dp, axial, shear, dp)
         return failure_margin(case, principal, criterion)
-
-    def margin(pressure):
-        return np.partition(wall_margins(pressure), allowed_nodes, axis=-1)[
-            ..., allowed_nodes
-        ]
 
     def local_roots(left, right, right_positive):
         # One independent root per wall angle, refined together. Entries which
@@ -293,31 +331,35 @@ def pressure_bounds(
         has_entry = np.any(local_stable, axis=0)
         entries = local_roots(grid[np.maximum(first - 1, 0)], grid[first], True)
         entries = np.where(has_entry, entries, np.inf)
-        candidate = float(np.sort(entries)[angular_samples - 1 - allowed_nodes])
-        collapse = candidate if math.isfinite(candidate) else None
+        if allowed_breakout_width_deg == 0:
+            candidate = -_refined_minimum(-entries)
+            collapse = candidate if math.isfinite(candidate) else None
+        elif _failed_width(entries, fracture) <= allowed_breakout_width_deg:
+            low, high = case.pore_pressure_psi, fracture
+            if _failed_width(entries, low) <= allowed_breakout_width_deg:
+                high = low
+            for _ in range(48):
+                if high - low < 1e-6:
+                    break
+                mid = (low + high) / 2
+                if _failed_width(entries, mid) > allowed_breakout_width_deg:
+                    low = mid
+                else:
+                    high = mid
+            collapse = high
         exits = local_stable[:-1] & ~local_stable[1:]
         has_recurrence = bool(np.any(exits))
         first_exit = np.argmax(exits, axis=0)
         exit_roots = local_roots(grid[first_exit], grid[first_exit + 1], False)
         # Conservatively permit no recurrent shear, even for nonzero initial
         # breakout allowance. This ceiling is additional to tensile initiation.
-        shear_ceiling = float(
-            np.min(np.where(np.any(exits, axis=0), exit_roots, fracture))
-        )
-        stable = (
-            np.partition(wall_margins(grid), allowed_nodes, axis=-1)[:, allowed_nodes]
-            >= 0
-        )
-        start = float(grid[0]) if stable[0] else None
-        for j in range(1, pressure_samples):
-            if stable[j] and not stable[j - 1]:
-                start = _bisect(margin, float(grid[j - 1]), float(grid[j]), True)
-            elif stable[j - 1] and not stable[j]:
-                end = _bisect(margin, float(grid[j - 1]), float(grid[j]), False)
-                intervals.append([start, end])
-                start = None
-        if start is not None:
-            intervals.append([start, fracture])
+        exit_roots = np.where(np.any(exits, axis=0), exit_roots, fracture)
+        shear_ceiling = _refined_minimum(exit_roots)
+        if allowed_breakout_width_deg:
+            intervals = _width_intervals(entries, exit_roots, case.pore_pressure_psi,
+                                         fracture, allowed_breakout_width_deg)
+        elif collapse is not None and collapse <= shear_ceiling:
+            intervals = [[collapse, shear_ceiling]]
     status = "NO_FEASIBLE_SAMPLED_PRESSURE"
     if collapse is not None:
         status = (

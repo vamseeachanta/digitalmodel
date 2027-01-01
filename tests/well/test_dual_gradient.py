@@ -27,10 +27,12 @@ _WATER_DEPTH = 6561.7
 _DML = _AIR_GAP + _WATER_DEPTH  # mud line depth, ft
 
 
+# Synthetic mud-line pore plus kick is 8.1 + 0.3 = 8.4 ppg, below
+# the fixed EMW 8.55 * 6561.7 / 6636.7 = 8.45338 ppg.
 def _window():
     return DrillingWindow(
-        depths_ft=[_DML + 50, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
-        pore_emw_ppg=[8.6, 9.2, 10.6, 12.4, 13.8],
+        depths_ft=[_DML, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
+        pore_emw_ppg=[8.1, 9.2, 10.6, 12.4, 13.8],
         fracture_emw_ppg=[9.6, 11.4, 12.9, 14.4, 15.6],
     )
 
@@ -119,7 +121,7 @@ def test_dgd_needs_fewer_or_equal_casing_strings():
     s = _screen()
     conv = s.casing_design("conventional")
     dgd = s.casing_design("dual_gradient")
-    assert dgd.n_strings <= conv.n_strings
+    assert 0 < dgd.n_strings <= conv.n_strings
 
 
 def test_dgd_strictly_fewer_strings_in_narrow_window():
@@ -202,8 +204,8 @@ def test_router_runs_and_writes_summary(tmp_path):
                 "seawater_emw_ppg": SEAWATER_EMW_PPG,
             },
             "window": {
-                "depths_ft": [_DML + 50, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
-                "pore_emw_ppg": [8.6, 9.2, 10.6, 12.4, 13.8],
+                "depths_ft": [_DML, _DML + 2000, _DML + 5000, _DML + 8000, _DML + 11000],
+                "pore_emw_ppg": [8.1, 9.2, 10.6, 12.4, 13.8],
                 "fracture_emw_ppg": [9.6, 11.4, 12.9, 14.4, 15.6],
             },
             "margins": {"kick_margin_ppg": 0.3, "fracture_margin_ppg": 0.3},
@@ -267,9 +269,9 @@ def test_router_accepts_linear_gradient_block(tmp_path):
             "geometry": {"water_depth_ft": _WATER_DEPTH, "air_gap_ft": _AIR_GAP},
             "window": {
                 "gradients": {
-                    "top_depth_ft": _DML + 50,
+                    "top_depth_ft": _DML,
                     "bottom_depth_ft": _DML + 11000,
-                    "pore_top_ppg": 8.6,
+                    "pore_top_ppg": 8.1,
                     "pore_bottom_ppg": 13.8,
                     "fracture_top_ppg": 9.6,
                     "fracture_bottom_ppg": 15.6,
@@ -289,7 +291,9 @@ def test_example_input_yaml_parses_and_runs(tmp_path):
     assert cfg["basename"] == "dual_gradient"
     out = router(cfg)
     cd = out["dual_gradient"]["result"]["casing_design"]
-    assert cd["dual_gradient"]["n_strings"] < cd["conventional"]["n_strings"]
+    # At the mud line even the pore EMW alone exceeds the fixed head.
+    assert cd["dual_gradient"]["window_violated"]
+    assert cd["strings_saved_by_dgd"] is None
 
 
 # Hydrostatic reference: SLB Energy Glossary, "hydrostatic pressure",
@@ -565,7 +569,12 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     win["fracture_emw_ppg"] = [8.6] + win["fracture_emw_ppg"]
     out = router(cfg)
     result = out["dual_gradient"]["result"]
-    assert result["casing_design"]["dual_gradient"]["n_strings"] == 2
+    # At 6636.7 ft, pore plus margin requires 0.052 * 6636.7 *
+    # (8.9 + 0.6 * 25 / 1950) = 3074.11944 psi vs 2917.33182 psi of water.
+    design = result["casing_design"]["dual_gradient"]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert result["casing_design"]["strings_saved_by_dgd"] is None
     first = result["pressure_profile"][0]
     assert first["depth_ft"] == 0.0
     assert first["emw_dual_gradient_ppg"] == 0.0

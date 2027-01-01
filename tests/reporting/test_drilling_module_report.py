@@ -145,10 +145,13 @@ def assert_pore_values(case):
     assert case["pp_sigma_ppg"] == pytest.approx(math.hypot(between, 0.5), **EXACT)
     # At or below V0 there is no skeleton stress: pore pressure equals the overburden.
     assert case["pp_bowers_below_v0_ppg"] == pytest.approx(sv, **EXACT)
-    # F10 (open): above the loading curve's range the pore pressure goes negative.
+    # F10 (fixed, O): above the loading curve's range the pore pressure would
+    # go negative, and the module now refuses it.
     f10 = (G * sv * 10000.0 - ((20000.0 - 5000.0) / 9.0) ** (1 / 0.75)) / (G * 10000.0)
     assert f10 < 0
-    assert case["f10_bowers_fast_ppg"] == pytest.approx(f10, **EXACT)
+    refusal = case["f10_bowers_fast_refusal"]
+    assert refusal.startswith("ValueError: Bowers pore pressure must be finite and positive, got ")
+    assert float(refusal.rsplit(" ", 1)[1]) == pytest.approx(f10, **EXACT)
 
 
 def assert_cementing_values(case):
@@ -217,15 +220,24 @@ def assert_swab_surge_values(case):
     assert case["ss_surge_emw_ppg"] == pytest.approx(MW + demw, **EXACT)
     assert case["ss_swab_emw_ppg"] == pytest.approx(MW - demw, **EXACT)
     assert case["ss_swab_emw_ppg"] > MW - DMW  # swab stays above the pore weight at 90 ft/min
-    # Safe speeds: the pressure is linear in trip speed, so the limit is the
-    # speed where the SI loss uses up the margin (pore MW - dMW_ob, FG).
+    # Swab reaches the pore limit while the flow is still laminar.
     slope = si_loss(1.0) - si_loss(0.0)  # psi per ft/min of effective velocity
     swab = (G * DMW * TD - si_loss(0.0)) / (slope * (kc + closed))
-    surge = (G * (FG - MW) * TD - si_loss(0.0)) / (slope * (kc + closed))
     assert case["ss_swab_limit_ft_min"] == pytest.approx(swab, rel=1e-4)
-    assert case["ss_surge_limit_ft_min"] == pytest.approx(surge, rel=1e-5)
     assert round(case["ss_swab_limit_ft_min"], 3) == 171.157
-    assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
+    # Surge reaches the fracture limit in turbulent flow. Eliminate the
+    # Fanning factor using u = v sqrt(f) from the target pressure drop.
+    surge = case["ss_surge_limit_ft_min"]
+    assert round(surge, 3) == 586.382
+    v = surge * (kc + closed) * ft / 60
+    diameter = gap * inch
+    density = MW * 119.82643
+    target = G * (FG - MW) * TD
+    u = math.sqrt(target * 6894.757 * diameter / (2 * density * TD * ft))
+    viscosity = pv * 1e-3 + yp * 0.478803 * diameter / (8 * v)
+    reynolds = 4 * density * v * diameter / (3 * viscosity)
+    assert reynolds > 2100 and si_loss(surge * (kc + closed)) < target
+    assert v / u + 0.4 == pytest.approx(4 * math.log10(reynolds * u / v), **EXACT)
     assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
     # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
     # a = 4400 ft/s (assumed), over the TD column. NIST SP 811 (2008), App. B.8
@@ -330,13 +342,16 @@ def assert_seat_values(case):
                           margin_bbl=-10, status="no tolerance", passes=False)
     assert design["passes"] is False
 
-    # H7: 11.25 ppg at 7750 ft, then the 15.1 ppg limit at 11600 ft
-    # puts the last whole 250 ft step at 11500 ft. The final string reaches TD.
+    # H7: the mud line limits section one and its shoe limits section two.
+    first_limit = 11.6 - 0.5
+    first_shoe = 6000 + (first_limit - 9.5) * 1000
+    limit = 14.6 + (first_shoe - 6000) / 2000 - 0.5
+    crossing = 6000 + (limit - 9.5) * 1000
     rows = ("1", "2", "3")
     assert case["seat_step_ft"] == 250
-    assert [case[f"top_down_{r}_ft"] for r in rows] == [7750, 11500, 12000]
+    assert [case[f"top_down_{r}_ft"] for r in rows] == pytest.approx([first_shoe, crossing, 12000], **EXACT)
     assert [case[f"top_down_{r}_criterion"] for r in rows] == ["pore_side", "pore_side", "td"]
-    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([11.25, 15, 15.5], **EXACT)
+    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([first_limit, limit, 15.5], **EXACT)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -416,7 +431,8 @@ def test_rendered_hand_steps_match_independent_values():
         "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
-        "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "= 171.157 ft/min", "gives 586.382 ft/min",
+        "= 7 600 ft", "= 11 400 ft", "= 14.900 ppg",
         "3.785411784 L/US gal (NIST Handbook 44, 2024, Appendix C, p. C-18)",
         "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
         "= 166.483 bbl", "= 309.613 bbl", "= 17 000 ft", "= 14 945.455 psi",

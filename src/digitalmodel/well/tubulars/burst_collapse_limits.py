@@ -81,7 +81,7 @@ def burst_limits(
     positive("uts_psi", su)
     if su < yield_psi:
         raise ValueError(f"uts_psi must be >= yield_psi, got {su!r} < {yield_psi!r}")
-    sy = yield_psi
+    sy = float(yield_psi)
     x = od / wt
     ro = od / 2.0
     ri = ro - wt
@@ -120,13 +120,17 @@ def burst_limits(
     return {name: {"pressure_psi": p, "basis": basis} for name, (p, basis) in rows.items()}
 
 
-def _check_collapse(d_over_t: float, yield_psi: float, ovality_pct: float, nu: float) -> None:
-    non_negative("ovality_pct", ovality_pct)
-    in_range("nu", nu, -1.0, 0.5, low_inclusive=False, high_inclusive=False)
-    positive("yield_psi", yield_psi)
-    finite("d_over_t", d_over_t)
+def _check_collapse(
+    d_over_t: float, yield_psi: float, ovality_pct: float, nu: float,
+) -> tuple[float, float, float, float]:
+    """Require D/t > 2, positive yield, nonnegative ovality and -1 < nu < 0.5."""
+    ovality_pct = non_negative("ovality_pct", ovality_pct)
+    nu = in_range("nu", nu, -1.0, 0.5, low_inclusive=False, high_inclusive=False)
+    yield_psi = positive("yield_psi", yield_psi)
+    d_over_t = finite("d_over_t", d_over_t)
     if not d_over_t > 2.0:
         raise ValueError(f"d_over_t must exceed 2, got {d_over_t!r}")
+    return d_over_t, yield_psi, ovality_pct, nu
 
 
 def timoshenko_collapse(
@@ -144,9 +148,8 @@ def timoshenko_collapse(
     ``P^2 - r P + Py Pe = 0``. ``ovality_pct`` is ``(Dmax - Dmin)/Dmean`` in %.
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
     """
-    _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
-    positive("E", E)
-    x = d_over_t
+    x, yield_psi, ovality_pct, nu = _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
+    E = positive("E", E)
     py = 2.0 * yield_psi / x
     pe = 2.0 * E / ((1.0 - nu ** 2) * x ** 3)
     if ovality_pct == 0:
@@ -174,11 +177,10 @@ def tamano_collapse(
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
     A real, nonnegative pressure requires a nonnegative radicand and H <= 1.
     """
-    _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
-    non_negative("eccentricity_pct", eccentricity_pct)
-    finite("residual_stress_psi", residual_stress_psi)
-    positive("E", E)
-    x = d_over_t
+    x, yield_psi, ovality_pct, nu = _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
+    eccentricity_pct = non_negative("eccentricity_pct", eccentricity_pct)
+    residual_stress_psi = finite("residual_stress_psi", residual_stress_psi)
+    E = positive("E", E)
     peo = 2.0 * E / ((1.0 - nu ** 2) * x * (x - 1.0) ** 2)
     pgo = 2.0 * yield_psi * (x - 1.0) / x ** 2 * (1.0 + 1.47 / (x - 1.0))
     h = (0.0808 * ovality_pct + 0.00114 * eccentricity_pct

@@ -1,15 +1,14 @@
-# ABOUTME: ROP prediction models — Bourgoyne-Young (8-param) and Warren (power-law)
-# ABOUTME: Reference: SPE Textbook Vol 2, Chapter 5; Warren (1987) SPE-13919
+"""Bourgoyne–Young and fitted power-law penetration rates.
 
-"""
-ROP Prediction Models
-=====================
-
-Bourgoyne-Young (1986), simplified implementation: 8-parameter exponential model
-for formation, compaction, overbalance, WOB, RPM, bit wear; f8 = exp(a8), a constant.
-
-Warren (1987): 2-parameter power law K*(WOB/d_b)^a * RPM^b, fitted via
-log-linear least squares regression from offset-well data.
+The eight-factor model uses field units. Bourgoyne and Young (1974),
+SPE 4238, wrote the hydraulic factor f8 with Eckel's hydraulic Reynolds
+number. This module uses the later jet-impact-force power law of
+Bourgoyne, Millheim, Chenevert and Young, Applied Drilling Engineering,
+SPE Textbook Series vol. 2 (1986). The reference values below (4 klbf/in,
+100 rpm, 1000 lbf, 9 ppg) are assumed from that textbook form; they were
+not checked against the licensed text.
+The separate empirical power law retains the legacy WarrenROP API name.
+Warren (1987), SPE 13259, treats cutting generation and removal separately.
 
 Both return RopPrediction dataclasses for consistent downstream handling.
 Both predict methods refuse NaN, infinite, boolean and text inputs and a
@@ -22,6 +21,8 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 
 @dataclass
 class RopPrediction:
@@ -32,10 +33,12 @@ class RopPrediction:
 
 class BourgoineYoungROP:
     """
-    Bourgoyne-Young 8-parameter ROP model (simplified implementation).
+    Bourgoyne-Young eight-factor ROP model.
 
-    ROP = exp(2.303*a1) * f2(depth) * f3(depth) * f4(overbalance)
-          * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * exp(a8)
+    Field-unit coefficients multiply depth in ft, gradients in ppg and
+    overbalance expressed as depth times equivalent gradient. The normal
+    pore gradient is 9 ppg. Reference weight, rotary speed and jet force
+    are 4 klbf/in, 100 rpm and 1000 lbf.
 
     Parameters
     ----------
@@ -46,7 +49,13 @@ class BourgoineYoungROP:
     a5 : WOB per unit bit diameter exponent
     a6 : RPM exponent
     a7 : bit tooth wear coefficient
-    a8 : constant factor exp(a8); the published jet-force ratio is not modelled
+    a8 : hydraulic jet impact exponent
+    pore_gradient_ppg : formation gradient, required for nonzero a3
+    threshold_klb_in : minimum drilling weight per inch, default zero
+    jet_force_lbf : impact force, required for nonzero a8
+
+    a1-a8 must be finite int, float or NumPy real scalars; NaN, inf, None,
+    booleans, complex values, timedelta and text are refused.
     """
 
     def __init__(
@@ -59,15 +68,26 @@ class BourgoineYoungROP:
         a6: float,
         a7: float,
         a8: float,
+        *,
+        pore_gradient_ppg: float | None = None,
+        threshold_klb_in: float = 0.0,
+        jet_force_lbf: float | None = None,
     ) -> None:
-        self.a1 = a1
-        self.a2 = a2
-        self.a3 = a3
-        self.a4 = a4
-        self.a5 = a5
-        self.a6 = a6
-        self.a7 = a7
-        self.a8 = a8
+        # Every coefficient is a finite real scalar; 1.0 ** nan is 1.0, so a
+        # missing exponent would otherwise vanish at a reference condition.
+        self.a1, self.a2, self.a3, self.a4, self.a5, self.a6, self.a7, self.a8 = (
+            finite(f"a{i}", value)
+            for i, value in enumerate((a1, a2, a3, a4, a5, a6, a7, a8), start=1)
+        )
+        self.threshold = non_negative("threshold_klb_in", threshold_klb_in)
+        if self.threshold >= 4:
+            raise ValueError("threshold_klb_in must be below 4")
+        if a3 and pore_gradient_ppg is None:
+            raise ValueError("pore_gradient_ppg required for nonzero a3")
+        if a8 and jet_force_lbf is None:
+            raise ValueError("jet_force_lbf required for nonzero a8")
+        self.pore = 9 if pore_gradient_ppg is None else positive("pore_gradient_ppg", pore_gradient_ppg)
+        self.jet = 1000 if jet_force_lbf is None else positive("jet_force_lbf", jet_force_lbf)
 
     def predict(
         self,
@@ -83,7 +103,7 @@ class BourgoineYoungROP:
 
         Parameters
         ----------
-        depth_ft        : measured depth, ft
+        depth_ft        : vertical depth, ft
         wob_klb         : weight on bit, kilo-lbf
         rpm             : rotary speed, RPM
         bit_dia_in      : bit diameter, inches
@@ -103,36 +123,20 @@ class BourgoineYoungROP:
         )
 
         # zero WOB or zero RPM: the bit is not drilling
-        if wob_klb == 0.0 or rpm == 0.0:
+        if wob_klb / bit_dia_in <= self.threshold or rpm == 0.0:
             return RopPrediction(rop_ft_hr=0.0, model="bourgoyne_young")
 
         # f1: formation strength (base intercept)
         f1 = math.exp(2.303 * self.a1)
 
-        # f2: normal compaction (increases ROP with depth in soft rock)
-        # convention: depth normalised to 10,000 ft baseline
-        f2 = math.exp(self.a2 * (10000.0 - depth_ft) / 1000.0)
-
-        # f3: under-compaction (transition zone effect)
-        # approximately zero for normally pressured wells
-        f3 = math.exp(self.a3 * (depth_ft ** 0.69) * 9.0e-6)
-
-        # f4: chip hold-down (overbalance penalty)
-        # higher overbalance → lower ROP
-        f4 = math.exp(-self.a4 * overbalance_kpsi)
-
-        # f5: WOB normalised to bit diameter
-        wob_per_dia = wob_klb / bit_dia_in
-        f5 = (wob_per_dia) ** self.a5
-
-        # f6: rotary speed
+        f2 = math.exp(2.303 * self.a2 * (10000 - depth_ft))
+        f3 = math.exp(2.303 * self.a3 * depth_ft**.69 * (self.pore - 9))
+        # D * (pore gradient - circulating EMW) = -overbalance_psi / .052.
+        f4 = math.exp(-2.303 * self.a4 * overbalance_kpsi * 1000 / .052)
+        f5 = ((wob_klb / bit_dia_in - self.threshold) / (4 - self.threshold)) ** self.a5
         f6 = (rpm / 100.0) ** self.a6
-
-        # f7: bit tooth wear (tooth wear degrades cutting efficiency)
         f7 = math.exp(-self.a7 * bit_wear)
-
-        # f8: constant exp(a8); no jet-force input (simplified implementation)
-        f8 = math.exp(self.a8)
+        f8 = (self.jet / 1000) ** self.a8
 
         rop = f1 * f2 * f3 * f4 * f5 * f6 * f7 * f8
         return RopPrediction(rop_ft_hr=max(0.0, _finite(rop)), model="bourgoyne_young")
@@ -153,6 +157,7 @@ class BourgoineYoungROP:
         point is 0 klb and the step is WOB + delta. delta must be > 0.
         """
         delta = _positive_delta(delta)
+        wob_klb = non_negative("wob_klb", wob_klb)
         hi, lo = wob_klb + delta, max(0.0, wob_klb - delta)
         r_hi = self.predict(depth_ft, hi, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
         r_lo = self.predict(depth_ft, lo, rpm, bit_dia_in, overbalance_kpsi, bit_wear)
@@ -175,6 +180,7 @@ class BourgoineYoungROP:
         point is 0 RPM and the step is RPM + delta. delta must be > 0.
         """
         delta = _positive_delta(delta)
+        rpm = non_negative("rpm", rpm)
         hi, lo = rpm + delta, max(0.0, rpm - delta)
         r_hi = self.predict(depth_ft, wob_klb, hi, bit_dia_in, overbalance_kpsi, bit_wear)
         r_lo = self.predict(depth_ft, wob_klb, lo, bit_dia_in, overbalance_kpsi, bit_wear)
@@ -184,7 +190,7 @@ class BourgoineYoungROP:
 
 class WarrenROP:
     """
-    Warren (1987) power-law ROP model.
+    Fitted power law for penetration rate. The model identifier is retained for compatibility.
 
         ROP = K * (WOB / d_b)^a * RPM^b
 
@@ -199,9 +205,9 @@ class WarrenROP:
     """
 
     def __init__(self, K: float, a: float, b: float) -> None:
-        self.K = K
-        self.a = a
-        self.b = b
+        self.K = finite("K", K)
+        self.a = finite("a", a)
+        self.b = finite("b", b)
 
     def predict(
         self,
@@ -210,7 +216,7 @@ class WarrenROP:
         bit_dia_in: float,
     ) -> RopPrediction:
         """
-        Predict ROP using the Warren power-law model.
+        Predict ROP using a fitted power law.
 
         Parameters
         ----------
@@ -273,9 +279,9 @@ class WarrenROP:
         # row i: [1, ln(WOB_i/d_i), ln(RPM_i)]
         # y_i = ln(ROP_i)
         x0 = [1.0] * n
-        x1 = [math.log(w / d) for w, d in zip(wob_klb, bit_dia_in)]
-        x2 = [math.log(r) for r in rpm]
-        y = [math.log(rop) for rop in rop_ft_hr]
+        x1 = [math.log(positive("wob_klb", w) / positive("bit_dia_in", d)) for w, d in zip(wob_klb, bit_dia_in)]
+        x2 = [math.log(positive("rpm", r)) for r in rpm]
+        y = [math.log(positive("rop_ft_hr", rop)) for rop in rop_ft_hr]
 
         # Normal equations: (X^T X) beta = X^T y
         # X^T X is 3×3; solve analytically via Cramer's rule

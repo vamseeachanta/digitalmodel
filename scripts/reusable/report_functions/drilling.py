@@ -6,6 +6,7 @@ cementing case with the F8 probe, the revision L pore-pressure case with
 the F10 probe, the revision M safe-window and calibration case and the
 revision N rate-of-penetration case with the F11 and F12 probes (#7856)."""
 
+import math
 from dataclasses import asdict
 
 import numpy as np
@@ -335,7 +336,7 @@ def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw,
     """Pore pressure at one depth: Eaton (1975) from resistivity and sonic,
     Bowers (1995) from velocity, their combined P50 and spread, the Bowers
     case at the fluid velocity and the F10 probe (a velocity above the loading
-    curve's range). All inputs are assumed."""
+    curve's range, now refused). All inputs are assumed."""
     eaton = {"overburden_emw_ppg": Sv, "normal_pressure_emw_ppg": Pn}
     bowers = {"overburden_emw_ppg": Sv, "tvd_ft": TVD_pp, "v0_ft_s": V_0, "a": A_bw, "b": B_bw}
     estimates = {
@@ -344,6 +345,12 @@ def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw,
         "bowers": bowers_pore_pressure(**bowers, velocity_ft_s=V_p),
     }
     spread = combine_methods(estimates, model_sigma_ppg=sigma_m)
+    try:
+        bowers_pore_pressure(**bowers, velocity_ft_s=20000.0)
+    except ValueError as exc:
+        fast = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a negative Bowers pore pressure (F10)")
     return {
         "pp_eaton_resistivity_ppg": estimates["eaton_resistivity"],
         "pp_eaton_sonic_ppg": estimates["eaton_sonic"],
@@ -353,7 +360,7 @@ def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw,
         "pp_between_sigma_ppg": spread.between_method_sigma,
         "pp_sigma_ppg": spread.sigma,
         "pp_bowers_below_v0_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=0.8 * V_0),
-        "f10_bowers_fast_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=20000.0),
+        "f10_bowers_fast_refusal": fast,
     }
 
 
@@ -392,7 +399,15 @@ def rop_case(D_rop, W_b, N_r, d_b, dP_ob, h_w, a1, a2, a3, a4, a5, a6, a7, a8, K
     point, the WOB slope above and below the finite-difference step (F12), a
     Warren fit that recovers its own K, a, b from four exact points, and the
     F11 probe (a NaN WOB). All inputs and coefficients are assumed."""
-    by = BourgoineYoungROP(a1, a2, a3, a4, a5, a6, a7, a8)
+    # Express revision N's assumed coefficients in field units. The intercept
+    # absorbs the 4 klbf/in reference and a3 uses a unit gradient excess.
+    by = BourgoineYoungROP(
+        a1 + a5 * math.log(4) / 2.303,
+        a2 / (1000 * 2.303),
+        a3 * 9e-6 / 2.303,
+        a4 * 0.052 / (1000 * 2.303),
+        a5, a6, a7, a8, pore_gradient_ppg=10.0,
+    )
     point = {"depth_ft": D_rop, "rpm": N_r, "bit_dia_in": d_b,
              "overbalance_kpsi": dP_ob, "bit_wear": h_w}
     rop = by.predict(wob_klb=W_b, **point).rop_ft_hr
@@ -463,7 +478,7 @@ PORE_UNITS = {
     "pp_between_sigma_ppg": "ppg",
     "pp_sigma_ppg": "ppg",
     "pp_bowers_below_v0_ppg": "ppg",
-    "f10_bowers_fast_ppg": "ppg",
+    "f10_bowers_fast_refusal": "exception",
 }
 
 

@@ -79,10 +79,10 @@ lobe's width for the usual two-lobe vertical breakout. The supported range is
 
 At every wall angle, the solver scans pressures from Pp to tensile initiation
 and refines the first transition from shear failure to stability. Collapse is
-the pressure by which all but the allowed number of angular nodes have first
-stabilized. Its floor is Pp; `FLOOR_AT_PORE_PRESSURE` does not establish the
-true collapse threshold below Pp. The width allowance is rounded down to whole
-angular nodes. Pressure roots are refined within 1e-6 psi, independently of
+the pressure at which the remaining initial breakout fits the allowed
+width. Its floor is Pp. The solver interpolates crossings between adjacent
+angles and uses a three-point parabolic estimate for angular extrema.
+Pressure roots are refined within 1e-6 psi, independently of
 the much coarser angular and pressure scanning resolutions.
 
 A separate `shear_upper` marks the first renewed local shear failure after
@@ -90,7 +90,9 @@ initial stability. It conservatively permits no renewed shear even when a
 nonzero initial breakout width is allowed. This upper bound may be below the
 collapse bound: the implementation preserves both numbers and reports the
 window as infeasible. `stable_pressure_intervals_psi` separately records the
-intervals satisfying the actual sampled width criterion.
+intervals satisfying the interpolated width criterion. It checks each
+interval between sorted local entry and exit pressures, including changes
+within a single pressure step.
 
 If no recurrence is found, `shear_upper` retains the tensile search ceiling
 and reports `NO_SHEAR_RECURRENCE_BEFORE_TENSILE_CEILING`; it does not claim
