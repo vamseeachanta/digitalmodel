@@ -74,12 +74,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from numbers import Integral, Real
+from numbers import Integral
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 from scipy import ndimage
+from scipy.spatial import KDTree
 
 from digitalmodel.common.limits import within_limit
 
@@ -155,9 +156,11 @@ class PitFieldCharacterization:
     row_spacing_source: str = "assumed_unit_spacing"
     # One record per pit, numbered from 1 in grid scan order; see _pit_records.
     pits: list = field(default_factory=list)
+    # Multiple pits need their cropped 0/1 pattern to verify four-connectivity.
+    pitted_region_mask: Optional[list[list[int]]] = None
 
     def to_dict(self) -> dict:
-        """JSON-serialisable summary."""
+        """Serialize the characterized field, retaining multi-pit geometry."""
         d = {k: getattr(self, k) for k in (
             "nominal_wt_in", "pit_threshold_in", "pit_count",
             "pitted_cell_count", "total_valid_cells", "pitted_cell_fraction",
@@ -168,6 +171,8 @@ class PitFieldCharacterization:
             "pitted_region_row_count", "pitted_region_length_in",
             "pitted_region_col_count", "row_spacing_in", "row_spacing_source",
         )}
+        if self.pitted_region_mask is not None:
+            d["pitted_region_mask"] = [row.copy() for row in self.pitted_region_mask]
         return d
 
 
@@ -181,8 +186,8 @@ def _row_spacing(
 ) -> tuple[float, str]:
     """Resolve pitch without presenting a fallback as measured geometry.
 
-    Precedence (#3851): a validated explicit pitch gives ``explicit``.  Labels
-    the parser generated (``coordinate_origin == "generated"``) and a default
+    A positive finite real pitch in inches gives ``explicit``. With None,
+    parser-generated labels (``coordinate_origin == "generated"``) and a default
     ``RangeIndex(0, n, 1)`` carry no physical coordinate, so they give
     ``assumed_unit_spacing``; a real 1 in pitch must be passed as
     ``row_spacing_in=1.0``.  A supplied coordinate column, a non-default
@@ -190,25 +195,19 @@ def _row_spacing(
     index gives ``index``.  Anything else is ``assumed_unit_spacing``.
     """
     if explicit is not None:
-        if (isinstance(explicit, (bool, np.bool_)) or not isinstance(explicit, Real)
-                or not math.isfinite(explicit) or explicit <= 0):
-            raise ValueError("row_spacing_in must be a positive finite number")
-        return float(explicit), "explicit"
+        try:
+            return _v.positive("row_spacing_in", explicit), "explicit"
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if coordinate_origin == GENERATED_COORDINATES:
         return 1.0, "assumed_unit_spacing"
     if coordinate_origin != SUPPLIED_COORDINATES and _is_default_unit_range(index):
         return 1.0, "assumed_unit_spacing"
-    if any(isinstance(label, (bool, np.bool_)) for label in index):
-        return 1.0, "assumed_unit_spacing"
     try:
-        coordinates = np.asarray(index, dtype=float)
-    except (TypeError, ValueError):
+        coordinates = _v.finite_values("axial coordinates", index)
+        return Level2Engine._infer_spacing(coordinates), "index"
+    except ValueError:
         return 1.0, "assumed_unit_spacing"
-    gaps = np.diff(coordinates)
-    if (len(coordinates) > 1 and np.isfinite(coordinates).all()
-            and (gaps > 0).all() and np.allclose(gaps, gaps[0])):
-        return Level2Engine._infer_spacing(index), "index"
-    return 1.0, "assumed_unit_spacing"
 
 
 def _pit_records(
@@ -256,11 +255,14 @@ def characterize_pit_field(
     by construction.
 
     Args:
-        grid_df: Normalised wall-thickness grid (inches), rows = axial.
-        nominal_wt_in: Nominal wall thickness (inches).
-        pit_threshold_fraction: Fraction of nominal WT below which a reading
-            is a pit candidate (default 0.90).
-        row_spacing_in: Explicit axial pitch (inches), overriding index labels.
+        grid_df: DataFrame of finite nonnegative real walls in inches, rows
+            axial. NaN, None and pd.NA are gaps. A wholly unobserved field
+            gives no pits.
+        nominal_wt_in: Positive finite real nominal wall thickness in inches.
+        pit_threshold_fraction: Finite real fraction in (0, 1] below which
+            a reading is a pit candidate (default 0.90).
+        row_spacing_in: Optional positive finite real axial pitch in inches.
+            An explicit pitch overrides index labels.
             Without usable index gaps, unit pitch is recorded as an assumption.
             Generated row labels (NumPy, CSV without an index column, a
             default ``RangeIndex``) are not physical coordinates and also
@@ -343,6 +345,7 @@ def characterize_pit_field(
     pit_cols = np.where(pit_mask.any(axis=0))[0]
     row_count = int(pit_rows[-1] - pit_rows[0] + 1)
     col_count = int(pit_cols[-1] - pit_cols[0] + 1)
+    region = pit_mask[pit_rows[0]:pit_rows[-1] + 1, pit_cols[0]:pit_cols[-1] + 1]
 
     t_min_pit = float(pitted_values.min())
     t_avg_pit = float(pitted_values.mean())
@@ -370,6 +373,7 @@ def characterize_pit_field(
         pitted_region_row_count=row_count,
         pitted_region_length_in=float(row_count) * row_spacing,
         pitted_region_col_count=col_count,
+        pitted_region_mask=region.astype(np.uint8).tolist() if n_pits > 1 else None,
         row_spacing_in=row_spacing,
         pit_sizes_cells=[int(s) for s in sizes],
         row_spacing_source=spacing_source,
@@ -672,7 +676,12 @@ def assess_pitting_level2_equivalent_lta(
     and both ratio limits lie in (0, 1]. For a populated LTA the cutoff is
     in (0, nominal wall], rows and columns are positive integers whose
     product is at least the pitted cell count, and length equals rows times
-    positive pitch. The engine requires OD greater than twice either wall.
+    positive pitch. A single connected pit must reach both dimensions.
+    Multiple pits require a finite numeric 0/1 mask spanning the rectangle
+    with the recorded cell count, four-connected pit count, largest pit
+    size and finite nonnegative nearest-centre spacings in inches.
+    Recharacterize older multi-pit summaries from the measured grid.
+    The engine requires OD greater than twice either wall.
 
     The mean-wall representation is not established when the deepest net
     ligament ratio is below ``rt_min`` (``pitting.deep_ligament``) or the pit
@@ -691,7 +700,10 @@ def assess_pitting_level2_equivalent_lta(
         gross wall cutoff used to select its cells, and
         ``pit_couples`` (:func:`pit_couple_data`, reported beside the result).
     """
+    if not isinstance(characterization, PitFieldCharacterization):
+        raise ValueError("characterization must be a PitFieldCharacterization")
     c = characterization
+    _v.non_negative("characterization.pit_count", c.pit_count)
     nominal_od_in = _v.positive("nominal_od_in", nominal_od_in)
     t_min_in = _v.positive("t_min_in", t_min_in)
     rsf_a = _v.in_range("rsf_a", rsf_a, 0.0, 1.0, low_inclusive=False)
@@ -726,26 +738,51 @@ def assess_pitting_level2_equivalent_lta(
         }
 
     cutoff = _v.in_range("pit_threshold_in", c.pit_threshold_in, 0.0, nominal, low_inclusive=False)
-    try:
-        _v.positive("pitted_region_row_count", c.pitted_region_row_count)
-    except TypeError as exc:
-        raise ValueError(str(exc)) from exc
-    if not isinstance(c.pitted_region_row_count, Integral):
-        raise ValueError("pitted_region_row_count must be a positive integer")
-    n_rows = int(c.pitted_region_row_count)
-    try:
-        _v.positive("pitted_region_col_count", c.pitted_region_col_count)
-    except TypeError as exc:
-        raise ValueError(str(exc)) from exc
-    if not isinstance(c.pitted_region_col_count, Integral):
-        raise ValueError("pitted_region_col_count must be a positive integer")
-    # The bounding rectangle must hold every recorded pitted cell.
-    if n_rows * int(c.pitted_region_col_count) < c.pitted_cell_count:
-        raise ValueError("pitted region rows times columns cannot hold pitted_cell_count cells")
     pitch = _v.positive("row_spacing_in", c.row_spacing_in)
     length = _v.positive("pitted_region_length_in", c.pitted_region_length_in)
+    for name, count in (("pitted_region_row_count", c.pitted_region_row_count),
+                        ("pitted_region_col_count", c.pitted_region_col_count),
+                        ("largest_pit_cells", c.largest_pit_cells)):
+        try:
+            _v.positive(name, count)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(count, Integral):
+            raise ValueError(f"{name} must be a positive integer")
+    n_rows = int(c.pitted_region_row_count)
+    n_cols = int(c.pitted_region_col_count)
     if not math.isclose(length, n_rows * pitch, rel_tol=1e-9):
         raise ValueError("pitted_region_length_in must equal pitted_region_row_count times row_spacing_in")
+    if c.pit_count == 1 and c.pitted_region_mask is None:
+        # Each step in a connected pit adds at most one new row or column.
+        if not n_rows + n_cols - 1 <= c.pitted_cell_count <= n_rows * n_cols:
+            raise ValueError("pitted_region dimensions cannot span one pit of pitted_cell_count cells")
+        largest = c.pitted_cell_count
+    else:
+        # Counts alone cannot distinguish adjacent cells from diagonal pits.
+        if c.pitted_region_mask is None:
+            raise ValueError("Missing pitted_region_mask for multiple pits. Recharacterize the grid.")
+        mask = _v.non_negative_values("pitted_region_mask", c.pitted_region_mask)
+        if mask.shape != (n_rows, n_cols) or not ((mask == 0) | (mask == 1)).all():
+            raise ValueError("pitted_region_mask must contain 0 or 1 for each cell in the region")
+        if (np.count_nonzero(mask) != c.pitted_cell_count or not mask[0].any()
+                or not mask[-1].any() or not mask[:, 0].any() or not mask[:, -1].any()):
+            raise ValueError("pitted_region_mask must span the region and mark every pitted cell")
+        labels, count = ndimage.label(mask)
+        if count != c.pit_count:
+            raise ValueError("pitted_region_mask disagrees with the four-connected pit_count")
+        largest = np.bincount(labels.ravel())[1:].max()
+        if count > 1:
+            centres = ndimage.center_of_mass(mask, labels, range(1, count + 1))
+            # The first neighbour is the point itself. Cropping preserves distances.
+            nearest = KDTree(centres).query(centres, k=2)[0][:, 1] * pitch
+            for name, expected in (("pit_spacing_min_in", nearest.min()),
+                                   ("pit_spacing_mean_in", nearest.mean())):
+                recorded = _v.non_negative(name, getattr(c, name))
+                if not math.isclose(recorded, expected, rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError(f"{name} disagrees with pitted_region_mask and row_spacing_in")
+    if largest != c.largest_pit_cells:
+        raise ValueError("largest_pit_cells disagrees with the pitted region")
     # Equivalent LTA grid: uniform effective thickness over the pitted-region
     # axial extent. Explicit pitch preserves even a single physical row's
     # extent without inferring geometry from a one-index grid.

@@ -142,9 +142,9 @@ class MeasurementSufficiency:
                 coordinator's FCA, also applied by the pitting equivalent
                 LTA). Ratio-only results contain just rsf, rsf_a and an
                 optional verdict.
-                Any GML or LML record with keys beyond the ratio-only set
-                requires a complete grid for clearance, with or without
-                t_mm_in. LML and PITTING engine records require positive
+                Any record with keys beyond the ratio-only set requires a
+                complete grid for clearance, including PITTING records.
+                LML and PITTING engine records require positive
                 t_min_in equal to the Level 1 t_min_in. LML engine records require a minimum, the same
                 nonnegative fca_in as Level 1, a finite positive
                 flaw_length_in and t_rd_in, the finite positive
@@ -424,7 +424,7 @@ class MeasurementSufficiency:
                     )
             ratio_only = level2_result.keys() <= {"rsf", "rsf_a", "verdict"}
             # An engine record, with or without its minimum, needs every cell.
-            if atype in {"GML", "LML"} and not ratio_only and metrics["n_readings"] < arr.size:
+            if not ratio_only and metrics["n_readings"] < arr.size:
                 reasons.append("The grid has unmeasured cells.")
                 return unevaluated_strength()
             if atype in {"LML", "PITTING"} and not ratio_only:

@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from digitalmodel.asset_integrity.assessment import Level2Engine, MeasurementSufficiency, pitting
+from digitalmodel.asset_integrity.assessment import (
+    Level1Screener, Level2Engine, MeasurementSufficiency, pitting,
+)
 from digitalmodel.asset_integrity.assessment.screening_report import numeric_grid
 
 GEOMETRY = dict(nominal_od_in=12.0, nominal_wt_in=0.5, t_min_in=0.3)
@@ -900,3 +902,120 @@ def test_explicit_pit_pitch_remains_evidence_on_generated_labels():
         lta = {**record["equivalent_lta"], key: bad}
         with pytest.raises(ValueError):
             field(current, "PITTING", level2={**record, "equivalent_lta": lta})
+
+
+def test_serialized_diagonal_pits_cannot_be_shortened_into_one_connected_pit():
+    summary = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5], [0.5, 0.2]]), 0.5, row_spacing_in=1.0,
+    ).to_dict()
+    assert summary["pit_count"] == summary["pitted_cell_count"] == 2
+    assert summary["pit_spacing_min_in"] == pytest.approx(2**0.5)
+    actual = pitting.PitFieldCharacterization(**summary)
+    result = pitting.assess_pitting_level2_equivalent_lta(actual, **GEOMETRY)
+    # Rt = 2/3. M² = 1 + 0.48 (1.285 x 2)² / (11.4 x 0.300).
+    assert result["rsf"] == pytest.approx(0.877337355)
+    assert result["verdict"] == "FAIL_LEVEL_2"
+
+    # Both cells fit, but they would share an edge at this extent.
+    summary.update(pitted_region_row_count=np.int32(1), pitted_region_length_in=1.0)
+    with pytest.raises(ValueError, match="pitted_region"):
+        pitting.assess_pitting_level2_equivalent_lta(
+            pitting.PitFieldCharacterization(**summary), **GEOMETRY,
+        )
+
+
+@pytest.mark.parametrize("mask", [
+    None, [[1, 1, 0]], [[0, 1, 1]], [[1, 1, 1]], [[1, 0.5, 1]],
+    [[True, 0, 1]], [[1, np.bool_(False), 1]], [[1, np.ma.masked, 1]],
+    [[1, np.nan, 1]], [[1, None, 1]], [[1, np.timedelta64(0, "ns"), 1]],
+    [[1, np.datetime64("2026-01-01"), 1]], [[1, 0j, 1]], [[1, "0", 1]],
+])
+def test_separated_pits_need_a_binary_footprint_spanning_the_rectangle(mask):
+    summary = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5, 0.2]]), 0.5, row_spacing_in=np.int32(1),
+    ).to_dict()
+    char = pitting.PitFieldCharacterization(**summary)
+    char.pitted_region_col_count = np.int32(3)
+    genuine = pitting.assess_pitting_level2_equivalent_lta(char, **GEOMETRY)
+    assert genuine["rsf"] == pytest.approx(0.952847651)
+    assert genuine["verdict"] == "ACCEPT"
+    char.pitted_region_mask = mask
+    with pytest.raises(ValueError, match="pitted_region_mask"):
+        pitting.assess_pitting_level2_equivalent_lta(char, **GEOMETRY)
+
+
+def test_same_rectangle_and_cell_count_do_not_prove_connectivity():
+    # Three cells in a 2 x 3 region. Moving the top right pit down joins
+    # it to the bottom middle cell without changing the bounding box.
+    char = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5, 0.2], [0.5, 0.2, 0.5]]), 0.5, row_spacing_in=1.0,
+    )
+    assert char.pit_count == 3
+    char.pitted_region_mask = [[1, 0, 0], [0, 1, 1]]
+    with pytest.raises(ValueError, match="pit_count"):
+        pitting.assess_pitting_level2_equivalent_lta(char, **GEOMETRY)
+
+
+def test_shorter_footprint_must_preserve_recorded_pit_spacing():
+    summary = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.5, 0.5], [0.5, 0.5, 0.2]]), 0.5, row_spacing_in=1.0,
+    ).to_dict()
+    # Both arrangements hold two pits, but shortening the footprint changes
+    # their separation from sqrt(1² + 2²) to 2 inches.
+    assert summary["pit_spacing_min_in"] == pytest.approx(5**0.5)
+    summary.update(pitted_region_row_count=1, pitted_region_length_in=1.0,
+                   pitted_region_mask=[[1, 0, 1]])
+    with pytest.raises(ValueError, match="pit_spacing"):
+        pitting.assess_pitting_level2_equivalent_lta(
+            pitting.PitFieldCharacterization(**summary), **GEOMETRY,
+        )
+
+
+def test_one_connected_pit_must_reach_both_dimensions():
+    char = pitting.characterize_pit_field(
+        pd.DataFrame([[0.2, 0.2]]), 0.5, row_spacing_in=1.0,
+    )
+    # Spanning two rows and two columns needs at least three connected cells.
+    stale = replace(char, pitted_region_row_count=2, pitted_region_length_in=2.0)
+    with pytest.raises(ValueError, match="pitted_region"):
+        pitting.assess_pitting_level2_equivalent_lta(stale, **GEOMETRY)
+
+
+def test_duration_cannot_set_the_physical_pit_pitch():
+    with pytest.raises(ValueError, match="row_spacing_in"):
+        pitting.characterize_pit_field(
+            pd.DataFrame([[0.2, 0.5]]), 0.5, row_spacing_in=np.timedelta64(1, "ns"),
+        )
+
+
+@pytest.mark.parametrize("index", [
+    pd.to_timedelta([1, 2], unit="ns"), pd.to_datetime([1, 2], unit="ns"), ["1", "2"],
+])
+def test_time_and_text_labels_cannot_establish_pit_geometry(index):
+    char = pitting.characterize_pit_field(pd.DataFrame([[0.2], [0.2]], index=index), 0.5)
+    assert char.row_spacing_source == "assumed_unit_spacing"
+
+
+@pytest.mark.parametrize("gap", [pd.NA, np.nan, None])
+def test_pitting_engine_cannot_clear_an_unmeasured_column_through_a_pit(gap):
+    old = pd.DataFrame(np.full((5, 5), 0.5), index=np.arange(1, 6))
+    old.iloc[2, 1:4] = 0.4
+    stale = pitting.assess_pitting(old, **GEOMETRY, row_spacing_in=1.0)["level2"]
+    # 1872 x 12 / (2 x 52000 x 0.72) = 0.300 in, leaving 0.100 in.
+    first = Level1Screener("B31.8", 12.0, 1872.0, smys_psi=52000).evaluate(0.4)
+    assert first["margin_in"] == pytest.approx(0.1)
+    current = old.copy()
+    current[2] = gap
+    assert stale["equivalent_lta"]["source_pit_count"] == 1
+    assert pitting.characterize_pit_field(current, 0.5).pit_count == 2
+    assert field(old, "PITTING", level2=stale).status == "SUFFICIENT"
+    ratios = {k: stale[k] for k in ("rsf", "rsf_a", "verdict")}
+    assert field(current, "PITTING", level2=ratios).status == "SUFFICIENT"
+
+    result = MeasurementSufficiency().evaluate(
+        current, nominal_wt_in=0.5, assessment_type="PITTING",
+        level1_result=first, level2_result=stale,
+    )
+    assert result.metrics["n_readings"] == 5 * 4
+    assert result.status == "ESCALATE"
+    assert "unmeasured" in " ".join(result.reasons)
