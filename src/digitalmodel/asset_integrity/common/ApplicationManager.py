@@ -5,7 +5,14 @@ import yaml
 import datetime
 import logging
 import functools
+import json
 import pkgutil
+import re
+from collections.abc import Mapping
+from io import TextIOBase
+from uuid import uuid4
+
+from digitalmodel.common import validate
 
 from .update_deep import update_deep_dictionary
 from .data import AttributeDict
@@ -164,7 +171,7 @@ class ConfigureApplicationInputs():
     def unify_application_and_default_and_custom_yamls(self, run_dict):
         self.ApplicationInputFile = os.getcwd(
         ) + '\\src\\asset_integrity\\tests\\test_data\\' + self.basename + '.yml'
-        self.get_custom_file()
+        self.get_custom_file(run_dict)
         if not os.path.isfile(self.ApplicationInputFile):
             try:
                 self.ApplicationInputFile = 'tests/test_data/' + self.basename + "/" + self.basename + '.yml'
@@ -180,7 +187,17 @@ class ConfigureApplicationInputs():
         self.cfg = self.generateYMLInput(run_dict)
 
     def get_custom_file(self, run_dict=None):
+        """Select a batch mapping's CustomInputs or the CLI file for a case or None."""
         import sys
+
+        if run_dict is not None and not isinstance(run_dict, Mapping):
+            raise ValueError("run_dict must be a mapping or None")
+        # The engine also passes the decoded CLI case as run_dict.
+        # Only a batch row supplies CustomInputs in place of the CLI file.
+        self.CustomInputs = run_dict.get('CustomInputs') if run_dict is not None else None
+        if self.CustomInputs is not None:
+            self.customYaml = None
+            return
 
         try:
             if (sys.argv[1] != None):
@@ -194,11 +211,54 @@ class ConfigureApplicationInputs():
                 "No update values file is provided. Running program default values "
                 "from {0}".format(self.ApplicationInputFile))
 
-        if run_dict is not None:
-            self.customYaml = None
-            self.CustomInputs = run_dict.get('CustomInputs', None)
-        else:
-            self.CustomInputs = None
+    @classmethod
+    def _decode_custom_inputs(cls, text):
+        r"""Accept text containing a non-empty JSON or YAML mapping.
+
+        Legacy rows use literal \n between fields, comments or list items
+        and optionally at the end of the row. Plain keys may have spaces
+        before the colon. Single-quote paths that contain literal separators.
+        Non-text and invalid documents fail.
+        """
+        if not isinstance(text, str):
+            raise ValueError("CustomInputs must be YAML text")
+        try:
+            values = json.loads(text)
+        except json.JSONDecodeError:
+            # Split legacy fields before YAML can discard an override as
+            # part of a comment. Leave whitespace validation to the YAML reader.
+            row = re.sub(
+                r"""((?<!\w)'[^']*'|"(?:[^"\\]|\\.)*"|#.*?(?=\\n|$))"""
+                r"""|\\n(?: *\\n)*(?=[ \t]*(?:#|['"]|[\w-]+[ \t]*:|- |$))""",
+                lambda match: match[1] or "\n",
+                text,
+                flags=re.MULTILINE,
+            )
+            if row != text:
+                # Unwrap escaped quotes only around complete legacy values.
+                row = re.sub(
+                    r"(: +)\\'([^'\n]*)\\'(?= +#| *$)", r"\1'\2'", row,
+                    flags=re.MULTILINE,
+                )
+            return cls._load_input_mapping(row, "CustomInputs")
+        if not isinstance(values, dict) or not values:
+            raise ValueError("CustomInputs must contain a non-empty YAML mapping")
+        return values
+
+    @staticmethod
+    def _load_input_mapping(source, name):
+        """Load a non-empty YAML mapping from text or a text stream with a path or label."""
+        if not isinstance(name, (str, os.PathLike)) or not name:
+            raise ValueError("Input name must be a non-empty path or label")
+        if not isinstance(source, (str, TextIOBase)):
+            raise ValueError(f"{name} must be YAML text or a text stream")
+        try:
+            values = yaml.safe_load(source)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"Invalid YAML in {name}") from exc
+        if not isinstance(values, dict) or not values:
+            raise ValueError(f"{name} must contain a non-empty YAML mapping")
+        return values
 
     def generateYMLInput(self, run_dict):
 
@@ -207,54 +267,68 @@ class ConfigureApplicationInputs():
                 cfg = yaml.safe_load(ymlfile)
         else:
             cfg = self.ApplicationInputFile_dict
+        # The defaults file actually applied, recorded as Analysis.DefaultInputFile.
+        self.default_yaml_file = cfg.get('default_yaml')
 
         if self.customYaml is not None:
-            try:
-                with open(self.customYaml, 'r') as ymlfile:
-                    cfgCustomValues = yaml.safe_load(ymlfile)
-                    default_yaml_file = cfgCustomValues.get(
-                        'default_yaml', None)
-
-                with open(self.customYaml) as fp:
-                    custom_file_data = fp.read()
-            except Exception as e:
-                import sys
-                print("Update Input file could not be loaded successfully.")
-                print("Error is : {}".format(e))
-                print("Stopping program")
-                sys.exit()
+            with open(self.customYaml, 'r', encoding='utf-8') as ymlfile:
+                custom = self._load_input_mapping(ymlfile, self.customYaml)
+            default_yaml_file = custom.get('default_yaml')
         elif self.CustomInputs is not None:
-            import json
-            custom_file_data = self.CustomInputs.replace("\\\'", "\'").replace(
-                "\\n", "\n")
-            default_yaml_file = run_dict['DefaultInputFile']
-        else:
-            custom_file_data = ''
-            default_yaml_file = None
-
-        if (self.customYaml is not None) or (self.CustomInputs is not None):
+            custom = self._decode_custom_inputs(self.CustomInputs)
+            default_yaml_file = run_dict.get('DefaultInputFile')
+            embedded = custom.get('default_yaml')
             if default_yaml_file is None:
-                cfgDefaultAndCustomValues = yaml.safe_load(custom_file_data)
-            else:
-                with open(default_yaml_file) as fp:
-                    default_file_data = fp.read()
-                custom_and_default_yaml_data = custom_file_data + "\n" + default_file_data
-                cfgDefaultAndCustomValues = yaml.safe_load(
-                    custom_and_default_yaml_data)
+                # The row's own reference applies when no separate one is set.
+                default_yaml_file = embedded
+            elif embedded is not None and embedded != default_yaml_file:
+                raise ValueError(
+                    "DefaultInputFile and CustomInputs default_yaml name "
+                    "different files")
+        else:
+            return cfg
 
-            cfg = update_deep_dictionary(cfg, cfgDefaultAndCustomValues)
+        if default_yaml_file is not None:
+            if not isinstance(default_yaml_file, (str, os.PathLike)) or not default_yaml_file:
+                raise ValueError("default_yaml or DefaultInputFile must be a file path")
+            with open(default_yaml_file, encoding='utf-8') as fp:
+                defaults = self._load_input_mapping(fp, default_yaml_file)
+            cfg = update_deep_dictionary(cfg, defaults)
 
-        return cfg
+        self.default_yaml_file = default_yaml_file
+        return update_deep_dictionary(cfg, custom)
 
     def get_application_configuration_parameters(self, run_dict=None):
+        """Build output paths for a case mapping, a batch mapping or None (CLI).
+
+        Batch RunName accepts finite real numbers or printable text without
+        Windows-reserved filename characters. Missing, null and blank names
+        get a unique output stem.
+        """
 
         application_start_time = datetime.datetime.now()
 
         if self.customYaml is not None:
             custom_file_name = os.path.split(self.customYaml)[1].split('.')[0]
             AnalysisRootFolder = os.path.split(self.customYaml)[0]
-        elif (self.CustomInputs is not None):
-            custom_file_name = run_dict['RunName']
+        elif self.CustomInputs is not None:
+            name = run_dict.get("RunName")
+            if name is None or (isinstance(name, str) and not name.strip()):
+                name = f"run_{uuid4().hex}"
+            elif not isinstance(name, str):
+                try:
+                    validate.finite("RunName", name)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            # Converting the validator's float back to text can round large IDs.
+            custom_file_name = str(name)
+            # A colon can redirect output to a named NTFS stream.
+            if not custom_file_name.isprintable() or any(
+                char in custom_file_name for char in r'<>:"/\|?*'
+            ):
+                raise ValueError(
+                    "RunName must be printable and contain no Windows-reserved filename characters"
+                )
             AnalysisRootFolder = os.path.join(os.getcwd(), r'tests\cfg',
                                               self.basename)
         else:
@@ -262,23 +336,17 @@ class ConfigureApplicationInputs():
                 self.ApplicationInputFile)[1].split('.')[0]
             AnalysisRootFolder = os.getcwd()
 
-        file_name = 'app_' + self.basename + '_' + custom_file_name + '_' + application_start_time.strftime(
-            '%Y%m%d_%Hh%Mm')
-        file_name_for_overwrite = 'app_' + self.basename + '_' + custom_file_name
+        file_name_for_overwrite = f"app_{self.basename}_{custom_file_name}"
+        file_name = f"{file_name_for_overwrite}_{application_start_time:%Y%m%d_%Hh%Mm}"
         result_folder = AnalysisRootFolder + '\\results\\'
         result_data_folder = result_folder + '\\Data'
         result_plot_folder = result_folder + '\\Plot'
-        result_folder = AnalysisRootFolder + '\\results\\'
         log_folder = AnalysisRootFolder + '\\logs\\'
 
-        if not os.path.exists(result_folder):
-            os.mkdir(result_folder)
-        if not os.path.exists(log_folder):
-            os.mkdir(log_folder)
-        if not os.path.exists(result_data_folder):
-            os.mkdir(result_data_folder)
-        if not os.path.exists(result_plot_folder):
-            os.mkdir(result_plot_folder)
+        # A batch root such as tests\cfg\<basename> may not exist yet.
+        for folder in (result_folder, log_folder, result_data_folder,
+                       result_plot_folder):
+            os.makedirs(folder, exist_ok=True)
 
         cfg_array_file_names = None
 
@@ -292,7 +360,7 @@ class ConfigureApplicationInputs():
                 "log_folder": log_folder,
                 "start_time": application_start_time,
                 'cfg_array_file_names': cfg_array_file_names,
-                'DefaultInputFile': self.cfg.get('default_yaml', None),
+                'DefaultInputFile': self.default_yaml_file,
                 'CustomInputFile': self.customYaml
             }
         }
