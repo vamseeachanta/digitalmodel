@@ -1566,3 +1566,19 @@ def test_records_sources_yml_root_must_be_a_mapping(builder, tmp_path, text, fie
     (tmp_path / "sources.yml").write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="sources.yml must be a mapping"):
         builder.count_input(tmp_path, "data.json", "records")
+
+
+# #7306: the fixed wind support catalogues are register rows with recounted, cited records.
+@pytest.mark.parametrize("path, ids", [
+    ("data/fixed_wind_supports/data.json", ["iea15-monopile", "nrel5-oc3-monopile"]),
+    ("data/jacket_frames/data.json", ["nrel5-oc4-jacket"]),
+])
+def test_fixed_wind_support_catalogues_are_registered_and_recounted(builder, path, ids):
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert [r["id"] for r in records] == ids
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Fixed wind supports"
+    assert row["count"] == len(ids)
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
