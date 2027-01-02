@@ -1,0 +1,1 @@
+- `code_checks.dnv_os_f101.propagation_required_wall`: the wall t2 and nominal wall at which DNV-OS-F101 Eq. 5.16 propagation buckling reaches utilisation 1, with the 15 < D/t2 < 45 flag (part of aceengineer-website#1005).
