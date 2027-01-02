@@ -18,6 +18,7 @@ For S5 fields, `as_published_on` carries the rig's own file date or `undated`, w
 | Fleet statistics | S8 ultra-deepwater floater utilization, average daily revenue and revenue efficiency for three quarters, with footnote definitions |
 | Other contractor operating statistics | S9 Noble floater average rig utilization, operating days and average dayrate for three quarters, with definitions |
 | Other contractor contract revenue statistics | S10 Seadrill average rigs on contract, average contractual dayrate ($ thousands) and economic utilization for two quarters, with footnote definitions |
+| Noble floaters | S11 Noble 10-K fleet table, 25 floater rows: rig, type, make, year built as printed, water depth rating, drilling depth capacity, location and status; no BOP rating |
 | Other contractor floaters | S7 Valaris floater rows: rig, type, design, year delivered, report section, stacked location and printed status; no ratings |
 | Other contractor contracts | S7 Valaris floater contract rows: rig, location, start and end month as printed, day rate or `not_disclosed`, letter-of-award marker |
 | Contracts | Printed rig, customer, location, status and date strings; dayrate, source keys, report date, footnote marker and earlier-report values |
@@ -41,8 +42,9 @@ Rig values retain the source's published-date wording; spec-sheet dates are file
 | S8 | Primary, securities filing (8-K Ex. 99.1) | Transocean Ltd. Reports Second Quarter 2026 Results | 2026-08-05 | https://www.sec.gov/Archives/edgar/data/1451505/000145150526000058/rig-20260805xex99d1.htm |
 | S9 | Primary, securities filing (8-K Ex. 99.1) | Noble Corporation plc Announces Third Quarter 2026 Results | 2026-10-26 | https://www.sec.gov/Archives/edgar/data/1895262/000189526226000147/exhibit991-q32026pressrele.htm |
 | S10 | Primary, securities filing (8-K Ex. 99.1) | Seadrill Announces Third Quarter 2026 Results | 2026-11-03 | https://www.sec.gov/Archives/edgar/data/1737706/000173770626000029/seadrillpressreleaseq32026.htm |
+| S11 | Primary, securities filing (Form 10-K) | Noble Corporation plc Annual Report on Form 10-K for the fiscal year ended December 31, 2025 | 2026-02-12 | https://www.sec.gov/Archives/edgar/data/1895262/000189526226000076/ne-20251231.htm |
 
-Table: source list. S1–S7 are as recorded in the research note; S8 was read from the filing on 2026-12-24, and S9 and S10 on 2026-12-26.
+Table: source list. S1–S7 are as recorded in the research note; S8 was read from the filing on 2026-12-24, S9 and S10 on 2026-12-26, and S11 on 2027-01-01.
 
 `fleet_operating_statistics` holds Transocean's own ultra-deepwater floater figures from S8, as printed. They are not a market-wide figure, and the release does not state which rigs are counted.
 
@@ -73,6 +75,19 @@ Table: S9 Noble floaters, Operational Information.
 
 Table: S10 Seadrill, Contract Revenues Supporting Information.
 
+`noble_floaters` holds the 25 floater rows (17 drillships, 8 semisubmersibles) of the fleet table in Item 1 of Noble's 2025 annual report (S11, printed page 9, at 2026-02-12), as printed, in print order. Footnote (1) defines the water depth rating as the maximum water depth for which the rig was designed for drilling operations. Year built is kept as printed text, because two rows print two years (Ocean Apex 1976/2014, Noble Endeavor 1975/2006) and the report does not say what the second year is. S11 prints no BOP pressure rating, so these rows say nothing about 15K or 20K capability. The six jackup rows and rigs under bareboat charter are not included.
+
+| Section | Rigs | Water depth rating (ft) | Drilling depth capacity (ft) |
+|---|---|---|---|
+| Drillships | 15 | 12,000 | 40,000 |
+| Drillships | 2 (Globetrotter I and II) | 10,000 | 30,000 |
+| Semisubmersibles | 4 (Deliverer, Developer, Discoverer, Courage) | 10,000 | 40,000 |
+| Semisubmersibles | 2 (Endeavor, GreatWhite) | 10,000 | 35,000 |
+| Semisubmersibles | 1 (Ocean Apex) | 6,000 | 30,000 |
+| Semisubmersibles | 1 (Patriot) | 1,500 | 20,000 |
+
+Table: S11 Noble floaters by rating.
+
 `other_contractor_floaters` holds the 14 floater rows of the Valaris fleet status report (S7, printed page 3), as printed: 10 drillships under Drillships, 3 under Stacked (all Spain) and VALARIS MS-1 under Semisubmersible (Malaysia, warm stacked). VALARIS DS-15 is listed under Drillships with the comment "Rig is warm stacked in Las Palmas, Spain" and a later contract. S7 gives no BOP pressure rating, water depth rating or generation, so these rows say nothing about 15K or 20K capability.
 
 | Design | Rigs | Year delivered |
@@ -98,7 +113,7 @@ S5 prints only the Poseidon URL and remarks “same path pattern, rig name subst
 | Marketed supply by year | Not delivered; not researched in this pass |
 | Fleet-level utilization | Three contractors only: `fleet_operating_statistics` (S8, Transocean), `other_contractor_operating_statistics` (S9, Noble floaters) and `other_contractor_contract_revenue_statistics` (S10, Seadrill economic utilization). Market-wide utilization not delivered |
 | Drilling-versus-intervention split and intervention-vessel counts | Not delivered; intervention-vessel counts were not researched in this pass |
-| Other contractors and semisubmersibles | Valaris floaters only: `other_contractor_floaters` and `other_contractor_contracts` (S7), without ratings. Noble, Seadrill and other contractors not delivered |
+| Other contractors and semisubmersibles | Valaris floaters: `other_contractor_floaters` and `other_contractor_contracts` (S7), without ratings. Noble floaters: `noble_floaters` (S11), with water depth and drilling depth ratings but no BOP rating. Noble contracts, Seadrill rig rows and other contractors not delivered |
 | Unverified items | Retained only in `not_verified`; not model inputs |
 | Model integration | Left for later |
 
