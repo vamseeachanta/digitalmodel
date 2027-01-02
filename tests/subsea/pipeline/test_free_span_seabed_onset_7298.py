@@ -100,10 +100,12 @@ def test_cross_flow_onset_follows_sec_4_4_6_proximity(gap, vr_cf):
 
 def test_gaps_keep_allowable_and_fatigue_open():
     gaps = " ".join(seabed_span_onset_for_case(_case())["gaps"])
-    assert "allowable span length and the fatigue screen" in gaps
+    assert "evaluate_case and fatigue_screen_case still use the caller" in gaps
+    assert "seabed_span_fatigue_screen_case" in gaps
     assert "static soil" in gaps
 
 
-def test_refusals_of_the_frequency_function_carry_over():
-    with pytest.raises(ValueError, match="sag"):
-        seabed_span_onset_for_case(_case(geometry={"sag_m": 0.05}))
+def test_sag_carries_over_from_the_frequency_function():
+    # Sag is no longer refused: C3 0.4 enters the cross-flow frequency.
+    sagged = seabed_span_onset_for_case(_case(geometry={"sag_m": 0.05}))
+    assert sagged["fn_CF_hz"] > seabed_span_onset_for_case(_case())["fn_CF_hz"]

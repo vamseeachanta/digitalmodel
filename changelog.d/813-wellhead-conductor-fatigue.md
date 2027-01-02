@@ -1,0 +1,1 @@
+- Add `drilling_riser.wellhead_fatigue.wellhead_conductor_fatigue` to screen life at the wellhead datum and the critical conductor section from a riser shear-range histogram, SCF and DNV-RP-C203 (2011) S-N class. It applies the class or weld detail thickness correction above 25 mm and the low-cycle B1 limit in air and cathodically protected seawater (part of #813).

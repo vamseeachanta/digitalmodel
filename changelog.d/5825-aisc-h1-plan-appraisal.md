@@ -1,0 +1,1 @@
+- Add `AISC-360` plan appraisal from submitted strengths. Both this route and the `AISC-360-22` W-shape check use H1-1a when the axial ratio reaches 0.2 within the shared rounding tolerance.

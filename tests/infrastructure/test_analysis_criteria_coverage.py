@@ -235,7 +235,7 @@ VALIDATION_VERDICT_MODULES = {
     "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
     "sloshing_2d_analysis.py": "result = criterion.evaluate(",
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
-    "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
+    "wave_excited_body_rao.py": "result = criterion.evaluate(value, Quantity(_exact(ref), _RAO_UNIT))",
 }
 
 
@@ -317,7 +317,7 @@ def test_calculix_elbow_row_cites_the_drop_comparison(register):
     rows = {row["module"]: row for row in register["rows"]}
     row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
     line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
-    assert "drop > tol" in line, (row["line"], line)
+    assert "mom[-1] < limit" in line, (row["line"], line)
 
 
 def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):

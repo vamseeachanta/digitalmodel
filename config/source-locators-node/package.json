@@ -1,0 +1,8 @@
+{
+  "name": "digitalmodel-source-locators-formatter",
+  "private": true,
+  "description": "Markdown formatter for the source-locator checks, installed with npm ci from package-lock.json (#9815). Keep the version equal to the mirrors-prettier rev in .pre-commit-config.yaml.",
+  "dependencies": {
+    "prettier": "4.0.0-alpha.8"
+  }
+}

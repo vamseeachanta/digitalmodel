@@ -1,0 +1,1 @@
+- Map selected cells from an Excel Input sheet to named SCR template parameters for storm, fatigue and VIV models.
