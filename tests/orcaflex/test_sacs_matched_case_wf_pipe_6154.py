@@ -18,7 +18,9 @@ from pathlib import Path
 import pytest
 
 from digitalmodel.orcaflex.sacs_input import parse_sacinp
-from digitalmodel.orcaflex.sacs_matched_case import check_model, load_orcaflex_yml, tally
+from digitalmodel.orcaflex.sacs_matched_case import (
+    check_converted_model, check_model, load_orcaflex_yml, tally,
+)
 
 CASE = Path(__file__).resolve().parents[2] / "src/digitalmodel/orcaflex/data/sacs_examples/wf_local"
 SACINP = CASE / "sacinp.wf_local"
@@ -49,6 +51,17 @@ def test_pipe_wf_conversion_passes_every_check():
     failed = [c for c in checks if c.status != "passed"]
     assert failed == []
     assert tally(checks)["failed"] == 0
+
+
+def test_impossible_wf_annulus_fails_without_aborting_other_checks(tmp_path):
+    deck = tmp_path / SACINP.name
+    deck.write_text(SACINP.read_text().replace("28.50", "82.50"))
+    checks = check_converted_model(deck, PIPE)
+    # ID² = 8 sqrt(1943 × 142) / 82.5 - 2 × 82.5 / pi = -1.586096 cm².
+    failure = next(c for c in checks if c.name.startswith("GRUP PRP equivalent pipe"))
+    assert failure.status == "failed" and "ID" in failure.note
+    assert failure.actual == pytest.approx(-1.586096e-4)
+    assert any(c.name.startswith("member mass") and c.status == "failed" for c in checks)
 
 
 def test_pipe_wf_checks_name_the_equivalent_annulus():

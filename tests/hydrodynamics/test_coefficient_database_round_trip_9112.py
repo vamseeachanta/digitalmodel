@@ -35,6 +35,44 @@ def test_frequency_within_float_noise_is_the_same_frequency():
     np.testing.assert_array_equal(db.get_matrix("v", 0.3, "added_mass"), _coupled(2.0))
 
 
+@pytest.mark.parametrize("neighbor", [False, True])
+def test_replacement_across_rounding_boundary_survives_reload(tmp_path, neighbor):
+    db = CoefficientDatabase()
+    original, replacement, other = 1.0000004998, 1.0000005002, 1.0000005998
+    db.store("v", original, _coupled(1.0))
+    if neighbor:
+        db.store("v", other, _coupled(9.0))
+    db.store("v", replacement, _coupled(2.0))
+
+    path = tmp_path / "db.json"
+    db.save_to_file(str(path))
+    loaded = CoefficientDatabase()
+    loaded.load_from_file(str(path))
+    for source in (db, loaded):
+        for frequency in (replacement, original):
+            actual = source.get_matrix("v", frequency, "added_mass", interpolate=False)
+            np.testing.assert_array_equal(actual, _coupled(2.0))
+        if neighbor:
+            np.testing.assert_array_equal(source.get_matrix("v", other, "added_mass"), _coupled(9.0))
+
+
+def test_rounded_key_does_not_replace_interpolation():
+    db = CoefficientDatabase()
+    db.store("v", 1.0, _coupled(1.0))
+    db.store("v", 1.000001, _coupled(9.0))
+    # A quarter step from 1 to 9 gives 3, even though the key rounds down.
+    np.testing.assert_allclose(db.get_matrix("v", 1.00000025, "added_mass"), _coupled(3.0))
+    with pytest.raises(ValueError, match="No exact match"):
+        db.get_matrix("v", 1.00000025, "added_mass", interpolate=False)
+
+
+def test_signed_zero_reads_the_replacement():
+    db = CoefficientDatabase()
+    db.store("v", 0.0, _coupled(1.0))
+    db.store("v", -0.0, _coupled(2.0))
+    np.testing.assert_array_equal(db.get_matrix("v", -0.0, "added_mass"), _coupled(2.0))
+
+
 def test_frequencies_one_key_step_apart_are_kept():
     db = CoefficientDatabase()
     db.store("v", 1.0, _coupled(1.0), _coupled(1.0))

@@ -29,8 +29,8 @@ The inventory below tracks the current package. Historical evidence retains its 
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L38-L131] |
-| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L134-L163] |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L62-L162] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L165-L194] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 

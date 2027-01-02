@@ -21,6 +21,11 @@ def _freq_key(frequency: float) -> str:
     return f"{frequency:.6f}"
 
 
+def _stored_frequency(stored: List[float], frequency: float) -> Optional[float]:
+    """Match by frequency before formatting the storage key, on both reads and writes."""
+    return next((f for f in stored if math.isclose(f, frequency, rel_tol=1e-9)), None)
+
+
 def _match_frequency(stored: List[float], frequency: float) -> Optional[float]:
     """Return the stored frequency that ``frequency`` stands for, or None if new.
 
@@ -29,10 +34,10 @@ def _match_frequency(stored: List[float], frequency: float) -> Optional[float]:
     would overwrite its matrices while both stayed in the frequency list, so
     it is refused (#9112).
     """
+    match = _stored_frequency(stored, frequency)
+    if match is not None:
+        return match
     key = _freq_key(frequency)
-    for value in stored:
-        if math.isclose(value, frequency, rel_tol=1e-9):
-            return value
     for value in stored:
         if _freq_key(value) == key:
             raise ValueError(
@@ -171,10 +176,9 @@ class CoefficientDatabase:
         if not available_freqs:
             raise ValueError(f"No frequency data for vessel '{vessel_name}'")
 
-        # Exact match
-        freq_key = _freq_key(frequency)
-        if freq_key in vessel_data[matrix_type]:
-            return np.array(vessel_data[matrix_type][freq_key])
+        match = _stored_frequency(available_freqs, frequency)
+        if match is not None:
+            return np.array(vessel_data[matrix_type][_freq_key(match)])
 
         if not interpolate:
             raise ValueError(f"No exact match for frequency {frequency} rad/s")

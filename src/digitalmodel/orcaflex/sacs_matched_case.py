@@ -494,7 +494,12 @@ def _pipe_wf_checks(gid: str, g, lt: dict, add) -> float:
     s = g.section
     inertia = math.sqrt(s["Iy"] * s["Iz"])
     total, diff = 16.0 * inertia / s["A"], 4.0 * s["A"] / math.pi
-    exp_od, exp_id = math.sqrt((total + diff) / 2.0), math.sqrt((total - diff) / 2.0)
+    id_squared = (total - diff) / 2.0
+    if id_squared < 0.0:
+        add(Check(f"GRUP {gid} equivalent pipe ID squared (m2)", ">= 0", id_squared,
+                  "exact", FAILED, "No real ID satisfies the section area and inertia"))
+        return TOL_REL
+    exp_od, exp_id = math.sqrt((total + diff) / 2.0), math.sqrt(id_squared)
     actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
     nu = g.young_kpa / (2 * g.shear_kpa) - 1
     actual_nu = _real(lt.get("PoissonRatio"))

@@ -34,8 +34,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L58-L109] |
 | `layered_column_transfer` | Frequencies (Hz), n damped layers and damped rock (property arrays, rock last) to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L139-L191] |
 | `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layered column to the surface record, in the unit of the input | [src/digitalmodel/seismic/site_response.py:L229-L278] |
-| `layer_strain_stress` | Rock-outcrop acceleration (m/s²), time step (s) and layered column to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L281-L356] |
-| `equivalent_linear_column` | Outcrop acceleration, small-strain column and G/Gmax and damping curves to strain-compatible properties and their strains | [src/digitalmodel/seismic/site_response.py:L386-L473] |
+| `layer_strain_stress` | Rock-outcrop acceleration (m/s²), time step (s) and layered column to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L281-L368] |
+| `equivalent_linear_column` | Outcrop acceleration, small-strain column and G/Gmax and damping curves to strain-compatible properties and their strains | [src/digitalmodel/seismic/site_response.py:L398-L485] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
@@ -43,8 +43,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `AccelerogramRecord.pga_g` | Peak absolute acceleration in g | [src/digitalmodel/seismic/readers/ascii.py:L96-L97] |
 | `AccelerogramRecord.acceleration_g` | Acceleration samples in g | [src/digitalmodel/seismic/readers/ascii.py:L100-L101] |
 | `read_ascii_accelerogram` | ASCII file and sampling metadata to one record | [src/digitalmodel/seismic/readers/ascii.py:L104-L128] |
-| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L38-L131] |
-| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L134-L163] |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L62-L162] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L165-L194] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `MDOFResult` | Time, relative motion and absolute acceleration in SI, one column per DOF | [src/digitalmodel/seismic/mdof.py:L26-L37] |
@@ -54,20 +54,20 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
 | `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L46-L54] |
-| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L57-L107] |
+| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L57-L108] |
 | `SpectrumScaling` | Scale factor, log-space misfit and scaled record ordinates | [src/digitalmodel/seismic/scaling.py:L49-L54] |
 | `scale_to_target_spectrum` | Record and target ordinates in one unit, optional weights, to one amplitude factor | [src/digitalmodel/seismic/scaling.py:L66-L105] |
 | `SuiteSelection` | Kept record indices, scale factors, misfits, scaled spectra and geometric-mean spectrum | [src/digitalmodel/seismic/scaling.py:L109-L122] |
 | `select_suite` | Record spectra, target, count and optional factor limits to the best-fitting scaled suite | [src/digitalmodel/seismic/scaling.py:L130-L197] |
-| `SpectralMatch` | Matched record, its PSA (m/s²) at the target periods and the match state | [src/digitalmodel/seismic/matching.py:L55-L63] |
+| `SpectralMatch` | Matched record, its PSA (m/s²) at the target periods and the match state | [src/digitalmodel/seismic/matching.py:L56-L63] |
 | `match_to_target_spectrum` | Record, periods (s), target PSA (m/s²) and tolerance to a wavelet-adjusted record; check `converged` | [src/digitalmodel/seismic/matching.py:L105-L182] |
-| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L128-L134] |
-| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L137-L171] |
+| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L129-L135] |
+| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L138-L181] |
 | `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L54-L70] |
 | `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L73-L86] |
 | `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L89-L110] |
 | `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L137-L223] |
-| `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
+| `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L184-L246] |
 
 Table 1. Public definitions and their implementation.
 

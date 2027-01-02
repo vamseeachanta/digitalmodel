@@ -284,6 +284,25 @@ def test_legacy_dictionary_pickle_validates_and_detaches(monkeypatch, stale):
         assert restored.timeseries["velocity_m_s"].iloc[-1] == 1.5
 
 
+@pytest.mark.parametrize("source", ["input", "read", "legacy"])
+def test_categorical_labels_stay_with_their_velocity_samples(source):
+    parts = _parts(_result())
+    frame = parts["timeseries"]
+    frame.index = pd.CategoricalIndex(["A", "B", "C"], ordered=True, name="sample")
+    if source == "legacy":
+        result = object.__new__(KinematicResult)
+        result.__setstate__(parts)
+    else:
+        result = KinematicResult(**parts)
+    if source == "read":
+        frame = result.timeseries
+    labels = frame.index.categories.to_numpy()
+    labels[[1, 2]] = labels[[2, 1]]
+    saved = result.timeseries
+    assert saved.index.ordered and saved.index.name == "sample"
+    assert saved.velocity_m_s.to_dict() == {"A": 0.0, "B": 0.5, "C": 1.5}
+
+
 def test_range_index_does_not_share_cached_values():
     parts = _parts(_result())
     original = parts["timeseries"].index.to_numpy()
