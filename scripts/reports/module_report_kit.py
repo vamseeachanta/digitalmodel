@@ -11,6 +11,13 @@ manifest.  ``check_delivery`` holds the integrity checks every report test runs:
 byte rebuild, manifest digests, ten section anchors, offline links and the
 revision table. A report needs no row in ``docs/README.md`` (#8157): the
 ``docs/reports/modules`` folder is the index.
+
+A report whose folder holds a ``history`` folder is built at read time: the
+folder commits only ``README.md``, one ``history/<name>.json`` file per revision
+row and a ``.gitignore`` for the built files. ``index.html``, ``results.json``,
+``changes.json`` and ``manifest.json`` are built by ``build_module_reports.py``
+or by ``delivered`` and are never committed, so a pull request that edits a
+bound source, or adds a revision, changes no shared report file.
 """
 from dataclasses import dataclass, field
 import ast
@@ -25,6 +32,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 STYLE = ["docs/api/_assets/brand.css", "docs/api/cfd/turbulent-flat-plate-verification.html"]
 ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+GENERATED = ("index.html", "results.json", "changes.json", "manifest.json")
+HISTORY = "history"
+ROW_KEYS = {"revision", "date", "change", "reviewed_source_revision"}
 SECTION_TITLES = (
     "Summary", "Context and scope", "Input basis", "Method", "Worked calculation",
     "Checks", "Results", "Limits / NOT_EVALUATED and review findings", "Way forward",
@@ -48,6 +58,73 @@ class ReportSpec:
     readme_intro: str
     inventory_modules: list = field(default_factory=list)
     extra_files: tuple = ()
+
+
+def report_dir(slug):
+    """The committed folder of a module report."""
+    return ROOT / "docs/reports/modules" / slug
+
+
+def built_on_read(slug):
+    """True when the report commits history rows, not built files."""
+    return (report_dir(slug) / HISTORY).is_dir()
+
+
+def _label_key(label):
+    return (len(label), label)
+
+
+def _next_label(label):
+    """A, B ... Z, AA, AB ...: the label after ``label``."""
+    letters = list(label)
+    index = len(letters) - 1
+    while index >= 0:
+        if letters[index] != "Z":
+            letters[index] = chr(ord(letters[index]) + 1)
+            return "".join(letters)
+        letters[index] = "A"
+        index -= 1
+    return "A" + "".join(letters)
+
+
+def history(slug):
+    """Revision rows and the reviewed source revision, read from history/*.json.
+
+    Each file holds one row: ``date`` and ``change``, optionally ``revision``
+    (a fixed label) and ``reviewed_source_revision`` (the commit a person
+    reviewed the bound sources at). Labelled rows come first, in label order;
+    the others follow by date, then file name, and each takes the label after
+    the row before it. The reviewed revision is the one named by the last row
+    that names one. Returns keyword arguments for ``ReportSpec``.
+    """
+    folder = report_dir(slug) / HISTORY
+    labelled, dated = [], []
+    for path in sorted(folder.glob("*.json")):
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(row, dict) or not {"date", "change"} <= row.keys() <= ROW_KEYS:
+            raise ValueError(f"{path.name}: a history row holds date, change and optionally "
+                             f"revision and reviewed_source_revision, got {sorted(row)}")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row["date"])) or not str(row["change"]).strip():
+            raise ValueError(f"{path.name}: date must be YYYY-MM-DD and change must not be empty")
+        if "revision" in row:
+            if not re.fullmatch(r"[A-Z]+", str(row["revision"])):
+                raise ValueError(f"{path.name}: revision must be capital letters")
+            labelled.append((_label_key(row["revision"]), path.name, row))
+        else:
+            dated.append((row["date"], path.name, row))
+    if not labelled and not dated:
+        raise ValueError(f"{folder} holds no history row")
+    rows, reviewed, previous = [], None, None
+    for _, name, row in sorted(labelled) + sorted(dated):
+        label = row.get("revision") or (_next_label(previous) if previous else "A")
+        if previous is not None and _label_key(label) <= _label_key(previous):
+            raise ValueError(f"{name}: revision {label} does not follow {previous}")
+        previous = label
+        rows.append({"revision": label, "date": row["date"], "change": row["change"]})
+        reviewed = row.get("reviewed_source_revision", reviewed)
+    if reviewed is None:
+        raise ValueError(f"{folder}: no row names a reviewed_source_revision")
+    return {"changes": rows, "reviewed_revision": reviewed}
 
 
 def json_text(value):
@@ -174,6 +251,23 @@ def all_sources(spec):
 
 def readme(spec):
     """Deterministic delivery guide."""
+    text = _readme(spec)
+    if built_on_read(spec.slug):
+        text += f"""
+## Built at read time
+
+Only this README and `history/*.json`, one revision row per file, are
+committed here. Build `index.html`, `results.json`, `changes.json` and
+`manifest.json` into this folder with
+`PYTHONPATH=src python scripts/reports/build_module_reports.py --slug {spec.slug}`;
+Git ignores them. To record a revision, add one file `history/<date>-<topic>.json`
+holding `date` and `change`, and `reviewed_source_revision` when the review
+moves to another commit. Leave out `revision`: the build gives the next letter.
+"""
+    return text
+
+
+def _readme(spec):
     return f"""# {spec.title}
 
 [index.html](index.html) {spec.readme_intro}
@@ -269,23 +363,61 @@ def check_reviewed_revision(spec, manifest):
             f"{manifest['sources'][path][:12]}; set reviewed_revision to the commit the report was built from")
 
 
+_DELIVERED = {}
+
+
+def delivered(spec, build_function):
+    """Folder holding the report's delivered files, built once per process.
+
+    A report built at read time is built into a new temporary folder (under
+    TMPDIR); any other report is read from its committed folder.
+    """
+    if not built_on_read(spec.slug):
+        return report_dir(spec.slug)
+    if spec.slug not in _DELIVERED:
+        work = Path(tempfile.mkdtemp(prefix=f"module-report-{spec.slug}-"))
+        build_function(work / "scratch", work / "out")
+        _DELIVERED[spec.slug] = work / "out"
+    return _DELIVERED[spec.slug]
+
+
+def tracked_files(slug):
+    """Committed paths of a report folder, relative to it."""
+    folder = report_dir(slug).relative_to(ROOT).as_posix()
+    listed = _git("ls-files", "-z", "--", folder).stdout.decode().split("\0")
+    return {Path(p).relative_to(folder).as_posix() for p in listed if p}
+
+
 def check_delivery(spec, build_function, tmp_path):
     """Integrity checks shared by every report test; raises AssertionError."""
     from html.parser import HTMLParser
     from urllib.parse import unquote, urlsplit
 
-    report = ROOT / "docs/reports/modules" / spec.slug
+    report = report_dir(spec.slug)
     build_function(tmp_path / "s1", tmp_path / "a")
     build_function(tmp_path / "s2", tmp_path / "b")
-    assert {p.name for p in report.iterdir()} == set(ARTIFACTS) | set(spec.extra_files)
+    if built_on_read(spec.slug):
+        committed = tracked_files(spec.slug)
+        rows = {p for p in committed if p.startswith(HISTORY + "/")}
+        assert rows and all(p.endswith(".json") for p in rows), rows
+        assert committed - rows == {"README.md", ".gitignore"} | set(spec.extra_files), (
+            "a report built at read time commits README.md, .gitignore and history/*.json only")
+        ignored = (report / ".gitignore").read_text(encoding="utf-8").split()
+        assert sorted(ignored) == sorted(f"/{name}" for name in GENERATED), ignored
+        assert history(spec.slug) == {"changes": spec.changes, "reviewed_revision": spec.reviewed_revision}
+        built = tmp_path / "a"
+    else:
+        assert {p.name for p in report.iterdir()} == set(ARTIFACTS) | set(spec.extra_files)
+        built = report
     for name in ARTIFACTS:
         first = (tmp_path / "a" / name).read_bytes()
         assert first == (tmp_path / "b" / name).read_bytes(), name
-        assert first == (report / name).read_bytes(), f"{name} is stale; rebuild with {spec.builder}"
-    manifest = json.loads((report / "manifest.json").read_text(encoding="utf-8"))
+        if name == "README.md" or built == report:
+            assert first == (report / name).read_bytes(), f"{name} is stale; rebuild with {spec.builder}"
+    manifest = json.loads((built / "manifest.json").read_text(encoding="utf-8"))
     assert set(manifest["artifacts"]) == set(ARTIFACTS) - {"manifest.json"}
     for name, digest in manifest["artifacts"].items():
-        assert hashlib.sha256((report / name).read_bytes()).hexdigest() == digest, name
+        assert hashlib.sha256((built / name).read_bytes()).hexdigest() == digest, name
     for path, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
 
@@ -303,7 +435,7 @@ def check_delivery(spec, build_function, tmp_path):
             if tag in {"script", "link", "img"} and (attrs.get("src") or attrs.get("href")):
                 raise AssertionError(f"external asset in report: {attrs}")
 
-    page = (report / "index.html").read_text(encoding="utf-8")
+    page = (built / "index.html").read_text(encoding="utf-8")
     parser = Links()
     parser.feed(page)
     assert {f"s{i}" for i in range(1, 11)} <= parser.ids
@@ -314,6 +446,7 @@ def check_delivery(spec, build_function, tmp_path):
         if not parts.path:
             assert parts.fragment in parser.ids, href
             continue
-        assert (report / unquote(parts.path)).resolve().exists(), href
-    for row in json.loads((report / "changes.json").read_text(encoding="utf-8")):
+        target = unquote(parts.path)
+        assert (built / target if target in ARTIFACTS else report / target).resolve().exists(), href
+    for row in json.loads((built / "changes.json").read_text(encoding="utf-8")):
         assert f"<td>{row['revision']}</td><td>{row['date']}</td>" in page

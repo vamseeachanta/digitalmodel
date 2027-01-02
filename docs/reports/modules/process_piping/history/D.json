@@ -1,0 +1,5 @@
+{
+  "change": "Adds reverse_osmosis.py: recovery, the concentrate salt balance, ideal van 't Hoff osmotic pressures, the mid-stage and exit driving pressures and the flux of one synthetic stage, checked against hand calculations (H13). Fix F3: an integer too large for a float raised OverflowError, not ValueError. Fix F4: finite inputs that overflow returned inf osmotic pressures with driving pressures of exactly 0.0, or an inf flux with feasible=True; both are now refused.",
+  "date": "2026-12-25",
+  "revision": "D"
+}

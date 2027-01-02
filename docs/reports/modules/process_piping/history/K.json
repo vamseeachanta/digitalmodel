@@ -1,0 +1,5 @@
+{
+  "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+  "date": "2026-12-25",
+  "revision": "K"
+}

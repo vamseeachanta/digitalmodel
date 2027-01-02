@@ -1,0 +1,5 @@
+{
+  "change": "The general NOT_EVALUATED list still named the Net1 loop check of the network solver, which H17 has made since revision G. It now names the network solver against published loop results, since Net1 publishes inputs only and is checked against an EPANET 2.2 run. No reported value changes.",
+  "date": "2026-12-26",
+  "revision": "U"
+}

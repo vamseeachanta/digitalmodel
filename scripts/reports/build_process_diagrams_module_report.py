@@ -19,51 +19,11 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="850cc4dd8a73bcb3ed2842541c41128568ff534f",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("__init__", "tags", "geometry", "check", "sheet", "symbols")],
-    changes=[{"revision": "A", "date": "2026-12-25", "change":
-              "Initial module report for #7985: public API inventory, a synthetic tag, line-number, "
-              "pipe-run, connected-sheet and sheet-lint example checked against hand derivations, "
-              "fixes F1 (S, Q or X before a bare function modifier is the function letter) and F2 "
-              "(zero line size and zero denominator refused with TagError), open findings F3 to F5."},
-             {"revision": "B", "date": "2026-12-26", "change":
-              "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
-              "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
-              "which the squash merge dropped, so the reviewed-revision test failed on main "
-              "(#8189). No reported value changes."},
-             {"revision": "C", "date": "2026-12-26", "change":
-              "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case "
-              "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."},
-             {"revision": "D", "date": "2026-12-26", "change":
-              "Binds revision C to main commit 02865036 (the merge of #8203), which holds "
-              "the same reviewed sources as branch commit e656e188. No reported value changes."},
-             {"revision": "E", "date": "2026-12-26", "change":
-              "Records inline SVG output and input checks for marker IDs and control valves "
-              "and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged."},
-             {"revision": "F", "date": "2026-12-26", "change":
-              "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds "
-              "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
-              "reviewed-revision test failed on main (#8905). No reported value changes."},
-             {"revision": "G", "date": "2026-12-27", "change":
-              "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."},
-             {"revision": "H", "date": "2026-12-28", "change":
-              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."},
-             {"revision": "I", "date": "2026-12-29", "change":
-              "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, "
-              "numbers) with TagError instead of AttributeError, and check_sheet reports a non-text "
-              "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
-              "to its main merge. Worked values are unchanged."},
-             {"revision": "J", "date": "2026-12-29", "change":
-              "Bind revision I to its squash commit 8d0064e4 on main. Worked values are unchanged."},
-              {"revision": "K", "date": "2026-12-30", "change":
-               "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter "
-               "block on top and loop number alone below, both upper case, so a (SIS) suffix "
-               "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
-               "on import. The squash commit on main holds the same report sources as "
-               "branch commit c811e761, including sheet.py and __init__.py."}],
+    **kit.history("process_diagrams"),
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2, F4 and F5, the refusal of non-text tags (#8459)\n"

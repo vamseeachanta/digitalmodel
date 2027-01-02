@@ -295,6 +295,10 @@ docs/reports/*
 !/docs/reports/modules/*/generate_report.py
 !/docs/reports/modules/*/source_register.json
 !/docs/reports/modules/*/sources.json
+# A report built at read time keeps one history/<row>.json per revision row and
+# a .gitignore naming its built files (scripts/reports/module_report_kit.py).
+!/docs/reports/modules/*/.gitignore
+!/docs/reports/modules/*/history/
 
 # Named files outside the shared set.
 !/docs/reports/modules/gis/report.html

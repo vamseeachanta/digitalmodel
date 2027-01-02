@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "docs/reports/modules/process_piping"
 SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
 REL = 1e-9
 G = 9.80665  # m/s2, standard gravity
@@ -26,6 +25,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def colebrook(re, rr):
@@ -83,7 +88,7 @@ def test_hand_values_are_in_the_expected_range():
 
 
 def test_delivered_results_match_h21():
-    results = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    results = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))
     check(results["ballast_rate"], results["ballast_target"])
 
 
@@ -95,7 +100,7 @@ def test_fresh_run_matches_h21():
 
 
 def test_report_adds_ballast_time_as_revision_z():
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "[H21]" in html
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     assert "Z" in [entry["revision"] for entry in changes]

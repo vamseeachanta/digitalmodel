@@ -1,0 +1,6 @@
+{
+  "change": "Records the floater input checks for pump supply categories, node elevations and malformed ring or pump inputs. The manifest lists the changes to floater_screen.py and the report test since the reviewed revision. The worked results are unchanged.",
+  "date": "2027-01-01",
+  "reviewed_source_revision": "57a051936feb79f0002e276e265b0e1eae996193",
+  "revision": "AF"
+}

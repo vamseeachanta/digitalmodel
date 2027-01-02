@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "docs/reports/modules/process_piping"
 SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
 REL = 1e-9
 
@@ -25,6 +24,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def hand_h18():
@@ -79,7 +84,7 @@ def check(screen):
 
 
 def test_delivered_results_match_h18():
-    results = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    results = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))
     check(results["flexibility"]["screen"])
 
 
@@ -92,7 +97,7 @@ def test_fresh_run_matches_h18():
 
 def test_findings_f15_to_f17_are_refused():
     """F15 to F17 are fixed in revision S: each probe is now a ValueError."""
-    flex = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["flexibility"]
+    flex = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))["flexibility"]
     findings = flex["findings"]
     assert findings["f15_subnormal_leg"].startswith("ValueError") and "underflow" in findings["f15_subnormal_leg"]
     assert findings["f16_huge_leg"].startswith("ValueError") and "overflow" in findings["f16_huge_leg"]
@@ -102,12 +107,12 @@ def test_findings_f15_to_f17_are_refused():
 
 
 def test_report_names_revisions_r_and_s_and_h18():
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
     assert "168.3 × 37.44/(30 − 24)² = 175.032 &lt; 213.2" in html
     assert "3 m leg still fails" in html
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     revisions = [c["revision"] for c in changes]
     # Later revisions (U: after-merge read of #7623) may follow T.
     assert revisions[revisions.index("R"):revisions.index("R") + 3] == ["R", "S", "T"]
@@ -115,12 +120,12 @@ def test_report_names_revisions_r_and_s_and_h18():
 
 
 def test_h18_leg_calculation_has_force_units_and_grouped_stress():
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     length = hand_h18()["required_leg_length_m"]
     assert "4.725864 × 10⁹ N;" in html
     assert f"√[4.725864 × 10⁹ / (205 × 10⁶)] = {length:.6f} m" in html
 
 
 def test_h18_growth_row_names_temperature_rise():
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "Free thermal growth, 30 m at ΔT = 130 °C" in html

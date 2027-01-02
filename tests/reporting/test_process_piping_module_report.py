@@ -32,6 +32,12 @@ def builder():
     return module
 
 
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
+
+
 def assert_hand_values(data):
     # H1: 64 / Re.
     assert data["laminar_friction_factor"] == pytest.approx(0.064, **EXACT)
@@ -312,7 +318,7 @@ def test_public_functions_match_hand_values(tmp_path):
 
 
 def test_delivered_results_match_hand_values():
-    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))
     assert_hand_values(data)
     assert_pressure_values(data)
     assert_line_sizing_values(data)
@@ -378,7 +384,7 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
     # Main holds the reviewed baseline. The delivery check also verifies
     # every current digest against the checkout that builds the report.
     module = builder()
-    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     reviewed = manifest["reviewed_sources"]
     sources = module.kit.all_sources(module.SPEC)
     assert set(reviewed) == set(sources)
@@ -404,12 +410,12 @@ def test_missing_reviewed_revision_stops_before_delivery(tmp_path, monkeypatch):
 
 
 def test_revision_af_follows_h18_correction():
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     assert [row["revision"] for row in changes[-2:]] == ["AE", "AF"]
     assert "H18" in changes[-2]["change"]
     assert "floater" in changes[-1]["change"]
     for name in ("README.md", "index.html"):
-        assert "Revision AF" in (REPORT / name).read_text(encoding="utf-8")
+        assert "Revision AF" in (REPORT / name if name == "README.md" else delivered() / name).read_text(encoding="utf-8")
 
 
 def test_not_evaluated_list_does_not_contradict_the_net1_check():
@@ -417,7 +423,7 @@ def test_not_evaluated_list_does_not_contradict_the_net1_check():
     general NOT_EVALUATED list must not also list the network solver against a
     published loop example. Net1 publishes inputs only, so what stays open is a
     comparison with published loop results."""
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "the network solver against a published loop example" not in html
     assert ("the network solver against published loop results (Net1 is checked "
             "against an EPANET 2.2 run, H17)") in html
@@ -429,6 +435,6 @@ def test_not_evaluated_list_does_not_contradict_the_net1_check():
     ("Net1 largest head difference", 0.002290422),  # H17, node 32
 ])
 def test_review_282_small_table_values(label, expected):
-    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    page = (delivered() / "index.html").read_text(encoding="utf-8")
     cell = page.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
     assert float(cell) == pytest.approx(expected, rel=1e-6)

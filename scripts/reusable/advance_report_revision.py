@@ -306,12 +306,36 @@ def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered
         raise
 
 
+def advance_history(slug, request, folder, dry):
+    """A report built at read time: add one history/<date>-<digest>.json row.
+
+    No shared file changes, so two pull requests that each add a revision do
+    not conflict. The build gives the row the next revision letter.
+    """
+    name = f"{request['date']}-{hashlib.sha256(request['change'].encode()).hexdigest()[:8]}.json"
+    target = folder / "history" / name
+    rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((folder / "history").glob("*.json"))]
+    repeat = any(all(row.get(k) == v for k, v in request.items()) for row in rows)
+    if not repeat and not dry:
+        target.write_text(json.dumps(request, sort_keys=True, indent=2, ensure_ascii=False) + "\n",
+                          encoding="utf-8", newline="\n")
+    return {
+        "slug": slug,
+        "status": "unchanged" if repeat else "planned" if dry else "advanced",
+        "row": None if repeat else (folder / "history" / name).relative_to(ROOT).as_posix(),
+        "earlier_rows_preserved": len(rows),
+        "bundle": folder.relative_to(ROOT).as_posix(),
+    }
+
+
 def advance(path, dry):
     slug, request = read_request(path)
     builder = ROOT / f"scripts/reports/build_{slug}_module_report.py"
     folder = ROOT / "docs/reports/modules" / slug
     if builder.resolve() != builder or folder.resolve() != folder:
         raise ValueError("refusing a redirected builder or report directory")
+    if (folder / "history").is_dir():
+        return advance_history(slug, request, folder, dry)
     source = builder.read_bytes()
     history, last, needs_scratch = builder_history(source)
     current = history[-1]

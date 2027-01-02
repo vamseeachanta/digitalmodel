@@ -136,6 +136,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # P240 (confsrc2): a report folder holding history/ commits no index.html,
+      # results.json, changes.json or manifest.json, so pull requests stop
+      # conflicting on them. Each merge builds them here for readers.
+      - name: Build the module reports built at read time
+        if: ${{ !cancelled() }}
+        run: |
+          PYTHONPATH=src uv run python scripts/reports/build_module_reports.py \
+            --output-root "$RUNNER_TEMP/module-reports" --scratch "$RUNNER_TEMP/module-reports-scratch"
+
+      - name: Upload the module reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: module-reports
+          path: ${{ runner.temp }}/module-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload selection and results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

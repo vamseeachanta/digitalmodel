@@ -16,7 +16,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_process_diagrams_module_report.py"
-REPORT = ROOT / "docs/reports/modules/process_diagrams"
 
 
 def builder():
@@ -24,6 +23,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def assert_hand_values(data):
@@ -75,7 +80,7 @@ def test_public_functions_match_hand_values(tmp_path):
 
 
 def test_delivered_results_match_hand_values():
-    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    assert_hand_values(json.loads((delivered() / "results.json").read_text(encoding="utf-8")))
 
 
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
@@ -105,7 +110,7 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
-    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     try:
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -113,7 +118,7 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
 
 
 def test_report_describes_the_inline_sheet():
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "inline SVG" in html
     assert "standalone SVG" not in html
 
@@ -123,7 +128,7 @@ def test_review_282_pzhh_trip_is_unknown():
 
     tag = parse_tag("PZHH-401")
     assert tag.is_safety_function and tag.has_hh_ll and tag.is_trip is None
-    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    page = (delivered() / "index.html").read_text(encoding="utf-8")
     example = page.split("[H1] HH", 1)[1].split("PZHH-401", 1)[1].split("FQI-416", 1)[0]
     assert "safety-system high-high threshold" in example
     assert "trip action remains unknown" in example

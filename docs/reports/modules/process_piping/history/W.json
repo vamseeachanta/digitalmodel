@@ -1,0 +1,5 @@
+{
+  "change": "Rebuilt for #6243. Hydrotest, suction and line calculations convert NumPy scalars before arithmetic. The checks preserve integer differences and velocity limits and reject unrepresentable intermediate values. No reported calculation result changed.",
+  "date": "2026-12-26",
+  "revision": "W"
+}

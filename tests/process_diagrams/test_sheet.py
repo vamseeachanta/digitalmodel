@@ -245,11 +245,15 @@ class TestDependencyStatement:
         assert "NumPy" in package.__doc__
 
     def test_report_does_not_claim_standard_library_only(self):
+        import importlib.util
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[2]
         builder = root / "scripts/reports/build_process_diagrams_module_report.py"
-        report = root / "docs/reports/modules/process_diagrams/index.html"
+        spec = importlib.util.spec_from_file_location("process_diagrams_report_sheet", builder)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        report = module.kit.delivered(module.SPEC, module.build) / "index.html"
         for path in (builder, report):
             assert "standard library only" not in path.read_text(encoding="utf-8"), path
 

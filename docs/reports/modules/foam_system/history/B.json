@@ -1,0 +1,5 @@
+{
+  "change": "Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash merge left out of main. No reported value changes. F4 to F6 stay open.",
+  "date": "2026-12-26",
+  "revision": "B"
+}
