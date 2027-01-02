@@ -18,3 +18,12 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_field_development_facility_sizing_module_report.py` checks
 the hand calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+Use a nonblank directory path. If any target exists, all five files must form
+an intact earlier report. The builder checks the exact manifest bytes against
+the four files and the source hashes recorded in the HTML before writing.
+Keep review notes separately. To preserve edits, rebuild in a new directory.
+
+## Continual improvement
+
+Compare the synthetic duty with a documented pump curve when one is available.

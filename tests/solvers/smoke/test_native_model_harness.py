@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows harness")
+windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows harness")
 HARNESS = Path(__file__).resolve().parents[3] / "docs/plans/evidence/issue-2082-native.ps1"
 
 
@@ -31,9 +31,7 @@ def worker():
     return namespace
 
 
-@pytest.mark.parametrize("mode", ["success", "badproof", "failure", "mutate",
-                                  "wrongphase", "missing_sim", "simhash", "incomplete", "inputhash"])
-def test_model_mode_sequences_only_valid_unchanged_solve(fake_repo, tmp_path, mode):
+def _run_model(fake_repo, output, mode, *timeout_args):
     fixture = Path(__file__).with_name("native_model_harness_child.py")
     (fake_repo / "scripts/orcaflex_native_model_probe.py").write_bytes(fixture.read_bytes())
     (fake_repo / "src/digitalmodel/solvers/smoke/model_probe.py").write_text("# fake\n")
@@ -46,13 +44,35 @@ def test_model_mode_sequences_only_valid_unchanged_solve(fake_repo, tmp_path, mo
     contract.write_text("# fake contract\n")
     manifest = fake_repo / "manifest.json"
     manifest.write_text(json.dumps({"mode": mode}))
-    output = tmp_path / "proof"
-    run = subprocess.run(
+    return subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
          "-File", str(HARNESS), "-Python", sys.executable, "-RepoRoot", str(fake_repo),
          "-OutputDirectory", str(output), "-Mode", "Model", "-Manifest", str(manifest),
-         "-TimeoutSeconds", "120"], capture_output=True, text=True, timeout=35,
+         *timeout_args], capture_output=True, text=True, timeout=35,
     )
+
+
+def test_model_mode_requires_explicit_timeout(fake_repo, tmp_path):
+    if os.name != "nt":
+        # Check the preflight contract where Windows process APIs are unavailable.
+        source = HARNESS.read_text().split("$worker = @'", 1)[0]
+        model = source.split("if ($Mode -eq 'Model') {", 1)[1].split("} elseif", 1)[0]
+        assert "if (!$PSBoundParameters.ContainsKey('TimeoutSeconds')) { throw " in model
+        return
+    output = tmp_path / "proof"
+    run = _run_model(fake_repo, output, "success")
+    assert run.returncode != 0
+    assert "TimeoutSeconds" in run.stderr
+    assert not output.exists()
+    assert not (fake_repo / "phases").exists()
+
+
+@windows_only
+@pytest.mark.parametrize("mode", ["success", "badproof", "failure", "mutate",
+                                  "wrongphase", "missing_sim", "simhash", "incomplete", "inputhash"])
+def test_model_mode_sequences_only_valid_unchanged_solve(fake_repo, tmp_path, mode):
+    output = tmp_path / "proof"
+    run = _run_model(fake_repo, output, mode, "-TimeoutSeconds", "120")
     proof = json.loads((output / "proof.json").read_text())
     assert (run.returncode == 0) is (mode == "success"), run.stderr
     assert proof["ok"] is (mode == "success")
@@ -64,6 +84,7 @@ def test_model_mode_sequences_only_valid_unchanged_solve(fake_repo, tmp_path, mo
     assert "docs/benchmarks/mooring_buoy/qualification.yml" in proof["input_hashes"]
 
 
+@windows_only
 @pytest.mark.parametrize("relative", [
     "src/digitalmodel/solvers/smoke/model_data_readback.py",
     "docs/benchmarks/mooring_buoy/qualification.yml",
@@ -74,6 +95,7 @@ def test_model_binding_requires_new_readback_and_case_contract(fake_repo, relati
     assert fake_repo / relative in sources
 
 
+@windows_only
 @pytest.mark.parametrize("unknown", [False, True])
 def test_cleanup_observes_job_before_closing_even_after_root_exit(unknown):
     ns = worker()
@@ -103,6 +125,7 @@ def test_cleanup_observes_job_before_closing_even_after_root_exit(unknown):
     assert events[-3:] == ["close-job", "close-process", "close-thread"]
 
 
+@windows_only
 def test_query_failure_still_requests_unassigned_root_termination():
     ns = worker()
     events = []

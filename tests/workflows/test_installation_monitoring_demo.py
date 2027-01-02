@@ -210,3 +210,12 @@ def test_exceedance_probability_only_on_limit_channels_and_causal():
 def test_exceedance_omitted_without_configuration():
     frame = build_frames(traces(), channels(), origins=(360,))[0]
     assert all('exceedance' not in channel for channel in frame['channels'])
+
+
+def test_two_minute_load_replay_at_assumed_limit():
+    arrays = {'time': np.arange(481, dtype=np.int32), 'load': np.full(481, 0.1 + 0.2)}
+    spec = [{'id': 'load', 'assumed_limit': 0.3, 'units': 'kN'}]
+    frame, = build_frames(arrays, spec, origins=(360,), exceedance={})
+    channel, = frame['channels']
+    assert channel['forecast']['times'][-1] == 480
+    assert channel['exceedance']['outcome'] == 'correct_negative'

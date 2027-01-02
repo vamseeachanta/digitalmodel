@@ -290,6 +290,9 @@ class FreespanVIVFatigue:
         *,
         current_bins=None,
         sea_states=None,
+        modes=None,
+        gamma_s: float | None = None,
+        psi_alpha_IL: float = 1.0,
     ):
         """Annual VIV damage summed over (Uc, Hs, Tp) states, with the governing state.
 
@@ -299,20 +302,23 @@ class FreespanVIVFatigue:
         ``span_cases.scatter_sea_states(...)["sea_states"]``), which are combined as
         independent. Each state replaces the input's current, Hs and Tp and resolves
         its own Uw, alpha and KC; ``water_depth_m`` must be set and the alpha and KC
-        overrides must be omitted. Returns
-        :class:`span_long_term.LongTermDamageResult`; see that module for the method
-        (DNV-RP-F105 (2006) Sec. 2.6.2) and what is not included.
+        overrides must be omitted. With ``modes`` (a FE mode table), each state's
+        damage is :meth:`assess_modes` at that state, with ``gamma_s`` and
+        ``psi_alpha_IL`` passed on; ``natural_frequencies`` must then be omitted.
+        Returns :class:`span_long_term.LongTermDamageResult`; see that module for the
+        method (DNV-RP-F105 (2006) Sec. 2.6.2) and what is not included.
         """
         from .span_long_term import independent_states, joint_states, long_term_damage
 
+        modal = {"modes": modes, "gamma_s": gamma_s, "psi_alpha_IL": psi_alpha_IL}
         if states is not None:
             if current_bins is not None or sea_states is not None:
                 raise ValueError("give states, or current_bins with sea_states, not both")
-            return long_term_damage(self, joint_states(states), "joint")
+            return long_term_damage(self, joint_states(states), "joint", **modal)
         if current_bins is None or sea_states is None:
             raise ValueError("give states, or both current_bins and sea_states")
         return long_term_damage(
-            self, independent_states(current_bins, sea_states), "independent")
+            self, independent_states(current_bins, sea_states), "independent", **modal)
 
     # ------------------------------------------------------------------
     # Multi-current probability-weighted assessment

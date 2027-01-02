@@ -1,0 +1,1 @@
+- Installation load forecasts (#2131) use history through NOW and score only the requested future window. HTML and PDF reports apply the same rounding tolerance as the forecast. A load at the limit counts as no exceedance, and a probability at the cutoff triggers an alert.

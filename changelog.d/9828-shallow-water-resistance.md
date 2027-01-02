@@ -1,0 +1,1 @@
+- Compare shallow-water resistance, effective power and speed loss with SURSIM, Jiang and Lackenby, including critical-speed limits and inland model-test comparisons.
