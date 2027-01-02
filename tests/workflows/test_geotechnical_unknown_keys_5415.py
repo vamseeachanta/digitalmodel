@@ -107,3 +107,52 @@ def test_case_block_stays_free_text(tmp_path):
     cfg = _example("liquefaction")
     cfg["liquefaction"]["case"]["analyst_note"] = "screen only"
     assert _run(cfg, tmp_path)["liquefaction"]["screening_status"]
+
+
+@pytest.mark.parametrize("section,key", [
+    (None, "unsupported_area_fracton"),
+    ("foundation", "unsupported_area_fracton"),
+    ("loads", "unsupported_area_fraction"),
+    ("soil", "friction_angle"),
+    ("design", "factor_of_safty"),
+    ("outputs", "summary_file"),
+])
+def test_direct_mudmat_rejects_unknown_keys_before_output(tmp_path, section, key):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _example("mudmat-bearing-capacity")
+    cfg["_config_dir_path"] = str(tmp_path)
+    block = cfg["mudmat_bearing_capacity"]
+    target = block if section is None else block[section]
+    target[key] = 0.2
+    original = copy.deepcopy(cfg)
+    with pytest.raises(ValueError, match=rf"unknown key.*{key}"):
+        MudmatBearingCapacityWorkflow().router(cfg)
+    assert cfg == original
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("key", ["friction_angle_deg", "interface_friction_angle_deg"])
+def test_direct_mudmat_rejects_explicit_null_soil_numbers(tmp_path, key):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _example("mudmat-bearing-capacity")
+    cfg["_config_dir_path"] = str(tmp_path)
+    cfg["mudmat_bearing_capacity"]["soil"][key] = None
+    with pytest.raises(ValueError, match=key):
+        MudmatBearingCapacityWorkflow().router(cfg)
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_mudmat_accepts_second_axis_moment(tmp_path, direct):
+    import numpy as np
+
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _example("mudmat-bearing-capacity")
+    cfg["_config_dir_path"] = str(tmp_path)
+    loads = cfg["mudmat_bearing_capacity"]["loads"]
+    loads["moment_other_axis_kNm"] = np.int32(1250) if direct else 1250
+    out = MudmatBearingCapacityWorkflow().router(cfg) if direct else _run(cfg, tmp_path)
+    result = out["mudmat_bearing_capacity"]["result"]
+    assert result["effective_area_m2"] == 6 * (8 - 2 * 1250 / 2500)

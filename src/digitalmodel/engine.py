@@ -838,9 +838,6 @@ def engine(
         )
 
         mudmat = MudmatBearingCapacityWorkflow()
-        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
-
-        refuse_unknown_geotechnical_keys(cfg_base, "mudmat_bearing_capacity")  # #5415
         cfg_base = mudmat.router(cfg_base)
     elif basename == "slope_stability":
         from digitalmodel.geotechnical.slope_workflow import SlopeStabilityWorkflow

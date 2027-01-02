@@ -1,0 +1,1 @@
+- The mudmat router now rejects unknown configuration keys and explicit null soil numbers before screening. Both the engine and direct calls accept `loads.moment_other_axis_kNm`. The unsupported area fraction remains unavailable (#7897).

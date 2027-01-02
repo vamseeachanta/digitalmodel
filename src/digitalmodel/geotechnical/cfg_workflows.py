@@ -228,9 +228,17 @@ class MudmatBearingCapacityWorkflow:
     """Run mudmat (shallow foundation) bearing-capacity screening from cfg."""
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
+        """Screen a mudmat configuration with the keys declared in cfg_inputs.
+
+        Supply foundation, soil and loads as dictionaries. Numeric fields take
+        finite real scalars or numeric strings within the calculator's domain.
+        Omit unused soil fields. The design factor must be positive.
+        """
         from digitalmodel.common.validate import finite
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
         from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 
+        refuse_unknown_geotechnical_keys(cfg, "mudmat_bearing_capacity")
         workflow_cfg = cfg.get("mudmat_bearing_capacity", {})
         foundation = workflow_cfg["foundation"]
         soil = workflow_cfg["soil"]
@@ -245,8 +253,7 @@ class MudmatBearingCapacityWorkflow:
                 raise ValueError(f"{key} must be a finite number") from exc
 
         def optional_soil(key: str) -> float | None:
-            value = soil.get(key)
-            return None if value is None else number(key, value)
+            return number(key, soil[key]) if key in soil else None
 
         applied_h = number("horizontal_kN", loads.get("horizontal_kN", 0.0))
         if applied_h < 0:
@@ -311,6 +318,12 @@ class MudmatBearingCapacityWorkflow:
             "result": asdict(result),
             "design": design,
         }
+        # Echo validated NumPy scalars as JSON numbers without changing YAML strings.
+        for section in ("foundation", "soil", "loads"):
+            payload[section] = {
+                key: value if isinstance(value, (str, int, float)) else finite(key, value)
+                for key, value in workflow_cfg[section].items()
+            }
         payload["summary_json"] = str(
             _write_summary(
                 cfg,

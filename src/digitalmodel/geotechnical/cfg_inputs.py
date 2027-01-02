@@ -1,7 +1,6 @@
 """Keys read by the geotechnical cfg workflows; any other key is refused (#5415).
 
-Called by the engine route before each router of cfg_workflows.py, which is
-pinned by the scour implementation-map family and left unchanged. Each entry
+Called by the mudmat router directly and by the engine for other routes. Each entry
 maps a block to the keys its router reads; a nested mapping declares a nested
 block, and a ``list`` holds the keys of each entry of a list block. ``case``
 holds names and notes and is not checked.
@@ -50,7 +49,7 @@ BLOCK_KEYS: dict[str, dict[str, Any]] = {
                  "undrained_shear_strength_kpa": (), "friction_angle_deg": (),
                  "effective_cohesion_kpa": (), "interface_friction_angle_deg": ()},
         "loads": {"vertical_kN": (), "horizontal_kN": (), "moment_kNm": (),
-                  "eccentricity_axis": ()},
+                  "moment_other_axis_kNm": (), "eccentricity_axis": ()},
         "design": {"factor_of_safety": ()},
         "outputs": _OUTPUTS,
     },
