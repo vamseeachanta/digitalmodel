@@ -10,7 +10,7 @@ basis. It does not optimize a rigid jumper or calculate bending or soil reaction
 import math
 from dataclasses import dataclass
 
-from ._validation import finite_value
+from digitalmodel.common.validate import non_negative, positive
 
 
 @dataclass(frozen=True)
@@ -40,40 +40,43 @@ def calculate_catenary_config(
     rise_m: float,
     total_length_m: float,
 ) -> CatenaryConfig:
-    """Prescribe H, downward w, rise and total length; return feasible geometry.
+    """Return geometry for finite real scalars in SI units.
 
-    Total length shall cover the suspended arc. The remaining length is laid
-    straight on a frictionless flat seabed. Endpoint span is an output, not an
-    independently satisfied constraint. No acceptance factor is applied.
-    This sagging catenary requires downward submerged weight w > 0; buoyant
-    sections with negative weight and neutrally buoyant sections are rejected.
+    Horizontal tension (N), downward weight (N/m) and total length (m) must
+    be positive. Rise (m) must be nonnegative. Lengths equal within 1e-9
+    relative tolerance use the entire line as the suspended arc. A shorter
+    line outside that tolerance is infeasible. Any excess lies straight on
+    a frictionless flat seabed. Endpoint span is an output.
     """
-    for name, value in (
-        ("horizontal_tension_n", horizontal_tension_n),
-        ("submerged_weight_n_m", submerged_weight_n_m),
-        ("total_length_m", total_length_m),
-    ):
-        finite_value(name, value, positive=True)
-    finite_value("rise_m", rise_m)
-    a = horizontal_tension_n / submerged_weight_n_m
-    finite_value("catenary parameter", a, positive=True)
+    try:
+        horizontal_tension_n = positive("horizontal_tension_n", horizontal_tension_n)
+        submerged_weight_n_m = positive("submerged_weight_n_m", submerged_weight_n_m)
+        total_length_m = positive("total_length_m", total_length_m)
+        rise_m = non_negative("rise_m", rise_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    a = positive("catenary parameter", horizontal_tension_n / submerged_weight_n_m)
     # Catenary Curve (2019), (9)-(10): s²=h*(h+2a). Factoring limits overflow.
     suspended = math.sqrt(rise_m) * math.hypot(
         math.sqrt(rise_m), math.sqrt(a) * math.sqrt(2)
     )
+    non_negative("suspended length", suspended)
+    # Both the computed arc and a decimal length can round at the tolerance edge.
+    gap = abs(suspended - total_length_m) / max(suspended, total_length_m)
+    if math.isclose(gap, 1e-9, rel_tol=1e-9, abs_tol=2 * math.ulp(1.0)) or gap < 1e-9:
+        suspended = total_length_m
+    elif suspended > total_length_m:
+        raise ValueError("total length is shorter than the suspended catenary")
     # (10): x=a*asinh(s/a), retaining nearly flat spans without acosh(1+h/a).
     span = a * math.asinh(suspended / a)
     vertical = submerged_weight_n_m * suspended
     top = horizontal_tension_n + submerged_weight_n_m * rise_m
     for name, value in (
-        ("suspended length", suspended),
         ("span", span),
         ("vertical force", vertical),
         ("top tension", top),
     ):
-        finite_value(name, value)
-    if suspended > total_length_m:
-        raise ValueError("total length is shorter than the suspended catenary")
+        non_negative(name, value)
     # Equation (1): tangent from horizontal = atan2(V,H); complementary angle.
     return CatenaryConfig(
         a,

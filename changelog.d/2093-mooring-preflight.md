@@ -1,0 +1,1 @@
+- Require an explicit per-phase timeout in OrcaFlex Model mode and preserve mooring qualification file bytes across Git checkouts.

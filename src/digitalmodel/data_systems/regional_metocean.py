@@ -204,6 +204,11 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
     if not isinstance(sources, dict) or not isinstance(sources.get("sources", {}), dict):
         raise RegionalMetoceanError("sources.yml must be a mapping with a 'sources' mapping")
     known = sources.get("sources", {})
+    for sid, source in known.items():
+        if isinstance(source, dict) and "publisher_copy_checked" in source and not isinstance(
+                source["publisher_copy_checked"], bool):
+            raise RegionalMetoceanError(
+                f"{sid}: publisher_copy_checked must be true or false")
     regions: dict[str, Mapping[str, Any]] = {}
     for region in data["regions"]:
         rid = region["id"]
@@ -1021,6 +1026,10 @@ def _return_period(value: Any, name: str = "return_period_years") -> int:
     return int(number)
 
 
+NON_PUBLISHER_COPY = ("assumed: value taken from a non-publisher copy of the source, "
+                      "not checked against a publisher copy")
+
+
 def _citation(source: Mapping[str, Any]) -> str:
     citation = f"{source['title']} ({source['edition_or_date']})"
     if source.get("status"):
@@ -1042,7 +1051,10 @@ def extreme_values(
 
     Each entry carries ``basis_status``: the region's status when it has one
     (for example ``assumed: ...`` when the source table was not re-read),
-    otherwise ``cited``.
+    otherwise ``cited``. ``cited`` names the source and table; it does not say
+    the value was checked against a publisher copy. Where ``sources.yml``
+    records ``publisher_copy_checked: false`` (API 2INT-MET), each entry also
+    carries ``source_copy``, the text that says so.
     """
     if not isinstance(catalogue, RegionalMetocean):
         raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
@@ -1061,12 +1073,16 @@ def extreme_values(
     index = periods.index(return_period_years)
     source = catalogue.sources[region["citation_id"]]
     citation = _citation(source)
+    copy_note = (NON_PUBLISHER_COPY if source.get("publisher_copy_checked") is False
+                 else None)
     values = {}
     for key, series in region["extremes"].items():
         entry = {"value": series[index], "unit": catalogue.units[key],
                  "citation": citation, "locator": region["locator"],
                  "return_period_years": return_period_years,
                  "basis_status": region.get("basis_status", "cited")}
+        if copy_note:
+            entry["source_copy"] = copy_note
         if series[index] is None:
             entry["value"] = NOT_ESTABLISHED
             entry["reason"] = (f"{region['locator']} gives no {return_period_years}-year "

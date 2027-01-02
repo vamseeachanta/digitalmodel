@@ -48,8 +48,8 @@ infinities, None, text, complex, masked, timedelta and datetime values are
 refused (TypeError for a value that is not a real number, ValueError for one
 outside its domain).
 
-Not covered here (see #7303): connectors, cited diameter ranges, turret and
-CALM layouts.
+Turret and CALM layouts are in ``mooring_layouts``. Not covered here (see
+#7303): connectors, cited diameter ranges.
 """
 
 from __future__ import annotations
@@ -231,7 +231,16 @@ def _segment_label(segment: dict[str, Any]) -> str:
 def _spread(segments: list[dict[str, Any]], *, water_depth_m: float, n_legs: int,
             first_azimuth_deg: float, anchor_radius_m: float, fairlead_radius_m: float,
             fairlead_z_m: float, vessel_name: str, case_id: str, check_length: bool,
-            component) -> dict[str, Any]:
+            component, azimuths_deg: list[float] | None = None,
+            centre_xy_m: tuple[float, float] = (0.0, 0.0),
+            layout_statement: str | None = None) -> dict[str, Any]:
+    """Write radial legs about a centre in host axes.
+
+    By default the legs are symmetric about the host origin. ``azimuths_deg``
+    (one per leg) and ``centre_xy_m`` (the leg centre in host axes, for
+    example a turret) are used by ``mooring_layouts``; the anchor radius, the
+    fairlead radius and the length check are measured from that centre.
+    """
     depth = validate.positive("water_depth_m", water_depth_m)
     # validate refuses bool, np.bool_ and np.timedelta64 before the integer test.
     validate.positive("n_legs", n_legs)
@@ -259,23 +268,32 @@ def _spread(segments: list[dict[str, Any]], *, water_depth_m: float, n_legs: int
             raise ValueError(f"leg length {leg:g} m is equal to or shorter than "
                              f"the anchor-to-fairlead distance {reach:.1f} m")
     neutral = [_neutral_segment(seg) for seg in segments]
+    if azimuths_deg is None:
+        azimuths_deg = [az0 + 360.0 * i / n_legs for i in range(n_legs)]
+    if len(azimuths_deg) != n_legs:
+        raise ValueError(f"{len(azimuths_deg)} azimuths for {n_legs} legs")
+    x0, y0 = (validate.finite("centre_x_m", centre_xy_m[0]),
+              validate.finite("centre_y_m", centre_xy_m[1]))
     lines, azimuths = [], []
-    for i in range(n_legs):
-        az = az0 + 360.0 * i / n_legs
+    for i, az in enumerate(azimuths_deg):
+        az = validate.finite("azimuth_deg", az)
         azimuths.append(az % 360.0)
         c, s = math.cos(math.radians(az)), math.sin(math.radians(az))
         lines.append({
             "name": f"Leg{i + 1}",
             "segments": copy.deepcopy(neutral),
-            "anchor": {"type": "anchor", "position_m": [r_a * c, r_a * s, -depth]},
-            "fairlead": {"type": "fairlead", "position_m": [r_f * c, r_f * s, z_f],
+            "anchor": {"type": "anchor",
+                       "position_m": [x0 + r_a * c, y0 + r_a * s, -depth]},
+            "fairlead": {"type": "fairlead",
+                         "position_m": [x0 + r_f * c, y0 + r_f * s, z_f],
                          "vessel": vessel_name},
         })
     sources = "; ".join(dict.fromkeys(seg["properties"]["source"] for seg in segments))
+    statement = layout_statement or f"generic {n_legs}-leg spread layout"
     spec = {
         "case_id": case_id,
         "basis": {"status": "synthetic",
-                  "statement": (f"generic {n_legs}-leg spread layout, not a design; line "
+                  "statement": (f"{statement}, not a design; line "
                                 f"properties from {sources}")},
         "components": [{"line": line["name"], "leg_azimuth_deg": az, **component}
                        for line, az in zip(lines, azimuths)],
