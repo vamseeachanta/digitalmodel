@@ -201,10 +201,35 @@ def test_pisa_spread_after_general_scour(gpl):
     assert runs[0.75]["embedded_l_over_d"] == 6.5
 
 
+# docs Table 5, PISA columns (MN): openpile 1.0.3 at the five Fig. 6 head travels.
+TABLE5_TRAVELS = (0.107, 0.217, 0.324, 0.436, 0.538)
+TABLE5_PISA_MN = {
+    0.45: (3.75, 5.63, 6.83, 7.71, 8.31),
+    0.75: (4.64, 7.58, 9.67, 11.32, 12.51),
+    0.90: (5.07, 8.53, 11.07, 13.13, 14.62),
+}
+
+
+@pytest.mark.parametrize("dr", sorted(TABLE5_PISA_MN))
+def test_pisa_table5_forces_at_every_travel(gpl, dr):
+    forces = [openpile_dunkirk_scour_head(GENERAL, t, wall_m=WALL, relative_density=dr,
+                                          void_ratio=DUNKIRK[dr])["head_force_kn"] / 1000
+              for t in TABLE5_TRAVELS]
+    # Each printed value is the openpile force rounded to 0.01 MN.
+    assert forces == pytest.approx(TABLE5_PISA_MN[dr], abs=0.005)
+
+
 def test_pisa_without_scour_is_outside_its_calibration(gpl):
-    # Embedded L/D = 8 > 6: the openpile base springs go negative and the solve fails.
+    # Embedded L/D = 8 > 6: at DR 75 % the openpile base springs go negative and the solve fails.
     with pytest.raises(RuntimeError):
         openpile_dunkirk_scour_head(SHEN_D3, TRAVEL, wall_m=WALL, relative_density=0.75, void_ratio=0.629)
+
+
+def test_pisa_without_scour_converges_at_dr45(gpl):
+    # Same L/D = 8, but at DR 45 % openpile converges (docs, PISA spread section).
+    forces = [openpile_dunkirk_scour_head(SHEN_D3, t, wall_m=WALL, relative_density=0.45,
+                                          void_ratio=0.741)["head_force_kn"] / 1000 for t in TABLE5_TRAVELS]
+    assert forces == pytest.approx((7.15, 10.62, 12.85, 14.51, 15.66), abs=0.005)
 
 
 def _own_pisa_head_travel(head_force_kn, n=80):

@@ -657,9 +657,10 @@ def openpile_dunkirk_scour_head(case: MonopileScourCase, head_displacement_m: fl
     ``relative_density`` a fraction in ``DUNKIRK_DR_RANGE`` (edges within
     rel 1e-9 count as on them); ``layers`` a whole number >= 1. Returns
     ``head_force_kn``, ``min_shear_kn``, ``soil_top_rotation_rad`` and
-    ``embedded_l_over_d``. PISA was calibrated for embedded L/D 2 to 6 and D 5 to 10 m; a
-    non-finite worker result (as openpile gives without scour here, L/D 8)
-    raises ``RuntimeError``.
+    ``embedded_l_over_d``. PISA was calibrated for embedded L/D 2 to 6 and D 5 to 10 m;
+    outside it a result may still be returned (``SHEN_D3`` without scour, L/D 8,
+    converges at DR 45 %). A failed solve or non-finite worker result (the same
+    case at DR 75 and 90 %) raises ``RuntimeError``.
     """
     travel = validate.positive("head_displacement_m", head_displacement_m)
     wall = validate.positive("wall_m", wall_m)

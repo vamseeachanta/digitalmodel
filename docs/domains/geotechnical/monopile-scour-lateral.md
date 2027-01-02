@@ -1,7 +1,10 @@
 # Monopile lateral response after scour: p-y chain against a published FE case
 
-Issue #5832, steps 1 to 4. Reproduce with
-`PYTHONPATH=src python examples/geotechnical/monopile_scour_benchmark.py`.
+Issue #5832, steps 1 to 4. Reproduce steps 1 to 3 with
+`PYTHONPATH=src python examples/geotechnical/monopile_scour_benchmark.py`; that script has no PISA run.
+Reproduce step 4 (Table 5 and the PISA paragraphs below) with `crosscheck.openpile_dunkirk_scour_head`, run in a separate openpile 1.0.3 interpreter named by `DIGITALMODEL_GPL_PYTHON`, for example
+`DIGITALMODEL_GPL_PYTHON="uv run --no-project --python 3.11 --with openpile==1.0.3 --with groundhog==0.15.0 --with 'numba<0.60' --with 'pandas<3' python" PYTHONPATH=src python -m pytest tests/geotechnical/test_monopile_scour_pisa_5832.py`.
+That test file checks all 15 PISA forces of Table 5, the DR 75 % rotation and shear at 0.538 m, the in-process travels and the no-scour runs. It does not check the coarseness sensitivity percentages.
 
 ## Result
 
@@ -95,13 +98,13 @@ Burd reports γ′ = 10.09 kN/m³ for Dunkirk (p. 1052) with the same K₀. At 1
 | 0.436 | 7.71 | 11.32 | 13.13 | 14.01 | 16.64 |
 | 0.538 | 8.31 | 12.51 | 14.62 | 15.57 | 19.41 |
 
-Table 5. Head force after 4.5 m general scour, PISA against API sand (Table 1), with the published local-scour values for reference. The comparison assumes the recorded figure readings in Tables 1 to 3. Local scour leaves more soil than general scour, so the published column serves only as context.
+Table 5. Head force after 4.5 m general scour, PISA against API sand (Table 1), with the published local-scour values for reference. The comparison assumes the recorded figure readings in Tables 1 to 3. Local scour leaves more soil than general scour, so the published column serves only as context. OpenPile warns of negative or NaN distributed-moment (`mt`) springs and of L/D outside 2 to 6 on every run behind the PISA columns; each run converges.
 
 At 0.538 m head travel, the PISA forces span 8.31 to 14.62 MN. At DR 75 % the PISA rotation at the scour base is 0.0310 rad, against 0.0325 rad for API sand and 0.0331 rad published. The PISA negative shear peak is −16.64 MN, against −27.5 MN for API sand and −16.1 MN published (Table 2). The base shear and base moment springs carry part of the toe reaction that the free-toe API model carries in the soil above the toe. This supports the first contributor named under Result, but does not establish it, because the soils differ.
 
 The in-process GDSM runner in `lateral_pile_cases` checks only DR 75 %. At the OpenPile forces rounded to 4.639 and 12.507 MN it gives head travels of 0.106323 and 0.510860 m. These are 0.63 % and 5.04 % below the imposed travels of 0.107 and 0.538 m. OpenPile warns of negative or NaN distributed-moment springs. The cause of the larger gap is not established.
 
-Burd et al. calibrated the model for 45 % ≤ DR ≤ 90 %, 5 m ≤ D ≤ 10 m, 2 ≤ L/D ≤ 6 and 5 ≤ h/D ≤ 15. The pile diameter D = 3 m falls below this range. After scour the embedded length gives L/D = (24 − 4.5)/3 = 6.5 and the load height gives h/D = (3 + 4.5)/3 = 2.5. All three geometric parameters therefore require extrapolation. Without scour (L/D = 8), OpenPile warns about both base springs and fails to converge. Table 5 omits that case.
+Burd et al. calibrated the model for 45 % ≤ DR ≤ 90 %, 5 m ≤ D ≤ 10 m, 2 ≤ L/D ≤ 6 and 5 ≤ h/D ≤ 15. The pile diameter D = 3 m falls below this range. After scour the embedded length gives L/D = (24 − 4.5)/3 = 6.5 and the load height gives h/D = (3 + 4.5)/3 = 2.5. All three geometric parameters therefore require extrapolation. Without scour (L/D = 24/3 = 8), the OpenPile solve at DR 75 and 90 % warns about both base springs (`Hb`, `Mb`) and fails to converge. At DR 45 % it converges, with only the `mt` warning, and gives 7.15, 10.62, 12.85, 14.51 and 15.66 MN at the five travels, although L/D = 8 lies outside the calibration. Table 5 omits the no-scour case for that reason.
 
 Reducing OpenPile coarseness from 0.25 to 0.10 m (60 %) and increasing the layer count from 20 to 40 changes the force at 0.538 m by −0.0235 %, −0.0154 % and −0.0026 % at DR 45, 75 and 90 %, respectively.
 
