@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_flange_analysis_module_report.py",
   "generator_sha256": "87d511aad20cd84d362d2f35a4c43246efca8d911c4fae270a90e68bc06ccda3",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "6e933119c18db4719451f29476911795ead7cbc6",
   "schema_version": 1,
   "sources": {

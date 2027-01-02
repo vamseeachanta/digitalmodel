@@ -22,6 +22,8 @@ KIT = ROOT / "scripts/reports/module_report_kit.py"
 sys.path.insert(0, str(KIT.parent))
 import module_report_kit as kit  # noqa: E402
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
+# Changed bound path -> SHA-256 at REVIEWED_REVISION, None if new (#9788).
+REVIEW_BASELINE = {}
 REVIEWED_REVISION = "9ad87344bcc8a71591a5a9f86344291d9e6e870e"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["member_checks", "joint_checks"]
@@ -476,7 +478,7 @@ def build(scratch, output_dir):
         "kit_sha256": hashlib.sha256(KIT.read_bytes()).hexdigest(),
     }
     # Keep the reviewed digests while a pull request changes a bound source (#9788).
-    manifest.update(kit.review_baseline("jacket_topside", REVIEWED_REVISION, manifest["sources"]))
+    kit.apply_review_baseline(manifest, REVIEW_BASELINE)
     (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
 
 

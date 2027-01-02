@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_structural_analysis_beams_module_report.py",
   "generator_sha256": "f2096465d30374ccafb27d066d76645b817fc1b11bc5b5af8fde49f43e6ae9b2",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "a20e243e5b766a138cfeca96ee4bec262eefd655",
   "schema_version": 1,
   "sources": {

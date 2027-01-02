@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_ovality_module_report.py",
   "generator_sha256": "b036978bef9a0905c7856363eed0281034616d79b6c94ad97c467f794f2fdd9f",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "99c38bcff69f26bfd14245033500eebc3655d697",
   "schema_version": 1,
   "sources": {

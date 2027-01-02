@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_well_access_module_report.py",
   "generator_sha256": "bb64f88ee4572c66350001d7368f4bbdb3babde023c51a83f06934a9afd151a1",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "e4c792a66aefcbe50c9212c267841ba380d9065d",
   "schema_version": 1,
   "sources": {

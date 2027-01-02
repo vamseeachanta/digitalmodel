@@ -7,9 +7,9 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_subsea_pipeline_module_report.py",
-  "generator_sha256": "a78cd6ccc5102ff4cec309fad5b0084452b8a38cbfa53b708abb059e868221a2",
+  "generator_sha256": "ffff4ca17cd3d81ced3d67fada01d9bf6aa1e99132e595c264855b104e690e1b",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "9852aef4fd349fce652ceaf5804b5eb836a3171a",
   "schema_version": 1,
   "sources": {

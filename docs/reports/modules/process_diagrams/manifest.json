@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_process_diagrams_module_report.py",
   "generator_sha256": "7cc5ca2972babe05ab93361416c3ead94d0e9c17e7fe17e4490d91be5bac79a0",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "cd9a859b2a33286344620db1051d59abff3bd4e826aa01eb00578683acc21882",
+  "kit_sha256": "e658056263b7f7c44ae5120497d300e069b92c4d1ca52ca088b696ac93b1d4e7",
   "reviewed_source_revision": "850cc4dd8a73bcb3ed2842541c41128568ff534f",
   "schema_version": 1,
   "sources": {

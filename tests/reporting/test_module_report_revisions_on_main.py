@@ -1015,27 +1015,36 @@ def _kit_repo(tmp_path, monkeypatch):
     return module, _commit(tmp_path, "sources")
 
 
-def test_kit_carries_the_reviewed_baseline(tmp_path, monkeypatch):
-    module, revision = _kit_repo(tmp_path, monkeypatch)
-    committed = tmp_path / "docs/reports/modules/x/manifest.json"
-    committed.parent.mkdir(parents=True)
-    committed.write_text(json.dumps({"reviewed_source_revision": revision, "sources": {"src/pkg/a.py": A}}))
+def test_kit_records_the_declared_review_baseline():
+    """The builder declares each changed path and its reviewed digest; the build is deterministic."""
+    module = kit()
     C = _digest(b"c = 1\n")
-    assert module.review_baseline("x", revision, {"src/pkg/a.py": A}) == {}
-    first = module.review_baseline("x", revision, {"src/pkg/a.py": A2, "src/pkg/c.py": C})
-    assert first == {"reviewed_sources": {"src/pkg/a.py": A}, "changed_since_review": ["src/pkg/a.py", "src/pkg/c.py"]}
-    # A second rebuild reads its own manifest and keeps the same baseline.
-    committed.write_text(json.dumps({"reviewed_source_revision": revision,
-                                     "sources": {"src/pkg/a.py": A2, "src/pkg/c.py": C}, **first}))
-    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2, "src/pkg/c.py": C}) == first
-    # Reverting the change, rebinding or a missing or malformed manifest records nothing.
-    assert module.review_baseline("x", revision, {"src/pkg/a.py": A}) == {}
-    assert module.review_baseline("x", "f" * 40, {"src/pkg/a.py": A2}) == {}
-    assert module.review_baseline("missing", revision, {"src/pkg/a.py": A2}) == {}
-    committed.write_text("[1, 2]")
-    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2}) == {}
-    committed.write_text("{not json")
-    assert module.review_baseline("x", revision, {"src/pkg/a.py": A2}) == {}
+
+    def build(baseline):
+        manifest = {"sources": {"src/pkg/a.py": A2, "src/pkg/b.py": B, "src/pkg/c.py": C}}
+        module.apply_review_baseline(manifest, baseline)
+        return manifest
+
+    assert build({}) == {"sources": {"src/pkg/a.py": A2, "src/pkg/b.py": B, "src/pkg/c.py": C}}
+    recorded = build({"src/pkg/c.py": None, "src/pkg/a.py": A})
+    assert recorded["reviewed_sources"] == {"src/pkg/a.py": A, "src/pkg/b.py": B}
+    assert recorded["changed_since_review"] == ["src/pkg/a.py", "src/pkg/c.py"]
+    assert module.reviewed_digests(recorded) == (recorded["reviewed_sources"], recorded["changed_since_review"])
+    for baseline, match in [
+        ({"src/pkg/z.py": A}, "not bound"),
+        ({"src/pkg/a.py": A2}, "has its reviewed bytes"),
+        ({"src/pkg/a.py": A.upper()}, "64 lowercase hex"),
+        ({"src/pkg/a.py": A[:63]}, "64 lowercase hex"),
+        ({"src/pkg/a.py": float("nan")}, "64 lowercase hex"),
+        ({"src/pkg/a.py": True}, "64 lowercase hex"),
+        ({"src/pkg/a.py": ""}, "64 lowercase hex"),
+        ({None: A}, "not bound"),
+        (None, "must map"),
+        (float("nan"), "must map"),
+        ([("src/pkg/a.py", A)], "must map"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            build(baseline)
 
 
 def test_kit_checks_the_reviewed_baseline_at_the_revision(tmp_path, monkeypatch):
@@ -1049,13 +1058,12 @@ def test_kit_checks_the_reviewed_baseline_at_the_revision(tmp_path, monkeypatch)
     module.check_reviewed_revision(spec, manifest)
     assert module.reviewed_digests(manifest) == ({"src/pkg/a.py": A}, ["src/pkg/a.py", "src/pkg/c.py"])
     for bad, match in [
-        ({"reviewed_sources": {"src/pkg/a.py": A2}}, "changed_since_review must list"),
+        ({"reviewed_sources": {"src/pkg/a.py": A2}}, "has SHA-256"),
         ({"reviewed_sources": {"src/pkg/a.py": A2, "src/pkg/c.py": C}, "changed_since_review": []},
          "has SHA-256"),
-        ({"changed_since_review": ["src/pkg/a.py"]}, "changed_since_review must list"),
+        ({"changed_since_review": ["src/pkg/a.py"]}, "src/pkg/c.py does not exist"),
         ({"reviewed_sources": None}, "reviewed_sources must map"),
         ({"reviewed_sources": float("nan")}, "reviewed_sources must map"),
-        ({"reviewed_sources": {"src/pkg/a.py": A, "src/pkg/z.py": A}}, "reviewed_sources must map"),
         ({"changed_since_review": "src/pkg/a.py"}, "must list paths"),
         ({"changed_since_review": [None, "src/pkg/c.py"]}, "must list paths"),
         ({"changed_since_review": [float("nan")]}, "must list paths"),
