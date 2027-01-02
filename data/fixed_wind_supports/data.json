@@ -9,7 +9,11 @@
     "youngs_modulus_pa": "Pa",
     "density_kg_m3": "kg/m3",
     "yield_strength_pa": "Pa",
-    "transition_piece_mass_kg": "kg"
+    "transition_piece_mass_kg": "kg",
+    "mass_per_length_kg_m": "kg/m",
+    "fore_aft_stiffness_nm2": "N m2",
+    "side_side_stiffness_nm2": "N m2",
+    "height_fraction": "- (0 at the tower base, 1 at the top)"
   },
   "records": [
     {
@@ -85,6 +89,87 @@
       },
       "transition_piece_mass_kg": 100000.0,
       "outfitting_factor": 1.07,
+      "tower": {
+        "form": "tube_sections",
+        "citation_id": "iea15-rwt-ontology-tower",
+        "base_z_m": 15.0,
+        "top_z_m": 144.386,
+        "outfitting_factor": 1.07,
+        "sections": [
+          {
+            "z_bottom_m": 15.0,
+            "z_top_m": 28.0,
+            "outer_diameter_bottom_m": 10.0,
+            "outer_diameter_top_m": 10.0,
+            "wall_thickness_m": 0.039496
+          },
+          {
+            "z_bottom_m": 28.0,
+            "z_top_m": 41.0,
+            "outer_diameter_bottom_m": 10.0,
+            "outer_diameter_top_m": 9.926,
+            "wall_thickness_m": 0.036456
+          },
+          {
+            "z_bottom_m": 41.0,
+            "z_top_m": 54.0,
+            "outer_diameter_bottom_m": 9.926,
+            "outer_diameter_top_m": 9.443,
+            "wall_thickness_m": 0.033779
+          },
+          {
+            "z_bottom_m": 54.0,
+            "z_top_m": 67.0,
+            "outer_diameter_bottom_m": 9.443,
+            "outer_diameter_top_m": 8.833,
+            "wall_thickness_m": 0.032192
+          },
+          {
+            "z_bottom_m": 67.0,
+            "z_top_m": 80.0,
+            "outer_diameter_bottom_m": 8.833,
+            "outer_diameter_top_m": 8.151,
+            "wall_thickness_m": 0.030708
+          },
+          {
+            "z_bottom_m": 80.0,
+            "z_top_m": 93.0,
+            "outer_diameter_bottom_m": 8.151,
+            "outer_diameter_top_m": 7.39,
+            "wall_thickness_m": 0.029101
+          },
+          {
+            "z_bottom_m": 93.0,
+            "z_top_m": 106.0,
+            "outer_diameter_bottom_m": 7.39,
+            "outer_diameter_top_m": 6.909,
+            "wall_thickness_m": 0.027213
+          },
+          {
+            "z_bottom_m": 106.0,
+            "z_top_m": 119.0,
+            "outer_diameter_bottom_m": 6.909,
+            "outer_diameter_top_m": 6.748,
+            "wall_thickness_m": 0.024009
+          },
+          {
+            "z_bottom_m": 119.0,
+            "z_top_m": 132.0,
+            "outer_diameter_bottom_m": 6.748,
+            "outer_diameter_top_m": 6.572,
+            "wall_thickness_m": 0.020826
+          },
+          {
+            "z_bottom_m": 132.0,
+            "z_top_m": 144.386,
+            "outer_diameter_bottom_m": 6.572,
+            "outer_diameter_top_m": 6.5,
+            "wall_thickness_m": 0.023998
+          }
+        ],
+        "locator": "components.tower (lines 676 to 701): outer_shape.outer_diameter, structure.outfitting_factor, structure.layers[tower_wall].thickness (material steel), reference_axis.z; the 1 mm joints of the grid (28.001 m and so on) are closed at the whole metre, as in the monopile sections",
+        "gaps": "Tower-top mass, tower damping and the rotor-nacelle assembly are not part of this row."
+      },
       "locator": "components.monopile.outer_shape.outer_diameter, structure.layers[monopile_wall].thickness, reference_axis.z; materials[steel] E, rho, nu, Xy; water depth: IEA-15-240-RWT-Monopile.fst WtrDpth",
       "gaps": "Soil profile and pile-soil springs are not part of this file; not established."
     },
@@ -113,6 +198,83 @@
       },
       "transition_piece_mass_kg": null,
       "outfitting_factor": null,
+      "tower": {
+        "form": "distributed_stations",
+        "citation_id": "openfast-rtest-oc3-monopile-tower",
+        "base_z_m": 10.0,
+        "top_z_m": 87.6,
+        "outfitting_factor": null,
+        "stations": [
+          {
+            "height_fraction": 0.0,
+            "mass_per_length_kg_m": 4306.51,
+            "fore_aft_stiffness_nm2": 474490000000.0,
+            "side_side_stiffness_nm2": 474490000000.0
+          },
+          {
+            "height_fraction": 0.1,
+            "mass_per_length_kg_m": 4030.44,
+            "fore_aft_stiffness_nm2": 413080000000.0,
+            "side_side_stiffness_nm2": 413080000000.0
+          },
+          {
+            "height_fraction": 0.2,
+            "mass_per_length_kg_m": 3763.45,
+            "fore_aft_stiffness_nm2": 357830000000.0,
+            "side_side_stiffness_nm2": 357830000000.0
+          },
+          {
+            "height_fraction": 0.3,
+            "mass_per_length_kg_m": 3505.52,
+            "fore_aft_stiffness_nm2": 308300000000.0,
+            "side_side_stiffness_nm2": 308300000000.0
+          },
+          {
+            "height_fraction": 0.4,
+            "mass_per_length_kg_m": 3256.66,
+            "fore_aft_stiffness_nm2": 264080000000.0,
+            "side_side_stiffness_nm2": 264080000000.0
+          },
+          {
+            "height_fraction": 0.5,
+            "mass_per_length_kg_m": 3016.86,
+            "fore_aft_stiffness_nm2": 224800000000.0,
+            "side_side_stiffness_nm2": 224800000000.0
+          },
+          {
+            "height_fraction": 0.6,
+            "mass_per_length_kg_m": 2786.13,
+            "fore_aft_stiffness_nm2": 190060000000.0,
+            "side_side_stiffness_nm2": 190060000000.0
+          },
+          {
+            "height_fraction": 0.7,
+            "mass_per_length_kg_m": 2564.46,
+            "fore_aft_stiffness_nm2": 159490000000.0,
+            "side_side_stiffness_nm2": 159490000000.0
+          },
+          {
+            "height_fraction": 0.8,
+            "mass_per_length_kg_m": 2351.87,
+            "fore_aft_stiffness_nm2": 132770000000.0,
+            "side_side_stiffness_nm2": 132770000000.0
+          },
+          {
+            "height_fraction": 0.9,
+            "mass_per_length_kg_m": 2148.34,
+            "fore_aft_stiffness_nm2": 109540000000.0,
+            "side_side_stiffness_nm2": 109540000000.0
+          },
+          {
+            "height_fraction": 1.0,
+            "mass_per_length_kg_m": 1953.87,
+            "fore_aft_stiffness_nm2": 89490000000.0,
+            "side_side_stiffness_nm2": 89490000000.0
+          }
+        ],
+        "locator": "NRELOffshrBsline5MW_OC3Monopile_ElastoDyn.dat TowerBsHt (line 66), TowerHt (line 65); NRELOffshrBsline5MW_OC3Monopile_ElastoDyn_Tower.dat DISTRIBUTED TOWER PROPERTIES (lines 18 to 30): HtFract, TMassDen, TwFAStif, TwSSStif",
+        "gaps": "Diameter, wall thickness and material of the tower are not in the ElastoDyn file; not established in this row. The file's adjustment factors (AdjTwMa, AdjFASt, AdjSSSt) are all 1.0."
+      },
       "locator": "NRELOffshrBsline5MW_OC3Monopile_SubDyn.dat: STRUCTURE JOINTS 1 to 4, MEMBERS 1 to 3, CIRCULAR BEAM CROSS-SECTION PROPERTIES PropSet 1; 5MW_OC3Mnpl_DLL_WTurb_WavesIrr.fst WtrDpth",
       "gaps": "The r-test model is the pile only, clamped at the mudline (z -20.0001 m): embedded length, soil, Poisson ratio, yield strength, transition piece mass and the tower are not established in this row."
     }

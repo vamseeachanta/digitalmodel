@@ -35,7 +35,7 @@ from typing import Optional
 
 import pandas as pd
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, non_negative, positive
 
 # ---------------------------------------------------------------------------
 # Optional sibling imports — graceful stub fallback
@@ -132,6 +132,11 @@ class DysfunctionDetector:
     kick_flow_diff_pct : (flow_out-flow_in)/flow_in threshold for kick (default 0.05)
     kick_pit_gain_pct : pit_volume gain / initial_pit_volume threshold (default 0.05)
     bit_dia_in : bit diameter in inches used for MSE calculation (default 8.5)
+
+    Window sizes and counts must be positive integers, the two ratios finite and
+    greater than 1, the tolerance finite and non-negative, and the kick
+    thresholds and bit diameter finite and positive; other values are refused
+    by name, so no detector is silenced by a NaN setting.
     """
 
     def __init__(
@@ -147,16 +152,30 @@ class DysfunctionDetector:
         kick_pit_gain_pct: float = 0.05,
         bit_dia_in: float = 8.5,
     ) -> None:
+        # A zero or fractional window or count breaks the windowing, and a zero
+        # threshold divides the severity ratio by zero (#7856).
+        for name, count in (("stick_slip_window_s", stick_slip_window_s),
+                            ("stick_slip_consecutive_windows", stick_slip_consecutive_windows),
+                            ("bit_balling_baseline_s", bit_balling_baseline_s)):
+            if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                raise ValueError(f"{name} must be a positive integer, got {count!r}")
+        # A NaN setting compares False, so its detector would never flag: a NaN
+        # kick threshold silently turns kick detection off. A ratio of 1 divides
+        # the confidence by zero, and a zero bit diameter leaves no MSE (#7856).
+        for name, ratio in (("washout_rop_ratio", washout_rop_ratio),
+                            ("bit_balling_mse_ratio", bit_balling_mse_ratio)):
+            if finite(name, ratio) <= 1.0:
+                raise ValueError(f"{name} must be greater than 1, got {ratio!r}")
         self.stick_slip_window_s = stick_slip_window_s
-        self.stick_slip_threshold = stick_slip_threshold
+        self.stick_slip_threshold = positive("stick_slip_threshold", stick_slip_threshold)
         self.stick_slip_consecutive_windows = stick_slip_consecutive_windows
-        self.washout_rop_ratio = washout_rop_ratio
-        self.washout_param_tol = washout_param_tol
-        self.bit_balling_mse_ratio = bit_balling_mse_ratio
+        self.washout_rop_ratio = float(washout_rop_ratio)
+        self.washout_param_tol = non_negative("washout_param_tol", washout_param_tol)
+        self.bit_balling_mse_ratio = float(bit_balling_mse_ratio)
         self.bit_balling_baseline_s = bit_balling_baseline_s
-        self.kick_flow_diff_pct = kick_flow_diff_pct
-        self.kick_pit_gain_pct = kick_pit_gain_pct
-        self.bit_dia_in = bit_dia_in
+        self.kick_flow_diff_pct = positive("kick_flow_diff_pct", kick_flow_diff_pct)
+        self.kick_pit_gain_pct = positive("kick_pit_gain_pct", kick_pit_gain_pct)
+        self.bit_dia_in = positive("bit_dia_in", bit_dia_in)
 
     # ------------------------------------------------------------------
     # Public API
@@ -222,6 +241,17 @@ class DysfunctionDetector:
                     statuses.append(f"{name} not evaluated")
                 else:
                     statuses.append(f"{name} uses complete rows only")
+            if "torque" in invalid:
+                # A window with an invalid torque sample cannot exceed the CV
+                # threshold, so it breaks a streak; say so (#7856).
+                w = self.stick_slip_window_s
+                windows = n // w
+                skipped = sum(
+                    not all(math.isfinite(t) for t in df["torque"].iloc[k * w:(k + 1) * w])
+                    for k in range(windows)
+                )
+                if skipped:
+                    statuses.append(f"stick slip skips {skipped} of {windows} torque windows")
             warnings.warn(
                 f"Invalid samples in {', '.join(invalid)}: {', '.join(statuses)}",
                 RuntimeWarning, stacklevel=2,

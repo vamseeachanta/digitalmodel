@@ -130,9 +130,24 @@ reel intrados and on the reel extrados, so a reverse bend flags the opposite
 side. The default onset is the classical thin-cylinder axial buckling strain
 `t / (r sqrt(3 (1 - nu^2)))`, an indicative value that ignores host support,
 liner plasticity and imperfections; a qualified onset can be given instead.
-`tests/pipelay/test_liner_screen.py` checks 0.0149568 for a 3 mm liner in the
-illustrative tube (reel-on utilisation 1.0145). The effect of internal
-pressure during reeling is not represented.
+`tests/pipelay/test_liner_screen.py` checks 0.0149568 for a 3.000 mm liner in
+the illustrative tube (unpressurised reel-on utilisation 1.0145).
+
+With closed ends, the screen estimates the effect of `internal_pressure_pa`
+on the liner at each stage. The stage curvatures stay fixed. The wrinkle
+flag uses `utilisation`, which subtracts the elastic Lamé strain from the
+bending compression before dividing by onset. The separate estimate
+`utilisation_fully_plastic_relief` subtracts the curvature magnitude times
+the fully plastic neutral-axis shift of the host. Both calculations limit
+compression to a minimum of zero and omit radial support from pressure.
+
+At 2.5 MPa and a Poisson ratio of 0.3, the elastic relief is 1.625897e-5
+and the shift is 4.592372 mm. The two reliefs are equal at a curvature
+magnitude of `1.625897e-5 / 0.004592372 ≈ 0.00354043` m⁻¹. At reel on
+(0.125 m⁻¹), elastic utilisation is higher (1.0135 versus 0.9762) and
+the screen flags a wrinkle. At a reel-off curvature of ±0.001 m⁻¹,
+elastic utilisation is lower (0.00702931 versus 0.00780932) and both
+estimates are below onset.
 
 ## Not established
 

@@ -28,7 +28,7 @@ def test_simple_span_moments_cannot_clear_other_supports(support, divisor):
     # gives a positive moment ratio of 1.21875 / 0.9375 = 1.30.
     r = rack_floor_load_screen(6.5, (1, 1.5), 2, 1.5, 5, 0.15, support)
     assert r["uniform_utilisation"] == pytest.approx(6.5 / 15)
-    assert r["concentrated_utilisation"] == pytest.approx(2.4375 / 2.8125)
+    assert r["concentrated_moment_utilisation"] == pytest.approx(2.4375 / 2.8125)
     assert r["row_utilisation"] == pytest.approx(2.4375 / 2.8125)
     assert r["deflection"]["h_min_m"] == pytest.approx(1.5 / divisor)
     assert r["deflection"]["passes"] is True
@@ -50,7 +50,7 @@ def test_support_limitation_preserves_other_reasons():
 
 def test_three_racks_overload_span_despite_individual_checks_passing():
     r = rack_floor_load_screen(10, (1.2, 0.8), 2.4, 2.4, 5.4, 0.15)
-    assert r["uniform_utilisation"] < 1 and r["concentrated_utilisation"] < 1
+    assert r["uniform_utilisation"] < 1 and r["concentrated_moment_utilisation"] < 1
     # Centres at 0.4, 1.2, 2.0 m. Each reaction is 15 kN.
     assert r["row_utilisation"] == pytest.approx((15 * 1.2 - 10 * 0.8) / 9.3312)
     assert r["detailed_analysis_required"] is True
@@ -65,7 +65,7 @@ def test_rack_centres_still_on_shortened_span(span):
     moment = 15 * span / 2 - 10 * 0.8
     allowance = 5.4 * 2.4 * span**2 / 8
     assert r["row_utilisation"] == pytest.approx(moment / allowance, rel=1e-12)
-    assert r["uniform_utilisation"] < 1 and r["concentrated_utilisation"] < 1
+    assert r["uniform_utilisation"] < 1 and r["concentrated_moment_utilisation"] < 1
     assert r["detailed_analysis_required"] is True
     assert r["reasons"] == ["rack row moment above allowance moment"]
 
@@ -108,7 +108,7 @@ def test_hand_checked_case():
     assert r["equivalent_uniform_kpa"] == pytest.approx(12.0 / 1.8, rel=1e-12)
     assert r["uniform_utilisation"] == pytest.approx(0.925925925925926, rel=1e-12)
     # 2 P / (q b L) = 24 / 129.6
-    assert r["concentrated_utilisation"] == pytest.approx(0.185185185185185, rel=1e-12)
+    assert r["concentrated_moment_utilisation"] == pytest.approx(0.185185185185185, rel=1e-12)
     assert r["footprint_pressure_kpa"] == pytest.approx(12.0 / 0.72, rel=1e-12)
     # l / 20 = 0.3 m, thickness exactly on the limit passes
     assert r["deflection"]["h_min_m"] == pytest.approx(0.3, rel=1e-12)
@@ -134,7 +134,7 @@ def test_fy_factor():
 
 def test_flags_overload_thin_slab_and_missing_thickness():
     r = rack_floor_load_screen(**{**BASE, "rack_weight_kn": 70.0, "slab_thickness_m": 0.25})
-    assert r["uniform_utilisation"] > 1.0 and r["concentrated_utilisation"] > 1.0
+    assert r["uniform_utilisation"] > 1.0 and r["concentrated_moment_utilisation"] > 1.0
     assert r["deflection"]["passes"] is False
     assert len(r["reasons"]) == 3
     without_thickness = BASE.copy()
