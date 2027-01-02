@@ -35,7 +35,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/60 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
-| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/104 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
+| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 (October 2010) §§3.5.5.1–3.5.5.2 | 3/105 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/28 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
@@ -118,6 +118,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 ### `hydrodynamics/wave_spectra.py`
 
+- The references and direct test count include the citation correction in #9656. The execution metrics retain the audit snapshot.
 - `default_frequency_grid` and `WaveSpectra.generate_spectrum` dispatch `jonswap`, `pierson_moskowitz`, `bretschneider` and `issc`. `spectral_moment` supports inverse moments. `significant_height_from_spectrum`, `zero_crossing_period_from_spectrum`, `energy_period_from_spectrum`, `peak_frequency_from_spectrum`, `wave_power` and `spectrum_statistics` supply derived quantities.
 - `SpectrumBandCoverageError` is raised instead of rescaling a sampled band that excludes the spectral peak or holds less than `MIN_BAND_ENERGY_FRACTION` (50 %, a screening choice of the module, not a sourced value) of the spectrum m0. `operability_analysis` marks such a sea state as not evaluated.
 - Nonfinite or negative Hs, Tp and spectral density are refused, as is a JONSWAP gamma outside `JONSWAP_GAMMA_RANGE` (1 to 7).

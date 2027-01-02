@@ -1,0 +1,1 @@
+- Correct the DNV-RP-C205 (October 2010) references for Pierson-Moskowitz and JONSWAP in `WaveSpectra` (#9656).

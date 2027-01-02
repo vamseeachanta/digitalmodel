@@ -239,7 +239,7 @@ class WaveSpectra:
             (frequencies, spectral_densities) in rad/s and m²·s
 
         Reference:
-            DNV-RP-C205 Section 3.5.2
+            DNV-RP-C205 (October 2010), Section 3.5.5.2
         """
         # hs = 0 is a calm sea and gives a zero spectrum
         _require_finite("Significant height hs", hs)
@@ -302,7 +302,7 @@ class WaveSpectra:
             (frequencies, spectral_densities) in rad/s and m²·s
 
         Reference:
-            DNV-RP-C205 Section 3.5.1
+            DNV-RP-C205 (October 2010), Section 3.5.5.1
         """
         # hs = 0 is a calm sea and gives a zero spectrum
         _require_finite("Significant height hs", hs)

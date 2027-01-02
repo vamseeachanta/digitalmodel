@@ -34,6 +34,14 @@ def _ws() -> WaveSpectra:
     return WaveSpectra()
 
 
+@pytest.mark.parametrize(
+    "method, clause",
+    [(WaveSpectra.pierson_moskowitz, "3.5.5.1"), (WaveSpectra.jonswap, "3.5.5.2")],
+)
+def test_spectrum_reference(method, clause):
+    assert f"DNV-RP-C205 (October 2010), Section {clause}" in method.__doc__
+
+
 # ---------------------------------------------------------------------------
 # WaveSpectra.__init__ tests
 # ---------------------------------------------------------------------------
