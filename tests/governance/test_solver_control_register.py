@@ -222,3 +222,24 @@ def test_generic_c5_note_only_for_modules_naming_no_committed_path(rows):
     assert generic, "no row uses the generic C5 note"
     for module in generic:
         assert not COMMITTED.search((ROOT / module).read_text(encoding="utf-8")), module
+
+
+# PR #9714 (second reader, s3 point 1): line existence alone let a stale number
+# pass. These entries must hold the text they cite.
+_PINNED_TEXT = [
+    ("src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py", "evidence", 0, "subprocess.run("),
+    ("src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py", "C1_evidence", 0, "subprocess.run("),
+    ("src/digitalmodel/solvers/opensees/py_pile.py", "evidence", 0, "timeout=seconds"),
+    ("src/digitalmodel/solvers/opensees/py_pile.py", "evidence", 1, "timed out after"),
+    ("src/digitalmodel/solvers/opensees/py_pile.py", "evidence", 2, "import openseespy.opensees"),
+    ("src/digitalmodel/solvers/opensees/py_pile.py", "C4_evidence", 0, "if not lines"),
+    ("src/digitalmodel/solvers/opensees/py_pile.py", "C4_evidence", 1, "deflection.shape == rotation.shape"),
+]
+
+
+@pytest.mark.parametrize("module, key, index, text", _PINNED_TEXT)
+def test_pinned_evidence_lines_hold_their_text(rows, module, key, index, text):
+    row = rows[module]
+    entry = row[key][index]
+    source = (ROOT / entry["file"]).read_text(encoding="utf-8").splitlines()
+    assert text in source[entry["line"] - 1]
