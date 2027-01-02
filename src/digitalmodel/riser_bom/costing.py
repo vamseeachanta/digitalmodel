@@ -13,9 +13,12 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from decimal import Context, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
-from math import ceil, isfinite
+from math import ceil
 from pathlib import Path
 import re
+import sys
+
+from digitalmodel.common import validate
 
 from digitalmodel.citations import Citation, validate_citation
 
@@ -29,26 +32,49 @@ UNITS = {
 }
 
 
-def number(value: object, name: str, *, positive: bool = False) -> Decimal:
-    """Reject non-finite, negative and boolean input before arithmetic.
+# Exact decimal values of the float endpoints: 2**-1074 and (2 - 2**-52) * 2**1023.
+# Decimal(float) is exact, so no conversion rounds a value inward past them.
+_SMALLEST_FLOAT = Decimal(5e-324)
+_LARGEST_FLOAT = Decimal(sys.float_info.max)
 
-    A finite decimal outside the float range (above about 1.8e308, or nonzero
-    and below about 4.9e-324) is refused: exact arithmetic on such exponents
-    builds integers of that many digits (1E+1000000 took 13 s).
+
+def number(value: object, name: str, *, positive: bool = False) -> Decimal:
+    """Return ``value`` as an exact Decimal inside the finite float range.
+
+    Accepted domain: decimal text, or a real scalar that
+    ``digitalmodel.common.validate.real`` accepts (int, float, Decimal, a
+    NumPy integer or float, or a 0-d numeric array), whose value is zero
+    (unless ``positive``) or lies in [2**-1074, (2 - 2**-52) * 2**1023]
+    exactly. Booleans, None, NaN, infinity, negatives, masked entries,
+    complex, datetime and timedelta values (including ``np.timedelta64``)
+    and malformed text raise ValueError.
+
+    A finite decimal outside the float range is refused: exact arithmetic on
+    such exponents builds integers of that many digits (1E+1000000 took 13 s).
+    The magnitude is compared with the exact float endpoints, because
+    converting to float first rounds 3E-324 to 5e-324 and
+    1.7976931348623158e308 to the largest float.
     """
-    if isinstance(value, str) and re.search(r"(?<![0-9])_|_(?![0-9])", value):
-        raise ValueError(f"{name} must be a decimal number")
+    if isinstance(value, str):
+        if re.search(r"(?<![0-9])_|_(?![0-9])", value):
+            raise ValueError(f"{name} must be a decimal number")
+        text = value
+    else:
+        try:
+            validate.real(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        text = str(value)
     try:
-        result = Decimal(str(value))
+        result = Decimal(text)
     except (InvalidOperation, ValueError):
         raise ValueError(f"{name} must be a decimal number") from None
-    if not result.is_finite() or result < 0 or (positive and result == 0):
-        raise ValueError(
-            f"{name} must be finite and {'positive' if positive else 'nonnegative'}"
-        )
-    as_float = float(result)
-    if not isfinite(as_float) or (result != 0 and as_float == 0):
+    magnitude = result.copy_abs()
+    if result.is_finite() and (
+        magnitude > _LARGEST_FLOAT or (magnitude != 0 and magnitude < _SMALLEST_FLOAT)
+    ):
         raise ValueError(f"{name} must be representable as a finite float")
+    (validate.positive if positive else validate.non_negative)(name, result)
     return result
 
 

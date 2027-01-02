@@ -45,23 +45,31 @@ def hand(length, joint, coated, modules, ancillaries, days):
     return quantities, subtotals, sum(subtotals)
 
 
+ORDER = ("riser_joints", "coating", "buoyancy_modules", "ancillaries", "installation_spread")
+UNIT = ("joint", "m", "module", "item", "day")
+SWEEP = ("10", "10.001", "20", "25", "30", "30.5")
+SWEEP_JOINTS = (1, 2, 2, 3, 3, 4)
+
+
 def assert_case(result, expected):
     quantities, subtotals, total = expected
-    for row, q, s in zip(result["breakdown"], quantities, subtotals, strict=True):
-        assert Decimal(row["quantity"]) == q, row["component"]
-        assert Decimal(row["subtotal"]) == s, row["component"]
+    rows = zip(result["breakdown"], ORDER, UNIT, RATES, quantities, subtotals, strict=True)
+    for row, component, unit, rate, q, s in rows:
+        assert row["component"] == component
+        assert row["unit"] == unit, component
+        assert Decimal(row["unit_rate"]) == rate, component
+        assert Decimal(row["quantity"]) == q, component
+        assert Decimal(row["subtotal"]) == s, component
     assert Decimal(result["total"]) == total
 
 
 def assert_oracle(data):
-    order = ("riser_joints", "coating", "buoyancy_modules", "ancillaries", "installation_spread")
-    assert [data["rates"][c]["value"] for c in order] == ["2", "3", "5", "7", "11"]
+    assert [data["rates"][c]["value"] for c in ORDER] == ["2", "3", "5", "7", "11"]
     assert_case(data["worked"], hand("25", "10", "25", 4, 2, "1.5"))
     assert Decimal(data["worked"]["total"]) == Decimal("131.5")
-    expected_joints = {"10": 1, "10.001": 2, "20": 2, "25": 3, "30": 3, "30.5": 4}
-    for row in data["length_sweep"]:
-        length = row["riser_length_m"]
-        assert Decimal(row["breakdown"][0]["quantity"]) == expected_joints[length]
+    assert tuple(row["riser_length_m"] for row in data["length_sweep"]) == SWEEP
+    for row, length, count in zip(data["length_sweep"], SWEEP, SWEEP_JOINTS, strict=True):
+        assert Decimal(row["breakdown"][0]["quantity"]) == count
         assert_case(row, hand(length, "10", length, 4, 2, "1.5"))
     assert Decimal(data["adapter"]["installed_length_m"]) == Decimal("1335")
     assert_case(data["adapter"], hand("1335", "12", "1335", 40, 6, "3.5"))
@@ -79,6 +87,47 @@ def test_api_replay_matches_hand_calculation():
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["length_sweep"][1]["breakdown"][0]["quantity"] = "1"
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def _skip_sweep_length(data, length="10.001"):
+    data["length_sweep"] = [r for r in data["length_sweep"] if r["riser_length_m"] != length]
+
+
+def _reorder_sweep(data):
+    data["length_sweep"][0], data["length_sweep"][1] = (
+        data["length_sweep"][1], data["length_sweep"][0])
+
+
+def _wrong_worked_joint_rate(data):
+    data["worked"]["breakdown"][0]["unit_rate"] = "999"
+
+
+def _wrong_adapter_unit(data):
+    data["adapter"]["breakdown"][1]["unit"] = "ft"
+
+
+def _wrong_component(data):
+    data["length_sweep"][2]["breakdown"][3]["component"] = "coating"
+
+
+def _extra_sweep_length(data):
+    data["length_sweep"].append(dict(data["length_sweep"][-1]))
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [_skip_sweep_length, lambda d: _skip_sweep_length(d, "10"), lambda d: _skip_sweep_length(d, "30.5"),
+     _reorder_sweep, _extra_sweep_length, _wrong_worked_joint_rate, _wrong_adapter_unit,
+     _wrong_component, lambda d: d.update(length_sweep=[])],
+    ids=["skip-10.001", "skip-10", "skip-30.5", "reorder", "extra", "worked-rate-999",
+         "adapter-unit", "component", "empty-sweep"],
+)
+def test_review_mutations_fail_oracle(mutate):
+    """After-merge read of #8018, point 2: each mutation passed the old oracle."""
+    data = builder().calculate()
+    mutate(data)
     with pytest.raises(AssertionError):
         assert_oracle(data)
 

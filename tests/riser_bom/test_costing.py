@@ -3,12 +3,17 @@
 """Synthetic arithmetic only; no procurement records are used."""
 
 from dataclasses import replace
-from decimal import ROUND_DOWN, Decimal, Overflow, localcontext
+import datetime
+from decimal import ROUND_DOWN, Context, Decimal, Overflow, localcontext
+from fractions import Fraction
+import sys
 
+import numpy as np
 import pytest
 
 from digitalmodel.citations import Citation, CitationResolutionError
 from digitalmodel.riser_bom import Configuration, CostBasis, Rate, cost_bom
+from digitalmodel.riser_bom.costing import number
 
 
 CITATION = Citation(
@@ -304,3 +309,99 @@ def test_rate_beyond_float_range_fails_closed(tmp_path):
             replace(basis(), rates=tuple(rates)),
             citation_root=cited_root(tmp_path),
         )
+
+
+# After-merge read of #8018, point 1: float(Decimal) rounds inward, so the
+# endpoints are compared exactly. 2**-1074 = 4.9406564584124654417...e-324 and
+# (2 - 2**-52) * 2**1023 = 1.7976931348623157081...e308.
+_MIN = Decimal(5e-324)
+_MAX = Decimal(sys.float_info.max)
+
+
+def _beside(value, direction):
+    with localcontext(Context(prec=400)) as context:
+        return str(context.next_plus(value) if direction > 0 else context.next_minus(value))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "3e-324",  # float() gives 5e-324, below 2**-1074
+        "4.9406564584124654e-324",  # 17 digits, still below 2**-1074
+        _beside(_MIN, -1),
+        "1.7976931348623158e308",  # float() gives the largest float
+        _beside(_MAX, +1),
+        "-3e-324",
+        "-1.7976931348623158e308",
+    ],
+    ids=["3e-324", "17-digit-min-below", "exact-min-minus", "1.7976931348623158e308",
+         "exact-max-plus", "-3e-324", "-1.7976931348623158e308"],
+)
+@pytest.mark.parametrize("positive", [False, True])
+def test_number_refuses_values_just_outside_float_range(value, positive):
+    with pytest.raises(ValueError, match="representable"):
+        number(value, "x", positive=positive)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [str(_MIN), _beside(_MIN, +1), "4.9406564584124655e-324", "5e-324",
+     str(_MAX), _beside(_MAX, -1), "1.7976931348623157e308",
+     5e-324, sys.float_info.max, np.float64(5e-324), np.float64(sys.float_info.max)],
+    ids=["exact-min", "exact-min-plus", "17-digit-min-above", "5e-324", "exact-max",
+         "exact-max-minus", "1.7976931348623157e308", "float-min", "float-max",
+         "np-min", "np-max"],
+)
+@pytest.mark.parametrize("positive", [False, True])
+def test_number_accepts_float_endpoints_and_inner_neighbours(value, positive):
+    assert number(value, "x", positive=positive) == Decimal(str(value))
+
+
+@pytest.mark.parametrize("value", ["0", "0.0", "-0", 0, 0.0, np.int64(0), Decimal("0E-10")])
+def test_number_zero_only_for_nonnegative_fields(value):
+    assert number(value, "x") == 0
+    with pytest.raises(ValueError, match="x must be finite and positive"):
+        number(value, "x", positive=True)
+
+
+def test_sub_float_installation_days_no_longer_costs(tmp_path):
+    """Review example: 3e-324 days gave a total 3.3e-323 TEST too high (11 * 3e-324)."""
+    with pytest.raises(ValueError, match="installation_days must be representable"):
+        cost_bom(configuration(installation_days="3e-324"), basis(),
+                 citation_root=cited_root(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True, False, np.bool_(True), None, float("nan"), np.float64("nan"), "nan",
+        "NaN", "sNaN", float("inf"), "-Infinity", -1, "-0.5", np.int64(-1),
+        np.timedelta64(5, "s"), np.timedelta64(5), datetime.timedelta(days=1),
+        datetime.datetime(2026, 1, 1), datetime.date(2026, 1, 1),
+        np.datetime64("2026-01-01"), 1 + 0j, np.complex128(1), np.ma.masked,
+        np.ma.masked_array(5, mask=True), np.ma.masked_array([5], mask=[True]),
+        [5], "", " ", "1,5", "1_", "_1", "1__0", "5 m", b"5", Fraction(1, 3),
+        10**400,
+    ],
+    ids=repr,
+)
+@pytest.mark.parametrize("positive", [False, True])
+def test_number_refuses_inputs_outside_domain(value, positive):
+    with pytest.raises(ValueError, match="x "):
+        number(value, "x", positive=positive)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(np.int64(7), "7"), (np.int32(7), "7"), (np.uint8(7), "7"), (np.float64(2.5), "2.5"),
+     (np.array(3), "3"), (Decimal("1.5"), "1.5"), (7, "7"), ("25", "25")],
+    ids=repr,
+)
+def test_number_accepts_numpy_and_decimal_scalars(value, expected):
+    assert number(value, "x", positive=True) == Decimal(expected)
+
+
+@pytest.mark.parametrize("field", ["riser_length_m", "installation_days", "ancillary_count"])
+def test_missing_quantity_is_refused(tmp_path, field):
+    with pytest.raises(ValueError, match=field):
+        cost_bom(configuration(**{field: None}), basis(), citation_root=cited_root(tmp_path))
