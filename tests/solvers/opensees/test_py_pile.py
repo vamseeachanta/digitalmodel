@@ -167,3 +167,35 @@ def test_solve_never_touches_the_callers_opensees_module(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="native library unavailable"):
         solve_py_pile(2, 100000, [spring] * 3, head_shear=1)
     assert calls == []
+
+
+def test_a_hung_worker_is_killed_and_reported(monkeypatch, tmp_path):
+    """The second reader's point 1 (round 3): the worker launch has a timeout."""
+    import time
+
+    from digitalmodel.solvers.opensees import py_pile
+
+    hang = tmp_path / "hang.py"
+    hang.write_text("import time\ntime.sleep(60)\n")
+    monkeypatch.setattr(py_pile, "_WORKER", hang)
+    start = time.monotonic()
+    with pytest.raises(RuntimeError, match="timed out after 0.5 s"):
+        py_pile._run_worker({}, timeout=0.5)
+    assert time.monotonic() - start < 30.0
+
+
+def test_the_default_worker_timeout_is_600_s():
+    import inspect
+
+    from digitalmodel.solvers.opensees import py_pile
+
+    assert py_pile.WORKER_TIMEOUT_S == 600.0
+    assert inspect.signature(py_pile._run_worker).parameters["timeout"].default == 600.0
+
+
+@pytest.mark.parametrize("bad", BAD + [0.0, -1.0])
+def test_worker_timeout_refuses_bad_values(bad):
+    from digitalmodel.solvers.opensees import py_pile
+
+    with pytest.raises((TypeError, ValueError)):
+        py_pile._run_worker({}, timeout=bad)

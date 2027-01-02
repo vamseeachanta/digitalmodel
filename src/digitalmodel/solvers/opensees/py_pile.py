@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.geotechnical.py_curves import Curve
 from digitalmodel.solvers.opensees.pile_chain import _bending, _check
 
@@ -41,16 +41,27 @@ NEWTON_TOL = 1e-12
 NEWTON_ITERATIONS = 100
 # Spring reactions read back from the backbones must balance the head loads.
 BALANCE_RTOL = 1e-8
+# Wall-clock limit on the worker (s). The largest model (2000 elements, 1000
+# steps, Matlock clay) solved in 11 s in one native run; a hung child is killed
+# and reported as RuntimeError. The worker starts no process of its own.
+WORKER_TIMEOUT_S = 600.0
 
 
 _WORKER = Path(__file__).with_name("_py_pile_worker.py")
 _RESULT = "PY_PILE_RESULT "
 
 
-def _run_worker(job: dict) -> dict:
-    """Solve ``job`` in a fresh Python process so the caller's OpenSees model survives."""
-    proc = subprocess.run([sys.executable, str(_WORKER)], input=json.dumps(job),
-                          capture_output=True, text=True, check=False)
+def _run_worker(job: dict, timeout: float = WORKER_TIMEOUT_S) -> dict:
+    """Solve ``job`` in a fresh Python process so the caller's OpenSees model survives.
+
+    ``timeout`` (s) is checked with ``positive``: finite, real and above zero.
+    """
+    seconds = positive("timeout", timeout)
+    try:
+        proc = subprocess.run([sys.executable, str(_WORKER)], input=json.dumps(job),
+                              capture_output=True, text=True, check=False, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"OpenSees p-y worker timed out after {seconds:g} s") from None
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith(_RESULT)]
     if not lines:
         raise RuntimeError(f"OpenSees p-y worker exited with code {proc.returncode} "
@@ -89,7 +100,8 @@ def solve_py_pile(length, EI, curves, head_shear=0.0, head_moment=0.0, n_steps=1
     boolean) in [1, 1000]. The conditioning limit of ``solve_lateral_pile``
     applies to the initial slopes. Booleans, NaN, None, complex, time values,
     masked entries and text are refused. RuntimeError means OpenSees did not
-    converge or the reactions do not balance the head loads within 1e-8.
+    converge, the worker ran past ``WORKER_TIMEOUT_S`` (600 s), or the
+    reactions do not balance the head loads within 1e-8.
 
     Returns ``z``, ``deflection``, ``rotation``, ``moment`` (internal bending
     moment) and ``reaction`` (soil resistance p, kN/m), 1-D arrays from head

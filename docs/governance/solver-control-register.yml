@@ -495,6 +495,28 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam_runtime.py, line: 91}]
   C5: not-applicable
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
+- module: src/digitalmodel/solvers/opensees/py_pile.py
+  calls:
+  - 61
+  C1: not-assessed
+  C2: present
+  finding: 'subprocess.run has timeout=WORKER_TIMEOUT_S (600 s) and TimeoutExpired becomes RuntimeError; on
+    expiry the direct child is killed. The child is one Python process running OpenSeesPy in-process and
+    starts no process of its own, so it is the whole tree; no process-group containment (run_owned takes
+    no stdin and refuses Windows)'
+  evidence:
+  - file: src/digitalmodel/solvers/opensees/py_pile.py
+    line: 62
+  - file: src/digitalmodel/solvers/opensees/py_pile.py
+    line: 64
+  - file: src/digitalmodel/solvers/opensees/_py_pile_worker.py
+    line: 17
+  C3: not-assessed
+  C4: present
+  C4_note: 'the worker reply is one PY_PILE_RESULT JSON line; no line, an error key, missing keys, a short or non-finite deflection or rotation are refused, and reactions must balance the head loads within 1e-8'
+  C4_evidence: [{file: src/digitalmodel/solvers/opensees/py_pile.py, line: 66}]
+  C5: not-applicable
+  C5_note: 'no file written; the JSON job and result pass through pipes only'
 - module: src/digitalmodel/solvers/owned_process.py
   calls:
   - 60
