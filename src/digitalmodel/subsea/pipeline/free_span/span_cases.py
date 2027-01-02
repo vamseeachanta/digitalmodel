@@ -24,8 +24,9 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
 :func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
 KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
-uses the Table 6-1 single span on seabed coefficients (C1 3.56, C2 4.0;
-February 2006 edition, p. 33).
+uses the Table 6-1 single span on seabed coefficients (C1 3.56, C2 4.0, C3 0.4
+cross-flow only; February 2006 edition, p. 33), and :func:`seabed_span_stress_for_case`
+its C4 (shoulder 14.1 (L/Leff)^2, mid-span 8.6) in the Sec. 6.7.5 unit stress amplitude.
 
 Not established in this slice (see #7298): the use of the shoulder soil
 stiffness in the boundary condition, so every case is ``incomplete`` and its
@@ -216,14 +217,14 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
 
 
-def _check_pipe(pipe: dict[str, Any]) -> None:
+def _check_pipe(pipe: dict[str, Any]) -> dict[str, Any]:
     for key in ("name", "od_m", "wt_m"):
         if key not in pipe:
             raise ValueError(f"pipe needs {key!r}")
     od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
     if 2 * wt >= od:
         raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
-    _coatings(pipe)
+    return {**pipe, "coatings": _coatings(pipe)}
 
 
 def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
@@ -284,8 +285,7 @@ def expand_cases(
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
-    for pipe in pipes:
-        _check_pipe(pipe)
+    pipes = [_check_pipe(pipe) for pipe in pipes]
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
@@ -308,7 +308,7 @@ def expand_cases(
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m, "current_velocity_ms": current,
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
-        coatings = _coatings(pipe)
+        coatings = [layer.copy() for layer in pipe["coatings"]]
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
         if water_depth_m is not None:
             _check_submerged(water_depth_m, gap + outer_diameter)
@@ -779,18 +779,25 @@ def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
 
 
 #: F105 (February 2006) Table 6-1, p. 33, column "single span on seabed":
-#: C1 3.56 and C2 4.0, in the Sec. 6.7.2 expressions on p. 32.
+#: C1 3.56, C2 4.0 and C3 0.4, in the Sec. 6.7.2 expressions on p. 32; C4 14.1
+#: (L/Leff)^2 at the shoulder and 8.6 at mid-span, in Sec. 6.7.5 (p. 33).
+#: Table 6-1 note 1: C3 = 0 is normally assumed in-line if the steady current
+#: is not accounted for; Sec. 6.7.2 says delta is normally ignored in-line.
 SEABED_SPAN_C1 = 3.56
 SEABED_SPAN_C2 = 4.0
+SEABED_SPAN_C3 = 0.4
+SEABED_SPAN_C4_SHOULDER = 14.1
+SEABED_SPAN_C4_MID_SPAN = 8.6
 SEABED_SPAN_SOURCE = (
     f"{STANDARD} Sec. 6.7.2 (p. 32) and Table 6-1 (p. 33), February 2006 edition "
-    f"(single span on seabed, C1 {SEABED_SPAN_C1}, C2 {SEABED_SPAN_C2}, with "
+    f"(single span on seabed, C1 {SEABED_SPAN_C1}, C2 {SEABED_SPAN_C2}, "
+    f"C3 {SEABED_SPAN_C3} cross-flow only, with "
     f"Pcr = (1 + CSF) C2 pi^2 EI / Leff^2). Leff from {EFFECTIVE_SPAN_SOURCE}"
 )
 _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
-    f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
-    "held, so a case with sag is refused",
+    f"{NOT_ESTABLISHED}: the static deflection delta is the caller's sag_m; "
+    f"{STANDARD} Sec. 6.7.7 estimates it with the static soil stiffness, which is not held",
     f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
     "screen still use the caller boundary condition and L, not Leff "
     "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
@@ -809,12 +816,11 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     with ``Pcr = (1 + CSF) C2 pi^2 EI / Leff^2``. Leff is that of
     :func:`effective_span_for_case`: from KV for cross-flow and from KL for in-line.
     me is the effective mass of :class:`SpanNaturalFrequency` (Sec. 6.9.1 added mass).
-    The case boundary condition is not used. A case with sag is refused, because
-    C3 of that row is not held; a span at or beyond Pcr is refused.
+    The case boundary condition is not used. The sag term ``C3 (delta/D)^2``
+    (C3 = 0.4, delta the case ``sag_m``, D the coated outer diameter) enters
+    the cross-flow frequency only: Sec. 6.7.2 ignores delta in-line (Table 6-1
+    note 1). A span at or beyond Pcr is refused.
     """
-    if case["geometry"]["sag_m"] > 0:
-        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
-                         f"span on seabed is {NOT_ESTABLISHED} here")
     try:
         s_eff = validate.finite(
             "effective_axial_force_n", case["load_case"]["effective_axial_force_n"])
@@ -826,21 +832,23 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     freq = SpanNaturalFrequency(_span_input(unloaded)).compute()
     ei, me = leff["bending_stiffness_nm2"], freq.m_effective_kgm
     csf = leff["concrete_stiffness_factor"]
+    sag = case["geometry"]["sag_m"]
+    sag_term = SEABED_SPAN_C3 * (sag / hydrodynamic_diameter(_span_input(case))) ** 2
     out: dict[str, Any] = {
         "case_id": case["case_id"], "status": "incomplete",
         "boundary_condition": "single span on seabed",
-        "c1": SEABED_SPAN_C1, "c2": SEABED_SPAN_C2,
+        "c1": SEABED_SPAN_C1, "c2": SEABED_SPAN_C2, "c3": SEABED_SPAN_C3,
         "concrete_stiffness_factor": csf, "bending_stiffness_nm2": ei,
-        "m_effective_kgm": me, "effective_axial_force_n": s_eff,
+        "m_effective_kgm": me, "effective_axial_force_n": s_eff, "sag_m": sag,
     }
     for direction in ("cross_flow", "in_line"):
         le = leff[direction]["leff_m"]
         p_cr = (1.0 + csf) * SEABED_SPAN_C2 * math.pi**2 * ei / le**2
-        axial = 1.0 + s_eff / p_cr
-        if axial <= 0:
+        if 1.0 + s_eff / p_cr <= 0:
             raise ValueError(
                 f"case {case['case_id']!r}: Seff {s_eff} N reaches Pcr {p_cr} N "
                 f"({direction}, Leff {le} m); the span has buckled")
+        axial = 1.0 + s_eff / p_cr + (sag_term if direction == "cross_flow" else 0.0)
         fn = (SEABED_SPAN_C1 * math.sqrt(1.0 + csf) * math.sqrt(ei / (me * le**4))
               * math.sqrt(axial))
         out[direction] = {**leff[direction], "critical_buckling_load_n": p_cr,
@@ -849,6 +857,53 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["fn_IL_hz"] = out["in_line"]["fn_hz"]
     out["source"] = SEABED_SPAN_SOURCE
     out["gaps"] = list(_SEABED_SPAN_GAPS)
+    return out
+
+
+SEABED_SPAN_STRESS_SOURCE = (
+    f"{STANDARD} Sec. 6.7.5 (p. 33), A = C4 (1 + CSF) D (Ds - t) E / Leff^2, with "
+    f"Table 6-1 (p. 33), single span on seabed: C4 {SEABED_SPAN_C4_SHOULDER} (L/Leff)^2 "
+    f"at the shoulder and {SEABED_SPAN_C4_MID_SPAN} at mid-span, February 2006 edition. "
+    f"Leff from {EFFECTIVE_SPAN_SOURCE}"
+)
+
+
+def seabed_span_stress_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Unit diameter stress amplitude of a single span on the seabed with Leff.
+
+    F105 (2006) Sec. 6.7.5 (p. 33): ``A = C4 (1 + CSF) D (Ds - t) E / Leff^2``
+    with D the outer diameter including coating, Ds the steel diameter and t
+    the wall thickness. Table 6-1 gives C4 = 14.1 (L/Leff)^2 at the shoulder
+    and 8.6 at mid-span; both are returned, and the larger is
+    ``unit_stress_amplitude_mpa``. Leff is that of :func:`effective_span_for_case`
+    (KV for cross-flow, KL for in-line), so its refusals apply. The fatigue
+    screen does not use this yet (see ``gaps``).
+    """
+    leff = effective_span_for_case(case)
+    inp = _span_input(case)
+    d, ds, wt = hydrodynamic_diameter(inp), case["geometry"]["od_m"], case["geometry"]["wt_m"]
+    e, span, csf = case["material"]["e_modulus_pa"], case["geometry"]["span_length_m"], \
+        leff["concrete_stiffness_factor"]
+    out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
+                           "boundary_condition": "single span on seabed",
+                           "span_length_m": span, "concrete_stiffness_factor": csf}
+    for direction in ("cross_flow", "in_line"):
+        le = leff[direction]["leff_m"]
+        unit = (1.0 + csf) * d * (ds - wt) * e / le**2 / 1e6
+        c4_shoulder = SEABED_SPAN_C4_SHOULDER * (span / le) ** 2
+        shoulder, mid = c4_shoulder * unit, SEABED_SPAN_C4_MID_SPAN * unit
+        location = "shoulder" if shoulder >= mid else "mid_span"
+        out[direction] = {"leff_m": le, "c4_shoulder": c4_shoulder,
+                          "c4_mid_span": SEABED_SPAN_C4_MID_SPAN,
+                          "shoulder_mpa": shoulder, "mid_span_mpa": mid,
+                          "unit_stress_amplitude_mpa": max(shoulder, mid),
+                          "governing_location": location}
+    out["source"] = SEABED_SPAN_STRESS_SOURCE
+    out["gaps"] = [
+        _EFFECTIVE_SPAN_GAPS[0],
+        f"{NOT_ESTABLISHED}: fatigue_screen_case still uses the caller boundary "
+        "condition, L and its own stress; this amplitude is not yet wired into it",
+    ]
     return out
 
 
@@ -991,8 +1046,9 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
     from .span_allowable_length import _first_violation
 
     if case["geometry"]["sag_m"] > 0:
-        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
-                         f"span on seabed is {NOT_ESTABLISHED} here")
+        raise ValueError(f"case {case['case_id']!r} has sag; delta changes with L "
+                         f"({STANDARD} Sec. 6.7.7), so the sag at a trial length is "
+                         f"{NOT_ESTABLISHED} here")
     low, high = _seabed_span_range(case)
 
     def margin(span_m: float) -> float:
@@ -1057,7 +1113,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     inp = _span_input(case)
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
-    limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
+    screen = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0))
+    limits = screen.limits()
     return {
         "case_id": case["case_id"],
         "status": "incomplete",
@@ -1068,7 +1125,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
-        "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
+        "span_within_screen": (inp.span_length_m <= limits.allowable_m
+                               and screen.meets_frequency_screens()),
         "gaps": _case_gaps(case, inp),
         "method": case["method"],
     }
