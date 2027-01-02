@@ -1,0 +1,26 @@
+KEY,VALUE,NOTE
+it_mw,10,synthetic: revision W block of the power module report (#7106)
+facility_rate_mm_per_mw,10,synthetic
+it_rate_mm_per_mw,5,synthetic
+revenue_mm_per_mw_year,4,synthetic
+pue,1.25,synthetic
+utilisation,0.8,synthetic
+power_usd_per_mwh,50,synthetic
+other_opex_mm_per_mw_year,0.5,synthetic
+facility_phasing,1,synthetic
+block_shares,1,synthetic
+block_start_years,2,synthetic
+it_life_years,2,synthetic
+it_generations,1,synthetic
+tax_rate,0.2,synthetic
+expensed_fraction,0.85,synthetic
+amortisation_years,5,synthetic
+discount_rates,0.08;0.1,synthetic
+facility_rate_2026_mm_per_mw,12,synthetic comparison input (revision Y)
+it_rate_2026_mm_per_mw,6,synthetic comparison input
+revenue_2026_mm_per_mw_year,5,synthetic comparison input
+rent_usd_per_kw_month,150,synthetic comparison input
+lng_capex_mm,100,synthetic comparison input
+lng_fee_revenue_mm_per_year,30,synthetic comparison input
+lng_om_mm_per_year,5,synthetic comparison input
+lng_contract_years,2,synthetic comparison input

@@ -1,20 +1,20 @@
 {
   "artifacts": {
-    "README.md": "7ae1ad00ba0c38f0e78924fc1b3b3b2cdd56c8aaf1821792d1f1834777379d14",
-    "changes.json": "e23f9d1bb9f7de3c4657625f4c7a4f4cf86a12d31e43534b5a6d318e24424f06",
-    "index.html": "5533ab2f2ffc8cbd13831c5337d4fdfb70ad56d6410390151aa395b3ebacc273",
-    "results.json": "cae1a6808a732980bcc7b835394432183f6b5efa8ed5d76fdca18633494bcf02"
+    "README.md": "81d16e0d5bacf9801d2c17ba5345a175ac6b99257b58643fe5177ce529f55623",
+    "changes.json": "e2822afb4d84c89a36d16b0439dc9e2741cca1f13e4822e7c9e344a85d808134",
+    "index.html": "308ef37aa0ba7d0d8ac0fbc5a0f120bfb6f9c3b8e8cad8afa0897f33249fec26",
+    "results.json": "2d1fad717e28afc098b5eba53a72844afc009ef0642df4f940ecf36865ad45a6"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "48fbc86073edd0cc09e47451449888e6fdf49ab151c32392a6b8f63e1e892ce3",
+    "scripts/reports/build_power_module_report.py": "739bbb41ef3bbb363009305481b85b5feb4bcd87e24c3654b7a790508731c37a",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "905e139a3b17821ccc631ffd3d4dc88780e257d0cdadd848a078063596f110d1",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "923e82ea0da27c800ccd98f84f18e8a78f84418929decbb2dd1ccec986eaa7db",
-    "src/digitalmodel/power/datacenter/campus_economics.py": "738ffd0e85a8d85f6b69cf96da509fcc8c547e4978038c299e261de4f5748487",
+    "src/digitalmodel/power/datacenter/campus_economics.py": "c39f388718d1c7245f78eff40c4c05dc499711a9aca4802f614c65f0239805fc",
     "src/digitalmodel/power/datacenter/critical_power_capacity.py": "31a8b16e4d313e84151d17d323676907d97330e082eee4ba36516533b6aba8a4",
     "src/digitalmodel/power/datacenter/topology.py": "63a943ef86ef247f2806a5fb78343b7aa2244aa8199b2b4fb98b097e43721e61",
     "src/digitalmodel/power/datacenter/validator.py": "e28ee57121748cf8ed32005bd53e2a06b40b03cd8bbbea9d554dfe4a29107e8a",
@@ -30,6 +30,9 @@
     "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
     "tests/power/analysis/test_load_flow_q_limits_7106.py": "d043f8093e7bdf7a106f2ce2758025c0bddeff48b5dc86043b4dc4be40897d22",
     "tests/power/commissioning/test_commissioning_resistance_criterion.py": "10e3130fb5545a51fda7ba30dbef3bcab744ca0729bc2d967249b7d7e564bd32",
+    "tests/power/datacenter/data/ai_campus_economics_inputs.csv": "7fc5cc26f428847f71bd99fd42b0f53d692442c8fe2ad9f2dfab5747f4a1810e",
+    "tests/power/datacenter/data/campus_synthetic_inputs_7106.csv": "a3db0c65465c3189b7241a8ae3e19dba909f033cc4bda93076eaeec812378c33",
+    "tests/power/datacenter/test_campus_inputs_7106.py": "15d0e06d08a3de1cb2c50b89afe59db8de7af30dcdb561fc88303785363e0e4a",
     "tests/power/datacenter/test_topology.py": "dc1d4296a9d26c49a1119e7cbeb45be13753e78b6adfaa80b9777a5328590dbf",
     "tests/power/datacenter/test_validator.py": "770997a2d8ebf1de70c5bdfa092a436c9824ccf9bb11ef196ffa742039c4e840",
     "tests/power/datacenter/test_validator_spof_paths_7106.py": "e96fb46c4cbb9466f8c0534144e86989922d6ab0299e914ea722be0a4085d5cf",
@@ -49,6 +52,6 @@
     "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
     "tests/power/protocols/test_goose_binding_inputs_7106.py": "d3c2898fea799cf0b067cc14a84f2606832b8ec7ff4788bb718e09acf2381185",
     "tests/power/protocols/test_iec61850_goose.py": "abdb54e20d1142c2742f482cdf4f0581507a13dd4f3f03dbfab72c74aac5cc93",
-    "tests/reporting/test_power_module_report.py": "62864bc3d5f4292a54ce7040ed54bbbdc5a722d80ad69f027ecbb8a413c68ef1"
+    "tests/reporting/test_power_module_report.py": "b4413e6794cf4ee80ce977b87cad43d89a3c8b0dbd3f458cd8490135a84b2279"
   }
 }
