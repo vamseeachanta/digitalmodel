@@ -1,0 +1,1 @@
+- MYSTRAN F06 reader (#2134): inside a parsed stress block, an element row without a `CENTER` location or with an overflowed ID, a `GRD` row with an overflowed or missing grid ID, and a `GRD` row before any element row now raise `ValueError`; they were skipped before, which dropped that element's or grid's von Mises. `parse_f06_text` refuses non-`str` input with `TypeError`.
