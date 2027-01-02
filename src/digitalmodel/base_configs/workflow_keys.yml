@@ -469,6 +469,7 @@ _read_by_code:
 - well_location_and_production
 - well_monthly_production
 - well_paths
+- wellhead_fatigue
 - wellpath
 - x
 - y

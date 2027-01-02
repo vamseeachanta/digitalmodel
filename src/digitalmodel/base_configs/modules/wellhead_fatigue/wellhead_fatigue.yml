@@ -1,0 +1,23 @@
+basename: wellhead_fatigue
+
+# Every engineering input is null so that an input omitting one is refused (#813).
+wellhead_fatigue:
+  shear_ranges_n: null
+  cycles_per_year: null
+  stand_off_m: null
+  soil_modulus_n_per_m2: null
+  outer_diameter_m: null
+  wall_thickness_m: null
+  youngs_modulus_pa: null
+  scf: null
+  scf_source: null
+  sn_class: null
+  environment: seawater_cp
+  design_fatigue_factor: 1.0
+  thickness_exponent: null
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
