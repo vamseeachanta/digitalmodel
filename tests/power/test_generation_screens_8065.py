@@ -158,9 +158,10 @@ def test_lolp_and_n_plus_k():
     assert fail["n_plus_k"]["passes"] is False
 
     reference = next(ref for ref in out["references"] if "Billinton and Allan" in ref)
-    assert "title page says second edition" in reference
+    assert "Library of Congress record (LCCN 96027011) gives 2nd ed." in reference
     assert "Springer's catalogue lists edition 1" in reference
-    assert "§2.2.2, p. 24" in reference
+    assert "§2.2.2, p. 24 (assumed)" in reference
+    assert "title page" not in reference
     assert "method text is unverified" in reference
 
 
