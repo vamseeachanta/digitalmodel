@@ -68,7 +68,12 @@ class MystranResultParser:
         return self.parse_f06_text(text)
 
     def parse_f06_text(self, text: str) -> dict:
-        """Parse F06 content given as a string (used by tests)."""
+        """Parse F06 content given as a string (used by tests).
+
+        *text* must be ``str``; anything else raises TypeError.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"F06 text must be str, not {type(text).__name__}")
         # A parse that raises leaves no results that a getter would accept.
         self._parsed = False
         self._displacements.clear()
@@ -285,7 +290,7 @@ class MystranResultParser:
             tok = line.split()
             if "-----" in line or "MAX*" in line:
                 return i + 1
-            if len(tok) >= 3 and tok[0].isdigit() and tok[1] == "CENTER":
+            if len(tok) >= 3 and _is_id(tok[0]) and tok[1] == "CENTER":
                 current_eid = int(tok[0])
                 center = dict(zip(headers, _row_values(tok[2:], headers)))
                 if current_eid in block:
@@ -298,11 +303,12 @@ class MystranResultParser:
                         )
                 else:
                     block[current_eid] = {"center": center, "grid": {}}
-            elif (
-                len(tok) >= 3 and tok[0] == "GRD" and tok[1].isdigit()
-                and current_eid is not None
-            ):
+            elif tok and tok[0] == "GRD" and len(tok) >= 3 and _is_id(tok[1]):
                 grid = int(tok[1])
+                if current_eid is None:
+                    raise ValueError(
+                        f"F06 {etype} grid {grid} has no element row above it"
+                    )
                 values = dict(zip(headers, _row_values(tok[2:], headers)))
                 grids = block[current_eid]["grid"]
                 if grids.get(grid, values) != values:
@@ -311,6 +317,10 @@ class MystranResultParser:
                         "with different values"
                     )
                 grids[grid] = values
+            elif tok and (tok[0] == "GRD" or _is_id(tok[0]) or "CENTER" in tok):
+                # Skipping it would drop this element or grid, and its peak.
+                kind = "grid row" if tok[0] == "GRD" else "element row"
+                raise ValueError(f"unrecognised F06 {etype} {kind}: {line.strip()!r}")
             i += 1
         return i
 
@@ -321,6 +331,11 @@ def _is_block_boundary(line: str) -> bool:
         any(header in line for header in (_DISP_HEADER, _SPCF_HEADER, _STRESS_HEADER))
         or _SUBCASE_RE.search(line) is not None
     )
+
+
+def _is_id(token: str) -> bool:
+    """An ASCII integer ID; ``str.isdigit`` alone also accepts e.g. a superscript."""
+    return token.isascii() and token.isdigit()
 
 
 def _norm(h: str) -> str:
