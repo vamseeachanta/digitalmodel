@@ -15,7 +15,7 @@ The axes are, in grid order (the most non-linear first, because refinement
 takes tied candidates in axis order):
 
 * ``d_t``: relative defect depth d/t, 0 to 1 (through-wall), plus probes at
-  the validity edges (0.80, 0.85), the 0.999 clip and the Part A depth limits;
+  the validity edges (0.80, 0.85), near full loss (0.999) and the Part A depth limits;
 * ``L_ratio``: L / sqrt(D t), 19 nodes from 0.05 to 50, plus probes on each
   side of z = L^2/(D t) = 20 (original B31G) and z = 50 (Modified B31G);
 * ``D_t``: D/t, 12 nodes from 5 to 150;
@@ -492,12 +492,8 @@ def run_range_probes() -> list:
 THROUGH_WALL = "through-wall defect gives zero or a refusal"
 ZERO_DEPTH = "zero-depth defect gives the intact pressure"
 
-#: Invariant breaks found on main, with the issue that records each cause.
-#: B31G and Modified B31G at d = t (#6406) were fixed on main by #6571, so a
-#: break there now fails the tests.
-KNOWN_CAUSES = {
-    f"{THROUGH_WALL}: dnvb_cap_psi": 6035,  # Part B clamps d/t at 0.999
-}
+#: No through-wall exceptions remain after #6406 and #6035.
+KNOWN_CAUSES: dict[str, int] = {}
 
 
 def _refused(row, key: str) -> bool:

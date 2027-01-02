@@ -371,10 +371,31 @@ def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
     return smts_psi - smts_derating_psi
 
 
-def _capacity(t: float, f_u: float, D: float, dt: float, Q: float) -> float:
-    """DNV-RP-F101 single-defect capacity for relative depth ``dt`` and ``Q``."""
-    dt = min(dt, 0.999)  # guard full-penetration singularity
-    return _intact_pressure(t, f_u, D) * (1.0 - dt) / (1.0 - dt / Q)
+def _capacity(t: float, f_u: float, D: float, d: float, L: float, Q: float) -> float:
+    """DNV-RP-F101 single-defect capacity for depth ``d`` and length ``L``.
+
+    ``P0 (1 - d/t)/(1 - (d/t)/Q)``.  #6035: a through-wall defect (d >= t) has
+    no burst capacity.  Above d/t = 0.99 the same form is evaluated as
+    ``P0 u Q / (u + q/(Q + 1))`` with ``u = (t - d)/t`` and
+    ``q = 0.31 L^2/(D t)``, because forming d/t and subtracting it from 1, or
+    Q - 1 from a rounded Q, cancels for a very short, nearly full-depth flaw.
+    At or below 0.99 the direct form is kept, so those values are unchanged.
+    """
+    # Keep the caller's double precision even when d is a narrow NumPy scalar.
+    d = float(d)
+    if d >= t:
+        return 0.0
+    dt = d / t
+    if dt <= _NEAR_FULL_DEPTH:
+        return _intact_pressure(t, f_u, D) * (1.0 - dt) / (1.0 - dt / Q)
+    u = (t - d) / t
+    L = float(L)
+    q = 0.31 * L * L / (float(D) * t)
+    return _intact_pressure(t, f_u, D) * u * Q / (u + q / (Q + 1.0))
+
+
+# Above this d/t the capacity is evaluated from the remaining wall (#6035).
+_NEAR_FULL_DEPTH = 0.99
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +447,7 @@ def dnv_f101_single_defect(
     t = float(t)  # Promote before both d/t and the intact pressure product.
     dt = float(d) / t
     Q = length_correction_factor(D, t, L)
-    p_cap = _capacity(t, f_u, D, dt, Q)
+    p_cap = _capacity(t, f_u, D, d, L, Q)
     f2_basis = None
     if usage_factor is None and operational_usage_factor is None:
         if modelling_factor is not None:
@@ -606,7 +627,7 @@ def dnv_f101_psf(
     else:
         p_corr = gamma_m * intact * (1.0 - factored_depth) / (1.0 - factored_depth / Q)
         p_corr = max(p_corr, 0.0)
-    p_cap = _capacity(t, f_u, D, dt, Q)  # un-factored mean capacity, for reference
+    p_cap = _capacity(t, f_u, D, d, L, Q)  # un-factored mean capacity, for reference
     applicability = merge(
         flagged(
             DNV_F101_FACTORED_DEPTH_FLAG,
