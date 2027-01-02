@@ -1,14 +1,14 @@
 {
-  "commit": "ed81a75fa0240f6b3cc184b94495170258b9af66",
+  "commit": "6ee0da7061051f9d621f9a32161d53044797033d",
   "dataset": "aceengineer/digitalmodel-corrosion",
-  "date": "2026-12-26",
+  "date": "2026-12-31",
   "files": {
-    "README.md": "62c2505ea39e8f61dbd2351f70dfe27371e45c2a73e1e50baba5de9c3562ed02",
+    "README.md": "133a41ac2462da025cfab756e61c1661934c24959107dfa9e8ac4107e19e92a5",
     "cathodic_protection/train.jsonl": "8813c1c9158038c0d38072e165f730ad0e183df5747eb48d2a81e65796003512",
-    "galvanic_compatibility/train.jsonl": "cc2579672084cb2a6025acca2491131373584a825770f52a73f5c82d752baa18",
-    "manifest.json": "1a2b068d599e9cd7ddc74682b41aa899de5b6679f7c85d14e1d0f33b47a3ba4a",
+    "galvanic_compatibility/train.jsonl": "c743f24fae9d1ff30d963c8747549787df5705b84b2cc2597f0ea78da899e6ea",
+    "manifest.json": "e3fa735ceb5edfd2b8dc0d23b7e0e3bf2a0385f9b7b97a98747b960e5a4fa59c",
     "sources/cathodic_protection.json": "e653d8e90e6450d4e92e33fe28c12681a42edb007dcafcbd8774008fadd845aa",
-    "sources/galvanic_compatibility.json": "a7496b8f8a6df3744a13ab103cf6791538108530b55442cea1306e72523efaaf"
+    "sources/galvanic_compatibility.json": "63abd13640a226c24f1a9f7cd473507da803b1511fe007f09d205b3e41d3759f"
   },
   "standards": [
     {
@@ -18,8 +18,8 @@
       "table": "cathodic_protection"
     },
     {
-      "edition": "not stated in scripts/corrosion/build_galvanic_explorer.py",
-      "id": "MIL-STD-889",
+      "edition": "D, Table VI (preliminary index heuristic). Only marine and industrial copper/passive stainless pairs use assumed flowing-seawater ranges (Dexter Table 1)",
+      "id": "MIL-F-14072",
       "table": "galvanic_compatibility"
     }
   ]

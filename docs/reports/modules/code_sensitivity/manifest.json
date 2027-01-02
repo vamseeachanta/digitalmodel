@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "fc78f3eb3636cf7a1c9f6109357939ea04ef525408bf1d4b0beebf7a271b3b5d",
-    "index.html": "6ec89b430f0890005097f0f598e103ffb4dc3d15ea09334978a46d7e8c8844ad",
+    "index.html": "47c26d6304ed8be14355dd9ae63957452a0219153e758c02aa9ea47ccb16bc0c",
     "results.json": "9c4c95b1d900ddc7a54d4cc58a4c213b76e1e4e7e8e47e9c41bb36366a2e9070"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -31,7 +31,7 @@
     "src/digitalmodel/code_sensitivity/tubular_column.py": "e4ce46e955ce53f5cb887c283f011d83341001158dc47961ee18ff4e16017d45",
     "src/digitalmodel/code_sensitivity/viv.py": "5180c435011dd1ae019fbea95f2e058b02523b8dc335668b26388e03c83453a4",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
-    "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
+    "src/digitalmodel/corrosion_allowance/allowance.py": "209f3f88f71ce841ef8060120386d6a03b879203ec8b083703d7e8f008d1a8ef",
     "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
     "src/digitalmodel/hydrodynamics/berthing_energy.py": "1a55361020f070cf759821a2d1c01930ea396525c43c7cd5fdee5330752a32dc",
     "src/digitalmodel/hydrodynamics/fender_design.py": "cab8f3642c6337d5f04cd64494f20b7c387304d07be2966dad1c4686c4ce1e73",

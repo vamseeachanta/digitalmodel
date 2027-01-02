@@ -22,6 +22,7 @@ from digitalmodel.asset_integrity.inspection_planning import (
     corrosion_rate_mm_yr,
     plan_inspection,
 )
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.corrosion_allowance.sources import load_register
 
 RATE_KEY = "api570.rate.two_readings"
@@ -64,13 +65,16 @@ def remaining_life_api570(
 ) -> RemainingLife:
     """Rate from two readings, remaining life and next thickness interval.
 
-    ``max_interval_yr`` defaults to the register's Class 2 maximum. A thickness
+    ``max_interval_yr`` may shorten the registered Class 2 maximum. A thickness
     gain between readings (negative rate) raises ``ValueError``: it signals a
     measurement problem, not a negative wall loss.
     """
     reg = load_register()
+    class_max = float(reg[INTERVAL_KEY].require())
     if max_interval_yr is None:
-        max_interval_yr = float(reg[INTERVAL_KEY].require())
+        max_interval_yr = class_max
+    else:
+        max_interval_yr = min(positive("max_interval_yr", max_interval_yr), class_max)
     rate = rate_from_readings(t_previous_mm, t_actual_mm, years_between)
     if rate < 0.0:
         raise ValueError(
@@ -84,7 +88,4 @@ def remaining_life_api570(
 
 def future_corrosion_allowance(rate_mm_per_yr: float, years: float) -> float:
     """API 579 future corrosion allowance (Annex 2C), FCA = rate x years (mm)."""
-    for name, v in (("rate_mm_per_yr", rate_mm_per_yr), ("years", years)):
-        if not math.isfinite(v) or v < 0.0:
-            raise ValueError(f"{name} must be finite and >= 0")
-    return rate_mm_per_yr * years
+    return non_negative("rate_mm_per_yr", rate_mm_per_yr) * non_negative("years", years)

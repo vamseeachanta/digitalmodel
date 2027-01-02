@@ -23,7 +23,7 @@ quantities of the right dimension are accepted and converted):
      given a reference temperature ``T0``.
    * ``"charpy_transition"`` — the 27 J Charpy transition temperature
      converted to ``T0`` (Wallin's ``T0 = T27J - 18 C``, as used in BS 7910
-     Annex J and SINTAP) and then the Master Curve route.
+     Annex J and SINTAP) with a +25 C allowance for 90% confidence.
    * ``"asme_kic"`` / ``"asme_kir"`` — the ASME BPVC Section XI, Nonmandatory
      Appendix A, A-4200 lower-bound K_Ic and K_Ia (K_IR) curves indexed to a
      reference temperature ``T_ref`` (RT_NDT).  The closed forms are public
@@ -142,6 +142,8 @@ _MC_WINDOW_DEGC = 50.0
 # K., "A simple theoretical Charpy-V - K_Ic correlation for irradiation
 # embrittlement", ASME PVP 170, 1989; adopted by SINTAP and BS 7910 Annex J).
 _T0_FROM_T27J_OFFSET_DEGC = -18.0
+# TWI Charpy transition guidance and Baarssen et al. (2022), Eq. 4.
+_CHARPY_90_CONFIDENCE_SHIFT_DEGC = 25.0
 
 # ASME BPVC Section XI, Nonmandatory Appendix A, A-4200 lower-bound curves in
 # ksi*sqrt(in) with T - RT_NDT in degF (public via EPRI NP-719-SR, Marston
@@ -195,7 +197,7 @@ def _require_ferritic(material_class: str, method: str) -> str:
 
 
 def _master_curve_mpa_sqrt_m(
-    delta_t_degc: float, fractile: float, thickness_mm: float
+    delta_t_degc: float, fractile: float, thickness_mm: float, reference_mm: float
 ) -> float:
     if not 0.0 < fractile < 1.0:
         raise ValueError(f"fractile must be in (0, 1), got {fractile}")
@@ -204,7 +206,7 @@ def _master_curve_mpa_sqrt_m(
         -math.log(1.0 - fractile)) ** (1.0 / _MC_WEIBULL_SHAPE)
     # Weakest-link thickness adjustment (ASTM E1921; Wallin 2002).
     return _MC_THRESHOLD_MPA_SQRT_M + (k_1t - _MC_THRESHOLD_MPA_SQRT_M) * (
-        _MC_REFERENCE_THICKNESS_MM / thickness_mm) ** (1.0 / _MC_WEIBULL_SHAPE)
+        reference_mm / thickness_mm) ** (1.0 / _MC_WEIBULL_SHAPE)
 
 
 def _asme_curve_ksi_sqrt_in(delta_t_degc: float, coeffs) -> float:
@@ -245,7 +247,8 @@ def lower_bound_toughness(
         to ``thickness_mm`` (default 25.4 mm).  Scope: ``sigma_y_mpa`` in
         275-825 MPa; ``|T - T0| <= 50 C`` unless ``allow_extrapolation``.
     ``"charpy_transition"``
-        ``t27j_degc`` converted to ``T0 = T27J - 18 C`` then the Master Curve.
+        Use T27J - 18 C plus 25 C for 90% correlation confidence, independently
+        of the fracture fractile. Reference thickness and default are 25 mm.
     ``"asme_kic"`` / ``"asme_kir"``
         ASME XI Appendix A A-4200 static-initiation / crack-arrest lower-bound
         curves at ``temperature_degc`` given ``t_ref_degc`` (RT_NDT), capped
@@ -278,6 +281,12 @@ def lower_bound_toughness(
         raise ValueError(f"fractile must be in (0, 1), got {fractile!r}")
     cap = _optional(cap_mpa_sqrt_m, "MPa * meter**0.5", "cap_mpa_sqrt_m")
 
+    if not isinstance(allow_extrapolation, bool):
+        raise TypeError("allow_extrapolation must be boolean")
+    for name, value in (("cap_mpa_sqrt_m", cap), ("sigma_y_mpa", sig_y), ("thickness_mm", thick)):
+        if value is not None and value <= 0:
+            raise ValueError(f"{name} must be positive.")
+
     if method == "auto":
         if cvn is not None and temp is None and t27j is None and t0 is None and t_ref is None:
             method = "charpy"
@@ -305,6 +314,9 @@ def lower_bound_toughness(
             raise ValueError("charpy: cvn_j (Charpy V-notch energy, J) is required.")
         b = _CHARPY_REFERENCE_THICKNESS_MM if thick is None else thick
         k = kmat_from_charpy(cvn, b)
+        if cap is not None and k > cap:
+            notes.append(f"Capped at {cap:g} MPa*sqrt(m).")
+            k = cap
         notes.append("BS 7910 Annex J lower-bound Charpy correlation (transition "
                      "region); use measured fracture toughness whenever available.")
         return ToughnessEstimate(k, method, mc, temp, b, tuple(notes))
@@ -320,9 +332,9 @@ def lower_bound_toughness(
             if t27j is None:
                 raise ValueError("charpy_transition: t27j_degc (27 J transition "
                                  "temperature) is required.")
-            t0 = t27j + _T0_FROM_T27J_OFFSET_DEGC
-            notes.append(f"T0 = T27J {_T0_FROM_T27J_OFFSET_DEGC:+.0f} C = {t0:.1f} C "
-                         "(Wallin 1989; BS 7910 Annex J / SINTAP).")
+            t0 = t27j + _T0_FROM_T27J_OFFSET_DEGC + _CHARPY_90_CONFIDENCE_SHIFT_DEGC
+            notes.append(f"Adjusted T0 = T27J - 18 C + 25 C = {t0:.1f} C "
+                         "(90% correlation confidence, Baarssen et al., Eq. 4).")
         elif t0 is None:
             raise ValueError("master_curve: t0_degc (ASTM E1921 reference "
                              "temperature) is required.")
@@ -339,12 +351,12 @@ def lower_bound_toughness(
                     "allow_extrapolation=True to proceed with a flagged estimate.")
             notes.append(f"Extrapolated: T - T0 = {dt:.1f} C exceeds the "
                          f"+/-{_MC_WINDOW_DEGC:.0f} C window of ASTM E1921.")
-        b = _MC_REFERENCE_THICKNESS_MM if thick is None else thick
-        if b <= 0:
-            raise ValueError("thickness_mm must be positive.")
-        k = _master_curve_mpa_sqrt_m(dt, fractile, b)
+        reference = (_CHARPY_REFERENCE_THICKNESS_MM if method == "charpy_transition"
+                     else _MC_REFERENCE_THICKNESS_MM)
+        b = reference if thick is None else thick
+        k = _master_curve_mpa_sqrt_m(dt, fractile, b, reference)
         notes.append(f"ASTM E1921 Master Curve, {fractile:.0%} tolerance bound, "
-                     f"1T -> {b:g} mm (Wallin 2002).")
+                     f"{reference:g} mm -> {b:g} mm (Wallin 2002).")
         if cap is not None and k > cap:
             notes.append(f"Capped at {cap:g} MPa*sqrt(m).")
             k = cap
@@ -426,6 +438,8 @@ class TrueStressStrainCurve:
     name: str = ""
 
     def __post_init__(self) -> None:
+        if not isinstance(self.sigma_u_is_true, bool):
+            raise TypeError("sigma_u_is_true must be boolean")
         set_ = object.__setattr__
         set_(self, "E_mpa", _magnitude(self.E_mpa, "MPa", "E_mpa"))
         set_(self, "sigma_y_mpa", _magnitude(self.sigma_y_mpa, "MPa", "sigma_y_mpa"))
@@ -451,6 +465,8 @@ class TrueStressStrainCurve:
             raise ValueError(
                 f"true ultimate {self.sigma_u_true_mpa:.1f} MPa must exceed yield "
                 f"{self.sigma_y_mpa:.1f} MPa.")
+        if not self.sigma_u_is_true and self.sigma_u_mpa < self.sigma_y_mpa * math.exp(-self.yield_strain):
+            raise ValueError("Engineering ultimate strength is below engineering stress at yield.")
         if self.plastic_strain_at_ultimate <= 0.0:
             raise ValueError("ultimate point lies inside the elastic line; check "
                              "E_mpa / sigma_u_mpa / ultimate_true_strain.")
@@ -476,7 +492,7 @@ class TrueStressStrainCurve:
     # --- evaluation ---------------------------------------------------------
     def stress_from_plastic_strain(self, plastic_strain: float) -> float:
         """True stress (MPa) on the hardening branch at a plastic strain."""
-        ep = float(plastic_strain)
+        ep = _magnitude(plastic_strain, "dimensionless", "plastic_strain")
         if ep < 0.0:
             raise ValueError("plastic strain must be >= 0.")
         ep_u = self.plastic_strain_at_ultimate
@@ -487,7 +503,7 @@ class TrueStressStrainCurve:
 
     def stress(self, strain: float) -> float:
         """True stress (MPa) at a total true strain."""
-        eps = float(strain)
+        eps = _magnitude(strain, "dimensionless", "strain")
         if eps < 0.0:
             raise ValueError("strain must be >= 0 (monotonic tensile curve).")
         if eps <= self.yield_strain:
@@ -510,7 +526,7 @@ class TrueStressStrainCurve:
 
     def plastic_strain(self, strain: float) -> float:
         """Plastic part of a total true strain."""
-        return float(strain) - self.stress(strain) / self.E_mpa
+        return _magnitude(strain, "dimensionless", "strain") - self.stress(strain) / self.E_mpa
 
     # --- solver tables ------------------------------------------------------
     def _plastic_grid(self, n_interior: int) -> list[float]:
@@ -528,7 +544,8 @@ class TrueStressStrainCurve:
         """
         if n_points < 4:
             raise ValueError("n_points must be >= 4 (origin, yield, ultimate, plateau).")
-        eps_max = 2.0 * self.ultimate_true_strain if strain_max is None else float(strain_max)
+        eps_max = (2.0 * self.ultimate_true_strain if strain_max is None else
+                   _magnitude(strain_max, "dimensionless", "strain_max"))
         if eps_max <= self.ultimate_true_strain:
             raise ValueError("strain_max must exceed ultimate_true_strain.")
         rows = [(0.0, 0.0), (self.yield_strain, self.sigma_y_mpa)]
@@ -549,7 +566,8 @@ class TrueStressStrainCurve:
         """
         if n_points < 3:
             raise ValueError("n_points must be >= 3 (yield, ultimate, plateau).")
-        eps_max = 2.0 * self.ultimate_true_strain if strain_max is None else float(strain_max)
+        eps_max = (2.0 * self.ultimate_true_strain if strain_max is None else
+                   _magnitude(strain_max, "dimensionless", "strain_max"))
         if eps_max <= self.ultimate_true_strain:
             raise ValueError("strain_max must exceed ultimate_true_strain.")
         rows = [(self.sigma_y_mpa, 0.0)]

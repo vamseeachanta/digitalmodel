@@ -119,3 +119,10 @@ def test_notes_name_omitted_boron_and_unchecked_elements():
                      diffusible_hydrogen_ml_per_100g=5.0)
     assert any("5 B term" in n for n in r.notes)
     assert any("Nb, Ti" in n for n in r.notes)
+
+
+def test_interpass_minimum_rounds_up():
+    # Dillinger CET formula, CET = 0.282.
+    result = weld_preheat(dict(COMP, C=.13, B=0, Nb=0, Ti=0), 20, 1.5, 5)
+    assert result.min_preheat_c == pytest.approx(34.4991, abs=.001)
+    assert "minimum 35 degC" in result.interpass_range

@@ -10,6 +10,7 @@ import scipy.signal
 import scipy.interpolate
 import scipy.stats
 import scipy.ndimage
+from digitalmodel.common.validate import positive
 from typing import Union, Optional, Tuple, Dict, Any
 import logging
 import warnings
@@ -98,7 +99,7 @@ class TimeSeriesProcessor:
             return scipy.signal.savgol_filter(signal, window_size, polyorder)
         elif method == 'gaussian':
             sigma = kwargs.get('sigma', 1.0)
-            return scipy.ndimage.gaussian_filter1d(signal, sigma)
+            return scipy.ndimage.gaussian_filter1d(signal, sigma, output=np.float64)
         elif method == 'median':
             return scipy.signal.medfilt(signal, kernel_size=window_size)
         else:
@@ -166,13 +167,14 @@ class TimeSeriesProcessor:
         """
         signal = np.asarray(signal)
         
-        # Calculate resampling ratio
+        original_rate = positive("original_rate", original_rate)
+        target_rate = positive("target_rate", target_rate)
         ratio = target_rate / original_rate
         new_length = int(len(signal) * ratio)
         
         if method == 'fft':
-            # Use scipy's resample (FFT-based)
-            resampled = scipy.signal.resample(signal, new_length)
+            # Rounding the output length changes the actual sample spacing.
+            resampled, new_time = scipy.signal.resample(signal, new_length, t=[0., 1 / original_rate])
         else:
             # Use interpolation
             old_time = np.arange(len(signal)) / original_rate
@@ -188,9 +190,6 @@ class TimeSeriesProcessor:
                 raise ValueError(f"Unknown interpolation method: {method}")
             
             resampled = f(new_time)
-        
-        # Generate new time array
-        new_time = np.arange(new_length) / target_rate
         
         logger.info(f"Resampled from {len(signal)} to {new_length} samples")
         
@@ -219,7 +218,7 @@ class TimeSeriesProcessor:
         np.ndarray
             Signal with outliers removed/replaced
         """
-        signal = np.asarray(signal).copy()
+        signal = np.array(signal, dtype=np.float64, copy=True)
         
         # Detect outliers
         if method == 'zscore':
@@ -276,8 +275,8 @@ class TimeSeriesProcessor:
         dict
             Dictionary of statistics
         """
-        signal = np.asarray(signal)
-        
+        signal = np.asarray(signal, dtype=np.float64)
+
         stats = {
             # Basic statistics
             'mean': np.mean(signal),

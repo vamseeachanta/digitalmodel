@@ -272,7 +272,7 @@ def weld_preheat(
         diffusible_hydrogen_ml_per_100g=hd,
         within_validity=in_range,
         interpass_range=(
-            f"minimum {tp:.0f} degC (the preheat); the maximum interpass temperature "
+            f"minimum {math.ceil(tp)} degC (the preheat); the maximum interpass temperature "
             "is not established: it depends on the material and the qualified procedure"
         ),
         warnings=tuple(warnings),

@@ -83,16 +83,16 @@ def test_toughness_monotonic_in_temperature_master_curve():
 
 
 def test_charpy_transition_route_monotonic_in_temperature():
-    """T27J -> T0 (Wallin, T0 = T27J - 18 C) -> Master Curve lower bound."""
-    temps = [-40.0, -20.0, 0.0, 10.0]  # T0 = -38 C, all within +/-50 C
+    """T27J -> adjusted T0 (90% confidence) -> Master Curve lower bound."""
+    temps = [-40.0, -20.0, 0.0, 10.0]  # adjusted T0 = -13 C, all within +/-50 C
     ks = [
         float(lower_bound_toughness(temperature_degc=t, t27j_degc=-20.0,
                                     sigma_y_mpa=355.0, method="charpy_transition"))
         for t in temps
     ]
     assert all(b > a for a, b in zip(ks, ks[1:]))
-    # Same answer as calling the Master Curve with T0 = T27J - 18 directly.
-    direct = lower_bound_toughness(temperature_degc=0.0, t0_degc=-38.0,
+    # At their reference thicknesses the two curves agree after the shift.
+    direct = lower_bound_toughness(temperature_degc=0.0, t0_degc=-13.0,
                                    sigma_y_mpa=355.0, method="master_curve")
     assert math.isclose(ks[2], float(direct), rel_tol=1e-12)
 
@@ -381,3 +381,51 @@ def test_lookup_hull_steel_carries_charpy_test_temperature():
 def test_lookup_unknown_grade():
     with pytest.raises(KeyError):
         lookup_grade("Unobtainium-9000")
+
+
+def test_charpy_transition_confidence():
+    # Baarssen et al., Eq. 4, 25 mm, 5% fractile and 90% confidence.
+    value = lower_bound_toughness(temperature_degc=0, t27j_degc=18,
+                                  sigma_y_mpa=350, thickness_mm=25)
+    assert float(value) == pytest.approx(48.023, abs=.001)
+
+
+_CURVE = dict(E_mpa=200000, sigma_y_mpa=350, sigma_u_mpa=500, n=.2, ultimate_true_strain=.15)
+
+
+@pytest.mark.parametrize("bad", [True, math.nan, math.inf])
+def test_invalid_strains(bad):
+    curve = TrueStressStrainCurve(**_CURVE)
+    for fn in (curve.stress, curve.plastic_strain, curve.stress_from_plastic_strain):
+        with pytest.raises((ValueError, TypeError)):
+            fn(bad)
+    for table in (curve.table, curve.plastic_table):
+        with pytest.raises((ValueError, TypeError)):
+            table(strain_max=bad)
+
+
+def test_flags_must_be_boolean():
+    with pytest.raises(TypeError):
+        lower_bound_toughness(temperature_degc=0, t0_degc=-75, sigma_y_mpa=350,
+                              allow_extrapolation="false")
+    with pytest.raises(TypeError):
+        TrueStressStrainCurve(**_CURVE, sigma_u_is_true="false")
+
+
+def test_positive_toughness_cap_includes_charpy():
+    assert float(lower_bound_toughness(cvn_j=36, cap_mpa_sqrt_m=50)) == 50
+    with pytest.raises(ValueError):
+        lower_bound_toughness(temperature_degc=0, t_ref_degc=0, sigma_y_mpa=350, cap_mpa_sqrt_m=-1)
+
+
+@pytest.mark.parametrize("strength, thickness", [(0, 25), (-10, 25), (350, -1)])
+def test_asme_physical_domain(strength, thickness):
+    with pytest.raises(ValueError):
+        lower_bound_toughness(temperature_degc=0, t_ref_degc=0, sigma_y_mpa=strength,
+                              thickness_mm=thickness)
+
+
+def test_engineering_ultimate_bounds_yield():
+    # At yield, 350 exp(-350/200000) = 349.388 MPa engineering stress.
+    with pytest.raises(ValueError):
+        TrueStressStrainCurve(**dict(_CURVE, sigma_u_mpa=330))

@@ -427,11 +427,18 @@ class SpectralAnalyzer:
         Parameters
         ----------
         spectrum : pd.DataFrame, optional
-            Spectrum with finite non-negative power (defaults to last_spectrum).
+            Finite real frequencies, non-negative finite real power and,
+            if present, non-negative finite real magnitude. Defaults to last_spectrum.
+            The first and last bins are candidates: an endpoint is a peak
+            when its power strictly exceeds that of its single neighbour.
+            A flat spectrum, an edge plateau and a single bin have no
+            endpoint peak. Power is refused (via
+            digitalmodel.common.validate.non_negative_values) when it holds
+            NaN, inf, a negative, bool, masked or non-numeric entries.
         threshold : float, optional
             Finite minimum peak height (inclusive)
         n_peaks : int, optional
-            Non-negative number of highest peaks to return
+            Non-negative integer number of highest peaks to return
         min_distance : float, optional
             Minimum frequency distance between peaks, in Hz. Measured on
             the actual 'frequency' values, so it holds on uniform and
@@ -454,6 +461,10 @@ class SpectralAnalyzer:
         # Get power values
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
+        if min_distance is None:  # Otherwise _exact_gap_frequencies checks the grid.
+            _validate.finite_values("frequency", freq)
+        if 'magnitude' in spectrum:
+            _validate.non_negative_values("magnitude", spectrum['magnitude'].values)
         
         height = None
         if threshold is not None:
@@ -463,8 +474,7 @@ class SpectralAnalyzer:
         if n_peaks is not None:
             if not pd.api.types.is_integer(n_peaks):
                 raise TypeError("n_peaks must be an integer")
-            if n_peaks < 0:
-                raise ValueError("n_peaks must be non-negative")
+            _validate.non_negative("n_peaks", n_peaks)
 
         # SciPy counts distance in samples. Apply the Hz rule separately
         # because a single bin count cannot represent a nonuniform grid.
@@ -484,7 +494,24 @@ class SpectralAnalyzer:
                 raise ValueError("power must be non-negative")
             if threshold is not None:
                 height = bisect.bisect_left(levels.tolist(), threshold)
+        # scipy.signal.find_peaks never returns the first or last sample.
+        # The first and last rows are real spectral bins (DC and, for an
+        # even record, Nyquist). Interior bins come from SciPy on the
+        # unpadded scores; an endpoint is added only when it strictly
+        # exceeds its one neighbour, so a flat spectrum or an edge plateau
+        # has no peak. A single bin has no neighbour to exceed.
         peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
+        n_bins = len(scores)
+        edges = []
+        if n_bins >= 2:
+            if scores[0] > scores[1]:
+                edges.append(0)
+            if scores[-1] > scores[-2]:
+                edges.append(n_bins - 1)
+        if height is not None:
+            edges = [i for i in edges if scores[i] >= height]
+        peak_indices = np.sort(np.concatenate(
+            (np.asarray(edges, dtype=np.intp), peak_indices.astype(np.intp))))
         if min_distance is not None:
             peak_indices = self._select_peaks_by_hz(
                 peak_indices, freq, scores, min_distance)
@@ -493,7 +520,8 @@ class SpectralAnalyzer:
         peaks_df = pd.DataFrame({
             'frequency': freq[peak_indices],
             'power': power[peak_indices],
-            'magnitude': np.sqrt(heights[peak_indices])
+            'magnitude': (spectrum['magnitude'].values[peak_indices] if 'magnitude' in spectrum
+                          else np.sqrt(heights[peak_indices]))
         })
         
         # Numeric order is independent of a categorical column's ordering.
@@ -635,6 +663,13 @@ class SpectralAnalyzer:
         if spectrum is None:
             raise ValueError("No spectrum available")
         
+        if low_freq is not None:
+            low_freq = _validate.non_negative("low_freq", low_freq)
+        if high_freq is not None:
+            high_freq = _validate.non_negative("high_freq", high_freq)
+        if low_freq is not None and high_freq is not None and low_freq > high_freq:
+            raise ValueError("low_freq must not exceed high_freq")
+
         # Copy spectrum
         filtered_spectrum = spectrum.copy()
         freq = filtered_spectrum['frequency'].values

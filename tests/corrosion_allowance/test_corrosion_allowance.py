@@ -53,6 +53,7 @@ from digitalmodel.corrosion_allowance import (
     spread_summary,
 )
 from digitalmodel.corrosion_allowance import lookup
+from digitalmodel.corrosion_allowance.allowance import evaluate
 from digitalmodel.corrosion_allowance.sources import MissingCodeValue
 
 REPO = Path(__file__).resolve().parents[2]
@@ -287,3 +288,67 @@ def test_b314_nominal_wall_numpy_types():
     assert b314_nominal_wall(np.int64(10), 0) == pytest.approx(10.0)
     with pytest.raises(ValueError):
         b314_nominal_wall(np.float64("nan"), np.int32(3))
+
+
+def test_weld_efficiency_is_fraction():
+    # 49 CFR 195.106(e), unit efficiency. B31.4 pressure wall with F = .72.
+    assert b314_pressure_wall(10, 323.9, 450, 1) == pytest.approx(3239 / 648)
+    with pytest.raises(ValueError):
+        b314_pressure_wall(10, 323.9, 450, 100)
+
+
+def test_integer_wall_operands():
+    assert b314_pressure_wall(np.int16(30), np.int16(1219), 550) == pytest.approx(36570 / 792)
+    assert b314_nominal_wall(np.int8(120), np.int8(10)) == 130
+
+
+def test_internal_basis_cannot_use_external_cp():
+    assert allowance_table("internal", "pipeline", 25)[0].allowance_mm == 3
+    with pytest.raises(ValueError):
+        evaluate("internal", "pipeline", bases_for("submerged_cp", "pipeline")[0], 25)
+
+
+def test_class2_interval_cannot_exceed_register():
+    result = remaining_life_api570(11, 10, 5, 2, 20)
+    assert result.remaining_life_yr == 40
+    assert result.plan.next_inspection_interval_years == 10
+
+
+def test_spread_requires_one_life():
+    rows = reference_spread(50)
+    assert spread_summary(rows)["splash_max_mm"] == 25
+    with pytest.raises(ValueError):
+        spread_summary(rows + reference_spread(25))
+
+
+@pytest.mark.parametrize("args", [(False, 25), (.15, True)])
+def test_flags_are_not_fca_inputs(args):
+    with pytest.raises((TypeError, ValueError)):
+        future_corrosion_allowance(*args)
+
+
+@pytest.mark.parametrize("call", [
+    lambda: b314_pressure_wall(True, 323.9, 450),
+    lambda: b314_nominal_wall(8, False),
+    lambda: reference_spread(wall_mm=True),
+    lambda: reference_spread(design_life_yr=True),
+    lambda: allowance_table("internal", "pipeline", 25, False),
+])
+def test_flags_are_not_design_inputs(call):
+    with pytest.raises((TypeError, ValueError)):
+        call()
+
+
+def test_failed_lookup_preserves_previous_file(tmp_path, monkeypatch):
+    path = lookup.write_csv(tmp_path / "lookup.csv")
+    before = path.read_bytes()
+    assert len(before.splitlines()) == 127
+
+    def unavailable():
+        raise FileNotFoundError
+
+    monkeypatch.setattr(lookup, "build_rows", unavailable)
+    with pytest.raises(FileNotFoundError):
+        lookup.write_csv(path)
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]

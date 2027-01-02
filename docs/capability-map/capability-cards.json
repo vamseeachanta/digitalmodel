@@ -332,7 +332,7 @@
   {
     "id": "sec-corrosion-production",
     "title": "Corrosion & production chemistry",
-    "summary": "Screening-level materials-compatibility and produced-water scaling checks that sit alongside the integrity workflow — dissimilar-metal galvanic risk on the published anodic-index method, and mineral-scale saturation tendency in the Oddo–Tomson conditional-solubility framework. Both run from public constants with every coefficient documented and overridable; parameterized for calibration before quantitative use.",
+    "summary": "Screening-level materials-compatibility and produced-water scaling checks that sit alongside the integrity workflow — dissimilar-metal galvanic risk on the preliminary anodic-index method, and mineral-scale saturation tendency in the Oddo–Tomson conditional-solubility framework. Both run from public constants with every coefficient documented and overridable; parameterized for calibration before quantitative use.",
     "key_figure": {
       "value": "3",
       "label": "galvanic environment classes"

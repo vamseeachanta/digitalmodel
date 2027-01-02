@@ -1,0 +1,1 @@
+- Correct galvanic screening, corrosion allowances, fracture toughness, weld preheat and signal processing. Preserve existing corrosion tables when regeneration fails.

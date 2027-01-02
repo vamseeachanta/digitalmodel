@@ -379,27 +379,27 @@ SPECS: list[dict] = [
                               "Fail-closed screening verdict (JSON summary + per-well CSV)"]),
     # ---- Corrosion & production chemistry ----
     dict(id="sec-corrosion-production", kind="section", title="Corrosion & production chemistry",
-         std="MIL-STD-889 · Oddo–Tomson (SPE 21710)", path="capabilities/#corrosion-production",
+         std="MIL-F-14072D Table VI · Oddo–Tomson (SPE 21710)", path="capabilities/#corrosion-production",
          blurb="Screening-level materials-compatibility and produced-water scaling checks that sit "
-               "alongside the integrity workflow — dissimilar-metal galvanic risk on the published "
+               "alongside the integrity workflow — dissimilar-metal galvanic risk on the preliminary "
                "anodic-index method, and mineral-scale saturation tendency in the Oddo–Tomson "
                "conditional-solubility framework. Both run from public constants with every "
                "coefficient documented and overridable; parameterized for calibration before "
                "quantitative use.",
          figures=[("3", "galvanic environment classes"), ("7", "scale families"),
                   ("public", "constant basis")],
-         bullets=["Galvanic couple screen (OK / marginal / protect) vs per-environment allowable ΔV, MIL-STD-889 anodic index",
+         bullets=["Galvanic couple screen (OK / marginal / protect) vs per-environment allowable ΔV, MIL-F-14072D Table VI anodic index",
                   "Mineral-scale saturation indices (calcite / sulfate / halite) with bottomhole→wellhead trending",
                   "Formation-water × seawater mixing sweeps for waterflood compatibility",
                   "Published anodic-index and thermodynamic constants only; no operator-proprietary data"]),
     dict(id="galvanic-explorer", kind="work", title="Galvanic compatibility explorer",
-         std="MIL-STD-889 anodic index", path="corrosion/galvanic-compatibility-explorer.html",
+         std="MIL-F-14072D Table VI anodic index", path="corrosion/galvanic-compatibility-explorer.html",
          blurb="Dissimilar-metal couple screening (OK / marginal / protect) against the "
                "environment-dependent allowable potential difference, identifying the anodic "
                "(sacrificial) member with area-ratio guidance — a per-environment compatibility "
                "heatmap over the common construction metals.",
          figures=[("0.15–0.50 V", "allowable ΔV by environment")],
-         bullets=["Couple verdict and anodic member from the published anodic-index table",
+         bullets=["Couple verdict and anodic member from screening indices and passive stainless ranges",
                   "Per-environment compatibility matrix (harsh-marine / industrial / controlled-indoor)",
                   "Area-ratio and coat-the-cathode guidance on flagged couples"]),
     dict(id="scale-si-explorer", kind="work", title="Mineral-scale saturation explorer",

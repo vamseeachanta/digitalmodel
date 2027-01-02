@@ -239,3 +239,68 @@ def test_safe_analyzer_characteristics_have_hand_values():
     assert values["std"] == pytest.approx(np.sqrt(5), rel=0, abs=1e-12)
     assert (values["min"], values["max"], values["length"]) == (0, 6, 4)
     assert (values["nan_count"], values["inf_count"]) == (0, 0)
+
+
+@pytest.mark.parametrize("curve", [{"A": -1e12}, {"m": -3}])
+def test_nonpositive_sn_parameters(curve):
+    cycles = pd.DataFrame({"range": [100.], "count": [2000000.]})
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.FatigueAnalysisAdapter()
+    with pytest.raises(ValueError):
+        adapter.damage_from_rainflow_cycles(cycles, curve)
+
+
+def test_integer_miner_damage():
+    # Two million cycles with N = 10^12 / 100^3 = one million.
+    cycles = pd.DataFrame({"range": [100], "count": [2000000]})
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.FatigueAnalysisAdapter()
+    assert adapter.damage_from_rainflow_cycles(cycles, {"A": 10**12, "m": 3}) == 2
+
+
+def test_explicit_fft_window_wins():
+    cfg = {"fft": {"window": {"size": 1024}}}
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter(cfg)
+    frame = adapter.fft_window_analysis(None, [1, -1, -1, 1] * 256, 1/64, time_window=64)
+    assert frame.fft_freq.iloc[1] == 1
+    assert cfg["fft"]["window"]["size"] == 1024
+
+
+def test_legacy_bandpass_round_trip():
+    x = np.tile([1, -1, -1, 1], 256)  # 16 Hz at 64 samples per second
+    band = dict(flag=True, frequency_minimum=15, frequency_maximum=17)
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter()
+    raw, filtered = adapter.fft_analysis({"fft": {"filter": {"band_pass": band}}}, x, 1/64)
+    assert "fft_freq" in raw["fft"] and "fft" in filtered["fft"]
+    np.testing.assert_allclose(filtered["time_trace"], x, atol=1e-12)
+
+
+def test_window_averaged_spectrum_cannot_be_band_passed():
+    """A magnitude-only spectrum would return the unfiltered trace (mean 3)."""
+    x = 3 + np.tile([1, -1, -1, 1], 256)
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter()
+    spectrum = adapter.fft_window_analysis(None, x, 1/64, time_window=64)
+    cfg = {"filter": {"band_pass": {"flag": True, "frequency_minimum": 1}}}
+    with pytest.raises(ValueError, match="fft_complex"):
+        adapter.get_filtered_signal(cfg, {"time_trace": x, "fft": spectrum})
+
+
+def test_full_fft_band_pass_removes_mean():
+    """With complex coefficients, a 1 Hz minimum removes DC: mean 3 -> 0."""
+    x = 3 + np.tile([1, -1, -1, 1], 256)
+    band = {"flag": True, "frequency_minimum": 1}
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter()
+    _, filtered = adapter.fft_analysis({"fft": {"filter": {"band_pass": band}}}, x, 1/64)
+    assert np.mean(filtered["time_trace"]) == pytest.approx(0, abs=1e-12)
+
+
+def test_safe_spectral_constant_channel_has_no_dominant_peak():
+    """A constant channel centres to zeros: no peak feeds dominant_freq."""
+    result = SafeAnalyzer().safe_spectral_analysis(
+        np.full(4096, 250.0), SpectralAnalyzer(10.0, "fft"), {"window_size": 256})
+    assert result["success"] is True
+    assert len(result["peaks"]) == 0
