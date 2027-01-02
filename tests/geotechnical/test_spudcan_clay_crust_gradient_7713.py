@@ -14,6 +14,7 @@ import pytest
 from digitalmodel.geotechnical.spudcan_clay_crust import (
     StiffOverSoftClay,
     clay_crust_screen,
+    net_pressure_kpa,
     stiff_over_soft_clay_screen,
 )
 from digitalmodel.geotechnical.spudcan_clay_crust_cases import compare_published_case
@@ -68,6 +69,11 @@ def test_zero_gradient_is_unchanged():
 def test_negative_gradient_is_rejected():
     with pytest.raises(ValueError):
         clay_crust_screen(group_ii(soft_gradient_kpa_m=-1.0), D, preload_kn=1.0)
+
+
+def test_direct_pressure_refuses_nan_gradient():
+    with pytest.raises(ValueError, match="soft_gradient_kpa_m"):
+        net_pressure_kpa(group_ii(soft_gradient_kpa_m=math.nan), D, 10.0, 6.34)
 
 
 def test_group_ii_is_compared_with_the_published_ldfe_peak():

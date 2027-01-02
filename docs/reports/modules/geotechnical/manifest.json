@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "59a307a0b6123005c453a0677985072699a0a842710c7de34dd992cdae0ad423",
     "changes.json": "d16f0d0be572f8d78c4a1d33ede68d40cce5f3d5d72814fe390035ec7756e32a",
-    "index.html": "13a1c6e8cc9863e11ff7491a688d92727f0acc7e44c46dd24ace55c85fb16419",
+    "index.html": "abca9da65863640eaac905f21aa23efdfaa234a379539bbc0a62246b9ad9f7d3",
     "results.json": "64e81b35f48f7349eb6506e6871185bd449dea5e0afc8c3db334aba71cffd9c6"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -32,7 +32,7 @@
     "src/digitalmodel/geotechnical/py_curves.py": "b7b37b1eb97d07091e2e89e220868e16c40f4ae53e4324f5e43fef2e931dce0e",
     "src/digitalmodel/geotechnical/scour.py": "215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601",
     "src/digitalmodel/geotechnical/slope_profile.py": "d2e519306593fc32b1566725265447318778df09b9301c775dabaa4b0f87b67d",
-    "src/digitalmodel/geotechnical/spudcan.py": "824a352fe17b9e7a082057f5f9beabc410169a23731a5e09fa77dbb637f00e4c",
+    "src/digitalmodel/geotechnical/spudcan.py": "0ddd195f1f6207ced64b746f841772e86156ab75a78d718f38ecc1d703cee0ce",
     "src/digitalmodel/geotechnical/tabulated_py.py": "b153f2fe2627d65995b06c44a89df0d28af05ac89ec3e2c371afa1cd021e3768",
     "src/digitalmodel/geotechnical/tabulated_py_curves.py": "4a361639042303866599e107607b8d859c574436a3ecb94e9f24daed82b18183",
     "tests/geotechnical/test_anchors_inputs_7103.py": "8fdbb99bde63f4bdb729502db308a6eb9331d462b5401eb0ec8152d9bb573444",
