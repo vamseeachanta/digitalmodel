@@ -20,6 +20,10 @@
 # eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
 # --end 2020-12-31T23:00:00Z; 32 zero-period samples skipped; sha256 listed in the
 # citation page field).
+# Row dotwa-cape-naturaliste-02-2005-2009: counts from data/wave_scatter/series/
+# dotwa_cape_naturaliste_02_2005_2009_hourly.csv, built by scripts/data/dotwa_wave_hourly.py
+# from the six DoT WA files dated 2004-12-31 to 2009-12-31 (--start 2005-01-01T00:00:00Z
+# --end 2009-12-31T23:00:00Z; 0 zero-period samples; sha256 listed in the citation page field).
 # Row dotwa-albany-04-2011-2020: counts from data/wave_scatter/series/
 # dotwa_albany_04_2011_2020_hourly.csv, built by scripts/data/dotwa_wave_hourly.py from the
 # eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
@@ -249,6 +253,17 @@ citations:
     revision: "FV01 files as fetched 1 Jan 2027; the collection lists no ALB50 file after 2017-12-31T15:08Z"
     date: "2027-01-01"
     page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; global attributes site_name Albany 04, deployment_code ALB5002, geospatial_lat_min -35.198056, geospatial_lon_min 117.721944, water_depth 60.0; hourly extract in data/wave_scatter/series/dotwa_albany_04_2011_2017_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py with --start 2011-01-01T00:00:00Z --end 2017-12-31T15:00:00Z; file sha256 (with the file start time): 463385f74e904319caa28084cbc93e09c072bf8111d65528e98d04bce4bb16f3 20101231T161800Z; 341aca1a27401734187aeb5785c9ee58bdb32d896c78e62fce4d109d5aec7cc7 20111231T160300Z; 53832a18e746ceaf45c1cd9280f55ccf8f111e22a666dd46f76d8463cbc834e5 20121231T161000Z; 2bf708de9023a518140d5909807ef448e2015530e8c788dfbe1f0e09bce66b14 20131231T161400Z; a33052217af713b6ba84615dff9ca24b3501114f98b9eaa3bfe482038024e1f9 20141231T161300Z; 42304c180047db0a8b17f302cdf5c8e2c3be6eab23516b52258f98d4d906b025 20151231T161500Z; e263983bdaa497bf810bbda29b1a0eebb0c929370993f09e2b07648c640edc75 20161231T162500Z"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-cape-naturaliste-02-2005-2009:
+    title: "Wave buoys measurements at Cape Naturaliste 02, delayed-mode wave parameters, files 2004-12-31 to 2009-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/CAPE-NATURALISTE-02/"
+    catalogue_number: "DOT-WA_20041231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20051231.nc to DOT-WA_20091231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20100210.nc"
+    revision: "Delayed-mode (DM) files as fetched 1 Jan 2027"
+    date: "2027-01-01"
+    page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the six files carries flag 1); global attributes site_name Cape Naturaliste 02, instrument Datawell Waverider FL, geospatial_lat_min -33.534709, geospatial_lon_min 114.764455, water_depth 50.0; time_coverage_end 2008-12-26T14:45:00Z of the 20071231 file and time_coverage_start 2009-01-02T14:45:00Z of the 20090102 file; hourly extract in data/wave_scatter/series/dotwa_cape_naturaliste_02_2005_2009_hourly.csv; file sha256 (with the file start date): da2027e18244a48e02fa72fa598f4805f601d9dd0c611374914dec269971f348 20041231; e71eb6be4b976925ace830f910d85cfe1ae1de83d8ffbfd027e87e37602cfbec 20051231; 39acdbaa597ef4662c180d1d6e6a6f7b68711772787880838d4c403c45afea9c 20061231; ff0014c3452aba36bed385bdec85a39c384b18ba7e55bad7b4ddeb0cfeff9091 20071231; e65d83707a247d49df9a1c698d4e80c18416d44a6c0d2e5537c99db80e5afc7a 20090102; a04662b7c08fa7a6286a89d791616f8b83ecf2cf4c5bced390f2fd907a79d356 20091231"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."

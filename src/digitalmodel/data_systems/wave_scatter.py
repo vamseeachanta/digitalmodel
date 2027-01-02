@@ -60,6 +60,12 @@ flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
 holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
 them as counted. ``build_dotwa_cape_naturaliste_record`` rebuilds it.
 
+A five-year row of the same buoy, ``dotwa-cape-naturaliste-02-2005-2009``,
+counts the Datawell Waverider FL years (UTC calendar years 2005 to 2009, six
+delayed-mode files, same extract rules). Its Tp edges run from 2 to 23 s
+because the record holds WPPE from 3.79 to 22.86 s.
+``build_dotwa_cape_naturaliste_2005_2009_record`` rebuilds it.
+
 A ten-year DoT row on the south coast of Western Australia,
 ``dotwa-albany-04-2011-2020``, comes from the Albany 04 Directional Waverider
 MK III (60 m water depth, UTC calendar years 2011 to 2020, eleven delayed-mode
@@ -192,6 +198,9 @@ DOTWA_EXMOUTH_COMPONENTS = (
 )
 DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
+)
+DOTWA_CAPE_NATURALISTE_02_2005_2009 = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2005_2009_hourly.csv"
 )
 DOTWA_ALBANY_04 = _ROOT / "data" / DATABASE / "series" / "dotwa_albany_04_2011_2020_hourly.csv"
 DOTWA_ALBANY_04_COMPONENTS = (
@@ -770,6 +779,43 @@ def build_dotwa_cape_naturaliste_record(
             " Naturaliste, south-west Western Australia",
         ],
         tp_edges_s=TP_EDGES_WIDE_S,
+    )
+
+
+def build_dotwa_cape_naturaliste_2005_2009_record(
+    path: str | Path = DOTWA_CAPE_NATURALISTE_02_2005_2009,
+) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Cape Naturaliste 02 buoy, 2005-2009, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min`` -33.534709, ``geospatial_lon_min`` 114.764455,
+    ``water_depth`` 50.0), the same in the later MK III files.
+    """
+    rows = read_hourly(path)
+    valid = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    if valid:
+        top = max(valid, key=lambda r: r["hs_m"])
+        peak = f"{top['hs_m']:g} m on {top['time_utc']:%Y-%m-%d}"
+    else:
+        peak = "not established (no valid Hs/Tp pairs)"
+    return _dotwa_record(
+        path, "dotwa-cape-naturaliste-02-2005-2009",
+        {"publisher_id": "CAPE-NATURALISTE-02", "latitude_deg": -33.5347,
+         "longitude_deg": 114.7645, "water_depth_m": 50.0},
+        [
+            "years outside 2005-2009 are not counted: the files from 2004-04-27 to"
+            " 2010-02-10 name a Datawell Waverider FL and the files from 2010-02-11 name a"
+            " Directional Waverider MK III; 2004 and 2010 are part years, and 2011-2020 is"
+            " the separate row dotwa-cape-naturaliste-02-2011-2020 (MK III); whether the"
+            " two instruments give the same Hs and Tp statistics is not established",
+            "record gap between files: no file covers 2008-12-26 to 2009-01-02; those"
+            " hours are counted as missing",
+            "wave direction distribution: the source files hold no direction variable",
+            f"storm extremes and return-period values: the largest hourly Hs, {peak},"
+            " is a measured value, not a design extreme",
+            "deep-water conditions: the buoy lies in 50 m water depth off Cape"
+            " Naturaliste, south-west Western Australia",
+        ],
     )
 
 
@@ -1361,7 +1407,8 @@ RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmout
                    build_ndbc_42001_multiyear_record, build_ndbc_42040_multiyear_record,
                    build_ndbc_44008_1982_1995_record, build_ndbc_44017_2015_2022_record,
                    build_ndbc_44008_1996_1998_record,
-                   build_ndbc_44025_2015_2022_record, build_dotwa_albany_record)
+                   build_ndbc_44025_2015_2022_record, build_dotwa_albany_record,
+                   build_dotwa_cape_naturaliste_2005_2009_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
