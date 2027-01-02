@@ -125,3 +125,28 @@ def test_script_writes_both_decks_per_case_and_mesh(tmp_path):
             assert f"{case}_{mesh}.inp" in names
             assert f"{case}_{mesh}.bdf" in names
         assert f"{case}_slice1.json" in names
+
+
+def test_reused_output_directory_drops_a_stale_mystran_deck(tmp_path):
+    """An offset model writes no .bdf, so an older concentric .bdf must go.
+
+    Otherwise a reused directory pairs a concentric MYSTRAN deck with an
+    offset CalculiX deck of the same name (review thread on #9833).
+    """
+    out = tmp_path / "decks"
+    concentric = tmp_path / "concentric.yaml"
+    concentric.write_text(yaml.safe_dump(CASE), encoding="utf-8")
+    offset = tmp_path / "offset.yaml"
+    offset.write_text(yaml.safe_dump(
+        {**CASE, "offset_longitudinals": True, "offset_frames": True}),
+        encoding="utf-8")
+    for path in (concentric, offset):
+        subprocess.run(
+            [sys.executable, str(SCRIPT), str(path), "--out", str(out),
+             "--mesh", "10,4,2"],
+            check=True, capture_output=True, text=True,
+        )
+    names = sorted(p.name for p in out.iterdir())
+    for case in CASES:
+        assert f"{case}_10x4x2.inp" in names
+        assert f"{case}_10x4x2.bdf" not in names

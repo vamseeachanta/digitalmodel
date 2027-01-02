@@ -17,7 +17,7 @@ the strip give the 3D and the 2D plane-stress answer for the same bar.
 width for ``write_strip_deck``, so the same inputs give the strip half the
 brick's section.
 The gauge-section coupon outline is meshed by
-``gmsh_meshing.tensile_coupon``; no deck is written for it yet.
+``gmsh_meshing.tensile_coupon`` and its deck written by ``coupon_deck``.
 
 Accepted inputs: length, width, thickness, Young's modulus and end
 displacement finite and positive; Poisson's ratio and imperfection in

@@ -13,6 +13,7 @@ import struct
 import logging
 from math import hypot
 from pathlib import Path
+from uuid import UUID
 from typing import Dict, List, Tuple, Optional
 import numpy as np
 from dataclasses import dataclass
@@ -585,7 +586,11 @@ class GeometryValidator:
         logger.info(f"Report saved to: {output_file}")
 
 def main():
-    """Main execution function"""
+    """Validate the requested mesh directory for a vessel.
+
+    An optional UUID identifies both output files for an orchestrated run.
+    Standalone calls without a run ID retain timestamped filenames.
+    """
     
     import argparse
     
@@ -601,6 +606,10 @@ def main():
         '--vessel', '-v',
         help='Vessel name for output organization',
         default='generic_vessel'
+    )
+    parser.add_argument(
+        '--run-id', type=UUID,
+        help='UUID for the validation report and results filenames'
     )
     parser.add_argument(
         '--no-parallel',
@@ -655,13 +664,13 @@ def main():
         print("\n" + report)
         
         # Save report
-        timestamp = time.strftime("%Y%m%d_%H%M%S")
-        report_file = OUTPUT_DIR / f"validation_report_{timestamp}.txt"
+        suffix = str(args.run_id) if args.run_id else time.strftime("%Y%m%d_%H%M%S")
+        report_file = OUTPUT_DIR / f"validation_report_{suffix}.txt"
         validator.save_report(report_file)
         
         # Save detailed results as JSON
         import json
-        json_file = OUTPUT_DIR / f"validation_results_{timestamp}.json"
+        json_file = OUTPUT_DIR / f"validation_results_{suffix}.json"
         
         # Convert numpy arrays to lists for JSON serialization
         json_results = {}
