@@ -15,11 +15,10 @@ Two limitations matter when reading the results.
   improvement comes from excluding late starts. Do not rank alternatives
   by this conditional mean. The check flags 292 neighbouring pairs in the
   year and 76 in the excerpt.
-- **Partial scatter (#6411).** One of 25 probes differs from the expected
-  refusal. Given only the first of two rows, the upstream calculation
-  normalises over the supplied counts (5 / 5 = 100 %). The lookup builds
-  the full matrix. Negative counts, non-finite limits and infinite readings
-  are refused in the corresponding probes.
+- **Partial scatter (#6411).** All 25 probes give the expected outcome.
+  A scatter given only the first of two rows was normalised over the
+  supplied counts (5 / 5 = 100 %); since #6714 it is refused, as are
+  negative counts, non-finite limits and infinite readings.
 
 Screening result. Verify with a qualified engineer before use.
 

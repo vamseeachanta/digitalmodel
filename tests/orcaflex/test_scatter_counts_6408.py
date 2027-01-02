@@ -55,10 +55,12 @@ def test_numpy_int32_counts():
     assert sd_np.total_probability_below(1.5) == 0.6522
 
 
-def test_missing_tp_column_uses_present_cells_only():
-    # Only the Tp <= 6 s column is given: 12 of 13 counts lie at Hs <= 1 m.
-    sd = _scatter([[12], [1]])
-    assert sd.total_probability_below(1.5) == round(12 / 13, 4)
+def test_missing_tp_column_refused():
+    # Only the Tp <= 6 s column is given for two Tp bins: the share of the
+    # Tp <= 8 s column is unknown, so the scatter is an input error (#6623
+    # after-merge read), not 12 / 13 of the present cells.
+    with pytest.raises(ValidationError, match="Hs bin"):
+        _scatter([[12], [1]])
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -1.0])

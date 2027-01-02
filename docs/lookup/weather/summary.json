@@ -703,11 +703,11 @@
    "input": "occurrences",
    "value": "[[5.0, 0.0]]",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 100.0,
-   "as_expected": false,
-   "known_cause_issue": 6411
+   "refused": true,
+   "error": "ValidationError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "access_windows",
