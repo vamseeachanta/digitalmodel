@@ -173,7 +173,7 @@ since the review takes `None` (YAML `null`). Structural analysis keeps its
 reviewed package digests in `REVIEWED_PACKAGE_DIGESTS` and subsea trees and
 connectors in `REVIEWED_TREE_DIGESTS`; a changed path keeps its entry there.
 The capping stack and parachute builders have no such declaration yet, so a
-change to their sources still needs a separate review. For package reports the
+change to their sources still needs a separate review (#9912). For package reports the
 gate checks only the `src/` part of the record. Rebuild. The manifest then records
 `reviewed_sources` and lists the paths in `changed_since_review`. The PR gate
 checks the reviewed digests at the commit and accepts a listed path only when

@@ -279,7 +279,7 @@ def check_report_revisions(root):
         "the changed paths in changed_since_review. Declare the reviewed digests in review_baseline "
         "(kit SPEC or config YAML), REVIEW_BASELINE (jacket_topside, subsea_pipeline), "
         "REVIEWED_PACKAGE_DIGESTS (structural_analysis) or REVIEWED_TREE_DIGESTS "
-        "(subsea_trees_connectors). capping_stack and parachute have no such declaration yet. "
+        "(subsea_trees_connectors). capping_stack and parachute have no such declaration yet (#9912). "
         "After the merge, rebind to the squash commit and rebuild to clear both. " + ", ".join(invalid)
     )
 
