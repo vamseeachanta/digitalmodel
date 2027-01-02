@@ -91,7 +91,7 @@ def test_joint_is_written_as_stepped_sections_below_the_uniform_riser():
 
 def test_tensioner_target_is_tf_times_the_written_line_weight():
     data = ttr_cases.to_modular_spec(_case(), bridge=BRIDGE, stress_joint=JOINT)
-    weight = _w(OD) * 1000.0 + sum(_w(BORE + 2 * t) * 5.0 for t in _walls())
+    weight = _w(OD) * 1000.0 + 1025 * G * math.pi * OD**2 / 4 * 20 + sum(_w(BORE + 2 * t) * 5.0 for t in _walls())
     assert data["riser"]["tensioners"][0]["total_tension"] == pytest.approx(
         1.5 * weight / 1000, rel=1e-12)
 

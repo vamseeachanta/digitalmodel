@@ -79,9 +79,10 @@ def test_slack_tether_is_reported_without_a_tension_value():
         2000 * KN, LOADS
     )  # uplift below the 2200 kN downward riser load
     assert result.slack
-    assert result.tether_fz_n == pytest.approx(
-        200 * KN, rel=1e-12
-    )  # tether would push up
+    # Balancing this load would require 200 kN upward. A slack tether cannot push.
+    assert result.uplift_n + result.sum_fz_n == pytest.approx(-200 * KN, rel=1e-12)
+    assert result.tether_fz_n == result.tether_fx_n == 0
+    assert result.closure_residual > 0
     assert result.tension_n is None and result.inclination_deg is None
     cases = screen_tether_cases(
         2000 * KN, LOADS, min_tension_ratio=0.2, max_inclination_deg=10

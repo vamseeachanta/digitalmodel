@@ -1,5 +1,6 @@
 """Regression cases for the PR 2338 review; synthetic inputs only."""
 
+from collections import deque
 from copy import deepcopy
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import yaml
 
 from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
+from digitalmodel.common.validate import finite_values
 
 
 @pytest.fixture
@@ -199,3 +201,73 @@ def test_screen_rejects_missing_thickness_even_with_valid_backing_data(reference
     reference["grid"] = np.ma.array(reference["grid"], mask=[[0, 0], [1, 0], [0, 0]])
     with pytest.raises(ValueError, match="grid"):
         assess(reference)
+
+
+def test_screen_rejects_masked_row_in_grid(reference):
+    # Only five of six cells were measured. The hidden 0.375 in would
+    # imply 0.375 - 0.375 = 0 in loss where no loss can be established.
+    row = [0.375, 0.375]
+    reference["grid"] = [row, np.ma.array(row, mask=[True, False]), row]
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+@pytest.mark.parametrize("hidden", [0.375, 0.075])
+def test_screen_rejects_masked_row_in_rolling_grid(reference, hidden):
+    # The same five measured cells must give no verdict for either hidden value.
+    row = [0.375, 0.375]
+    partial = np.ma.array([hidden, 0.375], mask=[True, False])
+    reference["grid"] = deque([row, partial, row], maxlen=3)
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+def test_screen_rejects_missing_column_in_rolling_grid(reference):
+    reference["grid"] = deque(
+        np.ma.array(row, mask=[True, False]) for row in reference["grid"]
+    )
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
+
+
+def test_screen_accepts_complete_rolling_grid(reference):
+    reference["grid"] = deque(np.ma.array(row, mask=False) for row in reference["grid"])
+    reference["axial_positions_in"] = deque([np.int32(0), np.array(4), np.int32(8)])
+    decision = assess(reference)["decision"]
+    # Uniform 0.150 in loss along 8 in gives an area fraction of 0.4.
+    assert decision["verdict"] == "ACCEPT"
+    assert decision["demand_limits_psi"]["pressure"] == pytest.approx(825.388, abs=0.0005)
+
+
+@pytest.mark.parametrize("key,values", [
+    ("axial_positions_in", [0, np.ma.array(4, mask=True), 8]),
+    ("grid", [[1], [np.ma.array(1, mask=True)], [1]]),
+    ("axial_positions_in", [0, np.array(True), 8]),
+    ("grid", [[1.0], [np.array(True)], [1.0]]),
+])
+def test_screen_rejects_missing_or_boolean_scalar_arrays(reference, key, values):
+    # A missing station cannot establish spacing. True cannot establish
+    # a 1 in station or a full 1.000 in wall with zero loss.
+    if key == "grid":
+        reference["nominal_wt_in"] = 1.0
+    reference[key] = values
+    with pytest.raises(ValueError, match=key):
+        assess(reference)
+
+
+@pytest.mark.parametrize("key", ["axial_positions_in", "grid"])
+def test_shared_validator_rejects_masked_integer_measurements(key):
+    if key == "axial_positions_in":
+        reading = np.ma.array(4, mask=False)
+        values = [0, reading, 8]
+        expected = [0, 4, 8]
+    else:
+        reading = np.ma.array(1, mask=False)
+        values = [[1], [reading], [1]]
+        expected = [[1], [1], [1]]
+
+    np.testing.assert_array_equal(finite_values(key, values), expected)
+    # Only the mask changes. NumPy dtype inference can raise MaskError here.
+    reading.mask = True
+    with pytest.raises(ValueError, match=key):
+        finite_values(key, values)

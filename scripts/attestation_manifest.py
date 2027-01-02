@@ -497,6 +497,7 @@ def render_summary(manifest: dict, report_date: str) -> str:
 
 
 def _argument_parser() -> argparse.ArgumentParser:
+    """Define the offline CLI options without reading process arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("docs/domains/orcaflex"))
     parser.add_argument("--solver-version", required=True)
@@ -509,6 +510,9 @@ def _argument_parser() -> argparse.ArgumentParser:
         "--generated-root", type=Path, help="previous output for digest readback"
     )
     parser.add_argument(
+        "--launcher-inputs", type=Path, help="export verified generation passes as JSON"
+    )
+    parser.add_argument(
         "--results", type=Path, help="JSON list of stored native records"
     )
     parser.add_argument("--evidence-root", type=Path)
@@ -518,13 +522,25 @@ def _argument_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Inventory, generate or reconcile evidence from command-line arguments."""
+    """Accept CLI text arguments or use process arguments when argv is None.
+
+    Launcher export requires a saved generation manifest, its generated root
+    and the same solver version. It never schedules or executes a solver.
+    """
     parser = _argument_parser()
+    if argv is not None and (
+        not isinstance(argv, Sequence)
+        or isinstance(argv, (str, bytes))
+        or not all(isinstance(arg, str) and "\x00" not in arg for arg in argv)
+    ):
+        parser.error("expected a sequence of text arguments")
     args = parser.parse_args(argv)
     if args.generate and args.input_manifest:
         parser.error("--generate and --input-manifest are mutually exclusive")
     if args.input_manifest and not args.generated_root:
         parser.error("--input-manifest requires --generated-root")
+    if args.launcher_inputs and (not args.input_manifest or args.results):
+        parser.error("--launcher-inputs requires --input-manifest without --results")
     if args.results and (
         not (args.generate or args.input_manifest) or not args.evidence_root
     ):
@@ -532,11 +548,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.summary and not args.report_date:
         parser.error("--summary requires --report-date")
     try:
-        destinations = [p for p in (args.manifest, args.summary) if p is not None]
+        destinations = [
+            p
+            for p in (args.manifest, args.summary, args.launcher_inputs)
+            if p is not None
+        ]
         if len({p.resolve() for p in destinations}) != len(destinations):
             raise ValueError("output destinations must differ")
         if any(p.exists() or p.is_symlink() for p in destinations):
             raise ValueError("output destination already exists")
+        if args.launcher_inputs:
+            generated = args.generated_root.resolve(strict=True)
+            if any(p.resolve().is_relative_to(generated) for p in destinations):
+                raise ValueError("write launcher outputs outside the generated root")
         if args.input_manifest:
             manifest = json.loads(args.input_manifest.read_text(encoding="utf-8"))
             if manifest["solver_version"] != args.solver_version:
@@ -552,6 +576,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             manifest = reconcile_results(
                 manifest, json.loads(args.results.read_text()), args.evidence_root
             )
+        if args.launcher_inputs:
+            cases = []
+            for case in manifest["cases"]:
+                status = case["generation"]["status"]
+                if status not in STATES:
+                    raise ValueError("unknown generation status")
+                if status == "PASS":
+                    keys = ("case_id", "master", "source_sha256", "files")
+                    cases.append({key: case[key] for key in keys})
+            if not cases:
+                raise ValueError("no generated cases to launch")
+            batch = {"solver_version": manifest["solver_version"], "cases": cases}
         with args.manifest.open("x", encoding="utf-8") as stream:
             stream.write(dumps(manifest))
         if json.loads(args.manifest.read_text(encoding="utf-8")) != manifest:
@@ -559,7 +595,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.summary:
             with args.summary.open("x", encoding="utf-8") as stream:
                 stream.write(render_summary(manifest, args.report_date))
-    except (ValueError, OSError, KeyError, TypeError) as exc:
+        if args.launcher_inputs:
+            with args.launcher_inputs.open("x", encoding="utf-8") as stream:
+                stream.write(dumps(batch))
+    except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
         parser.exit(1, f"Attestation failed: {type(exc).__name__}\n")
     return 0
 

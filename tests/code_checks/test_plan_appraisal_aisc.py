@@ -102,3 +102,32 @@ def test_refuses_bad_packets(mutate):
     mutate(bad)
     with pytest.raises((ValueError, TypeError)):
         run_appraisal(bad)
+
+
+def test_both_routes_use_h1_1a_at_decimal_boundary(monkeypatch):
+    # Isolate dispatch and H1 from the W-shape strength calculations.
+    from digitalmodel.code_checks import plan_appraisal_aisc as w_shape
+
+    def fixed_strength(*args, **kwargs):
+        return dict(
+            available=1.5, reference="", warnings=[], Lcz=MEMBER["Lcz"], governing_mode="test"
+        )
+
+    def fixed_moment(*args, **kwargs):
+        return dict(available=1.0, reference="", warnings=[], governing_limit_state="test")
+
+    monkeypatch.setattr(w_shape, "compression_strength", fixed_strength)
+    monkeypatch.setattr(w_shape, "strong_axis_flexure", fixed_moment)
+    case = {"Pr": 0.3, "Mrx": 0.5}
+    submitted = {"code": "AISC-360", "load_cases": [{**case, "Pc": 1.5, "Mcx": 1.0}]}
+    for request in (submitted, packet(**case)):
+        combined = rows(run_appraisal(request))["combined"]
+        # 0.3 / 1.5 + (8/9)(0.5 / 1) = 1/5 + 4/9 = 29/45.
+        assert combined["utilization"] == pytest.approx(29 / 45, rel=1e-12)
+        assert "Eq. H1-1a" in combined["reference"]
+
+
+@pytest.mark.parametrize("member", [{"Lcz": None}, {"shape": {**SHAPE, "Zy": None, "Sy": None}}])
+def test_optional_member_numbers_must_be_omitted_or_positive(member):
+    with pytest.raises((TypeError, ValueError)):
+        run_appraisal(packet(member=member))

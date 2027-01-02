@@ -250,3 +250,101 @@ def test_sweep_point_solves_within_band(tmp_path) -> None:
         f"CFD RAO {point['rao_cfd']:.3f} vs reference "
         f"{point['rao_reference']:.3f} outside {point['band']:.0%}"
     )
+
+
+# --------------------------------------------------------------------------- #
+#  Band verdict on the shared relative_error operator (#8286) — always run    #
+# --------------------------------------------------------------------------- #
+
+
+def test_band_check_records_the_shared_relative_error_criterion() -> None:
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        rao_band_check,
+    )
+
+    within, rel_err, record = rao_band_check(1.25, 1.0, RAO_SWEEP_BAND)
+    assert within is False
+    assert rel_err == 0.25  # |1.25 - 1.0| / 1.0
+    assert record["status"] == "FAIL"
+    assert record["metric"] == {"numerator": "1", "denominator": "4"}
+    crit = record["criterion"]
+    assert crit["operator"] == "relative_error"
+    assert crit["comparator"] == "<="
+    assert crit["limit"] == {"value": "0.2", "unit": "1"}
+    assert crit["response_unit"] == "m/m"
+    assert "RAO_SWEEP_BAND" in crit["source"]
+    assert record["value"] == {"value": "1.25", "unit": "m/m"}
+    assert record["reference"] == {"value": "1.0", "unit": "m/m"}
+
+
+def test_band_check_passes_on_the_band_with_written_decimals() -> None:
+    """|1.8 - 1.5| / 1.5 is 0.2 exactly; binary floats gave 0.20000000000000004
+    and failed the inclusive 20 % band before #8286."""
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        rao_band_check,
+    )
+
+    assert abs(1.8 - 1.5) / 1.5 > RAO_SWEEP_BAND  # the old float comparison
+    within, rel_err, record = rao_band_check(1.8, 1.5, RAO_SWEEP_BAND)
+    assert within is True
+    assert record["status"] == "PASS"
+    assert record["metric"] == {"numerator": "1", "denominator": "5"}
+    assert rel_err == pytest.approx(0.2, abs=1e-15)
+    # the resonance band carries its own limit and source
+    within, _, record = rao_band_check(2.43, 1.8, RAO_SWEEP_BAND_RESONANCE)
+    assert within is True
+    assert record["criterion"]["limit"]["value"] == "0.35"
+    assert "RAO_SWEEP_BAND_RESONANCE" in record["criterion"]["source"]
+
+
+def test_band_check_nonfinite_cfd_rao_is_not_evaluated() -> None:
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        rao_band_check,
+    )
+
+    within, rel_err, record = rao_band_check(float("nan"), 1.5, RAO_SWEEP_BAND)
+    assert within is False
+    assert math.isnan(rel_err)
+    assert record["status"] == "NOT_EVALUATED"
+    assert record["value"] is None
+
+
+@pytest.mark.parametrize("ref", [0.0, -1.2, float("nan"), float("inf")])
+def test_band_check_refuses_a_reference_without_meaning(ref: float) -> None:
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        rao_band_check,
+    )
+
+    with pytest.raises(ValueError, match="reference RAO"):
+        rao_band_check(1.0, ref, RAO_SWEEP_BAND)
+
+
+def test_band_check_refuses_an_unknown_band() -> None:
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        rao_band_check,
+    )
+
+    with pytest.raises(ValueError, match="band"):
+        rao_band_check(1.0, 1.0, 0.25)
+
+
+def test_sweep_point_records_the_band_criterion(monkeypatch, tmp_path) -> None:
+    """analyze_sweep_point returns the shared-operator record beside within_band."""
+    from digitalmodel.solvers.openfoam.validation import wave_excited_body_rao as mod
+
+    cfg = build_sweep_config(1.0)
+    rao_ref = reference_rao_at(1.0)
+    monkeypatch.setattr(mod, "incident_wave_split", lambda bg, c: {
+        "incident_amplitude": 0.01, "reflection_kr": 0.05, "excluded_gauges_x": [],
+    })
+    monkeypatch.setattr(mod, "extract_heave_from_log", lambda bg: ([0.0], [0.0]))
+    monkeypatch.setattr(mod, "analyze_excited_heave", lambda t, z, a, c: {
+        "rao": rao_ref * 1.1, "heave_amplitude": 0.011 * rao_ref,
+        "period_measured": 1.0, "draft_error": 0.0,
+    })
+    point = mod.analyze_sweep_point(tmp_path, cfg)
+    assert point["within_band"] is True
+    assert point["rao_rel_error"] == pytest.approx(0.1, rel=1e-12)
+    assert point["band"] == _band_for(1.0)
+    assert point["band_criterion"]["status"] == "PASS"
+    assert point["band_criterion"]["criterion"]["operator"] == "relative_error"

@@ -287,10 +287,12 @@ def _check_cylinders(cylinders: list[dict[str, Any]]) -> None:
 def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     """Read the tower can and the lines hanging from it, in SI units.
 
-    The can must be a spar buoy (a stack of cylinders). Each line whose End A
-    is on the can and whose End B is anchored is a tower line; its line type
-    must be a homogeneous pipe without coatings or linings. Values are
-    converted from te, te/m3 and kPa to kg, kg/m3 and Pa; nothing is computed.
+    Supply the converted A03 directory and the name of a spar buoy. The can
+    must have three zero initial rotations and three nonnegative principal
+    moments of inertia in buoy axis order (te.m2, converted to kg.m2).
+    Each line from the can to an anchor must be a homogeneous pipe without
+    coatings or linings. Values are converted from te, te/m3 and kPa to kg,
+    kg/m3 and Pa.
 
     Each tower line keeps its ``IncludeTorsion`` flag and its end twisting
     stiffness (kN.m/rad, converted from the source's kN.m/degree by 180/pi;
@@ -298,17 +300,18 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     ConnectionGamma 0 at both ends: gamma sets its zero-torque orientation and
     is not carried, so a non-zero gamma is refused rather than dropped.
 
-    Accepted domain: every numeric source value is a real, finite number
-    (text in a numeric field is read with ``float``, so PyYAML's ``212e6``
-    is read and malformed text is refused): cylinder diameters and lengths,
-    can mass, line OD, ID, length, target segment length, material density
-    and Young's modulus > 0; drag areas, drag, added-mass and friction
-    coefficients, contents density, moments of inertia and the drag table's
-    Cd values >= 0; Poisson ratio in [0, 0.5); the drag table as in
-    ``_drag_table``; positions finite; coating and lining thicknesses absent
-    or 0; every connection name non-blank text. Booleans, NaN, infinities (other than
-    a twisting stiffness of ``Infinity``), None, complex and time values are
-    refused (``digitalmodel.common.validate``).
+    Cylinder OD and length, can mass, line OD, ID, length, target segment
+    length, material density and Young's modulus must be positive. Cylinders
+    are solid and pipe ID must be below OD. Coating and lining thicknesses
+    are absent or zero. Drag areas, drag, added-mass and friction coefficients
+    and contents density must be nonnegative. Poisson ratio is in [0, 0.5).
+    Drag tables follow ``_drag_table``. Connection names must be nonblank.
+
+    Numeric inputs must be finite real values, including Python and NumPy
+    integers and floats. Numeric text such as PyYAML's ``212e6`` is parsed
+    with ``float``. Malformed text, booleans, masked entries, NaN, infinities,
+    None, complex and time values are refused, except for the stiffness
+    conventions above.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -317,8 +320,17 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_name)
     if buoy.get("BuoyType") != "Spar buoy":
         raise ValueError("the tower can must be a spar buoy")
-    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+
+    def coordinates(name: str, values: Any) -> list[float]:
+        """Read three finite real values, allowing numeric text in YAML lists."""
+        if isinstance(values, list):
+            values = [_number(v) for v in values]
+        return _point(name, values)
+
+    if any(coordinates("InitialAttitude", buoy["InitialAttitude"])):
         raise ValueError("the tower can must start level")
+    inertia = coordinates("MomentsOfInertia", buoy["MomentsOfInertia"])
+    inertia_kg_m2 = [validate.non_negative("MomentsOfInertia", v) * 1000.0 for v in inertia]
     cylinders = []
     for cyl in buoy["Cylinders"]:
         if validate.non_negative("cylinder inner diameter",
@@ -345,9 +357,6 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     def line_value(check: Any, key: str, scale: float = 1.0) -> float:
         return check(f"{line['Name']} {key}", _number(line[key])) * scale
 
-    def coordinates(name: str, values: Any) -> list[float]:
-        return _point(name, [_number(v) for v in values])
-
     lines = []
     for line in _include(source_dir, "07_lines.yml")["Lines"]:
         end_a, end_b = line[_CONNECTION]
@@ -361,7 +370,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
         if lt.get("Category") != "Homogeneous pipe":
             raise ValueError("tower line types must be homogeneous pipes")
         for field in ("CoatingThickness", "LiningThickness"):
-            if lt.get(field, 0) != 0:
+            if validate.non_negative(field, _number(lt.get(field, 0))) != 0:
                 raise ValueError(f"tower pipe {lt['Name']} requires zero {field}")
         od = pipe_value(validate.positive, "OD")
         id_ = pipe_value(validate.positive, "ID")
@@ -428,8 +437,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
             "buoy_type": "spar_buoy",
             "initial_position_m": coordinates("can initial position", buoy["InitialPosition"]),
             "mass_kg": validate.positive("can mass", _number(buoy["Mass"])) * 1000.0,
-            "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in validate.non_negative_values(
-                "can moments of inertia", [_number(v) for v in buoy["MomentsOfInertia"]])],
+            "moments_of_inertia_kg_m2": inertia_kg_m2,
             "centre_of_mass_m": coordinates("can centre of mass", buoy["CentreOfMass"]),
             "stack_base_centre_m": coordinates("can stack base centre", buoy["StackBaseCentre"]),
             "cylinders": cylinders,
@@ -439,10 +447,8 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
 
 
 def _positive_density(value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError("water density must be finite and positive")
-    return value
+    """Accept a finite, positive real water density in kg/m3."""
+    return validate.positive("water_density_kg_m3", value)
 
 
 def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> float:
@@ -465,19 +471,32 @@ def tower_lines_submerged_weight_n(tower: dict[str, Any], *,
     """Total weight in water of the tower lines with contents, N.
 
     Per line ``(rho_s * pi / 4 * (OD^2 - ID^2) - rho_w * pi / 4 * OD^2 +
-    rho_c * pi / 4 * ID^2) * g * L``. A negative line weight (an air-filled
-    support pipe) is buoyant. This is a weight sum, not the tower's static
-    tension, which the solver finds with the jumper loads.
+    rho_c * pi / 4 * ID^2) * g * L``. The A03 support pipe is buoyant with
+    zero contents density (``Tower`` in ``includes/07_lines.yml``). The solver
+    determines static tension with the jumper loads.
+
+    Supply at least one line. Length and both diameters (m) must be positive
+    with ID < OD. Water and material densities must be positive and contents
+    density nonnegative (kg/m3). All inputs must be finite real scalars,
+    including Python or NumPy integers and floats.
     """
     rho_w = _positive_density(water_density_kg_m3)
+    if not tower["lines"]:
+        raise ValueError("tower lines must not be empty")
     total = 0.0
     for line in tower["lines"]:
         pipe = line["pipe"]
-        area_o = math.pi / 4 * pipe["outer_diameter_m"] ** 2
-        area_i = math.pi / 4 * pipe["inner_diameter_m"] ** 2
-        mass = pipe["material_density_kg_m3"] * (area_o - area_i)
-        total += ((mass - rho_w * area_o + line["contents_density_kg_m3"] * area_i)
-                  * STANDARD_GRAVITY * line["length_m"])
+        od = validate.positive("outer_diameter_m", pipe["outer_diameter_m"])
+        id_ = validate.positive("inner_diameter_m", pipe["inner_diameter_m"])
+        if id_ >= od:
+            raise ValueError("tower line inner diameter must be below outer")
+        rho_s = validate.positive("material_density_kg_m3", pipe["material_density_kg_m3"])
+        rho_c = validate.non_negative("contents_density_kg_m3", line["contents_density_kg_m3"])
+        length = validate.positive("length_m", line["length_m"])
+        area_o = math.pi / 4 * od ** 2
+        area_i = math.pi / 4 * id_ ** 2
+        mass = rho_s * (area_o - area_i)
+        total += (mass - rho_w * area_o + rho_c * area_i) * STANDARD_GRAVITY * length
     return total
 
 

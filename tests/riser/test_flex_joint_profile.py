@@ -295,9 +295,37 @@ def test_short_far_end_warns():
 
 
 # Pre-run joint stiffness (kNm/deg) that reproduces the golden K row: found by
-# inverting the 10 deg pre-run for each case (24.0016 and 76.9922), then
-# rounded. The workbook cell that holds it is not established (#7829).
+# inverting the 10 deg pre-run for each case (24.0014 and 76.9908, see
+# INVERSE_KFJ), then rounded. These are fitted values; the workbook cell that
+# holds the input is not established (#7829).
 PRE_RUN_KFJ = {4: 24.0, 5: 77.0}
+# Root of K(10 deg pre-run, k_fj) = golden K, to 4 decimals (kNm/deg).
+INVERSE_KFJ = {4: 24.0014, 5: 76.9908}
+INVERSE_BRACKET = {4: (23.0, 25.0), 5: (76.0, 78.0)}
+
+
+def _pre_run_k(gc, q):
+    """Stress-joint stiffness (kNm/deg) of the 10 deg pre-run for joint stiffness q (kNm/deg)."""
+    return stress_joint_profile(**GEOM[gc], E=E, T=TENSION[gc], k_fj=q * KNM_PER_DEG,
+                                theta=10 * DEG, steps=STEPS).stress_joint_stiffness / KNM_PER_DEG
+
+
+@pytest.mark.parametrize("row", NONLINEAR, ids=["case4", "case5"])
+def test_inverse_pre_run_joint_stiffness(row):
+    """Bisection of the 10 deg pre-run reproduces the stated inverse and the golden K."""
+    case, gc, *_, x = row
+    lo, hi = INVERSE_BRACKET[case]
+    f_lo = _pre_run_k(gc, lo) - x["K"]
+    assert f_lo * (_pre_run_k(gc, hi) - x["K"]) < 0
+    while hi - lo > 1e-8:
+        mid = 0.5 * (lo + hi)
+        f_mid = _pre_run_k(gc, mid) - x["K"]
+        if (f_mid < 0) == (f_lo < 0):
+            lo, f_lo = mid, f_mid
+        else:
+            hi = mid
+    assert round(0.5 * (lo + hi), 4) == INVERSE_KFJ[case]
+    assert round(_pre_run_k(gc, INVERSE_KFJ[case]), 6) == x["K"]
 
 
 @pytest.mark.parametrize("row", NONLINEAR, ids=["case4", "case5"])
