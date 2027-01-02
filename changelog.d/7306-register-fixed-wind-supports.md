@@ -1,0 +1,1 @@
+- Count the fixed wind monopile and jacket frame catalogues (`data/fixed_wind_supports/`, `data/jacket_frames/`, #7306) as rows of the riser input-database register.
