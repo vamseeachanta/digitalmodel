@@ -15,7 +15,9 @@ RuntimeError.
 OpenSees keeps one global model per process. The solve runs in a fresh Python
 process (``_py_pile_worker``), so a model, analysis objects or recorders the
 caller has open in this process are left as they were, also when the solve
-fails.
+fails. The worker starts with the interpreter's default ``sys.path`` and
+``PYTHONPATH``; entries the caller added to ``sys.path`` at run time are not
+passed on.
 """
 
 from __future__ import annotations
@@ -33,7 +35,8 @@ from digitalmodel.solvers.opensees.pile_chain import _bending, _check
 
 MAX_STEPS = 1000
 # Newton stops when the norm of the displacement increment is below 1e-12
-# times the largest backbone breakpoint (m). A relative test (increment over
+# times the largest spring strain (m): the tail point, twice the last backbone
+# breakpoint. A relative test (increment over
 # the step's first) cannot pass at small loads: ElasticMultiLinear round-off
 # leaves increments near eps * breakpoint, a ratio of 5e-12 in the second
 # reader's 2 m, 1 kN repro. Head-load balance is checked afterwards to 1e-8.
