@@ -174,6 +174,44 @@ assert abs(early.time_to_rupture_s - 109.9) < 1e-9
 time to rupture at full pressure, so depressuring does not start before
 rupture; immediate blowdown delays rupture to 109.9 s but does not prevent it
 at this flux and strength curve.</p>
+<h2>Flare radiation at exposed locations</h2>
+<p><code>screen_flare_radiation</code> checks the flare's incident radiation
+at each named location against the limit that location names. The flare is a
+point source at the assumed flame centre:
+<code>q = tau F Q / (4 pi D²)</code>, with heat release Q in kW, radiant
+fraction F and atmospheric transmissivity tau in (0, 1], distance D in m from
+the flame centre and q in kW/m2. F and tau have no defaults; the caller cites
+their basis (API RP 521 is one example; no value is bundled from it). Solar
+radiation, flame length, tilt and a real flame view factor are not modelled,
+so q is the flare's contribution only: a caller with a total-radiation limit
+adds solar radiation separately. Equality with the limit passes, to 1e-9
+relative. Accepted inputs are finite positive real numbers (Python, NumPy
+integer and float types, Decimal, Fraction); NaN, infinity, zero, negatives,
+bool, complex, strings and dates are refused. Results keep input order.</p>
+<pre data-python>
+from digitalmodel.technical_safety import (
+    FlareSource, RadiationLocation, screen_flare_radiation,
+)
+
+flare = FlareSource(
+    heat_release_kw=1.0e5, radiant_fraction=0.2, transmissivity=1.0,
+    basis=Citation("Synthetic worked case", "example-1", "assumed F and tau"),
+)
+far, near = screen_flare_radiation(
+    flare,
+    (RadiationLocation("helideck far", 50.0, "helideck_radiation_limit"),
+     RadiationLocation("helideck near", 25.0, "helideck_radiation_limit")),
+    historical, allow_test_criteria=True,
+)
+# tau F Q = 1 * 0.2 * 1e5 = 2e4 kW.
+# 50 m: 2e4 / (4 pi 2500) = 0.636620 kW/m2 against 1.9 (historical test input only).
+# 25 m: 2e4 / (4 pi 625) = 2.546479 kW/m2, utilisation 2.546479 / 1.9 = 1.340252.
+assert abs(far.flux_kw_m2 - 0.636620) < 1e-6 and far.within_limit
+assert abs(near.flux_kw_m2 - 2.546479) < 1e-6 and not near.within_limit
+assert abs(near.utilisation - 1.340252) < 1e-6
+</pre>
+<p>The limit is reached at D = sqrt(2e4 / (4 pi 1.9)) = 28.9423 m in this
+synthetic case.</p>
 <h2>Supplying criteria</h2>
 <p><code>get_criteria(key, path)</code> reads an exact edition key from YAML.
 No latest-edition fallback or merging across editions occurs. The root contains
@@ -198,6 +236,7 @@ selected header. Direct construction uses <code>CitedValue</code> and
 <tr><td>blowdown_inventory_threshold</td><td>t</td></tr>
 <tr><td>unmanned_exemption_volume</td><td>m3</td></tr>
 <tr><td>manual_blowdown_start_delay</td><td>s</td></tr>
+<tr><td>helideck_radiation_limit</td><td>kW/m2</td></tr>
 <caption>Table 1. Supported criterion keys and required units. These are API fields, not a standard's table.</caption>
 </table>
 <h2>Basis and limits</h2>
@@ -208,13 +247,15 @@ selected header. Direct construction uses <code>CitedValue</code> and
 <li>W. C. Young and R. G. Budynas, Roark's Formulas for Stress and Strain, 7th ed., McGraw-Hill, 2002, Table 13.1: thin-walled cylinder membrane hoop stress under uniform internal pressure.</li>
 <li><a href="https://physics.nist.gov/cgi-bin/cuu/Value?sigma">CODATA 2018, Stefan-Boltzmann constant</a>, 5.670374419e-8 W/(m2 K4), exact in the 2019 SI.</li>
 <li><a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8">NIST SP 811, 2008, appendix B.8</a>: unit-conversion basis (mass, speed, length, time).</li>
-<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1, 11.3 step 3, 12.7 and 12.5 item 6, and 9.4, 11.3 steps 4-5 and 13.3.2: the supplied historical regression values (14 MJ, 250 kW/m2, 150 m in 10 min; 1.0 t, 6 m3 on a normally unmanned installation, manual start 3 min after detection). Which of the three blowdown clauses carries each blowdown value is not verified. A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
+<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1, 11.3 step 3, 12.7 and 12.5 item 6, and 9.4, 11.3 steps 4-5 and 13.3.2: the supplied historical regression values (14 MJ, 250 kW/m2, 150 m in 10 min; 1.0 t, 6 m3 on a normally unmanned installation, manual start 3 min after detection; 1.9 kW/m2 helideck flare radiation, clause not verified). Which of the three blowdown clauses carries each blowdown value is not verified. A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
 </ul>
 <p>Current NORSOK S-001, N-003, DNV-RP-C204 and applicable API 521 criteria
 require licensed-source verification before design use. Pool and water-reduced
 flux values are not inferred from the historical jet peak. API RP 521, the
 cross-check named for the blowdown screen, is not reproduced and no value is
-taken from it. Flare and knock-out drum checks, CFD and company standards are
-outside scope.
+taken from it. Flare radiation at exposed locations is screened by
+<code>screen_flare_radiation</code> (point source; solar radiation, flame
+length, tilt and a real flame view factor are not modelled). Knock-out drum
+sizing, CFD and company standards are outside scope.
 Explorer and website integration in other repositories remain follow-up work.</p>
 </html>
