@@ -107,6 +107,7 @@ paths = [
     "tests/code_checks/test_api650_defaults.py",
     "tests/code_checks/test_code_check_workflow.py",
     "tests/code_checks/test_dnv_os_f101.py",
+    "tests/code_checks/test_dnv_propagation_required_wall.py",
     "tests/code_checks/test_fail_closed_inputs.py",
     "tests/code_checks/test_ifrt.py",
     "tests/code_checks/test_one_foot.py",
