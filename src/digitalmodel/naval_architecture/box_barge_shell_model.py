@@ -57,9 +57,12 @@ corner at x = L, so vertical deflection is relative to the ends.
 ``write_box_barge_inp`` writes the CalculiX input and ``write_box_barge_bdf``
 the same model as a MYSTRAN deck (CQUAD4 shells, one PSHELL per plate).
 
-This module writes the input only. No solve is run here: the comparison of
-moment, shear, deck stress and deflection against slice 1, with three mesh
-sizes, needs CalculiX and MYSTRAN runs and is not established by these checks.
+This module writes the input and reads back one result:
+``side_shell_deflection_m`` gives the midship hull girder deflection from the
+solved nodal displacements. ``scripts/reusable/run_box_barge_calculix.py``
+runs CalculiX and compares that deflection and the support reactions with
+slice 1. The moment, shear and deck stress comparison and the MYSTRAN runs
+are not established by this module.
 """
 
 from __future__ import annotations
@@ -70,6 +73,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.solvers.calculix.inp_writer import INPWriter
 from digitalmodel.solvers.mystran.bdf_writer import BDFWriter
 
@@ -528,7 +532,9 @@ def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
         writer.add_shell_section(plate, "STEEL", thickness[plate])
     for name, node, _ in model.supports:
         writer.add_node_set(name, [node])
-    writer.add_step("static", "box barge still water",
+    # OUTPUT=2D: the FRD holds the midline shell nodes of model.nodes, not the
+    # expanded 3D nodes (CalculiX 2.22 manual, *NODE FILE).
+    writer.add_step("static", "box barge still water", output_2d=True,
                     dat_force_sets=tuple(name for name, _, _ in model.supports))
     for name, _, dofs in model.supports:
         for dof in dofs:
@@ -538,6 +544,34 @@ def write_box_barge_inp(model: BoxBargeShellModel, path: Path) -> Path:
         writer.add_node_set(name, [int(node)])
         writer.add_load(name, "cload", float(model.nodal_force_z_n[node]), (0, 0, 1))
     return writer.write(Path(path))
+
+
+def side_shell_deflection_m(model: BoxBargeShellModel, uz_m) -> float:
+    """Midship hull girder deflection of a solved shell model, hogging positive (m).
+
+    ``uz_m`` is the vertical displacement of each node of ``model.nodes`` in
+    model order (m, up positive; real, finite values, NumPy integer types
+    accepted). At each station the side-shell nodes (|y| = B/2, corners
+    included) are averaged; the result is the midship mean minus the mean of
+    the two end stations, i.e. measured from the chord through the ends, as
+    ``hull_girder_deflection`` measures it. The deck and bottom plating is
+    left out because its local plate bending between the sides is not hull
+    girder deflection. The mesh needs a station at L/2 (an even ``n_x``).
+    """
+    uz = finite_values("uz_m", uz_m).ravel()
+    if uz.shape != (len(model.nodes),):
+        raise ValueError(f"uz_m needs one value per node ({len(model.nodes)}), got {uz.size}")
+    length, half = model.barge.length_m, 0.5 * model.barge.breadth_m
+    x, y = model.nodes[:, 0], model.nodes[:, 1]
+    side = np.abs(np.abs(y) - half) <= 1e-9 * half
+
+    def mean_at(x_m: float) -> float:
+        at = side & (np.abs(x - x_m) <= 1e-9 * length)
+        if not at.any():
+            raise ValueError(f"no station at x = {x_m:g} m (midship needs an even n_x)")
+        return float(uz[at].mean())
+
+    return mean_at(0.5 * length) - 0.5 * (mean_at(0.0) + mean_at(length))
 
 
 QUAD4_TYPES = ("MITC4", "MITC4+", "MIN4", "MIN4T")
