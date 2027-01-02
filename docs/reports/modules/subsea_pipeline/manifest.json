@@ -2,23 +2,23 @@
   "artifacts": {
     "README.md": "777b19430193f362e47293f145818d3816338db2781a96d812bd6677a4cd7efe",
     "changes.json": "eaf3402a11f3c7253d9f6654bf2167913061f963dc5e2a3622f60cb978f285e9",
-    "index.html": "516e2dbceba80ffb3e0cf463029e5a9306eaca11d7a5350fad3aeaa56dc9fa16",
+    "index.html": "de6df5b9fd9629a6f1172155fe3958501555f6a02597dc227b6d8395ec9d889b",
     "results.json": "89f2b024f3dab83a3535102bdc808bab5fde9d72a9ef4a58e44f4dbafa1480e0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_subsea_pipeline_module_report.py",
-  "generator_sha256": "d15c93f228fc5c4c01d2d39a1ec8670a0915aa6f04b654aacf80c2c34f3d7e61",
+  "generator_sha256": "774a5bfca7e266a10ab0a6cda453937118b78dfc416c0803edcc8342416ca194",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/common/_screening.py": "c8b36338bac313c4ceb0a373b52c00e48ff37f916e8dd9fe4e36acd60b290250",
     "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "3506a7d5d7f1f258f19ddf95bf0d018d06e4ecebb015c4a95cedb5ea05800c13",
-    "src/digitalmodel/subsea/pipeline/free_span/models.py": "a73ab0b24ab8f0926a093d602fe321224ec3b383b67b640cf0cb2358633cc837",
-    "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "193f9074351a99313ec079af1a9b304799b51c8cb6c3173dc5f73a24dd325001",
+    "src/digitalmodel/subsea/pipeline/free_span/models.py": "dc2fbfc011c3444b2f3dc6037eeffca1478ce70c46d482904ca8991400cc1b81",
+    "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "86ac1951f6b4cafde81fc6e3b86c9b1f0469cb578134cc7e9300909e18250613",
     "src/digitalmodel/subsea/pipeline/simplified_checks.py": "fb1089c2cfb395249c3078075f23d9c35db6853f73c6fa3fa8406ff7aaee880d",
     "src/digitalmodel/subsea/pipeline/thermal_expansion.py": "3628ac26e1485bce830405b72559e02f533e6a9d7a9dfeba00e0c3ad2bba6f2d",
-    "tests/reporting/test_subsea_pipeline_module_report.py": "1e2f208368513f4c3afeb7164defb466f1f630d381b0d25bb7fd54579a98ef81",
+    "tests/reporting/test_subsea_pipeline_module_report.py": "3e3ca1f853f019a518385b45ce8a983ef35118c23010b1981efd3962a58d6178",
     "tests/subsea/pipeline/test_free_span_natural_frequency_5050.py": "1160ce705c6149ce9bcb0ef57e9fd2d81556c006665a398009355065743d9f57",
     "tests/subsea/pipeline/test_simplified_checks.py": "f06baacbc656f04c3a2034d2a9f83c7b873b2b79e60c4feb0572f9f416e6efa0",
     "tests/subsea/pipeline/test_thermal_expansion.py": "0b2a7755b10a929a93d95c9a609c8c94ba15b312fab044f795a54c1a94518f62"
