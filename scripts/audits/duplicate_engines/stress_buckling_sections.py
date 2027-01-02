@@ -151,7 +151,7 @@ def hoop_members() -> list[Member]:
         ),
         Member(
             g,
-            "thin_wall_ID p(D-2t)/2t",
+            "lame_inner p(ro2+ri2)/(ro2-ri2)",
             "stress.vm_stress:PipeStressAnalyzer.calculate_pressure_stresses",
             vm_analyzer,
         ),

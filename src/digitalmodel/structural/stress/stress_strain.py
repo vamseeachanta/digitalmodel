@@ -9,16 +9,18 @@ stress-strain calculation code.
 import math
 import numpy as np
 from typing import Dict, List, Optional, Tuple, Union, Callable, Protocol
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from abc import ABC, abstractmethod
 from enum import Enum
 import logging
+
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
 
 logger = logging.getLogger(__name__)
 
 # Optional scipy dependencies
 try:
-    from scipy.optimize import curve_fit, minimize_scalar, minimize
+    from scipy.optimize import least_squares
     from scipy.interpolate import interp1d
     HAS_SCIPY = True
 except ImportError:
@@ -58,6 +60,11 @@ class MaterialProperties:
 
     def validate(self) -> None:
         """Validate material properties"""
+        for prop in fields(self):
+            name = prop.name
+            value = getattr(self, name)
+            if value is not None:
+                setattr(self, name, finite(name, value))
         if self.elastic_modulus <= 0:
             raise ValueError("Elastic modulus must be positive")
         if self.yield_strength <= 0:
@@ -94,16 +101,17 @@ class StressStrainCurve:
         self.validate()
 
     def validate(self) -> None:
-        """Validate stress-strain curve data"""
-        if len(self.strains) != len(self.stresses):
+        """Require at least two finite real pairs in strictly increasing strain order."""
+        strains = finite_values("strains", self.strains)
+        stresses = finite_values("stresses", self.stresses)
+        if strains.ndim != 1 or stresses.ndim != 1:
+            raise ValueError("strains and stresses must be one-dimensional")
+        if len(strains) != len(stresses):
             raise ValueError("Strain and stress arrays must have same length")
-        if len(self.strains) < 2:
+        if len(strains) < 2:
             raise ValueError("Curve must have at least 2 points")
-
-        # Check for monotonic strain increase
-        for i in range(1, len(self.strains)):
-            if self.strains[i] <= self.strains[i-1]:
-                raise ValueError("Strains must be monotonically increasing")
+        if (strains[1:] <= strains[:-1]).any():
+            raise ValueError("Strains must be monotonically increasing")
 
     def add_point(self, strain: float, stress: float) -> None:
         """Add a point to the curve"""
@@ -134,18 +142,16 @@ class StressStrainCurve:
             return float(np.interp(strain, self.strains, self.stresses))
 
     def get_elastic_modulus(self) -> float:
-        """Calculate elastic modulus from initial slope"""
-        if len(self.strains) < 2:
-            raise ValueError("Need at least 2 points to calculate modulus")
+        """Return the finite, positive first-segment slope in the stress units.
 
-        # Use first few points for linear region
-        n_points = min(5, len(self.strains))
-        strains_subset = self.strains[:n_points]
-        stresses_subset = self.stresses[:n_points]
-
-        # Linear fit
-        coeffs = np.polyfit(strains_subset, stresses_subset, 1)
-        return coeffs[0]  # Slope
+        Require a valid curve and assume the first two readings are elastic.
+        Later readings may already be plastic and cannot replace this segment.
+        """
+        self.validate()  # Samples are mutable after construction.
+        # Convert before subtracting to avoid fixed-width integer overflow.
+        strain0, strain1 = map(float, self.strains[:2])
+        stress0, stress1 = map(float, self.stresses[:2])
+        return positive("initial elastic modulus", (stress1 - stress0) / (strain1 - strain0))
 
 
 class StressStrainModel(ABC):
@@ -231,46 +237,23 @@ class RambergOsgoodModel(StressStrainModel):
         if any(param is None for param in required_params):
             raise ValueError("All Ramberg-Osgood parameters required")
 
-        def strain_error(stress):
-            calculated_strain = self.calculate_strain(
-                stress, elastic_modulus, yield_strength, k, n
-            )
-            return abs(calculated_strain - strain)
-
-        # Initial guess - elastic solution
-        initial_stress = elastic_modulus * strain
-
-        if HAS_SCIPY:
-            # Bound the search
-            max_stress = max(yield_strength * 2, initial_stress * 2)
-
-            result = minimize_scalar(strain_error, bounds=(0, max_stress), method='bounded')
-
-            if not result.success:
-                logger.warning("Ramberg-Osgood stress calculation did not converge")
-
-            return result.x
-        else:
-            # Simple iterative solution without scipy
-            stress_guess = initial_stress
-            for _ in range(50):  # Maximum iterations
-                calculated_strain = self.calculate_strain(
-                    stress_guess, elastic_modulus, yield_strength, k, n
-                )
-                error = abs(calculated_strain - strain)
-                if error < 1e-8:
-                    break
-
-                # Simple Newton-like update
-                if calculated_strain > strain:
-                    stress_guess *= 0.9
-                else:
-                    stress_guess *= 1.1
-
-                # Prevent negative stress
-                stress_guess = max(0, stress_guess)
-
-            return stress_guess
+        strain = non_negative("strain", strain)
+        elastic_modulus = positive("elastic_modulus", elastic_modulus)
+        yield_strength = positive("yield_strength", yield_strength)
+        k = non_negative("k", k)
+        n = positive("n", n)
+        # Plastic strain is nonnegative. The elastic solution bounds the root.
+        lo, hi = 0.0, elastic_modulus * strain
+        for _ in range(100):
+            stress = (lo + hi) / 2
+            calculated = self.calculate_strain(stress, elastic_modulus, yield_strength, k, n)
+            if math.isclose(calculated, strain, rel_tol=1e-12):
+                return stress
+            if calculated < strain:
+                lo = stress
+            else:
+                hi = stress
+        raise RuntimeError("Ramberg-Osgood strain residual did not converge")
 
     def get_parameter_names(self) -> List[str]:
         return ["elastic_modulus", "yield_strength", "k", "n"]
@@ -287,6 +270,11 @@ class BilinearModel(StressStrainModel):
         if any(param is None for param in required_params):
             raise ValueError("Elastic modulus and yield strength required")
 
+        strain = finite("strain", strain)
+        elastic_modulus = positive("elastic_modulus", elastic_modulus)
+        yield_strength = positive("yield_strength", yield_strength)
+        if hardening_modulus is not None:
+            hardening_modulus = finite("hardening_modulus", hardening_modulus)
         yield_strain = yield_strength / elastic_modulus
 
         if strain <= yield_strain:
@@ -347,6 +335,30 @@ def _offset_yield_stress(strains, stresses, elastic_modulus: float,
     return None
 
 
+# Provenance strings that fit_ramberg_osgood() returns with its parameters.
+YIELD_STRENGTH_SOURCES = ("offset_0.2pct", "max_sampled_stress")
+
+
+def _model_parameter(key: str, value: object) -> object:
+    """Check one keyword of generate_curve().
+
+    ``yield_strength_source`` is fit metadata: it must be one of
+    ``YIELD_STRENGTH_SOURCES`` (or None) and is passed on unchanged.  Every
+    other keyword is a numeric model parameter: None (not supplied) or a real,
+    finite scalar, checked with ``digitalmodel.common.validate.finite``.
+    """
+    if value is None:
+        return None
+    if key == "yield_strength_source":
+        if not isinstance(value, str) or value not in YIELD_STRENGTH_SOURCES:
+            raise ValueError(
+                f"yield_strength_source must be one of {YIELD_STRENGTH_SOURCES}, "
+                f"got {value!r}"
+            )
+        return value
+    return finite(key, value)
+
+
 class StressStrainAnalyzer:
     """
     Comprehensive stress-strain analyzer
@@ -381,24 +393,17 @@ class StressStrainAnalyzer:
             raise ValueError(f"Unsupported model: {model}")
 
         stress_model = self.models[model]
-        stresses = []
-
-        for strain in strain_range:
-            try:
-                stress = stress_model.calculate_stress(strain, **parameters)
-                stresses.append(stress)
-            except Exception as e:
-                logger.warning(f"Error calculating stress at strain {strain}: {e}")
-                stresses.append(np.nan)
-
-        # Filter out NaN values
-        valid_indices = ~np.isnan(stresses)
-        valid_strains = strain_range[valid_indices].tolist()
-        valid_stresses = np.array(stresses)[valid_indices].tolist()
+        parameters = {key: _model_parameter(key, value)
+                      for key, value in parameters.items()}
+        strains = [finite("strain", x) for x in strain_range]
+        stresses = [
+            finite("stress", stress_model.calculate_stress(strain, **parameters))
+            for strain in strains
+        ]
 
         curve = StressStrainCurve(
-            strains=valid_strains,
-            stresses=valid_stresses,
+            strains=strains,
+            stresses=stresses,
             material_model=model,
             fitted_parameters=parameters
         )
@@ -436,46 +441,18 @@ class StressStrainAnalyzer:
                 "reference stress set to the largest sampled stress"
             )
 
-        def ramberg_osgood_residual(params):
-            """Residual function for curve fitting"""
+        if not HAS_SCIPY:
+            raise RuntimeError("Ramberg-Osgood fitting requires SciPy")
+
+        def residual(params):
             k, n = params
+            return stresses / elastic_modulus + k * (stresses / yield_strength) ** n - strains
 
-            predicted_strains = []
-            ro_model = RambergOsgoodModel()
-
-            for stress in stresses:
-                try:
-                    predicted_strain = ro_model.calculate_strain(
-                        stress, elastic_modulus, yield_strength, k, n
-                    )
-                    predicted_strains.append(predicted_strain)
-                except:
-                    predicted_strains.append(np.inf)
-
-            predicted_strains = np.array(predicted_strains)
-            residual = np.sum((strains - predicted_strains) ** 2)
-
-            return residual
-
-        # Initial guess for k and n
-        initial_guess = [0.002, 18.85]  # From legacy code
-
-        if HAS_SCIPY:
-            try:
-                result = minimize(ramberg_osgood_residual, initial_guess,
-                                bounds=[(1e-6, 1), (1, 50)], method='L-BFGS-B')
-
-                if result.success:
-                    k_fitted, n_fitted = result.x
-                else:
-                    logger.warning("Ramberg-Osgood fitting did not converge, using defaults")
-                    k_fitted, n_fitted = initial_guess
-            except Exception as e:
-                logger.warning(f"Fitting failed: {e}, using default parameters")
-                k_fitted, n_fitted = initial_guess
-        else:
-            logger.warning("SciPy not available, using default parameters")
-            k_fitted, n_fitted = initial_guess
+        result = least_squares(residual, [0.002, 18.85], bounds=([1e-6, 1], [1, 50]),
+                               x_scale="jac", gtol=1e-13)
+        if not result.success or not np.isfinite(result.fun).all():
+            raise RuntimeError("Ramberg-Osgood fitting did not converge")
+        k_fitted, n_fitted = result.x
 
         return {
             'elastic_modulus': elastic_modulus,
@@ -490,27 +467,24 @@ class StressStrainAnalyzer:
         Calculate engineering properties from stress-strain curve
 
         Args:
-            curve: Stress-strain curve data
+            curve: At least two finite real stress-strain pairs with strictly
+                increasing strain and a finite positive first slope. Stress
+                may fall after the first segment.
 
         Returns:
-            Dictionary of engineering properties
+            Dictionary of engineering properties.  ``proportional_limit`` is
+            the stress where the sampled curve crosses the line 1 % off the
+            initial-slope line ``E * strain``; it is None when no crossing is
+            bracketed by two samples (no sample deviates, or the first sample
+            that deviates follows one that already deviates).
         """
-        strains = np.array(curve.strains)
-        stresses = np.array(curve.stresses)
-
-        properties = {}
-
-        # Elastic modulus (initial engineering slope).  The curve-level helper
-        # intentionally fits several initial points for noisy experimental
-        # data, but engineering property extraction should preserve the first
-        # elastic segment before yielding/nonlinearity enters the fit.
-        initial_slope = None
-        for i in range(1, len(strains)):
-            delta_strain = strains[i] - strains[i - 1]
-            if abs(delta_strain) > 1e-15:
-                initial_slope = (stresses[i] - stresses[i - 1]) / delta_strain
-                break
-        properties['elastic_modulus'] = float(initial_slope if initial_slope is not None else curve.get_elastic_modulus())
+        if not isinstance(curve, StressStrainCurve):
+            raise ValueError("curve must be a StressStrainCurve")
+        # The modulus check validates both original columns before conversion.
+        # Interpolate in float so a stress drop cannot wrap in unsigned data.
+        properties = {"elastic_modulus": curve.get_elastic_modulus()}
+        strains = np.asarray(curve.strains, dtype=float)
+        stresses = np.asarray(curve.stresses, dtype=float)
 
         # Yield strength (0.2% offset method)
         if max(strains) >= 0.002:
@@ -525,18 +499,21 @@ class StressStrainAnalyzer:
         properties['ultimate_strength'] = max(stresses)
         properties['fracture_strain'] = strains[-1]
 
-        # Proportional limit (deviation from linearity)
-        try:
-            linear_stresses = properties['elastic_modulus'] * strains
-            deviations = np.abs(stresses - linear_stresses) / stresses
-            prop_limit_idx = np.where(deviations > 0.01)[0]  # 1% deviation
-
-            if len(prop_limit_idx) > 0:
-                properties['proportional_limit'] = stresses[prop_limit_idx[0]]
-            else:
-                properties['proportional_limit'] = None
-        except:
-            properties['proportional_limit'] = None
+        # Intersect the piecewise linear curve with the 1% deviation lines.
+        properties["proportional_limit"] = None
+        error = properties["elastic_modulus"] * strains - stresses
+        for i in range(1, len(strains)):
+            if abs(error[i]) > 0.01 * abs(stresses[i]):
+                sign = math.copysign(1.0, error[i])
+                before = sign * error[i - 1] - 0.01 * abs(stresses[i - 1])
+                after = abs(error[i]) - 0.01 * abs(stresses[i])
+                if before > 0:
+                    # Both samples already lie beyond the 1 % line: no
+                    # bracketed crossing, so the limit is not established.
+                    break
+                fraction = -before / (after - before)
+                properties["proportional_limit"] = stresses[i - 1] + fraction * (stresses[i] - stresses[i - 1])
+                break
 
         return properties
 
@@ -617,7 +594,7 @@ def calculate_stress_strain_curve(model: MaterialModel, strain_range: Union[List
         StressStrainCurve object
     """
     analyzer = StressStrainAnalyzer()
-    return analyzer.generate_curve(model, np.array(strain_range), **parameters)
+    return analyzer.generate_curve(model, strain_range, **parameters)
 
 
 def fit_stress_strain_data(strains: List[float], stresses: List[float],

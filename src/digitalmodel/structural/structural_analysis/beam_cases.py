@@ -23,6 +23,8 @@ from typing import Literal, Sequence
 import numpy as np
 from scipy.linalg import solve_banded
 
+from digitalmodel.common.validate import finite, positive
+
 
 @dataclass(frozen=True)
 class PointLoad:
@@ -63,27 +65,24 @@ def _positive(*values: float) -> None:
 
 @dataclass(frozen=True)
 class Span:
-    """One prismatic span. Load positions are local to this span."""
+    """Positive finite length and EI, with finite loads local to this span.
+
+    Positions include both endpoints. Line loads require start < end.
+    """
 
     length: float
     ei: float
     loads: tuple[Load, ...] = ()
 
     def __post_init__(self):
-        _positive(self.length, self.ei)
-        # Materialize once: a generator would be exhausted by the checks below.
-        object.__setattr__(self, "loads", tuple(self.loads))
-        for load in self.loads:
-            if isinstance(load, (PointLoad, Couple, LineLoad)):
-                _refuse_bool(*astuple(load))
-        # Powers of NumPy integers overflow silently, so work in floats.
-        object.__setattr__(self, "length", float(self.length))
-        object.__setattr__(self, "ei", float(self.ei))
+        # Validate before conversion and consume a load generator only once.
+        object.__setattr__(self, "length", positive("length", self.length))
+        object.__setattr__(self, "ei", positive("ei", self.ei))
         object.__setattr__(
             self,
             "loads",
             tuple(
-                type(v)(*map(float, astuple(v)))
+                type(v)(*(finite("load component", x) for x in astuple(v)))
                 if isinstance(v, (PointLoad, Couple, LineLoad))
                 else v
                 for v in self.loads
@@ -93,11 +92,8 @@ class Span:
             if isinstance(load, LineLoad):
                 if not 0 <= load.start < load.end <= self.length:
                     raise ValueError("Line load requires 0 <= start < end <= length")
-                if not (isfinite(load.w_start) and isfinite(load.w_end)):
-                    raise ValueError("Non-finite line load")
             elif isinstance(load, (PointLoad, Couple)):
-                value = load.force if isinstance(load, PointLoad) else load.moment
-                if not (0 <= load.x <= self.length and isfinite(value)):
+                if not 0 <= load.x <= self.length:
                     raise ValueError("Invalid concentrated load or position")
             else:
                 raise TypeError("Expected PointLoad, Couple or LineLoad")

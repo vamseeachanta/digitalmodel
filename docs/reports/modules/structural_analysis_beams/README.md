@@ -3,7 +3,9 @@
 [index.html](index.html) inventories the elastic beam-case and section-property API of
 `src/digitalmodel/structural/structural_analysis` (`beam_cases`, `beam_sections`),
 works six synthetic beam cases and four sections against closed-form hand
-calculations, records fix F1 (booleans refused) and open finding F2.
+calculations, records F1 (booleans refused) and F2 (detached plate refused).
+The reviewed revision is the baseline for revision A. The manifest lists
+current digests under `sources` and baseline digests under `reviewed_sources`.
 Design-code checks are `NOT_EVALUATED`; the buckling report is in
 `../structural_analysis_buckling/`.
 

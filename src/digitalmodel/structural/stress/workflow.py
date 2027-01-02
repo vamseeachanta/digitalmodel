@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.validate import finite
+
 from digitalmodel.structural.stress.stress_strain import (
     MaterialModel,
     MaterialProperties,
@@ -77,15 +79,18 @@ def _material_model(model_name: str) -> MaterialModel:
 def _strain_grid(settings: dict) -> list[float]:
     grid = settings.get("strain_grid", settings.get("strains"))
     if isinstance(grid, dict):
-        start = float(grid["start"])
-        stop = float(grid["stop"])
-        num = int(grid["num"])
+        start = finite("start", grid["start"])
+        stop = finite("stop", grid["stop"])
+        count = finite("num", grid["num"])
+        if not count.is_integer():
+            raise ValueError("strain_grid.num must be an integer")
+        num = int(count)
         if num < 2:
             raise ValueError("stress_strain strain_grid.num must be at least 2")
         step = (stop - start) / (num - 1)
         strains = [start + index * step for index in range(num)]
     elif isinstance(grid, list):
-        strains = [float(value) for value in grid]
+        strains = [finite("strain", value) for value in grid]
     else:
         raise ValueError("stress_strain requires strain_grid as a list or mapping")
 
@@ -196,7 +201,7 @@ def _lookup_optional_float(*sources: dict[str, Any], name: str) -> float | None:
     for source in sources:
         for alias in aliases:
             if source.get(alias) is not None:
-                return float(source[alias])
+                return finite(alias, source[alias])
     return None
 
 

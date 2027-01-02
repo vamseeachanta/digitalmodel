@@ -34,6 +34,8 @@ from decimal import (Context, Decimal, Inexact, InvalidOperation, MAX_EMAX, MIN_
                      localcontext)
 from fractions import Fraction
 
+from digitalmodel.common.validate import real
+
 # Decimal precisions tried in turn; see the module docstring.
 _PRECISIONS = (40, 80, 160, 320)
 # Error allowed on each decimal result, as a power of ten in units of its last digit.
@@ -75,8 +77,8 @@ def deterministic_power(base: float, exponent: float) -> float:
     ``inf``, underflow gives ``0.0`` or a subnormal, and zero raised to a
     negative exponent gives ``inf``.
     """
-    base = float(base)
-    exponent = float(exponent)
+    base = real("base", base)
+    exponent = real("exponent", exponent)
     if not (math.isfinite(base) and math.isfinite(exponent)) or base < 0:
         raise ValueError("deterministic_power requires finite base >= 0 and finite exponent")
     if exponent.is_integer() and abs(exponent) <= _MAX_EXACT_EXPONENT:
@@ -94,7 +96,7 @@ def deterministic_power(base: float, exponent: float) -> float:
 
 def deterministic_log10(value: float) -> float:
     """Correctly rounded base-10 logarithm of a finite positive float, independent of libm."""
-    value = float(value)
+    value = real("value", value)
     if not math.isfinite(value) or value <= 0:
         raise ValueError("deterministic_log10 requires a finite positive value")
     return _rounded_once(lambda context: context.log10(Decimal.from_float(value)))

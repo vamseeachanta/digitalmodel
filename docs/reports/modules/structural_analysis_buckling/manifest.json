@@ -1,20 +1,29 @@
 {
   "artifacts": {
-    "README.md": "d57327211bd87fd0639fe0a4e920b36fb81c974fc20c0725b520a2d94548f681",
-    "changes.json": "dbf7925f7ff4a6b1b1b6b4ca59e08488b35e6f6da73004104e1f42824f8cfd60",
-    "index.html": "0eb820b24b48f16a6cf8e8710042e9651dfafe38fa064da973bd8a46bd5a8494",
+    "README.md": "a7dee76c813189c1656432450cb77207629f6187c36841ac58ffdf82ece9bdc0",
+    "changes.json": "4b9b6105a808a4f90f961a261e8732608b0f2ddcd0303d5fcbab2674555cf5c4",
+    "index.html": "49fafeef27a5401c8412f10b1f778be70efce8a25e4237a6a317975132ab1c28",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
+  "changed_since_review": [
+    "src/digitalmodel/structural/structural_analysis/README.md",
+    "src/digitalmodel/structural/structural_analysis/buckling.py",
+    "src/digitalmodel/structural/structural_analysis/capacity.py",
+    "src/digitalmodel/structural/structural_analysis/cli.py",
+    "src/digitalmodel/structural/structural_analysis/corrugated_bulkhead.py",
+    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py",
+    "src/digitalmodel/structural/structural_analysis/models.py",
+    "src/digitalmodel/structural/structural_analysis/panel_buckling.py",
+    "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py",
+    "src/digitalmodel/structural/structural_analysis/stress_calculator.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "31213232d02aef0600cf6511071e61a05c6a2fa5c525ecee6d90314ab583bf1f",
+  "generator_sha256": "b8bd9ed0709169b851e45cf5020876e206845b9847f4d07163b3ad9ee5fe2561",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "f111c88ff43854375d85d69f7d08af7db62451ee",
-  "schema_version": 1,
-  "sources": {
-    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
-    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+  "reviewed_sources": {
     "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
     "src/digitalmodel/structural/structural_analysis/README.md": "176f0c812b3dc6b2446ebfa12c4528ae421a3d371b0cf9ab00787f205c524f79",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
@@ -28,7 +37,26 @@
     "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "5d58f617c41658307fb3da50233932128bdae1f46e6826cea0e434f10514d5a2",
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "20d3286c773ed735b955359295122f2ff18dfbf5cb1a58bcdaa435c322065062",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
-    "tests/reporting/test_structural_analysis_buckling_module_report.py": "5658721b35294ab39206743d37854f2b52a9e3d5836cfc8a4af6def03e981b28",
+    "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
+  },
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
+    "src/digitalmodel/structural/structural_analysis/README.md": "5f52869722f56cfb5f5626ad82edd0d01fdfa9a90557de82ac17d9354c805c19",
+    "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
+    "src/digitalmodel/structural/structural_analysis/buckling.py": "4c7d49b22268dd7209c00f279158654f51d341565b876892c87bb8b8c6ce8d23",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "0837ae68b212dfa2b6ebb27e3fcd18c6ccd2a6d67be52833c013a9550e2ce91a",
+    "src/digitalmodel/structural/structural_analysis/cli.py": "9e63ad5b5db9d083f8e96b8954ec22b7f3a245a7fb0721b270e130b6cae5c3c1",
+    "src/digitalmodel/structural/structural_analysis/corrugated_bulkhead.py": "c68f27e9dfa78536af9c5f413411c8b17d6fb5ba2899c685c76b8fc2af09464e",
+    "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
+    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py": "9c04781a0e7e250cb1ba3dda312d2e7a38f87839d80b528c14278bbd43fb9149",
+    "src/digitalmodel/structural/structural_analysis/models.py": "f8d57c5ca5b471ab8506e22d75cd34a1f4334d578e9c61b54164ccbe67618dc0",
+    "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "362fb6eedb48f010c7570303fa166eab1498307009d84d8745c6697496d4cf69",
+    "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "e74e65880b9676ebe9ed6ba4145d6e0846c2888d5c72ca120a99175cf1815d0a",
+    "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "c389b0e75b0e4eec50239021aa441936a1c3a74af73747c86acc80e839bf04a3",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "b4a61bbff2657783b2c5239de59d5aa7754bcbd5f3847f7198e13ed669d56eca",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
   }
 }

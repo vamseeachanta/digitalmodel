@@ -111,15 +111,11 @@ class StiffenerGeometry:
                 f"section_type must be 'tee', 'flatbar' or 'angle', got {self.section_type!r}"
             )
         self.section_type = st
-        # #5364: NaN or negative dimensions gave a tripping capacity.
+        # Use Python floats before taking powers of section dimensions.
         for name in ("web_height", "web_thickness", "spacing"):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value <= 0:
-                raise ValueError(f"stiffener {name} must be finite and > 0 mm, got {value}")
+            setattr(self, name, _v.positive(name, getattr(self, name)))
         for name in ("flange_width", "flange_thickness"):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value < 0:
-                raise ValueError(f"stiffener {name} must be finite and >= 0 mm, got {value}")
+            setattr(self, name, _v.non_negative(name, getattr(self, name)))
         if st == "flatbar":
             # A flat-bar has no flange.
             self.flange_width = 0.0
@@ -143,16 +139,10 @@ class StiffenedPanelGeometry:
     torsional_restraint_spacing: Optional[float] = None  # L_T (mm)
 
     def __post_init__(self):
-        for name in ("plate_length", "plate_thickness"):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value <= 0:
-                raise ValueError(f"{name} must be finite and > 0 mm, got {value}")
         if self.torsional_restraint_spacing is None:
             self.torsional_restraint_spacing = self.plate_length
-        elif (not math.isfinite(self.torsional_restraint_spacing)
-              or self.torsional_restraint_spacing <= 0):
-            raise ValueError("torsional_restraint_spacing must be finite and > 0 mm, "
-                             f"got {self.torsional_restraint_spacing}")
+        for name in ("plate_length", "plate_thickness", "torsional_restraint_spacing"):
+            setattr(self, name, _v.positive(name, getattr(self, name)))
 
 
 @dataclass
@@ -375,7 +365,11 @@ class StiffenedPanelBucklingAnalyzer:
         |tau| (the shear sign does not change buckling), and when sigma_x or
         sigma_y is tensile beta = 1.0, the Sec. 7.5.2 value and the minimum
         of (3C + 0.2) / (C + 0.2) over C >= 0, so fET is not raised above the
-        Eq. 7.35 value. ``beta_basis`` records which rule set beta.
+        Eq. 7.35 value. When the stiffener spacing exceeds the plate span
+        (s > l, outside the Eq. 7.35 restraint model, c <= 1) beta = 1.0 is
+        also used; that application is **assumed**, because the clause that
+        would establish it is not held. ``beta_basis`` records which rule set
+        beta.
 
         Accepted inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and
         finite; ``gamma_m``, and ``torsional_length`` and ``beta`` when
@@ -421,6 +415,16 @@ class StiffenedPanelBucklingAnalyzer:
         sigma_j = self._von_mises(sigma_x, sigma_y, tau)
         if beta is not None:
             beta_basis = "caller"
+        elif s > panel.plate_length:
+            # Outside the plate restraint model (c can be zero or negative).
+            beta = 1.0
+            # beta = 1.0 is the lowest value of (3C + 0.2)/(C + 0.2) over
+            # C >= 0, so fET is not raised. Applying it to s > l is assumed:
+            # the DNV-RP-C201 clause that covers this case is not held.
+            beta_basis = (
+                "spacing exceeds span: beta = 1.0 assumed (lower bound of Eq. 7.35; "
+                "DNV-RP-C201 clause for s > l not established)"
+            )
         elif sigma_j <= 0:
             beta = 1.0  # no in-plane stress -> no plate restraint reduction
             beta_basis = "no stress: beta = 1.0"
@@ -522,6 +526,8 @@ class StiffenedPanelBucklingAnalyzer:
         from the neutral axis to the plate mid-thickness and zt to the
         stiffener outer fibre; Fig. 7-3 is not legible in the held text.
         """
+        tau = _v.finite("tau", tau)
+        z_star = _v.finite("z_star", z_star)
         if pressure_side not in ("plate", "stiffener"):
             raise ValueError("pressure_side must be 'plate' or 'stiffener'")
         for name, value in (("sigma_x", sigma_x), ("lateral_pressure", lateral_pressure)):

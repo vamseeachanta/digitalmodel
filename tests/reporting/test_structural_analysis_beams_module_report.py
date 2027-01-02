@@ -7,6 +7,7 @@ Expected values are the closed-form hand calculations H1 to H10 of the report,
 section 5, never builder output.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -97,8 +98,8 @@ def assert_hand_values(data):
     assert sum(data["propped_reactions_kN"]) == pytest.approx(W * L, **EXACT)
     assert sum(data["continuous_reactions_kN"]) == pytest.approx(2 * W * L, **EXACT)
     assert data["f1_refused"] == ["Span length True", "beam_case magnitude True", "tee width True"]
-    # F2: the detached plate is still combined, so I_x exceeds the bare tee.
-    assert data["f2_detached_plate_ix_mm4"] > data["tee_ix_mm4"]
+    assert data["f2_detached_plate_refused"] is True
+    assert "f2_detached_plate_ix_mm4" not in data
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -178,22 +179,29 @@ def test_misrounded_hand_step_fails_the_step_check():
 
 
 def test_f2_plate_is_clear_of_the_web():
-    """F2: the plate span 145-195 mm misses the web at 95-105 mm and is still combined."""
+    """F2: the plate span 145-195 mm misses the web at 95-105 mm and must be refused."""
     from digitalmodel.structural.structural_analysis.beam_sections import tee
 
     section = tee(200.0, 300.0, 10.0, 20.0)
     left = (section.width - 50.0) / 2 + 70.0
     assert (left, left + 50.0) == (145.0, 195.0)
     assert left > (200.0 + 10.0) / 2
-    detached = section.with_plate(50.0, 12.0, offset=70.0)
-    assert detached.area == pytest.approx(6800.0 + 600.0, **EXACT)
+    with pytest.raises(ValueError, match="overlap"):
+        section.with_plate(50.0, 12.0, offset=70.0)
 
 
 def test_report_revision_matches_reviewed_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    # Check the build bytes and the reviewed baseline independently (#8730).
+    current = manifest["sources"]
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    assert sorted(p for p in reviewed if current[p] != reviewed[p]) == manifest["changed_since_review"]
+    for path in reviewed:
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == current[path]
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
 
@@ -223,3 +231,16 @@ def test_sections_refuse_missing_f1_probes():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="f1_refused"):
         builder().sections(dict(data, f1_refused=[]))
+
+
+def test_sections_require_detached_plate_refusal():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="detached"):
+        builder().sections(dict(data, f2_detached_plate_refused=False))
+
+
+@pytest.mark.parametrize("bad", [None, [1, True], [1, math.nan]])
+def test_sections_refuse_invalid_end_moments(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="fixed_end_moments_kNm"):
+        builder().sections(dict(data, fixed_end_moments_kNm=bad))

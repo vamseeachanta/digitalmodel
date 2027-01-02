@@ -7,6 +7,7 @@ Expected values are the hand calculations H1 to H5 of the report, section 5,
 never builder output.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import math
@@ -282,8 +283,13 @@ def test_combined_inventory_and_axial_limit():
 def test_report_revision_matches_reviewed_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    reviewed = manifest["reviewed_sources"]
+    assert set(reviewed) == set(module.SPEC.sources)
+    current = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in reviewed}
+    assert all(manifest["sources"][p] == digest for p, digest in current.items())
+    assert manifest["changed_since_review"] == sorted(p for p in reviewed if current[p] != reviewed[p])
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=reviewed))
     except LookupError as exc:
         pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
 
@@ -293,6 +299,16 @@ def test_sections_refuse_invalid_worked_results(bad):
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="plate_utilization"):
         builder().sections(dict(data, plate_utilization=bad))
+
+
+def test_sections_render_integer_capacity_and_reviewed_baseline():
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["tension_capacity_N"] = np.int32(data["tension_capacity_N"])
+    sections = module.sections(data)
+    assert "Reviewed baseline" in sections[1]
+    assert module.SPEC.reviewed_revision in sections[1]
+    assert "Revision F uses the current files recorded in the manifest" in sections[1]
 
 
 def test_sections_refuse_negative_combined_result():

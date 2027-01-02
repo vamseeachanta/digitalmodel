@@ -137,7 +137,10 @@ def test_existing_longitudinal_and_shear_interaction(material, sx, tau):
     assert result.utilization == pytest.approx(expected)
     assert result.passes == (expected <= 1)
     if expected:
-        assert result.safety_factor == pytest.approx(1 / expected)
+        scale = result.safety_factor
+        assert scale > 0
+        assert (scale * sx * factor / critical_x
+                + (scale * tau * factor / critical_tau)**2) == pytest.approx(1)
     else:
         assert result.safety_factor == float("inf")
 

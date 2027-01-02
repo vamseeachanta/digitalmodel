@@ -201,7 +201,9 @@ def test_local_patch_level2_basic_and_monotonic():
         geo, STEEL_AH36, metal_loss_mm=4.0,
         patch_length_mm=400.0, patch_width_mm=300.0, sigma_x=SIGMA_X)
     assert r1.level == 2
-    assert r2.utilization > r1.utilization
+    assert r2.details["patch_utilization"] > r1.details["patch_utilization"]
+    for r in (r1, r2):
+        assert r.utilization == max(r.details["full_plate_nominal_utilization"], r.details["patch_utilization"])
     assert r2.capacity_retained_frac < r1.capacity_retained_frac
     assert 0.0 < r1.capacity_retained_frac <= 1.0
     # patch larger than plate -> error

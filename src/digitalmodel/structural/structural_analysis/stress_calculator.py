@@ -8,6 +8,7 @@ Calculates stresses in structural members including:
 - Hoop and longitudinal stress (pressure vessels)
 """
 
+from digitalmodel.common import validate as _v
 from .models import MaterialProperties
 
 
@@ -44,6 +45,14 @@ class StressCalculator:
         Returns:
             Normal stress (MPa)
         """
+        axial_force = _v.finite("axial_force", axial_force)
+        moment_y = _v.finite("moment_y", moment_y)
+        moment_z = _v.finite("moment_z", moment_z)
+        y = _v.finite("y", y)
+        z = _v.finite("z", z)
+        area = _v.positive("area", area)
+        I_y = _v.positive("I_y", I_y)
+        I_z = _v.positive("I_z", I_z)
         sigma_axial = axial_force / area / 1e6  # Convert to MPa
         sigma_bending_y = moment_y * z / I_y / 1e6
         sigma_bending_z = moment_z * y / I_z / 1e6
@@ -69,6 +78,10 @@ class StressCalculator:
         Returns:
             Shear stress (MPa)
         """
+        shear_force = _v.finite("shear_force", shear_force)
+        Q = _v.finite("Q", Q)
+        I = _v.positive("I", I)
+        t = _v.positive("t", t)
         return shear_force * Q / (I * t) / 1e6
 
     def torsional_stress(
@@ -88,6 +101,9 @@ class StressCalculator:
         Returns:
             Shear stress (MPa)
         """
+        torque = _v.finite("torque", torque)
+        r = _v.non_negative("r", r)
+        J = _v.positive("J", J)
         return torque * r / J / 1e6
 
     def hoop_stress(
@@ -110,6 +126,9 @@ class StressCalculator:
         Returns:
             Hoop stress (MPa)
         """
+        pressure = _v.finite("pressure", pressure)
+        radius = _v.positive("radius", radius)
+        thickness = _v.positive("thickness", thickness)
         return pressure * radius / thickness
 
     def longitudinal_stress(
@@ -129,4 +148,7 @@ class StressCalculator:
         Returns:
             Longitudinal stress (MPa)
         """
+        pressure = _v.finite("pressure", pressure)
+        radius = _v.positive("radius", radius)
+        thickness = _v.positive("thickness", thickness)
         return pressure * radius / (2 * thickness)

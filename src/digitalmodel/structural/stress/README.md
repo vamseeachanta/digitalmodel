@@ -13,7 +13,7 @@ The stress analysis module consists of three main components:
 ## Features
 
 ### Von Mises Stress Analysis
-- Pipe stress calculations under pressure, tension, and bending
+- Pipe stress calculations under pressure, tension, bending and torque
 - Combined loading analysis
 - Tension-moment interaction envelopes
 - Safety factor calculations
@@ -156,12 +156,29 @@ Main class for pipe stress analysis under combined loading.
 
 **Methods:**
 - `calculate_pressure_stresses(internal_pressure, external_pressure=0)` - Pressure-induced stresses
-- `calculate_combined_stress(loading, fibre=None)` - Combined loading analysis; checks both outer fibres and reports the governing one (`fibre=1` or `fibre=-1` gives a single fibre)
+- `calculate_combined_stress(loading, fibre=None)` - Combined loading analysis; checks the bore and outside surface on both bending sides (`fibre=1` or `fibre=-1` selects one outer fibre)
 - `calculate_maximum_tension(bending_moment)` - Maximum allowable tension
 - `generate_interaction_envelope(moment_range)` - Tension-moment envelope
 
 #### StressStrainAnalyzer
 Main class for stress-strain curve analysis and material modeling.
+
+`StressStrainCurve` requires two equal-length, one-dimensional arrays of finite
+real numbers with at least two paired readings. Strain must increase strictly.
+Stress can level off or fall after the elastic segment.
+
+`calculate_engineering_properties()` validates both columns before converting
+them to floating point. A drop in unsigned stress readings therefore counts
+as a decrease. The proportional limit is interpolated only when two samples
+bracket the 1% deviation threshold. Otherwise the result is `None`.
+
+`get_elastic_modulus()` assumes the first two readings are elastic. It uses
+their stress difference divided by their strain difference. A zero, negative
+or nonfinite slope raises `ValueError`. In that case `compare_models()` returns
+an `error` for each fit and omits the predicted curves. It never skips ahead
+to a later segment. Review the initial readings for seating effects before
+using the estimate. [ASTM E111-17(2025)e1 §1.2](https://store.astm.org/e0111-17r25e01.html)
+excludes initial tangent and secant modulus determinations from its scope.
 
 **Methods:**
 - `generate_curve(model, strain_range, **parameters)` - Generate stress-strain curve
@@ -275,3 +292,8 @@ When contributing to this module:
 2. Timoshenko, S.P. and Goodier, J.N., "Theory of Elasticity"
 3. Hill, R., "The Mathematical Theory of Plasticity"
 4. Ramberg, W. and Osgood, W.R., "Description of Stress-Strain Curves by Three Parameters"
+
+## Continual improvement
+
+Compare first-segment estimates with independently measured elastic moduli on
+reference coupons with documented seating and measurement uncertainty.

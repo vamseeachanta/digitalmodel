@@ -10,7 +10,7 @@ Local fatigue-detail checks at the loaded connections of a ship/offshore hull:
 * **Soft-toe brackets** — bracket toes welded to plating; the ground/tapered
   ("soft") toe lowers the weld-toe SCF relative to a square ("hard") toe.
 * **Attachment lugs / tubular brace stubs** — a loaded tubular attachment on a
-  chord, governed by the Efthymiou parametric SCF (chord-saddle hot spot).
+  chord. The saddle helper checks one hot spot. The crown can govern.
 
 Design philosophy — this module is a thin *ship-detail orchestration* layer; it
 reimplements **no** SCF physics. It reuses the validated fatigue library:
@@ -48,6 +48,7 @@ from digitalmodel.fatigue.scf_library import (
     scf_cruciform_joint,
     scf_fillet_weld_toe,
     short_chord_factor_f1,
+    _check_ty_ratios,
 )
 from digitalmodel.fatigue.weld_classification import (
     WeldDetail,
@@ -188,9 +189,9 @@ def efthymiou_chord_saddle_axial_scf(
     with non-dimensional geometry ``beta = d/D``, ``gamma = D/(2T)``,
     ``tau = t/T``, ``alpha = 2L/D``. ``F1`` is the short-chord correction
     factor (fixed chord ends) applied to the saddle term for ``alpha < 12`` —
-    see :func:`...scf_library.short_chord_factor_f1`. This matches the value
-    returned by :func:`...scf_library.efthymiou_ty_axial` for the same
-    geometry. The default ``alpha = 5`` corresponds to the ``L = 2.5*D`` short
+    see :func:`...scf_library.short_chord_factor_f1`. The crown can govern.
+    Use :func:`...scf_library.efthymiou_ty_axial` for the governing chord SCF.
+    The default ``alpha = 5`` corresponds to the ``L = 2.5*D`` short
     chord used elsewhere in the library, so F1 is applied by default; pass
     ``alpha >= 12`` for a long chord (no reduction).
 
@@ -207,8 +208,7 @@ def efthymiou_chord_saddle_axial_scf(
     alpha : float
         Chord length parameter ``2L/D``. Default 5 (short chord, F1 applied).
     """
-    if beta <= 0 or gamma <= 0 or tau <= 0:
-        raise ValueError("beta, gamma, tau must be > 0")
+    beta, gamma, tau, alpha, theta_deg = _check_ty_ratios(beta, gamma, tau, alpha, theta_deg)
     sin_th = math.sin(math.radians(theta_deg))
     scf = gamma * tau**1.1 * (1.11 - 3.0 * (beta - 0.52) ** 2) * sin_th**1.6
     scf *= short_chord_factor_f1(beta, gamma, alpha)

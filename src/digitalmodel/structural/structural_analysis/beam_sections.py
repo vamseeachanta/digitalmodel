@@ -5,26 +5,16 @@ sections. Combine non-overlapping elements by the parallel-axis theorem.
 Use consistent lengths. The bounding box starts at the lower left, x runs
 right and y up. All inertias are centroidal, excluding fillets and welds.
 The tee and angle have their flange at the bottom for plating above.
+All dimensions and clearances must be finite positive real scalars.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite, sqrt
+from math import sqrt
 
-import numpy as np
-
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.structural.parachute.frame_model import tube_section_properties
-
-
-def _check(*dimensions: float) -> None:
-    # A boolean would pass as 1 or 0; refuse it before the arithmetic.
-    if any(isinstance(d, (bool, np.bool_)) for d in dimensions):
-        raise TypeError("Booleans are not accepted as section dimensions")
-    if not all(isfinite(d) and d > 0 for d in dimensions):
-        raise ValueError(
-            "Section dimensions and clearances must be positive and finite"
-        )
 
 
 @dataclass(frozen=True)
@@ -43,6 +33,7 @@ class Section:
     ix: float
     iy: float
     ixy: float = 0.0
+    top_contact: tuple[float, float] | None = None
 
     @property
     def s_top(self) -> float:
@@ -80,25 +71,25 @@ class Section:
 
         Use the tributary spacing, capped at width_ratio times thickness
         when supplied. Choose this limit from the applicable design rules.
-        The plate center is offset to the right of the bounding box center.
+        The optional ratio must be positive and finite. The finite signed
+        offset moves the plate center right for positive values. The plate
+        must overlap the top element by a positive width.
         """
-        _check(spacing, thickness)
-        if isinstance(offset, (bool, np.bool_)):
-            raise TypeError("Booleans are not accepted as a plate offset")
-        if not isfinite(offset):
-            raise ValueError("Plate offset must be finite")
-        width = spacing
+        width = positive("spacing", spacing)
+        thickness = positive("thickness", thickness)
+        offset = finite("offset", offset)
         if width_ratio is not None:
-            _check(width_ratio)
-            width = min(width, width_ratio * thickness)
+            width = min(width, positive("width_ratio", width_ratio) * thickness)
         left = (self.width - width) / 2 + offset
-        if left >= self.width or left + width <= 0:
+        start, end = self.top_contact or (0, self.width)
+        if left >= end or left + width <= start:
             raise ValueError("Plate must overlap the section")
         return _combine((self, 0, 0), (_rectangle(width, thickness), left, self.depth))
 
 
 def _rectangle(width: float, depth: float) -> Section:
-    _check(width, depth)
+    width = positive("width", width)
+    depth = positive("depth", depth)
     area = width * depth
     return Section(
         width,
@@ -125,13 +116,19 @@ def _combine(*parts: tuple[Section, float, float]) -> Section:
         ix += s.ix + s.area * dy**2
         iy += s.iy + s.area * dx**2
         ixy += s.ixy + s.area * dx * dy
-    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy)
+    # Each built-up profile has one uppermost rectangle.
+    top, x, _ = max(parts, key=lambda p: p[2] + p[0].depth)
+    contact = (x - left, x - left + top.width)
+    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy, contact)
 
 
 def tee(width: float, depth: float, web: float, flange: float) -> Section:
     """Inverted T with overall width and depth, web and flange thicknesses."""
-    _check(width, depth, web, flange)
-    _check(width - web)
+    width = positive("width", width)
+    depth = positive("depth", depth)
+    web = positive("web", web)
+    flange = positive("flange", flange)
+    positive("clear width", width - web)
     return _combine(
         (_rectangle(width, flange), 0, 0),
         (_rectangle(web, depth - flange), (width - web) / 2, flange),
@@ -147,8 +144,14 @@ def plate_girder(
     top_thickness: float,
 ) -> Section:
     """Centered built-up girder. Measure clear web height between flanges."""
-    _check(web_height, web, bottom_width, bottom_thickness, top_width, top_thickness)
-    _check(bottom_width - web, top_width - web)
+    web_height = positive("web_height", web_height)
+    web = positive("web", web)
+    bottom_width = positive("bottom_width", bottom_width)
+    bottom_thickness = positive("bottom_thickness", bottom_thickness)
+    top_width = positive("top_width", top_width)
+    top_thickness = positive("top_thickness", top_thickness)
+    positive("bottom flange clearance", bottom_width - web)
+    positive("top flange clearance", top_width - web)
     return _combine(
         (_rectangle(bottom_width, bottom_thickness), -bottom_width / 2, 0),
         (_rectangle(web, web_height), -web / 2, bottom_thickness),
@@ -162,14 +165,19 @@ def plate_girder(
 
 def wide_flange(width: float, depth: float, web: float, flange: float) -> Section:
     """W shape of overall width and depth with equal flanges."""
-    _check(width, depth, web, flange)
+    width = positive("width", width)
+    depth = positive("depth", depth)
+    web = positive("web", web)
+    flange = positive("flange", flange)
     return plate_girder(depth - 2 * flange, web, width, flange, width, flange)
 
 
 def angle(width: float, depth: float, thickness: float) -> Section:
     """L with outside leg dimensions and equal thickness."""
-    _check(width, depth, thickness)
-    _check(width - thickness)
+    width = positive("width", width)
+    depth = positive("depth", depth)
+    thickness = positive("thickness", thickness)
+    positive("clear width", width - thickness)
     return _combine(
         (_rectangle(width, thickness), 0, 0),
         (_rectangle(thickness, depth - thickness), 0, thickness),
@@ -178,8 +186,11 @@ def angle(width: float, depth: float, thickness: float) -> Section:
 
 def channel(width: float, depth: float, web: float, flange: float) -> Section:
     """C open to the right. Width includes the web."""
-    _check(width, depth, web, flange)
-    _check(width - web)
+    width = positive("width", width)
+    depth = positive("depth", depth)
+    web = positive("web", web)
+    flange = positive("flange", flange)
+    positive("clear width", width - web)
     face = _rectangle(width, flange)
     return _combine(
         (face, 0, 0),
@@ -190,8 +201,11 @@ def channel(width: float, depth: float, web: float, flange: float) -> Section:
 
 def box(width: float, depth: float, web: float, flange: float) -> Section:
     """Rectangular hollow section with side wall and face thicknesses."""
-    _check(width, depth, web, flange)
-    _check(width - 2 * web)
+    width = positive("width", width)
+    depth = positive("depth", depth)
+    web = positive("web", web)
+    flange = positive("flange", flange)
+    positive("clear width", width - 2 * web)
     face = _rectangle(width, flange)
     wall = _rectangle(web, depth - 2 * flange)
     return _combine(
@@ -204,7 +218,8 @@ def box(width: float, depth: float, web: float, flange: float) -> Section:
 
 def tube(diameter: float, wall: float) -> Section:
     """Circular hollow tube with outside diameter and radial wall thickness."""
-    _check(diameter, wall)
+    diameter = positive("diameter", diameter)
+    wall = positive("wall", wall)
     props = tube_section_properties(diameter, wall)
     radius = diameter / 2
     return Section(

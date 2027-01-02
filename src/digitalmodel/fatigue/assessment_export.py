@@ -101,7 +101,18 @@ def _write_excel(path: Path, result: AssessmentResult, inp: AssessmentInput) -> 
     echo = book.create_sheet("Input")
     echo.append(["Quantity", "Value"])
     for key, value in inp.model_dump().items():
-        echo.append([key, json.dumps(_display_values(value), allow_nan=False)])
+        # Keep native history samples recoverable, including their precision.
+        display = _display_values(value)
+        if key == "load_cases":
+            for case, shown in zip(value, display):
+                if case["kind"] == "history":
+                    shown["stress_history_mpa"] = case["stress_history_mpa"]
+        encoded = json.dumps(display, allow_nan=False)
+        # openpyxl silently truncates cells after 32,767 characters.
+        limit = 32767
+        for offset in range(0, len(encoded), limit):
+            label = key if len(encoded) <= limit else f"{key} [{offset // limit + 1}]"
+            echo.append([label, encoded[offset:offset + limit]])
     _format_cells(book)
     # The utilisation is shown in fixed point with the digits that keep a fail
     # from reading 1.0E+00 beside its FAIL (#5438); the stored value is native.

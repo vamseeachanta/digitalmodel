@@ -139,6 +139,10 @@ class GrillageGeometry:
     longitudinal: StiffenerGeometry  # spacing = s_L
     transverse: StiffenerGeometry  # spacing = s_T
 
+    def __post_init__(self):
+        for name in ("length_x", "width_y", "plate_thickness"):
+            setattr(self, name, _v.positive(name, getattr(self, name)))
+
     def num_frame_bays(self) -> int:
         """Number of plate bays along ``x`` (= number of transverse-frame
         spaces in the gross length). 1 means a single bay (frames only at the
@@ -319,6 +323,8 @@ class GrillageBucklingAnalyzer:
         smeared idealisation is not meaningful and the longitudinal-stiffener
         column mode governs instead.
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        gamma_m = _require_gamma_m(gamma_m)
         rig = self.flexural_rigidities(g)
         applicable = g.num_frame_bays() >= 2
 
@@ -421,25 +427,22 @@ class GrillageBucklingAnalyzer:
 
         # Mode 3: transverse frame -- carries the transverse stress sigma_y as
         # its axial load. Built from the same validated panel methods (column +
-        # tripping). The tripping (torsional) check is only evaluated inside the
-        # panel solver's validated domain (stiffener spacing <= span and a
-        # non-zero axial stress); a widely spaced transverse frame
-        # (s_T > 2*width_y) falls outside it, so only column buckling is used
-        # there (documented simplification).
+        # tripping). Wide frames use the unrestrained beta = 1 alternative.
         trans_panel = self.transverse_panel(g)
         trans_col_res = self.panel_analyzer.column_buckling(
             trans_panel, sigma_y, gamma_m=gamma_m
         )
         trans_col = trans_col_res.utilization
-        trans_tors = 0.0
-        tors_in_domain = (
-            sigma_y > 0.0 and trans_panel.stiffener.spacing <= trans_panel.plate_length
+        tripping = self.panel_analyzer.torsional_buckling(
+            trans_panel, sigma_y, tau=tau, gamma_m=gamma_m
         )
-        if tors_in_domain:
-            trans_tors = self.panel_analyzer.torsional_buckling(
-                trans_panel, sigma_y, tau=tau, gamma_m=gamma_m
-            )["utilization"]
-        trans_util = max(trans_col, trans_tors)
+        trans_util = trans_col
+        trans_stress = trans_col_res.critical_stress
+        trans_mode = "column"
+        if tripping["utilization"] > trans_col:
+            trans_mode = "tripping"
+            trans_util = tripping["utilization"]
+            trans_stress = tripping["fT"] / gamma_m
 
         # Mode 4: overall orthotropic grillage (the new physics).
         overall = self.overall_buckling(g, sigma_x, gamma_m=gamma_m)
@@ -448,7 +451,7 @@ class GrillageBucklingAnalyzer:
         modes = {
             "plate_field": (plate_util, plate_res.critical_stress),
             "longitudinal_stiffener": (long_util, long_res.critical_stress),
-            "transverse_frame": (trans_util, trans_col_res.critical_stress),
+            "transverse_frame": (trans_util, trans_stress),
             "overall_grillage": (overall_util, overall["sigma_cr"]),
         }
         governing_mode = max(modes, key=lambda k: modes[k][0])
@@ -472,7 +475,9 @@ class GrillageBucklingAnalyzer:
             "plate_result": plate_res,
             "longitudinal_result": long_res,
             "transverse_column_result": trans_col_res,
-            "transverse_tripping_in_domain": bool(tors_in_domain),
+            "transverse_tripping_in_domain": True,
+            "transverse_tripping": tripping,
+            "transverse_governing_mode": trans_mode,
             "overall": overall,
             "modes_utilization": {k: v[0] for k, v in modes.items()},
             "preliminary": PRELIMINARY,

@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+import json
 from pathlib import Path
 import sys
 
@@ -29,14 +30,26 @@ SPEC = kit.ReportSpec(
               "Initial module report for #3311 scope item 3 (routes without a module-report review): "
               "API inventory of beam_cases and beam_sections, six beam cases and four sections worked "
               "by hand, fix F1 (booleans refused as lengths, rigidities, loads and dimensions), "
-              "open finding F2 (plate overlap checked against the bounding box)."}],
+              "open finding F2 (plate overlap checked against the bounding box)."},
+             {"revision": "B", "date": "2026-12-30", "change":
+              "Close F2. Require contact with the top element and validate beam and section "
+              "inputs before arithmetic. Keep the reviewed baseline and bind the current sources separately."}],
     readme_intro=("inventories the elastic beam-case and section-property API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (`beam_cases`, `beam_sections`),\n"
                   "works six synthetic beam cases and four sections against closed-form hand\n"
-                  "calculations, records fix F1 (booleans refused) and open finding F2.\n"
+                  "calculations, records F1 (booleans refused) and F2 (detached plate refused).\n"
+                  "The reviewed revision is the baseline for revision A. The manifest lists\n"
+                  "current digests under `sources` and baseline digests under `reviewed_sources`.\n"
                   "Design-code checks are `NOT_EVALUATED`; the buckling report is in\n"
                   "`../structural_analysis_buckling/`."),
 )
+
+# Revision A at SPEC.reviewed_revision, independent of the build checkout.
+REVIEWED_SOURCES = {
+    "src/digitalmodel/structural/structural_analysis/beam_cases.py": "4e4f0a6cba5568b70a49a16e1e2182b9af2dfe1871331a75bccf7ab2d4130ee6",
+    "src/digitalmodel/structural/structural_analysis/beam_sections.py": "48390d9c7e5580f80cde2d6d4b15d073648ce2a6619030cde4da3baf324adc9c",
+    "tests/structural/structural_analysis/test_beam_bool_refusal_3311.py": "33bf279f0ca9c4d55857737038194541655b3ead0b42d1dbcf53fb0605ff3489"
+}
 
 # Synthetic inputs: kN and m for beams, mm for sections.
 INPUTS = {
@@ -78,7 +91,13 @@ def calculate(scratch):
     tb = INPUTS["tube_mm"]
     pipe = tube(tb["diameter"], tb["wall"])
     f2 = INPUTS["f2_plate_mm"]
-    detached = section.with_plate(f2["spacing"], f2["thickness"], offset=f2["offset"])
+    try:
+        section.with_plate(f2["spacing"], f2["thickness"], offset=f2["offset"])
+    except ValueError as exc:
+        if "overlap" not in str(exc):
+            raise
+    else:
+        raise ValueError("F2 detached plate was accepted")
 
     refused = []
     for label, probe in (("Span length True", lambda: Span(True, 1.0)),
@@ -121,23 +140,31 @@ def calculate(scratch):
         "angle_ixy_mm4": leg.ixy,
         "tube_area_mm2": pipe.area,
         "tube_ix_mm4": pipe.ix,
-        "f2_detached_plate_ix_mm4": detached.ix,
+        "f2_detached_plate_refused": True,
         "f1_refused": refused,
     })
 
 
-def _positive(data, keys):
-    for key in keys:
-        value = data.get(key) if isinstance(data, dict) else None
-        if type(value) not in (float, int) or not 0 < value <= sys.float_info.max:
-            raise ValueError(f"{key} must be a positive finite number for this worked case")
-
-
 def sections(data):
-    """The ten section bodies."""
-    _positive(data, ("simple_mid_moment_kNm", "simple_mid_deflection_m", "fixed_mid_moment_kNm",
-                     "cantilever_tip_deflection_m", "portal_thrust_kN", "tee_area_mm2",
-                     "tee_ix_mm4", "composite_ix_mm4", "tube_ix_mm4"))
+    """Render finite worked results, complete reaction arrays and confirmed refusals."""
+    from digitalmodel.common.validate import finite, finite_values, positive
+
+    if not isinstance(data, dict) or data.get("f2_detached_plate_refused") is not True:
+        raise ValueError("F2 requires refusal of the detached plate")
+    try:
+        for key in ("simple_mid_moment_kNm", "simple_mid_deflection_m", "fixed_mid_moment_kNm",
+                    "fixed_mid_deflection_m", "cantilever_tip_deflection_m", "portal_thrust_kN",
+                    "tee_area_mm2", "tee_centroid_mm", "tee_ix_mm4", "composite_ix_mm4", "tube_ix_mm4"):
+            positive(key, data.get(key))
+        for key in ("propped_fixed_moment_kNm", "continuous_support_moment_kNm",
+                    "portal_knee_moment_kNm", "angle_ixy_mm4"):
+            finite(key, data.get(key))
+        for key, count in (("fixed_end_moments_kNm", 2), ("propped_reactions_kN", 2),
+                           ("continuous_reactions_kN", 3)):
+            if finite_values(key, data.get(key)).shape != (count,):
+                raise ValueError(f"{key} requires {count} readings")
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if data.get("f1_refused") != ["Span length True", "beam_case magnitude True", "tee width True"]:
         raise ValueError("f1_refused must list the three refused boolean probes")
     d = data
@@ -166,8 +193,8 @@ def sections(data):
     ])
     issue = f'<a href="{ISSUES}3311">#3311</a>'
     return [
-        f"<p>The beam-case and section functions of <code>structural/structural_analysis</code> reproduce closed-form hand values for six synthetic beam cases and four sections at relative tolerance 1e-12: simple-span midspan moment {d['simple_mid_moment_kNm']:.3f} kN·m [H1], fixed-end moment {d['fixed_end_moments_kNm'][0]:.3f} kN·m [H2], two-span support moment {d['continuous_support_moment_kNm']:.3f} kN·m [H5], pinned-portal knee moment {d['portal_knee_moment_kNm']:.3f} kN·m by virtual work [H6] and tee I_x {d['tee_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴ [H7]. Fix F1: a boolean passed the finite-and-positive checks as 1 or 0 and is now refused. Open finding F2: the attached-plate overlap is checked against the bounding box, not the top element. Design-code checks are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. This report covers scope item 3 of {issue} for two of the routes that had tests but no module-report review: <code>beam_cases</code> (single spans, continuous beams, portals) and <code>beam_sections</code> (rectangles combined by the parallel-axis theorem). The panel, grillage, girder, bulkhead, SCF and metal-loss routes remain without a module-report review. The base stress, buckling and capacity modules are in the <a href=\"../structural_analysis_buckling/index.html\">buckling report</a>.</p>{inventory}",
+        f"<p>The beam-case and section functions of <code>structural/structural_analysis</code> reproduce closed-form hand values for six synthetic beam cases and four sections at relative tolerance 1e-12: simple-span midspan moment {d['simple_mid_moment_kNm']:.3f} kN·m [H1], fixed-end moment {d['fixed_end_moments_kNm'][0]:.3f} kN·m [H2], two-span support moment {d['continuous_support_moment_kNm']:.3f} kN·m [H5], pinned-portal knee moment {d['portal_knee_moment_kNm']:.3f} kN·m by virtual work [H6] and tee I_x {d['tee_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴ [H7]. Fix F1: a boolean passed the finite-and-positive checks as 1 or 0 and is now refused. Fix F2 requires positive overlap with the top element. Design-code checks are NOT_EVALUATED.</p>",
+        f"<p>Reviewed baseline for revision A is <code>{SPEC.reviewed_revision}</code>. Revision B uses the current beam and section files recorded in the manifest. This report covers scope item 3 of {issue} for two of the routes that had tests but no module-report review: <code>beam_cases</code> (single spans, continuous beams, portals) and <code>beam_sections</code> (rectangles combined by the parallel-axis theorem). The panel, grillage, girder, bulkhead, SCF and metal-loss routes remain without a module-report review. The base stress, buckling and capacity modules are in the <a href=\"../structural_analysis_buckling/index.html\">buckling report</a>.</p>{inventory}",
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Beam", "L 6 m, EI 36 000 kN·m², uniform w 12 kN/m, tip load P 10 kN", "Synthetic"),
@@ -188,13 +215,13 @@ def sections(data):
         "<p>[H8] Plate width min(600, 40 × 12) = 480 mm, area 5760 mm² at y 306 mm; A = 12 560 mm², ȳ = 179.185 mm. I_x = I_tee + 6800 × 107.420² + 480 × 12³/12 + 5760 × 126.815² = 226.653 × 10⁶ mm⁴.</p>"
         "<p>[H9] Angle: horizontal leg 100 × 10 at (50, 5), vertical leg 10 × 140 at (5, 80); A = 2400 mm²; x̄ = 23.750 mm, ȳ = 48.750 mm. I_xy = 1000 × 26.250 × (−43.750) + 1400 × (−18.750) × 31.250 = −1.969 × 10⁶ mm⁴.</p>"
         "<p>[H10] Tube: d = 323.9 − 25.4 = 298.5 mm; I = π(323.9⁴ − 298.5⁴)/64 = 150.558 × 10⁶ mm⁴; A = π(323.9² − 298.5²)/4 = 12 416.3 mm².</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H10 at relative tolerance 1e-12, recomputing each value from the closed forms above, never from builder output. It also checks the beam equilibrium (reaction sum equal to the applied load, a conservation comparator) for every case. A negative control regenerates a consistent report with a wrong knee moment and requires the hand checks to fail. Two clean builds must give identical bytes and every manifest digest is read back. Fix F1 has its own test [F]; 37 of its 38 boolean cases fail on the code before the fix, and a generator of loads is kept (Codex review of #9390).</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H10 at relative tolerance 1e-12, recomputing each value from the closed forms above, never from builder output. It also checks the beam equilibrium (reaction sum equal to the applied load, a conservation comparator) for every case. A negative control regenerates a consistent report with a wrong knee moment and requires the hand checks to fail. Two clean builds must give identical bytes and every manifest digest is read back. Fix F1 has its own test [F]; 37 of its 38 boolean cases fail on the code before the fix, and a generator of loads is kept (the second reader, #9390).</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>Span</code>, its loads, <code>Beam.at</code>, <code>portal_frame</code>, <code>Portal.column</code> and every section builder accepted <code>True</code> or <code>numpy.bool_</code> as 1 and <code>False</code> as 0: <code>Span(True, 1.0)</code> built a 1 m span and <code>beam_case(\"simple.center\", 6, 36000, True)</code> solved a 1 kN load. They now raise <code>TypeError</code>. Numeric results are unchanged.</p>"
-        f"<p>F2 (open). <code>Section.with_plate</code> accepts a plate whose span overlaps the section's bounding box, not the element at its top. For the tee above, a 50 mm plate offset 70 mm sits from x 145 to 195 mm, clear of the 10 mm web at x 95 to 105 mm, yet it is combined with full composite action (I_x {d['f2_detached_plate_ix_mm4'] / 1e6:.3f} × 10⁶ mm⁴). A fix needs the top-element extent in <code>Section</code>, a behaviour change left for review.</p>"
+        "<p>F2 (corrected). A 50 mm plate offset 70 mm on this tee starts at (200 − 50)/2 + 70 = 145 mm and ends at 195 mm. The top web runs from (200 − 10)/2 = 95 mm to 105 mm. The 40 mm gap rules out composite action. <code>Section.with_plate</code> rejects this placement and any placement with zero contact width.</p>"
         "<p>NOT_EVALUATED: any design-code check (allowable stress, effective breadth rules for the plate width ratio, shear lag), shear deformation, axial shortening in the portal, lateral-torsional and local buckling of the sections, fillets and welds, and physical validation.</p>",
-        "<p>F2 should be resolved before <code>with_plate</code> is used with a nonzero offset. The remaining routes of scope item 3 (panel, grillage, girder, bulkhead, SCF and metal-loss) should each receive the same review.</p>",
+        "<p>Continual improvement</p><p>The remaining routes of scope item 3 (panel, grillage, girder, bulkhead, SCF and metal-loss) should each receive the same review.</p>",
         f"<ul><li>[BC] {kit.source_link(PACKAGE + '/beam_cases.py')}: beam cases; its docstrings cite AISC (1989) Beam Diagrams and Formulas case 1, Blodgett (1966) §§2.4-2.5, Griffel (1970) cases 1-14 and 71-73, and Clapeyron (1857). Those publications were not opened for this review; H1 to H6 are derived from beam theory and virtual work, independent of them.</li>"
         f"<li>[BS] {kit.source_link(PACKAGE + '/beam_sections.py')}: section properties; its docstring cites Blodgett (1966) §2.2 (not opened for this review); H7 to H10 use the parallel-axis theorem.</li>"
         f"<li>[F] {kit.source_link('tests/structural/structural_analysis/test_beam_bool_refusal_3311.py')}: tests of fix F1.</li>"
@@ -210,6 +237,13 @@ def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
+    path = Path(output_dir) / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["reviewed_sources"] = REVIEWED_SOURCES
+    manifest["changed_since_review"] = sorted(
+        name for name, digest in REVIEWED_SOURCES.items() if manifest["sources"][name] != digest
+    )
+    path.write_text(kit.json_text(manifest), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

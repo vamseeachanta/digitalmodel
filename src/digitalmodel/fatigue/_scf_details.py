@@ -7,9 +7,18 @@ reported as PASS (:class:`~digitalmodel.fatigue.fatigue_reporting.FatigueCheckLo
 """
 
 import math
+from numbers import Integral
 
 from pydantic import BaseModel
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common import validate as _v
+
+
+def _dimension(name, value, check=_v.finite):
+    """Reject non-real inputs before evaluating a detail formula."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 class AssumedSCF(float):
@@ -36,6 +45,10 @@ _CRUCIFORM_ASSUMPTION = (
     "DNV-RP-C203 (October 2011) Eq. (3.1.3) uses both plate thicknesses and lengths "
     "and deducts the 0.3 t misalignment in the S-N data; the 2021 Table D-3 cited "
     "is not held; scf_cruciform_joint_c203 implements Eq. (3.1.3)"
+)
+_CRUCIFORM_C203_TRANSVERSE_ASSUMPTION = (
+    "For cruciform plates 3 and 4 the local nominal stress basis is assumed. "
+    "An assumed plate 1 basis gives 1 + (SCF - 1) t_1/t_i (numerator t_1 t_i)."
 )
 _FILLET_TOE_ASSUMPTION = (
     "fillet weld toe SCF 1 + 0.27 theta^0.37 (t/r)^0.25: source not established; "
@@ -100,9 +113,9 @@ def scf_butt_weld_misalignment(
     -------
     float : SCF (≥ 1.0)
     """
-    require_inputs(t1=(t1, 'finite'), t2=(t2, 'finite'), e=(e, 'finite'))  # #5364
-    if not math.isfinite(delta_0) or delta_0 < 0:
-        raise ValueError(f"delta_0 must be finite and >= 0, got {delta_0}")
+    t1, t2 = _dimension("t1", t1), _dimension("t2", t2)
+    e = _dimension("e", e)
+    delta_0 = _dimension("delta_0", delta_0, _v.non_negative)
     t, thick = min(t1, t2), max(t1, t2)
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
@@ -129,7 +142,7 @@ def scf_cruciform_joint(
     -------
     AssumedSCF : SCF; ``assumptions`` names the formula without a source
     """
-    require_inputs(t=(t, 'finite'), a_weld=(a_weld, 'finite'), e=(e, 'finite'))  # #5364
+    t, a_weld, e = _dimension("t", t), _dimension("a_weld", a_weld), _dimension("e", e)
     if t <= 0 or a_weld <= 0:
         raise ValueError("Thickness and weld throat must be positive")
     # Km from misalignment
@@ -146,12 +159,20 @@ def scf_cruciform_joint_c203(
     delta: float,
     delta_0: float = 0.0,
 ) -> float:
-    """SCF at plate ``plate`` of a cruciform joint, DNV-RP-C203 Eq. (3.1.3).
+    """SCF on the local nominal stress basis of a cruciform joint.
 
-    Checked on the page image of DNV-RP-C203 (April 2010), Sec. 3.1.3, p. 21,
-    with the plate numbering of its Figure 3-1::
+    DNV-RP-C203 (October 2011), Sec. 3.1.3, p. 28, Eq. (3.1.3) covers
+    plates 1 and 2 only. For plates 3 and 4, :class:`AssumedSCF` flags the
+    extension of the same formula to a transverse plate.
 
-        SCF = 1 + 6 t_i (delta - delta_0) / (l_i (t1^3/l1 + t2^3/l2 + t3^3/l3 + t4^3/l4))
+    The moment share of plate i is proportional to t_i^3/l_i and the bending
+    amplification adds 6 times that share times effective eccentricity
+    divided by t_i::
+
+        SCF_i = 1 + 6 t_i^2 (delta - delta_0) / (l_i (t1^3/l1 + t2^3/l2 + t3^3/l3 + t4^3/l4))
+
+    To express the bending increment on an assumed plate 1 nominal stress
+    basis, use ``1 + (SCF_i - 1) * t_1 / t_i``.
 
     ``delta`` is the total eccentricity (maximum misalignment plus any
     eccentricity from a thickness change). ``delta_0`` is the misalignment
@@ -159,6 +180,9 @@ def scf_cruciform_joint_c203(
     not deducted (``delta_0 = 0``), which gives the higher SCF; pass
     ``delta_0 = 0.3 * t_i`` to apply the standard's deduction. The SCF is not
     taken below 1.0.
+
+    All dimensions must be finite real values. Thicknesses and lengths must
+    be positive and both eccentricities must be non-negative.
 
     Parameters
     ----------
@@ -170,18 +194,25 @@ def scf_cruciform_joint_c203(
     """
     if len(thicknesses) != 4 or len(lengths) != 4:
         raise ValueError("thicknesses and lengths need four values each (plates 1 to 4)")
-    if plate not in (1, 2, 3, 4):
-        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate}")
-    for name, value in (("delta", delta), ("delta_0", delta_0)):
-        if not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be finite and >= 0, got {value}")
-    for value in (*thicknesses, *lengths):
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError("plate thicknesses and lengths must be finite and > 0")
+    try:
+        _v.in_range("plate", plate, 1, 4)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate!r}") from exc
+    if not isinstance(plate, Integral):
+        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate!r}")
+    plate = int(plate)
+    delta = _dimension("delta", delta, _v.non_negative)
+    delta_0 = _dimension("delta_0", delta_0, _v.non_negative)
+    thicknesses = tuple(_dimension("thickness", t) for t in thicknesses)
+    lengths = tuple(_dimension("length", length) for length in lengths)
+    if min(*thicknesses, *lengths) <= 0:
+        raise ValueError("plate thicknesses and lengths must be positive")
     stiffness = sum(t ** 3 / length for t, length in zip(thicknesses, lengths))
     t_i, l_i = thicknesses[plate - 1], lengths[plate - 1]
-    scf = 1.0 + 6.0 * t_i * max(delta - delta_0, 0.0) / (l_i * stiffness)
-    return round(scf, 4)
+    scf = 1.0 + 6.0 * t_i**2 * max(delta - delta_0, 0.0) / (l_i * stiffness)
+    if plate in (1, 2):
+        return round(scf, 4)
+    return AssumedSCF(round(scf, 4), (_CRUCIFORM_C203_TRANSVERSE_ASSUMPTION,))
 
 
 def scf_fillet_weld_toe(
@@ -204,7 +235,11 @@ def scf_fillet_weld_toe(
     AssumedSCF : SCF; ``assumptions`` names the formula and, for r = 0, the
     assumed 0.5 mm radius
     """
-    require_inputs(theta=(theta, 'finite'), r=(r, 'nonnegative'))  # #5364
+    t, theta, r = _dimension("t", t), _dimension("theta", theta), _dimension("r", r)
+    if not 0 < theta < 180:
+        raise ValueError("theta must be between 0 and 180 degrees, exclusive")
+    if r < 0:
+        raise ValueError("r must be nonnegative")
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
     th_rad = math.radians(theta)
@@ -253,6 +288,7 @@ def scf_shoulder_fillet(
     ValueError
         Dimensions are not physical, or h/r is outside 0.1 to 20.
     """
+    D, d, r = _dimension("D", D), _dimension("d", d), _dimension("r", r)
     if not (0 < d < D < math.inf and 0 < r < math.inf):
         raise ValueError("Require D > d > 0 and r > 0")
     h = (D - d) / 2.0
@@ -307,6 +343,7 @@ def scf_circumferential_groove(
     -------
     AssumedSCF : SCF; ``assumptions`` names the formula without a source
     """
+    D, d, r = _dimension("D", D), _dimension("d", d), _dimension("r", r)
     if d <= 0 or D <= d or r <= 0:
         raise ValueError("Require D > d > 0 and r > 0")
     t = (D - d) / 2.0

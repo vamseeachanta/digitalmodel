@@ -14,7 +14,7 @@ stiffened panel:
   validated DNV-RP-C201 plate solver
   (:class:`...buckling.PlateBucklingAnalyzer`) — no plate physics reimplemented.
 * **Overall column buckling** of the corrugation over the bulkhead span reuses
-  the validated column solver (:class:`...buckling.ColumnBucklingAnalyzer`).
+  the Eurocode 3 curve b column solver (:class:`...buckling.ColumnBucklingAnalyzer`).
 * **Web shear buckling** uses the classical shear coefficient ``k_tau`` with the
   same Johnson-Ostenfeld inelastic knockdown as the plate solver.
 
@@ -50,7 +50,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from digitalmodel.codes import DNV_RP_C201, IACS_CSR
+from digitalmodel.codes import DNV_RP_C201, EUROCODE_3, IACS_CSR
 from digitalmodel.common.limits import within_limit
 
 from .buckling import ColumnBucklingAnalyzer, PlateBucklingAnalyzer
@@ -58,11 +58,11 @@ from .models import MaterialProperties, PlateGeometry
 
 # The module does not state which CSR edition its forms were checked against, so
 # only the CSR designation is carried.
-CODE_REFERENCE = f"{DNV_RP_C201.label} / {IACS_CSR.standard}"
+CODE_REFERENCE = f"{DNV_RP_C201.label} / {IACS_CSR.standard} / {EUROCODE_3.label} (column, curve b)"
 
 # The per-corrugation section properties (Z, I) are rigorously validated closed
 # forms (IACS CSR Pt 1 Ch 3). The buckling *screens* reuse the validated
-# DNV-RP-C201 plate/column solvers, but no in-repo CSR worked example anchors the
+# DNV-RP-C201 plate and Eurocode 3 column solvers, but no in-repo CSR worked example anchors the
 # overall-buckling path, so the combined check is flagged PRELIMINARY.
 PRELIMINARY = True
 

@@ -111,13 +111,8 @@ def test_hoop_and_von_mises_members_agree():
                 * 1e6,
             }
         )
-        id_thin = {
-            "StressCalculator.hoop_stress": calc.hoop_stress(p / 1e6, ri, t) * 1e6,
-            "PipeStressAnalyzer": PipeStressAnalyzer(
-                PipeGeometry(d, t), vm_mat
-            ).calculate_pressure_stresses(p, 0.0)["circumferential"],
-        }
-        _agree(id_thin)
+        id_thin = calc.hoop_stress(p / 1e6, ri, t) * 1e6
+        analyzer = PipeStressAnalyzer(PipeGeometry(d, t), vm_mat)
         limits = cpl.hoop_pressure_limits(
             cpl.CylinderPressureInputs(
                 inner_radius_m=ri,
@@ -132,9 +127,13 @@ def test_hoop_and_von_mises_members_agree():
         lame = pws.pipe_pressure_factors(
             pws.PipeWallStressInput(ro, ri, 0.0, p, 0, 0, 0, 0), 0.0
         )
+        _agree({
+            "Lamé bore": p * lame.hoop_multiplier,
+            "PipeStressAnalyzer": analyzer.calculate_pressure_stresses(p)["circumferential"],
+        })
         # Different variants: exact analytic ratio to the thin-wall OD value pD/2t.
         variants = {
-            "ID thin wall": (id_thin["StressCalculator.hoop_stress"], (d - 2 * t) / d),
+            "ID thin wall": (id_thin, (d - 2 * t) / d),
             "mean diameter": (
                 compute_hoop_stress(p / PSI, d / INCH, (d - 2 * t) / INCH) * PSI,
                 (d - t) / d,
@@ -154,12 +153,8 @@ def test_hoop_and_von_mises_members_agree():
         }
         for name, (value, ratio) in variants.items():
             assert value == pytest.approx(ratio * od_thin, rel=REL), name
-    # The inner-radius members state their variant.
-    for fn in (
-        StressCalculator.hoop_stress,
-        PipeStressAnalyzer.calculate_pressure_stresses,
-    ):
-        assert "r_i / t" in inspect.getdoc(fn)
+    assert "r_i / t" in inspect.getdoc(StressCalculator.hoop_stress)
+    assert "Lamé" in inspect.getdoc(PipeStressAnalyzer.calculate_pressure_stresses)
 
     for sx, sy, sz, txy, tyz, tzx in VM_CASES:
         full = calculate_vm_stress(sx, sy, sz, txy, tyz, tzx)

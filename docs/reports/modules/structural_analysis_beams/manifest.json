@@ -1,23 +1,32 @@
 {
   "artifacts": {
-    "README.md": "1cc59290c33c881fb352e25e7ee8c5906b4210f5ac2a1503faf1d334235b20c2",
-    "changes.json": "cc05b2d727e73859240c9d8f64ad6ea76d8a97939d80e0ad55dbeec88ac04d74",
-    "index.html": "704fe71367d2050a60204a78cea4e61e8369f63602f9533429a6e69f54f392bf",
-    "results.json": "6ad5c472c3f2c26951480b72fec98368643fbc7fee3a4244a6abf294481ba016"
+    "README.md": "483dbe95668055c2a7e83bb1bb3e2bfd3e3a4302c1ed34d2dab2ac0a62fefba2",
+    "changes.json": "84cccb847f0109ec18679bdc77909c6b50635e0c4c6c4317dc5ba2fb44e3bbb3",
+    "index.html": "0fa76e5c313e2d020b0a44ee84198b0333e37e5239dc60902a3861ce9939f196",
+    "results.json": "d40a6082779fdfb9eeeac6e993ec38a3d722623eea4fc92f3d7c243abfe660d5"
   },
+  "changed_since_review": [
+    "src/digitalmodel/structural/structural_analysis/beam_cases.py",
+    "src/digitalmodel/structural/structural_analysis/beam_sections.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_beams_module_report.py",
-  "generator_sha256": "f2096465d30374ccafb27d066d76645b817fc1b11bc5b5af8fde49f43e6ae9b2",
+  "generator_sha256": "92bca63b414b6925a58d62661ada42ee21aa122ae13d429d5a280cb2cef96305",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "a20e243e5b766a138cfeca96ee4bec262eefd655",
+  "reviewed_sources": {
+    "src/digitalmodel/structural/structural_analysis/beam_cases.py": "4e4f0a6cba5568b70a49a16e1e2182b9af2dfe1871331a75bccf7ab2d4130ee6",
+    "src/digitalmodel/structural/structural_analysis/beam_sections.py": "48390d9c7e5580f80cde2d6d4b15d073648ce2a6619030cde4da3baf324adc9c",
+    "tests/structural/structural_analysis/test_beam_bool_refusal_3311.py": "33bf279f0ca9c4d55857737038194541655b3ead0b42d1dbcf53fb0605ff3489"
+  },
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "src/digitalmodel/structural/structural_analysis/beam_cases.py": "4e4f0a6cba5568b70a49a16e1e2182b9af2dfe1871331a75bccf7ab2d4130ee6",
-    "src/digitalmodel/structural/structural_analysis/beam_sections.py": "48390d9c7e5580f80cde2d6d4b15d073648ce2a6619030cde4da3baf324adc9c",
-    "tests/reporting/test_structural_analysis_beams_module_report.py": "73e89ad569db5db279efad9dfa5c0d9fc6c4f0eef1482bd55256ef47dec6834a",
+    "src/digitalmodel/structural/structural_analysis/beam_cases.py": "bb2f0cb45d35dac2477cc24c70ccb1cc6e616c51ca2a5120d1f0d503874ad5e5",
+    "src/digitalmodel/structural/structural_analysis/beam_sections.py": "3a9176557a4f35574c292347eafb48d0bd6380cc309eee40e53db4767492121c",
+    "tests/reporting/test_structural_analysis_beams_module_report.py": "ceab585204fd22adefde496bf1e5c408ffd4bf7ae464f516918f08c42fca4c76",
     "tests/structural/structural_analysis/test_beam_bool_refusal_3311.py": "33bf279f0ca9c4d55857737038194541655b3ead0b42d1dbcf53fb0605ff3489"
   }
 }
