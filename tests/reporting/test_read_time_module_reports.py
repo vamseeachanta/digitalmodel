@@ -245,3 +245,26 @@ def test_resolver_leaves_two_moved_reviews_open(repo, monkeypatch):
     ok, note = migrate.resolve_builder("scripts/reports/build_example_module_report.py", "example", "9999")
     assert not ok and "a person picks one" in note
     assert sorted(p.name for p in history.iterdir()) == ["2027-01-01-main.json", "A.json"]
+
+
+@pytest.mark.parametrize("left, generator, expected", [
+    (["docs/reports/modules/tug/manifest.json"], "scripts/reports/build_tug_module_report.py",
+     (True, "build_tug_module_report.py")),
+    (["docs/reports/modules/tug/manifest.json", "src/digitalmodel/tug/a.py"],
+     "scripts/reports/build_tug_module_report.py", (False, "inputs still conflict")),
+    (["docs/reports/modules/drilling/manifest.json"], "scripts/reusable/report_from_config.py",
+     (True, "examples/reporting/modules/drilling.yaml")),
+])
+def test_committed_kit_report_is_rebuilt_only_from_clean_inputs(monkeypatch, left, generator, expected):
+    migrate = load("migrate_report_history_rebuild", ROOT / "scripts/reports/migrate_report_history.py")
+    slug = left[0].split("/")[3]
+    manifest = json.dumps({"generator": generator, "sources": {"src/digitalmodel/tug/a.py": "0" * 64}})
+    ran = []
+    monkeypatch.setattr(migrate, "unmerged", lambda: left)
+    monkeypatch.setattr(migrate, "stage", lambda path, number: manifest)
+    monkeypatch.setattr(migrate, "git", lambda *args, **kw: None)
+    monkeypatch.setattr(migrate.subprocess, "run",
+                        lambda command, **kw: ran.append(command) or subprocess.CompletedProcess(command, 0))
+    ok, note = migrate.rebuild_committed(slug)
+    assert ok is expected[0]
+    assert expected[1] in (" ".join(ran[0]) if ran else note)

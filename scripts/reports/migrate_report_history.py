@@ -39,6 +39,8 @@ import module_report_kit as kit  # noqa: E402
 
 ROOT = kit.ROOT
 MODULES = "docs/reports/modules"
+CONFIG_BUILDER = "scripts/reusable/report_from_config.py"
+CONFIG_REPORTS = "examples/reporting/modules"
 
 
 def git(*args, check=True, data=None):
@@ -214,25 +216,34 @@ def rebuild_committed(slug):
     pages); a build from the merged sources is the resolution. Refused when the
     builder or a bound source is still unmerged, or the builder is not a kit one.
     """
-    builder = f"scripts/reports/build_{slug}_module_report.py"
-    path = ROOT / builder
-    if not path.is_file() or "module_report_kit" not in path.read_text(encoding="utf-8"):
-        return False, "not a kit report"
     left = set(unmerged())
-    sources = set()
+    sources, generators = set(), set()
     for number in (2, 3):
         text = stage(f"{MODULES}/{slug}/manifest.json", number)
         if text:
             try:
-                sources |= set(json.loads(text).get("sources", {}))
+                manifest = json.loads(text)
             except json.JSONDecodeError:
                 return False, "manifest.json is not JSON on one side"
-    blocked = sorted(left & (sources | {builder, "scripts/reports/module_report_kit.py"}))
+            sources |= set(manifest.get("sources", {}))
+            generators.add(manifest.get("generator"))
+    config = f"{CONFIG_REPORTS}/{slug}.yaml"
+    if generators == {CONFIG_BUILDER} and (ROOT / config).is_file():
+        inputs = {CONFIG_BUILDER, config}
+        command = [str(ROOT / CONFIG_BUILDER), str(ROOT / config), "--output-dir", str(kit.report_dir(slug))]
+    else:
+        builder = f"scripts/reports/build_{slug}_module_report.py"
+        path = ROOT / builder
+        if not path.is_file() or "module_report_kit" not in path.read_text(encoding="utf-8"):
+            return False, "not a kit report"
+        inputs = {builder}
+        command = [str(path), "--scratch", None, "--output-dir", str(kit.report_dir(slug))]
+    blocked = sorted(left & (sources | inputs | {"scripts/reports/module_report_kit.py"}))
     if blocked:
         return False, f"inputs still conflict: {', '.join(blocked)}"
     with tempfile.TemporaryDirectory() as scratch:
-        built = subprocess.run([sys.executable, str(path), "--scratch", scratch,
-                                "--output-dir", str(kit.report_dir(slug))], capture_output=True,
+        command = [scratch if part is None else part for part in command]
+        built = subprocess.run([sys.executable, *command], capture_output=True,
                                env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")})
     if built.returncode:
         return False, "rebuild failed: " + built.stderr.decode(errors="replace").strip()[-200:]
