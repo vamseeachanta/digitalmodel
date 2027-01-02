@@ -282,6 +282,11 @@ def main(argv: list[str] | tuple[str, ...] = ()) -> int:
             standalone = not repository and record["schema_version"] == 1
             if (standalone or custom) and record != inventory:
                 raise ValueError("expected a complete standalone version-one inventory")
+            # Every row is derived from the rules, so a committed row only
+            # makes open branches conflict. --prune removes rows that match.
+            if record["schema_version"] == 2 and record != EMPTY_RECORD:
+                raise ValueError("version-two rows are derived from module-family-rules.json; "
+                                 "run --prune to remove them")
         else:
             args.out.write_text(render(inventory if custom else EMPTY_RECORD), encoding="utf-8")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

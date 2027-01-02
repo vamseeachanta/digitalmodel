@@ -35,14 +35,16 @@ route to a declared application family. Missing or null collections stop
 selection and cleanup.
 
 Keep `module_to_family` and `test_file_to_family` empty in the version-two
-repository file. Any rows must agree with the rules. To change an assignment,
+repository file. The file is then the same on every branch, so it cannot
+conflict. `--check` refuses any row in a version-two file, even one that agrees
+with the rules; `--prune` removes matching rows. To change an assignment,
 edit `config/ci/module-family-rules.json`. The regression test reads the
 original inventory, rules and source paths from the same Git revision so
 later rule changes leave the historical comparison intact.
 
 The selector expands the repository file in either schema version, even
 when it contains only some matching rows. It also expands any version-two
-file using the repository rules. The check verifies each recorded row.
+file using the repository rules, and verifies each row it finds.
 A wrong family, a stale path, a duplicate key or a damaged dependency list
 fails the check and stops cleanup before any write. Run these commands from
 the repository root after staging new paths.
