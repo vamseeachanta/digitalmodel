@@ -1,0 +1,1 @@
+- `tension_screen` decides whether torque reaches bottom from the exactly summed cumulative wall-friction loss, so a torque used up across several joint types no longer reports a few-ulp remainder as reaching bottom (follow-up to #7930).

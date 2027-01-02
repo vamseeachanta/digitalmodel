@@ -93,3 +93,9 @@ def test_failed_reparse_leaves_no_result_to_read(tmp_path):
         parser.parse_f06_text(HEADER + CENTER.format(vm="1.0E+01") + GRD.format(vm="*********") + END)
     with pytest.raises(FileNotFoundError):  # no parsed result: it reparses the (absent) file
         parser.get_max_von_mises()
+
+
+def test_short_vector_row_cannot_hide_later_peak(tmp_path):
+    data = "D I S P L A C E M E N T S\n1 0 0 0 1 0 0 0\n2 0 0 0 3 0 0\n3 0 0 0 9 0 0 0\n"
+    with pytest.raises(ValueError, match="grid 2"):
+        _parse(tmp_path, data)

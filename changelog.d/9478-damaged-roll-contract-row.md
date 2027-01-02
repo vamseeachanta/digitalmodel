@@ -1,0 +1,1 @@
+- Pinned `damaged_ship_roll` in `tests/contracts/mcp_ported_functions.yaml` at the `damaged_ship_roll_screen` tool example: roll 1.2007545623326994 deg from website parity, natural period 10.6535 s checked by hand (part of #9478).

@@ -3,6 +3,7 @@
 
 """Keep structure validation active in local hooks and pull requests."""
 
+import json
 from pathlib import Path
 
 import yaml
@@ -100,11 +101,17 @@ def test_docs_workflow_checks_structure_standard_links():
     hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())["repos"]
     link_hook = next(repo for repo in hooks if repo["repo"].endswith("/markdown-link-check"))
     steps = config["jobs"]["docs"]["steps"]
-    checks = [step for step in steps if "markdown-link-check@" in step.get("run", "")]
+    checks = [
+        step for step in steps
+        if "config/docs-node/node_modules/.bin/markdown-link-check" in step.get("run", "")
+    ]
     assert len(checks) == 1
     step = checks[0]
-    # The configured hook revision is the source of the CI tool version.
-    assert f"markdown-link-check@{link_hook['rev'].removeprefix('v')}" in step["run"]
+    # The configured hook revision is the source of the CI tool version; CI installs
+    # it with npm ci from config/docs-node/package-lock.json (#9815).
+    lock = json.loads((ROOT / "config" / "docs-node" / "package-lock.json").read_text())
+    locked = lock["packages"]["node_modules/markdown-link-check"]["version"]
+    assert locked == link_hook["rev"].removeprefix("v")
     assert "--config config/markdown-link-check.json" in step["run"]
     assert "docs/standards/repo-structure.md" in step["run"]
     assert "if" not in step

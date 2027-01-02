@@ -87,6 +87,7 @@ class Environment:
         return wave
 
     def get_wave_waveTrains(self, WaveTrains):
+        WaveTrains = [train.copy() for train in WaveTrains]
         for waveTrain in WaveTrains:
             if (waveTrain.__contains__("WaveGamma")) and (
                 waveTrain["WaveGamma"] == "Calculated"
