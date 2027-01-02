@@ -642,3 +642,74 @@ def test_interfoam_local_controls_follow_recorded_opencfd_release(version):
     identity = controls.SolverIdentity("OpenCFD", version, "interFoam")
     result = controls.resolve_time_controls(snapshot(identity=identity))
     assert result["maxCo"].status == "ACTIVE"
+
+
+def test_response_change_uses_shared_absolute_residual_operator_9150():
+    """#9150: the largest |after - before| goes through the shared operator.
+
+    Hand calculation from response(): max(|20 - 10|, |40 - 20|) = 20 1/s,
+    strictly above the caller limit of 1 1/s, so the check passes. The record
+    keeps the operator, the strict comparator, the unit and the caller source.
+    """
+    before, after = effective_pair()
+    receipt = verify(
+        before, after, {f"{LOCAL}/maxCo": 0.4}, response=response(before, after)
+    )
+    criterion = receipt["response"]["criterion"]
+    assert criterion["status"] == "PASS"
+    assert criterion["metric"] == {"numerator": "20", "denominator": "1"}
+    assert criterion["unit"] == "1/s"
+    assert criterion["criterion"]["operator"] == "absolute_residual"
+    assert criterion["criterion"]["comparator"] == ">"
+    assert criterion["criterion"]["limit"] == {"value": "1.0", "unit": "1/s"}
+    assert criterion["criterion"]["source"] == (
+        "Synthetic hand calculation in test docstring"
+    )
+    assert criterion["value"] == {"value": "40.0", "unit": "1/s"}
+    assert criterion["reference"] == {"value": "20.0", "unit": "1/s"}
+
+
+def test_response_change_equal_to_limit_in_written_decimals_fails_9150():
+    """#9150: |0.4 - 0.1| = 0.3 exactly as written, not above a 0.3 limit.
+
+    Binary floats give 0.4 - 0.1 = 0.30000000000000004 > 0.3; the shared
+    operator compares the written decimals, so the strict check fails.
+    """
+    before = snapshot(scheme="Euler", adjust="no")
+    after = snapshot(scheme="Euler", adjust="no", overrides={f"{CD}/deltaT": "0.005"})
+    measured = response(
+        before,
+        after,
+        metric="deltaT",
+        before_values=(0.1,),
+        after_values=(0.4,),
+        minimum_change=0.3,
+    )
+    receipt = verify(before, after, {f"{CD}/deltaT": 0.005}, response=measured)
+    assert check(receipt, "response")["reason"] == (
+        "response_change_not_above_threshold"
+    )
+    assert receipt["response"]["maximum_absolute_change"] == 0.3
+    assert receipt["response"]["criterion"]["status"] == "FAIL"
+
+
+def test_response_source_with_surrounding_whitespace_9150():
+    """#9150 review: a source with a trailing newline still gives a receipt."""
+    before, after = effective_pair()
+    measured = response(before, after, criterion_source=" caller note\n")
+    receipt = verify(before, after, {f"{LOCAL}/maxCo": 0.4}, response=measured)
+    assert receipt["status"] == "EXECUTED"
+    assert receipt["response"]["criterion"]["criterion"]["source"] == "caller note"
+
+
+def test_integer_samples_beyond_float_precision_stay_exact_9150():
+    """#9150 review: |(2**53 + 1) - 2**53| = 1 s > 0 s; a float round trip gives 0."""
+    before = snapshot(scheme="Euler", adjust="no")
+    after = snapshot(scheme="Euler", adjust="no", overrides={f"{CD}/deltaT": "0.005"})
+    measured = response(
+        before, after, metric="deltaT",
+        before_values=(2**53,), after_values=(2**53 + 1,), minimum_change=0,
+    )
+    receipt = verify(before, after, {f"{CD}/deltaT": 0.005}, response=measured)
+    assert check(receipt, "response")["status"] == "PASS"
+    assert receipt["response"]["criterion"]["metric"] == {"numerator": "1", "denominator": "1"}
