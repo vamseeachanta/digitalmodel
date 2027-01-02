@@ -6,6 +6,6 @@ These pages hold in full what the article's appendices summarise.
 
 - [method-and-data.md](method-and-data.md): Appendix A Method and data.
 - [reusable-prompts.md](reusable-prompts.md): Appendix B Reusable prompts (reproduce the published results; adapt them to your project).
-- [data/measured-grid-results.json](data/measured-grid-results.json) and [data/measured-grid-window.csv](data/measured-grid-window.csv): the measured-scan results and the assessed patch, written by `scripts/ffs/c3_measured_grid_assessment.py`.
+- The measured-scan data pages were withdrawn on 25 Dec 2026; see [method-and-data.md](method-and-data.md).
 
 Questions and improvements: support@aceengineer.com.

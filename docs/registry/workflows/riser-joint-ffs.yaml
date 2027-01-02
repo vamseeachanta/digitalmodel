@@ -1,7 +1,7 @@
 order: 132
 id: riser-joint-ffs
 basename: riser_joint_ffs
-title: Anonymized drilling-riser joint envelopes, collapse depth, placement and fleet roll-up
+title: Synthetic drilling-riser joint envelopes, collapse depth, placement and fleet roll-up
 input: examples/workflows/riser-joint-ffs/input.yml
 outputs:
   - examples/workflows/riser-joint-ffs/results/riser-joint-ffs.html

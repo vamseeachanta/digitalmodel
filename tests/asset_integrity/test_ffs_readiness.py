@@ -65,7 +65,7 @@ def test_complete_coverage_and_historical_traceability(inputs):
         "rbi": "R1", "composite-repair": "R1", "inspection-planning": "R3-",
         "acceptance-curves-lookup": "R1", "rsf-calculations": "R1"}
     note = cat.ffs["engines"]["riser-joint-ffs"]["note"]
-    assert note.startswith("anonymized C-scan composition record; independent ")
+    assert note.startswith("synthetic C-scan composition record; independent ")
     assert note.endswith(" qualification not established")
     for key, (label, score) in builder.historical_rows(review).items():
         assert label in text and score in text

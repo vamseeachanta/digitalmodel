@@ -1,4 +1,4 @@
-# ABOUTME: Generate the riser-joint flaw-acceptance explorer (docs/api/ffs/) —
+# ABOUTME: Generate the riser-joint flaw-acceptance explorer page (--out file):
 # ABOUTME: envelope/placement tables precomputed in Python, embedded as JSON.
 """Build the riser-joint acceptance explorer (#1292).
 
@@ -6,11 +6,17 @@ All numbers are computed here by :mod:`digitalmodel.asset_integrity.riser_joint_
 and embedded as JSON — the page's JS only selects and draws, so the chart is the
 Python result by construction (no physics duplicated in JS).
 
-Run:  python3 -m scripts... or  uv run python scripts/ffs/build_riser_joint_explorer.py
+The inputs are the SYNTHETIC riser-inspection fixtures written by
+``scripts/ffs/generate_synthetic_riser_scans.py``. No page is committed: the
+builder writes where ``--out`` points (25 Dec 2026, the published explorer was
+withdrawn).
+
+Run:  uv run python scripts/ffs/build_riser_joint_explorer.py --out <file.html>
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -25,21 +31,20 @@ from digitalmodel.asset_integrity.riser_joint_ffs import (
 )
 
 _REPO = Path(__file__).resolve().parents[2]
-_OUT = _REPO / "docs" / "api" / "ffs" / "riser-joint-acceptance-explorer.html"
-_FIX = _REPO / "tests" / "asset_integrity" / "test_data" / "real_inspection"
+_FIX = _REPO / "tests" / "asset_integrity" / "test_data" / "synthetic_riser_inspection"
 
 MM = 25.4
-OD, WT, GRADE = 21.25, 0.875, "X80"  # nominal size of the inspected sections
+OD, WT, GRADE = 21.25, 0.875, "X80"  # nominal size of the synthetic sections
 
 PRESSURES = [500.0, 1500.0, 3000.0]
-RATES_MM = [0.08, 0.12, 0.25]        # mm/yr — span of the real register
+RATES_MM = [0.08, 0.12, 0.25]        # mm/yr, span of the synthetic register
 DURATIONS = [0.0, 1.0, 3.0, 5.0]
 
-# the three fixture joints: measured min wall (mm) from the committed grids
+# the three fixture joints: minimum wall (mm) of the committed synthetic grids
 JOINTS = {
-    "J01 (severe)": {"wt_min_mm": 15.02, "scan": "scan A"},
-    "J02 (moderate)": {"wt_min_mm": 15.11, "scan": "scan B"},
-    "J03 (mild)": {"wt_min_mm": 15.42, "scan": "scan C"},
+    "J01 (severe)": {"wt_min_mm": 15.38, "scan": "scan A"},
+    "J02 (moderate)": {"wt_min_mm": 16.165, "scan": "scan B"},
+    "J03 (mild)": {"wt_min_mm": 17.717, "scan": "scan C"},
 }
 
 
@@ -149,9 +154,9 @@ _TEMPLATE = """<!DOCTYPE html>
 (__GEOM__) — maximum acceptable surface-flaw <b>length vs depth</b>: base metal
 from the validated Modified B31G remaining-strength engine, welds from the
 BS 7910 Option-1 failure-assessment diagram, with practice depth caps and a
-campaign-end growth allowance. Points are the real (anonymized)
-weld-flaw register; the side panel places the three real inspected joints in the
-string. Every number is precomputed in Python
+campaign-end growth allowance. Points are the synthetic weld-flaw register;
+the side panel places the three synthetic joints in the string. All inspection
+data on this page are synthetic. Every number is precomputed in Python
 (<code>digitalmodel.asset_integrity.riser_joint_ffs</code>) — the page only draws.</p>
 <p class="sub">Offline fixture-backed workflow: <a href="https://github.com/vamseeachanta/digitalmodel/tree/main/examples/workflows/riser-joint-ffs">input and run instructions</a> · <a href="https://github.com/vamseeachanta/digitalmodel/blob/main/examples/workflows/riser-joint-ffs/report.html">generated provenance report</a>.</p>
 
@@ -159,7 +164,7 @@ string. Every number is precomputed in Python
   <div class="ctl"><label>Design pressure (psi)</label><select id="pres"></select></div>
   <div class="ctl"><label>Corrosion rate (mm/yr)</label><select id="rate"></select></div>
   <div class="ctl"><label>Campaign duration (yr)</label><select id="dur"></select></div>
-  <div class="ctl"><label>Joint (real inspection)</label><select id="joint"></select></div>
+  <div class="ctl"><label>Joint (synthetic inspection)</label><select id="joint"></select></div>
   <div class="ctl"><label>Campaign water depth (ft)</label><select id="wdep">
     <option>2500</option><option selected>5000</option></select></div>
 </div>
@@ -221,7 +226,7 @@ function draw(){
     return ok;
   };
   traces.push({x:DATA.flaws.map(f=>f.length_mm), y:DATA.flaws.map(f=>f.depth_mm),
-    mode:"markers+text", name:"flaw register (real)", text:DATA.flaws.map(f=>f.joint),
+    mode:"markers+text", name:"flaw register (synthetic)", text:DATA.flaws.map(f=>f.joint),
     textposition:"top center", textfont:{size:10},
     marker:{size:11, symbol:"diamond",
             color:DATA.flaws.map(f=>accept(f)?"#1f9d57":"#c0392b"),
@@ -284,14 +289,21 @@ draw();
 """
 
 
-def main() -> None:
-    tables = build_tables()
+def render(tables: dict | None = None) -> str:
+    tables = build_tables() if tables is None else tables
     geom = (f"{tables['geometry']['od_in']}\" OD × {tables['geometry']['wt_in']}\" WT "
-            f"{tables['geometry']['grade']}, nominal size of the inspected sections")
+            f"{tables['geometry']['grade']}, nominal size of the synthetic sections")
     html = _TEMPLATE.replace("__DATA__", json.dumps(tables, separators=(",", ":")))
-    html = html.replace("__GEOM__", geom)
-    _OUT.write_text(html, encoding="utf-8")
-    print(f"wrote {_OUT.relative_to(_REPO)} "
+    return html.replace("__GEOM__", geom)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Build the riser-joint explorer page.")
+    parser.add_argument("--out", type=Path, required=True, help="HTML file to write")
+    out = parser.parse_args(argv).out
+    tables = build_tables()
+    out.write_text(render(tables), encoding="utf-8")
+    print(f"wrote {out} "
           f"({len(tables['envelopes'])} envelopes, {len(tables['placements'])} placements)")
 
 

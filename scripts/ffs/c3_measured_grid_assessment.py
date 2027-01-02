@@ -1,13 +1,15 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Run the corroded-pipeline article chain on a measured UT C-scan grid.
+"""Run the corroded-pipeline article chain on a UT C-scan grid (synthetic since 25 Dec 2026).
 
 Article: "Fitness for service of corroded pipelines: strength and remaining
-useful life (RUL)", revision 6. The measured grid is the anonymized
-full-resolution window of scan A in
-``tests/asset_integrity/test_data/real_inspection`` (see its README for
-provenance). The assessment calls the same function that rates the
+useful life (RUL)", revision 6. Since 25 Dec 2026 the grid is the SYNTHETIC
+full-resolution grid assigned to scan A (J01), generated independently of
+the scan A ds8 grid, in
+``tests/asset_integrity/test_data/synthetic_riser_inspection``, written by
+``scripts/ffs/generate_synthetic_riser_scans.py`` (see the fixture README); the
+published article results are not reproduced from it. The assessment calls the same function that rates the
 synthetic Section A in ``scripts/reporting/build_pipeline_ffs_report.py``
 (``evaluate_section``), so both sections go through one chain.
 
@@ -25,7 +27,7 @@ Preparation of the measured grid, all stated in the output:
 
 Usage, from the repository root with ``src`` on PYTHONPATH::
 
-    python scripts/ffs/c3_measured_grid_assessment.py --out docs/articles/fitness-for-service-corroded-pipelines/data
+    python scripts/ffs/c3_measured_grid_assessment.py --out <folder>
 """
 
 from __future__ import annotations
@@ -50,14 +52,13 @@ from digitalmodel.asset_integrity.dnv_rp_f101 import SMTS_PSI
 MM_PER_IN = 25.4
 PSI_PER_MPA = 145.0377
 GRID = Path(
-    "tests/asset_integrity/test_data/real_inspection/"
+    "tests/asset_integrity/test_data/synthetic_riser_inspection/"
     "ut_grid_scan-a_window_fullres.csv"
 )
 BUILDER = Path("scripts/reporting/build_pipeline_ffs_report.py")
 
-# Pipe and scan: exact nominal dimensions of the scanned section (the fixture
-# README gives them rounded), grade X80; 64 circumferential stations; 4 mm
-# axial pitch at full resolution.
+# Pipe and scan: nominal dimensions of the synthetic section, grade X80; 64
+# circumferential stations; 4 mm axial pitch at full resolution.
 NOMINAL_OD_IN = 21.25
 NOMINAL_WT_IN = 0.875
 GRADE = "X80"
@@ -67,7 +68,7 @@ CIRC_STATIONS = 64
 # the 64 stations are equally spaced round the full circumference;
 DESIGN_PRESSURE_PSI = 2400.0  # about half the rating before loss, as Section A
 AXIAL_STRESS_PSI = 10000.0  # copied from Section A
-RATE_MM_PER_YR = 0.253  # this scan's rate in the fixture's results register
+RATE_MM_PER_YR = 0.22  # J01 End 1 rate in the synthetic results register
 SENSITIVITY = [0.5, 1.0, 2.0]
 INTERVAL_FRACTION = 0.5
 FLAW_LOSS = 0.10
@@ -123,7 +124,7 @@ def section_inputs(patch_mm, name):
     pitch_in = math.pi * NOMINAL_OD_IN / CIRC_STATIONS
     return {
         "component_id": name,
-        "data_origin": "measured UT C-scan, anonymized; see the fixture README",
+        "data_origin": "synthetic UT C-scan (seeded generator); see the fixture README",
         "nominal_od_in": NOMINAL_OD_IN,
         "nominal_wt_in": NOMINAL_WT_IN,
         "smys_psi": 80000.0,

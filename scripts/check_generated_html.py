@@ -274,10 +274,6 @@ GENERATORS = (
         redirect_module_outputs=True,
     ),
     Generator(
-        "scripts/ffs/build_riser_joint_explorer.py",
-        ("docs/api/ffs/riser-joint-acceptance-explorer.html",),
-    ),
-    Generator(
         "scripts/production_chemistry/build_scale_si_explorer.py",
         ("docs/api/production/scale-si-explorer.html",),
     ),
@@ -444,7 +440,7 @@ def prepare_shadow(repo: Path, shadow: Path) -> None:
         if source.exists():
             shutil.copytree(source, shadow / name)
     for relative in (
-        "tests/asset_integrity/test_data/real_inspection",
+        "tests/asset_integrity/test_data/synthetic_riser_inspection",
         "tests/drilling_riser/fixtures",
     ):
         source = repo / relative

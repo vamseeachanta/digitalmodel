@@ -179,7 +179,7 @@ def test_shadow_copies_inputs_instead_of_linking_live_checkout(
         "atlases",
         "data",
         "src",
-        "tests/asset_integrity/test_data/real_inspection",
+        "tests/asset_integrity/test_data/synthetic_riser_inspection",
         "tests/drilling_riser/fixtures",
     ):
         directory = repo / relative
@@ -206,8 +206,8 @@ def test_registry_has_reasoned_complete_ownership() -> None:
     outputs = checker.all_registered_outputs(checker.REPO)
 
     assert checker.validate_registry(checker.REPO) == []
-    assert len(checker.GENERATORS) == 31
-    assert len(outputs) == 37  # includes the FFS campaign report and the showcase sidecar
+    assert len(checker.GENERATORS) == 30  # riser-joint explorer page withdrawn 25 Dec 2026
+    assert len(outputs) == 36  # includes the FFS campaign report and the showcase sidecar
     assert all(reason.strip() for reason in checker.PAGE_EXCLUSIONS.values())
     assert len(checker.PAGE_EXCLUSIONS) == 22
     assert len(checker.EXCLUDED_GENERATORS) == 9

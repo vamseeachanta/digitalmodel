@@ -21,7 +21,7 @@
 | Asset engines reusable for FFS | Plate/panel buckling (DNV-RP-C201), hull girder screening, jacket member/joint checks, mooring screening (GREEN/AMBER/RED) + fatigue, synthetic-rope fatigue, riser fatigue, S-N library (221 curves), scour, SHM templates | `infrastructure/base_solvers/structural`, `hull_girder_screening`, `structural/jacket_topside`, `mooring_resilience`, `mooring_fatigue`, `synthetic_rope_mooring_fatigue`, `riser_fatigue`, `structural/fatigue`, `geotechnical/scour.py`, `structural/offshore_resilience` |
 | Solvers | gmsh meshing, CalculiX linear static chain, ANSYS APDL generators (licensed host), in-house beam eigen-buckling | `solvers/gmsh_meshing`, `solvers/calculix`, `ansys/`, `structural/fe` |
 | Delivery | Registered durable workflow + committed example + durable test + report; capability pages | `docs/registry/workflows.yaml`, `examples/workflows/`, `tests/workflows/test_durable_workflows.py`, `docs/api/ffs/` |
-| Real data | Anonymized riser UT C-scan grids + registers (#1293) | `tests/asset_integrity/test_data/real_inspection/` |
+| Inspection data | Synthetic riser UT C-scan grids + registers (seeded generator) | `tests/asset_integrity/test_data/synthetic_riser_inspection/` |
 
 ### Standards
 

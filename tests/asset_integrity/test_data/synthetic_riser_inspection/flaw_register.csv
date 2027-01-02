@@ -1,0 +1,4 @@
+joint_id,weld,flaw_length_mm,flaw_depth_mm,flaw_type,zones
+J05,A,18,1.6,ext,B
+J11,B,12,1.1,emb,"A, C"
+J19,C,9,0.7,int,D

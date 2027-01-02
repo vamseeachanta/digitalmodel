@@ -19,7 +19,6 @@ MKDOCS = REPO_ROOT / "mkdocs.yml"
 # Pages under docs/api that the gallery does not list, each with its reason.
 EXCLUDED = {
     "artificial-lift/dynacard-troubleshooting.html": "shows anonymised field measurements, not public data",
-    "ffs/riser-joint-acceptance-explorer.html": "shows anonymised field measurements, not public data",
     "capabilities/index.html": "redirect to the canonical capabilities site, not a report",
     "ffs/build-wave-2026-07.html": "project status record, not an analysis",
     "ffs/ffs-readiness.html": "review evidence record, not an analysis",

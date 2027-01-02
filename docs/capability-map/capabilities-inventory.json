@@ -124,9 +124,7 @@
       },
       "card_id": "sec-ffs",
       "cluster": "structures-ffs",
-      "explorers": [
-        "docs/api/ffs/riser-joint-acceptance-explorer.html"
-      ],
+      "explorers": [],
       "id": "ffs",
       "title": "Fitness-for-service"
     },

@@ -25,7 +25,7 @@ HISTORICAL = dict(zip((
     "Corroded pipe B31G / Mod B31G / RSTRENG", "RSTRENG 2D river-bottom",
     "DNV-RP-F101 single / PSF / interacting", "Circumferential defect", "Pitting",
     "Dents / dent-gouge", "Crack-like flaw Level 2 FAD", "Legacy BS 7910 flaw limits",
-    "Crack growth (Paris)", "Riser-joint FFS on real C-scans", "RBI screening",
+    "Crack growth (Paris)", "Riser-joint FFS on synthetic C-scans", "RBI screening",
     "Composite repair selector", "Inspection planning", "Acceptance curves + lookup",
     "RSF calculations",
 ), (
@@ -143,7 +143,7 @@ def render(cat, review, registry, available):
                         'Evidence gap: validation unavailable')
         note = engine.get("note", "")
         if key == "riser-joint-ffs":
-            note = "anonymized C-scan composition record; independent multi-asset qualification not established"
+            note = "synthetic C-scan composition record; independent multi-asset qualification not established"
         limits = "; ".join(filter(None, (engine.get("caveat"), note)))
         module = escape(engine.get("module", ""))
         lines.append(f'<tr data-engine="{escape(key, quote=True)}"><th scope="row">{escape(label)}<small>{module}</small></th>'

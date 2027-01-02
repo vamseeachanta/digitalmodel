@@ -85,13 +85,6 @@
     "link": "docs/api/ffs/ffs-field-dashboard.html"
   },
   {
-    "id": "riser-joint-acceptance",
-    "title": "Riser-joint flaw-acceptance explorer",
-    "summary": "Level-1 acceptable flaw length-vs-depth envelopes for a drilling-riser joint with campaign-end growth allowance, collapse-limited water depth and string-zone placement — demonstrated on real anonymized inspection data.",
-    "key_figure": null,
-    "link": "docs/api/ffs/riser-joint-acceptance-explorer.html"
-  },
-  {
     "id": "buckling-plate",
     "title": "Ship plate buckling explorer",
     "summary": "Plate capacity vs geometry and combined in-plane loading, with the Johnson-Ostenfeld inelastic correction.",

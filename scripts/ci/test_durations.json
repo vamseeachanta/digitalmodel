@@ -230,7 +230,7 @@
 "tests/asset_integrity/test_qra_mooring_failure.py": 0.1,
 "tests/asset_integrity/test_qra_vessel_collision.py": 0.05,
 "tests/asset_integrity/test_rbi_screening.py": 0.04,
-"tests/asset_integrity/test_real_inspection_fixtures.py": 0.02,
+"tests/asset_integrity/test_synthetic_riser_scan_fixtures.py": 0.02,
 "tests/asset_integrity/test_reference_wall_audit.py": 0.04,
 "tests/asset_integrity/test_rerate_wiring.py": 0.0,
 "tests/asset_integrity/test_riser_fleet_rollup.py": 0.05,
