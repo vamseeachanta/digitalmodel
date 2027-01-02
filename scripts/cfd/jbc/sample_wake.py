@@ -1,6 +1,6 @@
 """Sample the CFD velocity at the SPIV points of plane S4 (case 1.3a).
 
-    uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+    uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
         python scripts/cfd/jbc/sample_wake.py CASE_DIR SPIV_DAT STL_REPAIR_JSON
 
 The SPIV grid (y/Lpp, z/Lpp from the waterline, hull-fixed) at x/Lpp = 0.9843

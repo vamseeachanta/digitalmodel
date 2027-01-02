@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "1ebefef376502c06ca24bc03dba05c9548fd9a2b0352852b2610b4dc74739dfe",
+    "README.md": "2bddbf95e0c63c1af42874b71aaae526889c22eac44e6203079da2951eb880ce",
     "changes.json": "e92839965463fa20e79bb94e3abd9e783afd83d1fd785c82cbe1a0cf82e81f90",
-    "index.html": "db5bb3c87a21fa8b0d495f00329854249c46e2a66bc7bde01cb5edd14df12a4a",
+    "index.html": "494dbf8e292c1138fffcd1a69132e9e1372eeb0fa3ba466ab57e3a54cc65eafb",
     "results.json": "3e3aabaab0a1c3ced3d532558002b901dd58d95043220f83da1aaba19ff95c4a"
   },
   "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275), revision D (#7859, #7909) and revision E (#6015).",
@@ -13,7 +13,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_tubulars_module_report.py": "e39b0df08de322ee5780d02be7adc01bda50a65f7a0f485b0e852df37f374205",
+    "scripts/reports/build_well_tubulars_module_report.py": "becd2d8ab56da105fef4942399ea7cdf2d58cb1770ee4a5f3c428deae373cc4d",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
     "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "f425b5fb7ea8b0d0a8c4fa8c17df2719b87574165e7c6e0d1499f711bcf614a4",
     "src/digitalmodel/well/tubulars/burst_collapse_limits.py": "6d81fd4c12ae60fde6e9bdcdb6a418e6f84eabd44ae024c334d5c1342e1a6c8f",

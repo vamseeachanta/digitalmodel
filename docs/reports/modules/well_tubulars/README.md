@@ -10,7 +10,7 @@ standards conformance is `NOT_EVALUATED`.
 Rebuild with normal source imports and caller-selected external scratch:
 
 ```sh
-uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python scripts/reports/build_well_tubulars_module_report.py --scratch "$REPORT_SCRATCH" --output-dir docs/reports/modules/well_tubulars
+uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python scripts/reports/build_well_tubulars_module_report.py --scratch "$REPORT_SCRATCH" --output-dir docs/reports/modules/well_tubulars
 ```
 
 Set `REPORT_SCRATCH` to a writable directory outside the checkout. Both

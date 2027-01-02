@@ -80,7 +80,7 @@ uses the following test-first sequence.
 Run the proof from the repository root.
 
 ```sh
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/solvers/orcaflex/modular_generator/test_generated_extractor.py
+uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest tests/solvers/orcaflex/modular_generator/test_generated_extractor.py
 ```
 
 ## Deliberate exclusions

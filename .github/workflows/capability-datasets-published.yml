@@ -36,7 +36,7 @@ jobs:
           CAPABILITY_NETWORK_CHECK: '1'
           DIGITALMODEL_NETWORK_TESTS: '1'
         run: >-
-          uv run --no-project --python 3.12 --no-sources --with-editable '.[test]'
+          uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]'
           --with huggingface_hub
           python -m pytest tests/capabilities/test_hf_republish_5444.py -q
           -p no:randomly

@@ -1,6 +1,6 @@
 """Build the JBC OpenFOAM cases with the arbitrary-hull builders.
 
-    uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
+    uv run --no-project --python 3.11 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' \
         python scripts/cfd/jbc/build_jbc_cases.py --stl-dir STL_DIR --out CASES_DIR
 
 Cases (Tokyo 2015 JBC, model scale 1:40, Fr 0.142, Re 7.46e6):
