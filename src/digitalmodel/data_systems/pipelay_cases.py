@@ -635,9 +635,8 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     Stations the generator adds are listed in ``notes``.
 
     ``support_types`` gives the geometry of the roller support types as
-    ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
-    the support stiffness (the generator writes its defaults; the source unit
-    basis is not established). The source z offset
+    ``equipment.support_types`` entries (``support_type_blocks``), with the
+    source normal and shear stiffness. The source z offset
     is normal to the path; the generator applies it vertically, so each
     curved-section roller's arc length and offset are rewritten to land on the
     source position (``z_offset_correction`` gives the largest shift a
@@ -706,9 +705,8 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     }
     used = {s["support_type"] for s in on_curve}
     blocks = [b for b in support_type_blocks(row_id, directory) if b["name"] in used]
-    notes.append("support stiffness is not carried: the generator writes its default "
-                 "normal and shear stiffness; the unit basis of the source values is "
-                 "not established")
+    notes.append("support stiffness is copied unconverted from the source (both models "
+                 "use UnitsSystem SI); its per-length or per-contact basis is not established")
     notes.append("roller arc lengths and z offsets are rewritten so that the generator's "
                  "vertical offset places each curved-section roller at the source position, "
                  "offset normal to the path. Roller pitch follows the original path.")
@@ -764,12 +762,17 @@ def support_type_blocks(row_id: str,
     Each catalogue ``support_types`` entry becomes ``name``, ``geometry``,
     ``diameter`` and the geometry's lengths (``flat_length``;
     ``horizontal_length`` and ``vertical_length``; ``length`` and ``angle``),
-    in the source units (m, deg).
+    in the source units (m, deg), and ``normal_stiffness`` and
+    ``shear_stiffness``: the source ``NormalStiffness`` and ``ShearStiffness``,
+    unconverted. Source and generated model both use UnitsSystem SI, so the
+    numbers mean the same there; their per-length basis is not established.
     """
     blocks = []
     for support in pipelay_row(row_id, directory)["support_types"]:
         block = {"name": support["name"], "geometry": support["geometry"],
-                 "diameter": support["diameter_m"]}
+                 "diameter": support["diameter_m"],
+                 "normal_stiffness": support["normal_stiffness_model_units"],
+                 "shear_stiffness": support["shear_stiffness_model_units"]}
         if support["geometry"] == "Flat":
             block["flat_length"] = support["length_m"]
         elif support["geometry"] == "U shaped":

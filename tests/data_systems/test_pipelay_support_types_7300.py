@@ -6,8 +6,9 @@ Comparator: each held Orcina E01 to E04 model defines its support types under
 ``SupportTypes`` in ``01_general.yml`` (OrcaFlex SI units: lengths in m, angles
 in deg, so no conversion). The catalogue records every type's name, geometry
 (U shaped, V shaped or Flat), diameter and the lengths and angle of that
-geometry, in source order. Contact stiffness is not recorded: its unit basis
-is not established in this repository.
+geometry, in source order. Normal and shear contact stiffness are recorded
+as the numbers the source writes, unconverted, in its SI units system; their
+per-length or per-contact basis is not established in this repository.
 """
 
 import json
@@ -48,6 +49,8 @@ def _source(row_id):
                  "diameter_m": float(support["Diameter"])}
         for key, field in GEOMETRY_KEYS[support["Geometry"]].items():
             entry[field] = float(support[key])
+        entry["normal_stiffness_model_units"] = float(support["NormalStiffness"])
+        entry["shear_stiffness_model_units"] = float(support["ShearStiffness"])
         out.append(entry)
     return out
 
@@ -65,11 +68,15 @@ def test_spot_values():
     data = rows()
     (u_type,) = data["e01-simple-stinger"]["support_types"]
     assert u_type == {"name": "U Support Single Section", "geometry": "U shaped",
-                      "diameter_m": 0.4, "horizontal_length_m": 2.0, "vertical_length_m": 1.0}
+                      "diameter_m": 0.4, "horizontal_length_m": 2.0, "vertical_length_m": 1.0,
+                      "normal_stiffness_model_units": 10000.0,
+                      "shear_stiffness_model_units": 100.0}
     vee, u_e03 = data["e03-detailed-hinged-stinger"]["support_types"]
     assert (vee["geometry"], vee["length_m"], vee["angle_deg"], vee["diameter_m"]) == (
         "V shaped", 2.0, 30.0, 0.5)
     assert (u_e03["horizontal_length_m"], u_e03["vertical_length_m"]) == (3.0, 2.0)
+    assert (vee["normal_stiffness_model_units"], vee["shear_stiffness_model_units"]) == (
+        1000.0, 100.0)
     flats = [s["length_m"] for s in data["e01-explicit-stinger"]["support_types"]
              if s["geometry"] == "Flat"]
     assert flats == [1.0, 2.0]
@@ -85,7 +92,9 @@ def _edit(tmp_path, change):
 
 
 @pytest.mark.parametrize("edit", ["missing", "duplicate", "wrong_keys", "zero_diameter",
-                                  "unknown_path_type", "angle"])
+                                  "unknown_path_type", "angle", "no_stiffness",
+                                  "zero_normal_stiffness", "negative_shear_stiffness",
+                                  "boolean_stiffness", "text_stiffness"])
 def test_bad_support_types_refused(tmp_path, edit):
     def change(records):
         row = records["e01-simple-stinger"]
@@ -100,6 +109,16 @@ def test_bad_support_types_refused(tmp_path, edit):
             types[0]["diameter_m"] = 0.0
         elif edit == "unknown_path_type":
             row["support_path"]["supports"][0]["support_type"] = "Other Support"
+        elif edit == "no_stiffness":
+            del types[0]["normal_stiffness_model_units"]
+        elif edit == "zero_normal_stiffness":
+            types[0]["normal_stiffness_model_units"] = 0.0
+        elif edit == "negative_shear_stiffness":
+            types[0]["shear_stiffness_model_units"] = -1.0
+        elif edit == "boolean_stiffness":
+            types[0]["normal_stiffness_model_units"] = True
+        elif edit == "text_stiffness":
+            types[0]["shear_stiffness_model_units"] = "100"
         else:
             vee = records["e04-articulated-stinger"]["support_types"][0]
             vee["angle_deg"] = -30.0
