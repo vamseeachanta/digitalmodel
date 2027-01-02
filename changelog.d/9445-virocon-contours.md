@@ -1,1 +1,1 @@
-- Fit paired wave heights and peak periods with optional virocon and compare IFORM, ISORM and highest-density contours with their exceedance definitions.
+- Optional virocon adapter: fit an Hs-Tp joint model and compute IFORM, ISORM or highest-density 100-year contours beside `hydrodynamics/extreme_value.py` (part of #9445).
