@@ -1,0 +1,1 @@
+- Report elastic and fully plastic estimates of closed-end pressure relief in the liner wrinkle screen. The wrinkle flag uses elastic utilisation, which can be lower at small curvature magnitudes.
