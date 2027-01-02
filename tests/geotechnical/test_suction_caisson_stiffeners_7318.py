@@ -139,7 +139,7 @@ def test_refuses_compartments_with_mixed_trapping_conditions():
 @pytest.mark.parametrize("heights", [[2.1, 4.1], [2.1, 4.1, 6.1]])
 def test_decimal_spacing_equal_to_stand_traps_clay(heights):
     r = run(stiffener_heights_m=heights, su_remoulded_upper_kpa=4.0)
-    # DNV-RP-E303 (Oct 2005), App. A2.2, p. 23 assumes trapped water only
+    # DNV-RP-E303 (Oct 2005), App. A2.2, p. 19 (PDF p. 23): water only
     # when the stand exceeds the gap. Equality gives trapped clay here.
     # The upper 7.9 m uses remoulded clay, then mean DSS is 18.425 kPa.
     inside = PI * 4.95 * (7.9 * 4 + 0.5 * 2.1 * 18.425)
