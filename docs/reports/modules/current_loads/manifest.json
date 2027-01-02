@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "2a9098fff4c30451595780fb50c48a81c32a5ca3566dfc8f5f4c9563efc2f697",
-    "changes.json": "3f8f8ac3a63fcd239cc2b07a0200f3f9d1c4adaeefb0d42c8846c41e60efe273",
-    "index.html": "9ea2cd06a433148f197c6ffa5f899cf07881d9ae600879a4d688e2e0ebae9fd6",
+    "changes.json": "850959e9b914eee14a8d7ab3c0bf35982bc9cf2dc13f39411a62c9b45c6d409b",
+    "index.html": "46d780813f69a0197302cb4d76ed0d212969704c3e34c926dd27a2e8295a4c31",
     "results.json": "3124022e07e03469e64adb1dc6ba7e1be12af187d8783d85a3a685fb3acd00ea"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,8 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_current_loads_module_report.py": "401fc236ccdd0e78d868e49693d56beab57fd16b3f140f24027cb9c3dd6c5dd4",
+    "scripts/reports/build_current_loads_module_report.py": "fd2c3d1b505abddbb57f90fa1e73dc58177fb478db7b7d01f87fe288b5a517b1",
+    "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/current_loads/__init__.py": "16099764cab661a8c7e9df2d221e7e8dca603231e80625ea61551f96dd8c87af",
     "src/digitalmodel/current_loads/codes.py": "11fb226545db8905160edf3903560ce0c886a21b78209f7bea35f657f719c936",
     "src/digitalmodel/current_loads/data/current_basis_register.yml": "36f32018d5fa76afc962038ef0f0cd7747ceba8a0c48355ff8b22290a90a59fa",
@@ -20,6 +21,6 @@
     "src/digitalmodel/current_loads/sources.py": "5cfe37c03fdb71a86fd5f38810594a16941e70ba36dce612cc4c78eb78d68681",
     "tests/current_loads/test_current_loads.py": "307d489f229aab2f24cf5a35b20ce896aabe2f543663d4968f2686c3cac99740",
     "tests/current_loads/test_review_7986.py": "3b4be6e0ab4ec0117f81e9ee95f7dc360102389c082513d00e60dffcf3b958e0",
-    "tests/reporting/test_current_loads_module_report.py": "e91d00e8749da6457ca23496a4397801d2a2f57235e9da9ffd88c08b69a50fde"
+    "tests/reporting/test_current_loads_module_report.py": "27dfb858c2d9f5f420a231d5b19c5519235a56f3e8414654ef318ecb1fd5a61e"
   }
 }
