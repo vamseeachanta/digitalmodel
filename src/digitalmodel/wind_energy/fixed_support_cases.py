@@ -22,7 +22,8 @@ forms (Simpson's rule on a linear mass per length).
 specs (geometry, materials, environment, soil, load case). The sea states are
 the caller's inputs; the catalogue holds no site metocean data.
 
-The OC4 jacket is a space frame and lives in ``jacket_frames``.
+The OC4 jacket is a space frame and lives in ``jacket_frames``; its ElastoDyn
+tower and platform mass are held there and read with ``tower_properties``.
 
 Not covered: other designs, tower-top mass, soil and
 pile-soil springs (``not established`` in every case) and an OrcaFlex writer:
