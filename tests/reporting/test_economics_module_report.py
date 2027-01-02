@@ -323,9 +323,11 @@ def test_report_names_every_package_module():
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    # Revisions A, B, C, F, G and I review all six modules; none is left.
-    assert "Every module of the package is reviewed here." in text
-    assert "of the package." not in text and "is under issue #8068" not in text
+    # Revisions A, B, C, F, G and I review six of the seven modules.
+    assert "Revision I reviews <code>interconnection_queue_screen</code>" in text
+    assert "<code>public_rate_basis</code> is under issue #3962 and is not reviewed here." in text
+    assert "the other module of the package" in text
+    assert "Every module of the package is reviewed here." not in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
 

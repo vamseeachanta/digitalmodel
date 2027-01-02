@@ -7,7 +7,7 @@
   "artifacts": {
     "README.md": "bff288fdd6e60f16dcaf49ff9ace04409ffa8af4c131276d7c873ceb70577d67",
     "changes.json": "f9dc07afc1256fa4832b0436f1fde0f2e462cec6ed6b47c3b1a97ee27051dc5d",
-    "index.html": "63ca54bc3799024f1a74920d08ec770d359cf9c9da9867860c6d98a56cdd2847",
+    "index.html": "c2556b9b097296a10d4c29a99f4ddc302d7e43a9fdd39f12de86636012a9a6a1",
     "results.json": "b7313f794641f9e4e8bb2fc5a8cd542b8603134c582b437d48ab01db11f9e0f4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_economics_module_report.py": "4db5893b70a94a696f44c6a64b682e467a4bda8c809a7575de9049df199f05fe",
+    "scripts/reports/build_economics_module_report.py": "93f09fcdc79a903cbe5466c69486e76ddf3a530fac5be8ade2cd7e579ff424d6",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/economics/energy_tech_screen.py": "08f886f8ef5437274502d10b0c638f1588bfddea2f714534e5ad1d5c018dabab",
     "src/digitalmodel/economics/interconnection_queue_screen.py": "1ffbbbbd5146e80ffb53b25e56116c34c390bfb939149057c3b2d978c7a22a20",
@@ -31,6 +31,6 @@
     "tests/field_development/test_lng_terminal_cost_interval_8241.py": "0280b271eba9251dea69f483134d4318f2b2392d7ac2716f1b79321118c30d03",
     "tests/field_development/test_pipeline_cost_model.py": "d16d912b8372c01e70eccd726d0d25417be4e8d4cad15d9af7a1c6ca0075e7e1",
     "tests/field_development/test_ppa_vs_grid_screen_8068.py": "647c9449fee2db00a668bc83134361bdceef6da42669a1e4debe159968d724e5",
-    "tests/reporting/test_economics_module_report.py": "d178ead0448d166c649e4200c112266fada16c8df25a5b7ffcfd73a51ab15b40"
+    "tests/reporting/test_economics_module_report.py": "b253d561204b32151d2cf183a9c153579a0728c540679059c291ccbeca678e4c"
   }
 }

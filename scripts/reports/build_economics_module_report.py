@@ -589,6 +589,7 @@ MODULE_SCOPE = {
     "lng_terminal_cost": "B",
     "pipeline_cost_model": "A",
     "ppa_vs_grid_screen": "F",
+    "public_rate_basis": "#3962",
 }
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven",
                 "eight", "nine", "ten", "eleven", "twelve")
@@ -609,12 +610,15 @@ def count_word(n):
 def scope_text():
     """Section 2 scope sentence and the count of modules not reviewed here."""
     names = package_modules()
-    screens = [f"<code>{html.escape(n)}</code>" for n in names if MODULE_SCOPE[n] == "#8068"]
-    if not screens:
+    pending = [n for n in names if MODULE_SCOPE[n].startswith("#")]
+    if not pending:
         return count_word(len(names)), "Every module of the package is reviewed here.", None
-    listed = screens[0] if len(screens) == 1 else ", ".join(screens[:-1]) + " and " + screens[-1]
-    other = f"{count_word(len(screens))} module{'' if len(screens) == 1 else 's'}"
-    return count_word(len(names)), f"{listed} is under issue #8068 and is not reviewed here.", other
+    scope = " ".join(
+        f"<code>{html.escape(n)}</code> is under issue {MODULE_SCOPE[n]} and is not reviewed here."
+        for n in pending
+    )
+    other = "module" if len(pending) == 1 else f"{count_word(len(pending))} modules"
+    return count_word(len(names)), scope, other
 
 
 def money(value):
