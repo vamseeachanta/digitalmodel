@@ -369,3 +369,33 @@ class TestSeabedPressureObjectInput9871:
     def test_bad_object_surface_refused(self, bad):
         with pytest.raises(ValueError, match="surface_pressure"):
             seabed_pressure(1025, 100, surface_pressure=bad)
+
+    def test_object_series_keeps_labels(self):
+        # A = 1025 * 9.80665 * 100 = 1_005_181.625; B = 1000 * 9.80665 * 10 = 98_066.5.
+        pd = pytest.importorskip("pandas")
+        height = pd.Series([100.0, 10.0], index=["A", "B"])
+        density = pd.Series([1000.0, 1025.0], index=["B", "A"], dtype=object)
+        got = seabed_pressure(density, height)
+        assert isinstance(got, pd.Series)
+        assert got["A"] == pytest.approx(1_005_181.625, rel=1e-12)
+        assert got["B"] == pytest.approx(98_066.5, rel=1e-12)
+
+    def test_object_series_with_scalar_stays_series(self):
+        pd = pytest.importorskip("pandas")
+        density = pd.Series([Decimal("1025")], index=["A"], dtype=object)
+        got = seabed_pressure(density, 100.0, surface_pressure=101325)
+        assert isinstance(got, pd.Series)
+        assert got.dtype == np.float64
+        assert list(got.index) == ["A"]
+        assert got["A"] == pytest.approx(1_106_506.625, rel=1e-12)
+
+    @pytest.mark.parametrize("name", ["density", "height", "gravity"])
+    @pytest.mark.parametrize(
+        "empty", [[], np.array([]), np.array([], dtype=object)]
+    )
+    def test_empty_density_height_gravity_give_empty_result(self, name, empty):
+        kwargs = {"density": 1025, "height": 100, "gravity": 9.80665}
+        kwargs[name] = empty
+        got = seabed_pressure(surface_pressure=101325, **kwargs)
+        assert isinstance(got, np.ndarray)
+        assert got.shape == (0,)

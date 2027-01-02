@@ -188,9 +188,12 @@ def seabed_pressure(
     validated and converted to a float array, so it combines elementwise
     as an array does (#9695). A scalar (including ``Decimal``, ``Fraction``
     and NumPy scalars) is converted to ``float``, and an object-dtype array
-    to a float64 array (#9871); any other array is passed through unchanged.
+    to a float64 array (#9871); an object-dtype container with ``astype``
+    (such as a pandas Series) is cast to float64 and keeps its type and
+    labels; any other array is passed through unchanged.
     ``density``, ``height`` and ``gravity`` must be finite and non-negative;
-    each is refused with ``ValueError`` on the same inputs as above.
+    each is refused with ``ValueError`` on the same inputs as above, except
+    that an empty one is not refused: it gives an empty result.
     """
     surface = finite_values("surface_pressure", surface_pressure)
     if surface.ndim and not surface.size:
@@ -207,8 +210,14 @@ def seabed_pressure(
         # is replaced by its validated float64 form (#9871).
         if numbers.ndim == 0:
             raw = float(numbers)
-        elif isinstance(raw, (list, tuple)) or getattr(raw, "dtype", None) == object:
+        elif isinstance(raw, (list, tuple)) or (
+            type(raw) is np.ndarray and raw.dtype == object
+        ):
             raw = numbers
+        elif getattr(raw, "dtype", None) == object and hasattr(raw, "astype"):
+            # A container such as a pandas Series keeps its type and labels,
+            # so it still aligns by label with the other inputs.
+            raw = raw.astype(np.float64)
         values[name] = raw
     return values["surface_pressure"] + hydrostatic_pressure(
         values["density"], values["height"], values["gravity"]
