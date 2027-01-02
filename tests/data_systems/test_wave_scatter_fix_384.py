@@ -59,7 +59,7 @@ def test_full_catalogue_rebuild_matches_archive(tmp_path):
     """Rebuild all buoy records from the committed hourly series."""
     rebuilt = ws.write_catalogue(tmp_path).read_bytes()
     records = json.loads(rebuilt)["records"]
-    assert len(records) == len({record["id"] for record in records}) == 16
+    assert len(records) == len({record["id"] for record in records}) == 17
     assert rebuilt == (ws.DEFAULT_CATALOGUE / "data.json").read_bytes()
 
 
