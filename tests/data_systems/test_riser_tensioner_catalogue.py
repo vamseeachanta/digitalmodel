@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "data/riser_tensioners"
 UNITS = {"capacity_n": "N", "stroke_m": "m", "count_typical": "1"}
 ROW = {"id": "fixture-1", "status": "synthetic", "citation_id": "fixture-source",
+       "retrieved": "2026-12-31",
        "kind": "wireline", "capacity_n": 1000.0, "stroke_m": 2.0, "count_typical": None}
 CITATION = {
     "title": "Invented tensioner fixture", "publisher": "Synthetic fixture",
@@ -43,11 +44,17 @@ def load(catalogue, **kwargs):
     return catalogues.load_riser_tensioners(directory, **kwargs)
 
 
-def test_empty_production_and_shared_definitions():
-    assert catalogues.load_riser_tensioners(DIRECTORY) == []
+def test_production_rows_and_shared_definitions():
+    rows = catalogues.load_riser_tensioners(DIRECTORY)
     data = json.loads((DIRECTORY / "data.json").read_text(encoding="utf-8"))
     sources = yaml.safe_load((DIRECTORY / "sources.yml").read_text(encoding="utf-8"))
-    assert data["units"] == UNITS and data["records"] == [] and sources["citations"] == {}
+    assert data["units"] == UNITS and len(rows) == len(data["records"]) == 12
+    assert {r["citation_id"] for r in rows} == set(sources["citations"])
+    assert {r["kind"] for r in rows} == {"wireline", "direct_acting"}
+    # A maker's sheet gives no rig count; a rig sheet does.
+    for r in rows:
+        maker = r["citation"]["source_class"] == "manufacturer_catalogue"
+        assert (r["count_typical"] is None) == maker
     schema = json.loads((DIRECTORY / "schema.json").read_text(encoding="utf-8"))
     reference = json.loads((ROOT / "data/line_pipe/schema.json").read_text(encoding="utf-8"))
     for name in ("citation", "sources"):

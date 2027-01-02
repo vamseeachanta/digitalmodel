@@ -3,10 +3,19 @@
   "title": "Riser flex, stress and keel joints catalogue",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "database", "units", "records"],
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "database": {"const": "riser_joints"},
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "riser_joints"
+    },
     "units": {
       "const": {
         "rotational_stiffness_nm_per_deg": "N*m/deg",
@@ -24,7 +33,9 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "id", "status", "citation_id",
+          "id",
+          "status",
+          "citation_id",
           "kind",
           "rotational_stiffness_nm_per_deg",
           "angle_rating_deg",
@@ -33,34 +44,103 @@
           "od_base_m",
           "wall_m",
           "material_grade",
-          "tension_rating_n"
+          "tension_rating_n",
+          "retrieved"
         ],
         "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "status": {"enum": ["cited", "synthetic"]},
-          "citation_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "kind": {"enum": ["flex_joint", "tapered_stress_joint", "keel_joint"]},
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "kind": {
+            "enum": [
+              "flex_joint",
+              "tapered_stress_joint",
+              "keel_joint"
+            ]
+          },
           "rotational_stiffness_nm_per_deg": {
             "$ref": "#/$defs/nullable_positive",
             "description": "Secant stiffness at the rotation angle, temperature and tension stated in the citation page or table as angle_deg, temperature_deg_c and tension_n. A scalar does not describe the stiffness curve."
           },
-          "angle_rating_deg": {"$ref": "#/$defs/nullable_positive"},
-          "length_m": {"$ref": "#/$defs/positive"},
-          "od_top_m": {"$ref": "#/$defs/positive"},
-          "od_base_m": {"$ref": "#/$defs/positive"},
-          "wall_m": {
-            "$ref": "#/$defs/positive",
-            "description": "Minimum wall thickness along the joint. Taper geometry and local wall thicknesses require a separate cited source before engineering use; the minimum alone does not establish either end bore."
+          "angle_rating_deg": {
+            "$ref": "#/$defs/nullable_positive"
           },
-          "material_grade": {"type": "string", "pattern": "\\S"},
-          "tension_rating_n": {"$ref": "#/$defs/nullable_positive"}
+          "length_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "od_top_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "od_base_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "wall_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value.",
+            "$comment": "Minimum wall thickness along the joint. Taper geometry and local wall thicknesses require a separate cited source before engineering use; the minimum alone does not establish either end bore."
+          },
+          "material_grade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "\\S",
+            "description": "Null when the cited source does not print the value."
+          },
+          "tension_rating_n": {
+            "$ref": "#/$defs/nullable_positive"
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the cited document was opened and read for this row."
+          }
         }
       }
     }
   },
   "$defs": {
-    "positive": {"type": "number", "exclusiveMinimum": 0},
-    "nullable_positive": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "nullable_positive": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0
+    },
     "citation": {
       "type": "object",
       "additionalProperties": false,
@@ -77,19 +157,73 @@
         "reuse_terms"
       ],
       "properties": {
-        "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
-        "publisher": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "url": {
           "anyOf": [
-            {"type": "string", "format": "uri", "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"},
-            {"type": "null"}
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "catalogue_number": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
-        "revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
-        "date": {"type": "string", "format": "date"},
-        "page": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
-        "table": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "source_class": {
           "enum": [
             "mill_catalogue",
@@ -98,24 +232,59 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },
-        "reuse_terms": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
       },
       "allOf": [
         {
           "anyOf": [
-            {"properties": {"url": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
             {
-              "properties": {"catalogue_number": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
             }
           ]
         },
         {
           "anyOf": [
-            {"properties": {"page": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
-            {"properties": {"table": {"type": "string", "minLength": 1, "pattern": "\\S"}}}
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
           ]
         }
       ],
@@ -124,14 +293,27 @@
     "sources": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "citation_schema", "citations"],
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
       "properties": {
-        "schema_version": {"const": 1},
-        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
         "citations": {
           "type": "object",
-          "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
-          "additionalProperties": {"$ref": "#/$defs/citation"}
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
         }
       }
     }

@@ -21,7 +21,8 @@
         "od_m": "m",
         "wt_m": "m",
         "smys_mpa": "MPa",
-        "smts_mpa": "MPa"
+        "smts_mpa": "MPa",
+        "mass_kg_per_m": "kg/m"
       }
     },
     "records": {
@@ -37,7 +38,9 @@
           "wt_m",
           "grade",
           "smys_mpa",
-          "smts_mpa"
+          "smts_mpa",
+          "retrieved",
+          "mass_kg_per_m"
         ],
         "properties": {
           "id": {
@@ -66,10 +69,33 @@
             "pattern": "\\S"
           },
           "smys_mpa": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "smts_mpa": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the cited document was opened and read for this row."
+          },
+          "mass_kg_per_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Plain-end mass per metre as printed by the mill. Null when the cited source does not print the value."
           }
         }
       }
@@ -171,6 +197,7 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },

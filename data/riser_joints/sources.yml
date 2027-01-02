@@ -5,5 +5,233 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  osi-tm0001-subsea-p13:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 13
+    table: 'Table 1.2 Performance Characteristics: 2.0 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0001-subsea-p14:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 14
+    table: 'Table 1.2 Performance Characteristics: 2.5 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0001-subsea-p15:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 15
+    table: 'Table 1.2 Performance Characteristics: 3.0 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0001-subsea-p16:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 16
+    table: 'Table 1.2 Performance Characteristics: 3.5 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0001-subsea-p17:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 17
+    table: 'Table 1.2 Performance Characteristics: 5.0 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0001-subsea-p18:
+    title: Technical Manual for Subsea FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0001 Rev. L
+    date: '2015-05-19'
+    page: PDF page 18
+    table: 'Table 1.2 Performance Characteristics: 6.0 ksi Subsea Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Operating Tension; the printed
+      angular spring rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0005-diverter-p11:
+    title: Technical Manual for Diverter II FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0005 Rev. G
+    date: '2015-06-05'
+    page: PDF page 11
+    table: 'Table 1.2 Performance Characteristics: Diverter II –1 Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Tension; the printed angular spring
+      rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0005-diverter-p12:
+    title: Technical Manual for Diverter II FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0005 Rev. G
+    date: '2015-06-05'
+    page: PDF page 12
+    table: 'Table 1.2 Performance Characteristics: Diverter II –2 Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Tension; the printed angular spring
+      rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0005-diverter-p13:
+    title: Technical Manual for Diverter II FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0005 Rev. G
+    date: '2015-06-05'
+    page: PDF page 13
+    table: 'Table 1.2 Performance Characteristics: Diverter II –3 Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Tension; the printed angular spring
+      rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0005-diverter-p14:
+    title: Technical Manual for Diverter II FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0005 Rev. G
+    date: '2015-06-05'
+    page: PDF page 14
+    table: 'Table 1.2 Performance Characteristics: Diverter II –5 Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Tension; the printed angular spring
+      rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0005-diverter-p15:
+    title: Technical Manual for Diverter II FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0005 Rev. G
+    date: '2015-06-05'
+    page: PDF page 15
+    table: 'Table 1.2 Performance Characteristics: Diverter II –8 Flexible Joint; angle rating is the
+      printed maximum deflection; tension rating is the printed Maximum Tension; the printed angular spring
+      rate is not entered because temperature and tension are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0002-intermediate-p11:
+    title: Technical Manual for Intermediate FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Intermediate-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0002 Rev. E
+    date: '2015-06-05'
+    page: PDF page 11
+    table: 'Table 1.2 Performance Characteristics: Intermediate –1 Flexible Joint (envelope: Table 1.1,
+      PDF p10); angle rating is the printed maximum deflection; tension rating is the printed Maximum
+      Operating Tension; the printed angular spring rate is not entered because temperature and tension
+      are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0002-intermediate-p12:
+    title: Technical Manual for Intermediate FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Intermediate-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0002 Rev. E
+    date: '2015-06-05'
+    page: PDF page 12
+    table: 'Table 1.2 Performance Characteristics: Intermediate –2 Flexible Joint (envelope: Table 1.1,
+      PDF p10); angle rating is the printed maximum deflection; tension rating is the printed Maximum
+      Operating Tension; the printed angular spring rate is not entered because temperature and tension
+      are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0002-intermediate-p13:
+    title: Technical Manual for Intermediate FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Intermediate-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0002 Rev. E
+    date: '2015-06-05'
+    page: PDF page 13
+    table: 'Table 1.2 Performance Characteristics: Intermediate –3 Flexible Joint (envelope: Table 1.1,
+      PDF p10); angle rating is the printed maximum deflection; tension rating is the printed Maximum
+      Operating Tension; the printed angular spring rate is not entered because temperature and tension
+      are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  osi-tm0002-intermediate-p14:
+    title: Technical Manual for Intermediate FlexJoint Assembly
+    publisher: Oil States Industries
+    url: https://oilstates.com/wp-content/uploads/Intermediate-Flexible-Joint-Technical-Manual.pdf
+    catalogue_number: null
+    revision: TM-0002 Rev. E
+    date: '2015-06-05'
+    page: PDF page 14
+    table: 'Table 1.2 Performance Characteristics: Intermediate –4 Flexible Joint (envelope: Table 1.1,
+      PDF p10); angle rating is the printed maximum deflection; tension rating is the printed Maximum
+      Operating Tension; the printed angular spring rate is not entered because temperature and tension
+      are not printed with it'
+    source_class: manufacturer_catalogue
+    reuse_terms: All rights reserved as printed. Facts only (numbers read from the document); no text
+      or drawing copied.
+  ntnu-2014-workover-riser-p60:
+    title: Parametric Studies of Dynamic Response for a Workover Riser
+    publisher: NTNU (master's thesis)
+    url: https://nva.sikt.no/registration/0198e7eb84e9-563eab97-e101-4f89-adda-f1b6dfabcbd1
+    catalogue_number: null
+    revision: Master's thesis, June 2014; day not printed, the date field gives the month
+    date: '2014-06-01'
+    page: PDF page 60
+    table: Table 5.3 Stress joint dimensions; length is the sum of the six printed segment lengths; base
+      OD is segment 1 lower OD; top OD is the printed end OD; minimum wall is (end OD - constant ID)/2;
+      grade not printed
+    source_class: public_thesis
+    reuse_terms: Norwegian copyright act; open access in the national research archive (Sikt NVA). Facts
+      only (numbers read from the document); no text or drawing copied.

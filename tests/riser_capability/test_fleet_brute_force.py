@@ -63,6 +63,34 @@ def test_every_case_has_a_result_row(cases, table):
     assert stopped.reason.str.len().min() > 0
 
 
+def test_flexible_touchdown_reports_missing_fatigue_inputs(study):
+    tools = study["tools"]
+    row = tools.guarded(tools.touchdown_fatigue, {"pipe": "flex-10in"}, {}, {})
+    assert row["status"] == "missing_input"
+    assert row["reason"] == "data/flexible_pipe provides neither S-N data nor layer stress factors"
+
+
+def test_touchdown_rejects_invalid_measurements_before_arithmetic(study):
+    tools = study["tools"]
+    sea = {"hs_m": np.int32(3), "return_period_yr": np.int32(1)}
+    case = {"pipe": "10in", "riser_type": "SCR", "host_type": "fpso",
+            "tp_s": np.int32(10), "long_term": sea}
+    line = {"od": tools.study()["production"]["pipes"]["10in"]["outer_diameter_m"]}
+    settings = {"water_depth_m": np.int32(1000), "grounded_length_m": np.int32(500),
+                "submerged_weight_n_m": np.int32(500), "hangoff_angle_deg": np.int32(12)}
+    keep = {"mean": {}, "settings": settings}
+    assert tools.touchdown_fatigue(case, line, keep)["status"] in {"pass", "fail"}
+    for inputs, fields in ((line, ["od"]), (case, ["tp_s"]), (sea, list(sea)), (settings, list(settings))):
+        for field in fields:
+            original = inputs[field]
+            for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                        np.datetime64("2026-01-01"), 1 + 0j, "bad", 0):
+                inputs[field] = bad
+                row = tools.guarded(tools.touchdown_fatigue, case, line, keep)
+                assert row["status"] == "out_of_range" and field in row["reason"], (field, bad, row)
+            inputs[field] = original
+
+
 def test_sample_of_cases_reproduces_the_committed_rows(study, cases, table):
     """Re-run cases spread over the matrix; pins results to the code in this checkout."""
     families = {f: [c for c in cases if c["family"] == f] for f in ("drilling", "production", "workover")}

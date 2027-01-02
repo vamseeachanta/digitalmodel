@@ -5,8 +5,10 @@ Data acquisition, catalogue validation and migration utilities.
 ## Engineering catalogues
 
 The [engineering databases plan-lite](../../../docs/plans/engineering-databases-plan-lite.md)
-defines the fields, units and citation requirements for eight catalogues.
-Production files are empty. Tests use invented fixtures.
+defines the fields, units and citation requirements for the first eight
+catalogues below. Six contain cited component rows. Structure properties
+and soil stiffness remain empty. Tests check the published rows and use
+invented fixtures to exercise validation.
 
 | Catalogue | Directory | Loader in `engineering_databases` |
 | --- | --- | --- |
@@ -34,3 +36,7 @@ require independent review. Data directories must be supplied explicitly and are
 not bundled into the installed wheel.
 
 The [migration utilities](data/README.md) cover existing file conversion tools.
+
+## Continual improvement
+
+Check catalogue descriptions against the generated register when adding data.

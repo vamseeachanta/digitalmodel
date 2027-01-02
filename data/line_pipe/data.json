@@ -5,7 +5,189 @@
     "od_m": "m",
     "wt_m": "m",
     "smys_mpa": "MPa",
-    "smts_mpa": "MPa"
+    "smts_mpa": "MPa",
+    "mass_kg_per_m": "kg/m"
   },
-  "records": []
+  "records": [
+    {
+      "id": "am-stock-od114p3-wt8p56",
+      "status": "cited",
+      "citation_id": "am-stock-p4",
+      "retrieved": "2026-12-31",
+      "od_m": 0.1143,
+      "wt_m": 0.00856,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 22.32
+    },
+    {
+      "id": "am-jubail-od141p3-wt9p52",
+      "status": "cited",
+      "citation_id": "am-jubail-p7",
+      "retrieved": "2026-12-31",
+      "od_m": 0.1413,
+      "wt_m": 0.00952,
+      "grade": "API 5L PSL1, 2 (grades B, X42, X46, X52, X56, X60, X65, X70 per section 4.2)",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 30.94
+    },
+    {
+      "id": "am-stock-od168p3-wt10p97",
+      "status": "cited",
+      "citation_id": "am-stock-p4",
+      "retrieved": "2026-12-31",
+      "od_m": 0.1683,
+      "wt_m": 0.01097,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 42.57
+    },
+    {
+      "id": "am-stock-od219p1-wt12p7",
+      "status": "cited",
+      "citation_id": "am-stock-p4",
+      "retrieved": "2026-12-31",
+      "od_m": 0.2191,
+      "wt_m": 0.0127,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 64.65
+    },
+    {
+      "id": "am-stock-od273p1-wt12p7",
+      "status": "cited",
+      "citation_id": "am-stock-p4",
+      "retrieved": "2026-12-31",
+      "od_m": 0.2731,
+      "wt_m": 0.0127,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 81.57
+    },
+    {
+      "id": "am-stock-od323p9-wt12p7",
+      "status": "cited",
+      "citation_id": "am-stock-p5",
+      "retrieved": "2026-12-31",
+      "od_m": 0.3239,
+      "wt_m": 0.0127,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 97.48
+    },
+    {
+      "id": "am-stock-od355p6-wt12p7",
+      "status": "cited",
+      "citation_id": "am-stock-p5",
+      "retrieved": "2026-12-31",
+      "od_m": 0.3556,
+      "wt_m": 0.0127,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 107.41
+    },
+    {
+      "id": "am-jubail-od355p6-wt19p05",
+      "status": "cited",
+      "citation_id": "am-jubail-p9",
+      "retrieved": "2026-12-31",
+      "od_m": 0.3556,
+      "wt_m": 0.01905,
+      "grade": "API 5L PSL1, 2 (grades B, X42, X46, X52, X56, X60, X65, X70 per section 4.2)",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 158.11
+    },
+    {
+      "id": "am-stock-od406p4-wt12p7",
+      "status": "cited",
+      "citation_id": "am-stock-p5",
+      "retrieved": "2026-12-31",
+      "od_m": 0.4064,
+      "wt_m": 0.0127,
+      "grade": "API 5L X52/L360 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 123.32
+    },
+    {
+      "id": "am-stock-od457p2-wt19p1",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.4572,
+      "wt_m": 0.0191,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 206.39
+    },
+    {
+      "id": "am-stock-od508-wt19p1",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.508,
+      "wt_m": 0.0191,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 230.32
+    },
+    {
+      "id": "am-stock-od610-wt25p4",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.61,
+      "wt_m": 0.0254,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 366.24
+    },
+    {
+      "id": "am-stock-od610-wt31p8",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.61,
+      "wt_m": 0.0318,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 453.5
+    },
+    {
+      "id": "am-stock-od610-wt38p1",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.61,
+      "wt_m": 0.0381,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 537.43
+    },
+    {
+      "id": "am-stock-od660-wt25p4",
+      "status": "cited",
+      "citation_id": "am-stock-p6",
+      "retrieved": "2026-12-31",
+      "od_m": 0.66,
+      "wt_m": 0.0254,
+      "grade": "API 5L X52/L360, X56/L390, X65/L450 PSL 2",
+      "smys_mpa": null,
+      "smts_mpa": null,
+      "mass_kg_per_m": 397.57
+    }
+  ]
 }

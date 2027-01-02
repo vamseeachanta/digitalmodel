@@ -48,7 +48,8 @@
           "design_pressure_pa",
           "temperature_deg_c",
           "stiffness_basis",
-          "test_conditions"
+          "test_conditions",
+          "retrieved"
         ],
         "properties": {
           "id": {
@@ -72,26 +73,58 @@
             "$ref": "#/$defs/positive"
           },
           "axial_stiffness_n": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "bending_stiffness_n_m2": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "torsional_stiffness_n_m2": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "dry_mass_kg_per_m": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "minimum_bend_radius_m": {
-            "$ref": "#/$defs/positive"
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "design_pressure_pa": {
-            "type": "number",
-            "minimum": 0
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Null when the cited source does not print the value."
           },
           "temperature_deg_c": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "$comment": "BIPM, The International System of Units (SI), 9th edition, v4.01 (2026), section 2.3.1, The kelvin, p. 129: t/degC = T/K - 273.15. Catalogue policy requires T > 0 K; this does not establish a service envelope. https://doi.org/10.59161/AUEZ1291",
             "exclusiveMinimum": -273.15
           },
@@ -99,13 +132,20 @@
             "enum": [
               "initial_tangent",
               "secant_tension",
-              "linearised"
-            ]
+              "linearised",
+              null
+            ],
+            "description": "Null when the cited source does not print the value."
           },
           "test_conditions": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S"
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the cited document was opened and read for this row."
           }
         }
       }
@@ -207,6 +247,7 @@
             "public_thesis",
             "public_agency_report",
             "own_design_basis",
+            "owner_specification_sheet",
             "synthetic_fixture"
           ]
         },

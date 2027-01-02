@@ -21,6 +21,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.drilling_riser import heave_response as heave
 from digitalmodel.drilling_riser.assembly import check_rig_capability
 from digitalmodel.drilling_riser.drift_off import drift_off_screen, load_config
@@ -568,31 +569,63 @@ def simple_catenary(p, line, keep):
 
 
 def touchdown_fatigue(p, line, keep):
-    """Quasi-static loading: wave-frequency motion moved through the static kernel, Weibull wave heights."""
-    if p["pipe"] == "flex-10in":
-        raise Missing("no S-N data or layer stress factors for flexible pipe (data/flexible_pipe has no rows)")
+    """Screen a production case, line properties and closed static solution.
+
+    All three inputs are dictionaries. A flex-10in case lacks fatigue data.
+    Steel SCR and SLWR cases need a study pipe, host and positive finite
+    period (s), long-term wave height (m), return period (yr), OD (m) and
+    static settings in SI units with the hangoff angle in degrees. The
+    Weibull return period must span more than one wave.
+    """
+    if not all(isinstance(arg, dict) for arg in (p, line, keep)):
+        raise ValueError("case, line and static solution must be dictionaries")
+    pipe = p.get("pipe")
+    if not isinstance(pipe, str):
+        raise ValueError("pipe must be a study pipe name")
+    if pipe == "flex-10in":
+        raise Missing("data/flexible_pipe provides neither S-N data nor layer stress factors")
     if "mean" not in keep:
         raise Missing("no closed static configuration")
+    if pipe not in study()["production"]["pipes"] or p.get("riser_type") not in ("SCR", "SLWR"):
+        raise ValueError("expected a study pipe for SCR or SLWR")
+    if not isinstance(p.get("host_type"), str) or not p["host_type"].strip():
+        raise ValueError("host_type must be a nonblank name")
+    sea, settings = p.get("long_term"), keep.get("settings")
+    if not all(isinstance(arg, dict) for arg in (sea, keep["mean"], settings)):
+        raise ValueError("long_term, mean and settings must be dictionaries")
+    fields = ("water_depth_m", "submerged_weight_n_m", "grounded_length_m", "hangoff_angle_deg")
+    if p["riser_type"] == "SLWR":
+        fields += ("buoyancy_factor", "sag_fraction", "hog_fraction")
+    try:
+        od = validate.positive("od", line.get("od"))
+        period = validate.positive("tp_s", p.get("tp_s"))
+        height = validate.positive("hs_m", sea.get("hs_m"))
+        years = validate.positive("return_period_yr", sea.get("return_period_yr"))
+        settings = {name: validate.positive(name, settings.get(name)) for name in fields}
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     spec, motion = study()["production"]["fatigue"], study()["motion"]
-    surge, vertical = vessel_rao(p["host_type"], p["tp_s"], motion["default_fpso_length_m"], motion["default_draft_m"])
+    surge, vertical = vessel_rao(p["host_type"], period, motion["default_fpso_length_m"], motion["default_draft_m"])
     material = database().material(spec["material_ref"])
     waves, shape = spec["waves_per_year"]["value"], spec["weibull_shape"]["value"]
-    sea, bins = p["long_term"], spec["bins"]
-    highest = motion["wave_height_multiplier"]["value"] * sea["hs_m"]
-    scale = highest / math.log(waves * sea["return_period_yr"]) ** (1 / shape)
+    bins = spec["bins"]
+    highest = motion["wave_height_multiplier"]["value"] * height
+    if waves * years <= 1:
+        raise ValueError("return_period_yr must cover more than one wave")
+    scale = highest / math.log(waves * years) ** (1 / shape)
     edges = [highest * i / bins for i in range(bins + 1)]
     heights = [(a + b) / 2 for a, b in zip(edges, edges[1:])]
     cycles = [waves * (math.exp(-((a / scale) ** shape)) - math.exp(-((b / scale) ** shape)))
               for a, b in zip(edges, edges[1:])]
     motions = [math.hypot(surge, vertical) * h / 2 for h in heights]
     solver = lazy_wave_offsets if p["riser_type"] == "SLWR" else scr_offsets
-    rows = solver(keep["settings"], [s * m for m in motions for s in (-1, 1)])
-    bend = constants()["youngs_modulus_pa"] * line["od"] / 2 / 1e6
+    rows = solver(settings, [s * m for m in motions for s in (-1, 1)])
+    bend = constants()["youngs_modulus_pa"] * od / 2 / 1e6
     ranges = [bend * abs(a["touchdown_curvature_per_m"] - b["touchdown_curvature_per_m"]) for a, b in zip(rows[::2], rows[1::2])]
-    wall = study()["production"]["pipes"][p["pipe"]]["wall_thickness_m"] * 1000
+    wall = study()["production"]["pipes"][pipe]["wall_thickness_m"] * 1000
     scf, dff, life = spec["scf"]["value"], spec["dff"]["value"], spec["design_life_years"]["value"]
     r = assess_touchdown_fatigue(TouchdownFatigueInput(
-        FatigueSection(line["od"] * 1000, wall), ranges, cycles, sn_class=material.sn_curve_name,
+        FatigueSection(od * 1000, wall), ranges, cycles, sn_class=material.sn_curve_name,
         environment=material.environment, scf=scf, design_life_years=life, dff=dff, histogram_period_years=1.0,
         sn_basis="riser_database row riser_touchdown_default",
         histogram_basis={"period_years": 1.0, "evidence": "assumed Weibull wave heights, 5e6 waves per year"}))

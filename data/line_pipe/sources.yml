@@ -5,5 +5,68 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  am-stock-p4:
+    title: 'Offshore Stock Program: structural steel for energy projects'
+    publisher: ArcelorMittal Energy Projects
+    url: https://projects.arcelormittal.com/media/rraiwymt/arcelormittal-energy-projects_stock-brochure-2020_digital.pdf
+    catalogue_number: null
+    revision: Rev 7, September 2019; day not printed, the date field gives the month (Rev 7 is printed
+      as September 2019)
+    date: '2019-09-01'
+    page: PDF page 4
+    table: High Yield Seamless Pipes (API 5L X52/L360 PSL 2, EN10225-3 S355NLHHO, Norsok Y22); mass is
+      the printed plain-end kg/m
+    source_class: mill_catalogue
+    reuse_terms: Facts only (numbers read from the document); no text or drawing copied.
+  am-stock-p5:
+    title: 'Offshore Stock Program: structural steel for energy projects'
+    publisher: ArcelorMittal Energy Projects
+    url: https://projects.arcelormittal.com/media/rraiwymt/arcelormittal-energy-projects_stock-brochure-2020_digital.pdf
+    catalogue_number: null
+    revision: Rev 7, September 2019; day not printed, the date field gives the month (Rev 7 is printed
+      as September 2019)
+    date: '2019-09-01'
+    page: PDF page 5
+    table: High Yield Seamless Pipes (API 5L X52/L360 PSL 2, EN10225-3 S355NLHHO, Norsok Y22); mass is
+      the printed plain-end kg/m
+    source_class: mill_catalogue
+    reuse_terms: Facts only (numbers read from the document); no text or drawing copied.
+  am-stock-p6:
+    title: 'Offshore Stock Program: structural steel for energy projects'
+    publisher: ArcelorMittal Energy Projects
+    url: https://projects.arcelormittal.com/media/rraiwymt/arcelormittal-energy-projects_stock-brochure-2020_digital.pdf
+    catalogue_number: null
+    revision: Rev 7, September 2019; day not printed, the date field gives the month (Rev 7 is printed
+      as September 2019)
+    date: '2019-09-01'
+    page: PDF page 6
+    table: High Yield SAW Pipes (API 5L X52/L360, X56/L390, X65/L450 PSL 2); mass is the printed plain-end
+      kg/m
+    source_class: mill_catalogue
+    reuse_terms: Facts only (numbers read from the document); no text or drawing copied.
+  am-jubail-p7:
+    title: ArcelorMittal Tubular Products Jubail technical information
+    publisher: ArcelorMittal Tubular Products Jubail
+    url: https://projects.arcelormittal.com/media/k3vng5nz/arcelormittal-tubular-products-jubail-technical-information.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the HTTP Last-Modified date of the file
+      (30 Jun 2026)
+    date: '2026-06-30'
+    page: PDF page 7
+    table: Table 4 - API 5L & Structural; mass is the printed plain-end kg/m
+    source_class: mill_catalogue
+    reuse_terms: Facts only (numbers read from the document); no text or drawing copied.
+  am-jubail-p9:
+    title: ArcelorMittal Tubular Products Jubail technical information
+    publisher: ArcelorMittal Tubular Products Jubail
+    url: https://projects.arcelormittal.com/media/k3vng5nz/arcelormittal-tubular-products-jubail-technical-information.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the HTTP Last-Modified date of the file
+      (30 Jun 2026)
+    date: '2026-06-30'
+    page: PDF page 9
+    table: Table 6 - API 5L & Structural; mass is the printed plain-end kg/m
+    source_class: mill_catalogue
+    reuse_terms: Facts only (numbers read from the document); no text or drawing copied.

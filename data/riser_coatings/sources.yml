@@ -6,5 +6,134 @@
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 # For either coefficient, include Re=<lower>-<upper> in page or table.
 schema_version: 1
-citation_schema: "schema.json#/$defs/citation"
-citations: {}
+citation_schema: schema.json#/$defs/citation
+citations:
+  borcoat-bb108e-p1:
+    title: Product data sheet Borcoat BB108E-1199
+    publisher: Borealis
+    url: https://www.borealisgroup.com/storage/Datasheets/borcoat/bb108e-1199/BB108E-1199-PDS-REG_WORLD-EN-V4-PDS-WORLD-25261-PDS_BORCOAT%20BB108E-1199_4_20072022.pdf
+    catalogue_number: null
+    revision: Ed.4
+    date: '2022-07-20'
+    page: PDF page 1
+    table: Physical properties; typical density, ISO 1183-1 method A; top-coat compound
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  borcoat-bb127e-p1:
+    title: Product data sheet Borcoat BB127E
+    publisher: Borealis
+    url: https://www.borealisgroup.com/storage/Datasheets/borcoat/bb127e/BB127E-PDS-REG_WORLD-EN-V4-PDS-WORLD-25780-PDS_BORCOAT%20BB127E_4_20072022.pdf
+    catalogue_number: null
+    revision: Ed.4
+    date: '2022-07-20'
+    page: PDF page 1
+    table: Physical properties; typical density, ISO 1183-1 method A; adhesive layer compound
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  borcoat-ea165e-p1:
+    title: Product data sheet Borcoat EA165E
+    publisher: Borealis
+    url: https://www.borealisgroup.com/storage/Datasheets/borcoat/ea165e/EA165E-PDS-REG_WORLD-EN-V9-PDS-WORLD-37763-PDS_BORCOAT%20EA165E_9_20072022.pdf
+    catalogue_number: null
+    revision: Ed.9
+    date: '2022-07-20'
+    page: PDF page 1
+    table: Physical properties; typical density, ISO 1183-1 method A; solid insulation layer compound
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  alseamar-htg180-p1:
+    title: Datasheet HTG180/43 pure syntactic foam, high temperature grade
+    publisher: Alseamar
+    url: https://www.alseamar-alcen.com/wp-content/uploads/2025/06/Datasheet-HTG180-43.pdf
+    catalogue_number: null
+    revision: No revision printed; the date field gives the month in the file path (2025-06)
+    date: '2025-06-01'
+    page: PDF page 1
+    table: Technical data; average density of a 1 m3 batch
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  alseamar-htg215-p1:
+    title: Datasheet HTG215/47 pure syntactic foam, high temperature grade
+    publisher: Alseamar
+    url: https://www.alseamar-alcen.com/wp-content/uploads/2025/06/Datasheet-HTG215-47.pdf
+    catalogue_number: null
+    revision: No revision printed; the date field gives the month in the file path (2025-06)
+    date: '2025-06-01'
+    page: PDF page 1
+    table: Technical data; average density of a 1 m3 batch
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  aspen-spaceloft-subsea-p2:
+    title: Spaceloft Subsea product data sheet (insulation system for subsea pipe-in-pipe)
+    publisher: Aspen Aerogels
+    url: https://www.aerogel.com/wp-content/uploads/2026/07/Spaceloft-Subsea-datasheet-updated-V2_2026_v5.2.pdf
+    catalogue_number: null
+    revision: Version printed in the file name (V2 2026 v5.2); the date field gives the month in the file
+      path
+    date: '2026-07-01'
+    page: PDF page 2
+    table: Physical properties / Thermal conductivity (ASTM C177 results); nominal ply thickness and density;
+      conductivity at 37.5 degC mean temperature, ASTM C177; pipe-in-pipe annulus insulation
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  pipeclad2040-p1:
+    title: Pipeclad 2040 Flex abrasion-resistant overcoat product data sheet
+    publisher: Sherwin-Williams Protective & Marine Coatings
+    url: https://www.dura-bond.com/wp-content/uploads/2022/12/VALSPAR-PIPECLAD-2040.pdf
+    catalogue_number: null
+    revision: Revised 2021-03-29 (manufacturer data sheet; copy hosted by a pipe coater)
+    date: '2021-03-29'
+    page: PDF page 1
+    table: Product characteristics; powder density, CSA Z245.20 section 12.6; thickness printed as a range
+      only
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  napgard-2500-p3:
+    title: Nap-Gard 7-2500 Series external FBE powder coatings
+    publisher: Axalta Coating Systems
+    url: https://secure.axalta.com/content/dam/NA/HQ/Public/Powder%20Coatings/Documents/Marketing/Nap-Gard%207-2500%20Series.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the year of the PDF metadata
+    date: '2016-01-01'
+    page: PDF page 3
+    table: Typical Powder Properties / Typical Properties of Applied Film; cured film specific gravity;
+      recommended average film thickness. Conductivity omitted because the printed
+      denominator contains ft squared times ft.
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  napgard-ext-p3:
+    title: Nap-Gard external pipe coatings brochure
+    publisher: Axalta Coating Systems
+    url: https://secure.axalta.com/content/dam/EMEA/general-industrial/protective/nap-gard/NapGard_External_Pipe.pdf
+    catalogue_number: null
+    revision: No revision or date printed; the date field gives the year of the PDF metadata
+    date: '2019-01-01'
+    page: PDF page 3
+    table: Product comparison table, External Single Layer, recommended nominal thickness.
+      The 7-2555 entry uses the average. Density is absent.
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  jotun-lt1011-p1:
+    title: Technical data sheet Jotapipe LT 1011
+    publisher: Jotun
+    url: https://jotundatasheetsprod.blob.core.windows.net/tds/TDS%C2%A416422%C2%A4Jotapipe%20LT%201011%C2%A4Euk%C2%A4GB.pdf
+    catalogue_number: null
+    revision: Date of issue 6 October 2025
+    date: '2025-10-06'
+    page: PDF page 1
+    table: Product data / Application conditions (p2); powder density, CSA Z245.20 (12.6); thickness printed
+      as a range only
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.
+  jotun-ht2004-p1:
+    title: Technical data sheet Jotapipe HT 2004
+    publisher: Jotun
+    url: https://jotundatasheetsprod.blob.core.windows.net/tds/TDS%C2%A416416%C2%A4Jotapipe%20HT%202004%C2%A4Euk%C2%A4GB.pdf
+    catalogue_number: null
+    revision: Date of issue 22 July 2026
+    date: '2026-07-22'
+    page: PDF page 1
+    table: Product data / Application conditions (p2); powder density, CSA Z245.20 (12.6); thickness printed
+      as a range only
+    source_class: manufacturer_catalogue
+    reuse_terms: Not stated. Facts only (numbers read from the document); no text or drawing copied.

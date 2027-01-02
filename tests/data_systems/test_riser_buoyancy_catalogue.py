@@ -1,12 +1,14 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Validate buoyancy catalogue structure using invented inputs only."""
+"""Check published buoyancy data and validate the catalogue with synthetic rows."""
 
 import copy
 import json
+import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -16,13 +18,16 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "data/riser_buoyancy"
 UNITS = {
     "module_od_m": "m", "module_id_m": "m", "length_m": "m",
-    "foam_density_kg_m3": "kg/m3", "depth_rating_m": "m",
+    "foam_density_kg_m3": "kg/m3", "module_density_kg_m3": "kg/m3",
+    "depth_rating_m": "m",
     "mass_in_air_kg": "kg", "net_buoyancy_n": "N",
 }
+NULLABLE = {"module_id_m", "length_m", "foam_density_kg_m3", "depth_rating_m",
+            "module_density_kg_m3", "mass_in_air_kg", "net_buoyancy_n"}
 ROW = {
     "id": "fixture-1", "status": "synthetic", "citation_id": "fixture-source",
-    "module_od_m": 0.8, "module_id_m": 0.4, "length_m": 2.0,
-    "foam_density_kg_m3": 300.0, "depth_rating_m": 100.0,
+    "retrieved": "2026-12-31", "module_od_m": 0.8, "module_id_m": 0.4, "length_m": 2.0,
+    "foam_density_kg_m3": 300.0, "module_density_kg_m3": None, "depth_rating_m": 100.0,
     "mass_in_air_kg": 200.0, "net_buoyancy_n": 1000.0,
     "application": "drilling_riser",
 }
@@ -53,11 +58,47 @@ def save_and_load(catalogue, *, allow_synthetic=True):
     return catalogues.load_riser_buoyancy(directory, allow_synthetic=allow_synthetic)
 
 
-def test_empty_production_catalogue():
-    assert catalogues.load_riser_buoyancy(DIRECTORY) == []
+def test_production_catalogue_is_cited():
+    rows = catalogues.load_riser_buoyancy(DIRECTORY)
     data = json.loads((DIRECTORY / "data.json").read_text(encoding="utf-8"))
     assert data["units"] == UNITS
-    assert data["records"] == []
+    assert len(rows) == len(data["records"]) == 28
+    assert all(r["status"] == "cited" and r["citation"]["url"] for r in rows)
+    # No source printed a per-module force together with its water density.
+    assert all(r["net_buoyancy_n"] is None for r in rows)
+
+
+def test_can_and_lazy_wave_module_resolve_to_distinct_tables():
+    rows = {r["id"]: r for r in catalogues.load_riser_buoyancy(DIRECTORY)}
+    can = rows["jsose10-1-03"]
+    module = rows["jsose10-1-04"]
+    assert can["citation"]["table"].startswith("Table 5:")
+    assert module["citation"]["table"].startswith("Table 7:")
+    assert can["citation"]["page"] == module["citation"]["page"] == "PDF page 3"
+    assert can["citation"]["url"] == module["citation"]["url"]
+    assert (module["module_od_m"], module["mass_in_air_kg"]) == (1.75, 3118)
+
+
+def test_whole_module_densities_are_separate_from_foam():
+    rows = {r["id"]: r for r in catalogues.load_riser_buoyancy(DIRECTORY)}
+    module = rows["jsose10-1-04"]
+    assert module["foam_density_kg_m3"] is None
+    # Table 7 gives the complete module volume in cubic metres.
+    assert module["module_density_kg_m3"] == round(module["mass_in_air_kg"] / 7.894) == 395
+    for case in range(6, 11):
+        row = rows[f"ntnu3150434-{case:02d}"]
+        assert "including clamps" in row["citation"]["table"]
+        assert row["foam_density_kg_m3"] is None
+        assert row["module_density_kg_m3"] == 500
+
+
+def test_stavanger_module_material_excludes_the_clamp():
+    """Section 4.6.2 and Table 4.2 list material density and clamp weight separately."""
+    rows = catalogues.load_riser_buoyancy(DIRECTORY)
+    materials = [r for r in rows if r["citation_id"] == "uis-lwr-opt2019-p61"]
+    assert len(materials) == 5
+    assert all(r["foam_density_kg_m3"] == 500 and r["module_density_kg_m3"] is None
+               for r in materials)
 
 
 def test_synthetic_requires_opt_in_and_preserves_values(catalogue):
@@ -72,8 +113,47 @@ def test_synthetic_requires_opt_in_and_preserves_values(catalogue):
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), True, "1", None])
 def test_numbers_are_finite_and_typed(catalogue, field, value):
     catalogue[1]["records"][0][field] = value
-    with pytest.raises(catalogues.CatalogueValidationError):
+    if value is None and field in NULLABLE and field != "length_m":
+        assert save_and_load(catalogue)[0][field] is None
+    else:
+        with pytest.raises(catalogues.CatalogueValidationError):
+            save_and_load(catalogue)
+
+
+@pytest.mark.parametrize("field", ["module_density_kg_m3", "foam_density_kg_m3"])
+def test_density_check_accepts_numpy_integers_and_rejects_non_real_values(field):
+    row = {**ROW, field: np.int32(500)}
+    catalogues._check_buoyancy_volume(row)
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(1, "s"),
+                  np.datetime64("2026-01-01"), 500 + 0j, "500 kg/m3"):
+        with pytest.raises(catalogues.CatalogueValidationError, match=field):
+            catalogues._check_buoyancy_volume({**row, field: value})
+
+
+def test_net_buoyancy_needs_length_but_not_mass(catalogue):
+    """A printed force is checked against displacement; an unprinted mass counts as zero."""
+    row = catalogue[1]["records"][0]
+    row["mass_in_air_kg"] = None
+    assert save_and_load(catalogue)[0]["net_buoyancy_n"] == ROW["net_buoyancy_n"]
+    row["length_m"] = None
+    with pytest.raises(catalogues.CatalogueValidationError, match="module length"):
         save_and_load(catalogue)
+    row["net_buoyancy_n"] = None
+    assert save_and_load(catalogue)[0]["length_m"] is None
+
+
+@pytest.mark.parametrize("field,value,message", [
+    ("foam_density_kg_m3", 1100.0, "foam must be lighter"),
+    ("module_density_kg_m3", 1100.0, "module must be lighter"),
+    ("mass_in_air_kg", 1100.0 * math.pi * (0.8**2 - 0.4**2) / 4 * 2.0, "displaced water"),
+])
+def test_buoyancy_element_must_be_lighter_than_water(catalogue, field, value, message):
+    row = catalogue[1]["records"][0]
+    row.update({field: value, "net_buoyancy_n": None})
+    with pytest.raises(catalogues.CatalogueValidationError, match=message):
+        save_and_load(catalogue)
+    row[field] = value * 0.99
+    assert save_and_load(catalogue)[0][field] == value * 0.99
 
 
 @pytest.mark.parametrize("field", list(UNITS)[:-1])
