@@ -12,6 +12,8 @@ re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
 0.1 %) and fixes F13 in their docstrings. Revision H reviews `workflow`
 (the engine route) and fixes F14 and F15. The side force and heeling moment
 are signed about the wind (positive to leeward) in revision I, which fixes F5.
+Revision J marks the LH2 density and NBP assumed, as the cited sources
+give other values (F16).
 
 To rebuild from the repository root, run
 

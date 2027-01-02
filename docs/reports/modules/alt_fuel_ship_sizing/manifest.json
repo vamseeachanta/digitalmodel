@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "1f18e49ca8a1ec51ee44d51a2b8cd80ad76b6cbbf75ec29d92a43ae72d9cc088",
-    "changes.json": "fe2c2960e16dfa4b6261ebca2ff7e0a5d055c2f229448a4d02eee294b1762d24",
-    "index.html": "8bab92253e70cdbc0453feaca11008f19c5f150260ec27ea97fa361eabbf5ce5",
+    "README.md": "c3047ec491ba5326aeeae5042177d6b177d2057417c865cf3c3ca588a7d4189b",
+    "changes.json": "2ea43cf12c0ecfff9d94318594116124986fffc7eba80b843a155ba5db5aa801",
+    "index.html": "15eedcf48b9b46ad08ead069a738fefb9af8d09ef700dc8ce362ba53a56b0776",
     "results.json": "232a1c65d89b42923baaf560b0a647b19ead1397c638be1cf743e8d24033f6b2"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "bdf14c86b9ef739dbdddf3c4f5baae0167c4a529d3230fd70118b8eb3bd8c3b1",
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "a8b7f21256950a3b296e474a318b374fba512465e1b21c2055558044a041defa",
     "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
     "src/digitalmodel/alt_fuel_ship_sizing/constants.py": "40aaa1ceaa1d1de11689cd8ac2c0cf6bdd083b3422098575a9b8fe6ec0ba5495",
     "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103",
@@ -30,7 +30,7 @@
     "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py": "9530fd4af6fa8d4a0363805caf5ce68cca51b21652545360a4222e26459f85d7",
     "tests/naval_architecture/test_alt_fuel_workflow_review_7115.py": "146553cc87401e0d48a26ef7d433580777d9c90f7778edf78c83ced6dfb631b6",
     "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
-    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "3d5837ded2886e1668241d4807ea361d4da2bbc2c417193ec7c80d1c713bac7b"
+    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "116b36db2911555f59b65685da1371d381d7464145849156893a827f2e57d9c4"
   },
   "wind_assist": {
     "interpolation_check": "SciPy 1.15.3, RegularGridInterpolator, Examples, first 3-D grid",
