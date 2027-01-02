@@ -16,15 +16,24 @@ sidesteps the ``UnifiedRAOData`` vs ``rao_processor.RAOData`` shape mismatch.
 
 from __future__ import annotations
 
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict
 
 import numpy as np
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, finite_values, non_negative_values
+from digitalmodel.common.validate import (
+    finite, finite_values, non_negative, non_negative_values,
+)
 
 from .conventions import RAOSource, normalize_phase_deg
 from .models import DOF_NAMES
+
+
+def _dof_name(dof: object) -> str:
+    """Accept only a named motion degree of freedom."""
+    if not isinstance(dof, str) or dof not in DOF_NAMES:
+        raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
+    return dof
 
 
 def _interp_complex(
@@ -63,7 +72,12 @@ class GridRAO:
     """Complex transfer built from a parsed ``DisplacementRAO`` grid."""
 
     def __init__(self, displacement_rao, source: RAOSource, *, mirror_xz: bool = False):
-        """Wrap a ``DisplacementRAO``.
+        """Wrap a ``DisplacementRAO`` with a known ``RAOSource``.
+
+        Supply nonempty vectors of nonnegative frequencies (rad/s) and
+        headings (deg). Each DOF needs one amplitude and phase (deg) per
+        frequency and heading, in that axis order. All entries must be
+        finite unmasked real numbers. ``mirror_xz`` is a Python boolean.
 
         Headings are assumed to be in the *going-to* convention consistent with
         the forecast components (convert with
@@ -84,6 +98,8 @@ class GridRAO:
         the 360 deg shift of :meth:`H`. The symmetry itself is the caller's
         statement about the hull and is not checked.
         """
+        if not isinstance(source, RAOSource):
+            raise ValueError(f"source must be a RAOSource, got {source!r}")
         if not isinstance(mirror_xz, bool):
             raise ValueError(f"mirror_xz must be True or False, got {mirror_xz!r}")
         rao = displacement_rao
@@ -98,10 +114,15 @@ class GridRAO:
         self.headings = headings[ho]
         self.source = source
         self._H: Dict[str, np.ndarray] = {}
+        shape = (freqs.size, headings.size)
         for dof in DOF_NAMES:
             d = rao.get_dof_data(dof)
-            phase_rad = np.deg2rad(normalize_phase_deg(d.phase, source))
-            grid = np.asarray(d.amplitude, dtype=float) * np.exp(1j * phase_rad)
+            amplitude = finite_values(f"RAO {dof} amplitude", d.amplitude)
+            phase = finite_values(f"RAO {dof} phase", d.phase)
+            if amplitude.shape != shape or phase.shape != shape:
+                raise ValueError(f"RAO {dof} amplitude and phase must each have shape {shape}")
+            phase_rad = np.deg2rad(normalize_phase_deg(phase, source))
+            grid = amplitude * np.exp(1j * phase_rad)
             self._H[dof] = grid[np.ix_(fo, ho)]
         self.mirror_xz = mirror_xz
         if mirror_xz:
@@ -188,5 +209,21 @@ class AnalyticRAO:
         self._c = dict(callables)
 
     def H(self, dof: str, omega: float, heading: float = 0.0) -> complex:
-        f: Optional[Callable[[float, float], complex]] = self._c.get(dof)
-        return complex(0.0) if f is None else complex(f(omega, heading))
+        """Evaluate a DOF_NAMES entry at nonnegative omega (rad/s) and heading (deg).
+
+        Both coordinates must be finite real scalars. A supplied callable
+        must return an unmasked finite real or complex scalar.
+        """
+        _dof_name(dof)
+        omega = non_negative("omega", omega)
+        heading = finite("heading", heading)
+        if dof not in self._c:
+            return 0j
+        response = self._c[dof](omega, heading)
+        name = f"RAO for {dof}"
+        if np.ma.is_masked(response):
+            raise ValueError(f"{name} is masked at {omega} rad/s")
+        if np.iscomplexobj(response) and np.ndim(response) == 0:
+            return complex(finite(name, response.real), finite(name, response.imag))
+        # Preserve the original type for real validation. True.real is 1.
+        return complex(finite(name, response))

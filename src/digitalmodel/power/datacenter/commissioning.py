@@ -564,6 +564,15 @@ def commissioning_script_generator(
     }
 
 
+def _ohm_text(value: float) -> str:
+    """Shortest text that reads back as exactly ``value`` (``repr``), without a
+    trailing ``.0``: 1.0 -> "1", 0.9999999 -> "0.9999999". The ``:g`` format
+    keeps only six significant digits and can print two different values alike.
+    ``value`` is a float already accepted by ``validate``."""
+    text = repr(float(value))
+    return text[:-2] if text.endswith(".0") else text
+
+
 def energization_readiness_check(
     equipment_type: str,
     test_records_present: Sequence[str],
@@ -604,7 +613,11 @@ def energization_readiness_check(
         As-built drawings and the one-line diagram issued for the scope.
     ground_resistance_limit_ohm:
         Project ground-resistance limit [ohm] from the specification or the
-        authority having jurisdiction. Accepted: a finite real scalar > 0.
+        authority having jurisdiction. Accepted: a finite real scalar > 0
+        (Python or NumPy), checked with ``validate.positive``; booleans, NumPy
+        booleans, text, complex, timedelta, datetime, masked and non-finite
+        values are refused. The result names its basis ``caller-supplied
+        limit``, since the call does not say which document set it.
         ``None`` screens against ``GROUND_RESISTANCE_THRESHOLD_OHM`` and the
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
@@ -645,7 +658,7 @@ def energization_readiness_check(
             limit_basis = "screening default: assumed pending project confirmation"
         else:
             limit = validate.positive("ground_resistance_limit_ohm", ground_resistance_limit_ohm)
-            limit_basis = "caller: project specification"
+            limit_basis = "caller-supplied limit"
     except TypeError as exc:
         raise ValueError(str(exc)) from None
 
@@ -678,7 +691,7 @@ def energization_readiness_check(
             # The record set of this type has no ground resistance record, so the
             # electrical grounding screen does not apply: record the value only.
             warnings.append(
-                f"measured ground resistance {r_ground:g} ohm recorded but not screened: "
+                f"measured ground resistance {_ohm_text(r_ground)} ohm recorded but not screened: "
                 f"the {equipment_type} record set has no ground_resistance record"
             )
     elif r_ground is None and "ground_resistance" in present:
@@ -688,7 +701,7 @@ def energization_readiness_check(
         gaps.append({
             "gap": (
                 "ground_resistance: no measured ground resistance value given, so the "
-                f"{limit:g} ohm screen cannot be evaluated"
+                f"{_ohm_text(limit)} ohm screen cannot be evaluated"
             ),
             "source": limit_basis,
         })
@@ -697,8 +710,8 @@ def energization_readiness_check(
           and not math.isclose(r_ground, limit, rel_tol=1e-9)):
         gaps.append({
             "gap": (
-                f"measured ground resistance {r_ground:g} ohm exceeds the screening "
-                f"limit of {limit:g} ohm ({limit_basis})"
+                f"measured ground resistance {_ohm_text(r_ground)} ohm exceeds the screening "
+                f"limit of {_ohm_text(limit)} ohm ({limit_basis})"
             ),
             "source": limit_basis,
         })
@@ -744,7 +757,7 @@ def energization_readiness_check(
     if ground_resistance_limit_ohm is None:
         not_established.append(
             "project ground-resistance limit: not established. The assumed "
-            f"{limit:g} ohm default needs confirmation against the project specification "
+            f"{_ohm_text(limit)} ohm default needs confirmation against the project specification "
             "and the requirements of the authority having jurisdiction. A supporting "
             "standard edition and clause are not established."
         )

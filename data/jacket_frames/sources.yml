@@ -42,3 +42,14 @@ citations:
     table: null
     source_class: "public_dataset"
     reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
+  openfast-rtest-oc4-jacket-elastodyn:
+    title: "OpenFAST regression test 5MW_OC4Jckt_DLL_WTurb_WavesIrr_MGrowth, ElastoDyn input and tower file (NREL 5 MW on the OC4 jacket)"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_OC4Jckt_DLL_WTurb_WavesIrr_MGrowth"
+    catalogue_number: null
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (the frame row's pinned commit; read 2027-01-02)"
+    date: "2027-01-02"
+    page: "NRELOffshrBsline5MW_OC4Jacket_ElastoDyn.dat TowerHt (line 65), TowerBsHt (line 66), PtfmCMzt (line 69), PtfmMass to PtfmYIner (lines 90 to 93); NRELOffshrBsline5MW_OC4Jacket_ElastoDyn_Tower.dat DISTRIBUTED TOWER PROPERTIES (lines 18 to 41)"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
