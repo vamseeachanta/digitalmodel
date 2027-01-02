@@ -8,6 +8,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
@@ -20,6 +21,7 @@ from digitalmodel.geotechnical.mudmat_skirts import (
     installation,
     overturning,
     skirted_mudmat,
+    sliding,
 )
 from scripts.reusable.mudmat_skirt_checks import FT, LB, PCF, PSF, comparisons, render
 
@@ -207,8 +209,15 @@ def test_reject_invalid_inputs():
         Profile(CLAY, lower=SAND)
     with pytest.raises(ValueError, match="thickness_m"):
         replace(GRID, thickness_m=GRID.width_b_m / 2)
-    with pytest.raises(ValueError, match="counts"):
+    with pytest.raises(TypeError, match="counts"):
         replace(GRID, internal_normal_b=True)
+    for bad in (np.bool_(True), np.timedelta64(1, "s"), math.nan, None, "1", 1.5, -1):
+        with pytest.raises((TypeError, ValueError), match="counts"):
+            replace(GRID, internal_normal_l=bad)
+    assert type(replace(GRID, internal_normal_b=np.int32(2)).internal_normal_b) is int
+    for bad in (math.nan, -1.0, None, True):
+        with pytest.raises((TypeError, ValueError), match="depth_m"):
+            CLAY.strength(bad)
     with pytest.raises(ValueError, match="depths_m"):
         screen(depths_m=[GRID.length_l_m])
     with pytest.raises(TypeError, match="short_term_suction"):
@@ -219,3 +228,82 @@ def test_reject_invalid_inputs():
         replace(CLAY, gradient_kpa_m=-CLAY.gradient_kpa_m)
     with pytest.raises(ValueError, match="phi_deg"):
         replace(SAND, phi_deg=math.nan)
+
+
+def test_tip_on_weak_interface_uses_weaker_plane():
+    # Second reader, round 2, point 1: tips exactly on a strong-over-weak boundary.
+    grid = Layout(5, 5, 0.5, 0.02, 2, 2)
+    soft = Profile(Clay(8, 10, 0), 0.5, Clay(6, 3, 0))
+    loads = dict(along_b=Load(200, 140, 0), along_l=Load(200, 0, 0))
+    on = skirted_mudmat(layout=grid, low=soft, high=soft, submerged_weight_kn=475, **loads)
+    b = on["cases"]["low"]["skirted"]["B"]
+    assert on["cases"]["low"]["skirted"]["installation"]["reaches_target"]
+    # 25 m2 x 3 kPa below the tips plus 2 x 10 kPa x 0.5 m x 5 m of net skirt thrust.
+    assert b["base_shear_kn"] == pytest.approx(75)
+    assert b["block_sliding_kn"] == pytest.approx(125)
+    assert b["sliding_plane"] == "lower"
+    assert on["governing_holding"]["skirted"]["utilisation"] == pytest.approx(140 / 125)
+    above = Profile(Clay(8, 10, 0), 0.499, Clay(6, 3, 0))
+    near = skirted_mudmat(layout=grid, low=above, high=above, submerged_weight_kn=475, **loads)
+    # 75 + 2 x 5 x (0.499 x 10 + 0.001 x 3) = 124.93 kN, continuous with the exact boundary.
+    assert near["cases"]["low"]["skirted"]["B"]["block_sliding_kn"] == pytest.approx(124.93)
+    # A strong lower layer keeps the upper plane.
+    hard = Profile(Clay(6, 3, 0), 0.5, Clay(8, 10, 0))
+    up = skirted_mudmat(layout=grid, low=hard, high=hard, submerged_weight_kn=475, **loads)
+    assert up["cases"]["low"]["skirted"]["B"]["sliding_plane"] == "top"
+    assert up["cases"]["low"]["skirted"]["B"]["base_shear_kn"] == pytest.approx(75)
+
+
+def test_perimeter_only_sand_gets_no_plug_weight_in_friction():
+    # Second reader, round 2, point 2: no internal shear keys normal to the load.
+    sand = Sand(10, 35, 30, 170)
+    soil = Profile(sand, bare_pressure_limit_kpa=100, tip_pressure_limit_kpa=100)
+    loads = dict(along_b=Load(300, 20, 0), along_l=Load(300, 0, 0))
+    grid = Layout(5, 5, 0.5, 0.02, 0, 0)
+    r = skirted_mudmat(layout=grid, low=soil, high=soil, submerged_weight_kn=300, **loads)
+    b = r["cases"]["low"]["skirted"]["B"]
+    kp = math.tan(math.radians(45 + 35 / 2)) ** 2
+    side = (kp - 1 / kp) * 10 * 0.5**2 / 2 * 5
+    assert side == pytest.approx(21.3699, abs=1e-4)
+    # Plug weight 10 x 0.5 x 4.96^2 = 123.008 kN still loads the base for overturning.
+    assert b["plug_weight_kn"] == pytest.approx(123.008)
+    assert b["moment"]["first_lift_knm"] == pytest.approx((300 + 123.008) * 5 / 6)
+    assert b["base_shear_kn"] == pytest.approx(300 * math.tan(math.radians(35)))
+    assert b["sliding_kn"] == pytest.approx(231.43, abs=0.005)
+    # One internal wall normal to B acts as a key, so the plug rides with the base.
+    keyed = Layout(5, 5, 0.5, 0.02, 1, 0)
+    k = skirted_mudmat(layout=keyed, low=soil, high=soil, submerged_weight_kn=300, **loads)
+    kb = k["cases"]["low"]["skirted"]["B"]
+    assert kb["base_shear_kn"] == pytest.approx(
+        (300 + kb["plug_weight_kn"]) * math.tan(math.radians(35))
+    )
+    # Walls parallel to the load are not keys for that direction.
+    assert k["cases"]["low"]["skirted"]["L"]["base_shear_kn"] == pytest.approx(
+        300 * math.tan(math.radians(35))
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [math.nan, None, True, np.bool_(True), np.timedelta64(1, "s"), 1j, "1", -1.0, math.inf],
+)
+def test_sliding_refuses_bad_plug_weight(bad):
+    with pytest.raises((TypeError, ValueError)):
+        sliding(
+            span_m=5, cross_m=5, depth_m=0.5, profile=Profile(SAND), internal_normal=1,
+            normal_kn=300, horizontal_kn=20, plug_kn=bad,
+        )
+
+
+def test_sliding_accepts_numpy_scalars_and_refuses_bad_profile():
+    r = sliding(
+        span_m=np.float32(5), cross_m=np.int32(5), depth_m=np.float64(0.5),
+        profile=Profile(SAND), internal_normal=1, normal_kn=np.int32(300),
+        horizontal_kn=np.int64(20), plug_kn=np.int32(0),
+    )
+    assert r["base_shear_kn"] == pytest.approx(300 * math.tan(math.radians(35)))
+    with pytest.raises(TypeError, match="profile"):
+        sliding(
+            span_m=5, cross_m=5, depth_m=0.5, profile=None, internal_normal=1,
+            normal_kn=300, horizontal_kn=20,
+        )

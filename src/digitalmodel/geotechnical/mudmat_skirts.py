@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from typing import NamedTuple
 
+import numpy as np
+
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 REFERENCE = "NAVFAC SP-2209-OCN (2012), pp. 4-16–24, 4-26–32, 4-52"
@@ -30,7 +32,8 @@ class Clay:
             object.__setattr__(self, field, non_negative(field, getattr(self, field)))
 
     def strength(self, depth_m):
-        return self.su_top_kpa + self.gradient_kpa_m * depth_m
+        """Strength at a finite, nonnegative depth below the layer top."""
+        return self.su_top_kpa + self.gradient_kpa_m * non_negative("depth_m", depth_m)
 
 
 @dataclass(frozen=True)
@@ -93,12 +96,14 @@ class Layout:
             object.__setattr__(self, field, positive(field, getattr(self, field)))
         if not self.target_m < self.width_b_m <= self.length_l_m:
             raise ValueError("require target_m < width_b_m <= length_l_m")
-        for n, span in (
-            (self.internal_normal_b, self.width_b_m),
-            (self.internal_normal_l, self.length_l_m),
-        ):
-            if type(n) is not int or n < 0:
+        for field, span in (("internal_normal_b", self.width_b_m), ("internal_normal_l", self.length_l_m)):
+            n = getattr(self, field)
+            # non_negative refuses bool, NumPy bool, timedelta and non-numeric values.
+            count = non_negative("internal wall counts", n)
+            if not isinstance(n, (int, np.integer)) or not count.is_integer():
                 raise ValueError("internal wall counts must be nonnegative integers")
+            n = int(count)
+            object.__setattr__(self, field, n)
             if (n + 2) * self.thickness_m >= span:
                 raise ValueError("thickness_m leaves no clear cell width")
 
@@ -324,33 +329,61 @@ def sliding(
     internal_normal: int,
     normal_kn: float,
     horizontal_kn: float,
+    plug_kn: float = 0.0,
 ) -> dict:
-    """Pure translation on the full area. Supply total normal force at the sliding plane.
+    """Pure translation on the full area.
+
+    Domain: span_m, cross_m and normal_kn finite and positive; depth_m and
+    plug_kn finite and nonnegative; horizontal_kn finite; internal_normal a
+    nonnegative integer (Python or NumPy), zero when depth_m is zero; profile
+    a Profile. normal_kn excludes the enclosed soil weight plug_kn. Sand friction
+    counts plug_kn only when internal walls normal to the load act as shear
+    keys; perimeter-only skirts get no plug credit.
 
     At depth zero this is the bare mudmat model at zero moment. At depth the
     block value is conditional on the key check at the supplied design demand.
+    Tips exactly on an interface use the weaker of the two one-sided planes,
+    and the key check must pass on both.
     """
     span = positive("span_m", span_m)
     cross = positive("cross_m", cross_m)
     depth = non_negative("depth_m", depth_m)
     normal = positive("normal_kn", normal_kn)
+    plug = non_negative("plug_kn", plug_kn)
     horizontal = finite("horizontal_kn", horizontal_kn)
-    if type(internal_normal) is not int or internal_normal < 0 or (not depth and internal_normal):
+    count = non_negative("internal_normal", internal_normal)
+    if not isinstance(internal_normal, (int, np.integer)) or not count.is_integer() or (
+        not depth and count
+    ):
         raise ValueError("internal_normal must be a nonnegative integer and zero for a bare mat")
-    a = _actions(profile, depth)
-    keys = _keys(span, cross, depth, internal_normal, a, horizontal) if depth else None
-    if isinstance(a.layer, Clay):
-        base = span * cross * a.layer.strength(a.local_depth_m)
-    else:
-        angle = a.layer.phi_deg if depth else a.layer.bare_interface_deg
-        base = normal * math.tan(math.radians(angle))
-    side = cross * a.net_kn_m
+    if not isinstance(profile, Profile):
+        raise TypeError("profile must be a Profile")
+    internal = int(count)
+    friction_normal = normal + (plug if internal else 0.0)
+    sides = [False]
+    if depth and profile.interface_m == depth:
+        sides.append(True)
+    planes = []
+    for below in sides:
+        a = _actions(profile, depth, below)
+        keys = _keys(span, cross, depth, internal, a, horizontal) if depth else None
+        if isinstance(a.layer, Clay):
+            base = span * cross * a.layer.strength(a.local_depth_m)
+        else:
+            angle = a.layer.phi_deg if depth else a.layer.bare_interface_deg
+            base = friction_normal * math.tan(math.radians(angle))
+        planes.append((base + cross * a.net_kn_m, below, base, cross * a.net_kn_m, keys))
+    total, below, base, side, keys = min(planes, key=lambda plane: plane[0])
+    failed = [plane[4] for plane in planes if plane[4] and not plane[4]["block_established"]]
+    if failed:
+        keys = failed[0]
     return dict(
         base_shear_kn=base,
         net_skirt_kn=side,
-        block_sliding_kn=base + side,
+        block_sliding_kn=total,
+        sliding_plane="lower" if below else "top",
         keys=keys,
-        sliding_kn=base + side if not keys or keys["block_established"] else None,
+        sliding_kn=total if not keys or keys["block_established"] else None,
     )
 
 
@@ -364,8 +397,9 @@ def _direction(span, cross, load, profile, layout, internal, suction, allow_upli
         depth_m=depth,
         profile=profile,
         internal_normal=internal if layout else 0,
-        normal_kn=normal,
+        normal_kn=load.vertical_kn,
         horizontal_kn=load.horizontal_kn,
+        plug_kn=plug,
     )
     keys = slide["keys"]
     pressure = profile.tip_pressure_limit_kpa if layout else profile.bare_pressure_limit_kpa

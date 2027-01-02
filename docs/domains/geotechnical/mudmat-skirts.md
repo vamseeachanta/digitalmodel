@@ -17,7 +17,7 @@ Screening result. Verify with a qualified engineer before use.
 
 Differences subtract the printed value from the calculation before rounding.
 These component checks reproduce [NAVFAC, Handbook for Marine Geotechnical
-Engineering, SP-2209-OCN (2012)](https://www.offshorewindus.org/wp-content/uploads/2013/08/Handbook_for_Marine_Geotechnical_Engineering.pdf), pp. 4-40–46 and 4-48–52.
+Engineering, SP-2209-OCN (2012)](https://apps.dtic.mil/sti/pdfs/ADA556807.pdf), pp. 4-40–46 and 4-48–52.
 The tests allow 5 lbf on the rounded totals, 0.5 lbf per key and 0.005 ft on lengths. They require
 an exact key count. The handbook carries rounded intermediate factors.
 
@@ -66,7 +66,8 @@ governs at target depth unless a missing check prevents a decision.
   and the crushing correction. The layered extension integrates wall stress
   and surcharge piecewise and treats each tip layer as locally continuous.
   It ignores punching through a thin layer. The curve includes both limits
-  at a crossed interface. A target exactly on a boundary uses the upper side.
+  at a crossed interface. For installation, a target exactly on a boundary
+  uses the upper side.
   The peak shortfall divided by the clear cell area is an equivalent pressure.
   Seal integrity, seepage, piping, heave, cavitation and structural limits
   need separate checks.
@@ -77,8 +78,12 @@ governs at target depth unless a missing check prevents a decision.
   the passive-only example on pp. 4-27–32. Internal walls add no external thrust.
   The key check uses design demand divided by passive force per key plus 1
   edge key (pp. 4-30–32). The spacing floor is 1 skirt depth in clay and 2 in
-  sand, using the tip material. If the count or spacing fails, only the conditional
-  block value is shown. The demand check does not prove full plug rigidity.
+  sand, using the tip material. Tips exactly on a boundary use the weaker of the
+  two sliding planes, and the key check must pass for both tip materials. Sand
+  base friction counts plug weight only when internal walls normal to the load
+  act as shear keys; perimeter-only skirts get no plug credit. If the count or
+  spacing fails, only the conditional block value is shown. The demand check
+  does not prove full plug rigidity.
 - **Overturning** uses a level bed. Translate the signed mudline moment by
   adding horizontal load times skirt depth. Include submerged plug weight over
   clear cells. The short-term suction input defaults to 0 kPa and adds centered
