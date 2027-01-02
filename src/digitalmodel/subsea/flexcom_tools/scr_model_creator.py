@@ -18,15 +18,17 @@ NOT_EVALUATED.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import unified_diff
 import math
 import re
 
+import numpy as np
 import xlrd
 from jinja2 import StrictUndefined
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 
+from digitalmodel.common import validate
 from digitalmodel.common.validate import finite
 
 
@@ -55,6 +57,9 @@ class SCRModelConfig:
     parameters carries additional explicit template inputs, such as stiffness or
     hydrodynamic coefficients; no engineering value is inferred from the mode.
     template_source identifies the supplied template revision and provenance.
+    Numeric fields take Python or NumPy real scalars and are converted to
+    float (element_count to int); booleans, None, NaN, infinity, complex,
+    datetime, timedelta, masked and text values are refused.
     """
 
     analysis_type: str
@@ -134,35 +139,36 @@ def qualification_status() -> dict[str, str]:
     )
 
 
-def _finite_number(value: object, name: str, *, positive: bool = False) -> None:
+def _number(value: object, name: str, *, positive: bool = False) -> float:
+    """Return a plain float; Python and NumPy real scalars are accepted."""
+    check = validate.positive if positive else validate.finite
     try:
-        valid = (
-            not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and math.isfinite(value)
-            and (not positive or value > 0)
-        )
-    except OverflowError:
-        valid = False
-    if not valid:
+        return check(name, value)
+    except (TypeError, ValueError) as exc:
         raise ValueError(
             f"{name} must be a finite {'positive ' if positive else ''}number"
-        )
+        ) from exc
 
 
-def _validate(config: SCRModelConfig) -> None:
+def _validate(config: SCRModelConfig) -> SCRModelConfig:
+    """Check every input and return a copy holding plain floats and int."""
     if config.analysis_type not in ("storm", "fatigue", "viv"):
         raise ValueError("analysis_type must be storm, fatigue or viv")
-    for name in ("height_m", "horizontal_tension_n", "submerged_weight_n_m"):
-        _finite_number(getattr(config, name), name, positive=True)
-    if (
-        type(config.element_count) is not int
-        or not 1 <= config.element_count <= MAX_ELEMENT_COUNT
-    ):
+    numbers = {
+        name: _number(getattr(config, name), name, positive=True)
+        for name in ("height_m", "horizontal_tension_n", "submerged_weight_n_m")
+    }
+    count = config.element_count
+    # np.timedelta64 subclasses np.signedinteger, so test the dtype kind.
+    integer = (isinstance(count, int) and not isinstance(count, bool)) or (
+        isinstance(count, np.generic) and count.dtype.kind in "iu"
+    )
+    if not integer or not 1 <= count <= MAX_ELEMENT_COUNT:
         raise ValueError(f"element_count must be an integer in 1..{MAX_ELEMENT_COUNT}")
     if not config.offsets:
         raise ValueError("offsets must contain at least one explicit boundary position")
     names = set()
+    offsets = []
     for offset in config.offsets:
         if (
             not isinstance(offset, Offset)
@@ -173,18 +179,32 @@ def _validate(config: SCRModelConfig) -> None:
         ):
             raise ValueError("offset names must be nonempty, single-line and unique")
         names.add(offset.name)
-        _finite_number(offset.dx_m, "offset dx_m")
-        _finite_number(offset.dy_m, "offset dy_m")
+        offsets.append(
+            Offset(
+                offset.name,
+                _number(offset.dx_m, "offset dx_m"),
+                _number(offset.dy_m, "offset dy_m"),
+            )
+        )
     if not isinstance(config.parameters, Mapping):
         raise ValueError("parameters must be a mapping of named scalar inputs")
+    parameters: dict[str, float | str] = {}
     for key, value in config.parameters.items():
         if not isinstance(key, str) or not key.strip():
             raise ValueError("parameters keys must be nonempty strings")
         if isinstance(value, str):
             if any(character in value for character in "\r\n\x00"):
                 raise ValueError("parameters text must be single-line without NUL")
+            parameters[key] = value
         else:
-            _finite_number(value, f"parameters {key}")
+            parameters[key] = _number(value, f"parameters {key}")
+    return replace(
+        config,
+        **numbers,
+        element_count=int(count),
+        offsets=tuple(offsets),
+        parameters=parameters,
+    )
 
 
 def _geometry(config: SCRModelConfig) -> dict:
@@ -225,7 +245,7 @@ def build_model_context(config: SCRModelConfig) -> dict:
     The calling application is responsible for mesh convergence and native
     boundary, material, environment and load-case specification.
     """
-    _validate(config)
+    config = _validate(config)
     geometry = _geometry(config)
     a = geometry["catenary_parameter_m"]
     length = geometry["suspended_length_m"]
