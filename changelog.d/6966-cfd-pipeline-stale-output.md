@@ -1,0 +1,1 @@
+- `cfd_pipeline.run_pipeline` now fails a stage whose declared output was left by an earlier run and not rewritten in this one; it also refuses Windows-escaping and symlinked-out output paths, a non-text pipeline name, a non-mapping `stages`, a blank or non-path `work_dir`, and checks `min_bytes` with `digitalmodel.common.validate` (NumPy integers accepted) (follow-up to #6977).
