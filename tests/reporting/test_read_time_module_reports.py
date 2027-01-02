@@ -262,7 +262,7 @@ def test_committed_kit_report_is_rebuilt_only_from_clean_inputs(monkeypatch, lef
     ran = []
     monkeypatch.setattr(migrate, "unmerged", lambda: left)
     monkeypatch.setattr(migrate, "stage", lambda path, number: manifest)
-    monkeypatch.setattr(migrate, "git", lambda *args, **kw: None)
+    monkeypatch.setattr(migrate, "git", lambda *args, **kw: subprocess.CompletedProcess(args, 0))
     monkeypatch.setattr(migrate.subprocess, "run",
                         lambda command, **kw: ran.append(command) or subprocess.CompletedProcess(command, 0))
     ok, note = migrate.rebuild_committed(slug)
