@@ -893,6 +893,21 @@ wheels = [
 ]
 
 [[package]]
+name = "cfdverify"
+version = "0.0.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b0/41/b6cde432811be2987622a9d362d8d4533595f32120addf1b26c9cf7d476d/cfdverify-0.0.3.tar.gz", hash = "sha256:1d5ad812dc7c5d8559c4047774389c2df781f42e7142344a279bd78a3198bb30", size = 45793, upload-time = "2026-08-19T02:26:20.033Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2f/ed/0b165f09ab22020c7c59569e7d831dd6df179356109ba066a351d299c5b7/cfdverify-0.0.3-py3-none-any.whl", hash = "sha256:99bd2a4080c7b13e7ed8242ca8b75731ffd2eb54bb97646f172d13a9f1d757d0", size = 21044, upload-time = "2026-08-19T02:26:19.003Z" },
+]
+
+[[package]]
 name = "cffi"
 version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1701,6 +1716,9 @@ drawings = [
     { name = "defusedxml" },
     { name = "ezdxf" },
 ]
+eh = [
+    { name = "cfdverify" },
+]
 flife = [
     { name = "flife" },
 ]
@@ -1837,6 +1855,7 @@ requires-dist = [
     { name = "bumpver", marker = "extra == 'dev'", specifier = ">=2023.1129,<2024.0" },
     { name = "cadquery-ocp", marker = "extra == 'cad'", specifier = ">=7.7,<8.0" },
     { name = "capytaine", marker = "extra == 'fowt'", specifier = "==3.1.0" },
+    { name = "cfdverify", marker = "extra == 'eh'", specifier = "==0.0.3" },
     { name = "click", specifier = ">=8.0.0,<9.0.0" },
     { name = "colorama", specifier = ">=0.4.6,<1.0.0" },
     { name = "coverage", marker = "extra == 'test'", specifier = "==7.3.2" },
@@ -1984,7 +2003,7 @@ requires-dist = [
     { name = "xslope", marker = "extra == 'slope'", specifier = "==1.0.3" },
     { name = "xslope", marker = "extra == 'slope-seepage'", specifier = "==1.0.3" },
 ]
-provides-extras = ["pdf", "slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "pynite", "opensees", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
+provides-extras = ["pdf", "slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "pynite", "opensees", "mesh", "cfd", "gci", "eh", "viz", "web", "async", "markitdown"]
 
 [package.metadata.requires-dev]
 dev = [

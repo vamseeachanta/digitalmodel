@@ -1,0 +1,1 @@
+- `verification_uncertainty.cfdverify_comparison` compares the Eça–Hoekstra finest-grid uncertainty with cfdverify 0.0.3 (optional extra `eh`): AGREE within 5 %, otherwise NOT_ESTABLISHED with the reason; the repository value stays the calculator (#9688).

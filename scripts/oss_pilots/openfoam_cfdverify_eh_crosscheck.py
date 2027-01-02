@@ -5,17 +5,18 @@ Optional OSS pilot for docs/oss-landscape/openfoam-frontier.md (update of
 ``cfdverify``) is an independent implementation of the Eca and Hoekstra (2014)
 least-squares procedure for four or more grids. Its docstring states that the
 model "has not been fully verified against the original work". It is NOT a
-dependency of digitalmodel. Install it in a scratch environment::
+dependency of digitalmodel; the optional extra ``eh`` pins it::
 
-    uv pip install cfdverify==0.0.3
+    uv pip install -e ".[eh]"
 
 The repository function ``digitalmodel.verification_uncertainty.
 least_squares_uncertainty`` stays the calculator. cfdverify is called with
 grid sizes divided by the finest size and with one quantity per call, which
 avoids two defects found in 0.0.3 (see ``unit_dependence`` and
-``shared_sigma``). The comparator reports AGREE when the finest-grid
-uncertainties differ by at most ``AGREEMENT_REL`` (5 %), otherwise
-``NOT_ESTABLISHED`` with the reason.
+``shared_sigma``). The verdict comes from
+``digitalmodel.verification_uncertainty.cfdverify_comparison`` (#9688): AGREE
+when the finest-grid uncertainties differ by at most ``CFDVERIFY_AGREEMENT_REL`` (5 %),
+otherwise ``NOT_ESTABLISHED`` with the reason.
 
 Run ``python scripts/oss_pilots/openfoam_cfdverify_eh_crosscheck.py`` from the
 repository root. Without cfdverify the script prints the repository values only
@@ -25,7 +26,6 @@ and exits 0.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import math
 import sys
@@ -35,12 +35,15 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from digitalmodel.verification_uncertainty import least_squares_uncertainty
+from digitalmodel.verification_uncertainty import (
+    CFDVERIFY_VERSION as VERSION,
+    cfdverify_available,
+    cfdverify_comparison,
+    least_squares_uncertainty,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SLOSHING = ROOT / "docs/api/cfd/sloshing-convergence.json"
-VERSION = "0.0.3"
-AGREEMENT_REL = 0.05
 KEY = "System Response Quantity"
 
 # ITTC 7.5-03-01-01 Rev 05 (2024), Tables 3 and 5; values x 10^3. The same
@@ -79,14 +82,6 @@ def cases() -> dict[str, tuple[list[float], list[float]]]:
             [1 + 0.02 * h + 0.01 * h**2 for h in MMS_H],
         ),
     }
-
-
-def cfdverify_available() -> bool:
-    if importlib.util.find_spec("cfdverify") is None:
-        return False
-    from importlib.metadata import version
-
-    return version("cfdverify") == VERSION
 
 
 def repository(h: Sequence[float], f: Sequence[float]) -> dict[str, Any]:
@@ -135,16 +130,12 @@ def compare(name: str, h: Sequence[float], f: Sequence[float]) -> dict[str, Any]
         return row
     row["cfdverify"] = cfdverify_result(h, f)
     row["cfdverify_h_as_given"] = cfdverify_result(h, f, normalise=False)
-    ours, theirs = row["repository"]["uncertainty"], row["cfdverify"]["uncertainty"]
-    row["rel_difference"] = abs(theirs - ours) / ours
-    if row["rel_difference"] <= AGREEMENT_REL:
-        row["verdict"] = "AGREE"
-    else:
-        row["verdict"] = "NOT_ESTABLISHED"
-        row["reason"] = (
-            f"uncertainties differ by {100 * row['rel_difference']:.1f} %; "
-            f"fit {row['repository']['model']} against {row['cfdverify']['model']}"
-        )
+    # The comparator of the package (#9688) sets the verdict.
+    check = cfdverify_comparison(h, f)
+    row["rel_difference"] = check["rel_difference"]
+    row["verdict"] = check["verdict"]
+    if "reason" in check:
+        row["reason"] = check["reason"]
     return row
 
 
