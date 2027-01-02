@@ -91,3 +91,12 @@ def test_wrong_bracelet_value_fails_oracle():
 def test_report_shows_revision_h():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.7 Bracelet anode mass" in text and "Table 19." in text
+
+
+def test_bracelet_summary_identifies_cause_and_both_demand_changes():
+    old, new = results()["bracelet_anode"]["codes"]
+    for step in ("mean_current_density", "mean_current_demand", "final_current_demand"):
+        assert new[step] / old[step] == pytest.approx(1.25)
+    summary = (REPORT / "index.html").read_text(encoding="utf-8").split("For a 10 km,")[1].split("</p>")[0]
+    assert "only independent change" in summary
+    assert "mean and final current demands both rise by 25%" in summary
