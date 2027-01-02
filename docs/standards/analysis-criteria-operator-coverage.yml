@@ -40,7 +40,7 @@
 # square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
 # wave_excited_body_decay.py), solver step
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
-# resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
+# resonance band choice (wave_excited_body_rao.py:257), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
 # line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
@@ -402,11 +402,13 @@ rows:
     class: gap
     follow_up: 8283
   - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
-    line: 278
+    line: 294
     operator: >-
-      rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
-    class: gap
-    follow_up: 8286
+      Criterion(operator=relative_error, comparator=<=, limit RAO_SWEEP_BAND or
+      RAO_SWEEP_BAND_RESONANCE).evaluate(rao_cfd, rao_ref) in m/m in rao_band_check;
+      a non-finite CFD RAO is NOT_EVALUATED, a reference RAO not finite and > 0 is
+      refused; the record is returned under band_criterion (#8286)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
     line: 20
     operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
