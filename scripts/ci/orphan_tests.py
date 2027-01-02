@@ -30,11 +30,15 @@ OPAQUE_STEPS = {
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "0af977b47e8a9060459b",
+    # #9815: npm ci from config/docs-node/package-lock.json and the locked
+    # markdown-link-check binary replace npx; neither runs a test.
+    "docs": "6665f23bfa8648eed2a6",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
-    "full-matrix-sweep": "dabf9b065c5c7643f637",
+    # #9815: the source-locator formatter step copies config/source-locators-node and runs
+    # npm ci from its lock file instead of an unlocked npm install; it runs no test.
+    "full-matrix-sweep": "ec8bbb46ec46e295d0b4",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -55,7 +59,9 @@ OPAQUE_STEPS = {
     # test environment and imports digitalmodel and pytest only; it runs no test.
     # The aggregate also fails on test-relevant paths that select no test (the
     # selection's "unrouted" list); it reads JSON only and runs no test command.
-    "pr-fast": "2fee3f85a8e42315e91c",
+    # #9815: the source-locator formatter step copies config/source-locators-node and runs
+    # npm ci from its lock file instead of an unlocked npm install; it runs no test.
+    "pr-fast": "78ae88a198b0fa139877",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # Follow-up to #6526: the report skips unreadable JUnit files and caps the list at 200;
@@ -63,7 +69,9 @@ OPAQUE_STEPS = {
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
     # #8157: an inventory step runs scripts/reporting/capability_report_inventory.py
     # (no pytest) and uploads its output.
-    "main-after-merge": "8947cc5b9d16131f5f02",
+    # #9815: the source-locator formatter step copies config/source-locators-node and runs
+    # npm ci from its lock file instead of an unlocked npm install; it runs no test.
+    "main-after-merge": "5790b569f70df7be9699",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -75,7 +83,9 @@ OPAQUE_STEPS = {
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
     # 24 Dec 2026: the aggregate runs aggregate_verdict.py (#3346); it starts no test.
-    "quality-gates-by-domain": "6c3115cf0c953a0c3f6c",
+    # #9815: the source-locator formatter step copies config/source-locators-node and runs
+    # npm ci from its lock file instead of an unlocked npm install; it runs no test.
+    "quality-gates-by-domain": "fdf19fa5f93eccefe537",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two

@@ -34,12 +34,13 @@ calculated deflection to ACI 318-19 7.3.2, and slab strength.
 
 from __future__ import annotations
 
-import math
+from collections.abc import Mapping
 from typing import Any, Sequence
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite_values, positive
 
-__all__ = ["ACI_318_ONE_WAY_SPAN_DEPTH", "rack_floor_load_screen"]
+__all__ = ["ACI_318_ONE_WAY_SPAN_DEPTH", "rack_floor_load_screen", "rack_footprint"]
 
 _OMITTED = object()
 
@@ -61,8 +62,37 @@ EDITION_BASIS = {
 
 
 def _exceeds(value: float, limit: float) -> bool:
-    """True when ``value`` is above ``limit``; a value on the limit counts as on it."""
-    return value > limit and not math.isclose(value, limit, rel_tol=1e-9)
+    """True when ``value`` is above ``limit``; equality to 1e-9 relative is on the limit."""
+    return not within_limit(value, limit)
+
+
+_FOOTPRINT_KEYS = frozenset({"depth", "width"})
+
+
+def rack_footprint(footprint_m: object, *, allow_pair: bool = True) -> tuple[float, float]:
+    """Return ``(depth, width)`` in metres of one rack footprint.
+
+    ``footprint_m`` is a mapping with exactly the keys ``"depth"`` and
+    ``"width"``, or, when ``allow_pair`` is true, a one-dimensional pair in the
+    order ``(depth, width)``. Depth runs across the row (along the aisle
+    pitch); width runs along the row (the rack centre spacing). Each value must
+    be a positive finite real scalar; booleans, NaN, None, masked, time, complex
+    and text values are refused (:mod:`digitalmodel.common.validate`).
+    """
+    if isinstance(footprint_m, Mapping):
+        if set(footprint_m) != _FOOTPRINT_KEYS:
+            raise ValueError("footprint_m mapping must have exactly the keys 'depth' and 'width'")
+        return (positive("footprint depth", footprint_m["depth"]),
+                positive("footprint width", footprint_m["width"]))
+    if not allow_pair:
+        raise TypeError("footprint_m must be a mapping {'depth': ..., 'width': ...}; "
+                        "a bare pair is ambiguous")
+    if isinstance(footprint_m, (str, bytes, bytearray, memoryview)):
+        raise ValueError("footprint_m must be (depth, width)")
+    footprint = finite_values("footprint_m", footprint_m)
+    if footprint.shape != (2,):
+        raise ValueError("footprint_m must be (depth, width)")
+    return positive("footprint depth", footprint[0]), positive("footprint width", footprint[1])
 
 
 def _row_moment(weight: float, width: float, span: float) -> float:
@@ -116,20 +146,15 @@ def rack_floor_load_screen(
     only. Detailed analysis is required even if the thickness check passes.
 
     Every supplied number must be a positive finite real scalar, including
-    both entries of the one-dimensional ``footprint_m`` pair (depth, width).
+    both footprint dimensions. ``footprint_m`` is ``{"depth": ..., "width": ...}``
+    or the one-dimensional pair ``(depth, width)`` (see :func:`rack_footprint`).
     Depth must not exceed ``aisle_pitch_m``. The ``support`` string must be a key
     of :data:`ACI_318_ONE_WAY_SPAN_DEPTH`. Omit ``slab_thickness_m`` to report
     deflection as not established and ``fy_mpa`` to use 60 000 psi. Explicit
     ``None`` and masked entries are refused.
     """
     w = positive("rack_weight_kn", rack_weight_kn)
-    if isinstance(footprint_m, (str, bytes, bytearray, memoryview)):
-        raise ValueError("footprint_m must be (depth, width)")
-    footprint = finite_values("footprint_m", footprint_m)
-    if footprint.shape != (2,):
-        raise ValueError("footprint_m must be (depth, width)")
-    depth = positive("footprint depth", footprint[0])
-    width = positive("footprint width", footprint[1])
+    depth, width = rack_footprint(footprint_m)
     pitch = positive("aisle_pitch_m", aisle_pitch_m)
     span = positive("slab_span_m", slab_span_m)
     q_allow = positive("live_load_allowance_kpa", live_load_allowance_kpa)
@@ -175,7 +200,7 @@ def rack_floor_load_screen(
         "equivalent_uniform_kpa": q_eq,
         "footprint_pressure_kpa": w / (depth * width),
         "uniform_utilisation": u_uniform,
-        "concentrated_utilisation": u_conc,
+        "concentrated_moment_utilisation": u_conc,
         "row_utilisation": u_row,
         "deflection": deflection,
         "detailed_analysis_required": bool(reasons),

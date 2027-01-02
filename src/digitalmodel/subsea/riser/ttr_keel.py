@@ -169,10 +169,14 @@ def screen_ttr_keel_guide(
         seawater_density_kg_m3=seawater_density_kg_m3)
     if w_s <= 0:
         raise ValueError(f"submerged weight {w_s:.3f} N/m is not positive; tension factor undefined")
-    t_top = top_tension_n if top_tension_n is not None else tension_factor * w_s * L
-    t_keel = t_top - w_s * (L - zk)
+    total = w_s * L
+    t_top = top_tension_n if top_tension_n is not None else tension_factor * total
+    t_base = t_top - total
+    t_keel = t_base + w_s * zk
     if t_keel <= 0:
         raise ValueError(f"keel effective tension {t_keel:.1f} N is not positive")
+    if t_base <= 0:
+        raise ValueError(f"base effective tension {t_base:.1f} N is not positive")
     span = screen_ttr(
         length_m=zk, outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,

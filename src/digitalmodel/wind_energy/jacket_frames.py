@@ -14,8 +14,16 @@ count. ``load_frames`` validates the catalogue against ``schema.json``,
 resolves citations and checks that every member names existing joints and
 cross-sections. ``frame_summary`` gives member lengths and the frame mass
 (sum of length x ``pi (D^2 - d^2) / 4`` x density, ``d = D - 2 t``, using the
-same cross-section at both ends of each member; no marine growth, flooding or
-concentrated masses). ``expand_frame_cases`` turns rows x sea states x
+same cross-section at both ends of each member; no joint-overlap correction or
+concentrated masses). When a row has its ``hydrodynamics`` block, the summary
+also gives the marine-growth and flooded (fill-fluid) masses by the HydroDyn
+rules (OpenFAST HydroDyn input-file guide, 4.11.2.3.10 Filled Members and
+4.11.2.3.11 Marine Growth): growth thickness and density are interpolated
+linearly between the depth rows and are zero outside the band they bound,
+only on members listed in the block, and not on member ends; a filled member
+holds fluid of diameter ``D - 2 t`` from its lower joint up to the fill level.
+These are exact integrals along each member, not HydroDyn's node
+discretisation. ``expand_frame_cases`` turns rows x sea states x
 headings into solver-neutral case specs; the sea states are caller inputs.
 
 ``parse_hydrodyn_members`` reads the HydroDyn file of the same model: the
@@ -324,9 +332,81 @@ def frame_summary(frame: dict[str, Any]) -> dict[str, Any]:
         lengths.append(length)
         by_section[section["id"]] = (by_section.get(section["id"], 0.0)
                                      + length * area * section["density_kg_m3"])
-    return {"member_lengths_m": lengths, "total_member_length_m": sum(lengths),
-            "mass_kg": sum(by_section.values()),
-            "mass_by_cross_section_kg": dict(sorted(by_section.items()))}
+    summary = {"member_lengths_m": lengths, "total_member_length_m": sum(lengths),
+               "mass_kg": sum(by_section.values()),
+               "mass_by_cross_section_kg": dict(sorted(by_section.items()))}
+    if "hydrodynamics" not in frame:
+        summary["marine_growth_mass_kg"] = "not established"
+        summary["flooded_mass_kg"] = "not established"
+        return summary
+    hydro = frame["hydrodynamics"]
+    members = {m["id"]: m for m in frame["members"]}
+    growth = sorted((g["z_m"], g["thickness_m"], g["density_kg_m3"])
+                    for g in hydro["marine_growth"])
+    fill = {member_id: group for group in hydro["filled_members"]
+            for member_id in group["members"]}
+    growth_mass = flooded_mass = 0.0
+    for hydro_member in hydro["members"]:
+        member = members[hydro_member["id"]]
+        a, b = points[member["joint_1"]], points[member["joint_2"]]
+        section = sections[member["section_1"]]
+        diameter, wall = section["outer_diameter_m"], section["wall_thickness_m"]
+        growth_mass += _growth_mass(a, b, diameter, growth)
+        group = fill.get(hydro_member["id"])
+        if group is not None:
+            flooded_mass += (group["fill_density_kg_m3"] * math.pi * (diameter - 2 * wall) ** 2 / 4
+                             * _length_below(a, b, group["free_surface_z_m"]))
+    summary["marine_growth_mass_kg"] = growth_mass
+    summary["flooded_mass_kg"] = flooded_mass
+    return summary
+
+
+def _length_below(a: tuple, b: tuple, level: float) -> float:
+    """Member length from its lower joint up to ``level`` (HydroDyn fill rule)."""
+    length = math.dist(a, b)
+    low, high = sorted((a[2], b[2]))
+    if low >= level:
+        return 0.0
+    if high <= level:
+        return length
+    return length * (level - low) / (high - low)
+
+
+def _growth_mass(a: tuple, b: tuple, diameter: float,
+                 table: list[tuple[float, float, float]]) -> float:
+    """Marine-growth mass on one member: integral of rho pi (D t + t^2) along its length.
+
+    Thickness and density are linear in z within each table interval, so the
+    integrand is cubic in the member coordinate and two-point Gauss-Legendre
+    quadrature over each interval is exact.
+    """
+    if len(table) < 2:
+        return 0.0
+    length = math.dist(a, b)
+
+    def line_mass(z: float) -> float:
+        for (z0, t0, r0), (z1, t1, r1) in zip(table, table[1:]):
+            if z0 <= z <= z1 and z1 > z0:
+                f = (z - z0) / (z1 - z0)
+                t, rho = t0 + f * (t1 - t0), r0 + f * (r1 - r0)
+                return rho * math.pi * (diameter * t + t * t)
+        return 0.0
+
+    za, zb = a[2], b[2]
+    if za == zb:
+        return length * line_mass(za) if table[0][0] <= za <= table[-1][0] else 0.0
+    total = 0.0
+    for (z0, _, _), (z1, _, _) in zip(table, table[1:]):
+        # Parameter range of the member (0 at a, 1 at b) inside this interval.
+        s0, s1 = sorted(((z0 - za) / (zb - za), (z1 - za) / (zb - za)))
+        s0, s1 = max(s0, 0.0), min(s1, 1.0)
+        if s1 <= s0:
+            continue
+        half, mid = (s1 - s0) / 2, (s1 + s0) / 2
+        for node in (-1 / math.sqrt(3), 1 / math.sqrt(3)):
+            s = mid + half * node
+            total += half * length * line_mass(za + s * (zb - za))
+    return total
 
 
 def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
@@ -355,7 +435,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
                                               "fixity": "clamped",
                                               "interface_joints": row["interface_joints"]},
                                  "mudline_z_m": -row["water_depth_m"],
-                                 "frame_mass_kg": summary["mass_kg"]},
+                                 "frame_mass_kg": summary["mass_kg"],
+                                 "marine_growth_mass_kg": summary["marine_growth_mass_kg"],
+                                 "flooded_mass_kg": summary["flooded_mass_kg"]},
                     "materials": {"cross_sections": "per cross-section (E, G, density)"},
                     "environment": {
                         "water_depth_m": row["water_depth_m"],
