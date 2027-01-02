@@ -336,34 +336,44 @@ def weak_axis_flexure(
     }
 
 
+# Distinguish an omitted weak-axis strength from an invalid supplied value.
+_MISSING = object()
+
+
 def combined_interaction(
     Pr: float,
     Pc: float,
     Mrx: float,
     Mcx: float,
     Mry: float = 0.0,
-    Mcy: float | None = None,
+    Mcy: float | object = _MISSING,
 ) -> dict[str, Any]:
     """Unity check for combined compression and flexure, Eqs. H1-1a and H1-1b.
 
-    All demands and available strengths use the same method (LRFD or ASD).
-    ``Mcy`` is needed only when ``Mry`` is non-zero.
+    Use finite real scalars in consistent units and one method (LRFD or ASD).
+    Demands Pr, Mrx and Mry are nonnegative magnitudes. Available strengths
+    Pc, Mcx and Mcy are positive. Omit Mcy only when Mry is zero.
+    An axial ratio within 1e-9 relative of 0.2 takes H1-1a. The same
+    interaction applies to submitted tension strengths under H1.2, with
+    the caller responsible for the section reference.
     """
     Pr = validate.non_negative("Pr", Pr)
     Pc = validate.positive("Pc", Pc)
     Mrx = validate.non_negative("Mrx", Mrx)
     Mcx = validate.positive("Mcx", Mcx)
     Mry = validate.non_negative("Mry", Mry)
-    if Mry > 0 and Mcy is None:
+    moment = Mrx / Mcx
+    if Mcy is not _MISSING:
+        moment += Mry / validate.positive("Mcy", Mcy)
+    elif Mry > 0:
         raise ValueError("Mry is non-zero, so Mcy is required")
-    moment = Mrx / Mcx + (Mry / validate.positive("Mcy", Mcy) if Mry > 0 else 0.0)
     ratio = Pr / Pc
-    if ratio >= 0.2:
+    if within_limit(0.2, ratio):
         value, equation = ratio + 8.0 / 9.0 * moment, "H1-1a"
     else:
         value, equation = ratio / 2.0 + moment, "H1-1b"
     return {
-        "unity_check": value,
+        "unity_check": validate.finite("H1 interaction", value),
         "passes": within_limit(value, 1.0),
         "equation": equation,
         "axial_ratio": ratio,

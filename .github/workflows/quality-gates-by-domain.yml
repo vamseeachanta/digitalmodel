@@ -490,9 +490,13 @@ jobs:
       - name: Provision source locator formatter
         if: matrix.domain == 'contracts'
         run: |
-          npm install --prefix "$RUNNER_TEMP/source-locators-formatter" \
-            --cache "$RUNNER_TEMP/source-locators-npm-cache" \
-            --no-save --no-package-lock --no-audit --no-fund "prettier@4.0.0-alpha.8"
+          # Locked install (#9815): prettier and its dependencies come from the
+          # committed lock file, never a release resolved at run time.
+          mkdir -p "$RUNNER_TEMP/source-locators-formatter"
+          cp config/source-locators-node/package.json config/source-locators-node/package-lock.json \
+            "$RUNNER_TEMP/source-locators-formatter/"
+          npm ci --prefix "$RUNNER_TEMP/source-locators-formatter" \
+            --cache "$RUNNER_TEMP/source-locators-npm-cache" --no-audit --no-fund
           echo "SOURCE_LOCATORS_PRETTIER=$RUNNER_TEMP/source-locators-formatter/node_modules/.bin/prettier" >> "$GITHUB_ENV"
 
       - name: Install Gmsh runtime libraries
