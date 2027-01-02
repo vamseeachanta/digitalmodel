@@ -1,0 +1,1 @@
+- Floating hosts (#7304) now cite the drillship length and beam by CSV revision, line and column. The class link is assumed. The unsupported draft is removed, and case generation requires a known draft below water depth.

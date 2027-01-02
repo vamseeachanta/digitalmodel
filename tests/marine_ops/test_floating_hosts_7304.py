@@ -117,3 +117,40 @@ def test_matrix_refuses_bad_inputs(hosts):
     thunder = [row for row in hosts if row["id"] == "thunder_horse_pdq"]
     with pytest.raises(ValueError, match="draft"):
         expand_cases(thunder, water_depths_m=[25.0], sea_states=SEA_STATES)
+
+
+def test_no_case_when_draft_is_unknown(hosts):
+    for row in hosts:
+        if row["id"] in {"drill_gustoprd12000_1", "terra_nova_fpso"}:
+            with pytest.raises(ValueError, match="draft_m not established"):
+                expand_cases([row], water_depths_m=[500], sea_states=SEA_STATES)
+
+
+def test_assumed_draft_cannot_override_a_gap(hosts):
+    row = next(r for r in hosts if r["id"] == "drill_gustoprd12000_1")
+    changed = {**row, "principal_dimensions": {**row["principal_dimensions"], "draft_m": 9.91}}
+    with pytest.raises(ValueError, match="draft_m not established"):
+        expand_cases([changed], water_depths_m=[500], sea_states=SEA_STATES)
+
+
+def test_depth_must_exceed_draft(hosts):
+    # SeaRose, Wikipedia rev 1383170018, infobox draught. Assumed depths.
+    row = next(r for r in hosts if r["id"] == "searose_fpso")
+    with pytest.raises(ValueError, match="does not exceed"):
+        expand_cases([row], water_depths_m=[18.043], sea_states=SEA_STATES)
+    case, = expand_cases([row], water_depths_m=[20], sea_states=SEA_STATES[:1])
+    assert case["environment"]["water_depth_m"] - case["geometry"]["draft_m"] == pytest.approx(1.957)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), None, True, "10", 0, -1, 10**400])
+def test_matrix_refuses_invalid_numbers(hosts, bad):
+    row = next(r for r in hosts if r["id"] == "searose_fpso")
+    for field in ("draft_m", "loa_m", "beam_m"):
+        changed = {**row, "principal_dimensions": {**row["principal_dimensions"], field: bad}}
+        with pytest.raises(ValueError, match=field):
+            expand_cases([changed], water_depths_m=[500], sea_states=SEA_STATES)
+    with pytest.raises(ValueError, match="water_depths_m"):
+        expand_cases([row], water_depths_m=[bad], sea_states=SEA_STATES)
+    for field in ("hs_m", "tp_s", "gamma"):
+        with pytest.raises(ValueError, match=field):
+            expand_cases([row], water_depths_m=[500], sea_states=[{**SEA_STATES[0], field: bad}])
