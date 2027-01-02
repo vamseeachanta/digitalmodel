@@ -1,0 +1,9 @@
+{
+  "name": "jackup_move_sheet",
+  "need": "Calculate jack-up leg marks, preload tide windows, rack differences and support.",
+  "replaces": "Combining separate tide, leg elevation and foundation calculations by hand.",
+  "input": "A JSON move on standard input, or --method for the data definitions and public check.",
+  "output": "Markdown rig move sheet or method note on standard output.",
+  "example": "python scripts/reusable/jackup_move_sheet.py --method",
+  "minutes_saved_per_use": 0
+}
