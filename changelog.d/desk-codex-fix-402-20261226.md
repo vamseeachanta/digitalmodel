@@ -1,0 +1,1 @@
+- Use the selected torsional strength in both stiffener drafts and count perfect-plastic work from the first increment through unloading and changes of active face.
