@@ -4,7 +4,8 @@
 
 Expected outcomes follow the unresolved decisions in benchmarks/S12.json:
 TSA thickness, TSA initial/final treatment and bracelet depletion each remain
-NOT_EVALUATED. There are no engineering numerical expectations or tolerances;
+NOT_EVALUATED. The only numerical expectations are the clause 6.3.16-6.3.17
+TSA mean current densities, worked by hand in TestTsaMeanCurrentDensity;
 source locators are checked against that independently authored specification.
 These tests cannot qualify the standard's cells or their engineering use.
 """
@@ -372,6 +373,117 @@ class TestS12BraceletDepletionRule(unittest.TestCase):
         first["citations"]["depletion"]["locator"] = "changed"
         second = self.select(self.PIPELINE_HALF_SHELL)
         self.assertEqual(second["citations"]["depletion"]["locator"], "6.7.2-6.7.7")
+
+
+class TestTsaMeanCurrentDensity(unittest.TestCase):
+    """DNV RP B401 (1993), clauses 6.3.16-6.3.17, printed p. 16.
+
+    Hand values: 0.010 A/m2 at the 200 um basis; heated at 30 degC adds
+    0.0002 * (30 - 25) = 0.001 A/m2, giving 0.011 A/m2.
+    """
+
+    BASIS = {
+        "nominal_thickness_um": 200,
+        "internally_heated": False,
+        "interface_temperature_degc": 10.0,
+    }
+
+    def setUp(self):
+        self.select = load_builder().select_tsa_mean_current_density
+
+    def density(self, **changes):
+        return self.select(dict(self.BASIS, **changes))["mean_current_density"]
+
+    def test_basis_gives_average_density_and_no_initial_final(self):
+        result = self.select(self.BASIS)
+        self.assertEqual(result["status"], "SOURCE_RULE_ONLY")
+        self.assertEqual(result["mean_current_density"]["value"], 0.010)
+        self.assertEqual(result["mean_current_density"]["unit"], "A/m2")
+        self.assertEqual(result["mean_current_density"]["clause"], "6.3.16")
+        self.assertIsNone(result["initial_final_current_density"])
+        self.assertIn("unresolved", result["initial_final_treatment"])
+        self.assertEqual(result["citations"]["tsa"]["locator"], "6.3.16-6.3.17")
+
+    def test_heated_interface_adds_increment_per_degree_above_25(self):
+        import numpy as np
+
+        self.assertAlmostEqual(
+            self.density(internally_heated=True, interface_temperature_degc=30.0)["value"],
+            0.011, places=12,
+        )
+        self.assertEqual(
+            self.density(internally_heated=True, interface_temperature_degc=30.0)["clause"],
+            "6.3.16; 6.3.17",
+        )
+        self.assertAlmostEqual(
+            self.density(internally_heated=True,
+                         interface_temperature_degc=np.int32(35))["value"],
+            0.012, places=12,
+        )
+        # Unheated components take no increment, whatever the temperature.
+        self.assertEqual(self.density(interface_temperature_degc=40.0)["value"], 0.010)
+
+    def test_values_on_the_edges(self):
+        # 25 degC built from decimal inputs counts as on the limit: no increment.
+        on_limit = 32.2 - 7.2
+        self.assertNotEqual(on_limit, 25.0)
+        at_limit = self.density(internally_heated=True, interface_temperature_degc=on_limit)
+        self.assertEqual(at_limit["value"], 0.010)
+        self.assertEqual(at_limit["clause"], "6.3.16")
+        self.assertEqual(
+            self.density(internally_heated=True, interface_temperature_degc=20.0)["value"],
+            0.010,
+        )
+        # 200 um built from decimal inputs counts as the nominal basis.
+        thickness = 2.2 * 100 - 20
+        self.assertNotEqual(thickness, 200.0)
+        self.assertEqual(
+            self.select(dict(self.BASIS, nominal_thickness_um=thickness))["status"],
+            "SOURCE_RULE_ONLY",
+        )
+
+    def test_other_thickness_is_outside_the_source_basis(self):
+        for thickness in (150.0, 199.0, 201.0, 250.0):
+            with self.subTest(thickness=thickness):
+                result = self.select(dict(self.BASIS, nominal_thickness_um=thickness))
+                self.assertEqual(result["status"], "OUTSIDE_SOURCE_BASIS")
+                self.assertIsNone(result["mean_current_density"])
+
+    def test_malformed_inputs_are_refused_for_every_field(self):
+        from datetime import datetime, timedelta
+
+        import numpy as np
+
+        bad_numbers = (None, True, np.bool_(True), float("nan"), float("inf"),
+                       complex(200, 0), "200", timedelta(1), datetime(2027, 1, 1),
+                       np.ma.masked)
+        for field in ("nominal_thickness_um", "interface_temperature_degc"):
+            for value in bad_numbers:
+                with self.subTest(field=field, value=repr(value)):
+                    with self.assertRaisesRegex((TypeError, ValueError), field):
+                        self.select(dict(self.BASIS, **{field: value}))
+        for value in (0.0, -200.0):
+            with self.subTest(thickness=value):
+                with self.assertRaisesRegex(ValueError, "nominal_thickness_um"):
+                    self.select(dict(self.BASIS, nominal_thickness_um=value))
+        for value in (None, 1, 0, "true", np.bool_(True), float("nan")):
+            with self.subTest(heated=repr(value)):
+                with self.assertRaisesRegex(ValueError, "internally_heated"):
+                    self.select(dict(self.BASIS, internally_heated=value))
+
+    def test_missing_extra_or_non_mapping_evidence_is_refused(self):
+        for field in self.BASIS:
+            with self.subTest(missing=field):
+                evidence = dict(self.BASIS)
+                del evidence[field]
+                with self.assertRaisesRegex(ValueError, "TSA evidence fields"):
+                    self.select(evidence)
+        with self.assertRaisesRegex(ValueError, "TSA evidence fields"):
+            self.select(dict(self.BASIS, initial_density=0.0))
+        for value in (None, [], "tsa"):
+            with self.subTest(evidence=repr(value)):
+                with self.assertRaisesRegex(ValueError, "mapping"):
+                    self.select(value)
 
 
 if __name__ == "__main__":

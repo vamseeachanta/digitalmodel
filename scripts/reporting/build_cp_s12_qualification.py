@@ -13,6 +13,7 @@ Source: DNV RP B401, Cathodic Protection Design (1993), clauses 6.3.16-6.3.17
 (printed p. 16) and 6.7.2-6.7.7 (printed p. 23). Exact source identity and
 page locators come from docs/domains/cathodic_protection/benchmarks/S12.json.
 The two bracelet factors come from Table 6.9.1 (printed p. 25).
+The TSA mean current density rule comes from clauses 6.3.16-6.3.17 (printed p. 16).
 """
 
 from __future__ import annotations
@@ -20,8 +21,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from copy import deepcopy
 import json
+import math
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common.validate import finite, positive
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -168,6 +172,77 @@ def select_bracelet_depletion_rule(evidence: Mapping[str, Any]) -> dict[str, Any
             key: deepcopy(CITATION_METADATA[key])
             for key in ("resistance", "depletion", "utilisation")
         },
+    }
+
+
+# DNV RP B401 (1993), clause 6.3.16, printed p. 16: average design current
+# density for a thermally sprayed aluminium coating of 200 um nominal thickness.
+TSA_NOMINAL_THICKNESS_UM = 200.0
+TSA_MEAN_CURRENT_DENSITY_A_M2 = 0.010
+# Clause 6.3.17: internally heated components add this per degC that the
+# metal/seawater interface exceeds 25 degC.
+TSA_HEATED_INCREMENT_A_M2_PER_DEGC = 0.0002
+TSA_HEATED_THRESHOLD_DEGC = 25.0
+TSA_FIELDS = (
+    "nominal_thickness_um",
+    "internally_heated",
+    "interface_temperature_degc",
+)
+
+
+def select_tsa_mean_current_density(evidence: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the 1993 average design current density for a declared TSA zone.
+
+    Accepted input: a mapping with exactly ``nominal_thickness_um`` (finite and
+    positive, um), ``internally_heated`` (a Python ``bool``) and
+    ``interface_temperature_degc`` (finite, degC). Booleans, NumPy booleans,
+    NaN, infinity, None, complex, text, dates, time spans and masked values
+    are refused.
+
+    Clause 6.3.16 gives 0.010 A/m2 for a 200 um nominal coating. A thickness
+    within ``math.isclose(rel_tol=1e-9)`` of 200 um is on that basis; any other
+    thickness is reported as outside it, with no density. Clause 6.3.17 adds
+    0.0002 A/m2 per degC above 25 degC only for an internally heated component;
+    25 degC itself (to the same tolerance) adds nothing. Clause 6.3.16 excludes
+    the initial/final densities; the installed-arrangement treatment stays
+    unresolved and is returned as None, never zero.
+    """
+    if not isinstance(evidence, Mapping):
+        raise ValueError("TSA evidence must be a mapping")
+    if set(evidence) != set(TSA_FIELDS):
+        raise ValueError(f"TSA evidence fields must be exactly {sorted(TSA_FIELDS)}")
+    thickness = positive("nominal_thickness_um", evidence["nominal_thickness_um"])
+    temperature = finite(
+        "interface_temperature_degc", evidence["interface_temperature_degc"]
+    )
+    heated = evidence["internally_heated"]
+    if type(heated) is not bool:
+        raise ValueError("TSA evidence internally_heated must be a Python bool")
+    on_basis = math.isclose(thickness, TSA_NOMINAL_THICKNESS_UM, rel_tol=1e-9)
+    density = None
+    if on_basis:
+        excess = temperature - TSA_HEATED_THRESHOLD_DEGC
+        if math.isclose(temperature, TSA_HEATED_THRESHOLD_DEGC, rel_tol=1e-9):
+            excess = 0.0
+        applies = heated and excess > 0
+        value = TSA_MEAN_CURRENT_DENSITY_A_M2
+        if applies:
+            value = round(value + TSA_HEATED_INCREMENT_A_M2_PER_DEGC * excess, 12)
+        density = {
+            "value": value,
+            "unit": "A/m2",
+            "clause": "6.3.16; 6.3.17" if applies else "6.3.16",
+        }
+    return {
+        "status": "SOURCE_RULE_ONLY" if on_basis else "OUTSIDE_SOURCE_BASIS",
+        "mean_current_density": density,
+        "initial_final_current_density": None,
+        "initial_final_treatment": (
+            "Clause 6.3.16 excludes the initial/final densities of clauses "
+            "6.3.1-6.3.4; the installed-arrangement treatment is unresolved."
+        ),
+        "numerical_results": None,
+        "citations": {"tsa": deepcopy(CITATION_METADATA["tsa"])},
     }
 
 
