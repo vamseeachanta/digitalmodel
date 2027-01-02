@@ -59,6 +59,14 @@ range is 6.35 to 76.2 mm. Above 0.6 through 15 kV the ranges are 0.2 to
 65 kA and 19.05 to 254 mm. A single clearing time assumes both currents
 clear together. A device curve is needed to establish that assumption.
 
+From 0.208 to 15 kV the open-air configurations VOA and HOA are also
+accepted, with no enclosure and a correction factor of 1. The
+[open-air tests](../../../tests/power/protection/test_arc_flash_open_air_8056.py)
+compare 14 rows of the IEEE 1584 spreadsheet results published in the same
+public repository, for both currents, to 0.001 relative error. VCBB and HCB
+are refused. A voltage, current, gap or distance within 1e-9 relative of a
+range limit counts as on that limit.
+
 Above 15 kV only the open-air Lee fallback is available (VOA or HOA,
 no box and one time). Inshaw and Wilson (2004), equations (9) and (11),
 give the comparison used by the Lee tests. Arcing current is not established
