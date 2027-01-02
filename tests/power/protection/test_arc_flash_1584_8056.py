@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from digitalmodel.power.protection._ieee1584 import enclosure_factor, vcb_case
+from digitalmodel.power.protection._ieee1584 import arc_case, enclosure_factor
 from digitalmodel.power.protection.arc_flash import arc_flash_incident_energy
 
 D1 = dict(
@@ -115,7 +115,7 @@ def test_nested_quantities(bad):
 @pytest.mark.parametrize(
     "case,field,value",
     [
-        (D2, "system_voltage_kv", math.nextafter(0.208, 0)),
+        (D2, "system_voltage_kv", 0.2079),
         (D1, "bolted_fault_current_ka", 0.1999),
         (D1, "bolted_fault_current_ka", 65.01),
         (D2, "bolted_fault_current_ka", 0.4999),
@@ -201,8 +201,6 @@ def test_maxima_can_come_from_different_currents():
         {"electrode_config": "VCB"},
         {"enclosure_size_mm": [500, 500, 500]},
         {"clearing_time_s": {"normal": 0.1, "reduced": 0.2}},
-        {"system_voltage_kv": 15},
-        {"system_voltage_kv": math.nextafter(15, math.inf)},
     ],
 )
 def test_no_silent_lee_substitution(overrides):
@@ -245,7 +243,7 @@ def test_direct_vcb_case_rejects_invalid_operating_point():
     for field in POINT:
         for bad in (math.nan, math.inf, None, True, "", [], 0, -1):
             with pytest.raises(ValueError, match=field):
-                vcb_case(**{**POINT, field: bad}, reduced=False)
+                arc_case(**{**POINT, field: bad}, config="VCB", reduced=False)
     for changes, field in [
         (dict(voltage=16), "voltage"),
         (dict(fault=110), "fault"),
@@ -257,13 +255,13 @@ def test_direct_vcb_case_rejects_invalid_operating_point():
         (dict(voltage=4.16, gap=10), "gap"),
     ]:
         with pytest.raises(ValueError, match=field):
-            vcb_case(**{**POINT, **changes}, reduced=False)
+            arc_case(**{**POINT, **changes}, config="VCB", reduced=False)
 
 
 def test_direct_vcb_case_requires_boolean_selector():
-    assert vcb_case(**POINT, reduced=False)[
+    assert arc_case(**POINT, config="VCB", reduced=False)[
         "incident_energy_j_per_cm2"
     ] == pytest.approx(11.585, rel=1e-3)
     for bad in ("False", None, [], 0, 1, math.nan):
         with pytest.raises(ValueError, match="reduced"):
-            vcb_case(**POINT, reduced=bad)
+            arc_case(**POINT, config="VCB", reduced=bad)

@@ -1,7 +1,7 @@
 """Arc-flash screening for #8056.
 
-Use arc_flash_incident_energy for IEEE 1584-2018 VCB or the open-air
-fallback above 15 kV. The separate Lee-only interface remains available
+Use arc_flash_incident_energy for IEEE 1584-2018 VCB, VOA or HOA, or the
+open-air Lee fallback above 15 kV. The separate Lee-only interface remains available
 for parity with its existing Deckhand tool. Its voltage flag alone does
 not establish applicability of the empirical model.
 
@@ -34,7 +34,7 @@ from typing import Any
 
 from digitalmodel.common import validate
 
-from ._ieee1584 import enclosure_factor, vcb_case
+from ._ieee1584 import OPEN_AIR, arc_case, enclosure_factor
 
 __all__ = [
     "LEE_CONSTANT_J",
@@ -182,6 +182,11 @@ def _quantity(name: str, value: object) -> float:
     return validate.in_range(name, value, float_info.min, float_info.max)
 
 
+def _on_edge(value: float, *edges: float) -> float:
+    """Return the edge a value lies on within rel 1e-9, else the value."""
+    return next((e for e in edges if math.isclose(value, e, rel_tol=1e-9)), value)
+
+
 def arc_flash_incident_energy(
     bolted_fault_current_ka: float,
     system_voltage_kv: float,
@@ -194,7 +199,8 @@ def arc_flash_incident_energy(
     """Screening result. Verify with a qualified engineer before use.
 
     Three-phase AC, line-to-line kV and symmetrical rms kA. For 0.208–15 kV
-    use VCB (vertical conductors in a box) and [width, height, depth] in mm.
+    use VCB (vertical conductors in a box) with [width, height, depth] in mm,
+    or open-air VOA or HOA with no enclosure (correction factor 1).
     Supply clearing_time_s as {"normal": seconds, "reduced": seconds} from
     the protective-device curve, or one time assumed for both currents.
     The reported arcing current belongs to the higher energy case. The
@@ -206,7 +212,8 @@ def arc_flash_incident_energy(
     volts = _quantity("system_voltage_kv", system_voltage_kv)
     fault = _quantity("bolted_fault_current_ka", bolted_fault_current_ka)
     gap = _quantity("gap_mm", gap_mm)
-    distance = _quantity("working_distance_mm", working_distance_mm)
+    distance = _on_edge(_quantity("working_distance_mm", working_distance_mm), 305)
+    volts = _on_edge(volts, IEEE_1584_MIN_KV, 0.6, IEEE_1584_MAX_KV)
     if volts < IEEE_1584_MIN_KV:
         raise ValueError("system_voltage_kv is below 0.208 kV")
     if distance < 305:
@@ -245,27 +252,44 @@ def arc_flash_incident_energy(
             ],
         }
 
-    if electrode_config != "VCB":
-        raise ValueError("electrode_config must be VCB for this IEEE 1584-2018 screen")
+    if electrode_config not in ("VCB", *OPEN_AIR):
+        raise ValueError(
+            "electrode_config must be VCB, VOA or HOA for this IEEE 1584-2018 screen"
+        )
     low_voltage = volts <= 0.6
     current_limits = (0.5, 106) if low_voltage else (0.2, 65)
     gap_limits = (6.35, 76.2) if low_voltage else (19.05, 254)
+    fault = _on_edge(fault, *current_limits)
+    gap = _on_edge(gap, *gap_limits)
     validate.in_range("bolted_fault_current_ka", fault, *current_limits)
     validate.in_range("gap_mm", gap, *gap_limits)
-    if not isinstance(enclosure_size_mm, (tuple, list)) or len(enclosure_size_mm) != 3:
-        raise ValueError("enclosure_size_mm requires [width, height, depth] for VCB")
-    width, height, depth = (
-        _quantity(f"enclosure_size_mm[{idx}]", item)
-        for idx, item in enumerate(enclosure_size_mm)
-    )
-    if width < 4 * gap or max(width, height) > 1244.6:
-        raise ValueError(
-            "enclosure_size_mm requires width >= 4 gaps and width, height <= 1244.6 mm"
+    if electrode_config in OPEN_AIR:
+        if enclosure_size_mm is not None:
+            raise ValueError("enclosure_size_mm must be None for open-air VOA or HOA")
+        assumptions.append(
+            f"{electrode_config} open air assumed. No enclosure correction."
         )
-    assumptions.append(
-        "VCB assumed. Screen limited to width and height up to 1244.6 mm."
-    )
-    correction = enclosure_factor(volts, width, height, depth)
+        correction = 1.0
+    else:
+        if (
+            not isinstance(enclosure_size_mm, (tuple, list))
+            or len(enclosure_size_mm) != 3
+        ):
+            raise ValueError(
+                "enclosure_size_mm requires [width, height, depth] for VCB"
+            )
+        width, height, depth = (
+            _quantity(f"enclosure_size_mm[{idx}]", item)
+            for idx, item in enumerate(enclosure_size_mm)
+        )
+        if width < 4 * gap or max(width, height) > 1244.6:
+            raise ValueError(
+                "enclosure_size_mm requires width >= 4 gaps and width, height <= 1244.6 mm"
+            )
+        assumptions.append(
+            "VCB assumed. Screen limited to width and height up to 1244.6 mm."
+        )
+        correction = enclosure_factor(volts, width, height, depth)
 
     warnings = [SCREENING_NOTICE, ppe]
     if isinstance(clearing_time_s, dict):
@@ -285,8 +309,15 @@ def arc_flash_incident_energy(
 
     try:
         cases = {
-            name: vcb_case(
-                volts, fault, gap, distance, time, correction, reduced=name == "reduced"
+            name: arc_case(
+                volts,
+                fault,
+                gap,
+                distance,
+                time,
+                correction,
+                config=electrode_config,
+                reduced=name == "reduced",
             )
             for name, time in times.items()
         }
@@ -314,11 +345,19 @@ def arc_flash_incident_energy(
         "cases": cases,
         "enclosure_correction_factor": correction,
         "within_ieee_1584_voltage_range": True,
-        "equation_set": "IEEE 1584-2018 VCB "
+        "equation_set": f"IEEE 1584-2018 {electrode_config} "
         + (
-            "Eqs. (1), (2), (6), (10)–(15), (25)"
-            if low_voltage
-            else "Eqs. (1)–(5), (7)–(9), (11)–(24)"
+            (
+                "Eqs. (1), (2), (6), (10), (25)"
+                if low_voltage
+                else "Eqs. (1)–(5), (7)–(9), (16)–(24)"
+            )
+            if electrode_config in OPEN_AIR
+            else (
+                "Eqs. (1), (2), (6), (10)–(15), (25)"
+                if low_voltage
+                else "Eqs. (1)–(5), (7)–(9), (11)–(24)"
+            )
         ),
         "ppe_category": None,
         "references": [

@@ -341,16 +341,16 @@ functions:
   - path: digitalmodel.power.protection.arc_flash.arc_flash_incident_energy
     issue: 8056
     tool: arc_flash_incident_energy
-    standard: IEEE 1584-2018 §4.2, Eqs. (1)–(25) for VCB, Annex D.2 (locators assumed from public examples)
+    standard: IEEE 1584-2018 §4.2, Eqs. (1)–(25) for VCB, VOA and HOA, Annex D.2 (locators assumed from public examples)
     parameters: [bolted_fault_current_ka, system_voltage_kv, gap_mm, electrode_config, working_distance_mm, clearing_time_s, enclosure_size_mm]
     units:
       bolted_fault_current_ka: symmetrical rms kA
       system_voltage_kv: line-to-line kV
       gap_mm: mm
-      electrode_config: VCB, or open-air VOA or HOA for Lee above 15 kV
+      electrode_config: VCB, VOA or HOA to 15 kV; open-air VOA or HOA for Lee above 15 kV
       working_distance_mm: mm
       clearing_time_s: s, scalar or normal and reduced times for VCB
-      enclosure_size_mm: width, height and depth in mm for VCB
+      enclosure_size_mm: width, height and depth in mm for VCB; none for VOA and HOA
       output: incident energy in J/cm² and cal/cm², arcing current in kA, boundary in mm
     limits:
       refused: invalid quantities, voltage below 0.208 kV, distance below 305 mm, unsupported geometry or current outside the voltage-dependent range
