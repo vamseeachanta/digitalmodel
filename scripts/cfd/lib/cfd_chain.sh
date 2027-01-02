@@ -151,6 +151,40 @@ cfd_mesh_cells() {
 }
 
 # ---------------------------------------------------------------------------
+# One mesh verdict for the DTC baseline (stage1_dtchull.sh) and every #1173
+# chain case (run_chain.sh). Usage: cfd_mesh_verdict CHECKMESH_LOG [SNAPPY_LOG]
+# Prints PASS, WAIVED or FAIL with the reason; returns 1 only for FAIL.
+#
+# checkMesh judges skewness by its fixed limit of 4 for every face, and it can
+# return zero with a failed check, so read the text. The tutorial meshes to its
+# own meshQualityDict, which allows boundary skewness up to 20. The unchanged
+# v2606 DTC mesh has one hull face at 5.23784 and "Failed 1 mesh checks"
+# (docs/domains/cfd/benchmarks/dtchull/mesh-check.txt). WAIVED covers exactly
+# that state: the skewness check is the only failure, snappyHexMesh's final
+# quality check reports zero faces beyond its internal and boundary limits,
+# and the maximum is within the boundary limit that line names. Without a
+# snappy log (fitted cases) no waiver applies.
+cfd_mesh_verdict() {
+  local log="$1" snappy="${2:-}" failed stars max limits
+  [ -f "$log" ] || { echo "FAIL no checkMesh log $log"; return 1; }
+  failed=$(sed -n 's/^Failed \([0-9]*\) mesh checks.*/\1/p' "$log" | tail -1)
+  if grep -q '^Mesh OK' "$log" && [ -z "$failed" ]; then
+    echo "PASS Mesh OK, zero failed checks"; return 0
+  fi
+  stars=$(grep -c '\*\*\*' "$log" || true)
+  max=$(sed -n 's/^ *\*\*\*Max skewness = \([0-9.eE+-]*\),.*/\1/p' "$log")
+  limits=""
+  if [ -n "$snappy" ] && [ -f "$snappy" ]; then
+    limits=$(sed -n 's/^ *faces with skewness > \([0-9.]*\) *(internal) or \([0-9.]*\) *(boundary) *: *\([0-9]*\)$/\1 \2 \3/p' "$snappy" | tail -1)
+  fi
+  if [ "$failed" = 1 ] && [ "$stars" = 1 ] && [ -n "$max" ] && [ -n "$limits" ] \
+     && awk -v m="$max" -v l="$limits" 'BEGIN { split(l, a, " "); exit !(a[3] == 0 && m + 0 <= a[2] + 0) }'; then
+    echo "WAIVED max skewness $max within the snappy boundary limit ${limits#* }"; return 0
+  fi
+  echo "FAIL ${failed:-unknown} failed mesh check(s), see $log"; return 1
+}
+
+# ---------------------------------------------------------------------------
 # Config accessors. Any non-zero exit from the reader is fatal: an unknown
 # case must stop the chain, not silently fall through to a default.
 cfd_config_path() { printf '%s' "${DM_CFD_CONFIG:?DM_CFD_CONFIG unset}"; }

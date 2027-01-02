@@ -25,6 +25,12 @@ SCALE = TARGET.lpp / 5.976
 DRAFT = ship.DTC_WATERLINE_Z * SCALE
 CASES = ("V1", "V2", "V2D", "V3", "V4", "V5", "CONTROL")
 SURFACE = "constant/triSurface/hull.stl"
+# V3 as first built put locationInMesh on the y = 0 symmetry plane, and
+# snappyHexMesh stopped: "Point (-0.857767 0 0) is not inside the mesh".
+# The desk's V3b (2 Jan 2027) moved it into open water, beside and below the
+# hull, and changed nothing else. The fine cases keep the tutorial point,
+# which meshed in V1, V2 and V2D.
+V3_LOCATION = "-0.857767 -2.1 -1.3"
 DTC_RESOURCE = "resources/geometry/DTC-scaled.stl.gz"
 KCS_SOURCE = (
     "https://www.nmri.go.jp/study/research_organization/fluid_performance/"
@@ -157,6 +163,8 @@ def dictionaries(case, tutorial, snapshot):
     tokens.update(STL="hull.stl", EMESH="hull.eMesh")
     if fine:
         tutorial_grid(tokens)
+    elif not fitted:
+        tokens["LOCATIONINMESH"] = V3_LOCATION
     if name == "V1":
         tokens.update(
             UMEAN=f"{1.668 * SCALE**0.5:.12g}", NU=f"{1.09e-6 * SCALE**1.5:.12g}"

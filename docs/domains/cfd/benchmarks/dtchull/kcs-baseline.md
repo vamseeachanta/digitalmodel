@@ -1,10 +1,31 @@
 # DTC baseline for the KCS resistance investigation
 
-**The KCS fault remains open.** No new resistance was measured. The unchanged
-v2606 case needs a writable run directory and working local MPI. The earlier
+**The KCS fault remains open, and the first desk chain run places it in the
+fitted wall mesh at one mesh size.** The desk ran four chain cases on
+2 January 2027 (OpenCFD v2606, 8 ranks). The unchanged DTC baseline has
+still not been solved: it needs a writable run directory and working local
+MPI. The earlier
 DTC run misses the 0.2% drift limit in [PR #9294](https://github.com/vamseeachanta/digitalmodel/pull/9294)
 by 1.03 percentage points even though its final 400-iteration mean is within
-0.27% of the tank force. The [case chain and input checks](kcs-chain.md) are ready for desk review.
+0.27% of the tank force.
+
+| Case | Steps | Pressure (N) | Viscous (N) | Total (N) | vs tank 80.93 N |
+|---|---:|---:|---:|---:|---:|
+| V3b: #9294 domain and waterline grid, snappy with layers | 4,000 | 26.27 | 57.88 | 84.15 | +4.0% |
+| V4: same block, hull cutout fitted, no layers | 4,000 | 28.32 | 22.66 | 50.99 | −37.0% |
+| V5: V4 with the #9294 dictionaries | 2,000 | 28.31 | 21.93 | 50.24 | −37.9% |
+| CONTROL: DTC surface in V5 | 2,000 | 29.77 | 21.29 | 51.05 | no tank value |
+
+Table 0. KCS chain forces from the desk run, whole model. The tank force is
+Ct 0.00356 at 998.8 kg/m³, 2.1962 m/s and 9.4379 m². Details and the case definitions
+are in the [case chain](kcs-chain.md).
+
+The V3b to V4 step removes 35.22 N of shear while pressure rises by 2.05 N;
+the #9294 dictionaries (V4 to V5) change the total by 0.75 N. This is shown
+for one mesh size only. The fine cases V1, V2 and V2D have not yet given a
+force, so grid dependence is not established. The DTC CONTROL runs at the
+KCS flow condition and has no tank value. None of these runs is the unchanged
+DTC baseline below.
 
 Screening result. Verify with a qualified engineer before use.
 
@@ -27,7 +48,12 @@ layers. Mean and peak non-orthogonality were 6.62° and 69.96°.
 **The default mesh fails one check.** The [mesh log excerpts and checksums](mesh-check.txt)
 show why a successful mesher exit is insufficient. The tutorial allows
 boundary skewness up to 20. The separate `checkMesh` run flagged one face
-at 5.23784. Repeating with `checkMesh -writeSets obj` located face 2581191
+at 5.23784. This is the expected baseline state. The stage 1 driver and the
+chain runner now judge it by one rule, `cfd_mesh_verdict` in
+`scripts/cfd/lib/cfd_chain.sh`: it reads WAIVED, because the skewness check
+is the only failure, snappyHexMesh's final check counts zero faces beyond its
+limits of 4 (internal) and 20 (boundary), and 5.23784 is within 20. Any other
+failed check stops both drivers. Repeating with `checkMesh -writeSets obj` located face 2581191
 on the hull, with all four vertices at z = 0.56451 to 0.57229 m, above
 the initial waterline. This is a baseline mesh issue. Its effect on drag is
 unknown. It cannot identify the cause of the KCS deficit.
@@ -35,7 +61,8 @@ unknown. It cannot identify the cause of the KCS deficit.
 `setFields` completed. Eight-rank `redistributePar -decompose` stopped on
 the same socket error as the probe. No solver ran, so the local y+, force
 components, drift, residuals and tank difference are **not established**.
-There are no retained solution fields. No KCS variant was run.
+There are no retained solution fields. No KCS variant was run in this job;
+the desk runs in Table 0 came later.
 
 The waterline at z = 0.244 m splits two four-cell bands, 0.185 to 0.244 m
 and 0.244 to 0.300 m. Their nominal vertical pitches are 14.75 and 14.00 mm.
@@ -125,5 +152,7 @@ failure and retain both sides of the change.
 
 ## Continual improvement
 
+Solve the unchanged DTC baseline and the fine KCS cases, so the chain has a
+control at the tank condition and a second mesh size.
 Retain pressure and shear histories, residual traces and waterline cuts with
 every mesh so that future convergence checks can be repeated without fields.

@@ -55,3 +55,33 @@ def test_wrong_template(tmp_path):
     (tmp_path / "Allrun").write_text("modified")
     with pytest.raises(ValueError, match="mismatch in Allrun"):
         dtc.native_history(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def archived_forces(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("TMPDIR", str(tmp_path_factory.mktemp("archive")))
+        return dtc.archived_history()[0]
+
+
+@pytest.mark.parametrize("width", [float("nan"), 400.0, "400", True, None])
+def test_window_width_must_be_a_whole_row_count(archived_forces, width):
+    # Second read, point 2: NaN raised TypeError from slicing instead.
+    with pytest.raises(ValueError, match="whole number of rows"):
+        dtc.compare(archived_forces, width)
+
+
+@pytest.mark.parametrize(
+    "factor, reason", [(1e-3, "kN"), (0.5, "no doubling"), (2.0, "doubled twice")]
+)
+def test_wrong_units_or_half_model_factor_are_rejected(archived_forces, factor, reason):
+    # Second read, point 3: kN printed error_pct = -99.90 with no warning.
+    with pytest.raises(ValueError, match="units .* doubled once"):
+        dtc.compare(archived_forces * factor, 400)
+
+
+def test_archive_needs_tmpdir(monkeypatch):
+    # Second read, point 4: a bare KeyError without TMPDIR.
+    monkeypatch.delenv("TMPDIR", raising=False)
+    with pytest.raises(SystemExit, match="set TMPDIR"):
+        dtc.archived_history()

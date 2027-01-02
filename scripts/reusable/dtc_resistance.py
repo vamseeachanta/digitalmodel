@@ -72,6 +72,8 @@ def read_forces(path, steps):
 
 def archived_history():
     """Feed the retained CSV to the same native reader and cycle estimator."""
+    if not os.environ.get("TMPDIR"):
+        raise SystemExit("set TMPDIR to a writable folder for the archive readback")
     with (
         gzip.open(ARCHIVE / "forces.csv.gz", "rt") as src,
         tempfile.NamedTemporaryFile(
@@ -85,8 +87,13 @@ def archived_history():
 
 def window_stats(forces, width):
     """Two adjacent, non-overlapping windows, drift relative to the older mean."""
-    if width <= 0 or 2 * width > len(forces):
-        raise ValueError("need two complete windows")
+    if (
+        isinstance(width, bool)
+        or not isinstance(width, (int, np.integer))
+        or width <= 0
+        or 2 * width > len(forces)
+    ):
+        raise ValueError("need two complete windows of a whole number of rows")
     previous = forces[-2 * width : -width, 0].mean()
     latest = forces[-width:]
     total, pressure, viscous = latest.mean(axis=0)
@@ -105,6 +112,14 @@ def window_stats(forces, width):
 def compare(forces, width):
     """Add the DTC tank comparison only for DTC reference runs."""
     stats = window_stats(forces, width)
+    # A missed or repeated half-model doubling gives 0.5 or 2 times the tank
+    # force. The band edges sit midway on a log scale, at 1/sqrt(2) and sqrt(2).
+    if not TANK_N / 2**0.5 < stats["total_N"] < TANK_N * 2**0.5:
+        raise ValueError(
+            f"total {stats['total_N']:.6g} N is outside 0.707 to 1.414 times the "
+            f"{TANK_N} N tank force: check the force units (N) and that the "
+            "half-model force is doubled once"
+        )
     return dict(**stats, error_pct=100 * (stats["total_N"] / TANK_N - 1))
 
 

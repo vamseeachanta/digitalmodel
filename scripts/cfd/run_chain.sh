@@ -49,15 +49,19 @@ case "$method" in
     *) cfd_die "unknown mesh method" ;;
 esac
 
-# checkMesh can return zero even when a check fails.
+# One verdict rule for the DTC baseline and every case (lib/cfd_chain.sh).
 stage checkMesh checkMesh
-if ! grep -Fxq 'Mesh OK.' logs/checkMesh || grep -Eq 'Failed [0-9]+ mesh checks' logs/checkMesh; then
-    cfd_die "mesh rejected, see logs/checkMesh"
-fi
+verdict=$(cfd_mesh_verdict logs/checkMesh logs/snappyHexMesh) ||
+    cfd_die "mesh rejected: $verdict"
+echo "$verdict" > logs/meshVerdict
 awk '$1 == "hull" && $2 > 0 {ok=1} END {exit !ok}' logs/checkMesh ||
     cfd_die "no hull faces in checkMesh"
+# refineMesh -overwrite leaves a folder 0; cp -r would then nest 0.orig in it.
+rm -rf -- 0
 cp -r 0.orig 0
 stage setFields setFields
+# setFields exits zero when a field file is missing.
+! grep -q 'not found' logs/setFields || cfd_die "setFields field not found, see logs/setFields"
 stage decomposePar decomposePar
 stage renumberMesh mpirun -np 8 renumberMesh -parallel -overwrite
 stage interFoam mpirun -np 8 interFoam -parallel

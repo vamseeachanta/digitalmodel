@@ -133,7 +133,17 @@ def test_grid_and_operating_point(tmp_path):
         assert "(80 21 32)" in block and "(0.48 8 1) (0.18 3 1)" in block
         assert "scale 1.225382011647025;" in block
         assert ("hull { type wall;" in block) == (name != "V3")
-    assert "nSurfaceLayers 3;" in field("V3", "system/snappyHexMeshDict")
+    snappy = field("V3", "system/snappyHexMeshDict")
+    assert "nSurfaceLayers 3;" in snappy
+    # Desk fault 1: off the y = 0 symmetry plane, inside the graded block
+    # (x -26..16, y -19..0, z -16..4 times the overall-length scale) and
+    # beside and below the placed hull (half beam 0.51 m, keel z -0.0428 m).
+    point = re.search(r"locationInMesh\s+\((.*?)\);", snappy)[1]
+    x, y, z = map(float, point.split())
+    hull_scale = 1.225382011647025
+    assert (x, y, z) == (-0.857767, -2.1, -1.3)
+    assert -19 * hull_scale < y < -0.51 and -16 * hull_scale < z < -0.0428
+    assert -26 * hull_scale < x < 16 * hull_scale
     assert "nutkWallFunction;" in field("V5", "0.orig/nut")
     assert "rho             rho;" in field("V5", "system/controlDict")
     assert "-9.80665" in field("V5", "constant/g")
@@ -176,6 +186,112 @@ def test_one_line_readback(tmp_path):
     path.write_text(path.read_text().replace("1901 0.3", "1901"))
     with pytest.raises(ValueError, match="row width"):
         run_chain.summary(case, 4000)
+
+
+LIB = ROOT / "scripts/cfd/lib/cfd_chain.sh"
+MESH_CHECK = run_chain.dtc.ARCHIVE / "mesh-check.txt"
+
+
+def excerpt(name):
+    """The lines under one '# name' heading of the retained baseline record."""
+    lines, keep = [], False
+    for line in MESH_CHECK.read_text().splitlines():
+        if line.startswith("# "):
+            keep = line == f"# {name}"
+        elif keep:
+            lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def verdict(tmp_path, checkmesh, snappy=None):
+    log = tmp_path / "log.checkMesh"
+    log.write_text(checkmesh)
+    args = [str(log)]
+    if snappy is not None:
+        (tmp_path / "log.snappyHexMesh").write_text(snappy)
+        args.append(str(tmp_path / "log.snappyHexMesh"))
+    result = subprocess.run(
+        ["bash", "-c", '. "$0" && cfd_mesh_verdict "$@"', LIB, *args],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode, result.stdout.split()[0]
+
+
+def test_one_mesh_rule_for_baseline_and_chain(tmp_path):
+    # Second read, point 1. Both drivers call the shared rule, and neither
+    # keeps a text rule of its own.
+    for driver in ("stage1_dtchull.sh", "run_chain.sh"):
+        text = (ROOT / "scripts/cfd" / driver).read_text()
+        assert "cfd_mesh_verdict log" in text, driver
+        assert "mesh checks" not in text.replace("Failed 1 mesh checks", ""), driver
+    baseline, snappy = excerpt("log.checkMesh"), excerpt("log.snappyHexMesh")
+    assert "Max skewness = 5.23784" in baseline and "Failed 1 mesh checks." in baseline
+    # The unchanged v2606 DTC mesh: known one-face state, not a stop.
+    assert verdict(tmp_path, baseline, snappy) == (0, "WAIVED")
+    # Without snappy's own zero count (fitted route) the face is a failure.
+    assert verdict(tmp_path, baseline) == (1, "FAIL")
+    over = snappy.replace(": 0", ": 1")
+    assert verdict(tmp_path, baseline, over) == (1, "FAIL")
+    assert verdict(tmp_path, baseline.replace("5.23784", "20.5"), snappy) == (1, "FAIL")
+    two = baseline.replace("Failed 1", "Failed 2") + " ***Open cells found\n"
+    assert verdict(tmp_path, two, snappy) == (1, "FAIL")
+    assert verdict(tmp_path, "Failed 1 mesh checks.\n", snappy) == (1, "FAIL")
+    assert verdict(tmp_path, "cells: 9\n\nMesh OK.\n") == (0, "PASS")
+
+
+def fake_openfoam(tmp_path, checkmesh, snappy="", fields=("alpha.water",)):
+    """A dummy installation of shell functions only. Never invoke MPI."""
+    fake = tmp_path / "openfoam2606/etc/bashrc"
+    fake.parent.mkdir(parents=True)
+    fake.write_text(f"""
+WM_PROJECT_DIR="$OPENFOAM_ROOT/openfoam2606"
+WM_PROJECT_VERSION=v2606
+surfaceCheck() {{ echo 'Surface is closed'; }}
+surfaceFeatureExtract() {{ :; }}
+blockMesh() {{ :; }}
+topoSet() {{ :; }}
+refineMesh() {{ mkdir -p 0; }}
+snappyHexMesh() {{ cat <<'LOG'
+{snappy}LOG
+}}
+checkMesh() {{ cat <<'LOG'
+{checkmesh}LOG
+}}
+setFields() {{ [ -f 0/alpha.water ] || echo 'Field alpha.water not found'; }}
+decomposePar() {{ :; }}
+mpirun() {{ return 81; }}
+""")
+    case = tmp_path / "case"
+    (case / "0.orig").mkdir(parents=True)
+    for name in fields:
+        (case / "0.orig" / name).write_text("field")
+    plan = case / "plan.json"
+    plan.write_text('{"method":"snappy","refinement_passes":6,"disk_gb":1}')
+    (case / "SHA256SUMS").write_text(f"{chain.sha256(plan)}  plan.json\n")
+    result = subprocess.run(
+        ["bash", ROOT / "scripts/cfd/run_chain.sh", case],
+        env=dict(os.environ, OPENFOAM_ROOT=str(tmp_path)),
+        capture_output=True,
+        text=True,
+    )
+    return case, result
+
+
+def test_runner_replaces_refine_mesh_zero_folder(tmp_path):
+    # Desk fault 2: refineMesh -overwrite left 0, and cp -r nested 0.orig in it.
+    mesh = excerpt("log.checkMesh").replace("hull    27438", "hull 27438")
+    case, result = fake_openfoam(tmp_path, mesh, excerpt("log.snappyHexMesh"))
+    assert result.returncode == 1 and "renumberMesh" in result.stderr
+    assert (case / "logs/meshVerdict").read_text().startswith("WAIVED")
+    assert (case / "0/alpha.water").is_file() and not (case / "0/0.orig").exists()
+    assert "not found" not in (case / "logs/setFields").read_text()
+
+
+def test_runner_stops_when_set_fields_misses_a_field(tmp_path):
+    case, result = fake_openfoam(tmp_path, "hull 1148 1200 ok\nMesh OK.\n", fields=())
+    assert result.returncode == 1 and "setFields field not found" in result.stderr
+    assert not (case / "logs/decomposePar").exists()
 
 
 def test_runner_stops_on_failed_mesh_even_with_zero_exit(tmp_path):
