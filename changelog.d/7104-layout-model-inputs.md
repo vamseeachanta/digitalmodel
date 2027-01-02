@@ -1,0 +1,1 @@
+- `field_development.layout_model` refuses a non-finite asset `z_m`, a negative or non-finite well rate, a non-positive, non-finite or boolean `inner_diameter_m`, a negative or non-finite `roughness_m` and a non-finite waypoint, each with a message naming the input (#7104).
