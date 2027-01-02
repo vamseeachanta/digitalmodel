@@ -61,10 +61,15 @@ jobs:
         with:
           node-version: 'lts/*'
 
+      - name: Install docs Node tools from the lock file
+        # npm ci installs exactly config/docs-node/package-lock.json; npx resolved the newest
+        # dependencies at run time and failed on a package one minute old (#9815).
+        run: npm ci --prefix config/docs-node --no-audit --no-fund
+
       - name: Validate structure standard links
         # Keep the version aligned with the configured markdown-link-check hook.
         run: >-
-          npx --yes markdown-link-check@3.11.2
+          config/docs-node/node_modules/.bin/markdown-link-check
           --config config/markdown-link-check.json docs/standards/repo-structure.md
 
       - name: Generated HTML freshness

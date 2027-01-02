@@ -14,7 +14,14 @@
   "simple_coefficients": "dimensionless (Cd, Ca, Cp, Cb; _mg with marine growth)",
   "free_surface_z_m": "m, positive up from still water level",
   "fill_density_kg_m3": "kg/m3",
-  "thickness_m": "m (marine growth)"
+  "thickness_m": "m (marine growth)",
+  "mass_per_length_kg_m": "kg/m",
+  "fore_aft_stiffness_nm2": "N m2",
+  "side_side_stiffness_nm2": "N m2",
+  "height_fraction": "- (0 at the tower base, 1 at the top)",
+  "mass_kg": "kg",
+  "centre_z_m": "m, positive up from still water level",
+  "roll_inertia_kg_m2": "kg m2 about the platform centre of mass"
  },
  "records": [
   {
@@ -2018,6 +2025,159 @@
       "density_kg_m3": 1100.0
      }
     ]
+   },
+   "tower": {
+    "form": "distributed_stations",
+    "citation_id": "openfast-rtest-oc4-jacket-elastodyn",
+    "base_z_m": 20.15,
+    "top_z_m": 88.15,
+    "outfitting_factor": null,
+    "stations": [
+     {
+      "height_fraction": 0.0,
+      "mass_per_length_kg_m": 4900.472786,
+      "fore_aft_stiffness_nm2": 455560000000.0,
+      "side_side_stiffness_nm2": 455560000000.0
+     },
+     {
+      "height_fraction": 0.025,
+      "mass_per_length_kg_m": 4900.472786,
+      "fore_aft_stiffness_nm2": 444190000000.0,
+      "side_side_stiffness_nm2": 444190000000.0
+     },
+     {
+      "height_fraction": 0.075,
+      "mass_per_length_kg_m": 4200.272421,
+      "fore_aft_stiffness_nm2": 417070000000.0,
+      "side_side_stiffness_nm2": 417070000000.0
+     },
+     {
+      "height_fraction": 0.125,
+      "mass_per_length_kg_m": 4057.180384,
+      "fore_aft_stiffness_nm2": 391200000000.0,
+      "side_side_stiffness_nm2": 391200000000.0
+     },
+     {
+      "height_fraction": 0.175,
+      "mass_per_length_kg_m": 3915.575049,
+      "fore_aft_stiffness_nm2": 366550000000.0,
+      "side_side_stiffness_nm2": 366550000000.0
+     },
+     {
+      "height_fraction": 0.225,
+      "mass_per_length_kg_m": 3770.476234,
+      "fore_aft_stiffness_nm2": 342340000000.0,
+      "side_side_stiffness_nm2": 342340000000.0
+     },
+     {
+      "height_fraction": 0.275,
+      "mass_per_length_kg_m": 3626.859482,
+      "fore_aft_stiffness_nm2": 319320000000.0,
+      "side_side_stiffness_nm2": 319320000000.0
+     },
+     {
+      "height_fraction": 0.325,
+      "mass_per_length_kg_m": 3477.860118,
+      "fore_aft_stiffness_nm2": 297330000000.0,
+      "side_side_stiffness_nm2": 297330000000.0
+     },
+     {
+      "height_fraction": 0.375,
+      "mass_per_length_kg_m": 3291.027294,
+      "fore_aft_stiffness_nm2": 272140000000.0,
+      "side_side_stiffness_nm2": 272140000000.0
+     },
+     {
+      "height_fraction": 0.425,
+      "mass_per_length_kg_m": 3102.11339,
+      "fore_aft_stiffness_nm2": 248460000000.0,
+      "side_side_stiffness_nm2": 248460000000.0
+     },
+     {
+      "height_fraction": 0.475,
+      "mass_per_length_kg_m": 3123.48485,
+      "fore_aft_stiffness_nm2": 226220000000.0,
+      "side_side_stiffness_nm2": 226220000000.0
+     },
+     {
+      "height_fraction": 0.525,
+      "mass_per_length_kg_m": 2969.643543,
+      "fore_aft_stiffness_nm2": 207320000000.0,
+      "side_side_stiffness_nm2": 207320000000.0
+     },
+     {
+      "height_fraction": 0.575,
+      "mass_per_length_kg_m": 2639.437112,
+      "fore_aft_stiffness_nm2": 191430000000.0,
+      "side_side_stiffness_nm2": 191430000000.0
+     },
+     {
+      "height_fraction": 0.625,
+      "mass_per_length_kg_m": 2517.768961,
+      "fore_aft_stiffness_nm2": 176440000000.0,
+      "side_side_stiffness_nm2": 176440000000.0
+     },
+     {
+      "height_fraction": 0.675,
+      "mass_per_length_kg_m": 2398.659195,
+      "fore_aft_stiffness_nm2": 162320000000.0,
+      "side_side_stiffness_nm2": 162320000000.0
+     },
+     {
+      "height_fraction": 0.725,
+      "mass_per_length_kg_m": 2282.133754,
+      "fore_aft_stiffness_nm2": 149020000000.0,
+      "side_side_stiffness_nm2": 149020000000.0
+     },
+     {
+      "height_fraction": 0.775,
+      "mass_per_length_kg_m": 2173.8144,
+      "fore_aft_stiffness_nm2": 136530000000.0,
+      "side_side_stiffness_nm2": 136530000000.0
+     },
+     {
+      "height_fraction": 0.825,
+      "mass_per_length_kg_m": 2344.181633,
+      "fore_aft_stiffness_nm2": 142130000000.0,
+      "side_side_stiffness_nm2": 142130000000.0
+     },
+     {
+      "height_fraction": 0.875,
+      "mass_per_length_kg_m": 2687.066514,
+      "fore_aft_stiffness_nm2": 156590000000.0,
+      "side_side_stiffness_nm2": 156590000000.0
+     },
+     {
+      "height_fraction": 0.925,
+      "mass_per_length_kg_m": 2971.054769,
+      "fore_aft_stiffness_nm2": 168700000000.0,
+      "side_side_stiffness_nm2": 168700000000.0
+     },
+     {
+      "height_fraction": 0.975,
+      "mass_per_length_kg_m": 3260.985159,
+      "fore_aft_stiffness_nm2": 159550000000.0,
+      "side_side_stiffness_nm2": 159550000000.0
+     },
+     {
+      "height_fraction": 1.0,
+      "mass_per_length_kg_m": 3260.985159,
+      "fore_aft_stiffness_nm2": 154810000000.0,
+      "side_side_stiffness_nm2": 154810000000.0
+     }
+    ],
+    "locator": "NRELOffshrBsline5MW_OC4Jacket_ElastoDyn.dat TowerBsHt (line 66), TowerHt (line 65); NRELOffshrBsline5MW_OC4Jacket_ElastoDyn_Tower.dat DISTRIBUTED TOWER PROPERTIES (lines 18 to 41): HtFract, TMassDen, TwFAStif, TwSSStif",
+    "gaps": "Diameter, wall thickness and material of the tower are not in the ElastoDyn file; not established in this row. The file's adjustment factors (AdjTwMa, AdjFASt, AdjSSSt) are all 1."
+   },
+   "platform_mass": {
+    "citation_id": "openfast-rtest-oc4-jacket-elastodyn",
+    "mass_kg": 666000.0,
+    "centre_z_m": 18.15,
+    "roll_inertia_kg_m2": 6002880.0,
+    "pitch_inertia_kg_m2": 6002880.0,
+    "yaw_inertia_kg_m2": 10229800.0,
+    "locator": "NRELOffshrBsline5MW_OC4Jacket_ElastoDyn.dat PtfmMass (line 90), PtfmCMzt (line 69), PtfmRIner, PtfmPIner, PtfmYIner (lines 91 to 93)",
+    "gaps": "The ElastoDyn file gives a rigid platform mass at the platform reference point; that it is the transition piece of the OC4 definition is not established from the file (the OC4 definition report was not read)."
    }
   }
  ]
