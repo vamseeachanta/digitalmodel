@@ -28,7 +28,9 @@ length and head in m, power in W.
   a roughness, or a stated fixed friction factor). The pump head is the main
   loss, the branch loss at its share of the flow and a caller fixed head
   (chiller evaporator, coils, valves). Pump power by
-  ``thermal.liquid_cooling.pump_power``.
+  ``thermal.liquid_cooling.pump_power``. Head loss and pump power match the
+  printed values of an open textbook's Worked Examples #17, #18 and #24
+  (``HYDRAULICS_CHECK``); plant counts have no published comparison.
 
 Input gaps, all caller duties: the velocity limit, the candidate internal
 bores, pipe roughness, fitting coefficients, the fixed equipment head, pump
@@ -73,6 +75,11 @@ FLOW_CHECK = (
     "Evaporator mass flow only: LBNL Buildings v12.0.0, EnergyPlus "
     "IndirectAbsorptionChiller.dat, columns 2-5 at 25800 and 26400 s "
     "(lines 446 and 456). Screening result. Verify with a qualified engineer before use."
+)
+HYDRAULICS_CHECK = (
+    "Head loss and pump power helpers: J. G. Leishman, Introduction to Aerospace "
+    "Flight Vehicles (Embry-Riddle open textbook), Worked Examples: Internal Flows, "
+    "Worked Examples #17, #18 and #24 (Colebrook-White, fixed f with fittings, pump power)"
 )
 REDUNDANCY = ("N", "N+1", "2N")
 
@@ -296,6 +303,7 @@ def chilled_water_plant_screen(
         "references": [
             WATER_SOURCE,
             FLOW_CHECK,
+            HYDRAULICS_CHECK,
             "energy balance Q = m cp dT (thermal.liquid_cooling.coolant_flow)",
             *loss_references,
             "pump power rho g Q H / eta (thermal.liquid_cooling.pump_power)",
@@ -303,6 +311,6 @@ def chilled_water_plant_screen(
         "not_established": [
             "glycol mixture properties", "velocity limit basis (caller value)",
             "equipment pressure drops (caller fixed head)",
-            "published comparison for plant counts, loop hydraulics and pump power",
+            "published comparison for plant counts",
         ],
     }
