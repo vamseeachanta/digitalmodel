@@ -158,7 +158,10 @@ def run_swab_surge(cfg: dict[str, Any]) -> dict[str, Any]:
     if not all(math.isfinite(value) for value in (trip_speed, swab, surge)):
         raise ValueError("Swab/surge evaluation requires finite trip speed and mud weights.")
 
-    result: dict[str, Any] = {"at_trip_speed": evaluated}
+    result: dict[str, Any] = {
+        "at_trip_speed": evaluated,
+        "flow_regime": calc.flow_regime(trip_speed),
+    }
     window = params.get("window")
     if (
         window is None
@@ -186,6 +189,16 @@ def run_swab_surge(cfg: dict[str, Any]) -> dict[str, Any]:
             violations.append("Surge mud weight is above the fracture limit (loss risk).")
         status = "fail" if violations else "pass"
         reason = " ".join(violations) or "Both mud weights are within the pressure window."
+    if not result["flow_regime"]["laminar_model_valid"]:
+        # The laminar law under-predicts beyond this speed (#9683).
+        note = (
+            "Trip speed exceeds the critical trip speed "
+            f"({result['flow_regime']['critical_trip_speed_ft_min']:.1f} ft/min); "
+            "the laminar swab/surge pressure is under-predicted."
+        )
+        if status == "pass":
+            status = "warning"
+        reason = f"{reason} {note}"
 
     summary = {
         "calculation": "swab_surge",
