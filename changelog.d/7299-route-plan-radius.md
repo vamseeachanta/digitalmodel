@@ -1,0 +1,1 @@
+- `subsea.pipeline.global_buckling.route_profile.plan_route_radius` gives the plan radius and turn side at each interior survey point of a route from the circle through it and its two neighbours, with the least radius and its chainage as a caller input to the F110 Eq. (14) `radius_capacity` (#7299).

@@ -758,6 +758,38 @@ functions:
     expected: 8000.466156016362
     source: 'website parity, cement_volumes "Same string, top of cement from 139.7 bbl of slurry" (tests/parity/mcp-parity/cement_volumes.json second case, digitalmodel 1d31ec5e); by hand, top = 10000 - (139.7 - c x 8.681^2 x 80) / (1.2 c x 57.421875) = 8000.466 ft, 0.466 ft below the 8000 ft target because 139.7 bbl is 0.031 bbl short of the planned 139.731 bbl (synthetic case, no project data; aceengineer-website#834)'
 
+  - path: digitalmodel.well.drilling.hydraulics.WellboreHydraulics.annular_velocity
+    tool: wellbore_hydraulics
+    tool_file: mcp-server/tools/wellbore-hydraulics.js
+    parameters: [self]
+    output: return
+    expected: 207.4920634920635
+    source: "website parity, wellbore_hydraulics \"tool example: 400 gpm in 8.5 x 5 in, vertical 10,000 ft\" (tests/parity/mcp-parity/wellbore_hydraulics.json first case, digitalmodel d151e0f7); in, ppg, gpm, ft, cp, lbf/100 ft2; by hand, AV = 24.51 x 400 / (8.5^2 - 5^2) = 9804 / 47.25 = 207.492 ft/min (synthetic case, no project data; aceengineer-website#831)"
+
+  - path: digitalmodel.well.drilling.hydraulics.WellboreHydraulics.pressure_drop_annulus
+    tool: wellbore_hydraulics
+    tool_file: mcp-server/tools/wellbore-hydraulics.js
+    parameters: [self]
+    output: return
+    expected: 270.88764455139574
+    source: "website parity, wellbore_hydraulics \"tool example: 400 gpm in 8.5 x 5 in, vertical 10,000 ft\" (tests/parity/mcp-parity/wellbore_hydraulics.json first case, digitalmodel d151e0f7); in, ppg, gpm, ft, cp, lbf/100 ft2; by hand, dp = (20 x 207.492 / (59850 x 3.5^2) + 15 / (200 x 3.5)) x 10000 = (0.0056602 + 0.0214286) x 10000 = 270.888 psi, laminar Bingham slot flow over the 10000 ft measured depth (synthetic case, no project data; aceengineer-website#831)"
+
+  - path: digitalmodel.well.drilling.hydraulics.WellboreHydraulics.ecd
+    tool: wellbore_hydraulics
+    tool_file: mcp-server/tools/wellbore-hydraulics.js
+    parameters: [self, annular_pressure_loss]
+    output: return
+    expected: 10.520937777983454
+    source: "website parity, wellbore_hydraulics \"tool example: 400 gpm in 8.5 x 5 in, vertical 10,000 ft\" (tests/parity/mcp-parity/wellbore_hydraulics.json first case, digitalmodel d151e0f7); in, ppg, gpm, ft, cp, lbf/100 ft2; by hand, ECD = 10 + 270.888 / (0.052 x 10000) = 10.521 ppg, with the section's own annular loss as the tool passes it (synthetic case, no project data; aceengineer-website#831)"
+
+  - path: digitalmodel.well.drilling.hydraulics.WellboreHydraulics.cuttings_transport_ratio
+    tool: wellbore_hydraulics
+    tool_file: mcp-server/tools/wellbore-hydraulics.js
+    parameters: [self]
+    output: return
+    expected: 0.6484126984126986
+    source: "website parity, wellbore_hydraulics \"slow pump, 150 gpm: capped cleaning velocity ratio below 1\" (tests/parity/mcp-parity/wellbore_hydraulics.json third case, digitalmodel d151e0f7); in, ppg, gpm, ft, cp, lbf/100 ft2; by hand, AV = 24.51 x 150 / 47.25 = 77.810 ft/min; ratio 77.810 / 120 = 0.648, below the cap of 1 (synthetic case, no project data; aceengineer-website#831)"
+
   # Nested result: the reference call returns the best_thrust row, so output names its key.
   - path: digitalmodel.wind_propulsion.thrust_heel.thrust_and_heel_screen
     tool: wind_assist_thrust_and_heel

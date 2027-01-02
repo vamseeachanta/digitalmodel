@@ -2,15 +2,16 @@
 
 ## Summary
 
-Fourteen paper and book records are reviewed for inflow, vertical lift, nodal
-analysis and artificial lift. The publisher-deposited DOI records and book
-catalogue records were opened on 2026-10-14. Paper full texts and textbook
-contents for those fourteen sources were not read. Additional equation passages
-in an open thesis were read on 2026-10-18, as recorded below.
-The records support conditional method screening;
-they do not establish published-example validation or complete equation
-lineage. The existing VLP implementation is a simplified traverse, not either
-published correlation whose name survives as a deprecated alias.
+The Vogel fixture checks the oil inflow calculation. Field accuracy is
+not established. Both deprecated vertical lift names call the same
+simplified traverse.
+
+This survey covers fourteen paper and book records on inflow, vertical lift,
+nodal analysis and artificial lift. The DOI and catalogue records were opened
+on 2026-10-14 and the thesis passages below on 2026-10-18. The Vogel and
+Hagedorn–Brown passages in sections 1 and 3 were read from unofficial copies.
+The publisher's full text was not checked for either paper. Details that
+depend on those copies are assumed pending confirmation.
 
 ## Revision history
 
@@ -18,17 +19,17 @@ published correlation whose name survives as a deprecated alias.
 | --- | --- | --- |
 | 1 | 2026-10-14 | Record accessible literature, reconcile implementation descriptions and identify evidence required for numerical qualification. |
 | 2 | 2026-10-18 | Add opened IPR equation passages, a composite join derivation and explicit selection qualification gaps. |
+| 3 | 2027-01-01 | Reconcile Vogel with the calibration fixture and distinguish the Hagedorn and Brown experiments from the simplified traverse. |
 
 ## Parameter and equation convention
 
 The equations in this section describe the repository implementation in
-`src/digitalmodel/production_engineering/ipr_models.py`. The new passage ledger
-below verifies the IPR forms through an open thesis; original defining-paper
-equations remain unread. Pressure `Pr` is reservoir pressure, `Pwf` is flowing
-bottomhole pressure, and `Pb` is bubble-point pressure, all in psi. Rate `q`
-and absolute-open-flow rate `qmax` are in bbl/d. `J` is productivity index in
-bbl/d/psi. `C` is a fitted coefficient with units (bbl/d)/psi^(2n), and `n` is a
-dimensionless fitted exponent.
+`src/digitalmodel/production_engineering/ipr_models.py`. The thesis below
+provides a secondary source for the IPR forms. Pressure `Pr` is reservoir
+pressure, `Pwf` is flowing bottomhole pressure, and `Pb` is bubble-point
+pressure, all in psi. Rate `q` and absolute-open-flow rate `qmax` are in
+bbl/d. `J` is productivity index in bbl/d/psi. `C` is a fitted coefficient
+with units (bbl/d)/psi^(2n), and `n` is a dimensionless fitted exponent.
 
 - Linear PI: `q = J * (Pr - Pwf)` within the single-phase interval.
 - Vogel: `q/qmax = 1 - 0.2*(Pwf/Pr) - 0.8*(Pwf/Pr)^2`.
@@ -81,15 +82,34 @@ They are not original-paper or measured-data validation fixtures.
 
 Vogel, J.V. (1968). *Inflow Performance Relationships for Solution-Gas Drive
 Wells*. Journal of Petroleum Technology 20(1), 83–92.
-[doi:10.2118/1476-PA — deposited record](https://api.crossref.org/works/10.2118/1476-PA).
+[doi:10.2118/1476-PA](https://doi.org/10.2118/1476-PA).
 
-The deposited abstract and introduction describe simulated solution-gas-drive
-reservoirs and the limitations of a constant PI for two-phase reservoir flow.
-The model parameters are `Pr`, `Pwf` and `qmax`. The source calls for field
-verification; a universal pressure or rate validity interval is not established.
-`ipr_models.VogelIpr` implements the normalized polynomial above. Its detailed
-original equation passage and original worked-example values remain unverified;
-the open thesis passage above verifies the polynomial as a secondary source.
+The [deposited abstract](https://api.crossref.org/works/10.2118/1476-PA)
+describes simulations of solution-gas-drive reservoirs and calls for field
+verification. It gives no universal pressure or rate range.
+
+**Assumed from the unofficial copy.** The simulations cover conditions below
+bubble point (p. 84), and the discussion on p. 91 excludes simultaneous
+oil, gas and water flow. The assumed definitions are average reservoir
+pressure for `Pr` and well intake pressure for `Pwf`. The attribution of
+the example's rate fractions to Fig. 5 is also assumed.
+
+In the implementation, `qmax` is oil rate at full drawdown and the curve
+spans `0 <= Pwf/Pr <= 1`.
+`ipr_models.VogelIpr.from_test_point` requires `0 < Pr <= Pb`, a positive
+stabilized oil rate and `0 <= Pwf < Pr` on a common pressure datum. At
+shut-in the rate fraction is zero, so the test cannot determine `qmax`.
+
+The [calibration fixture](../../../tests/production_engineering/fixtures/vogel_1968.json)
+locates the polynomial at Eq. (1), printed p. 88, and the example at
+**Use of Reference Curve, printed p. 89 (PDF page 7)**. With `Pr = 2000 psi`,
+substitution of `Pwf/Pr` into the polynomial gives the two graph fractions
+recorded in the fixture, 0.40 at 1500 psi and 0.90 at 500 psi.
+The test rate of 65 BOPD gives `qmax = 65 / 0.40 = 162.5 BOPD` and the
+prediction is `0.90 × 162.5 = 146.25 BOPD`. The fixture retains the printed
+rates of 162 and 146 BOPD for context. The comparison uses the fractions.
+The example omits `Pb`, so `test_ipr_validation.py` sets `Pb = Pr` only to
+exercise the boundary.
 
 ### 2. Fetkovich — measured multirate inflow
 
@@ -111,14 +131,34 @@ validity guarantee.
 Hagedorn, A.R., and Brown, K.E. (1965). *Experimental Study of Pressure
 Gradients Occurring During Continuous Two-Phase Flow in Small-Diameter Vertical
 Conduits*. Journal of Petroleum Technology 17(4), 475–484.
-[doi:10.2118/940-PA — deposited record](https://api.crossref.org/works/10.2118/940-PA).
+[doi:10.2118/940-PA](https://doi.org/10.2118/940-PA).
 
-The record describes a vertical experimental well and variation of liquid rate,
-gas-liquid ratio and viscosity. Geometry, phase rates and phase properties
-govern the dimensional groups; full definitions, holdup equations and detailed
-range checks are not established from the record. No implementation of the
-published correlation exists here: `vlp_correlations.hagedorn_brown_pwf` is a
-warning-emitting alias of the simplified traverse.
+The [deposited abstract](https://api.crossref.org/works/10.2118/940-PA)
+describes continuous vertical two-phase flow with air injection in a
+1500 ft well. The experiments used nominal tubing sizes of 1, 1¼ and
+1½ inches. Comparisons with other data suggested that extrapolation to
+larger pipes was possible. The authors called for more data to establish
+how far the correlation could be extended.
+
+**Assumed from the unofficial copy.** The separate 2-inch tubing data
+on p. 476 came from Fancher and Brown.
+Table 1 on p. 476 lists liquid viscosities at 80 °F of 0.86 cP for water
+and 10.00 cP, 35.00 cP, 110.00 cP and 30.30 cP for oils. The liquids varied
+by tubing size. These observations do not establish a continuous operating
+range for every diameter or a basis for inclined flow.
+
+In that copy, Eq. (1) on p. 477 includes elevation, friction and
+acceleration. The authors inferred liquid holdup from the measured gradient
+and a friction factor based on mixture Reynolds number and relative roughness
+(pp. 477–479). The nomenclature on p. 483 defines `D` as pipe diameter
+(ft), `f` as the Darcy–Weisbach friction factor, `HL` as the dimensionless
+liquid holdup factor, `qL` as total liquid rate (bbl/d) and `GLR` as gas
+volume per barrel of liquid (scf/bbl).
+
+The repository's GOR uses oil alone as the denominator.
+`vlp_correlations.hagedorn_brown_pwf` remains a
+deprecated alias of the simplified traverse. It does not implement this
+holdup correlation.
 
 ### 4. Beggs and Brill — inclined two-phase flow
 
@@ -207,9 +247,14 @@ above. The VLP aliases are correctly described as aliases, with no claim to
 implement the cited published methods.
 
 The [selection policy](production-engineering-method-selection.md) follows
-these distinctions. Completion of detailed equation lineage, parameter ranges
-for every reference, and original numerical validation still requires source
-passages not present in the opened records. The three catalogue records do not
-contain worked examples. A proposed book DOI returned HTTP 404 and supplied no
-evidence; the verified catalogue edition is used instead. No unavailable source
-value is used as an engineering input.
+these distinctions. The Vogel check reproduces one worked example from the
+fixture. Other methods still need original worked examples for numerical
+validation. The three catalogue records contain no worked examples. A
+proposed book DOI returned HTTP 404, so the survey uses the verified
+catalogue edition. No unavailable source value is used as an engineering input.
+
+## Continual improvement
+
+Check the remaining paper and textbook passages for parameter definitions
+and development ranges. Record field calibration separately from reproduction
+of published examples.
