@@ -45,6 +45,8 @@ INPUTS = (
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
      "joint records"),
+    ("Landing strings and completion/workover strings", "data/cwo_riser_joints/data.json", "records",
+     "open-water riser joint records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),

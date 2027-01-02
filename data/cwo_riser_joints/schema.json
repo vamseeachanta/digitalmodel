@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open-water completion/workover riser joints, one cited row per joint (#7294)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "records"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "cwo_riser_joints"},
+    "units": {"type": "object", "additionalProperties": {"type": "string"}},
+    "records": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/record"}}
+  },
+  "$defs": {
+    "pos": {"type": "number", "exclusiveMinimum": 0},
+    "gap": {"type": "string", "pattern": "^not established: \\S"},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "citation_id", "part_number", "description", "connector", "design_code", "pipe_od_in", "box_od_in", "drift_in", "weight_lb_ft_approx", "effective_joint_length_m", "pressure_rating_psi", "temperature_min_c", "temperature_max_c", "gaps"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "status": {"const": "cited"},
+        "citation_id": {"type": "string", "minLength": 1},
+        "part_number": {"type": "string", "pattern": "\\S"},
+        "description": {"type": "string", "pattern": "\\S"},
+        "connector": {"type": "string", "pattern": "\\S"},
+        "design_code": {"type": "string", "pattern": "\\S"},
+        "pipe_od_in": {"$ref": "#/$defs/pos"},
+        "box_od_in": {"$ref": "#/$defs/pos"},
+        "drift_in": {"$ref": "#/$defs/pos"},
+        "weight_lb_ft_approx": {"$ref": "#/$defs/pos"},
+        "effective_joint_length_m": {"$ref": "#/$defs/pos"},
+        "pressure_rating_psi": {"$ref": "#/$defs/pos"},
+        "temperature_min_c": {"type": "number"},
+        "temperature_max_c": {"type": "number"},
+        "gaps": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/gap"}}
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "publisher", "url", "catalogue_number", "revision", "date", "page", "table", "source_class", "reuse_terms"],
+      "properties": {
+        "title": {"type": "string", "pattern": "\\S"},
+        "publisher": {"type": "string", "pattern": "\\S"},
+        "url": {"type": "string", "pattern": "^https://[^/\\s?#]+/"},
+        "catalogue_number": {"type": "string", "pattern": "\\S"},
+        "revision": {"type": "string", "pattern": "\\S"},
+        "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$"},
+        "page": {"type": "string", "pattern": "\\S"},
+        "table": {"type": "string", "pattern": "\\S"},
+        "source_class": {"enum": ["public_vendor_brochure"]},
+        "reuse_terms": {"type": "string", "pattern": "\\S"}
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "citation_schema", "citations"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "citations": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/citation"}}
+      }
+    }
+  }
+}
