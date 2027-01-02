@@ -3119,10 +3119,10 @@ def run_dynamic_case(
     Use catalogue identifiers and positive factors, finite heading (degrees),
     positive storm duration, design life, DFF and SCF, gamma in [1,7], and
     optional nonnegative drag and added mass coefficients. Omit the mesh
-    count for the type default or supply an integer >= 4. For strength and
-    fatigue at every station, SCR and SLWR require at least their defaults
-    of 80 and 240 elements respectively. Use build_model_from_adapter for
-    coarser geometry studies. Optional motion and scatter inputs
+    count for the type default or supply an integer no smaller than it.
+    For strength and fatigue at every station, drilling, TTR, SCR and SLWR
+    require at least their defaults of 80, 60, 80 and 240 elements
+    respectively. Use build_model_from_adapter for coarser geometry studies. Optional motion and scatter inputs
     are TopMotionRAO and WaveScatterTable. Fatigue uses the S-N inputs described by
     scatter_fatigue_damage. Its switch is boolean.
     """
@@ -3157,7 +3157,7 @@ def run_dynamic_case(
     gam = validate.in_range("gamma", gamma, 1.0, 7.0)
     scf_val = validate.positive("scf", scf)
 
-    if riser_type in ("scr", "slwr") and n_elements is not None:
+    if riser_type in DEFAULT_ELEMENTS_BY_TYPE and n_elements is not None:
         n_elements = _positive_int("n_elements", n_elements, minimum=DEFAULT_ELEMENTS_BY_TYPE[riser_type])
     model, gap_reason = build_model_from_adapter(
         riser_type, ctx, n_elements=n_elements, cd_normal=cd_normal, ca_normal=ca_normal, scf=scf_val

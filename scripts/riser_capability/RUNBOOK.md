@@ -62,8 +62,9 @@ south of the region. A missing required regional current gives a gap. Only
 an explicit configuration rule selects the operating current.
 
 For strength and wave fatigue at every station, `run_dynamic_case` requires
-at least 80 SCR elements or 240 SLWR elements. For geometry studies,
-`build_model_from_adapter` accepts 4 and 16 respectively. Frequency
+at least the type default: 80 drilling, 60 TTR, 80 SCR or 240 SLWR
+elements. For geometry studies, `build_model_from_adapter` accepts 4
+(SLWR 16). Frequency
 convergence alone cannot establish spatial resolution. Check mesh doubling
 when changing the load case, motion or geometry.
 

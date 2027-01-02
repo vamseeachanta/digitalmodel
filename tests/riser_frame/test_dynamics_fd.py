@@ -1232,6 +1232,38 @@ def test_r7_scr_fatigue_requires_resolved_mesh(warm_rao, station, coarse, years,
         assert row.static_status == "pass" and row.status == "fail"
 
 
+@pytest.mark.parametrize("kind, floor", [("drilling", 80), ("ttr", 60)])
+def test_r8_drilling_and_ttr_require_default_mesh(kind, floor):
+    options = dict(compute_fatigue=False, factors={CF_OPERATING: 1})
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(floor, "s"),
+                np.datetime64("2020-01-01"), complex(floor), "80x", float(floor), [floor], 0, -floor):
+        with pytest.raises((TypeError, ValueError)):
+            fd.run_dynamic_case(kind, "operating", n_elements=bad, **options)
+    for count in (4, 8, np.int32(floor - 1), np.int64(floor - 1)):
+        with pytest.raises(ValueError, match=f"n_elements.*{floor}"):
+            fd.run_dynamic_case(kind, "operating", n_elements=count, **options)
+    assert fd.run_dynamic_case(kind, "operating", n_elements=np.int32(floor), **options).computed
+
+
+def test_r8_ttr_fatigue_failure_needs_resolved_mesh(warm_rao):
+    # Coarse meshes (4, 8 elements) once gave design damage 0.26 and 0.04 and hid this failure.
+    cell = fd.WaveScatterTable("one", [2, 3], [4, 6], [[1]])
+    options = dict(rao=warm_rao, scatter=cell, design_life_years=25, dff=10, scf=3,
+                   factors={CF_OPERATING: 1})
+    for count in (4, 8):
+        with pytest.raises(ValueError, match="n_elements.*60"):
+            fd.run_dynamic_case("ttr", "operating", n_elements=count, **options)
+    # Annual damage includes SCF. 0.00480037 x 25 x 10 = 1.200093; 0.00478539 x 250 = 1.196348.
+    for count, node, annual_ref in ((np.int32(60), 12, 0.00480037), (120, 24, 0.00478539)):
+        result = fd.run_dynamic_case("ttr", "operating", n_elements=count, **options)
+        assert result.fatigue.grid_converged and result.fatigue.drag_all_converged
+        row = next(row for row in result.rows if row.station == "peak moment")
+        annual = result.fatigue.damage_per_year_by_node[node]
+        assert annual == pytest.approx(annual_ref, rel=1e-5)
+        assert row.values["wave_fatigue_damage"] == pytest.approx(annual * 25 * 10)
+        assert row.static_status == "pass" and row.status == "fail"
+
+
 def test_r5_3_scr_fatigue_convergence_depends_on_station_selection():
     ctx = sea_state("operating", "gom-west-central-deepwater")
     model, _ = fd.build_model_from_adapter("scr", ctx)
