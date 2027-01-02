@@ -37,6 +37,7 @@ against the physical coefficient envelope of the real corpus remains open
 
 from dataclasses import dataclass, field
 import io
+import math
 from typing import Tuple, Optional, Dict, List
 from typing import TextIO, Union
 from pathlib import Path
@@ -385,11 +386,16 @@ class OCIMFDatabase:
             # A full-circle table read directly needs 360 = 0 to interpolate
             # between its last port heading and 360 deg: at each displacement
             # with no 360 row, append its 0 rows as 360 rows.
+            # Likewise, each displacement with 360 rows but no 0 rows gets its
+            # 360 rows appended as 0 rows (#7974).
             disp = table['displacement'].astype(float)
             closed = disp[heading == 360].unique()
+            opened = disp[heading == 0].unique()
             closure = table[(heading == 0) & ~disp.isin(closed)]
-            if len(closure):
-                table = pd.concat([table, closure.assign(heading=360.0)],
+            opening = table[(heading == 360) & ~disp.isin(opened)]
+            if len(closure) or len(opening):
+                table = pd.concat([table, closure.assign(heading=360.0),
+                                   opening.assign(heading=0.0)],
                                   ignore_index=True)
 
         # Get unique headings and displacements
@@ -412,20 +418,34 @@ class OCIMFDatabase:
         still mirrored from the starboard half. A 360 row that differs from
         the 0 row is ambiguous and rejected. Port samples must cover every
         displacement or none; mixed coverage is rejected. At each displacement
-        the port samples must also span the arc: the largest gap among 180,
-        the port headings and 360 may not exceed the largest step among the
-        0-180 headings, or the table is rejected as partial port coverage
-        (a 0-195 table would otherwise read 270 deg across 195-360 deg). In
-        a table read directly, each displacement without a 360 row gets its
-        0 rows appended as 360 rows in _setup_interpolators.
+        the port samples must also span the arc: each gap (a, b) among 180,
+        the port headings and 360 may not be wider than the narrowest
+        starboard step that overlaps its mirror (360 - b, 360 - a), or the
+        table is rejected as partial port coverage (a 0-195 table would
+        otherwise read 270 deg across 195-360 deg, and an uneven 0-60, 180
+        table with one 270 row would read 270-360 deg more coarsely than its
+        starboard samples, #7974). In a table read directly, each
+        displacement without a 360 row gets its 0 rows appended as 360 rows,
+        and each without a 0 row gets its 360 rows as 0 rows, in
+        _setup_interpolators.
 
         Input domain: the heading and displacement columns must be finite
         real numbers (checked with digitalmodel.common.validate.finite_values;
-        NaN, booleans, time values, complex values and text are refused).
+        NaN, booleans, time values, complex values and text are refused), and
+        every heading must lie in 0-360 deg (checked with
+        validate.in_range); a table in the -180 to 180 convention is refused.
         """
         headings = pd.Series(
             validate.finite_values('heading column', self.data['heading'].to_numpy()),
             index=self.data.index)
+        # A heading within rounding of 0 or 360 deg (e.g. 24 steps of 15 built
+        # from decimals) counts as on that edge.
+        for edge in (0.0, 360.0):
+            near = np.isclose(headings, edge, rtol=1e-9, atol=1e-9)
+            headings[near] = edge
+            self.data.loc[near, 'heading'] = edge
+        for value in headings.unique():
+            validate.in_range("heading column (0-360 deg)", value, 0.0, 360.0)
         displacements = validate.finite_values(
             'displacement column', self.data['displacement'].to_numpy())
         keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
@@ -445,17 +465,27 @@ class OCIMFDatabase:
                     "displacement, or for none.")
             for disp, part in headings.groupby(displacements):
                 h = np.unique(part.to_numpy())
-                stbd = h[h <= 180]
+                # 360 rows stand in for missing 0 rows (_setup_interpolators).
+                stbd = np.union1d(h[h <= 180], [0.0] if (h == 360).any() else [])
                 port = np.concatenate(([180.0], h[(h > 180) & (h < 360)], [360.0]))
-                stbd_step = np.diff(stbd).max() if stbd.size > 1 else 0.0
-                port_gap = np.diff(port).max()
-                if port_gap > stbd_step + 1e-9:
-                    raise ValueError(
-                        f"Port headings (180-360 deg) at displacement {disp} leave a "
-                        f"{port_gap:g} deg gap, wider than the largest 0-180 deg step "
-                        f"({stbd_step:g} deg): partial port coverage would interpolate "
-                        "across the untabulated arc. Supply port headings over the "
-                        "whole 180-360 deg arc, or none.")
+                for a, b in zip(port[:-1], port[1:]):
+                    lo, hi = 360.0 - b, 360.0 - a
+                    steps = [t - s for s, t in zip(stbd[:-1], stbd[1:])
+                             if t > lo and s < hi
+                             and not math.isclose(t, lo, rel_tol=1e-9, abs_tol=1e-9)
+                             and not math.isclose(s, hi, rel_tol=1e-9, abs_tol=1e-9)]
+                    if not steps:  # mirror outside the starboard samples
+                        steps = [np.diff(stbd).max() if stbd.size > 1 else 0.0]
+                    step = min(steps)
+                    if b - a > step and not math.isclose(b - a, step, rel_tol=1e-9):
+                        raise ValueError(
+                            f"Port headings (180-360 deg) at displacement {disp} leave "
+                            f"a {b - a:g} deg gap ({a:g}-{b:g} deg), wider than the "
+                            f"{step:g} deg mirrored starboard step over "
+                            f"{lo:g}-{hi:g} deg: partial port coverage would "
+                            "interpolate across the untabulated arc. Supply port "
+                            "headings at least as finely spaced as the starboard "
+                            "ones over the whole 180-360 deg arc, or none.")
             return True
         if not (headings == 360).any():
             return False
@@ -466,6 +496,12 @@ class OCIMFDatabase:
             return part.sort_values(keys)[keys + cols].reset_index(drop=True)
 
         zero, end = rows(0.0), rows(360.0)
+        if set(zero['displacement']) != set(end['displacement']):
+            raise ValueError(
+                "Heading 360 closure rows are present only at some displacements "
+                "and the table has no other port headings (180-360 deg): port "
+                "coverage is ambiguous. Give every displacement with 0 rows a "
+                "360 copy of them, or none.")
         same = (zero.shape == end.shape
                 and zero[keys].astype(str).equals(end[keys].astype(str))
                 and np.allclose(zero[cols].to_numpy(float), end[cols].to_numpy(float),
@@ -505,7 +541,9 @@ class OCIMFDatabase:
             when the database is loaded.
             In a table read directly, each displacement that has 0 rows but
             no 360 row uses its 0 rows as 360 rows, so headings near 360
-            interpolate toward 0.
+            interpolate toward 0; one with 360 rows but no 0 rows uses its
+            360 rows as 0 rows. A tiny negative heading that rounds to 360
+            under ``%`` is reported as 0.0.
 
         Raises:
             ValueError: a heading that is not a finite number, or a
@@ -515,6 +553,9 @@ class OCIMFDatabase:
         heading = _checked(validate.finite, "heading", heading)
         displacement = _checked(validate.positive, "displacement", displacement)
         requested = float(heading) % 360
+        if requested >= 360.0:
+            # A tiny negative heading (-1e-20) rounds to 360.0 under %.
+            requested = 0.0
         heading_norm = requested
         lateral_sign = 1.0
         if heading_norm > 180 and not self.has_port_data:
