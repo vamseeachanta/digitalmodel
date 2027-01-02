@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 import jsonschema
+import numpy as np
 import yaml
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.data_systems.engineering_databases import (
     _citation_address,
     _finite,
@@ -154,3 +155,64 @@ def expand_cases(*, bend_radii_m: Sequence[float],
             case["analysis"]["status"] = "fail" if margin < 0 else "incomplete"
             cases.append(case)
     return cases
+
+
+_FAD_G = 9.81  # m/s², the FAD getCableProps L68 default the rows already use
+
+
+def equivalent_buoyancy_sections(case: dict[str, Any], *,
+                                 module_density_kg_m3: float) -> dict[str, Any]:
+    """Split one case into FAD bare and equivalent-buoyancy cable sections.
+
+    FAD 487f901 dynamic_cable.py calcEquivBuoyancy L303–318 spreads the
+    modules over L = (N - 1) s, the length between the end module centres:
+    d = sqrt(4 N V / (pi L) + d0²), m = m0 + rho_b N V / L and
+    w = m g - rho pi d² / 4 g. makeCableSubsystem L486–530 places that
+    section about the midpoint, with bare cable before and after it.
+
+    Domain: ``case`` is one dict from :func:`expand_cases`; its length,
+    midpoint, spacing, volume and densities are finite positive reals and
+    the module count is an integer of at least 2. ``module_density_kg_m3``
+    is finite and non-negative (Task 49 buoy_0 L979 gives 0; the caller
+    supplies it, it is not in the catalogue). Both bare lengths must be
+    positive: a bare length within 1e-9 relative of zero is refused.
+    Module net uplift, spacing of real hardware and stiffness of the
+    buoyed section are not established; EA, EI and MBR are the bare cable's.
+    """
+    try:
+        rho_b = non_negative("module_density_kg_m3", module_density_kg_m3)
+        row = dict(case["line_types"][0])
+        buoy = case["structure"]["buoyancy"]
+        total = positive("total_length_m", case["structure"]["total_length_m"])
+        rho = positive("seawater density", case["environment"]["seawater_density_kg_per_m3"])
+        count = buoy["count"]
+        mid = positive("midpoint_from_a_m", buoy["midpoint_from_a_m"])
+        spacing = positive("spacing_m", buoy["spacing_m"])
+        volume = positive("module_volume_m3", buoy["module_volume_m3"])
+        d0 = positive("volume_diameter_m", row["volume_diameter_m"])
+        m0 = positive("mass_in_air_kg_m", row["mass_in_air_kg_m"])
+    except (TypeError, KeyError, IndexError) as exc:
+        raise ValueError(f"case is not an expand_cases case: {exc}") from None
+    if not isinstance(count, (int, np.integer)) or isinstance(count, bool) or count < 2:
+        raise ValueError("buoyancy count must be an integer of at least 2")
+    length = (int(count) - 1) * spacing
+    before = mid - length / 2
+    after = total - mid - length / 2
+    for name, bare in (("first", before), ("last", after)):
+        if bare <= 0 or math.isclose(bare, 0.0, abs_tol=1e-9 * total):
+            raise ValueError(f"{name} bare cable section must have positive length")
+    displaced = volume * int(count)
+    diameter = math.sqrt(4 * displaced / length / math.pi + d0**2)
+    mass = m0 + rho_b * displaced / length
+    buoyed = {**row, "id": f"{row['id']}_buoy0", "volume_diameter_m": diameter,
+              "mass_in_air_kg_m": mass,
+              "submerged_weight_n_m": (mass - rho * math.pi / 4 * diameter**2) * _FAD_G}
+    sections = [(row["id"], 0.0, before), (buoyed["id"], before, length),
+                (row["id"], before + length, after)]
+    return {
+        "line_types": [row, buoyed],
+        "sections": [{"line_type": t, "start_from_a_m": s, "length_m": n}
+                     for t, s, n in sections],
+        "basis": "FAD calcEquivBuoyancy equivalent section; module net uplift and "
+                 "buoyed-section stiffness are not established.",
+    }

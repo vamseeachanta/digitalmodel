@@ -50,6 +50,18 @@ Two equivalent buoyancy modules have centres at 339.5 ± 64.5/2 =
 lines 876–877). The 64.5 m module length and 5.99 m³ displaced volume are
 model inputs. Individual hardware dimensions and net uplift are not established.
 
+## Equivalent buoyancy section
+
+`equivalent_buoyancy_sections(case, module_density_kg_m3=...)` follows FAD
+`dynamic_cable.py` `calcEquivBuoyancy` (lines 303–318): the two modules are
+spread over L = (2 − 1) × 64.5 = 64.5 m about the 339.5 m midpoint, giving
+bare cable of 307.25 m, the buoyed section of 64.5 m and bare cable of
+114.25 m. For 630 mm² the equivalent diameter is
+√(4 × 2 × 5.99 / (π × 64.5) + 0.1839994²) = 0.519945 m. With the Task 49
+`buoy_0` density of 0 (line 979) the buoyed weight is −1587.99 N/m.
+The caller supplies the module density; it is not in the catalogue.
+Module net uplift and buoyed-section stiffness are not established.
+
 ## Generate the nine cases
 
 ```python
