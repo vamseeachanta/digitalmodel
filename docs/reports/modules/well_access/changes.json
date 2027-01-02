@@ -63,5 +63,10 @@
     "change": "H8 checks the scenario YAML rebuilt from BSEE OGOR-A 2025 in #7331. The 36 yearly rows total 870 wells. Annual additions are 34.7 wells in the central case and 55 in the high case. Low demand is 3219.0 rig-days every year, central demand is 6400.35 in 2026 and 6747.95 in 2027, and high demand is 13690.0 in 2026 and 21016.0 in 2035. These results supersede the four decade rows and 859 wells in revision I.",
     "date": "2026-12-30",
     "revision": "M"
+  },
+  {
+    "change": "The reviewed source revision moves from the revision D merge (dd571f0c) to the #7331 merge on main (e4c792a6), which holds every bound source byte for byte. Between the two, intervention_rates, lifecycle_summary, resource_queue, router, wed_calibration, test_well_access.py and the scenario YAML changed in four merges: #9092 (revision J), #9101 (revision K), #8898 (revision L) and #7331 (revision M). Each change is recorded in its revision. Values are unchanged.",
+    "date": "2027-01-02",
+    "revision": "N"
   }
 ]
