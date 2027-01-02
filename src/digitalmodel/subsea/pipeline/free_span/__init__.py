@@ -37,7 +37,7 @@ from .models import (
     SpanVIVResult,
     hydrodynamic_diameter,
 )
-from .span_allowable_length import SpanAllowableLength
+from .span_allowable_length import SpanAllowableLength, _validate_frequencies
 from .span_fatigue_damage import SpanFatigueDamage
 from .span_natural_frequency import (
     SpanNaturalFrequency,
@@ -55,24 +55,6 @@ __all__ = [
     "BoundaryConditionF105",
     "EnvironmentType",
 ]
-
-
-def _validate_frequencies(
-    fn: tuple[float, float] | None,
-) -> tuple[float, float] | None:
-    """Return (fn_IL, fn_CF) as floats, or None; ValueError if not finite > 0."""
-    if fn is None:
-        return None
-    try:
-        il, cf = fn
-    except (TypeError, ValueError):
-        raise ValueError("natural_frequencies must be (fn_IL_hz, fn_CF_hz)") from None
-    for name, v in (("fn_IL_hz", il), ("fn_CF_hz", cf)):
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
-            raise ValueError(f"{name} must be a number")
-        if not math.isfinite(v) or v <= 0.0:
-            raise ValueError(f"{name} must be finite and strictly positive")
-    return float(il), float(cf)
 
 
 class FreespanVIVFatigue:

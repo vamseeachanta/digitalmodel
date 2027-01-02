@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -234,6 +235,29 @@ def configurations(monkeypatch):
     catalogue = ssa.load_umbilicals()
     monkeypatch.setattr(ssa, "load_umbilicals", lambda directory: catalogue)
     return catalogue["configurations"]
+
+
+def test_nonzero_arch_contact_data_reaches_yaml(configurations, tmp_path):
+    """Synthetic SI inputs distinguish the axes and the N to kN conversion."""
+    for key in (ssa.UPPER, ssa.LOWER):
+        configurations[key]["arch_buoy"]["hydrodynamics"].update(
+            unit_damping_force_n_s_m=[1000, 2000, 3000],
+            unit_damping_moment_n_m_s_rad=[4000, 5000, 6000],
+            slam_area_m2=np.int64(7),
+            slam_force_data_entry=0.5,
+            slam_force_data_exit=0.25,
+            seabed_friction_coefficient=0.3,
+        )
+    spec = ProjectInputSpec(**ssa.to_modular_spec(BRIDGE))
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    path = tmp_path / "includes" / "06_riser_buoys.yml"
+    (arch,) = yaml.safe_load(path.read_text(encoding="utf-8"))["6DBuoys"]
+    assert arch["UnitDampingForce"] == [1, 2, 3]
+    assert arch["UnitDampingMoment"] == [4, 5, 6]
+    assert arch["LumpedBuoySlamArea"] == 7
+    assert arch["LumpedBuoySlamForceDataEntry"] == 0.5
+    assert arch["LumpedBuoySlamForceDataExit"] == 0.25
+    assert arch["SeabedFrictionCoefficient"] == 0.3
 
 
 @pytest.mark.parametrize("field", ["water_depth_m", "seawater_density_kg_m3", "mass_kg"])
