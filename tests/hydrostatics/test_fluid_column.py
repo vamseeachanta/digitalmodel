@@ -14,6 +14,8 @@ Worksheet scenario (generic):
 """
 
 import warnings
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -311,3 +313,89 @@ class TestPipelinePressureBasis:
         assert namespace["height_m"] == 75.0
         assert namespace["gauge_pa"] == 750000.0
         assert namespace["absolute_pa"] == 870000.0
+
+
+class TestSeabedPressureObjectInput9871:
+    # 1025 * 9.80665 * 100 = 1_005_181.625; + 101_325 = 1_106_506.625 (#9871).
+    @pytest.mark.parametrize(
+        "value", [Decimal("101325"), Fraction(101325), np.int32(101325), 101325]
+    )
+    def test_object_array_surface_returns_float64(self, value):
+        surface = np.array([value], dtype=object)
+        got = seabed_pressure(1025, 100, surface_pressure=surface)
+        assert got.dtype == np.float64
+        np.testing.assert_allclose(got, [1_106_506.625], rtol=1e-12)
+
+    def test_object_array_large_int_surface_returns_float64(self):
+        got = seabed_pressure(1025, 100, surface_pressure=np.array([10**30], dtype=object))
+        assert got.dtype == np.float64
+        np.testing.assert_allclose(got, [1e30], rtol=1e-12)
+
+    @pytest.mark.parametrize("value", [Decimal("101325"), Fraction(101325)])
+    def test_scalar_decimal_and_fraction_surface(self, value):
+        got = seabed_pressure(1025, 100, surface_pressure=value)
+        assert type(got) is float
+        assert got == pytest.approx(1_106_506.625, rel=1e-12)
+
+    @pytest.mark.parametrize("name", ["density", "height", "gravity"])
+    @pytest.mark.parametrize("wrap", [lambda v: Decimal(str(v)),
+                                      lambda v: np.array([Decimal(str(v))], dtype=object)])
+    def test_decimal_density_and_height(self, name, wrap):
+        kwargs = {"density": 1025, "height": 100, "gravity": 9.80665}
+        kwargs[name] = wrap(kwargs[name])
+        got = seabed_pressure(surface_pressure=101325, **kwargs)
+        assert np.asarray(got).dtype == np.float64
+        np.testing.assert_allclose(got, 1_106_506.625, rtol=1e-12)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [np.array([Decimal("NaN")], dtype=object), np.array([None], dtype=object),
+         np.array([True], dtype=object), np.array([10**400], dtype=object),
+         Decimal("Infinity"), np.array([Decimal("-1")], dtype=object)],
+    )
+    @pytest.mark.parametrize("name", ["density", "height", "gravity"])
+    def test_bad_object_density_and_height_refused(self, name, bad):
+        kwargs = {"density": 1025, "height": 100}
+        kwargs[name] = bad
+        with pytest.raises(ValueError, match=name):
+            seabed_pressure(surface_pressure=101325, **kwargs)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [np.array([Decimal("NaN")], dtype=object), np.array([None], dtype=object),
+         np.array([np.bool_(True)], dtype=object), np.array([10**400], dtype=object),
+         Decimal("Infinity"), np.array([np.datetime64("2026-01-01")], dtype=object)],
+    )
+    def test_bad_object_surface_refused(self, bad):
+        with pytest.raises(ValueError, match="surface_pressure"):
+            seabed_pressure(1025, 100, surface_pressure=bad)
+
+    def test_object_series_keeps_labels(self):
+        # A = 1025 * 9.80665 * 100 = 1_005_181.625; B = 1000 * 9.80665 * 10 = 98_066.5.
+        pd = pytest.importorskip("pandas")
+        height = pd.Series([100.0, 10.0], index=["A", "B"])
+        density = pd.Series([1000.0, 1025.0], index=["B", "A"], dtype=object)
+        got = seabed_pressure(density, height)
+        assert isinstance(got, pd.Series)
+        assert got["A"] == pytest.approx(1_005_181.625, rel=1e-12)
+        assert got["B"] == pytest.approx(98_066.5, rel=1e-12)
+
+    def test_object_series_with_scalar_stays_series(self):
+        pd = pytest.importorskip("pandas")
+        density = pd.Series([Decimal("1025")], index=["A"], dtype=object)
+        got = seabed_pressure(density, 100.0, surface_pressure=101325)
+        assert isinstance(got, pd.Series)
+        assert got.dtype == np.float64
+        assert list(got.index) == ["A"]
+        assert got["A"] == pytest.approx(1_106_506.625, rel=1e-12)
+
+    @pytest.mark.parametrize("name", ["density", "height", "gravity"])
+    @pytest.mark.parametrize(
+        "empty", [[], np.array([]), np.array([], dtype=object)]
+    )
+    def test_empty_density_height_gravity_give_empty_result(self, name, empty):
+        kwargs = {"density": 1025, "height": 100, "gravity": 9.80665}
+        kwargs[name] = empty
+        got = seabed_pressure(surface_pressure=101325, **kwargs)
+        assert isinstance(got, np.ndarray)
+        assert got.shape == (0,)
