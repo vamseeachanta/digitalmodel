@@ -45,6 +45,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py",) + CORE] + [
     "tests/seismic/test_spectrum.py",
     "tests/seismic/test_design_spectra.py",
     "tests/seismic/test_ec8_spectrum.py",
+    "tests/seismic/test_iso19901_spectrum.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -62,6 +63,8 @@ INVENTORY = {
     "asce7_design_spectrum": ("Periods [s]; SDS [g]; SD1 [g]; TL [s].", "ASCE 7 two-period design spectrum."),
     "Ec8Spectrum": ("-", "Period [s], Se [g], S, TB, TC, TD [s], eta."),
     "ec8_elastic_spectrum": ("Periods [s], 0 to 4 s; ag [g]; ground type A to E; type 1 or 2; damping [%].", "EN 1998-1 horizontal elastic spectrum."),
+    "Iso19901Spectrum": ("-", "Period [s], horizontal and vertical Sa [g], T0 [s], damping factor D."),
+    "iso19901_site_spectrum": ("Periods [s]; Sa,map(0.2), Sa,map(1.0) [g]; Ca, Cv; damping [%], 0 to 100 exclusive.", "ISO 19901-2 simplified offshore site spectrum."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a site or design.
 INPUTS = {
@@ -254,7 +257,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>T [s]</th><th>Se [g]</th></tr></thead><tbody>{ec8_rows}</tbody></table>
 <p class="caption">Table 5. EN 1998-1 elastic spectrum from the public API, Type 1, ground type C, ag = 0.3 g, 5 % damping.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/seismic/</code> holds 634 tests on main for the package; <code>test_sdof.py</code>, <code>test_spectrum.py</code>, <code>test_design_spectra.py</code> and <code>test_ec8_spectrum.py</code> cover the three core modules. <code>tests/seismic/test_review_findings_7124.py</code> pins the two fixes. <code>tests/reporting/test_seismic_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and closed-form solutions; no recorded accelerogram, second implementation or published spectrum is compared.</p>
+<p><code>tests/seismic/</code> holds 634 tests on main for the package; <code>test_sdof.py</code>, <code>test_spectrum.py</code>, <code>test_design_spectra.py</code>, <code>test_ec8_spectrum.py</code> and <code>test_iso19901_spectrum.py</code> cover the three core modules. <code>tests/seismic/test_review_findings_7124.py</code> pins the two fixes. <code>tests/reporting/test_seismic_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and closed-form solutions; no recorded accelerogram, second implementation or published spectrum is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Type</th><th>Ground</th><th>S [-]</th><th>TB [s]</th><th>TC [s]</th><th>TD [s]</th>{sweep_head}</tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. EN 1998-1 elastic spectrum by ground type, ag = 0.3 g, 5 % damping, recommended S, TB, TC and TD as the module holds them.</p>
