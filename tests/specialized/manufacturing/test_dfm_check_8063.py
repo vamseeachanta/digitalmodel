@@ -1,6 +1,6 @@
 """Design-for-manufacture feature check (issue #8063 item 2).
 
-Limits are the Protolabs design-guideline values cited in the module.
+Sources are the Protolabs guidelines and text-to-cad rules cited in the module.
 """
 
 from __future__ import annotations
@@ -97,6 +97,7 @@ def test_unknown_material_reported_not_guessed():
     )
     assert r["violations"] == []
     assert "PEEK" in r["not_checked"][0]
+    assert r["feasible"] is False
 
 
 def test_machining_hole_and_wall():
@@ -151,3 +152,125 @@ def test_refuses_missing_field_unknown_type_and_process():
     with pytest.raises(TypeError):
         cad_feature_feasibility_check([{"type": "draft", "angle_deg": 1, "texture": 3}],
                                       "injection_moulding")
+
+
+# Public text-to-cad revision 505e299a1bfe, tests/python/packages/cad/
+# test_dfm_sheet.py L1217-1229 and test_dfm_cnc_features.py L394-407.
+def test_published_hole_clearance_uses_edge_to_tangent_and_local_stock():
+    # Bend tangent at 40, hole centre at 34.5, diameter 5:
+    # 40 - 34.5 - 5/2 = 3 mm. On 3.000 mm stock, 2t = 6 mm.
+    hole = {"type": "hole", "diameter": 5, "thickness": 3, "bend_tangent_distance": 3}
+    result = cad_feature_feasibility_check([dict(hole, thickness=1), hole], "sheet_metal")
+    assert result["feasible"] is False
+    (v,) = result["violations"]
+    assert (v["feature"], v["rule"], v["severity"]) == (1, "hole_to_bend_min", "error")
+    assert (v["value"], v["limit"], v["margin_mm"]) == (3, 6, -3)
+    assert "2026-11-10" in v["source"] and "sheet.hole_to_bend" in v["source"]
+    assert "sheet.py#L283-L286" in v["source"]
+
+
+def test_published_pocket_uses_smallest_available_end_mill():
+    # Of 3 and 6 mm cutters the smaller leaves a 3/2 = 1.5 mm minimum
+    # vertical radius. Each of four 1 mm corners is short by 0.5 mm.
+    corner = {"type": "pocket", "depth": 4, "corner_radius": 1, "tool_diameter": 3}
+    result = cad_feature_feasibility_check([corner] * 4, "machining")
+    assert result["feasible"] is False
+    assert [v["feature"] for v in result["violations"]] == list(range(4))
+    for v in result["violations"]:
+        assert (v["rule"], v["severity"]) == ("pocket_corner_radius_min", "error")
+        assert (v["value"], v["limit"], v["margin_mm"]) == (1, 1.5, -0.5)
+        assert "2026-11-19" in v["source"] and "cnc.internal_corner_radius" in v["source"]
+        assert "cnc.py#L230-L235" in v["source"]
+    assert result["review"] == {} and result["screening_notice"] == SCREENING_NOTICE
+
+
+@pytest.mark.parametrize("process,feature,field,limit", [
+    ("sheet_metal", {"type": "hole", "diameter": 4, "thickness": 1.5},
+     "bend_tangent_distance", 3.0),
+    ("machining", {"type": "pocket", "depth": 8, "tool_diameter": 5},
+     "corner_radius", 2.5),
+])
+def test_clearance_boundary_has_no_pass_band(process, feature, field, limit):
+    for value in (0, math.nextafter(limit, 0), limit, math.nextafter(limit, math.inf)):
+        r = cad_feature_feasibility_check([{**feature, field: value}], process)
+        assert r["feasible"] is (value >= limit)
+        assert len(r["violations"]) == int(value < limit)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, None, True, np.bool_(False),
+                                 "1", -1, 1 + 0j, np.ma.masked])
+def test_clearance_inputs_refuse_invalid_scalars(bad):
+    hole = {"type": "hole", "diameter": 4, "thickness": 1}
+    pocket = {"type": "pocket", "depth": 4}
+    for process, feat, field in [
+        ("sheet_metal", dict(hole, bend_tangent_distance=bad), "bend_tangent_distance"),
+        ("machining", dict(pocket, corner_radius=bad, tool_diameter=3), "corner_radius"),
+        ("machining", dict(pocket, corner_radius=1, tool_diameter=bad), "tool_diameter"),
+    ]:
+        with pytest.raises((TypeError, ValueError), match=field):
+            cad_feature_feasibility_check([feat], process)
+
+
+@pytest.mark.parametrize("fields", [
+    {"corner_radius": 2}, {"tool_diameter": 4},
+    {"corner_radius": 1, "tool_diameter": 0},
+    {"corner_radius": 1, "tool_diameter": math.ulp(0.0)},
+    {"corner_radius": 2 * math.ulp(0.0), "tool_diameter": 5 * math.ulp(0.0)},
+    {"bend_tangent_distance": 2}, {"corner_raduis": 1},
+])
+def test_incomplete_misplaced_or_unrepresentable_dimensions_refused(fields):
+    with pytest.raises(ValueError):
+        cad_feature_feasibility_check([{"type": "pocket", "depth": 5, **fields}], "machining")
+
+
+def test_empty_or_overflowing_screen_cannot_pass():
+    with pytest.raises(ValueError):
+        cad_feature_feasibility_check([], "sheet_metal")
+    with pytest.raises(ValueError):
+        cad_feature_feasibility_check(
+            [{"type": "hole", "diameter": 1e308, "thickness": 1e308,
+              "bend_tangent_distance": 1e308}], "sheet_metal"
+        )
+
+
+def test_module_doc_names_exactly_the_error_rules_and_draft_is_advisory():
+    """Review round 2: the public description must match which rules fail."""
+    import digitalmodel.specialized.manufacturing.dfm_check as mod
+
+    cases = {
+        "sheet_metal": [
+            {"type": "hole", "diameter": 1, "thickness": 3, "edge_distance": 1,
+             "bend_tangent_distance": 0},
+            {"type": "flange", "length": 1, "thickness": 3},
+            {"type": "notch", "width": 1, "length": 9, "thickness": 3},
+            {"type": "tab", "width": 1, "length": 9, "thickness": 3},
+        ],
+        "injection_moulding": [
+            {"type": "wall", "thickness": 0.1, "material": "abs"},
+            {"type": "draft", "angle_deg": 2, "texture": "heavy"},
+            {"type": "rib", "thickness": 2, "wall_thickness": 2},
+            {"type": "boss", "thickness": 2, "wall_thickness": 2},
+        ],
+        "machining": [
+            {"type": "hole", "diameter": 1, "depth": 9},
+            {"type": "wall", "thickness": 0.1},
+            {"type": "pocket", "depth": 60, "corner_radius": 0, "tool_diameter": 3},
+        ],
+    }
+    severity = {}
+    for process, feats in cases.items():
+        for v in cad_feature_feasibility_check(feats, process)["violations"]:
+            severity[v["rule"]] = v["severity"]
+    errors = {r for r, s in severity.items() if s == "error"}
+    assert errors == {"flange_length_min", "notch_width_min", "notch_length_max",
+                      "tab_width_min", "tab_length_max", "hole_to_bend_min",
+                      "pocket_corner_radius_min"}
+    doc = " ".join(mod.__doc__.split())
+    assert "Errors come only from the sheet flange length, notch and tab width and length, " \
+           "and the two clearance checks." in doc
+    assert "Required limits" not in doc
+    assert "draft below its texture minimum stays advisory" in doc
+    heavy = cad_feature_feasibility_check(
+        [{"type": "draft", "angle_deg": 2, "texture": "heavy"}], "injection_moulding")
+    assert heavy["feasible"] is True
+    assert [(v["severity"], v["limit"]) for v in heavy["violations"]] == [("warning", 5.0)]
