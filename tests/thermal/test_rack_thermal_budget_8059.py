@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import re
+from pathlib import Path
 
 import pytest
 
@@ -269,3 +271,32 @@ def test_exact_demand_has_no_recirculation_or_bypass(rise):
     assert "balanced" in r["server_air_basis"]
     assert r["rti_pct"] == 100.0
     assert r["recirculation_risk"] is r["bypass_risk"] is False
+
+
+WORKED_EXAMPLE = (Path(__file__).resolve().parents[2] / "docs" / "domains" / "thermal"
+                  / "rack-thermal-budget-worked-example.md")
+
+
+def _worked_trip_rows() -> list[tuple[float, str]]:
+    text = WORKED_EXAMPLE.read_text(encoding="utf-8")
+    block = text.split("## Time to trip", 1)[1].split("Table 1", 1)[0]
+    rows = re.findall(r"^\|\s*([-0-9.e]+)\s*\|\s*([-0-9.]+)\s*\|\s*$", block, flags=re.M)
+    return [(float(ua), t) for ua, t in rows]
+
+
+def test_the_adiabatic_trip_time_matches_the_hand_value():
+    # 30 + 80 000 / (995.649 x 0.002 x 4179.82) = 39.611610203 degC;
+    # 2e6 x (60 - 39.611610203) / 80 000 = 509.709745 s (the #8103 text printed 509.700 s).
+    for ua in (0.0, 1.0e-13, 1.0e-12, 1.0e-9):
+        t = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0,
+                                heat_loss_ua_w_per_k=ua)["time_to_trip_s"]
+        assert t == pytest.approx(509.709745, rel=1e-9), ua
+
+
+def test_the_published_worked_example_matches_the_function_at_its_printed_precision():
+    rows = _worked_trip_rows()
+    assert [ua for ua, _ in rows] == [0.0, 1.0e-13, 1.0e-12, 1.0e-9, 500.0]
+    for ua, printed in rows:
+        t = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0,
+                                heat_loss_ua_w_per_k=ua)["time_to_trip_s"]
+        assert printed == f"{t:.3f}", (ua, printed, t)
