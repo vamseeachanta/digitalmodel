@@ -532,3 +532,14 @@ def test_orcawave_zone_preserves_fdf(mesh_format):
     spec.free_surface_zone.mesh_file = "zone.fdf"
     spec.free_surface_zone.mesh_format = mesh_format
     assert _build_qtf_section(spec)["FreeSurfacePanelledZoneMeshFormat"] == "Wamit fdf"
+
+
+def test_one_plane_direction_limit(tmp_path):
+    # AQWA Reference Manual 2025 R1, section 10.4, after symmetry folding.
+    spec = _spec(tmp_path)
+    backend = AQWABackend()
+    spec.wave_headings.values = list(range(0, 181, 9))
+    assert sum("DIRN" in line for line in backend.build_deck6(spec)) == 21
+    spec.wave_headings.values = list(range(0, 181, 5))
+    with pytest.raises(ValueError, match="21"):
+        backend.build_deck6(spec)

@@ -757,34 +757,55 @@ class AQWARunner:
         output_dir: Path,
         spec_dir: Path | None = None,
     ) -> list[Path]:
-        """Copy mesh files referenced in the spec to the output directory.
+        """Package a DiffractionSpec's meshes in an existing output directory.
 
-        Resolves mesh paths relative to *spec_dir* (the directory containing
-        the spec YAML file) when the mesh path is relative. Destination names
+        output_dir is a Path. Resolve relative mesh paths against spec_dir
+        (a Path to the spec directory) or the working directory if omitted.
+        Reuse existing files only for identical bytes. Destination names
         come from :meth:`_planned_mesh_destinations`, so two bodies whose
         meshes share a basename in different folders are both kept (#5004).
 
         Returns list of destination paths.
         """
+        if not isinstance(spec, DiffractionSpec):
+            raise TypeError("spec must be a DiffractionSpec")
+        if not isinstance(output_dir, Path):
+            raise TypeError("output_dir must be a Path")
+        if spec_dir is not None and not isinstance(spec_dir, Path):
+            raise TypeError("spec_dir must be a Path or None")
+
         copied: list[Path] = []
         for body_name, mesh_source, dest in self._planned_mesh_destinations(
             spec, output_dir, spec_dir=spec_dir
         ):
-            if mesh_source.exists():
-                # Reuse the planner's byte-identical matches without writing.
-                # Exclusive creation also protects links added after planning.
-                if not dest.exists():
-                    with mesh_source.open("rb") as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
-                if dest.name != mesh_source.name:
-                    logger.info(
-                        "Mesh '%s' for body '%s' packaged as '%s' "
-                        "(destination name already taken)",
-                        mesh_source,
-                        body_name,
-                        dest.name,
-                    )
-                copied.append(dest)
+            if not mesh_source.exists():
+                continue
+            # Reuse the planner's byte-identical matches without writing.
+            # Exclusive creation also protects entries added after planning;
+            # an entry found there is reused only if every byte matches,
+            # because size and mtime can survive a coordinate change.
+            if not dest.exists() or not dest.samefile(mesh_source):
+                try:
+                    with mesh_source.open("rb") as source, dest.open("xb") as target:
+                        shutil.copyfileobj(source, target)
+                except FileExistsError:
+                    if dest.is_symlink() or not dest.is_file():
+                        raise
+                    with mesh_source.open("rb") as source, dest.open("rb") as existing:
+                        while chunk := source.read(shutil.COPY_BUFSIZE):
+                            if existing.read(len(chunk)) != chunk:
+                                raise
+                        if existing.read(1):
+                            raise
+            if dest.name != mesh_source.name:
+                logger.info(
+                    "Mesh '%s' for body '%s' packaged as '%s' "
+                    "(destination name already taken)",
+                    mesh_source,
+                    body_name,
+                    dest.name,
+                )
+            copied.append(dest)
 
         return copied
 

@@ -152,16 +152,22 @@ def build_dof_report_sections(
         dof_upper = dof.name.upper()
         dof_cap = dof.name.capitalize()
 
-        sig_indices = get_significant_heading_indices(
-            dof, solver_results, solver_names, headings,
-        )
         first_comp: RAOComponent = getattr(
             solver_results[solver_names[0]].raos, dof_name,
         )
-        sig_heading_vals = {
-            f"{first_comp.headings.values[hi]:.0f}"
-            for hi in sig_indices
-        }
+        # A refused comparison can have no shared heading grid. Keep the
+        # response columns and labels of each solver together in that case.
+        independent = any(
+            not np.array_equal(first_comp.headings.values,
+                               getattr(solver_results[name].raos, dof_name).headings.values)
+            for name in solver_names[1:]
+        )
+        groups = [[name] for name in solver_names] if independent else [solver_names]
+        selections = [
+            (names, get_significant_heading_indices(dof, solver_results, names, headings))
+            for names in groups
+        ]
+        sig_indices = selections[0][1]
         all_indices = get_heading_indices(first_comp, headings)
         skipped_headings = [
             f"{first_comp.headings.values[hi]:.0f}"
@@ -203,22 +209,17 @@ def build_dof_report_sections(
             ],
             vertical_spacing=0.15,
         )
-        add_solver_traces(
-            fig, dof, headings, 1, 1, "amplitude",
-            show_legend=True, heading_indices=sig_indices,
-            solver_results=solver_results,
-            solver_names=solver_names,
-            x_axis=x_axis,
-            heading_x_axis=heading_x_axis,
-        )
-        add_solver_traces(
-            fig, dof, headings, 2, 1, "phase",
-            show_legend=False, heading_indices=sig_indices,
-            solver_results=solver_results,
-            solver_names=solver_names,
-            x_axis=x_axis,
-            heading_x_axis=heading_x_axis,
-        )
+        amp_rows, phase_rows = [], []
+        for names, indices in selections:
+            for row, value in enumerate(("amplitude", "phase"), start=1):
+                add_solver_traces(
+                    fig, dof, headings, row, 1, value,
+                    show_legend=row == 1, heading_indices=indices,
+                    solver_results=solver_results, solver_names=names,
+                    x_axis=x_axis, heading_x_axis=heading_x_axis,
+                )
+            amp_rows.extend(_compute_dof_amplitude_rows(dof, indices, solver_results, names))
+            phase_rows.extend(_compute_dof_phase_rows(dof, indices, solver_results, names))
         fig.update_xaxes(
             title_text=x_axis_label(x_axis, heading_x_axis), row=2, col=1,
         )
@@ -257,12 +258,6 @@ def build_dof_report_sections(
             div_id=f"plot_{dof_name}",
         )
 
-        amp_rows = _compute_dof_amplitude_rows(
-            dof, sig_indices, solver_results, solver_names,
-        )
-        phase_rows = _compute_dof_phase_rows(
-            dof, sig_indices, solver_results, solver_names,
-        )
         amp_table = _build_solver_column_table(
             amp_rows, "amplitude", solver_names,
         )
@@ -271,7 +266,7 @@ def build_dof_report_sections(
         )
 
         skipped_note = ""
-        if skipped_headings:
+        if skipped_headings and not independent:
             skipped_note = (
                 f'<p class="skipped-note">Headings with negligible '
                 f'response omitted: {", ".join(skipped_headings)}&deg;</p>'

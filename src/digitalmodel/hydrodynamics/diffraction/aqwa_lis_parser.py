@@ -24,6 +24,14 @@ import numpy as np
 from loguru import logger
 
 
+def _check_period(period: float, frequency: float) -> None:
+    """Allow half a printed place in both T (0.01 s) and omega (0.001 rad/s)."""
+    if not (period > 0 and frequency > 0 and
+            (period - 0.005) * (frequency - 0.0005) <= 2 * np.pi
+            <= (period + 0.005) * (frequency + 0.0005)):
+        raise ValueError(f"Inconsistent period {period} s at {frequency} rad/s")
+
+
 class AQWALISParser:
     """
     Parser for AQWA .LIS files.
@@ -204,6 +212,7 @@ class AQWALISParser:
                 continue
 
             freq = float(match.group(2))
+            _check_period(float(match.group(1)), freq)
 
             # Extract 12 coefficients: M11, M22, M33, M44, M55, M66, M13, M15, M24, M26, M35, M46
             coeffs = [float(match.group(i)) for i in range(3, 15)]
@@ -264,6 +273,7 @@ class AQWALISParser:
                 continue
 
             freq = float(match.group(2))
+            _check_period(float(match.group(1)), freq)
 
             # Extract 12 coefficients: C11, C22, C33, C44, C55, C66, C13, C15, C24, C26, C35, C46
             coeffs = [float(match.group(i)) for i in range(3, 15)]
@@ -393,6 +403,7 @@ class AQWALISParser:
                         f"line: {line.strip()[:100]!r}"
                     )
 
+                _check_period(period, freq)
                 current_heading = heading  # Update current heading
 
                 # Extract RAO data
@@ -426,6 +437,7 @@ class AQWALISParser:
                     if not (0.01 < freq < 100):
                         continue
 
+                    _check_period(period, freq)
                     # Extract RAO data
                     x_amp, x_phase = float(match.group(3)), float(match.group(4))
                     y_amp, y_phase = float(match.group(5)), float(match.group(6))

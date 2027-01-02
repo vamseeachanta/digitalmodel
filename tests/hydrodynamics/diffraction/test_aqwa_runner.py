@@ -11,6 +11,7 @@ TDD test suite for AQWARunner, covering:
 
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
@@ -1021,3 +1022,82 @@ class TestAQWAMeshCopyCollisions5004:
             assert copies == [out / "a.gdf", out / "A_3.gdf"]
             assert [path.read_bytes() for path in copies] == hulls
             assert runner._validate_mesh_references(spec, out, spec_dir=tmp_path) == []
+
+def test_mesh_copy_preserves_existing_suffixed_deck(tmp_path, ship_raos_spec_path):
+    spec = _load_spec(ship_raos_spec_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    mesh = tmp_path / "aqwa_analysis_2.dat"
+    mesh.write_bytes(b"external mesh")
+    spec.vessel.geometry.mesh_file = str(mesh)
+    spec.vessel.geometry.mesh_format = "aqwa_dat"
+    previous = out / mesh.name
+    previous.write_bytes(b"other deck")
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    # Main's planner reserves the occupied name, so the mesh takes a suffix.
+    assert runner._copy_mesh_files(spec, out) == [out / "aqwa_analysis_2_2.dat"]
+    assert previous.read_bytes() == b"other deck"
+    assert (out / "aqwa_analysis_2_2.dat").read_bytes() == b"external mesh"
+
+
+def test_mesh_copy_rechecks_bytes_with_unchanged_metadata(tmp_path, ship_raos_spec_path):
+    spec = _load_spec(ship_raos_spec_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    mesh = tmp_path / "mesh.gdf"
+    mesh.write_bytes(b"10.0 0.0 0.0\n")
+    spec.vessel.geometry.mesh_file = str(mesh)
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    dest = out / mesh.name
+    assert runner._copy_mesh_files(spec, out) == [dest]
+    assert runner._copy_mesh_files(spec, out) == [dest]
+
+    stat = mesh.stat()
+    mesh.write_bytes(b"20.0 0.0 0.0\n")
+    os.utime(mesh, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    # Main's planner compares every byte, so the occupied name keeps the
+    # earlier mesh and the changed mesh takes the next suffix.
+    assert runner._copy_mesh_files(spec, out) == [out / "mesh_2.gdf"]
+    assert dest.read_bytes() == b"10.0 0.0 0.0\n"
+    assert (out / "mesh_2.gdf").read_bytes() == b"20.0 0.0 0.0\n"
+
+
+@pytest.mark.parametrize("last_byte_differs", [True, False])
+def test_mesh_copy_rechecks_every_byte_of_entry_added_after_planning(
+    tmp_path, ship_raos_spec_path, monkeypatch, last_byte_differs
+):
+    spec = _load_spec(ship_raos_spec_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    mesh = tmp_path / "mesh.gdf"
+    content = b"0" * 200_000
+    mesh.write_bytes(content)
+    spec.vessel.geometry.mesh_file = str(mesh)
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    dest = out / mesh.name
+    entry = content[:-1] + (b"1" if last_byte_differs else b"0")
+    planner = runner._planned_mesh_destinations
+
+    def plan_then_add_entry(*args, **kwargs):
+        planned = planner(*args, **kwargs)
+        dest.write_bytes(entry)
+        return planned
+
+    monkeypatch.setattr(runner, "_planned_mesh_destinations", plan_then_add_entry)
+    if last_byte_differs:
+        with pytest.raises(FileExistsError):
+            runner._copy_mesh_files(spec, out)
+    else:
+        assert runner._copy_mesh_files(spec, out) == [dest]
+    assert dest.read_bytes() == entry
+
+
+@pytest.mark.parametrize("argument", ["spec", "output_dir", "spec_dir"])
+def test_mesh_copy_refuses_invalid_arguments(tmp_path, ship_raos_spec_path, argument):
+    spec = _load_spec(ship_raos_spec_path)
+    spec.vessel.geometry.mesh_file = str(tmp_path / "mesh.gdf")
+    runner = AQWARunner(AQWARunConfig(output_dir=tmp_path, dry_run=True))
+    args = dict(spec=spec, output_dir=tmp_path, spec_dir=None)
+    args[argument] = float("nan")
+    with pytest.raises(TypeError, match=argument):
+        runner._copy_mesh_files(**args)

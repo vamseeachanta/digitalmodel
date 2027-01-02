@@ -242,6 +242,31 @@ def unit_box(row):
             "radii_of_gyration_m": [0.4, 0.4, 0.4]}
 
 
+@pytest.mark.parametrize("include_45", [False, True])
+def test_labelled_dirn_compares_every_heading(unit_box, tmp_path, include_45):
+    unit_box.update(periods_s=[10], headings_deg=[0, 90, 180, 270])
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    before, grid = aq.read_text().split("          FDR1\n")
+    _, after = grid.split(" END\n", 1)
+    aq.write_text(before + "          FDR1\n"
+                  "      HRTZ    1    1       0.1\n"
+                  "    06DIRN    1    1      -180\n"
+                  "    06DIRN    2    2       -90\n"
+                  "    06DIRN    3    4         0        45\n"
+                  "    06DIRN    5    5        90\n"
+                  " END06DIRN    6    6       180\n" + after)
+    if include_45:
+        model = yaml.safe_load(ow.read_text())
+        model["WaveHeading"] = [0, 45, 90, 180, 270]
+        ow.write_text(yaml.safe_dump(model))
+
+    report = compare_models(aq, ow)
+    assert report["consistent"] is include_45
+    assert report["differences"] == ([] if include_45 else ["headings_deg"])
+    assert report["aqwa"]["headings_deg"] == [0, 45, 90, 180, 270]
+
+
 def test_buoyancy_passes_when_mass_equals_displacement(unit_box, tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("error", BuoyancyMismatchWarning)
@@ -365,3 +390,70 @@ def test_benchmark_rejects_lossy_numeric_coercion(with_lid, tmp_path):
     row.mass_kg = np.bool_(True)
     with pytest.raises(ValueError, match="mass_kg"):
         buoyancy_check(row, tmp_path / row.mesh_file)
+
+
+@pytest.fixture
+def grid_pair(unit_box, tmp_path):
+    unit_box.update(periods_s=[10], headings_deg=[0, 90, 180, 270])
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    before, grid = aq.read_text().split("          FDR1\n")
+    _, after = grid.split(" END\n", 1)
+    return aq, ow, before + "          FDR1\n", "\n" + after
+
+
+@pytest.mark.parametrize("invalid", [
+    "      DIRN    0    3      -180         0\n END  DIRN    0    6         0       180",
+    " END  DIRN    0    5       180      -180",
+    " END  DIRN    1    6      -180       -90         0         0        90       180",
+], ids=["repeated-boundary", "descending", "explicit-repeat"])
+def test_comparison_requires_increasing_dirn(grid_pair, invalid):
+    """AQWA 2025 R1 §10.4(c,e). All cases have the same circular heading set."""
+    aq, ow, before, after = grid_pair
+    prefix = before + "      HRTZ    1    1       0.1\n"
+    aq.write_text(prefix + " END  DIRN    0    5      -180       180" + after)
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(prefix + invalid + after)
+    with pytest.raises(ValueError, match="DIRN.*strictly increasing"):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("count", [42, 73])
+def test_comparison_counts_dirn_before_circular_wrap(grid_pair, count):
+    """AQWA 2025 R1 §10.4(f). Both signed ends count towards the 41 slots."""
+    aq, ow, before, after = grid_pair
+    model = yaml.safe_load(ow.read_text())
+    for n in (41, count):
+        aq.write_text(before + "      PERD    1    1        10\n"
+                      f" END  DIRN    0{n:5}      -180       180" + after)
+        model["WaveHeading"] = [(-180 + 360 * i / (n - 1)) % 360 for i in range(n - 1)]
+        ow.write_text(yaml.safe_dump(model))
+        if n == 41:
+            assert compare_models(aq, ow)["consistent"]
+        else:
+            with pytest.raises(ValueError, match="DIRN.*41"):
+                compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("card,start,end", [
+    ("FREQ", 0.3, 1.3), ("HRTZ", 0.3, 1.3), ("PERD", 20, 10),
+])
+def test_comparison_counts_all_frequencies(grid_pair, card, start, end):
+    """AQWA 2025 R1 §10.3(d) applies across all three frequency units."""
+    aq, ow, before, after = grid_pair
+    model = yaml.safe_load(ow.read_text())
+    for n in (100, 101):
+        values = [start + (end - start) * i / (n - 1) for i in range(n)]
+        if card == "PERD":
+            periods = values
+        else:
+            periods = [(math.tau if card == "FREQ" else 1) / x for x in values]
+        model["PeriodOrFrequency"] = periods
+        ow.write_text(yaml.safe_dump(model))
+        aq.write_text(before + f"      {card}    0{n:5}{start:10}{end:10}\n"
+                      " END  DIRN    0    5      -180       180" + after)
+        if n == 100:
+            assert compare_models(aq, ow)["consistent"]
+        else:
+            with pytest.raises(ValueError, match=f"{card}.*100"):
+                compare_models(aq, ow)

@@ -16,7 +16,7 @@ Deck 3 ``MATE``    structure mass
 Deck 4 ``GEOM PMAS``  the six inertia values, ordered Ixx Ixy Ixz Iyy Iyz Izz
 Deck 1 ``COOR``    the coordinates of the node the mass is attached to
 Deck 5 ``GLOB``    water depth, density, gravitational acceleration
-Deck 6 ``FDR1``    frequencies, as ``HRTZ`` cards in Hz, and headings
+Deck 6 ``FDRn`` or ``FDnn``    frequencies (HRTZ, FREQ or PERD) and headings
 Deck 2 ``ELM1``    the waterline z from ``ZLWL``
 Deck 7 ``WFS1``    additional damping and stiffness, if any
 
@@ -31,6 +31,8 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from digitalmodel.common import validate
 
 __all__ = [
     "AmbiguousDeck",
@@ -173,12 +175,13 @@ def _structure_of(raw: str) -> int | None:
 
 
 #: A per-structure block header: a name in columns 11-14 ending in the
-#: structure number -- ``ELM1``, ``FDR1``, ``WFS2``, ``DRC1`` -- with nothing in
-#: columns 1-10. Records inside the block may leave the structure field blank;
+#: structure number. Columns 5-6 may hold a user identifier (AQWA 2025 R1
+#: section 10.2). Records inside the block may leave the structure field blank;
 #: AQWA takes it from the header. ``COOR``, ``MATE``, ``GEOM`` and ``GLOB`` carry
 #: no number, and their records name the structure themselves. A header may
 #: carry a title after the keyword (``          ELM1      ShipHull``).
-_BLOCK_HEADER = re.compile(r"^ {10}([A-Z]{2,3})(\d{1,2})(?:\s.*)?$")
+_BLOCK_HEADER = re.compile(r"^ {4}.. {4}([A-Z]{2,3})(\d{1,2})(?:\s.*)?$", re.I)
+_COMMENTS = ("*", "!", "/")  # AQWA Reference Manual 2025 R2, section 3.1.4
 
 
 def _block_structure(raw: str) -> int | None | bool:
@@ -194,7 +197,7 @@ def _block_structure(raw: str) -> int | None | bool:
 
 
 def _is_block_end(raw: str) -> bool:
-    return raw.strip() in ("END", "FINI")
+    return raw.strip().upper() in ("END", "FINI")
 
 
 #: Record keywords that carry per-structure physical data. Structure detection
@@ -204,9 +207,9 @@ def _is_block_end(raw: str) -> bool:
 #: reported fourteen structures in a deck that defines one.
 _BODY_KEYWORDS = frozenset({"PMAS", "FIDP", "FISK", "SSTF"})
 
-#: Records read per structure. A blank-owner one of these that no block
-#: assigns cannot be credited to a body in a multi-structure deck.
-_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN"}
+# Deck 6 grid records take their structure from the block header.
+_GRID_KEYWORDS = frozenset({"HRTZ", "FREQ", "PERD", "DIRN"})
+_OMITTED = object()
 
 
 def _keyword_of(raw: str) -> str:
@@ -258,7 +261,7 @@ def structures_in_deck(path: str | Path) -> tuple[int, ...]:
     in_mate = False
     block: int | None = None
     for raw in Path(path).read_text(errors="replace").splitlines():
-        if raw.lstrip().startswith("*"):
+        if raw.lstrip().startswith(_COMMENTS):
             continue
         header = _block_structure(raw)
         if header is not False:
@@ -320,7 +323,7 @@ def _find_node_coordinates(
 
 
 def read_aqwa_basis(
-    path: str | Path, structure: int | None = None
+    path: str | Path, structure: int | object = _OMITTED
 ) -> AqwaBasis:
     """Read one structure's physical basis from an AQWA deck.
 
@@ -330,6 +333,8 @@ def read_aqwa_basis(
 
     Parameters
     ----------
+    path:
+        String or Path naming a readable AQWA text deck.
     structure:
         Which body to read. A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
@@ -337,13 +342,23 @@ def read_aqwa_basis(
         coordinates, additional damping -- is per structure, and assembling
         them across bodies produces a basis that looks valid and is not.
         Use :func:`structures_in_deck` to see what a deck offers.
+        Omit for automatic selection. An explicit value must be a finite
+        positive whole number, including NumPy integers. Explicit ``None``
+        and nonnumeric values are invalid.
+
+    Deck 6 blocks (``FDRn`` or ``FDnn``) supply the grid. The block number
+    selects the structure regardless of the user identifier in columns 5-6.
+    The shared parser expands generated ranges and accepts up to 100 positive
+    frequencies (HRTZ, FREQ or PERD) in increasing angular frequency order.
+    Up to 41 finite DIRN headings must increase strictly in [-180, 180]
+    degrees. Deck 7 cross-checks do not add grid values.
     """
     path = Path(path)
     text = path.read_text(errors="replace")
     lines = text.splitlines()
 
     present = structures_in_deck(path)
-    if structure is None:
+    if structure is _OMITTED:
         if len(present) > 1:
             raise AmbiguousDeck(
                 f"{path.name} defines {len(present)} structures {present}; "
@@ -351,7 +366,12 @@ def read_aqwa_basis(
                 f"structure=<n> to say which body to read"
             )
         structure = present[0] if present else 1
-    elif present and structure not in present:
+    else:
+        number = validate.positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError(f"structure must be a whole number, got {structure!r}")
+        structure = int(number)
+    if present and structure not in present:
         raise AmbiguousDeck(
             f"{path.name} defines structures {present}, not "
             f"structure={structure}"
@@ -360,8 +380,7 @@ def read_aqwa_basis(
     mass = inertia = cog = cog_node = None
     depth = density = gravity = waterline = None
     unit_system = None
-    freqs: list[float] = []
-    headings: list[float] = []
+    grid_cards: list[str] = []
     options: list[str] = []
     damping_cards: dict[int, list[float]] = {}
     stiffness_cards: dict[int, list[float]] = {}
@@ -369,20 +388,34 @@ def read_aqwa_basis(
     notes: list[str] = []
     several = len(present) > 1
     block: int | None = None
+    # AQWA Reference Manual 2025 R1, chapter 10: the four-character Deck 6
+    # keyword shortens FDR to FD for two-digit structure numbers.
+    in_fdr = False
 
     for raw in lines:
         line = raw.rstrip()
         body = line.lstrip()
+        if body.startswith(_COMMENTS):
+            if "Unit System" in line:
+                unit_system = line.split(":", 1)[-1].strip()
+            continue
         header = _block_structure(raw)
         if header is not False:
             block = header
+            in_fdr = bool(re.fullmatch(r"FD[R0-9][0-9]", raw[10:14], re.I))
             continue
         if _is_block_end(raw):
             block = None
+            in_fdr = False
             continue
-        if body.startswith("*"):
-            if "Unit System" in line:
-                unit_system = line.split(":", 1)[-1].strip()
+        # END in columns 2-4 closes the block after this last data card.
+        fdr_card = in_fdr
+        if raw[1:4].upper() == "END":
+            in_fdr = False
+        keyword = _keyword_of(raw)
+        if keyword in _GRID_KEYWORDS:
+            if fdr_card and block == structure:
+                grid_cards.append(raw)
             continue
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
@@ -392,17 +425,13 @@ def read_aqwa_basis(
             continue
 
         token = body.split()[0] if body.split() else ""
-        keyword = _keyword_of(raw)
-        owner = _structure_of(raw)
+        owner = block if fdr_card else _structure_of(raw)
         # A record with a blank structure field belongs to the structure whose
         # block it sits in (WFS2, FDR1, ...), not to whichever body was asked
         # for. With one body in the deck there is no one else it can belong to.
         if owner is None:
             owner = block
-        # Unassignable: blank owner, no numbered block, several bodies. Only an
-        # error if the record carries a value that would be applied -- a bare
-        # keyword such as the Deck 13 spectrum-units flag ``HRTZ`` is not data.
-        stray = owner is None and several and keyword in _PER_STRUCTURE
+        stray = owner is None and several and keyword in _BODY_KEYWORDS
         mine = owner is None or owner == structure
 
         def refuse() -> None:
@@ -411,7 +440,12 @@ def read_aqwa_basis(
                 f"structure and sits in no numbered block, in a deck defining "
                 f"structures {present}; it cannot be assigned to a body")
 
-        if keyword == "PMAS" and mine and "(" not in line:
+        if keyword == "PMAS" and mine and "(" in line:
+            # AQWA Reference Manual 2025 R2, section 6.3. Only one mass is read.
+            count = re.match(r"\s*(\d+)\s*\)", line.split("(", 1)[1])
+            if count is None or int(count[1]) != 1:
+                raise AmbiguousDeck("PMAS requires a single point mass")
+        elif keyword == "PMAS" and mine:
             # node, then six inertia terms, in ten-column fields.
             fields = _column_fields(raw, 7)
             if fields is not None:
@@ -431,21 +465,6 @@ def read_aqwa_basis(
         elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "DIRN") and mine:
-            # Two five-column index fields, then the value in columns 21-30.
-            chunk = raw[20:30].strip()
-            if chunk:
-                try:
-                    value = float(chunk.replace("d", "e").replace("D", "E"))
-                except ValueError:
-                    value = None
-                if value is not None:
-                    if stray:
-                        refuse()
-                    if keyword == "HRTZ":
-                        freqs.append(2.0 * math.pi * value)
-                    else:
-                        headings.append(value)
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:
@@ -517,12 +536,16 @@ def read_aqwa_basis(
                 f"the deck has no {label} record for mode(s) {', '.join(absent)}; "
                 "those matrix rows read as zero")
 
+    # Share Deck 6 validation, including every value on generated cards.
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import parse_frequency_records
+
+    freqs, headings = parse_frequency_records(grid_cards)
     return AqwaBasis(
         mass=mass, inertia=inertia, centre_of_gravity=cog, cog_node=cog_node,
         water_depth=depth, water_density=density, gravity=gravity,
         waterline_z=waterline,
         frequencies_rad_s=tuple(sorted(set(round(f, 9) for f in freqs))),
-        headings_deg=tuple(sorted(set(headings))),
+        headings_deg=tuple(headings),
         additional_damping=_matrix_from_cards(damping_cards) if damping_cards else None,
         additional_stiffness=_matrix_from_cards(stiffness_cards) if stiffness_cards else None,
         unit_system=unit_system, options=tuple(options), panel_count=panels,

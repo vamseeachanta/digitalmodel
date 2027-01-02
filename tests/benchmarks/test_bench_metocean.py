@@ -117,7 +117,9 @@ def _case(case_id):
     return next(c for c in CASES if c["id"] == case_id)
 
 
-@pytest.mark.parametrize("maxima", [[101.2, 98.7], [101.2, 98.7, 105.3, 140.0]])
+@pytest.mark.parametrize("maxima", [
+    [101.2, 98.7], [101.2, 98.7, 105.3, 140.0], {2001: 101.2, 2002: 98.7, 2003: 105.3},
+])
 def test_unpaired_maxima_cannot_earn_refusal_credit(maxima):
     case = dict(_case("stats-annual-max-nan-maximum"))
     case["inputs"] = dict(case["inputs"], maxima=maxima)
@@ -170,7 +172,9 @@ def test_negative_annual_maximum_is_preserved():
     assert run._metocean_statistics(inputs)()[100] == pytest.approx(2.804040, abs=1e-6)
 
 
-@pytest.mark.parametrize("stamp", ["18:00", "2022-09-01", "2023-01-01", "2020-01-01T12:00"])
+@pytest.mark.parametrize("stamp", [
+    "18:00", "2022-09-01", "2023-01-01", "2020-01-01T12:00", "2020-W10", "2020W10",
+])
 def test_peak_requires_unique_day_in_record(stamp):
     inputs = _case("stats-pot-exponential-closed-form")["inputs"]
     with pytest.raises(ValueError, match="peak"):
@@ -517,3 +521,34 @@ def test_pot_exponential_reference_is_the_likelihood_maximum():
     for period in inputs["return_periods"]:
         level = u + loc + scale * math.log(len(excess) * period / n_years)
         assert level == pytest.approx(case["expected"][f"T{period}"], rel=1e-9)
+
+
+def test_explicit_peak_weekday():
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    # Friday 6 March is outside the 48 h cluster of the 1 March peak.
+    case = dict(inputs, peaks=[*inputs["peaks"], ["2020-W10-5", 2.5]])
+    assert run._metocean_statistics(case)()[100] == pytest.approx(8.620854, abs=1e-6)
+
+
+@pytest.mark.parametrize("stamp, expected", [
+    # Monday 2 March is 24 h after the 1 March 2.0 m peak: one cluster, max 2.5 m.
+    ("2020-W10-1", 7.356791),
+    # Friday 6 March is 120 h after 1 March: a seventh isolated peak.
+    ("2020-W10-5", 8.620854),
+])
+def test_weekday_peak_levels_by_hand(stamp, expected):
+    """T100 = u + loc + scale ln(n T / N) with loc = min(e), scale = mean(e) - loc."""
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    u = inputs["threshold"]
+    excess = [value - u for _, value in inputs["peaks"]]  # 1, 2, 1.5, 3, 2.5, 4
+    if stamp.endswith("-1"):
+        excess[0] = 2.5 - u  # Monday: 1.5, 2, 1.5, 3, 2.5, 4 -> loc 1.5, scale 0.916667
+    else:
+        excess.append(2.5 - u)  # Friday: n = 7 -> loc 1, scale 15.5 / 7 - 1 = 1.214286
+    n_years = inputs["last_year"] - inputs["first_year"] + 1
+    loc = min(excess)
+    scale = sum(excess) / len(excess) - loc
+    level = u + loc + scale * math.log(len(excess) * 100 / n_years)
+    assert level == pytest.approx(expected, abs=1e-6)
+    case = dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.5]])
+    assert run._metocean_statistics(case)()[100] == pytest.approx(level, rel=1e-9)

@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import (
@@ -199,3 +200,218 @@ def test_describe_runs_on_a_sparse_deck(tmp_path):
     text = read_aqwa_basis(deck).describe()
     assert "AQWA basis" in text
 
+
+
+def test_multiple_generated_point_masses_are_unsupported(tmp_path):
+    # AQWA Reference Manual 2025 R2, section 6.3. Two elements share a material.
+    deck = tmp_path / "mass.dat"
+    deck.write_text("          ELM1\n     1PMAS        19(2)(98000)(10)(20)\n END\n"
+                    "          MATE\n     1            10 8200\n END\n")
+    with pytest.raises(ValueError, match="PMAS"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("card", ["HRTZ", "FREQ", "PERD"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_nonpositive_frequency_or_period(tmp_path, card, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FDR1\n     1{card}    1    1{value:10}\n END\n")
+    with pytest.raises(ValueError, match=card):
+        read_aqwa_basis(deck)
+
+
+def test_zero_second_period_is_refused(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1PERD    1    2        10         0\n END\n")
+    with pytest.raises(ValueError, match="PERD"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("card, value", [("PERD", 10), ("HRTZ", 0.1), ("FREQ", 0.62831853)])
+def test_ten_second_frequency_cards(tmp_path, card, value):
+    # omega = 2*pi/T = 2*pi*f for T = 10 s.
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FDR1\n     1{card}    1    1{value:10}\n END\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([math.pi / 5])
+
+
+def test_blank_indexed_frequency_is_refused(tmp_path):
+    # Second-reader round 2, point 1: FREQ 2 declares no value.
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "     1FREQ    1    1       0.3\n"
+                    "     1FREQ    2    2\n"
+                    "     1DIRN    1    1         0\n END\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck)
+
+
+def test_deck7_frequency_cross_check_is_not_a_declaration(tmp_path):
+    # Second-reader round 2, point 2: AQWA 2025 R1 section 11.5.1.
+    # 0.1 Hz * 2 pi = 0.628318531 rad/s.
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "     1HRTZ    1    1       0.1\n"
+                    " END  DIRN    1    3         0        90       180\n"
+                    "          WFS1\n"
+                    "      HRTZ         1       0.1\n END\n")
+    basis = read_aqwa_basis(deck)
+    assert basis.frequencies_rad_s == pytest.approx([0.628318531])
+
+
+@pytest.mark.parametrize("structure", [
+    True, np.bool_(True), float("nan"), 0, -1, 1.5, 1 + 0j, "1",
+    np.timedelta64(1, "s"), np.ma.masked])
+def test_structure_domain_is_refused(tmp_path, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    1    1       0.1\n END\n")
+    with pytest.raises((TypeError, ValueError)):
+        read_aqwa_basis(deck, structure=structure)
+
+
+@pytest.mark.parametrize("structure", [1, np.int32(1), 1.0])
+def test_structure_accepts_whole_numbers(tmp_path, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    1    1       0.1\n END\n")
+    assert read_aqwa_basis(deck, structure=structure).frequencies_rad_s == \
+        pytest.approx([0.628318531])
+
+
+@pytest.mark.parametrize("marker", ["*", "!", "/"])
+def test_comment_cannot_end_frequency_block(tmp_path, marker):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "      HRTZ    1    1       0.1\n"
+                    f"{marker}END OF LOW FREQUENCY RANGE\n"
+                    "      HRTZ    2    2       0.2\n"
+                    " END  DIRN    1    1         0\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx(
+        [math.tau / 10, math.tau / 5])
+
+
+@pytest.mark.parametrize("first,last,fields", [
+    (1, 1, ["", 0.1]),
+    (1, 2, [0.1, "", 0.2]),
+    (0, 3, ["", 0.1, 0.3]),
+    (1, 1, ["0.1_0"]),
+    (1, 7, [1, 2, 3, 4, 5, 6, 7]),
+])
+def test_required_frequency_fields_keep_their_positions(tmp_path, first, last, fields):
+    deck = tmp_path / "grid.dat"
+    values = "".join(f"{value:10}" for value in fields)
+    deck.write_text(f"          FDR1\n      HRTZ{first:5}{last:5}{values}\n END\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("first,last,fields,expected", [
+    (1, 1, [0.1, 0, 0, 0, 0, 0], [math.tau / 10]),
+    (0, 3, [0.1, 0.3, "NaN"], [math.tau / 10, math.tau / 5, 3 * math.tau / 10]),
+])
+def test_unused_frequency_fields_are_ignored(tmp_path, first, last, fields, expected):
+    deck = tmp_path / "grid.dat"
+    values = "".join(f"{value:10}" for value in fields)
+    deck.write_text(f"          FDR1\n      HRTZ{first:5}{last:5}{values}\n END\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx(expected)
+
+
+def test_numeric_identifier_cannot_move_frequency_between_blocks(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "      FREQ    1    1       0.3\n"
+                    "    02FREQ    2    2       0.6\n"
+                    " END  DIRN    1    1         0\n"
+                    "          FDR2\n"
+                    "    01FREQ    1    1       0.9\n END\n")
+    assert read_aqwa_basis(deck, np.int32(1)).frequencies_rad_s == (0.3, 0.6)
+    assert read_aqwa_basis(deck, 2).frequencies_rad_s == (0.9,)
+
+
+@pytest.mark.parametrize("value", ["", "NaN", "bad"])
+def test_numeric_identifier_cannot_hide_invalid_frequency(tmp_path, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "      FREQ    1    1       0.3\n"
+                    f"    02FREQ    2    2{value:10}\n END\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("header", ["    06    FDR1", "          fdr1", "    xy    FdR1    Title"])
+def test_frequency_header_uses_keyword_columns(tmp_path, header):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"{header}\n"
+                    "      HRTZ    1    1       0.1\n"
+                    " END  DIRN    1    1         0\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([math.tau / 10])
+
+
+@pytest.mark.parametrize("header, structure", [
+    ("          FD10", np.int32(10)),
+    ("    01    fd11    Title", 11),
+    ("          FD50", 50),
+])
+def test_two_digit_frequency_block_owns_its_grid(tmp_path, header, structure):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    " END  FREQ    1    1       0.3\n"
+                    f"{header}\n"
+                    "      HRTZ    1    1       0.1\n"
+                    "      DIRN    1    1      -180\n"
+                    "      DIRN    2    2         0\n"
+                    " END  DIRN    3    3       180\n")
+    basis = read_aqwa_basis(deck, structure=structure)
+    assert basis.frequencies_rad_s == pytest.approx([math.tau / 10])
+    assert basis.headings_deg == (-180, 0, 180)
+    assert read_aqwa_basis(deck, structure=1).frequencies_rad_s == (0.3,)
+
+
+@pytest.mark.parametrize("value", ["", "NaN", "bad"])
+def test_two_digit_frequency_block_refuses_invalid_values(tmp_path, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FD10\n END01HRTZ    1    1{value:>10}\n")
+    with pytest.raises(ValueError, match="Deck-6 card"):
+        read_aqwa_basis(deck, structure=10)
+
+
+def test_lowercase_end_stops_frequency_readback(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    "      FREQ    1    1       0.3\n"
+                    "          end\n"
+                    "      FREQ    2    2       0.6\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == (0.3,)
+
+
+def test_overflow_in_hertz_conversion_is_refused(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n      HRTZ    1    1     1e308\n END\n")
+    with pytest.raises(ValueError, match="HRTZ"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("second", ["", "NaN", "None", "bad", "QPPL", "180.1"])
+def test_labelled_dirn_checks_second_field(tmp_path, second):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    f" END06DIRN    1    2         0{second:>10}\n")
+    with pytest.raises(ValueError, match="DIRN"):
+        read_aqwa_basis(deck)
+
+
+def test_generated_directions_belong_only_to_selected_block(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n"
+                    " END10DIRN    1    1        45\n"
+                    "          FD10\n"
+                    " END01DIRN    0    3      -180       180\n"
+                    "          WFS1\n"
+                    "    10DIRN    1    1        90\n END\n")
+    assert read_aqwa_basis(deck, np.int32(10)).headings_deg == (-180, 0, 180)
+
+
+def test_explicit_null_structure_is_refused(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n END06DIRN    1    1         0\n")
+    with pytest.raises(TypeError, match="structure"):
+        read_aqwa_basis(deck, structure=None)
