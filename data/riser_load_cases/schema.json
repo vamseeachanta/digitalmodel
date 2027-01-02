@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Riser load cases: names, factor identifiers and metocean selection (riser frame J0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "load_cases", "factor_ids", "sites", "not_established"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "riser_load_cases"},
+    "units": {"const": {"probability": "1", "return_period": "year"}},
+    "load_cases": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "category", "label", "event", "standards", "metocean", "mapping_status"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+          "category": {"enum": ["operating", "extreme", "survival", "accidental"]},
+          "label": {"type": "string", "minLength": 1},
+          "event": {"enum": ["intact", "one_component_lost"]},
+          "standards": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code_id", "condition", "factor_ids"],
+              "properties": {
+                "code_id": {"enum": ["API-STD-2RD", "DNV-ST-F201"]},
+                "condition": {"type": "string", "minLength": 1},
+                "factor_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9.-]+$"}}
+              }
+            }
+          },
+          "metocean": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["waves", "current"],
+            "properties": {
+              "waves": {"$ref": "#/$defs/selection"},
+              "current": {"$ref": "#/$defs/selection"}
+            }
+          },
+          "mapping_status": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "factor_ids": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code_id", "symbol", "use"],
+        "properties": {
+          "code_id": {"enum": ["API-STD-2RD", "DNV-ST-F201"]},
+          "symbol": {"type": "string"},
+          "use": {"type": "string"}
+        }
+      }
+    },
+    "sites": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "wave_scatter_id", "regional_metocean_id", "citation_ids"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+          "label": {"type": "string"},
+          "wave_scatter_id": {"type": "string"},
+          "regional_metocean_id": {"type": "string"},
+          "citation_ids": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "not_established": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {"enum": ["wave_scatter", "regional_metocean", "configuration"]},
+        "rule": {"enum": ["hs_non_exceedance", "return_period"]},
+        "probability": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "return_period_years": {"type": "number", "exclusiveMinimum": 0}
+      }
+    }
+  }
+}

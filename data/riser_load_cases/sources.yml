@@ -1,0 +1,23 @@
+# Row citation contract: every site names its metocean rows by id, and each id's
+# citation lives in that database's own sources.yml (data/wave_scatter/sources.yml,
+# data/regional_metocean/sources.yml). This file adds only the two standards whose
+# names and factor identifiers the load cases carry. No standard text and no factor
+# value is held here; values come from a citation getter or from the user.
+# The 0.9 Hs non-exceedance (operating) and the 100- and 1000-year return periods
+# (extreme, survival) are selection choices of this catalogue, not standard values.
+schema_version: 1
+citations:
+  API-STD-2RD:
+    title: "API Standard 2RD, Dynamic Risers for Floating Production Systems"
+    publisher: "American Petroleum Institute"
+    url: "https://www.apiwebstore.org/standards/2rd"
+    revision: "2nd edition, 2013 (as cited by src/digitalmodel/riser/api_2rd_pipe_checks.py)"
+    status: "unconfirmed: the publisher page loaded on 30 Dec 2026 but showed no title or edition"
+    use: "names and factor identifiers only"
+  DNV-ST-F201:
+    title: "DNV-ST-F201 Riser systems"
+    publisher: "DNV"
+    url: "https://www.dnv.com/energy/standards-guidelines/dnv-st-f201-riser-systems/"
+    revision: "Edition 2020-01, amended 2021-10 (publisher page read 30 Dec 2026)"
+    status: "confirmed"
+    use: "names and factor identifiers only"

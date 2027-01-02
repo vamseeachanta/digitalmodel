@@ -1,0 +1,115 @@
+# Riser capability J1 task list (free frequency-domain riser dynamics).
+#
+# Run one task at a time from the repository root:
+#   PYTHONPATH=src uv run python scripts/riser_capability/run_task.py
+#
+# See scripts/riser_capability/RUNBOOK.md for how to read the output and when
+# to stop and ask. Do not edit acceptance bands without engineering review.
+#
+# max_wall_time_s is 30 s for computed operating cases: wave fatigue checks
+# range and spacing separately for at most 1 % damage change (5 steps each),
+# which takes several seconds; the 1 s lookup-table target holds for the case
+# without fatigue (tests/riser_frame/test_dynamics_fd.py). The second reader
+# accepted the separate time limits for runs with and without fatigue.
+schema_version: 1
+default_results_csv: results/riser-capability/j1_dynamics_rows.csv
+tasks:
+  - id: drilling-operating
+    riser_type: drilling
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: true
+      max_wall_time_s: 30.0
+      max_energy_rel_error: 1.0e-8
+      t1_s: [40.0, 50.0]
+      max_von_mises_mpa: [150.0, 220.0]
+      max_wave_fatigue_per_year: [1.0e-10, 1.0e-5]
+
+  - id: ttr-operating
+    riser_type: ttr
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: true
+      max_wall_time_s: 30.0
+      max_energy_rel_error: 1.0e-8
+      t1_s: [35.0, 43.0]
+      max_von_mises_mpa: [140.0, 190.0]
+      max_wave_fatigue_per_year: [1.0e-6, 5.0e-4]
+
+  - id: scr-operating
+    riser_type: scr
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: true
+      max_wall_time_s: 30.0
+      max_energy_rel_error: 1.0e-8
+      t1_s: [28.0, 36.0]
+      max_von_mises_mpa: [150.0, 220.0]
+      max_wave_fatigue_per_year: [0.02, 0.20]
+
+  - id: slwr-operating
+    riser_type: slwr
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: true
+      max_wall_time_s: 30.0
+      max_energy_rel_error: 1.0e-8
+      t1_s: [200.0, 280.0]
+      max_von_mises_mpa: [150.0, 210.0]
+      max_wave_fatigue_per_year: [5.0e-4, 2.0e-2]
+
+  - id: drilling-extreme
+    riser_type: drilling
+    load_case: extreme
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: false
+      expect_reason_contains: small-angle
+      max_wall_time_s: 1.0
+
+  - id: scr-extreme
+    riser_type: scr
+    load_case: extreme
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: false
+      expect_reason_contains: current
+      max_wall_time_s: 1.0
+
+  - id: flexible-operating
+    riser_type: flexible
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: false
+      expect_reason_contains: unbonded flexible
+      max_wall_time_s: 1.0
+
+  - id: hybrid-tower-operating
+    riser_type: hybrid_tower_slor
+    load_case: operating
+    site: gom-west-central-deepwater
+    status: open
+    reason: ""
+    acceptance:
+      expect_computed: false
+      expect_reason_contains: not held
+      max_wall_time_s: 1.0
