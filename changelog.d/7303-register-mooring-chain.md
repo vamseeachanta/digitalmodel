@@ -1,0 +1,1 @@
+- The input-database register counts the mooring chain coefficient catalogue `data/mooring_chain/` (20 cited coefficient rows, register revision 48); a row whose `citation_id` is not in `sources.yml` stops generation (#7303).

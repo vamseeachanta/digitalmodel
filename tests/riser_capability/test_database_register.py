@@ -1566,3 +1566,32 @@ def test_records_sources_yml_root_must_be_a_mapping(builder, tmp_path, text, fie
     (tmp_path / "sources.yml").write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="sources.yml must be a mapping"):
         builder.count_input(tmp_path, "data.json", "records")
+
+
+# #7303: the mooring chain coefficient catalogue is a register row; each citation_id resolves in sources.yml.
+def test_mooring_chain_is_registered_with_resolved_citations(builder):
+    path = "data/mooring_chain/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/mooring_chain/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Mooring line components"
+    assert row["selector"] == "records"
+    # Breaking load R3, R3S, R4, R4S, R5 and ORQ (6), proof load by grade and construction (10),
+    # mass in air (2) and axial stiffness (2) by construction.
+    assert row["count"] == len(records) == 20
+    assert row["unit"] == "chain coefficient rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_mooring_chain_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/mooring_chain/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][-1]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)

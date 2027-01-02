@@ -73,6 +73,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
 | 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
 | 47 | 2026-12-26 | Recount the five flexible jumpers after adding A03 Product N In and Product S In (#7302). |
+| 48 | 2027-01-01 | Count the mooring chain coefficient catalogue (#7303); resolve each record citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -141,6 +142,7 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
 | Vessels | `data/floating_hosts/data.json` | json | 9 | floating host records | populated | citation_ids per row resolved in sources.yml | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Mooring line components | `data/mooring_chain/data.json` | json | 20 | chain coefficient rows | populated | citation_id per row resolved in sources.yml | none |
 | Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
