@@ -105,7 +105,13 @@ def submerged_weight_n_per_m(
     contents_density_kg_m3: float,
     seawater_density_kg_m3: float,
 ) -> float:
-    """Submerged weight per metre [N/m]; ``inner_strings`` holds (OD, wall) in m."""
+    """Return immersed weight [N/m] for concentric strings in any order.
+
+    Dimensions in metres and steel and seawater densities must be finite
+    and positive. Contents density may also be zero. Each wall is thinner
+    than half its OD. Inner strings are (OD, wall) pairs with clearance
+    inside the next larger bore, or an empty sequence.
+    """
     outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
     wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
     steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)

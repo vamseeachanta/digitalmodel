@@ -1309,6 +1309,12 @@ def ingest_triangles(
     The CAD-free half of the stage, so the whole pipeline downstream of the
     reader is testable without ``rhino3dm`` and without a client file.
 
+    Supply finite real XYZ triangles, a directory and simple region names.
+    When given, draft is a finite non-negative waterline above the keel, weld
+    tolerance is nonnegative and subdivision depth is a nonnegative integer.
+    The force and capping switches require booleans. Output names, resolved
+    paths and existing file identities must be distinct at preflight.
+
     Order matters and is deliberate: scale to metres, weld, rotate onto ship
     axes, drop degenerates, CAP if asked, gate on closure, orient, translate
     onto the origin, then measure. Measuring before the gate would put numbers
@@ -1348,6 +1354,8 @@ def ingest_triangles(
     publication rolls back only its own files. If rollback is incomplete,
     the error identifies the affected files and their retained backups.
     """
+    if appendages is not None and not isinstance(appendages, Mapping):
+        raise ValueError("appendages must map nonempty names to triangles")
     # A Windows named stream would be invisible to the staged STL glob.
     for name in (stl_name, *(appendages or ())):
         if (
@@ -1417,6 +1425,8 @@ def ingest_triangles(
 
     # --- orientation ------------------------------------------------------- #
     if forward is not None:
+        if not isinstance(forward, str) or len(forward) != 2:
+            raise HullIngestError("forward must be a signed horizontal axis")
         orientation = OrientationDecision(
             forward=forward, source="caller", longitudinal_axis=forward[1]
         )
@@ -1567,6 +1577,12 @@ def ingest_triangles(
     # --- emit -------------------------------------------------------------- #
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    from digitalmodel.naval_architecture import hull_regions  # noqa: PLC0415
+
+    hull_regions._check_destinations(
+        out, [f"{stl_name}.stl", f"{stl_name}_manifest.json",
+              *(f"{name}.stl" for name in appendages or {})],
+    )
     stl_file = f"{stl_name}.stl"
 
     # The placement, recorded exactly as applied. x_ap was measured after the
