@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -98,9 +101,6 @@ def test_criteria_do_not_change_equality() -> None:
     "name", ["coarse", "coarse_tight", "medium", "medium_wide", "fine"]
 )
 def test_vs01_histories_keep_their_verdict(name) -> None:
-    import csv
-    from pathlib import Path
-
     path = (
         Path(__file__).resolve().parents[4]
         / f"docs/domains/cfd/runs/vs-01-cylinder-re100/results/history_{name}.csv"
