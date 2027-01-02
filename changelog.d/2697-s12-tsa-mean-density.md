@@ -1,0 +1,1 @@
+- The S12 checklist script adds the 1993 TSA mean current density rule (clauses 6.3.16-6.3.17); initial/final treatment stays unresolved and S12 checks stay not evaluated.
