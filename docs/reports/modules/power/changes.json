@@ -118,5 +118,10 @@
     "change": "Adds sensitivity and the delay and later-generation paths of cash_flows of datacenter/campus_economics worked by hand on the revision W block: a second IT generation at 0.75 of the revenue rate (tax -17.6, -9.4, 5.224, -3.576, 2.924, 2.924 USD million), power one year late (IT in index 2, net 0.6 in index 1) and one year late with the IT already bought (one of two earning years lost); the six sensitivity rows checked field by field and by NPV at 10 %. Records F27 (open): with one IT generation the later-contracts row equals the base case. Records F28 (open): a valid one-year IT life makes sensitivity refuse the whole case. No module change; no published value change.",
     "date": "2027-01-01",
     "revision": "X"
+  },
+  {
+    "change": "Adds load_inputs, base_case, run and main of datacenter/campus_economics, worked by hand on a synthetic table of the revision W block with comparison inputs: landlord net flows -82.4, 0.6, 11 and 11.6 USD million (NPV at 10 % -61.068), LNG terminal -82.4, 20.6 and 21.8 (-43.531), late-2026 prices -98.88, -48.72, 33.576 and 35.016 (-84.967, break-even 12.060 USD million per MW a year) and a zero IRR at a revenue rate of 8.438. Checks the arithmetic stated in ten rows of the cited table copy and the LNG pre-tax NPV at 8 % of that copy against an annuity closed form. Fixes F29: a non-numeric value or a list given for a single-valued input raised an error that named no input. No published value change.",
+    "date": "2027-01-02",
+    "revision": "Y"
   }
 ]

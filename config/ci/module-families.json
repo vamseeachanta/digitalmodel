@@ -1,7 +1,18 @@
 {
- "module_to_family": {},
+ "module_to_family": {
+  "digitalmodel.naval_architecture.free_surface_screen": "naval-architecture"
+ },
  "schema_version": 2,
  "test_file_to_family": {
-  "tests/riser_database/test_slwr_line_type_layers_7372.py": "subsea"
+  "tests/ansys/test_pressure_vessel_results_export.py": "structural",
+  "tests/asset_integrity/test_common_data_audit_019.py": "integrity",
+  "tests/data_systems/test_pipelay_e01_arc_7300.py": "data",
+  "tests/marine_ops/installation/test_lift_structure_after_read_7514.py": "marine-operations",
+  "tests/motion_forecast/test_reconcile_inputs_7107.py": "hydrodynamics",
+  "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py": "naval-architecture",
+  "tests/naval_architecture/test_free_surface_screen.py": "naval-architecture",
+  "tests/riser_database/test_slwr_line_type_layers_7372.py": "subsea",
+  "tests/solvers/orcaflex/mooring_analysis/comprehensive_analysis/test_pretension_relative_error_8226.py": "solvers",
+  "tests/subsea/on_bottom_stability/test_weight_coats_7297.py": "subsea"
  }
 }

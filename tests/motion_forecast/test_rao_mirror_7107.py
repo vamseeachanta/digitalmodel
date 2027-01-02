@@ -259,7 +259,7 @@ def test_mirror_checks_each_heading_column_before_conversion(tmp_path, field):
         with pytest.raises(ValueError, match=f"sway {field}"):
             GridRAO.from_unified(data, RAOSource.ORCAFLEX, mirror_xz=True)
     setattr(sway, field, np.zeros((2, 1)))
-    with pytest.raises(ValueError, match="match the RAO grid"):
+    with pytest.raises(ValueError, match="must each have shape"):
         GridRAO.from_unified(data, RAOSource.ORCAFLEX, mirror_xz=True)
 
 
@@ -420,3 +420,55 @@ def test_mirror_accepts_int32_headings_and_origin():
     rao = _SwayRao(np.array([0, 90, 180], dtype=np.int32), [0.0, 0.9, 0.0],
                    {"PhaseOrigin": [np.int32(2), np.int32(0), np.int32(0)]})
     assert GridRAO(rao, RAOSource.ORCAFLEX, mirror_xz=True).H("sway", 0.5, 270.0) == pytest.approx(-0.9)
+
+
+def _real_unified(freqs, sway_at_90):
+    """An in-memory grid built from the repository's RAO classes (no parser metadata)."""
+    from digitalmodel.marine_ops.marine_analysis.models.rao_data import (
+        DisplacementRAO, DOFData, RAOMetadata, UnifiedRAOData,
+    )
+    freqs = np.asarray(freqs)
+    headings = np.array([0.0, 90.0, 180.0])
+    shape = (freqs.size, headings.size)
+    dofs = {}
+    for dof in DOF_NAMES:
+        amplitude = np.zeros(shape)
+        if dof == "sway":
+            amplitude[:, 1] = sway_at_90
+        dofs[dof] = DOFData(amplitude=amplitude, phase=np.zeros(shape))
+    disp = DisplacementRAO(frequencies=freqs, headings=headings,
+                           metadata=RAOMetadata(additional_info={"PhaseOrigin": [0, 0, 0]}),
+                           **dofs)
+    return UnifiedRAOData(displacement=disp,
+                          metadata=RAOMetadata(additional_info={"PhaseOrigin": [0, 0, 0]}))
+
+
+@pytest.mark.parametrize("freqs, sway", [
+    # Without the check, reversing the duplicate rows changes H(sway, 0.5, 270 deg)
+    # from -0.45 to -0.90 and H(sway, 0.75, 270 deg) from -0.575 to -0.800:
+    # (0.45 + 0.70) / 2 = 0.575 and (0.90 + 0.70) / 2 = 0.800.
+    ([0.5, 0.5, 1.0], [0.90, 0.45, 0.70]),
+    ([0.5, 0.5, 1.0], [0.45, 0.90, 0.70]),
+    ([1.0, 0.5, 0.5], [0.70, 0.90, 0.45]),
+    # Within the reader's 1e-9 relative tolerance, and repeated zero frequency.
+    ([0.5, 0.5 * (1 + 0.9e-9), 1.0], [0.90, 0.45, 0.70]),
+    ([0.0, 0.0, 1.0], [0.90, 0.45, 0.70]),
+    (np.array([1, 1, 2], dtype=np.int32), [0.90, 0.45, 0.70]),
+])
+def test_in_memory_mirror_refuses_repeated_frequencies(freqs, sway):
+    with pytest.raises(ValueError, match="repeated frequencies"):
+        GridRAO.from_unified(_real_unified(freqs, sway), RAOSource.ORCAFLEX, mirror_xz=True)
+
+
+def test_in_memory_mirror_accepts_distinct_frequencies():
+    # 1.1e-9 relative separation is outside the tolerance, so the nodes are distinct.
+    g = GridRAO.from_unified(_real_unified([0.5, 0.5 * (1 + 1.1e-9), 1.0], [0.90, 0.45, 0.70]),
+                             RAOSource.ORCAFLEX, mirror_xz=True)
+    assert g.H("sway", 0.5, 270.0) == pytest.approx(-0.90)
+    assert g.H("sway", 1.0, 270.0) == pytest.approx(-0.70)
+
+
+def test_repeated_frequencies_still_accepted_without_mirror():
+    g = GridRAO.from_unified(_real_unified([0.5, 0.5, 1.0], [0.90, 0.45, 0.70]),
+                             RAOSource.ORCAFLEX)
+    assert g.H("sway", 1.0, 90.0) == pytest.approx(0.70)

@@ -278,10 +278,21 @@ def load_inputs(path: Path | str) -> dict[str, float | tuple[float, ...]]:
         for row in csv.DictReader(handle):
             if row["KEY"] in out:
                 raise ValueError(f"duplicate input {row['KEY']}")
-            values = tuple(float(v) for v in row["VALUE"].split(";"))
+            try:
+                values = tuple(float(v) for v in row["VALUE"].split(";"))
+            except ValueError:
+                raise ValueError(f"input {row['KEY']}: {row['VALUE']!r} is not a number") from None
             is_list = row["KEY"] in _LIST_INPUTS or len(values) > 1
             out[row["KEY"]] = values if is_list else values[0]
     return out
+
+
+def _scalar(x: dict, name: str) -> float:
+    """One value of the table; a list given for it is refused by name."""
+    value = x[name]
+    if isinstance(value, tuple):
+        raise ValueError(f"{name} takes one value, not {len(value)}")
+    return value
 
 
 def _whole(name: str, value: float) -> int:
@@ -299,7 +310,10 @@ def base_case(x: dict) -> CampusEconomics:
     """The central case of the cited input table."""
     whole = {"it_life_years", "it_generations", "amortisation_years"}
     names = [f.name for f in fields(CampusEconomics)][:16]
-    values = {n: _whole(n, x[n]) if n in whole else x[n] for n in names}
+    values = {
+        n: x[n] if n in _LIST_INPUTS else _whole(n, _scalar(x, n)) if n in whole else _scalar(x, n)
+        for n in names
+    }
     values["block_start_years"] = tuple(_whole("block_start_years", v) for v in x["block_start_years"])
     return CampusEconomics(**values)
 
@@ -323,29 +337,29 @@ def run(x: dict) -> dict:
     # Late 2026 case: one operator's newer contracts and the newer, dearer equipment they need.
     newer = replace(
         base,
-        facility_rate_mm_per_mw=x["facility_rate_2026_mm_per_mw"],
-        it_rate_mm_per_mw=x["it_rate_2026_mm_per_mw"],
-        revenue_mm_per_mw_year=x["revenue_2026_mm_per_mw_year"],
+        facility_rate_mm_per_mw=_scalar(x, "facility_rate_2026_mm_per_mw"),
+        it_rate_mm_per_mw=_scalar(x, "it_rate_2026_mm_per_mw"),
+        revenue_mm_per_mw_year=_scalar(x, "revenue_2026_mm_per_mw_year"),
     )
     # Landlord: owns the facility only; the tenant brings the IT equipment and pays for power.
     landlord = replace(
         base, it_rate_mm_per_mw=0.0, power_usd_per_mwh=0.0,
-        revenue_mm_per_mw_year=x["rent_usd_per_kw_month"] * 12 / 1e3,
+        revenue_mm_per_mw_year=_scalar(x, "rent_usd_per_kw_month") * 12 / 1e3,
     )
     # LNG terminal of the same series, put through the same timing, tax and discounting.
     lng = CampusEconomics(
         it_mw=1.0,
-        facility_rate_mm_per_mw=x["lng_capex_mm"],
+        facility_rate_mm_per_mw=_scalar(x, "lng_capex_mm"),
         it_rate_mm_per_mw=0.0,
-        revenue_mm_per_mw_year=x["lng_fee_revenue_mm_per_year"],
+        revenue_mm_per_mw_year=_scalar(x, "lng_fee_revenue_mm_per_year"),
         pue=1.0,
         utilisation=0.0,
         power_usd_per_mwh=0.0,
-        other_opex_mm_per_mw_year=x["lng_om_mm_per_year"],
+        other_opex_mm_per_mw_year=_scalar(x, "lng_om_mm_per_year"),
         facility_phasing=base.facility_phasing,
         block_shares=(1.0,),
         block_start_years=(len(base.facility_phasing),),
-        it_life_years=_whole("lng_contract_years", x["lng_contract_years"]),
+        it_life_years=_whole("lng_contract_years", _scalar(x, "lng_contract_years")),
         it_generations=1,
         tax_rate=base.tax_rate,
         expensed_fraction=base.expensed_fraction,

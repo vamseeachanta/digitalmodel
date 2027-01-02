@@ -1,0 +1,1 @@
+- The OrcaFlex modular generator's `Simulation` schema refuses a NaN or infinite stage duration; the FOWT builders passed such a value into the model file before (#7105).

@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Any
 import math
 import time
 from string import Template
+from uuid import uuid4
 
 from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.common import validate
@@ -376,7 +377,11 @@ class OrcaWaveOrchestrator:
         return True  # Continue even if not found (user may have custom installation)
     
     def _validate_geometry_files(self) -> bool:
-        """Validate geometry files using validation script"""
+        """Require an existing geometry directory named by nonblank config text.
+
+        Only this invocation's nonempty JSON mapping can pass. Each geometry
+        must have a finite real quality score in [0, 10].
+        """
         
         logger.info("Validating geometry files...")
         
@@ -411,7 +416,11 @@ class OrcaWaveOrchestrator:
             return False
         
         try:
-            # Run validation script with geometry path and vessel name
+            # S013: concurrent validators for one vessel share a directory.
+            # Select this invocation's result without inspecting other files.
+            run_id = str(uuid4())
+            output_dir = self.module_dir / "results" / self.vessel_name / "validation"
+            result_file = output_dir / f"validation_results_{run_id}.json"
             result = subprocess.run(
                 [
                     sys.executable,
@@ -420,6 +429,8 @@ class OrcaWaveOrchestrator:
                     str(geometry_path),
                     "--vessel",
                     self.vessel_name,
+                    "--run-id",
+                    run_id,
                     "--no-parallel",
                 ],
                 capture_output=True,
@@ -430,18 +441,20 @@ class OrcaWaveOrchestrator:
                 logger.error(f"Geometry validation failed: {result.stderr}")
                 return False
             
+            with result_file.open(encoding="utf-8") as f:
+                results = json.load(f)
+            if not isinstance(results, dict) or not results:
+                logger.error(f"Geometry validation results name no geometry: {result_file}")
+                return False
+            for filename, stats in results.items():
+                if not isinstance(stats, dict):
+                    raise TypeError(f"{filename} statistics must be a mapping, got {stats!r}")
+                # Scores come from GeometryValidator._assess_quality, clamped to [0, 10].
+                score = validate.in_range(
+                    f"{filename} quality_score", stats.get('quality_score'), 0, 10)
+                logger.info(f"  {filename}: Quality score {score:.1f}/10")
+
             logger.info("Geometry validation completed")
-            
-            # Parse validation results if available
-            validation_results = self.results_dir / "validation" / "validation_results*.json"
-            latest_result = sorted(validation_results.parent.glob(validation_results.name))
-            
-            if latest_result:
-                with open(latest_result[-1], 'r') as f:
-                    results = json.load(f)
-                    for filename, stats in results.items():
-                        logger.info(f"  {filename}: Quality score {stats['quality_score']:.1f}/10")
-            
             return True
             
         except Exception as e:

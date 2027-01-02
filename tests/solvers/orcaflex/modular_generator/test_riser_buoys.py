@@ -470,6 +470,29 @@ CONTACT_SCALARS = {
 }
 
 
+@pytest.mark.parametrize("bad", [
+    np.datetime64("2026-01-01", "ns"), np.timedelta64(1, "ns"), np.complex128(1 + 2j),
+    datetime.datetime(2026, 1, 1), datetime.timedelta(days=1), 1 + 0j,
+    True, np.bool_(False), np.ma.masked, math.nan, math.inf, -1, "1", "bad",
+], ids=repr)
+def test_buoy_contact_rejects_invalid_values_before_emission(example, tmp_path, bad, recwarn):
+    # Record warnings so a complex-to-real cast cannot pass as a validation error.
+    buoy = example["riser"]["buoys"][0]
+    for field in CONTACT_VECTORS:
+        buoy[field] = [np.int32(0), bad, np.int64(2)]
+    for field in CONTACT_SCALARS:
+        buoy[field] = bad
+
+    out = tmp_path / "out"
+    with pytest.raises(ValidationError) as caught:
+        _generate(example, out)
+    assert not recwarn
+    expected = {("riser", "buoys", 0, field, 1) for field in CONTACT_VECTORS}
+    expected.update(("riser", "buoys", 0, field) for field in CONTACT_SCALARS)
+    assert {error["loc"] for error in caught.value.errors()} == expected
+    assert not (out / "includes" / "06_riser_buoys.yml").exists()
+
+
 def test_buoy_contact_data_emitted_in_native_order(example, tmp_path):
     data = copy.deepcopy(example)
     for field, (_, value) in {**CONTACT_VECTORS, **CONTACT_SCALARS}.items():
@@ -493,6 +516,9 @@ def test_buoy_contact_data_omitted_when_not_given(example, tmp_path):
 
 @pytest.mark.parametrize("field", sorted(CONTACT_VECTORS))
 @pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")],
+                                   [None, None, None], np.ma.masked_all(3),
+                                   [np.datetime64("2026-01-01", "ns"), 0, 0],
+                                   [0, 0, np.complex128(1 + 2j)],
                                    [False, 0, 0], [0, True, 0], [0, 0, False]))
 def test_buoy_damping_validated(example, field, value):
     data = copy.deepcopy(example)

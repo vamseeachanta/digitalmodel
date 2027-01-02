@@ -34,7 +34,8 @@ Shape of the equilibrium path
 term) and then rises as the feed-in term grows, so it has a **minimum**.  That
 minimum is the classical Hobbs "safe" / snap-through force: below it no
 equilibrium buckle of that mode exists, and above it there are two roots -- a
-short, high-curvature branch and the long post-snap branch.
+short branch and the longer post-snap branch. The latter has higher peak
+curvature because the peak moment grows with the square of buckle length.
 
 Limitations
 -----------
@@ -80,7 +81,7 @@ _SCAN_POINTS = 121
 
 # Relative allowance for a given bore area against pi r_o^2 - A_s, so that an
 # area computed as pi/4 d^2 from the same dimensions is not refused for rounding.
-_BORE_RTOL = 1e-9
+_BORE_RTOL = 1e-3
 
 
 def _as_mode(mode: HobbsMode | str | int) -> HobbsMode:
@@ -92,11 +93,6 @@ def _as_mode(mode: HobbsMode | str | int) -> HobbsMode:
         raise ValueError(
             f"mode must be 1, 2, 3, 4 or 'infinite', got {mode!r}"
         ) from None
-
-
-def _check_positive(name: str, value: float) -> None:
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
 
 def lateral_equilibrium(
@@ -118,11 +114,10 @@ def lateral_equilibrium(
     -------
     LateralBuckleState with force, amplitude, moment and stress.
     """
-    _check_positive("buckle_length_m", buckle_length_m)
+    length = _v.positive("buckle_length_m", buckle_length_m)
     mode = _as_mode(mode)
     k = MODE_CONSTANTS[mode]
 
-    length = buckle_length_m
     weight = pipe.submerged_weight_N_m
     q_axial = soil.axial_resistance_N_m(weight)
     q_lateral = soil.lateral_resistance_N_m(weight)
@@ -315,10 +310,8 @@ def effective_driving_force(
     result is clipped at zero: a line in net tension cannot buckle globally.
 
     ``A_i`` is the bore area.  When ``internal_area_m2`` is omitted it is taken
-    from the section as ``pi r_o^2 - A_s``.  A given area larger than that bore
-    is refused, and so is a zero area with a nonzero pressure, which would drop
-    the pressure term without a word (issue #6353).  A smaller area is accepted
-    so that published rounded section properties can be reproduced.
+    from the section as ``pi r_o^2 - A_s``.  An explicit bore must agree
+    within 0.1% for rounded section data. Zero is allowed at zero pressure.
     """
     pressure_pa = _v.non_negative("internal_pressure_pa", internal_pressure_pa)
     _v.in_range("poisson_ratio", poisson_ratio, -1.0, 0.5, low_inclusive=False)
@@ -343,6 +336,8 @@ def effective_driving_force(
                 "internal_area_m2 is zero with a nonzero internal_pressure_pa; "
                 "omit internal_area_m2 to use the bore of the section"
             )
+        if 0 < area_m2 < bore_m2 * (1.0 - _BORE_RTOL):
+            raise ValueError("internal_area_m2 is smaller than the section bore")
     thermal = pipe.fully_restrained_thermal_force(temperature_rise_K)
     pressure = pressure_pa * area_m2 * (1.0 - 2.0 * poisson_ratio)
     return max(0.0, thermal + pressure - tension_N)
@@ -359,7 +354,7 @@ def screen_modes(
     Returned in ascending order of critical force, so the first entry is the
     governing (most easily triggered) mode.
     """
-    _check_positive("driving_force_N", driving_force_N)
+    driving_force_N = _v.positive("driving_force_N", driving_force_N)
     selected = modes if modes is not None else tuple(HobbsMode)
     results = []
     for mode in selected:

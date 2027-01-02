@@ -19,6 +19,7 @@ import pytest
 
 from digitalmodel.pipelay.liner_screen import (
     classical_wrinkle_strain,
+    end_cap_strain_relief,
     liner_wrinkle_screen,
 )
 from digitalmodel.pipelay.moment_curvature import TubeSection
@@ -104,3 +105,83 @@ def test_bad_scalars_refused(name, bad):
 def test_out_of_domain_refused(kw):
     with pytest.raises((TypeError, ValueError)):
         _run(**kw)
+
+
+# Internal pressure, closed ends (hand, p = 2.5 MPa, nu = 0.3):
+# bore a = 0.1365500 - 0.013655 - 0.003 = 0.119895 m, b = 0.13655 m;
+# Lame axial stress p a^2 / (b^2 - a^2) = 8.414015 MPa, uniform axial strain
+# 8.414015e6 x (1 - 2 x 0.3) / 207e9 = 1.625897e-5 (elastic relief);
+# end-cap force p pi a^2 = 112899.5 N, host squash load sigma_y pi (b^2 - r_i^2)
+# = 5.008404e6 N, beta = pi N / (2 Np) = 0.0354089 rad, neutral-axis shift
+# r_m sin(beta) = 0.1297225 x 0.0354015 = 0.00459237 m (fully plastic host).
+P = 2.5e6
+
+
+def test_end_cap_relief_by_hand():
+    out = end_cap_strain_relief(TubeSection(D, T, E, SY), TL, P, 0.3)
+    assert out["elastic_axial_strain"] == pytest.approx(1.625897e-5, rel=1e-6)
+    assert out["end_cap_force_n"] == pytest.approx(112899.5, rel=1e-6)
+    assert out["force_ratio"] == pytest.approx(0.02254201, rel=1e-6)
+    assert out["plastic_neutral_axis_shift_m"] == pytest.approx(0.00459237, rel=1e-5)
+
+
+def test_pressure_lowers_liner_strain_on_both_sides():
+    out = _run(internal_pressure_pa=P, straightener_curvature_1_per_m=-0.02,
+               wrinkle_onset_strain=0.002)
+    reel, st = out["stages"][0], out["stages"][3]
+    assert reel["reel_intrados_compressive_strain"] == pytest.approx(RL / 8.0 - 1.625897e-5, rel=1e-6)
+    assert st["reel_extrados_compressive_strain"] == pytest.approx(0.02 * RL - 1.625897e-5, rel=1e-6)
+    assert reel["utilisation_fully_plastic_relief"] == pytest.approx(
+        (RL - 0.00459237) / 8.0 / 0.002, rel=1e-5)
+    assert out["internal_pressure_pa"] == P
+
+
+@pytest.mark.parametrize("k_off", [0.001, -0.001])
+def test_pressure_utilisation_order_reverses_at_low_curvature(k_off):
+    stages = _run(internal_pressure_pa=P, reel_off_curvature_1_per_m=k_off)["stages"]
+    reel, off = stages[:2]
+    # Equal relief at |k| = elastic strain / neutral-axis shift = 0.00354043 / m.
+    assert reel["utilisation"] == pytest.approx(1.01345879, abs=5e-9)
+    assert reel["utilisation_fully_plastic_relief"] == pytest.approx(0.97616559, abs=5e-9)
+    assert reel["wrinkle"]  # Only the elastic estimate exceeds onset.
+    assert off["utilisation"] < off["utilisation_fully_plastic_relief"]
+    assert off["utilisation"] == pytest.approx(0.00702931, abs=5e-9)
+    assert off["utilisation_fully_plastic_relief"] == pytest.approx(0.00780932, abs=5e-9)
+    assert not off["wrinkle"]
+
+
+def test_zero_pressure_unchanged_and_relief_zero():
+    a, b = _run(), _run(internal_pressure_pa=0.0)
+    for ra, rb in zip(a["stages"], b["stages"]):
+        assert rb["utilisation"] == ra["utilisation"]
+        assert rb["utilisation_fully_plastic_relief"] == ra["utilisation"]
+    # strain below the relief: no compression, not a negative strain
+    st = _run(internal_pressure_pa=P)["stages"][-1]
+    assert st["reel_intrados_compressive_strain"] >= 0.0
+    assert st["reel_extrados_compressive_strain"] >= 0.0
+
+
+def test_pressure_at_and_beyond_squash_load():
+    s = TubeSection(D, T, E, SY)
+    a = s.inner_radius_m - TL
+    p_sq = SY * math.pi * (s.outer_radius_m**2 - s.inner_radius_m**2) / (math.pi * a * a)
+    for p in (p_sq, p_sq * (1.0 + 1e-12)):  # on the limit, and one rounding step over
+        out = end_cap_strain_relief(s, TL, p, 0.3)
+        assert out["force_ratio"] == 1.0
+        assert out["plastic_neutral_axis_shift_m"] == pytest.approx(s.outer_radius_m - T / 2.0, rel=1e-9)
+    with pytest.raises(ValueError):
+        end_cap_strain_relief(s, TL, p_sq * 1.01, 0.3)
+
+
+@pytest.mark.parametrize("bad", [
+    -1.0, None, math.nan, math.inf, True, np.bool_(True), "1e6", 1 + 0j,
+    timedelta(1), datetime(2026, 1, 1), np.ma.masked,
+])
+def test_bad_pressure_refused(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _run(internal_pressure_pa=bad)
+
+
+def test_numpy_int_pressure_accepted():
+    assert _run(internal_pressure_pa=np.int32(2_500_000))["stages"][0]["utilisation"] == \
+        pytest.approx(_run(internal_pressure_pa=P)["stages"][0]["utilisation"], rel=1e-12)
