@@ -42,8 +42,13 @@ Limits:
 - The example varies normal drag with Reynolds number. Each line type
   carries the full table as ``normal_drag_vs_reynolds`` ([Re, Cd] pairs);
   ``normal_drag_coefficient`` is only the table's first (subcritical) value,
-  and a row gap says so; ``to_modular_spec`` writes that first value. No
-  drag value at a given flow is computed here.
+  and a row gap says so. ``to_modular_spec`` writes the table as a riser
+  ``drag_tables`` entry named ``"<line type> drag"`` and the line type's
+  drag coefficient names it, as A03's jumper line types name 'Generic Drag';
+  a line type without a table keeps the number. The solver picks Cd from the
+  Reynolds number with the environment's kinematic viscosity (the modular
+  generator's default 1.35e-06 m2/s equals A03's). No drag value at a given
+  flow is computed here.
 - Submerged weights use g = 9.80665 m/s2 (standard gravity). That OrcaFlex's
   SI g is this value is assumed: the OrcaFlex help says the SI system fixes g
   but does not print the value (``GRAVITY_BASIS``).
@@ -120,13 +125,16 @@ def _number(value: Any) -> Any:
 def _drag_table(pairs: Any) -> list[list[float]]:
     """An OrcaFlex Reynolds-number drag table as [Re, Cd] pairs.
 
-    Re must be finite, positive and strictly increasing; Cd finite and
-    non-negative. PyYAML reads an exponent without a decimal point (``10e3``)
-    as text, so text from the example file is read with ``float`` first.
+    Re must be finite, positive and strictly increasing (two Re equal within
+    rel_tol 1e-9, such as 0.3 and 0.1 + 0.2, count as equal and are refused);
+    Cd finite and non-negative. PyYAML reads an exponent without a decimal
+    point (``10e3``) as text, so text from the example file is read with
+    ``float`` first.
     """
     table = [[validate.positive("Reynolds number", _number(re_)),
               validate.non_negative("drag", _number(cd))] for re_, cd in pairs]
-    if len(table) < 2 or any(a[0] >= b[0] for a, b in zip(table, table[1:])):
+    if len(table) < 2 or any(a[0] >= b[0] or math.isclose(a[0], b[0], rel_tol=1e-9)
+                             for a, b in zip(table, table[1:])):
         raise ValueError("a drag table needs at least two strictly increasing Reynolds numbers")
     return table
 
@@ -926,6 +934,51 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     return cases
 
 
+def _spec_drag_table(name: str, pairs: Any) -> list[list[float]]:
+    """A line type's [Re, Cd] table checked again for the spec, as floats.
+
+    Each row is a list or tuple of two entries; Re real, finite, > 0 and
+    strictly increasing, Cd real, finite and >= 0, at least two rows
+    (``_drag_table`` with ``digitalmodel.common.validate``, which refuses
+    booleans, NumPy booleans, masked entries, NaN, None, complex, time values
+    and text). NumPy integer and float types are accepted and written as float.
+    """
+    if not isinstance(pairs, (list, tuple)):
+        raise TypeError(f"{name} must be a list of [Re, Cd] rows, got {pairs!r}")
+    for pair in pairs:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError(f"{name} rows must be [Re, Cd] pairs, got {pair!r}")
+    for re_, cd in pairs:
+        for value in (re_, cd):
+            if isinstance(value, str):
+                raise TypeError(f"{name} entries must be numbers, got {value!r}")
+    return [[float(re_), float(cd)] for re_, cd in _drag_table(pairs)]
+
+
+def _check_table_names(names: list[str]) -> None:
+    """OrcaFlex variable-data names are case-insensitive: refuse a clash."""
+    folded = [name.casefold() for name in names]
+    for name, key in zip(names, folded):
+        if folded.count(key) > 1:
+            raise ValueError(f"drag table {name!r} repeats another name ignoring case")
+
+
+def merged_drag_tables(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The jumper drag tables of several ``to_modular_spec`` results, each once.
+
+    A table is named after its line type, so one name must carry one set of
+    rows, and distinct names must differ ignoring case.
+    """
+    tables: dict[str, dict[str, Any]] = {}
+    for spec in specs:
+        for table in spec["riser"]["drag_tables"]:
+            if tables.setdefault(table["name"], table) != table:
+                raise ValueError(f"line type {table['name'].removesuffix(' drag')!r} has "
+                                 "two drag tables")
+    _check_table_names(list(tables))
+    return list(tables.values())
+
+
 def to_modular_spec(case: dict[str, Any], *,
                     tower: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write a neutral jumper case as a ``ProjectInputSpec`` dictionary (m, te, kN).
@@ -966,6 +1019,13 @@ def to_modular_spec(case: dict[str, Any], *,
     >= 0 and pressure finite; water depth and density > 0; wave heights and
     periods > 0 and directions finite; current speeds >= 0, exponent > 0 and
     direction finite; seabed stiffnesses >= 0.
+
+    A line type's ``normal_drag_vs_reynolds`` is None or at least two
+    [Re, Cd] pairs (``_spec_drag_table``), with Re > 0 and strictly
+    increasing, equal within rel_tol 1e-9 counted as equal, and Cd >= 0.
+    Given, it is written as ``riser.drag_tables`` entry ``"<line type>
+    drag"`` and the line type's ``drag_coefficient`` names it; table names
+    must differ ignoring case. Axial drag is left at the schema default.
 
     The power-law current is written as OrcaFlex ``Power law`` data,
     unchanged.
@@ -1018,7 +1078,16 @@ def to_modular_spec(case: dict[str, Any], *,
         raise ValueError("the bridge writes power-law currents only")
     names = {name: f"lt{index}" for index, name in enumerate(materials["line_types"], 1)}
     line_types = []
+    drag_tables: list[dict[str, Any]] = []
     for name, props in materials["line_types"].items():
+        drag: Any = props["normal_drag_coefficient"]
+        table = props.get("normal_drag_vs_reynolds")
+        if table is not None:
+            table = _spec_drag_table(f"{name} drag table", table)
+            drag = f"{name} drag"
+            drag_tables.append({"name": drag,
+                                "reynolds_number": [re_ for re_, _ in table],
+                                "drag_coefficient": [cd for _, cd in table]})
         entry = {
             "name": names[name],
             "description": name,
@@ -1029,7 +1098,7 @@ def to_modular_spec(case: dict[str, Any], *,
             "axial_stiffness": props["axial_stiffness_n"] / 1000.0,
             "torsional_stiffness": props["torsional_stiffness_nm2"] / 1000.0,
             "poisson_ratio": 0.5,
-            "drag_coefficient": props["normal_drag_coefficient"],
+            "drag_coefficient": drag,
             "added_mass_coefficient": props["normal_added_mass_coefficient"],
             "seabed_lateral_friction": props["seabed_lateral_friction"],
         }
@@ -1038,6 +1107,7 @@ def to_modular_spec(case: dict[str, Any], *,
         if props["allowable_tension_n"] is not None:
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)
+    _check_table_names([t["name"] for t in drag_tables])
     end_a, end_b = geometry["end_a"], geometry["end_b"]
     _checked_length_m(geometry)
     _, b_global = end_positions_m(geometry)
@@ -1154,6 +1224,7 @@ def to_modular_spec(case: dict[str, Any], *,
                        "position": list(end_a["host_position_m"]),
                        "orientation": [0, 0, end_a["host_heading_deg"]]},
             "line_types": line_types,
+            "drag_tables": drag_tables,
             "buoys": buoys,
             "lines": [{
                 "name": "Flexible jumper",
@@ -1194,7 +1265,8 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
     The cases must share the host (name, position after offset, heading), the
     environment and seabed, the load case and the End B can. Jumper line
     names must be non-empty text and unique ignoring case (OrcaFlex names are
-    case-insensitive), and a line type name must carry one property set.
+    case-insensitive), and a line type name must carry one property set and
+    one drag table (``merged_drag_tables``).
     """
     if not cases:
         raise ValueError("cases must not be empty")
@@ -1247,6 +1319,7 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
                             for s in line["sections"]]
         jumper_lines.append(line)
     riser["line_types"] = [*jumper_types.values(), *tower_types]
+    riser["drag_tables"] = merged_drag_tables(specs)
     riser["lines"] = [*jumper_lines, *tower_lines]
     load_case = first["load_case"]
     can = first["geometry"]["end_b"].get("buoy_name", "can")
