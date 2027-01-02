@@ -1,0 +1,1 @@
+- Accept NumPy real scalars such as int32 for SCR model inputs.

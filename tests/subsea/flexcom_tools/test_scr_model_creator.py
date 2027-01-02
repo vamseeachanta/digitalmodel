@@ -510,3 +510,63 @@ def test_input_rejects_invalid_cell_types_and_values(input_sheet):
             input_sheet.put_cell(1, 1, kind, value, 0)
             with pytest.raises(ValueError, match="B2"):
                 scr.read_scr_parameters(input_sheet, {"diameter_m": "B2"})
+
+
+def test_numpy_scalar_inputs_match_python_floats(config):
+    """NumPy int32/int64/float32 inputs give the plain-float hand case (T=50 N)."""
+    cfg = replace(
+        config,
+        height_m=np.int32(3),
+        horizontal_tension_n=np.int64(20),
+        submerged_weight_n_m=np.float32(10),
+        element_count=np.int32(2),
+        offsets=(Offset("mean", np.int32(0), np.float64(0)), Offset("far", 3.0, -4.0)),
+        parameters={"diameter_m": np.int32(1)},
+    )
+    context = build_model_context(cfg)
+    expected = build_model_context(replace(config, parameters={"diameter_m": 1.0}))
+    assert context == expected
+    for key in ("height_m", "horizontal_tension_n", "submerged_weight_n_m"):
+        assert type(context[key]) is float
+    assert type(context["parameters"]["diameter_m"]) is float
+    assert type(context["offsets"][0]["dx_m"]) is float
+    assert generate_flexcom_model(cfg) == generate_flexcom_model(config)
+
+
+_REFUSED = [
+    None, True, np.bool_(True), np.ma.masked, 1 + 0j, np.complex128(1),
+    np.timedelta64(1, "s"), np.datetime64("2027-01-01"), "3", math.nan, np.float64(np.nan),
+]
+
+
+@pytest.mark.parametrize("bad", _REFUSED, ids=repr)
+@pytest.mark.parametrize(
+    "field",
+    ["height_m", "horizontal_tension_n", "submerged_weight_n_m", "element_count",
+     "offset dx_m", "offset dy_m", "parameters diameter_m"],
+)
+def test_every_numeric_input_refuses_non_real_values(config, field, bad):
+    if field.startswith("offset"):
+        attr = field.split()[1]
+        kwargs = {"dx_m": 0.0, "dy_m": 0.0, attr: bad}
+        cfg = replace(config, offsets=(Offset("mean", **kwargs),))
+    elif field.startswith("parameters"):
+        if isinstance(bad, str):
+            pytest.skip("single-line text is a valid template parameter")
+        cfg = replace(config, parameters={"diameter_m": bad})
+    else:
+        cfg = replace(config, **{field: bad})
+    with pytest.raises(ValueError, match=field):
+        build_model_context(cfg)
+
+
+@pytest.mark.parametrize("count", [np.int32(0), np.int64(10_001), np.float64(2.0)])
+def test_numpy_element_count_keeps_integer_range(config, count):
+    with pytest.raises(ValueError, match="element_count"):
+        build_model_context(replace(config, element_count=count))
+
+
+def test_numpy_element_count_on_limits(config):
+    assert len(build_model_context(replace(config, element_count=np.int32(1)))["elements"]) == 1
+    context = build_model_context(replace(config, element_count=np.int16(10_000)))
+    assert len(context["elements"]) == 10_000
