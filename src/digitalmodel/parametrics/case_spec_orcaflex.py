@@ -86,6 +86,7 @@ _TENSIONER = {
     "arc_length": "m",
 }
 _SEGMENT = {
+    "chain_construction": None,
     "type": None, "diameter": "m", "length": "m", "grade": None, "breaking_load": "kn",
     "axial_stiffness": "kn", "segment_length": "m", "mass_per_length": "te_m",
     "drag_coefficient": None, "added_mass_coefficient": None,

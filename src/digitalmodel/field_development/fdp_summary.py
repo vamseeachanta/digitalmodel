@@ -26,6 +26,16 @@ def _pct(value: Optional[float]) -> str:
     return "n/a" if value is None else f"{value * 100:.1f}%"
 
 
+def _irr_cell(m) -> str:
+    """IRR with its failure reason, or with the other zero-NPV rates (#5235)."""
+    if m.irr is None:
+        return f"n/a ({m.irr_error})" if m.irr_error else "n/a"
+    if m.irr_other:
+        others = ", ".join(_pct(r) for r in m.irr_other)
+        return f"{_pct(m.irr)} (other rates with zero NPV: {others})"
+    return _pct(m.irr)
+
+
 def _metrics_rows(res: FieldDevelopmentResult) -> list[str]:
     m, c = res.economics.metrics, res.economics.costs
     return [
@@ -33,7 +43,7 @@ def _metrics_rows(res: FieldDevelopmentResult) -> list[str]:
         f"| OPEX (USD MM/yr) | {_fmt(c.opex_usd_mm_per_yr)} |",
         f"| ABEX (USD MM) | {_fmt(c.abex_usd_mm)} |",
         f"| NPV at {m.discount_rate * 100:.1f}% (USD MM) | {_fmt(m.npv_usd_mm)} |",
-        f"| IRR | {_pct(m.irr) if m.irr is not None or not m.irr_error else 'n/a (' + m.irr_error + ')'} |",
+        f"| IRR | {_irr_cell(m)} |",
         f"| MIRR | {_pct(m.mirr)} |",
         f"| Payback (years) | {_fmt(m.payback_years)} |",
     ]
@@ -89,15 +99,25 @@ def render_fdp_summary(
             "Table 2: Cost and financial metrics.",
         ]
     else:
-        lines += [
-            "| Host | CAPEX (USD MM) | NPV (USD MM) | IRR | Payback (years) |",
-            "|---|---|---|---|---|",
-        ]
+        rates = {r.economics.metrics.discount_rate for r in comparison.results}
+        one_rate = len(rates) == 1
+        if one_rate:
+            lines += [
+                f"| Host | CAPEX (USD MM) | NPV at {rates.pop() * 100:.1f}% (USD MM) "
+                "| IRR | Payback (years) |",
+                "|---|---|---|---|---|",
+            ]
+        else:
+            lines += [
+                "| Host | Discount rate | CAPEX (USD MM) | NPV (USD MM) | IRR | Payback (years) |",
+                "|---|---|---|---|---|---|",
+            ]
         for r in comparison.results:
             m, c = r.economics.metrics, r.economics.costs
+            rate = "" if one_rate else f" {m.discount_rate * 100:.1f}% |"
             lines.append(
-                f"| {r.evaluated_host} | {_fmt(c.capex_usd_mm)} | {_fmt(m.npv_usd_mm)} "
-                f"| {_pct(m.irr)} | {_fmt(m.payback_years)} |"
+                f"| {r.evaluated_host} |{rate} {_fmt(c.capex_usd_mm)} | {_fmt(m.npv_usd_mm)} "
+                f"| {_irr_cell(m)} | {_fmt(m.payback_years)} |"
             )
         best = comparison.best
         lines += [
@@ -108,13 +128,23 @@ def render_fdp_summary(
             f"({_fmt(best.economics.metrics.npv_usd_mm)} USD MM).",
         ]
 
-    lines += [
-        "",
-        "## Basis",
-        "",
-        f"- CAPEX source: {primary.economics.costs.capex_source}",
-        f"- ABEX source: {primary.economics.costs.abex_source}",
-        f"- Economics basis: {primary.economics.basis}",
-        "",
-    ]
+    lines += ["", "## Basis", ""]
+    if comparison is None:
+        costs = primary.economics.costs
+        lines += [
+            f"- CAPEX source: {costs.capex_source}",
+            f"- ABEX source: {costs.abex_source}",
+            f"- Economics basis: {primary.economics.basis}",
+        ]
+    else:
+        # Each host has its own basis and cost sources; the first host's
+        # alone would mislabel the other rows (#7104).
+        for r in comparison.results:
+            costs = r.economics.costs
+            lines += [
+                f"- CAPEX source ({r.evaluated_host}): {costs.capex_source}",
+                f"- ABEX source ({r.evaluated_host}): {costs.abex_source}",
+                f"- Economics basis ({r.evaluated_host}): {r.economics.basis}",
+            ]
+    lines.append("")
     return "\n".join(lines)

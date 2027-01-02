@@ -217,14 +217,14 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
 
 
-def _check_pipe(pipe: dict[str, Any]) -> None:
+def _check_pipe(pipe: dict[str, Any]) -> dict[str, Any]:
     for key in ("name", "od_m", "wt_m"):
         if key not in pipe:
             raise ValueError(f"pipe needs {key!r}")
     od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
     if 2 * wt >= od:
         raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
-    _coatings(pipe)
+    return {**pipe, "coatings": _coatings(pipe)}
 
 
 def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
@@ -285,8 +285,7 @@ def expand_cases(
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
-    for pipe in pipes:
-        _check_pipe(pipe)
+    pipes = [_check_pipe(pipe) for pipe in pipes]
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
@@ -309,7 +308,7 @@ def expand_cases(
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m, "current_velocity_ms": current,
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
-        coatings = _coatings(pipe)
+        coatings = [layer.copy() for layer in pipe["coatings"]]
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
         if water_depth_m is not None:
             _check_submerged(water_depth_m, gap + outer_diameter)
@@ -1114,7 +1113,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     inp = _span_input(case)
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
-    limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
+    screen = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0))
+    limits = screen.limits()
     return {
         "case_id": case["case_id"],
         "status": "incomplete",
@@ -1125,7 +1125,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
-        "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
+        "span_within_screen": (inp.span_length_m <= limits.allowable_m
+                               and screen.meets_frequency_screens()),
         "gaps": _case_gaps(case, inp),
         "method": case["method"],
     }
