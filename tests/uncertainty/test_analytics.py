@@ -82,3 +82,12 @@ def test_analytics_share_one_run_matrix_result():
     assert spearman_result.set_index("input").loc["x", "coefficient"] > 0
     assert summary["p10"] < summary["p50"] < summary["p90"]
     assert fan_result["step"].tolist() == ["step_1", "step_2"]
+
+
+def test_constant_predictor_has_no_standardized_rank():
+    import pytest
+
+    # Repeated decimals can have a nonzero computed std despite identical values.
+    frame = pd.DataFrame({"a": [0.1] * 50, "y": range(50)})
+    with pytest.raises(ValueError, match="a has zero variance"):
+        tornado(frame, ["a"], "y")

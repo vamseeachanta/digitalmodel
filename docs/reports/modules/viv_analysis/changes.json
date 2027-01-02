@@ -13,5 +13,10 @@
     "change": "Finding F3 now states the module's regime bounds (subcritical below 2 × 10⁵, supercritical above 3.5 × 10⁶): the worked example at Re = 5 × 10⁵ lies between them, not in the module's supercritical range. It cites Pasam et al. (2023) for the smooth-cylinder transition near 4 × 10⁵ and marks the regime as assumed. The checks now cover every published Reynolds number, Strouhal number and velocity. No computed value changed.",
     "date": "2026-12-30",
     "revision": "C"
+  },
+  {
+    "change": "Current profiles refuse Boolean quantities before interpolation or arithmetic. Linear profiles resolve cancellation at still water. A computed Reynolds number one rounding step below 1000 uses the inclusive boundary.",
+    "date": "2027-01-01",
+    "revision": "D"
   }
 ]

@@ -25,6 +25,13 @@ CHANGES = [{
         "summarised as 1.0) while numpy.bool_ was refused; a boolean output "
         "now raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Screening compares the metric in double precision to retain the threshold. "
+        "Constant predictors have no standardized rank. The coefficient identity "
+        "requires independent standardized columns."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -205,7 +212,7 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Percentiles use numpy linear interpolation between order statistics: the p-th percentile of n sorted values is at index p (n - 1) / 100. Tornado: inputs and output are z-scored with the population standard deviation and the coefficients solve the least-squares fit of the standardized output on the standardized inputs. For an exactly linear y = &Sigma; c<sub>k</sub> x<sub>k</sub> this gives c<sub>k</sub> &sigma;<sub>k</sub> / &sigma;<sub>y</sub>. Spearman: Pearson correlation of ranks; without ties, 1 - 6 &Sigma; d<sup>2</sup> / (n (n<sup>2</sup> - 1)). Latin Hypercube: one sample in each of n equal-probability strata per input, mapped through the prior quantile function. Arps hyperbolic (Arps 1945): q = q<sub>i</sub> / (1 + b D t)<sup>1/b</sup> and N = q<sub>i</sub> / ((1 - b) D) (1 - (q / q<sub>i</sub>)<sup>1-b</sup>) [S].</p>
+<p>Percentiles use numpy linear interpolation between order statistics: the p-th percentile of n sorted values is at index p (n - 1) / 100. Tornado: inputs and output are z-scored with the population standard deviation and the coefficients solve the least-squares fit of the standardized output on the standardized inputs. For an exactly linear y = &Sigma; c<sub>k</sub> x<sub>k</sub> with nonzero output variance, the standardized input matrix must have full column rank for a unique solution (see F2). The coefficient then equals c<sub>k</sub> &sigma;<sub>k</sub> / &sigma;<sub>y</sub>. Spearman: Pearson correlation of ranks; without ties, 1 - 6 &Sigma; d<sup>2</sup> / (n (n<sup>2</sup> - 1)). Latin Hypercube: one sample in each of n equal-probability strata per input, mapped through the prior quantile function. Arps hyperbolic (Arps 1945): q = q<sub>i</sub> / (1 + b D t)<sup>1/b</sup> and N = q<sub>i</sub> / ((1 - b) D) (1 - (q / q<sub>i</sub>)<sup>1-b</sup>) [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>

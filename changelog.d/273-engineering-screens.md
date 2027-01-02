@@ -1,0 +1,1 @@
+- Correct still-water and Reynolds boundary calculations, reject Boolean current profiles and invalid air-side cooling screens, and preserve uncertainty thresholds and constant-input checks. Clarify vessel heat assumptions, hull resistance and regression limits.

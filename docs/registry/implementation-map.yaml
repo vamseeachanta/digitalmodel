@@ -16859,13 +16859,13 @@ families:
     body_sha256: eb7f73a76dd55fc0f68da9b4121f3cdc9333384bdcc832878d8ca3df1389aba5
   - path: src/digitalmodel/subsea/viv_analysis/vortex_shedding.py
     symbol: VortexSheddingAnalyzer.analyze_with_profile
-    line: 198
+    line: 200
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: be2ca0efc69b5ba21ced9a2b412ff338812a4c00bde8eb5fd03f462e25f442ab
+    file_sha256: 5299186e658079ff316ab629af15deb7b9ed327a80abbda009cd4457dd75decc
     body_sha256: f4cccba2e20d9a0231d2444646928389118391db8621a680853554773d20852d
   - path: *a5f1d67e717
     symbol: create_mooring_design_template
@@ -57964,7 +57964,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/thermal/natick.py
   symbol: NatickNetwork.solve
-  line: 170
+  line: 180
   families:
   - *ada1ca9f368
   disposition: needs_review

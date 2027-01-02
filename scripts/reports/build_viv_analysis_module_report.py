@@ -36,6 +36,13 @@ CHANGES = [{
         "regime as assumed. The checks now cover every published Reynolds number, Strouhal number and velocity. "
         "No computed value changed."
     ),
+}, {
+    "revision": "D", "date": "2027-01-01",
+    "change": (
+        "Current profiles refuse Boolean quantities before interpolation or arithmetic. "
+        "Linear profiles resolve cancellation at still water. A computed Reynolds "
+        "number one rounding step below 1000 uses the inclusive boundary."
+    ),
 }]
 MANIFEST_HEADER = {
     "schema_version": 1,

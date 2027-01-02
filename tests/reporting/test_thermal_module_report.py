@@ -300,3 +300,20 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_natick_distinguishes_electrical_power_from_server_heat():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "project/natick/facts-and-figures/" in text
+    assert "240 kW of electrical power" in text
+    assert "assumed server heat" in text
+    assert "published vessel facts and 240 kW IT load" not in text
+
+
+def test_natick_hull_resistance_order():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for row in data["natick"]["current_sweep"]:
+        assert 0.025 / 45 < 1 / row["h_external"] < 1 / 3
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "steel has the smallest resistance" in text
+    assert "external film is the smallest" not in text

@@ -42,6 +42,10 @@ def rci(inlets_c: Iterable[float], rec: tuple[float, float] = ASHRAE_RECOMMENDED
     if not all(math.isfinite(x) for x in t):
         # A NaN reading fails every comparison and would count as inside the range.
         raise ValueError("inlet temperatures must be finite")
+    if (len(rec) != 2 or len(allow) != 2
+            or not all(math.isfinite(x) for x in (*rec, *allow))
+            or not allow[0] < rec[0] < rec[1] < allow[1]):
+        raise ValueError("recommended range must lie strictly inside the finite allowable range")
     n = len(t)
     over = sum(x - rec[1] for x in t if x > rec[1])
     under = sum(rec[0] - x for x in t if x < rec[0])
@@ -90,7 +94,10 @@ class RowDesign:
     @property
     def return_c(self) -> float:
         """Mixed return temperature by energy balance."""
-        return self.supply_c + self.n_racks * self.rack_air_w / (self.supply_kg_s * CP_AIR)
+        flow = self.supply_kg_s
+        if flow <= 0:
+            raise ValueError("return temperature and RTI require positive supply air flow")
+        return self.supply_c + self.n_racks * self.rack_air_w / (flow * CP_AIR)
 
     @property
     def rti_hand(self) -> float:
