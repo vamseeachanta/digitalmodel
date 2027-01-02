@@ -2,21 +2,22 @@
 
 GeoTechBench (github.com/Sompote/geotechbenchr) grades geotechnical design
 answers: a number passes when |given - ref| <= |ref| * tolerance_pct / 100, and
-an item counts only if every quantity passes. Its items may be used for
-evaluation but not redistributed, so none are stored here: pass the path of a
-local ``items.jsonl``. ``CASES`` holds scripted calls to our functions for the
+an item counts only if every quantity passes. The harness licence excludes
+the items. Follow https://github.com/Sompote/geotechbenchr/blob/main/DATA_NOTICE.md
+and keep the data and results local. Run ``evaluate(load_items(path))`` on
+the public tier's ``items.jsonl``. ``CASES`` holds scripted calls to our functions for the
 FHWA NHI-06-089 worked examples (US government, public domain), with inputs
 taken from those examples. Every other item is reported with its cause.
 """
 from __future__ import annotations
 
 import json
-import math
 import numbers
 import re
 from fractions import Fraction
 from pathlib import Path
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 from digitalmodel.geotechnical.piles import skin_friction_clay
 
@@ -125,11 +126,12 @@ def load_items(path: str | Path) -> list[dict]:
 
 
 def _number(value):
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    """Return a finite real scalar or None for invalid input, preserving integers."""
+    if not isinstance(value, numbers.Real):
         return None
     try:
-        value = int(value) if isinstance(value, numbers.Integral) else float(value)
-        return value if math.isfinite(value) else None
+        number = validate.finite("value", value)
+        return int(value) if isinstance(value, numbers.Integral) else number
     except (OverflowError, TypeError, ValueError):
         return None
 
@@ -171,7 +173,15 @@ def grade(item: dict, answers: dict | None) -> tuple[bool, list[dict]]:
 
 
 def evaluate(items: list[dict]) -> dict:
-    """Accuracy per method over scripted items, and every miss with its cause."""
+    """Grade a list of benchmark records, recording malformed rows as misses.
+
+    For each known method, coverage is the percentage of identified items
+    with scripts. Accuracy is the percentage of scripted items that pass.
+    A rate is None when its denominator is zero. Unknown methods and rows
+    without a valid method or problem ID do not contribute to these rates.
+    """
+    if not isinstance(items, list):
+        raise ValueError("items must be a list of benchmark records")
     by_method = {}
     misses = []
     for item in items:
@@ -219,4 +229,13 @@ def evaluate(items: list[dict]) -> dict:
         else:
             misses.append({"problem_id": pid, "method": method,
                            "cause": cause, "detail": detail})
-    return {"by_method": by_method, "misses": misses}
+    rates = {}
+    for method in METHODS:
+        counts = by_method.get(method, {})
+        total = counts.get("items", 0)
+        scripted = counts.get("scripted", 0)
+        rates[method] = {
+            "coverage_pct": 100 * scripted / total if total else None,
+            "accuracy_pct": 100 * counts["passed"] / scripted if scripted else None,
+        }
+    return {"by_method": by_method, "rates_by_method": rates, "misses": misses}

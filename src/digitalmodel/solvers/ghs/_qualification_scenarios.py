@@ -38,11 +38,14 @@ def alive(kernel,handle,identity):
         raise ValueError('Expected live identity missing')
 
 
-def terminated(kernel,handles):
-    deadline=time.monotonic()+PROFILE['cleanup_timeout']
+def terminated(kernel,handles,triggered=None):
+    if triggered is None:
+        triggered = time.monotonic()
+    deadline = triggered + PROFILE['cleanup_timeout']
     for handle in handles:
         remaining=max(0,int((deadline-time.monotonic())*1000))
-        if not w.wait(kernel,handle,remaining):raise ValueError('Cleanup deadline exceeded')
+        if not w.wait(kernel,handle,remaining) or time.monotonic() > deadline:
+            raise ValueError('Cleanup deadline exceeded')
 
 
 class Resources:
@@ -135,11 +138,16 @@ def ordinary(name,root,r):
     check_timing(item.started,time.monotonic())
     if w.census(r.kernel,item.job)!={i['pid'] for i in identities}:
         raise ValueError('Pre-trigger census changed')
-    triggered=time.monotonic()
     if control:alive(r.kernel,control.process,control.identity)
-    if name=='second_handle':triggered=second_handle(r,item,handles,identities)
-    else:item.close_job()
-    terminated(r.kernel,handles)
+    if name=='second_handle':
+        triggered=second_handle(r,item,handles,identities)
+    else:
+        for handle,identity in zip(handles,identities):
+            alive(r.kernel,handle,identity)
+        triggered=time.monotonic()
+        check_timing(item.started,triggered)
+        item.close_job()
+    terminated(r.kernel,handles,triggered)
     if control:alive(r.kernel,control.process,control.identity)
     return {'name':name,'passed':True,'identities':identities,'trigger':'last_handle_close',
             'breakaway_attempted':name=='breakaway','breakaway_error':record.get('breakaway_error'),
@@ -201,7 +209,7 @@ def crash(name,root,r):
     triggered=time.monotonic();check_timing(controller.started,triggered)
     w.checked(r.kernel.TerminateProcess(controller_handle,41))
     if not w.wait(r.kernel,controller_handle,PROFILE['cleanup_timeout']*1000):raise ValueError('Controller death unconfirmed')
-    terminated(r.kernel,handles)
+    terminated(r.kernel,handles,triggered)
     return {'name':name,'passed':True,'identities':identities,'trigger':'controller_terminated',
             'observer_duplicate_closed':True,'resume_called':not before,'cleanup_confirmed':True,
             'elapsed_at_trigger':triggered-controller.started,'pretrigger_census':identities,

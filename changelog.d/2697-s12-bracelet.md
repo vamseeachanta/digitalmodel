@@ -1,0 +1,1 @@
+- The S12 checklist applies the 1993 depletion rule to a generic segmented riser bracelet and reports the default utilisation factor while geometry remains unevaluated.
