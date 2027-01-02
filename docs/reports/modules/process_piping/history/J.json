@@ -1,0 +1,5 @@
+{
+  "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
+  "date": "2026-12-25",
+  "revision": "J"
+}

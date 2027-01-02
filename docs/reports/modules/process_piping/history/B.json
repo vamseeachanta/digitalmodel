@@ -1,0 +1,5 @@
+{
+  "change": "Adds pressure.py: the B31.3 304.1.2(a) eq. (3a) wall thickness with corrosion allowance and mill tolerance, the 304.1.2(b) refusal and the 345.4.2 eq. (24) hydrostatic test target with its elastic yield screen, two synthetic walls checked against hand calculations (H6, H7). The review found no defect.",
+  "date": "2026-12-25",
+  "revision": "B"
+}

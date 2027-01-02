@@ -34,94 +34,13 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy, the cited criteria library and the routed workflow",
     package=PACKAGE,
-    reviewed_revision="7d4f22b0a3fcee59bbc253dce00db71a09512457",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("__init__", "sizing", "criteria_library", "pump_redundancy")] + [
                  f"{PACKAGE}/data/foam_criteria_library.yml",
              ] + list(REVISION_L_SOURCES),
-    changes=[{"revision": "A", "date": "2026-12-25", "change":
-              "Initial module report for #7993: public API inventory of foam_system, a synthetic "
-              "two-area deck worked by hand through demand, concentrate, proportioner and "
-              "Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and "
-              "impossible inputs refused) and open findings F4 to F6."},
-             {"revision": "B", "date": "2026-12-26", "change":
-              "Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which "
-              "holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash "
-              "merge left out of main. No reported value changes. F4 to F6 stay open."},
-             {"revision": "C", "date": "2026-12-26", "change":
-              "Fixes F4 and F5. concentrate_quantity now takes the hose streams counted in the demand "
-              "when none are passed (3300.000 L, not 2340.000 L) and refuses a list that differs; it "
-              "names the area whose volume governs and warns, in its result and in the routed workflow, "
-              "when that is not the area whose flow "
-              "governs. F6 stays open. The reviewed revision is the fix commit of the pull request; "
-              "it is to be rebound to the merge commit on main."},
-             {"revision": "D", "date": "2026-12-26", "change":
-              "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = "
-              "2300, transitional for 2300 ≤ Re < 4000, turbulent for Re ≥ 4000) and warns, in its result and in the routed "
-              "workflow summary, for a Darcy-Weisbach run in the transition range, where a positive effective length "
-              "uses the turbulent Swamee-Jain factor. No reported value changes: the worked Darcy-Weisbach run is "
-              "at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is "
-              "to be rebound to the merge commit on main."},
-             {"revision": "E", "date": "2026-12-26", "change":
-              "Works pump_redundancy on a synthetic four-system set against hand calculation H6 and "
-              "fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) "
-              "were judged independent, so two systems on one generator were both counted (3 instead "
-              "of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D's "
-              "reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). "
-              "The reviewed revision is the fix commit of the pull request; it is to be rebound to the "
-              "merge commit on main. No earlier reported value changes."},
-             {"revision": "F", "date": "2026-12-26", "change":
-              "Works criteria_library on a synthetic library against hand calculation H7 and fixes "
-              "F8 to F10: a key written twice was read as its last entry with no error (F8); a YAML "
-              "boolean loaded as a rate or time of 1.0 and a quoted string as a number (F9); a null "
-              "citation note came out as the text None (F10). Revision E's reviewed revision "
-              "11a7187b is not on main; its bytes were merged as 10df1fdb (#8422). The reviewed "
-              "revision is the fix commit of the pull request; it is to be rebound to the merge "
-              "commit on main. No earlier reported value changes."},
-             {"revision": "G", "date": "2026-12-26", "change":
-              "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
-              "criteria library and all other bound sources (#8557). No reported value changes."},
-             {"revision": "H", "date": "2026-12-26", "change":
-              "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
-              "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
-              "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
-              "(#8876). No reported value changes."},
-             {"revision": "I", "date": "2026-12-26", "change":
-              "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area "
-              "names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L "
-              "at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when "
-              "a given name was area_2. foam_demand now refuses names that differ only in case or "
-              "outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity "
-              "compares the governing records. The reviewed revision is 526fc27a, the pull request's "
-              "merge of main that holds this fix and the #8824 sources; it is to be rebound to the "
-              "merge commit on main. No reported value changes."},
-             {"revision": "J", "date": "2026-12-27", "change":
-              "FIX 081 applies the monitor minimum and corrects its source and the other deck rate "
-              "references. It checks injection, hose duration, solution density and duplicate "
-              "category or library keys. Inline criteria keep the monitor minimum; injection is "
-              "checked at the rated concentration when none is given and is not qualified when "
-              "neither is known; the FSS deck notes state both 30 min conditions of paragraph "
-              "2.2.1.3; inline criterion keys and area criterion references must be text, so YAML 1 "
-              "and \"1\" cannot select each other. Reported injection may differ by up to 1% from the required rate. "
-              "The higher rate governs capacity. The synthetic duties are unchanged."},
-             {"revision": "K", "date": "2026-12-27", "change":
-              "Corrects both Darcy regime boundaries and the warning at zero effective length. "
-              "The router checks the lowest alternative flow including hoses against the "
-              "proportioner minimum and requires nonblank hydraulic node identifiers. "
-              "Numbered nodes are valid. An omitted pump node defaults to PUMP. "
-              "The worked example values are unchanged. The reviewed revision now names "
-              "the squash commit on main."},
-             {"revision": "L", "date": "2026-12-30", "change":
-              "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
-              "Fixes F12 (input coercion) and F13 (incomplete checks). Earlier values stand. "
-              "The reviewed revision covers K. The manifest binds the updated workflow, "
-              "usage guide and sizing tests by digest."},
-             {"revision": "M", "date": "2027-01-02", "change":
-              "Binds the report to main commit 7d4f22b0 (#8673), which holds the revision L "
-              "workflow, usage guide and sizing tests and every other bound source. The "
-              "reviewed revision now covers all four public modules. No reported value changes."}],
+    **kit.history("foam_system"),
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

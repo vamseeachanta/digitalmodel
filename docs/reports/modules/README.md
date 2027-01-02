@@ -44,3 +44,23 @@ A test that checks a new report is listed should check that its folder holds
 `scripts/reports/module_report_kit.py`, which every kit report test runs, no
 longer looks for a `docs/README.md` row. Rows added before #8157 stay in the
 table.
+
+## Reports built at read time
+
+A report folder that holds `history/` commits only `README.md`, `.gitignore`
+and one `history/<name>.json` file per revision row. Its `index.html`,
+`results.json`, `changes.json` and `manifest.json` are built, never committed,
+so a pull request that edits a bound source or adds a revision changes no file
+that another pull request also changes. Build them into the folder with
+
+```
+PYTHONPATH=src python scripts/reports/build_module_reports.py --slug <slug>
+```
+
+or download the `module-reports` artifact of the `Main after merge` run.
+Record a revision as a new file `history/<date>-<topic>.json` holding `date`
+and `change`, and `reviewed_source_revision` when the review moves to another
+commit. Leave out `revision`: the build gives the next letter. The first family
+built this way is energy-production: `foam_system`, `process_diagrams` and
+`process_piping`. Move another kit report with
+`python scripts/reports/migrate_report_history.py convert <slug>`.

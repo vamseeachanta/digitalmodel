@@ -70,7 +70,7 @@ def test_docs_index_row_states_f4_fixed():
     """docs/README.md's report row must match the report: F4 fixed, F3 and F5 open."""
     index = Path(__file__).resolve().parents[2] / "docs/README.md"
     row = next(line for line in index.read_text(encoding="utf-8").splitlines()
-               if "reports/modules/process_diagrams/index.html" in line)
+               if "(reports/modules/process_diagrams/)" in line)
     assert "F3 to F5" not in row
     assert "F4 (repeated tag found by letters and loop)" in row
     assert "open findings F3 and F5" in row

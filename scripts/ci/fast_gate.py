@@ -266,6 +266,7 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
     for path in paths:
         if (path.startswith("docs/reports/modules/") and path.endswith("/manifest.json")
+                or path.startswith("docs/reports/modules/") and "/history/" in path
                 or path.startswith("docs/audits/") and path.endswith(".json")):
             hits.setdefault(path, set()).add(REPORT_REVISION_NODE)
         for package in packs:
@@ -492,7 +493,10 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
       loads by path, a data table it opens) selects the test files that name its
       file name, when at most ``NAMED_MAX`` of them do.
     * A changed path that a committed ``manifest.json`` names (a report pinning
-      source digests) selects the test files that name the manifest's folder."""
+      source digests) selects the test files that name the manifest's folder.
+    * A report built at read time commits no manifest: a changed path that its
+      builder names as a string, or lies under one, selects the test files that
+      name the builder."""
     found: dict[str, set[str]] = {}
     paths = [detector.normalize_root(path) for path in changed]
     paths = [path for path in paths if not (path.startswith("tests/") and TEST_NAME.search(path))
@@ -512,7 +516,34 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
         tests = {test for test in _grep_tests(folders, root) if TEST_NAME.search(test)}
         if tests:
             found.setdefault(path, set()).update(tests)
+    for path, builders in read_time_report_builders(paths, root).items():
+        tests = {test for test in _grep_tests(builders, root) if TEST_NAME.search(test)}
+        if tests:
+            found.setdefault(path, set()).update(tests)
     return {path: sorted(tests) for path, tests in sorted(found.items())}
+
+
+PATH_LITERAL = re.compile(r"[A-Za-z0-9_./-]{3,200}")
+
+
+def read_time_report_builders(paths: list[str], root: Path = ROOT) -> dict[str, list[str]]:
+    """Builder file names of the read-time reports that bind each changed path.
+
+    A report folder holding ``history/`` is built at read time. Its builder
+    ``scripts/reports/build_<slug>_module_report.py`` names its sources as
+    string constants: a file, or a folder whose files it binds."""
+    bound: dict[str, set[str]] = {}
+    for folder in sorted((root / "docs/reports/modules").glob("*/history")):
+        builder = root / f"scripts/reports/build_{folder.parent.name}_module_report.py"
+        if not folder.is_dir() or not builder.is_file():
+            continue
+        names = {node.value.rstrip("/") for node in ast.walk(ast.parse(builder.read_text(encoding="utf-8")))
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                 and "/" in node.value and PATH_LITERAL.fullmatch(node.value) and (root / node.value).exists()}
+        for path in paths:
+            if any(path == name or path.startswith(name + "/") for name in names):
+                bound.setdefault(path, set()).add(builder.name)
+    return {path: sorted(names) for path, names in sorted(bound.items())}
 
 
 def atlas_basis(root: Path = ROOT) -> set[str]:

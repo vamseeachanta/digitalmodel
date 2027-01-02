@@ -19,7 +19,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "docs/reports/modules/foam_system/manifest.json"
 SCRIPT = ROOT / "scripts/reports/build_foam_system_module_report.py"
 MAIN = "refs/remotes/origin/main"
 
@@ -29,6 +28,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def main_ref(kit):
@@ -48,7 +53,7 @@ def holds_bound_bytes(kit, ref, manifest):
 def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     module = builder()
     kit = module.kit
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     ref = main_ref(kit)

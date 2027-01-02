@@ -14,7 +14,7 @@
   "generator": "scripts/reports/build_survey_qa_module_report.py",
   "generator_sha256": "22a69b5430cf468b8292735bd67aafbf44e37bf7a3339545a746ba8aad2ab66c",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "d87eb9b6f49c2159aadbf6ff090dd0c21a8d51836df5f195c47888016739e984",
   "reviewed_source_revision": "f20f55701c1194f46b8d461a9362f83caafd90c9",
   "reviewed_source_revision_role": "baseline for revisions A to C",
   "schema_version": 1,

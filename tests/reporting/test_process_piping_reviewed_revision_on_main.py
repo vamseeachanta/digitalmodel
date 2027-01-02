@@ -27,7 +27,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "docs/reports/modules/process_piping/manifest.json"
 SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
 MAIN = "refs/remotes/origin/main"
 
@@ -37,6 +36,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def main_ref(kit):
@@ -70,7 +75,7 @@ def check_revision_on_main(kit, manifest, ref):
 
 def reviewed_manifest():
     """Check the current delivery independently of the reviewed main revision."""
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     reviewed = manifest["reviewed_sources"]
     assert reviewed.keys() == manifest["sources"].keys()
     changed = []
@@ -90,7 +95,7 @@ def test_reviewed_revision_holds_every_manifest_source():
     sources = kit.all_sources(module.SPEC)
     assert set(manifest["sources"]) == set(sources)
     assert manifest["reviewed_source_revision"] == module.SPEC.reviewed_revision
-    page = MANIFEST.with_name("index.html").read_text(encoding="utf-8")
+    page = (delivered() / "index.html").read_text(encoding="utf-8")
     assert f"Reviewed source revision: <code>{module.SPEC.reviewed_revision}</code>" in page
     # The shared revision check normally reads only the package files in SPEC.sources.
     try:

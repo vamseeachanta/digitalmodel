@@ -1,0 +1,5 @@
+{
+  "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run of developed length 30 m, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
+  "date": "2026-12-26",
+  "revision": "R"
+}

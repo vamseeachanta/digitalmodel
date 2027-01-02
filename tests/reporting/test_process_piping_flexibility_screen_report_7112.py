@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "docs/reports/modules/process_piping"
 SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
 REL = 1e-9
 
@@ -25,6 +24,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def hand_h19():
@@ -71,7 +76,7 @@ def check(screen):
 
 
 def test_delivered_results_match_h19():
-    results = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    results = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))
     check(results["flexibility_screen"]["screen"])
 
 
@@ -82,12 +87,12 @@ def test_fresh_run_matches_h19():
 
 
 def test_report_binds_flexibility_screen_as_revision_x():
-    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     assert "src/digitalmodel/process_piping/flexibility_screen.py" in manifest["sources"]
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "[H19]" in html
     assert "<code>flexibility_screen.py</code> and <code>floater_screen.py</code> are outside" not in html
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     revisions = [entry["revision"] for entry in changes]
     assert "X" in revisions and "AB" in revisions
     assert "requires formal stress analysis because the factor" in html

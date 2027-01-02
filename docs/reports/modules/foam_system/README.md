@@ -29,3 +29,13 @@ itself. [changes.json](changes.json) matches the revision table.
 Run `tests/reporting/test_foam_system_module_report.py`. Its expected values are hand calculations, not
 builder output, so a coherently regenerated wrong value fails even when every
 digest matches. A change to a bound source file requires a rebuild.
+
+## Built at read time
+
+Only this README and `history/*.json`, one revision row per file, are
+committed here. Build `index.html`, `results.json`, `changes.json` and
+`manifest.json` into this folder with
+`PYTHONPATH=src python scripts/reports/build_module_reports.py --slug foam_system`;
+Git ignores them. To record a revision, add one file `history/<date>-<topic>.json`
+holding `date` and `change`, and `reviewed_source_revision` when the review
+moves to another commit. Leave out `revision`: the build gives the next letter.

@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "docs/reports/modules/process_piping"
 SCRIPT = ROOT / "scripts/reports/build_process_piping_module_report.py"
 REL = 1e-9
 G = 9.80665  # m/s2, standard gravity
@@ -26,6 +25,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def colebrook_by_bisection(re, rr):
@@ -91,7 +96,7 @@ def test_hand_values_are_in_the_expected_range():
 
 
 def test_delivered_results_match_h20():
-    results = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    results = json.loads((delivered() / "results.json").read_text(encoding="utf-8"))
     check(results["floater_line"])
 
 
@@ -102,10 +107,10 @@ def test_fresh_run_matches_h20():
 
 
 def test_report_binds_floater_screen_as_revision_y():
-    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     assert "src/digitalmodel/process_piping/floater_screen.py" in manifest["sources"]
-    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    html = (delivered() / "index.html").read_text(encoding="utf-8")
     assert "[H20]" in html
     assert "<code>floater_screen.py</code> is outside this report" not in html
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     assert "Y" in [entry["revision"] for entry in changes]

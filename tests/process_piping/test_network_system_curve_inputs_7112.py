@@ -51,10 +51,15 @@ def test_parallel_pair_head_equals_closed_form():
 
 def test_report_records_the_live_f10_refusal():
     """The module report's F10 line is the message the code gives today."""
+    import importlib.util
     import json
     from pathlib import Path
 
-    results = Path(__file__).resolve().parents[2] / "docs/reports/modules/process_piping/results.json"
+    builder = Path(__file__).resolve().parents[2] / "scripts/reports/build_process_piping_module_report.py"
+    spec = importlib.util.spec_from_file_location("process_piping_report_f10", builder)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    results = module.kit.delivered(module.SPEC, module.build) / "results.json"
     recorded = json.loads(results.read_text(encoding="utf-8"))["network"]["f10_unknown_sink"]
     with pytest.raises(ValueError) as error:
         network_system_curve(_pipes(), "A", "99")

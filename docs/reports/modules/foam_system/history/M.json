@@ -1,0 +1,6 @@
+{
+  "change": "Binds the report to main commit 7d4f22b0 (#8673), which holds the revision L workflow, usage guide and sizing tests and every other bound source. The reviewed revision now covers all four public modules. No reported value changes.",
+  "date": "2027-01-02",
+  "reviewed_source_revision": "7d4f22b0a3fcee59bbc253dce00db71a09512457",
+  "revision": "M"
+}

@@ -1,0 +1,5 @@
+{
+  "change": "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5.",
+  "date": "2026-12-26",
+  "revision": "C"
+}

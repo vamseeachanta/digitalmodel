@@ -32,7 +32,8 @@ def check_report_revisions(root):
     assert history.returncode == 0, "Fetch origin/main with its history before checking report revisions"
     commits = set(history.stdout.splitlines())
     paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "docs/reports/modules/*/manifest.json", "docs/audits/*.json"],
+        ["git", "ls-files", "-z", "docs/reports/modules/*/manifest.json",
+         "docs/reports/modules/*/history/*.json", "docs/audits/*.json"],
         cwd=root, text=True,
     )
     invalid = []
@@ -92,6 +93,18 @@ def kit():
     return module
 
 
+def report_file(report, name):
+    """A report's delivered file; reports built at read time are built first."""
+    folder = ROOT / f"docs/reports/modules/{report}"
+    if not (folder / "history").is_dir():
+        return folder / name
+    path = ROOT / f"scripts/reports/build_{report}_module_report.py"
+    spec = importlib.util.spec_from_file_location(f"revision_on_main_{report}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.kit.delivered(module.SPEC, module.build) / name
+
+
 def builder_revision(report):
     text = (ROOT / f"scripts/reports/build_{report}_module_report.py").read_text(encoding="utf-8")
     found = re.findall(r'^REVIEWED_REVISION = "([^"]*)"$', text, flags=re.M)
@@ -115,7 +128,7 @@ def holds(git, ref, sources):
 @pytest.mark.parametrize("report", REPORTS)
 def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
     git = kit()._git
-    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads(report_file(report, "manifest.json").read_text(encoding="utf-8"))
     revision = manifest["reviewed_source_revision"]
     assert revision == builder_revision(report), "manifest revision differs from the builder"
     assert isinstance(revision, str) and FULL_SHA.fullmatch(revision), revision
@@ -150,8 +163,7 @@ def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):
 
 
 def test_foam_rebind_preserves_criteria_library_revision():
-    directory = ROOT / "docs/reports/modules/foam_system"
-    changes = json.loads((directory / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads(report_file("foam_system", "changes.json").read_text(encoding="utf-8"))
     entries = {row["revision"]: row["change"] for row in changes}
     assert "criteria_library" in entries["F"]
     assert "31423c7e" in entries["G"]
@@ -168,7 +180,7 @@ def test_reviewed_baseline_survives_squash(report):
         pytest.skip("shallow checkout cannot prove ancestry")
     if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
         pytest.skip("origin/main is unavailable")
-    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads(report_file(report, "manifest.json").read_text(encoding="utf-8"))
     revision = manifest["reviewed_source_revision"]
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
     sources = {**package_sources(manifest), **manifest.get("dependencies", {})}

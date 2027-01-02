@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_marine_engineering_module_report.py",
   "generator_sha256": "00f12c7337004760729d8b013eb7e0adcb9f6302eca3245f5d63638d09bab395",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "d87eb9b6f49c2159aadbf6ff090dd0c21a8d51836df5f195c47888016739e984",
   "reviewed_source_revision": "fcba79c8563fac883084e2cec94f98845159c08c",
   "schema_version": 1,
   "sources": {

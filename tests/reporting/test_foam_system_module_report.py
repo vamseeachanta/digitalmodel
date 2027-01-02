@@ -16,7 +16,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_foam_system_module_report.py"
-REPORT = ROOT / "docs/reports/modules/foam_system"
 EXACT = {"rel": 1e-12, "abs": 0}
 G = 9.80665
 
@@ -26,6 +25,12 @@ def builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def delivered():
+    """The built report files: the report folder commits only README.md and history rows."""
+    module = builder()
+    return module.kit.delivered(module.SPEC, module.build)
 
 
 def hazen_williams(q_lpm, length_m, d_mm, c=120.0):
@@ -158,7 +163,7 @@ def test_h6_extra_space_does_not_create_a_third_generator(tmp_path):
 
 
 def test_delivered_results_match_hand_values():
-    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    assert_hand_values(json.loads((delivered() / "results.json").read_text(encoding="utf-8")))
 
 
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
@@ -188,7 +193,7 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 
 def test_reviewed_revision_holds_the_bound_source_bytes():
     module = builder()
-    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((delivered() / "manifest.json").read_text(encoding="utf-8"))
     try:
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
@@ -196,11 +201,11 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
 
 
 def test_report_includes_turbulent_boundary():
-    assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "turbulent for Re ≥ 4000" in (delivered() / "index.html").read_text(encoding="utf-8")
 
 
 def test_darcy_revision_preserves_foam_report_history():
-    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    changes = json.loads((delivered() / "changes.json").read_text(encoding="utf-8"))
     letters = [entry["revision"] for entry in changes]
     assert letters == sorted(set(letters))
     assert letters[7:11] == ["H", "I", "J", "K"]

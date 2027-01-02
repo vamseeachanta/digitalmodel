@@ -1,0 +1,5 @@
+{
+  "change": "Adds the Hardy Cross network solver solve_network on the published EPANET Example Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, tank and tank pipe replaced by a fixed-head node; flows and heads are compared with an EPANET 2.2 solution of the same network (H17). The review found no defect in solve_network.",
+  "date": "2026-12-25",
+  "revision": "G"
+}

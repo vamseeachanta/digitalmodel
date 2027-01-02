@@ -1,0 +1,5 @@
+{
+  "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional for 2300 ≤ Re < 4000, turbulent for Re ≥ 4000) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where a positive effective length uses the turbulent Swamee-Jain factor. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+  "date": "2026-12-26",
+  "revision": "D"
+}
