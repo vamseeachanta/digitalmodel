@@ -78,8 +78,10 @@ from jsonschema.exceptions import ValidationError
 
 from digitalmodel.common import validate
 from digitalmodel.data_systems.regional_metocean import (
+    DATA_DIR as REGIONAL_DIR,
     NOT_ESTABLISHED,
     RegionalMetocean,
+    _hourly_wind,
     extreme_values,
     load_regional_metocean,
 )
@@ -418,15 +420,17 @@ def _check_metocean(metocean: Any, return_period_years: int,
 
 
 def _alignment_offsets(alignments: Mapping[str, Mapping[str, float]], *,
-                       single_turn: bool = False) -> dict[str, dict[str, float]]:
+                       single_turn: bool = False,
+                       keys: tuple[str, ...] = ("wind_deg", "current_deg"),
+                       ) -> dict[str, dict[str, float]]:
     if not isinstance(alignments, Mapping) or not alignments:
         raise ValueError("alignments: expected a nonempty mapping")
     offsets = {}
     for label, offset in alignments.items():
         if not isinstance(label, str) or not label.strip():
             raise ValueError("alignments: labels must be nonempty strings")
-        if not isinstance(offset, Mapping) or set(offset) != {"wind_deg", "current_deg"}:
-            raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
+        if not isinstance(offset, Mapping) or set(offset) != set(keys):
+            raise ValueError(f"alignments.{label}: expected {' and '.join(keys)}")
         offsets[label] = {}
         for key, value in offset.items():
             name = f"alignments.{label}.{key}"
@@ -807,6 +811,29 @@ def _gulf_observations(region_id: str, hours: Sequence[datetime], depth: float) 
     return row, found
 
 
+# Hourly WSPD and WDIR of the same yearly files, built by
+# scripts/data/ndbc_stdmet_wind_hourly.py (data/regional_metocean/sources.yml).
+_GULF_WIND = {"ndbc-42040-2019-2023": ("ndbc_42040_2019_2023_wind_hourly.csv.gz",
+                                       "ndbc_42040_stdmet_2019_2023_wind")}
+
+
+def _gulf_wind(record_id: str, hours: Sequence[datetime]) -> tuple[str, dict]:
+    """Observed (WSPD m/s, WDIR deg from true north) of each requested hour.
+
+    An hour with no speed, or with no WDIR (calm or missing), is refused.
+    """
+    if record_id not in _GULF_WIND:
+        raise ValueError(f"observed_wind: {record_id} hourly wind not established")
+    name, citation_id = _GULF_WIND[record_id]
+    requested = set(hours)
+    found = {stamp: (speed, bearing) for stamp, speed, bearing in
+             _hourly_wind(REGIONAL_DIR / name) if stamp in requested}
+    for hour in sorted(requested):
+        if found.get(hour, (None, None))[1] is None:
+            raise ValueError(f"{record_id} WSPD and WDIR at {hour} not established")
+    return citation_id, found
+
+
 _GULF_FIRST_YEAR = 2019  # first yearly stdmet file read by the Gulf hourly extracts
 
 
@@ -832,9 +859,10 @@ def generate_operational_case_specs(
     base: Mapping[str, Any],
     *,
     hours_utc: Sequence[datetime],
-    wind_speed_m_s: float,
+    wind_speed_m_s: float | None = None,
     surface_current_m_s: float,
     alignments: Mapping[str, Mapping[str, float]],
+    observed_wind: bool = False,
 ) -> list[dict[str, Any]]:
     """Generate one operational spec per requested Gulf buoy hour and alignment.
 
@@ -849,6 +877,12 @@ def generate_operational_case_specs(
     counterclockwise from wave travel. All three headings are
     directions of travel counterclockwise from east. NDBC MWD is a bearing
     *from* true north clockwise, so travel is (90 - MWD + 180) modulo 360.
+    With ``observed_wind=True`` (NDBC 42040 only) the wind is the buoy's WSPD
+    and WDIR at the same extract hour instead: ``wind_speed_m_s`` must be None
+    and each alignment holds only ``current_deg``. That wind is the record
+    nearest the hour within 30 minutes, possibly a different 10-minute record
+    from the wave's; an 8-minute mean at the 4.1 m anemometer, not converted to
+    another height or averaging period. An hour without WSPD or WDIR is refused.
     The DPD to spectral Tp mapping is assumed. No gaps are filled. The
     provenance locator names the yearly NDBC file of the hour, and at 00 UTC on
     1 January both that file and the previous year's, because the nearest
@@ -867,9 +901,14 @@ def generate_operational_case_specs(
             raise ValueError("hours_utc: expected whole UTC hours in January-March 2019-2023")
     if len(set(hours_utc)) != len(hours_utc):
         raise ValueError("hours_utc: duplicate hour")
-    wind = _magnitude(wind_speed_m_s, "wind_speed_m_s")
+    if type(observed_wind) is not bool:
+        raise ValueError("observed_wind: expected True or False")
+    if observed_wind and wind_speed_m_s is not None:
+        raise ValueError("wind_speed_m_s: must be None with observed_wind")
+    wind = None if observed_wind else _magnitude(wind_speed_m_s, "wind_speed_m_s")
     current = _magnitude(surface_current_m_s, "surface_current_m_s")
-    offsets = _alignment_offsets(alignments, single_turn=True)
+    offsets = _alignment_offsets(alignments, single_turn=True, keys=(
+        ("current_deg",) if observed_wind else ("wind_deg", "current_deg")))
     validate_case_spec(base)
     for key in ("return_period_years", "return_period_check", "governing",
                 "combination_rule", "status", "passed"):
@@ -877,18 +916,24 @@ def generate_operational_case_specs(
             raise CaseSpecError(f"load_case.{key}: remove from operational base")
     depth = _magnitude(base["environment"].get("water_depth_m"), "water_depth_m")
     row, observations = _gulf_observations(region_id, hours_utc, depth)
+    if observed_wind:
+        wind_citation, winds = _gulf_wind(row["id"], hours_utc)
     cases = []
     for hour in hours_utc:
         hs, period, mwd = observations[hour]
         heading = _direction(270 - mwd, "wave")
         stamp = hour.strftime("%Y-%m-%dT%H:00:00Z")
+        if observed_wind:
+            speed, wdir = winds[hour]
         for label, offset in offsets.items():
             load_case = {"regime": "operational", "region": region_id, "hour_utc": stamp,
                          "heading_deg": heading, "alignment": label}
             environment = {
                 "wave": {"hs_m": hs, "tp_s": period, "direction_deg": heading},
-                "wind": {"speed_m_s": wind,
-                         "direction_deg": _direction(heading + offset["wind_deg"], "wind")},
+                "wind": {"speed_m_s": speed, "direction_deg": _direction(270 - wdir, "wind")}
+                if observed_wind else
+                {"speed_m_s": wind,
+                 "direction_deg": _direction(heading + offset["wind_deg"], "wind")},
                 "current": {"speed_m_s": current,
                             "direction_deg": _direction(heading + offset["current_deg"], "current")},
             }
@@ -904,9 +949,20 @@ def generate_operational_case_specs(
                 "storm_status": "assumed non-hurricane (Jan-Mar, dplyr v1.2.0 storms.csv)",
                 "return_period_check": "not evaluated",
             }
+            if observed_wind:
+                provenance["combination_basis"] = (
+                    "observed wind; assumed current and current offsets from caller")
+                provenance["wind"] = {
+                    "citation_id": wind_citation,
+                    "locator": f"{_source_files(row['station']['publisher_id'], hour)} "
+                               f"WSPD, WDIR at hourly wind extract {stamp}",
+                    "wdir_from_true_north_deg": wdir,
+                    "basis": "8-minute mean at 4.1 m anemometer height, not converted",
+                }
             cases.append(_load_case(row["id"], load_case, environment, provenance))
     basis = {**base["basis"], "status": "synthetic", "statement": (
-        f"{row['id']} hourly waves with assumed wind and current. "
+        f"{row['id']} hourly waves with "
+        f"{'observed wind and assumed current' if observed_wind else 'assumed wind and current'}. "
         f"Base: {base['basis']['statement']}")}
     environment = {**base["environment"], "water_depth_m": depth}
     return to_case_specs(cases, {**base, "basis": basis, "environment": environment})
