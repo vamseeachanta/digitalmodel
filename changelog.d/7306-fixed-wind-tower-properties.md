@@ -1,0 +1,1 @@
+- Tower stations, mass and centre of mass for the fixed wind reference supports: the IEA 15 MW tower as tube sections from the windIO ontology and the OC3 tower as the ElastoDyn distributed properties, carried into the neutral case specs, part of #7306.

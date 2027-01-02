@@ -12,13 +12,19 @@ as numbers with their file and key locators:
 every citation. ``section_properties`` gives the thin-walled tube area, second
 moment of area, mass per length and bending stiffness of one section
 (``A = pi (D^2 - d^2) / 4``, ``I = pi (D^4 - d^4) / 64``, ``d = D - 2 t``).
+``tower_properties`` gives the tower's stations (height, mass per length and
+bending stiffness), its mass and its centre of mass. The IEA 15 MW tower is
+given as tube sections (linear diameter, constant wall, windIO ontology); the
+OC3 tower as the distributed stations of the ElastoDyn tower file, linear
+between stations as ElastoDyn reads them. Both integrals are exact for those
+forms (Simpson's rule on a linear mass per length).
 ``expand_cases`` turns rows x sea states x headings into solver-neutral case
 specs (geometry, materials, environment, soil, load case). The sea states are
 the caller's inputs; the catalogue holds no site metocean data.
 
 The OC4 jacket is a space frame and lives in ``jacket_frames``.
 
-Not covered: other designs, tower properties, soil and
+Not covered: other designs, tower-top mass, soil and
 pile-soil springs (``not established`` in every case) and an OrcaFlex writer:
 the modular generator has no builder for a fixed support yet.
 """
@@ -96,8 +102,17 @@ def load_supports(directory: str | Path = DEFAULT_DIRECTORY, *,
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         _check_sections(row)
-        result.append({**row, "citation": citation,
-                       "water_depth_citation": citations[row["water_depth_citation_id"]]})
+        entry = {**row, "citation": citation,
+                 "water_depth_citation": citations[row["water_depth_citation_id"]]}
+        tower = row["tower"]
+        if tower is not None:
+            if tower["citation_id"] not in citations:
+                raise CatalogueValidationError("unresolved tower citation")
+            used.add(tower["citation_id"])
+            _citation_address(citations[tower["citation_id"]]["url"])
+            _check_tower(row)
+            entry["tower"] = {**tower, "citation": citations[tower["citation_id"]]}
+        result.append(entry)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
@@ -116,6 +131,93 @@ def _check_sections(row: dict[str, Any]) -> None:
     toe = row["pile_toe_z_m"]
     if toe is not None and toe != sections[0]["z_bottom_m"]:
         raise CatalogueValidationError(f"{row['id']}: pile toe is not the lowest section bottom")
+
+
+def _check_tower(row: dict[str, Any]) -> None:
+    tower = row["tower"]
+    if tower["top_z_m"] <= tower["base_z_m"]:
+        raise CatalogueValidationError(f"{row['id']}: tower top must be above its base")
+    if tower["base_z_m"] != row["sections"][-1]["z_top_m"]:
+        raise CatalogueValidationError(f"{row['id']}: tower base does not meet the support top")
+    if tower["form"] == "tube_sections":
+        sections = tower["sections"]
+        if (sections[0]["z_bottom_m"] != tower["base_z_m"]
+                or sections[-1]["z_top_m"] != tower["top_z_m"]):
+            raise CatalogueValidationError(f"{row['id']}: tower sections do not span the tower")
+        for section in sections:
+            if section["z_top_m"] <= section["z_bottom_m"]:
+                raise CatalogueValidationError(f"{row['id']}: tower section top must be above its bottom")
+            if 2 * section["wall_thickness_m"] >= min(section["outer_diameter_bottom_m"],
+                                                      section["outer_diameter_top_m"]):
+                raise CatalogueValidationError(f"{row['id']}: tower wall exceeds the radius")
+        for lower, upper in zip(sections, sections[1:]):
+            if lower["z_top_m"] != upper["z_bottom_m"]:
+                raise CatalogueValidationError(f"{row['id']}: tower sections are not contiguous")
+    else:
+        fractions = [station["height_fraction"] for station in tower["stations"]]
+        if fractions[0] != 0.0 or fractions[-1] != 1.0:
+            raise CatalogueValidationError(f"{row['id']}: tower stations must run from 0 to 1")
+        if any(b <= a for a, b in zip(fractions, fractions[1:])):
+            raise CatalogueValidationError(f"{row['id']}: tower stations must increase")
+
+
+def tower_properties(row: dict[str, Any]) -> dict[str, Any]:
+    """Tower stations, mass (kg) and centre of mass (m above still water) of one row.
+
+    Each station gives ``z_m``, ``mass_per_length_kg_m`` and the fore-aft and
+    side-to-side bending stiffness (N m2). Tube sections use the row's material
+    and ``section_properties`` at both ends of each section; distributed
+    stations are read as given. ``mass_with_outfitting_kg`` applies the cited
+    outfitting factor, or is ``None`` when the source gives none.
+
+    Raises:
+        ValueError: the row has no tower.
+    """
+    tower = row.get("tower")
+    if tower is None:
+        raise ValueError(f"{row['id']}: tower not established")
+    intervals: list[tuple[dict[str, float], dict[str, float]]] = []
+    if tower["form"] == "tube_sections":
+        material = row["material"]
+        stations: list[dict[str, float]] = []
+        for section in tower["sections"]:
+            ends = []
+            for z, diameter in ((section["z_bottom_m"], section["outer_diameter_bottom_m"]),
+                                (section["z_top_m"], section["outer_diameter_top_m"])):
+                props = section_properties(diameter, section["wall_thickness_m"],
+                                           youngs_modulus_pa=material["youngs_modulus_pa"],
+                                           density_kg_m3=material["density_kg_m3"])
+                ends.append({"z_m": z, "outer_diameter_m": diameter,
+                             "wall_thickness_m": section["wall_thickness_m"],
+                             "mass_per_length_kg_m": props["mass_per_length_kg_m"],
+                             "fore_aft_stiffness_nm2": props["bending_stiffness_nm2"],
+                             "side_side_stiffness_nm2": props["bending_stiffness_nm2"]})
+            intervals.append((ends[0], ends[1]))
+            stations.extend(ends)
+    else:
+        base, height = tower["base_z_m"], tower["top_z_m"] - tower["base_z_m"]
+        stations = [{"z_m": base + station["height_fraction"] * height,
+                     "mass_per_length_kg_m": station["mass_per_length_kg_m"],
+                     "fore_aft_stiffness_nm2": station["fore_aft_stiffness_nm2"],
+                     "side_side_stiffness_nm2": station["side_side_stiffness_nm2"]}
+                    for station in tower["stations"]]
+        intervals = list(zip(stations, stations[1:]))
+    mass = 0.0
+    moment = 0.0
+    for lower, upper in intervals:
+        length = upper["z_m"] - lower["z_m"]
+        m0, m1 = lower["mass_per_length_kg_m"], upper["mass_per_length_kg_m"]
+        z0, z1 = lower["z_m"], upper["z_m"]
+        mid_m, mid_z = (m0 + m1) / 2, (z0 + z1) / 2
+        mass += length * mid_m
+        moment += length / 6 * (m0 * z0 + 4 * mid_m * mid_z + m1 * z1)
+    factor = tower["outfitting_factor"]
+    return {"form": tower["form"], "citation_id": tower["citation_id"],
+            "base_z_m": tower["base_z_m"], "top_z_m": tower["top_z_m"],
+            "stations": stations, "mass_kg": mass, "centre_of_mass_z_m": moment / mass,
+            "outfitting_factor": factor,
+            "mass_with_outfitting_kg": None if factor is None else factor * mass,
+            "locator": tower["locator"], "gaps": tower["gaps"]}
 
 
 def _positive(name: str, value: Any) -> float:
@@ -194,6 +296,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
             sections.append({**section, **props})
         mudline = -row["water_depth_m"]
         toe = row["pile_toe_z_m"]
+        tower = None if row.get("tower") is None else tower_properties(row)
         for state in states:
             for heading in headings:
                 cases.append({
@@ -206,7 +309,8 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                  "pile_toe_z_m": toe,
                                  "embedded_length_m": None if toe is None else mudline - toe,
                                  "transition_piece_mass_kg": row["transition_piece_mass_kg"],
-                                 "outfitting_factor": row["outfitting_factor"]},
+                                 "outfitting_factor": row["outfitting_factor"],
+                                 "tower": tower},
                     "materials": {"steel": dict(material)},
                     "environment": {
                         "water_depth_m": row["water_depth_m"],
