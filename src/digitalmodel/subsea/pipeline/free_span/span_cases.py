@@ -26,7 +26,8 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
 uses the Table 6-1 single span on seabed coefficients (C1 3.56, C2 4.0, C3 0.4
 cross-flow only; February 2006 edition, p. 33), and :func:`seabed_span_stress_for_case`
-its C4 (shoulder 14.1 (L/Leff)^2, mid-span 8.6) in the Sec. 6.7.5 unit stress amplitude.
+its C4 (shoulder 14.1 (L/Leff)^2, mid-span 8.6) in the Sec. 6.7.5 unit stress amplitude;
+:func:`seabed_span_fatigue_screen_case` runs the fatigue screen with both.
 
 Not established in this slice (see #7298): the use of the shoulder soil
 stiffness in the boundary condition, so every case is ``incomplete`` and its
@@ -798,11 +799,12 @@ _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: the static deflection delta is the caller's sag_m; "
     f"{STANDARD} Sec. 6.7.7 estimates it with the static soil stiffness, which is not held",
-    f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
-    "screen still use the caller boundary condition and L, not Leff "
-    "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
-    "seabed_span_allowable_for_case apply Leff to the onset screen, to the Sec. 2.3.3 "
-    "and 2.3.4 criteria at the case span and to the allowable span length)",
+    f"{NOT_ESTABLISHED}: evaluate_case and fatigue_screen_case still use the caller "
+    "boundary condition and L, not Leff (seabed_span_onset_for_case, "
+    "seabed_span_screen_for_case, seabed_span_allowable_for_case and "
+    "seabed_span_fatigue_screen_case apply Leff to the onset screen, to the Sec. 2.3.3 "
+    "and 2.3.4 criteria at the case span, to the allowable span length and to the "
+    "fatigue screen)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -876,8 +878,8 @@ def seabed_span_stress_for_case(case: dict[str, Any]) -> dict[str, Any]:
     the wall thickness. Table 6-1 gives C4 = 14.1 (L/Leff)^2 at the shoulder
     and 8.6 at mid-span; both are returned, and the larger is
     ``unit_stress_amplitude_mpa``. Leff is that of :func:`effective_span_for_case`
-    (KV for cross-flow, KL for in-line), so its refusals apply. The fatigue
-    screen does not use this yet (see ``gaps``).
+    (KV for cross-flow, KL for in-line), so its refusals apply.
+    :func:`seabed_span_fatigue_screen_case` uses this amplitude.
     """
     leff = effective_span_for_case(case)
     inp = _span_input(case)
@@ -901,8 +903,8 @@ def seabed_span_stress_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["source"] = SEABED_SPAN_STRESS_SOURCE
     out["gaps"] = [
         _EFFECTIVE_SPAN_GAPS[0],
-        f"{NOT_ESTABLISHED}: fatigue_screen_case still uses the caller boundary "
-        "condition, L and its own stress; this amplitude is not yet wired into it",
+        f"{NOT_ESTABLISHED}: fatigue_screen_case uses the caller boundary condition, L "
+        "and its own stress; seabed_span_fatigue_screen_case uses this amplitude",
     ]
     return out
 
@@ -1242,6 +1244,119 @@ def fatigue_screen_case(
         "gaps": [*_case_gaps(case, inp), *_FATIGUE_GAPS],
         "method": f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on "
                   "the natural frequency (Table 2-3), Sec. 4 response models",
+    }
+
+
+SEABED_SPAN_FATIGUE_METHOD = (
+    f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on the natural "
+    "frequency (Table 2-3), Sec. 4 response models; fn of a single span on the seabed "
+    "with Leff (Sec. 6.7.2, Table 6-1) and the unit stress amplitude of Sec. 6.7.5 with "
+    "Table 6-1 C4 (larger of shoulder and mid-span), S = 2 A (A/D) SCF gamma_s with "
+    "psi = 1 (Sec. 4.3.3 and 4.4.3)"
+)
+
+
+def seabed_span_fatigue_screen_case(
+    case: dict[str, Any],
+    *,
+    span_type: str,
+    exposure_years: float,
+    sn_curve_class: str,
+    sn_environment: str,
+) -> dict[str, Any]:
+    """VIV fatigue screen of a single span on the seabed with Leff.
+
+    The same screen as :func:`fatigue_screen_case` (eta, gamma_f, the design
+    reduced velocity ``V_R gamma_f`` and the Sec. 2.4.1 criterion), with two
+    changes. The natural frequencies are those of
+    :func:`seabed_span_frequency_for_case` (Leff, Table 6-1 C1 to C3), not the
+    caller boundary condition. The stress range per direction is
+    ``2 A (A/D) SCF gamma_s`` with ``A`` the larger of the shoulder and
+    mid-span unit stress amplitudes of :func:`seabed_span_stress_for_case`
+    (Sec. 6.7.5, Table 6-1 C4) and psi = 1, as in the existing screen. The
+    cycle rate is the unfactored seabed fn. The refusals of both functions
+    apply (sag is accepted in cross-flow as there; Seff at or beyond the Leff
+    Pcr and beta outside Figure 6-1 are refused). The status stays
+    ``incomplete`` (see ``gaps``).
+    """
+    from dataclasses import replace
+
+    from . import FreespanVIVFatigue
+    from .models import EnvironmentType
+    from .span_fatigue_damage import SpanFatigueDamage
+
+    if isinstance(exposure_years, bool):
+        raise ValueError("exposure_years must be a number of years")
+    exposure_years = validate.positive("exposure_years", exposure_years)
+    if not isinstance(sn_curve_class, str) or not sn_curve_class.strip():
+        raise ValueError("sn_curve_class must be a DNV-RP-C203 class name")
+    try:
+        environment = EnvironmentType(sn_environment)
+    except ValueError as exc:
+        raise ValueError(f"sn_environment {sn_environment!r}: use 'in_air' or "
+                         "'seawater_cp'") from exc
+    criteria = fatigue_criteria_from_catalogue(case["criteria"]["safety_class"], span_type)
+    gamma_f, eta = criteria["gamma_f"]["value"], criteria["eta"]["value"]
+
+    freq = seabed_span_frequency_for_case(case)
+    unit = seabed_span_stress_for_case(case)
+    fn_il, fn_cf = freq["fn_IL_hz"], freq["fn_CF_hz"]
+    # Axial stability was checked against the Leff Pcr above; Seff 0 keeps the
+    # caller-BC frequency check out (the response model takes fn from here).
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    inp = replace(_span_input(case), sn_curve_class=sn_curve_class, environment=environment)
+    response_inp = replace(_span_input(unloaded), sn_curve_class=sn_curve_class,
+                           environment=environment)
+    env = case["environment"]
+    uc, uw = env["current_velocity_ms"], env["wave_velocity_ms"]
+    diameter = _outer_diameter(case["geometry"])
+    alpha = uc / (uc + uw) if uc + uw > 0.0 else 1.0
+    kc = uw * env.get("wave_period_tu_s", 0.0) / diameter
+    design = FreespanVIVFatigue(
+        response_inp, max(submerged_weight_n_per_m(case), 0.0), alpha=alpha, KC=kc,
+        natural_frequencies=(fn_il / gamma_f, fn_cf / gamma_f),
+    ).assess()
+    factor = inp.stress_concentration_factor * inp.gamma_s
+    a_il = unit["in_line"]["unit_stress_amplitude_mpa"]
+    a_cf = unit["cross_flow"]["unit_stress_amplitude_mpa"]
+    il_sigma = 2.0 * a_il * design.il_A_over_D * factor if design.il_A_over_D > 0.0 else 0.0
+    cf_sigma = 2.0 * a_cf * design.cf_A_over_D * factor if design.cf_A_over_D > 0.0 else 0.0
+    d_il = SpanFatigueDamage(inp, fn_il, il_sigma).damage_per_year()
+    d_cf = SpanFatigueDamage(inp, fn_cf, cf_sigma).damage_per_year()
+    per_year = d_il + d_cf
+    life = 1.0 / per_year if per_year > 0.0 else math.inf
+    gaps = [gap for gap in _case_gaps(case, inp) if gap != _SOIL_APPLIED_GAP]
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "boundary_condition": freq["boundary_condition"],
+        "criteria": {name: dict(value) for name, value in criteria.items()},
+        "span_type": span_type,
+        "exposure_years": exposure_years,
+        "sn_curve_class": sn_curve_class,
+        "sn_environment": environment.value,
+        "fn_IL_hz": fn_il,
+        "fn_CF_hz": fn_cf,
+        "leff_IL_m": freq["in_line"]["leff_m"],
+        "leff_CF_m": freq["cross_flow"]["leff_m"],
+        "design_reduced_velocity_IL": design.Ur_IL,
+        "design_reduced_velocity_CF": design.Ur_CF,
+        "il_A_over_D": design.il_A_over_D,
+        "cf_A_over_D": design.cf_A_over_D,
+        "il_unit_stress_amplitude_mpa": a_il,
+        "cf_unit_stress_amplitude_mpa": a_cf,
+        "il_governing_location": unit["in_line"]["governing_location"],
+        "cf_governing_location": unit["cross_flow"]["governing_location"],
+        "il_stress_range_mpa": il_sigma,
+        "cf_stress_range_mpa": cf_sigma,
+        "damage_per_year": per_year,
+        "fatigue_life_years": life,
+        "exposure_damage": per_year * exposure_years,
+        "utilisation": per_year * exposure_years / eta,
+        "meets_fatigue_criterion": bool(eta * life >= exposure_years),
+        "source": SEABED_SPAN_STRESS_SOURCE,
+        "gaps": [*dict.fromkeys([*freq["gaps"][:2], *gaps, *_FATIGUE_GAPS])],
+        "method": SEABED_SPAN_FATIGUE_METHOD,
     }
 
 

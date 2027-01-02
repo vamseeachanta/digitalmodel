@@ -37,7 +37,12 @@ checks that every hydrodynamic member joins the same two joints as a frame
 member (HydroDyn may write them in the other order) and that every filled
 member exists. The cases carry the block unchanged.
 
-Not covered: the transition piece and tower, soil and pile-soil springs (``not
+A row's optional ``tower`` block holds the ElastoDyn distributed tower
+properties (read with ``fixed_support_cases.tower_properties``; its base
+must meet the highest interface joint) and ``platform_mass`` the ElastoDyn
+rigid platform mass and inertias, each with its citation.
+
+Not covered: the transition piece as a structure, soil and pile-soil springs (``not
 established`` in every case) and a solver writer.
 """
 
@@ -59,7 +64,12 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.wind_energy.fixed_support_cases import _headings, _sea_states, _tag
+from digitalmodel.wind_energy.fixed_support_cases import (
+    _headings,
+    _sea_states,
+    _tag,
+    tower_properties,
+)
 
 DATABASE = "jacket_frames"
 DEFAULT_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / DATABASE
@@ -266,10 +276,35 @@ def load_frames(directory: str | Path = DEFAULT_DIRECTORY, *,
             _citation_address(citations[hydro["citation_id"]]["url"])
             _check_hydrodynamics(row)
             entry["hydrodynamics"] = {**hydro, "citation": citations[hydro["citation_id"]]}
+        for block in ("tower", "platform_mass"):
+            if block in row:
+                key = row[block]["citation_id"]
+                if key not in citations:
+                    raise CatalogueValidationError(f"unresolved {block} citation")
+                used.add(key)
+                _citation_address(citations[key]["url"])
+                entry[block] = {**row[block], "citation": citations[key]}
+        if "tower" in row:
+            _check_tower(row)
         result.append(entry)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_tower(row: dict[str, Any]) -> None:
+    tower = row["tower"]
+    interface = set(row["interface_joints"])
+    top = max(joint["z_m"] for joint in row["joints"] if joint["id"] in interface)
+    if tower["base_z_m"] != top:
+        raise CatalogueValidationError(f"{row['id']}: tower base does not meet the interface joints")
+    if tower["top_z_m"] <= tower["base_z_m"]:
+        raise CatalogueValidationError(f"{row['id']}: tower top must be above its base")
+    fractions = [station["height_fraction"] for station in tower["stations"]]
+    if fractions[0] != 0.0 or fractions[-1] != 1.0:
+        raise CatalogueValidationError(f"{row['id']}: tower stations must run from 0 to 1")
+    if any(b <= a for a, b in zip(fractions, fractions[1:])):
+        raise CatalogueValidationError(f"{row['id']}: tower stations must increase")
 
 
 def _ids(items: list[dict[str, Any]], what: str, row_id: str) -> set[int]:
@@ -421,6 +456,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
     cases = []
     for row in rows:
         summary = frame_summary(row)
+        tower = tower_properties(row) if "tower" in row else "not established"
+        platform = ({k: v for k, v in row["platform_mass"].items() if k != "citation"}
+                    if "platform_mass" in row else "not established")
         for state in states:
             for heading in headings:
                 cases.append({
@@ -437,7 +475,9 @@ def expand_frame_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str,
                                  "mudline_z_m": -row["water_depth_m"],
                                  "frame_mass_kg": summary["mass_kg"],
                                  "marine_growth_mass_kg": summary["marine_growth_mass_kg"],
-                                 "flooded_mass_kg": summary["flooded_mass_kg"]},
+                                 "flooded_mass_kg": summary["flooded_mass_kg"],
+                                 "tower": tower,
+                                 "platform_mass": platform},
                     "materials": {"cross_sections": "per cross-section (E, G, density)"},
                     "environment": {
                         "water_depth_m": row["water_depth_m"],
