@@ -181,7 +181,8 @@ def families(root, inputs):
     from scripts.ci import generate_module_families as generator
 
     rules = generator.load_rules(root / "config/ci/module-family-rules.json")
-    derived = generator.build_map(generator.tracked_paths(root), rules)
+    # During a merge git ls-files lists a conflicted path once per stage.
+    derived = generator.build_map(sorted(set(generator.tracked_paths(root))), rules)
     records = []
     for label, data in zip(("base", "ours", "theirs"), inputs, strict=True):
         record = json.loads(data, object_pairs_hook=generator.unique_object)

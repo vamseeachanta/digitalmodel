@@ -276,7 +276,8 @@ def test_family_map_conflict_keeps_the_empty_derived_record(repo, monkeypatch):
 
     paths = ["src/digitalmodel/fatigue/new.py", "src/digitalmodel/reporting/new.py", "tests/fatigue/test_new.py"]
     family_repo(repo, *paths)
-    monkeypatch.setattr(generator, "tracked_paths", lambda root: paths)
+    # A conflicted source file is listed once per stage during a merge.
+    monkeypatch.setattr(generator, "tracked_paths", lambda root: [*paths, paths[0], paths[0]])
     rows = {"tests/fatigue/test_old.py": "structural"}
     conflict(repo, merge.FAMILIES, families(rows), families({**rows, "tests/fatigue/test_new.py": "structural"}),
              families(version=2))
