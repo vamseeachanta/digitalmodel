@@ -1,15 +1,20 @@
 """Repeated OrcaFlex runs stop on a missing file and save under the right name.
 
-A stand-in replaces the licensed library. It records which model file was loaded and
-where the result was saved.
+Outside the solver test, a stand-in records the model loaded and the result saved.
 """
 import logging
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex import orcaflex_iterative_runs as module
+from digitalmodel.solvers.orcaflex.modular_generator.writers import (
+    load_variation_document,
+    validate_resolved_variation,
+)
+from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
 
 
 @pytest.fixture
@@ -43,9 +48,17 @@ def configure(folder, names, skip=(), missing=()):
     for number, name in enumerate(names):
         path = folder / f"{name}.yml"
         if name not in missing:
-            path.write_text("General: {}\n", encoding="utf-8")
+            path.write_text(
+                "6DBuoys:\n  - Name: Body\n    BuoyType: Lumped buoy\n    Mass: 3.5\n"
+                "Lines:\n  - Name: Sling\n    EndAConnection: Body\n"
+                "Shapes:\n  - Name: Attachment\n    Connection: Body\n",
+                encoding="utf-8",
+            )
         change = folder / f"change_{name}.yml"
-        change.write_text(f"Case: {number}\n", encoding="utf-8")
+        change.write_text(
+            f"BaseFile: placeholder.yml\n6DBuoys:\n  - Name: Body\n    Mass: {number + 1}.25\n",
+            encoding="utf-8",
+        )
         entry = {"Name": str(path)}
         if name not in skip:
             entry["iterate_yml"] = {"name": str(change), "add": [], "delete": [], "replace": []}
@@ -84,8 +97,12 @@ def test_result_is_saved_under_its_own_name_after_a_skip(tmp_path, runs, caplog)
 def test_each_file_gets_its_own_changes(tmp_path, runs):
     runs[0].prepare_iterative_runs(configure(tmp_path, ["a", "b"]))
     for number, name in enumerate("ab"):
-        written = yaml.safe_load((tmp_path / f"_{name}_01.yml").read_text(encoding="utf-8"))
-        assert written["Case"] == number
+        trial = tmp_path / f"_{name}_01.yml"
+        assert (tmp_path / f"{name}.yml").read_bytes() == (tmp_path / f"_{name}.yml").read_bytes()
+        assert load_variation_document(trial) == {
+            "BaseFile": f"_{name}.yml",
+            "6DBuoys": {"Body": {"Mass": number + 1.25}},
+        }
 
 
 def test_only_the_extension_becomes_sim(tmp_path, runs):
@@ -105,3 +122,85 @@ def test_second_call_does_not_repeat_the_first(tmp_path, runs):
         runner.prepare_iterative_runs(configure(tmp_path / name, ["a"]))
     runner.run_iterative_simulations()
     assert len(saved) == 1 and "two" in saved[0][1]
+
+
+@pytest.mark.parametrize("edit", [
+    "6DBuoys: [{Mass: 1}]",
+    "6DBuoys: [{Name: .nan}]",
+    "6DBuoys: [{Name: true}]",
+    "6DBuoys: [{Name: null}]",
+    "6DBuoys: [{Name: Body}, {Name: body}]",
+    "6DBuoys: {New: Body}",
+    "6DBuoys: {Body: {Name: Other}}",
+    "6DBuoys: [{Name: Body}]\n6DBuoys: {}",
+    "IncludeFile: other.yml",
+    "6DBuoys: [{Name: 2020-01-01}]",
+    "6DBuoys: [{Name: ''}]",
+    "6DBuoys: [{Name: Body}, {Name: Sling}, {}]",
+])
+def test_unsafe_iteration_does_not_write_trial(tmp_path, runs, edit):
+    cfg = configure(tmp_path, ["a"])
+    master = tmp_path / "a.yml"
+    before = master.read_bytes()
+    (tmp_path / "change_a.yml").write_text(edit, encoding="utf-8")
+    with pytest.raises(ValueError):
+        runs[0].prepare_iterative_runs(cfg)
+    assert not (tmp_path / "_a_01.yml").exists()
+    assert master.read_bytes() == before
+
+
+def test_packaged_line_edits_keep_first_and_last_names(tmp_path, runs, monkeypatch):
+    template = (
+        b"Lines: [{Name: A, 'Length[1]': 1}, {Name: B, 'Length[1]': 2}, "
+        b"{Name: C, 'Length[1]': 3}]"
+    )
+    monkeypatch.setattr(module.pkgutil, "get_data", lambda package, name: template)
+    cfg = {"name": "edits.yml", "add": [], "delete": [], "replace": []}
+    document = runs[0].get_iterative_yaml(cfg, str(tmp_path / "_a.yml"))
+    assert list(document) == ["BaseFile", "Lines"]
+    assert document["Lines"] == {
+        "A": {"Length[1]": 1}, "B": {"Length[1]": 2}, "C": {"Length[1]": 3},
+    }
+
+
+@pytest.mark.solver
+def test_native_iteration_preserves_buoy_connections(tmp_path):
+    """Compare independent Standard exports without running a simulation."""
+    cfg = configure(tmp_path, ["a"])
+    master = tmp_path / "a.yml"
+    before = master.read_bytes()
+    module.OrcaflexIterativeRuns().prepare_iterative_runs(cfg)
+    trial = tmp_path / "_a_01.yml"
+    assert load_variation_document(trial)["6DBuoys"] == {"Body": {"Mass": 1.25}}
+
+    if module.OrcFxAPI is None:
+        pytest.skip("OrcFxAPI unavailable")
+    snapshots = []
+    for path in (master, trial):
+        model = module.OrcFxAPI.Model(threadCount=1)
+        model.LoadData(str(path))
+        if path == trial:
+            model.general.ModelType = module.OrcFxAPI.ModelType.Standard.value
+        assert model["Sling"].EndAConnection == "Body"
+        assert model["Attachment"].Connection == "Body"
+        export = tmp_path / f"{path.stem}_standard.yml"
+        model.SaveData(str(export))
+        snapshots.append(yaml.load(export.read_bytes(), Loader=OrcaFlexLoader))
+
+    assert snapshots[0]["6DBuoys"][0]["Mass"] == 3.5
+    validate_resolved_variation(*snapshots, {("6DBuoys", 0, "Mass"): 1.25})
+    assert master.read_bytes() == before
+
+
+@pytest.mark.parametrize("field", ["filename", "name", "add", "delete", "replace"])
+def test_iteration_refuses_non_path_or_non_list_inputs(tmp_path, runs, field):
+    cfg = configure(tmp_path, ["a"])["Files"]["data"][0]["iterate_yml"]
+    for bad in (None, False, np.bool_(True), np.int32(0), np.ma.masked, float("nan"),
+                np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1j, "   "):
+        filename = str(tmp_path / "_a.yml")
+        if field == "filename":
+            filename = bad
+        else:
+            cfg[field] = bad
+        with pytest.raises(ValueError, match=field):
+            runs[0].get_iterative_yaml(cfg, filename)

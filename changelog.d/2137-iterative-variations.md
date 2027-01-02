@@ -1,0 +1,1 @@
+- Write OrcaFlex iteration edits as named object mappings to avoid recreating connected objects. Reject ambiguous templates before writing the trial.
