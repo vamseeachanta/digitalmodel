@@ -7,6 +7,7 @@ Expected values are the hand calculations H1 to H4 of the report, section 5,
 never builder output.
 """
 import copy
+from dataclasses import replace
 import importlib.util
 import json
 import math
@@ -84,6 +85,23 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
 
 
+def test_reviewed_revision_holds_bound_sources():
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = manifest["reviewed_sources"]
+    paths = module.kit.all_sources(module.SPEC)
+    assert reviewed.keys() == sources.keys() == set(paths)
+    assert manifest["changed_since_review"] == sorted(p for p in paths if reviewed[p] != sources[p])
+    # Include the report test and styles in the comparison with the main commit.
+    try:
+        module.kit.check_reviewed_revision(
+            replace(module.SPEC, sources=paths), dict(manifest, sources=reviewed)
+        )
+    except LookupError as exc:
+        pytest.skip(str(exc))
+
+
 def test_rendered_depth_bands_follow_the_published_strict_bounds():
     # ITTC (2002) p. 201 gives strict inequalities; 30, 15 and 12 m over a 10 m
     # draft sit on the boundaries, which only the package convention assigns.
@@ -112,7 +130,7 @@ def test_open_findings_link_their_issues():
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "fixes F1, F5 and F6 and open findings F2 to F4" in readme
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [c["revision"] for c in changes] == ["A", "B", "C", "D", "E", "F", "G"]
+    assert [c["revision"] for c in changes] == ["A", "B", "C", "D", "E", "F", "G", "H"]
 
 
 @pytest.mark.parametrize("limit", ["1.05 ≤ h/T ≤ 5", "zero forward speed only"])

@@ -54,5 +54,16 @@
       "utc_date": "2026-12-21"
     },
     "revision": 3
+  },
+  {
+    "change": "Correct small-amplitude axis labels and revalidate the retained responses, panel orientations and comparison grids. No new solver run. Each record preserves its original solver_input_sha256 alongside the current validation input_sha256.",
+    "date": "2026-12-26",
+    "rebuild_environment": {
+      "builder_revision": "f4f8d37c2e4fa44b610fe4ae2e45201f536c4348",
+      "solver_environment": "Revision 3 retained coefficients. Validation and report rebuild only.",
+      "solver_implementation_sha256": "997a83809bef68e0eeb7df2b8d9664fb5ad0e69cc5348e00f6332515a00e36ea",
+      "solver_source_revision": "3d161530f1bc56968c30f20137f7e65ef42f9407"
+    },
+    "revision": 4
   }
 ]

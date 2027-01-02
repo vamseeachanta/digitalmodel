@@ -23,6 +23,7 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
     HullProfile,
     HullStation,
     HullType,
+    Measurement,
 )
 
 
@@ -31,11 +32,11 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
 # ---------------------------------------------------------------------------
 
 
-class StationOffset(BaseModel):
+class StationOffset(BaseModel, allow_inf_nan=False):
     """Cross-section at longitudinal position *x*."""
 
-    x: float = Field(..., description="Longitudinal position (m) from AP")
-    offsets: List[tuple[float, float]] = Field(
+    x: Measurement = Field(..., description="Longitudinal position (m) from AP")
+    offsets: List[tuple[Measurement, Measurement]] = Field(
         ..., description="List of (z, y) pairs: z keel-up (m), y half-breadth (m)"
     )
 
@@ -58,29 +59,29 @@ class StationOffset(BaseModel):
         return v
 
 
-class WaterlineCurve(BaseModel):
+class WaterlineCurve(BaseModel, allow_inf_nan=False):
     """Waterline at constant z as (x, y) pairs."""
 
-    z: float = Field(..., ge=0, description="Height above keel (m)")
-    points: List[tuple[float, float]] = Field(default_factory=list)
+    z: Measurement = Field(..., ge=0, description="Height above keel (m)")
+    points: List[tuple[Measurement, Measurement]] = Field(default_factory=list)
 
 
-class ProfileCurve(BaseModel):
+class ProfileCurve(BaseModel, allow_inf_nan=False):
     """Profile curve (sheer, keel, deck) in the x-z plane."""
 
     name: str = Field(default="profile")
-    points: List[tuple[float, float]] = Field(default_factory=list)
+    points: List[tuple[Measurement, Measurement]] = Field(default_factory=list)
 
 
-class HullLineDefinition(BaseModel):
+class HullLineDefinition(BaseModel, allow_inf_nan=False):
     """Complete hull line definition — primary input to the generator."""
 
     name: str
     hull_type: str
-    length_bp: float = Field(..., gt=0)
-    beam: float = Field(..., gt=0)
-    draft: float = Field(..., gt=0)
-    depth: float = Field(..., gt=0)
+    length_bp: Measurement = Field(..., gt=0)
+    beam: Measurement = Field(..., gt=0)
+    draft: Measurement = Field(..., gt=0)
+    depth: Measurement = Field(..., gt=0)
     source: str
     stations: List[StationOffset]
     waterlines: List[WaterlineCurve] = Field(default_factory=list)
@@ -257,7 +258,7 @@ class LineParser:
         """Convert a raw dict to HullLineDefinition."""
         station_objects = [
             StationOffset(
-                x=float(s["x"]),
+                x=s["x"],
                 offsets=[tuple(pair) for pair in s.get("offsets", [])],
             )
             for s in data.get("stations", [])
@@ -269,7 +270,7 @@ class LineParser:
                 raise ValueError(f"waterlines[{index}] has no height 'z'")
         waterlines = [
             WaterlineCurve(
-                z=float(wl["z"]),
+                z=wl["z"],
                 points=[tuple(p) for p in wl.get("points", [])],
             )
             for wl in data.get("waterlines", [])
@@ -286,10 +287,10 @@ class LineParser:
         return HullLineDefinition(
             name=data["name"],
             hull_type=data["hull_type"],
-            length_bp=float(data["length_bp"]),
-            beam=float(data["beam"]),
-            draft=float(data["draft"]),
-            depth=float(data["depth"]),
+            length_bp=data["length_bp"],
+            beam=data["beam"],
+            draft=data["draft"],
+            depth=data["depth"],
             source=data.get("source", "unknown"),
             stations=station_objects,
             waterlines=waterlines,

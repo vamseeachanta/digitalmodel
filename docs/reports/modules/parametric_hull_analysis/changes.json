@@ -33,5 +33,10 @@
     "change": "Keep an omitted midship coefficient absent when serializing a generated hull profile.",
     "date": "2026-12-28",
     "revision": "G"
+  },
+  {
+    "change": "Depth classification preserves decimal boundaries. Encounter and sweep inputs and matched heave comparisons are checked before use.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]

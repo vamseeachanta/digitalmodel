@@ -1,5 +1,5 @@
 {
-  "basis_sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
+  "basis_sha256": "cd21436ab5aa182ab64b470031d43d1bedc35a55373fa349b1b8ba9455dfa2f0",
   "criteria_receipt": {
     "criteria_sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
     "recorded_at": "2026-12-21T23:57:16.377675+00:00"
@@ -10,45 +10,45 @@
   "inputs": {
     "basis.json": {
       "record_count": 16,
-      "retrieved_on": "2026-12-22",
-      "sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
+      "retrieved_on": "2026-12-26",
+      "sha256": "cd21436ab5aa182ab64b470031d43d1bedc35a55373fa349b1b8ba9455dfa2f0",
       "source_url": "basis.json"
     },
     "criteria.json": {
       "record_count": 1,
-      "retrieved_on": "2026-12-22",
+      "retrieved_on": "2026-12-26",
       "sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
       "source_url": "criteria.json"
     },
     "revisions.json": {
-      "record_count": 4,
-      "retrieved_on": "2026-12-22",
-      "sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+      "record_count": 5,
+      "retrieved_on": "2026-12-26",
+      "sha256": "4fbdcd46abad1572c27dbddfc0ec6e1e6b5b07f51bf0c8d4686674bdf8c5e003",
       "source_url": "revisions.json"
     }
   },
   "native_evidence": "results.json retains hydrodynamic coefficients, complex excitation, inertia, stiffness and complex RAOs read from solver arrays; meshes remain execution scratch",
   "outputs": {
     "convergence-native.json": {
-      "bytes": 48797,
-      "sha256": "1ccf0fe91d3c19316085ff2e304de67489b309f60fca0df8cb64bd0f68eeaed2"
+      "bytes": 49082,
+      "sha256": "bce1a510a280a49e71c6ce75468b8d6b2e2f66df519d5c152f863956d456095c"
     },
     "lookup.html": {
-      "bytes": 91437,
-      "sha256": "e6cee5c22c86e88424a1d9c25b187427e19a3aa4299a1534646ffff33546606f"
+      "bytes": 91841,
+      "sha256": "cdcdbdb08efa2ab117dc26d506dcd1576c61b8a7c4fa902afa0046f58c435a8a"
     },
     "pilot.parquet": {
-      "bytes": 39595,
-      "sha256": "a8eaad38702be72b1ce3073fb02732ea47939885aa2218fad43f44c04c827c58"
+      "bytes": 45648,
+      "sha256": "f36e991558fea25ace0274e14f60ca7143bd8b0bde6454ea51a46d3d2e1ba055"
     },
     "results.json": {
-      "bytes": 503945,
-      "sha256": "8c0d7073f8d90eb77d73674f171f4f81a4065b18055323bb098033374232401b"
+      "bytes": 505497,
+      "sha256": "b726ffb0e09d0d3db483ddef2195eb614220606df12f1704bec82de1d42adfb0"
     }
   },
   "qualification": "Open-source reproduction and head-sea heave panel sensitivity only",
   "record_count": 16,
-  "revisions_sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+  "revisions_sha256": "4fbdcd46abad1572c27dbddfc0ec6e1e6b5b07f51bf0c8d4686674bdf8c5e003",
   "schema_version": 1,
   "solver_version": "3.0.0",
   "sources": [
@@ -84,7 +84,7 @@
       "repository_path": "src/digitalmodel/hydrodynamics/hull_library/parametric_form.py",
       "retrieved_on": "2026-10-15",
       "rights": "Existing public repository source under its repository license",
-      "sha256": "524ac040ed2bf927040e98cd5d8a3c30a2db0406b992582f12c0219799c3cbcd",
+      "sha256": "56eff07a3f38dcebce64f55f736a040a40559299d1ce0ce20304b6589c498256",
       "source_id": "public-benchmark-hulls",
       "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/hydrodynamics/hull_library/parametric_form.py"
     },

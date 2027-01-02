@@ -1,18 +1,21 @@
 {
   "artifacts": {
     "README.md": "b27cc6e13dfe7a55f2cfcf4ea413d8ba064877b5894720bd25096a34f6540062",
-    "changes.json": "7e87c2a77982873f2c4de65ba933aca99287ca8a2ca69cb49c2003b11594ea20",
-    "index.html": "f8fcd258e4d6446cc631c35e563ce32d3215553fa9baed23932646f515081a29",
+    "changes.json": "9459dabbd8ec601ab2c40684deb87a65cbf0fce801b0fefe09eac7fc82ebf2b7",
+    "index.html": "7eb20cf192040179f62d95710a3cec157faef601a732a7ab41ae8c287ccf7225",
     "results.json": "f81dcf901df35343cfe10f0d8d25347713d3ed0adddb18319c022c1db8d1b8a2"
   },
+  "changed_since_review": [
+    "src/digitalmodel/hydrodynamics/hull_library/rao_database.py",
+    "tests/reporting/test_hull_library_module_report.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_hull_library_module_report.py",
-  "generator_sha256": "ba268c931d92496df75d414878162dcd9e4b64612a36838652f937509b4bb7ea",
+  "generator_sha256": "e0808f70e791aa641ecc4deabdba4585230cfeb28e23abfdebfb042d9b2b5119",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "3c5c562bb424cc8023932c8d990c1c202c1e91a6",
-  "schema_version": 1,
-  "sources": {
+  "reviewed_sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/hydrodynamics/hull_library/__init__.py": "f684af1e6515b36a497caeb8acc00b20820936737455081ecf1be364a9a1d2d2",
@@ -24,5 +27,19 @@
     "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
     "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc",
     "tests/reporting/test_hull_library_module_report.py": "9c8e7c554588c6b4f1ba96447cd1fa622408ed73965d222022ddd26b09a26dbc"
+  },
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/hydrodynamics/hull_library/__init__.py": "f684af1e6515b36a497caeb8acc00b20820936737455081ecf1be364a9a1d2d2",
+    "src/digitalmodel/hydrodynamics/hull_library/catalog.py": "d56879669aa62138339c40fce9ab3b121d21515f60819df3437c6534e2dd60d6",
+    "src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md": "0b30f2f850e1387af1e935342a74191882a595426171fb3331bbee5f63ffc4c4",
+    "src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md": "699774a1627a21a30b9bb6546199d07b69447ccd7ab204de1a14bd341f71cc7a",
+    "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "ed0469a78bc5d0953e11af9e3fccb37e7070c1b5600f2029918d004e59f83bda",
+    "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "6581a30c93a9d27929a25db9c28922a86c789802d69a305d5626bd0b010066c8",
+    "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "01f1adfc021b53fc59289f3cdb0abe8a75e2b4f7ee42b8386b35eaff16fafc94",
+    "src/digitalmodel/hydrodynamics/wave_spectra.py": "330a5dea6ca00ca6e3b1778d702fba484fc75c32e8a0ccc4363d51f428489bcc",
+    "tests/reporting/test_hull_library_module_report.py": "ccfeadbf6058895f850e66469bda9d539200a75e3ae31a5779eb7b3421659479"
   }
 }

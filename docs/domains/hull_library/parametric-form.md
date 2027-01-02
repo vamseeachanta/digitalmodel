@@ -117,7 +117,7 @@ a dimensionless curvature index still depends on hull aspect ratios.
 
 Requested sampling can be inadequate even when the analytic SAC is feasible.
 Generation rejects sampled Cb errors above 0.5%, LCB errors above 0.002 L, or a
-Simpson/trapezoidal volume mismatch above 1%, with grid-refinement guidance. Very
+volume difference from the hydrostatics consumer above 1%, with grid-refinement guidance. Very
 small positive transoms that cannot fit even the last waterline triangle are
 rejected with a `transom_fraction` / `n_waterlines` error. Increase counts
 explicitly; the generator does not silently refine the requested discretization.
@@ -129,7 +129,7 @@ The [parametric RAO pilot](parametric-rao-pilot.md) records its discrete ranges,
 `generate_profile(params, name="parametric_monohull")` returns a ship profile
 with source `parametric_form` and its achieved block coefficient.
 `form_report(params)` returns a frozen `FormReport`: Cb, Cp, Cm, Cwp,
-LCB fraction, Simpson displaced volume, the independent
+LCB fraction, piecewise-linear displaced volume, the
 `HullHydrostatics.compute_displaced_volume()` trapezoidal result, and all targets.
 `form_report(profile)` derives the same achieved values from offsets, with
 `targets=None`; targets cannot be recovered from schema-free metadata.
@@ -157,7 +157,7 @@ controls, not validation against a measured vessel.
 
 The 3 × 3 acceptance grid uses L=100, B=20, T=10, D=14 and other defaults,
 with Cb in {0.55,0.70,0.85} and LCB in {-0.02,0,0.02}. All nine meet
-0.5% relative Cb and 0.002 absolute LCB tolerances. The maximum measured hydrostatics cross-check difference is 0.1978%.
+0.5% relative Cb and 0.002 absolute LCB tolerances. Both volume calculations use trapezoidal integration and agree across this grid.
 
 ## Worked drillship-like example
 
@@ -185,9 +185,9 @@ Updated example measurements and the before/after Wigley comparison are recorded
 below. Signature statuses remain essential: successful STEP export alone does
 not imply converged curvature.
 
-The transom example now achieves Cb=0.71999941, Cp=0.72772946,
-Cm=0.98937785, Cwp=0.74542715 and LCB=-0.10006745. Simpson volume is
-11519.99053 m³ and hydrostatics volume is 11510.68376 m³; stern half-breadth
+The transom example achieves Cb=0.71941774, Cp=0.72749532,
+Cm=0.98889672, Cwp=0.74522496 and LCB=-0.10004392. Both volume
+calculations give 11510.68376 m³. The stern half-breadth
 remains exactly 9 m. Its default BRep status remains `quadrature_unconverged`
 with no finite I_D. The rounded Cb=0.70 form remains
 `geometric_singularity_nonintegrable`, also with no finite I_D. These results

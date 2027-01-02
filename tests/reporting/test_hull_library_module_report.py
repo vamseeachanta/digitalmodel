@@ -7,6 +7,7 @@ Expected values are the hand calculations H1 to H5 of the report, section 5,
 never builder output.
 """
 import copy
+from dataclasses import replace
 import importlib.util
 import json
 import math
@@ -137,8 +138,16 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 def test_reviewed_revision_holds_bound_sources():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    sources = manifest["sources"]
+    reviewed = manifest["reviewed_sources"]
+    paths = module.kit.all_sources(module.SPEC)
+    assert reviewed.keys() == sources.keys() == set(paths)
+    assert manifest["changed_since_review"] == sorted(p for p in paths if reviewed[p] != sources[p])
+    # Include the report test and styles in the comparison with the main commit.
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(
+            replace(module.SPEC, sources=paths), dict(manifest, sources=reviewed)
+        )
     except LookupError as exc:
         pytest.skip(str(exc))
 

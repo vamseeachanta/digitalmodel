@@ -69,6 +69,9 @@ class RAODatabaseEntry:
         # Keep the declared unit with the arrays when callers extract rao_data.
         unit = self.metadata.get("rotation_unit")
         data_unit = getattr(self.rao_data, "rotation_unit", None)
+        if len({u for u in (unit, data_unit, getattr(source, "rotation_unit", None))
+                if u is not None}) > 1:
+            raise ValueError("Conflicting rotation units for RAO amplitudes")
         if unit is not None and unit != data_unit:
             self.rao_data = copy(self.rao_data)
             self.rao_data.rotation_unit = unit

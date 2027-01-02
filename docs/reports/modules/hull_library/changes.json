@@ -13,5 +13,10 @@
     "change": "Main f111c88ff uses signed draft (#7220) and resolves F2 (#6747) with stated screening coefficients (#6853). Recalculated displacement ratios and checked a dry mesh.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "RAO registration rejects conflicting rotation units. The worked cases retain their declared units.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

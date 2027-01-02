@@ -362,3 +362,80 @@ class TestNativeXlsxReader:
         coeffs = self.reader.read_hydro_coefficients()
         assert isinstance(coeffs, HydroCoefficients)
         assert coeffs.added_mass.shape == (50, 6, 6)
+
+
+def test_pipeline_mass_matches_native_box_in_si():
+    from digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex import (
+        rao_data_to_diffraction_results,
+    )
+    box = PipelineXlsxReader(PIPELINE_XLSX)
+    coeffs = box.read_hydro_coefficients()
+    native = NativeXlsxReader(NATIVE_XLSX).read_hydro_coefficients()
+    np.testing.assert_allclose(coeffs.added_mass, native.added_mass, atol=1e-14)
+    np.testing.assert_allclose(coeffs.damping, native.damping, atol=1e-14)
+    assert coeffs.mass_unit == native.mass_unit == "te"
+    result = rao_data_to_diffraction_results(box.read_rao_data(), coeffs, 100)
+    assert result.added_mass.matrices[0].matrix[2, 2] == pytest.approx(2406.734)
+
+
+def test_unverified_pipeline_mass_refused_at_si_bridge():
+    from digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex import (
+        rao_data_to_diffraction_results,
+    )
+    reader = PipelineXlsxReader(PIPELINE_XLSX_ELLIPSOID)
+    with pytest.raises(ValueError, match="mass unit"):
+        rao_data_to_diffraction_results(reader.read_rao_data(), reader.read_hydro_coefficients(), 100)
+
+
+def test_damping_grid_must_match():
+    reader = PipelineXlsxReader(PIPELINE_XLSX)
+    reader._wb["Damping"]["A2"] = .09
+    with pytest.raises(ValueError, match="grids"):
+        reader.read_hydro_coefficients()
+
+
+def test_pipeline_hertz_axes():
+    reader = PipelineXlsxReader(PIPELINE_XLSX)
+    for sheet in ("RAOs", "AddedMass", "Damping"):
+        reader._wb[sheet]["A1"] = "Frequency (Hz)"
+        reader._wb[sheet]["B2"] = 10
+    for data in (reader.read_rao_data(), reader.read_hydro_coefficients()):
+        assert data.frequencies[0] == pytest.approx(2 * np.pi / 10)
+
+
+def test_signed_heading_columns():
+    reader = PipelineXlsxReader(PIPELINE_XLSX)
+    sheet = reader._wb["RAOs"]
+    for cell in sheet[1][2:14]:
+        cell.value = cell.value.split("_H")[0] + "_H-90"
+    sheet["G2"] = 2
+    rao = reader.read_rao_data()
+    assert rao.directions[0] == -90
+    assert rao.amplitudes[0, 0, 2] == 2
+
+
+@pytest.mark.parametrize("sheet", ["Displacement RAOs", "Damping"])
+def test_boolean_native_data(tmp_path, sheet):
+    import openpyxl
+
+    wb = openpyxl.load_workbook(NATIVE_XLSX)
+    if sheet == "Damping":
+        row = next(row for row in wb[sheet] if str(row[0].value) == "1")
+        row[1].value = True
+    else:
+        wb[sheet]["G10"] = False
+    path = tmp_path / "boolean.xlsx"
+    wb.save(path)
+    reader = NativeXlsxReader(path)
+    with pytest.raises(ValueError, match="boolean"):
+        if sheet == "Damping":
+            reader.read_hydro_coefficients()
+        else:
+            reader.read_rao_data()
+
+
+def test_rotation_unit_conflict():
+    data = xlsx_to_rao_data(PIPELINE_XLSX)
+    data.rotation_unit = "rad/m"
+    with pytest.raises(ValueError, match="rotation"):
+        RAODatabaseEntry("box", {}, data, {"rotation_unit": "deg/m"})

@@ -9,7 +9,9 @@ from itertools import product
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from scipy.integrate import simpson
+from scipy.integrate import simpson, trapezoid
+
+from digitalmodel.common.validate import non_negative_values, positive
 
 from .parametric_form_ends import end_curve, end_parameters, solve_sac
 from .parametric_hull import ParametricRange
@@ -75,7 +77,7 @@ class MonohullFormParameters(BaseModel):
             raise ValueError("depth must be at least draft")
         for name in ("n_stations", "n_waterlines"):
             if getattr(self, name) % 2 != 1:
-                raise ValueError(f"{name} must be odd for Simpson integration")
+                raise ValueError(f"{name} must be odd")
         if self.box or self.wigley:
             expected = 1 if self.box else 4 / 9
             if self.box and self.wigley or not np.isclose(self.cb, expected):
@@ -220,25 +222,39 @@ class FormReport:
 
 
 def _profile_integrals(profile):
+    """Linear station integrals of the hull below the design waterline.
+
+    Accepted domain: a validated HullProfile with a positive finite draft and
+    at least two stations whose (z, y) offsets are finite and non-negative.
+    Each section starts at its lowest offset (its keel): a rising keel adds
+    no area below it, and a station whose keel is above the draft is dry
+    (zero area and zero waterline breadth).
+    """
+    draft = positive("profile.draft", profile.draft)
     stations = sorted(profile.stations, key=lambda s: s.x_position)
     x, areas, waterline = [], [], []
     for station in stations:
-        offsets = np.asarray(sorted(station.waterline_offsets))
-        z = np.unique(
-            np.r_[
-                0,
-                offsets[(offsets[:, 0] > 0) & (offsets[:, 0] < profile.draft), 0],
-                profile.draft,
-            ]
-        )
+        offsets = non_negative_values("waterline_offsets", station.waterline_offsets)
+        offsets = offsets[np.lexsort((offsets[:, 1], offsets[:, 0]))]
+        x.append(non_negative_values("x_position", [station.x_position])[0])
+        keel = offsets[0, 0]
+        if keel > draft:
+            areas.append(0.0)
+            waterline.append(0.0)
+            continue
+        inside = (offsets[:, 0] > keel) & (offsets[:, 0] < draft)
+        z = np.unique(np.r_[keel, offsets[inside, 0], draft])
         y = np.interp(z, offsets[:, 0], offsets[:, 1])
-        x.append(station.x_position)
-        areas.append(2 * simpson(y, x=z))
+        areas.append(2 * trapezoid(y, x=z))
         waterline.append(2 * y[-1])
-    volume = float(simpson(areas, x=x))
+    volume = float(trapezoid(areas, x=x))
     mid_area = float(np.interp(profile.length_bp / 2, x, areas))
-    moment = float(simpson(np.asarray(x) * areas, x=x))
-    return volume, mid_area, float(simpson(waterline, x=x)), moment
+    # Integrate x*A(x) exactly on each linear station interval.
+    x, areas = np.asarray(x), np.asarray(areas)
+    moment = float(np.sum(np.diff(x) / 6 * (
+        (2*x[:-1] + x[1:]) * areas[:-1] + (x[:-1] + 2*x[1:]) * areas[1:]
+    )))
+    return volume, mid_area, float(trapezoid(waterline, x=x)), moment
 
 
 def _check_resolution(p, profile):
@@ -258,6 +274,9 @@ def _check_resolution(p, profile):
         raise ValueError(
             "cb/lcb_fraction or volume unresolved: increase n_stations/n_waterlines"
         )
+    # Linear integration of a box can exceed 1 by float round-off only.
+    if cb > 1 and np.isclose(cb, 1.0, rtol=1e-12, atol=0):
+        cb = 1.0
     return cb
 
 
@@ -284,7 +303,7 @@ def generate_profile(params, name="parametric_monohull") -> HullProfile:
 
 
 def form_report(profile_or_params) -> FormReport:
-    """Compare Simpson volume with the independent trapezoidal hydrostatics consumer."""
+    """Integrate linear offsets and station areas and compare with the hydrostatics consumer."""
     from digitalmodel.visualization.design_tools.hull_hydrostatics import (
         HullHydrostatics,
     )

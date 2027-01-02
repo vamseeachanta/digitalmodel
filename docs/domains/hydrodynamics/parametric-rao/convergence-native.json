@@ -400,7 +400,7 @@
         13792400000.0
       ]
     ],
-    "input_sha256": "e15c4eae77942a7d50f8ed9a0e469349d7521e12055d7e52abbf6f87440a0f5e",
+    "input_sha256": "f8a6c272c724ccabb4267c4bd83d9e920e6c33e4a35a3d7a180d1ec94d5f7a46",
     "interior_mode_omega_rad_s": 1.3539917135960637,
     "mask_relative_band": {
       "lower_fraction": -0.01,
@@ -695,6 +695,7 @@
         ]
       ]
     ],
+    "solver_input_sha256": "e15c4eae77942a7d50f8ed9a0e469349d7521e12055d7e52abbf6f87440a0f5e",
     "solver_version": "3.0.0",
     "started_at": "2026-12-22T00:02:54.860865+00:00"
   },
@@ -1099,7 +1100,7 @@
         13792400000.0
       ]
     ],
-    "input_sha256": "8fa9dbe145c43aafa2c861b4855ecc83d2eddbb736c974068204593d621c82eb",
+    "input_sha256": "aec488c65fc4a8057e273053c6ccab1221dd32f8b912d8512dc0b8e2f46f08ea",
     "interior_mode_omega_rad_s": 1.3539917135960637,
     "mask_relative_band": {
       "lower_fraction": -0.01,
@@ -1394,6 +1395,7 @@
         ]
       ]
     ],
+    "solver_input_sha256": "8fa9dbe145c43aafa2c861b4855ecc83d2eddbb736c974068204593d621c82eb",
     "solver_version": "3.0.0",
     "started_at": "2026-12-22T00:02:59.390997+00:00"
   },
@@ -1798,7 +1800,7 @@
         13792400000.0
       ]
     ],
-    "input_sha256": "c17f2759aaddc8e16f77ad90711465c33f77dc496038610f5e1e3bf46cd579e5",
+    "input_sha256": "52bb1d10606fd10f1580ed18ae7689dc99f523fe41d65318654f058dad9e9bac",
     "interior_mode_omega_rad_s": 1.3539917135960637,
     "mask_relative_band": {
       "lower_fraction": -0.01,
@@ -2093,6 +2095,7 @@
         ]
       ]
     ],
+    "solver_input_sha256": "c17f2759aaddc8e16f77ad90711465c33f77dc496038610f5e1e3bf46cd579e5",
     "solver_version": "3.0.0",
     "started_at": "2026-12-22T00:03:11.075250+00:00"
   }

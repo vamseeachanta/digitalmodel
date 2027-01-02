@@ -129,7 +129,7 @@ class TestPanelizerBoxBarge:
         """Displaced volume from surface grid matches L*B*T within 2%.
 
         Volume is computed directly from the interpolated surface grid via
-        the trapezoidal rule (not from the panel mesh, which lacks end caps).
+        the trapezoidal rule.
         This validates the surface interpolation, which is the upstream
         step that the paneliser depends on.
         """

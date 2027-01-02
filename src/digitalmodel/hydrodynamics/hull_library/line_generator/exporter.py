@@ -3,7 +3,7 @@ ABOUTME: Hull panel mesh exporter — Phase 4 of the hull panel generator.
 
 Writes panelised hull geometry to:
   - GDF (WAMIT Geometry Definition Format) for BEMRosetta / WAMIT solvers
-  - OrcaWave panel format (.dat) for Orcina OrcaWave solver
+  - Nemoh DAT (.dat) for Orcina OrcaWave solver
   - SVG cross-section visualisation for visual verification of line input
 
 GDF format reference (WAMIT v7 manual, §4):
@@ -13,9 +13,7 @@ GDF format reference (WAMIT v7 manual, §4):
   Line 4: NPAN
   Following lines: 4 × (X Y Z) per panel (12 lines per panel)
 
-OrcaWave format reference (Orcina OrcaWave docs §B.2):
-  Block header: NPAN
-  Per panel: 4 lines of X Y Z vertex coordinates
+OrcaWave mesh formats: Orcina web help, Data, Mesh file formats (Nemoh DAT).
 
 AQWA mesh format is deferred until the solvers/aqwa/ module exists (see
 WRK-039 and WRK-106 plan notes).
@@ -92,35 +90,22 @@ def export_gdf(mesh: "PanelMesh", path: str | Path) -> Path:
 
 
 def export_orcawave(mesh: "PanelMesh", path: str | Path) -> Path:
-    """Write a PanelMesh to OrcaWave panel format.
-
-    The OrcaWave panel file format uses a simple block structure:
-      - Header line: ``NPAN <n>``
-      - For each panel: 4 lines of ``X Y Z`` vertex coordinates
-
-    Args:
-        mesh: PanelMesh with vertices and quad/tri panels.
-        path: Output file path (any extension, ``.dat`` recommended).
-
-    Returns:
-        Path to the written file.
-    """
+    """Write indexed Nemoh DAT for OrcaWave, with optional y symmetry."""
+    if mesh.symmetry_plane not in (None, "y"):
+        raise ValueError("Nemoh DAT supports only y symmetry")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-
-    valid_panels = []
-    for panel in mesh.panels:
-        indices = [int(v) for v in panel if int(v) >= 0]
-        if len(indices) >= 3:
-            valid_panels.append(indices)
-
-    with open(path, "w") as f:
-        f.write(f"NPAN {len(valid_panels)}\n")
-        for indices in valid_panels:
-            for k in range(4):
-                vi = indices[k] if k < len(indices) else indices[-1]
-                v = mesh.vertices[vi]
-                f.write(f"  {v[0]:.8f}  {v[1]:.8f}  {v[2]:.8f}\n")
+    with path.open("w", encoding="ascii") as f:
+        f.write(f"2 {int(mesh.symmetry_plane == 'y')}\n")
+        for index, (x, y, z) in enumerate(mesh.vertices, 1):
+            f.write(f"{index} {x:.12e} {y:.12e} {z:.12e}\n")
+        f.write("0 0 0 0\n")
+        for panel in mesh.panels:
+            nodes = [i + 1 for i in panel if i >= 0]
+            if len(nodes) == 3:
+                nodes.append(nodes[-1])
+            f.write(" ".join(map(str, nodes)) + "\n")
+        f.write("0 0 0 0\n")
 
     return path
 
@@ -179,7 +164,7 @@ def export_sections_svg(
         y: 0 at centreline, half_beam at outer edge — maps to x pixels.
         z: 0 at keel, draft at WL (keel-up) — maps to y pixels (inverted).
         """
-        px = margin + (y / max(half_beam, 1e-6)) * (plot_w / 2)
+        px = margin + plot_w / 2 + (y / max(half_beam, 1e-6)) * (plot_w / 2)
         py = margin + plot_h - (z / max(draft, 1e-6)) * plot_h
         return px, py
 
@@ -228,8 +213,6 @@ def export_sections_svg(
             f'stroke-width="1.5"/>'
         )
         # Mirror to port (negative y maps to left of centreline)
-        port_pts = [(to_px(-y_out, py_out) if False else (2 * margin + plot_w / 2 - (px_out - (margin + plot_w / 2)), py_out)) for px_out, py_out in pts_px]
-        # Simpler: reflect about centreline px
         cx_px = margin + plot_w / 2
         port_coords = " ".join(
             f"{2 * cx_px - px:.1f},{py:.1f}" for px, py in pts_px

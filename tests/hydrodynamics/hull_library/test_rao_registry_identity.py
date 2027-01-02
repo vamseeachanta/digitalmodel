@@ -433,3 +433,22 @@ def test_unlabelled_legacy_metadata_is_not_a_label_match(
     for field in ("loading_condition", "benchmark_revision"):
         assert reopened.get_raos(inputs["hull_id"], **{field: inputs[field]}) == []
         assert reopened.get_raos(inputs["hull_id"], **{field: ""}) == []
+
+
+@pytest.mark.parametrize("field", ["amplitudes", "draft_m"])
+def test_incomplete_registration(registry, inputs, field):
+    values = np.ma.array(inputs["amplitudes"], mask=False)
+    values[0, 0, 2] = np.ma.masked
+    inputs[field] = True if field == "draft_m" else values
+    with pytest.raises(ValueError, match=field):
+        registry.register_rao(**inputs)
+    assert not registry.index_path.exists()
+
+
+def test_registry_concurrent_handles(registry, inputs):
+    root = registry.index_path.parent
+    other = RaoRegistry(root)
+    registry.register_rao(**(inputs | {"draft_m": 3}))
+    other.register_rao(**(inputs | {"draft_m": 4}))
+    refs = RaoRegistry(root).get_raos(inputs["hull_id"])
+    assert [r.draft_m for r in refs] == [4, 3]

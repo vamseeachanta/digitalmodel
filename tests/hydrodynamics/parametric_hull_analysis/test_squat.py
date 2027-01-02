@@ -249,3 +249,10 @@ def test_criterion_provenance(case):
                          minimum_clearance=replace(criterion, citation=replace(
                              criterion.citation, revision="missing")),
                          citation_root=case["citation_root"])
+
+
+def test_boolean_numpy_speed(case):
+    import numpy as np
+
+    with pytest.raises(ValueError, match="speed"):
+        romisch_squat(**(case | {"speed_ms": np.bool_(True)}))

@@ -307,3 +307,29 @@ def test_unusual_header_cells_are_kept_without_redaction(value):
     source = _read_source(wb, "orcawave")
     assert source["solver"] == MISSING
     assert "redacted" not in source["description"]
+
+
+def test_stale_box_evidence(extracted_entries):
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import (
+        compare_box_exports, store_fixture_entry,
+    )
+    left, right = (extracted_entries[STEMS[i]] for i in (0, 2))
+    report = compare_box_exports(left.rao_data, right.rao_data,
+                                 FIXTURES / "test01_unit_box.xlsx", FIXTURES / "L00_test01.xlsx")
+    right.rao_data.amplitudes[0, 0, 2] += 1
+    db = RAODatabase()
+    store_fixture_entry(db, left)
+    with pytest.raises(ValueError, match="alias"):
+        store_fixture_entry(db, right, report)
+
+
+def test_rotation_identity(extracted_entries):
+    from digitalmodel.hydrodynamics.hull_library.rao_fixture_population import store_fixture_entry
+
+    db = RAODatabase()
+    for unit in ("rad/m", "deg/m"):
+        entry = deepcopy(extracted_entries[STEMS[0]])
+        entry.variation_id = unit
+        entry.metadata["rotation_unit"] = unit
+        store_fixture_entry(db, entry)
+    assert len(list(db.query({}))) == 2

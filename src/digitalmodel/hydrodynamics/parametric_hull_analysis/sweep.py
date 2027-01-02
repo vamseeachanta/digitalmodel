@@ -229,12 +229,13 @@ def sweep_to_dataframe(results: list[SweepResultEntry]) -> pd.DataFrame:
 
         # Extract peak RAO per DOF
         rao = entry.rao_result
-        if rao is not None and rao.rao_amplitude is not None:
+        if rao is not None:
+            _require_rao_arrays(rao, entry.variation_id)
             dof_names = rao.dof_names or []
             for i, dof in enumerate(dof_names):
                 if i < rao.rao_amplitude.shape[-1]:
                     # Peak across all frequencies and headings
-                    peak = float(np.nanmax(rao.rao_amplitude[..., i]))
+                    peak = float(np.max(rao.rao_amplitude[..., i]))
                     row[f"peak_rao_{dof.lower()}"] = peak
 
         # Add metadata
@@ -325,6 +326,10 @@ def _require_rao_arrays(rao_result: object, variation_id: str) -> None:
             f"run_parametric_sweep: RAO result for {variation_id!r} has no "
             f"{', '.join(missing)}; the variation is not evaluated"
         )
+    for name in ("omegas", "headings", "rao_amplitude", "rao_phase"):
+        values = getattr(rao_result, name)
+        if not np.size(values) or np.ma.is_masked(values) or not np.isfinite(values).all():
+            raise ValueError(f"{variation_id}: {name} must be nonempty and finite")
 
 
 def _to_rao_db_entry(

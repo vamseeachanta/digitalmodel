@@ -287,8 +287,10 @@ def passing_ship_contour(
     Figure
     """
     filtered = [r for r in results if r.variation_id == variation_id]
-    if water_depth_m is not None:
-        filtered = [r for r in filtered if abs(r.water_depth_m - water_depth_m) < 0.1]
+    if filtered:
+        if water_depth_m is None:
+            water_depth_m = filtered[0].water_depth_m
+        filtered = [r for r in filtered if r.water_depth_m == water_depth_m]
 
     if not filtered:
         fig, ax = plt.subplots(figsize=figsize)

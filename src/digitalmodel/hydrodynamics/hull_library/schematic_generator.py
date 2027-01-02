@@ -343,21 +343,31 @@ class SchematicGenerator:
             sx_min, sy_min, sx_max - sx_min, sy_max - sy_min, COLORS["frame"]
         )
 
-        # For each station, find half-breadth at design draft (or nearest z)
-        port_pts: list[tuple[float, float]] = []
-        starboard_pts: list[tuple[float, float]] = []
-
+        # Intersect each keel segment with the draft. A dry interval
+        # separates waterplane polygons even when both ends are wet.
+        port_pts, starboard_pts = [], []
+        previous = None
         for station in stations:
-            offsets = sorted(station.waterline_offsets, key=lambda p: p[0])
-            # Find half-breadth at draft, or interpolate
-            half_b = self._interpolate_half_breadth(offsets, profile.draft)
-            sx = mapper.x(station.x_position)
-            port_pts.append((sx, mapper.y(half_b)))
-            starboard_pts.append((sx, mapper.y(-half_b)))
-
-        # Draw waterplane outline (port side forward, starboard side backward)
-        outline = port_pts + list(reversed(starboard_pts))
-        svg += _svg_polyline(outline, COLORS["hull"], width=2.0, close=True)
+            offsets = sorted(station.waterline_offsets)
+            x, keel = station.x_position, offsets[0][0]
+            breadth = self._interpolate_half_breadth(offsets, profile.draft)
+            wet = keel <= profile.draft
+            if previous is not None:
+                x0, z0, b0 = previous
+                if wet != (z0 <= profile.draft):
+                    t = (profile.draft - z0) / (keel - z0)
+                    sx = mapper.x(x0 + t * (x - x0))
+                    b = b0 + t * (offsets[0][1] - b0)
+                    port_pts.append((sx, mapper.y(b)))
+                    starboard_pts.append((sx, mapper.y(-b)))
+            previous = x, keel, offsets[0][1]
+            if wet:
+                port_pts.append((mapper.x(x), mapper.y(breadth)))
+                starboard_pts.append((mapper.x(x), mapper.y(-breadth)))
+            if port_pts and (not wet or station is stations[-1]):
+                outline = port_pts + list(reversed(starboard_pts))
+                svg += _svg_polyline(outline, COLORS["hull"], width=2.0, close=True)
+                port_pts, starboard_pts = [], []
 
         # Centerline
         cl_y = mapper.y(0.0)

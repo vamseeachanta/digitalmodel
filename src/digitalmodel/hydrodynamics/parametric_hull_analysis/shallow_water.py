@@ -18,6 +18,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.validate import finite_values
 
 from .models import (
     BankEffectResult,
@@ -130,8 +131,8 @@ def validate_shallow_water_results(
 ) -> dict[str, float]:
     """Compare Capytaine finite-depth BEM against DNV analytical factors.
 
-    Computes the ratio of mean heave added mass between shallow and deep
-    water Capytaine results, and compares against the DNV-RP-C205
+    Computes the mean of the matched shallow-to-deep heave added-mass ratios for
+    Capytaine results, and compares against the DNV-RP-C205
     analytical correction factor.
 
     Parameters
@@ -144,6 +145,13 @@ def validate_shallow_water_results(
         Vessel draft [m].
     water_depth : float
         Water depth [m].
+
+    Accepted domain: positive finite draft and water depth with depth at
+    least the draft; heave added mass diagonals that are finite at every
+    frequency (NaN, infinity, Boolean, masked, time and complex entries raise
+    ValueError or TypeError); optional ``omegas`` finite, distinct and one per
+    sample, matching between the two results. A deep-water heave magnitude
+    at or below 1e-10 makes the comparison unavailable (NaN ratio and error).
 
     Returns
     -------
@@ -161,7 +169,6 @@ def validate_shallow_water_results(
     # Divide the original decimal dimensions before rounding to a float at the fit limits.
     h_over_T = float(Decimal(str(water_depth)) / Decimal(str(draft)))
 
-    # Extract heave added mass (index 2 for heave in standard 6-DOF)
     A_deep = bem_result_deep.added_mass
     A_shallow = bem_result_shallow.added_mass
 
@@ -173,14 +180,39 @@ def validate_shallow_water_results(
             "depth_class": depth_class,
         }
 
-    # Heave-heave diagonal: index (2, 2) in the DOF matrix
-    heave_idx = 2
-    A33_deep = A_deep[:, heave_idx, heave_idx]
-    A33_shallow = A_shallow[:, heave_idx, heave_idx]
+    def heave(result, mass):
+        names = getattr(result, "dof_names", None)
+        if names is None and mass.shape[1:] == (6, 6):
+            index = 2  # Legacy standard six-mode order.
+        else:
+            labels = [name.lower() for name in names] if names is not None else []
+            if labels.count("heave") != 1 or mass.shape[1:] != (len(labels), len(labels)):
+                raise ValueError("Expected a single heave DOF matching the added mass matrix")
+            index = labels.index("heave")
+        # Every selected sample must be present before any denominator test,
+        # so a NaN, masked or Boolean heave entry cannot drop out of the mean.
+        values = finite_values("heave added mass", mass[:, index, index])
+        frequencies = getattr(result, "omegas", None)
+        if frequencies is None:
+            return None, values
+        try:
+            omega = finite_values("omegas", frequencies)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid added mass frequencies") from exc
+        if omega.shape != values.shape or len(np.unique(omega)) != len(values):
+            raise ValueError("Invalid added mass frequencies")
+        order = np.argsort(omega)
+        return omega[order], values[order]
 
-    # Avoid division by zero
+    deep_grid, A33_deep = heave(bem_result_deep, A_deep)
+    shallow_grid, A33_shallow = heave(bem_result_shallow, A_shallow)
+    if A33_deep.shape != A33_shallow.shape or not np.array_equal(deep_grid, shallow_grid):
+        raise ValueError("Added mass frequency grids differ")
+
+    # A zero deep-water sample leaves its ratio undefined; the comparison is
+    # unavailable rather than averaged over the remaining samples.
     mask = np.abs(A33_deep) > 1e-10
-    if not np.any(mask):
+    if A33_deep.size == 0 or not np.all(mask):
         return {
             "capytaine_ratio": float("nan"),
             "dnv_factor": dnv_shallow_water_factor(h_over_T, "heave"),
@@ -399,8 +431,11 @@ def pianc_bank_clearance_width(
     else:
         speed_cat = "fast"
 
-    fraction_key = (slope, speed_cat)
-    fraction = _BANK_CLEARANCE_TABLE.get(fraction_key, 0.5)
+    try:
+        slope = BankSlopeType(slope.strip().lower() if isinstance(slope, str) else slope)
+    except ValueError as exc:
+        raise ValueError(f"Unknown bank slope {slope!r}") from exc
+    fraction = _BANK_CLEARANCE_TABLE[slope, speed_cat]
 
     # Uncited engineering assumptions; these are not PIANC table factors.
     depth_class = classify_depth(water_depth, draft)
@@ -416,7 +451,7 @@ def pianc_bank_clearance_width(
         return {
             "width_m": width,
             "fraction": fraction,
-            "fraction_source": "table" if fraction_key in _BANK_CLEARANCE_TABLE else "default 0.5",
+            "fraction_source": "table",
             "depth_class": depth_class.value,
             "multiplier": multiplier,
             "multiplier_source": "uncited engineering assumption",

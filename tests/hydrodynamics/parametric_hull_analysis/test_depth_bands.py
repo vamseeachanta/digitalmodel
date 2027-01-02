@@ -72,7 +72,9 @@ def test_bem_sweep_propagates_pianc_bands_with_stubbed_solver(monkeypatch, tmp_p
     monkeypatch.setattr(library, "RAODatabase", MagicMock())
     monkeypatch.setattr(library, "export_scaled_gdf", MagicMock())
     monkeypatch.setattr(bem, "run_bem_analysis", MagicMock())
-    monkeypatch.setattr(bem, "compute_rao", MagicMock())
+    samples = SimpleNamespace(omegas=[1.0], headings=[0.0], dof_names=[],
+                              rao_amplitude=[[[1.0]]], rao_phase=[[[0.0]]])
+    monkeypatch.setattr(bem, "compute_rao", MagicMock(return_value=samples))
     for helper in ("_build_wave_conditions", "_build_solver_config", "_profile_to_body_config",
                    "_to_rao_db_entry"):
         monkeypatch.setattr(sweep, helper, MagicMock())
@@ -84,7 +86,7 @@ def test_bem_sweep_propagates_pianc_bands_with_stubbed_solver(monkeypatch, tmp_p
 
 
 @pytest.mark.parametrize("slope, source", [
-    (BankSlopeType.MODERATE, "table"), ("unlisted", "default 0.5"),
+    (BankSlopeType.MODERATE, "table"), ("MODERATE", "table"),
 ])
 def test_bank_fraction_source_is_exposed(slope, source):
     args = dict(beam=30, draft=10, water_depth=18, speed_knots=10, slope=slope)
