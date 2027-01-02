@@ -63,10 +63,10 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `match_to_target_spectrum` | Record, periods (s), target PSA (m/s²) and tolerance to a wavelet-adjusted record; check `converged` | [src/digitalmodel/seismic/matching.py:L105-L182] |
 | `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L129-L135] |
 | `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L138-L181] |
-| `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L48-L63] |
-| `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L66-L79] |
-| `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L82-L103] |
-| `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L130-L216] |
+| `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L54-L70] |
+| `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L73-L86] |
+| `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L89-L110] |
+| `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L137-L223] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L184-L246] |
 
 Table 1. Public definitions and their implementation.
@@ -84,6 +84,7 @@ and is iterated on G/Gmax and damping curves for equivalent-linear properties.
 tapered FFT amplitudes smoothed with the Konno and Ohmachi (1998) window, the
 horizontals combined by geometric or quadratic mean, and lognormal window
 statistics of the curve and of f0 (Cox et al., 2020, GJI 221(3), 2170-2183).
+The Nakamura and Konno-Ohmachi bases are assumed (section 10).
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
@@ -132,6 +133,8 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 
 NOT_EVALUATED — SESAME (2004) H/V reliability and clear-peak criteria, H/V window
 rejection and instrument-response deconvolution (#1186); site calibration and design-spectrum compliance. The clause and
-paper bases named in `design_spectra.py`, `scaling.py` and `matching.py` are assumed,
-not checked against the publications. The elastic
+paper bases named in `design_spectra.py`, `scaling.py`, `matching.py` and `hvsr.py` are assumed,
+not checked against the publications. In `hvsr.py` these are the Nakamura (1989) H/V
+ratio and the Konno and Ohmachi (1998) weight formula; its ddof = 1 window statistic is
+the module's choice, not taken from Cox et al. (2020). The elastic
 spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.

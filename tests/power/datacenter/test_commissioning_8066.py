@@ -238,7 +238,7 @@ def test_a_project_limit_replaces_the_screening_default():
     assert r["ready"] is False
     assert any("3 ohm exceeds" in g["gap"] and "1 ohm" in g["gap"] for g in r["gaps"])
     assert r["ground_resistance_threshold_ohm"] == 1.0
-    assert r["ground_resistance_limit_basis"] == "caller: project specification"
+    assert r["ground_resistance_limit_basis"] == "caller-supplied limit"
     assert not any("project ground-resistance limit" in n for n in r["not_established"])
 
 
@@ -372,7 +372,7 @@ def test_only_project_limit_is_cited_for_limit_gaps(reading):
     assert (
         gap["source"]
         == r["ground_resistance_limit_basis"]
-        == "caller: project specification"
+        == "caller-supplied limit"
     )
     assert gap["source"] in r["method_references"]
     assert not any("IEEE 142" in ref for ref in r["method_references"])

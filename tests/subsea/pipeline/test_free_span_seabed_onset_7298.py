@@ -100,7 +100,8 @@ def test_cross_flow_onset_follows_sec_4_4_6_proximity(gap, vr_cf):
 
 def test_gaps_keep_allowable_and_fatigue_open():
     gaps = " ".join(seabed_span_onset_for_case(_case())["gaps"])
-    assert "allowable span length and the fatigue screen" in gaps
+    assert "evaluate_case and fatigue_screen_case still use the caller" in gaps
+    assert "seabed_span_fatigue_screen_case" in gaps
     assert "static soil" in gaps
 
 

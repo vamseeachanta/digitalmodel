@@ -665,12 +665,26 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
 
 def _elastic_catenary_ends(H: float, v0: float, w: float, length: float, ea: float
                            ) -> tuple[float, float]:
-    """Span and rise of an elastic catenary (Irvine 1981, eq. 2.8 form), m.
+    """Span and rise of an elastic catenary (Irvine, Cable Structures, 1981), m.
+
+    The end equations are those of the elastic catenary with both supports
+    fixed; the book's equation number is not cited because it has not been
+    confirmed against the published text.
 
     ``H`` is the horizontal tension and ``v0`` the vertical tension component
     at End A (positive up the line); the vertical component at arc length
     ``s`` of the unstretched line is ``v0 + w s``.
+
+    Accepted domain (``digitalmodel.common.validate``): ``H``, ``w``,
+    ``length`` and ``ea`` real, finite and positive; ``v0`` real and finite.
+    Booleans, NaN, infinities, None, complex, text, datetime and timedelta
+    values are refused.
     """
+    H = validate.positive("horizontal_tension_n", H)
+    v0 = validate.finite("vertical_tension_end_a_n", v0)
+    w = validate.positive("submerged_weight_n_m", w)
+    length = validate.positive("length_m", length)
+    ea = validate.positive("axial_stiffness_n", ea)
     v1 = v0 + w * length
     span = H * length / ea + H / w * (math.asinh(v1 / H) - math.asinh(v0 / H))
     rise = (w * length**2 / (2.0 * ea) + v0 * length / ea

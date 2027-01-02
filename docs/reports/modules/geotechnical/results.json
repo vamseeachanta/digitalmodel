@@ -1692,6 +1692,27 @@
       "sand_phi_deg": 30.0,
       "su_kpa": 20.0
     },
+    "spudcan_hu": {
+      "preload_kn": 112200.0,
+      "profile": {
+        "area_m2": 254.46900494077323,
+        "base_cone_angle_deg": 13.0,
+        "clay_gradient_kpa_m": 1.0,
+        "clay_submerged_weight_kn_m3": 7.1,
+        "critical_state_friction_deg": 31.0,
+        "diameter_m": 18.0,
+        "interface_su_kpa": 30.0,
+        "log_crushing_strength_kpa": 10.0,
+        "relative_density": 0.5,
+        "sand_submerged_weight_kn_m3": 8.5,
+        "sand_thickness_m": 4.0
+      },
+      "relative_densities": [
+        0.35,
+        0.5,
+        0.65
+      ]
+    },
     "sweep_sigma_v": 100.0,
     "tabulated_py": {
       "displacement_ratios": [
@@ -3099,6 +3120,81 @@
     "sand_ngamma": 15.069813895759541,
     "sand_nq": 18.401122218708668,
     "uniform_clay_kpa": 126.8
+  },
+  "spudcan_hu": {
+    "cases": [
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 398.12916803572534,
+        "relative_density": 0.35,
+        "screen": {
+          "capacity_drop": false,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 101311.53322794892,
+          "peak_recovery_depth_m": 4.0,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      },
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 407.5041328158619,
+        "relative_density": 0.5,
+        "screen": {
+          "capacity_drop": false,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 103697.17118690508,
+          "peak_recovery_depth_m": 4.0,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      },
+      {
+        "interface_kpa": 413.8933333333333,
+        "peak_kpa": 417.3904085908189,
+        "relative_density": 0.65,
+        "screen": {
+          "capacity_drop": true,
+          "interface_load_kn": 105323.0246849531,
+          "peak_depth_m": 0.48,
+          "peak_load_kn": 106212.92194592845,
+          "peak_recovery_depth_m": 4.270160320320773,
+          "preload_equilibrium_depth_m": 6.087753199638833,
+          "preload_reaches_peak": true
+        }
+      }
+    ],
+    "inputs": {
+      "preload_kn": 112200.0,
+      "profile": {
+        "area_m2": 254.46900494077323,
+        "base_cone_angle_deg": 13.0,
+        "clay_gradient_kpa_m": 1.0,
+        "clay_submerged_weight_kn_m3": 7.1,
+        "critical_state_friction_deg": 31.0,
+        "diameter_m": 18.0,
+        "interface_su_kpa": 30.0,
+        "log_crushing_strength_kpa": 10.0,
+        "relative_density": 0.5,
+        "sand_submerged_weight_kn_m3": 8.5,
+        "sand_thickness_m": 4.0
+      },
+      "relative_densities": [
+        0.35,
+        0.5,
+        0.65
+      ]
+    },
+    "published": {
+      "peak_range_mn": [
+        108.9,
+        113.9
+      ],
+      "preload_mn": 112.2,
+      "punch_through_distance_m_at_id_050": 6.55
+    }
   },
   "tabulated_py": {
     "displacements_m": [

@@ -1,0 +1,64 @@
+{
+  "issue": "https://github.com/vamseeachanta/digitalmodel/issues/1675",
+  "date": "2027-01-02",
+  "scope": "Plate-width ladder of the C3D10 plate-with-hole Kt: the square side of run_plate_validation doubles from 200 to 400 to 800 mm (W/d = 10, 20, 40) with the 20 mm hole, 1.000 mm thickness, 100 MPa gross tension, quarter symmetry and the max |sxx| within 3 r read-out unchanged. The Gmsh Threshold field is hole-relative (SizeMin = rim size, DistMin 2 mm, DistMax 50 mm, SizeMax 8 mm), so the mesh at the rim is the same on every side. The side scales width and length together (square plate), so the finite-width and finite-length effects are not separated.",
+  "base_commit": "ce00430b26e9e97525128819f8ab2f0aa7ca4ab2",
+  "environment": {
+    "platform": "linux-64, isolated cloud sandbox, 4 cores, 15 GB memory",
+    "python": "3.12",
+    "packages": {
+      "calculix": {"version": "2.21", "source": "Ubuntu package calculix-ccx 2.21-1"},
+      "gmsh": {"version": "5.0.0", "source": "PyPI wheel gmsh 5.0.0"}
+    },
+    "commercial_solver_loaded": false,
+    "run_configuration": "FEMChain.run_plate_validation(100.0, side_mm=side, rim_size_mm=rim, element_order=2); ccx with 1 OpenMP thread and the 300 s FEMChain.solve limit, except the 800 mm / 1.25 mm attempt, which ran ccx with 4 threads and an 1800 s limit"
+  },
+  "element_type": "C3D10",
+  "comparator": {
+    "class": "closed-form",
+    "value": 3.0,
+    "basis": "Kirsch infinite-plate Kt at the transverse hole rim, 1 - 2 cos(pi) = 3 (INFINITE_PLATE_KT); a finite-width published reference is not used: see not_established"
+  },
+  "rows": [
+    {
+      "rim_size_mm": 2.5,
+      "sides_mm": [200.0, 400.0, 800.0],
+      "width_over_diameter": [10.0, 20.0, 40.0],
+      "hole_sxx_mpa": [305.643, 299.378, 298.047],
+      "kt": [3.05643, 2.99378, 2.98047],
+      "n_nodes": [23222, 88525, 331984],
+      "n_elements": [11405, 43815, 165379],
+      "step_time_last_converged": [1.0, 1.0, 1.0],
+      "changes_pct": [2.093, 0.447],
+      "excess_over_kirsch_pct": [1.881, -0.207, -0.651],
+      "hole_study_status": "REFERENCE_MATCH",
+      "note": "The 200 mm entry is the 2.5 mm row of calculix-plate-c3d10-ladder-1675.json (same CalculiX and Gmsh builds); 400 and 800 mm were solved in this run."
+    },
+    {
+      "rim_size_mm": 1.25,
+      "sides_mm": [200.0, 400.0],
+      "width_over_diameter": [10.0, 20.0],
+      "hole_sxx_mpa": [310.033, 303.496],
+      "kt": [3.10033, 3.03496],
+      "n_nodes": [93536, 358467],
+      "n_elements": [46512, 182586],
+      "step_time_last_converged": [1.0, 1.0],
+      "changes_pct": [2.154],
+      "excess_over_kirsch_pct": [3.344, 1.165],
+      "hole_study_status": "NOT_ESTABLISHED",
+      "note": "The 200 mm entry was re-solved in this run and equals the rim-ladder value 3.10033 to the last digit. The 800 mm case is not established: ccx was killed by the sandbox memory limit at 12.7 GB resident (SPOOLES direct solver, input deck 134 MB)."
+    }
+  ],
+  "findings": [
+    "Kt falls monotonically as the plate widens. At the 2.5 mm rim it falls 2.093 % from W/d = 10 to 20 and 0.447 % from 20 to 40; at the 1.25 mm rim it falls 2.154 % from W/d = 10 to 20. The two rims give drops of 0.0627 and 0.0654 from 200 to 400 mm, so the domain effect is nearly independent of the rim mesh.",
+    "At the converged rim mesh the 200 mm Kt of 3.09 to 3.10 sits 3.1 to 3.3 % above Kirsch's 3.0. Widening to 400 mm alone removes 0.065 of that 0.100 excess, so most of the excess at W/d = 10 comes from the finite square domain (width and length together), not from the max |sxx| read-out.",
+    "At W/d = 40 on the 2.5 mm rim, Kt is 2.980, 0.651 % below 3.0, and the domain changes qualify under the 5 % HoleStudy screen (REFERENCE_MATCH). That rim is coarse: on the 200 mm square Kt rises 1.416 % from 2.5 to 1.25 mm.",
+    "Estimate, not a solved value: adding the 2.5 mm rim's 400-to-800 mm drop (0.0133) and the 200 mm square's 1.25-to-0.625 mm mesh change (-0.0088) to the 400 mm / 1.25 mm Kt gives about 3.013 at W/d = 40 on the converged mesh, 0.4 % above Kirsch. This assumes the domain and mesh effects add; it is not established by a solve."
+  ],
+  "not_established": [
+    "A finite-width (W/d = 10) gross-section Kt from a published source. The open restatements of Howland (1930) and Heywood (1952) found by search were not opened, because this sandbox's network policy refuses their hosts; no published value is asserted.",
+    "The 800 mm square at the 1.25 mm rim (memory limit), and any 400 or 800 mm square at the 0.625 mm rim.",
+    "Separation of the finite-width effect from the finite-length effect: both change with the square side.",
+    "Independent review of the qualification receipt (plan step 6)."
+  ]
+}
