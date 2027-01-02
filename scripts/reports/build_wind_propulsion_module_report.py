@@ -13,8 +13,12 @@ run [H10] and records the q-boundary tie F6. Revision F defines the module's
 order for equal forces and works a three-cell tie [H11]. Revision H settles F3
 in ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E.2, Eq. (E-8).
 Revision J records the F1 follow-up on rig settings and NumPy inputs.
+Revision K adds hand checks of the wing area and reference wind and shows
+properties as attributes in the API table.
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 """
+import ast
+import html
 from pathlib import Path
 import sys
 
@@ -90,7 +94,13 @@ SPEC = kit.ReportSpec(
              {"revision": "J", "date": "2026-12-29", "change":
               "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. "
               "The force calculations accept finite NumPy real scalars and Rig accepts "
-              "positive NumPy integer counts. Both reject NumPy durations."}],
+              "positive NumPy integer counts. Both reject NumPy durations."},
+             {"revision": "K", "date": "2027-01-01", "change":
+              "After-merge read of the F1 follow-up. The hand checks now cover the wing area "
+              "(2 x 500 = 1000 m2) and the reference-height wind (10 x 3^(1/9) m/s), and the "
+              "negative controls publish the wrong values 500 m2 and 10 m/s. The API table shows "
+              "SailForces.cfx, SailForces.thrust_per_m2 and SpeedEstimate.speed_kn as properties, "
+              "without parentheses. No computed value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
                   "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
                   "`aero` and `performance` (speed, route saving, Circ.896 available power) against hand\n"
@@ -99,6 +109,94 @@ SPEC = kit.ReportSpec(
                   "matrix gives 554.537 kW in either input order. For equal forces the assumed module order is\n"
                   "ascending wind speed, angle, probability and drive power. Real rig polars and physical validation are `NOT_EVALUATED`."),
 )
+
+# Revision K: ``kit.inventory`` prints every class member as a call, so a
+# property such as ``SailForces.cfx`` appeared as ``SailForces.cfx()``, which
+# raises TypeError on the returned float. This table prints a property as
+# ``Class.name (property)``; ``property``, ``cached_property`` and
+# ``functools.cached_property`` count, and their setters and deleters are not
+# listed again. It lives here, pinned by the generator digest, because the
+# kit's digest is bound by every other report manifest.
+PROPERTY_DECORATORS = frozenset({"property", "cached_property"})
+ACCESSOR_DECORATORS = frozenset({"setter", "deleter"})
+
+
+def _check_inputs(root, package, modules):
+    if type(package) is not str:
+        raise TypeError(f"package must be text, got {type(package).__name__}")
+    if not package.strip() or Path(package).is_absolute() or ".." in Path(package).parts:
+        raise ValueError(f"package must be a folder below the checkout, got {package!r}")
+    if not (root / package).is_dir():
+        raise ValueError(f"package folder {package!r} does not exist")
+    if type(modules) not in (list, tuple):
+        raise TypeError(f"modules must be a list or tuple of (name, units) pairs, got {type(modules).__name__}")
+    if not modules:
+        raise ValueError("modules must name at least one module")
+    for pair in modules:
+        if type(pair) not in (list, tuple) or len(pair) != 2:
+            raise TypeError(f"each module entry must be a (name, units) pair, got {pair!r}")
+        name, units = pair
+        if type(name) is not str or type(units) is not str:
+            raise TypeError(f"module name and units must be text, got {pair!r}")
+        if not name.isidentifier() or not units.strip():
+            raise ValueError(f"malformed module entry {pair!r}")
+        if not (root / package / f"{name}.py").is_file():
+            raise ValueError(f"module {package}/{name}.py does not exist")
+
+
+def _decorator_names(function):
+    names = set()
+    for decorator in function.decorator_list:
+        if isinstance(decorator, ast.Name):
+            names.add(decorator.id)
+        elif isinstance(decorator, ast.Attribute):
+            names.add(decorator.attr)
+    return names
+
+
+def api_inventory(package, modules):
+    """HTML table of the public functions, classes, methods and properties.
+
+    Accepted input domain: ``package`` is a non-empty ``str`` naming a folder
+    below the checkout, with no absolute path or ``..`` part. ``modules`` is a
+    non-empty list or tuple of ``(name, units)`` pairs. ``name`` is a ``str``
+    Python identifier whose ``<package>/<name>.py`` file exists, and ``units``
+    is a non-empty ``str``. A value of any other type, such as None, a bool, a
+    number, a date, a duration or bytes, raises ``TypeError``. Malformed text
+    raises ``ValueError``. No input is numeric, so ``digitalmodel.common.validate``
+    does not apply.
+    """
+    root = kit.ROOT
+    _check_inputs(root, package, modules)
+    rows = []
+    for name, units in modules:
+        path = f"{package}/{name}.py"
+        tree = ast.parse((root / path).read_text(encoding="utf-8"))
+        items = []
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+                args = ", ".join(a.arg for a in [*node.args.args, *node.args.kwonlyargs])
+                items.append(f"{node.name}({args}) [line {node.lineno}]")
+            elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+                items.append(f"{node.name} [line {node.lineno}]")
+                for member in node.body:
+                    if not isinstance(member, ast.FunctionDef) or member.name.startswith("_"):
+                        continue
+                    decorators = _decorator_names(member)
+                    if decorators & ACCESSOR_DECORATORS:
+                        continue
+                    if decorators & PROPERTY_DECORATORS:
+                        items.append(f"{node.name}.{member.name} (property) [line {member.lineno}]")
+                        continue
+                    args = ", ".join(a.arg for a in member.args.args if a.arg not in {"self", "cls"})
+                    items.append(f"{node.name}.{member.name}({args}) [line {member.lineno}]")
+        entries = "<br>".join(html.escape(item) for item in items)
+        rows.append(f"<tr><td>{kit.source_link(path, name)}</td><td><code>{entries}</code></td>"
+                    f"<td>{html.escape(units)}</td></tr>")
+    return ("<table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th>"
+            "<th>Inputs → outputs and units</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+
+
 INPUTS = {
     "ship_speed_mps": 6.0, "tws10_mps": 10.0, "twa_deg": 90.0,
     "heights_m": [10.0, 30.0, 400.0],
@@ -283,7 +381,7 @@ def sections(data):
         ("f_eff P_eff, synthetic tie", f'{tie["feff_peff_kw"]:.3f}', "kW", "[P, H11]"),
         ("Sensitivity with the 135° cell excluded", f'{mx["tie_swapped_feff_peff_kw"]:.3f}', "kW", "[P, D, F6]"),
     ])
-    inventory = kit.inventory(PACKAGE, [
+    inventory = api_inventory(PACKAGE, [
         ("aero", "ship speed m/s, true wind m/s at 10 m, angle deg, rig area m², caller CL/CD polar → apparent wind m/s and deg, lift, drag, thrust, side force N, heel moment N m, rotor power W, heel deg"),
         ("performance", "rig forces, caller hull resistance curve kN, wind bins → speed m/s, shaft-power saving kW, fuel t, Circ.896 f_eff P_eff kW"),
         ("sources", "document and locator text → Source records; REFERENCES of the Circ.896 values"),
@@ -325,7 +423,7 @@ def sections(data):
         f"The assumed order takes 135° before 225°, so q = {tie['q']} and Σ W = 0.3 + 0.2 = {tie['probability_used']:.1f}. "
         f"Σ F W = 20 × 0.3 + 10 × 0.2 = 8 kN and Σ P W = 5 × 0.2 = 1 kW. "
         f"At 10 kn and η_D = 0.8, (0.5144 × 10/0.8 × 8 − 1)/0.5 = {tie['feff_peff_kw']:.3f} kW.</p>",
-        "<p>The report test [Q] checks the delivered results and a fresh run against H1 to H11 at relative 1e-12, except the speed root. The residual of the closed-form thrust against the hand-interpolated resistance tests that root within the bisection tolerance. A negative control regenerates a report with a wrong thrust and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Tests [T] reverse the Appendix 2 inputs and check all six permutations of H11.</p>",
+        "<p>The report test [Q] checks the delivered results and a fresh run against H1 to H11 at relative 1e-12, except the speed root. The residual of the closed-form thrust against the hand-interpolated resistance tests that root within the bisection tolerance. The hand checks include the wing area of 2 × 500 = 1000 m² and the reference-height wind of 10 × 3^(1/9) = 11.298310 m/s. Negative controls regenerate the report with a wrong thrust, with the single-unit area of 500 m², with the 10 m/s wind at 10 m in place of the 30 m value, and with either of the last two fields removed; each must fail the hand checks. Two clean builds must give identical bytes, and every manifest digest is read back. Tests [T] reverse the Appendix 2 inputs and check all six permutations of H11.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). The sign checks <code>aws_mps &lt; 0</code>, <code>rho &lt;= 0</code>, <code>area_m2 &lt;= 0</code> and <code>displacement_t &lt;= 0</code> are false for NaN, so <code>sail_forces</code> returned NaN forces for a NaN wind or angle, <code>force_from_coefficient</code> a NaN force, <code>heel_angle_deg</code> a NaN or zero heel for a NaN or infinite displacement, and <code>Rig</code> held a NaN area or heel lever. Each now raises <code>ValueError</code>; <code>Rig.count</code> refuses <code>True</code>. The F1 follow-up checks <code>max_aws_mps</code> and <code>spin_ratio</code> when supplied. Non-finite settings raise <code>ValueError</code>. Finite NumPy real scalars and integral counts are converted before arithmetic. The rig, force and heel checks reject NumPy durations even when their nanosecond counts can convert to numbers [T].</p>"

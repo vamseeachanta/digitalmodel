@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "dc5f69fc998958ee58c5499f190928778dcb8f8409d46869565862f4363e59ff",
-    "changes.json": "d27597ed4a2af9685f40692f6a16ecb556863574fe51823a3a19aef5e9a97ecd",
-    "index.html": "bd3c64fb8f481af083d75b910f102d8db6d4be765f51fccca482835f2711652c",
+    "changes.json": "d00a9e18218b4a9361e7052c7f2e7e245a3af3f096aaae8d1c89a1adcdf80147",
+    "index.html": "d34cddfa3b05006b0a0d1a7e4190e76473f4f7d47359c6699af354e6b8775a7b",
     "results.json": "fa0a538f306aeee7c483725a5a9fc5f6da252e19ef7a31323dd7ad14dbec77b5"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_wind_propulsion_module_report.py",
-  "generator_sha256": "3ccf707dcfae28345684cbc41e61a9df7caf1b780af2919a9cc486e2309e0a31",
+  "generator_sha256": "104d870266653911f6d5a5c6ee3625dfe313fac69fa2b80588988084b5518f42",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "9672c40405ee5e77b71dabb3201a9daa5d0423c7",
@@ -27,6 +27,6 @@
     "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py": "0d3ebe7dca48d18ab1c92a2245f2e9a68d68223117dd44b1edf9a4c1be585327",
     "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py": "14e1e01be93b9eb8f1922bc70b43da286162fc2679ab72bbe6dfc8dbce4c873f",
     "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py": "1c1e6423c64bed61788bda90ffc74deb964e04a50f8cbd000a707132f6be6009",
-    "tests/reporting/test_wind_propulsion_module_report.py": "0dcd9f307d1477d8ae3e0ce98d8cf78b6999aad406de5815e73cc20f4e39e709"
+    "tests/reporting/test_wind_propulsion_module_report.py": "4a38d179f3ca0647b541abd79924f694cdab2e5d6f0d1df37ae43d0778f5ffd6"
   }
 }
