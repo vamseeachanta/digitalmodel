@@ -1,10 +1,14 @@
 """On-bottom stability hydrodynamic input sets by region and water depth (#7297, slice 3).
 
-Spot values are the cited rows of ``data/regional_metocean``: API Bulletin
-2INT-MET (May 2007) Table 4.5.1-1A, Western Gulf of Mexico, 100-year
-independent extremes (Hs 13.1 m, Tp 15.1 s, surface current 2.0 m/s), and
-the Hywind Buchan Deep Metocean Design Basis RE2014-002 Rev 2 Table 3.8,
-100-year Hs 13.8 m with associated mean Tp 16.5 s (basis ``assumed``).
+Spot values are the rows ``data/regional_metocean`` holds; these tests check
+the code against that data, not the data against the sources. Assumed: the
+Western Gulf of Mexico 100-year independent extremes (Hs 13.1 m, Tp 15.1 s,
+surface current 2.0 m/s) and the 1000 m wave and 150 m current depth gates
+are held for API Bulletin 2INT-MET (May 2007) Table 4.5.1-1A, but were taken
+from a non-publisher copy and not checked against an API copy
+(``sources.yml``, api_2int_met_2007). Also assumed: the Hywind Buchan Deep
+Metocean Design Basis RE2014-002 Rev 2 Table 3.8, 100-year Hs 13.8 m with
+associated mean Tp 16.5 s (basis ``assumed``).
 """
 
 from datetime import datetime
@@ -42,7 +46,10 @@ def test_gulf_of_mexico_values_match_table_4_5_1_1a():
     assert s["combination"] == "independent extremes"
     assert s["surface_current_m_s"]["value"] == 2.0
     assert s["hs_m"]["locator"] == "Table 4.5.1-1A"
-    assert s["hs_m"]["basis_status"] == "cited"
+    # Not asserted as ``cited``: the values come from a non-publisher copy.
+    for key in ("hs_m", "tp_s", "surface_current_m_s"):
+        assert s[key]["source_copy"].startswith("assumed: ")
+        assert "not checked against a publisher copy" in s[key]["source_copy"]
     assert s["status"] == "incomplete"
 
 
@@ -52,7 +59,8 @@ def test_shallow_gulf_depth_keeps_the_wave_gate():
     assert s["hs_m"]["value"] == NOT_ESTABLISHED
     assert "1000" in s["hs_m"]["reason"]
     assert s["tp_s"]["value"] == NOT_ESTABLISHED
-    # Currents are listed from 150 m in the same table.
+    # Assumed (non-publisher copy, not checked against an API copy): the
+    # held table lists currents from 150 m.
     assert s["surface_current_m_s"]["value"] == 2.0
 
 
@@ -140,7 +148,8 @@ def test_sets_combine_with_the_table_3_1_roughness():
     assert [c["environment"]["seabed_roughness"]["z0_m"] for c in cases] == [4e-5, 4e-5]
     gaps = evaluate_case(cases[0])["gaps"]
     assert "not established: Table 3-1" not in gaps
-    assert len(gaps) == 4  # peak loads, friction, near-bed current and seabed wave velocity
+    # peak loads, friction, near-bed current, seabed wave velocity and U*/T*
+    assert len(gaps) == 5
 
 
 @pytest.mark.parametrize("bad", [

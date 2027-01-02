@@ -1,0 +1,1 @@
+- Reject invalid example paths and incomplete air-gap inputs, missing piping dates and structural minimum walls that leave no bore.

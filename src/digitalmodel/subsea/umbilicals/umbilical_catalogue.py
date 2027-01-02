@@ -166,6 +166,11 @@ def load_umbilicals(
                 raise CatalogueValidationError(
                     "configuration section takes a line type from another source")
     for config in result["configurations"].values():
+        if "tether" in config:
+            length = sum(s["length_m"] for s in config["sections"])
+            if config["tether"]["line_arclength_m"] > length:
+                raise CatalogueValidationError(
+                    f"{config['id']} tether line_arclength_m exceeds line length {length} m")
         arch = config.get("arch_buoy")
         if arch is not None:
             end = config["end_a"] if arch["line_end"] == "End A" else config["end_b"]
@@ -258,18 +263,28 @@ def _source(row: dict[str, Any]) -> str:
 
 def _arch_buoy(arch: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
     """Arch buoy row with displaced mass ``rho_w V``, net buoyancy ``rho_w V - m``
-    and the submerged mass per metre of its tether line type."""
+    and the submerged mass per metre of its tether line type.
+
+    ``arch`` is an Arch row from ``load_umbilicals``. Water density, buoy
+    volume and mass, chain outer diameter and mass per metre must all be
+    positive finite real scalars. The catalogue requires all three slam
+    inputs, including when their values are zero.
+    """
     arch = copy.deepcopy(arch)  # each case owns its tethers, bridles and arrays
-    displaced = seawater_density_kg_m3 * arch["volume_m3"]
+    rho = positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    volume = positive("volume_m3", arch["volume_m3"])
+    mass = positive("mass_kg", arch["mass_kg"])
     chain = arch["tether_line_type"]
-    chain_displaced = seawater_density_kg_m3 * math.pi / 4.0 * chain["outer_diameter_m"] ** 2
+    diameter = positive("outer_diameter_m", chain["outer_diameter_m"])
+    chain_mass = positive("mass_per_length_kg_m", chain["mass_per_length_kg_m"])
+    displaced = rho * volume
+    chain_displaced = rho * math.pi / 4.0 * diameter ** 2
     return {**arch, "displaced_mass_kg": displaced,
-            "net_buoyancy_kg": displaced - arch["mass_kg"],
+            "net_buoyancy_kg": displaced - mass,
             "tether_line_type": {**chain, "displaced_mass_kg_per_m": chain_displaced,
-                                 "submerged_mass_kg_per_m": chain["mass_per_length_kg_m"] - chain_displaced},
-            "note": ("not established: tether and bridle minimum breaking load, the anchor "
-                     "type and holding capacity, and the arch's slam and wave-load data "
-                     "are not held in data/umbilicals")}
+                                 "submerged_mass_kg_per_m": chain_mass - chain_displaced},
+            "note": ("Tether and bridle minimum breaking loads, anchor type and holding "
+                     "capacity, and Arch wave-load data are not established in data/umbilicals.")}
 
 
 def base_case_spec(config_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:

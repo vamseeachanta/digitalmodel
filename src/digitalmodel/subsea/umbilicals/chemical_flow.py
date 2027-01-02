@@ -36,7 +36,7 @@ Turbulent (``Re > 4000``) smooth-tube Blasius correlation:
     f = 0.3164 * Re^(-0.25)                                         (4b)
 
 In the transitional band ``2300 < Re <= 4000`` the laminar value is held
-(conservative for pressure drop; flagged in the result).
+as an estimate only. Delivery feasibility is not established in transition.
 
 Frictional pressure drop over tube length ``L`` (Darcy-Weisbach):
 
@@ -53,7 +53,7 @@ back-pressure ``P_inj`` at the tree:
 
     P_required = P_inj + dP_friction - dP_static                    (7)
 
-Delivery is feasible when the available topside pressure ``P_available``
+Outside transition, delivery is feasible when the available topside pressure ``P_available``
 satisfies ``P_available >= P_required`` (utilisation ``U = P_required /
 P_available <= 1``).
 
@@ -92,10 +92,8 @@ class ChemicalFluid:
     viscosity: float
 
     def __post_init__(self) -> None:
-        if self.density <= 0:
-            raise ValueError("density must be > 0")
-        if self.viscosity <= 0:
-            raise ValueError("viscosity must be > 0")
+        object.__setattr__(self, "density", _v.positive("density", self.density))
+        object.__setattr__(self, "viscosity", _v.positive("viscosity", self.viscosity))
 
 
 @dataclass(frozen=True)
@@ -115,10 +113,8 @@ class UmbilicalTube:
     length: float
 
     def __post_init__(self) -> None:
-        if self.inner_diameter <= 0:
-            raise ValueError("inner_diameter must be > 0")
-        if self.length <= 0:
-            raise ValueError("length must be > 0")
+        object.__setattr__(self, "inner_diameter", _v.positive("inner_diameter", self.inner_diameter))
+        object.__setattr__(self, "length", _v.positive("length", self.length))
 
     @property
     def bore_area(self) -> float:
@@ -128,8 +124,7 @@ class UmbilicalTube:
 
 def mean_velocity(flow_rate: float, tube: UmbilicalTube) -> float:
     """Mean bore velocity v = Q / A [m/s], eq. (2)."""
-    if flow_rate < 0:
-        raise ValueError("flow_rate must be >= 0")
+    flow_rate = _v.non_negative("flow_rate", flow_rate)
     return flow_rate / tube.bore_area
 
 
@@ -144,7 +139,7 @@ def friction_factor(reynolds: float) -> float:
 
     Laminar ``f = 64/Re``; turbulent (Re > 4000) Blasius smooth-tube
     ``f = 0.3164 Re^-0.25``.  In the transitional band the laminar value is
-    held (conservative for pressure drop).
+    held for illustration only. It can underestimate pressure loss.
     """
     if reynolds <= 0:
         raise ValueError("reynolds must be > 0")
@@ -189,8 +184,8 @@ class DeliveryResult:
 
     @property
     def is_feasible(self) -> bool:
-        """True when available pressure can deliver the dosage (U <= 1)."""
-        return within_limit(self.utilisation, 1.0)
+        """Require U <= 1 and a flow regime with an applicable correlation."""
+        return self.flow_regime != "transitional" and within_limit(self.utilisation, 1.0)
 
 
 def _flow_regime(reynolds: float) -> str:
@@ -233,10 +228,11 @@ def check_delivery(
         Velocity, regime, friction factor, pressure components, required
         pressure (eq. 7) and utilisation.
     """
-    _v.non_negative("injection_pressure", injection_pressure)
-    _v.finite("vertical_drop", vertical_drop)
-    if available_pressure <= 0:
-        raise ValueError("available_pressure must be > 0")
+    injection_pressure = _v.non_negative("injection_pressure", injection_pressure)
+    vertical_drop = _v.finite("vertical_drop", vertical_drop)
+    if abs(vertical_drop) > tube.length:
+        raise ValueError("vertical_drop magnitude cannot exceed tube length")
+    available_pressure = _v.positive("available_pressure", available_pressure)
 
     v = mean_velocity(flow_rate, tube)
     re = reynolds_number(flow_rate, tube, fluid)

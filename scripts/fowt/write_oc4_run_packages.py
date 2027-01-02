@@ -6,14 +6,22 @@ Cases: still-water statics and free decay in surge, heave, pitch and yaw. The
 OC4 basis carries no rotor thrust and no sea state, so no loaded cases are
 written. For each case: ``spec.yml``, the generated OrcaFlex model
 (``model/``) and ``run.md`` with the exact settings, the expected comparators
-and their tolerances. Nothing is run.
+and their tolerances. Nothing is run. Index publication requires hard links.
+When replacing a changed index, the writer keeps the previous index and
+receipt in a new .oc4-previous-* directory for recovery of late saves. If
+another program holds either file open without delete sharing (an ordinary
+open on Windows), the writer leaves the previous index and receipt in place.
+Case folders may already be updated. Close both files and rerun the writer
+before using the package.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -131,8 +139,126 @@ def run_md(name: str, spec: dict, x: dict, basis: dict) -> str:
     return "\n".join(head + lines) + "\n"
 
 
+def _check_index(index: Path, receipt: Path) -> bytes | None:
+    """Require a matching writer receipt before touching any case folder."""
+    for path in (index, receipt):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise FileExistsError(f"{index}: expected plain index and receipt files")
+    if not index.exists() and not receipt.exists():
+        return None
+    if index.exists() and receipt.exists():
+        content = index.read_bytes()
+        if receipt.read_bytes() == hashlib.sha256(content).hexdigest().encode("ascii"):
+            return content
+    raise FileExistsError(f"{index}: unowned or modified index or receipt")
+
+
+class IndexInUseError(PermissionError):
+    """index.json and .oc4-index.sha256 were not replaced.
+
+    Case folders may already be updated. Close both files and rerun the
+    writer before using the package.
+    """
+
+
+def _publish_index(out: Path, previous: bytes | None, content: bytes) -> None:
+    """Publish generated JSON bytes in an existing package directory.
+
+    Pass a directory Path as out, the verified index bytes (None for a first
+    write) as previous, and the new index bytes as content.
+
+    Keep moved originals even on success. An editor can still write to an
+    open file after the last comparison. If permission to move an original
+    is denied, restore the pair and raise IndexInUseError. Case files are
+    written earlier and are not rolled back.
+    """
+    if not isinstance(out, Path) or not isinstance(content, bytes) or (
+        previous is not None and not isinstance(previous, bytes)
+    ):
+        raise TypeError("expected a package directory path and index bytes")
+    index, receipt = out / "index.json", out / ".oc4-index.sha256"
+    if _check_index(index, receipt) != previous:
+        raise FileExistsError(f"{index}: index changed during generation")
+    if previous == content:
+        return
+
+    files = {index: content, receipt: hashlib.sha256(content).hexdigest().encode("ascii")}
+    # Stage beside the destinations so hard links can install complete files
+    # without replacing a competing save, even between the two installs.
+    with tempfile.TemporaryDirectory(dir=out, prefix=".oc4-stage-") as directory:
+        stage = Path(directory)
+        for target, data in files.items():
+            (stage / target.name).write_bytes(data)
+        os.link(stage / index.name, stage / ".probe")
+        moved = {}
+        installed = []
+        recovery = None
+        try:
+            if previous is not None:
+                recovery = Path(tempfile.mkdtemp(dir=out, prefix=".oc4-previous-"))
+                for target in files:
+                    try:
+                        moved[target] = target.rename(recovery / target.name)
+                    except PermissionError as error:
+                        raise IndexInUseError(
+                            f"Cannot move {target} aside. "
+                            "index.json and .oc4-index.sha256 were not replaced. "
+                            "Case folders may already be updated. "
+                            "Close both files and rerun the writer before using the package."
+                        ) from error
+                # Inspect the actual files taken out of circulation, not the
+                # bytes read before the rename.
+                if _check_index(moved[index], moved[receipt]) != previous:
+                    raise FileExistsError(f"{index}: index changed during publication")
+            for target in files:
+                os.link(stage / target.name, target)
+                installed.append(target)
+            if _check_index(index, receipt) != content:
+                raise FileExistsError(f"{index}: published index changed")
+            if moved and _check_index(moved[index], moved[receipt]) != previous:
+                raise FileExistsError(f"{index}: previous index changed during publication")
+        except BaseException as exc:
+            # Withdraw only our own unchanged files. Preserve even a withdrawn
+            # file in case an editor saves between the check and the rename.
+            for target in reversed(installed):
+                try:
+                    if (target.is_file() and not target.is_symlink()
+                            and target.samefile(stage / target.name)
+                            and target.read_bytes() == files[target]):
+                        if recovery is None:
+                            recovery = Path(tempfile.mkdtemp(dir=out, prefix=".oc4-previous-"))
+                        target.rename(recovery / (target.name + ".withdrawn"))
+                except OSError as error:
+                    exc.add_note(f"Could not withdraw {target}: {error}")
+            for target, original in moved.items():
+                try:
+                    os.link(original, target, follow_symlinks=False)
+                except OSError as error:
+                    exc.add_note(f"Could not restore {target}: {error}")
+            if isinstance(exc, IndexInUseError) and recovery is not None:
+                # The originals are back in place: drop the duplicate names so a
+                # retry leaves no stale recovery directory.
+                try:
+                    for target, original in moved.items():
+                        if target.samefile(original):
+                            original.unlink()
+                    recovery.rmdir()
+                    recovery = None
+                except OSError:
+                    pass
+            if recovery:
+                exc.add_note(f"Preserved OC4 files in {recovery}")
+            raise
+
+
 def main(argv: list[str]) -> int:
+    """Accept the program name and output directory as nonempty, NUL-free strings."""
+    if (not isinstance(argv, list) or len(argv) != 2
+            or any(not isinstance(arg, str) or not arg or "\0" in arg for arg in argv)):
+        raise ValueError("argv must contain a program name and output directory")
     out = Path(argv[1])
+    path, receipt = out / "index.json", out / ".oc4-index.sha256"
+    previous = _check_index(path, receipt)
     basis, data = load_sources()
     x = expectations(basis, data)
     index = []
@@ -149,9 +275,10 @@ def main(argv: list[str]) -> int:
         digest = hashlib.sha256((folder / "model" / "includes" / "20_generic_objects.yml")
                                 .read_bytes()).hexdigest()
         index.append({"case": name, "objects_sha256": digest})
-    (out / "index.json").write_text(json.dumps(
+    content = (json.dumps(
         {"reference_commit": COMMIT, "equilibrium": x["equilibrium"], "cases": index},
-        indent=1) + "\n", encoding="utf-8", newline="\n")
+        indent=1) + "\n").encode("utf-8")
+    _publish_index(out, previous, content)
     return 0
 
 

@@ -1,7 +1,7 @@
 slug: "drilling"
 title: "Drilling module analysis"
 subtitle: "Casing seats, static kick tolerance, maximum anticipated surface pressure (MASP), annular hydraulics, pump output and bottoms-up, swab and surge, primary cementing"
-reviewed_revision: "85e91a9e60fe5bb43db9c55d25181bdd530e357e"
+reviewed_revision: "1e57b0f6aab6f29327eb2010dace39a9beb3e50c"
 report_test: "tests/reporting/test_drilling_module_report.py"
 changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report)."}
@@ -14,6 +14,11 @@ changes:
   - {"revision": "G", "date": "2026-12-28", "change": "F3 adds swab_surge, reviewed at main 739ec646. Closed- and open-pipe effective velocity, Bingham swab and surge pressure, the swab and surge equivalent mud weights and the safe trip speeds in the pore-to-fracture window are checked by hand [H10]. Fix F7: transient_pressure accepted a boolean trip speed (True gave 1.475 psi); it now refuses it with TypeError, as evaluate does. Seven modules remain."}
   - {"revision": "H", "date": "2026-12-28", "change": "Hand check H11 of the Joukowsky transient_pressure for the H10 closed string over the TD column at an assumed wave speed of 4 400 ft/s: stopping from 90 ft/min gives 146.071 psi, a 20 s ramp 66.396 psi (attenuation 2L/a over the ramp time) and a reversal to −90 ft/min 292.141 psi, from exact SI unit factors. No defect is found. The wave speed is assumed; reflections and mud compressibility stay excluded."}
   - {"revision": "I", "date": "2026-12-29", "change": "F3 adds cementing. PrimaryCementing plan, top_of_cement_ft and placement_pressures for the D_p × D_pi body run as casing to TD with an 80 ft shoe track are checked by hand [H12] from 231 in³/US gal, 42 US gal/bbl and 12/231 psi per ppg·ft: 166.483 bbl of slurry, 309.613 bbl of displacement, a 1 677.922 psi fracture margin at the shoe and a 390.026 psi static bump differential. Fix F8: a NumPy Boolean (np.True_) passed the scalar check and became a 100 % annular excess; it is now refused with ValueError, as a Python bool is. Six modules remain."}
+  - {"revision": "J", "date": "2026-12-29", "change": "Part fix of F6: WellboreHydraulics takes an optional measured_depth (flow length along the hole, at least tvd, default tvd) and pressure_drop_annulus multiplies the friction gradient by it; ECD still divides by TVD. The vertical results H8 are unchanged. The flow-regime check and the 120 ft/min cleaning velocity stay open."}
+  - {"revision": "K", "date": "2026-12-30", "change": "Fix F9 in dual_gradient: the open-hole grid began one step below the mud line and kept only the supplied profile depths at or below that point, so a pore or fracture point inside the first step was never screened. Supplied depths below the mud line are now on the grid. The rest of dual_gradient stays under F3."}
+  - {"revision": "L", "date": "2026-12-30", "change": "F3 adds pore_pressure, reviewed at main b326acd1. eaton_pore_pressure (resistivity and sonic), bowers_pore_pressure and combine_methods are checked by hand [H13] at one assumed depth: 14.473137, 13.6752 and 12.477412 ppg, P50 13.541916 ppg. F10 (open): bowers_pore_pressure has no lower bound, so a velocity of 20 000 ft/s gives a negative pore pressure (−19.001 ppg). No module change. Five modules remain."}
+  - {"revision": "M", "date": "2027-01-01", "change": "F3 continues in pore_pressure: safe_drilling_window and calibrate are checked by hand [H14] for assumed normal distributions (pore P50 13.5 ppg, sigma 0.5; fracture P50 16.0 ppg, sigma 0.4; z = 1.2815515594): static window 14.440776 to 15.287379 ppg, circulating width 0.446604 ppg with a 0.4 ppg ECD rise, closed at 1.0 ppg; calibration to 13.8 ppg gives P90 14.440776 ppg by shift and 14.455015 ppg by scale. No module change. router remains."}
+  - {"revision": "N", "date": "2027-01-01", "change": "F3 adds rop_models. BourgoineYoungROP.predict and the Warren power law are checked by hand [H15] at one assumed point: 30.709128 and 144.641826 ft/hr; a Warren fit recovers its own K, a and b from four exact points. Fix F11: WarrenROP.predict returned 0 ft/hr for a NaN input or a NaN K and took a boolean as 1; it now refuses them as the Bourgoyne-Young check does. Fix F12: sensitivity_wob and sensitivity_rpm divided by 2 delta after clamping the lower point at zero, so at 0.2 klb the WOB slope was 0.7 of the true value; they now divide by the actual step and refuse a delta that is not positive. Four modules remain."}
 sources:
   src/digitalmodel/well/drilling/__init__.py: Drilling package
   src/digitalmodel/well/drilling/masp.py: "[M] Static MASP screens (ft, ppg, in to psi and bbl). Applied Drilling Engineering, SPE Textbook vol. 2 (1986), ch. 4. API Std 53 and IADC Drilling Manual editions unconfirmed."
@@ -22,6 +27,7 @@ sources:
   src/digitalmodel/well/drilling/hydraulics.py: "[B] Annular velocity (ft/min), Bingham Plastic laminar slot-flow friction gradient (psi/ft), ECD (ppg) and cuttings transport ratio. Constants 24.51, 59850 and 200 are derived in the module docstrings; the 120 ft/min cleaning velocity has no cited source."
   tests/well/drilling/test_hydraulics.py: "[T] Hydraulics unit tests"
   tests/well/drilling/test_annular_friction_5434.py: "[T] Slot-gap viscous constant (#5434)"
+  tests/well/drilling/test_annular_flow_length_7856.py: "[T] F6 friction over the measured-depth flow length"
   src/digitalmodel/well/drilling/rig_calcs.py: "[F] Pump output (bbl/stroke, gal/min), cylindrical capacities (bbl/ft) and circulation strokes and minutes. Fluid Facts Engineering Handbook, ch. 5, eqs. 5-8 to 5-14, as cited in the module docstring; the equations were not re-read for this report."
   tests/well/drilling/test_rig_calcs.py: "[T] Rig-site calculation unit tests"
   src/digitalmodel/well/drilling/swab_surge.py: "[S] Swab and surge pressure (psi), equivalent mud weights (ppg) and safe trip speeds (ft/min) from Burkhardt's clinging constant and the [B] Bingham slot-flow gradient. Burkhardt (1961), JPT, and API RP 13D, as cited in the module docstring; neither was re-read for this report, and the default Kc 0.45 has no locator."
@@ -30,7 +36,11 @@ sources:
   src/digitalmodel/well/drilling/cementing.py: "[C] Primary cementing volumes (bbl) and static placement pressures (psi) for one uniform hole and casing string, vertical well. Circular area times length and 12/231 psi per ppg·ft, both derived in the module docstring from 231 in³/US gal and 42 US gal/bbl (NIST Handbook 44 (2026), Appendix C); no standard excess, spacer length or acceptance criterion is held."
   tests/well/drilling/test_cementing.py: "[T] Cementing unit tests, including the #3831 placement pressures"
   tests/well/drilling/test_cementing_numpy_bool_7856.py: "[T] F8 NumPy Boolean refusal"
+  src/digitalmodel/well/drilling/pore_pressure.py: "[P] Pore-pressure gradient (EMW ppg) by Eaton (1975), from resistivity or sonic against a normal-compaction trend, and by Bowers (1995), from velocity on a loading curve, and a P10/P50/P90 spread. Eaton (1975), SPE 5544, and Bowers (1995), SPE 27488, as cited in the module docstrings; neither was re-read for this report, and the default Bowers constants V0 5 000 ft/s, A 9 and B 0.75 have no locator."
   src/digitalmodel/well/completion/pump_down/transients.py: "[J] Joukowsky surge rho a dv and the linear-ramp attenuation (2L/a)/t_ramp used by transient_pressure"
+  src/digitalmodel/well/drilling/rop_models.py: "[R] Rate of penetration (ft/hr) by the module's simplified Bourgoyne-Young product f1 to f8 and by a power law K (W/d_b)^a N^b that the module labels Warren (1987), with a log-linear least-squares fit. The module docstrings cite Applied Drilling Engineering, SPE Textbook vol. 2, ch. 5, and SPE-13919; neither was re-read for this report, so agreement is with the module's own equations, not with a published model."
+  tests/well/drilling/test_rop_models.py: "[T] ROP model unit tests"
+  tests/well/drilling/test_rop_models_revision_n_7856.py: "[T] F11 Warren input refusal and F12 sensitivity step"
   src/digitalmodel/common/limits.py: "[K] Numeric limits for representable inputs (F5)"
   src/digitalmodel/common/validate.py: "[K] Finite and positive input validation"
   tests/well/drilling/test_casing_seats.py: "[K] Casing seat and kick tolerance tests, including F4 and F5"
@@ -45,6 +55,9 @@ functions:
   drilling.rig_calcs_case: {}
   drilling.swab_surge_case: {}
   drilling.cementing_case: {}
+  drilling.pore_pressure_case: {}
+  drilling.safe_window_case: {}
+  drilling.rop_case: {}
 inputs:
   WD: {value: 5000.0, unit: ft}
   TD: {value: 20000.0, unit: ft}
@@ -78,6 +91,43 @@ inputs:
   L_sp: {value: 1000.0, unit: ft}
   rho_sp: {value: 14.5, unit: ppg}
   rho_sl: {value: 16.4, unit: ppg}
+  Sv: {value: 19.0, unit: ppg}
+  Pn: {value: 8.6, unit: ppg}
+  R_obs: {value: 0.5, unit: ohm.m}
+  R_n: {value: 1.0, unit: ohm.m}
+  dt_obs: {value: 125.0, unit: us/ft}
+  dt_n: {value: 100.0, unit: us/ft}
+  TVD_pp: {value: 10000.0, unit: ft}
+  V_p: {value: 9000.0, unit: ft/s}
+  V_0: {value: 5000.0, unit: ft/s}
+  A_bw: {value: 9.0, unit: "-"}
+  B_bw: {value: 0.75, unit: "-"}
+  sigma_m: {value: 0.5, unit: ppg}
+  PP50: {value: 13.5, unit: ppg}
+  PP_sig: {value: 0.5, unit: ppg}
+  FG50: {value: 16.0, unit: ppg}
+  FG_sig: {value: 0.4, unit: ppg}
+  m_kick: {value: 0.3, unit: ppg}
+  m_loss: {value: 0.2, unit: ppg}
+  dECD: {value: 0.4, unit: ppg}
+  PP_meas: {value: 13.8, unit: ppg}
+  D_rop: {value: 10000.0, unit: ft}
+  W_b: {value: 30.0, unit: klb}
+  N_r: {value: 120.0, unit: rpm}
+  d_b: {value: 8.5, unit: in}
+  dP_ob: {value: 0.5, unit: kpsi}
+  h_w: {value: 0.2, unit: fraction}
+  a1: {value: 1.0, unit: "-"}
+  a2: {value: 0.1, unit: "-"}
+  a3: {value: 0.2, unit: "-"}
+  a4: {value: 0.3, unit: 1/kpsi}
+  a5: {value: 1.0, unit: "-"}
+  a6: {value: 0.6, unit: "-"}
+  a7: {value: 0.5, unit: "-"}
+  a8: {value: 0.0, unit: "-"}
+  K_wr: {value: 10.0, unit: "-"}
+  a_wr: {value: 0.6, unit: "-"}
+  b_wr: {value: 0.4, unit: "-"}
 ranges:
   TD: {gt: 0}
   WD: {gt: 0}
@@ -109,6 +159,32 @@ ranges:
   L_sp: {min: 0}
   rho_sp: {gt: 0}
   rho_sl: {gt: 0}
+  Sv: {gt: 0}
+  Pn: {gt: 0}
+  R_obs: {gt: 0}
+  R_n: {gt: 0}
+  dt_obs: {gt: 0}
+  dt_n: {gt: 0}
+  TVD_pp: {gt: 0}
+  V_p: {gt: 0}
+  V_0: {gt: 0}
+  A_bw: {gt: 0}
+  B_bw: {gt: 0}
+  sigma_m: {min: 0}
+  PP50: {gt: 0}
+  PP_sig: {min: 0}
+  FG50: {gt: 0}
+  FG_sig: {min: 0}
+  m_kick: {min: 0}
+  m_loss: {min: 0}
+  dECD: {min: 0}
+  PP_meas: {gt: 0}
+  D_rop: {min: 0}
+  W_b: {min: 0}
+  N_r: {min: 0}
+  d_b: {gt: 0}
+  h_w: {min: 0, max: 1}
+  K_wr: {gt: 0}
 charts:
   Surface pressure loads: [shut_in_surface_psi, masp_partial_psi, masp_full_psi]
   Deep-section kick volume margin (available less assumed minimum): [kick_swab_margin_bbl, kick_tight_margin_bbl, kick_design_margin_bbl]
@@ -173,9 +249,9 @@ checks:
   top_down_1_ft: [7750, ft, Top-down section 1 bottom, H7]
   top_down_1_criterion: [pore_side, criterion, Top-down section 1 criterion, H7]
   top_down_1_mw_ppg: [11.25, ppg, Top-down section 1 MW, H7]
-  top_down_2_ft: [11500, ft, Top-down section 2 bottom, H7]
+  top_down_2_ft: [11250, ft, Top-down section 2 bottom, H7]
   top_down_2_criterion: [pore_side, criterion, Top-down section 2 criterion, H7]
-  top_down_2_mw_ppg: [15, ppg, Top-down section 2 MW, H7]
+  top_down_2_mw_ppg: [14.75, ppg, Top-down section 2 MW, H7]
   top_down_3_ft: [12000, ft, Top-down section 3 bottom, H7]
   top_down_3_criterion: [td, criterion, Top-down section 3 criterion, H7]
   top_down_3_mw_ppg: [15.5, ppg, Top-down section 3 MW, H7]
@@ -219,6 +295,38 @@ checks:
   cem_bump_differential_psi: [390.0259740259735, psi, Static bump differential, H12]
   cem_plug_underside_psi: [14877.298701298701, psi, Pressure under the landed plug, H12]
   f8_numpy_bool_refusal: ["ValueError: annular_excess_fraction must be finite and >= 0", exception, NumPy Boolean excess refusal, F8]
+  pp_eaton_resistivity_ppg: [14.473137070860155, ppg, Eaton pore pressure from resistivity, H13]
+  pp_eaton_sonic_ppg: [13.675199999999998, ppg, Eaton pore pressure from sonic, H13]
+  pp_bowers_sigma_e_psi: [3391.7459038617226, psi, Bowers effective stress implied, H13]
+  pp_bowers_ppg: [12.477411723342842, ppg, Bowers pore pressure, H13]
+  pp_p50_ppg: [13.541916264734331, ppg, Combined P50, H13]
+  pp_between_sigma_ppg: [0.8201842602917758, ppg, Between-method spread, H13]
+  pp_sigma_ppg: [0.9605739018057733, ppg, Combined spread with 0.5 ppg model spread, H13]
+  pp_bowers_below_v0_ppg: [19.0, ppg, Bowers at 0.8 V0 (no skeleton stress), H13]
+  f10_bowers_fast_ppg: [-19.000996842842532, ppg, Bowers at 20 000 ft/s (negative), F10]
+  sw_static_low_ppg: [14.440775779700001, ppg, Static window floor (P90 pore + kick margin), H14]
+  sw_static_high_ppg: [15.28737937624, ppg, Static window ceiling (P10 fracture - loss margin), H14]
+  sw_static_width_ppg: [0.8466035965399996, ppg, Static window width, H14]
+  sw_dynamic_high_ppg: [14.88737937624, ppg, Circulating ceiling (less ECD rise), H14]
+  sw_dynamic_width_ppg: [0.44660359653999926, ppg, Circulating window width, H14]
+  sw_recommended_ppg: [14.664077577970001, ppg, Centre of the circulating window, H14]
+  sw_nominal_low_ppg: [13.5, ppg, Nominal floor (P50 pore), H14]
+  sw_nominal_high_ppg: [16.0, ppg, Nominal ceiling (P50 fracture), H14]
+  sw_ecd_closed_feasible: [false, flag, Circulating window open with 1.0 ppg ECD rise, H14]
+  sw_ecd_closed_recommended: ["None", decision, Recommended mud weight with 1.0 ppg ECD rise, H14]
+  cal_shift_delta_ppg: [0.3000000000000007, ppg, Calibration shift, H14]
+  cal_shift_p90_ppg: [14.440775779700001, ppg, P90 after shift calibration, H14]
+  cal_scale_factor: [1.0222222222222224, ratio, Calibration scale factor, H14]
+  cal_scale_p90_ppg: [14.455015241471113, ppg, P90 after scale calibration, H14]
+  rop_by_ft_hr: [30.709128145548647, ft/hr, Bourgoyne-Young ROP (module form), H15]
+  rop_by_sens_wob: [1.0236376048516185, ft/hr per klb, WOB slope at W_b (ROP / W_b with a5 = 1), H15]
+  rop_by_sens_wob_low: [1.0236376048516216, ft/hr per klb, WOB slope at 0.2 klb (step clamped at zero), F12]
+  f12_old_sens_wob_low: [0.7165463233961351, ft/hr per klb, Former 2 delta divisor at 0.2 klb (0.7 of the slope), F12]
+  rop_warren_ft_hr: [144.64182599932215, ft/hr, Warren power-law ROP, H15]
+  rop_fit_K: [10.0, "-", Fitted K from four exact points, H15]
+  rop_fit_a: [0.6, "-", Fitted WOB exponent, H15]
+  rop_fit_b: [0.4, "-", Fitted RPM exponent, H15]
+  f11_warren_nan_refusal: ["ValueError: wob_klb must be finite, got nan", exception, Warren NaN WOB refusal, F11]
 summary: |
   Revisit the {seat_deep_ft:g0} ft shoe before relying on it for the assumed {kick_design_intensity_ppg:g3} ppg kick. Both seats meet the fracture requirement [H5], yet the deep section has {kick_design_status}. The kick exceeds the {ki0_ppg:g3} ppg zero-volume limit. Available volume is {kick_design_volume_bbl:g3} bbl against {kick_design_minimum_bbl:g3} bbl required, a margin of {kick_design_margin_bbl:g3} bbl [H6]. Screening result. Verify with a qualified engineer before use.
   In the separate MASP example, full evacuation governs the synthetic static screen at {masp_psi:g3} psi of anticipated surface pressure. The separate shoe allowance with the specified mud column is {masp_shoe_psi:g3} psi [H3]. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
@@ -229,6 +337,9 @@ basis: |
   The cementing example [C] runs the D_p = 5.0 in × D_pi = 4.0 in body as casing to a TD shoe in the gauge D_h hole of a vertical well, with the float collar at D_fc = 19 920 ft (an 80 ft shoe track), an annular excess f_ex = 0.2, a cement top TOC = 17 000 ft and a L_sp = 1 000 ft spacer directly above it. Mud MW fills the annulus above the spacer and is the displacement fluid; the spacer is rho_sp = 14.5 ppg, the slurry rho_sl = 16.4 ppg and the fracture gradient at the shoe FG. All are assumed; none is a recommended practice.
   The pump example [F] is a single-acting triplex with a 6.5 in liner, a 12 in stroke, 95 % volumetric efficiency and 100 SPM, all assumed, circulating the same gauge D_h × D_p annulus over TD.
   The separate MASP example is a synthetic vertical well with true vertical depths from sea level. WD is water depth. For a rig-floor datum, mudline depth Z_ml = WD + air_gap_ft. Here air_gap_ft is zero. The shoe lies below the mudline at or above TD, and the influx fits below the mudline. The influx is at the bit and seawater fills the displaced riser.
+  The pore-pressure example [P] takes one assumed depth of TVD_pp = 10 000 ft with an overburden gradient Sv = 19.0 ppg and a normal pressure Pn = 8.6 ppg. The logs read R_obs = 0.5 ohm.m against a trend of R_n = 1.0 ohm.m, dt_obs = 125 us/ft against dt_n = 100 us/ft and a velocity V_p = 9 000 ft/s; the Bowers constants V_0 = 5 000 ft/s, A = 9 and B = 0.75 are the module defaults, and the model spread is sigma_m = 0.5 ppg (all assumed).
+  The safe-window example [P] takes assumed normal distributions: pore pressure PP50 = 13.5 ppg with PP_sig = 0.5 ppg and fracture gradient FG50 = 16.0 ppg with FG_sig = 0.4 ppg, a kick margin m_kick = 0.3 ppg, a loss margin m_loss = 0.2 ppg, an ECD rise dECD = 0.4 ppg and one measured pore pressure PP_meas = 13.8 ppg for calibration. None is a recommended practice.
+  The rate-of-penetration example [R] drills at D_rop = 10 000 ft with W_b = 30 klb, N_r = 120 RPM, a d_b = 8.5 in bit, an overbalance dP_ob = 0.5 kpsi and tooth wear h_w = 0.2. The Bourgoyne-Young coefficients a1 to a8 = 1.0, 0.1, 0.2, 0.3, 1.0, 0.6, 0.5 and 0 and the Warren constants K_wr = 10, a_wr = 0.6 and b_wr = 0.4 are assumed to make the arithmetic checkable; they are not fitted to any formation or bit, and a5 = 1 makes the rate linear in WOB. The fit uses four points at 10, 20, 30 and 40 klb and 60, 120, 90 and 150 RPM generated from the same Warren constants.
 method: |
   [K] Interpolate linearly between common knots. Working upward, add trip margin to bottom pore weight for MW, then kick margin for required FG. Choose the shallowest shoe whose entire interval holds that FG. Check that no intervening pore peak consumes the trip margin. The profile top ends the search. Kick intensity (KI) is excess formation weight over MW. A single bubble displaces mud at the bit. At zero or negative calculated height there is no tolerance. At or above the shoe the model refuses a volume limit. The comparison uses 1e−9 relative rounding tolerance [K].
   [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. The mud-hold flag uses the balance before adding P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − Z_ml) − g ρ_sw WD + P_app.
@@ -238,6 +349,9 @@ method: |
   [J] transient_pressure maps the trip-speed change to an annular velocity change with the same factor (K_c + displacement), Δv = |V_1 − V_2| (K_c + D_p² / (D_h² − D_p²)), and returns Δp = ρ a Δv (Joukowsky), multiplied by (2L / a) / t_ramp when the ramp is longer than the 2L / a wave round trip. Reflections, cavitation and mud compressibility changes are excluded; the magnitude is not added to the steady pressure.
   [C] Capacity is (π/4) d² × 12 / 9 702 bbl/ft (bore with the casing ID, annulus with D_h² − D_p²). Slurry is the nominal annulus from TOC to the shoe, times (1 + f_ex), plus the bore below the collar; spacer is L_sp in the same effective annulus; displacement is the bore from surface to the collar. The cement top inverts the slurry volume with the same capacities. Static pressure is 12/231 psi per ppg·ft over each fluid column. The plug-underside pressure is the annulus pressure at the shoe less the shoe-track slurry head (U-tube balanced at the shoe); the bump differential is that less the casing pressure above the plug. Friction, losses, free fall and float-valve trapping are excluded.
   [F] A single-acting triplex delivers 3 (π/4) liner² × stroke × efficiency in³ per pump revolution, divided by 231 × 42 in³/bbl; flow = volume × SPM × 42 gal/min. Annular capacity is (π/4)(D_h² − D_p²) × 12 / 9 702 bbl/ft. Bottoms-up strokes = annular volume / volume per stroke and minutes = strokes / SPM, at constant flow with no cuttings slip.
+  [P] Eaton: Pp = Sv − (Sv − Pn) r^n with r = R_obs / R_n and n = 1.2 (resistivity), or r = dt_n / dt_obs and n = 3 (sonic). Bowers: the loading curve V = V0 + A σ_e^B gives σ_e = ((V − V0) / A)^(1/B) psi, and Pp = (0.052 Sv TVD − σ_e) / (0.052 TVD); at or below V0 the pore pressure equals the overburden. combine_methods takes the mean of the estimates as P50 and the spread sqrt(between² + sigma_m²), with between the population standard deviation of the estimates.
+  [P] safe_drilling_window: P10 and P90 are P50 ∓ z sigma with z = 1.2815515594 (normal). The static floor is the pore P90 plus the kick margin and the ceiling the fracture P10 less the loss margin; the circulating ceiling is lowered by the ECD rise, the floor unchanged. The recommended mud weight is the centre of the circulating window, or none when it is empty. calibrate by shift moves P50 to the measured value with sigma unchanged; by scale it multiplies P50 and sigma by measured / P50.
+  [R] Module form: ROP = f1 f2 f3 f4 f5 f6 f7 f8 with f1 = exp(2.303 a1), f2 = exp(a2 (10 000 − D) / 1 000), f3 = exp(a3 D^0.69 × 9 × 10⁻⁶), f4 = exp(−a4 Δp_ob), f5 = (W / d_b)^a5, f6 = (N / 100)^a6, f7 = exp(−a7 h) and f8 = exp(a8); zero WOB or RPM gives zero. Warren: ROP = K (W / d_b)^a N^b, and fit_from_data solves ln ROP = ln K + a ln(W / d_b) + b ln N by least squares. The sensitivities are finite differences over ±delta (0.5 klb, 5 RPM), with the lower point clamped at zero and the difference divided by the actual step.
 worked: |
   [H1] P_bh = 0.052 × 13.5 × 20 000 = {bottom_hole_psi:g3} psi. P_s = 14 040 − 0.052 × 2.0 × 500 − 0.052 × 14.0 × 19 500 = 14 040 − 52 − 14 196 = {shut_in_surface_psi:g3} psi.
   [H2] P_ml = 14 040 − 52 − 0.052 × 14.0 × 14 500 − 0.052 × 8.6 × 5000 = 14 040 − 52 − 10 556 − 2236 = {mudline_differential_psi:g3} psi.
@@ -245,22 +359,29 @@ worked: |
   [H4] (π/4)(8.5² − 5.0²)/144 = 0.785398 × 47.25/144 = 0.257709 ft². Multiplying by 500/5.615 gives an influx volume = {influx_volume_bbl:g3} bbl. The volume over 15 000 ft below the mudline is {annulus_below_mudline_bbl:g3} bbl.
   [H5] At TD, MW = 15 + 0.5 = 15.5 ppg. FG must reach 16 ppg at 6 000 + (16 − 14.6) / 0.0005 = {seat_deep_ft:g0} ft. Pore there is 9 + 2 800 / 1 000 = 11.8 ppg. The next MW is 12.3 ppg, so FG must reach 12.8 ppg at 1 000 + (12.8 − 11.6) / 0.0006 = {seat_shallow_ft:g0} ft. Above that depth the requirement is {seat_top_required_fg_ppg:g3} ppg, below 11.6 ppg at the mudline. The mudline is excluded from the seat count [K].
   [H6] Deep shoe margin = 0.052 × 8 800 × (16 − 15.5) = {shoe_margin_psi:g3} psi. KI at zero volume = 4 400 / 12 000 = {ki0_ppg:g6} ppg. With KI zero, height = 4 400 / (15.5 − 2) = {kick_swab_height_ft:g3} ft, below the 3 200 ft open length. Volume = (4 400 / 13.5) × (8.5² − 5²) / 1 029.4 = {kick_swab_volume_bbl:g3} bbl. The published 15.0 bbl [K] is rounded. At a 15 bbl minimum the actual margin is {kick_tight_margin_bbl:g3} bbl. At KI 0.5 ppg, 4 400 − 12 000 × 0.5 = −1 600 ft·ppg. The result is {kick_design_status} even before a bubble enters.
-  [H7] Top-down [D], the first grid depth is 1 250 ft. Its FG less margin limits MW to 11.75 − 0.5 = 11.25 ppg. Pore plus trip margin reaches that at 6 000 + 1 750 = {top_down_1_ft:g0} ft. From 8 000 ft the limit is 15.6 − 0.5 = 15.1 ppg, reached at 11 600 ft. The last grid point below it is {top_down_2_ft:g0} ft. The final section reaches TD at {top_down_3_ft:g0} ft. Extending each section downward gives different seats from working upward through the continuous profile.
+  [H7] Top-down [D], the first grid depth is 1 250 ft. Its FG less margin limits MW to 11.75 − 0.5 = 11.25 ppg. Pore plus trip margin reaches that at 6 000 + 1 750 = {top_down_1_ft:g0} ft. The next section is also held at the 7 750 ft shoe, where FG less margin is 14.6 + 0.0005 × 1 750 − 0.5 = 14.975 ppg. Pore plus trip margin reaches that at 6 000 + 5 475 = 11 475 ft. The last grid point above it is {top_down_2_ft:g0} ft, at 9.5 + 5.25 = {top_down_2_mw_ppg:g4} ppg. The final section reaches TD at {top_down_3_ft:g0} ft. Extending each section downward gives different seats from working upward through the continuous profile.
   [H8] AV = 24.51 × 400 / 47.25 = {hyd_annular_velocity_ft_min:g3} ft/min, within 1e−4 relative of 400 × 231 × 4 / (12 π × 47.25) from 231 in³/US gal. With the gap 3.5 in, the viscous term 48 μ v / D² in SI with exact ft, in, psi and lbf factors gives 0.005660 psi/ft, and 6 τ_y / D gives 15 / 700 = 0.021429 psi/ft. The gradient is {hyd_gradient_psi_ft:g6} psi/ft and the loss over 20 000 ft = {hyd_annular_loss_psi:g3} psi. ECD = 14 + 541.775 / 1 040 = {hyd_ecd_ppg:g3} ppg. AV exceeds 120 ft/min, so the capped ratio is {hyd_cuttings_transport_ratio:g3}.
   [H9] Volume per stroke = 3 × π/4 × 6.5² × 12 × 0.95 / (231 × 42) = 1 134.861 / 9 702 = {rig_volume_per_stroke_bbl:g6} bbl. Flow = 0.116972 × 100 × 42 = {rig_flow_gpm:g3} gal/min. Annular volume = π/4 × 47.25 × 12 / 9 702 × 20 000 = {rig_annular_volume_bbl:g3} bbl. Bottoms-up = 917.998 / 0.116972 = {rig_bottoms_up_strokes:g0} strokes, at 100 SPM = {rig_bottoms_up_min:g3} min. The flow is 491 gal/min, not the 400 gal/min of H8: the two examples are separate.
   [H10] Closed pipe: 5² / (8.5² − 5²) = 25 / 47.25 = {ss_displacement_factor:g6}; V_e = 90 × (0.45 + 0.529101) = {ss_effective_velocity_ft_min:g3} ft/min. Gradient = 20 × 88.119 / (59 850 × 3.5²) + 15 / (200 × 3.5) = 0.002404 + 0.021429 = 0.023832 psi/ft; over 20 000 ft = {ss_pressure_psi:g3} psi. ΔEMW = 476.648 / 1 040 = 0.458 ppg, so surge = {ss_surge_emw_ppg:g3} ppg and swab = {ss_swab_emw_ppg:g3} ppg, 0.042 ppg above the 13.5 ppg pore weight. Open pipe: (25 − 16) / (47.25 + 16) = {ss_open_displacement_factor:g6}; V_e = {ss_open_effective_velocity_ft_min:g3} ft/min and the pressure is {ss_open_pressure_psi:g3} psi. Limits: b = 15 × 20 000 / 700 = 428.571 psi and a = 20 × 0.979101 × 20 000 / 733 162.5 = 0.534181 psi per ft/min. Swab margin 0.052 × 0.5 × 20 000 = 520 psi gives (520 − 428.571) / 0.534181 = {ss_swab_limit_ft_min:g3} ft/min; surge margin 2 080 psi gives {ss_surge_limit_ft_min:g3} ft/min. The swab limit governs at {ss_governing_limit_ft_min:g3} ft/min.
-  [H11] Stopping the closed string from 90 ft/min: Δv = 88.119 ft/min = 0.447645 m/s; ρ = 14 × 0.45359237 / 0.003785411784 = 1 677.570 kg/m³; a = 4 400 × 0.3048 = 1 341.120 m/s. Δp = 1 677.570 × 1 341.120 × 0.447645 = 1 007 121 Pa, and 1 psi = 6 894.757 Pa, so Δp = {ss_transient_stop_psi:g3} psi. In field units 0.052 × 14 × 4 400 × 1.468651 / 32.174 = 146.2 psi, with the rounded 0.052. The round trip 2L / a = 40 000 / 4 400 = 9.091 s is shorter than the 20 s ramp, so the ramped stop gives 146.071 × 9.091 / 20 = {ss_transient_ramp_psi:g3} psi. A reversal from +90 to −90 ft/min doubles Δv: 2 × 146.071 = {ss_transient_reversal_psi:g3} psi.
+  [H11] The density conversion uses 3.785411784 L/US gal (NIST Handbook 44, 2024, Appendix C, p. C-18). Stopping the closed string from 90 ft/min: Δv = 88.119 ft/min = 0.447645 m/s; ρ = 14 × 0.45359237 / 0.003785411784 = 1 677.570 kg/m³; a = 4 400 × 0.3048 = 1 341.120 m/s. Δp = 1 677.570 × 1 341.120 × 0.447645 = 1 007 121 Pa, and 1 psi = 6 894.757 Pa, so Δp = {ss_transient_stop_psi:g3} psi. In field units 0.052 × 14 × 4 400 × 1.468651 / 32.174 = 146.2 psi, with the rounded 0.052. The round trip 2L / a = 40 000 / 4 400 = 9.091 s is shorter than the 20 s ramp, so the ramped stop gives 146.071 × 9.091 / 20 = {ss_transient_ramp_psi:g3} psi. A reversal from +90 to −90 ft/min doubles Δv: 2 × 146.071 = {ss_transient_reversal_psi:g3} psi.
   [H12] Bore capacity = π/4 × 4² × 12 / 9 702 = 0.0155428 bbl/ft, so the 80 ft shoe track holds {cem_shoe_track_bbl:g3} bbl and displacement to the collar is 0.0155428 × 19 920 = {cem_displacement_to_bump_bbl:g3} bbl. Annular capacity = π/4 × 47.25 × 12 / 9 702 = 0.0458999 bbl/ft (as H9); over the 3 000 ft from TOC to the shoe the nominal slurry is {cem_nominal_annular_slurry_bbl:g3} bbl and the 20 % excess {cem_annular_excess_bbl:g3} bbl, so total slurry = 137.700 + 27.540 + 1.243 = {cem_total_slurry_bbl:g3} bbl. Spacer = 0.0458999 × 1.2 × 1 000 = {cem_spacer_bbl:g3} bbl. Inverting 166.483 bbl: 20 000 − (166.483 − 1.243) / (1.2 × 0.0458999) = {cem_top_of_cement_ft:g0} ft. Annulus at the shoe: 14 × 16 000 + 14.5 × 1 000 + 16.4 × 3 000 = 287 700 ppg·ft, × 12/231 = {cem_annulus_shoe_psi:g3} psi. Fracture pressure = 16 × 20 000 × 12/231 = {cem_fracture_shoe_psi:g3} psi, a margin of {cem_fracture_margin_psi:g3} psi. The shoe-track head 16.4 × 80 × 12/231 = 68.156 psi leaves {cem_plug_underside_psi:g3} psi under the plug, equal to the annulus at collar depth ({cem_annulus_collar_psi:g3} psi) because slurry fills the annulus from the collar to the shoe. Casing above the plug = 14 × 19 920 × 12/231 = {cem_casing_collar_psi:g3} psi, so the bump differential = 7 508 × 12/231 = {cem_bump_differential_psi:g3} psi. With the rounded 0.052 psi/ft/ppg the shoe pressure would be 0.052 × 287 700 = 14 960.4 psi, 0.1 % higher.
+  [H13] Eaton from resistivity: 19.0 − 10.4 × 0.5^1.2 = 19.0 − 10.4 × 0.435275 = {pp_eaton_resistivity_ppg:g6} ppg. From sonic: 19.0 − 10.4 × (100 / 125)³ = 19.0 − 10.4 × 0.512 = {pp_eaton_sonic_ppg:g4} ppg. Bowers: σ_e = ((9 000 − 5 000) / 9)^(1/0.75) = {pp_bowers_sigma_e_psi:g3} psi, so Pp = (0.052 × 19.0 × 10 000 − 3 391.746) / 520 = (9 880 − 3 391.746) / 520 = {pp_bowers_ppg:g6} ppg. The mean of the three is {pp_p50_ppg:g6} ppg, their population spread {pp_between_sigma_ppg:g6} ppg and, with the 0.5 ppg model spread, sqrt(0.820184² + 0.5²) = {pp_sigma_ppg:g6} ppg. At 4 000 ft/s, below V0, Bowers gives the overburden, {pp_bowers_below_v0_ppg:g3} ppg.
+  [H14] Pore P90 = 13.5 + 1.2815515594 × 0.5 = 14.140776 ppg and fracture P10 = 16.0 − 1.2815515594 × 0.4 = 15.487379 ppg. Static window: 14.140776 + 0.3 = {sw_static_low_ppg:g6} ppg to 15.487379 − 0.2 = {sw_static_high_ppg:g6} ppg, width {sw_static_width_ppg:g6} ppg. Circulating ceiling 15.287379 − 0.4 = {sw_dynamic_high_ppg:g6} ppg, so the circulating width is 14.887379 − 14.440776 = {sw_dynamic_width_ppg:g6} ppg and its centre (14.440776 + 14.887379) / 2 = {sw_recommended_ppg:g6} ppg. An ECD rise of 1.0 ppg puts the ceiling at 14.287379 ppg, below the floor: no window and no recommended mud weight ({sw_ecd_closed_recommended}). Calibration to 13.8 ppg: the shift of {cal_shift_delta_ppg:g6} ppg gives P90 = 13.8 + 0.640776 = {cal_shift_p90_ppg:g6} ppg; the scale factor 13.8 / 13.5 = {cal_scale_factor:g6} gives sigma 0.511111 and P90 = 13.8 + 1.2815515594 × 0.511111 = {cal_scale_p90_ppg:g6} ppg.
+  [H15] f1 = exp(2.303) = 10.004152; f2 = exp(0) = 1 at 10 000 ft; f3 = exp(0.2 × 10 000^0.69 × 9 × 10⁻⁶) = exp(0.2 × 575.440 × 9 × 10⁻⁶) = 1.001036; f4 = exp(−0.3 × 0.5) = 0.860708; f5 = 30 / 8.5 = 3.529412; f6 = 1.2^0.6 = 1.115601; f7 = exp(−0.1) = 0.904837; f8 = 1. The product is {rop_by_ft_hr:g6} ft/hr. With a5 = 1 the rate is proportional to WOB, so the exact slope is 30.709128 / 30 = {rop_by_sens_wob:g6} ft/hr per klb, and a central difference of any width returns it. At 0.2 klb the lower point clamps to 0 klb (ROP 0), a step of 0.7 klb: 0.7 × 1.023638 / 0.7 = {rop_by_sens_wob_low:g6} ft/hr per klb; the former divisor 2 × 0.5 = 1.0 klb gave {f12_old_sens_wob_low:g6} (F12). Warren: 10 × 3.529412^0.6 × 120^0.4 = 10 × 2.131254 × 6.786708 = {rop_warren_ft_hr:g6} ft/hr. The fit to four points from the same constants returns K = {rop_fit_K:g6}, a = {rop_fit_a:g6} and b = {rop_fit_b:g6}, a round trip of the least-squares solve.
   [U] The annular capacity {capacity_bbl_ft:g7} bbl/ft agrees within 5e−5 relative with the cylinder volume using 12 in/ft, 231 in³/US gal and 42 US gal/bbl (NIST SP 811 (2008), Appendix B.8). The field factors 0.052 and 1 029.4 are rounded in [K].
 limits: |
   F1 (fixed, B.1). With FG 13 ppg below MW 14 ppg, signed shoe pressure is {f1_shoe_fg_below_mw_psi:g3} psi. The breakdown flag compares MW > FG directly ({f1_shoe_broken_down} here). An offset can reverse the sign of adjusted pressure without changing FG.
   F2 (fixed, B). Overbalance at or above MW formerly gave zero or negative pore pressure. The refusal is `{f2_overbalance_refusal}`.
-  F3 (open). Results for dual gradient, dysfunction detection, pore pressure, ROP models, well-bore design and wellbore stability are not established by this report. In rig_calcs only pump_output, annular_capacity, pipe_capacity and circulation_times are checked [H9]; the duplex branch, system_volumes with washout, the motor and slide-projection functions and SI units are not established.
+  F3 (open). Results for the rest of dual gradient, dysfunction detection, well-bore design and wellbore stability are not established by this report. In rop_models the module's own equations are checked [H15]; their agreement with the Bourgoyne and Young and the Warren (1987) publications is not established, because neither was re-read, and the module labels its Bourgoyne-Young product a simplified implementation. In rig_calcs only pump_output, annular_capacity and circulation_times are checked [H9]. Results for pipe_capacity, the duplex branch, system_volumes with washout, the motor and slide-projection functions and SI units are not established.
   F4 (fixed, C). A manual section requires a finite fracture EMW requirement at least equal to MW. If shoe FG falls below the requirement, the section fails even when the calculated volume meets the minimum. At zero or negative shoe margin there is no tolerance [K].
   F5 (fixed, C). Unsigned arithmetic could reverse a falling gradient or wrap kick demand below the available margin. The screen uses validated floats and refuses unrepresentable capacities and grid steps that cannot advance reliably [K].
-  F6 (open, D). pressure_drop_annulus applies the laminar formula at every flow rate; it has no Reynolds or critical-velocity check, so a turbulent annulus is not flagged. The friction loss is taken over the TVD argument, which equals the flow length only in a vertical section. The 120 ft/min cleaning velocity is uncited. Turbulent loss, deviated sections and hole-cleaning adequacy are NOT_EVALUATED.
+  F6 (open, D; part fixed, J). pressure_drop_annulus applies the laminar formula at every flow rate; it has no Reynolds or critical-velocity check, so a turbulent annulus is not flagged. Until revision J the friction loss was taken over the TVD argument, which equals the flow length only in a vertical section; it is now taken over the optional measured_depth (default TVD, refused below TVD), while ECD still divides by TVD. The 120 ft/min cleaning velocity is uncited. Turbulent loss and hole-cleaning adequacy are NOT_EVALUATED.
   F7 (fixed, G). transient_pressure validated its trip speeds with math.isfinite only, so a boolean True was taken as 1 ft/min and gave 1.475 psi. It now uses the same finite() check as evaluate: `{f7_transient_bool_refusal}`. Revision H checks the Joukowsky transient by hand [H11].
   F8 (fixed, I). The cementing scalar check refused a Python bool but not a NumPy Boolean: np.True_ passed math.isfinite as 1.0, so an annular excess of np.True_ silently doubled the annular slurry and spacer. Every PrimaryCementing quantity now refuses it: `{f8_numpy_bool_refusal}`.
+  F9 (fixed, K). DualGradientScreen._open_hole_grid started at the mud line plus one step and merged only the supplied depths from that point down. A profile point 100 ft below the mud line with a conventional window of (8.7 − 0.3) − (8.6 + 0.3) = −0.5 ppg was skipped, and min_available_window_ppg reported +0.3 ppg from the first grid point. Every supplied depth below the mud line is now screened (tests/well/test_dual_gradient.py). The other dual_gradient results remain under F3.
+  F10 (open, L). bowers_pore_pressure caps the pore pressure at the overburden but sets no lower bound, so a velocity above the loading curve's range gives σ_e above the overburden stress: at 20 000 ft/s, σ_e = (15 000 / 9)^(1/0.75) psi exceeds 9 880 psi and the result is {f10_bowers_fast_ppg:g3} ppg, a negative pore pressure returned without a flag. The module leaves the floor to the caller; a floor at the normal pressure or a refusal needs a method choice. In pore_pressure, calibrate and safe_drilling_window are checked by hand [H14]; router is not established by this report.
+  F11 (fixed, N). WarrenROP.predict compared its inputs with zero only. A NaN WOB, RPM or bit diameter, or a NaN K, gave a NaN rate that max(0, NaN) turned into 0 ft/hr, a plausible answer for a bad input; an infinite RPM returned an infinite rate; and True was taken as 1 klb. It now applies the Bourgoyne-Young input check (finite real numbers, no booleans or text) and refuses a non-finite product: `{f11_warren_nan_refusal}`.
+  F12 (fixed, N). sensitivity_wob and sensitivity_rpm clamp the lower point at zero but divided by 2 delta, so below delta the slope was understated by the factor (x + delta) / (2 delta): 0.7 at 0.2 klb, 0.5 at zero WOB. They now divide by the actual step, and a delta that is zero, negative or NaN is refused. Values at or above delta are unchanged. The workflow run_rop_analysis reports both sensitivities and inherits the fix.
   NOT_EVALUATED (cementing): annular excess, spacer length and cement top are caller choices; no standard value, contact time, cleaning efficiency, slurry design, thickening time, bond quality, zonal isolation or barrier acceptance is held. The pressures are static, for a vertical well, at the end of displacement; circulating friction, free fall, losses to the formation, float-valve trapping and the pressure applied to confirm the bump are excluded. Multi-section annuli, rat hole, washout and surface lines are outside the volume model.
   NOT_EVALUATED (swab and surge): the source of K_c 0.45 and its dependence on the diameter ratio and flow regime, Burkhardt's and API RP 13D's equations and clauses (not re-read), the acoustic wave speed of the mud-filled annulus (4 400 ft/s is assumed), wave reflections, surge from pipe acceleration and gel breaking, deviated sections (TD is used as the friction length, as in F6) and field calibration. The yield offset (428.571 psi here) applies at any nonzero trip speed, so a narrow window can give no safe speed at all.
   NOT_EVALUATED: gas expansion, migration, temperature, deviation, circulation, field calibration, actual influx properties, API Std 53 conformance, regulatory compliance and well-control approval. Standard editions and clauses for acceptance are not established. All criteria here are assumed. The fraction 0.33 comes from the legacy workbook.

@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 
+import numpy as np
 import pytest
 from pypdf import PdfReader
 
@@ -295,6 +296,26 @@ def test_alert_scoring_rendered():
     html = mudmat.render_html(summary(), config={}, screening=_with_alerts(payload()))
     for text in ('Selected after inspection', '0.120', 'miss', 'hits 0, misses 1, false alarms 0, correct negatives 0'):
         assert text in html
+
+
+def test_alert_scoring_accepts_integer_loads_but_rejects_missing_truth():
+    screen = _with_alerts(payload())
+    channel = screen['demo']['scenarios'][0]['frames'][0]['channels'][0]
+    channel['truth']['values'] = [np.int32(170), np.int32(180)]
+    assert layout.bind_screening(summary(), screen) == screen['cases']
+    for missing in ([np.nan, np.nan], np.ma.masked_all(2), [None, None]):
+        channel['truth']['values'] = missing
+        with pytest.raises(ValueError):
+            layout.bind_screening(summary(), screen)
+
+
+@pytest.mark.parametrize('field', ['status', 'outcome'])
+def test_masked_alert_labels_cannot_confirm_a_score(field):
+    screen = _with_alerts(payload())
+    alert = screen['demo']['scenarios'][0]['frames'][0]['channels'][0]['exceedance']
+    alert[field] = np.ma.masked
+    with pytest.raises(ValueError):
+        layout.bind_screening(summary(), screen)
 
 
 @pytest.mark.parametrize('defect', ['outcome', 'observed', 'probability'])

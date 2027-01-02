@@ -1,8 +1,10 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
 revision C casing-seat and kick-tolerance case, the revision D annular
 hydraulics case, the revision E pump output and bottoms-up case and the
-revision G swab and surge case with the F7 probe and the revision I primary
-cementing case with the F8 probe (#7856)."""
+revision G swab and surge case with the F7 probe, the revision I primary
+cementing case with the F8 probe, the revision L pore-pressure case with
+the F10 probe, the revision M safe-window and calibration case and the
+revision N rate-of-penetration case with the F11 and F12 probes (#7856)."""
 
 from dataclasses import asdict
 
@@ -18,12 +20,21 @@ from digitalmodel.well.drilling.cementing import PrimaryCementing
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.pore_pressure import (
+    PorePressureDistribution,
+    bowers_pore_pressure,
+    calibrate,
+    combine_methods,
+    eaton_pore_pressure,
+    safe_drilling_window,
+)
 from digitalmodel.well.drilling.rig_calcs import (
     annular_capacity,
     circulation_times,
     pipe_capacity,
     pump_output,
 )
+from digitalmodel.well.drilling.rop_models import BourgoineYoungROP, WarrenROP
 from digitalmodel.well.drilling.swab_surge import SwabSurge
 
 MASP_UNITS = {
@@ -62,6 +73,43 @@ UNITS = {
     "L_sp": "ft",
     "rho_sp": "ppg",
     "rho_sl": "ppg",
+    "Sv": "ppg",
+    "Pn": "ppg",
+    "R_obs": "ohm.m",
+    "R_n": "ohm.m",
+    "dt_obs": "us/ft",
+    "dt_n": "us/ft",
+    "TVD_pp": "ft",
+    "V_p": "ft/s",
+    "V_0": "ft/s",
+    "A_bw": "-",
+    "B_bw": "-",
+    "sigma_m": "ppg",
+    "PP50": "ppg",
+    "PP_sig": "ppg",
+    "FG50": "ppg",
+    "FG_sig": "ppg",
+    "m_kick": "ppg",
+    "m_loss": "ppg",
+    "dECD": "ppg",
+    "PP_meas": "ppg",
+    "D_rop": "ft",
+    "W_b": "klb",
+    "N_r": "rpm",
+    "d_b": "in",
+    "dP_ob": "kpsi",
+    "h_w": "fraction",
+    "a1": "-",
+    "a2": "-",
+    "a3": "-",
+    "a4": "1/kpsi",
+    "a5": "-",
+    "a6": "-",
+    "a7": "-",
+    "a8": "-",
+    "K_wr": "-",
+    "a_wr": "-",
+    "b_wr": "-",
 }
 
 
@@ -283,6 +331,142 @@ def cementing_case(D_h, D_p, D_pi, TD, D_fc, f_ex, TOC, L_sp, MW, rho_sp, rho_sl
     }
 
 
+def pore_pressure_case(Sv, Pn, R_obs, R_n, dt_obs, dt_n, TVD_pp, V_p, V_0, A_bw, B_bw, sigma_m):
+    """Pore pressure at one depth: Eaton (1975) from resistivity and sonic,
+    Bowers (1995) from velocity, their combined P50 and spread, the Bowers
+    case at the fluid velocity and the F10 probe (a velocity above the loading
+    curve's range). All inputs are assumed."""
+    eaton = {"overburden_emw_ppg": Sv, "normal_pressure_emw_ppg": Pn}
+    bowers = {"overburden_emw_ppg": Sv, "tvd_ft": TVD_pp, "v0_ft_s": V_0, "a": A_bw, "b": B_bw}
+    estimates = {
+        "eaton_resistivity": eaton_pore_pressure(**eaton, observed=R_obs, normal=R_n),
+        "eaton_sonic": eaton_pore_pressure(**eaton, observed=dt_obs, normal=dt_n, log_type="sonic"),
+        "bowers": bowers_pore_pressure(**bowers, velocity_ft_s=V_p),
+    }
+    spread = combine_methods(estimates, model_sigma_ppg=sigma_m)
+    return {
+        "pp_eaton_resistivity_ppg": estimates["eaton_resistivity"],
+        "pp_eaton_sonic_ppg": estimates["eaton_sonic"],
+        "pp_bowers_sigma_e_psi": 0.052 * Sv * TVD_pp - 0.052 * estimates["bowers"] * TVD_pp,
+        "pp_bowers_ppg": estimates["bowers"],
+        "pp_p50_ppg": spread.p50,
+        "pp_between_sigma_ppg": spread.between_method_sigma,
+        "pp_sigma_ppg": spread.sigma,
+        "pp_bowers_below_v0_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=0.8 * V_0),
+        "f10_bowers_fast_ppg": bowers_pore_pressure(**bowers, velocity_ft_s=20000.0),
+    }
+
+
+def safe_window_case(PP50, PP_sig, FG50, FG_sig, m_kick, m_loss, dECD, PP_meas):
+    """Safe mud-weight window between the P90 pore pressure plus a kick margin and
+    the P10 fracture gradient less a loss margin, the circulating ceiling lowered by
+    the ECD rise, a larger ECD rise that closes it, and calibration of the pore
+    distribution to one measured value by shift and by scale. All inputs are assumed."""
+    pore = PorePressureDistribution(p50=PP50, sigma=PP_sig)
+    frac = PorePressureDistribution(p50=FG50, sigma=FG_sig)
+    margins = {"kick_margin_ppg": m_kick, "loss_margin_ppg": m_loss}
+    w = safe_drilling_window(pore, frac, ecd_delta_ppg=dECD, **margins)
+    closed = safe_drilling_window(pore, frac, ecd_delta_ppg=1.0, **margins)
+    shift = calibrate(pore, measured_emw_ppg=PP_meas, mode="shift")
+    scale = calibrate(pore, measured_emw_ppg=PP_meas, mode="scale")
+    return {
+        "sw_static_low_ppg": w.static_low_emw_ppg,
+        "sw_static_high_ppg": w.static_high_emw_ppg,
+        "sw_static_width_ppg": w.static_width_ppg,
+        "sw_dynamic_high_ppg": w.dynamic_high_emw_ppg,
+        "sw_dynamic_width_ppg": w.dynamic_width_ppg,
+        "sw_recommended_ppg": w.recommended_mud_weight_ppg(),
+        "sw_nominal_low_ppg": w.nominal_low_emw_ppg,
+        "sw_nominal_high_ppg": w.nominal_high_emw_ppg,
+        "sw_ecd_closed_feasible": closed.dynamic_feasible,
+        "sw_ecd_closed_recommended": str(closed.recommended_mud_weight_ppg()),
+        "cal_shift_delta_ppg": shift.calibration["delta_ppg"],
+        "cal_shift_p90_ppg": shift.p90,
+        "cal_scale_factor": scale.calibration["factor"],
+        "cal_scale_p90_ppg": scale.p90,
+    }
+
+
+def rop_case(D_rop, W_b, N_r, d_b, dP_ob, h_w, a1, a2, a3, a4, a5, a6, a7, a8, K_wr, a_wr, b_wr):
+    """Bourgoyne-Young (module form) and Warren power-law ROP at one assumed
+    point, the WOB slope above and below the finite-difference step (F12), a
+    Warren fit that recovers its own K, a, b from four exact points, and the
+    F11 probe (a NaN WOB). All inputs and coefficients are assumed."""
+    by = BourgoineYoungROP(a1, a2, a3, a4, a5, a6, a7, a8)
+    point = {"depth_ft": D_rop, "rpm": N_r, "bit_dia_in": d_b,
+             "overbalance_kpsi": dP_ob, "bit_wear": h_w}
+    rop = by.predict(wob_klb=W_b, **point).rop_ft_hr
+    low = 0.2
+    # F12 probe: the former divisor 2 delta (delta 0.5 klb) over the clamped step.
+    old = (by.predict(wob_klb=low + 0.5, **point).rop_ft_hr
+           - by.predict(wob_klb=0.0, **point).rop_ft_hr) / (2 * 0.5)
+    warren = WarrenROP(K_wr, a_wr, b_wr)
+    wobs, rpms = [10.0, 20.0, 30.0, 40.0], [60.0, 120.0, 90.0, 150.0]
+    fit = WarrenROP.fit_from_data(
+        wobs, rpms, [d_b] * 4, [warren.predict(w, n, d_b).rop_ft_hr for w, n in zip(wobs, rpms)])
+    try:
+        warren.predict(float("nan"), N_r, d_b)
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a NaN WOB (F11)")
+    return {
+        "rop_by_ft_hr": rop,
+        "rop_by_sens_wob": by.sensitivity_wob(wob_klb=W_b, **point),
+        "rop_by_sens_wob_low": by.sensitivity_wob(wob_klb=low, **point),
+        "f12_old_sens_wob_low": old,
+        "rop_warren_ft_hr": warren.predict(W_b, N_r, d_b).rop_ft_hr,
+        "rop_fit_K": fit.K,
+        "rop_fit_a": fit.a,
+        "rop_fit_b": fit.b,
+        "f11_warren_nan_refusal": refusal,
+    }
+
+
+ROP_UNITS = {
+    "rop_by_ft_hr": "ft/hr",
+    "rop_by_sens_wob": "ft/hr per klb",
+    "rop_by_sens_wob_low": "ft/hr per klb",
+    "f12_old_sens_wob_low": "ft/hr per klb",
+    "rop_warren_ft_hr": "ft/hr",
+    "rop_fit_K": "-",
+    "rop_fit_a": "-",
+    "rop_fit_b": "-",
+    "f11_warren_nan_refusal": "exception",
+}
+
+
+WINDOW_UNITS = {
+    "sw_static_low_ppg": "ppg",
+    "sw_static_high_ppg": "ppg",
+    "sw_static_width_ppg": "ppg",
+    "sw_dynamic_high_ppg": "ppg",
+    "sw_dynamic_width_ppg": "ppg",
+    "sw_recommended_ppg": "ppg",
+    "sw_nominal_low_ppg": "ppg",
+    "sw_nominal_high_ppg": "ppg",
+    "sw_ecd_closed_feasible": "flag",
+    "sw_ecd_closed_recommended": "decision",
+    "cal_shift_delta_ppg": "ppg",
+    "cal_shift_p90_ppg": "ppg",
+    "cal_scale_factor": "ratio",
+    "cal_scale_p90_ppg": "ppg",
+}
+
+
+PORE_UNITS = {
+    "pp_eaton_resistivity_ppg": "ppg",
+    "pp_eaton_sonic_ppg": "ppg",
+    "pp_bowers_sigma_e_psi": "psi",
+    "pp_bowers_ppg": "ppg",
+    "pp_p50_ppg": "ppg",
+    "pp_between_sigma_ppg": "ppg",
+    "pp_sigma_ppg": "ppg",
+    "pp_bowers_below_v0_ppg": "ppg",
+    "f10_bowers_fast_ppg": "ppg",
+}
+
+
 CEMENTING_UNITS = {
     "cem_nominal_annular_slurry_bbl": "bbl",
     "cem_annular_excess_bbl": "bbl",
@@ -378,6 +562,9 @@ RESULT_UNITS = {
     **RIG_UNITS,
     **SWAB_SURGE_UNITS,
     **CEMENTING_UNITS,
+    **PORE_UNITS,
+    **WINDOW_UNITS,
+    **ROP_UNITS,
 }
 
 FUNCTIONS = {
@@ -391,4 +578,7 @@ FUNCTIONS = {
     "rig_calcs_case": rig_calcs_case,
     "swab_surge_case": swab_surge_case,
     "cementing_case": cementing_case,
+    "pore_pressure_case": pore_pressure_case,
+    "safe_window_case": safe_window_case,
+    "rop_case": rop_case,
 }

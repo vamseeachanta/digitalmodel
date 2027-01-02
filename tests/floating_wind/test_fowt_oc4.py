@@ -7,6 +7,7 @@ in OpenFAST/r-test (periods recorded in basis.yml by the extraction script).
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -20,6 +21,8 @@ import yaml
 from digitalmodel.floating_wind.fowt_static_checks import (
     equilibrium,
     model_from_spec,
+    mooring_loads,
+    mooring_stiffness,
     natural_periods,
 )
 from digitalmodel.floating_wind.oc4_orcaflex_spec import FOLDER, build_oc4_spec, load_sources
@@ -49,6 +52,7 @@ def checks(spec, sources):
     model = model_from_spec(spec)
     still = equilibrium(model)
     return {"model": model, "still": still,
+            "undisplaced_stiffness": mooring_stiffness(model, np.zeros(6)),
             "natural": natural_periods(model, data, still["position"])}
 
 
@@ -69,6 +73,14 @@ def test_every_value_sourced(sources):
         assert leaf.get("unit"), path
         assert "NREL/TP-5000-60601" in leaf["source"] or COMMIT in leaf["source"] \
             or "aggregation" in leaf["source"] or "NREL/CP-5000-61154" in leaf["source"], path
+
+
+def test_oc4_published_source_locations(sources):
+    published = sources[0]["published"]
+    assert "printed pages 12, 25" in published["hydrostatic_stiffness"]["source"]
+    spectra = published["natural_frequencies_text"]["source"]
+    assert "cases 2.6 and 3.7" in spectra
+    assert "banded white noise" in spectra
 
 
 def test_components_sum_to_system(sources):
@@ -109,12 +121,28 @@ MOORING = [((0, 0), 7.08e4, 0.03), ((2, 2), 1.91e4, 0.03), ((4, 4), 8.73e7, 0.03
 
 @pytest.mark.parametrize("index,published,tolerance", MOORING)
 def test_mooring_stiffness_against_report_eq_5_15(checks, index, published, tolerance):
-    k = checks["natural"]["mooring_stiffness"]
-    assert k[index] == pytest.approx(published, rel=tolerance)
+    assert checks["undisplaced_stiffness"][index] == pytest.approx(published, rel=tolerance)
 
 
 def test_mooring_vertical_preload_against_report_eq_5_14(checks):
-    assert checks["still"]["mooring_load"][2] == pytest.approx(-1.839e6, rel=0.03)
+    load, _ = mooring_loads(checks["model"], np.zeros(6))
+    assert load[2] == pytest.approx(-1.839e6, rel=0.03)
+
+
+def test_oc4_comparisons_use_undisplaced_platform(tmp_path, monkeypatch, checks):
+    # Robertson et al., 60601 p. 28, Eqs. (5-14) and (5-15).
+    from scripts.fowt import run_oc4_checks
+
+    monkeypatch.setattr(run_oc4_checks, "FOLDER", tmp_path)
+    run_oc4_checks.main()
+    load, _ = mooring_loads(checks["model"], np.zeros(6))
+    k = checks["undisplaced_stiffness"]
+    for folder in (tmp_path, EXAMPLE):
+        results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+        rows = [c["computed"] for c in results["comparisons"] if c["quantity"].startswith("Mooring")]
+        assert rows == pytest.approx([load[2], *(k[i] for i, _, _ in MOORING)])
+        assert results["mooring_stiffness"][0][4] == pytest.approx(-103184, abs=1)
+        assert results["natural_periods"] == pytest.approx(checks["natural"]["periods"])
 
 
 @pytest.mark.parametrize("mode,tolerance", [("surge", 0.10), ("heave", 0.05),
@@ -211,6 +239,157 @@ def test_mooring_comparators_cite_printed_page_28():
              if "(5-14)" in c["comparator_source"]]
     assert len(cited) == 6
     assert all(source.endswith("printed page 28") for source in cited)
+
+
+@pytest.mark.parametrize("existing", ["user", "edited", "symlink"])
+def test_oc4_protects_index_before_case_writes(tmp_path, written_packages, existing, monkeypatch):
+    module = _package_writer("oc4_index")
+    out = tmp_path / "out"
+    index = out / "index.json"
+    notes = b'{"user_run_notes":"keep"}'
+    if existing == "user":
+        out.mkdir()
+        index.write_bytes(notes)
+    else:
+        shutil.copytree(written_packages, out)
+        if existing == "edited":
+            index.write_bytes(notes)
+        else:
+            target = tmp_path / "target"
+            index.rename(target)
+            index.symlink_to(target)
+    original = index.read_bytes()
+    monkeypatch.setattr(module, "prepare_case_folder", lambda _: pytest.fail("case write"))
+    with pytest.raises(FileExistsError, match="index.json"):
+        module.main(["x", str(out)])
+    assert index.read_bytes() == original
+
+
+@pytest.mark.parametrize("filename", ["index.json", ".oc4-index.sha256"])
+def test_oc4_edit_after_second_read_survives(tmp_path, written_packages, monkeypatch, filename):
+    module = _package_writer("oc4_concurrent_edit")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    target = out / filename
+    notes = b'{"user_run_notes":"keep"}'
+    read = Path.read_bytes
+    reads = 0
+
+    def save_after_read(path):
+        nonlocal reads
+        content = read(path)
+        if path == target:
+            reads += 1
+            if reads == 2:
+                target.write_bytes(notes)
+        return content
+
+    monkeypatch.setattr(Path, "read_bytes", save_after_read)
+    with pytest.raises(FileExistsError, match="index.json"):
+        module.main(["x", str(out)])
+    assert reads >= 2
+    for name in ("index.json", ".oc4-index.sha256"):
+        expected = notes if name == filename else read(written_packages / name)
+        assert read(out / name) == expected
+
+
+def test_oc4_receipt_created_during_publication_wins(tmp_path, written_packages, monkeypatch):
+    module = _package_writer("oc4_receipt_race")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    receipt = out / ".oc4-index.sha256"
+    link = os.link
+
+    def competing_save(src, dst, **kwargs):
+        if Path(dst) == receipt and not receipt.exists():
+            receipt.write_bytes(b"other writer")
+        return link(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "link", competing_save)
+    with pytest.raises(FileExistsError):
+        module.main(["x", str(out)])
+    assert receipt.read_bytes() == b"other writer"
+    assert (out / "index.json").read_bytes() == (written_packages / "index.json").read_bytes()
+    backup, = out.glob(".oc4-previous-*/.oc4-index.sha256")
+    assert backup.read_bytes() == (written_packages / receipt.name).read_bytes()
+
+
+def test_oc4_changed_index_preserves_open_files(tmp_path, written_packages, monkeypatch):
+    module = _package_writer("oc4_changed")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    index = out / "index.json"
+    receipt = out / ".oc4-index.sha256"
+    if os.name == "nt":
+        # An ordinary Windows handle prevents replacement of the index pair.
+        with index.open("ab"):
+            with pytest.raises(PermissionError, match="rerun"):
+                module.main(["x", str(out)])
+        assert index.read_bytes() == (written_packages / index.name).read_bytes()
+        assert not list(out.glob(".oc4-previous-*"))
+        assert module.main(["x", str(out)]) == 0
+        return
+    with index.open("ab") as editor:
+        assert module.main(["x", str(out)]) == 0
+        editor.write(b"late save")
+    content = index.read_bytes()
+    assert json.loads(content)["reference_commit"] == module.COMMIT
+    assert receipt.read_bytes() == hashlib.sha256(content).hexdigest().encode("ascii")
+    backups = list(out.glob(".oc4-previous-*/index.json"))
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == (written_packages / index.name).read_bytes() + b"late save"
+    old_receipt = backups[0].parent / receipt.name
+    assert old_receipt.read_bytes() == (written_packages / receipt.name).read_bytes()
+
+
+@pytest.mark.parametrize("filename", ["index.json", ".oc4-index.sha256"])
+def test_oc4_file_held_open_keeps_originals_and_asks_for_rerun(
+        tmp_path, written_packages, monkeypatch, filename):
+    """Windows refuses to rename a file another program holds open (WinError 32)."""
+    module = _package_writer("oc4_held_open")
+    out = shutil.copytree(written_packages, tmp_path / "packages")
+    monkeypatch.setattr(module, "COMMIT", "changed-reference")
+    # LIN captures COMMIT at import time. Simulate a new writer revision.
+    monkeypatch.setattr(module, "LIN", f"OpenFAST linearisation, OpenFAST/r-test {module.COMMIT[:7]}")
+    run = out / "LC1_surge_decay" / "run.md"
+    assert module.LIN not in run.read_text(encoding="utf-8")
+    held = out / filename
+    rename = Path.rename
+
+    def sharing_violation(path, target):
+        if path == held:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", sharing_violation)
+    with pytest.raises(module.IndexInUseError) as error:
+        module.main(["x", str(out)])
+    assert module.LIN in run.read_text(encoding="utf-8")
+    for name in ("index.json", ".oc4-index.sha256"):
+        assert (out / name).read_bytes() == (written_packages / name).read_bytes()
+    message = str(error.value)
+    assert "index.json and .oc4-index.sha256 were not replaced" in message
+    assert "Case folders may already be updated" in message
+    assert "Close both files and rerun the writer before using the package" in message
+    assert not list(out.glob(".oc4-previous-*")) and not list(out.glob(".oc4-stage-*"))
+    monkeypatch.setattr(Path, "rename", rename)
+    assert module.main(["x", str(out)]) == 0
+    content = (out / "index.json").read_bytes()
+    assert json.loads(content)["reference_commit"] == "changed-reference"
+    assert (out / ".oc4-index.sha256").read_bytes() == hashlib.sha256(content).hexdigest().encode()
+
+
+@pytest.mark.parametrize("position", [0, 1])
+def test_oc4_requires_text_arguments(tmp_path, monkeypatch, position):
+    module = _package_writer("oc4_arguments")
+    monkeypatch.setattr(module, "_check_index", lambda *_: pytest.fail("accessed output"))
+    for invalid in (True, np.bool_(False), np.ma.masked, np.nan, None, np.int64(1),
+                    np.uint32(1), np.timedelta64(1, "s"), np.datetime64("NaT"),
+                    1j, np.full((3, 1), np.nan), "", "bad\0path"):
+        argv = ["x", str(tmp_path)]
+        argv[position] = invalid
+        with pytest.raises(ValueError, match="argv"):
+            module.main(argv)
 
 
 def test_run_package_rerun_keeps_saved_results(tmp_path, written_packages):

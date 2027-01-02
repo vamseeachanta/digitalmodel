@@ -1561,7 +1561,8 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     ``parent_depth_m`` and ``surface_elevation_m`` given by
     :func:`airy_surface_elevation` for the same ``wave``, ``heading_deg`` and
     ``time_s``; the surface elevation at each part is checked against the
-    wave (1e-9 m), and the wave depth against the example's water depth.
+    wave (1e-9 m), as are both surface slope components when supplied
+    (absolute tolerance 1e-9). The wave depth must match the example's water depth.
 
     Kinematics are taken at each part's load point, the centre of wetted
     volume of ``lumped_drag_parts``, in still-water coordinates (z up, parent
@@ -1589,6 +1590,9 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     time_s = _finite_number(time_s, "time_s")
     parent_depth = hydro.get("parent_depth_m")
     eta_by_part = hydro.get("surface_elevation_by_part")
+    slope_by_part = hydro.get("surface_slope_by_part")
+    if slope_by_part is not None:
+        slope = airy_surface_slope(wave, heading_deg=heading_deg, time_s=time_s)
     if parent_depth is None or eta_by_part is None:
         raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
                          "(airy_surface_elevation)")
@@ -1617,6 +1621,14 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         if not abs(snapshot - surface) <= 1e-9:
             raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
                              f"wave's ({snapshot} m) at heading {heading_deg} deg, time {time_s} s")
+        if slope_by_part is not None:
+            gradient = validate.finite_values(f"{name} surface slope", slope_by_part.get(name))
+            expected = slope(x_s, y_s)
+            if gradient.shape != (2,) or any(
+                abs(actual - target) > 1e-9 for actual, target in zip(gradient, expected)
+            ):
+                raise ValueError(f"surface slope at {name!r} differs from this wave's "
+                                 f"at heading {heading_deg} deg, time {time_s} s")
         theta = _airy_phase(wave, x, y, heading_deg, time_s)
         eta = float(wave.surface(theta))
         wet = _finite_number(part["proportion_wet"], f"{name} proportion_wet")
@@ -1813,7 +1825,7 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
     ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
-    hydro (checked: each part's point and surface elevation). In the parent
+    hydro (water depth, each part's point and surface elevation). In the parent
     axes, ``current_m_s`` is a uniform current added to the wave particle
     velocity, ``structure_velocity_m_s`` the translation velocity of the
     assembly (no turning; see :func:`assembly_rotating_drag`) and
@@ -1927,6 +1939,10 @@ def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> di
     """Check that ``kinematics`` came from :func:`assembly_wave_kinematics` for ``hydro``."""
     parent_depth = hydro.get("parent_depth_m")
     eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    if not math.isclose(_finite_number(hydro.get("water_depth_m"), "hydro water depth"),
+                        _finite_number(kinematics.get("water_depth_m"), "kinematics water depth"),
+                        rel_tol=1e-12):
+        raise ValueError("kinematics water depth differs from hydro water depth")
     by_part = kinematics.get("by_part", {})
     if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
             by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
@@ -1988,9 +2004,10 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     virtual mass matrix instead takes all three structure motions as 0.
     The rotational added inertia moment of the parts under alpha is
     :func:`assembly_rotational_added_moment`, not included here.
-    With Cm = 1 + Ca and a fixed structure, F_p is the Morison inertia term
-    (1 + Ca) rho V a of Morison's equation (DNV-RP-C205, October 2010,
-    Section 6.2.1). Dry parts carry no load and are named in ``dry_parts``.
+    For a fixed structure with Cm = 1 + Ca, the Morison form
+    PW (1 + Ca) rho V a requires M_ref = rho V on each axis, where PW is
+    the wet fraction (Orcina, 6D buoy theory, lumped buoy diagonal inertia).
+    Dry parts carry no load and are named in ``dry_parts``.
     """
     structure = _three_finite(structure_acceleration_m_s2, "structure_acceleration_m_s2")
     about = _three_finite(about_m, "about_m")

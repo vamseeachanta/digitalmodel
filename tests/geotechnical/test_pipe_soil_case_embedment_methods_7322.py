@@ -83,6 +83,19 @@ def test_touchdown_clay_case_matches_touchdown_embedment():
     assert out["clause_locator"] == "not established"
 
 
+def test_documented_load_concentration_matches_the_lay_factor():
+    case = by_id(cases(), "od324-test_clay-operation")
+    results = {m: case_embedment(case, method=m, **WATER_KW)
+               for m in ("static", "touchdown", "method1")}
+    assert [m for m, result in results.items() if "lay_factor" in result] == ["touchdown"]
+    assert results["touchdown"]["lay_factor"] == pytest.approx(1.863285253)
+    assert results["touchdown"]["penetration_m"] == pytest.approx(0.062429859)
+    assert results["static"]["penetration_m"] == pytest.approx(0.014476923)
+    doc = " ".join(case_embedment.__doc__.split())
+    assert "Only ``touchdown`` includes touchdown load concentration" in doc
+    assert "All three methods exclude dynamic lay effects" in doc
+
+
 def test_touchdown_sand_case_matches_touchdown_embedment():
     case = by_id(cases(), "od324-test_sand-operation")
     out = case_embedment(case, method="touchdown", **WATER_KW)
@@ -177,3 +190,31 @@ def test_matrix_refuses_bad_pipe_properties_and_methods():
         cases([dict(PIPES[0], bending_stiffness_n_m2=-1.0)])
     with pytest.raises(PipeSoilInputError, match="embedment_methods"):
         cases(embedment_methods=("dynamic",), **WATER_KW)
+
+
+def _edge_case(w_n_per_m, su_pa=40.0):
+    # D 0.85 m, su 0.04 + 1.0 z kPa, gamma' 16 - 10 = 6 kN/m3: x = 10 at z = 0.05 m.
+    clay = Seabed("edge_clay", "clay", "synthetic clay", {
+        "su_mudline_pa": traced(su_pa, "Pa"),
+        "su_gradient_pa_per_m": traced(1000.0, "Pa/m"),
+        "total_unit_weight_n_per_m3": traced(16000.0, "N/m**3"),
+    })
+    inputs = PipeSoilInputs(seabeds={"edge_clay": clay},
+                            methods={"vertical_embedment": {"status": "not established"}})
+    pipe = [{"id": "p850", "outer_diameter_m": 0.85,
+             "submerged_weight_n_per_m": {"empty": w_n_per_m}}]
+    return pipe_soil_case_matrix(pipe, inputs=inputs, load_cases=("empty",))[0]
+
+
+def test_method1_case_on_the_fit_boundary_is_computed():
+    out = case_embedment(_edge_case(274.44291378558905), method="method1",
+                         water_unit_weight_kn_m3=10.0, water_unit_weight_source=WATER_SOURCE)
+    assert out["status"] == "computed"
+    assert out["penetration_m"] == pytest.approx(0.05, abs=1e-11)
+
+
+def test_method1_case_above_the_fit_boundary_is_not_established():
+    out = case_embedment(_edge_case(274.4429137858), method="method1",
+                         water_unit_weight_kn_m3=10.0, water_unit_weight_source=WATER_SOURCE)
+    assert out["status"] == "not established"
+    assert "fit boundary" in out["reason"]

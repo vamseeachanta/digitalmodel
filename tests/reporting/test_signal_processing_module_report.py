@@ -4,20 +4,27 @@
 """Hand-calculation oracle and delivery-integrity checks for the report (#7847)."""
 
 import cmath
+from datetime import datetime, timedelta
 import hashlib
 import importlib.util
 import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
+from bs4 import BeautifulSoup
+
+from digitalmodel.common import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_signal_processing_module_report.py"
 REPORT = ROOT / "docs/reports/modules/signal_processing"
 ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
-# ASTM E1049-85 §5.4.4 example counts by range, hand-derived in the report.
-ASTM_COUNTS = {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
+# MathWorks rainflow, Cycle Counts with Known Sample Rate. Reversals are
+# one second apart, so their times in seconds equal our zero-based indices.
+REVERSAL_PAIRS = [(0, 1), (1, 2), (4, 5), (2, 3), (3, 6), (6, 7), (7, 8)]
+EXPECTED_COUNTS = {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
 
 
 def builder():
@@ -70,52 +77,86 @@ def dft_amplitude_psd(x, fs):
 
 
 def assert_oracle(data):
+    """Check the complete worked record with finite real inputs and table cells."""
     i = data["inputs"]
-    assert data["astm_signal"] == [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0]
-    rows = data["rainflow"]["rows"]
-    by_range = {}
-    for r in rows:
-        by_range[r["range"]] = by_range.get(r["range"], 0.0) + r["count"]
-    assert by_range == ASTM_COUNTS
-    independent = sorted(three_point_rainflow(data["astm_signal"]))
-    assert sorted((r["range"], r["mean"], r["count"]) for r in rows) == independent
-    assert data["rainflow"]["total_count"] == 4.0 and data["rainflow"]["self_check"] is True
+    signal = validate.finite_values("astm_signal", data["astm_signal"]).tolist()
+    assert signal == [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0]
+    rf, fft, sweep = data["rainflow"], data["fft"], data["leakage_sweep"]
+    rows = rf["rows"]
+    for table, columns in (
+        (rows, ("i_start", "i_end", "range", "mean", "count")),
+        (fft["rows"], ("bin", "frequency_hz", "amplitude", "psd")),
+        (sweep, ("offset_bins", "tone_hz", "peak_bin", "peak_amplitude",
+                 "spectrum_mean_square", "time_mean_square")),
+    ):
+        for column in columns:
+            validate.finite_values(column, [row.get(column) for row in table])
 
-    fs, n = i["fs_hz"], i["n_samples"]
-    assert (fs, n, i["dc"], i["sine_amplitude"], i["sine_hz"]) == (64.0, 64, 1.5, 2.0, 5.0)
-    assert (i["cosine_amplitude"], i["cosine_hz"]) == (0.5, 12.0)
+    by_range = {}
+    for r, pair, cycle in zip(rows, REVERSAL_PAIRS, three_point_rainflow(signal), strict=True):
+        assert (r["i_start"], r["i_end"]) == pair
+        assert (r["range"], r["mean"], r["count"]) == cycle
+        by_range[r["range"]] = by_range.get(r["range"], 0.0) + r["count"]
+    assert by_range == EXPECTED_COUNTS
+    validate.non_negative_values("count_by_range", list(rf["count_by_range"].values()))
+    assert rf["count_by_range"] == {f"{k:g}": v for k, v in EXPECTED_COUNTS.items()}
+    assert validate.non_negative("total_count", rf["total_count"]) == 4.0
+    assert rf["self_check"] is True
+
+    fs = validate.positive("fs_hz", i["fs_hz"])
+    length = validate.positive("n_samples", i["n_samples"])
+    assert (fs, length) == (64.0, 64)
+    n = int(length)
+    for name, expected in (("dc", 1.5), ("sine_amplitude", 2), ("sine_hz", 5),
+                           ("cosine_amplitude", 0.5), ("cosine_hz", 12)):
+        assert validate.finite(name, i[name]) == expected
     x = [1.5 + 2.0 * math.sin(2 * math.pi * 5 * k / fs) + 0.5 * math.cos(2 * math.pi * 12 * k / fs)
          for k in range(n)]
     dft = dft_amplitude_psd(x, fs)
-    for row, hand in zip(data["fft"]["rows"], (1.5, 2.0, 0.5), strict=True):
+    for row, k, hand in zip(fft["rows"], (0, 5, 12), (1.5, 2.0, 0.5), strict=True):
+        assert row["bin"] == k
+        assert row["frequency_hz"] == k * fs / n
         assert row["amplitude"] == pytest.approx(hand, rel=1e-12)
-        assert row["amplitude"] == pytest.approx(dft[row["bin"]][0], rel=1e-9)
-        assert row["psd"] == pytest.approx(dft[row["bin"]][1], rel=1e-9)
+        assert row["amplitude"] == pytest.approx(dft[k][0], rel=1e-9)
+        assert row["psd"] == pytest.approx(dft[k][1], rel=1e-9)
+    for key in ("linear_detrend_dc", "linear_detrend_sine_amplitude",
+                "spectrum_mean_square", "nyquist_hz", "n_bins"):
+        validate.non_negative(key, fft[key])
     # The constant term of the least-squares line makes residuals sum to zero.
-    assert data["fft"]["linear_detrend_dc"] == 0.0
+    assert fft["linear_detrend_dc"] == 0.0
     # Fit the line analytically about the sample midpoint, then evaluate
     # the 5 Hz bin by direct DFT, independent of SciPy's least-squares fit.
     t = [k - (n - 1) / 2 for k in range(n)]
     slope = math.fsum(u * v for u, v in zip(t, x)) / math.fsum(u * u for u in t)
     residual = [v - i["dc"] - slope * u for u, v in zip(t, x)]
     amplitude = dft_amplitude_psd(residual, fs)[5][0]
-    assert data["fft"]["linear_detrend_sine_amplitude"] == round(amplitude, 14)
-    assert data["fft"]["spectrum_mean_square"] == pytest.approx(4.375, rel=1e-12)
-    assert data["fft"]["nyquist_hz"] == 32.0 and data["fft"]["n_bins"] == 33
+    assert fft["linear_detrend_sine_amplitude"] == round(amplitude, 14)
+    assert fft["spectrum_mean_square"] == pytest.approx(4.375, rel=1e-12)
+    assert fft["nyquist_hz"] == fs / 2 and fft["n_bins"] == n // 2 + 1
 
     st = data["statistics"]
+    validate.finite_values("statistics", list(st.values()))
     assert st["mean"] == pytest.approx(1.5, rel=1e-12)
     assert st["rms"] == pytest.approx(math.sqrt(4.375), rel=1e-12)
     assert st["std"] == pytest.approx(math.sqrt(2.125), rel=1e-12)
     signs = [v > 0 for v in x if v != 0]
     assert st["zero_crossings"] == sum(1 for a, b in zip(signs, signs[1:]) if not a and b)
 
-    for s in data["leakage_sweep"]:
+    offsets = [step / 8 for step in range(5)]
+    assert validate.non_negative_values("offsets", i["leakage_offsets_bins"]).tolist() == offsets
+    for s, offset in zip(sweep, offsets, strict=True):
+        tone = (5 + offset) * fs / n
+        assert s["offset_bins"] == offset and s["tone_hz"] == tone
+        samples = [1.5 + 2 * math.sin(2 * math.pi * tone * k / fs)
+                   + 0.5 * math.cos(2 * math.pi * 12 * k / fs) for k in range(n)]
+        spectrum = dft_amplitude_psd(samples, fs)
+        # DC exceeds the tone peak at half a bin. Search only the AC bins.
+        peak = max(range(1, len(spectrum)), key=lambda k: spectrum[k][0])
+        assert s["peak_bin"] == peak
+        assert s["peak_amplitude"] == pytest.approx(spectrum[peak][0], rel=1e-12)
+        mean_square = math.fsum(v * v for v in samples) / n
+        assert s["time_mean_square"] == pytest.approx(mean_square, rel=1e-12)
         assert s["spectrum_mean_square"] == pytest.approx(s["time_mean_square"], rel=1e-12)
-    first, half = data["leakage_sweep"][0], data["leakage_sweep"][-1]
-    assert first["peak_amplitude"] == pytest.approx(2.0, rel=1e-12)
-    # Half a bin off: the peak drops towards 2/pi of the tone amplitude.
-    assert 0.6 < half["peak_amplitude"] / 2.0 < 0.7
 
 
 def test_committed_results_match_hand_calculation():
@@ -133,12 +174,137 @@ def test_wrong_value_fails_oracle():
         assert_oracle(data)
 
 
-def test_independent_counter_reproduces_astm_counts():
+def test_mislabeled_frequency_fails_after_rebuild(monkeypatch, tmp_path):
+    module = builder()
+    data = module.calculate()
+    data["fft"]["rows"][1]["frequency_hz"] = 50.0
+    monkeypatch.setattr(module, "calculate", lambda: data)
+    module.build(tmp_path)
+    rebuilt = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    with pytest.raises(AssertionError):
+        assert_oracle(rebuilt)
+
+
+@pytest.mark.parametrize("path, wrong", [
+    (("fft", "rows", 1, "bin"), -28),  # Still addresses bin 5 by Python indexing.
+    (("rainflow", "count_by_range"), {}),
+    (("rainflow", "rows", 0, "i_end"), 8),
+    (("rainflow", "rows", 2, "i_start"), 3),
+    (("leakage_sweep", 2, "tone_hz"), 5.0),
+    (("leakage_sweep", 2, "offset_bins"), 0.0),
+    (("leakage_sweep", 2, "peak_bin"), 6),
+    (("leakage_sweep", 2, "peak_amplitude"), 0.0),
+])
+def test_incorrect_report_fields_fail_oracle(path, wrong):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    row = data
+    for key in path[:-1]:
+        row = row[key]
+    row[path[-1]] = wrong
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+@pytest.mark.parametrize("bad", [
+    False, np.bool_(False), np.ma.masked, math.nan, math.inf, None,
+    timedelta(0), datetime(2026, 1, 1), np.timedelta64(0, "s"),
+    np.datetime64("2026-01-01"), 0j, "bad", "0",
+])
+def test_invalid_frequency_is_refused(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["fft"]["rows"][0]["frequency_hz"] = bad
+    with pytest.raises((TypeError, ValueError), match="frequency_hz"):
+        assert_oracle(data)
+    with pytest.raises((TypeError, ValueError), match="frequency_hz"):
+        builder().render(data)
+
+
+@pytest.mark.parametrize("absent", [False, True], ids=["all-nan", "absent"])
+def test_entire_peak_column_missing(absent):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for row in data["leakage_sweep"]:
+        if absent:
+            row.pop("peak_amplitude")
+        else:
+            row["peak_amplitude"] = math.nan
+    with pytest.raises(ValueError, match="peak_amplitude"):
+        assert_oracle(data)
+    with pytest.raises(ValueError, match="peak_amplitude"):
+        builder().render(data)
+
+
+@pytest.mark.parametrize("totals", [{}, {"NaN": 4.0}])
+def test_render_requires_range_labels_for_the_reported_cycles(totals):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["rainflow"]["count_by_range"] = totals
+    with pytest.raises(ValueError, match="count_by_range"):
+        builder().render(data)
+
+
+def test_numpy_integer_bins_and_indices():
+    module = builder()
+    data = module.calculate()
+    page = module.render(data)
+    data["inputs"]["n_samples"] = np.int64(64)
+    data["fft"]["rows"][1]["bin"] = np.uint32(5)
+    data["rainflow"]["rows"][0]["i_end"] = np.int32(1)
+    data["leakage_sweep"][2]["peak_bin"] = np.uint64(5)
+    assert_oracle(data)
+    assert module.render(data) == page
+
+
+def test_displayed_tables_match_worked_values():
+    page = BeautifulSoup((REPORT / "index.html").read_text(encoding="utf-8"), "html.parser")
+    tables = {
+        caption.get_text().split(".")[0]: [
+            [cell.get_text() for cell in row.select("td")]
+            for row in caption.find_previous("table").select("tbody tr")
+        ]
+        for caption in page.select("p.caption")
+    }
+    assert [row[0] for row in tables["Table 4"]] == [f"{a} to {b}" for a, b in REVERSAL_PAIRS]
+    assert tables["Table 5"] == [[f"{r:g}", f"{c:g}"] for r, c in EXPECTED_COUNTS.items()]
+    assert [row[:2] for row in tables["Table 6"]] == [
+        ["0", "0.000"], ["5", "5.000"], ["12", "12.000"],
+    ]
+    assert [row[1:4] for row in tables["Table 8"]] == [
+        ["5.000", "5", "2.0000"], ["5.125", "5", "1.9249"], ["5.250", "5", "1.7785"],
+        ["5.375", "5", "1.5846"], ["5.500", "5", "1.3281"],
+    ]
+
+
+def test_report_credits_the_published_reversals_and_cycle_rows():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "§5.4.4" not in page
+    assert "ASTM E1049-85 worked signal" not in page
+    assert 'href="https://www.mathworks.com/help/signal/ref/rainflow.html"' in page
+    assert "Cycle Counts with Known Sample Rate" in page
+
+
+def test_f3_matches_rainflow_method_handling():
+    from digitalmodel.signal_processing.signal_analysis.core import RainflowCounter
+
+    for method in ("", " ", None):
+        with pytest.raises(ValueError):
+            RainflowCounter(method=method)
+    signal = builder().ASTM_SIGNAL
+    expected = RainflowCounter(method="astm").count_cycles(signal)
+    for method in ("unknown", "rainflow"):
+        assert RainflowCounter(method=method).count_cycles(signal).equals(expected)
+    assert RainflowCounter(method="half_cycle").count_cycles(signal)["count"].eq(0.5).all()
+    page = BeautifulSoup((REPORT / "index.html").read_text(encoding="utf-8"), "html.parser")
+    finding = page.find("b", string="F3, open.").parent.get_text()
+    assert "nonblank string" in finding and "ValueError" in finding
+    assert "unknown names" in finding and "'astm'" in finding and "'half_cycle'" in finding
+    assert "simplified" not in finding and "full_cycle" not in finding
+
+
+def test_independent_counter_reproduces_example_counts():
     rows = three_point_rainflow([-2, 1, -3, 5, -1, 3, -4, 4, -2])
     by_range = {}
     for r, _, c in rows:
         by_range[float(r)] = by_range.get(float(r), 0.0) + c
-    assert by_range == ASTM_COUNTS
+    assert by_range == EXPECTED_COUNTS
 
 
 def test_rebuild_is_byte_identical(tmp_path):

@@ -160,7 +160,7 @@ def test_dispatches_alternative_schemas(staged_repo, alternative_specs, kind, va
         reason = {
             "passing": "speed_knots must be positive",
             "diffraction": "water_depth must be positive",
-            "jumper": "greater than 0",
+            "jumper": "outer_diameter must be finite and positive, got -1",
         }[kind]
         assert reason in result.stderr
         assert "OK:" not in result.stdout
@@ -179,6 +179,24 @@ def test_rejects_duplicate_yaml_keys(staged_repo, source, line):
     assert f"model/spec.yml:{line}:" in result.stderr
     assert "duplicate mapping key" in result.stderr
     assert "OK:" not in result.stdout
+
+
+@pytest.mark.parametrize("water, valid", [
+    ("{<<: {depth: 80, depth: 8}}", False),
+    ("{<<: [{<<: {depth: 80, depth: 8}}]}", False),
+    ("{<<: {depth: 80}, depth: 8}", True),
+    ("{<<: [{depth: 8}, {depth: 80}]}", True),
+])
+def test_merge_checks_each_source_mapping(staged_repo, water, valid):
+    stage(staged_repo, "model/spec.yml", (
+        "metadata: {name: test, description: test, structure: generic, operation: test}\n"
+        "environment:\n  seabed: {stiffness: {}}\n"
+        f"  water: {water}\ngeneric: {{}}\n"
+    ))
+    result = run_hook(staged_repo)
+    assert result.returncode == (0 if valid else 1), result.stderr
+    if not valid:
+        assert "model/spec.yml:4: duplicate mapping key" in result.stderr
 
 
 def test_no_specs_does_not_start_python_or_uv(staged_repo, tmp_path):
@@ -274,6 +292,22 @@ def test_invalid_yaml_fails_with_location(staged_repo, source, reason):
 def commit_fixture(staged_repo):
     git(staged_repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
         "commit", "-qm", "fixture")
+
+
+def test_validates_symlink_replaced_by_regular_spec(staged_repo):
+    path = staged_repo[0] / "spec.yml"
+    try:
+        path.symlink_to("other.yml")
+    except OSError as error:
+        pytest.skip(f"symlink privilege unavailable: {error}")
+    git(staged_repo, "add", "spec.yml")
+    commit_fixture(staged_repo)
+    path.unlink()
+    stage(staged_repo, "spec.yml", "metadata: {}")
+    assert git(staged_repo, "diff", "--cached", "--name-status").stdout == "T\tspec.yml\n"
+    result = run_hook(staged_repo)
+    assert result.returncode == 1
+    assert "spec.yml:1:" in result.stderr
 
 
 def test_validates_modified_spec(staged_repo):

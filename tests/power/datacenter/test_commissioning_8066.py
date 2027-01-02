@@ -238,7 +238,7 @@ def test_a_project_limit_replaces_the_screening_default():
     assert r["ready"] is False
     assert any("3 ohm exceeds" in g["gap"] and "1 ohm" in g["gap"] for g in r["gaps"])
     assert r["ground_resistance_threshold_ohm"] == 1.0
-    assert r["ground_resistance_limit_basis"] == "caller: project specification"
+    assert r["ground_resistance_limit_basis"] == "caller-supplied limit"
     assert not any("project ground-resistance limit" in n for n in r["not_established"])
 
 
@@ -355,6 +355,16 @@ def test_non_bool_safe_work_flag_refused(bad):
         _ready(safe_work_condition_confirmed=bad)
 
 
+def test_isolation_precedes_bus_testing():
+    # OSHA 1910.333(b)(2), de-energized work.
+    report = commissioning_script_generator(
+        [{"tag": "SW-1", "type": "switchgear"}], "electrical_distribution", "construction"
+    )
+    steps = [item["step"] for item in report["prefunctional_checklist"]]
+    assert "electrically safe" in steps[0]
+    assert any("contact-resistance" in step for step in steps[1:])
+
+
 @pytest.mark.parametrize("reading", [3.0, None])
 def test_only_project_limit_is_cited_for_limit_gaps(reading):
     r = _ready(grounding_resistance_ohm=reading, ground_resistance_limit_ohm=1.0)
@@ -362,7 +372,7 @@ def test_only_project_limit_is_cited_for_limit_gaps(reading):
     assert (
         gap["source"]
         == r["ground_resistance_limit_basis"]
-        == "caller: project specification"
+        == "caller-supplied limit"
     )
     assert gap["source"] in r["method_references"]
     assert not any("IEEE 142" in ref for ref in r["method_references"])

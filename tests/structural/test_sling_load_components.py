@@ -92,3 +92,10 @@ def test_components_require_consistent_tension_and_direction(args):
     assert math.hypot(*S.sling_force_components(100, math.pi / 3, 1, 0)) == pytest.approx(100)
     with pytest.raises((TypeError, ValueError)):
         S.sling_force_components(*args)
+
+
+def test_duration_is_not_a_leg_count():
+    # With two legs at zero angle, 3 * 100 / (2 - 1) = 300 kN.
+    assert S.resultant_sling_load(100, 2, 0) == 300
+    with pytest.raises(TypeError, match="n_legs"):
+        S.resultant_sling_load(100, np.timedelta64(4, "ns"), 0)

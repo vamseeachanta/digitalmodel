@@ -1,0 +1,1 @@
+- `calculix.coupon_deck.write_coupon_deck` writes the Gmsh quarter coupon as a CPS4 plane-stress deck with `*PLASTIC`, NLGEOM and real values that fit CalculiX’s 20-character fields (#3874). In the synthetic test, the gauge necks at mid-length and the peak stress approaches the Considère value as the mesh is refined.

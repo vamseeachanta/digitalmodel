@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -65,8 +67,11 @@ class Simulation(BaseModel):
     @field_validator("stages")
     @classmethod
     def validate_stages(cls, v: list[int | float]) -> list[int | float]:
-        """Validate stage durations are positive."""
+        """Validate stage durations are finite and positive."""
         for i, stage in enumerate(v):
+            # NaN and inf pass ``stage <= 0`` (#7105); refuse them first.
+            if not math.isfinite(stage):
+                raise ValueError(f"Stage {i} duration must be finite, got {stage}")
             if stage <= 0:
                 raise ValueError(f"Stage {i} duration must be positive, got {stage}")
         return v
