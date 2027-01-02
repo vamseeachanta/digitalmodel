@@ -1,0 +1,1 @@
+- Estimate hull steel mass and centres from closed meshes and supplied scantlings, with a section drawing and weight register export.

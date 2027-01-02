@@ -1,0 +1,9 @@
+{
+  "name": "check_hull_steel",
+  "need": "Rebuild the hull steel weight checks and section drawing from closed meshes.",
+  "replaces": "Manually comparing the mesh take-off with analytic and barge estimates.",
+  "input": "Built-in box, cylinder and Wigley verification fixtures.",
+  "output": "Hull steel weight Markdown calculation page and SVG in docs/domains/ship-design.",
+  "example": "python scripts/reusable/check_hull_steel.py",
+  "minutes_saved_per_use": 0
+}
