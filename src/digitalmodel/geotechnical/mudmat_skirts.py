@@ -3,6 +3,10 @@
 NAVFAC SP-2209-OCN (2012), printed pp. 4-16 to 4-24, 4-26 to 4-32 and
 4-52. See docs/domains/geotechnical/mudmat-skirts.md for the assumptions
 behind the layered extension, net pressure and sealed-cell moment screen.
+
+All page, equation and worked-example citations in this module are assumed:
+the publisher's copy (DTIC ADA556807) refused automated access, so they are
+unconfirmed against it and need a check in a browser.
 """
 
 from __future__ import annotations
@@ -316,7 +320,9 @@ def _keys(span, cross, depth, internal, actions, horizontal):
         required_keys=1 + math.ceil(required) if math.isfinite(required) else None,
         provided_keys=internal + 2,
         close_enough=enough,
-        block_established=enough and spacing >= minimum,
+        # A relative tolerance keeps span / (n + 1) == depth on the floor.
+        block_established=enough
+        and (spacing >= minimum or math.isclose(spacing, minimum, rel_tol=1e-9)),
     )
 
 
@@ -342,8 +348,10 @@ def sliding(
 
     At depth zero this is the bare mudmat model at zero moment. At depth the
     block value is conditional on the key check at the supplied design demand.
-    Tips exactly on an interface use the weaker of the two one-sided planes,
-    and the key check must pass on both.
+    With an interface at or below the tips, a second plane on the top of the
+    lower layer is also checked (block depth interface_m, same friction normal
+    force, no credit for soil between tips and interface). The weaker plane
+    governs, and the key check must pass on every plane checked.
     """
     span = positive("span_m", span_m)
     cross = positive("cross_m", cross_m)
@@ -360,20 +368,21 @@ def sliding(
         raise TypeError("profile must be a Profile")
     internal = int(count)
     friction_normal = normal + (plug if internal else 0.0)
-    sides = [False]
-    if depth and profile.interface_m == depth:
-        sides.append(True)
+    sides = [(depth, False)]
+    cut = profile.interface_m
+    if cut is not None and cut >= depth:
+        sides.append((cut, True))
     planes = []
-    for below in sides:
-        a = _actions(profile, depth, below)
-        keys = _keys(span, cross, depth, internal, a, horizontal) if depth else None
+    for z, below in sides:
+        a = _actions(profile, z, below)
+        keys = _keys(span, cross, z, internal, a, horizontal) if z else None
         if isinstance(a.layer, Clay):
             base = span * cross * a.layer.strength(a.local_depth_m)
         else:
-            angle = a.layer.phi_deg if depth else a.layer.bare_interface_deg
+            angle = a.layer.phi_deg if z else a.layer.bare_interface_deg
             base = friction_normal * math.tan(math.radians(angle))
-        planes.append((base + cross * a.net_kn_m, below, base, cross * a.net_kn_m, keys))
-    total, below, base, side, keys = min(planes, key=lambda plane: plane[0])
+        planes.append((base + cross * a.net_kn_m, below, base, cross * a.net_kn_m, keys, z))
+    total, below, base, side, keys, plane_depth = min(planes, key=lambda plane: plane[0])
     failed = [plane[4] for plane in planes if plane[4] and not plane[4]["block_established"]]
     if failed:
         keys = failed[0]
@@ -382,6 +391,7 @@ def sliding(
         net_skirt_kn=side,
         block_sliding_kn=total,
         sliding_plane="lower" if below else "top",
+        sliding_plane_depth_m=plane_depth,
         keys=keys,
         sliding_kn=total if not keys or keys["block_established"] else None,
     )

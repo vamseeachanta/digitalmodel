@@ -307,3 +307,83 @@ def test_sliding_accepts_numpy_scalars_and_refuses_bad_profile():
             span_m=5, cross_m=5, depth_m=0.5, profile=None, internal_normal=1,
             normal_kn=300, horizontal_kn=20,
         )
+
+
+@pytest.mark.parametrize("cut", [0.501, 0.6, np.float64(0.501)])
+def test_weak_layer_just_below_tips_governs(cut):
+    # Second reader, round 3, point 1: the interface plane below the tips.
+    grid = Layout(5, 5, 0.5, 0.02, 2, 2)
+    soft = Profile(Clay(8, 10, 0), cut, Clay(6, 3, 0))
+    loads = dict(along_b=Load(200, 140, 0), along_l=Load(200, 0, 0))
+    r = skirted_mudmat(layout=grid, low=soft, high=soft, submerged_weight_kn=475, **loads)
+    b = r["cases"]["low"]["skirted"]["B"]
+    # 25 m2 x 3 kPa on the interface plus 2 x 10 kPa x cut x 5 m of net thrust.
+    expected = 75 + 2 * 10 * float(cut) * 5
+    assert b["block_sliding_kn"] == pytest.approx(expected)
+    assert b["sliding_plane"] == "lower"
+    assert b["sliding_plane_depth_m"] == pytest.approx(float(cut))
+    assert b["keys"]["minimum_spacing_m"] == pytest.approx(float(cut))
+    assert r["governing_holding"]["skirted"]["utilisation"] == pytest.approx(140 / expected)
+    assert r["governing_holding"]["skirted"]["mode"] == "sliding"
+
+
+def test_weak_layer_below_tips_sand_over_clay():
+    grid = Layout(5, 5, 0.5, 0.02, 0, 0)
+    sand = Sand(10, 35, 30, 170)
+    kp = math.tan(math.radians(45 + 35 / 2)) ** 2
+    below = sliding(
+        span_m=5, cross_m=5, depth_m=0.5, profile=Profile(sand, 0.501, Clay(6, 1, 0)),
+        internal_normal=grid.internal_normal_b, normal_kn=475, horizontal_kn=20,
+    )
+    # 25 m2 x 1 kPa plus (Kp - 1/Kp) x 10 x 0.501^2 / 2 x 5 m of net sand thrust.
+    expected = 25 + (kp - 1 / kp) * 10 * 0.501**2 / 2 * 5
+    assert expected == pytest.approx(46.46, abs=0.005)
+    assert below["block_sliding_kn"] == pytest.approx(expected)
+    assert below["sliding_plane"] == "lower"
+
+
+def test_bare_mat_on_thin_crust_uses_weak_layer():
+    r = sliding(
+        span_m=5, cross_m=5, depth_m=0, profile=Profile(Clay(8, 10, 0), 0.001, Clay(6, 3, 0)),
+        internal_normal=0, normal_kn=475, horizontal_kn=0,
+    )
+    # 25 m2 x 3 kPa plus 2 x 10 kPa x 0.001 m x 5 m = 75.1 kN, not 25 x 10 = 250 kN.
+    assert r["block_sliding_kn"] == pytest.approx(75.1)
+    assert r["sliding_kn"] == pytest.approx(75.1)
+    assert r["sliding_plane_depth_m"] == pytest.approx(0.001)
+
+
+def test_deep_strong_layer_keeps_tip_plane():
+    r = sliding(
+        span_m=5, cross_m=5, depth_m=0.5, profile=Profile(Clay(6, 3, 0), 0.6, Clay(8, 10, 0)),
+        internal_normal=2, normal_kn=475, horizontal_kn=0,
+    )
+    assert r["sliding_plane"] == "top" and r["sliding_plane_depth_m"] == 0.5
+    assert r["block_sliding_kn"] == pytest.approx(75 + 2 * 3 * 0.5 * 5)
+
+
+@pytest.mark.parametrize(
+    "span, depth", [(3.3, 1.1), (4.05, 1.35), (4.8, 1.6), (6.6, 2.2), (np.float64(3.3), np.float64(1.1))]
+)
+def test_spacing_exactly_on_floor_is_accepted(span, depth):
+    # Second reader, round 3, point 2: span / 3 rounds just below depth.
+    r = sliding(
+        span_m=span, cross_m=span, depth_m=depth, profile=Profile(Clay(8, 10, 0)),
+        internal_normal=np.int32(2), normal_kn=475, horizontal_kn=0,
+    )
+    assert r["keys"]["block_established"]
+    assert r["sliding_kn"] == r["block_sliding_kn"]
+
+
+def test_spacing_clearly_below_floor_is_refused():
+    r = sliding(
+        span_m=3.29, cross_m=3.3, depth_m=1.1, profile=Profile(Clay(8, 10, 0)),
+        internal_normal=2, normal_kn=475, horizontal_kn=0,
+    )
+    assert not r["keys"]["block_established"] and r["sliding_kn"] is None
+
+
+@pytest.mark.parametrize("bad", [math.nan, True, np.timedelta64(1, "s"), "0.6", -0.1, 1j])
+def test_profile_refuses_bad_interface(bad):
+    with pytest.raises((TypeError, ValueError)):
+        Profile(Clay(8, 10, 0), bad, Clay(6, 3, 0))

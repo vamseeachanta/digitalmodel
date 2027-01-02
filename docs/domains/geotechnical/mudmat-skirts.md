@@ -21,6 +21,17 @@ Engineering, SP-2209-OCN (2012)](https://apps.dtic.mil/sti/pdfs/ADA556807.pdf), 
 The tests allow 5 lbf on the rounded totals, 0.5 lbf per key and 0.005 ft on lengths. They require
 an exact key count. The handbook carries rounded intermediate factors.
 
+**Citations are assumed.** The publisher's copy at DTIC refused automated
+access (HTTP 403) when this page was reviewed. The page numbers, equation numbers,
+worked-example inputs and printed values on this page and in the module are
+therefore unconfirmed against the publisher's copy. This includes the cohesive
+increment (p. 4-26, Eq. 4-32), the narrow-footing bearing equations with
+N-gamma and the crushing cap (pp. 4-17–24, Eqs. 4-15 to 4-28), wall friction
+in sand and sensitivity of unity (p. 4-32), the bare interface angle (p. 4-28),
+the key count and spacing floors (pp. 4-30–32), bearing with uplift
+(pp. 4-15–16) and Problems 1 and 2 (pp. 4-40–52). A person should check them
+in a browser before the values are relied on.
+
 ## Use the screen
 
 Call `digitalmodel.geotechnical.mudmat_skirts.skirted_mudmat` with an equal-depth
@@ -78,8 +89,15 @@ governs at target depth unless a missing check prevents a decision.
   the passive-only example on pp. 4-27–32. Internal walls add no external thrust.
   The key check uses design demand divided by passive force per key plus 1
   edge key (pp. 4-30–32). The spacing floor is 1 skirt depth in clay and 2 in
-  sand, using the tip material. Tips exactly on a boundary use the weaker of the
-  two sliding planes, and the key check must pass for both tip materials. Sand
+  sand, using the material below the plane. When a layer interface lies at
+  or below the tips, a second plane on top of the lower layer is also checked:
+  its base uses the lower layer's top strength (or friction angle), and its
+  skirt thrust integrates over the full depth to the interface. Soil between
+  the tips and that interface adds no friction weight. The weaker plane
+  governs, and the key check, with its spacing floor taken at the depth of each
+  plane, must pass for every plane checked. The bare mat checks the same
+  interface plane. A spacing equal to the floor within a relative 1e-9
+  passes. Sand
   base friction counts plug weight only when internal walls normal to the load
   act as shear keys; perimeter-only skirts get no plug credit. If the count or
   spacing fails, only the conditional block value is shown. The demand check
