@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline import cover_screen as cs
+from digitalmodel.subsea.pipeline.download_demand import required_download_n_per_m
 
 G = 9.80665
 RHO_W = 1025.0
@@ -590,3 +591,15 @@ def test_download_equal_to_rounding_passes():
     assert same["status"] == "pass"
     more = screen(required_download_n_per_m=available * (1 + 1e-6))["download"]
     assert more["status"] == "fail"
+
+
+@pytest.mark.parametrize("label", [None, np.ma.masked, np.timedelta64(1, "D"), " "])
+def test_demand_name_must_be_nonblank_text(label):
+    with pytest.raises(ValueError, match="name"):
+        required_download_n_per_m({"value": 1, "unit": "N/m"}, name=label)
+
+
+def test_jetted_clay_docstring_marks_the_model_assumed():
+    doc = " ".join(cs.buried_pipe_cover_screen.__doc__.split())
+    assert "assumed F110 Table B-8 jetting model" in doc
+    assert "TO CONFIRM against a second public source" in doc

@@ -124,7 +124,7 @@ def test_unconfirmed_provisions_marked_in_results():
 
 def _screen(**kw):
     base = dict(
-        pipe_outer_diameter_m=0.5, pipe_submerged_weight_n_per_m=1500.0,
+        pipe_outer_diameter_m=0.5, pipe_submerged_weight_n_per_m=1184.202,
         pipe_specific_gravity=1.6, trench_depth_m=2.5, trench_bottom_width_m=1.5,
         trench_side_slope_h_per_v=1.0, bedding_thickness_m=0.2,
         layers=[{"name": "backfill", "material": "sand", "thickness_m": 1.9,
@@ -197,6 +197,7 @@ def test_numpy_integer_inputs_accepted():
                              friction_angle_deg=35.0, roughness=-1.0)
     assert s["governing"]["eq_b1_n_per_m"] == pytest.approx(ref["governing"]["eq_b1_n_per_m"])
     out = _screen(pipe_outer_diameter_m=np.int64(1), bedding_thickness_m=np.int64(0),
+                  pipe_submerged_weight_n_per_m=np.int64(4737),
                   layers=[{"name": "backfill", "material": "sand", "thickness_m": np.int64(2),
                            "submerged_unit_weight_n_per_m3": np.int32(9000)}],
                   uplift_friction_angle_deg=np.int64(35), uplift_roughness=np.int64(-1))

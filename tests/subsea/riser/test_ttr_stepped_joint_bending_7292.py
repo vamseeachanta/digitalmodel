@@ -58,6 +58,21 @@ def _excess_limit() -> float:
     return -dlnz_dt * (WT - TB) / 2
 
 
+def test_off_grid_stiffness_jump_matches_refined_joint_end_grid():
+    case = ttr_cases.ttr_case(
+        host_type="tlp", water_depth_m=490.0, top_elevation_m=20.0,
+        seawater_density_kg_m3=1025.0, tension_factor=1.5, top_offset_m=20.0,
+        current_load_n_per_m=0.0, riser=dict(RISER, wall_thickness_m=0.0127),
+        criteria=CRITERIA, basis=BASIS)
+    joint = dict(_joint(1, base_wall=0.100), length_m=4.0)
+    r = ttr_cases.stress_joint_step_bending(case, stress_joint=joint)
+    # #8023 review, with a node at 4 m on both grids (40800 and 20400 intervals).
+    moment = 2 * 160570.356 - 160511.534
+    modulus = math.pi * (0.36035**4 - 0.24765**4) / (32 * 0.36035)
+    assert r["stepped_base_moment_nm"] == pytest.approx(moment, rel=3e-4)
+    assert r["stepped_peak_stress_pa"] == pytest.approx(moment / modulus, rel=3e-4)
+
+
 def test_uniform_joint_gives_the_screen_values():
     # Base wall equal to the riser wall: every section is the riser, nothing is stepped.
     r = ttr_cases.stress_joint_step_bending(_case(), stress_joint=_joint(4, base_wall=WT))

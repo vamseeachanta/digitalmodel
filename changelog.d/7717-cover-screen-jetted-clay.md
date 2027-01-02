@@ -1,4 +1,4 @@
-- subsea.pipeline.cover_screen (#7717): `buried_pipe_cover_screen` takes an
-  optional `uplift_jetted_clay` mapping and reports the DNV-RP-F110 (October
-  2007) Table B-8 jetting row for one clay layer through `jetted_clay_uplift`;
-  the download check keeps the zero-shear overburden.
+- The optional `uplift_jetted_clay` mapping in `buried_pipe_cover_screen`
+  selects the assumed DNV-RP-F110 (October 2007) Table B-8 jetting model
+  for one clay layer (TO CONFIRM against a second public source, #7717).
+  The download check keeps the zero-shear overburden.

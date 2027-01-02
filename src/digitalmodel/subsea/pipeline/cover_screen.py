@@ -163,7 +163,8 @@ def buried_pipe_cover_screen(
     resistance of F110 Table B-8 (``uplift_resistance.ploughed_clay_uplift``).
     For one jetted clay layer, ``uplift_jetted_clay`` is a mapping with every
     key of ``JETTED_CLAY_KEYS`` and optional fields from ``JETTED_CLAY_OPTIONAL``.
-    It reports the F110 Table B-8 jetting row with the App. B.4.6 consolidation
+    It reports the assumed F110 Table B-8 jetting model with App. B.4.6
+    consolidation (TO CONFIRM against a second public source)
     (``uplift_resistance.jetted_clay_uplift``); D, the cover H and the layer's
     submerged unit weight come from the screen. ``trench_width_m`` is B of
     Eq. (B.33), given by the caller because the trench here is a trapezoid.
@@ -477,12 +478,12 @@ def buried_pipe_cover_screen(
         if uplift["status"] == "established":
             head = f"layer {parsed[-1][0]!r} is clay:"
             warnings = [f"{head} its liquefaction behaviour differs from sand and is not "
-                        "established in this screen; its uplift is the DNV-RP-F110 "
-                        "Table B-8 jetted-clay value" if w.startswith(head) else w
+                        "established in this screen. Uplift uses the assumed DNV-RP-F110 "
+                        "Table B-8 jetted-clay value (TO CONFIRM)" if w.startswith(head) else w
                         for w in warnings]
     elif jetted:
         uplift = {"status": "not established", "model": "jetted clay",
-                  "reason": "the DNV-RP-F110 Table B-8 jetting model is applied to one "
+                  "reason": "the assumed F110 Table B-8 jetting model (TO CONFIRM) needs one "
                             "clay layer from below the springline to the top of the cover, "
                             "without a berm"}
     elif clay and one_clay_layer:

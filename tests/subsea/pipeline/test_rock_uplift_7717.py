@@ -84,6 +84,7 @@ def test_rock_h_over_d_limit_survives_decimal_roundoff(d, rock):
     # Bedding 0: cover = 0.6 - 0.2 = 0.39999999999999997 (H/D one ulp below 2)
     # and 2.7 - 0.3 gives H/D = 8.000000000000002. Both are exactly 2 D and 8 D.
     result = screen(pipe_outer_diameter_m=d, bedding_thickness_m=0.0, trench_depth_m=5,
+                    pipe_submerged_weight_n_per_m=1500 * (d / 0.5)**2,
                     layers=[dict(ROCK, thickness_m=rock)])
     up = result["uplift_shear_resistance"]
     assert up["status"] == "assumed", up.get("reason")

@@ -168,13 +168,27 @@ def test_bad_inner_strings_are_refused(bad):
         _case(riser={**RISER, "inner_strings": bad})
 
 
+def test_empty_tubing_row_is_not_an_empty_string_list():
+    with pytest.raises(ValueError, match="inner_strings"):
+        _case(riser=dict(RISER, inner_strings=[[]]))
+
+
+def test_expansion_cannot_drop_tubing_from_screen_or_bridge():
+    (case,) = full_factorial(_case(), {"structure.riser.inner_strings.0": [[]]})
+    with pytest.raises(ValueError, match="inner_strings"):
+        ttr_cases.run_ttr_case(case)
+    with pytest.raises(ValueError, match="inner_strings"):
+        ttr_cases.to_modular_spec(case, bridge=BRIDGE)
+
+
 def test_inner_strings_accept_tuples_lists_arrays_and_empty():
     ref = ttr_cases.run_ttr_case(_case())["base_tension_n"]
     for strings in ([[0.1143, 0.00688]], np.array([[0.1143, 0.00688]]),
                     [(np.float32(0.1143), np.float64(0.00688))]):
         got = ttr_cases.run_ttr_case(_case(riser={**RISER, "inner_strings": strings}))
         assert got["base_tension_n"] == pytest.approx(ref, rel=1e-6)
-    assert ttr_cases.run_ttr_case(_case(riser={**RISER, "inner_strings": []}))
+    for empty in ([], np.empty((0, 2))):
+        assert ttr_cases.run_ttr_case(_case(riser=dict(RISER, inner_strings=empty)))
 
 
 @pytest.mark.parametrize("path", ["analysis.criteria.minimum_tension_factor",

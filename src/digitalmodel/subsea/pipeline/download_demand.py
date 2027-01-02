@@ -8,13 +8,14 @@ submerged pipe weight. Add that weight to a soil-only requirement before
 entry. That soil resistance is a separate term in DNV-RP-F110 (October 2007)
 App. B.2 is an assumed reading, not checked against an official copy.
 
-Pure Python: no pandas or plotting imports, so a Deckhand tool can use it.
+No pandas or plotting imports, so a Deckhand tool can use it.
 """
 
 from __future__ import annotations
 
-import math
 from typing import Mapping
+
+from digitalmodel.common import validate as _v
 
 #: 1 lbf = 4.4482216152605 N and 1 in = 0.0254 m, both exact.
 LBF_PER_IN_TO_N_PER_M = 4.4482216152605 / 0.0254
@@ -28,9 +29,12 @@ def required_download_n_per_m(
 ) -> float | None:
     """Return the demand ``{value, unit}`` in N/m, or None when it is not given.
 
-    The value must be a positive finite number: leave the demand out if it has
-    not been calculated. ``name`` labels the input in error messages.
+    The mapping takes a finite positive real scalar and the unit N/m or
+    lbf/in. Leave the demand out if it has not been calculated. ``name``
+    must be a nonblank text label for error messages.
     """
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be nonblank text")
     if demand is None:
         return None
     if not isinstance(demand, Mapping) or set(demand) != {"value", "unit"}:
@@ -38,19 +42,12 @@ def required_download_n_per_m(
             f"{name} must hold a value and a unit, for example {{value: 5000, unit: N/m}}"
         )
     unit = demand["unit"]
-    if unit not in DOWNLOAD_UNITS:
+    if not isinstance(unit, str) or unit not in DOWNLOAD_UNITS:
         raise ValueError(
             f"{name}.unit {unit!r} is not supported; use one of {list(DOWNLOAD_UNITS)}"
         )
-    value = demand["value"]
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or value <= 0
-    ):
-        raise ValueError(
-            f"{name}.value must be a positive number; "
-            "leave required_download out if the demand has not been calculated"
-        )
-    return value * DOWNLOAD_UNITS[unit]
+    try:
+        value = _v.positive(f"{name}.value", demand["value"])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    return _v.positive(f"{name}.value in N/m", value * DOWNLOAD_UNITS[unit])
