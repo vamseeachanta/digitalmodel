@@ -11,19 +11,114 @@ Provides common functionality for all web scrapers including:
 
 import time
 import logging
+import re
 from io import StringIO
 import requests
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 from datetime import datetime
+from uuid import uuid4
+from bs4 import BeautifulSoup
 import pandas as pd
 from urllib.parse import urljoin, urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from digitalmodel.common.validate import finite, finite_values
+
+
+# One number in a cell; every number in a measurement cell is checked.
+_NUMBER = re.compile(
+    r"[+-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?"
+    r"|[.,]?\d(?:[\d.,]*\d)?)"
+)
+_GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
+_DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
+_SUPERSCRIPT = re.compile(r"(?:^|;)\s*vertical-align\s*:\s*super\b", re.I)
+# Between the first two numbers, require a marked footnote or a unit
+# followed by a bracketed annotation, as in "1,500 m (1.5 km)".
+_ANNOTATION = re.compile(r"_note_[a-z]+_|[A-Za-z]+\s*[\[(]")
+
+
+def _parse_html_column(column: pd.Series) -> pd.Series:
+    """Parse a Series of annotated numbers, finite real scalars and missing cells.
+
+    In a cell containing commas, only the first number may contain commas.
+    A second number then requires a marked footnote or an opening bracket
+    after a unit. All numbers in accepted cells supply separator evidence.
+    Rewriting the comma number in place
+    preserves units, qualifiers and footnotes. A cell that is only a number
+    with a comma becomes a float. Blanks (None, NA or float NaN) stay missing.
+    Malformed numbers and conflicting conventions are rejected before export.
+    """
+    if not isinstance(column, pd.Series):
+        raise TypeError("column must be a pandas Series")
+    name = str(column.name)
+    scalars = []
+    matches = {}
+    explicit_grouping_or_point = False
+    use_comma = False
+    for cell in column:
+        if not isinstance(cell, str):
+            # dropna() would hide NaT and complex values with a NaN component.
+            if cell is None or cell is pd.NA or (pd.api.types.is_float(cell) and pd.isna(cell)):
+                continue
+            scalars.append(cell)
+            continue
+        found = list(_NUMBER.finditer(cell))
+        if not found:
+            raise ValueError(f"Malformed measurement in {name}: {cell!r}")
+        first = found[0]
+        # The writer reads the first number. Reject unresolved references
+        # before they can determine the separator for unrelated rows.
+        if "," in cell and len(found) > 1:
+            gap = cell[first.end():found[1].start()].strip()
+            if not _ANNOTATION.fullmatch(gap) or any("," in m.group() for m in found[1:]):
+                raise ValueError(f"Unresolved multi-number measurement in {name}: {cell!r}")
+        # Every number in the cell, not only the first, is separator evidence.
+        for match in found:
+            number = match.group()
+            if number.count(".") > 1:
+                raise ValueError(f"Malformed measurement in {name}: {cell!r}")
+            if "." in number or number.count(",") > 1:
+                explicit_grouping_or_point = True
+            elif _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number):
+                use_comma = True
+            if "," not in number:
+                finite(name, float("".join(number.split())))
+        if "," in first.group():
+            matches[cell] = first
+    finite_values(name, scalars)
+    if use_comma and explicit_grouping_or_point:
+        raise ValueError(f"Conflicting decimal separators in {name}")
+    if not matches:
+        return column
+
+    pattern = _DECIMAL_COMMA if use_comma else _GROUPED
+    separator = "." if use_comma else ""
+    parsed = {}
+    for cell, match in matches.items():
+        number = match.group()
+        if not pattern.fullmatch(number):
+            raise ValueError(f"Malformed measurement in {name}: {cell!r}")
+        normalized = "".join(number.split()).replace(",", separator)
+        # The vessel writer looks for a digit before the decimal point.
+        if normalized.lstrip("+-").startswith("."):
+            normalized = normalized.replace(".", "0.", 1)
+        value = finite(name, float(normalized))
+        if number == cell.strip():
+            parsed[cell] = value
+        else:
+            parsed[cell] = cell[: match.start()] + normalized + cell[match.end():]
+
+    return column.map(lambda cell: parsed.get(cell, cell), na_action="ignore")
+
 
 class BaseScraper:
     """Base class for all web scrapers with common functionality."""
+
+    # Only scrapers with a measurement schema opt into decimal inference.
+    HTML_MEASUREMENTS: frozenset[str] = frozenset()
 
     # Default user agents (rotate to appear more natural)
     USER_AGENTS = [
@@ -182,22 +277,60 @@ class BaseScraper:
             return None
 
     def extract_tables(self, html: str) -> List[pd.DataFrame]:
-        """
-        Extract all tables from HTML.
+        """Read tables from HTML text. Non-string inputs raise TypeError.
 
-        Args:
-            html: HTML content
-
-        Returns:
-            List of DataFrames, one per table
+        Only declared measurement fields accept annotated numbers, finite real
+        values and missing cells for conversion. Malformed measurements,
+        unresolved references, ambiguous digit splits and conflicting decimal
+        conventions stop extraction before CSV export.
         """
         try:
+            if not isinstance(html, str):
+                raise TypeError("html must be a string")
+            if not self.HTML_MEASUREMENTS:
+                return pd.read_html(StringIO(html))
+
+            # Mark digit runs without guessing which text pandas will hide.
+            # Either td or th can supply a measurement in a body row.
+            # Keep footnote boundaries until parsing. Marker digits would
+            # otherwise look like additional measurements.
+            marker = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
+            note, split = f"_note_{marker}_", f"_split_{marker}_"
+            boundary = re.compile(f"{note}|{split}")
+            unpaired = re.compile(rf"(?<!\d)(?:{boundary.pattern})")
+            document = BeautifulSoup(html, "lxml")
+            for cell in document.find_all(["td", "th"]):
+                for part in list(cell.strings)[1:]:
+                    if not part[:1].isdecimal():
+                        continue
+                    footnote = (
+                        part.find_parent("sup")
+                        or part.find_parent("a", href=re.compile("#"))
+                        or part.find_parent(style=_SUPERSCRIPT)
+                    )
+                    part.insert_before(note if footnote else split)
+
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
-            tables = pd.read_html(StringIO(html))
+            tables = pd.read_html(StringIO(str(document)), thousands=None)
+            for table in tables:
+                # pandas can promote an all-th row to headers without a thead.
+                table.rename(
+                    columns=lambda c: boundary.sub("", c) if isinstance(c, str) else c,
+                    inplace=True,
+                )
+                for col in table:
+                    if str(col).strip().lower() not in self.HTML_MEASUREMENTS:
+                        table[col] = table[col].replace(boundary, "", regex=True)
+                        continue
+                    # Only a preceding visible digit makes this a split number.
+                    cells = table[col].replace(unpaired, "", regex=True)
+                    if any(isinstance(v, str) and split in v for v in cells):
+                        raise ValueError(f"Ambiguous split digits in {col}")
+                    table[col] = _parse_html_column(cells).replace(note, " ", regex=True)
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:
-            self.logger.warning(f"No tables found in HTML: {e}")
+            self.logger.warning(f"Cannot extract HTML tables: {e}")
             return []
 
     def save_csv(

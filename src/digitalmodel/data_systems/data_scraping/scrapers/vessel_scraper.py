@@ -15,6 +15,27 @@ from .base_scraper import BaseScraper
 class VesselScraper(BaseScraper):
     """Base class for vessel-specific scrapers."""
 
+    # HTML extraction and CSV publication must recognize the same measurements.
+    _MEASUREMENT_ALIASES = {
+        'loa': 'length_m',
+        'length': 'length_m',
+        'length_oa': 'length_m',
+        'breadth': 'beam_m',
+        'width': 'beam_m',
+        'draught': 'draft_m',
+        'draft': 'draft_m',
+        'dwt': 'displacement_tonnes',
+        'displacement': 'displacement_tonnes',
+        'water_depth': 'water_depth_m',
+        'max_water_depth': 'water_depth_m',
+        'deck_area': 'deck_space_m2',
+        'accommodation': 'accommodation_capacity',
+        'pob': 'accommodation_capacity',
+    }
+    HTML_MEASUREMENTS = frozenset(
+        {*_MEASUREMENT_ALIASES, *_MEASUREMENT_ALIASES.values(), 'depth_m'}
+    )
+
     # Standard vessel data fields
     STANDARD_FIELDS = [
         'vessel_name',
@@ -119,7 +140,7 @@ class VesselScraper(BaseScraper):
 
     def standardize_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Standardize DataFrame columns to match template.
+        Standardize the headers of a pandas DataFrame without converting cells.
 
         Args:
             df: Raw DataFrame
@@ -127,6 +148,9 @@ class VesselScraper(BaseScraper):
         Returns:
             DataFrame with standardized columns
         """
+        if not isinstance(df, pd.DataFrame):
+            raise TypeError("df must be a pandas DataFrame")
+
         # Create mapping for common column name variations
         column_mapping = {
             'name': 'vessel_name',
@@ -137,20 +161,7 @@ class VesselScraper(BaseScraper):
             'built': 'year_built',
             'year': 'year_built',
             'delivered': 'year_built',
-            'loa': 'length_m',
-            'length': 'length_m',
-            'length_oa': 'length_m',
-            'breadth': 'beam_m',
-            'width': 'beam_m',
-            'draught': 'draft_m',
-            'draft': 'draft_m',
-            'dwt': 'displacement_tonnes',
-            'displacement': 'displacement_tonnes',
-            'water_depth': 'water_depth_m',
-            'max_water_depth': 'water_depth_m',
-            'deck_area': 'deck_space_m2',
-            'accommodation': 'accommodation_capacity',
-            'pob': 'accommodation_capacity',
+            **self._MEASUREMENT_ALIASES,
             'dp_system': 'positioning_system',
             'positioning': 'positioning_system',
         }
