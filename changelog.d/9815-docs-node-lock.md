@@ -1,0 +1,1 @@
+- The docs workflow installs `markdown-link-check` 3.11.2 with `npm ci` from `config/docs-node/package-lock.json` instead of `npx --yes`, and Dependabot proposes updates to that lock after a 7-day cooldown (part of #9815).
