@@ -68,7 +68,9 @@ OPAQUE_STEPS = {
     # (no pytest) and uploads its output.
     # #9815: the source-locator formatter step copies config/source-locators-node and runs
     # npm ci from its lock file instead of an unlocked npm install; it runs no test.
-    "main-after-merge": "5790b569f70df7be9699",
+    # P240 (confsrc2): a step runs scripts/reports/build_module_reports.py, which builds
+    # the read-time module reports (no pytest), and uploads them.
+    "main-after-merge": "02605f08256967e5d2cc",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.

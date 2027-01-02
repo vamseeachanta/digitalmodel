@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_added_resistance_module_report.py",
   "generator_sha256": "136357119768a8b2944eb08dd11c8bb3051917641b1a6cc97237c01f8b7c703f",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "d87eb9b6f49c2159aadbf6ff090dd0c21a8d51836df5f195c47888016739e984",
   "reviewed_source_revision": "d450f24c235b0115c7bd493a2d5fe4e12f424e49",
   "schema_version": 1,
   "sources": {
