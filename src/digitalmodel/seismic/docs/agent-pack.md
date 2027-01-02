@@ -25,6 +25,8 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `asce7_design_spectrum` | Periods (s), SDS and SD1 (g) and TL (s) to the ASCE 7 two-period design spectrum | [src/digitalmodel/seismic/design_spectra.py:L53-L87] |
 | `Ec8Spectrum` | Periods (s) and Eurocode 8 elastic spectral acceleration Se (g) with its soil factor, corner periods and damping correction | [src/digitalmodel/seismic/design_spectra.py:L105-L114] |
 | `ec8_elastic_spectrum` | Periods in [0, 4] s, ag (g), ground type A to E, spectrum type and damping to the Eurocode 8 horizontal elastic spectrum | [src/digitalmodel/seismic/design_spectra.py:L117-L185] |
+| `Iso19901Spectrum` | Periods (s), ISO 19901-2 horizontal and vertical site spectral acceleration (g), corner period T0 (s) and damping factor D | [src/digitalmodel/seismic/design_spectra.py:L194-L201] |
+| `iso19901_site_spectrum` | Periods (s), Sa,map(0.2) and Sa,map(1.0) (g), site coefficients Ca and Cv and damping to the ISO 19901-2 simplified offshore site spectrum | [src/digitalmodel/seismic/design_spectra.py:L204-L271] |
 | `ElastoplasticResult` | Time, relative motion, restoring force per mass, permanent set (SI) and ductility demand | [src/digitalmodel/seismic/inelastic.py:L55-L71] |
 | `integrate_elastoplastic_sdof` | Uniform time, ground acceleration, period, yield displacement, damping and optional post-yield stiffness ratio (default 0, elastic-perfectly-plastic) to motion history | [src/digitalmodel/seismic/inelastic.py:L74-L177] |
 | `ConstantDuctilitySpectrum` | Per-period strength ratio fybar, reduction factor Ry, yield displacement and pseudo-acceleration, elastic SD and achieved ductility (SI) | [src/digitalmodel/seismic/inelastic.py:L181-L197] |
