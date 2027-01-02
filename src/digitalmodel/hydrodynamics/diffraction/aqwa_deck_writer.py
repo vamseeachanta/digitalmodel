@@ -66,7 +66,11 @@ def write_decks_3_4_5(basis: AqwaBasis) -> str:
     xx, xy, xz, yy, yz, zz = basis.inertia
     if xy or xz or yz:
         raise ValueError("Principal axes required (zero products of inertia)")
-    moments = [_scientific(_positive(v, "inertia")) for v in (xx, yy, zz)]
+    principal = [_positive(v, "inertia") for v in (xx, yy, zz)]
+    low, middle, high = sorted(principal)
+    if low + middle < high:
+        raise ValueError("Principal inertia violates the triangle inequality")
+    moments = [_scientific(v) for v in principal]
     mass = _scientific(_positive(basis.mass, "mass"))
     depth = _scientific(_positive(basis.water_depth, "water depth"))
     density = _constant(basis.water_density, "water density")

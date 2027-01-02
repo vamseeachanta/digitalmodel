@@ -28,6 +28,7 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
+import filecmp
 import logging
 import os
 import platform
@@ -370,6 +371,15 @@ class AQWARunner:
             water_depth=self._water_depth,
         )
 
+        # Protect a mesh already at the deck path even when copying is off.
+        deck = output_dir / self._backend._make_filename(spec)
+        for body in spec.get_bodies():
+            source = resolve_mesh_path(body.vessel.geometry.mesh_file, spec_dir or spec._source_dir)
+            if source.resolve() == deck.resolve() or (
+                source.exists() and deck.exists() and source.samefile(deck)
+            ):
+                raise ValueError("AQWA deck would overwrite the source mesh")
+
         # Generate single .dat input file via AQWABackend
         input_file = self._generate_input_file(spec, output_dir, spec_dir=spec_dir)
         self._result.input_file = input_file
@@ -403,6 +413,14 @@ class AQWARunner:
             msg = "prepare() must be called before execute()"
             raise RuntimeError(msg)
 
+        if self._result.status != AQWARunStatus.PREPARING:
+            prior = self._result
+            self._result = AQWARunResult(
+                status=AQWARunStatus.PREPARING, input_file=prior.input_file,
+                output_dir=prior.output_dir, mesh_files=prior.mesh_files,
+                preflight_reports=prior.preflight_reports, spec_name=prior.spec_name,
+                water_depth=prior.water_depth, assumption_ledger=prior.assumption_ledger,
+            )
         start = time.monotonic()
 
         if self._config.dry_run:
@@ -442,6 +460,8 @@ class AQWARunner:
             self._result.launch_packet = observed.to_dict()
 
         self._result.status = AQWARunStatus.RUNNING
+        previous = {p: p.stat() for p in self._result.output_dir.iterdir()
+                    if p.suffix.casefold() == ".lis" and p.is_file()}
         solver_started_at = time.time()
         return_code, stdout, stderr = self._invoke_solver(
             executable=exe,
@@ -466,6 +486,7 @@ class AQWARunner:
             self._result.output_dir,
             expected_stem=input_file.stem if input_file is not None else None,
             not_before=solver_started_at,
+            previous=previous,
         )
         self._result.ah1_file = self._capture_ah1_file(self._result.output_dir)
         self._result.log_file = self._capture_log(self._result.output_dir)
@@ -739,6 +760,10 @@ class AQWARunner:
             sources.append((body.vessel.name, mesh_source))
 
         names = _DestinationNames(output_dir)
+        deck = output_dir / self._backend._make_filename(spec)
+        for _, source in sources:
+            if source.name.casefold() == deck.name.casefold():
+                names.claim(source.name, deck.resolve())
         # Reserve the names of sources already in the output directory first.
         for _, source in sources:
             source_resolved = source.resolve()
@@ -764,7 +789,8 @@ class AQWARunner:
         come from :meth:`_planned_mesh_destinations`, so two bodies whose
         meshes share a basename in different folders are both kept (#5004).
 
-        Returns list of destination paths.
+        Returns destination paths. Existing copies must match the source bytes.
+        Exclusive creation protects unrelated files, including suffixed decks.
         """
         copied: list[Path] = []
         for body_name, mesh_source, dest in self._planned_mesh_destinations(
@@ -773,9 +799,10 @@ class AQWARunner:
             if mesh_source.exists():
                 # Reuse the planner's byte-identical matches without writing.
                 # Exclusive creation also protects links added after planning.
-                if not dest.exists():
-                    with mesh_source.open("rb") as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
+                if not (dest.is_file() and filecmp.cmp(mesh_source, dest, shallow=False)):
+                    with mesh_source.open("rb") as source, dest.open("xb") as target:
+                        shutil.copyfileobj(source, target)
+                    shutil.copystat(mesh_source, dest)
                 if dest.name != mesh_source.name:
                     logger.info(
                         "Mesh '%s' for body '%s' packaged as '%s' "
@@ -949,6 +976,7 @@ class AQWARunner:
         *,
         expected_stem: str | None = None,
         not_before: float | None = None,
+        previous: dict | None = None,
     ) -> Path | None:
         """Find and return the path to the AQWA .LIS output file, if present.
 
@@ -976,6 +1004,12 @@ class AQWARunner:
                     and candidate.stat().st_mtime < not_before - _MTIME_TOLERANCE_S
                 ):
                     continue
+                if previous and candidate in previous:
+                    before, after = previous[candidate], candidate.stat()
+                    if (before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) == (
+                        after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
+                    ):
+                        continue
                 return candidate
             return None
         return listings[-1] if listings else None

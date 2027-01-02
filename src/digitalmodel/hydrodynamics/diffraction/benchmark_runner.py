@@ -31,6 +31,7 @@ import numpy as np
 import yaml
 from pydantic import BaseModel
 
+from digitalmodel.common.validate import finite
 from digitalmodel.hydrodynamics.diffraction.benchmark_plotter import (
     BenchmarkPlotter,
 )
@@ -362,10 +363,16 @@ class BenchmarkRunner:
             return round(v, 8)
 
         def _round_list(arr: np.ndarray, decimals: int = 6) -> list:
-            """Convert ndarray to rounded nested list."""
-            if arr.ndim == 1:
-                return [round(float(x), decimals) for x in arr]
-            return [_round_list(row, decimals) for row in arr]
+            """Round finite real measurements and preserve missing cells as YAML null."""
+            if arr.ndim > 1:
+                return [_round_list(row, decimals) for row in arr]
+            values = []
+            for x in arr:
+                try:
+                    values.append(round(finite("sample", x), decimals))
+                except (TypeError, ValueError):
+                    values.append(None)
+            return values
 
         # -- build grid section ----------------------------------------------
         def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:

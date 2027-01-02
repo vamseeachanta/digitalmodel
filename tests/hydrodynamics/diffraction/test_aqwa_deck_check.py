@@ -413,3 +413,170 @@ def test_shipped_example_finds_its_deck_and_checks():
     check = parse_listing_with_deck(SHIP_LIS, deck)["deck_check"]
     assert check["status"] == CHECKED
     assert (check["listed_frequency_count"], check["listed_heading_count"]) == (8, 9)
+
+
+def test_titled_structures(tmp_path):
+    deck = _deck(tmp_path, deck2=["          ELM1 Hull", " END", "          ELM2 Float", " END"],
+                 deck6=["          FDR1 Hull", *_fdr(1, FREQUENCIES, HEADINGS)[1:],
+                        "          FDR2 Float", *_fdr(2, (0.2,), HEADINGS)[1:]])
+    assert deck_layout(deck)["structures"] == [1, 2]
+    assert parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]["status"] == NOT_CHECKED
+
+
+@pytest.mark.parametrize("status", [None, "pending", AQWARunStatus.COMPLETED])
+def test_run_metadata(tmp_path, status):
+    _listing(tmp_path)
+    run = _run(str(tmp_path))
+    run.status = status
+    assert AQWAResultExtractor(water_depth=100).extract(run).success == (status == AQWARunStatus.COMPLETED)
+
+
+@pytest.mark.parametrize("name", ["RUN.LIS", "RUN.dat"])
+def test_local_run_file_wins(tmp_path, monkeypatch, name):
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "batch"
+    folder.mkdir()
+    _listing(folder)
+    _deck(folder, name="RUN.dat")
+    (tmp_path / name).write_text("stale")
+    run = _run(folder, Path("RUN.dat"))
+    run.lis_file = Path("RUN.LIS")
+    result = AQWAResultExtractor(water_depth=100).extract(run)
+    assert result.success and result.deck_check["status"] == CHECKED
+    assert result.lis_file == folder / "RUN.LIS"
+
+
+@pytest.mark.parametrize("names", [("RUN", "RUN"), ("Test Ship", "Test_Ship"), ("Test Ship", "test_ship")])
+def test_overlapping_exports(tmp_path, names):
+    configs = [BatchConfiguration(name, "aqwa", tmp_path, depth, tmp_path / "out", ["summary"])
+               for name, depth in zip(names, (30, 75))]
+    with pytest.raises(ValueError, match="Duplicate"):
+        BatchProcessor(configs).run(parallel=False)
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("formats", [[], ["raos_csv"]])
+def test_empty_or_unknown_exports(tmp_path, formats):
+    _listing(tmp_path)
+    _deck(tmp_path)
+    config = BatchConfiguration("RUN", "aqwa", tmp_path, 30, tmp_path / "out", formats)
+    result = BatchProcessor([config]).process_configuration(config)
+    assert result.status == "error" and "export_formats" in result.error_message
+
+
+def _sample_listing(tmp_path):
+    sample = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_aqwa.lis"
+    path = tmp_path / "RUN.LIS"
+    path.write_bytes(sample.read_bytes())
+    return path
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("1025.00 KG/M**3", "1.025 TONNE/M**3"),
+    ("0.0010  180.00", "0.0010  NaN"),
+    ("8.30E+07", "\n1"),
+    ("20.94   0.300", "10.00   0.300"),
+])
+def test_corrupt_or_non_si_listing(tmp_path, old, new):
+    path = _sample_listing(tmp_path)
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert not AQWAResultExtractor(water_depth=100).extract(_run(tmp_path)).success
+
+
+def test_ambiguous_listing(tmp_path):
+    path = _sample_listing(tmp_path)
+    text = path.read_text()
+    second = text.replace("2.50E+07", "5.00E+07").replace("0.8800", "0.2200")
+    path.write_text("STRUCTURE 1\n" + text + "\nSTRUCTURE 2\n" + second)
+    assert not AQWAResultExtractor(water_depth=100).extract(_run(tmp_path)).success
+
+
+def test_complete_phase_exponent(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    path = _sample_listing(tmp_path)
+    path.write_text(path.read_text().replace("-24.00", "-2.40E+01"))
+    assert AQWALISParser(path).parse_all()["raos"][0.4, 90]["yaw"][1] == -24
+
+
+@pytest.mark.parametrize(("old", "new", "reason"), [
+    ("8.20E+07", "NaN", "finite"),
+    ("3.80E+06", "inf", "finite"),
+    ("20.94   0.300   1.20E+06", "10.00   0.300   1.20E+06", "period"),
+    ("20.94   0.300     90.00", "10.00   0.300     90.00", "period"),
+    ("0.8800", "-0.8800", "non-negative|nonnegative"),
+    ("DEGREES/M;", "RADIANS/M;", "amplitude units"),
+    ("PHASE IN DEGREES", "PHASE IN RADIANS", "phase units"),
+])
+def test_checked_rows_require_valid_data(tmp_path, old, new, reason):
+    path = _sample_listing(tmp_path)
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    assert parse_listing_with_deck(path, deck)["deck_check"]["status"] == CHECKED
+    path.write_text(path.read_text().replace(old, new, 1))
+    with pytest.raises(ValueError, match=reason):
+        parse_listing_with_deck(path, deck)
+
+
+def test_numpy_listing_count(tmp_path):
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    parser = AQWALISParser(_sample_listing(tmp_path))
+    assert len(parser.parse_all(expected_frequency_count=np.int32(5))["frequencies"]) == 5
+    with pytest.raises(ValueError):
+        parser.parse_all(expected_frequency_count=np.timedelta64(5, "s"))
+
+
+def test_listing_declaration_rejects_time_values(tmp_path):
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    parser = AQWALISParser(_sample_listing(tmp_path))
+    with pytest.raises(ValueError, match="only numbers"):
+        parser.parse_all(expected_headings_deg=[0, np.timedelta64(90, "ns"), 180])
+
+
+@pytest.mark.parametrize("quantity", ["AMPLITUDE", "PHASE"])
+def test_spaced_rao_declaration(tmp_path, quantity):
+    path = _sample_listing(tmp_path)
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    text = path.read_text().replace("1.0200", "0.0100", 1)
+    text = text.replace("AMPLITUDE IN ", "AMPLITUDE  IN ").replace("PHASE IN ", "PHASE\tIN  ")
+    path.write_text(text)
+    assert parse_listing_with_deck(path, deck)["deck_check"]["status"] == CHECKED
+    old = "DEGREES/M" if quantity == "AMPLITUDE" else "DEGREES)"
+    path.write_text(text.replace(old, old.replace("DEGREES", "RADIANS")))
+    with pytest.raises(ValueError, match=f"{quantity.lower()} units"):
+        parse_listing_with_deck(path, deck)
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("WATER DENSITY = 1025.00 KG/M**3", "WATER  DENSITY = 1.025 TONNE/M**3"),
+    ("WATER DENSITY = 1025.00 KG/M**3", "UNIT  SYSTEM: TONNE, M, S"),
+])
+def test_spaced_non_si_declaration_is_refused(tmp_path, old, new):
+    path = _sample_listing(tmp_path)
+    path.write_text(path.read_text().replace(old, new, 1))
+    deck = _deck(tmp_path, frequencies=(0.3, 0.4, 0.5, 0.6, 0.7), headings=(0, 90, 180))
+    with pytest.raises(ValueError, match="non-SI"):
+        parse_listing_with_deck(path, deck)
+
+
+def test_truncated_direction_row_is_not_a_continuation(tmp_path):
+    path = _listing(tmp_path)
+    lines = path.read_text().splitlines()
+    row = next(i for i, line in enumerate(lines) if " 0.400 90.00 " in line)
+    lines[row] = lines[row].rsplit(" ", 1)[0]  # drop the yaw phase
+    assert len(lines[row].split()) == 14
+    path.write_text("\n".join(lines))
+    with pytest.raises(ValueError, match="Incomplete RAO row"):
+        parse_listing_with_deck(path, _deck(tmp_path))
+
+
+def test_blank_direction_continuation_rows_are_read(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    raos = AQWALISParser(SHIP_LIS).parse_rao_table()
+    assert raos[0.407, -180.0]["surge"] == (0.6665, -90.39)

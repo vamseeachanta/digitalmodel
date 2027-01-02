@@ -292,6 +292,13 @@ def test_none_decks_match_base_bytes_and_half_builds_repeat(tmp_path, fixture):
     for resolved, digest in enumerate(_NONE_DIGESTS[fixture]):
         backend = AQWABackend()
         backend._spec_dir = fixtures if resolved else None
+        if len(spec.get_bodies()) == 2:
+            with pytest.raises(ValueError, match="single body"):
+                backend._assemble_all_decks(spec)
+            assert backend.build_deck7(spec)[-4:] == [
+                "          WFS1", " END", "          WFS2", " END",
+            ]
+            continue
         if not resolved:
             with pytest.raises(ValueError, match="loaded and verified"):
                 backend._assemble_all_decks(spec)
@@ -299,10 +306,6 @@ def test_none_decks_match_base_bytes_and_half_builds_repeat(tmp_path, fixture):
         first = ("\r\n".join(backend._assemble_all_decks(spec)) + "\r\n").encode()
         second = ("\r\n".join(backend._assemble_all_decks(spec)) + "\r\n").encode()
         assert first == second
-        if len(spec.get_bodies()) == 2:
-            assert backend.build_deck7(spec)[-4:] == [
-                "          WFS1", " END", "          WFS2", " END",
-            ]
         assert hashlib.sha256(first).hexdigest() == digest, (
             "Rebuild and inspect with: python -m pytest "
             "tests/hydrodynamics/diffraction/test_aqwa_half_deck.py "
@@ -532,3 +535,37 @@ def test_orcawave_zone_preserves_fdf(mesh_format):
     spec.free_surface_zone.mesh_file = "zone.fdf"
     spec.free_surface_zone.mesh_format = mesh_format
     assert _build_qtf_section(spec)["FreeSurfacePanelledZoneMeshFormat"] == "Wamit fdf"
+
+
+def test_half_mesh_heading_limit(tmp_path):
+    spec = _spec(tmp_path)
+    backend = AQWABackend()
+    spec.wave_headings.values = list(np.arange(0, 181, 9, dtype=np.int32))
+    assert sum("DIRN" in row for row in backend.build_deck6(spec)) == 21
+    spec.wave_headings.values = list(range(0, 181, 5))
+    with pytest.raises(ValueError, match="21 headings"):
+        backend.build_deck6(spec)
+
+
+def test_translated_tensor_principal_triangle(tmp_path):
+    inertia = _spec(tmp_path).vessel.inertia
+    inertia.mass = np.int32(8200)
+    inertia.centre_of_gravity = [1, 1, 0]
+    inertia.inertia_tensor = dict(Ixx=18200, Iyy=18200, Izz=26400)
+    # At the mass node the xy block has eigenvalues 10000 ± 8200.
+    with pytest.raises(ValueError, match="inertia"):
+        AQWABackend._compute_inertia(inertia)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan,
+                                 None, np.timedelta64(1, "s"), np.datetime64("NaT"),
+                                 1j, "bad"])
+def test_refuse_invalid_deck_samples(tmp_path, bad):
+    spec = _spec(tmp_path)
+    inertia = spec.vessel.inertia
+    inertia.inertia_tensor = dict(Ixx=18200, Iyy=18200, Izz=26400, Ixy=bad)
+    with pytest.raises(ValueError, match="finite"):
+        AQWABackend._compute_inertia(inertia)
+    spec.wave_headings.values = [0, bad]
+    with pytest.raises(ValueError, match="finite"):
+        AQWABackend().build_deck6(spec)

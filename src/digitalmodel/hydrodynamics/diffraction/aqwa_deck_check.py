@@ -85,7 +85,7 @@ def deck_layout(dat_file: Path) -> Dict:
         if not stripped or stripped.startswith("*"):
             continue
         header = _STRUCTURE_HEADER.fullmatch(stripped.split()[0])
-        if header and len(stripped.split()) == 1:
+        if header:
             structures.add(int(header[1]))
             continue
         card = raw[6:10].strip().upper()

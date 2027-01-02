@@ -22,6 +22,8 @@ class AlignedMatrices:
 
 def _matrix_samples(matrix_set: AddedMassSet | DampingSet) -> tuple[np.ndarray, np.ndarray]:
     """Validate collection and per-matrix axes before positional access."""
+    if getattr(matrix_set.frequencies, "unit", "rad/s") != "rad/s":
+        raise AbscissaOrderError("matrix frequency unit must be rad/s")
     frequencies = np.asarray(matrix_set.frequencies.values, dtype=float)
     if (
         frequencies.ndim != 1

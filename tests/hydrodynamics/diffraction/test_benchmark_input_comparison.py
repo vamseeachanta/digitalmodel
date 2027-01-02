@@ -372,3 +372,27 @@ class TestBuildSemanticEquivalenceHtml:
         assert "representation_normalization_only</td><td>1" in html
         assert "output_only</td><td>1" in html
         assert "known_non_configurable_in_spec</td><td>2" in html
+
+
+def test_explicit_depth_difference():
+    diff = dict(key="WaterDepth", level="significant", category="physics_significant",
+                owd=100, spec=50)
+    meta = {"A": {"_semantic_equivalence": {"diffs": [diff]}}}
+    assert "1 SIGNIFICANT" in build_semantic_equivalence_html(["A"], meta)
+    meta["A"]["_semantic_equivalence"] = {}
+    assert "EQUIVALENT" not in build_semantic_equivalence_html(["A"], meta)
+
+
+def test_aqwa_raw_phase_is_lag():
+    results = {"AQWA": _make_solver_results("AQWA")}
+    html = build_input_comparison_html(["AQWA"], results, {})
+    assert "AQWA (lag)" in html and "6954" not in html
+
+
+def test_taxonomy_only_significant_difference():
+    for category in ("physics_significant", "solver_mode_significant"):
+        diff = dict(key="WaterDepth", category=category, owd=100, spec=50)
+        meta = {"A": {"_semantic_equivalence": {"diffs": [diff]}}}
+        html = build_semantic_equivalence_html(["A"], meta)
+        assert "1 SIGNIFICANT" in html and "Solver parameter difference" in html
+        assert "WaterDepth" in html and "<td>100</td><td>50</td>" in html

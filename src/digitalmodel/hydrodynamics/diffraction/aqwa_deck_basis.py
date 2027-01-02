@@ -32,6 +32,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from digitalmodel.common.validate import positive
+
 __all__ = [
     "AmbiguousDeck",
     "AqwaBasis",
@@ -126,8 +128,6 @@ class AqwaBasis:
         return "\n".join(lines)
 
 
-_NUM = r"[-+]?\d*\.?\d+(?:[eEdD][-+]?\d+)?"
-
 #: An AQWA data record is column positional, not whitespace delimited: six
 #: columns of structure number, four of keyword, then seven fields of ten.
 #: A value that fills its field abuts the one before it -- the shipped
@@ -153,7 +153,7 @@ class AmbiguousDeck(ValueError):
 def _floats(text: str) -> list[float]:
     """Free-form numbers, for the single-value records that are not columnar."""
     out = []
-    for token in re.findall(_NUM, text):
+    for token in text.replace("(", " ").replace(")", " ").split():
         try:
             out.append(float(token.replace("d", "e").replace("D", "E")))
         except ValueError:
@@ -206,7 +206,7 @@ _BODY_KEYWORDS = frozenset({"PMAS", "FIDP", "FISK", "SSTF"})
 
 #: Records read per structure. A blank-owner one of these that no block
 #: assigns cannot be credited to a body in a multi-structure deck.
-_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN"}
+_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN", "ZLWL"}
 
 
 def _keyword_of(raw: str) -> str:
@@ -331,7 +331,9 @@ def read_aqwa_basis(
     Parameters
     ----------
     structure:
-        Which body to read. A deck defining exactly one structure needs no
+        Positive integer body number. Generated PMAS records must specify one
+        element. Frequencies and periods must be finite and positive.
+        A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
         one is named, because every field below -- mass, inertia, mass node,
         coordinates, additional damping -- is per structure, and assembling
@@ -342,6 +344,11 @@ def read_aqwa_basis(
     text = path.read_text(errors="replace")
     lines = text.splitlines()
 
+    if structure is not None:
+        number = positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError("structure must be a positive integer")
+        structure = int(number)
     present = structures_in_deck(path)
     if structure is None:
         if len(present) > 1:
@@ -357,7 +364,10 @@ def read_aqwa_basis(
             f"structure={structure}"
         )
 
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import record_values
+
     mass = inertia = cog = cog_node = None
+    material = geometry = None
     depth = density = gravity = waterline = None
     unit_system = None
     freqs: list[float] = []
@@ -369,6 +379,7 @@ def read_aqwa_basis(
     notes: list[str] = []
     several = len(present) > 1
     block: int | None = None
+    block_name: str | None = None
 
     for raw in lines:
         line = raw.rstrip()
@@ -376,9 +387,11 @@ def read_aqwa_basis(
         header = _block_structure(raw)
         if header is not False:
             block = header
+            named = _BLOCK_HEADER.match(raw.rstrip("\r\n"))
+            block_name = named.group(1) if named else None
             continue
         if _is_block_end(raw):
-            block = None
+            block = block_name = None
             continue
         if body.startswith("*"):
             if "Unit System" in line:
@@ -411,13 +424,24 @@ def read_aqwa_basis(
                 f"structure and sits in no numbered block, in a deck defining "
                 f"structures {present}; it cannot be assigned to a body")
 
-        if keyword == "PMAS" and mine and "(" not in line:
+        # AQWA Reference Manual 2025 R2, sections 6.3 and 8.3.
+        if keyword == "PMAS" and mine and "(" in line:
+            refs = re.findall(r"\(\s*(\d+)\s*\)", line)
+            if stray or len(refs) != 4 or material is not None:
+                raise AmbiguousDeck("Cannot resolve a single PMAS topology")
+            count, cog_node, material, geometry = map(int, refs)
+            if count != 1:
+                raise AmbiguousDeck("Only one generated PMAS element is supported")
+        elif keyword == "PMAS" and mine:
             # node, then six inertia terms, in ten-column fields.
             fields = _column_fields(raw, 7)
             if fields is not None:
                 if stray:
                     refuse()
-                cog_node = int(fields[0])
+                if geometry is not None and fields[0] != geometry:
+                    continue
+                if cog_node is None:
+                    cog_node = int(fields[0])
                 inertia = tuple(fields[1:7])
         if token == "DPTH":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
@@ -428,24 +452,28 @@ def read_aqwa_basis(
         elif token == "ACCG":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             gravity = v[0] if v else None
-        elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
+        elif keyword == "ZLWL" and mine:  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
-            waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "DIRN") and mine:
-            # Two five-column index fields, then the value in columns 21-30.
-            chunk = raw[20:30].strip()
-            if chunk:
-                try:
-                    value = float(chunk.replace("d", "e").replace("D", "E"))
-                except ValueError:
-                    value = None
-                if value is not None:
-                    if stray:
-                        refuse()
+            if stray:
+                refuse()
+            waterline = v[-1] if v else None
+        # The grid is Deck 6 (FDRn). A Deck 7 (WFSn) record that names a
+        # frequency refers to an existing one (AQWA Reference Manual 2025 R2,
+        # section 11.5.1) and must not extend the grid.
+        elif (keyword in ("HRTZ", "FREQ", "PERD", "DIRN") and mine and raw[20:].strip()
+              and block_name in (None, "FDR")):
+            if stray:
+                refuse()
+            if keyword == "DIRN":
+                headings.extend(record_values(raw, len(headings)))
+            else:
+                for value in record_values(raw, len(freqs)):
+                    value = positive(keyword, value)
                     if keyword == "HRTZ":
-                        freqs.append(2.0 * math.pi * value)
-                    else:
-                        headings.append(value)
+                        value *= 2 * math.pi
+                    elif keyword == "PERD":
+                        value = 2 * math.pi / value
+                    freqs.append(positive("angular frequency", value))
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:
@@ -474,7 +502,7 @@ def read_aqwa_basis(
                     f"{keyword} record could not be read and was not applied: "
                     f"{raw.strip()!r}")
 
-    # Mass sits on a bare MATE data card: structure, node, mass. The scan stops
+    # MATE fields give structure, material group and mass. The scan stops
     # at the deck's END so it cannot run on into the next deck and take the
     # first number it finds there as a mass.
     in_mate = False
@@ -492,7 +520,7 @@ def read_aqwa_basis(
         if owner not in (None, structure):
             continue
         v = _floats(body)
-        if len(v) >= 3:
+        if len(v) >= 3 and (material is None or v[1] == material):
             mass = v[2]
             if cog_node is None:
                 cog_node = int(v[1])

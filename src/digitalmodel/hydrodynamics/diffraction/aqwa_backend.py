@@ -31,6 +31,7 @@ from typing import Optional
 import numpy as np
 from scipy.spatial import cKDTree
 
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import rad_per_s_to_hz
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
@@ -309,6 +310,14 @@ class AQWABackend:
         self, spec: DiffractionSpec
     ) -> list[tuple[int, list[str]]]:
         """Return (deck_number, cards) pairs in canonical order."""
+        bodies = spec.get_bodies()
+        if len(bodies) != 1:
+            raise ValueError("AQWA deck generation requires a single body")
+        vessel = bodies[0].vessel
+        if vessel.geometry.length_units != "m":
+            raise ValueError("AQWA mesh length_units must be m")
+        if vessel.fixed_dofs:
+            raise ValueError("AQWA fixed_dofs are unsupported")
         decks = [
             (0, self.build_deck0(spec)),
             (1, self.build_deck1(spec)),
@@ -771,9 +780,11 @@ class AQWABackend:
     ) -> tuple[float, float, float, float, float, float]:
         """Return (Ixx, Iyy, Izz, Ixy, Ixz, Iyz) from spec inertia.
 
-        If an explicit inertia_tensor is provided it takes precedence;
-        otherwise the moments are computed from mass and radii of gyration.
+        Require positive mass, finite coordinates and a realizable finite
+        tensor at the mass node, or three positive radii of gyration.
         """
+        mass = positive("mass", inertia.mass)
+        x, y, z = finite_values("centre of gravity", inertia.centre_of_gravity).tolist()
         if inertia.inertia_tensor is not None:
             t = inertia.inertia_tensor
             # D1-10: principal moments are indexed directly so an absent or
@@ -786,22 +797,37 @@ class AQWABackend:
                     f"inertia_tensor has unknown component(s) {unknown}"
                 )
             try:
-                ixx, iyy, izz = t["Ixx"], t["Iyy"], t["Izz"]
+                ixx, iyy, izz, ixy, ixz, iyz = finite_values(
+                    "inertia", [t["Ixx"], t["Iyy"], t["Izz"],
+                                t.get("Ixy", 0), t.get("Ixz", 0), t.get("Iyz", 0)],
+                ).tolist()
             except KeyError as exc:
                 raise ValueError(
                     f"inertia_tensor is missing principal moment {exc.args[0]!r}"
                 ) from None
-            return (
-                ixx,
-                iyy,
-                izz,
-                t.get("Ixy", 0.0),
-                t.get("Ixz", 0.0),
-                t.get("Iyz", 0.0),
-            )
+            if inertia.inertia_tensor_origin == "body_origin":
+                # Parallel-axis theorem, translating the tensor to the PMAS node.
+                m = mass
+                ixx -= m * (y*y + z*z)
+                iyy -= m * (x*x + z*z)
+                izz -= m * (x*x + y*y)
+                ixy += m * x*y
+                ixz += m * x*z
+                iyz += m * y*z
+            elif inertia.inertia_tensor_origin != "centre_of_mass":
+                raise ValueError("Unknown inertia_tensor_origin")
+            tensor = finite_values("translated inertia", [
+                [ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz],
+            ])
+            # The triangle inequality applies to principal moments, even
+            # when translation introduces off-diagonal entries.
+            low, mid, high = finite_values("principal moments", np.linalg.eigvalsh(tensor))
+            if low <= 0 or low + mid < high:
+                raise ValueError("Invalid inertia at the centre of mass")
+            return ixx, iyy, izz, ixy, ixz, iyz
         # Compute from radii of gyration: I = m * k^2
-        mass = inertia.mass
-        kxx, kyy, kzz = inertia.radii_of_gyration  # type: ignore[misc]
+        radii = finite_values("radii of gyration", inertia.radii_of_gyration)
+        kxx, kyy, kzz = (positive("radius of gyration", k) for k in radii)
         return (
             mass * kxx**2,
             mass * kyy**2,
@@ -951,18 +977,23 @@ class AQWABackend:
     # -----------------------------------------------------------------
 
     def build_deck6(self, spec: DiffractionSpec) -> list[str]:
-        """Build Deck 6: frequency/direction cards."""
+        """Write positive frequencies and finite degree headings for the solved geometry."""
         cards: list[str] = []
         cards.extend(_deck_banner(6))
         cards.append(f"{_WS:>10s}FDR1")
 
         # Frequencies: convert rad/s -> Hz for AQWA HRTZ cards
+        if spec.frequencies.values is not None:
+            finite_values("frequency/period values", spec.frequencies.values)
         freqs_rad = spec.frequencies.to_frequencies_rad_s()
         freqs_hz = [rad_per_s_to_hz(w) for w in freqs_rad]
         if any(not np.isfinite(value) or value <= 0 for value in freqs_hz):
             raise ValueError("AQWA frequencies must be finite and greater than zero")
         if len(freqs_hz) != len(set(freqs_hz)):
             raise ValueError("AQWA frequencies must be unique")
+        # AQWA Reference Manual 2025 R1, sections 10.3 and 10.4.
+        if len(freqs_hz) > 100:
+            raise ValueError("AQWA supports at most 100 frequencies")
         freqs_hz.sort()
         freq_strings = [f"{freq_hz:g}" for freq_hz in freqs_hz]
         if any(len(value) > 10 for value in freq_strings):
@@ -977,7 +1008,7 @@ class AQWABackend:
         # Geometry controls the solved half-plane. A heading flag alone must
         # not shorten the range for a full body; mixed bodies need the full
         # range unless every body uses the xz half-mesh.
-        headings = spec.wave_headings.to_heading_list()
+        headings = finite_values("wave headings", spec.wave_headings.to_heading_list()).tolist()
         bodies = spec.get_bodies()
         for body in bodies:
             if body.vessel.geometry.symmetry == "xz":
@@ -986,6 +1017,9 @@ class AQWABackend:
             body.vessel.geometry.symmetry == "xz" for body in bodies
         )
         aqwa_headings = self._expand_headings_for_aqwa(headings, symmetry=symmetry)
+        limit = 21 if symmetry else 41
+        if len(aqwa_headings) > limit:
+            raise ValueError(f"AQWA supports at most {limit} headings after expansion")
         heading_strings = [f"{heading:g}" for heading in aqwa_headings]
         if any(len(value) > 10 for value in heading_strings):
             raise ValueError("AQWA DIRN value exceeds ten columns")

@@ -190,11 +190,9 @@ class TestSpecConverterMultiBody:
         from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
 
         converter = SpecConverter(fpso_spec_path)
-        result = converter.convert(solver="aqwa", format="single", output_dir=tmp_path)
-        assert result.exists()
-        content = result.read_text()
-        # Multi-body spec should reference both bodies
-        assert "FPSO_Hull" in content or "STRC" in content
+        with pytest.raises(ValueError, match="single body"):
+            converter.convert(solver="aqwa", format="single", output_dir=tmp_path)
+        assert not list(tmp_path.glob("*.dat"))
 
     def test_convert_orcawave_multibody(
         self, fpso_spec_path: Path, tmp_path: Path

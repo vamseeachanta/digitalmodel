@@ -496,3 +496,67 @@ def test_config_nonfinite_gap_prevents_matrix_caller(value, two_identical_result
             config=_api().AbscissaConfig(max_relative_gap=value, justification="probe"),
         )
     caller.assert_not_called()
+
+
+@pytest.mark.parametrize("invalid", ["negative", "nan", "boolean axis", "boolean value", "empty"])
+def test_invalid_source_samples(invalid):
+    axis = [0.9, 0.95, 1, 1.05, 1.1]
+    other = axis.copy()
+    mag = [1, 2, 3, 2, 1]
+    if invalid in ("negative", "nan"):
+        other = [0.9, 0.95, 0.96, 1.04, 1.05, 1.1]
+        mag = [1, 2, -3 if invalid == "negative" else np.nan, 3, 2, 1]
+    elif invalid == "boolean axis":
+        other[2] = True
+    elif invalid == "boolean value":
+        mag[0] = True
+    else:
+        mag = np.empty((5, 0))
+    with pytest.raises(ValueError):
+        _api().align_responses(axis, np.ones(5), np.zeros(5), other, mag, np.zeros_like(mag))
+
+
+@pytest.mark.parametrize("boolean_axis", [True, False])
+def test_boolean_matrix_evidence(boolean_axis):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_evidence import matrix_diagnostic
+
+    axis = [0.9, 0.95, 1, 1.05, 1.1]
+    other = axis.copy()
+    matrices = np.arange(1, 6)[:, None, None] * np.eye(6)
+    values = matrices.tolist()
+    if boolean_axis:
+        other[2] = True
+    else:
+        values[0][0][0] = True
+    evidence = matrix_diagnostic(matrices, values, axis, other)
+    assert evidence["comparison_status"] == "REFUSED"
+    assert evidence["correlation"][0][0] is None
+
+
+def test_matrix_frequency_units(two_identical_results):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import align_matrix_sets
+
+    first, second = [r.added_mass for r in two_identical_results.values()]
+    second.frequencies.unit = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        align_matrix_sets(first, second)
+
+
+def test_masked_samples_are_refused_not_read():
+    """A masked middle sample would otherwise be read as 3 at 0.9 rad/s."""
+    from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
+        AbscissaOrderError, interpolate_complex_response,
+    )
+    from digitalmodel.hydrodynamics.diffraction.benchmark_evidence import matrix_diagnostic
+
+    grid = [0.8, 0.85, 0.9, 0.95, 1.0]
+    masked = np.ma.array([1.0, 2.0, 3.0, 4.0, 5.0], mask=[0, 0, 1, 0, 0])
+    with pytest.raises(AbscissaOrderError):
+        interpolate_complex_response(grid, masked, np.zeros(5), [0.8, 0.9, 1.0])
+    first = np.array([i * np.eye(6) for i in range(1, 6)])
+    second = np.ma.array(first.copy())
+    second[:, 0, 0] = np.ma.masked
+    assert matrix_diagnostic(first, second, grid, grid)["comparison_status"] == "REFUSED"
+    # int32 samples and axes are real numbers and stay accepted.
+    report = matrix_diagnostic(first.astype(np.int32), first, np.array(grid), grid)
+    assert report["comparison_status"] == "DIAGNOSTIC" and report["correlation"][0][0] == 1.0

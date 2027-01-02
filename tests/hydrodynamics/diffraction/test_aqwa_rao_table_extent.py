@@ -173,7 +173,13 @@ def test_parse_all_refuses_incomplete_or_surplus_grid_membership(
     if defect == "substituted-damping":
         # Same cardinality, different membership: the next ordinal frequency
         # is 356/1000 by the independent frequency rule in the module docstring.
-        damping_text = damping_text.replace(" 0.355 ", " 0.356 ")
+        # Change the period with the frequency so the only defect is grid membership.
+        original = float(FREQUENCIES[-1])
+        substitute = original + 0.001
+        damping_text = damping_text.replace(
+            f"{2 * pi / original:12.6f} {original:.3f} ",
+            f"{2 * pi / substitute:12.6f} {substitute:.3f} ",
+        )
     text = "\n".join([
         _coefficients(MASS_MARKER),
         damping_text,

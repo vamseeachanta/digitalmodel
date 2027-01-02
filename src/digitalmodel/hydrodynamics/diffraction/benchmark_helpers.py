@@ -259,9 +259,7 @@ def generate_dof_observations(
     """Generate human-readable observation text for a DOF.
 
     Commentary must only describe data visible in the plot.
-    When the max phase diff occurs at a hidden heading (filtered
-    due to negligible response), the text acknowledges this rather
-    than alarming the reader about invisible discrepancies.
+    A hidden heading may have been excluded by a user filter.
 
     A phase difference above 90 degrees is called insignificant only when both
     magnitudes are given and finite; None means not evaluated. A non-finite
@@ -281,12 +279,13 @@ def generate_dof_observations(
     if consensus == "FULL":
         lines.append(
             f"<p>Solvers show <strong>full agreement</strong> on "
-            f"{dof_name} response.</p>"
+            f"{dof_name} magnitude; the consensus rule does not test phase.</p>"
         )
     elif consensus == "MAJORITY":
         lines.append(
             f"<p>Solvers show <strong>majority agreement</strong> on "
-            f"{dof_name}; minor outlier detected.</p>"
+            f"{dof_name} magnitude; minor outlier detected. The consensus "
+            "rule does not test phase.</p>"
         )
     elif consensus == "REFUSED":
         reason = (
@@ -301,18 +300,13 @@ def generate_dof_observations(
     else:
         lines.append(
             f"<p>Solvers show <strong>no consensus</strong> on "
-            f"{dof_name} response -- review recommended.</p>"
+            f"{dof_name} magnitude -- review recommended.</p>"
         )
 
-    if mag_corr > 0.999:
+    if mag_corr > 0.99:
         lines.append(
-            "<p>Amplitude curves are virtually identical "
-            f"(r={mag_corr:.4f}).</p>"
-        )
-    elif mag_corr > 0.99:
-        lines.append(
-            f"<p>Amplitude agreement is excellent (r={mag_corr:.4f}), "
-            f"with max diff of {max_mag_diff:.4g} {unit}.</p>"
+            f"<p>Amplitude correlation is excellent (r={mag_corr:.4f}). "
+            f"Maximum difference is {max_mag_diff:.4g} {unit}.</p>"
         )
     elif mag_corr > 0.95:
         lines.append(
@@ -330,9 +324,7 @@ def generate_dof_observations(
     if not phase_diff_at_visible_heading and max_phase_diff > 20:
         lines.append(
             f"<p>Max phase difference of {max_phase_diff:.1f}&deg; "
-            "occurs at a heading omitted from the plot (negligible "
-            "response). Displayed headings show good phase "
-            "agreement.</p>"
+            "occurs at a heading omitted from the plot.</p>"
         )
     elif max_phase_diff > 90 and not all(
         value is not None and math.isfinite(value)
