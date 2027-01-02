@@ -1,0 +1,1 @@
+- `reference_catalogue` registers cited datasets, checks CI routes and connects reviewed engineering validators to the shared loader.
